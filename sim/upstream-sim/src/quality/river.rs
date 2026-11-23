@@ -103,6 +103,9 @@ pub struct ReachWater {
     /// Local runoff, interflow and baseflow volume entering the reach during the day (not
     /// the volume from upstream reaches).
     pub local_inflow: f64,
+    /// Volume withdrawn from the reach during the day (intakes); it leaves with the reach
+    /// concentration but does not go downstream.
+    pub abstraction: f64,
 }
 
 /// Weather and local water temperature of one reach and day.
@@ -119,6 +122,8 @@ pub struct ReachWeather {
 /// Mass balance of one constituent in one reach and day (g, CFU for faecal coliforms).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ConstituentBalance {
+    /// Part of `outflow` that left through intakes instead of downstream.
+    pub abstracted: f64,
     pub from_upstream: f64,
     pub local_load: f64,
     pub outflow: f64,
@@ -285,14 +290,22 @@ impl RiverQuality {
             let up = up_mass[i];
             let loc = local[i];
             let species = |m0: f64, up_m: f64, loc_m: f64, k: f64| {
-                let st = mixed_box_step(m0, up_m + loc_m, v_mean, w.outflow, k, 1.0);
+                let total_out = w.outflow.max(0.0) + w.abstraction.max(0.0);
+                let st = mixed_box_step(m0, up_m + loc_m, v_mean, total_out, k, 1.0);
+                // Share of the leaving mass that goes downstream; the rest is abstracted.
+                let downstream_share = if total_out > 0.0 {
+                    w.outflow.max(0.0) / total_out
+                } else {
+                    1.0
+                };
                 (
                     st.mass,
-                    st.out,
+                    st.out * downstream_share,
                     ConstituentBalance {
                         from_upstream: up_m,
                         local_load: loc_m,
                         outflow: st.out,
+                        abstracted: st.out * (1.0 - downstream_share),
                         decay: st.decay,
                         storage_change: st.mass - m0,
                     },
@@ -372,6 +385,7 @@ mod tests {
             1000.0,
         );
         let w = ReachWater {
+            abstraction: 0.0,
             storage_start: 1000.0,
             storage_end: 1000.0,
             outflow: 0.0,
@@ -403,6 +417,7 @@ mod tests {
             ..Default::default()
         };
         let w = ReachWater {
+            abstraction: 0.0,
             storage_start: v,
             storage_end: v,
             outflow: q,
@@ -447,6 +462,7 @@ mod tests {
         for _ in 0..30 {
             let water: Vec<ReachWater> = (0..n)
                 .map(|i| ReachWater {
+                    abstraction: 0.0,
                     storage_start: v_each,
                     storage_end: v_each,
                     outflow: q,
@@ -481,6 +497,7 @@ mod tests {
             let q = 2000.0 + 1500.0 * ((day as f64) / 10.0).sin().abs();
             let water: Vec<ReachWater> = (0..3)
                 .map(|i| ReachWater {
+                    abstraction: 0.0,
                     storage_start: 3000.0 + 500.0 * i as f64,
                     storage_end: 3200.0 + 500.0 * i as f64,
                     outflow: q * (1.0 + i as f64),
@@ -562,6 +579,7 @@ mod tests {
         for day in 0..60 {
             let water: Vec<ReachWater> = (0..3)
                 .map(|i| ReachWater {
+                    abstraction: 0.0,
                     storage_start: 2000.0,
                     storage_end: 2000.0,
                     outflow: 1000.0 + 300.0 * ((day + i) % 5) as f64,
@@ -590,6 +608,7 @@ mod tests {
             let mut rq = RiverQuality::new(vec![None], vec![1.0], RiverParams::default());
             rq.state[0].temp_c = 15.0;
             let w = ReachWater {
+                abstraction: 0.0,
                 storage_start: 4000.0,
                 storage_end: 4000.0,
                 outflow: q,
@@ -630,6 +649,7 @@ mod tests {
             let mut rq = RiverQuality::new(vec![None], vec![1.0], RiverParams::default());
             rq.state[0].temp_c = 8.0;
             let w = ReachWater {
+                abstraction: 0.0,
                 storage_start: 2000.0,
                 storage_end: 2000.0,
                 outflow: q,
