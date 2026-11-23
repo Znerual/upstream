@@ -4,7 +4,7 @@
 //! ```text
 //! upstream-cli glacier albedo --scenes DIR --dem PREFIX --outlines PREFIX --out DIR
 //!     [--inventories YEAR=PREFIX,...] [--stations PREFIX,...] [--ela NAME=OUTLINE=FILE,...]
-//!     [--snow-albedo 0.5] [--ndsi-min 0.4] [--diffuse 0.15] [--min-cos 0.3]
+//!     [--snow-albedo 0.4] [--ndsi-min 0.4] [--diffuse 0.15] [--min-cos 0.3]
 //!     [--msi-formula li2018|liang]
 //!     [--late-summer 08-01/09-30] [--min-valid 0.3] [--min-ice-cells 20]
 //!     [--min-area-km2 1] [--shadow-km 10] [--threads 4]
@@ -235,7 +235,11 @@ pub fn run(rest: &[String]) -> Result<(), String> {
         .ok_or("--late-summer takes MM-DD/MM-DD")?;
     let settings = Settings {
         thresholds: Thresholds {
-            snow_albedo: options.get("snow-albedo", 0.5)?,
+            // 0.4 separates bare ice from firn and snow (Oerlemans and Knap 1998: ice 0.34, firn
+            // 0.53); with it the end-of-summer snowline matches the level of the WGMS ELA of three
+            // glaciers, with 0.5 (Klok et al. 2003) firn counts as ice and the line lies 100 to
+            // 200 m too high (docs/validation.md, "glacier albedo").
+            snow_albedo: options.get("snow-albedo", 0.4)?,
             ndsi_min: options.get("ndsi-min", 0.4)?,
         },
         diffuse: options.get("diffuse", 0.15)?,

@@ -272,9 +272,11 @@ Processing per cell and scene (`upstream-cli glacier albedo`):
   with `--msi-formula liang` Liang's weights on bands 2, 4, 8A, 11, 12. Values outside 0.05 to 1 are not used
   (Naegeli et al. 2019).
 - Classes: NDSI `(green - swir1) / (green + swir1)` (Hall et al. 1995) below 0.4 is neither snow nor ice (debris,
-  rock, outline error); otherwise snow (or firn) at albedo 0.5 and above, bare ice below (the threshold of Klok et al.
-  2003; Naegeli et al. 2019 call albedo above 0.55 certainly snow and below 0.25 certainly ice and resolve the band
-  between per scene).
+  rock, outline error); otherwise snow or firn at albedo 0.4 and above, bare ice below. 0.4 lies between the ice and
+  firn albedos of Oerlemans and Knap (1998, 0.34 and 0.53) and was chosen against the WGMS ELA: with Klok et al.'s
+  (2003) 0.5 the exposed firn counts as ice and the end-of-summer snowline lies 100 to 200 m above the ELA, with 0.4 the
+  mean differences are -16 to +29 m (`docs/validation.md`, "glacier albedo"). Naegeli et al. (2019) call albedo above
+  0.55 certainly snow and below 0.25 certainly ice and resolve the band between per scene.
 - A cell is glacier in a scene when it is glacier in the latest Austrian inventory not after the scene (1969, 1998,
   2006, 2015); it is named by its outline in the 1969 inventory, the band table of the model run.
 

@@ -16,8 +16,9 @@
 //!   slope `(1 + cos s) / 2` (isotropic sky), as in Klok et al. (2003, Journal of Glaciology
 //!   49(167), 491-502, eq. 3) without their terrain-reflected term. Cells in the cast shadow of
 //!   the terrain model are masked. The surface is assumed Lambertian (no anisotropy correction).
-//! - [`classify`] and [`snowline`]: snow against bare ice by an albedo threshold (0.5 by
-//!   default, Klok et al. 2003, Journal of Glaciology 49(167), 491-502), and the
+//! - [`classify`] and [`snowline`]: snow (and firn) against bare ice by an albedo threshold
+//!   (the CLI default 0.4 lies between the ice and firn albedos 0.34 and 0.53 of Oerlemans and
+//!   Knap 1998; Klok et al. 2003 used 0.5), and the
 //!   transient snowline altitude of a glacier as the elevation that best separates snow above
 //!   from ice below (the split with the fewest snow cells below and ice cells above).
 //!
