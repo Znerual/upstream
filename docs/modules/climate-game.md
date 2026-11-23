@@ -152,12 +152,23 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
   A package exported before these two files existed loads with a warning and the plain pattern (no closure, no conservation);
   rerun `export_climate`.
 - **CO2 stomatal effect** (Yang et al. 2019, `pet::co2_resistance_ratio`): in a game without the land-cover layer
-  (which applies the effect per class from the same CO2 series) `Game::advance_season` hands the package the series of
-  the climate engine's records (`ClimateGame::co2_series`: observed CO2 in record years, FaIR after the anchor) and
-  `Package::forcing_from` multiplies the reference ET by the ratio with the day's mean temperature, the unit's pressure and
-  wind; previews use the CO2 of the current game year. The record is therefore replayed with the observed CO2 (a game
-  without land cover loses 1 to 2 % of ET in the recent record against the model as calibrated, `baseline_co2obs` of the
-  experiments). The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
+  (which applies the effect per class from the same CO2 series) `Game::advance_season` hands the package the **rise of
+  CO2 against the conditions of the weather** (`ClimateGame::co2_rise_series`, `Package::pet_co2_rise`) and
+  `Package::forcing_from` multiplies the reference ET by the ratio for that rise with the day's mean temperature, the
+  unit's pressure and wind. The rule is the one of the warming (`T_game - T_hist`): the rise is the engine's CO2 of the
+  game year minus the CO2 under which the day's weather was observed (`ClimateGame::weather_co2_ppm`: the observed
+  concentration of a record year, for generated days that of the generator's reference year); warmed preview years of
+  the record use the CO2 of the game year against that of the record year, generated preview years against the
+  reference year. The calibrations of packages without land cover ran without a CO2 term, so the record days, replayed
+  in their own years, have a rise of exactly 0 and the record replays as the calibrated basin model bit for bit (test
+  `record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity`, which compares every season report of
+  a game with a climate with the run without one). Before (2026-11-23) the record was replayed with the observed CO2
+  against 300 ppm: ET0 lower by 0.1 % in the 1950s to 1.1 % in the 2020s (April to September, `ybbs-opponitz`) against
+  the model as calibrated. Rejected alternative: the effect against the mean observed CO2 of the calibration years
+  (336 ppm for 1963 to 1992) still changes the replayed ET0 by +0.2 % (1950s) to -0.75 % (2020s), not float noise;
+  calibrating with the CO2 term would need every such package recalibrated. Consequence: the future CO2 effect counts
+  from the CO2 of the replayed year (419 ppm for the generated weather of reference year 2023), not from 300 ppm or the
+  calibration period; the rise of the record itself is part of the calibrated model. The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
   lacked it and the radiation and wind sensitivities, is not used). Wet-day frequency change is not applied (the light-day
   change of the pattern contains it).
 - Patterns: `data/processed/<catchment>/climate/patterns-monthly.csv` (monthly CMIP6 ensemble of 15 models, totals,

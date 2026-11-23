@@ -743,10 +743,40 @@ impl ClimateGame {
         self.record(year).map(|r| r.co2_ppm)
     }
 
-    /// The series `(year, ppm)` of every year the engine has run, for the packages that apply the
-    /// stomatal effect to the reference evapotranspiration of the weather days.
+    /// The series `(year, ppm)` of every year the engine has run.
     pub fn co2_series(&self) -> Vec<(i32, f64)> {
         self.records.iter().map(|r| (r.year, r.co2_ppm)).collect()
+    }
+
+    /// CO2 under which the weather of calendar year `weather_year` was observed, ppm: the observed
+    /// concentration of a record year; for a year after the record (generated weather, which
+    /// reproduces the climate of the generator's reference year) that of the reference year.
+    pub fn weather_co2_ppm(&self, weather_year: i32) -> f64 {
+        let year = if weather_year > self.record_end.year {
+            self.weather
+                .as_ref()
+                .map_or(self.record_end.year, Continuation::reference_year)
+        } else {
+            weather_year
+        };
+        self.co2_observed.at(f64::from(year))
+    }
+
+    /// Rise of CO2 for weather of `weather_year` in game year `game_year`, ppm: the engine's CO2 of the
+    /// game year minus [`ClimateGame::weather_co2_ppm`]; exactly 0 for a record year in its own year.
+    /// `None` before the engine has run `game_year`.
+    pub fn co2_rise(&self, weather_year: i32, game_year: i32) -> Option<f64> {
+        Some(self.co2_ppm(game_year)? - self.weather_co2_ppm(weather_year))
+    }
+
+    /// The rise of CO2 `(year, ppm)` of the weather days of every year the engine has run, read in
+    /// that year ([`Package::pet_co2_rise`]): zero in the record, the engine's CO2 against the
+    /// generator's reference year afterwards.
+    pub fn co2_rise_series(&self) -> Vec<(i32, f64)> {
+        self.records
+            .iter()
+            .map(|r| (r.year, r.co2_ppm - self.weather_co2_ppm(r.year)))
+            .collect()
     }
 
     // ----- weather continuation ------------------------------------------------------------------
@@ -828,7 +858,10 @@ impl ClimateGame {
                     package,
                     index,
                     &self.perturbation,
-                    (dt, self.preview_co2(package, year)),
+                    (
+                        dt,
+                        self.preview_co2_rise(package, self.record_end.year + 1, year),
+                    ),
                     seed,
                     PREVIEW_YEARS,
                 )?
@@ -839,11 +872,18 @@ impl ClimateGame {
         Ok(history)
     }
 
-    /// CO2 of the preview weather of game year `year` for the stomatal effect on the reference
-    /// evapotranspiration, when the package applies it (see [`Package::pet_co2`]).
-    fn preview_co2(&self, package: &Package, year: i32) -> Option<f64> {
-        package.pet_co2.as_ref()?;
-        self.co2_ppm(year).or_else(|| package.pet_co2_ppm(year))
+    /// Rise of CO2 for preview weather of `weather_year` read in game year `game_year`, for the
+    /// stomatal effect on the reference evapotranspiration, when the package applies it (see
+    /// [`Package::pet_co2_rise`]).
+    fn preview_co2_rise(
+        &self,
+        package: &Package,
+        weather_year: i32,
+        game_year: i32,
+    ) -> Option<f64> {
+        package.pet_co2_rise.as_ref()?;
+        self.co2_rise(weather_year, game_year)
+            .or_else(|| package.pet_co2_rise(game_year))
     }
 
     /// The record years of the package as daily forcing, warmed to the climate of `game_year`.
@@ -852,7 +892,6 @@ impl ClimateGame {
         let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
         let mut current = None;
         let record_end = self.record_end;
-        let co2 = self.preview_co2(package, game_year);
         for (d, date) in package.dates.iter().enumerate() {
             if *date > record_end {
                 break;
@@ -870,7 +909,7 @@ impl ClimateGame {
             years.last_mut().expect("pushed").push(package.forcing_from(
                 &values,
                 date.day_of_year(),
-                co2,
+                self.preview_co2_rise(package, date.year, game_year),
             ));
         }
         years
