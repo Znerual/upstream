@@ -194,6 +194,13 @@ fn drained_fraction(k: f64) -> f64 {
 
 /// Advances one column by one day and returns the fluxes of that day.
 pub fn step(params: &Params, state: &mut State, forcing: Forcing) -> Fluxes {
+    step_with(params, state, forcing, true)
+}
+
+/// Like [`step`], but with `lower_zone == false` percolation leaves the column as
+/// groundwater recharge (reported in [`Fluxes::percolation`]) instead of filling the
+/// lower zone; baseflow then comes from an external aquifer model and is zero here.
+pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zone: bool) -> Fluxes {
     let mut f = Fluxes::default();
     let p = forcing.precipitation.max(0.0);
     let t = forcing.temperature;
@@ -233,15 +240,19 @@ pub fn step(params: &Params, state: &mut State, forcing: Forcing) -> Fluxes {
     state.upper += f.recharge;
     f.percolation = params.percolation.min(state.upper);
     state.upper -= f.percolation;
-    state.lower += f.percolation;
+    if lower_zone {
+        state.lower += f.percolation;
+    }
 
     let above = (state.upper - params.upper_threshold).max(0.0);
     f.fast_runoff = above * drained_fraction(params.k0);
     state.upper -= f.fast_runoff;
     f.interflow = state.upper * drained_fraction(params.k1);
     state.upper -= f.interflow;
-    f.baseflow = state.lower * drained_fraction(params.k2);
-    state.lower -= f.baseflow;
+    if lower_zone {
+        f.baseflow = state.lower * drained_fraction(params.k2);
+        state.lower -= f.baseflow;
+    }
 
     f
 }
@@ -436,5 +447,26 @@ mod tests {
         let second = step(&params, &mut state, calm).baseflow;
         let expected_ratio = (-1.0 / params.k2).exp();
         assert!((second / first - expected_ratio).abs() < 1e-12);
+    }
+
+    #[test]
+    fn without_lower_zone_percolation_leaves_the_column() {
+        let params = Params::default();
+        let mut state = State {
+            soil: 190.0,
+            upper: 40.0,
+            ..State::default()
+        };
+        let start = state.total();
+        let forcing = Forcing {
+            precipitation: 20.0,
+            temperature: 12.0,
+            pet: 1.0,
+        };
+        let f = step_with(&params, &mut state, forcing, false);
+        assert!(f.percolation > 0.0 && f.baseflow == 0.0 && state.lower == 0.0);
+        let error =
+            start + f.input() - f.evapotranspiration - f.runoff() - f.percolation - state.total();
+        assert!(error.abs() < 1e-9, "balance error {error}");
     }
 }

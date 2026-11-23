@@ -15,11 +15,12 @@
 //!   gauge and builds unit catchments of `factor` x `factor` cells.
 //!
 //! - `upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg>
-//!   [--params FILE] [--velocity M_S] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1]`:
+//!   [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1]`:
 //!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
 //!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
-//!   in m3/s. With `--calibrate N`, runs N DDS evaluations over land parameters and
-//!   velocity and writes `<units_dir>/params-basin.txt`.
+//!   in m3/s. `--groundwater 1` replaces the lower zone by the aquifer model. With
+//!   `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
+//!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
@@ -27,7 +28,9 @@
 
 use std::{collections::BTreeMap, env, fs, process};
 
-use upstream_sim::{basin, calibrate, catchment, forcing, land, metrics, pet, river, terrain};
+use upstream_sim::{
+    basin, calibrate, catchment, forcing, groundwater, land, metrics, pet, river, terrain,
+};
 
 fn is_leap(year: u32) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
@@ -649,6 +652,8 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
 /// Inputs of the distributed model held in memory.
 struct BasinData {
     reaches: Vec<river::Reach>,
+    geometry: Vec<basin::UnitGeometry>,
+    links: Vec<groundwater::Link>,
     outlet: usize,
     dates: Vec<String>,
     forcing: Vec<Vec<land::Forcing>>,
@@ -673,6 +678,7 @@ fn load_basin(
 ) -> Result<BasinData, String> {
     let rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let mut reaches = Vec::with_capacity(rows.len());
+    let mut geometry = Vec::with_capacity(rows.len());
     let mut outlet = None;
     for (k, row) in rows.iter().enumerate() {
         let down = field(row, "downstream")?;
@@ -684,8 +690,23 @@ fn load_basin(
             area_km2: field(row, "area_km2")?,
             length_km: field(row, "reach_length_km")?,
         });
+        geometry.push(basin::UnitGeometry {
+            mean_elevation_m: field(row, "mean_elevation_m")?,
+            outlet_elevation_m: field(row, "outlet_elevation_m")?,
+        });
     }
     let outlet = outlet.ok_or("no outlet unit")?;
+    let links = read_csv(&format!("{units_dir}/links.csv"))?
+        .iter()
+        .map(|row| {
+            Ok(groundwater::Link {
+                a: field(row, "a")? as usize,
+                b: field(row, "b")? as usize,
+                width_m: field(row, "width_m")?,
+                distance_m: field(row, "distance_m")?,
+            })
+        })
+        .collect::<Result<Vec<_>, String>>()?;
 
     let labels: Vec<usize> = fs::read(format!("{units_dir}/labels.bin"))
         .map_err(|e| e.to_string())?
@@ -758,6 +779,8 @@ fn load_basin(
         .collect();
     Ok(BasinData {
         reaches,
+        geometry,
+        links,
         outlet,
         dates,
         forcing: forcing_days,
@@ -777,28 +800,107 @@ fn period_of(dates: &[String], first: i32, last: i32) -> std::ops::Range<usize> 
     start..end.max(start)
 }
 
+/// Aquifer parameter names and calibration bounds; conductivity is searched as log10.
+const AQUIFER_BOUNDS: [(&str, f64, f64); 4] = [
+    ("log10_conductivity_ms", -7.0, -2.0),
+    ("specific_yield", 0.01, 0.3),
+    ("thickness_m", 5.0, 200.0),
+    ("drain_time_days", 5.0, 1000.0),
+];
+
+/// Decodes a parameter vector: land parameters, velocity, then optionally the aquifer.
+fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::AquiferParams>) {
+    let n = land::PARAM_BOUNDS.len();
+    let params = basin::BasinParams {
+        land: land::Params::from_vec(&x[..n]),
+        velocity_ms: x[n],
+    };
+    let aquifer = groundwater.then(|| basin::AquiferParams {
+        conductivity_ms: 10f64.powf(x[n + 1]),
+        specific_yield: x[n + 2],
+        thickness_m: x[n + 3],
+        drain_time_days: x[n + 4],
+    });
+    (params, aquifer)
+}
+
+fn simulate_basin(data: &BasinData, x: &[f64], groundwater: bool, days: usize) -> Vec<f64> {
+    let (params, aquifer) = decode(x, groundwater);
+    let mut model = basin::Basin::new(
+        data.reaches.clone(),
+        params.clone(),
+        initial_state(&params.land),
+    );
+    if let Some(a) = aquifer {
+        model = model.with_aquifer(basin::build_aquifer(
+            &data.reaches,
+            &data.geometry,
+            data.links.clone(),
+            &a,
+        ));
+    }
+    basin::simulate_with(model, &data.forcing[..days], data.outlet)
+}
+
+fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
+    fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {path}: {e}"))?
+        .lines()
+        .filter_map(|l| l.split_once('='))
+        .map(|(k, v)| {
+            Ok((
+                k.trim().to_string(),
+                v.trim().parse::<f64>().map_err(|e| format!("{k}: {e}"))?,
+            ))
+        })
+        .collect()
+}
+
 fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let [spartacus, discharge, lat, options @ ..] = rest else {
         return Err("basin needs <spartacus_dir> <discharge.csv> <latitude_deg>".into());
     };
     let latitude: f64 = lat.parse().map_err(|_| format!("bad latitude {lat:?}"))?;
     let options = Options::parse(options)?;
+    let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
     let data = load_basin(units_dir, spartacus, discharge, latitude)?;
     println!(
-        "{} units, {} days, inputs prepared in {:.1} s",
+        "{} units, {} links, {} days, inputs prepared in {:.1} s; groundwater model: {}",
         data.reaches.len(),
+        data.links.len(),
         data.dates.len(),
-        started.elapsed().as_secs_f64()
+        started.elapsed().as_secs_f64(),
+        if groundwater { "aquifer" } else { "lower zone" }
     );
-    let land_params = match options.0.get("params") {
-        Some(path) => read_params(path)?,
-        None => land::Params::default(),
+
+    // Start vector: parameter file values where present, else defaults.
+    let given = match options.0.get("params") {
+        Some(path) => read_named_values(path)?,
+        None => BTreeMap::new(),
     };
-    let mut params = basin::BasinParams {
-        land: land_params,
-        velocity_ms: options.get("velocity", 1.0)?,
-    };
+    let defaults = land::Params::default().to_vec();
+    let mut names: Vec<(&str, f64, f64)> = land::PARAM_BOUNDS.to_vec();
+    names.push(("velocity_ms", 0.1, 3.0));
+    if groundwater {
+        names.extend(AQUIFER_BOUNDS);
+    }
+    let fallback = |i: usize, lo: f64, hi: f64| defaults.get(i).copied().unwrap_or(0.5 * (lo + hi));
+    let mut x: Vec<f64> = names
+        .iter()
+        .enumerate()
+        .map(|(i, &(name, lo, hi))| {
+            given
+                .get(name)
+                .copied()
+                .unwrap_or(if name == "velocity_ms" {
+                    1.0
+                } else {
+                    fallback(i, lo, hi)
+                })
+        })
+        .collect();
+
     let (cal0, cal1) = options.years("cal", (1963, 1992))?;
     let (val0, val1) = options.years("val", (1993, 2023))?;
     let cal = period_of(&data.dates, cal0, cal1);
@@ -806,42 +908,23 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
 
     let evaluations: usize = options.get("calibrate", 0)?;
     if evaluations > 0 {
-        let mut bounds: Vec<(f64, f64)> = land::PARAM_BOUNDS
-            .iter()
-            .map(|&(_, lo, hi)| (lo, hi))
-            .collect();
-        bounds.push((0.1, 3.0)); // velocity, m/s
-        let mut start = params.land.to_vec();
-        start.push(params.velocity_ms);
-        let forcing = &data.forcing[..cal.end];
-        let objective = |x: &[f64]| {
-            let p = basin::BasinParams {
-                land: land::Params::from_vec(&x[..x.len() - 1]),
-                velocity_ms: x[x.len() - 1],
-            };
-            let sim = basin::simulate(
-                &data.reaches,
-                &p,
-                &initial_state(&p.land),
-                forcing,
-                data.outlet,
-            );
+        let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
+        let objective = |v: &[f64]| {
+            let sim = simulate_basin(&data, v, groundwater, cal.end);
             let k = metrics::kge(&sim[cal.clone()], &data.observed_m3s[cal.clone()]).kge;
             if k.is_finite() { k } else { f64::NEG_INFINITY }
         };
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        let result = calibrate::dds(objective, &bounds, &start, evaluations, 0.2, &mut rng);
-        let n = result.best.len();
-        params = basin::BasinParams {
-            land: land::Params::from_vec(&result.best[..n - 1]),
-            velocity_ms: result.best[n - 1],
-        };
-        let path = format!("{units_dir}/params-basin.txt");
-        let text = format!(
-            "{}velocity_ms = {:.4}\n",
-            format_params(&params.land),
-            params.velocity_ms
+        x = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng).best;
+        let text: String = names
+            .iter()
+            .zip(&x)
+            .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
+            .collect();
+        let path = format!(
+            "{units_dir}/params-basin{}.txt",
+            if groundwater { "-gw" } else { "" }
         );
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
@@ -851,13 +934,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
 
     let t = std::time::Instant::now();
-    let sim = basin::simulate(
-        &data.reaches,
-        &params,
-        &initial_state(&params.land),
-        &data.forcing,
-        data.outlet,
-    );
+    let sim = simulate_basin(&data, &x, groundwater, data.dates.len());
     println!(
         "one run of {} years in {:.2} s",
         data.dates.len() / 365,
@@ -886,6 +963,12 @@ fn usage() -> ! {
     );
     eprintln!(
         "       upstream-cli calibrate <dir> <latitude_deg> [--pet ...] [--cal Y0-Y1] [--val Y0-Y1] [--evals N] [--seed N] [--from YEAR]"
+    );
+    eprintln!(
+        "       upstream-cli network <grid_prefix> --row R --col C --area-km2 A [--factor N] [--snap-cells N] [--compare PREFIX] [--out DIR]"
+    );
+    eprintln!(
+        "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
     );
     process::exit(2);
 }

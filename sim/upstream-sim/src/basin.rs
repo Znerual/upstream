@@ -4,7 +4,12 @@
 //! column with its own forcing; its runoff enters the unit's reach in the
 //! [`crate::river`] network. All units share one land parameter set and one flow
 //! velocity (regionalisation per land-cover class and soil comes later).
+//!
+//! With an [`Aquifer`] attached, the land columns run without their conceptual lower
+//! zone: percolation recharges the aquifer cell of the unit, and the aquifer's drain
+//! outflow (baseflow, springs, seepage) enters the unit's river reach on the same day.
 
+use crate::groundwater::{Aquifer, Cell, Link};
 use crate::land::{self, Forcing, Params, State};
 use crate::river::{Reach, RiverNetwork};
 
@@ -14,6 +19,59 @@ pub struct BasinParams {
     pub land: Params,
     /// Mean flow velocity in the river reaches, m/s.
     pub velocity_ms: f64,
+}
+
+/// Uniform aquifer properties for a basin; per-cell values from hydrogeological maps
+/// replace them later.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AquiferParams {
+    /// Hydraulic conductivity, m/s.
+    pub conductivity_ms: f64,
+    /// Specific yield, dimensionless.
+    pub specific_yield: f64,
+    /// Aquifer thickness below the river bed of each unit, m.
+    pub thickness_m: f64,
+    /// Time constant of drainage to the river, days: drain conductance = Sy * A / tau.
+    pub drain_time_days: f64,
+}
+
+/// Geometry of one unit needed for its aquifer cell.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitGeometry {
+    /// Mean land-surface elevation, m.
+    pub mean_elevation_m: f64,
+    /// Elevation of the unit's river outlet, m.
+    pub outlet_elevation_m: f64,
+}
+
+/// Builds the aquifer of a basin: one cell per unit, draining at the unit outlet
+/// elevation, initially filled to its drain level.
+pub fn build_aquifer(
+    reaches: &[Reach],
+    geometry: &[UnitGeometry],
+    links: Vec<Link>,
+    p: &AquiferParams,
+) -> Aquifer {
+    let cells: Vec<Cell> = reaches
+        .iter()
+        .zip(geometry)
+        .map(|(r, g)| {
+            let area = r.area_km2 * 1e6;
+            let drain = g.outlet_elevation_m.min(g.mean_elevation_m);
+            Cell {
+                area_m2: area,
+                top_m: g.mean_elevation_m.max(drain + 0.1),
+                bottom_m: drain - p.thickness_m,
+                conductivity_ms: p.conductivity_ms,
+                specific_yield: p.specific_yield,
+                drain_m: drain,
+                drain_conductance_m2s: p.specific_yield * area
+                    / (p.drain_time_days.max(0.01) * 86_400.0),
+            }
+        })
+        .collect();
+    let head = cells.iter().map(|c| c.drain_m).collect();
+    Aquifer::new(cells, links, head)
 }
 
 /// Result of one day for the whole basin.
@@ -34,6 +92,7 @@ pub struct Basin {
     pub params: BasinParams,
     pub columns: Vec<State>,
     pub river: RiverNetwork,
+    pub aquifer: Option<Aquifer>,
     total_area_km2: f64,
 }
 
@@ -45,8 +104,20 @@ impl Basin {
             params,
             columns,
             river: RiverNetwork::new(reaches),
+            aquifer: None,
             total_area_km2,
         }
+    }
+
+    /// Attaches an aquifer with one cell per unit (same order as the reaches).
+    pub fn with_aquifer(mut self, aquifer: Aquifer) -> Self {
+        assert_eq!(
+            aquifer.cells.len(),
+            self.columns.len(),
+            "one aquifer cell per unit"
+        );
+        self.aquifer = Some(aquifer);
+        self
     }
 
     /// Advances one day; `forcing[i]` belongs to unit `i`.
@@ -54,19 +125,35 @@ impl Basin {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
         let mut day = BasinDay::default();
         let mut runoff = Vec::with_capacity(forcing.len());
+        let mut recharge = Vec::with_capacity(forcing.len());
+        let lower_zone = self.aquifer.is_none();
         for ((state, f), reach) in self
             .columns
             .iter_mut()
             .zip(forcing)
             .zip(&self.river.reaches)
         {
-            let flux = land::step(&self.params.land, state, *f);
+            let flux = land::step_with(&self.params.land, state, *f, lower_zone);
             let w = reach.area_km2 / self.total_area_km2;
             day.precipitation += w * flux.input();
             day.evapotranspiration += w * flux.evapotranspiration;
             day.runoff += w * flux.runoff();
             day.snow += w * state.snow;
             runoff.push(flux.runoff());
+            recharge.push(if lower_zone { 0.0 } else { flux.percolation });
+        }
+        if let Some(aquifer) = &mut self.aquifer {
+            let pumping = vec![0.0; recharge.len()];
+            let balance = aquifer.step(&recharge, &pumping, 86_400.0);
+            for ((q, drained), reach) in runoff
+                .iter_mut()
+                .zip(&balance.drain_per_cell)
+                .zip(&self.river.reaches)
+            {
+                let mm = drained / (reach.area_km2 * 1000.0);
+                *q += mm;
+                day.runoff += mm * reach.area_km2 / self.total_area_km2;
+            }
         }
         day.outflow = self.river.step(&runoff, self.params.velocity_ms);
         day
@@ -81,7 +168,8 @@ impl Basin {
             .map(|(s, r)| s.total() * r.area_km2)
             .sum::<f64>()
             / self.total_area_km2;
-        land + self.river.total_storage() / (self.total_area_km2 * 1000.0)
+        let aquifer = self.aquifer.as_ref().map_or(0.0, |a| a.storage_m3());
+        land + (self.river.total_storage() + aquifer) / (self.total_area_km2 * 1000.0)
     }
 }
 
@@ -94,7 +182,16 @@ pub fn simulate(
     forcing: &[Vec<Forcing>],
     gauge: usize,
 ) -> Vec<f64> {
-    let mut basin = Basin::new(reaches.to_vec(), params.clone(), initial.clone());
+    simulate_with(
+        Basin::new(reaches.to_vec(), params.clone(), initial.clone()),
+        forcing,
+        gauge,
+    )
+}
+
+/// Runs a prepared basin (for example with an aquifer attached) and returns the daily
+/// outflow of reach `gauge` in m3/s.
+pub fn simulate_with(mut basin: Basin, forcing: &[Vec<Forcing>], gauge: usize) -> Vec<f64> {
     forcing
         .iter()
         .map(|day| basin.step(day).outflow[gauge])
@@ -157,5 +254,76 @@ mod tests {
         }
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    #[test]
+    fn basin_with_aquifer_conserves_water() {
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let geometry = vec![
+            UnitGeometry {
+                mean_elevation_m: 900.0,
+                outlet_elevation_m: 700.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 850.0,
+                outlet_elevation_m: 650.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 700.0,
+                outlet_elevation_m: 600.0,
+            },
+        ];
+        let links = vec![
+            Link {
+                a: 0,
+                b: 2,
+                width_m: 3000.0,
+                distance_m: 4000.0,
+            },
+            Link {
+                a: 1,
+                b: 2,
+                width_m: 2000.0,
+                distance_m: 3500.0,
+            },
+        ];
+        let aq = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 50.0,
+            drain_time_days: 60.0,
+        };
+        let aquifer = build_aquifer(&reaches(), &geometry, links, &aq);
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_aquifer(aquifer);
+        let start = basin.storage_mm();
+        let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+        for day in 0..1500 {
+            let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+            let forcing: Vec<Forcing> = (0..3)
+                .map(|u| Forcing {
+                    precipitation: ((day + u) % 4) as f64 * 4.0,
+                    temperature: t - u as f64,
+                    pet: 1.5,
+                })
+                .collect();
+            let d = basin.step(&forcing);
+            p += d.precipitation;
+            et += d.evapotranspiration;
+            q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+        }
+        let error = start + p - et - q_out - basin.storage_mm();
+        assert!(error.abs() < 1e-4, "balance error {error} mm");
+        assert!(basin.columns.iter().all(|c| c.lower == 0.0));
     }
 }
