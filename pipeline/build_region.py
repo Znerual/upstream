@@ -12,6 +12,7 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology network climate springs calibrate
+display (game package in data/export/<catchment>/)
 Existing outputs are kept unless --force is given.
 """
 
@@ -26,7 +27,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "network", "climate", "springs", "calibrate"]
+STEPS = ["gauges", "terrain", "lithology", "network", "climate", "springs", "calibrate", "display"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -202,6 +203,20 @@ class Catchment:
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
         run(*args)
+
+
+    def display(self):
+        """Game package: display terrain from the unit labels plus the simulation inputs."""
+        units = self.config["calibration"]["units"]
+        finest = min(self.config["grid"]["unit_blocks"])
+        catchment = self.dir / "display" / "catchment"
+        python("labels_to_catchment.py", self.dir / "dem.tif", self.dir / f"units-{finest}/labels",
+               self.dir / f"units-{units}/units.csv", catchment)
+        out = ROOT / "data/export" / self.name
+        python("terrain_export.py", self.dir / "dem.tif", catchment, out)
+        run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
+            "--catchment", self.dir, "--karst-table", self.country["lithology_settings"]["karst_table"],
+            "--units", units, "--out", out)
 
 
 def main() -> None:
