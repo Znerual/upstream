@@ -46,7 +46,9 @@ const BIG: f64 = 1.0e9;
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct WaterParams {
-    pub baseline_intake_factor: f64,
+    pub baseline_well_factor: f64,
+    pub baseline_spring_factor: f64,
+    pub baseline_river_factor: f64,
     pub baseline_intake_min_m3d: f64,
     pub permit_headroom: f64,
     pub aquifer_daily_fraction: f64,
@@ -542,8 +544,8 @@ pub struct WaterModel {
     pub aquifer_source: Vec<usize>,
     pub river_source: Vec<usize>,
     pub reservoir_source: Vec<Option<usize>>,
-    /// Intake capacity at the start, m3/day per unit.
-    pub baseline_intake_m3d: Vec<f64>,
+    /// Capacity of the existing wells of each unit at the start, m3/day.
+    pub baseline_well_m3d: Vec<f64>,
     /// Permit of each claim, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
     pub baseline_permit_m3d: Vec<f64>,
     pub commercial_consumptive: f64,
@@ -581,7 +583,7 @@ impl WaterModel {
             aquifer_source: vec![0; units],
             river_source: vec![0; units],
             reservoir_source: vec![None; units],
-            baseline_intake_m3d: vec![0.0; units],
+            baseline_well_m3d: vec![0.0; units],
             baseline_permit_m3d: Vec::new(),
             commercial_consumptive: consumptive.0,
             livestock_consumptive: consumptive.1,
@@ -589,20 +591,26 @@ impl WaterModel {
             pipelines: Vec::new(),
         };
         for (u, row) in start.iter().enumerate() {
-            let intake = (params.water.baseline_intake_factor
-                * (row.public_withdrawal()
-                    + row.household_self
-                    + row.industry_self
-                    + row.livestock))
-                .max(params.water.baseline_intake_min_m3d);
-            m.baseline_intake_m3d[u] = intake;
+            let demand =
+                row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
+            let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
+            m.baseline_well_m3d[u] = cap(params.water.baseline_well_factor);
             if karst_share.get(u).is_some_and(|k| *k > 0.0) {
-                sources.push(big_source(SourceKind::Spring(u), BIG));
+                sources.push(big_source(
+                    SourceKind::Spring(u),
+                    cap(params.water.baseline_spring_factor),
+                ));
                 m.spring_source[u] = Some(sources.len() - 1);
             }
-            sources.push(big_source(SourceKind::Aquifer { cell: u }, intake));
+            sources.push(big_source(
+                SourceKind::Aquifer { cell: u },
+                m.baseline_well_m3d[u],
+            ));
             m.aquifer_source[u] = sources.len() - 1;
-            sources.push(big_source(SourceKind::River { reach: u }, intake));
+            sources.push(big_source(
+                SourceKind::River { reach: u },
+                cap(params.water.baseline_river_factor),
+            ));
             m.river_source[u] = sources.len() - 1;
         }
         for (u, row) in start.iter().enumerate() {
@@ -809,8 +817,7 @@ impl WaterModel {
         let present: Vec<usize> = self.built_reservoirs.clone();
         for u in 0..units {
             let wells = infra.wells_m3d.get(u).copied().unwrap_or(0.0);
-            water.sources[self.aquifer_source[u]].capacity_m3d =
-                self.baseline_intake_m3d[u] + wells;
+            water.sources[self.aquifer_source[u]].capacity_m3d = self.baseline_well_m3d[u] + wells;
             if let Some(s) = self.reservoir_source[u] {
                 let src = &mut water.sources[s];
                 if let Some(Waterbody::Reservoir(r)) = basin.river.waterbodies[u].as_ref() {

@@ -405,6 +405,14 @@ impl UpstreamActions {
         v.into_iter().collect()
     }
 
+    /// Maintenance level of the infrastructure (0 to 1), set when the season ends.
+    #[func]
+    fn plan_maintenance(&mut self, level: f64) {
+        if let Some(c) = self.campaign.as_mut() {
+            c.plan_maintenance_level(level);
+        }
+    }
+
     /// Sandbox lever, see `Campaign::set_demand_stress`.
     #[func]
     fn set_demand_stress(&mut self, factor: f64) {

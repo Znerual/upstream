@@ -7,9 +7,18 @@ extends Node3D
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_LAYER=ID      map layer of the screenshot: terrain, soil, snow, groundwater, flow, spring
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
+##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station)
+##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
+##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
+##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
+##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget
+##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Actions := preload("res://scripts/actions.gd")
+const BuildMode := preload("res://scripts/build_mode.gd")
+const ActionPanels := preload("res://scripts/action_panels.gd")
 
 ## Snow water equivalent at which the snow cover whitens the terrain (63 %), mm.
 const SNOW_COVER_SCALE_MM := 40.0
@@ -21,6 +30,12 @@ const FLOW_MAX_M3S := 100.0
 ## Karst spring layer: discharge range of the logarithmic scale, m3/s.
 const SPRING_MIN_M3S := 0.01
 const SPRING_MAX_M3S := 10.0
+
+## Extra layer when the player actions are loaded: delivered share of the water demand.
+const SUPPLY_LAYER := {
+	"id": "supply", "name": "Supply", "title": "Delivered share of the water demand of the unit",
+	"ramp": [Color("c0392b"), Color("f1c40f"), Color("2e9d5b")],
+}
 
 ## Map layers: colour ramps (low, middle, high) and legend titles.
 const LAYERS := [
@@ -50,6 +65,10 @@ const LAYERS := [
 var sim
 var terrain
 var hud
+var actions  # player actions (actions.gd) or null when the package has no demand tables
+var build_mode
+var action_panels
+var layers: Array = LAYERS.duplicate()
 var camera: Camera3D
 var terrain_material: ShaderMaterial
 var river_material: ShaderMaterial
@@ -68,19 +87,25 @@ func _ready() -> void:
 		push_error("terrain: " + err)
 		return
 	sim = UpstreamSim.new()
-	err = sim.load(dir)
-	if err != "":
-		push_error("simulation: " + err)
-		return
+	actions = Actions.attach(sim, dir)
+	if actions != null:
+		layers.append(SUPPLY_LAYER)
+	else:
+		err = sim.load(dir)
+		if err != "":
+			push_error("simulation: " + err)
+			return
 
 	_build_environment()
 	_build_map()
 	_build_camera()
 	hud = Hud.new()
 	add_child(hud)
-	hud.setup(sim, terrain, LAYERS)
+	hud.setup(sim, terrain, layers)
 	hud.next_season_pressed.connect(_advance)
 	hud.layer_selected.connect(_select_layer)
+	if actions != null:
+		_build_actions()
 	_update_visuals()
 	hud.refresh()
 
@@ -90,10 +115,24 @@ func _ready() -> void:
 
 
 func _advance() -> void:
-	if sim.advance_season():
+	var played: bool = actions.advance() if actions != null else sim.advance_season()
+	if played:
 		hud.record_season()
 	_update_visuals()
 	hud.refresh()
+	if action_panels != null:
+		action_panels.show_messages()
+		action_panels.refresh()
+
+
+## Build mode, action bar and panels of the player actions.
+func _build_actions() -> void:
+	build_mode = BuildMode.new()
+	add_child(build_mode)
+	build_mode.setup(actions, terrain, camera, terrain_material)
+	action_panels = ActionPanels.new()
+	add_child(action_panels)
+	action_panels.setup(actions, build_mode)
 
 
 func _select_layer(index: int) -> void:
@@ -142,6 +181,11 @@ func _layer_values(id: String) -> Dictionary:
 				out.append(clampf(log(maxf(v, FLOW_MIN_M3S) / FLOW_MIN_M3S) / span, 0.0, 1.0))
 			low = "%.1f m3/s" % FLOW_MIN_M3S
 			high = "%.0f m3/s" % FLOW_MAX_M3S
+		"supply":
+			for v in actions.api.unit_reliability():
+				out.append(clampf(v, 0.0, 1.0))
+			low = "0 %"
+			high = "100 %"
 		"spring":
 			var span := log(SPRING_MAX_M3S / SPRING_MIN_M3S)
 			for v in sim.unit_spring():
@@ -152,7 +196,7 @@ func _layer_values(id: String) -> Dictionary:
 
 
 func _update_visuals() -> void:
-	var layer: Dictionary = LAYERS[layer_index]
+	var layer: Dictionary = layers[layer_index]
 	var units: int = sim.unit_count()
 	var data := PackedFloat32Array()
 	data.resize(units * 2)
@@ -302,9 +346,11 @@ func _screenshot_run(path: String) -> void:
 	await get_tree().process_frame
 	for i in seasons:
 		_advance()
-	for i in LAYERS.size():
-		if LAYERS[i]["id"] == wanted:
+	for i in layers.size():
+		if layers[i]["id"] == wanted:
 			_select_layer(i)
+	if action_panels != null:
+		_screenshot_actions()
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -312,3 +358,29 @@ func _screenshot_run(path: String) -> void:
 	var result := image.save_png(path)
 	print("screenshot ", path, " ", image.get_size(), " result=", result)
 	get_tree().quit(0 if result == OK else 1)
+
+
+## Opens the build mode, a pick, the preview or a window for the screenshot, from the
+## environment variables listed at the top.
+func _screenshot_actions() -> void:
+	var tool_id := OS.get_environment("UPSTREAM_TOOL")
+	if tool_id != "":
+		actions.select_tool(tool_id)
+		var pick := OS.get_environment("UPSTREAM_PICK")
+		if pick != "":
+			actions.pick(int(pick))
+			build_mode.hover_unit = int(pick)
+			var pick2 := OS.get_environment("UPSTREAM_PICK2")
+			if pick2 != "":
+				actions.pick(int(pick2))
+				build_mode.hover_unit = int(pick2)
+			build_mode._update_highlight()
+			action_panels._on_hover(build_mode.hover_unit)
+		if OS.get_environment("UPSTREAM_PREVIEW") != "":
+			action_panels.show_preview()
+		if OS.get_environment("UPSTREAM_ORDER") != "":
+			actions.order()
+			action_panels.refresh()
+	var panel := OS.get_environment("UPSTREAM_PANEL")
+	if panel != "":
+		action_panels.open_window(panel)

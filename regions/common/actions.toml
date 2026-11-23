@@ -10,10 +10,13 @@
 # Units: m3, m3/day, m3/s, km, million EUR (2020 prices), seasons.
 
 [water]
-# Intake and pump capacity that exist at the start, as a multiple of the unit's demand at the
-# start (public demand plus network loss). Demand grows with the population, so the margin runs
-# out and the player has to build wells.
-baseline_intake_factor = 1.6
+# Capacity of the existing intakes at the start, as a multiple of the unit's demand at the
+# start (all claims of the unit): wells and pumps, the spring catchment and the river intake.
+# Together they allow demand to grow to about 2.5 times the start demand; after that the
+# player has to build wells (wells add to the aquifer source only).
+baseline_well_factor = 0.8
+baseline_spring_factor = 1.2
+baseline_river_factor = 0.5
 # Smallest baseline capacity of a source, m3/day (a village always has some intake).
 baseline_intake_min_m3d = 50.0
 # Permit volume of each claim as a multiple of its demand at the start (binds only when the law

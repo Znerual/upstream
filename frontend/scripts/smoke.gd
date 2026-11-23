@@ -104,5 +104,80 @@ func _run() -> int:
 		var flow: PackedFloat32Array = sim.unit_outflow()
 		if absf(flow[sim.outlet_unit()] - s["mean_discharge"]) > 1e-3:
 			return _fail("outlet outflow differs from the discharge series at " + label)
+	var actions_status := _run_actions(dir)
+	if actions_status != 0:
+		return actions_status
 	print("SMOKE OK")
+	return 0
+
+
+## Player actions: place wells, order a reservoir, change the law, advance until the
+## reservoir works, print the supply. The demand is stressed (sandbox factor) so that there is
+## something to supply; see actions.gd.
+func _run_actions(dir: String) -> int:
+	var sim := UpstreamSim.new()
+	var actions := UpstreamActions.new()
+	var regions := ProjectSettings.globalize_path("res://../regions").simplify_path()
+	var err: String = actions.load(sim, dir, regions, "austria", 1, 5.0)
+	if err != "":
+		return _fail("actions: " + err)
+	var units: int = sim.unit_count()
+	var town := 0
+	var info: Dictionary = actions.treasury()
+	town = info["capital_unit"]
+	print("actions: units %d, largest town unit %d, law: %s" % [units, town, info["law"]])
+	# Wells in the largest town's unit, a reservoir upstream, a law.
+	var q: Dictionary = actions.quote("wells", {"unit": town, "capacity_m3d": 1000.0})
+	if not q["ok"]:
+		return _fail("wells quote: " + str(q))
+	print("quote wells: %.2f M EUR, %d seasons: %s" % [q["capex_meur"], q["build_seasons"], q["effect"]])
+	var err_plan: String = actions.plan("wells", {"unit": town, "capacity_m3d": 1000.0})
+	if err_plan != "":
+		return _fail("plan wells: " + err_plan)
+	var site := -1
+	for u in units:
+		var rq: Dictionary = actions.quote("reservoir", {"unit": u, "capacity_mm3": 1.0})
+		if rq["ok"]:
+			site = u
+			break
+	if site < 0:
+		return _fail("no valid reservoir site")
+	print("reservoir site: unit ", site, ", ", actions.quote("reservoir", {"unit": site, "capacity_mm3": 1.0}))
+	err_plan = actions.plan("reservoir", {"unit": site, "capacity_mm3": 1.0})
+	if err_plan != "":
+		return _fail("plan reservoir: " + err_plan)
+	var bad: Dictionary = actions.quote("reservoir", {"unit": site, "capacity_mm3": 1000.0})
+	if bad["ok"]:
+		return _fail("an absurd reservoir was accepted")
+	var preview: Dictionary = actions.preview("wells", {"unit": town, "capacity_m3d": 1000.0})
+	if not preview["ok"] or preview["series"].size() < 2:
+		return _fail("preview failed: " + str(preview))
+	var law_err: String = actions.plan_policy("allocation", 0.0, "household_first")
+	if law_err != "":
+		return _fail("plan law: " + law_err)
+	print("law quote: ", actions.quote_policy("allocation", 0.0, "household_first"))
+	var worst := 1.0
+	for i in 20:
+		if not actions.advance_season():
+			return _fail("advance_season failed at %d: %s" % [i, actions.last_error()])
+		var out: Dictionary = actions.outcome()
+		worst = minf(worst, out["reliability"])
+		var s: Dictionary = sim.last_season()
+		if absf(s["balance_error"]) > 1e-3:
+			return _fail("water balance does not close with water use at %d: %s" % [i, s["balance_error"]])
+		if i % 4 == 0 or i == 19:
+			print("%s %d: supply %.1f %%, projects %d, treasury %s, messages %d" % [
+				out["season"], out["year"], 100.0 * out["reliability"], actions.projects().size(),
+				str(actions.treasury()["debt_meur"]).pad_decimals(1), out["messages"].size()])
+			for m in out["messages"]:
+				print("   [%s] %s" % [m["kind"], m["text"]])
+	print("lowest supply reliability: %.1f %%" % (100.0 * worst))
+	var lakes: Array = actions.lakes()
+	if lakes.is_empty():
+		return _fail("the reservoir was not built within 20 seasons")
+	print("lake: ", lakes[0])
+	if not str(actions.treasury()["law"]).contains("priority"):
+		return _fail("the law did not change: " + str(actions.treasury()["law"]))
+	if actions.unit_reliability().size() != units:
+		return _fail("unit reliability has the wrong size")
 	return 0

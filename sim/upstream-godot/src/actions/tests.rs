@@ -339,7 +339,7 @@ fn research_finishes_after_its_build_time_and_unlocks_stations() {
 #[test]
 fn wells_follow_their_construction_timer_and_raise_the_source_capacity() {
     let (mut c, mut g) = campaign();
-    let before = c.model.baseline_intake_m3d[0];
+    let before = c.model.baseline_well_m3d[0];
     c.plan(
         &g,
         Action::Wells {
@@ -477,7 +477,7 @@ fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
 #[test]
 fn wells_relieve_a_capacity_shortage() {
     let run = |wells: bool| {
-        let (mut c, mut g) = campaign_with(10.0, true);
+        let (mut c, mut g) = campaign_with(5.0, true);
         if wells {
             c.plan(
                 &g,
@@ -489,9 +489,9 @@ fn wells_relieve_a_capacity_shortage() {
             .unwrap();
         }
         let mut short = 0.0;
-        for i in 0..12 {
+        for i in 0..10 {
             let out = c.advance(&mut g).unwrap();
-            if i >= 6 {
+            if i >= 4 {
                 short += out.supply.requested_m3() - out.supply.delivered_m3();
             }
         }
