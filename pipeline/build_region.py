@@ -643,6 +643,15 @@ class Catchment:
             raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
         run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",
             "--base", cfg.get("baseline_years", "1985-2014"))
+        if cfg.get("monthly_ensemble") and (out / "patterns.csv").exists() and not (out / "patterns-monthly.csv").exists():
+            # Larger ensemble of monthly CMIP6 output (Pangeo, table Amon): totals, temperatures, humidity,
+            # radiation and wind from it, the heavy/light split from the daily models above.
+            monthly = ROOT / "data/raw/cmip6-pangeo-monthly" / self.name
+            run("uv", "run", "-q", "--project", "pipeline", "--with", "zarr", "--with", "fsspec", "--with", "aiohttp",
+                "--with", "requests", "--with", "dask", "--with", "cftime", "python", "-I",
+                "pipeline/cmip6_pangeo_monthly.py", monthly, "--bbox", f"{s},{w},{n},{e}")
+            run(CLI, "climate", "patterns-monthly", "--data", monthly, "--daily", out / "patterns.csv",
+                "--out", out / "patterns-monthly.csv", "--base", cfg.get("baseline_years", "1985-2014"))
 
     def weather(self):
         """Trains the weather generator on the unit forcing (module 9, docs/modules/weather-generator.md).

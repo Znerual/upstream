@@ -30,7 +30,6 @@
 
 use super::params::ClassParams;
 use crate::land::{self, Fluxes, Forcing, State};
-use crate::pet::saturation_vapour_pressure;
 
 /// Phenology curve, 0 (dormant) to 1 (peak canopy): a cosine over the year with its maximum
 /// on `peak_doy`.
@@ -82,13 +81,14 @@ pub fn co2_factor(
     slope_per_ppm: f64,
     sensitivity: f64,
 ) -> f64 {
-    let gamma = 0.000665 * pressure_kpa;
-    let delta = 4098.0 * saturation_vapour_pressure(t_mean_c) / (t_mean_c + 237.3).powi(2);
-    let u = wind_2m_ms.max(0.0);
-    let base = delta + gamma * (1.0 + 0.34 * u);
-    let rise = slope_per_ppm * (ppm - reference_ppm) * sensitivity;
-    let now = delta + gamma * (1.0 + u * (0.34 + rise));
-    (base / now).clamp(0.5, 1.5)
+    crate::pet::co2_resistance_ratio(
+        t_mean_c,
+        pressure_kpa,
+        wind_2m_ms,
+        reference_ppm + (ppm - reference_ppm) * sensitivity,
+        reference_ppm,
+        slope_per_ppm,
+    )
 }
 
 /// Snow and rain of a day when the snowpack is simulated outside the tile (the unit's snow

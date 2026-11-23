@@ -5,6 +5,11 @@
 //!   (see `upstream_sim::pattern_fit`) from the converted CMIP6 data of
 //!   `pipeline/export_climate_patterns.py` (`DIR/<model>/<scenario>/{dates.txt, daily.bin, gmt.txt,
 //!   meta.json}`) and writes the pattern table (`patterns.csv`: multi-model mean and spread).
+//! - `upstream-cli climate patterns-monthly --data DIR --daily FILE --out FILE [--base 1985-2014]
+//!   [--half-width 10]`: the same fit for a larger ensemble of monthly model output
+//!   (`DIR/<model>/<scenario>.csv` from `pipeline/cmip6_pangeo_monthly.py`); temperatures, humidity,
+//!   total precipitation, radiation and wind come from it, the heavy/light split from the daily
+//!   pattern table `--daily` (`PatternEnsemble::with_monthly`).
 //! - `upstream-cli climate gmt --obs FILE --scenario FILE [--until YEAR] [--window N] [--first YEAR]`:
 //!   the global temperature of the game: observed, FaIR and the spliced series, per year.
 //! - `upstream-cli climate perturb --forcing DIR --out DIR --pattern FILE (--delta-k K | --game-year Y
@@ -13,13 +18,29 @@
 //!   difference between the game's global temperature in year `Y` and that of the day's historical year
 //!   (`upstream_sim::climate_delta`). The game itself applies the delta when it reads a day and never
 //!   writes such a package; this command is for experiments and for checking the model.
+//!   Experiment options that select what the pattern changes: `--components LIST` (comma list of
+//!   `temperature,precipitation,humidity,radiation,wind`; default all), `--humidity
+//!   pattern|constant|fixed` (relative humidity follows the pattern, is held constant, or the vapour
+//!   pressure is held fixed), `--flat-precipitation 1` (annual mean precipitation sensitivity in
+//!   every month, no seasonal shift), `--solar-per-k F` and `--wind-per-k F` (uniform fractional
+//!   change per K where the pattern has none), `--closure record|model` (light-day sensitivity closed
+//!   on the heavy-day share of the record, default, or as fitted on the models), `--params FILE`
+//!   (calibrated land parameters: keeps the true precipitation when snow turns into rain, see
+//!   `climate_delta::Undercatch`).
+//! - `upstream-cli climate pet --forcing DIR --latitude DEG --units FILE [--co2 PPM]`: monthly
+//!   means of the FAO-56 Penman-Monteith reference evapotranspiration, temperature, vapour pressure
+//!   deficit and radiation of a forcing package (area-weighted over the units of `units.csv`),
+//!   to compare a perturbed package with its baseline.
 
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
 use upstream_sim::climate::DailyWeather;
-use upstream_sim::climate_delta::{ClimatePattern, GlobalWarming, HistoricalBasis, PatternTable};
+use upstream_sim::climate_delta::{
+    ClimatePattern, Components, GlobalWarming, HistoricalBasis, HumidityMode, PatternTable,
+    Undercatch, heavy_share_of_record,
+};
 use upstream_sim::fair::Params;
 use upstream_sim::pattern_fit::{
     self, DailyBox, ModelPattern, ModelRun, PatternEnsemble, Quantity,
@@ -32,8 +53,10 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
     let options = Options::parse(rest)?;
     match sub {
         "patterns" => patterns(&options),
+        "patterns-monthly" => patterns_monthly(&options),
         "gmt" => gmt(&options),
         "perturb" => perturb(&options),
+        "pet" => pet_table(&options),
         other => Err(format!("unknown climate subcommand {other:?}")),
     }
 }
@@ -215,6 +238,124 @@ fn patterns(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Reads `DIR/<model>/<scenario>.csv` monthly records: `year,month,gmt_k,tasmin_k,tasmax_k,pr_kgm2s,
+/// hurs_pct,rsds_wm2,sfcwind_ms` (empty = missing).
+fn read_monthly(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String> {
+    let text = read(&path.to_string_lossy())?;
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate().skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        if f.len() < 7 {
+            return Err(format!("{}: line {} too short", path.display(), i + 1));
+        }
+        let num = |k: usize| f.get(k).and_then(|v| v.trim().parse::<f64>().ok());
+        let (Some(y), Some(m)) = (num(0), num(1)) else {
+            return Err(format!("{}: bad date on line {}", path.display(), i + 1));
+        };
+        // Runs of some models continue past 2100 with fewer variables: rows with a missing core
+        // field (or later than 2100) are skipped.
+        let (Some(g), Some(tn), Some(tx), Some(pr), Some(rh)) =
+            (num(2), num(3), num(4), num(5), num(6))
+        else {
+            continue;
+        };
+        if y as i32 > 2100 {
+            continue;
+        }
+        out.push(pattern_fit::MonthlyRecord {
+            year: y as i32,
+            month: m as u8,
+            global_k: g,
+            t_min_c: tn - 273.15,
+            t_max_c: tx - 273.15,
+            precipitation_mm: pr * 86400.0,
+            relative_humidity_percent: rh,
+            solar_radiation: num(7).unwrap_or(f64::NAN),
+            wind: num(8).unwrap_or(f64::NAN),
+        });
+    }
+    Ok(out)
+}
+
+fn patterns_monthly(options: &Options) -> Result<(), String> {
+    let data = Path::new(need(options, "data")?);
+    let out = need(options, "out")?;
+    let daily = PatternTable::parse(&read(need(options, "daily")?)?)?;
+    let unit = options.0.get("unit").map_or("*", String::as_str);
+    let base = options.years("base", (1985, 2014))?;
+    let half_width: i32 = options.get("half-width", 10)?;
+    if Path::new(out).exists() {
+        return Err(format!("{out} exists; refusing to overwrite"));
+    }
+    let mut models: Vec<String> = fs::read_dir(data)
+        .map_err(|e| format!("{}: {e}", data.display()))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().join("historical.csv").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    models.sort();
+    let mut fitted = Vec::new();
+    for model in &models {
+        let hist = read_monthly(&data.join(model).join("historical.csv"))?;
+        let mut scenarios: Vec<String> = fs::read_dir(data.join(model))
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("ssp") && n.ends_with(".csv"))
+            .collect();
+        scenarios.sort();
+        let mut runs = Vec::new();
+        for (i, name) in scenarios.iter().enumerate() {
+            let mut records = hist.clone();
+            records.extend(read_monthly(&data.join(model).join(name))?);
+            runs.push(pattern_fit::monthly_run(
+                &records,
+                if i == 0 { 0 } else { 2015 },
+            ));
+        }
+        let p = pattern_fit::fit_model(&runs, base, half_width, 0.0)?;
+        let annual = |q: Quantity| p.slope[q_index(q)].iter().sum::<f64>() / 12.0;
+        println!(
+            "{model}: {} scenarios, warming {:.2}..{:.2} K, annual mean slopes: t_min {:.2}, t_max {:.2}, P {:+.2} %/K, DJF P {:+.1} %/K, JJA P {:+.1} %/K, solar {:+.2} %/K, wind {:+.2} %/K",
+            scenarios.len(),
+            p.warming_range_k.0,
+            p.warming_range_k.1,
+            annual(Quantity::TMin),
+            annual(Quantity::TMax),
+            100.0 * annual(Quantity::Precipitation),
+            100.0
+                * [11usize, 0, 1]
+                    .iter()
+                    .map(|&m| p.slope[q_index(Quantity::Precipitation)][m])
+                    .sum::<f64>()
+                / 3.0,
+            100.0
+                * [5usize, 6, 7]
+                    .iter()
+                    .map(|&m| p.slope[q_index(Quantity::Precipitation)][m])
+                    .sum::<f64>()
+                / 3.0,
+            100.0 * annual(Quantity::SolarRadiation),
+            100.0 * annual(Quantity::Wind)
+        );
+        fitted.push(p);
+    }
+    let monthly = PatternEnsemble::combine(&fitted).ok_or("no models fitted")?;
+    let base_entry = daily
+        .ensemble(unit)
+        .ok_or("daily pattern table has no entry")?;
+    let merged = base_entry.with_monthly(&monthly);
+    print_ensemble(&merged);
+    let mut table = BTreeMap::new();
+    table.insert(unit.to_string(), merged);
+    fs::write(out, pattern_fit::write_table(&table)).map_err(|e| e.to_string())?;
+    println!(
+        "patterns written to {out} ({} monthly models)",
+        monthly.models
+    );
+    Ok(())
+}
+
 fn q_index(q: Quantity) -> usize {
     Quantity::ALL.iter().position(|&x| x == q).unwrap()
 }
@@ -313,6 +454,23 @@ fn perturb(options: &Options) -> Result<(), String> {
     let out = need(options, "out")?;
     let patterns = PatternTable::parse(&read(need(options, "pattern")?)?)?;
     let limit_cc = options.get("limit-cc", 0u8)? == 1;
+    let mut components = components_of(options)?;
+    if let Some(path) = options.0.get("params") {
+        // Calibrated land parameters (named values): conserve the true precipitation across the
+        // snow-rain transition (climate_delta::Undercatch).
+        let named = crate::read_named_values(path)?;
+        let get = |k: &str| named.get(k).copied().ok_or(format!("{path}: no {k}"));
+        components.undercatch = Some(Undercatch {
+            snow_correction: get("snow_correction")?,
+            rain_correction: get("rain_correction")?,
+            t_rain: get("t_rain")?,
+            t_snow: get("t_snow")?,
+        });
+    }
+    let closure_on_record = options.0.get("closure").map_or("record", String::as_str) == "record";
+    let flat_precipitation = options.get("flat-precipitation", 0u8)? == 1;
+    let solar_per_k: f64 = options.get("solar-per-k", 0.0)?;
+    let wind_per_k: f64 = options.get("wind-per-k", 0.0)?;
     if Path::new(out).exists() {
         return Err(format!("{out} exists; refusing to overwrite"));
     }
@@ -361,13 +519,36 @@ fn perturb(options: &Options) -> Result<(), String> {
         )
     };
     let mut dt_cache: BTreeMap<i32, f64> = BTreeMap::new();
+    // Heavy-day share of the record per unit, for the closure of the precipitation sensitivities.
+    let month_of: Vec<u8> = dates
+        .iter()
+        .map(|d| d.get(5..7).and_then(|v| v.parse().ok()).ok_or("bad date"))
+        .collect::<Result<_, _>>()?;
     let unit_patterns: Vec<ClimatePattern> = (0..units)
         .map(|u| {
-            patterns
+            let mut p = patterns
                 .pattern(&u.to_string(), limit_cc)
-                .ok_or_else(|| format!("no pattern for unit {u} and no default entry"))
+                .ok_or_else(|| format!("no pattern for unit {u} and no default entry"))?;
+            if closure_on_record {
+                let share = heavy_share_of_record(
+                    (0..dates.len())
+                        .map(|d| (month_of[d], f64::from(values[(d * units + u) * VARS]))),
+                    p.pgw.heavy_day_mm,
+                );
+                p = p.with_closure(&share);
+            }
+            if flat_precipitation {
+                p = p.with_flat_precipitation();
+            }
+            if solar_per_k != 0.0 {
+                p.solar_radiation_per_k = [solar_per_k; 12];
+            }
+            if wind_per_k != 0.0 {
+                p.wind_per_k = [wind_per_k; 12];
+            }
+            Ok(p)
         })
-        .collect::<Result<_, _>>()?;
+        .collect::<Result<_, String>>()?;
 
     for (d, date) in dates.iter().enumerate() {
         let year = year_of(date)?;
@@ -395,7 +576,7 @@ fn perturb(options: &Options) -> Result<(), String> {
                 wind_2m_ms: v(5),
                 pressure_kpa: 96.0,
             };
-            let w = pattern.apply(&day, month, dt);
+            let w = pattern.apply_with(&day, month, dt, &components);
             for (k, x) in [
                 w.precipitation_mm,
                 w.t_min_c,
@@ -422,6 +603,9 @@ fn perturb(options: &Options) -> Result<(), String> {
         "warming": description,
         "pattern": need(options, "pattern")?,
         "limit_to_clausius_clapeyron": limit_cc,
+        "components": format!("{components:?}"),
+        "flat_precipitation": flat_precipitation,
+        "closure_on_record": closure_on_record,
         "dt_k_min": dts.iter().cloned().fold(f64::INFINITY, f64::min),
         "dt_k_max": dts.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
     });
@@ -435,6 +619,172 @@ fn perturb(options: &Options) -> Result<(), String> {
         dts.iter().cloned().fold(f64::INFINITY, f64::min),
         dts.iter().cloned().fold(f64::NEG_INFINITY, f64::max),
         dts.len()
+    );
+    Ok(())
+}
+
+/// The pattern components selected by `--components` and `--humidity`.
+fn components_of(options: &Options) -> Result<Components, String> {
+    let mut c = Components::ALL;
+    if let Some(list) = options.0.get("components") {
+        let names: Vec<&str> = list.split(',').map(str::trim).collect();
+        for n in &names {
+            if ![
+                "temperature",
+                "precipitation",
+                "humidity",
+                "radiation",
+                "wind",
+            ]
+            .contains(n)
+            {
+                return Err(format!("unknown component {n:?}"));
+            }
+        }
+        c.temperature = names.contains(&"temperature");
+        c.precipitation = names.contains(&"precipitation");
+        c.radiation = names.contains(&"radiation");
+        c.wind = names.contains(&"wind");
+        if !names.contains(&"humidity") {
+            c.humidity = HumidityMode::ConstantRelativeHumidity;
+        }
+    }
+    if let Some(mode) = options.0.get("humidity") {
+        c.humidity = match mode.as_str() {
+            "pattern" => HumidityMode::Pattern,
+            "constant" => HumidityMode::ConstantRelativeHumidity,
+            "fixed" => HumidityMode::FixedVapourPressure,
+            other => return Err(format!("unknown --humidity {other:?}")),
+        };
+    }
+    Ok(c)
+}
+
+// --- Penman-Monteith table ----------------------------------------------------------------------
+
+/// Monthly means of reference evapotranspiration and its drivers over a forcing package.
+fn pet_table(options: &Options) -> Result<(), String> {
+    let dir = need(options, "forcing")?;
+    let latitude: f64 = need(options, "latitude")?
+        .parse()
+        .map_err(|_| "bad --latitude")?;
+    let co2: Option<f64> = options
+        .0
+        .get("co2")
+        .map(|v| v.parse().map_err(|_| "bad --co2".to_string()))
+        .transpose()?;
+    let units_text = read(need(options, "units")?)?;
+    let mut lines = units_text.lines();
+    let header: Vec<&str> = lines.next().ok_or("empty units file")?.split(',').collect();
+    let col = |name: &str| {
+        header
+            .iter()
+            .position(|h| *h == name)
+            .ok_or(format!("units file has no column {name}"))
+    };
+    let (ca, ce) = (col("area_km2")?, col("mean_elevation_m")?);
+    let mut area = Vec::new();
+    let mut elevation = Vec::new();
+    for l in lines.filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = l.split(',').collect();
+        area.push(f[ca].parse::<f64>().map_err(|_| "bad area")?);
+        elevation.push(f[ce].parse::<f64>().map_err(|_| "bad elevation")?);
+    }
+    let units = area.len();
+    let total: f64 = area.iter().sum();
+    let dates: Vec<String> = read(&format!("{dir}/dates.txt"))?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let values = read_f32(&format!("{dir}/forcing.bin"))?;
+    const VARS: usize = 6;
+    if values.len() != dates.len() * units * VARS {
+        return Err("forcing package size does not match dates and units".into());
+    }
+    let (first, last): (i32, i32) = (
+        options.get("first-year", 0)?,
+        options.get("last-year", 9999)?,
+    );
+    // month: precipitation, pet, t_mean, vpd, radiation, ea, days
+    let mut acc = [[0.0f64; 7]; 12];
+    for (d, date) in dates.iter().enumerate() {
+        let year: i32 = date
+            .get(0..4)
+            .and_then(|v| v.parse().ok())
+            .ok_or("bad date")?;
+        if year < first || year > last {
+            continue;
+        }
+        let month: usize = date
+            .get(5..7)
+            .and_then(|v| v.parse().ok())
+            .ok_or("bad date")?;
+        let doy = crate::day_of_year(date)?;
+        let a = &mut acc[month - 1];
+        for u in 0..units {
+            let at = (d * units + u) * VARS;
+            let v = |k: usize| f64::from(values[at + k]);
+            let w = area[u] / total;
+            let weather = upstream_sim::pet::DailyWeather {
+                t_min_c: v(1),
+                t_max_c: v(2),
+                vapour_pressure_kpa: v(3),
+                solar_radiation_mj: v(4),
+                wind_2m_ms: v(5),
+                elevation_m: elevation[u],
+            };
+            let t_mean = 0.5 * (v(1) + v(2));
+            let mut et0 = upstream_sim::pet::penman_monteith(&weather, latitude, doy);
+            if let Some(ppm) = co2 {
+                et0 *= upstream_sim::pet::co2_resistance_ratio(
+                    t_mean,
+                    upstream_sim::pet::pressure_from_elevation(elevation[u]),
+                    v(5),
+                    ppm,
+                    upstream_sim::pet::CO2_REFERENCE_PPM,
+                    upstream_sim::pet::CO2_SLOPE_PER_PPM,
+                );
+            }
+            let es = 0.5
+                * (upstream_sim::pet::saturation_vapour_pressure(v(1))
+                    + upstream_sim::pet::saturation_vapour_pressure(v(2)));
+            a[0] += w * v(0);
+            a[1] += w * et0;
+            a[2] += w * t_mean;
+            a[3] += w * (es - v(3)).max(0.0);
+            a[4] += w * v(4);
+            a[5] += w * v(3);
+        }
+        a[6] += 1.0;
+    }
+    println!(
+        "month,precipitation_mm,pet_mm,t_mean_c,vpd_kpa,radiation_mj,vapour_pressure_kpa,days"
+    );
+    let (mut p, mut e) = (0.0, 0.0);
+    let mut years = 0.0;
+    for (m, a) in acc.iter().enumerate() {
+        let days = a[6].max(1.0);
+        println!(
+            "{},{:.4},{:.4},{:.4},{:.5},{:.4},{:.5},{}",
+            m + 1,
+            a[0] / days,
+            a[1] / days,
+            a[2] / days,
+            a[3] / days,
+            a[4] / days,
+            a[5] / days,
+            a[6]
+        );
+        p += a[0];
+        e += a[1];
+        years += a[6];
+    }
+    let years = years / 365.25;
+    println!(
+        "# annual: precipitation {:.1} mm, reference ET {:.1} mm over {:.1} years",
+        p / years,
+        e / years,
+        years
     );
     Ok(())
 }

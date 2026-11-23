@@ -9,6 +9,7 @@
 //! - `--landcover-shares FILE`: shares CSV from `compose`; switches the land-cover tiles on.
 //! - `--landcover-table FILE`: class parameters (default `regions/common/landcover.toml`).
 //! - `--co2 FILE`: CSV `year,ppm` (default `regions/common/co2_observed.csv`).
+//! - `--co2-ppm PPM`: hold one concentration for the whole run instead (a scenario year).
 //! - `--landcover-fixed YEAR`: hold the shares of one year instead of following the history.
 //! - `--landcover-out DIR`: folder for the parameters, simulated series and experiment table.
 //! - `--lc-experiments Y0-Y1` with `--lc-experiment-table FILE` (default
@@ -40,6 +41,8 @@ pub struct Prepared {
     /// Columns of the share history that are land classes, in table order.
     land_cols: Vec<usize>,
     co2: Vec<(i32, f64)>,
+    /// One concentration for the whole run (`--co2-ppm`); overrides the series.
+    co2_fixed: Option<f64>,
     wind_2m_ms: f64,
     /// Land shares `[unit][land class]` that the calibrated land parameters refer to.
     reference: Vec<Vec<f64>>,
@@ -271,6 +274,11 @@ pub fn prepare(
         history,
         land_cols,
         co2,
+        co2_fixed: options
+            .0
+            .get("co2-ppm")
+            .map(|v| v.parse().map_err(|_| "bad --co2-ppm".to_string()))
+            .transpose()?,
         wind_2m_ms,
         reference: Vec::new(),
         fixed_year: options
@@ -346,6 +354,9 @@ impl Prepared {
     /// CO2 concentration of a year, ppm (linear interpolation, constant outside the series;
     /// the table's reference value without a series, which switches the effect off).
     fn co2_in(&self, year: i32) -> f64 {
+        if let Some(ppm) = self.co2_fixed {
+            return ppm;
+        }
         let Some(&(y0, p0)) = self.co2.first() else {
             return self.table.co2_reference_ppm;
         };

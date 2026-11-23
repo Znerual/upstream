@@ -59,6 +59,40 @@ pub fn wind_at_2m(speed_ms: f64, height_m: f64) -> f64 {
     speed_ms * 4.87 / (67.8 * height_m - 5.42).ln()
 }
 
+/// Reference CO2 concentration of the FAO-56 surface resistance (70 s m-1), ppm. Yang et al. 2019
+/// (Nature Climate Change 9, 44-48) write the resistance term as a function of the departure from
+/// 300 ppm.
+pub const CO2_REFERENCE_PPM: f64 = 300.0;
+
+/// Slope of the surface-resistance term of the Penman-Monteith denominator per ppm CO2 (Yang et al.
+/// 2019, as printed in eq. 2 of the HESS Discussions version hess-2019-701): the wind coefficient
+/// `0.34` becomes `0.34 + 2.4e-4 (C - 300)`.
+pub const CO2_SLOPE_PER_PPM: f64 = 2.4e-4;
+
+/// Ratio of FAO-56 reference evapotranspiration at CO2 concentration `ppm` to the value at
+/// `reference_ppm` (Yang et al. 2019): stomata close and the surface resistance of the reference
+/// crop rises with CO2. The FAO-56 numerator (eq. 6) does not contain the resistance, so only the
+/// denominator changes,
+/// `(D + g (1 + 0.34 u)) / (D + g (1 + u (0.34 + slope (C - C0))))`, with the slope `D` of the
+/// saturation vapour pressure curve (eq. 13), the psychrometric constant `g` (eq. 8) and the wind
+/// `u` at 2 m. `t_mean_c` in degrees C, `pressure_kpa` in kPa, `wind_2m_ms` in m s-1. Below 1 for
+/// `ppm > reference_ppm`, clamped to 0.5 to 1.5.
+pub fn co2_resistance_ratio(
+    t_mean_c: f64,
+    pressure_kpa: f64,
+    wind_2m_ms: f64,
+    ppm: f64,
+    reference_ppm: f64,
+    slope_per_ppm: f64,
+) -> f64 {
+    let gamma = 0.000665 * pressure_kpa;
+    let delta = 4098.0 * saturation_vapour_pressure(t_mean_c) / (t_mean_c + 237.3).powi(2);
+    let u = wind_2m_ms.max(0.0);
+    let base = delta + gamma * (1.0 + 0.34 * u);
+    let now = delta + gamma * (1.0 + u * (0.34 + slope_per_ppm * (ppm - reference_ppm)));
+    (base / now).clamp(0.5, 1.5)
+}
+
 /// Daily weather for the Penman-Monteith equation.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DailyWeather {
@@ -166,6 +200,44 @@ mod tests {
         };
         let et0 = penman_monteith(&weather, 47.8, 15);
         assert!((0.0..0.8).contains(&et0), "ET0 = {et0}");
+    }
+
+    /// Hand calculation of the Yang et al. (2019) ratio at 15 degrees C, 101.3 kPa, u = 2 m/s, 600 ppm:
+    /// D = 0.1098 kPa/K, g = 0.0674 kPa/K, base = D + g (1 + 0.68) = 0.2230, now = base + g u 0.072 =
+    /// 0.2327, ratio 0.958 (4 % less evapotranspiration at twice the reference concentration).
+    #[test]
+    fn co2_ratio_matches_a_hand_calculation_and_is_monotone() {
+        let r = co2_resistance_ratio(
+            15.0,
+            101.3,
+            2.0,
+            600.0,
+            CO2_REFERENCE_PPM,
+            CO2_SLOPE_PER_PPM,
+        );
+        let delta = 4098.0 * saturation_vapour_pressure(15.0) / (15.0f64 + 237.3).powi(2);
+        let g = 0.000665 * 101.3;
+        let want = (delta + g * 1.68) / (delta + g * (1.0 + 2.0 * (0.34 + 2.4e-4 * 300.0)));
+        assert!((r - want).abs() < 1e-12);
+        assert!((0.95..0.97).contains(&r), "ratio {r}");
+        assert_eq!(
+            co2_resistance_ratio(
+                15.0,
+                101.3,
+                2.0,
+                300.0,
+                CO2_REFERENCE_PPM,
+                CO2_SLOPE_PER_PPM
+            ),
+            1.0
+        );
+        let low = co2_resistance_ratio(15.0, 101.3, 2.0, 800.0, 300.0, CO2_SLOPE_PER_PPM);
+        assert!(low < r);
+        // No wind, no surface-resistance effect in the denominator.
+        assert!(
+            (co2_resistance_ratio(15.0, 101.3, 0.0, 800.0, 300.0, CO2_SLOPE_PER_PPM) - 1.0).abs()
+                < 1e-12
+        );
     }
 
     #[test]
