@@ -295,6 +295,8 @@ fn write_perturbation_tables(
     let months: Vec<u8> = dates.iter().map(|d| d.month as u8).collect();
     let table = PatternTable::parse(patterns_text)?;
     let params = parse_params(&read(&files.2)?)?;
+    // Every calibration fits one value of the four parameters per catchment, applied in every unit
+    // (docs/modules/climate-game.md); the table is per unit for a calibration that differs by unit.
     let land = vec![
         Undercatch {
             snow_correction: params.basin.land.snow_correction,

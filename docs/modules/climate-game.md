@@ -148,7 +148,16 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
   - **conservation of the true precipitation** across the snow and rain gauge corrections (1.47 and 1.14 for the Ybbs): a day
     that turns from snow to rain keeps its true precipitation (`Undercatch`), with the four land parameters
     `snow_correction`, `rain_correction`, `t_rain`, `t_snow` per unit in `climate/land_params.csv`
-    (`unit,...`, from the package's `params.txt`, one set for every unit today).
+    (`unit,...`, from the package's `params.txt`). One set for every unit is correct for now: every calibration of the
+    pipeline (`upstream-cli basin --calibrate`, also the GLHYMPS spatial variant, the glacier and the land-cover runs)
+    fits one value per catchment of these four parameters, and the basin model applies that value in every unit
+    (the spatial variant varies only the aquifer; the land-cover layer takes the basin's snow and rain parameters), so
+    the replayed model sees the same corrections in every unit. The file is per unit so that a calibration with
+    per-unit or per-zone corrections needs only `climate_export.rs` changed. The heavy-day share covers the whole
+    record of the package (1950 to 2023) on purpose: the closure has to hold for the weather the pattern is applied
+    to, which is any record year (warmed previews) and the generated weather trained on the record; a share of the
+    pattern's baseline period (1985 to 2014) would differ by the record's drift in heavy-day share, which is part of
+    the replayed weather.
   A package exported before these two files existed loads with a warning and the plain pattern (no closure, no conservation);
   rerun `export_climate`.
 - **CO2 stomatal effect** (Yang et al. 2019, `pet::co2_resistance_ratio`): in a game without the land-cover layer
