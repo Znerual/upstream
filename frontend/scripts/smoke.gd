@@ -225,6 +225,11 @@ func _run_actions(dir: String) -> int:
 			return _fail("advance_season failed at %d: %s" % [i, actions.last_error()])
 		var out: Dictionary = actions.outcome()
 		worst = minf(worst, out["reliability"])
+		# 1950s Austria with treated supply has no waterborne outbreaks (docs/modules/quality.md);
+		# one here usually means a package exported before a change of the region tables.
+		for m in out["messages"]:
+			if str(m["text"]).begins_with("Disease outbreak"):
+				return _fail("%s at season %d; re-export the package (build_region.py --steps display)" % [m["text"], i])
 		var s: Dictionary = sim.last_season()
 		if absf(s["balance_error"]) > 1e-3:
 			return _fail("water balance does not close with water use at %d: %s" % [i, s["balance_error"]])
