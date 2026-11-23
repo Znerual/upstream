@@ -19,7 +19,8 @@
 //!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
 //!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
 //!   in m3/s. `--groundwater 1` replaces the lower zone by the aquifer model. With
-//!   `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
+//!   `--objective kge|kge-logkge|kge-logkge-mam7` selects the calibration objective.
+//!   With `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
@@ -1452,7 +1453,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .get("objective")
         .map_or("kge", String::as_str)
         .to_string();
-    if !matches!(objective_name.as_str(), "kge" | "kge-logkge") {
+    if !matches!(
+        objective_name.as_str(),
+        "kge" | "kge-logkge" | "kge-logkge-mam7"
+    ) {
         return Err(format!("unknown --objective {objective_name:?}"));
     }
     if evaluations > 0 {
@@ -1472,6 +1476,17 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                     let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
                     0.5 * (metrics::kge(sim_c, obs_c).kge
                         + metrics::kge(&log(sim_c), &log(obs_c)).kge)
+                }
+                // Adds drought low flows: 1 - |MAM7 sim / MAM7 obs - 1|, so the
+                // calibration cannot trade dry-year minima for the rest of the record.
+                "kge-logkge-mam7" => {
+                    let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
+                    let (ms, mo) = mam7(&data.dates, &sim, &data.observed_m3s, cal.clone());
+                    (metrics::kge(sim_c, obs_c).kge
+                        + metrics::kge(&log(sim_c), &log(obs_c)).kge
+                        + 1.0
+                        - (ms / mo - 1.0).abs())
+                        / 3.0
                 }
                 _ => metrics::kge(sim_c, obs_c).kge,
             };
