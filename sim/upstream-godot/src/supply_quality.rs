@@ -237,7 +237,11 @@ impl SupplyQuality {
             landuse[u] = Landuse {
                 crop: g("crop_ha"),
                 grass: g("grass_ha"),
-                other: g("tree_ha") + g("shrub_ha") + g("bare_ha") + g("wetland_ha") + g("built_ha"),
+                other: g("tree_ha")
+                    + g("shrub_ha")
+                    + g("bare_ha")
+                    + g("wetland_ha")
+                    + g("built_ha"),
             };
         }
         let mut plants: Vec<Vec<Plant>> = vec![Vec::new(); units];
@@ -516,7 +520,12 @@ impl SupplyQuality {
             },
             leaching,
             tau,
-            vec![self.table.num("groundwater.recharge_tds_mg_l").unwrap_or(0.0); n],
+            vec![
+                self.table
+                    .num("groundwater.recharge_tds_mg_l")
+                    .unwrap_or(0.0);
+                n
+            ],
         ));
         layer
     }
@@ -547,7 +556,10 @@ impl SupplyQuality {
         );
         set("supply.heavy_rain_runoff_mm", &mut sp.heavy_rain_runoff_mm);
         set("supply.handwashing", &mut sp.handwashing);
-        set("supply.baseline_incidence", &mut sp.health.baseline_incidence);
+        set(
+            "supply.baseline_incidence",
+            &mut sp.health.baseline_incidence,
+        );
         sp
     }
 
@@ -566,7 +578,13 @@ impl SupplyQuality {
         let mut probe = basin.clone();
         probe.water = None;
         let day_count = cycle.len().max(1) as f64;
-        let probe_layer = self.make_layer(package, vec![0.5; n], vec![0.0; n], &vec![5.0; n], vec![8.0; n]);
+        let probe_layer = self.make_layer(
+            package,
+            vec![0.5; n],
+            vec![0.0; n],
+            &vec![5.0; n],
+            vec![8.0; n],
+        );
         probe = probe.with_quality(probe_layer);
         let mut mean_q = vec![0.0; n];
         let mut mean_t = vec![0.0; n];
@@ -686,8 +704,8 @@ impl SupplyQuality {
         let Some(q) = basin.quality.as_mut() else {
             return;
         };
-        for u in 0..self.units {
-            self.air_ema[u] += (forcing[u].temperature - self.air_ema[u]) / 30.0;
+        for (u, f) in forcing.iter().enumerate().take(self.units) {
+            self.air_ema[u] += (f.temperature - self.air_ema[u]) / 30.0;
             q.local_water_temp_c[u] = (self.mean_air_c[u]
                 + self.local_offset
                 + self.damping * (self.air_ema[u] - self.mean_air_c[u]))
@@ -697,7 +715,7 @@ impl SupplyQuality {
                 &self.params,
                 self.prev_runoff_mm[u],
                 self.mean_runoff_mm,
-                forcing[u].temperature,
+                f.temperature,
             );
             q.loads[u] = day.to_river;
             if let Some(g) = q.groundwater.as_mut() {

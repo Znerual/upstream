@@ -48,7 +48,10 @@ fn main() {
         std::process::exit(2);
     };
     match export_landscape(Path::new(&catchment), units, &tables, Path::new(&out)) {
-        Ok(parts) => println!("wrote landscape components {parts:?} to {}/landscape", out.display()),
+        Ok(parts) => println!(
+            "wrote landscape components {parts:?} to {}/landscape",
+            out.display()
+        ),
         Err(e) => {
             eprintln!("export_landscape: {e}");
             std::process::exit(1);

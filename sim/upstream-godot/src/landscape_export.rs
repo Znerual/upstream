@@ -20,11 +20,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use upstream_sim::{
-    boundary,
-    glacier_layer,
+    boundary, glacier_layer,
     landcover::{ClassTable, history::ShareHistory},
-    waterbodies::Record,
     water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
+    waterbodies::Record,
 };
 
 use crate::package::Table;
@@ -135,7 +134,10 @@ pub fn export_landscape(
         let mut rewritten = String::from("name,kind,reach,neighbour,series\n");
         for r in &rows {
             if r.reach >= units {
-                return Err(format!("boundary {} enters a unit that does not exist", r.name));
+                return Err(format!(
+                    "boundary {} enters a unit that does not exist",
+                    r.name
+                ));
             }
             let mut series = r.series.clone();
             if series != "live" && series.parse::<f64>().is_err() {
@@ -148,7 +150,9 @@ pub fn export_landscape(
                 let name = format!(
                     "{}-{}",
                     r.name,
-                    source.file_name().map_or(String::new(), |n| n.to_string_lossy().into())
+                    source
+                        .file_name()
+                        .map_or(String::new(), |n| n.to_string_lossy().into())
                 );
                 write(&dir.join(&name), &read(&source)?)?;
                 series = name;
@@ -197,8 +201,8 @@ pub fn export_landscape(
     ) {
         let (crop_text, region_text) = (read(crop_table)?, read(region)?);
         RegionIrrigation::parse(&crop_text, &region_text)?;
-        let header: serde_json::Value =
-            serde_json::from_str(&read(&crops.with_extension("json"))?).map_err(|e| e.to_string())?;
+        let header: serde_json::Value = serde_json::from_str(&read(&crops.with_extension("json"))?)
+            .map_err(|e| e.to_string())?;
         let class_names: Vec<(usize, String)> = header["classes"]
             .as_object()
             .ok_or("crop raster header has no classes")?
@@ -220,7 +224,9 @@ pub fn export_landscape(
         if labels.len() != class.len() {
             return Err("crop raster does not match the unit labels".into());
         }
-        let cell_m = header["transform"][1].as_f64().ok_or("crop raster header has no cell size")?;
+        let cell_m = header["transform"][1]
+            .as_f64()
+            .ok_or("crop raster header has no cell size")?;
         let area = unit_class_area_ha(&labels, &class, classes, units, cell_m * cell_m / 1e4);
         let mut text = String::from("unit,class,area_ha\n");
         for (u, row) in area.iter().enumerate() {

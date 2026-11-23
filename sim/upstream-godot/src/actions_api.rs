@@ -27,9 +27,9 @@ use crate::{
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-struct UpstreamActions {
-    campaign: Option<Campaign>,
-    sim: Option<Gd<UpstreamSim>>,
+pub(crate) struct UpstreamActions {
+    pub(crate) campaign: Option<Campaign>,
+    pub(crate) sim: Option<Gd<UpstreamSim>>,
     error: String,
     base: Base<RefCounted>,
 }

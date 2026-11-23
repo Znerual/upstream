@@ -284,6 +284,12 @@ func _apply_rivers(frame: Dictionary) -> void:
 	river_material.set_shader_parameter("unit_flow", ImageTexture.create_from_image(image))
 
 
+## Shows or hides the legend (the build panel uses its place).
+func set_legend_visible(shown: bool) -> void:
+	if _legend_panel != null:
+		_legend_panel.visible = shown
+
+
 func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 	var legend: Dictionary = frame["legend"]
 	_legend_title.text = legend["title"]

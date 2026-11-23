@@ -6,7 +6,7 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
-##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station)
+##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
@@ -89,6 +89,8 @@ func _build_actions() -> void:
 	action_panels = ActionPanels.new()
 	add_child(action_panels)
 	action_panels.setup(actions, build_mode)
+	# The build panel takes the place of the view legend while a tool is open.
+	actions.tool_changed.connect(func(): views.set_legend_visible(actions.tool == ""))
 
 
 func _build_environment() -> void:

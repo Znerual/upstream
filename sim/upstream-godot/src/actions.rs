@@ -64,13 +64,13 @@ use upstream_game::{
 };
 use upstream_sim::{
     basin::Basin,
-    quality::supply::NodeSeason,
     land::Forcing,
     observe::{
         ensemble::{self, Band, EnsembleConfig, Target},
         knowledge::{Blocked, KnowledgeTree},
         stations::Location,
     },
+    quality::supply::NodeSeason,
     water_use::allocate::Law,
 };
 
@@ -543,12 +543,7 @@ impl Campaign {
                 reference_population: reference.iter().map(|r| r.population).collect(),
             }
         });
-        let game = Game::with_landscape(
-            package,
-            crate::game::DEFAULT_WARMUP_YEARS,
-            water,
-            setup,
-        )?;
+        let game = Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
         let state = CountryState::new(&cfg, seed);
         let inputs = policy::sim_inputs(&cfg, &state);
         let (capital, roles) = roles_of(&start, &params);
@@ -891,7 +886,9 @@ impl Campaign {
                     &self.params.treatment,
                 );
                 if def.stages.iter().any(|s| s == "reverse_osmosis") {
-                    warnings.push("reverse osmosis is expensive to run and wastes part of the water".into());
+                    warnings.push(
+                        "reverse osmosis is expensive to run and wastes part of the water".into(),
+                    );
                 }
                 format!(
                     "{}: {} Capacity covers the public demand of unit {unit} at the {} level (now {}).",
@@ -1379,6 +1376,9 @@ impl Campaign {
         let supply = SupplyReport::from_allocations(&report.allocations, &self.model);
         let nodes = game.basin_mut().season_report();
         self.scape.nodes.clone_from(&nodes);
+        if let Some(l) = game.landscape.as_mut() {
+            l.last_nodes.clone_from(&nodes);
+        }
 
         // Summary for the society crate.
         let k = self.scale(&rows);
@@ -1480,6 +1480,7 @@ impl Campaign {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn summary(
         &self,
         game: &Game,
@@ -2214,5 +2215,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
     Some(centroids_km(&raster, width, cell, units))
 }
 
+#[cfg(test)]
+mod landscape_tests;
 #[cfg(test)]
 mod tests;

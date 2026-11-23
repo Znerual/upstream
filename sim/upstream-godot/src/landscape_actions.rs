@@ -73,7 +73,12 @@ pub struct TrainDef {
 impl TrainDef {
     /// The train as a model object.
     pub fn train(&self) -> TreatmentTrain {
-        TreatmentTrain::new(self.stages.iter().filter_map(|s| stage_by_name(s)).collect())
+        TreatmentTrain::new(
+            self.stages
+                .iter()
+                .filter_map(|s| stage_by_name(s))
+                .collect(),
+        )
     }
 }
 
@@ -138,6 +143,13 @@ pub struct WastewaterOrder {
     pub persons: f64,
     pub effect: String,
 }
+
+/// Levels a wastewater order can reach, in the order of improvement (without "none").
+pub const LEVELS_UP: [(&str, TreatmentLevel); 3] = [
+    ("primary", TreatmentLevel::Primary),
+    ("secondary", TreatmentLevel::Secondary),
+    ("advanced", TreatmentLevel::Advanced),
+];
 
 /// Parses a treatment level name of the order.
 pub fn level_of(name: &str) -> Option<TreatmentLevel> {

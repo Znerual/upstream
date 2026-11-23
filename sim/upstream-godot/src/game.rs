@@ -271,7 +271,10 @@ impl Game {
             ..State::default()
         };
         let (mut landscape, people) = match setup {
-            Some(s) => (Some(s.landscape), Some((s.population, s.connected, s.reference_population))),
+            Some(s) => (
+                Some(s.landscape),
+                Some((s.population, s.connected, s.reference_population)),
+            ),
             None => (None, None),
         };
         let mut model = Basin::new(
@@ -499,6 +502,9 @@ impl Game {
         };
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
+        if let Some(l) = self.landscape.as_mut() {
+            l.take_added_m3();
+        }
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -520,7 +526,8 @@ impl Game {
             report.daily_unit_outflow_m3s.push(d.outflow.clone());
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3
-                - d.waterbody_precipitation_m3)
+                - d.waterbody_precipitation_m3
+                - d.boundary_inflow_m3)
                 / m3_per_mm;
             report.withdrawn_m3 += d.withdrawn_m3;
             report.supply_deficit_m3 += d.supply_deficit_m3;
@@ -552,6 +559,10 @@ impl Game {
             .chain(&mut report.unit_spring_m3s)
         {
             *v /= report.days as f64;
+        }
+        if let Some(l) = self.landscape.as_mut() {
+            // Water that data dams placed during the season brought as their initial storage.
+            report.water_use_net_mm -= l.take_added_m3() / m3_per_mm;
         }
         report.storage_end_mm = self.model.storage_mm();
         if let Some(recorder) = self.recorder.take() {
