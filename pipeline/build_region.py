@@ -238,9 +238,15 @@ class Catchment:
                self.dir / f"units-{units}/units.csv", catchment)
         out = ROOT / "data/export" / self.name
         python("terrain_export.py", self.dir / "dem.tif", catchment, out)
+        settings = self.country["lithology_settings"]
+        extra = ["--aquifer-table", settings["aquifer_table"]] if "aquifer_table" in settings else []
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
-            "--catchment", self.dir, "--karst-table", self.country["lithology_settings"]["karst_table"],
+            "--catchment", self.dir, "--karst-table", settings["karst_table"], *extra,
             "--units", units, "--out", out)
+        water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
+        if water_use.exists() and (self.dir / "population").exists():
+            run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
+                "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
 
 
 def main() -> None:
