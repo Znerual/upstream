@@ -26,12 +26,16 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
+//!   the complete water-quality chain with validation (see quality_cmd.rs).
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod demand_cmd;
 mod forcing_cmd;
+mod quality_cmd;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -1704,6 +1708,7 @@ fn main() {
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }

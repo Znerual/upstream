@@ -1,0 +1,76 @@
+# Global defaults of the water-quality chain, read by `upstream-cli quality`. A region file
+# (regions/<country>/quality.toml) overrides single keys; both use the layout
+#   [section.key] value = ..., status = "verified" | "derived" | "estimated", source = "..."
+# Units are stated per key. Estimated numbers are placeholders to be replaced when a source is
+# retrieved; none of them is calibrated to a region.
+
+[channel.depth_coefficient]
+value = 0.35
+status = "estimated"
+source = "Mean depth d = c * Q^f with Q the mean flow in m3/s. The exponent f = 0.4 is the mean of at-a-station hydraulic geometry in Leopold and Maddock (1953, USGS Prof. Paper 252) and Leopold, Wolman and Miller (1964); the coefficient is an estimate for small Alpine rivers, to be checked against survey data."
+
+[channel.depth_exponent]
+value = 0.4
+status = "derived"
+source = "Leopold and Maddock 1953 (f = 0.40 for the mean of the stations they analysed)."
+
+[channel.min_depth_m]
+value = 0.15
+status = "estimated"
+source = "Floor for headwater reaches."
+
+[local_water.offset_c]
+value = 1.0
+status = "estimated"
+source = "Temperature of local inflow (soil water, groundwater, springs) = annual mean air temperature of the unit plus this offset; groundwater is typically 1 to 2 K above the mean air temperature (Anderson 2005, Ground Water 43, 951)."
+
+[roads.weight_major]
+value = 1.0
+status = "estimated"
+source = "Relative salting intensity of motorways, trunk, primary and secondary roads."
+[roads.weight_minor]
+value = 0.5
+status = "estimated"
+source = "Tertiary roads."
+[roads.weight_local]
+value = 0.25
+status = "estimated"
+source = "Unclassified and residential roads (municipal winter service salts selectively)."
+
+[groundwater.denitrification_per_day]
+value = 0.0
+status = "estimated"
+source = "Conservative nitrate; limestone aquifers are mostly oxic. Raise for reducing aquifers."
+
+[groundwater.vadose_tanks]
+value = 3.0
+status = "estimated"
+source = "Number of linear reservoirs of the vadose cascade (Ascott et al. 2017 use a cascade; the number sets the spread of the travel time)."
+
+[groundwater.vadose_depth_m]
+value = 10.0
+status = "estimated"
+source = "Mean unsaturated thickness; the travel time is depth * water content / recharge (aquifer::vadose_travel_time_years)."
+
+[groundwater.vadose_water_content]
+value = 0.15
+status = "estimated"
+source = "Volumetric water content of the unsaturated zone (Ascott et al. 2017, range 0.1 to 0.3)."
+
+[supply.virus_per_fc]
+value = 0.01
+status = "estimated"
+source = "Virus per faecal coliform; no source retrieved (docs/modules/quality.md)."
+[supply.protozoa_per_fc]
+value = 0.001
+status = "estimated"
+source = "Protozoa per faecal coliform; no source retrieved."
+[supply.heavy_rain_runoff_mm]
+value = 10.0
+status = "estimated"
+source = "Basin-mean daily runoff above which the day counts as heavy rain for treatment performance and spring turbidity."
+
+[local_water.seasonal_damping]
+value = 0.35
+status = "estimated"
+source = "Share of the departure of the 30-day mean air temperature from the annual mean that the local inflow follows (quick flow follows the weather, springs and groundwater do not). Fitted on the eHYD monthly temperatures of Lunz am See (Ois) and Opponitz (Mirenau) 2000-2023 (RMSE 0.9 to 1.1 K at damping 0.3 to 0.4, 2.2 K and 1.25 K without); Ybbsitz and Greimpersdorf are an independent check (docs/validation.md)."

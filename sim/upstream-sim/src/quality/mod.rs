@@ -17,12 +17,18 @@
 //! - [`aquifer`]: vadose-zone nitrate delay, aquifer nitrate and salinity, geogenic hazards.
 //! - [`treatment`]: drinking-water treatment trains and distribution.
 //! - [`health`]: diarrhoeal disease by service level and WASH modifiers.
+//! - [`sources`]: loads per unit and day (plants, on-site, diffuse nutrients, road salt).
+//! - [`coupling`]: lake quality on reaches and aquifer and karst nitrate for the basin.
+//! - [`supply`]: raw water, treatment, tap water and health per demand node.
 
 pub mod aquifer;
+pub mod coupling;
 pub mod health;
 pub mod lake;
 pub mod loads;
 pub mod river;
+pub mod sources;
+pub mod supply;
 pub mod treatment;
 
 /// Seconds per day.

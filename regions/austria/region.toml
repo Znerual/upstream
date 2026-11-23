@@ -18,6 +18,27 @@ lithology = "geosphere-500k"
 # register from 2002, CC BY 4.0).
 population = "ghsl-statistik-austria"
 
+# Water-quality inputs (step `loads` of pipeline/build_region.py; sources and licences in
+# docs/modules/quality.md section 9).
+# Wastewater treatment plants: HydroWASTE v1.0 (Ehalt Macedo et al. 2022, CC BY 4.0).
+wastewater_plants = "hydrowaste"
+# Land use for diffuse loads: ESA WorldCover 2021 (CC BY 4.0).
+landuse = "esa-worldcover"
+# Roads for road salt: OpenStreetMap (ODbL, offline use only; the table is not shipped).
+roads = "osm-geofabrik"
+# Nutrient surplus per hectare of agricultural land: Eurostat gross nutrient balance (CC BY 4.0).
+nutrient_surplus = "eurostat-gnb"
+# River water temperature for validation: eHYD monthly means (CC BY 4.0).
+water_temperature = "ehyd-wt"
+
+[quality]
+# Country codes of the quality sources.
+hydrowaste_iso3 = "AUT"
+eurostat_geo = "AT"
+geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
+table = "regions/austria/quality.toml"
+reference = "regions/austria/quality_reference.toml"
+
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
