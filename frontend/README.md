@@ -2,8 +2,8 @@
 
 Vertical slice: the upper Ybbs above the gauge Opponitz as a low-poly map with a season
 loop. The simulation is the distributed basin model of `sim/upstream-sim` (one land column per
-unit catchment, river routing, aquifer); `sim/upstream-godot` adapts it. The GDScript here
-is UI glue.
+unit catchment, river routing, aquifer, karst springs, Penman-Monteith PET per unit);
+`sim/upstream-godot` adapts it. The GDScript here is UI glue.
 
 Versions used: Godot 4.7.2 stable (Linux x86_64 editor binary), godot-rust (gdext) 0.5.6
 (bindings API 4.6, runs on 4.7.2), renderer GL Compatibility.
@@ -19,48 +19,59 @@ Versions used: Godot 4.7.2 stable (Linux x86_64 editor binary), godot-rust (gdex
 
 ## Data
 
-The game reads a package directory (default `data/export/ybbs/` at the repository root,
-override with the environment variable `UPSTREAM_DATA`). It has two parts, both written
-from the processed pipeline output (see the top-level README for how that is produced;
-`P` is a checkout holding `data/processed/`).
+The game reads a package directory (default `data/export/ybbs-opponitz/` at the repository
+root, override with the environment variable `UPSTREAM_DATA`). It has two parts. `C` is a
+catchment directory written by `pipeline/build_region.py` (for example
+`data/processed/ybbs-opponitz`); the region's lithology-to-karst table is
+`regions/austria/lithology_karst.csv`.
 
 1. The display terrain (`terrain.json`, `elevation.f32`, `mask.u8`, `band.u8`; 250 m grid
    with margin and the river polylines):
 
    ```sh
    uv run --project pipeline python -I pipeline/terrain_export.py \
-     $P/data/processed/ybbs/dem25.tif $P/data/processed/ybbs/catchment data/export/ybbs
+     $P/data/processed/ybbs/dem25.tif $P/data/processed/ybbs/catchment data/export/ybbs-opponitz
    ```
 
-2. The basin package for the distributed model, written by a Rust binary (all aggregation
-   uses `upstream_sim::forcing`):
+   (`P` is a checkout holding `data/processed/`.) `build_region.py` does not write the
+   catchment mask and bands this script needs; the existing `ybbs` ones have the same 25 m
+   grid and outlet as `ybbs-opponitz`, so they serve its display. The script also copies the
+   old band and parameter files into the output; they are not read and can be deleted.
+
+2. The basin package for the distributed model, written by a Rust binary:
 
    ```sh
    cargo run --release -p upstream-godot --bin export_package -- \
-     [--processed $P/data/processed/ybbs] [--units 200|40] [--out data/export/ybbs]
+     --catchment $C --karst-table regions/austria/lithology_karst.csv \
+     --out data/export/ybbs-opponitz [--units 200|40]
    ```
 
-   `--units 200` (default) uses the 5 km unit catchments (23 units, 6.7 MB package),
-   `--units 40` the 1 km units (449 units, 124 MB). It reads `units-<n>/` (units, links,
-   labels, parameters), `spartacus-raw/` (RR, TN, TX cubes, dates, cell index) and
-   `discharge.csv`, and writes next to the terrain files:
+   `--catchment` and `--out` are required (no region is built into the code), the karst
+   table is optional (without it all karst shares are 0). `--units 200` (default) uses the
+   5 km unit catchments (23 units, 15 MB package), `--units 40` the 1 km units. It reads
+   `$C/units-<n>/` (units, links, labels, `forcing/` package, parameters), `$C/grid/`
+   (`dem.bin`, `dem_lat.bin`, `lithology.bin` and `.json`) and `$C/discharge.csv`, and writes
+   next to the terrain files:
 
    | File | Content |
    |---|---|
-   | `basin.json` | manifest: units, outlet unit, days, first and last date |
+   | `basin.json` | manifest: units, outlet unit, days, first and last date, source |
    | `units.csv`, `links.csv` | unit table (area, reach length, mean and outlet elevation, downstream) and aquifer links |
-   | `params.txt` | `params-basin-gw.txt` if present, else `params-basin.txt`: land, velocity and aquifer parameters; a missing `rain_correction` is 1.0, no aquifer keys means the conceptual lower zone |
+   | `params.txt` | `params-basin-karst.txt`, else `params-basin-gw.txt`, else `params-basin.txt`: land, velocity, aquifer and karst parameters; a missing `rain_correction` is 1.0, no aquifer keys means the conceptual lower zone, no karst keys means no karst |
    | `dates.txt` | forcing dates, consecutive days |
-   | `forcing_precipitation.f32`, `forcing_tmin.f32`, `forcing_tmax.f32` | float32, days x units, day-major: area-weighted unit means of mm per day and degrees C |
-   | `discharge_m3s.f32` | observed outlet discharge in m3/s per day, NaN if missing |
+   | `forcing.f32` | float32, days x units x 6 variables (precipitation mm, t_min, t_max degrees C, vapour pressure kPa, solar radiation MJ m-2, wind at 2 m m/s), a copy of the forcing package `forcing.bin` |
+   | `unit_attributes.csv` | per unit `elevation_m` and `latitude_deg` (`forcing::unit_mean` of the terrain and latitude rasters), `karst_share` (`forcing::unit_class_mean` of the lithology raster with the karst table) |
+   | `discharge_m3s.f32` | observed outlet discharge in m3/s per day, NaN if missing (the series starts in 1951) |
    | `unit.u16` | unit index per display cell (majority of the 25 m labels), 65535 outside |
 
    Re-run it after the forcing, the unit catchments or the parameters change; the display
-   terrain has to exist first because the unit raster follows its grid. The old band files
-   (`bands.csv`, `forcing_bands.csv`, `params-hargreaves.txt`) are no longer read.
+   terrain has to exist first because the unit raster follows its grid. Note that the
+   current 1:500,000 geology maps this catchment as carbonate rock almost everywhere, so
+   the karst share is 1 for nearly every unit.
 
-PET is Hargreaves-Samani per unit from the unit mean `t_min` and `t_max` at latitude 47.85
-(Penman-Monteith per unit is not available yet).
+PET is the FAO-56 Penman-Monteith equation per unit from the six forcing variables, the
+unit mean elevation and the unit mean latitude (from the latitude raster); there is no
+catchment-wide latitude constant.
 
 ## Build and run
 
@@ -73,37 +84,46 @@ godot --path frontend --editor
 `frontend/build.sh --debug` builds an unoptimised library instead.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
-starts in spring 1963 from a spun-up state, see below). The layer buttons at the bottom
+starts in spring of the first forcing year, 1950, from a spun-up state, see below). The layer buttons at the bottom
 colour the unit catchments by: terrain (elevation bands with snow tint), soil moisture, snow, groundwater head
-above the drain or river outflow, with a legend. Drag with any mouse button or use the
+above the drain, river outflow or karst spring discharge, with a legend. Drag with any mouse button or use the
 arrow keys to pan, wheel to zoom.
 
-Spin-up: the first two forcing years (1961 and 1962) are run repeatedly as one cycle until
-the active storage (all water stores minus the water below the aquifer drain level, which
-is constant) changes by less than 1 % between two cycles (at most 40 cycles); then January
-and February 1963 are run once more and the calendar stands at 1 March 1963. The method and
-its limits are described in the module documentation of `sim/upstream-godot/src/game.rs`.
-On the 5 km package it converges after 2 cycles. It does not remove the spring 1963
-overshoot (521 mm simulated against 373 mm observed): the model carries a snowpack of
-about 370 mm into March 1963 after the very cold winter, which is a property of the
-calibrated model, not of the initial state (the continuous run of `upstream-cli basin`
-gives 460 mm).
+Spin-up: the first forcing year (1950-01-02 to 1950-12-31) is run repeatedly as one cycle
+with `Basin::spin_up` until the active storage (all water stores minus the water below the
+aquifer drain level, which is constant) changes by less than 1 % between two cycles (at most
+40 cycles); then the first forcing days up to 1 March 1950 are run once more and the
+calendar stands at that date. The state is that of a typical year, not the actual 1950
+antecedent conditions; on the 5 km package it converges after 6 cycles and leaves about
+330 mm of snow on 1 March. The method is described in the module documentation of
+`sim/upstream-godot/src/game.rs`. The observed discharge starts in 1951, so the first
+three seasons have no observation.
+
+First seasons after the model update (simulated against observed outlet runoff as depth
+over the basin, 5 km package): spring 1950 398 mm (no observation), spring 1963 502 mm
+against 373 mm observed; spring 1951 337 against 360 mm.
 
 ## Checks
 
 ```sh
 cargo test && cargo clippy --all-targets && cargo fmt --check
 
+# Also compare the exported package with the command line computation and print the
+# first seasons (needs the package, the catchment directory and the karst table):
+UPSTREAM_CATCHMENT=$C UPSTREAM_KARST_TABLE=regions/austria/lithology_karst.csv \
+  UPSTREAM_DATA=data/export/ybbs-opponitz cargo test --release -p upstream-godot -- --include-ignored --nocapture
+
 # First run in a fresh checkout: import the project once so Godot registers the
 # extension classes (the import may abort on exit; the cache is written anyway).
 godot --headless --path frontend --import
 # Headless smoke test: loads the extension and the package, advances 8 seasons, checks the
-# spin-up, the per-unit arrays and the water balance, prints values and SMOKE OK.
+# spin-up, the river state before the first season, the per-unit arrays, rain, snowfall,
+# melt and recharge, and the water balance, prints values and SMOKE OK.
 godot --headless --path frontend -s res://scripts/smoke.gd
 
 # Screenshot under a virtual display (N seasons are advanced first; UPSTREAM_LAYER is one of
-# terrain, soil, snow, groundwater, flow).
-UPSTREAM_SEASONS=4 UPSTREAM_LAYER=flow UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
+# terrain, soil, snow, groundwater, flow, spring).
+UPSTREAM_SEASONS=4 UPSTREAM_LAYER=spring UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
 ```
 
@@ -120,13 +140,14 @@ UPSTREAM_SEASONS=4 UPSTREAM_LAYER=flow UPSTREAM_SCREENSHOT=$PWD/screenshots/map.
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
-- `UpstreamSim`: `load(dir, latitude_deg)` (runs the spin-up), `spinup()`, `advance_season()`,
+- `UpstreamSim`: `load(dir)` (runs the spin-up), `spinup()` (cycles, converged, storage), `advance_season()`,
   `can_advance()`, `current_date()`, `current_season()`, `current_year()`, `has_report()`,
-  `last_season()` (dictionary: precipitation, evapotranspiration, generated_runoff, discharge,
+  `last_season()` (dictionary: precipitation, rain, snowfall, melt, recharge, evapotranspiration, generated_runoff, discharge,
   observed_discharge in mm over the basin, mean_discharge and mean_observed in m3/s,
   storage_start, storage_end, balance_error), `daily_discharge()`, `daily_observed()` (m3/s at
   the outlet), per-unit arrays `unit_snow()`, `unit_soil()` (mm), `unit_head()` (m above the
-  drain, empty without aquifer), `unit_outflow()` (season mean, m3/s), `unit_area_km2()`,
+  drain, empty without aquifer), `unit_outflow()` (season mean, m3/s; before the first season the outflow of the spun-up
+  state), `unit_spring()` (karst spring discharge, same convention), `has_karst()`, `unit_area_km2()`,
   `unit_count()`, `outlet_unit()`, `has_groundwater()`, `catchment_snow()`, `catchment_soil()`,
   `catchment_head()`, `storage()`, `field_capacity()`, `area_km2()`, `pet_method()`.
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,
@@ -139,7 +160,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_LAYER=flow UPSTREAM_SCREENSHOT=$PWD/screenshots/map.
 - Per-unit values reach the shaders as a float texture with one texel per unit (row 0: the
   layer normalised to 0 to 1, row 1: snow cover `1 - exp(-SWE / 40 mm)`); the terrain mesh
   carries the unit index in `UV2.x`. River width follows `0.12 + 0.8 * (Q / 40 m3/s)^0.45`
-  with Q the season mean outflow of the unit; before the first season Q is the upstream
-  area times the long-term mean observed discharge per area.
-- Flow layer scale: logarithmic, 0.1 to 100 m3/s.
-- The first turn starts after the spin-up described above because the forcing starts in 1961.
+  with Q the season mean outflow of the unit; before the first season Q is the outflow of
+  the spun-up model on its last day.
+- Flow layer scale: logarithmic, 0.1 to 100 m3/s; karst spring layer: logarithmic, 0.01 to 10 m3/s.
+- The first turn starts after the spin-up described above, in spring of the first forcing year.

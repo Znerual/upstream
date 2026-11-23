@@ -5,6 +5,8 @@ extends SceneTree
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const SEASONS := 8
+## The campaign starts in spring of the first forcing year; the package has Penman-Monteith
+## PET and karst.
 
 
 func _fail(message: String) -> int:
@@ -43,7 +45,7 @@ func _run() -> int:
 	print("outline vertices: ", terrain.outline_mesh(0.2, 0.1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size())
 
 	var sim := UpstreamSim.new()
-	err = sim.load(dir, DataPaths.LATITUDE_DEG)
+	err = sim.load(dir)
 	if err != "":
 		return _fail("simulation: " + err)
 	var units: int = sim.unit_count()
@@ -53,6 +55,27 @@ func _run() -> int:
 	print("spin-up: ", spin)
 	if not spin["converged"]:
 		return _fail("spin-up did not converge")
+	if sim.pet_method() != "Penman-Monteith":
+		return _fail("PET method is " + sim.pet_method())
+	if sim.current_season() != "Spring":
+		return _fail("campaign does not start in spring")
+	# Rivers before the first season come from the spun-up state: all finite, the outlet
+	# carries the most water.
+	var start_flow: PackedFloat32Array = sim.unit_outflow()
+	var outlet_flow: float = start_flow[sim.outlet_unit()]
+	for q in start_flow:
+		if is_nan(q) or q < 0.0 or q > outlet_flow + 1e-3:
+			return _fail("river flow before the first season is implausible")
+	if outlet_flow <= 0.0:
+		return _fail("no river flow in the spun-up state")
+	if sim.unit_spring().size() != units:
+		return _fail("spring discharge has the wrong size")
+	var spring_top := 0.0
+	for q in sim.unit_spring():
+		spring_top = maxf(spring_top, q)
+	if sim.has_karst() and spring_top <= 0.0:
+		return _fail("karst without any spring discharge")
+	print("start state: outlet %.1f m3/s, largest spring %.3f m3/s" % [outlet_flow, spring_top])
 	for v in unit_ids:
 		if v.x >= units:
 			return _fail("terrain mesh refers to unit %d of %d" % [v.x, units])
@@ -65,12 +88,17 @@ func _run() -> int:
 		if not sim.advance_season():
 			return _fail("advance_season returned false at " + label)
 		var s: Dictionary = sim.last_season()
-		print("%-12s P %6.1f  ET %6.1f  Q sim %6.1f  Q obs %6.1f mm (%5.1f / %5.1f m3/s) | snow %6.1f mm  soil %6.1f mm  head %5.2f m  balance %s mm | next %s" % [
-			label, s["precipitation"], s["evapotranspiration"], s["discharge"], s["observed_discharge"],
+		print("%-12s P %6.1f (rain %5.1f snow %5.1f melt %5.1f rech %4.1f)  ET %6.1f  Q sim %6.1f  Q obs %6.1f mm (%5.1f / %5.1f m3/s) | snow %6.1f mm  soil %6.1f mm  head %5.2f m  balance %s mm | next %s" % [
+			label, s["precipitation"], s["rain"], s["snowfall"], s["melt"], s["recharge"],
+			s["evapotranspiration"], s["discharge"], s["observed_discharge"],
 			s["mean_discharge"], s["mean_observed"], sim.catchment_snow(), sim.catchment_soil(),
 			sim.catchment_head(), String.num_scientific(s["balance_error"]), sim.current_date()])
 		if s["precipitation"] <= 0.0 or s["discharge"] < 0.0 or sim.daily_discharge().size() != s["days"]:
 			return _fail("implausible season values at " + label)
+		if absf(s["rain"] + s["snowfall"] - s["precipitation"]) > 1e-3 or s["melt"] < 0.0 or s["recharge"] < 0.0:
+			return _fail("rain, snowfall, melt or recharge inconsistent at " + label)
+		if sim.unit_spring().size() != units:
+			return _fail("spring discharge has the wrong size at " + label)
 		if absf(s["balance_error"]) > 1e-6:
 			return _fail("water balance does not close at " + label)
 		var flow: PackedFloat32Array = sim.unit_outflow()

@@ -28,6 +28,7 @@ var _soil_value: Label
 var _soil_bar: ProgressBar
 var _rain_value: Label
 var _rain_detail: Label
+var _flux_detail: Label
 var _et_value: Label
 var _runoff_sim_value: Label
 var _runoff_obs_value: Label
@@ -205,6 +206,9 @@ func _build() -> void:
 		if layer_list[i]["id"] == "groundwater" and not sim.has_groundwater():
 			b.disabled = true
 			b.tooltip_text = "This package has no aquifer parameters."
+		if layer_list[i]["id"] == "spring" and not sim.has_karst():
+			b.disabled = true
+			b.tooltip_text = "This package has no karst parameters."
 		b.pressed.connect(func(): layer_selected.emit(i))
 		row.add_child(b)
 		_layer_buttons.append(b)
@@ -229,6 +233,7 @@ func _build() -> void:
 	var rain := _stat(season, "Precipitation", Color.WHITE)
 	_rain_value = rain[0]
 	_rain_detail = _label(season, "", 12, DIM_TEXT)
+	_flux_detail = _label(season, "", 12, DIM_TEXT)
 	var et := _stat(season, "Evapotranspiration", Color.WHITE)
 	_et_value = et[0]
 	_label(season, "Outlet discharge as depth over the basin", 13, DIM_TEXT)
@@ -250,9 +255,9 @@ func _build() -> void:
 	var foot := _panel(Control.PRESET_BOTTOM_LEFT, Vector2(16, -16), Vector2(0, 0))
 	_footer = _label(foot, "", 12, DIM_TEXT)
 	var spin: Dictionary = sim.spinup()
-	_footer.text = "Drag to pan, wheel to zoom. %d units, %.0f km2. PET: %s. Parameters: %s. Spin-up: %d cycles, last storage change %.3f %%%s." % [
+	_footer.text = "Drag to pan, wheel to zoom. %d units, %.0f km2. PET: %s per unit. Parameters: %s. Spin-up: %d cycles%s." % [
 		sim.unit_count(), sim.area_km2(), sim.pet_method(), sim.params_source(),
-		spin["cycles"], 100.0 * spin["change"], "" if spin["converged"] else " (not converged)"]
+		spin["cycles"], "" if spin["converged"] else " (not converged)"]
 
 
 ## Stores the last season in the history charts.
@@ -281,6 +286,7 @@ func refresh() -> void:
 	if not sim.has_report():
 		_rain_value.text = "-"
 		_rain_detail.text = "Press Next season to simulate %s." % sim.current_season().to_lower()
+		_flux_detail.text = ""
 		return
 	var info: Dictionary = sim.last_season()
 	_rain_value.text = "%.0f mm" % info["precipitation"]
@@ -288,6 +294,8 @@ func refresh() -> void:
 		info["season"], info["year"], info["start"], info["end"],
 		info["storage_start"], info["storage_end"]
 	]
+	_flux_detail.text = "Rain %.0f mm, snowfall %.0f mm, snow melt %.0f mm, recharge %.0f mm" % [
+		info["rain"], info["snowfall"], info["melt"], info["recharge"]]
 	_et_value.text = "%.0f mm" % info["evapotranspiration"]
 	var q_sim: float = info["discharge"]
 	var q_obs: float = info["observed_discharge"]
