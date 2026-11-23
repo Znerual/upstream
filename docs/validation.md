@@ -1101,3 +1101,12 @@ Findings.
   A forecast or a safety margin on the slack would remove it (open issue 1).
 - Conservation: the basin water balance closes with and without the sweep
   (`basin::tests::river_aware_seniority_conserves_water_and_reduces_undelivered_water`).
+
+## 2026-11-23: frozen ground (CFGI), optional, off by default
+
+Formulation, constants and sources: `docs/modules/soil-frost.md`. 1500 DDS runs, seed 1, with and without the routine
+on the Ybbs at Opponitz and Greimpersdorf and the Traun at Steeg: validation KGE 0.849 / 0.849, 0.875 / 0.872 and
+0.882 / 0.882 (off / on), winter flood maxima unchanged within DDS noise (still 20-40 % low), frozen ground on only
+1-6 % of the days. No open soil frost or soil temperature record exists for Austria that could validate the index
+(GeoSphere ground-state codes are too sparse, TAWES soil temperature starts in 2026). The routine stays off in all
+catchment configurations.
