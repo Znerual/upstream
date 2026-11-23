@@ -4,7 +4,7 @@ Modules in `sim/upstream-sim/src/`: `fair.rs` (FaIR simple climate model), `pgw.
 (pseudo-global-warming deltas), `pattern_fit.rs` (CMIP6 pattern scaling coefficients),
 `climate_delta.rs` (the warming signal of the game: patterns, global temperature, the delta
 function), `world_emissions.rs` (world emissions bookkeeping and the yearly run). Command line:
-`upstream-cli climate patterns|gmt|perturb` (`sim/upstream-cli/src/climate_cmd.rs`). Pipeline step
+`upstream-cli climate patterns|patterns-monthly|patterns-regional|gmt|perturb` (`sim/upstream-cli/src/climate_cmd.rs`). Pipeline step
 `climate_patterns`. Part 2 (integration) is described from "Integration of the layer" on. Not yet done in
 module 7: land-use kernels, ENSO and AMOC.
 
@@ -409,6 +409,34 @@ Added after the attribution study of the Ybbs response (`docs/validation.md`, "c
   `patterns-monthly.csv`; for a region whose `patterns.csv` exists run the two commands by hand). Ybbs result: precipitation
   +5.9 %/K in DJF, -3.8 %/K in JJA, +1.4 %/K annual mean over the months, temperature 1.40 K/K, solar radiation +1.9 %/K, wind
   -1.0 %/K (table in `docs/validation.md`). `climresp_experiments.py` uses `patterns-monthly.csv` when it exists.
+- **Regional precipitation (EURO-CORDEX)**: `climate patterns-regional --data DIR --table patterns-monthly.csv --out
+  patterns-monthly-cordex.csv [--regional-out FILE] [--balance driver|none]` fits regional climate model runs with the same
+  definition as `patterns-monthly` (change per K of the driving global model's own global warming; baseline 1985-2014,
+  21-year smoothing, slope through the origin on history plus scenario) and replaces **only the total precipitation
+  sensitivity** of the table: temperatures, humidity, vapour pressure, radiation and wind stay with the CMIP6 patterns, the
+  heavy and light sensitivities move by the change of the total (`PatternEnsemble::with_regional_precipitation`), so the
+  intensification of the global table is kept. Input `DIR/<driver>__<rcm>__<member>/{historical,rcp*}.csv` with the columns
+  `year,month,gmt_k,tas_k,pr_kgm2s` (box mean; `tas_k` may be empty), made by `pipeline/cordex_download.py` (ESGF; the
+  box cut-out of EUR-11 monthly `pr`, `tas` of HIRHAM5, and the driving CMIP5 model's global mean `tas`) and
+  `pipeline/cordex_convert.py` (box mean over the cells within `regional_margin_deg`, single missing months at the
+  joint of the files filled, broken runs skipped). With `--balance driver` (default) the runs of one driving model are
+  averaged first. Output format = the existing pattern table (same columns, `*` row, `models` column is the CMIP6 count),
+  so the game reads it like `patterns-monthly.csv`. **Config switch**: `[climate_patterns] precipitation_source =
+  "euro-cordex"` in `regions/<country>/region.toml` (default `"cmip6"`: nothing changes); the `climate_patterns` step then
+  also writes `climate/patterns-monthly-cordex.csv` (and `patterns-cordex-regional.csv`, the regional ensemble itself), and
+  a consumer that wants the regional precipitation reads that file instead of `patterns-monthly.csv`:
+  `climresp_experiments.py --precipitation-source euro-cordex` does; the game package export (`export_climate`, now reads
+  `climate/patterns.csv`) is not switched by this change and has to pick the file from the same config key. The CMIP6
+  files are never changed. Region independence: the
+  runs and the box come from the region's bounding box, the RCM list is in `cordex_download.py` (EUR-11 only: another
+  domain needs its own run list and the CDS/ESGF facets); a region outside Europe sets `"cmip6"`.
+  Ybbs result (5 driving models, 15 runs): precipitation JJA +0.9 %/K (CMIP6 -3.8), DJF +3.5 (CMIP6 +5.9), annual +2.6 (CMIP6
+  +1.3); the experiment table gives Q -0.2 % (CMIP6 pattern -5.9 %) and MAM7 -0.9 % (-9.4 %) at +2 K with CO2. Runs, licences,
+  comparison with ÖKS15 and caveats (winter signal below ÖKS15, CMIP5-driven RCP8.5 only, one run per pair): `docs/validation.md`
+  ("regional-model precipitation"), `docs/verification.md` 7.4 (CORDEX: unrestricted per the Copernicus CDS catalogue,
+  none used under non-commercial terms; CMIP5: unrestricted since 2020). The pattern table is a statistical summary and
+  may ship with the CORDEX and CMIP5 acknowledgements (see the verification entry); the raw model output stays in
+  `data/raw/euro-cordex/`.
 - **Licences**: the WCRP-CMIP table of source licences (CMIP6_CVs, read 2026-11-23) lists CC BY 4.0 for 14 of the 15 models
   of the monthly ensemble and for the daily models (GFDL-ESM4, IPSL-CM6A-LR, MRI-ESM2-0, NorESM2-MM), and CC0 1.0 for
   GISS-E2-1-G; each was originally CC BY-SA 4.0 (IPSL: CC BY-NC-SA 4.0) and relaxed in 2021-2022. The `license` attribute of the
@@ -424,9 +452,10 @@ new chain is in `docs/validation.md`.
 1. Parameter set: one central set (current) or the calibrated 841-member ensemble with a member per
    difficulty setting? The medians of the ensemble give a slightly cool historical run.
 2. (Decided, see "Historical baseline".) Observed global temperature (HadCRUT5) defines `T_hist`; FaIR only the change after the record.
-3. (Decided, see "Patterns" and "Climate response".) CMIP6 multi-model pattern per month, now from 15 models. Open: wet-day
-   frequency, per-unit patterns for large basins, a regional-model (EURO-CORDEX) check of the summer precipitation
-   signal, the ISIMIP3b fit (queue too slow).
+3. (Decided, see "Patterns" and "Climate response".) CMIP6 multi-model pattern per month, now from 15 models, with
+   the total precipitation optionally from EURO-CORDEX (`precipitation_source`). Open: wet-day frequency, per-unit patterns
+   for large basins, the winter precipitation signal of the regional ensemble (+3.5 %/K, below ÖKS15), CMIP6-driven
+   and RCP4.5 EURO-CORDEX runs, the ISIMIP3b fit (queue too slow).
 4. Sub-annual forcing: annual steps are enough for seasonal turns; ENSO and volcanic years enter as
    the other-forcing input.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if

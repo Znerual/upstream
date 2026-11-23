@@ -6,7 +6,8 @@ degrees (the cells of the 0.11 degree grid have equal area to within a fraction 
 weighted), the 2 m temperature and precipitation flux of that box, and the global mean temperature of the driving
 global model (CMIP5, table Amon) for the same month. `<out>/runs.csv` lists the runs with their period, number of
 cells and the mean annual precipitation of 1985-2005 for a plausibility check. Only complete runs (historical and
-at least one scenario with both variables) are converted. The fit is `upstream-cli climate patterns-regional`.
+at least one scenario with precipitation and the driving model's global mean) are converted; `tas_k` is empty where
+the temperature was not downloaded. The fit is `upstream-cli climate patterns-regional`.
 
 Usage: uv run --project pipeline --with netcdf4 --with cftime python -I pipeline/cordex_convert.py RAW_DIR OUT_DIR
          --bbox S,W,N,E [--margin 0.25]
@@ -31,7 +32,7 @@ def box_series(folder: pathlib.Path, variable: str, bbox, margin: float) -> tupl
     cells = 0
     for path in sorted(folder.glob(f"{variable}_*.nc")):
         with xr.open_dataset(path, decode_times=False) as raw:
-            ds = xr.decode_cf(raw, use_cftime=True)
+            ds = xr.decode_cf(raw, decode_times=xr.coders.CFDatetimeCoder(use_cftime=True))
             lat = ds["lat"].values
             lon = ds["lon"].values
             lon = np.where(lon > 180, lon - 360, lon)
@@ -53,6 +54,35 @@ def global_series(raw: pathlib.Path, gcm: str, member: str, experiment: str) -> 
     return pd.Series(frame["gmt_k"].values, index=list(zip(frame["year"], frame["month"])))
 
 
+def month_index(series: pd.Series) -> pd.Series:
+    """Series with (year, month) tuple index -> integer month index `12 year + month - 1`."""
+    return pd.Series(series.values, index=[12 * y + m - 1 for y, m in series.index])
+
+
+def fill_isolated_months(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[int]]:
+    """Fills months that are missing between two present months of the (integer month indexed) regional series (the
+    HadGEM2-ES-driven runs of some RCMs lack December 2005, the month between their historical and RCP files) with the
+    mean of the same calendar month in the five years before and after; returns the frame and the number of filled
+    months (their indices are returned). Longer gaps stay missing. A year with one filled month differs in its mean from the model by a fraction of a
+    percent."""
+    present = set(frame.index[frame["pr_kgm2s"].notna()])
+    first, last = min(present), max(present)
+    rows = {}
+    for t in range(first, last + 1):
+        if t in present or t - 1 not in present or t + 1 not in present:
+            continue
+        neighbours = [t + 12 * d for d in range(-5, 6) if d and (t + 12 * d) in present]
+        if len(neighbours) < 4:
+            continue
+        row = frame.loc[neighbours].mean()
+        if t in frame.index:
+            row["gmt_k"] = frame.at[t, "gmt_k"]
+        rows[t] = row
+    for t, row in rows.items():
+        frame.loc[t] = row
+    return frame.sort_index(), sorted(rows)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("raw", type=pathlib.Path)
@@ -66,29 +96,57 @@ def main() -> None:
     for run_dir in sorted(p for p in args.raw.iterdir() if p.is_dir() and "__" in p.name):
         gcm, rcm, member = run_dir.name.split("__")
         experiments = sorted(e.name for e in run_dir.iterdir() if e.is_dir())
-        ready = [e for e in experiments if (run_dir / e / "pr.done").exists() and (run_dir / e / "tas.done").exists()
+        ready = [e for e in experiments if (run_dir / e / "pr.done").exists()
                  and (args.raw / "gcm-global" / f"{CMIP5[gcm]}_{member}_{e}.csv").exists()]
         if "historical" not in ready or not any(e.startswith("rcp") for e in ready):
             print(f"{run_dir.name}: incomplete ({ready}), skipped")
             continue
+        if all((args.out / run_dir.name / f"{e}.csv").exists() for e in ready):
+            continue
+        frames, cells = {}, 0
         for experiment in ready:
-            target = args.out / run_dir.name / f"{experiment}.csv"
-            if target.exists():
-                continue
             pr, cells = box_series(run_dir / experiment, "pr", bbox, args.margin)
-            tas, _ = box_series(run_dir / experiment, "tas", bbox, args.margin)
+            if not ((pr >= 0) & (pr < 1e-3)).all():
+                # The published files of MOHC-HadGEM2-ES driven CCLM4-8-17 (v20150320) hold values of +-3e38 with a
+                # SHA-256 equal to the one of the ESGF index: the data are broken at the source.
+                print(f"{run_dir.name} {experiment}: implausible precipitation (outside 0..86 mm/day), run skipped")
+                frames = {}
+                break
+            has_tas = (run_dir / experiment / "tas.done").exists()
+            tas = box_series(run_dir / experiment, "tas", bbox, args.margin)[0] if has_tas else None
             gmt = global_series(args.raw, gcm, member, experiment)
-            frame = pd.DataFrame({"gmt_k": gmt, "tas_k": tas, "pr_kgm2s": pr}).dropna()
+            frames[experiment] = pd.DataFrame({"gmt_k": month_index(gmt), "tas_k": month_index(tas) if has_tas else float("nan"),
+                                               "pr_kgm2s": month_index(pr)})
+        if not frames:
+            continue
+        # Months missing between the historical and a scenario file are filled on the joined series and written to
+        # the file whose driving model has the month (the scenario).
+        filled = {}
+        for experiment in [e for e in frames if e != "historical"]:
+            joined = pd.concat([frames["historical"], frames[experiment]]).sort_index()
+            joined = joined[~joined.index.duplicated(keep="last")]
+            joined, keys = fill_isolated_months(joined)
+            for t in keys:
+                frames[experiment].loc[t] = joined.loc[t]
+            frames[experiment] = frames[experiment].sort_index()
+            n = len(keys)
+            filled[experiment] = n
+        for experiment, frame in frames.items():
+            frame = frame.dropna(subset=["gmt_k", "pr_kgm2s"])
+            target = args.out / run_dir.name / f"{experiment}.csv"
             target.parent.mkdir(parents=True, exist_ok=True)
             with open(target.with_suffix(".tmp"), "w", newline="") as handle:
                 writer = csv.writer(handle)
                 writer.writerow(["year", "month", "gmt_k", "tas_k", "pr_kgm2s"])
-                for (year, month), row in frame.iterrows():
-                    writer.writerow([year, month, f"{row.gmt_k:.4f}", f"{row.tas_k:.4f}", f"{row.pr_kgm2s:.6e}"])
+                for t, row in frame.iterrows():
+                    year, month = divmod(int(t), 12)
+                    writer.writerow([year, month + 1, f"{row.gmt_k:.4f}", "" if pd.isna(row.tas_k) else f"{row.tas_k:.4f}",
+                                     f"{row.pr_kgm2s:.6e}"])
             target.with_suffix(".tmp").rename(target)
-            ref = frame.loc[[i for i in frame.index if 1985 <= i[0] <= 2005]]
+            ref = frame.loc[[t for t in frame.index if 1985 <= t // 12 <= 2005]]
             summary.append({"run": run_dir.name, "experiment": experiment, "cells": cells, "months": len(frame),
-                            "first_year": frame.index[0][0], "last_year": frame.index[-1][0],
+                            "filled_months": filled.get(experiment, 0),
+                            "first_year": int(frame.index[0]) // 12, "last_year": int(frame.index[-1]) // 12,
                             "p_1985_2005_mm_per_year": round(float(ref["pr_kgm2s"].mean()) * 86400 * 365.25, 0)
                             if len(ref) else ""})
             print(summary[-1], flush=True)

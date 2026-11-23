@@ -367,7 +367,7 @@ fn patterns_monthly(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
-/// Reads `DIR/<run>/<experiment>.csv` regional monthly records: `year,month,gmt_k,tas_k,pr_kgm2s`.
+/// Reads `DIR/<run>/<experiment>.csv` regional monthly records: `year,month,gmt_k,tas_k,pr_kgm2s` (`tas_k` may be empty).
 /// The temperature fills both `t_min` and `t_max`; humidity is a constant so that its sensitivity is zero.
 fn read_regional(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String> {
     let text = read(&path.to_string_lossy())?;
@@ -380,15 +380,18 @@ fn read_regional(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String>
         if f.len() < 5 || f[0].is_nan() || f[1].is_nan() {
             return Err(format!("{}: bad line {}", path.display(), i + 1));
         }
-        if f[2..5].iter().any(|v| !v.is_finite()) || f[0] as i32 > 2100 {
+        // Runs without a temperature (empty column) get a constant one: their temperature slope is zero
+        // and `patterns_regional` leaves them out of the temperature ensemble.
+        let tas = if f[3].is_finite() { f[3] } else { 288.15 };
+        if !f[2].is_finite() || !f[4].is_finite() || f[0] as i32 > 2100 {
             continue;
         }
         out.push(pattern_fit::MonthlyRecord {
             year: f[0] as i32,
             month: f[1] as u8,
             global_k: f[2],
-            t_min_c: f[3] - 273.15,
-            t_max_c: f[3] - 273.15,
+            t_min_c: tas - 273.15,
+            t_max_c: tas - 273.15,
             precipitation_mm: f[4] * 86400.0,
             relative_humidity_percent: 70.0,
             solar_radiation: f64::NAN,
@@ -424,7 +427,7 @@ fn patterns_regional(options: &Options) -> Result<(), String> {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     runs_dirs.sort();
-    let mut fitted: Vec<(String, ModelPattern)> = Vec::new();
+    let mut fitted: Vec<(String, ModelPattern, bool)> = Vec::new();
     for run in &runs_dirs {
         let hist = read_regional(&data.join(run).join("historical.csv"))?;
         let mut scenarios: Vec<String> = fs::read_dir(data.join(run))
@@ -435,9 +438,11 @@ fn patterns_regional(options: &Options) -> Result<(), String> {
             .collect();
         scenarios.sort();
         let mut runs = Vec::new();
+        let mut has_tas = false;
         for (i, name) in scenarios.iter().enumerate() {
             let mut records = hist.clone();
             records.extend(read_regional(&data.join(run).join(name))?);
+            has_tas |= records.iter().any(|r| r.t_max_c != 288.15 - 273.15);
             // The historical years count once, in the first scenario run; scenarios start in 2006.
             runs.push(pattern_fit::monthly_run(
                 &records,
@@ -454,45 +459,52 @@ fn patterns_regional(options: &Options) -> Result<(), String> {
         };
         let pt = q_index(Quantity::Precipitation);
         let season = |ms: [usize; 3]| 100.0 * ms.iter().map(|&m| p.slope[pt][m]).sum::<f64>() / 3.0;
+        let tas_text = if has_tas {
+            format!(
+                "{:.2}",
+                p.slope[q_index(Quantity::TMax)].iter().sum::<f64>() / 12.0
+            )
+        } else {
+            "n/a".to_string()
+        };
         println!(
-            "{run}: {} scenarios, warming {:.2}..{:.2} K, annual mean tas {:.2} K/K, P {:+.2} %/K, DJF {:+.1} %/K, JJA {:+.1} %/K",
+            "{run}: {} scenarios, warming {:.2}..{:.2} K, annual mean tas {tas_text} K/K, P {:+.2} %/K, DJF {:+.1} %/K, JJA {:+.1} %/K",
             scenarios.len(),
             p.warming_range_k.0,
             p.warming_range_k.1,
-            p.slope[q_index(Quantity::TMax)].iter().sum::<f64>() / 12.0,
             100.0 * p.slope[pt].iter().sum::<f64>() / 12.0,
             season([11, 0, 1]),
             season([5, 6, 7]),
         );
         let driver = run.split("__").next().unwrap_or(run).to_string();
-        fitted.push((driver, p));
+        fitted.push((driver, p, has_tas));
     }
     if fitted.is_empty() {
         return Err("no regional run could be fitted".into());
     }
-    let members: Vec<ModelPattern> = if balance == "driver" {
-        let mut drivers: Vec<String> = fitted.iter().map(|(d, _)| d.clone()).collect();
-        drivers.dedup();
-        drivers
+    let regional = regional_ensemble(
+        &fitted
             .iter()
-            .filter_map(|d| {
-                let group: Vec<ModelPattern> = fitted
-                    .iter()
-                    .filter(|(g, _)| g == d)
-                    .map(|(_, p)| p.clone())
-                    .collect();
-                println!("driver {d}: {} regional runs averaged", group.len());
-                ModelPattern::average(&group)
-            })
-            .collect()
+            .map(|(d, p, _)| (d.clone(), p.clone()))
+            .collect::<Vec<_>>(),
+        balance == "driver",
+    )?;
+    // Temperature only from the runs that have it (the others carry a constant and a zero slope).
+    let with_tas: Vec<(String, ModelPattern)> = fitted
+        .iter()
+        .filter(|(_, _, t)| *t)
+        .map(|(d, p, _)| (d.clone(), p.clone()))
+        .collect();
+    let regional_t = if with_tas.is_empty() {
+        None
     } else {
-        fitted.iter().map(|(_, p)| p.clone()).collect()
+        Some(regional_ensemble(&with_tas, balance == "driver")?)
     };
-    let regional = PatternEnsemble::combine(&members).ok_or("no regional ensemble")?;
     println!(
-        "regional ensemble: {} members ({} runs), balance {balance}",
+        "regional ensemble: {} members ({} runs), temperature from {} runs, balance {balance}",
         regional.models,
-        fitted.len()
+        fitted.len(),
+        with_tas.len()
     );
     let base_entry = table
         .ensemble(unit)
@@ -503,13 +515,49 @@ fn patterns_regional(options: &Options) -> Result<(), String> {
     tables.insert(unit.to_string(), merged);
     fs::write(out, pattern_fit::write_table(&tables)).map_err(|e| e.to_string())?;
     if let Some(path) = options.0.get("regional-out") {
-        let mut raw = BTreeMap::new();
-        raw.insert(unit.to_string(), regional);
-        fs::write(path, pattern_fit::write_table(&raw)).map_err(|e| e.to_string())?;
+        let mut raw = regional.clone();
+        if let Some(t) = &regional_t {
+            for q in [Quantity::TMin, Quantity::TMax] {
+                let i = q_index(q);
+                raw.mean[i] = t.mean[i];
+                raw.sd[i] = t.sd[i];
+                raw.min[i] = t.min[i];
+                raw.max[i] = t.max[i];
+            }
+        }
+        let mut table_out = BTreeMap::new();
+        table_out.insert(unit.to_string(), raw);
+        fs::write(path, pattern_fit::write_table(&table_out)).map_err(|e| e.to_string())?;
         println!("regional ensemble written to {path}");
     }
     println!("patterns written to {out}");
     Ok(())
+}
+
+/// Ensemble of fits `(driver, fit)`: with `balance` the fits of one driver (consecutive entries) are averaged first.
+fn regional_ensemble(
+    fitted: &[(String, ModelPattern)],
+    balance: bool,
+) -> Result<PatternEnsemble, String> {
+    let members: Vec<ModelPattern> = if balance {
+        let mut drivers: Vec<&String> = fitted.iter().map(|(d, _)| d).collect();
+        drivers.dedup();
+        drivers
+            .iter()
+            .filter_map(|d| {
+                let group: Vec<ModelPattern> = fitted
+                    .iter()
+                    .filter(|(g, _)| g == *d)
+                    .map(|(_, p)| p.clone())
+                    .collect();
+                println!("driver {d}: {} regional runs averaged", group.len());
+                ModelPattern::average(&group)
+            })
+            .collect()
+    } else {
+        fitted.iter().map(|(_, p)| p.clone()).collect()
+    };
+    PatternEnsemble::combine(&members).ok_or_else(|| "no regional ensemble".to_string())
 }
 
 fn q_index(q: Quantity) -> usize {
