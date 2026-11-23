@@ -1,8 +1,10 @@
 # Lakes and reservoirs (roadmap module 3)
 
-Code: `sim/upstream-sim/src/lakes.rs`. Units: m3, m3/s, mm/day, m, days. Equations and
-sources are cited in the module documentation; this page gives the interface, the
-checks and the proposed integration into `river.rs` and `basin.rs` (not applied here).
+Code: `sim/upstream-sim/src/lakes.rs` (water balance), `waterbodies.rs` (region table, parameter
+derivation, placement by year), `river.rs` and `basin.rs` (integration). Units: m3, m3/s, mm/day,
+m, days. Equations and sources are cited in the module documentation; this page gives the
+interface, the checks, the integration, and (from "Water bodies from data") the data pipeline,
+the region table and the validation on the Hallstaetter See.
 
 ## Model
 
@@ -48,7 +50,7 @@ let out = res.step(&Forcing { inflow_m3, precip_mm, evaporation_mm, withdrawal_m
 `demand_m3` is the downstream demand the reservoir is asked to release for. Lakes ignore
 `demand_m3` and the day of year.
 
-## Integration proposal (river.rs, basin.rs)
+## Integration (river.rs, basin.rs; applied, text of the original proposal)
 
 A lake or reservoir sits at the outlet of a reach: the reach's linear reservoir routes
 the river stretch above it, the water body then regulates what leaves.
@@ -97,6 +99,74 @@ the river stretch above it, the water body then regulates what leaves.
 7. Region input: bathymetry tables, sill levels and reservoir parameters come from
    `regions/<region>/` tables (for example derived from HydroLAKES and GLOBathy offline);
    no names or coordinates are in the Rust code.
+
+## Water bodies from data
+
+Pipeline step `waterbodies` (`pipeline/build_region.py`, enabled by `[waterbodies] enabled = true`
+in the catchment TOML) builds `data/processed/<catchment>/waterbodies/`:
+
+1. `pipeline/waterbodies_candidates.py` merges the sources named in `regions/<country>/region.toml`
+   (`[waterbodies] sources`) inside the catchment box into `candidates.csv` (format conversion
+   only):
+
+   | Source | Gives | Licence (checked on the provider page, `docs/verification.md`) |
+   |---|---|---|
+   | HydroLAKES v1.0 points (Messager et al. 2016) | lake area, volume, mean depth, mean outflow, outlet (pour point), catchment area, type (lake, reservoir, lake with control structure) | CC BY 4.0 |
+   | Global Dam Watch v1.0 reservoirs (Lehner et al. 2024; includes GRanD) | capacity, year, main use, lake-control flag, link to the HydroLAKES id | CC BY 4.0 (figshare record 25988293); asks not to redistribute the data in whole in the original format; GRanD alone states no licence and is not read separately |
+   | GLOBathy basic parameters (Khazaei et al. 2022) | maximum depth per HydroLAKES id | CC0 |
+   | `regions/<country>/reservoirs.csv` | national override of name, year, purpose, volume, area by candidate id | per country |
+
+   GLOBathy's head-area-volume relations (`GLOBathy_hAV_relationships.nc`, 525 MB, CC0) were not
+   downloaded: the power-law shape fitted to volume, area and maximum depth is used
+   (`Bathymetry::Table` can take them later). Selection thresholds (`min_lake_area_km2`,
+   `min_reservoir_capacity_mm3`) are in `regions/common/waterbodies.toml`.
+2. `upstream-cli waterbodies <grid> --units <units dir> --candidates ... --defaults ... --out ...`
+   snaps each outlet to the unit network and derives the parameters (`waterbodies::derive`),
+   writing `waterbodies.csv` (the region table; editable by hand):
+   - Snapping: the cell within `snapping.radius_cells` that lies inside the network and whose
+     upstream area best matches the source catchment area (log ratio, plus a small distance
+     penalty); bodies whose snapped upstream area is off by more than `max_area_ratio` are
+     skipped (listed in the output). The water body regulates the outflow of the unit that
+     contains the cell (the outlet of that unit's reach). One body per unit: the largest by volume
+     stays, the others are marked `dropped`.
+   - Lake: HydroLAKES volume and area are those at the outlet sill, so the sill lies at the maximum
+     depth. Storage-area shape: power law with exponent `p = Hmax / Hmean - 1` (GLOBathy `Hmax`,
+     clamped to `shape.min_exponent .. max_exponent`; flattest exponent if `Hmax` is not above the
+     mean depth; `lake.area_volume_exponent` if unknown). Weir width from the mean outflow `Q` and
+     the design head `h = lake.mean_head_m` above the sill: `L = Q / (C h^1.5)`, `C = (2/3) Cd
+     sqrt(2 g)`. A lake with a regulating weir (HydroLAKES type 3, GDW "lake control") is a lake.
+   - Reservoir: capacity from GDW (HydroLAKES `Vol_res` otherwise), area, dead storage
+     `reservoir.dead_fraction`, sedimentation `0.75 %` per year (Wisser et al. 2013), minimum
+     release `0.1 Q` (Tennant 1976), maximum release `10 Q`, rule curve by purpose
+     (`[rule_curve]` in the defaults: hydropower, irrigation, supply, flood control, other; game
+     design assumptions, marked as such). A reservoir with degree of regulation `V / (Q yr)` below
+     `run_of_river_below_regulation` is run of river (target 0.97 all year).
+   - Year: the construction year from GDW (empty if unknown or for lakes).
+3. In the run (`upstream-cli basin ... --waterbodies <table>`), `WaterbodySchedule::place_due`
+   places a record in its construction year through `Basin::set_waterbody` (the lake area leaves
+   the land share of its unit there). Lakes and dams built before the first simulated year start
+   at the sill level or at `initial_fraction` of the live storage; dams built later start at their
+   dead storage and fill from their inflow. `--waterbody-series FILE` writes the daily level,
+   storage and outflow. The basin's day of year follows the dates while water bodies are active
+   (rule curves, leap years). The water added by placements is an initial condition of the balance
+   (`place_due` returns it); the balance test is `schedule_places_bodies_in_their_year_and_conserves_water`.
+
+Not modelled: removal of dams (GDW `REM_YEAR`), several bodies in one unit, cascades inside a unit,
+hydropower operation, flood storage above full supply level.
+
+## How to add a region
+
+1. In `regions/<country>/region.toml` add `[waterbodies] sources = [...]` (the sources above are
+   global; for another provider add a reader to `pipeline/waterbodies_candidates.py` that writes
+   the same candidate columns). Optional: `regions/<country>/waterbodies.toml` (keys of
+   `regions/common/waterbodies.toml` to override, for example regional rule curves) and
+   `regions/<country>/reservoirs.csv` (national data by candidate id).
+2. In the catchment TOML set `[waterbodies] enabled = true` (and `level_gauge_hzb` where the
+   gauge source has lake levels).
+3. `build_region.py regions/<country>/catchments/<name>.toml --steps waterbodies,calibrate`
+   (calibration then includes the water bodies when the table exists).
+4. Check `waterbodies.csv`: snapped upstream area against the source catchment, the unit's outlet
+   against the lake outlet, sill and weir width; edit by hand where the sources are wrong.
 
 ## Tests (in lakes.rs)
 

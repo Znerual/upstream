@@ -337,7 +337,19 @@ impl Extras {
                 );
                 inflows.push(b);
             }
-            extras.boundaries = Some(BoundaryInflows::new(inflows));
+            let mut set = BoundaryInflows::new(inflows);
+            // `--border-flow-factor id=f,id=f` stands in for the game's border_flow_factor.
+            if let Some(spec) = options.0.get("border-flow-factor") {
+                let factors = spec
+                    .split(',')
+                    .map(|e| {
+                        let (id, f) = e.split_once('=').ok_or("expected id=factor")?;
+                        Ok((id.to_string(), f.parse::<f64>().map_err(|_| "bad factor")?))
+                    })
+                    .collect::<Result<Vec<_>, &str>>()?;
+                set.apply_border_flow_factors(&factors);
+            }
+            extras.boundaries = Some(set);
         }
         Ok(extras)
     }
