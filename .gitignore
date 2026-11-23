@@ -5,3 +5,9 @@
 *.zarr/
 .venv/
 __pycache__/
+/.tools/
+/data/export/
+/frontend/.godot/
+/frontend/bin/
+/frontend/*.png
+/screenshots/
