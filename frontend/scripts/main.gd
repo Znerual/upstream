@@ -10,8 +10,9 @@ extends Node3D
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
-##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget
+##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
+##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
@@ -21,6 +22,7 @@ const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
+const ClimatePanel := preload("res://scripts/climate_panel.gd")
 
 var sim
 var terrain
@@ -32,6 +34,7 @@ var views
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
+var climate_panel  # era badge and climate window (climate_panel.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -63,6 +66,9 @@ func _ready() -> void:
 	views.setup(sim, terrain, camera, terrain_material, river_material)
 	if actions != null:
 		_build_actions()
+	climate_panel = ClimatePanel.new()
+	add_child(climate_panel)
+	climate_panel.setup(sim, actions)
 	hud.refresh()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
@@ -70,12 +76,16 @@ func _ready() -> void:
 		_screenshot_run(shot)
 
 
-func _advance() -> void:
+func _advance(refresh := true) -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
+	if not refresh:
+		return  # screenshot runs of many seasons redraw once at the end
 	views.refresh()
 	hud.refresh()
+	if climate_panel != null:
+		climate_panel.refresh()
 	if action_panels != null:
 		action_panels.show_messages()
 		action_panels.refresh()
@@ -210,7 +220,7 @@ func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
 	for i in seasons:
-		_advance()
+		_advance(i == seasons - 1)
 	if action_panels != null:
 		_screenshot_actions()
 	for i in 6:
@@ -244,5 +254,9 @@ func _screenshot_actions() -> void:
 			actions.order()
 			action_panels.refresh()
 	var panel := OS.get_environment("UPSTREAM_PANEL")
-	if panel != "":
+	if panel == "climate" or panel == "climate_end":
+		climate_panel.open()
+		if panel == "climate_end":
+			climate_panel.scroll_to_end()
+	elif panel != "":
 		action_panels.open_window(panel)

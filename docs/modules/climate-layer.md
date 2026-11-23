@@ -344,7 +344,7 @@ UI) and the world's reaction to the player (AI countries copy pledges). Summits:
 `emissions_index` of the seasons that follow, averaged over each year; a summit changes the AI countries' indices
 the same way (their model decides how much of a pledge they follow). Previews for the knowledge tree
 (10-year plumes) use `preview` with a ledger copy and `params_with_ecs` for the climate-sensitivity spread. The
-adapter in `upstream-game` is not part of this branch (requested change below). Scenario tables are inputs:
+adapter is `sim/upstream-godot/src/climate_game.rs` (`climate-game.md`). Scenario tables are inputs:
 `year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, offline use).
 
 Scenario sources and licences (checked 2026-11-23): RCMIP v5.1.0 (Zenodo, CC BY-SA 4.0): share-alike, used only in tests and
@@ -384,4 +384,4 @@ projection, or a licence clarification from the SSP database authors; this stays
 6. Emission accounting units: CO2 as GtCO2 per year (not GtC), CH4 Mt, N2O Mt N2O (not N2).
 7. Data licence: the bundled RCMIP extract is CC BY-SA 4.0; decide whether to regenerate a
    fully permissive extract from Global Carbon Budget (CC BY 4.0) and CEDS. The same applies to the SSP baseline for the game (see "World emissions bookkeeping").
-8. Game weight of the player's emissions and the AI countries' response (a realistic small country moves the global climate by about 0.003 K).
+8. (Decided, see `climate-game.md`.) Game weight 25 for the player's emissions plus AI countries that follow summit pledges; the realistic effect is shown next to it.

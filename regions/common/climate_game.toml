@@ -1,0 +1,61 @@
+# Climate in the game: how the emissions of the player's country and of the AI countries enter the
+# world emissions ledger (`upstream_sim::world_emissions`), and how the AI countries react to summits.
+# Read by `sim/upstream-godot/src/climate_game.rs` from the package (`export_climate` copies it).
+# Every value is game design (status "estimated") unless a source is named.
+
+[player]
+# Game weight of the player's emissions in the world ledger (1 = realistic). Austria emits about
+# 0.13 % of the world's greenhouse gases (regions/austria/region.toml [emissions]); at weight 1 the
+# best possible policy moves the 2100 temperature by about 0.003 K (docs/modules/climate-layer.md,
+# test `small_country_has_a_small_effect`), so nothing the player does could ever be seen. The
+# weight 25 makes the player's country stand for a leading bloc of about 3 % of the world (about
+# the size of the Central European neighbours together), the group that follows its lead.
+# The UI states the weight; the realistic counterfactual is shown next to it.
+# Environment override: UPSTREAM_CLIMATE_WEIGHT.
+game_weight = 25.0
+
+[engine]
+# Equilibrium climate sensitivity of the central run and of the plume (K); AR6 WGI Chapter 7:
+# very likely range 2 to 5 K, likely range 2.5 to 4 K, best estimate 3 K.
+ecs_low = 2.5
+ecs_high = 4.0
+# Year of the plume horizon.
+horizon_year = 2100
+
+[summit]
+# How the AI countries react at a summit (year of the summit, pledge of the player, reputation 0 to 100).
+# `trust` = reputation / 100. Each AI group moves its target cut against the baseline path by
+# follow * pledge * trust, up to max_cut; a player who pledges nothing at an open summit lets every
+# group slip back by slip * follow. When a pledge is evaluated at the next summit, a missed target
+# (achieved share below 0.8) cuts every group's target cut by credibility_loss * (0.8 - ratio) / 0.8.
+# The index of a group glides towards (1 - target cut) by `glide` of the gap per year.
+slip = 0.1
+credibility_loss = 0.5
+glide = 0.2
+
+[[ai]]
+id = "neighbours"
+name = "Neighbouring countries"
+share = 0.03
+follow = 0.5
+max_cut = 0.7
+status = "estimated"
+source = "Share: Germany, Italy, Czechia, Slovakia, Hungary, Slovenia, Switzerland and Liechtenstein together emit roughly 3 % of the world's greenhouse gases (EDGAR 2022, order of magnitude, not checked). Follow rate and cap: game design."
+
+[[ai]]
+id = "major_economies"
+name = "Major economies"
+share = 0.5
+follow = 0.12
+max_cut = 0.5
+status = "estimated"
+source = "Share: China, the United States, India, the European Union and Japan together about half of the world's emissions (order of magnitude). Follow rate and cap: game design."
+
+[[ai]]
+id = "rest_of_world"
+name = "Rest of the world"
+share = 0.46
+follow = 0.06
+max_cut = 0.4
+status = "estimated"
+source = "Share: the remainder; follow rate and cap: game design."

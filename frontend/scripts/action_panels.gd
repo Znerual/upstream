@@ -484,6 +484,11 @@ func _draw_preview(box: VBoxContainer, result: Dictionary) -> void:
 		chart.with_action = s["with"]
 		box.add_child(chart)
 	_label(box, result["note"], 11, DIM_TEXT, true)
+	# Climate of the preview weather as far as the knowledge allows (climate_api.rs).
+	var climate := UpstreamClimate.new()
+	climate.bind(controller.sim)
+	for line in climate.preview_lines():
+		_label(box, line, 11, DIM_TEXT, true)
 	if result["width_factor"] < 0.999:
 		_label(box, "Bands are narrowed to %.0f %% by your monitoring and research." % (100.0 * result["width_factor"]), 11, DIM_TEXT, true)
 	else:

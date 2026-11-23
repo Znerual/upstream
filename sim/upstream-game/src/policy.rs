@@ -15,7 +15,8 @@
 //! - tariff price ratio `r` to demand multiplier `r^e` per sector ([`demand_multiplier`],
 //!   constant elasticity `e` from the elasticity rules), with the building code cutting
 //!   household demand by `effect_scale * q`;
-//! - fertiliser_limit and road_salt_limit strictness `q` to load multipliers `1 - effect_scale q`.
+//! - fertiliser_limit and road_salt_limit strictness `q` to load multipliers `1 - effect_scale q`;
+//! - energy_transition strictness `q` to the emissions multiplier `1 - effect_scale q`.
 
 use crate::data::{Config, PerSector, PolicyDef, PolicyKind, Stance};
 use crate::groups::{StanceTerm, delay_multiplier};
@@ -382,6 +383,9 @@ pub struct SimInputs {
     pub demand_multiplier: PerSector,
     pub fertiliser_surplus_multiplier: f64,
     pub road_salt_multiplier: f64,
+    /// Factor on the country's greenhouse-gas emissions against its business-as-usual path
+    /// (energy transition law), 1 = unchanged.
+    pub emissions_multiplier: f64,
     /// Real price relative to the reference tariff.
     pub tariff_ratio: f64,
     /// Infrastructure capacities after condition (build, decay).
@@ -407,6 +411,7 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         demand_multiplier: st.demand_mult,
         fertiliser_surplus_multiplier: strict_mult(cfg, st, PolicyKind::FertiliserLimit),
         road_salt_multiplier: strict_mult(cfg, st, PolicyKind::RoadSaltLimit),
+        emissions_multiplier: strict_mult(cfg, st, PolicyKind::EnergyTransition),
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
@@ -592,6 +597,23 @@ mod tests {
         let si = sim_inputs(&cfg, &s);
         assert!(si.law.enforce_permits);
         assert!((si.permit_scale - (1.0 - 0.6 * 0.92)).abs() < 1e-12);
+    }
+
+    #[test]
+    fn energy_transition_maps_to_the_emissions_multiplier() {
+        let (cfg, mut s) = st();
+        assert_eq!(sim_inputs(&cfg, &s).emissions_multiplier, 1.0);
+        enact(&cfg, &mut s, "energy_transition", 1.0, None).unwrap();
+        for _ in 0..4 {
+            advance_pending(&mut s);
+        }
+        set_enforcement(&mut s, "energy_transition", 1.0).unwrap();
+        let q = effective_by_kind(&cfg, &s, PolicyKind::EnergyTransition);
+        let m = sim_inputs(&cfg, &s).emissions_multiplier;
+        assert!(
+            q > 0.0 && (m - (1.0 - 0.8 * q)).abs() < 1e-12 && m < 1.0,
+            "q {q}, m {m}"
+        );
     }
 
     #[test]

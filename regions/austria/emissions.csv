@@ -1,0 +1,23 @@
+# Greenhouse-gas emissions of the playable country, million tonnes CO2 equivalent per year, business-as-usual
+# path (without the player's energy transition law). Anchor years, linear in between; before the first and
+# after the last anchor the value is held.
+# status: estimated. 1990 to 2023: rounded from recollection of the Umweltbundesamt inventory (about 78 Mt in
+# 1990, 92 Mt in 2005, 80 Mt in 2019, 69 Mt in 2023; check against the primary Klimaschutzbericht before
+# release). 1950 to 1980: a game estimate that follows the energy use of the post-war economy. After 2023:
+# game design, a continuing decline of 1 percent per year (trend of 2005 to 2023).
+year,mt_co2e
+1950,26
+1960,38
+1970,56
+1980,64
+1990,78
+2000,80
+2005,92
+2010,85
+2015,78
+2019,80
+2022,73
+2023,69
+2030,64
+2050,52
+2100,31

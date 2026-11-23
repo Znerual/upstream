@@ -177,6 +177,9 @@ pub struct Game {
     last_truth: Option<SeasonTruth>,
     /// Records the days of the season being simulated.
     recorder: Option<SeasonRecorder>,
+    /// Climate engine and weather continuation after the record (`climate_game.rs`, `time.rs`);
+    /// `None` for packages without climate files: the campaign then ends with the forcing.
+    pub climate: Option<crate::climate_game::ClimateGame>,
 }
 
 impl Game {
@@ -281,6 +284,7 @@ impl Game {
             knowledge: Knowledge::new(DEFAULT_SEED),
             last_truth: None,
             recorder: None,
+            climate: None,
         };
         game.model.water = water;
         // Run from the first forcing day to the campaign start; the last day gives the
@@ -359,7 +363,21 @@ impl Game {
 
     /// Date of the next day to simulate (first day of the next turn).
     pub fn current_date(&self) -> Option<Date> {
-        self.package.dates.get(self.cursor).copied()
+        self.package.dates.get(self.cursor).copied().or_else(|| {
+            // After the record the days are generated when the season is played; the date of
+            // the next season is known before.
+            let next = self.package.dates.last()?.next_day();
+            self.climate
+                .as_ref()
+                .filter(|c| c.can_run(next))
+                .map(|_| next)
+        })
+    }
+
+    /// Index in the package of the next day to simulate (the package length when the next season
+    /// is still to be generated).
+    pub fn cursor(&self) -> usize {
+        self.cursor
     }
 
     /// Whether the forcing series is exhausted.
@@ -375,7 +393,10 @@ impl Game {
     /// Whether a complete season remains in the forcing series.
     pub fn has_full_season(&self) -> bool {
         match self.current_date() {
-            Some(d) => d.next_season_start() <= self.last_date().next_day(),
+            Some(d) => {
+                d.next_season_start() <= self.last_date().next_day()
+                    || self.climate.as_ref().is_some_and(|c| c.can_run(d))
+            }
             None => false,
         }
     }
@@ -403,6 +424,17 @@ impl Game {
         }
         let start = self.current_date()?;
         let end_exclusive = start.next_season_start();
+        if let Some(climate) = self.climate.as_mut() {
+            // Climate engine for the game year, then the generated weather of the part of the
+            // season that lies after the record (climate_game.rs, time.rs).
+            let ready = climate.ensure_year(start.season_year()).and_then(|()| {
+                climate.extend(&mut self.package, self.knowledge.seed, end_exclusive)
+            });
+            if let Err(e) = ready {
+                eprintln!("climate: {e}");
+                return None;
+            }
+        }
         let units = self.package.units();
         let outlet = self.package.outlet;
         let to_mm = 86_400.0 / (self.package.area_km2() * 1000.0);
