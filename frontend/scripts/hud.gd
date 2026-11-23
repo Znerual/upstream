@@ -1,12 +1,11 @@
 extends CanvasLayer
-## Heads-up display: season header, "Next season" button, state and season panels and
-## two runoff charts. Reads everything from the Rust extension (`UpstreamSim`,
+## Heads-up display: season header, "Next season" button, season panel and two runoff
+## charts. The map views (selector, legend, inspector) are in views.gd; the basin-state panel
+## of the true model state was removed with them. Reads everything from the Rust extension (`UpstreamSim`,
 ## `UpstreamTerrain`); it holds no hydrology.
 
 signal next_season_pressed
-signal layer_selected(index: int)
 
-const SNOW_MAX_MM := 300.0
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.80)
 const TEXT := Color(0.92, 0.94, 0.97)
 const DIM_TEXT := Color(0.66, 0.72, 0.80)
@@ -16,16 +15,11 @@ const OBS_COLOR := Color(1.0, 0.66, 0.25)
 var sim
 var terrain
 var history: Array[Dictionary] = []
-var layers_def: Array = []
 
 var _title: Label
 var _subtitle: Label
 var _button: Button
 var _footer: Label
-var _snow_value: Label
-var _snow_bar: ProgressBar
-var _soil_value: Label
-var _soil_bar: ProgressBar
 var _rain_value: Label
 var _rain_detail: Label
 var _flux_detail: Label
@@ -34,15 +28,7 @@ var _runoff_sim_value: Label
 var _runoff_obs_value: Label
 var _runoff_sim_bar: ProgressBar
 var _runoff_obs_bar: ProgressBar
-var _head_value: Label
-var _storage_value: Label
 var _balance_label: Label
-var _layer_buttons: Array[Button] = []
-var _legend_box: VBoxContainer
-var _legend_title: Label
-var _legend_bar: TextureRect
-var _legend_low: Label
-var _legend_high: Label
 var _daily_chart: LineChart
 var _history_chart: LineChart
 
@@ -90,10 +76,9 @@ class LineChart:
 				draw_polyline(run, s["color"], 2.0, true)
 
 
-func setup(p_sim, p_terrain, p_layers: Array) -> void:
+func setup(p_sim, p_terrain) -> void:
 	sim = p_sim
 	terrain = p_terrain
-	layers_def = p_layers
 	_build()
 
 
@@ -173,60 +158,6 @@ func _build() -> void:
 	_button.pressed.connect(func(): next_season_pressed.emit())
 	header.add_child(_button)
 
-	# State panel, left below the header.
-	var state := _panel(Control.PRESET_TOP_LEFT, Vector2(16, 170), Vector2(300, 0))
-	_label(state, "Basin state (area mean)", 16)
-	var snow := _stat(state, "Snow (water equivalent)", Color(0.85, 0.92, 1.0), SNOW_MAX_MM)
-	_snow_value = snow[0]
-	_snow_bar = snow[1]
-	var soil := _stat(state, "Soil moisture", Color(0.55, 0.42, 0.28), 1.0)
-	_soil_value = soil[0]
-	_soil_bar = soil[1]
-	var head := _stat(state, "Groundwater above drain", Color.WHITE)
-	_head_value = head[0]
-	var storage := _stat(state, "Total stored water", Color.WHITE)
-	_storage_value = storage[0]
-
-	# Layer buttons and legend, bottom centre.
-	var layers := _panel(Control.PRESET_CENTER_BOTTOM, Vector2(0, -64), Vector2(420, 0))
-	layers.get_parent().grow_horizontal = Control.GROW_DIRECTION_BOTH
-	layers.get_parent().grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_label(layers, "Map layer", 13, DIM_TEXT)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 6)
-	layers.add_child(row)
-	var group := ButtonGroup.new()
-	var layer_list := layers_def
-	for i in layer_list.size():
-		var b := Button.new()
-		b.text = layer_list[i]["name"]
-		b.toggle_mode = true
-		b.button_group = group
-		b.button_pressed = i == 0
-		if layer_list[i]["id"] == "groundwater" and not sim.has_groundwater():
-			b.disabled = true
-			b.tooltip_text = "This package has no aquifer parameters."
-		if layer_list[i]["id"] == "spring" and not sim.has_karst():
-			b.disabled = true
-			b.tooltip_text = "This package has no karst parameters."
-		b.pressed.connect(func(): layer_selected.emit(i))
-		row.add_child(b)
-		_layer_buttons.append(b)
-	_legend_box = VBoxContainer.new()
-	layers.add_child(_legend_box)
-	_legend_title = _label(_legend_box, "", 12, DIM_TEXT)
-	_legend_bar = TextureRect.new()
-	_legend_bar.custom_minimum_size = Vector2(0, 12)
-	_legend_bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_legend_bar.stretch_mode = TextureRect.STRETCH_SCALE
-	_legend_box.add_child(_legend_bar)
-	var ends := HBoxContainer.new()
-	_legend_box.add_child(ends)
-	_legend_low = _label(ends, "", 12)
-	_legend_low.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_legend_high = _label(ends, "", 12)
-	_legend_box.visible = false
-
 	# Season panel, right.
 	var season := _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 16), Vector2(420, 0))
 	_label(season, "Last season", 16)
@@ -273,16 +204,6 @@ func refresh() -> void:
 		_subtitle.text = "End of the forcing data reached."
 	_button.disabled = not sim.can_advance()
 
-	var snow: float = sim.catchment_snow()
-	var soil: float = sim.catchment_soil()
-	var capacity: float = maxf(sim.field_capacity(), 1.0)
-	_snow_value.text = "%.0f mm" % snow
-	_snow_bar.value = snow
-	_soil_value.text = "%.0f of %.0f mm" % [soil, capacity]
-	_soil_bar.value = soil / capacity
-	_head_value.text = "%.1f m" % sim.catchment_head() if sim.has_groundwater() else "no aquifer"
-	_storage_value.text = "%.0f mm" % sim.storage()
-
 	if not sim.has_report():
 		_rain_value.text = "-"
 		_rain_detail.text = "Press Next season to simulate %s." % sim.current_season().to_lower()
@@ -327,26 +248,3 @@ func refresh() -> void:
 	]
 	_daily_chart.queue_redraw()
 	_history_chart.queue_redraw()
-
-
-## Shows the legend of the selected layer; an empty `title` hides it.
-func set_legend(title: String, low: String, high: String, ramp: Array) -> void:
-	_legend_box.visible = title != ""
-	if title == "":
-		return
-	_legend_title.text = title
-	_legend_low.text = low
-	_legend_high.text = high
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray(ramp)
-	gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
-	var texture := GradientTexture1D.new()
-	texture.gradient = gradient
-	texture.width = 256
-	_legend_bar.texture = texture
-
-
-## Marks the button of layer `index` as pressed (for layer changes made from code).
-func show_layer(index: int) -> void:
-	for i in _layer_buttons.size():
-		_layer_buttons[i].set_pressed_no_signal(i == index)

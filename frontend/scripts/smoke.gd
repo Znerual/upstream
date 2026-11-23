@@ -104,5 +104,55 @@ func _run() -> int:
 		var flow: PackedFloat32Array = sim.unit_outflow()
 		if absf(flow[sim.outlet_unit()] - s["mean_discharge"]) > 1e-3:
 			return _fail("outlet outflow differs from the discharge series at " + label)
+	var views_error := _check_views(sim, terrain)
+	if views_error != "":
+		return _fail(views_error)
 	print("SMOKE OK")
 	return 0
+
+
+## Map views: locked views with their requirement, unlocking through nodes and stations, and
+## the frame of a view (texture of the display grid, uncertainty, source kinds).
+func _check_views(sim: UpstreamSim, terrain: UpstreamTerrain) -> String:
+	var ids: PackedStringArray = sim.view_ids()
+	if not ("terrain" in ids and "groundwater" in ids and "geology" in ids):
+		return "view table lacks terrain, groundwater or geology"
+	var cells: int = terrain.grid_size().x * terrain.grid_size().y
+	var geology: Dictionary = sim.view_info("geology")
+	if geology["level"] != 0 or not str(geology["needs"]).begins_with("needs: "):
+		return "geology is not locked with a requirement: " + str(geology)
+	var gw: Dictionary = sim.view_info("groundwater")
+	if gw["level"] != 1 or gw["max_level"] != 4:
+		return "groundwater without knowledge should be at level 1 of 4: " + str(gw)
+	var frame: Dictionary = sim.view_frame("groundwater")
+	if (frame["cells"] as PackedFloat32Array).size() != cells * 4:
+		return "groundwater frame has the wrong size"
+	if not (frame["unit_value"] as PackedFloat32Array).size() == sim.unit_count():
+		return "frame has no per-unit values"
+	for v in frame["unit_value"]:
+		if not is_nan(v):
+			return "groundwater level 1 leaks numbers"
+	if sim.add_station("groundwater_well", 2) == "":
+		return "a well was placed without the node that unlocks it"
+	if sim.grant_node("groundwater_wells") != "" or sim.add_station("groundwater_well", 2) != "":
+		return "cannot place a well after granting its node"
+	sim.advance_season()
+	gw = sim.view_info("groundwater")
+	if gw["level"] != 2:
+		return "a well should give level 2: " + str(gw)
+	frame = sim.view_frame("groundwater")
+	var counts: PackedInt64Array = frame["counts"]
+	if counts[0] != 1 or counts[1] != sim.unit_count() - 1:
+		return "expected one measured and the rest estimated units: " + str(counts)
+	var inspect: Dictionary = sim.view_inspect("groundwater", 2)
+	if not str(inspect["source"]).begins_with("measured by station"):
+		return "inspector source: " + str(inspect["source"])
+	if sim.grant_node("nmhs") != "" or sim.grant_node("geophysics") != "":
+		return "cannot grant nodes"
+	if sim.view_info("geology")["level"] != 2:
+		return "geology should be at level 2"
+	var classes: Array = sim.view_frame("geology")["legend"]["classes"]
+	if classes.is_empty():
+		return "geology legend has no classes"
+	print("views: groundwater level ", gw["level"], ", ", frame["statement"], ", geology classes ", classes.size())
+	return ""

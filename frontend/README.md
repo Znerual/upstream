@@ -43,11 +43,13 @@ catchment directory written by `pipeline/build_region.py` (for example
    ```sh
    cargo run --release -p upstream-godot --bin export_package -- \
      --catchment $C --karst-table regions/austria/lithology_karst.csv \
+     --aquifer-table regions/austria/lithology_aquifer.csv \
      --out data/export/ybbs-opponitz [--units 200|40]
    ```
 
    `--catchment` and `--out` are required (no region is built into the code), the karst
-   table is optional (without it all karst shares are 0). `--units 200` (default) uses the
+   table is optional (without it all karst shares are 0); the aquifer table is optional too (the
+   geology files then carry no aquifer properties). `--units 200` (default) uses the
    5 km unit catchments (23 units, 15 MB package), `--units 40` the 1 km units. It reads
    `$C/units-<n>/` (units, links, labels, `forcing/` package, parameters), `$C/grid/`
    (`dem.bin`, `dem_lat.bin`, `lithology.bin` and `.json`) and `$C/discharge.csv`, and writes
@@ -63,6 +65,7 @@ catchment directory written by `pipeline/build_region.py` (for example
    | `unit_attributes.csv` | per unit `elevation_m` and `latitude_deg` (`forcing::unit_mean` of the terrain and latitude rasters), `karst_share` (`forcing::unit_class_mean` of the lithology raster with the karst table) |
    | `discharge_m3s.f32` | observed outlet discharge in m3/s per day, NaN if missing (the series starts in 1951) |
    | `unit.u16` | unit index per display cell (majority of the 25 m labels), 65535 outside |
+   | `lithology.u8`, `geology.json`, `unit_geology.csv` | geology of the map views: lithology class per display cell (majority of the 25 m raster, 255 none), class table (name, karst share, log10 conductivity, specific yield) and per unit the dominant class with its share and the mean aquifer values; written when `grid/lithology.bin` exists |
 
    Re-run it after the forcing, the unit catchments or the parameters change; the display
    terrain has to exist first because the unit raster follows its grid. Note that the
@@ -84,10 +87,14 @@ godot --path frontend --editor
 `frontend/build.sh --debug` builds an unoptimised library instead.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
-starts in spring of the first forcing year, 1950, from a spun-up state, see below). The layer buttons at the bottom
-colour the unit catchments by: terrain (elevation bands with snow tint), soil moisture, snow, groundwater head
-above the drain, river outflow or karst spring discharge, with a legend. Drag with any mouse button or use the
-arrow keys to pan, wheel to zoom.
+starts in spring of the first forcing year, 1950, from a spun-up state, see below). The map does
+not show the true model state: the **map view** selector (left) lists the views, greyed with the
+requirement for locked ones ("needs: ...") and with a detail-level indicator; what a view shows
+depends on the owned knowledge nodes and the stations of the monitoring network (see
+`docs/modules/views.md`). Measured values are solid, estimates are desaturated and hatched in
+proportion to their uncertainty, unknown places are grey and hatched; the legend says which is
+which. A click on a unit opens the inspector (value, uncertainty, source). Drag with any mouse
+button or use the arrow keys to pan, wheel to zoom.
 
 Spin-up: the first forcing year (1950-01-02 to 1950-12-31) is run repeatedly as one cycle
 with `Basin::spin_up` until the active storage (all water stores minus the water below the
@@ -121,9 +128,14 @@ godot --headless --path frontend --import
 # melt and recharge, and the water balance, prints values and SMOKE OK.
 godot --headless --path frontend -s res://scripts/smoke.gd
 
-# Screenshot under a virtual display (N seasons are advanced first; UPSTREAM_LAYER is one of
-# terrain, soil, snow, groundwater, flow, spring).
-UPSTREAM_SEASONS=4 UPSTREAM_LAYER=spring UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
+# Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
+# terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality; knowledge nodes and
+# stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
+# none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
+# satellites, springs, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
+# UPSTREAM_INSPECT=N opens the inspector on unit N.
+UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
+  UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
 ```
 
@@ -133,10 +145,11 @@ UPSTREAM_SEASONS=4 UPSTREAM_LAYER=spring UPSTREAM_SCREENSHOT=$PWD/screenshots/ma
 |---|---|
 | `project.godot`, `upstream.gdextension` | Project settings; extension manifest pointing at `bin/libupstream_godot.so` |
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
-| `scripts/main.gd` | Map, camera, season loop, feedback to shaders |
-| `scripts/hud.gd` | HUD panels, layer buttons, legend and charts |
+| `scripts/main.gd` | Map, camera, season loop |
+| `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
+| `scripts/hud.gd` | HUD panels and charts |
 | `scripts/smoke.gd` | Headless smoke test |
-| `shaders/` | `terrain` (band colour with snow tint, or a layer ramp per unit), `river` (width and colour by the unit outflow), `flat` (outline) |
+| `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
@@ -150,6 +163,11 @@ UPSTREAM_SEASONS=4 UPSTREAM_LAYER=spring UPSTREAM_SCREENSHOT=$PWD/screenshots/ma
   state), `unit_spring()` (karst spring discharge, same convention), `has_karst()`, `unit_area_km2()`,
   `unit_count()`, `outlet_unit()`, `has_groundwater()`, `catchment_snow()`, `catchment_soil()`,
   `catchment_head()`, `storage()`, `field_capacity()`, `area_km2()`, `pet_method()`.
+- Views and knowledge, also on `UpstreamSim` (`sim/upstream-godot/src/views_godot.rs`): `view_ids()`,
+  `view_info(id)` (level, needs, names), `view_frame(id)` (RGBA float cells of the display grid,
+  palette, legend, statement, per-unit values), `view_inspect(id, unit)`, `unit_at_cell(x, z)`,
+  `ground_height(x, z)`, `lake_surfaces()`, `stations()`, `owned_nodes()`, `grant_node(id)`,
+  `add_station(type, unit)`.
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,
   `river_mesh(lift)` (`UV2.x` unit), `band_limits()`, `band_color(i)`, `area_km2()`, `outlet_position()`.
 
