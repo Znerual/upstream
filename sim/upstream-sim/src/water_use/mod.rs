@@ -15,7 +15,9 @@
 //! See `docs/modules/water-use.md` for how `basin.rs` should call it each day.
 
 pub mod allocate;
+pub mod crop;
 pub mod demand;
+pub mod irrigation;
 pub mod river_call;
 
 pub use allocate::{

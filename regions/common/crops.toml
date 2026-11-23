@@ -1,0 +1,160 @@
+# Crop parameters for the daily root-zone water balance (sim water_use::crop), common to all
+# regions. Source for every crop unless a line says otherwise:
+#   [FAO56]  Allen, Pereira, Raes, Smith (1998), Crop evapotranspiration, FAO Irrigation and
+#            Drainage Paper 56: table 11 (stage lengths), table 12 (Kc, height), table 17 (Kcb),
+#            table 22 (rooting depth, depletion fraction p). Values read from the FAO-hosted
+#            chapters 6, 7 and 8 (fao.org/4/x0490e), 2026-11.
+#   [FAO66]  Steduto et al. (2012), Crop yield response to water, FAO Irrigation and Drainage
+#            Paper 66, chapter 2, table 1: seasonal Ky from FAO Irrigation and Drainage Paper 33
+#            (Doorenbos and Kassam 1979).
+# `kc` and `kcb` are [initial, mid, end]; `stages_days` is [initial, development, mid, late]
+# (FAO-56 table 11, entry nearest to a temperate continental climate); `plant_doy` is a generic
+# start of the season. A region overrides stage lengths and planting day in its own table
+# (regions/<country>/irrigation.toml, [crop.<id>]). Ranges in the tables are replaced by their
+# midpoint. `estimated` lists the keys that are not a table value: representative choices,
+# Kc and Kcb values interpolated, or Ky values not retrieved. Replace them when a primary
+# source is read. `root_ini_m` is the rooting depth at emergence, 0.25 m for all crops
+# (estimated, FAO-56 ch. 8 gives 0.15 to 0.3 m).
+
+[crop.winter_wheat]
+description = "Winter wheat from spring regrowth (soil at field capacity after winter)"
+kc = [0.40, 1.15, 0.30]            # table 12: ini 0.4 frozen soils; end 0.25-0.4
+kcb = [0.30, 1.10, 0.25]           # table 17: ini 0.15-0.5 (midpoint-ish), mid 1.10, end 0.15-0.3
+stages_days = [25, 35, 45, 30]
+plant_doy = 70
+height_m = 1.0
+root_ini_m = 0.25
+root_max_m = 1.65                  # table 22: 1.5-1.8
+depletion_fraction = 0.55
+ky = 1.05                          # FAO66 table 1
+estimated = ["stages_days", "plant_doy", "kcb ini and end", "root_ini_m"]
+
+[crop.spring_cereal]
+description = "Spring barley, spring wheat, oats"
+kc = [0.30, 1.15, 0.30]            # table 12: cereals group ini 0.3, mid 1.15, end 0.25-0.4
+kcb = [0.15, 1.10, 0.20]           # table 17: 0.15, 1.10, 0.15-0.3
+stages_days = [20, 25, 60, 30]     # table 11: Barley/Oats/Wheat, March/April, 35-45 deg latitude
+plant_doy = 85
+height_m = 1.0
+root_ini_m = 0.25
+root_max_m = 1.25                  # table 22 spring wheat 1.0-1.5
+depletion_fraction = 0.55
+ky = 1.15                          # FAO66 table 1: spring wheat
+estimated = ["plant_doy", "root_ini_m", "kc end", "kcb end"]
+
+[crop.maize_grain]
+description = "Field maize for grain"
+kc = [0.30, 1.20, 0.60]            # table 12: end 0.60 (harvested at high grain moisture)
+kcb = [0.15, 1.15, 0.50]           # table 17
+stages_days = [30, 40, 50, 30]     # table 11: Spain (spring, summer), California, April
+plant_doy = 112
+height_m = 2.0
+root_ini_m = 0.25
+root_max_m = 1.35                  # table 22: 1.0-1.7
+depletion_fraction = 0.55
+ky = 1.25                          # FAO66 table 1
+estimated = ["plant_doy", "root_ini_m"]
+
+[crop.soybean]
+description = "Soybeans"
+kc = [0.35, 1.15, 0.50]            # table 12: oil crops group ini 0.35; soybeans mid 1.15, end 0.5
+kcb = [0.15, 1.10, 0.30]           # table 17
+stages_days = [20, 30, 60, 25]     # table 11: Central USA, May (30-35 days development)
+plant_doy = 125
+height_m = 0.75                    # table 12: 0.5-1.0
+root_ini_m = 0.25
+root_max_m = 0.95                  # table 22: 0.6-1.3
+depletion_fraction = 0.50
+ky = 0.85                          # FAO66 table 1
+estimated = ["plant_doy", "root_ini_m"]
+
+[crop.sunflower]
+description = "Sunflower"
+kc = [0.35, 1.075, 0.35]           # table 12: mid 1.0-1.15
+kcb = [0.15, 1.025, 0.25]          # table 17: mid 0.95-1.10
+stages_days = [25, 35, 45, 25]     # table 11: Mediterranean, California, April/May
+plant_doy = 115
+height_m = 2.0
+root_ini_m = 0.25
+root_max_m = 1.15                  # table 22: 0.8-1.5
+depletion_fraction = 0.45
+ky = 0.95                          # FAO66 table 1
+estimated = ["plant_doy", "root_ini_m"]
+
+[crop.sugar_beet]
+description = "Sugar beet"
+kc = [0.35, 1.20, 0.70]            # table 12
+kcb = [0.15, 1.15, 0.50]           # table 17
+stages_days = [50, 40, 50, 40]     # table 11: Idaho, April (cool climate entry)
+plant_doy = 95
+height_m = 0.5
+root_ini_m = 0.25
+root_max_m = 0.95                  # table 22: 0.7-1.2
+depletion_fraction = 0.55
+ky = 1.0                           # FAO66 table 1
+estimated = ["plant_doy", "root_ini_m"]
+
+[crop.potato]
+description = "Potatoes (ware, starch and early)"
+kc = [0.50, 1.15, 0.75]            # table 12: roots and tubers ini 0.5; potato mid 1.15, end 0.75
+kcb = [0.15, 1.10, 0.65]           # table 17
+stages_days = [30, 35, 50, 30]     # table 11: Europe, April
+plant_doy = 110
+height_m = 0.6
+root_ini_m = 0.20
+root_max_m = 0.50                  # table 22: 0.4-0.6
+depletion_fraction = 0.35
+ky = 1.1                           # FAO66 table 1
+estimated = ["plant_doy", "root_ini_m"]
+
+[crop.field_vegetables]
+description = "Field vegetables, represented by dry onions (largest field vegetable of the Marchfeld, Umweltbundesamt AREAL report)"
+kc = [0.70, 1.05, 0.75]            # table 12: small vegetables ini 0.7; onions dry mid 1.05, end 0.75
+kcb = [0.15, 0.95, 0.65]           # table 17: onions dry
+stages_days = [15, 25, 70, 40]     # table 11: Onion (dry), April, Mediterranean
+plant_doy = 100
+height_m = 0.4
+root_ini_m = 0.20
+root_max_m = 0.45                  # table 22: 0.3-0.6
+depletion_fraction = 0.30
+ky = 1.1                           # FAO66 table 1: onion
+estimated = ["representative crop", "plant_doy", "root_ini_m"]
+
+[crop.grapevine]
+description = "Wine grapes"
+kc = [0.30, 0.70, 0.45]            # table 12: grapes, wine
+kcb = [0.15, 0.65, 0.40]           # table 17
+stages_days = [30, 60, 40, 80]     # table 11: mid latitudes (wine), April
+plant_doy = 100
+height_m = 1.75                    # table 12: 1.5-2
+root_ini_m = 0.50
+root_max_m = 1.5                   # table 22: 1.0-2.0
+depletion_fraction = 0.45
+ky = 0.85                          # FAO Paper 33 value, not in FAO66 table 1 (not retrieved)
+estimated = ["plant_doy", "root_ini_m", "ky"]
+
+[crop.grassland]
+description = "Permanent and temporary grassland, meadows, forage (pasture coefficients, growth period April to October)"
+kc = [0.40, 0.95, 0.85]            # table 12: grazing pasture, rotated; mid 0.85-1.05
+kcb = [0.30, 0.90, 0.80]           # table 17: rotated grazing, mid 0.80-1.00
+stages_days = [10, 20, 140, 35]    # table 11 gives only 10 and 20 days; season length from frost dates
+plant_doy = 90
+height_m = 0.3                     # table 12: 0.15-0.30
+root_ini_m = 0.30
+root_max_m = 1.0                   # table 22: 0.5-1.5
+depletion_fraction = 0.60
+ky = 1.0                           # Paper 33 gives 1.1 for alfalfa; grass not retrieved
+estimated = ["stages_days", "plant_doy", "root_ini_m", "ky"]
+
+[crop.orchard]
+description = "Apples, cherries, pears with active ground cover and killing frost"
+kc = [0.50, 1.20, 0.95]            # table 12
+kcb = [0.45, 1.15, 0.90]           # table 17
+stages_days = [20, 70, 90, 30]     # table 11: deciduous orchard, high latitudes, March
+plant_doy = 75
+height_m = 4.0
+root_ini_m = 0.50
+root_max_m = 1.5                   # table 22: 1.0-2.0
+depletion_fraction = 0.50
+ky = 1.0                           # FAO Paper 33 value for deciduous fruit trees, not retrieved
+estimated = ["plant_doy", "root_ini_m", "ky"]
