@@ -34,7 +34,8 @@ mod forcing_cmd;
 use std::{collections::BTreeMap, env, fs, process};
 
 use upstream_sim::{
-    basin, calibrate, catchment, forcing, groundwater, karst, land, metrics, pet, river, terrain,
+    basin, calibrate, catchment, forcing, groundwater, karst, land, metrics, pet, river, snow,
+    terrain,
 };
 
 fn is_leap(year: u32) -> bool {
@@ -666,6 +667,9 @@ struct BasinData {
     outlet: usize,
     dates: Vec<String>,
     forcing: Vec<Vec<land::Forcing>>,
+    /// Full daily weather per unit (only loaded for the snow layer, from a forcing package).
+    weather: Vec<Vec<upstream_sim::climate::DailyWeather>>,
+    unit_latitude: Vec<f64>,
     observed_m3s: Vec<f64>,
 }
 
@@ -688,7 +692,9 @@ fn load_basin(
     discharge: &str,
     latitude: f64,
     latitude_raster: Option<&str>,
+    with_weather: bool,
 ) -> Result<BasinData, String> {
+    let mut weather_days: Vec<Vec<upstream_sim::climate::DailyWeather>> = Vec::new();
     let rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let mut reaches = Vec::with_capacity(rows.len());
     let mut geometry = Vec::with_capacity(rows.len());
@@ -760,6 +766,26 @@ fn load_basin(
             let mut forcing_days = Vec::with_capacity(dates.len());
             for (d, date) in dates.iter().enumerate() {
                 let doy = day_of_year(date)?;
+                if with_weather {
+                    weather_days.push(
+                        (0..n)
+                            .map(|u| {
+                                let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
+                                upstream_sim::climate::DailyWeather {
+                                    precipitation_mm: v(0),
+                                    t_min_c: v(1),
+                                    t_max_c: v(2),
+                                    vapour_pressure_kpa: v(3),
+                                    solar_radiation_mj: v(4),
+                                    wind_2m_ms: v(5),
+                                    pressure_kpa: pet::pressure_from_elevation(
+                                        geometry[u].mean_elevation_m,
+                                    ),
+                                }
+                            })
+                            .collect(),
+                    );
+                }
                 forcing_days.push(
                     (0..n)
                         .map(|u| {
@@ -859,6 +885,8 @@ fn load_basin(
         outlet,
         dates,
         forcing: forcing_days,
+        weather: weather_days,
+        unit_latitude,
         observed_m3s,
     })
 }
@@ -909,6 +937,7 @@ fn simulate_basin(
     x: &[f64],
     groundwater: bool,
     karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
     days: usize,
 ) -> Vec<f64> {
     let (params, aquifer) = decode(x, groundwater);
@@ -928,7 +957,39 @@ fn simulate_basin(
     if let Some(share) = karst_share {
         model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
     }
-    basin::simulate_with(model, &data.forcing[..days], data.outlet)
+    match snow {
+        Some(sp) => {
+            let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
+            model = model.with_snow(basin::SnowLayer::new(
+                sp.clone(),
+                data.unit_latitude.clone(),
+                elevation,
+            ));
+            (0..days)
+                .map(|d| {
+                    model
+                        .step_weather(&data.forcing[d], Some(&data.weather[d]))
+                        .outflow[data.outlet]
+                })
+                .collect()
+        }
+        None => basin::simulate_with(model, &data.forcing[..days], data.outlet),
+    }
+}
+
+/// Snow model selected with `--snow` (default: the land column's degree-day routine).
+fn snow_model(options: &Options) -> Result<Option<snow::SnowParams>, String> {
+    let melt = match options.0.get("snow").map(String::as_str) {
+        None | Some("degree-day") => return Ok(None),
+        Some("hock") => snow::MeltModel::hock_published_snow(),
+        Some("pellicciotti") => snow::MeltModel::pellicciotti_published(),
+        Some("energy") => snow::MeltModel::EnergyBalance,
+        Some(other) => return Err(format!("unknown --snow {other:?}")),
+    };
+    Ok(Some(snow::SnowParams {
+        melt,
+        ..snow::SnowParams::default()
+    }))
 }
 
 /// Daily karst spring discharge (mm over the karst area) of the given units.
@@ -936,6 +997,7 @@ fn spring_series(
     data: &BasinData,
     x: &[f64],
     karst_share: &[f64],
+    snow: Option<&snow::SnowParams>,
     units: &[usize],
 ) -> Vec<Vec<f64>> {
     let (params, aquifer) = decode(x, true);
@@ -952,9 +1014,17 @@ fn spring_series(
         &aquifer,
     ))
     .with_karst(basin::Karst::new(decode_karst(x), karst_share.to_vec()));
+    if let Some(sp) = snow {
+        let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
+        model = model.with_snow(basin::SnowLayer::new(
+            sp.clone(),
+            data.unit_latitude.clone(),
+            elevation,
+        ));
+    }
     let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
-    for day in &data.forcing {
-        let d = model.step(day);
+    for (k, day) in data.forcing.iter().enumerate() {
+        let d = model.step_weather(day, data.weather.get(k).map(Vec::as_slice));
         for (series, &u) in out.iter_mut().zip(units) {
             series.push(d.spring_mm[u]);
         }
@@ -969,6 +1039,7 @@ fn compare_springs(
     data: &BasinData,
     x: &[f64],
     karst_share: &[f64],
+    snow: Option<&snow::SnowParams>,
     springs_file: &str,
 ) -> Result<(), String> {
     let cols = data.grid_cols;
@@ -982,7 +1053,7 @@ fn compare_springs(
         }
         units.push(unit);
     }
-    let simulated = spring_series(data, x, karst_share, &units);
+    let simulated = spring_series(data, x, karst_share, snow, &units);
     for ((row, unit), sim) in rows.iter().zip(&units).zip(&simulated) {
         let observed: BTreeMap<String, f64> = read_csv(&row["csv"])?
             .iter()
@@ -1033,13 +1104,18 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let options = Options::parse(options)?;
     let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
+    let snow = snow_model(&options)?;
     let data = load_basin(
         units_dir,
         spartacus,
         discharge,
         latitude,
         options.0.get("latitude-raster").map(String::as_str),
+        snow.is_some(),
     )?;
+    if snow.is_some() && data.weather.is_empty() {
+        return Err("--snow needs a forcing package (upstream-cli forcing)".into());
+    }
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
     let karst_share: Option<Vec<f64>> =
@@ -1129,7 +1205,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if evaluations > 0 {
         let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
         let objective = |v: &[f64]| {
-            let sim = simulate_basin(&data, v, groundwater, karst_share.as_deref(), cal.end);
+            let sim = simulate_basin(
+                &data,
+                v,
+                groundwater,
+                karst_share.as_deref(),
+                snow.as_ref(),
+                cal.end,
+            );
             let (sim_c, obs_c) = (&sim[cal.clone()], &data.observed_m3s[cal.clone()]);
             let k = match objective_name.as_str() {
                 "kge-logkge" => {
@@ -1170,6 +1253,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         &x,
         groundwater,
         karst_share.as_deref(),
+        snow.as_ref(),
         data.dates.len(),
     );
     println!(
@@ -1191,7 +1275,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
-        compare_springs(&data, &x, share, springs)?;
+        compare_springs(&data, &x, share, snow.as_ref(), springs)?;
     }
     Ok(())
 }

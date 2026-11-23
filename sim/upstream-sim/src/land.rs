@@ -231,9 +231,25 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
         state.snow -= f.melt;
     }
 
+    let liquid = f.rain + f.melt;
+    soil_and_response(params, state, &mut f, liquid, forcing.pet, lower_zone);
+    f
+}
+
+/// Soil and response routines for a given liquid input (rain plus snowmelt reaching the
+/// ground), mm. Fills the soil, evapotranspiration, recharge and runoff fields of `f`.
+/// Used by [`step_with`] and by callers that run their own snow model
+/// ([`crate::snow`]).
+pub fn soil_and_response(
+    params: &Params,
+    state: &mut State,
+    f: &mut Fluxes,
+    liquid: f64,
+    pet: f64,
+    lower_zone: bool,
+) {
     // Soil routine: the share of liquid input that recharges the response zones
     // grows with soil wetness; whatever exceeds field capacity also recharges.
-    let liquid = f.rain + f.melt;
     let wetness = (state.soil / params.field_capacity).clamp(0.0, 1.0);
     f.recharge = liquid * wetness.powf(params.beta);
     state.soil += liquid - f.recharge;
@@ -242,7 +258,7 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
         state.soil = params.field_capacity;
     }
     let et_limit = (state.soil / (params.lp_ratio * params.field_capacity)).min(1.0);
-    f.evapotranspiration = (forcing.pet.max(0.0) * et_limit).min(state.soil);
+    f.evapotranspiration = (pet.max(0.0) * et_limit).min(state.soil);
     state.soil -= f.evapotranspiration;
 
     // Response routine: upper zone drains by fast runoff, interflow and percolation;
@@ -263,8 +279,6 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
         f.baseflow = state.lower * drained_fraction(params.k2);
         state.lower -= f.baseflow;
     }
-
-    f
 }
 
 #[cfg(test)]

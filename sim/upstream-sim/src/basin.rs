@@ -15,12 +15,14 @@
 //! [`crate::karst`] and leaves as spring discharge into the unit's reach; the non-karst
 //! part runs off or recharges the aquifer as before.
 
+use crate::climate::DailyWeather;
 use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
+use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::water_use::allocate::{self, Allocation, Law, Node, Source, SourceKind};
 
 /// Parameters of the basin model.
@@ -144,6 +146,81 @@ impl WaterSystem {
     }
 }
 
+/// Snowpacks of a basin with a radiation-aware or energy-balance melt model
+/// ([`crate::snow`]), one per unit, replacing the degree-day routine of the land columns
+/// when daily weather is given to [`Basin::step_weather`].
+#[derive(Clone, Debug)]
+pub struct SnowLayer {
+    pub params: SnowParams,
+    pub packs: Vec<Snowpack>,
+    /// Latitude and mean elevation of every unit, for radiation.
+    pub latitude_deg: Vec<f64>,
+    pub elevation_m: Vec<f64>,
+    /// Albedo of the snow-free ground.
+    pub ground_albedo: f64,
+}
+
+impl SnowLayer {
+    pub fn new(params: SnowParams, latitude_deg: Vec<f64>, elevation_m: Vec<f64>) -> Self {
+        let packs = vec![Snowpack::default(); latitude_deg.len()];
+        Self {
+            params,
+            packs,
+            latitude_deg,
+            elevation_m,
+            ground_albedo: 0.2,
+        }
+    }
+}
+
+/// Land column step with the snowpack of unit `i` instead of the degree-day routine.
+/// Precipitation is corrected for undercatch with the land parameters' rain and snow
+/// corrections, weighted by the snow model's rain fraction; sublimation counts as
+/// evapotranspiration (condensation as negative evapotranspiration).
+#[allow(clippy::too_many_arguments)]
+fn land_step_with_snow(
+    p: &land::Params,
+    layer: &mut SnowLayer,
+    i: usize,
+    state: &mut State,
+    forcing: &Forcing,
+    weather: &DailyWeather,
+    day_of_year: u32,
+    lower_zone: bool,
+) -> land::Fluxes {
+    let t = forcing.temperature;
+    let (t_snow, t_rain) = (layer.params.t_snow, layer.params.t_rain);
+    let rain_fraction = if t >= t_rain {
+        1.0
+    } else if t <= t_snow {
+        0.0
+    } else {
+        (t - t_snow) / (t_rain - t_snow)
+    };
+    let correction = rain_fraction * p.rain_correction + (1.0 - rain_fraction) * p.snow_correction;
+    let mut input = SnowInput::from_weather(
+        weather,
+        layer.latitude_deg[i],
+        day_of_year,
+        layer.elevation_m[i],
+        1.0,
+        layer.ground_albedo,
+    );
+    input.precipitation_mm = forcing.precipitation.max(0.0) * correction;
+    input.temperature_c = t;
+    let sf = layer.packs[i].step(&layer.params, &input);
+    let mut f = land::Fluxes {
+        rain: sf.rain,
+        snowfall: sf.snowfall,
+        melt: sf.melt,
+        ..Default::default()
+    };
+    land::soil_and_response(p, state, &mut f, sf.outflow, forcing.pet, lower_zone);
+    f.evapotranspiration -= sf.vapour;
+    state.snow = layer.packs[i].water();
+    f
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -190,6 +267,7 @@ pub struct Basin {
     pub aquifer: Option<Aquifer>,
     pub karst: Option<Karst>,
     pub water: Option<WaterSystem>,
+    pub snow: Option<SnowLayer>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
     /// reservoirs ([`lakes::open_water_evaporation_mm`]).
     pub open_water_kc: f64,
@@ -213,6 +291,7 @@ impl Basin {
             aquifer: None,
             karst: None,
             water: None,
+            snow: None,
             open_water_kc: 1.05,
             day_of_year: 1,
             land_fraction: vec![1.0; n_units],
@@ -286,6 +365,21 @@ impl Basin {
         self.land_fraction[unit]
     }
 
+    /// Attaches snowpacks; their initial water equivalent is taken from the land columns.
+    pub fn with_snow(mut self, mut layer: SnowLayer) -> Self {
+        assert_eq!(
+            layer.packs.len(),
+            self.columns.len(),
+            "one snowpack per unit"
+        );
+        for (pack, column) in layer.packs.iter_mut().zip(&self.columns) {
+            pack.swe = column.snow;
+            pack.liquid = 0.0;
+        }
+        self.snow = Some(layer);
+        self
+    }
+
     /// Basin area, km2.
     pub fn total_area_km2(&self) -> f64 {
         self.total_area_km2
@@ -330,19 +424,43 @@ impl Basin {
 
     /// Advances one day; `forcing[i]` belongs to unit `i`.
     pub fn step(&mut self, forcing: &[Forcing]) -> BasinDay {
+        self.step_weather(forcing, None)
+    }
+
+    /// Advances one day; with `weather` (one entry per unit) and a [`SnowLayer`] attached,
+    /// snow is simulated by the snow layer's melt model instead of the degree-day routine.
+    pub fn step_weather(
+        &mut self,
+        forcing: &[Forcing],
+        weather: Option<&[DailyWeather]>,
+    ) -> BasinDay {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
         let mut day = BasinDay::default();
         let mut runoff = Vec::with_capacity(forcing.len());
         let mut recharge = Vec::with_capacity(forcing.len());
         let lower_zone = self.aquifer.is_none();
-        for (((state, f), reach), &land) in self
+        let day_of_year = self.day_of_year;
+        for (i, (((state, f), reach), &land)) in self
             .columns
             .iter_mut()
             .zip(forcing)
             .zip(&self.river.reaches)
             .zip(&self.land_fraction)
+            .enumerate()
         {
-            let flux = land::step_with(&self.params.land, state, *f, lower_zone);
+            let flux = match (&mut self.snow, weather) {
+                (Some(layer), Some(w)) => land_step_with_snow(
+                    &self.params.land,
+                    layer,
+                    i,
+                    state,
+                    f,
+                    &w[i],
+                    day_of_year,
+                    lower_zone,
+                ),
+                _ => land::step_with(&self.params.land, state, *f, lower_zone),
+            };
             let w = land * reach.area_km2 / self.total_area_km2;
             day.precipitation += w * flux.input();
             day.evapotranspiration += w * flux.evapotranspiration;
@@ -845,5 +963,69 @@ mod tests {
         let error = start + balance - basin.storage_mm();
         assert!(error.abs() < 1e-4, "balance error {error} mm");
         assert!(supplied > 0.0, "the water system never withdrew water");
+    }
+
+    #[test]
+    fn basin_with_energy_balance_snow_conserves_water() {
+        use crate::snow::MeltModel;
+        for melt in [
+            MeltModel::hock_published_snow(),
+            MeltModel::pellicciotti_published(),
+            MeltModel::EnergyBalance,
+        ] {
+            let params = BasinParams {
+                land: Params::default(),
+                velocity_ms: 0.8,
+            };
+            let layer = SnowLayer::new(
+                SnowParams {
+                    melt,
+                    ..SnowParams::default()
+                },
+                vec![47.8; 3],
+                vec![900.0, 1400.0, 600.0],
+            );
+            let mut basin = Basin::new(
+                reaches(),
+                params,
+                State {
+                    soil: 60.0,
+                    snow: 30.0,
+                    ..State::default()
+                },
+            )
+            .with_snow(layer);
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+            for day in 0..1500 {
+                let season = (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+                let t = 5.0 - 12.0 * season;
+                let forcing: Vec<Forcing> = (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 4) as f64 * 4.0,
+                        temperature: t - u as f64,
+                        pet: 1.5,
+                    })
+                    .collect();
+                let weather: Vec<DailyWeather> = forcing
+                    .iter()
+                    .map(|f| DailyWeather {
+                        precipitation_mm: f.precipitation,
+                        t_min_c: f.temperature - 4.0,
+                        t_max_c: f.temperature + 4.0,
+                        vapour_pressure_kpa: 0.6,
+                        solar_radiation_mj: 12.0 - 8.0 * season,
+                        wind_2m_ms: 2.0,
+                        pressure_kpa: 90.0,
+                    })
+                    .collect();
+                let d = basin.step_weather(&forcing, Some(&weather));
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+            }
+            let error = start + p - et - q_out - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+        }
     }
 }
