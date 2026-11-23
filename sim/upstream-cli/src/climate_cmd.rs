@@ -12,6 +12,15 @@
 //!   pattern table `--daily` (`PatternEnsemble::with_monthly`).
 //! - `upstream-cli climate gmt --obs FILE --scenario FILE [--until YEAR] [--window N] [--first YEAR]`:
 //!   the global temperature of the game: observed, FaIR and the spliced series, per year.
+//! - `upstream-cli climate emissions --rcmip-emissions FILE --rcmip-forcing FILE --primap FILE --out DIR
+//!   [--scenarios ssp126,ssp245,ssp370] [--country ISO3] [--fade-years 20] [--scale-years 3]
+//!   [--primap-scenario HISTCR] [--category M.0.EL] [--reference-scenario ssp245]`: writes the baseline tables
+//!   `DIR/world_<scenario>.csv` and, with `--country`, `DIR/country_<ISO3>.csv` from the raw
+//!   downloads of `pipeline/emissions_download.py` (`upstream_sim::emissions_data`, splice rules in
+//!   its module documentation).
+//! - `upstream-cli climate check --obs FILE --scenarios a.csv,b.csv [--first 1850] [--last 2023] [--ecs K]`: runs FaIR on the
+//!   baseline tables and prints the fit to the observed temperature of
+//!   1850 to 2023 (bias, RMSE, by period) and the warming of 2100 and of 2081 to 2100.
 //! - `upstream-cli climate perturb --forcing DIR --out DIR --pattern FILE (--delta-k K | --game-year Y
 //!   --obs FILE --scenario FILE) [--window N] [--basis observed|fair] [--limit-cc 0|1]`: writes a
 //!   forcing package (same layout as `forcing`) in which every day carries the warming `dT`: constant `K`, or the
@@ -45,7 +54,9 @@ use upstream_sim::fair::Params;
 use upstream_sim::pattern_fit::{
     self, DailyBox, ModelPattern, ModelRun, PatternEnsemble, Quantity,
 };
-use upstream_sim::world_emissions::{ClimateEngine, EmissionsLedger, ScenarioTable};
+use upstream_sim::world_emissions::{
+    ClimateEngine, EmissionsLedger, ScenarioTable, params_with_ecs,
+};
 
 use crate::{Options, read_f32};
 
@@ -55,6 +66,8 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
         "patterns" => patterns(&options),
         "patterns-monthly" => patterns_monthly(&options),
         "gmt" => gmt(&options),
+        "emissions" => emissions(&options),
+        "check" => check(&options),
         "perturb" => perturb(&options),
         "pet" => pet_table(&options),
         other => Err(format!("unknown climate subcommand {other:?}")),
@@ -439,6 +452,217 @@ fn gmt(options: &Options) -> Result<(), String> {
             "# {a}-{b}: observed {:.3} K, FaIR {:.3} K above 1850-1900",
             mean(a, b, &|y| obs.get(&y).copied()),
             mean(a, b, &|y| engine.temperature_k(y))
+        );
+    }
+    Ok(())
+}
+
+// --- emissions tables and the FaIR check ---------------------------------------------------------
+
+fn emissions(options: &Options) -> Result<(), String> {
+    use upstream_sim::emissions_data::{
+        BuildOptions, ObservedWorld, PrimapQuery, ScenarioSeries, build_world, country_csv,
+        country_history, read_primap, world_csv,
+    };
+    let rcmip_e = read(need(options, "rcmip-emissions")?)?;
+    let rcmip_f = read(need(options, "rcmip-forcing")?)?;
+    let primap = read(need(options, "primap")?)?;
+    let out = Path::new(need(options, "out")?);
+    fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let primap_scenario = options
+        .0
+        .get("primap-scenario")
+        .map_or("HISTCR", String::as_str);
+    let category = options.0.get("category").map_or("M.0.EL", String::as_str);
+    let defaults = BuildOptions::default();
+    let opts = BuildOptions {
+        fade_years: options.get("fade-years", defaults.fade_years)?,
+        scale_years: options.get("scale-years", defaults.scale_years)?,
+        last_year: options.get("last-year", defaults.last_year)?,
+    };
+    let scenarios = options
+        .0
+        .get("scenarios")
+        .map_or("ssp126,ssp245,ssp370", String::as_str);
+    let history = ScenarioSeries::from_rcmip(&rcmip_e, &rcmip_f, "historical")?;
+    let reference = options
+        .0
+        .get("reference-scenario")
+        .map_or("ssp245", String::as_str);
+    let observed = ObservedWorld::from_primap(&primap, primap_scenario, category)?;
+    let obs_end = observed.fossil_gt.keys().next_back().copied().unwrap_or(0);
+    let reference_series = ScenarioSeries::from_rcmip(&rcmip_e, &rcmip_f, reference)?;
+    for name in scenarios.split(',').filter(|n| !n.is_empty()) {
+        let scenario = ScenarioSeries::from_rcmip(&rcmip_e, &rcmip_f, name)?;
+        let rows = build_world(&history, &scenario, &reference_series, &observed, &opts)?;
+        let header = vec![
+            format!(
+                "World emissions baseline, scenario {name}, built by `upstream-cli climate emissions` ({})",
+                "docs/modules/climate-game.md"
+            ),
+            "1750-2014: RCMIP v5.1.0 historical (Nicholls et al. 2021, doi:10.5281/zenodo.4589756, CEDS/GCP/PRIMAP composite); other_erf = anthropogenic ERF minus the CO2, CH4 and N2O ERF, plus solar and volcanic ERF relative to their 1750-1850 mean and median (volcanic background removed, no volcanic forcing after 2014).".to_string(),
+            format!(
+                "2015-{obs_end}: PRIMAP-hist v2.6.1 {primap_scenario} world {category} (Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289) scaled to the RCMIP level of 2012-2014 (CO2 fossil and industrial, CH4, N2O); land-use CO2 and the non-gas forcing of the reference scenario {reference} (the same history in every scenario)."
+            ),
+            format!(
+                "after: RCMIP {name} (SSP marker, anchor years linearly interpolated) plus the offset at {obs_end} fading to zero over {} years.",
+                opts.fade_years
+            ),
+            "co2_gtco2 = fossil and industrial + land use, GtCO2/yr; ch4_mt Mt CH4/yr; n2o_mt Mt N2O/yr; other_erf_wm2 W m-2.".to_string(),
+        ];
+        let path = out.join(format!("world_{name}.csv"));
+        fs::write(&path, world_csv(&rows, &header))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        let last = rows.last().unwrap();
+        println!(
+            "{}: {} years, {obs_end}: {:.2} GtCO2 {:.0} MtCH4 {:.2} MtN2O, {}: {:.2} GtCO2 {:.0} MtCH4 {:.2} MtN2O",
+            path.display(),
+            rows.len(),
+            rows.iter()
+                .find(|r| r.year == obs_end)
+                .map_or(0.0, |r| r.co2_gtco2),
+            rows.iter()
+                .find(|r| r.year == obs_end)
+                .map_or(0.0, |r| r.ch4_mt),
+            rows.iter()
+                .find(|r| r.year == obs_end)
+                .map_or(0.0, |r| r.n2o_mt),
+            last.year,
+            last.co2_gtco2,
+            last.ch4_mt,
+            last.n2o_mt
+        );
+    }
+    if let Some(iso3) = options.0.get("country") {
+        let entity = options
+            .0
+            .get("country-entity")
+            .map_or("KYOTOGHG (AR6GWP100)", String::as_str);
+        let query = |area| PrimapQuery {
+            scenario: primap_scenario,
+            area,
+            entity,
+            category,
+        };
+        let series = read_primap(&primap, &query(iso3))?;
+        let world = read_primap(&primap, &query("EARTH"))?;
+        let rows = country_history(&series)?;
+        let last = *series
+            .values
+            .keys()
+            .next_back()
+            .ok_or("empty country series")?;
+        let header = vec![
+            format!(
+                "Greenhouse-gas emissions of {iso3} (PRIMAP-hist v2.6.1 {primap_scenario}, {entity}, category {category}: national total without LULUCF), MtCO2e per year."
+            ),
+            "Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289; built by `upstream-cli climate emissions`.".to_string(),
+        ];
+        let path = out.join(format!("country_{iso3}.csv"));
+        fs::write(&path, country_csv(&rows, &header))
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!(
+            "{}: {} years to {last}, {:.1} MtCO2e in {last}, share of the world total {:.5}",
+            path.display(),
+            rows.len(),
+            rows.last().map_or(0.0, |r| r.1),
+            series.values[&last] / world.values[&last]
+        );
+    }
+    Ok(())
+}
+
+fn check(options: &Options) -> Result<(), String> {
+    let obs = GlobalWarming::parse_observed(&read(need(options, "obs")?)?)?;
+    let files = need(options, "scenarios")?;
+    let (first, last_obs) = (options.get("first", 1850)?, options.get("last", 2023)?);
+    for file in files.split(',') {
+        let table = ScenarioTable::parse(&read(file)?)?;
+        let params = match options.0.get("ecs") {
+            Some(v) => params_with_ecs(
+                &Params::default(),
+                v.parse().map_err(|_| format!("bad --ecs {v:?}"))?,
+            ),
+            None => Params::default(),
+        };
+        let mut engine = ClimateEngine::new(params, EmissionsLedger::new(table), last_obs + 1)?;
+        while engine.next_year() <= 2100 {
+            engine.advance()?;
+        }
+        let pairs: Vec<(i32, f64, f64)> = (first..=last_obs)
+            .filter_map(|y| Some((y, *obs.get(&y)?, engine.temperature_k(y)?)))
+            .collect();
+        let stat = |a: i32, b: i32| {
+            let e: Vec<f64> = pairs
+                .iter()
+                .filter(|p| p.0 >= a && p.0 <= b)
+                .map(|p| p.2 - p.1)
+                .collect();
+            let n = e.len().max(1) as f64;
+            (
+                e.iter().sum::<f64>() / n,
+                (e.iter().map(|x| x * x).sum::<f64>() / n).sqrt(),
+            )
+        };
+        println!("== {file}");
+        let (bias, rmse) = stat(first, last_obs);
+        println!(
+            "{first}-{last_obs}: bias {bias:+.3} K, RMSE {rmse:.3} K over {} years",
+            pairs.len()
+        );
+        for (a, b) in [
+            (1850, 1900),
+            (1901, 1950),
+            (1951, 1980),
+            (1981, 2010),
+            (2011, 2023),
+        ] {
+            let (bias, rmse) = stat(a, b);
+            println!("  {a}-{b}: bias {bias:+.3} K, RMSE {rmse:.3} K");
+        }
+        // 20-year means against the observed 2004-2023 mean (smooths the year-to-year variability).
+        let mean = |g: &dyn Fn(i32) -> Option<f64>, a: i32, b: i32| {
+            let v: Vec<f64> = (a..=b).filter_map(g).collect();
+            v.iter().sum::<f64>() / v.len().max(1) as f64
+        };
+        println!(
+            "  2004-2023 mean: observed {:.3} K, FaIR {:.3} K",
+            mean(&|y| obs.get(&y).copied(), 2004, 2023),
+            mean(&|y| engine.temperature_k(y), 2004, 2023)
+        );
+        println!(
+            "  2011-2020 mean: observed {:.3} K, FaIR {:.3} K (AR6 WGI SPM A.1.2 assessed GSAT 1.09 K, very likely 0.95 to 1.20 K)",
+            mean(&|y| obs.get(&y).copied(), 2011, 2020),
+            mean(&|y| engine.temperature_k(y), 2011, 2020)
+        );
+        let s2023 = engine.state(2023).ok_or("no state for 2023")?;
+        let s2100 = engine.state(2100).ok_or("no state for 2100")?;
+        println!(
+            "  2023: FaIR {:.3} K (observed {:.3} K), {:.1} ppm CO2, {:.0} ppb CH4, {:.1} ppb N2O, ERF {:.2} W m-2",
+            engine.temperature_k(2023).unwrap_or(f64::NAN),
+            obs.get(&2023).copied().unwrap_or(f64::NAN),
+            s2023.co2_ppm,
+            s2023.ch4_ppb,
+            s2023.n2o_ppb,
+            s2023.erf_total_wm2
+        );
+        let s2014 = engine.state(2014).ok_or("no state for 2014")?;
+        println!(
+            "  2014: ERF CO2 {:.3}, CH4 {:.3}, N2O {:.3}, other {:.3}, total {:.3} W m-2; {:.1} ppm CO2, {:.0} ppb CH4, {:.1} ppb N2O",
+            s2014.erf_co2_wm2,
+            s2014.erf_ch4_wm2,
+            s2014.erf_n2o_wm2,
+            s2014.erf_other_wm2,
+            s2014.erf_total_wm2,
+            s2014.co2_ppm,
+            s2014.ch4_ppb,
+            s2014.n2o_ppb
+        );
+        println!(
+            "  2100: {:.3} K, mean 2081-2100 {:.3} K, {:.0} ppm CO2",
+            engine.temperature_k(2100).unwrap_or(f64::NAN),
+            mean(&|y| engine.temperature_k(y), 2081, 2100),
+            s2100.co2_ppm
         );
     }
     Ok(())

@@ -64,6 +64,14 @@ pub const DIR: &str = "climate";
 /// Environment variable that overrides the game weight of the player's emissions.
 pub const WEIGHT_ENV: &str = "UPSTREAM_CLIMATE_WEIGHT";
 
+/// Environment variable that overrides the baseline scenario (`[scenario] baseline`).
+pub const BASELINE_ENV: &str = "UPSTREAM_BASELINE";
+
+/// File name of a baseline scenario in the package's `climate/` directory.
+pub fn scenario_file(id: &str) -> String {
+    format!("scenario_{id}.csv")
+}
+
 /// Years of the synthetic weather of a generator-based preview.
 const PREVIEW_YEARS: usize = 16;
 
@@ -97,6 +105,19 @@ pub struct AiConfig {
     pub max_cut: f64,
 }
 
+/// The world baseline scenarios the package carries and the one the game runs on.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ScenarioConfig {
+    /// Default baseline (an entry of `available`), for example `ssp245`.
+    pub baseline: String,
+    /// Scenario ids; each is a table `world_<id>.csv` built by `upstream-cli climate emissions`.
+    pub available: Vec<String>,
+    /// Global warming potentials (100 years) that turn CH4 and N2O into CO2 equivalents, to carry
+    /// the country's emissions beyond its last year of data with the world path.
+    pub gwp_ch4: f64,
+    pub gwp_n2o: f64,
+}
+
 /// Region values the package export adds to the common table.
 #[derive(Clone, Debug, Deserialize)]
 pub struct RegionConfig {
@@ -110,6 +131,7 @@ pub struct ClimateConfig {
     pub player: PlayerConfig,
     pub engine: EngineConfig,
     pub summit: SummitConfig,
+    pub scenario: ScenarioConfig,
     pub ai: Vec<AiConfig>,
     pub region: RegionConfig,
 }
@@ -126,6 +148,14 @@ impl Anchors {
             return Err("empty series".into());
         }
         Ok(Self(map.into_iter().collect()))
+    }
+
+    /// Anchors from `(year, value)` points in increasing year order.
+    pub fn from_points(points: Vec<(i32, f64)>) -> Result<Self, String> {
+        if points.is_empty() || points.windows(2).any(|w| w[0].0 >= w[1].0) {
+            return Err("anchors need increasing years".into());
+        }
+        Ok(Self(points))
     }
 
     pub fn at(&self, year: f64) -> f64 {
@@ -150,10 +180,13 @@ impl Anchors {
 /// The climate files of a package directory, read but not yet interpreted.
 pub struct ClimateData {
     pub config: ClimateConfig,
+    /// The selected baseline table (`scenario_<baseline>.csv`).
     pub scenario: String,
     pub observed_temperature: String,
     pub observed_co2: String,
     pub patterns: String,
+    /// Emissions of the player's country up to its last year of data (`year,mt_co2e`); the
+    /// business-as-usual path beyond it follows the baseline (see [`extend_with_world`]).
     pub player_emissions: String,
     /// Trained weather generator; without it the game ends with the record.
     pub weather_params: Option<String>,
@@ -172,9 +205,17 @@ impl ClimateData {
         };
         let config: ClimateConfig = toml::from_str(&text("config.toml")?)
             .map_err(|e| format!("climate/config.toml: {e}"))?;
+        let baseline =
+            std::env::var(BASELINE_ENV).unwrap_or_else(|_| config.scenario.baseline.clone());
+        if !config.scenario.available.contains(&baseline) {
+            return Err(format!(
+                "baseline {baseline:?} is not one of {:?}",
+                config.scenario.available
+            ));
+        }
         Ok(Some(Self {
+            scenario: text(&scenario_file(&baseline))?,
             config,
-            scenario: text("scenario.csv")?,
             observed_temperature: text("gmt_observed.csv")?,
             observed_co2: text("co2_observed.csv")?,
             patterns: text("patterns.csv")?,
@@ -185,6 +226,37 @@ impl ClimateData {
 }
 
 // ----- state ---------------------------------------------------------------------------------
+
+/// Carries the country's history beyond its last year of data: the country keeps its share of the
+/// world's greenhouse-gas path, `bau(y) = history(last) * W(y) / W(last)` with `W` the baseline's
+/// emissions in CO2 equivalents (`CO2 + gwp_ch4 CH4 + gwp_n2o N2O`). The share is held at its last
+/// value; changing it needs an official projection of the country, which a region may supply by
+/// ending its history file later.
+pub fn extend_with_world(
+    history: &Anchors,
+    baseline: &ScenarioTable,
+    gwp: (f64, f64),
+    horizon: i32,
+) -> Result<Anchors, String> {
+    let world_mt = |y: i32| -> Result<f64, String> {
+        let e = baseline
+            .get(y)
+            .ok_or_else(|| format!("the baseline has no emissions for {y}"))?;
+        Ok(e.co2_gtco2 * 1000.0 + e.ch4_mt * gwp.0 + e.n2o_mt * gwp.1)
+    };
+    let last = history.last_year();
+    let mut points = history.0.clone();
+    if horizon > last {
+        let (w_last, own_last) = (world_mt(last)?, history.at(f64::from(last)));
+        if w_last <= 0.0 {
+            return Err("the baseline's world emissions are not positive".into());
+        }
+        for y in (last + 1)..=horizon {
+            points.push((y, own_last * world_mt(y)? / w_last));
+        }
+    }
+    Anchors::from_points(points)
+}
 
 /// An AI emitter group.
 #[derive(Clone, Debug)]
@@ -320,6 +392,12 @@ impl ClimateGame {
         if scenario.last_year() < cfg.engine.horizon_year.min(HORIZON_YEAR) {
             return Err("the scenario ends before the horizon".into());
         }
+        let bau = extend_with_world(
+            &Anchors::parse(&data.player_emissions)?,
+            &scenario,
+            (cfg.scenario.gwp_ch4, cfg.scenario.gwp_n2o),
+            cfg.engine.horizon_year.max(HORIZON_YEAR),
+        )?;
         let params = Params::default();
         let observed = GlobalWarming::parse_observed(&data.observed_temperature)?;
         let warming = GlobalWarming::new(observed.clone(), 20, HistoricalBasis::Observed);
@@ -374,7 +452,7 @@ impl ClimateGame {
             weight,
             start_year,
             record_end,
-            bau: Anchors::parse(&data.player_emissions)?,
+            bau,
             observed,
             co2_observed: Anchors::parse(&data.observed_co2)?,
             warming,

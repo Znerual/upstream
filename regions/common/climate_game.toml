@@ -22,6 +22,22 @@ ecs_high = 4.0
 # Year of the plume horizon.
 horizon_year = 2100
 
+[scenario]
+# World emissions baseline (RCMIP v5.1.0 historical to 2014, PRIMAP-hist v2.6.1 world totals to 2023,
+# then the SSP marker; docs/modules/climate-game.md, docs/verification.md). The tables world_<id>.csv
+# come from the `emissions` step of pipeline/build_region.py, `export_climate` copies the ones listed
+# in `available` into the package, `baseline` is the one the game runs on. Environment override
+# UPSTREAM_BASELINE (one of `available`). Ids are RCMIP scenario names: ssp126 (SSP1-2.6, IMAGE),
+# ssp245 (SSP2-4.5, MESSAGE-GLOBIOM, the default), ssp370 (SSP3-7.0, AIM/CGE).
+baseline = "ssp245"
+available = ["ssp126", "ssp245", "ssp370"]
+# Global warming potentials over 100 years of CH4 and N2O, IPCC AR6 WGI Table 7.15 (27.9 and 273;
+# the values PRIMAP-hist uses for its AR6GWP100 totals, checked against its Austrian agriculture
+# rows). They convert the world baseline into CO2 equivalents, which carries the player's country
+# beyond its last year of data at a constant share of the world path.
+gwp_ch4 = 27.9
+gwp_n2o = 273.0
+
 [summit]
 # How the AI countries react at a summit (year of the summit, pledge of the player, reputation 0 to 100).
 # `trust` = reputation / 100. Each AI group moves its target cut against the baseline path by
