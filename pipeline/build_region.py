@@ -614,8 +614,8 @@ class Catchment:
         python("emissions_download.py")
         raw = ROOT / "data/raw/emissions"
         run(CLI, "climate", "emissions",
-            "--rcmip-emissions", raw / "rcmip/rcmip-emissions-annual-means-v5-1-0.csv",
-            "--rcmip-forcing", raw / "rcmip/rcmip-radiative-forcing-annual-means-v5-1-0.csv",
+            "--rcmip-emissions", raw / "rcmip/rcmip-emissions-annual-means-v4-0-0.csv",
+            "--rcmip-forcing", raw / "rcmip/rcmip-radiative-forcing-annual-means-v4-0-0.csv",
             "--primap", raw / "primap-hist/Guetschow_et_al_2025-PRIMAP-hist_v2.6.1_final_13-Mar-2025.csv",
             "--scenarios", ",".join(scenarios), "--country", iso3, "--out", out)
 

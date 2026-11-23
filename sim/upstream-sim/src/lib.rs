@@ -43,6 +43,7 @@ pub mod climate;
 pub mod climate_delta;
 pub mod emissions_data;
 pub mod fair;
+pub mod fair_fit;
 pub mod forcing;
 pub mod glacier;
 pub mod glacier_layer;

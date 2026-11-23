@@ -49,13 +49,19 @@ use crate::fair::{Emissions, Fair, GlobalState, Params};
 #[derive(Clone, Debug, Default)]
 pub struct ScenarioTable {
     rows: BTreeMap<i32, Emissions>,
+    /// Optional column `aerosol_erf_wm2`: the aerosol part of `other_erf_wm2`, W m-2, which
+    /// [`ScenarioTable::with_aerosol_scale`] can scale (the climate response fit of the game).
+    aerosol: BTreeMap<i32, f64>,
 }
 
 impl ScenarioTable {
     /// Parses a CSV with a header row containing the columns `year`, `co2_gtco2`, `ch4_mt`,
-    /// `n2o_mt` and `other_erf_wm2` (other columns and `#` comment lines are ignored).
+    /// `n2o_mt` and `other_erf_wm2`, and optionally `aerosol_erf_wm2` (other columns and `#`
+    /// comment lines are ignored).
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut columns: Option<[usize; 5]> = None;
+        let mut aerosol_column = None;
+        let mut aerosol = BTreeMap::new();
         let mut rows = BTreeMap::new();
         for (i, line) in text.lines().enumerate() {
             if line.starts_with('#') || line.trim().is_empty() {
@@ -69,6 +75,7 @@ impl ScenarioTable {
                         .position(|f| *f == name)
                         .ok_or_else(|| format!("scenario table has no column {name:?}"))
                 };
+                aerosol_column = fields.iter().position(|f| *f == "aerosol_erf_wm2");
                 columns = Some([
                     find("year")?,
                     find("co2_gtco2")?,
@@ -84,6 +91,13 @@ impl ScenarioTable {
                     .and_then(|v| v.parse::<f64>().ok())
                     .ok_or_else(|| format!("scenario table line {}: bad value", i + 1))
             };
+            if let Some(c) = aerosol_column {
+                let v = fields
+                    .get(c)
+                    .and_then(|v| v.parse::<f64>().ok())
+                    .ok_or_else(|| format!("scenario table line {}: bad aerosol value", i + 1))?;
+                aerosol.insert(num(0)? as i32, v);
+            }
             rows.insert(
                 num(0)? as i32,
                 Emissions {
@@ -97,7 +111,19 @@ impl ScenarioTable {
         if rows.is_empty() {
             return Err("empty scenario table".into());
         }
-        Ok(Self { rows })
+        Ok(Self { rows, aerosol })
+    }
+
+    /// The table with the aerosol forcing multiplied by `scale`: `other_erf` changes by
+    /// `(scale - 1) * aerosol`. A table without the aerosol column is returned unchanged.
+    pub fn with_aerosol_scale(&self, scale: f64) -> Self {
+        let mut t = self.clone();
+        for (y, a) in &self.aerosol {
+            if let Some(e) = t.rows.get_mut(y) {
+                e.other_erf_wm2 += (scale - 1.0) * a;
+            }
+        }
+        t
     }
 
     pub fn get(&self, year: i32) -> Option<Emissions> {
@@ -419,5 +445,22 @@ mod tests {
             b - c
         );
         assert!(b - c > 0.0 && b - c < 0.02);
+    }
+
+    #[test]
+    fn aerosol_scale_changes_only_the_aerosol_part_of_the_other_forcing() {
+        let text = "year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2,aerosol_erf_wm2\n2000,30,300,8,-0.5,-1.0\n2001,31,301,8,-0.6,-1.2\n";
+        let t = ScenarioTable::parse(text).unwrap();
+        let half = t.with_aerosol_scale(0.5);
+        assert!((half.get(2000).unwrap().other_erf_wm2 - 0.0).abs() < 1e-12);
+        assert!((half.get(2001).unwrap().other_erf_wm2 - 0.0).abs() < 1e-12);
+        assert_eq!(half.get(2000).unwrap().co2_gtco2, 30.0);
+        let same = t.with_aerosol_scale(1.0);
+        assert_eq!(same.get(2001), t.get(2001));
+        // A table without the column is unchanged.
+        let plain =
+            ScenarioTable::parse("year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2\n2000,1,1,1,-0.5\n")
+                .unwrap();
+        assert_eq!(plain.with_aerosol_scale(0.1).get(2000), plain.get(2000));
     }
 }

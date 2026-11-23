@@ -354,16 +354,16 @@ adapter is `sim/upstream-godot/src/climate_game.rs` (`climate-game.md`). Scenari
 `year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, tests only); the game's tables come from `climate-game.md`, "World emissions".
 
 Scenario sources and licences (checked 2026-11-23, details in `docs/verification.md` 7.2): the shipped baseline is built by
-`upstream-cli climate emissions` (`emissions_data.rs`) from RCMIP v5.1.0 (history to 2014 and the SSP markers; licence
-ambiguous: CC BY-SA 4.0 on the v5.1.0 record, CC BY 4.0 on the v4.0.0 record with identical files) and PRIMAP-hist v2.6.1 (CC BY
-4.0; later versions are non-commercial) for the world totals to 2023. The IIASA SSP Public Database was not used (its licence
-adapts CC BY 4.0 but limits sharing to "parts" of the data). The tables are derived data and stay out of git.
+`upstream-cli climate emissions` (`emissions_data.rs`) from RCMIP v4.0.0 (CC BY 4.0; the files are MD5-identical to v5.1.0, which is
+labelled CC BY-SA 4.0) for the history to 2014 and the SSP markers and PRIMAP-hist v2.6.1 (CC BY 4.0; later versions are
+non-commercial) for the world totals to 2023. The IIASA SSP Public Database was not used (its licence adapts CC BY 4.0 but limits
+sharing to "parts" of the data). The derived tables are CC BY 4.0 with attribution and live in `data/processed/`, not in git.
 
 ### How to add a region
 
 1. In `regions/<country>/region.toml` add `[climate_patterns]` with `source` (`isimip3b` once its queue allows, or
    `cmip6-pangeo`), `margin_deg` (the catchment box is widened by it: about 0.5 degree for the 0.5 degree ISIMIP grid,
-   1.5 for the 1 degree CMIP6 grids) and optionally `baseline_years`, and `[emissions] player_share` (share of the world's
+   1.5 for the 1 degree CMIP6 grids) and optionally `baseline_years`, and `[emissions] iso3` (the share of the world's emissions is derived from the data; formerly `player_share`, the share of the world's
    greenhouse-gas emissions of the country, with source).
 2. Run `uv run --project pipeline python -I pipeline/build_region.py regions/<country>/catchments/<name>.toml --steps climate_patterns`.
    It downloads the model runs for the catchment box (`data/raw/<source>/<catchment>/`), converts them
@@ -437,7 +437,6 @@ new chain is in `docs/validation.md`.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if
    methane policy becomes a mechanic.
 6. Emission accounting units: CO2 as GtCO2 per year (not GtC), CH4 Mt, N2O Mt N2O (not N2).
-7. Data licence: the test extract is CC BY-SA 4.0 and stays in tests. The game's baseline tables (RCMIP and PRIMAP-hist v2.6.1) are derived
-   offline and not distributed; the RCMIP licence reading is open (`docs/verification.md` 7.2). A fully permissive baseline would be Global
-   Carbon Budget (CC BY 4.0) for history plus a game-defined projection.
+7. Data licence: the test extract is CC BY-SA 4.0 and stays in tests. The game's baseline tables (RCMIP v4.0.0 and PRIMAP-hist v2.6.1) are
+   CC BY 4.0 with attribution (`docs/verification.md` 7.2).
 8. (Decided, see `climate-game.md`.) Game weight 25 for the player's emissions plus AI countries that follow summit pledges; the realistic effect is shown next to it.

@@ -13,6 +13,10 @@
 # The UI states the weight; the realistic counterfactual is shown next to it.
 # Environment override: UPSTREAM_CLIMATE_WEIGHT.
 game_weight = 25.0
+# Years over which the country's share of the world greenhouse-gas emissions is averaged (PRIMAP-hist
+# country total over world total, same entity and category, last years of the table); `export_climate`
+# writes the result as [region] player_share. Region independent: the table comes from region.toml's iso3.
+share_years = 3
 
 [engine]
 # Equilibrium climate sensitivity of the central run and of the plume (K); AR6 WGI Chapter 7:
@@ -23,7 +27,7 @@ ecs_high = 4.0
 horizon_year = 2100
 
 [scenario]
-# World emissions baseline (RCMIP v5.1.0 historical to 2014, PRIMAP-hist v2.6.1 world totals to 2023,
+# World emissions baseline (RCMIP v4.0.0 (CC BY 4.0) historical to 2014, PRIMAP-hist v2.6.1 world totals to 2023,
 # then the SSP marker; docs/modules/climate-game.md, docs/verification.md). The tables world_<id>.csv
 # come from the `emissions` step of pipeline/build_region.py, `export_climate` copies the ones listed
 # in `available` into the package, `baseline` is the one the game runs on. Environment override
@@ -37,6 +41,24 @@ available = ["ssp126", "ssp245", "ssp370"]
 # beyond its last year of data at a constant share of the world path.
 gwp_ch4 = 27.9
 gwp_n2o = 273.0
+
+[climate_response]
+# Response parameters of FaIR fitted to the observed record (`upstream-cli climate fit --obs
+# regions/common/gmt_observed.csv --co2 regions/common/co2_observed.csv --scenario
+# data/processed/emissions/world_ssp245.csv --evals 8000 --seeds 10`, method in
+# sim/upstream-sim/src/fair_fit.rs and docs/modules/climate-game.md): DDS minimisation of the RMSE of the
+# global temperature 1850-2023 (HadCRUT5) and of the CO2 concentration, with the AR6 assessments of TCR
+# (1.8 K, likely 1.4-2.2) and ECS (3 K, likely 2.5-4) as priors because the record alone fixes the TCR
+# only. `upstream-cli climate check --config regions/common/climate_game.toml` reproduces the statistics.
+# ecs_k: equilibrium climate sensitivity, K. heat_exchange_scale: factor on the exchange coefficient k_2 of
+# the energy balance model (ocean heat uptake; the fit has TCR 1.76 K). aerosol_scale: factor on the aerosol
+# forcing of the baseline table (aerosol ERF 2014 about -0.76 W m-2 instead of RCMIP's -1.31; AR6 likely
+# range -2.0 to -0.6). co2_uptake_scale: factor on iirf_0 of the CO2 cycle (carbon sinks).
+# Bounds of the fit: ecs 2.5-4, heat exchange 0.5-4, aerosol 0.5-1.5, CO2 0.85-1.15; none is at a bound.
+ecs_k = 3.0240
+heat_exchange_scale = 1.1009
+aerosol_scale = 0.5791
+co2_uptake_scale = 0.9998
 
 [summit]
 # How the AI countries react at a summit (year of the summit, pledge of the player, reputation 0 to 100).

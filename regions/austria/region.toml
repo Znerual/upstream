@@ -97,17 +97,12 @@ baseline_years = "1985-2014"
 # radiation and wind; the daily models above give the heavy/light precipitation split.
 monthly_ensemble = true
 
-# Share of the world's greenhouse-gas emissions of the playable country, for the emissions
-# bookkeeping (upstream_sim::world_emissions). Austria 68.7 MtCO2e in 2023 (Umweltbundesamt
-# inventory REP-0980, 2022: 73.5 Mt) against 57.1 GtCO2e worldwide in 2023 (UNEP Emissions Gap
-# Report 2024, 2022: 56.4 Gt): 0.00120 for 2023, 0.00130 for 2022. Verified in round 2,
-# docs/verification.md; the share is held constant over the run.
 # `iso3` is the country's code in PRIMAP-hist (ISO 3166 alpha-3): the `emissions` step of
 # pipeline/build_region.py writes the country's history (data/processed/emissions/country_<iso3>.csv) from
 # it, and the game carries it beyond 2023 at a constant share of the world baseline (docs/modules/climate-game.md).
+# The country's share of world emissions (the ledger's `player_share`) is derived at export from the same table, not set here.
 [emissions]
 iso3 = "AUT"
-player_share = 0.0012
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.

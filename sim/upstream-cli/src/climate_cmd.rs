@@ -18,11 +18,18 @@
 //!   `DIR/world_<scenario>.csv` and, with `--country`, `DIR/country_<ISO3>.csv` from the raw
 //!   downloads of `pipeline/emissions_download.py` (`upstream_sim::emissions_data`, splice rules in
 //!   its module documentation).
-//! - `upstream-cli climate check --obs FILE --scenarios a.csv,b.csv [--first 1850] [--last 2023] [--ecs K]`: runs FaIR on the
+//! - `upstream-cli climate check --obs FILE --scenarios a.csv,b.csv [--first 1850] [--last 2023] [--ecs K] [--config FILE]`: runs FaIR on the
 //!   baseline tables and prints the fit to the observed temperature of
 //!   1850 to 2023 (bias, RMSE, by period) and the warming of 2100 and of 2081 to 2100.
+//! - `upstream-cli climate fit --obs FILE --co2 FILE --scenario world_ssp245.csv [--evals 4000] [--seeds 6]
+//!   [--split 1989]`: fits the response parameters of FaIR (`upstream_sim::fair_fit`: ECS, ocean heat
+//!   exchange, aerosol scale, CO2 sink scale) to the observed temperature of 1850 to 2023 and the CO2
+//!   concentration with DDS; prints the `[climate_response]` block for `climate_game.toml`, the fit over
+//!   the whole record and a hold-out (fit to 1850 to `--split`, test on the later years).
+//!   `check --config regions/common/climate_game.toml` runs the fitted response (the check without it
+//!   runs the central parameters).
 //! - `upstream-cli climate perturb --forcing DIR --out DIR --pattern FILE (--delta-k K | --game-year Y
-//!   --obs FILE --scenario FILE) [--window N] [--basis observed|fair] [--limit-cc 0|1]`: writes a
+//!   --obs FILE --scenario FILE [--config FILE]) [--window N] [--basis observed|fair] [--limit-cc 0|1]`: writes a
 //!   forcing package (same layout as `forcing`) in which every day carries the warming `dT`: constant `K`, or the
 //!   difference between the game's global temperature in year `Y` and that of the day's historical year
 //!   (`upstream_sim::climate_delta`). The game itself applies the delta when it reads a day and never
@@ -50,6 +57,7 @@ use upstream_sim::climate_delta::{
     UnitPerturbation, heavy_share_of_record, perturb_day,
 };
 use upstream_sim::fair::Params;
+use upstream_sim::fair_fit::Response;
 use upstream_sim::pattern_fit::{
     self, DailyBox, ModelPattern, ModelRun, PatternEnsemble, Quantity,
 };
@@ -67,6 +75,7 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
         "gmt" => gmt(&options),
         "emissions" => emissions(&options),
         "check" => check(&options),
+        "fit" => fit_command(&options),
         "perturb" => perturb(&options),
         "pet" => pet_table(&options),
         other => Err(format!("unknown climate subcommand {other:?}")),
@@ -414,10 +423,17 @@ fn build_warming(options: &Options, until: i32) -> Result<(GlobalWarming, Climat
         other => return Err(format!("unknown --basis {other:?}")),
     };
     let mut warming = GlobalWarming::new(obs, window, basis);
-    let table = ScenarioTable::parse(&read(need(options, "scenario")?)?)?;
+    let mut table = ScenarioTable::parse(&read(need(options, "scenario")?)?)?;
+    // `--config FILE`: the fitted response of `[climate_response]` (the game's configuration).
+    let mut params = Params::default();
+    if let Some(c) = options.0.get("config") {
+        let response = Response::from_toml(&read(c)?)?;
+        table = response.table(&table);
+        params = response.params(&params);
+    }
     let ledger = EmissionsLedger::new(table);
     let start = warming.anchor_year() + 1;
-    let mut engine = ClimateEngine::new(Params::default(), ledger, start)?;
+    let mut engine = ClimateEngine::new(params, ledger, start)?;
     while engine.next_year() <= until {
         engine.advance()?;
     }
@@ -499,7 +515,7 @@ fn emissions(options: &Options) -> Result<(), String> {
                 "World emissions baseline, scenario {name}, built by `upstream-cli climate emissions` ({})",
                 "docs/modules/climate-game.md"
             ),
-            "1750-2014: RCMIP v5.1.0 historical (Nicholls et al. 2021, doi:10.5281/zenodo.4589756, CEDS/GCP/PRIMAP composite); other_erf = anthropogenic ERF minus the CO2, CH4 and N2O ERF, plus solar and volcanic ERF relative to their 1750-1850 mean and median (volcanic background removed, no volcanic forcing after 2014).".to_string(),
+            "1750-2014: RCMIP v4.0.0 historical, CC BY 4.0 (Nicholls et al. 2021, doi:10.5281/zenodo.4589727, CEDS/GCP/PRIMAP composite); other_erf = anthropogenic ERF minus the CO2, CH4 and N2O ERF, plus solar and volcanic ERF relative to their 1750-1850 mean and median (volcanic background removed, no volcanic forcing after 2014).".to_string(),
             format!(
                 "2015-{obs_end}: PRIMAP-hist v2.6.1 {primap_scenario} world {category} (Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289) scaled to the RCMIP level of 2012-2014 (CO2 fossil and industrial, CH4, N2O); land-use CO2 and the non-gas forcing of the reference scenario {reference} (the same history in every scenario)."
             ),
@@ -545,7 +561,7 @@ fn emissions(options: &Options) -> Result<(), String> {
         };
         let series = read_primap(&primap, &query(iso3))?;
         let world = read_primap(&primap, &query("EARTH"))?;
-        let rows = country_history(&series)?;
+        let rows = country_history(&series, &world)?;
         let last = *series
             .values
             .keys()
@@ -556,6 +572,7 @@ fn emissions(options: &Options) -> Result<(), String> {
                 "Greenhouse-gas emissions of {iso3} (PRIMAP-hist v2.6.1 {primap_scenario}, {entity}, category {category}: national total without LULUCF), MtCO2e per year."
             ),
             "Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289; built by `upstream-cli climate emissions`.".to_string(),
+            "world_mt_co2e: the world total (EARTH) of the same entity and category, the basis of the country's share.".to_string(),
         ];
         let path = out.join(format!("country_{iso3}.csv"));
         fs::write(&path, country_csv(&rows, &header))
@@ -565,9 +582,76 @@ fn emissions(options: &Options) -> Result<(), String> {
             path.display(),
             rows.len(),
             rows.last().map_or(0.0, |r| r.1),
-            series.values[&last] / world.values[&last]
+            rows.last().map_or(0.0, |r| r.1 / r.2)
         );
     }
+    Ok(())
+}
+
+fn fit_command(options: &Options) -> Result<(), String> {
+    use upstream_sim::fair_fit::{
+        BOUNDS, FitSettings, Observations, Response, TCR_RANGE, annual, evaluate, fit,
+    };
+    let obs = GlobalWarming::parse_observed(&read(need(options, "obs")?)?)?;
+    let co2 = annual(&GlobalWarming::parse_observed(&read(need(
+        options, "co2",
+    )?)?)?);
+    let table = ScenarioTable::parse(&read(need(options, "scenario")?)?)?;
+    let evals: usize = options.get("evals", 4000)?;
+    let n_seeds: u64 = options.get("seeds", 6)?;
+    let split: i32 = options.get("split", 1989)?;
+    let seeds: Vec<u64> = (1..=n_seeds).collect();
+    let observations = Observations {
+        temperature: &obs,
+        co2_ppm: &co2,
+    };
+    let base = Params::default();
+    let last: i32 = options.get("last", 2023)?;
+    let report = |label: &str, r: &Response, a: i32, b: i32| -> Result<(), String> {
+        let m = evaluate(&table, &base, r, &observations, a, b, last)?;
+        println!(
+            "{label} {a}-{b}: temperature bias {:+.3} K, RMSE {:.3} K; CO2 RMSE {:.2} ppm",
+            m.bias_k, m.rmse_k, m.rmse_co2_ppm
+        );
+        Ok(())
+    };
+    let identity = Response::identity(&base);
+    println!("central parameters:");
+    report("  ", &identity, 1850, last)?;
+    let settings = |first, last_year| FitSettings {
+        first,
+        last: last_year,
+        report_last: last,
+        evaluations: evals,
+        seeds: &seeds,
+    };
+    let (train, _) = fit(&table, &base, &observations, &settings(1850, split))?;
+    println!("hold-out: fitted to 1850-{split}: {train:?}");
+    report("  train", &train, 1850, split)?;
+    report("  test ", &train, split + 1, last)?;
+    report("  central, test", &identity, split + 1, last)?;
+    let (best, m) = fit(&table, &base, &observations, &settings(1850, last))?;
+    println!(
+        "full fit 1850-{last}: ECS {:.3} K, TCR {:.3} K (likely range {}-{})",
+        m.ecs_k, m.tcr_k, TCR_RANGE.0, TCR_RANGE.1
+    );
+    report("  fit ", &best, 1850, last)?;
+    for (name, v, (lo, hi)) in [
+        ("ecs_k", best.ecs_k, BOUNDS[0]),
+        ("heat_exchange_scale", best.heat_exchange_scale, BOUNDS[1]),
+        ("aerosol_scale", best.aerosol_scale, BOUNDS[2]),
+        ("co2_uptake_scale", best.co2_uptake_scale, BOUNDS[3]),
+    ] {
+        let at_bound = (v - lo).abs() < 0.01 * (hi - lo) || (hi - v).abs() < 0.01 * (hi - lo);
+        println!(
+            "# {name} = {v:.4}  (bounds {lo} to {hi}){}",
+            if at_bound { "  AT BOUND" } else { "" }
+        );
+    }
+    println!(
+        "[climate_response]\necs_k = {:.4}\nheat_exchange_scale = {:.4}\naerosol_scale = {:.4}\nco2_uptake_scale = {:.4}",
+        best.ecs_k, best.heat_exchange_scale, best.aerosol_scale, best.co2_uptake_scale
+    );
     Ok(())
 }
 
@@ -576,13 +660,24 @@ fn check(options: &Options) -> Result<(), String> {
     let files = need(options, "scenarios")?;
     let (first, last_obs) = (options.get("first", 1850)?, options.get("last", 2023)?);
     for file in files.split(',') {
-        let table = ScenarioTable::parse(&read(file)?)?;
+        let mut table = ScenarioTable::parse(&read(file)?)?;
+        let response = options
+            .0
+            .get("config")
+            .map(|c| Response::from_toml(&read(c)?))
+            .transpose()?;
         let params = match options.0.get("ecs") {
             Some(v) => params_with_ecs(
                 &Params::default(),
                 v.parse().map_err(|_| format!("bad --ecs {v:?}"))?,
             ),
-            None => Params::default(),
+            None => match &response {
+                Some(r) => {
+                    table = r.table(&table);
+                    r.params(&Params::default())
+                }
+                None => Params::default(),
+            },
         };
         let mut engine = ClimateEngine::new(params, EmissionsLedger::new(table), last_obs + 1)?;
         while engine.next_year() <= 2100 {
