@@ -1,0 +1,761 @@
+use super::*;
+use crate::calendar::Date;
+use crate::package::Package;
+use crate::water::{DemandRow, DemandTable};
+use upstream_sim::{
+    basin::{AquiferParams, BasinParams, UnitGeometry},
+    groundwater::Link,
+    karst::KarstParams,
+    land::Params,
+    river::Reach,
+};
+
+const WATER_USE: &str = include_str!("../../../../regions/austria/water_use.toml");
+
+fn regions() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions")
+}
+
+/// Four units (three headwaters and the outlet), eight years from 2000.
+fn package(years: i32) -> Package {
+    let reaches = vec![
+        Reach {
+            downstream: Some(3),
+            area_km2: 12.0,
+            length_km: 4.0,
+        },
+        Reach {
+            downstream: Some(3),
+            area_km2: 8.0,
+            length_km: 3.0,
+        },
+        Reach {
+            downstream: Some(3),
+            area_km2: 6.0,
+            length_km: 3.0,
+        },
+        Reach {
+            downstream: None,
+            area_km2: 5.0,
+            length_km: 2.0,
+        },
+    ];
+    let geometry = [
+        (900.0, 700.0),
+        (850.0, 650.0),
+        (800.0, 640.0),
+        (700.0, 600.0),
+    ]
+    .into_iter()
+    .map(|(m, o)| UnitGeometry {
+        mean_elevation_m: m,
+        outlet_elevation_m: o,
+    })
+    .collect();
+    let links = (0..3)
+        .map(|a| Link {
+            a,
+            b: 3,
+            width_m: 3000.0,
+            distance_m: 4000.0,
+        })
+        .collect();
+    let (mut dates, mut forcing, mut obs) = (Vec::new(), Vec::new(), Vec::new());
+    let mut date = Date::new(2000, 1, 1);
+    let end = Date::new(2000 + years, 1, 1);
+    let mut k = 0usize;
+    while date < end {
+        let phase = f64::from(date.day_of_year()) / 365.0 * std::f64::consts::TAU;
+        let t = 8.0 - 12.0 * phase.cos();
+        for u in 0..4usize {
+            forcing.push(if (k + u).is_multiple_of(3) { 9.0 } else { 0.0 });
+            forcing.push((t - 4.0 - u as f64) as f32);
+            forcing.push((t + 4.0 - u as f64) as f32);
+            forcing.push(0.9);
+            forcing.push((14.0 - 10.0 * phase.cos()) as f32);
+            forcing.push(2.0);
+        }
+        obs.push(1.5);
+        dates.push(date);
+        date = date.next_day();
+        k += 1;
+    }
+    Package {
+        reaches,
+        geometry,
+        links,
+        outlet: 3,
+        params: BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        },
+        aquifer: Some(AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 50.0,
+            drain_time_days: 60.0,
+        }),
+        karst: Some(KarstParams::default()),
+        dates,
+        forcing,
+        elevation_m: vec![900.0, 850.0, 800.0, 700.0],
+        latitude_deg: vec![47.6, 47.8, 47.7, 48.0],
+        karst_share: vec![0.6, 0.3, 0.0, 0.0],
+        observed_m3s: obs,
+    }
+}
+
+fn row(pop: f64) -> DemandRow {
+    DemandRow {
+        population: pop,
+        connected_population: 0.9 * pop,
+        household_public: 0.12 * pop,
+        household_peak: 0.14 * pop,
+        household_self: 0.01 * pop,
+        service: 0.03 * pop,
+        industry_public: 0.02 * pop,
+        agriculture_public: 0.003 * pop,
+        industry_self: 0.0,
+        livestock: 0.0,
+        network_loss: 0.025 * pop,
+        household_consumptive: 0.14,
+    }
+}
+
+/// Demand grows tenfold between 2000 and 2004 so that the start capacity runs out.
+fn demand(growth: f64) -> DemandTable {
+    let a: Vec<DemandRow> = [300.0, 200.0, 5000.0, 100.0].map(row).to_vec();
+    let b: Vec<DemandRow> = [300.0, 200.0, 5000.0, 100.0]
+        .map(|p| row(p * growth))
+        .to_vec();
+    DemandTable::from_years(vec![(2000, a), (2004, b)]).unwrap()
+}
+
+fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
+    let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    if fast_projects {
+        for p in &mut cfg.projects {
+            p.build_seasons = p.build_seasons.min(2);
+        }
+    }
+    let params =
+        ActionParams::from_toml(include_str!("../../../../regions/common/actions.toml")).unwrap();
+    let centroids = vec![(0.0, 0.0), (6.0, 0.0), (0.0, 8.0), (3.0, 4.0)];
+    Campaign::new(
+        package(8),
+        cfg,
+        params,
+        demand(growth),
+        WATER_USE,
+        centroids,
+        11,
+    )
+    .unwrap()
+}
+
+fn campaign() -> (Campaign, Game) {
+    campaign_with(1.0, true)
+}
+
+#[test]
+fn campaign_starts_with_the_largest_unit_as_capital() {
+    let (c, g) = campaign();
+    assert_eq!(c.capital_unit(), 2);
+    assert_eq!(c.units(), 4);
+    assert!(g.basin().water.is_some());
+    assert!(c.mean_outflow_m3s(3) > c.mean_outflow_m3s(0));
+}
+
+#[test]
+fn reservoir_placement_is_validated_with_reasons() {
+    let (mut c, g) = campaign();
+    let ok = Action::Reservoir {
+        unit: 0,
+        capacity_m3: 1.0e6,
+    };
+    let q = c.quote(&g, &ok).unwrap();
+    // 3 EUR per m3 of storage, 1 Mm3.
+    assert!((q.capex_meur - 3.0).abs() < 1e-9, "{}", q.capex_meur);
+    assert!(q.build_seasons >= 1);
+    assert!(q.running_meur_year > 0.0);
+    // Too small, too large, wrong unit, too little water.
+    for (action, needle) in [
+        (
+            Action::Reservoir {
+                unit: 0,
+                capacity_m3: 1.0e3,
+            },
+            "capacity must be",
+        ),
+        (
+            Action::Reservoir {
+                unit: 9,
+                capacity_m3: 1.0e6,
+            },
+            "does not exist",
+        ),
+        (
+            Action::Reservoir {
+                unit: 0,
+                capacity_m3: 4.0e7,
+            },
+            "too little water",
+        ),
+    ] {
+        let err = c.quote(&g, &action).unwrap_err();
+        assert!(err.contains(needle), "{err}");
+    }
+    // A lake that covers too much of a small unit.
+    let big = Action::Reservoir {
+        unit: 3,
+        capacity_m3: 2.5e7,
+    };
+    assert!(c.quote(&g, &big).is_err());
+    // A second reservoir in the same unit is refused once one is queued.
+    c.plan(&g, ok.clone()).unwrap();
+    assert!(c.quote(&g, &ok).unwrap_err().contains("already"));
+}
+
+#[test]
+fn wells_and_pipelines_are_limited_and_priced_by_the_project_table() {
+    let (mut c, g) = campaign();
+    let w = Action::Wells {
+        unit: 0,
+        capacity_m3d: 4000.0,
+    };
+    let q = c.quote(&g, &w).unwrap();
+    assert!((q.capex_meur - 0.4).abs() < 1e-9);
+    let too_many = Action::Wells {
+        unit: 0,
+        capacity_m3d: 1.0e6,
+    };
+    assert!(c.quote(&g, &too_many).unwrap_err().contains("limited"));
+
+    let p = Action::Pipeline {
+        from: 3,
+        to: 2,
+        capacity_m3d: 1000.0,
+    };
+    let q = c.quote(&g, &p).unwrap();
+    // Length: centroid distance 5 km (3,4 to 0,8) times 1.3, cost 12 M EUR per 100 km per unit.
+    let len = (3.0f64.powi(2) + 4.0f64.powi(2)).sqrt() * 1.3;
+    assert!((q.length_km - len).abs() < 1e-9);
+    assert!((q.capex_meur - (1000.0 / 20000.0) * 12.0 * len / 100.0).abs() < 1e-9);
+    assert!(
+        c.quote(
+            &g,
+            &Action::Pipeline {
+                from: 2,
+                to: 2,
+                capacity_m3d: 10.0
+            }
+        )
+        .is_err()
+    );
+    assert!(
+        c.quote(
+            &g,
+            &Action::Pipeline {
+                from: 0,
+                to: 2,
+                capacity_m3d: 1.0e7
+            }
+        )
+        .unwrap_err()
+        .contains("at most")
+    );
+    c.plan(&g, w).unwrap();
+    assert_eq!(c.projects().len(), 1);
+    assert!(c.projects()[0].planned);
+    assert!(c.unplan(0));
+    assert!(c.projects().is_empty());
+}
+
+#[test]
+fn stations_need_research_and_research_respects_prerequisites_and_years() {
+    let (mut c, g) = campaign();
+    let station = Action::Station {
+        type_id: "rain_gauge".into(),
+        unit: Some(0),
+    };
+    assert!(c.quote(&g, &station).unwrap_err().contains("research"));
+    // The game starts in 2000: nodes of 2002 and later do not exist yet, prerequisites bind.
+    let list = c.research_list(&g);
+    let by = |id: &str| list.iter().find(|e| e.id == id).unwrap().clone();
+    assert!(by("anecdote").owned);
+    let late = list
+        .iter()
+        .find(|e| e.earliest_year > 2000)
+        .expect("a node later than 2000");
+    assert!(late.blocked.contains("does not exist before"));
+    assert!(c.plan_research(&g, &late.id).is_err());
+    let rain = by("rain_gauges");
+    assert!(rain.blocked.is_empty(), "{}", rain.blocked);
+    assert!(rain.cost_meur >= 0.0);
+    c.plan_research(&g, "rain_gauges").unwrap();
+    assert!(c.plan_research(&g, "rain_gauges").is_err());
+    let dependent = list
+        .iter()
+        .find(|e| !e.owned && e.blocked.contains("needs"))
+        .expect("a node with an unmet prerequisite");
+    assert!(c.plan_research(&g, &dependent.id).is_err());
+}
+
+#[test]
+fn research_finishes_after_its_build_time_and_unlocks_stations() {
+    let (mut c, mut g) = campaign();
+    let turns = c.tree().node("rain_gauges").unwrap().build_turns.max(1);
+    c.plan_research(&g, "rain_gauges").unwrap();
+    for i in 0..turns {
+        assert!(!c.knowledge().owned().contains("rain_gauges"), "turn {i}");
+        c.advance(&mut g).unwrap();
+    }
+    assert!(c.knowledge().owned().contains("rain_gauges"));
+    assert!(
+        c.last()
+            .unwrap()
+            .messages
+            .iter()
+            .any(|m| m.kind == "research")
+    );
+    // Now a rain gauge can be ordered and shows up in the network after construction.
+    let station = Action::Station {
+        type_id: "rain_gauge".into(),
+        unit: Some(1),
+    };
+    c.plan(&g, station.clone()).unwrap();
+    c.advance(&mut g).unwrap();
+    assert_eq!(c.station_count(), 1);
+    assert!(c.quote(&g, &station).unwrap_err().contains("already"));
+    assert!(
+        c.last()
+            .unwrap()
+            .messages
+            .iter()
+            .any(|m| m.text.contains("Station"))
+    );
+}
+
+#[test]
+fn wells_follow_their_construction_timer_and_raise_the_source_capacity() {
+    let (mut c, mut g) = campaign();
+    let before = c.model.baseline_intake_m3d[0];
+    c.plan(
+        &g,
+        Action::Wells {
+            unit: 0,
+            capacity_m3d: 2000.0,
+        },
+    )
+    .unwrap();
+    // The order is placed when the first season ends and builds for two seasons.
+    c.advance(&mut g).unwrap();
+    let p = c.projects();
+    assert_eq!(p.len(), 1);
+    assert!(p[0].building && p[0].seasons_left == 1, "{:?}", p[0]);
+    assert!(c.infrastructure().wells_m3d[0] == 0.0);
+    c.advance(&mut g).unwrap();
+    assert!(!c.projects()[0].building);
+    assert!(c.infrastructure().wells_m3d[0] > 1000.0);
+    assert!(
+        c.last()
+            .unwrap()
+            .messages
+            .iter()
+            .any(|m| m.kind == "finished")
+    );
+    // The next season applies it to the aquifer source.
+    c.advance(&mut g).unwrap();
+    let src = c.model.aquifer_source[0];
+    let cap = g.basin().water.as_ref().unwrap().sources[src].capacity_m3d;
+    assert!(cap > before + 1000.0, "{cap} vs {before}");
+    // Capex was paid over the build time: the budget saw construction cost.
+    assert!(c.state().projects.iter().any(|p| p.def == "well"));
+}
+
+#[test]
+fn reservoir_is_built_empty_and_the_water_balance_stays_closed() {
+    let (mut c, mut g) = campaign();
+    c.advance(&mut g).unwrap();
+    c.plan(
+        &g,
+        Action::Reservoir {
+            unit: 0,
+            capacity_m3: 2.0e6,
+        },
+    )
+    .unwrap();
+    let mut worst: f64 = 0.0;
+    let mut reservoir_seen = false;
+    for _ in 0..10 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        if let Some(upstream_sim::lakes::Waterbody::Reservoir(r)) =
+            g.basin().river.waterbodies[0].as_ref()
+        {
+            reservoir_seen = true;
+            assert!(r.storage_m3 >= 0.0 && r.storage_m3 <= r.params.capacity_m3 + 1.0);
+        }
+    }
+    assert!(reservoir_seen, "the reservoir was never built");
+    assert!(g.basin().land_fraction(0) < 1.0);
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    let storage = match g.basin().river.waterbodies[0].as_ref() {
+        Some(upstream_sim::lakes::Waterbody::Reservoir(r)) => r.storage_m3,
+        _ => 0.0,
+    };
+    assert!(storage > 0.0, "the reservoir never filled");
+}
+
+#[test]
+fn water_balance_closes_with_water_use_pipelines_and_wells() {
+    let (mut c, mut g) = campaign_with(6.0, true);
+    c.advance(&mut g).unwrap();
+    c.plan(
+        &g,
+        Action::Pipeline {
+            from: 3,
+            to: 2,
+            capacity_m3d: 200.0,
+        },
+    )
+    .unwrap();
+    c.plan(
+        &g,
+        Action::Wells {
+            unit: 2,
+            capacity_m3d: 1000.0,
+        },
+    )
+    .unwrap();
+    for _ in 0..12 {
+        let out = c.advance(&mut g).unwrap();
+        assert!(
+            out.report.balance_error_mm().abs() < 1e-3,
+            "balance error {}",
+            out.report.balance_error_mm()
+        );
+        assert!(out.report.withdrawn_m3 > 0.0);
+    }
+    assert_eq!(c.infrastructure().pipelines.len(), 1);
+}
+
+#[test]
+fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
+    let (mut c, mut g) = campaign_with(10.0, true);
+    let mut worst = 1.0f64;
+    let mut reasons = Vec::new();
+    for i in 0..16 {
+        if c.state().status != GameStatus::Running {
+            eprintln!("game over at season {i}: {:?}", c.state().status);
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.min(out.supply.reliability());
+        for s in &out.supply.sectors {
+            reasons.extend(s.reasons.iter().map(|r| r.text.clone()));
+        }
+        assert!(out.supply.reliability() <= 1.0 + 1e-12);
+    }
+    assert!(worst < 0.95, "demand was always met ({worst})");
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.contains("intake capacity") || r.contains("dry")),
+        "{reasons:?}"
+    );
+    let msgs: Vec<_> = c
+        .last()
+        .unwrap()
+        .messages
+        .iter()
+        .map(|m| m.kind.as_str())
+        .collect();
+    assert!(msgs.contains(&"shortage"), "{msgs:?}");
+}
+
+#[test]
+fn wells_relieve_a_capacity_shortage() {
+    let run = |wells: bool| {
+        let (mut c, mut g) = campaign_with(10.0, true);
+        if wells {
+            c.plan(
+                &g,
+                Action::Wells {
+                    unit: 2,
+                    capacity_m3d: 2000.0,
+                },
+            )
+            .unwrap();
+        }
+        let mut short = 0.0;
+        for i in 0..12 {
+            let out = c.advance(&mut g).unwrap();
+            if i >= 6 {
+                short += out.supply.requested_m3() - out.supply.delivered_m3();
+            }
+        }
+        short
+    };
+    let (without, with) = (run(false), run(true));
+    assert!(with < without, "with wells {with}, without {without}");
+}
+
+#[test]
+fn a_law_takes_effect_after_its_delay_and_only_then() {
+    let (mut c, mut g) = campaign();
+    let (_, delay, _) = c
+        .quote_policy("allocation", 0.0, Some("household_first"))
+        .unwrap();
+    assert!(delay >= 1);
+    c.plan_policy("allocation", 0.0, Some("household_first"))
+        .unwrap();
+    assert!(
+        c.policy_views()
+            .iter()
+            .any(|p| p.id == "allocation" && p.planned)
+    );
+    let proportional = |c: &Campaign| {
+        matches!(
+            c.inputs().law.model,
+            upstream_sim::water_use::allocate::Model::Proportional
+        )
+    };
+    let mut seasons_until = 0;
+    while proportional(&c) && seasons_until < 20 {
+        c.advance(&mut g).unwrap();
+        seasons_until += 1;
+    }
+    // The decision is made at the end of season 1; the law is in force for the simulation of
+    // season 1 + 1 + delay, so the inputs switch after `delay + 1` calls.
+    assert_eq!(seasons_until as u32, delay + 1, "delay {delay}");
+    assert!(
+        c.last()
+            .unwrap()
+            .messages
+            .iter()
+            .any(|m| m.text.contains("Law in force"))
+    );
+    assert!(c.law_text().contains("priority"));
+    // A queued law costs political capital: a second one on top is validated against the
+    // first.
+    assert!(c.quote_policy("env_flow", 0.9, None).is_err());
+}
+
+#[test]
+fn environmental_flow_and_permits_reach_the_water_law() {
+    let (mut c, mut g) = campaign();
+    c.plan_policy("env_flow", 0.3, None).unwrap();
+    // Political capital is short at the start; it accumulates season by season.
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+    }
+    c.plan_policy("pumping_quota", 0.5, None).unwrap();
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+    }
+    let law = g.basin().water.as_ref().unwrap().law.clone();
+    assert!(
+        matches!(law.env_flow, upstream_sim::water_use::allocate::EnvFlow::FractionOfMean(f) if f > 0.0),
+        "{law:?}"
+    );
+    assert!(law.enforce_permits);
+    assert!(c.inputs().permit_scale < 1.0);
+}
+
+#[test]
+fn society_budget_pays_for_construction_and_approval_has_a_why() {
+    let (mut c, mut g) = campaign();
+    c.plan(
+        &g,
+        Action::Treatment {
+            unit: 2,
+            capacity_m3d: 10_000.0,
+        },
+    )
+    .unwrap();
+    let out = c.advance(&mut g).unwrap();
+    assert!(out.turn.budget.construction > 0.0);
+    let why = &out.turn.why;
+    let sum: f64 = why.country.iter().map(|x| x.points).sum();
+    assert!((why.mean_before + sum - why.mean_after).abs() < 1e-6);
+    assert!(c.state().debt_meur.is_finite());
+}
+
+#[test]
+fn treatment_plants_set_the_quality_flag() {
+    let (mut c, mut g) = campaign();
+    let rows = c.demand_now(&g);
+    assert!(
+        c.treatment_levels(&rows)
+            .iter()
+            .all(|l| *l == TreatmentLevel::None)
+    );
+    c.plan(
+        &g,
+        Action::Treatment {
+            unit: 2,
+            capacity_m3d: 10_000.0,
+        },
+    )
+    .unwrap();
+    for _ in 0..4 {
+        c.advance(&mut g).unwrap();
+    }
+    let rows = c.demand_now(&g);
+    assert_eq!(c.treatment_levels(&rows)[2], TreatmentLevel::Advanced);
+    let out = c.last().unwrap();
+    assert!(out.safe_share > c.params().treatment.untreated_safe_share - 1e-9);
+}
+
+#[test]
+fn preview_is_deterministic_and_shows_the_effect() {
+    let (mut c, mut g) = campaign();
+    c.advance(&mut g).unwrap();
+    let action = Action::Reservoir {
+        unit: 0,
+        capacity_m3: 2.0e6,
+    };
+    let a = c.preview(&g, &action).unwrap();
+    let b = c.preview(&g, &action).unwrap();
+    assert_eq!(a, b, "same seed must give the same bands");
+    assert_eq!(a.seasons.len(), c.params().preview.seasons);
+    let storage = a
+        .series
+        .iter()
+        .find(|s| s.label.starts_with("Reservoir"))
+        .unwrap();
+    assert!(storage.with.iter().any(|band| band.p50 > 0.0));
+    assert!(storage.without.iter().all(|band| band.p50 == 0.0));
+    for s in &a.series {
+        assert!(
+            s.with
+                .iter()
+                .chain(&s.without)
+                .all(|b| b.p05 <= b.p50 && b.p50 <= b.p95)
+        );
+    }
+    // An action without hydrological effect leaves the paired bands identical.
+    let plant = Action::Treatment {
+        unit: 2,
+        capacity_m3d: 1000.0,
+    };
+    let p = c.preview(&g, &plant).unwrap();
+    for s in &p.series {
+        assert_eq!(s.with, s.without, "{}", s.label);
+    }
+    // The reservoir changes the outlet discharge in at least one season (it fills first).
+    let q = a
+        .series
+        .iter()
+        .find(|s| s.label == "Outlet discharge")
+        .unwrap();
+    assert!(q.with != q.without);
+}
+
+#[test]
+fn preview_of_a_law_runs_and_does_not_change_the_game() {
+    let (mut c, mut g) = campaign_with(10.0, true);
+    for _ in 0..10 {
+        c.advance(&mut g).unwrap();
+    }
+    let storage = g.storage_mm();
+    let before = c.inputs().law.clone();
+    let p = c
+        .preview_policy(&g, "allocation", 0.0, Some("household_first"))
+        .unwrap();
+    assert!(!p.series.is_empty());
+    assert_eq!(g.storage_mm(), storage);
+    assert_eq!(c.inputs().law, before);
+}
+
+#[test]
+fn day_zero_countdown_uses_the_crate_value_or_a_declining_reserve() {
+    let mut cap = CapitalSupply::default();
+    assert_eq!(cap.countdown_days(540.0), None);
+    cap.trend_days = Some(300.0);
+    assert_eq!(cap.countdown_days(540.0), Some(300.0));
+    cap.trend_days = Some(900.0);
+    assert_eq!(cap.countdown_days(540.0), None);
+    cap.crate_days = Some(100.0);
+    assert_eq!(cap.countdown_days(540.0), Some(100.0));
+}
+
+#[test]
+fn reservoir_reserve_of_the_capital_counts_upstream_storage() {
+    let (mut c, mut g) = campaign();
+    // Unit 3 is the outlet; a reservoir in unit 0 is upstream of it, none of unit 2.
+    let rs = upstream_units(&g.package().reaches, 3);
+    assert!(rs.contains(&0) && rs.contains(&1) && rs.contains(&2));
+    assert_eq!(upstream_units(&g.package().reaches, 2), vec![2]);
+    c.advance(&mut g).unwrap();
+}
+
+#[test]
+fn centroids_come_from_the_unit_raster() {
+    let raster = [0u16, 0, 1, 1, 0, 0, 1, 65535];
+    let c = centroids_km(&raster, 4, 1000.0, 3);
+    assert!((c[0].0 - 1.0).abs() < 1e-9 && (c[0].1 - 1.0).abs() < 1e-9);
+    assert!((c[1].0 - 8.5 / 3.0).abs() < 1e-9);
+    // Unit 2 has no cell: the centroid of everything.
+    assert!(c[2].0 > 0.0);
+}
+
+#[test]
+fn actions_map_to_society_orders_with_site_free_monitoring() {
+    let (c, _g) = campaign();
+    let order = Action::Station {
+        type_id: "stream_gauge".into(),
+        unit: Some(0),
+    }
+    .build_order(c.config(), c.params(), 0.0)
+    .unwrap();
+    assert_eq!(order.project, "monitoring");
+    assert!(order.site.is_empty());
+    assert!((order.units - 0.4).abs() < 1e-12);
+    let r = Action::Reservoir {
+        unit: 1,
+        capacity_m3: 5.0e6,
+    }
+    .build_order(c.config(), c.params(), 0.0)
+    .unwrap();
+    assert!((r.units - 0.5).abs() < 1e-12);
+}
+
+/// Needs the exported package (`UPSTREAM_DATA`, default `data/export/ybbs-opponitz`); run with
+/// `cargo test --release -p upstream-godot real_campaign -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_plays_seasons_with_water_use() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let rows = c.demand_now(&g);
+    let total: f64 = rows.iter().map(DemandRow::total).sum();
+    println!(
+        "capital unit {} pop {:.0}, total demand {total:.0} m3/day, scale {:.0}",
+        c.capital_unit(),
+        rows[c.capital_unit()].population,
+        c.scale(&rows)
+    );
+    for i in 0..80 {
+        if c.state().status != GameStatus::Running {
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        if i % 8 == 0 || out.supply.reliability() < 0.999 {
+            println!(
+                "{} {} reliability {:.4} balance {:.2e} mm approval {:.1} debt {:.1}",
+                out.year,
+                out.season.code(),
+                out.supply.reliability(),
+                out.report.balance_error_mm(),
+                out.turn.why.mean_after,
+                out.turn.budget.debt_after
+            );
+        }
+        assert!(out.report.balance_error_mm().abs() < 1e-3);
+    }
+}

@@ -1,0 +1,2000 @@
+//! Player actions in the season loop: build, monitor, research, legislate, with costs, build
+//! times and effects on the simulation.
+//!
+//! [`Campaign`] sits between the season loop ([`crate::game::Game`]) and the society crate
+//! (`upstream-game`). It holds no engine types and no copy of the basin; every method that
+//! needs the basin takes the game as an argument.
+//!
+//! # What comes from where
+//!
+//! - Costs, build times, operating cost, condition decay and retirement of infrastructure:
+//!   the society crate (`regions/common/projects.toml`, `upstream_game::projects`). Capex is
+//!   paid over the build time by `resolve_turn`; this module only chooses the number of units
+//!   (capacity divided by the project's `unit_size`) and the site.
+//! - Treasury, debt, approval ("why" decomposition), political capital, laws with delay and
+//!   enforcement, events: `upstream_game::resolve_turn` once per season.
+//! - How a finished project acts on the hydrological model, placement limits, station cost
+//!   factors, research prices: `regions/common/actions.toml` ([`crate::water::ActionParams`]).
+//! - Station types and the knowledge tree: `upstream_sim::observe`.
+//!
+//! # Season cycle ([`Campaign::advance`])
+//!
+//! 1. The finished projects and the `SimInputs` of the previous turn are applied to the basin
+//!    ([`crate::water::WaterModel::sync`] and `set_season`): wells raise the aquifer
+//!    capacity, a reservoir is built empty with a rule curve (`Basin::set_waterbody`), a
+//!    pipeline is a link of the receiving node to the river source of the sending unit.
+//! 2. The game simulates the season with the water system; the daily allocations give the
+//!    supply report and the society's `SeasonSummary`.
+//! 3. The orders queued during the turn (builds, laws, research, maintenance level) go to
+//!    `resolve_turn` as `Decisions`. A project ordered now has its first construction season
+//!    in this call, so a project with build time n seasons works in the simulation of season
+//!    n + 1 after the order; a law with delay d is in force d seasons after the next one.
+//! 4. Finished projects, research and stations are collected and the events become messages.
+//!
+//! # Scale
+//!
+//! The society crate works at country scale (Austria: 6.9 million people, budget in million
+//! EUR), the simulation on one catchment. The catchment stands for the country: the volumes of
+//! the season summary are multiplied by `country population / catchment population`
+//! ([`Campaign::scale`]), so shortage shares are unchanged and revenue and debt keep their
+//! country-scale meaning. Project costs are for the one catchment's projects.
+//!
+//! # Hooks
+//!
+//! - Society: all money flows through `Decisions` and `TurnResult`; the order and its cost
+//!   come from [`Action::build_order`] and [`Campaign::quote`]. A different budget model needs
+//!   only the quote.
+//! - Knowledge views: the owned nodes and the station network sit behind [`KnowledgeState`].
+//!   [`LocalKnowledge`] is the minimal implementation; implement the trait for the views
+//!   crate's state and pass it to [`Campaign::set_knowledge`].
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::Path;
+
+use upstream_game::{
+    Config, CountryState, Decisions, SeasonSummary, TurnResult,
+    data::PolicyKind,
+    groups::ApprovalChange,
+    policy::{self, SimInputs},
+    projects::{self, BuildOrder},
+    resolve_turn,
+    state::{GameStatus, ProjectPhase},
+    summary::{HealthSummary, NodeRoles, SummaryBuilder},
+    turn::{Event, PolicyAction},
+};
+use upstream_sim::{
+    basin::Basin,
+    land::Forcing,
+    observe::{
+        ensemble::{self, Band, EnsembleConfig, Target},
+        knowledge::{Blocked, KnowledgeTree},
+        stations::{Location, Network, StationTypes},
+    },
+    water_use::allocate::Law,
+};
+
+use crate::calendar::Season;
+use crate::game::{Game, SeasonReport};
+use crate::water::{
+    ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
+    SeasonSetup, SupplyReport, TreatmentLevel, WaterModel, consumptive_fractions,
+    reservoir_area_m2, sector_name,
+};
+
+// ---------------------------------------------------------------------------------------------
+// Knowledge state hook
+// ---------------------------------------------------------------------------------------------
+
+/// What the actions need from the knowledge side: the research nodes the player owns and the
+/// monitoring network. The knowledge views implement this for their own state.
+pub trait KnowledgeState {
+    fn owned(&self) -> &BTreeSet<String>;
+    /// Marks a research node as finished.
+    fn grant(&mut self, node_id: &str);
+    fn network(&self) -> &Network;
+    fn network_mut(&mut self) -> &mut Network;
+}
+
+/// Minimal knowledge state: owned nodes and a network, nothing else.
+#[derive(Clone, Debug)]
+pub struct LocalKnowledge {
+    owned: BTreeSet<String>,
+    network: Network,
+}
+
+impl LocalKnowledge {
+    /// Tier-0 knowledge: only the anecdote node, an empty network.
+    pub fn new() -> Self {
+        Self {
+            owned: BTreeSet::from(["anecdote".to_string()]),
+            network: Network::new(StationTypes::default_table()),
+        }
+    }
+}
+
+impl Default for LocalKnowledge {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl KnowledgeState for LocalKnowledge {
+    fn owned(&self) -> &BTreeSet<String> {
+        &self.owned
+    }
+    fn grant(&mut self, node_id: &str) {
+        self.owned.insert(node_id.to_string());
+    }
+    fn network(&self) -> &Network {
+        &self.network
+    }
+    fn network_mut(&mut self) -> &mut Network {
+        &mut self.network
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------------------------
+
+/// A build action of the player.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    /// Reservoir at the reach of `unit`, `capacity_m3` at full supply.
+    Reservoir { unit: usize, capacity_m3: f64 },
+    /// Wells in `unit`, raising the aquifer source capacity by `capacity_m3d`.
+    Wells { unit: usize, capacity_m3d: f64 },
+    /// Pipeline from the river of `from` to the node of `to`.
+    Pipeline {
+        from: usize,
+        to: usize,
+        capacity_m3d: f64,
+    },
+    /// Water treatment plant in `unit`.
+    Treatment { unit: usize, capacity_m3d: f64 },
+    /// Monitoring station of `type_id`; `unit` is `None` for wide-area stations.
+    Station {
+        type_id: String,
+        unit: Option<usize>,
+    },
+}
+
+impl Action {
+    /// Id of the society project this action buys.
+    pub fn project_id(&self) -> &'static str {
+        match self {
+            Self::Reservoir { .. } => "reservoir",
+            Self::Wells { .. } => "well",
+            Self::Pipeline { .. } => "pipeline",
+            Self::Treatment { .. } => "treatment_plant",
+            Self::Station { .. } => "monitoring",
+        }
+    }
+
+    /// Short name for lists.
+    pub fn label(&self) -> String {
+        match self {
+            Self::Reservoir { unit, capacity_m3 } => {
+                format!("Reservoir {:.1} Mm3 at unit {unit}", capacity_m3 / 1e6)
+            }
+            Self::Wells { unit, capacity_m3d } => {
+                format!("Wells +{capacity_m3d:.0} m3/day at unit {unit}")
+            }
+            Self::Pipeline {
+                from,
+                to,
+                capacity_m3d,
+            } => format!("Pipeline {capacity_m3d:.0} m3/day, unit {from} to unit {to}"),
+            Self::Treatment { unit, capacity_m3d } => {
+                format!("Treatment plant {capacity_m3d:.0} m3/day at unit {unit}")
+            }
+            Self::Station { type_id, unit } => match unit {
+                Some(u) => format!("Station {type_id} at unit {u}"),
+                None => format!("Station {type_id} (basin)"),
+            },
+        }
+    }
+
+    /// Unit where the action takes effect (the receiving unit of a pipeline).
+    pub fn site_unit(&self) -> Option<usize> {
+        match self {
+            Self::Reservoir { unit, .. }
+            | Self::Wells { unit, .. }
+            | Self::Treatment { unit, .. } => Some(*unit),
+            Self::Pipeline { to, .. } => Some(*to),
+            Self::Station { unit, .. } => *unit,
+        }
+    }
+
+    /// The order for the society crate. `length_km` is the pipeline route length.
+    pub fn build_order(
+        &self,
+        cfg: &Config,
+        params: &ActionParams,
+        length_km: f64,
+    ) -> Result<BuildOrder, String> {
+        let def = cfg
+            .project(self.project_id())
+            .ok_or_else(|| format!("project {} missing in projects.toml", self.project_id()))?;
+        let capacity = match self {
+            Self::Reservoir { capacity_m3, .. } => *capacity_m3,
+            Self::Wells { capacity_m3d, .. }
+            | Self::Pipeline { capacity_m3d, .. }
+            | Self::Treatment { capacity_m3d, .. } => *capacity_m3d,
+            Self::Station { type_id, .. } => {
+                return Ok(BuildOrder {
+                    project: def.id.clone(),
+                    units: params
+                        .station_cost_factor(type_id)
+                        .ok_or_else(|| format!("no cost factor for station type {type_id}"))?,
+                    length_km: 0.0,
+                    site: String::new(),
+                });
+            }
+        };
+        Ok(BuildOrder {
+            project: def.id.clone(),
+            units: capacity / def.unit_size,
+            length_km: if def.per_100km { length_km } else { 0.0 },
+            site: String::new(),
+        })
+    }
+}
+
+/// Cost and time of an action, and whether it can be placed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Quote {
+    pub capex_meur: f64,
+    pub build_seasons: u32,
+    /// Operating plus full maintenance cost, million EUR per year.
+    pub running_meur_year: f64,
+    pub length_km: f64,
+    /// One line on what the action does when finished.
+    pub effect: String,
+    /// Things that do not forbid the action but matter.
+    pub warnings: Vec<String>,
+}
+
+/// What a finished project is, to apply it to the simulation.
+#[derive(Clone, Debug, PartialEq)]
+struct ProjectMeta {
+    action: Action,
+    ordered_season: u32,
+}
+
+/// A project in the queue: planned, being built or working.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ProjectView {
+    /// Society project uid, 0 for an order that is not placed yet.
+    pub uid: u32,
+    pub label: String,
+    pub planned: bool,
+    pub building: bool,
+    pub seasons_left: u32,
+    pub condition: f64,
+    pub capex_meur: f64,
+}
+
+/// A knowledge node with its state for the research panel.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ResearchEntry {
+    pub id: String,
+    pub name: String,
+    pub tier: u32,
+    pub cost_meur: f64,
+    pub build_seasons: u32,
+    pub earliest_year: i32,
+    pub owned: bool,
+    pub in_progress: bool,
+    pub seasons_left: u32,
+    pub planned: bool,
+    /// Empty when the node can be bought, else why not.
+    pub blocked: String,
+}
+
+#[derive(Clone, Debug)]
+struct ResearchJob {
+    id: String,
+    seasons_left: u32,
+    cost_per_season_meur: f64,
+}
+
+/// Message after a season.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Message {
+    /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `info`.
+    pub kind: String,
+    pub text: String,
+}
+
+/// State of a policy for the law panel.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PolicyView {
+    pub id: String,
+    pub name: String,
+    pub kind: PolicyKind,
+    pub min: f64,
+    pub max: f64,
+    pub level: f64,
+    pub choice: String,
+    pub choices: Vec<(String, String)>,
+    pub pending_level: Option<f64>,
+    pub pending_choice: Option<String>,
+    pub pending_seasons: u32,
+    pub enforcement: f64,
+    pub delay_seasons: u32,
+    pub capital_cost: f64,
+    pub planned: bool,
+}
+
+/// The town for the Day Zero countdown.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CapitalSupply {
+    pub unit: usize,
+    pub population: f64,
+    pub requested_m3: f64,
+    pub delivered_m3: f64,
+    /// Water the town can fall back on: storage of the reservoirs of its catchment plus the
+    /// usable share of its groundwater, m3 (not scaled).
+    pub reserve_m3: f64,
+    /// Reserve at the end of the previous season, m3.
+    pub reserve_prev_m3: f64,
+    /// Days until the reserve is empty at the present rate of decline, when it declines.
+    pub trend_days: Option<f64>,
+    /// The society crate's own countdown (unserved share and empty reserve).
+    pub crate_days: Option<f64>,
+}
+
+impl CapitalSupply {
+    /// Days to show, if the countdown applies: the crate's countdown, else the trend while it
+    /// is below `show_below_days`.
+    pub fn countdown_days(&self, show_below_days: f64) -> Option<f64> {
+        self.crate_days
+            .or(self.trend_days.filter(|d| *d <= show_below_days))
+    }
+}
+
+/// Everything the interface shows after a season.
+#[derive(Clone, Debug)]
+pub struct SeasonOutcome {
+    pub year: i32,
+    pub season: Season,
+    pub report: SeasonReport,
+    pub supply: SupplyReport,
+    pub capital: CapitalSupply,
+    pub messages: Vec<Message>,
+    pub turn: TurnResult,
+    /// Treatment level of each unit at the end of the season.
+    pub treatment: Vec<TreatmentLevel>,
+    /// Population-weighted share that drinks safe water.
+    pub safe_share: f64,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Preview
+// ---------------------------------------------------------------------------------------------
+
+/// One quantity of the preview ghost: its bands with and without the action, one per season.
+#[derive(Clone, Debug, PartialEq)]
+pub struct PreviewSeries {
+    pub label: String,
+    pub unit: String,
+    pub without: Vec<Band>,
+    pub with: Vec<Band>,
+}
+
+/// Result of a preview: bands of the next seasons with and without an action, same seed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Preview {
+    pub seasons: Vec<String>,
+    pub series: Vec<PreviewSeries>,
+    /// Factor on the band width from the owned knowledge nodes (1 without any).
+    pub width_factor: f64,
+    pub note: String,
+}
+
+// ---------------------------------------------------------------------------------------------
+// Unit geometry
+// ---------------------------------------------------------------------------------------------
+
+/// Centroid of every unit in km from the unit raster of the display terrain (`unit.u16`,
+/// `NO_UNIT` outside). Units without cells get the centroid of the whole raster.
+pub fn centroids_km(unit: &[u16], width: usize, cell_m: f64, units: usize) -> Vec<(f64, f64)> {
+    let mut sum = vec![(0.0, 0.0, 0usize); units];
+    for (i, &u) in unit.iter().enumerate() {
+        if let Some(s) = sum.get_mut(usize::from(u)) {
+            s.0 += (i % width) as f64 + 0.5;
+            s.1 += (i / width) as f64 + 0.5;
+            s.2 += 1;
+        }
+    }
+    let all = sum
+        .iter()
+        .fold((0.0, 0.0, 0usize), |a, s| (a.0 + s.0, a.1 + s.1, a.2 + s.2));
+    let fallback = if all.2 > 0 {
+        (all.0 / all.2 as f64, all.1 / all.2 as f64)
+    } else {
+        (0.0, 0.0)
+    };
+    sum.iter()
+        .map(|s| {
+            let (x, y) = if s.2 > 0 {
+                (s.0 / s.2 as f64, s.1 / s.2 as f64)
+            } else {
+                fallback
+            };
+            (x * cell_m / 1000.0, y * cell_m / 1000.0)
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------------------------
+// Campaign
+// ---------------------------------------------------------------------------------------------
+
+/// The player's side of the campaign: country state, queue, research, stations, water model.
+pub struct Campaign {
+    cfg: Config,
+    params: ActionParams,
+    demand: DemandTable,
+    model: WaterModel,
+    state: CountryState,
+    inputs: SimInputs,
+    tree: KnowledgeTree,
+    knowledge: Box<dyn KnowledgeState>,
+    jobs: Vec<ResearchJob>,
+    meta: BTreeMap<u32, ProjectMeta>,
+    plan_builds: Vec<Action>,
+    plan_policies: Vec<PolicyAction>,
+    plan_research: Vec<String>,
+    plan_maintenance: Option<f64>,
+    centroids_km: Vec<(f64, f64)>,
+    /// Climatological mean outflow of every unit, m3/s.
+    mean_outflow_m3s: Vec<f64>,
+    capital: usize,
+    roles: NodeRoles,
+    start_demand: Vec<DemandRow>,
+    reserve_prev_m3: f64,
+    last: Option<SeasonOutcome>,
+    history: Option<Vec<Vec<Vec<Forcing>>>>,
+    units: usize,
+    /// Sandbox lever: factor on every water demand (1 = the demand table).
+    stress: f64,
+}
+
+impl Campaign {
+    /// Builds the campaign for a package: the society configuration, the demand table and the
+    /// action parameters are given. Returns the campaign and the game (with the water system
+    /// of the start year attached after the spin-up).
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(
+        package: crate::package::Package,
+        cfg: Config,
+        params: ActionParams,
+        demand: DemandTable,
+        water_use_toml: &str,
+        centroids_km: Vec<(f64, f64)>,
+        seed: u64,
+    ) -> Result<(Self, Game), String> {
+        let units = package.units();
+        if demand.units() != units {
+            return Err(format!(
+                "demand table has {} units, the package {units}",
+                demand.units()
+            ));
+        }
+        let first_year = package
+            .dates
+            .first()
+            .map(|d| d.season_start_on_or_after().season_year())
+            .ok_or("no forcing days")?;
+        let start = demand.at(f64::from(first_year));
+        let (model, water) = WaterModel::build(
+            &start,
+            &package.karst_share,
+            &params,
+            consumptive_fractions(water_use_toml)?,
+        );
+        let mean_outflow = climatological_outflow(&package);
+        let game = Game::with_water(package, crate::game::DEFAULT_WARMUP_YEARS, water)?;
+        let state = CountryState::new(&cfg, seed);
+        let inputs = policy::sim_inputs(&cfg, &state);
+        let (capital, roles) = roles_of(&start, &params);
+        let knowledge = LocalKnowledge::new();
+        let campaign = Self {
+            cfg,
+            params,
+            demand,
+            model,
+            state,
+            inputs,
+            tree: KnowledgeTree::default_tree(),
+            knowledge: Box::new(knowledge),
+            jobs: Vec::new(),
+            meta: BTreeMap::new(),
+            plan_builds: Vec::new(),
+            plan_policies: Vec::new(),
+            plan_research: Vec::new(),
+            plan_maintenance: None,
+            centroids_km,
+            mean_outflow_m3s: mean_outflow,
+            capital,
+            roles,
+            start_demand: start,
+            reserve_prev_m3: 0.0,
+            last: None,
+            history: None,
+            units,
+            stress: 1.0,
+        };
+        Ok((campaign, game))
+    }
+
+    /// Loads everything from disk: `package_dir` (with `demand/` and `water_use.toml` from
+    /// `export_demand`), `regions_dir` holding `common/` and `<region>/`.
+    pub fn load(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+    ) -> Result<(Self, Game), String> {
+        let package = crate::package::Package::load(package_dir)?;
+        let units = package.units();
+        let demand = DemandTable::load(&package_dir.join("demand"), units)?;
+        let water_use = std::fs::read_to_string(package_dir.join("water_use.toml"))
+            .map_err(|e| format!("cannot read water_use.toml in the package: {e}"))?;
+        let common = regions_dir.join("common");
+        let cfg = Config::load(&common, &regions_dir.join(region))?;
+        let params = ActionParams::load(&common.join("actions.toml"))?;
+        let centroids = read_centroids(package_dir, units).unwrap_or_else(|| {
+            (0..units)
+                .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
+                .collect()
+        });
+        Self::new(package, cfg, params, demand, &water_use, centroids, seed)
+    }
+
+    // ----- accessors ---------------------------------------------------------------------
+
+    pub fn config(&self) -> &Config {
+        &self.cfg
+    }
+    pub fn params(&self) -> &ActionParams {
+        &self.params
+    }
+    pub fn state(&self) -> &CountryState {
+        &self.state
+    }
+    pub fn inputs(&self) -> &SimInputs {
+        &self.inputs
+    }
+    pub fn last(&self) -> Option<&SeasonOutcome> {
+        self.last.as_ref()
+    }
+    pub fn tree(&self) -> &KnowledgeTree {
+        &self.tree
+    }
+    pub fn knowledge(&self) -> &dyn KnowledgeState {
+        self.knowledge.as_ref()
+    }
+    pub fn units(&self) -> usize {
+        self.units
+    }
+    pub fn capital_unit(&self) -> usize {
+        self.capital
+    }
+    pub fn water_model(&self) -> &WaterModel {
+        &self.model
+    }
+    pub fn centroid_km(&self, unit: usize) -> (f64, f64) {
+        self.centroids_km[unit]
+    }
+    pub fn mean_outflow_m3s(&self, unit: usize) -> f64 {
+        self.mean_outflow_m3s[unit]
+    }
+
+    /// Replaces the knowledge state, for example by the one of the knowledge views. The owned
+    /// nodes and stations of the new state are used from now on.
+    pub fn set_knowledge(&mut self, knowledge: Box<dyn KnowledgeState>) {
+        self.knowledge = knowledge;
+    }
+
+    /// Sandbox lever: multiplies every water demand (not the population) by `factor`. The
+    /// real upper Ybbs uses a few hundred m3/day against flows of m3/s, so without it
+    /// shortage never happens there; the factor stands for a thirstier country or a smaller
+    /// river. Takes effect from the next season.
+    pub fn set_demand_stress(&mut self, factor: f64) {
+        self.stress = factor.max(0.0);
+    }
+
+    pub fn demand_stress(&self) -> f64 {
+        self.stress
+    }
+
+    /// Demand rows of the date of the game (with the sandbox factor).
+    pub fn demand_now(&self, game: &Game) -> Vec<DemandRow> {
+        let rows = self.demand.at(f64::from(self.game_year(game)));
+        if (self.stress - 1.0).abs() < 1e-12 {
+            rows
+        } else {
+            rows.iter()
+                .map(|r| r.with_demand_scaled(self.stress))
+                .collect()
+        }
+    }
+
+    fn game_year(&self, game: &Game) -> i32 {
+        game.current_date()
+            .map_or(self.state.year(), |d| d.season_year())
+    }
+
+    /// Factor from catchment volumes to country volumes (see the module documentation).
+    pub fn scale(&self, rows: &[DemandRow]) -> f64 {
+        let pop: f64 = rows.iter().map(|r| r.population).sum();
+        if pop > 0.0 {
+            self.cfg.country.country.population / pop
+        } else {
+            1.0
+        }
+    }
+
+    // ----- infrastructure ----------------------------------------------------------------
+
+    /// What the working projects give right now (condition included).
+    pub fn infrastructure(&self) -> Infrastructure {
+        let mut infra = Infrastructure::empty(self.units);
+        for p in &self.state.projects {
+            let (Some(meta), ProjectPhase::Operating) = (self.meta.get(&p.uid), &p.phase) else {
+                continue;
+            };
+            let Some(def) = self.cfg.project(&p.def) else {
+                continue;
+            };
+            let cap = p.units * def.unit_size;
+            match &meta.action {
+                Action::Wells { unit, .. } => infra.wells_m3d[*unit] += cap * p.condition,
+                Action::Treatment { unit, .. } => infra.treatment_m3d[*unit] += cap * p.condition,
+                Action::Pipeline { from, to, .. } => infra.pipelines.push(PipelineAsset {
+                    uid: p.uid,
+                    from: *from,
+                    to: *to,
+                    capacity_m3d: cap * p.condition,
+                }),
+                Action::Reservoir { unit, .. } => infra.reservoirs.push(ReservoirAsset {
+                    uid: p.uid,
+                    unit: *unit,
+                    capacity_m3: cap,
+                }),
+                Action::Station { .. } => {}
+            }
+        }
+        infra
+    }
+
+    /// Infrastructure including projects under construction and queued orders (placement
+    /// limits count them).
+    fn committed(&self) -> Vec<Action> {
+        let mut v: Vec<Action> = self
+            .meta
+            .iter()
+            .filter(|(uid, _)| self.state.projects.iter().any(|p| p.uid == **uid))
+            .map(|(_, m)| m.action.clone())
+            .collect();
+        v.extend(self.plan_builds.iter().cloned());
+        v
+    }
+
+    /// Treatment level of every unit from the working plants.
+    pub fn treatment_levels(&self, rows: &[DemandRow]) -> Vec<TreatmentLevel> {
+        let infra = self.infrastructure();
+        (0..self.units)
+            .map(|u| {
+                TreatmentLevel::of(
+                    infra.treatment_m3d[u],
+                    rows[u].public_withdrawal(),
+                    &self.params.treatment,
+                )
+            })
+            .collect()
+    }
+
+    fn pipeline_length_km(&self, from: usize, to: usize) -> f64 {
+        let (a, b) = (self.centroids_km[from], self.centroids_km[to]);
+        ((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt() * self.params.pipeline.detour_factor
+    }
+
+    // ----- placement checks and quotes ----------------------------------------------------
+
+    /// Checks that the action can be placed, and prices it. Errors say why not (the build mode
+    /// shows them as invalid placement).
+    pub fn quote(&self, game: &Game, action: &Action) -> Result<Quote, String> {
+        let units = self.units;
+        let check_unit = |u: usize| {
+            if u < units {
+                Ok(())
+            } else {
+                Err(format!("unit {u} does not exist"))
+            }
+        };
+        let rows = self.demand_now(game);
+        let committed = self.committed();
+        let mut warnings = Vec::new();
+        let mut length_km = 0.0;
+        let effect = match action {
+            Action::Reservoir { unit, capacity_m3 } => {
+                check_unit(*unit)?;
+                let r = &self.params.reservoir;
+                if *capacity_m3 < r.min_capacity_m3 || *capacity_m3 > r.max_capacity_m3 {
+                    return Err(format!(
+                        "capacity must be between {:.1} and {:.0} Mm3",
+                        r.min_capacity_m3 / 1e6,
+                        r.max_capacity_m3 / 1e6
+                    ));
+                }
+                if committed
+                    .iter()
+                    .any(|a| matches!(a, Action::Reservoir { unit: u, .. } if u == unit))
+                    || game
+                        .basin()
+                        .river
+                        .waterbodies
+                        .get(*unit)
+                        .is_some_and(Option::is_some)
+                {
+                    return Err("there is already a reservoir or lake in this unit".into());
+                }
+                let area_m2 = game.package().reaches[*unit].area_km2 * 1e6;
+                let lake = reservoir_area_m2(*capacity_m3, r);
+                if lake > r.max_area_share * area_m2 {
+                    return Err(format!(
+                        "the lake would cover {:.0} percent of the unit; at most {:.0} percent",
+                        100.0 * lake / area_m2,
+                        100.0 * r.max_area_share
+                    ));
+                }
+                let inflow_m3_year = self.mean_outflow_m3s[*unit] * 365.25 * 86_400.0;
+                if *capacity_m3 > r.max_fill_years * inflow_m3_year {
+                    return Err(format!(
+                        "too little water: the unit's mean annual flow is {:.1} Mm3, the reservoir would need {:.1} years to fill (at most {:.1})",
+                        inflow_m3_year / 1e6,
+                        capacity_m3 / inflow_m3_year.max(1.0),
+                        r.max_fill_years
+                    ));
+                }
+                warnings.push(format!(
+                    "floods {:.2} km2 of land; fills from empty over the first seasons",
+                    lake / 1e6
+                ));
+                format!(
+                    "Stores {:.1} Mm3 and releases by a rule curve; the town of the unit draws on it",
+                    capacity_m3 / 1e6
+                )
+            }
+            Action::Wells { unit, capacity_m3d } => {
+                check_unit(*unit)?;
+                if game.basin().aquifer.is_none() {
+                    return Err("this region has no aquifer".into());
+                }
+                if *capacity_m3d <= 0.0 {
+                    return Err("capacity must be positive".into());
+                }
+                let existing = committed.iter().fold(0.0, |sum, a| match a {
+                    Action::Wells {
+                        unit: u,
+                        capacity_m3d: c,
+                    } if u == unit => sum + c,
+                    _ => sum,
+                });
+                let limit =
+                    self.params.water.max_well_m3d_per_km2 * game.package().reaches[*unit].area_km2;
+                if existing + capacity_m3d > limit {
+                    return Err(format!(
+                        "wells in this unit are limited to {limit:.0} m3/day ({existing:.0} are built or ordered)"
+                    ));
+                }
+                format!(
+                    "Raises the pumping capacity of the unit by {capacity_m3d:.0} m3/day; the aquifer head falls if more is pumped than recharges"
+                )
+            }
+            Action::Pipeline {
+                from,
+                to,
+                capacity_m3d,
+            } => {
+                check_unit(*from)?;
+                check_unit(*to)?;
+                if from == to {
+                    return Err("a pipeline needs two different units".into());
+                }
+                if *capacity_m3d <= 0.0 {
+                    return Err("capacity must be positive".into());
+                }
+                if committed.iter().any(|a| {
+                    matches!(a, Action::Pipeline { from: f, to: t, .. } if f == from && t == to)
+                }) {
+                    return Err("this pipeline exists or is ordered".into());
+                }
+                let mean_m3d = self.mean_outflow_m3s[*from] * 86_400.0;
+                let limit = self.params.pipeline.max_flow_share * mean_m3d;
+                if *capacity_m3d > limit {
+                    return Err(format!(
+                        "the river of unit {from} carries {mean_m3d:.0} m3/day on average; a pipeline may take at most {limit:.0}"
+                    ));
+                }
+                length_km = self.pipeline_length_km(*from, *to);
+                format!(
+                    "Takes up to {capacity_m3d:.0} m3/day from the river of unit {from} for unit {to} ({length_km:.1} km); used when the local sources fall short"
+                )
+            }
+            Action::Treatment { unit, capacity_m3d } => {
+                check_unit(*unit)?;
+                if *capacity_m3d <= 0.0 {
+                    return Err("capacity must be positive".into());
+                }
+                let have = self.infrastructure().treatment_m3d[*unit];
+                let level = TreatmentLevel::of(
+                    have + capacity_m3d,
+                    rows[*unit].public_withdrawal(),
+                    &self.params.treatment,
+                );
+                warnings.push("treatment sets the supplied-quality flag only; the quality module is not connected yet".into());
+                format!(
+                    "Treatment level of unit {unit} becomes {} (now {})",
+                    level.name(),
+                    TreatmentLevel::of(
+                        have,
+                        rows[*unit].public_withdrawal(),
+                        &self.params.treatment
+                    )
+                    .name()
+                )
+            }
+            Action::Station { type_id, unit } => {
+                let t = self
+                    .knowledge
+                    .network()
+                    .types
+                    .get(type_id)
+                    .ok_or_else(|| format!("unknown station type {type_id}"))?;
+                if !self
+                    .tree
+                    .station_types(self.knowledge.owned())
+                    .contains(type_id)
+                {
+                    return Err(format!(
+                        "{} needs research first (see the research panel)",
+                        t.name
+                    ));
+                }
+                match (t.wide_area, unit) {
+                    (true, None) => {}
+                    (true, Some(_)) => return Err(format!("{} serves the whole basin", t.name)),
+                    (false, None) => return Err(format!("{} needs a unit", t.name)),
+                    (false, Some(u)) => {
+                        check_unit(*u)?;
+                        if committed.iter().any(|a| matches!(a, Action::Station { type_id: ty, unit: Some(x) } if ty == type_id && x == u))
+                            || self
+                                .knowledge
+                                .network()
+                                .stations
+                                .iter()
+                                .any(|s| &s.type_id == type_id && s.location == Location::Unit(*u))
+                        {
+                            return Err("there is already a station of this type here".into());
+                        }
+                    }
+                }
+                let measures: Vec<String> = t
+                    .channels
+                    .iter()
+                    .map(|c| format!("{:?}", c.measurand).to_lowercase())
+                    .collect();
+                format!("{} measures {}", t.name, measures.join(", "))
+            }
+        };
+        let order = action.build_order(&self.cfg, &self.params, length_km)?;
+        let def = self.cfg.project(&order.project).ok_or("project missing")?;
+        let capex = projects::capex_meur(def, order.units, order.length_km);
+        if let (Some(last), true) = (self.last.as_ref(), capex > 0.0) {
+            let revenue = (last.turn.budget.tax_revenue + last.turn.budget.tariff_revenue) * 4.0;
+            let limit = self.cfg.rules.budget.debt_limit_years_revenue * revenue;
+            if last.turn.budget.debt_after + capex > limit {
+                warnings.push(format!(
+                    "debt would pass the limit of {limit:.0} million EUR: construction stalls"
+                ));
+            }
+        }
+        Ok(Quote {
+            capex_meur: capex,
+            build_seasons: def.build_seasons.max(1),
+            running_meur_year: capex * (def.opex_frac_year + def.upkeep_frac_year),
+            length_km,
+            effect,
+            warnings,
+        })
+    }
+
+    // ----- the queue ---------------------------------------------------------------------
+
+    /// Queues a build order for the end of the season. Returns its index in the plan.
+    pub fn plan(&mut self, game: &Game, action: Action) -> Result<usize, String> {
+        self.quote(game, &action)?;
+        self.plan_builds.push(action);
+        Ok(self.plan_builds.len() - 1)
+    }
+
+    /// Removes a queued order.
+    pub fn unplan(&mut self, index: usize) -> bool {
+        if index < self.plan_builds.len() {
+            self.plan_builds.remove(index);
+            true
+        } else {
+            false
+        }
+    }
+
+    pub fn planned(&self) -> &[Action] {
+        &self.plan_builds
+    }
+
+    /// Queued orders, projects being built and working projects (those the player ordered).
+    pub fn projects(&self) -> Vec<ProjectView> {
+        let mut v = Vec::new();
+        for a in &self.plan_builds {
+            let capex = self
+                .cfg
+                .project(a.project_id())
+                .and_then(|d| {
+                    a.build_order(&self.cfg, &self.params, 0.0)
+                        .ok()
+                        .map(|o| (d, o))
+                })
+                .map_or(0.0, |(d, o)| {
+                    let len = match a {
+                        Action::Pipeline { from, to, .. } => self.pipeline_length_km(*from, *to),
+                        _ => 0.0,
+                    };
+                    projects::capex_meur(d, o.units, if d.per_100km { len } else { o.length_km })
+                });
+            v.push(ProjectView {
+                uid: 0,
+                label: a.label(),
+                planned: true,
+                building: false,
+                seasons_left: self
+                    .cfg
+                    .project(a.project_id())
+                    .map_or(0, |d| d.build_seasons.max(1)),
+                condition: 1.0,
+                capex_meur: capex,
+            });
+        }
+        for p in &self.state.projects {
+            let Some(meta) = self.meta.get(&p.uid) else {
+                continue;
+            };
+            let capex = self
+                .cfg
+                .project(&p.def)
+                .map_or(0.0, |d| projects::capex_meur(d, p.units, p.length_km));
+            let (building, left) = match p.phase {
+                ProjectPhase::Building { seasons_left } => (true, seasons_left),
+                ProjectPhase::Operating => (false, 0),
+            };
+            v.push(ProjectView {
+                uid: p.uid,
+                label: meta.action.label(),
+                planned: false,
+                building,
+                seasons_left: left,
+                condition: p.condition,
+                capex_meur: capex,
+            });
+        }
+        v
+    }
+
+    // ----- research ----------------------------------------------------------------------
+
+    /// Cost of a node in million EUR.
+    pub fn research_cost_meur(&self, id: &str) -> Option<f64> {
+        self.tree
+            .node(id)
+            .map(|n| n.cost_units * self.params.research.meur_per_cost_unit)
+    }
+
+    /// The whole tree with the state of every node.
+    pub fn research_list(&self, game: &Game) -> Vec<ResearchEntry> {
+        let year = self.game_year(game);
+        let owned = self.knowledge.owned();
+        self.tree
+            .nodes
+            .iter()
+            .map(|n| {
+                let job = self.jobs.iter().find(|j| j.id == n.id);
+                let blocked = match self.tree.can_start(&n.id, year, owned) {
+                    Ok(()) => String::new(),
+                    Err(b) => describe_blocked(&self.tree, &b),
+                };
+                ResearchEntry {
+                    id: n.id.clone(),
+                    name: n.name.clone(),
+                    tier: n.tier,
+                    cost_meur: n.cost_units * self.params.research.meur_per_cost_unit,
+                    build_seasons: n.build_turns,
+                    earliest_year: n.earliest_year,
+                    owned: owned.contains(&n.id),
+                    in_progress: job.is_some(),
+                    seasons_left: job.map_or(0, |j| j.seasons_left),
+                    planned: self.plan_research.contains(&n.id),
+                    blocked,
+                }
+            })
+            .collect()
+    }
+
+    /// Queues a research node (prerequisites and the real-year gate are checked).
+    pub fn plan_research(&mut self, game: &Game, id: &str) -> Result<(), String> {
+        let year = self.game_year(game);
+        self.tree
+            .can_start(id, year, self.knowledge.owned())
+            .map_err(|b| describe_blocked(&self.tree, &b))?;
+        if self.jobs.iter().any(|j| j.id == id) {
+            return Err("already in progress".into());
+        }
+        if self.plan_research.iter().any(|p| p == id) {
+            return Err("already queued".into());
+        }
+        self.plan_research.push(id.to_string());
+        Ok(())
+    }
+
+    pub fn unplan_research(&mut self, id: &str) -> bool {
+        let n = self.plan_research.len();
+        self.plan_research.retain(|p| p != id);
+        self.plan_research.len() != n
+    }
+
+    // ----- laws --------------------------------------------------------------------------
+
+    /// The policies relevant to water, with their state.
+    pub fn policy_views(&self) -> Vec<PolicyView> {
+        self.cfg
+            .policies
+            .iter()
+            .filter_map(|d| {
+                let ps = self.state.policy(&d.id)?;
+                Some(PolicyView {
+                    id: d.id.clone(),
+                    name: d.name.clone(),
+                    kind: d.kind,
+                    min: d.min,
+                    max: d.max,
+                    level: ps.level,
+                    choice: ps.choice.clone().unwrap_or_default(),
+                    choices: d
+                        .choices
+                        .iter()
+                        .map(|c| (c.id.clone(), c.name.clone()))
+                        .collect(),
+                    pending_level: ps.pending.as_ref().map(|p| p.level),
+                    pending_choice: ps.pending.as_ref().and_then(|p| p.choice.clone()),
+                    pending_seasons: ps.pending.as_ref().map_or(0, |p| p.seasons_left),
+                    enforcement: ps.enforcement,
+                    delay_seasons: d.delay_seasons,
+                    capital_cost: d.capital_cost,
+                    planned: self.plan_policies.iter().any(|a| match a {
+                        PolicyAction::Enact { id, .. }
+                        | PolicyAction::Repeal { id }
+                        | PolicyAction::SetEnforcement { id, .. } => *id == d.id,
+                    }),
+                })
+            })
+            .collect()
+    }
+
+    /// State with the queued policy actions applied, for validation and costs.
+    fn scratch_state(&self) -> CountryState {
+        let mut st = self.state.clone();
+        for a in &self.plan_policies {
+            let _ = apply_policy(&self.cfg, &mut st, a);
+        }
+        st
+    }
+
+    /// Political capital and delay of enacting `level`/`choice` of policy `id` on top of the
+    /// queued actions: `(capital, delay in seasons, money in million EUR)`.
+    pub fn quote_policy(
+        &self,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> Result<(f64, u32, f64), String> {
+        let mut st = self.scratch_state();
+        let e = policy::enact(&self.cfg, &mut st, id, level, choice)?;
+        Ok((e.capital_spent, e.delay_seasons, e.money_meur))
+    }
+
+    /// Queues a law (replacing an earlier queued action on the same policy).
+    pub fn plan_policy(
+        &mut self,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> Result<(), String> {
+        self.quote_policy(id, level, choice)?;
+        self.plan_policies.retain(|a| !policy_action_is(a, id));
+        self.plan_policies.push(PolicyAction::Enact {
+            id: id.to_string(),
+            level,
+            choice: choice.map(str::to_string),
+        });
+        Ok(())
+    }
+
+    pub fn plan_repeal(&mut self, id: &str) -> Result<(), String> {
+        self.cfg
+            .policy(id)
+            .ok_or_else(|| format!("unknown policy {id}"))?;
+        self.plan_policies.retain(|a| !policy_action_is(a, id));
+        self.plan_policies
+            .push(PolicyAction::Repeal { id: id.to_string() });
+        Ok(())
+    }
+
+    pub fn plan_enforcement(&mut self, id: &str, level: f64) -> Result<(), String> {
+        self.cfg
+            .policy(id)
+            .ok_or_else(|| format!("unknown policy {id}"))?;
+        self.plan_policies.push(PolicyAction::SetEnforcement {
+            id: id.to_string(),
+            level: level.clamp(0.0, 1.0),
+        });
+        Ok(())
+    }
+
+    /// Drops the queued actions on a policy.
+    pub fn unplan_policy(&mut self, id: &str) -> bool {
+        let n = self.plan_policies.len();
+        self.plan_policies.retain(|a| !policy_action_is(a, id));
+        self.plan_policies.len() != n
+    }
+
+    pub fn plan_maintenance_level(&mut self, level: f64) {
+        self.plan_maintenance = Some(level.clamp(0.0, 1.0));
+    }
+
+    // ----- simulation of the season ------------------------------------------------------
+
+    /// Applies infrastructure and inputs to the basin for the coming season.
+    fn prepare(&mut self, game: &mut Game) {
+        let infra = self.infrastructure();
+        let date = game.current_date();
+        let season = date.map_or(Season::Spring, |d| d.season());
+        let rows = self.demand_now(game);
+        let basin = game.basin_mut();
+        self.model
+            .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
+        if let Some(water) = basin.water.as_mut() {
+            self.model.set_season(
+                water,
+                &SeasonSetup::new(&rows, season, &self.inputs),
+                &self.params,
+            );
+        }
+    }
+
+    /// Plays one season: infrastructure and law in force are applied, the season is simulated,
+    /// the queued decisions go to the society crate, and the result is the outcome.
+    pub fn advance(&mut self, game: &mut Game) -> Result<&SeasonOutcome, String> {
+        if self.state.status != GameStatus::Running {
+            return Err("the game is over".into());
+        }
+        self.prepare(game);
+        let rows = self.demand_now(game);
+        let date = game.current_date().ok_or("the forcing series has ended")?;
+        let report = game
+            .advance_season()
+            .ok_or("no full season left in the forcing")?;
+        let supply = SupplyReport::from_allocations(&report.allocations, &self.model);
+
+        // Summary for the society crate.
+        let k = self.scale(&rows);
+        let capital = self.capital_supply(game, &rows, &supply, &report);
+        let treatment = self.treatment_levels(&rows);
+        let (summary, safe_share) = self.summary(game, &rows, &report, &capital, &treatment, k);
+
+        // Decisions.
+        let (decisions, accepted) = self.take_decisions(game)?;
+        let before: BTreeMap<u32, bool> = self
+            .state
+            .projects
+            .iter()
+            .map(|p| (p.uid, matches!(p.phase, ProjectPhase::Building { .. })))
+            .collect();
+        let next_uid = self.state.next_uid;
+        let turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
+        self.state = turn.state.clone();
+        self.inputs = turn.sim_inputs.clone();
+
+        // Register the new projects in order.
+        let mut new_uids: Vec<u32> = self
+            .state
+            .projects
+            .iter()
+            .map(|p| p.uid)
+            .filter(|u| *u >= next_uid)
+            .collect();
+        new_uids.sort_unstable();
+        for (uid, action) in new_uids.iter().zip(accepted) {
+            self.meta.insert(
+                *uid,
+                ProjectMeta {
+                    action,
+                    ordered_season: self.state.season,
+                },
+            );
+        }
+        self.meta
+            .retain(|uid, _| self.state.projects.iter().any(|p| p.uid == *uid));
+
+        let mut messages = Vec::new();
+        self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
+        self.finish_research(&mut messages);
+        self.reserve_prev_m3 = capital.reserve_m3;
+        self.last = Some(SeasonOutcome {
+            year: date.season_year(),
+            season: date.season(),
+            report,
+            supply,
+            capital,
+            messages,
+            turn,
+            treatment,
+            safe_share,
+        });
+        Ok(self.last.as_ref().expect("just set"))
+    }
+
+    fn capital_supply(
+        &self,
+        game: &Game,
+        rows: &[DemandRow],
+        supply: &SupplyReport,
+        report: &SeasonReport,
+    ) -> CapitalSupply {
+        let basin = game.basin();
+        let cap = self.capital;
+        let mut reserve = 0.0;
+        for u in upstream_units(&game.package().reaches, cap) {
+            if let Some(b) = basin.river.waterbodies.get(u).and_then(Option::as_ref) {
+                reserve += b.storage_m3();
+            }
+        }
+        if let Some(a) = &basin.aquifer {
+            let c = &a.cells[cap];
+            reserve += self.params.groundwater.usable_reserve_fraction
+                * c.specific_yield
+                * c.area_m2
+                * (a.head[cap] - c.bottom_m).max(0.0);
+        }
+        let (req, del) = supply
+            .unit(cap)
+            .map_or((0.0, 0.0), |u| (u.requested_m3, u.delivered_m3));
+        let days = report.days.max(1) as f64;
+        let decline = (self.reserve_prev_m3 - reserve) / days;
+        let trend =
+            (self.last.is_some() && decline > 1e-6 && reserve > 0.0).then(|| reserve / decline);
+        CapitalSupply {
+            unit: cap,
+            population: rows[cap].population,
+            requested_m3: req,
+            delivered_m3: del,
+            reserve_m3: reserve,
+            reserve_prev_m3: self.reserve_prev_m3,
+            trend_days: trend,
+            crate_days: self.state.day_zero_days,
+        }
+    }
+
+    fn summary(
+        &self,
+        game: &Game,
+        rows: &[DemandRow],
+        report: &SeasonReport,
+        capital: &CapitalSupply,
+        treatment: &[TreatmentLevel],
+        k: f64,
+    ) -> (SeasonSummary, f64) {
+        let mut b = SummaryBuilder::new();
+        for a in &report.allocations {
+            b.add_allocation(a, &self.roles, 1.0);
+        }
+        let people: f64 = rows.iter().map(|r| r.population).sum();
+        let connected: f64 = rows.iter().map(|r| r.connected_population).sum();
+        let mut s = b.finish(1.0, capital.reserve_m3 * k, 0.5, 1.0, Vec::new());
+        for v in s.requested_m3.iter_mut().chain(s.delivered_m3.iter_mut()) {
+            *v *= k;
+        }
+        s.rural_requested_m3 *= k;
+        s.rural_delivered_m3 *= k;
+        for r in &mut s.reasons {
+            r.shortage_m3 *= k;
+        }
+        s.capital.requested_m3 *= k;
+        s.capital.delivered_m3 *= k;
+        s.population = people * k;
+        let req: f64 = s.requested_m3.iter().sum();
+        let del: f64 = s.delivered_m3.iter().sum();
+        let reliability = if req > 0.0 { del / req } else { 1.0 };
+        s.served_share = if people > 0.0 {
+            (connected / people * reliability).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        // Ecology: share of unit-days with a flow of at least the minimum environmental flow
+        // (Tennant 1976: 10 percent of the mean annual flow).
+        let (mut good, mut total) = (0usize, 0usize);
+        for day in &report.daily_unit_outflow_m3s {
+            for (u, q) in day.iter().enumerate() {
+                total += 1;
+                if *q >= 0.1 * self.mean_outflow_m3s[u] {
+                    good += 1;
+                }
+            }
+        }
+        s.ecology_index = if total > 0 {
+            good as f64 / total as f64
+        } else {
+            0.5
+        };
+        // Safe water: people behind a working plant, plus the safe share of the untreated
+        // supply (protected springs and groundwater).
+        let mut safe = 0.0;
+        for (u, r) in rows.iter().enumerate() {
+            let share = if treatment[u] >= TreatmentLevel::Basic {
+                1.0
+            } else {
+                self.params.treatment.untreated_safe_share
+            };
+            safe += r.population * share;
+        }
+        let safe_share = if people > 0.0 { safe / people } else { 1.0 };
+        s.health = HealthSummary {
+            cases: 0.0,
+            deaths: 0.0,
+            relative_risk: 1.0,
+            safe_share,
+        };
+        let _ = game;
+        (s, safe_share)
+    }
+
+    /// Turns the queue into society decisions; returns the builds that will be accepted.
+    fn take_decisions(&mut self, game: &Game) -> Result<(Decisions, Vec<Action>), String> {
+        let mut d = Decisions {
+            policies: std::mem::take(&mut self.plan_policies),
+            maintenance_level: self.plan_maintenance.take(),
+            ..Decisions::default()
+        };
+        let mut accepted = Vec::new();
+        let mut scratch = self.state.clone();
+        for a in std::mem::take(&mut self.plan_builds) {
+            let length = match &a {
+                Action::Pipeline { from, to, .. } => self.pipeline_length_km(*from, *to),
+                _ => 0.0,
+            };
+            let order = a.build_order(&self.cfg, &self.params, length)?;
+            if projects::start(&self.cfg, &mut scratch, &order).is_ok() {
+                d.builds.push(order);
+                accepted.push(a);
+            }
+        }
+        // Research: new jobs start now, money for every running job this season.
+        for id in std::mem::take(&mut self.plan_research) {
+            if let Some(n) = self.tree.node(&id) {
+                let seasons = n.build_turns.max(1);
+                self.jobs.push(ResearchJob {
+                    id,
+                    seasons_left: seasons,
+                    cost_per_season_meur: n.cost_units * self.params.research.meur_per_cost_unit
+                        / f64::from(seasons),
+                });
+            }
+        }
+        d.research_meur = self.jobs.iter().map(|j| j.cost_per_season_meur).sum();
+        let _ = game;
+        Ok((d, accepted))
+    }
+
+    fn finish_research(&mut self, messages: &mut Vec<Message>) {
+        for j in &mut self.jobs {
+            j.seasons_left = j.seasons_left.saturating_sub(1);
+        }
+        let (done, running): (Vec<_>, Vec<_>) =
+            self.jobs.drain(..).partition(|j| j.seasons_left == 0);
+        self.jobs = running;
+        for j in done {
+            self.knowledge.grant(&j.id);
+            let name = self
+                .tree
+                .node(&j.id)
+                .map_or(j.id.clone(), |n| n.name.clone());
+            let unlocks: Vec<String> = self
+                .tree
+                .node(&j.id)
+                .map(|n| {
+                    n.unlocks
+                        .iter()
+                        .filter_map(|u| u.strip_prefix("station:"))
+                        .map(str::to_string)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut text = format!("Research finished: {name}.");
+            if !unlocks.is_empty() {
+                text += &format!(" You can now build: {}.", unlocks.join(", "));
+            }
+            messages.push(Message {
+                kind: "research".into(),
+                text,
+            });
+        }
+    }
+
+    fn collect_messages(
+        &mut self,
+        before: &BTreeMap<u32, bool>,
+        turn: &TurnResult,
+        supply: &SupplyReport,
+        capital: &CapitalSupply,
+        messages: &mut Vec<Message>,
+        game: &Game,
+    ) {
+        // Projects that finished: were building before (or were ordered this very turn and
+        // have a build time of one season) and operate now.
+        let finished: Vec<Action> = self
+            .state
+            .projects
+            .iter()
+            .filter(|p| p.phase == ProjectPhase::Operating)
+            .filter(|p| before.get(&p.uid).is_none_or(|building| *building))
+            .filter_map(|p| self.meta.get(&p.uid).map(|m| m.action.clone()))
+            .collect();
+        for action in finished {
+            if let Action::Station { type_id, unit } = &action {
+                let loc = unit.map_or(Location::Basin, Location::Unit);
+                let reference = unit.map(|u| self.mean_outflow_m3s[u]);
+                if let Err(e) = self.knowledge.network_mut().add(type_id, loc, reference) {
+                    messages.push(Message {
+                        kind: "rejected".into(),
+                        text: format!("Station could not be placed: {e}"),
+                    });
+                }
+            }
+            messages.push(Message {
+                kind: "finished".into(),
+                text: format!("Project finished: {}.", action.label()),
+            });
+        }
+        // Shortages and their causes.
+        for s in &supply.sectors {
+            if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
+                let why = s
+                    .reasons
+                    .first()
+                    .map_or(String::new(), |r| format!(" Main cause: {}.", r.text));
+                messages.push(Message {
+                    kind: "shortage".into(),
+                    text: format!(
+                        "Shortage: {} received {:.1} percent of their demand.{why}",
+                        sector_name(s.sector),
+                        100.0 * s.reliability()
+                    ),
+                });
+            }
+        }
+        if let Some(days) = capital.countdown_days(self.params.day_zero.show_below_days) {
+            messages.push(Message {
+                kind: "day_zero".into(),
+                text: format!(
+                    "Day Zero warning: the town of unit {} runs out of stored water in about {:.0} days at the present rate.",
+                    capital.unit, days
+                ),
+            });
+        }
+        for e in &turn.events {
+            if let Some(m) = describe_event(e) {
+                messages.push(m);
+            }
+        }
+        let _ = game;
+    }
+
+    // ----- preview -----------------------------------------------------------------------
+
+    fn history(&mut self, game: &Game) -> &Vec<Vec<Vec<Forcing>>> {
+        if self.history.is_none() {
+            let p = game.package();
+            let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
+            let mut current_year = None;
+            for (d, date) in p.dates.iter().enumerate() {
+                if current_year != Some(date.year) {
+                    years.push(Vec::new());
+                    current_year = Some(date.year);
+                }
+                years.last_mut().expect("pushed").push(p.forcing(d));
+            }
+            self.history = Some(years);
+        }
+        self.history.as_ref().expect("set")
+    }
+
+    /// Basin and water model for the next season, optionally with an action finished or a
+    /// different set of inputs.
+    fn scenario(
+        &self,
+        game: &Game,
+        extra: Option<&Action>,
+        inputs: &SimInputs,
+    ) -> (Basin, WaterModel) {
+        let mut basin = game.basin().clone();
+        let mut model = self.model.clone();
+        let mut infra = self.infrastructure();
+        if let Some(a) = extra {
+            match a {
+                Action::Wells { unit, capacity_m3d } => infra.wells_m3d[*unit] += capacity_m3d,
+                Action::Treatment { unit, capacity_m3d } => {
+                    infra.treatment_m3d[*unit] += capacity_m3d;
+                }
+                Action::Pipeline {
+                    from,
+                    to,
+                    capacity_m3d,
+                } => infra.pipelines.push(PipelineAsset {
+                    uid: u32::MAX,
+                    from: *from,
+                    to: *to,
+                    capacity_m3d: *capacity_m3d,
+                }),
+                Action::Reservoir { unit, capacity_m3 } => infra.reservoirs.push(ReservoirAsset {
+                    uid: u32::MAX,
+                    unit: *unit,
+                    capacity_m3: *capacity_m3,
+                }),
+                Action::Station { .. } => {}
+            }
+        }
+        model.sync(&mut basin, &infra, &self.mean_outflow_m3s, &self.params);
+        let season = game.current_date().map_or(Season::Spring, |d| d.season());
+        let rows = self.demand_now(game);
+        if let Some(water) = basin.water.as_mut() {
+            model.set_season(
+                water,
+                &SeasonSetup::new(&rows, season, inputs),
+                &self.params,
+            );
+        }
+        (basin, model)
+    }
+
+    fn run_preview(
+        &mut self,
+        game: &Game,
+        with: (Basin, Option<(usize, bool)>),
+        without: Basin,
+        label: &str,
+    ) -> Result<Preview, String> {
+        let pr = self.params.preview.clone();
+        let outlet = game.package().outlet;
+        let history = self.history(game).clone();
+        let cfg = EnsembleConfig::new(pr.members, pr.seasons, 91, pr.seed);
+        let mut targets = vec![Target::Discharge(outlet), Target::Shortage];
+        let base_n = targets.len();
+        let (with_basin, extra) = with;
+        let mut extra_labels: Vec<(String, String)> = Vec::new();
+        if let Some((unit, reservoir)) = extra {
+            if reservoir {
+                targets.push(Target::WaterbodyStorage(unit));
+                extra_labels.push((format!("Reservoir storage, unit {unit}"), "Mm3".into()));
+            } else if with_basin.aquifer.is_some() {
+                targets.push(Target::GroundwaterHead(unit));
+                extra_labels.push((format!("Groundwater head, unit {unit}"), "m".into()));
+            }
+        }
+        let e_with = ensemble::run(&with_basin, &history, &targets, &cfg)?;
+        let e_without = ensemble::run(&without, &history, &targets[..base_n], &cfg)?;
+        let factor = {
+            let owned = self.knowledge.owned();
+            self.tree.band_width(
+                upstream_sim::observe::Quantity::Flow,
+                owned,
+                game.package().area_km2(),
+            )
+        };
+        let seasons: Vec<String> = {
+            let mut d = game.current_date();
+            (0..pr.seasons)
+                .map(|_| {
+                    let l = d.map_or(String::new(), |x| {
+                        format!("{} {}", x.season().code(), x.season_year())
+                    });
+                    d = d.map(|x| x.next_season_start());
+                    l
+                })
+                .collect()
+        };
+        let scale = |b: &Band, f: f64| Band {
+            p05: b.p05 * f,
+            p25: b.p25 * f,
+            p50: b.p50 * f,
+            p75: b.p75 * f,
+            p95: b.p95 * f,
+        };
+        let mut series = Vec::new();
+        let names = [
+            ("Outlet discharge".to_string(), "m3/s".to_string()),
+            ("Demand not delivered".to_string(), "Mm3".to_string()),
+        ];
+        for (i, (name, unit)) in names.iter().enumerate() {
+            let f = if i == 1 { 1e-6 } else { 1.0 };
+            series.push(PreviewSeries {
+                label: name.clone(),
+                unit: unit.clone(),
+                without: e_without.bands[i].iter().map(|b| scale(b, f)).collect(),
+                with: e_with.bands[i].iter().map(|b| scale(b, f)).collect(),
+            });
+        }
+        for (j, (name, unit)) in extra_labels.iter().enumerate() {
+            let f = if unit == "Mm3" { 1e-6 } else { 1.0 };
+            let zero = Band::from_samples(&[0.0]);
+            series.push(PreviewSeries {
+                label: name.clone(),
+                unit: unit.clone(),
+                without: vec![zero; pr.seasons],
+                with: e_with.bands[base_n + j]
+                    .iter()
+                    .map(|b| scale(b, f))
+                    .collect(),
+            });
+        }
+        // Knowledge fogs the band: the shown width is the raw width times the factor.
+        for s in &mut series {
+            for list in [&mut s.without, &mut s.with] {
+                for b in list.iter_mut() {
+                    let (m, f) = (b.p50, factor);
+                    *b = Band {
+                        p05: m + (b.p05 - m) * f,
+                        p25: m + (b.p25 - m) * f,
+                        p50: m,
+                        p75: m + (b.p75 - m) * f,
+                        p95: m + (b.p95 - m) * f,
+                    };
+                }
+            }
+        }
+        Ok(Preview {
+            seasons,
+            series,
+            width_factor: factor,
+            note: format!(
+                "{label}: {} members, same weather and seed with and without; shows the first {} seasons after the action is finished.",
+                pr.members, pr.seasons
+            ),
+        })
+    }
+
+    /// Preview ghost of a build action: bands of the outlet discharge, the undelivered demand
+    /// and the affected store, with and without the action (same seed, same weather).
+    pub fn preview(&mut self, game: &Game, action: &Action) -> Result<Preview, String> {
+        self.quote(game, action)?;
+        let inputs = self.inputs.clone();
+        let (without, _) = self.scenario(game, None, &inputs);
+        let (with, _) = self.scenario(game, Some(action), &inputs);
+        let extra = match action {
+            Action::Reservoir { unit, .. } => Some((*unit, true)),
+            Action::Wells { unit, .. } => Some((*unit, false)),
+            _ => None,
+        };
+        self.run_preview(game, (with, extra), without, &action.label())
+    }
+
+    /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
+    /// the laws now in force. The legal delay is not applied.
+    pub fn preview_policy(
+        &mut self,
+        game: &Game,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> Result<Preview, String> {
+        let def = self
+            .cfg
+            .policy(id)
+            .ok_or_else(|| format!("unknown policy {id}"))?
+            .clone();
+        let mut st = self.scratch_state();
+        policy::enact(&self.cfg, &mut st, id, level, choice)?;
+        // Force it into effect and full compliance for the preview.
+        if let Some(ps) = st.policies.iter_mut().find(|p| p.id == id) {
+            ps.pending = None;
+            ps.level = level;
+            if choice.is_some() {
+                ps.choice = choice.map(str::to_string);
+            }
+            ps.enforcement = 1.0;
+        }
+        let with_inputs = policy::sim_inputs(&self.cfg, &st);
+        let (without, _) = self.scenario(game, None, &self.inputs.clone());
+        let (with, _) = self.scenario(game, None, &with_inputs);
+        self.run_preview(game, (with, None), without, &def.name)
+    }
+
+    // ----- views for the interface -------------------------------------------------------
+
+    /// Number of stations of the player's network.
+    pub fn station_count(&self) -> usize {
+        self.knowledge.network().stations.len()
+    }
+
+    /// Station types the player may build now (research done), with the cost of one station
+    /// in million EUR and whether it is placed on a unit.
+    pub fn buildable_stations(&self) -> Vec<(String, String, f64, bool)> {
+        let ok = self.tree.station_types(self.knowledge.owned());
+        let types = &self.knowledge.network().types;
+        ok.into_iter()
+            .filter_map(|id| {
+                let t = types.get(&id)?;
+                let f = self.params.station_cost_factor(&id)?;
+                let c = self.cfg.project("monitoring")?.capex_meur_per_unit * f;
+                Some((id, t.name.clone(), c, !t.wide_area))
+            })
+            .collect()
+    }
+
+    /// Approval decomposition of the last turn.
+    pub fn why(&self) -> Option<&ApprovalChange> {
+        self.last.as_ref().map(|o| &o.turn.why)
+    }
+
+    /// Projects of kind `kind` working or under construction, for the map markers:
+    /// `(unit, label, building)`.
+    pub fn markers(&self) -> Vec<(usize, String, bool)> {
+        self.state
+            .projects
+            .iter()
+            .filter_map(|p| {
+                let m = self.meta.get(&p.uid)?;
+                let unit = m.action.site_unit()?;
+                Some((
+                    unit,
+                    m.action.project_id().to_string(),
+                    matches!(p.phase, ProjectPhase::Building { .. }),
+                ))
+            })
+            .collect()
+    }
+
+    /// Sector priority text of the law in force, for the law panel.
+    pub fn law_text(&self) -> String {
+        describe_law(&self.inputs.law)
+    }
+
+    pub fn demand_total_m3d(&self, game: &Game) -> f64 {
+        self.demand_now(game).iter().map(DemandRow::total).sum()
+    }
+
+    pub fn start_demand(&self) -> &[DemandRow] {
+        &self.start_demand
+    }
+
+    pub fn ordered_season(&self, uid: u32) -> Option<u32> {
+        self.meta.get(&uid).map(|m| m.ordered_season)
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------------------------
+
+fn policy_action_is(a: &PolicyAction, id: &str) -> bool {
+    match a {
+        PolicyAction::Enact { id: x, .. }
+        | PolicyAction::Repeal { id: x }
+        | PolicyAction::SetEnforcement { id: x, .. } => x == id,
+    }
+}
+
+fn apply_policy(cfg: &Config, st: &mut CountryState, a: &PolicyAction) -> Result<(), String> {
+    match a {
+        PolicyAction::Enact { id, level, choice } => {
+            policy::enact(cfg, st, id, *level, choice.as_deref()).map(|_| ())
+        }
+        PolicyAction::Repeal { id } => policy::repeal(cfg, st, id).map(|_| ()),
+        PolicyAction::SetEnforcement { id, level } => policy::set_enforcement(st, id, *level),
+    }
+}
+
+fn describe_blocked(tree: &KnowledgeTree, b: &Blocked) -> String {
+    let name = |id: &str| tree.node(id).map_or(id.to_string(), |n| n.name.clone());
+    match b {
+        Blocked::UnknownNode => "unknown research node".into(),
+        Blocked::AlreadyOwned => "already researched".into(),
+        Blocked::TooEarly { earliest_year } => {
+            format!("does not exist before {earliest_year}")
+        }
+        Blocked::MissingPrerequisite(p) => format!("needs {} first", name(p)),
+        Blocked::MissingAnyOf(ps) => format!(
+            "needs one of: {}",
+            ps.iter().map(|p| name(p)).collect::<Vec<_>>().join(", ")
+        ),
+    }
+}
+
+/// Text of a law for the panels.
+pub fn describe_law(law: &Law) -> String {
+    use upstream_sim::water_use::allocate::{EnvFlow, Model};
+    let model = match &law.model {
+        Model::Proportional => "proportional sharing".to_string(),
+        Model::SectorPriority(order) => format!(
+            "sector priority ({})",
+            order
+                .iter()
+                .map(|s| sector_name(*s))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ),
+        Model::Seniority => "seniority (prior appropriation)".to_string(),
+    };
+    let env = match law.env_flow {
+        EnvFlow::Off => "no environmental flow".to_string(),
+        EnvFlow::Fixed(q) => format!("environmental flow {q:.0} m3/day"),
+        EnvFlow::FractionOfMean(f) => {
+            format!("environmental flow {:.0} percent of the mean", 100.0 * f)
+        }
+    };
+    let permits = if law.enforce_permits {
+        "permits enforced"
+    } else {
+        "no permit limits"
+    };
+    format!("{model}; {env}; {permits}")
+}
+
+fn describe_event(e: &Event) -> Option<Message> {
+    let (kind, text) = match e {
+        Event::Rejected { action, reason } => {
+            ("rejected", format!("Not done: {action}: {reason}."))
+        }
+        Event::PolicyInForce { id } => ("law", format!("Law in force: {id}.")),
+        Event::PolicyRepealed { id, .. } => ("law", format!("Law repealed: {id}.")),
+        Event::ProjectCompleted { .. } => return None,
+        Event::ProjectRetired { project } => (
+            "finished",
+            format!("A {project} reached the end of its life and was retired."),
+        ),
+        Event::ConstructionStalled => (
+            "politics",
+            "Construction stalled: debt is above the limit.".to_string(),
+        ),
+        Event::Protest { group, approval } => (
+            "politics",
+            format!("Protest by {group} (approval {approval:.0})."),
+        ),
+        Event::Outbreak { deaths_per_100k } => (
+            "shortage",
+            format!("Disease outbreak: {deaths_per_100k:.1} deaths per 100,000."),
+        ),
+        Event::DayZeroCountdown { days } => (
+            "day_zero",
+            format!("Day Zero countdown: {days:.0} days of stored water left."),
+        ),
+        Event::DayZero => (
+            "day_zero",
+            "Day Zero: the capital's water has run out.".into(),
+        ),
+        Event::Election {
+            won,
+            probability,
+            approval,
+        } => (
+            "politics",
+            format!(
+                "Election {} (approval {approval:.0}, chance {:.0} percent).",
+                if *won { "won" } else { "lost" },
+                100.0 * probability
+            ),
+        ),
+        Event::FiscalStress { debt_years_revenue } => (
+            "politics",
+            format!("Fiscal stress: debt is {debt_years_revenue:.1} years of revenue."),
+        ),
+        Event::Unrest => ("politics", "Unrest: approval stays very low.".into()),
+        Event::GameLost { reason } => ("politics", format!("Game lost: {reason:?}.")),
+        _ => return None,
+    };
+    Some(Message {
+        kind: kind.into(),
+        text,
+    })
+}
+
+fn upstream_units(reaches: &[upstream_sim::river::Reach], unit: usize) -> Vec<usize> {
+    let mut out = vec![unit];
+    let mut i = 0;
+    while i < out.len() {
+        let cur = out[i];
+        for (u, r) in reaches.iter().enumerate() {
+            if r.downstream == Some(cur) && !out.contains(&u) {
+                out.push(u);
+            }
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Capital and rural roles from the start population: the largest unit is the capital of the
+/// game's catchment; units with less than `rural_population_ratio` of its population are
+/// rural.
+fn roles_of(rows: &[DemandRow], params: &ActionParams) -> (usize, NodeRoles) {
+    let capital = rows
+        .iter()
+        .enumerate()
+        .max_by(|a, b| a.1.population.total_cmp(&b.1.population))
+        .map_or(0, |(u, _)| u);
+    let top = rows[capital].population;
+    let rural = rows
+        .iter()
+        .enumerate()
+        .filter(|(u, r)| {
+            *u != capital && r.population < params.day_zero.rural_population_ratio * top
+        })
+        .map(|(u, _)| u)
+        .collect();
+    (
+        capital,
+        NodeRoles {
+            capital: vec![capital],
+            rural,
+        },
+    )
+}
+
+/// Climatological mean outflow of every unit, m3/s: the mean observed discharge at the outlet
+/// scaled by the upstream area of each unit (falls back to the flow of the spun-up state when
+/// there is no observation).
+fn climatological_outflow(package: &crate::package::Package) -> Vec<f64> {
+    let valid: Vec<f64> = package
+        .observed_m3s
+        .iter()
+        .copied()
+        .filter(|v| !v.is_nan())
+        .collect();
+    let mean = if valid.is_empty() {
+        0.0
+    } else {
+        valid.iter().sum::<f64>() / valid.len() as f64
+    };
+    let up = package.upstream_km2();
+    let outlet_area = up[package.outlet].max(1e-9);
+    up.iter().map(|a| mean * a / outlet_area).collect()
+}
+
+fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
+    let header: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(dir.join("terrain.json")).ok()?).ok()?;
+    let width = header["width"].as_u64()? as usize;
+    let cell = header["cell_m"].as_f64()?;
+    let bytes = std::fs::read(dir.join("unit.u16")).ok()?;
+    let raster: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u16::from_le_bytes(*b))
+        .collect();
+    Some(centroids_km(&raster, width, cell, units))
+}
+
+#[cfg(test)]
+mod tests;

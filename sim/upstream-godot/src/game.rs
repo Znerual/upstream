@@ -98,6 +98,19 @@ pub struct SeasonReport {
     pub unit_outflow_m3s: Vec<f64>,
     /// Season mean karst spring discharge of every unit, m3/s (zero without karst).
     pub unit_spring_m3s: Vec<f64>,
+    // --- water use (empty or zero without a water system; see `water.rs`) ---
+    /// Daily allocation results, one per day, when a water system is attached.
+    pub allocations: Vec<upstream_sim::water_use::allocate::Allocation>,
+    /// Daily outflow of every unit, m3/s (one vector per day).
+    pub daily_unit_outflow_m3s: Vec<Vec<f64>>,
+    /// Water net taken out of the basin by water use and lakes during the season, mm over the
+    /// basin: withdrawals minus the return flows decided, minus precipitation on and plus
+    /// evaporation from water bodies. Enters [`SeasonReport::balance_error_mm`].
+    pub water_use_net_mm: f64,
+    /// Withdrawals from the sources, m3.
+    pub withdrawn_m3: f64,
+    /// Water allocated but not physically available, m3.
+    pub supply_deficit_m3: f64,
 }
 
 impl SeasonReport {
@@ -116,7 +129,10 @@ impl SeasonReport {
     pub fn balance_error_mm(&self) -> f64 {
         self.storage_end_mm
             - self.storage_start_mm
-            - (self.precipitation_mm - self.evapotranspiration_mm - self.discharge_mm)
+            - (self.precipitation_mm
+                - self.evapotranspiration_mm
+                - self.discharge_mm
+                - self.water_use_net_mm)
     }
 
     /// Mean simulated discharge at the outlet, m3/s.
@@ -166,6 +182,34 @@ impl Game {
         warmup_years: i32,
         tolerance: f64,
         max_cycles: usize,
+    ) -> Result<Self, String> {
+        Self::with_spinup_water(package, warmup_years, tolerance, max_cycles, None)
+    }
+
+    /// Like [`Game::new`] with a water system (water use, see `water.rs`) that is attached
+    /// after the spin-up, so that the days up to the campaign start already run with it and the
+    /// first season starts from a consistent river state. The spin-up itself runs without
+    /// water use: it finds the natural storage equilibrium.
+    pub fn with_water(
+        package: Package,
+        warmup_years: i32,
+        water: upstream_sim::basin::WaterSystem,
+    ) -> Result<Self, String> {
+        Self::with_spinup_water(
+            package,
+            warmup_years,
+            SPINUP_TOLERANCE,
+            MAX_SPINUP_CYCLES,
+            Some(water),
+        )
+    }
+
+    fn with_spinup_water(
+        package: Package,
+        warmup_years: i32,
+        tolerance: f64,
+        max_cycles: usize,
+        water: Option<upstream_sim::basin::WaterSystem>,
     ) -> Result<Self, String> {
         let first = *package.dates.first().ok_or("no forcing days")?;
         let start = first.season_start_on_or_after();
@@ -224,6 +268,7 @@ impl Game {
             start_outflow_m3s: Vec::new(),
             start_spring_m3s: Vec::new(),
         };
+        game.model.water = water;
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
         let mut last = None;
@@ -280,6 +325,12 @@ impl Game {
     /// The basin model with its unit states.
     pub fn basin(&self) -> &Basin {
         &self.model
+    }
+
+    /// Mutable access to the basin for the player's actions (water system, reservoirs).
+    /// Changes between seasons only; the report of the next season accounts for them.
+    pub fn basin_mut(&mut self) -> &mut Basin {
+        &mut self.model
     }
 
     /// The loaded package.
@@ -354,7 +405,13 @@ impl Game {
             daily_observed_m3s: Vec::new(),
             unit_outflow_m3s: vec![0.0; units],
             unit_spring_m3s: vec![0.0; units],
+            allocations: Vec::new(),
+            daily_unit_outflow_m3s: Vec::new(),
+            water_use_net_mm: 0.0,
+            withdrawn_m3: 0.0,
+            supply_deficit_m3: 0.0,
         };
+        let m3_per_mm = self.package.area_km2() * 1000.0;
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -373,6 +430,16 @@ impl Game {
             let q = d.outflow[outlet];
             report.discharge_mm += q * to_mm;
             report.daily_discharge_m3s.push(q);
+            report.daily_unit_outflow_m3s.push(d.outflow.clone());
+            report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
+                + d.waterbody_evaporation_m3
+                - d.waterbody_precipitation_m3)
+                / m3_per_mm;
+            report.withdrawn_m3 += d.withdrawn_m3;
+            report.supply_deficit_m3 += d.supply_deficit_m3;
+            if let Some(a) = d.allocation {
+                report.allocations.push(a);
+            }
             for (sum, out) in report.unit_outflow_m3s.iter_mut().zip(&d.outflow) {
                 *sum += out;
             }
