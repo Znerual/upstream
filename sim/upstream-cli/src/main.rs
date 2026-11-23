@@ -942,6 +942,13 @@ fn snow_bounds(melt: &snow::MeltModel) -> Vec<(&'static str, f64, f64, f64)> {
             ("snow_shortwave_factor", 0.0, 4.0, shortwave_factor),
             ("snow_t_threshold", -2.0, 3.0, t_threshold),
         ],
+        // Energy balance: the turbulent exchange (roughness length, which also stands in for
+        // the missing stability correction) and the albedo scheme are the uncertain parts.
+        snow::MeltModel::EnergyBalance => vec![
+            ("snow_roughness_m", 0.000_2, 0.05, 0.002),
+            ("snow_albedo_fresh", 0.7, 0.95, 0.75),
+            ("snow_albedo_aged", 0.4, 0.85, 0.53),
+        ],
         _ => Vec::new(),
     }
 }
@@ -972,10 +979,16 @@ fn decode_snow(x: &[f64], base: &snow::SnowParams) -> snow::SnowParams {
         }
         ref other => other.clone(),
     };
-    snow::SnowParams {
+    let mut params = snow::SnowParams {
         melt,
         ..base.clone()
+    };
+    if matches!(base.melt, snow::MeltModel::EnergyBalance) {
+        params.energy.roughness_m = v[0];
+        params.albedo.fresh = v[1];
+        params.albedo.aged = v[2];
     }
+    params
 }
 
 /// Decodes a parameter vector: land parameters, velocity, then optionally the aquifer.
@@ -994,14 +1007,14 @@ fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::Aq
     (params, aquifer)
 }
 
-fn simulate_basin(
+/// The distributed model for a parameter vector, with the snow layer when `snow` is given.
+fn build_basin(
     data: &BasinData,
     x: &[f64],
     groundwater: bool,
     karst_share: Option<&[f64]>,
     snow: Option<&snow::SnowParams>,
-    days: usize,
-) -> Vec<f64> {
+) -> basin::Basin {
     let (params, aquifer) = decode(x, groundwater);
     let snow = snow.map(|sp| decode_snow(x, sp));
     let mut model = basin::Basin::new(
@@ -1020,24 +1033,59 @@ fn simulate_basin(
     if let Some(share) = karst_share {
         model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
     }
-    match snow {
-        Some(sp) => {
-            let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
-            model = model.with_snow(basin::SnowLayer::new(
-                sp,
-                data.unit_latitude.clone(),
-                elevation,
-            ));
-            (0..days)
-                .map(|d| {
-                    model
-                        .step_weather(&data.forcing[d], Some(&data.weather[d]))
-                        .outflow[data.outlet]
-                })
-                .collect()
-        }
-        None => basin::simulate_with(model, &data.forcing[..days], data.outlet),
+    if let Some(sp) = snow {
+        let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
+        model = model.with_snow(basin::SnowLayer::new(
+            sp,
+            data.unit_latitude.clone(),
+            elevation,
+        ));
     }
+    model
+}
+
+fn simulate_basin(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
+    days: usize,
+) -> Vec<f64> {
+    let mut model = build_basin(data, x, groundwater, karst_share, snow);
+    if snow.is_some() {
+        (0..days)
+            .map(|d| {
+                model
+                    .step_weather(&data.forcing[d], Some(&data.weather[d]))
+                    .outflow[data.outlet]
+            })
+            .collect()
+    } else {
+        basin::simulate_with(model, &data.forcing[..days], data.outlet)
+    }
+}
+
+/// Writes the basin-mean daily water balance terms (mm) to `path` for diagnosis: stored
+/// snow, rain, snowfall (after correction), melt and evapotranspiration.
+fn write_water_series(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
+    path: &str,
+) -> Result<(), String> {
+    let mut model = build_basin(data, x, groundwater, karst_share, snow);
+    let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff\n");
+    for (k, date) in data.dates.iter().enumerate() {
+        let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
+        out.push_str(&format!(
+            "{date},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}\n",
+            d.snow, d.rain, d.snowfall, d.melt, d.evapotranspiration, d.runoff
+        ));
+    }
+    fs::write(path, out).map_err(|e| e.to_string())
 }
 
 /// Snow model selected with `--snow` (default: the land column's degree-day routine).
@@ -1070,29 +1118,7 @@ fn spring_series(
     snow: Option<&snow::SnowParams>,
     units: &[usize],
 ) -> Vec<Vec<f64>> {
-    let (params, aquifer) = decode(x, true);
-    let snow = snow.map(|sp| decode_snow(x, sp));
-    let aquifer = aquifer.expect("karst runs with an aquifer");
-    let mut model = basin::Basin::new(
-        data.reaches.clone(),
-        params.clone(),
-        initial_state(&params.land),
-    )
-    .with_aquifer(basin::build_aquifer(
-        &data.reaches,
-        &data.geometry,
-        data.links.clone(),
-        &aquifer,
-    ))
-    .with_karst(basin::Karst::new(decode_karst(x), karst_share.to_vec()));
-    if let Some(sp) = snow {
-        let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
-        model = model.with_snow(basin::SnowLayer::new(
-            sp,
-            data.unit_latitude.clone(),
-            elevation,
-        ));
-    }
+    let mut model = build_basin(data, x, true, Some(karst_share), snow);
     let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
     for (k, day) in data.forcing.iter().enumerate() {
         let d = model.step_weather(day, data.weather.get(k).map(Vec::as_slice));
@@ -1534,6 +1560,16 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             low7(&with_use[span.clone()]),
             low7(&sim[span])
         );
+    }
+    if let Some(path) = options.0.get("water-series") {
+        write_water_series(
+            &data,
+            &x,
+            groundwater,
+            karst_share.as_deref(),
+            snow.as_ref(),
+            path,
+        )?;
     }
     let mut out = String::from("date,q_sim_m3s,q_obs_m3s\n");
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
