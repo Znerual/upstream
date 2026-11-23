@@ -204,7 +204,8 @@ impl ShareHistory {
                 classes.push(r.2.clone());
             }
         }
-        let mut shares = vec![vec![vec![0.0; classes.len()]; units]; (last_year - first_year + 1) as usize];
+        let mut shares =
+            vec![vec![vec![0.0; classes.len()]; units]; (last_year - first_year + 1) as usize];
         for (y, u, c, s) in rows {
             let ci = classes.iter().position(|n| *n == c).unwrap();
             shares[(y - first_year) as usize][u][ci] = s;
@@ -292,7 +293,13 @@ pub fn compose(
         for c in &changes {
             anchors.push(Layer {
                 year: c.year,
-                shares: add_change(&present.shares, &c.shares, &reference.shares, &c.resolved, &land),
+                shares: add_change(
+                    &present.shares,
+                    &c.shares,
+                    &reference.shares,
+                    &c.resolved,
+                    &land,
+                ),
                 resolved: c.resolved.clone(),
             });
         }
@@ -330,7 +337,9 @@ pub fn compose(
         }
     }
     let split = |u: usize, c: usize| -> f64 {
-        let members: Vec<usize> = (0..classes.len()).filter(|&k| group_of[k] == group_of[c]).collect();
+        let members: Vec<usize> = (0..classes.len())
+            .filter(|&k| group_of[k] == group_of[c])
+            .collect();
         let basis = |row: &[f64]| -> Option<f64> {
             let total: f64 = members.iter().map(|&k| row[k]).sum();
             (total > 1e-9).then(|| row[c] / total)
@@ -344,7 +353,13 @@ pub fn compose(
     let land_total: Vec<f64> = present
         .shares
         .iter()
-        .map(|row| row.iter().enumerate().filter(|(g, _)| land[*g]).map(|(_, v)| v).sum())
+        .map(|row| {
+            row.iter()
+                .enumerate()
+                .filter(|(g, _)| land[*g])
+                .map(|(_, v)| v)
+                .sum()
+        })
         .collect();
     let mut shares = Vec::new();
     for year in first_year..=last_year {
@@ -353,7 +368,12 @@ pub fn compose(
             for v in row.iter_mut() {
                 *v = v.max(0.0);
             }
-            let now: f64 = row.iter().enumerate().filter(|(g, _)| land[*g]).map(|(_, v)| v).sum();
+            let now: f64 = row
+                .iter()
+                .enumerate()
+                .filter(|(g, _)| land[*g])
+                .map(|(_, v)| v)
+                .sum();
             if now > 1e-12 {
                 for (g, v) in row.iter_mut().enumerate() {
                     if land[g] {
@@ -366,7 +386,11 @@ pub fn compose(
             groups_now
                 .iter()
                 .enumerate()
-                .map(|(u, row)| (0..classes.len()).map(|c| row[group_of[c]] * split(u, c)).collect())
+                .map(|(u, row)| {
+                    (0..classes.len())
+                        .map(|c| row[group_of[c]] * split(u, c))
+                        .collect()
+                })
                 .collect(),
         );
     }
@@ -399,8 +423,16 @@ mod tests {
     #[test]
     fn group_and_class_level_maps_resolve_targets() {
         let t = table();
-        let map = CodeMap::parse("code,name,class,weight\n10,tree,forest,1\n40,crop,crop,1\n80,water,water,1\n").unwrap();
-        let codes = vec![BTreeMap::from([(10u32, 0.5), (40, 0.3), (80, 0.2), (99, 0.0)])];
+        let map = CodeMap::parse(
+            "code,name,class,weight\n10,tree,forest,1\n40,crop,crop,1\n80,water,water,1\n",
+        )
+        .unwrap();
+        let codes = vec![BTreeMap::from([
+            (10u32, 0.5),
+            (40, 0.3),
+            (80, 0.2),
+            (99, 0.0),
+        ])];
         let (g, resolved) = map_shares(&codes, &map, &t, Level::Group).unwrap();
         let groups = t.groups();
         let gi = |n: &str| groups.iter().position(|x| x == n).unwrap();
@@ -457,7 +489,13 @@ mod tests {
             let row = &h.at(y)[0];
             let sum: f64 = row.iter().sum();
             assert!((sum - 1.0).abs() < 1e-9, "year {y} sums to {sum}");
-            let water: f64 = h.classes.iter().zip(row).filter(|(c, _)| *c == "water").map(|(_, s)| s).sum();
+            let water: f64 = h
+                .classes
+                .iter()
+                .zip(row)
+                .filter(|(c, _)| *c == "water")
+                .map(|(_, s)| s)
+                .sum();
             assert!((water - 0.1).abs() < 1e-9);
         }
         // Linear interpolation between anchors.

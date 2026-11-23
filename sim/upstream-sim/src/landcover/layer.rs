@@ -53,7 +53,11 @@ impl LandCoverParams {
     }
 
     pub fn from_vec(v: &[f64]) -> Self {
-        assert_eq!(v.len(), LANDCOVER_BOUNDS.len(), "wrong number of land-cover parameters");
+        assert_eq!(
+            v.len(),
+            LANDCOVER_BOUNDS.len(),
+            "wrong number of land-cover parameters"
+        );
         Self {
             kc_scale: v[0],
             interception_scale: v[1],
@@ -117,7 +121,10 @@ impl LandCover {
         assert!(n > 0, "no land classes");
         assert_eq!(shares.len(), area_km2.len(), "one share row per unit");
         assert_eq!(shares.len(), elevation_m.len(), "one elevation per unit");
-        assert!(shares.iter().all(|s| s.len() == n), "one share per land class");
+        assert!(
+            shares.iter().all(|s| s.len() == n),
+            "one share per land class"
+        );
         let total_area: f64 = area_km2.iter().sum();
         let mean_of = |f: &dyn Fn(&ClassParams) -> f64| -> f64 {
             reference_shares
@@ -192,8 +199,8 @@ impl LandCover {
     /// to the reference mix.
     fn tile_params(&self, base: &land::Params, class: &ClassParams) -> land::Params {
         let mut p = base.clone();
-        p.field_capacity = (base.field_capacity * class.root_depth_m / self.reference_root_m)
-            .max(1.0);
+        p.field_capacity =
+            (base.field_capacity * class.root_depth_m / self.reference_root_m).max(1.0);
         p
     }
 
@@ -201,7 +208,10 @@ impl LandCover {
     /// and response zones over the unit area (pervious share times class share).
     pub fn aggregate(&self, unit: usize) -> State {
         let mut out = State::default();
-        for ((tile, share), class) in self.tiles[unit].iter().zip(&self.shares[unit]).zip(&self.classes)
+        for ((tile, share), class) in self.tiles[unit]
+            .iter()
+            .zip(&self.shares[unit])
+            .zip(&self.classes)
         {
             let w = share * (1.0 - class.impervious);
             out.snow += share * tile.snow;
@@ -224,7 +234,10 @@ impl LandCover {
             ratio(column.upper, now.upper),
             ratio(column.lower, now.lower),
         );
-        if [r_snow, r_soil, r_up, r_low].iter().all(|r| (r - 1.0).abs() < 1e-12) {
+        if [r_snow, r_soil, r_up, r_low]
+            .iter()
+            .all(|r| (r - 1.0).abs() < 1e-12)
+        {
             return;
         }
         for t in &mut self.tiles[unit] {
@@ -297,7 +310,13 @@ impl LandCover {
             .iter()
             .zip(&self.shares[unit])
             .zip(&self.tiles[unit])
-            .map(|((c, s), t)| s * if t.snow > 0.5 { c.albedo_snow } else { c.albedo_free })
+            .map(|((c, s), t)| {
+                s * if t.snow > 0.5 {
+                    c.albedo_snow
+                } else {
+                    c.albedo_free
+                }
+            })
             .sum()
     }
 
@@ -318,7 +337,11 @@ impl LandCover {
     /// inherits the pool's mean, so it can be drier than the old tile. When the pervious area
     /// shrinks overall (for example fields turned into town), the surplus is released.
     pub fn change_shares(&mut self, unit: usize, new_shares: &[f64]) -> f64 {
-        assert_eq!(new_shares.len(), self.classes.len(), "one share per land class");
+        assert_eq!(
+            new_shares.len(),
+            self.classes.len(),
+            "one share per land class"
+        );
         let new = normalised(new_shares);
         let old = self.shares[unit].clone();
         let n = self.classes.len();
@@ -354,7 +377,11 @@ impl LandCover {
             }
             // New area inherits the mean store of the area given up; if more area is gained
             // than lost, the pool is spread over it, if less, the rest is released.
-            let pool_mean = if loss_total > 1e-15 { pool / loss_total } else { 0.0 };
+            let pool_mean = if loss_total > 1e-15 {
+                pool / loss_total
+            } else {
+                0.0
+            };
             let scale = if gain_total > loss_total && gain_total > 0.0 {
                 loss_total / gain_total
             } else {
@@ -362,7 +389,7 @@ impl LandCover {
             };
             let mut taken = 0.0;
             let mut result = vec![0.0; n];
-            for k in 0..n {
+            for (k, slot) in result.iter_mut().enumerate() {
                 let (wo, wn) = (weight(&old, k), weight(&new, k));
                 if wn <= 1e-15 {
                     continue;
@@ -374,16 +401,15 @@ impl LandCover {
                     0.0
                 };
                 taken += received;
-                result[k] = (kept + received) / wn;
+                *slot = (kept + received) / wn;
             }
             released += pool - taken;
-            for k in 0..n {
-                let t = &mut self.tiles[unit][k];
+            for (t, &r) in self.tiles[unit].iter_mut().zip(&result) {
                 match store {
-                    0 => t.snow = result[k],
-                    1 => t.soil = result[k],
-                    2 => t.upper = result[k],
-                    _ => t.lower = result[k],
+                    0 => t.snow = r,
+                    1 => t.soil = r,
+                    2 => t.upper = r,
+                    _ => t.lower = r,
                 }
             }
         }
@@ -470,7 +496,10 @@ mod tests {
         assert!(released > 0.0);
         let total_before = before.total();
         let total_after = after.total() + released;
-        assert!((total_before - total_after).abs() < 1e-9, "{total_before} vs {total_after}");
+        assert!(
+            (total_before - total_after).abs() < 1e-9,
+            "{total_before} vs {total_after}"
+        );
         // And the reverse: town to forest needs no release, stores still balance.
         let before = l.aggregate(0);
         let mut s2 = l.shares(0).to_vec();
@@ -529,7 +558,9 @@ mod tests {
                     temperature: 18.0,
                     pet: 4.0,
                 };
-                et += l.step_unit(0, &p, &f, d as u32, true, None).evapotranspiration;
+                et += l
+                    .step_unit(0, &p, &f, d as u32, true, None)
+                    .evapotranspiration;
             }
             et
         };
@@ -552,7 +583,9 @@ mod tests {
                     temperature: 16.0,
                     pet: 4.0,
                 };
-                et += l.step_unit(0, &p, &f, d as u32, true, None).evapotranspiration;
+                et += l
+                    .step_unit(0, &p, &f, d as u32, true, None)
+                    .evapotranspiration;
             }
             et
         };

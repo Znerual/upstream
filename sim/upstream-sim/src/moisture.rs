@@ -93,7 +93,8 @@ impl MoistureLinks {
     pub fn parse(text: &str, cell_deg: f64) -> Result<Self, String> {
         let mut cells: Vec<Cell> = Vec::new();
         let mut index: BTreeMap<(i64, i64), usize> = BTreeMap::new();
-        let key = |lat: f64, lon: f64| ((lat * 1000.0).round() as i64, (lon * 1000.0).round() as i64);
+        let key =
+            |lat: f64, lon: f64| ((lat * 1000.0).round() as i64, (lon * 1000.0).round() as i64);
         let mut flows: Vec<BTreeMap<usize, Vec<(usize, f64)>>> = vec![BTreeMap::new(); 12];
         for line in text.lines().skip(1).filter(|l| !l.trim().is_empty()) {
             let p: Vec<f64> = line
@@ -111,7 +112,10 @@ impl MoistureLinks {
                 })
             };
             let (s, t) = (id(p[1], p[2]), id(p[3], p[4]));
-            flows[p[0] as usize - 1].entry(s).or_default().push((t, p[5]));
+            flows[p[0] as usize - 1]
+                .entry(s)
+                .or_default()
+                .push((t, p[5]));
         }
         Ok(Self {
             cell_deg,
@@ -142,7 +146,10 @@ impl MoistureLinks {
     /// Share of a source cell's evaporation that falls into the listed target cells.
     pub fn share_into(&self, month: usize, source: usize, targets: &[usize]) -> f64 {
         self.flows[month - 1].get(&source).map_or(0.0, |v| {
-            v.iter().filter(|(t, _)| targets.contains(t)).map(|(_, f)| f).sum()
+            v.iter()
+                .filter(|(t, _)| targets.contains(t))
+                .map(|(_, f)| f)
+                .sum()
         })
     }
 }
@@ -214,9 +221,9 @@ impl UnitCells {
                 p[2].parse().map_err(|_| "unit cells: bad lon")?,
                 p[3].parse().map_err(|_| "unit cells: bad weight")?,
             );
-            let cell = links
-                .cell_index(lat, lon)
-                .ok_or(format!("unit cells: cell ({lat}, {lon}) is not in the moisture links"))?;
+            let cell = links.cell_index(lat, lon).ok_or(format!(
+                "unit cells: cell ({lat}, {lon}) is not in the moisture links"
+            ))?;
             if u < units {
                 out[u].push((cell, w));
             }
@@ -329,7 +336,11 @@ mod tests {
         // The band scales linearly; the low response gives nothing.
         let half = precipitation_change(&l, 1, &de, ResponseBand::default());
         assert!((half.delta_precip_m3 - 0.5 * e.delta_precip_m3).abs() < 1e-6);
-        assert!(half.delta_mm.values().all(|d| d.low == 0.0 && d.high > d.central));
+        assert!(
+            half.delta_mm
+                .values()
+                .all(|d| d.low == 0.0 && d.high > d.central)
+        );
         // Opposite change of evaporation reverses the sign.
         let less = precipitation_change(&l, 1, &BTreeMap::from([(a, -2.0e6)]), band);
         assert!((less.delta_precip_m3 + e.delta_precip_m3).abs() < 1e-6);

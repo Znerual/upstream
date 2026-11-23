@@ -24,9 +24,7 @@ use std::fs;
 
 use upstream_sim::basin::Basin;
 use upstream_sim::landcover::history::{self, Layer, Level, ShareHistory};
-use upstream_sim::landcover::{
-    ClassTable, CodeMap, LANDCOVER_BOUNDS, LandCover, LandCoverParams,
-};
+use upstream_sim::landcover::{ClassTable, CodeMap, LANDCOVER_BOUNDS, LandCover, LandCoverParams};
 use upstream_sim::moisture::{self, MoistureLinks, ResponseBand, UnitCells};
 
 use crate::{BasinData, Options, forcing_cmd, land, read_f32, year_of};
@@ -93,7 +91,9 @@ fn source_of(v: &serde_json::Value) -> Result<Source, String> {
             .ok_or(format!("landcover manifest: entry needs {k}"))
     };
     Ok(Source {
-        year: v["year"].as_i64().ok_or("landcover manifest: entry needs year")? as i32,
+        year: v["year"]
+            .as_i64()
+            .ok_or("landcover manifest: entry needs year")? as i32,
         raster: text("raster")?,
         map: text("map")?,
     })
@@ -128,7 +128,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if raster.len() != labels.len() {
             return Err(format!("{}: does not match the unit label grid", s.raster));
         }
-        let map = CodeMap::parse(&fs::read_to_string(&s.map).map_err(|e| format!("{}: {e}", s.map))?)?;
+        let map =
+            CodeMap::parse(&fs::read_to_string(&s.map).map_err(|e| format!("{}: {e}", s.map))?)?;
         let codes = history::zonal_code_shares(&labels, &raster, u16::MAX, units);
         let (shares, resolved) = history::map_shares(&codes, &map, &table, level)?;
         Ok((
@@ -156,7 +157,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
     };
     let first: i32 = options.get("first-year", 1950)?;
     let last: i32 = options.get("last-year", 2023)?;
-    let composed = history::compose(&table, &present, &changes, &hist, refine.as_deref(), first, last);
+    let composed = history::compose(
+        &table,
+        &present,
+        &changes,
+        &hist,
+        refine.as_deref(),
+        first,
+        last,
+    );
     let out = options
         .0
         .get("out")
@@ -216,7 +225,8 @@ pub fn prepare(
         )
         .map_err(|e| e.to_string())?,
     )?;
-    let history = ShareHistory::from_csv(&fs::read_to_string(shares_path).map_err(|e| e.to_string())?)?;
+    let history =
+        ShareHistory::from_csv(&fs::read_to_string(shares_path).map_err(|e| e.to_string())?)?;
     if history.shares[0].len() != data.reaches.len() {
         return Err("land-cover shares do not match the number of units".into());
     }
@@ -273,9 +283,16 @@ pub fn prepare(
             .0
             .get("lc-experiments")
             .map(|_| {
-                options
-                    .years("lc-experiments", (1991, 2020))
-                    .map(|y| (y, options.0.get("lc-experiment-table").cloned().unwrap_or(DEFAULT_EXPERIMENTS.into())))
+                options.years("lc-experiments", (1991, 2020)).map(|y| {
+                    (
+                        y,
+                        options
+                            .0
+                            .get("lc-experiment-table")
+                            .cloned()
+                            .unwrap_or(DEFAULT_EXPERIMENTS.into()),
+                    )
+                })
             })
             .transpose()?,
     };
@@ -368,8 +385,17 @@ pub fn parameter_count(prepared: &Option<Prepared>) -> usize {
 }
 
 /// Attaches the land-cover layer to a basin; `x_lc` are the land-cover parameters of the vector.
-pub fn attach(model: Basin, data: &BasinData, p: &Prepared, x_lc: &[f64], land: &land::Params) -> Basin {
-    let year0 = data.dates.first().map_or(p.history.first_year, |d| year_of(d));
+pub fn attach(
+    model: Basin,
+    data: &BasinData,
+    p: &Prepared,
+    x_lc: &[f64],
+    land: &land::Params,
+) -> Basin {
+    let year0 = data
+        .dates
+        .first()
+        .map_or(p.history.first_year, |d| year_of(d));
     let shares = p.shares_in(year0);
     let area: Vec<f64> = data.reaches.iter().map(|r| r.area_km2).collect();
     let elevation: Vec<f64> = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
@@ -462,7 +488,11 @@ fn parse_experiments(text: &str) -> Result<Vec<Experiment>, String> {
                 from: t
                     .get("from")
                     .and_then(toml::Value::as_array)
-                    .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|v| v.as_str().map(str::to_string))
+                            .collect()
+                    })
                     .unwrap_or_default(),
                 top: num("top_units").map(|v| v as usize),
             })
@@ -484,13 +514,20 @@ fn apply_experiment(
         return Err(format!("experiment {}: unknown group {}", e.name, e.group));
     }
     let share_of = |row: &[f64], g: &str| -> f64 {
-        row.iter().zip(&group_of).filter(|(_, c)| **c == g).map(|(s, _)| s).sum()
+        row.iter()
+            .zip(&group_of)
+            .filter(|(_, c)| **c == g)
+            .map(|(s, _)| s)
+            .sum()
     };
     let mut order: Vec<usize> = (0..shares.len()).collect();
     order.sort_by(|&a, &b| {
         share_of(&shares[b], &e.group).total_cmp(&share_of(&shares[a], &e.group))
     });
-    let selected: Vec<usize> = order.into_iter().take(e.top.unwrap_or(shares.len())).collect();
+    let selected: Vec<usize> = order
+        .into_iter()
+        .take(e.top.unwrap_or(shares.len()))
+        .collect();
     let mut out = shares.to_vec();
     for &u in &selected {
         let row = &mut out[u];
@@ -503,13 +540,28 @@ fn apply_experiment(
         };
         // Growth is limited by the donors; shrinking gives the area to the donors in
         // proportion to their present share (or equally without any).
-        let delta = if want >= 0.0 { want.min(donors) } else { want.max(-have) };
+        let delta = if want >= 0.0 {
+            want.min(donors)
+        } else {
+            want.max(-have)
+        };
         for (s, g) in row.iter_mut().zip(&group_of) {
             if *g == e.group {
-                *s = if have > 0.0 { *s * (have + delta) / have } else { delta / group_of.iter().filter(|x| **x == e.group).count() as f64 };
+                *s = if have > 0.0 {
+                    *s * (have + delta) / have
+                } else {
+                    delta / group_of.iter().filter(|x| **x == e.group).count() as f64
+                };
             } else if e.from.iter().any(|f| f == g) {
-                let n_from = group_of.iter().filter(|x| e.from.iter().any(|f| f == **x)).count() as f64;
-                *s = if donors > 0.0 { *s - delta * *s / donors } else { *s - delta / n_from };
+                let n_from = group_of
+                    .iter()
+                    .filter(|x| e.from.iter().any(|f| f == **x))
+                    .count() as f64;
+                *s = if donors > 0.0 {
+                    *s - delta * *s / donors
+                } else {
+                    *s - delta / n_from
+                };
             }
         }
     }
@@ -567,7 +619,8 @@ fn run_fixed(
         run.precipitation.push(day.precipitation);
         run.et.push(day.evapotranspiration);
         run.runoff.push(day.runoff);
-        run.unit_et.push(model.landcover.as_ref().unwrap().last_et().to_vec());
+        run.unit_et
+            .push(model.landcover.as_ref().unwrap().last_et().to_vec());
     }
     run
 }
@@ -601,11 +654,19 @@ pub fn experiments(
     snow: Option<&upstream_sim::snow::SnowParams>,
     out_dir: &str,
 ) -> Result<(), String> {
-    let p = data.landcover.as_ref().ok_or("--lc-experiments needs --landcover-shares")?;
+    let p = data
+        .landcover
+        .as_ref()
+        .ok_or("--lc-experiments needs --landcover-shares")?;
     let ((y0, y1), table_path) = p.experiments.clone().ok_or("no experiment window")?;
-    let list = parse_experiments(&fs::read_to_string(&table_path).map_err(|e| format!("{table_path}: {e}"))?)?;
+    let list = parse_experiments(
+        &fs::read_to_string(&table_path).map_err(|e| format!("{table_path}: {e}"))?,
+    )?;
     let window = crate::period_of(&data.dates, y0, y1);
-    let present_year = data.dates.last().map_or(p.history.last_year(), |d| year_of(d));
+    let present_year = data
+        .dates
+        .last()
+        .map_or(p.history.last_year(), |d| year_of(d));
     let base_shares = {
         let mut f = p.shares_in(present_year);
         let norm = |r: &mut Vec<f64>| {
@@ -650,8 +711,14 @@ pub fn experiments(
             (s.q_mean / sb.q_mean - 1.0) * 100.0,
             (s.mam7 / sb.mam7 - 1.0) * 100.0
         );
-        let (mut dp, mut fb_q, mut fb_m, mut returning, mut downwind_pct, mut down_vol) =
-            (BandedTriple::default(), f64::NAN, f64::NAN, f64::NAN, f64::NAN, f64::NAN);
+        let (mut dp, mut fb_q, mut fb_m, mut returning, mut downwind_pct, mut down_vol) = (
+            BandedTriple::default(),
+            f64::NAN,
+            f64::NAN,
+            f64::NAN,
+            f64::NAN,
+            f64::NAN,
+        );
         if let Some((links, cells)) = &p.moisture {
             // Monthly mean evapotranspiration change per unit over the window.
             let years = window.len() as f64 / 365.25;
@@ -682,9 +749,12 @@ pub fn experiments(
                     band,
                 );
                 for u in 0..units.len() {
-                    scale[m - 1][u] = moisture::precipitation_scale(units[u].central, base_p[m - 1][u]);
-                    scale_low[m - 1][u] = moisture::precipitation_scale(units[u].low, base_p[m - 1][u]);
-                    scale_high[m - 1][u] = moisture::precipitation_scale(units[u].high, base_p[m - 1][u]);
+                    scale[m - 1][u] =
+                        moisture::precipitation_scale(units[u].central, base_p[m - 1][u]);
+                    scale_low[m - 1][u] =
+                        moisture::precipitation_scale(units[u].low, base_p[m - 1][u]);
+                    scale_high[m - 1][u] =
+                        moisture::precipitation_scale(units[u].high, base_p[m - 1][u]);
                     dp.central += units[u].central * area[u] / total;
                     dp.low += units[u].low * area[u] / total;
                     dp.high += units[u].high * area[u] / total;
@@ -700,22 +770,64 @@ pub fn experiments(
                     }
                 }
             }
-            returning = if d_evap.abs() > 0.0 { vol_in / (band.central * d_evap) } else { f64::NAN };
-            downwind_pct = if d_evap.abs() > 0.0 { vol_out / (band.central * d_evap) * 100.0 } else { f64::NAN };
+            returning = if d_evap.abs() > 0.0 {
+                vol_in / (band.central * d_evap)
+            } else {
+                f64::NAN
+            };
+            downwind_pct = if d_evap.abs() > 0.0 {
+                vol_out / (band.central * d_evap) * 100.0
+            } else {
+                f64::NAN
+            };
             down_vol = vol_out;
             // One more run with the central precipitation change applied to the forcing.
-            let fb = run_fixed(data, x, groundwater, karst_share, snow, &shares, Some(&scale));
+            let fb = run_fixed(
+                data,
+                x,
+                groundwater,
+                karst_share,
+                snow,
+                &shares,
+                Some(&scale),
+            );
             let sf = summarise(data, &fb, window.clone());
             fb_q = (sf.q_mean / sb.q_mean - 1.0) * 100.0;
             fb_m = (sf.mam7 / sb.mam7 - 1.0) * 100.0;
-            let lo = run_fixed(data, x, groundwater, karst_share, snow, &shares, Some(&scale_low));
-            let hi = run_fixed(data, x, groundwater, karst_share, snow, &shares, Some(&scale_high));
-            let (sl, sh) = (summarise(data, &lo, window.clone()), summarise(data, &hi, window.clone()));
+            let lo = run_fixed(
+                data,
+                x,
+                groundwater,
+                karst_share,
+                snow,
+                &shares,
+                Some(&scale_low),
+            );
+            let hi = run_fixed(
+                data,
+                x,
+                groundwater,
+                karst_share,
+                snow,
+                &shares,
+                Some(&scale_high),
+            );
+            let (sl, sh) = (
+                summarise(data, &lo, window.clone()),
+                summarise(data, &hi, window.clone()),
+            );
             println!(
                 "{:<12} moisture recycling: regional dP {:+.2} mm/yr (band {:+.2} to {:+.2}); {:.1} % of dET returns in the region's cell, {:.1} % downwind; with feedback Q {:+.2} % (band {:+.2} to {:+.2} %), MAM7 {:+.2} %",
                 "",
-                dp.central, dp.low, dp.high, returning * 100.0, downwind_pct, fb_q,
-                (sl.q_mean / sb.q_mean - 1.0) * 100.0, (sh.q_mean / sb.q_mean - 1.0) * 100.0, fb_m
+                dp.central,
+                dp.low,
+                dp.high,
+                returning * 100.0,
+                downwind_pct,
+                fb_q,
+                (sl.q_mean / sb.q_mean - 1.0) * 100.0,
+                (sh.q_mean / sb.q_mean - 1.0) * 100.0,
+                fb_m
             );
             let mut top: Vec<(usize, f64)> = cell_volume
                 .iter()

@@ -53,7 +53,8 @@ pub struct ClassTable {
 impl ClassTable {
     /// Parses the TOML text of a class table.
     pub fn parse(text: &str) -> Result<Self, String> {
-        let root: toml::Table = toml::from_str(text).map_err(|e| format!("landcover table: {e}"))?;
+        let root: toml::Table =
+            toml::from_str(text).map_err(|e| format!("landcover table: {e}"))?;
         let number = |t: &toml::Table, key: &str, what: &str| -> Result<f64, String> {
             t.get(key)
                 .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)))
@@ -123,7 +124,9 @@ impl ClassTable {
                     ));
                 }
                 if !(0.0..=1.0).contains(&p.impervious) {
-                    return Err(format!("landcover table: class {name}: impervious not in 0..1"));
+                    return Err(format!(
+                        "landcover table: class {name}: impervious not in 0..1"
+                    ));
                 }
             }
             if classes.iter().any(|c: &ClassParams| c.name == name) {
@@ -176,7 +179,9 @@ pub struct CodeMap {
 impl CodeMap {
     pub fn parse(text: &str) -> Result<Self, String> {
         let mut targets: BTreeMap<u32, Vec<(String, f64)>> = BTreeMap::new();
-        let mut lines = text.lines().filter(|l| !l.trim().is_empty() && !l.starts_with('#'));
+        let mut lines = text
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.starts_with('#'));
         let header = lines.next().ok_or("code map: empty")?;
         let cols: Vec<&str> = header.split(',').map(str::trim).collect();
         let at = |name: &str| cols.iter().position(|c| *c == name);
@@ -192,7 +197,10 @@ impl CodeMap {
                 .get(ic)
                 .and_then(|v| v.trim().parse().ok())
                 .ok_or(format!("code map: bad code in {line:?}"))?;
-            let class = parts.get(it).ok_or(format!("code map: short row {line:?}"))?.trim();
+            let class = parts
+                .get(it)
+                .ok_or(format!("code map: short row {line:?}"))?
+                .trim();
             let weight = match iw {
                 Some(i) => parts
                     .get(i)
@@ -200,7 +208,10 @@ impl CodeMap {
                     .unwrap_or(1.0),
                 None => 1.0,
             };
-            targets.entry(code).or_default().push((class.to_string(), weight));
+            targets
+                .entry(code)
+                .or_default()
+                .push((class.to_string(), weight));
         }
         for list in targets.values_mut() {
             let total: f64 = list.iter().map(|(_, w)| w).sum();
@@ -268,15 +279,21 @@ mod tests {
 
     #[test]
     fn code_map_normalises_weights_and_handles_quoted_names() {
-        let m = CodeMap::parse("code,name,class,weight\n1,\"a, b\",forest,1\n2,mix,crop,1\n2,mix,grass,3\n")
-            .unwrap();
+        let m = CodeMap::parse(
+            "code,name,class,weight\n1,\"a, b\",forest,1\n2,mix,crop,1\n2,mix,grass,3\n",
+        )
+        .unwrap();
         assert_eq!(m.targets[&1], vec![("forest".to_string(), 1.0)]);
         assert!((m.targets[&2][1].1 - 0.75).abs() < 1e-12);
     }
 
     #[test]
     fn unknown_kind_is_rejected() {
-        let bad = COMMON.replacen("group = \"grass\"\nkind = \"land\"", "group = \"grass\"\nkind = \"sea\"", 1);
+        let bad = COMMON.replacen(
+            "group = \"grass\"\nkind = \"land\"",
+            "group = \"grass\"\nkind = \"sea\"",
+            1,
+        );
         assert!(ClassTable::parse(&bad).is_err());
     }
 }

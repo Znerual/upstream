@@ -1,0 +1,672 @@
+//! Quality of lakes on reaches and of aquifers and karst systems, in the form the basin
+//! couples to the river quality (`basin::QualityLayer`).
+//!
+//! No water balance here: the caller passes the day's volumes and flows.
+//!
+//! Units: masses in g (faecal coliforms in CFU), volumes in m3, concentrations in mg/L
+//! (phosphorus in lakes in ug/L), temperatures in degrees C.
+//!
+//! - [`LakeReach`]: a lake or reservoir at the outlet of a reach. Phosphorus, chlorophyll,
+//!   stratification and oxygen follow [`super::lake`]; BOD, faecal coliforms, dissolved
+//!   solids and nitrogen are completely mixed boxes ([`super::mixed_box_step`]) with the
+//!   river's decay rates at the surface-layer temperature, the settling and net removal
+//!   velocities divided by the mean depth. Outflow and withdrawals leave with the lake
+//!   concentration.
+//! - [`GroundwaterQuality`]: nitrate and dissolved solids of aquifer cells and karst stores.
+//!   Leaching of nitrogen (from [`super::sources`]) passes the vadose-zone cascade
+//!   ([`super::aquifer::Vadose`], Ascott et al. 2017) before it reaches the saturated
+//!   store of the cell; the karst share of a unit leaches directly (thin soil, fast
+//!   transport). The mass that drains to the river or is pumped leaves with the store
+//!   concentration of the day ([`super::aquifer::AquiferQuality`]).
+
+use super::aquifer::{AquiferDay, AquiferQuality, AquiferWater, Vadose};
+use super::lake::{self, LakeDay, LakeParams, LakeState, LakeWater};
+use super::loads::Loads;
+use super::river::{ConstituentBalance, ReachConcentration, RiverParams};
+use super::{PER_100ML_PER_M3, arrhenius, mixed_box_step};
+
+/// Water and mass arriving at a lake on a day.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LakeInput {
+    /// Mass that arrives from the reach above (river box outflow), g.
+    pub inflow: Loads,
+    /// Mean lake volume of the day, m3.
+    pub volume_m3: f64,
+    /// Water released downstream, and water withdrawn (intakes), m3.
+    pub downstream_m3: f64,
+    pub withdrawn_m3: f64,
+    /// Daily mean air temperature, degrees C.
+    pub air_temp_c: f64,
+}
+
+/// Result of a lake day.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct LakeReachDay {
+    pub p: LakeDay,
+    pub bod: ConstituentBalance,
+    pub fc: ConstituentBalance,
+    pub tds: ConstituentBalance,
+    pub n: ConstituentBalance,
+    /// Mass passed downstream and mass withdrawn.
+    pub downstream: Loads,
+    pub withdrawn: Loads,
+    /// Surface temperature, degrees C.
+    pub temp_c: f64,
+}
+
+/// Quality state of a lake or reservoir at the outlet of a reach.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LakeReach {
+    pub params: LakeParams,
+    pub state: LakeState,
+    pub river: RiverParams,
+    /// Masses in the lake water (`p_g` is not used, phosphorus is in `state`).
+    pub mass: Loads,
+}
+
+impl LakeReach {
+    pub fn new(params: LakeParams, state: LakeState, river: RiverParams) -> Self {
+        Self {
+            params,
+            state,
+            river,
+            mass: Loads::default(),
+        }
+    }
+
+    /// A lake from its geometry and the long-term mean outflow (m3/day), starting mixed at
+    /// `temp_c` with phosphorus `tp_ug_l`; the sediment holds as much phosphorus as the
+    /// water column per m2 of lake at 10 times the water concentration (an assumption).
+    pub fn from_geometry(
+        area_m2: f64,
+        volume_m3: f64,
+        mean_outflow_m3_day: f64,
+        tp_ug_l: f64,
+        temp_c: f64,
+    ) -> Self {
+        let sediment = 10.0 * tp_ug_l / 1000.0 * volume_m3;
+        Self::new(
+            LakeParams::new(area_m2, volume_m3, mean_outflow_m3_day),
+            LakeState::new(tp_ug_l, volume_m3, temp_c, sediment),
+            RiverParams::default(),
+        )
+    }
+
+    /// Sets the concentrations of the non-phosphorus constituents, for a lake of `volume_m3`.
+    pub fn set_concentration(&mut self, c: &ReachConcentration, volume_m3: f64) {
+        self.mass = Loads {
+            bod_g: c.bod * volume_m3,
+            fc_cfu: c.fc_per_100ml * PER_100ML_PER_M3 * volume_m3,
+            tds_g: c.tds * volume_m3,
+            n_g: c.n * volume_m3,
+            p_g: 0.0,
+        };
+    }
+
+    /// Concentrations in the lake water (phosphorus in mg/L, as in rivers).
+    pub fn concentration(&self, volume_m3: f64) -> ReachConcentration {
+        let v = volume_m3.max(1.0);
+        ReachConcentration {
+            temp_c: self.state.t_epi,
+            bod: self.mass.bod_g / v,
+            fc_per_100ml: self.mass.fc_cfu / v / PER_100ML_PER_M3,
+            tds: self.mass.tds_g / v,
+            n: self.mass.n_g / v,
+            p: self.state.tp_ug_l(v) / 1000.0,
+        }
+    }
+
+    /// Advances one day.
+    pub fn step(&mut self, input: &LakeInput) -> LakeReachDay {
+        let v = input.volume_m3.max(1.0);
+        let total_out = input.downstream_m3.max(0.0) + input.withdrawn_m3.max(0.0);
+        let down_share = if total_out > 0.0 {
+            input.downstream_m3.max(0.0) / total_out
+        } else {
+            1.0
+        };
+        // Phosphorus and temperature.
+        let p_day = lake::step(
+            &self.params,
+            &mut self.state,
+            &LakeWater {
+                volume: v,
+                outflow: total_out,
+            },
+            input.inflow.p_g,
+            input.air_temp_c,
+        );
+        let t = self.state.t_epi;
+        let depth = (v / self.params.area_m2.max(1.0)).max(0.1);
+        let r = &self.river;
+        let k_bod = arrhenius(r.bod_k20, r.bod_theta, t);
+        let k_fc = arrhenius(r.fc_kd20, r.fc_theta, t) + r.fc_settling / depth;
+        let k_n = arrhenius(r.n_velocity / depth, r.n_theta, t);
+        let species = |m0: f64, load: f64, k: f64| {
+            let st = mixed_box_step(m0, load, v, total_out, k, 1.0);
+            (
+                st.mass,
+                st.out,
+                ConstituentBalance {
+                    from_upstream: load,
+                    local_load: 0.0,
+                    outflow: st.out,
+                    abstracted: st.out * (1.0 - down_share),
+                    decay: st.decay,
+                    storage_change: st.mass - m0,
+                },
+            )
+        };
+        let (m_bod, o_bod, b_bod) = species(self.mass.bod_g, input.inflow.bod_g, k_bod);
+        let (m_fc, o_fc, b_fc) = species(self.mass.fc_cfu, input.inflow.fc_cfu, k_fc);
+        let (m_tds, o_tds, b_tds) = species(self.mass.tds_g, input.inflow.tds_g, 0.0);
+        let (m_n, o_n, b_n) = species(self.mass.n_g, input.inflow.n_g, k_n);
+        self.mass = Loads {
+            bod_g: m_bod,
+            fc_cfu: m_fc,
+            tds_g: m_tds,
+            n_g: m_n,
+            p_g: 0.0,
+        };
+        let split = |total: f64| (total * down_share, total * (1.0 - down_share));
+        let (p_down, p_abs) = split(p_day.outflow);
+        let downstream = Loads {
+            bod_g: o_bod * down_share,
+            fc_cfu: o_fc * down_share,
+            tds_g: o_tds * down_share,
+            n_g: o_n * down_share,
+            p_g: p_down,
+        };
+        let withdrawn = Loads {
+            bod_g: o_bod - downstream.bod_g,
+            fc_cfu: o_fc - downstream.fc_cfu,
+            tds_g: o_tds - downstream.tds_g,
+            n_g: o_n - downstream.n_g,
+            p_g: p_abs,
+        };
+        LakeReachDay {
+            p: p_day,
+            bod: b_bod,
+            fc: b_fc,
+            tds: b_tds,
+            n: b_n,
+            downstream,
+            withdrawn,
+            temp_c: t,
+        }
+    }
+}
+
+/// Longest residence time assumed when a store is spun up without outflow, days (200 years).
+pub const MAX_RESIDENCE_DAYS: f64 = 200.0 * 365.0;
+
+/// Coefficients of the groundwater quality.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct GroundwaterParams {
+    /// Denitrification rate of aquifers and karst, 1/day (0: conservative). Typical
+    /// groundwater half-lives are years to decades; the default is an assumption.
+    pub k_denit_per_day: f64,
+    /// Number of tanks in the vadose cascade.
+    pub vadose_tanks: usize,
+}
+
+impl Default for GroundwaterParams {
+    fn default() -> Self {
+        Self {
+            k_denit_per_day: 0.0,
+            vadose_tanks: 3,
+        }
+    }
+}
+
+/// Water of one unit's groundwater systems on a day, from the hydrology (volumes m3).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UnitGroundwater {
+    /// Share of the unit that is karst (0..1): its leaching and recharge go to the karst store.
+    pub karst_share: f64,
+    /// Aquifer cell: mean saturated volume, drain to the river, pumping, and recharge entering.
+    pub cell_volume: f64,
+    pub cell_drain: f64,
+    pub cell_pumping: f64,
+    pub cell_recharge: f64,
+    /// Karst store: mean volume, spring flow (all of it, including withdrawals), the part of
+    /// it withdrawn at the spring, and the water that entered the store.
+    pub karst_volume: f64,
+    pub karst_spring: f64,
+    pub karst_withdrawn: f64,
+    pub karst_input: f64,
+}
+
+/// Mass that groundwater of one unit hands to the river and to wells on a day.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UnitGroundwaterDay {
+    /// Aquifer drain and the unwithdrawn spring flow: nitrogen and dissolved solids, g.
+    pub to_river: Loads,
+    pub cell: AquiferDay,
+    pub karst: AquiferDay,
+    /// Nitrogen reaching the water table from the vadose zone, g N.
+    pub vadose_out_n_g: f64,
+}
+
+/// Nitrate and dissolved-solids state of all aquifer cells and karst stores of a basin.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GroundwaterQuality {
+    pub params: GroundwaterParams,
+    pub vadose: Vec<Vadose>,
+    pub cell: Vec<AquiferQuality>,
+    pub karst: Vec<AquiferQuality>,
+    /// Nitrogen leaching of every unit, g N per day (from `sources::unit_day`).
+    pub leaching_n_g_day: Vec<f64>,
+    /// Dissolved solids of recharge, mg/L (geogenic; from spring conductivity or lithology).
+    pub recharge_tds_mg_l: Vec<f64>,
+}
+
+impl GroundwaterQuality {
+    /// `leaching_n_g_day[u]` is the long-term leaching of unit `u`, `tau_years[u]` the mean
+    /// vadose travel time; [`GroundwaterQuality::spin_up`] fills the stores.
+    pub fn new(
+        params: GroundwaterParams,
+        leaching_n_g_day: Vec<f64>,
+        tau_years: &[f64],
+        recharge_tds_mg_l: Vec<f64>,
+    ) -> Self {
+        let n = leaching_n_g_day.len();
+        assert!(tau_years.len() == n && recharge_tds_mg_l.len() == n);
+        let vadose = (0..n)
+            .map(|u| Vadose::new(params.vadose_tanks, tau_years[u]))
+            .collect();
+        Self {
+            params,
+            vadose,
+            cell: vec![AquiferQuality::default(); n],
+            karst: vec![AquiferQuality::default(); n],
+            leaching_n_g_day,
+            recharge_tds_mg_l,
+        }
+    }
+
+    /// Initialises every store at its steady state: nitrate and solids from the long-term
+    /// mean flows of each unit (`cell_flow_m3_day`, `karst_flow_m3_day`) and volumes.
+    pub fn spin_up(
+        &mut self,
+        units: &[UnitGroundwater],
+        cell_flow_m3_day: &[f64],
+        karst_flow_m3_day: &[f64],
+    ) {
+        for (u, w) in units.iter().enumerate() {
+            let share = w.karst_share.clamp(0.0, 1.0);
+            let leach = self.leaching_n_g_day[u];
+            let k = self.params.k_denit_per_day;
+            self.vadose[u].spin_up(leach * (1.0 - share));
+            let steady = |inflow_g: f64, q: f64, v: f64, k: f64| {
+                // dM/dt = L - (q/V + k) M = 0 -> M = L V / (q + k V). A store without outflow
+                // has no steady state: its residence time is capped at MAX_RESIDENCE_DAYS.
+                let q = q.max(v / MAX_RESIDENCE_DAYS);
+                inflow_g * v / (q + k * v)
+            };
+            self.cell[u].nitrate_n_g = steady(
+                leach * (1.0 - share),
+                cell_flow_m3_day[u],
+                w.cell_volume.max(1.0),
+                k,
+            );
+            self.karst[u].nitrate_n_g = steady(
+                leach * share,
+                karst_flow_m3_day[u],
+                w.karst_volume.max(1.0),
+                k,
+            );
+            self.cell[u].tds_g = self.recharge_tds_mg_l[u] * w.cell_volume;
+            self.karst[u].tds_g = self.recharge_tds_mg_l[u] * w.karst_volume;
+        }
+    }
+
+    /// Concentrations of the unit's aquifer cell (`volume` in m3): nitrate-N mg/L, TDS mg/L.
+    pub fn cell_concentration(&self, u: usize, volume: f64) -> (f64, f64) {
+        let v = volume.max(1.0);
+        (self.cell[u].nitrate_n_g / v, self.cell[u].tds_g / v)
+    }
+
+    /// Concentrations of the unit's karst store: nitrate-N mg/L, TDS mg/L.
+    pub fn karst_concentration(&self, u: usize, volume: f64) -> (f64, f64) {
+        let v = volume.max(1.0);
+        (self.karst[u].nitrate_n_g / v, self.karst[u].tds_g / v)
+    }
+
+    /// Advances unit `u` one day.
+    pub fn step_unit(&mut self, u: usize, w: &UnitGroundwater) -> UnitGroundwaterDay {
+        let share = w.karst_share.clamp(0.0, 1.0);
+        let k = self.params.k_denit_per_day;
+        let leach = self.leaching_n_g_day[u];
+        let to_water_table = self.vadose[u].step(leach * (1.0 - share));
+        let tds = self.recharge_tds_mg_l[u];
+        let cell_out = w.cell_drain + w.cell_pumping;
+        let cell = self.cell[u].step(
+            &AquiferWater {
+                volume: w.cell_volume.max(1.0),
+                outflow: cell_out,
+            },
+            to_water_table,
+            w.cell_recharge.max(0.0) * tds,
+            k,
+        );
+        let karst = self.karst[u].step(
+            &AquiferWater {
+                volume: w.karst_volume.max(1.0),
+                outflow: w.karst_spring,
+            },
+            leach * share,
+            w.karst_input.max(0.0) * tds,
+            k,
+        );
+        let drain_share = if cell_out > 0.0 {
+            w.cell_drain / cell_out
+        } else {
+            1.0
+        };
+        let free_share = if w.karst_spring > 0.0 {
+            (1.0 - w.karst_withdrawn / w.karst_spring).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        UnitGroundwaterDay {
+            to_river: Loads {
+                n_g: cell.nitrate_out * drain_share + karst.nitrate_out * free_share,
+                tds_g: cell.tds_out * drain_share + karst.tds_out * free_share,
+                ..Loads::default()
+            },
+            cell,
+            karst,
+            vadose_out_n_g: to_water_table,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn seasonal(day: usize) -> f64 {
+        10.0 + 12.0 * (2.0 * std::f64::consts::PI * (day as f64 - 110.0) / 365.0).sin()
+    }
+
+    fn lake() -> LakeReach {
+        let area = 4.0e6;
+        let v = area * 15.0;
+        LakeReach::from_geometry(area, v, v / 500.0, 15.0, 6.0)
+    }
+
+    #[test]
+    fn lake_mass_balance_closes_for_all_constituents() {
+        let mut l = lake();
+        let v = 4.0e6 * 15.0;
+        l.set_concentration(
+            &ReachConcentration {
+                bod: 2.0,
+                fc_per_100ml: 50.0,
+                tds: 200.0,
+                n: 1.0,
+                ..Default::default()
+            },
+            v,
+        );
+        let start = l.mass;
+        let p0 = l.state.tp_g + l.state.sediment_p_g;
+        let mut sum = (Loads::default(), Loads::default(), Loads::default(), 0.0);
+        for d in 0..(365 * 2) {
+            let inflow = Loads {
+                bod_g: 4.0e4,
+                fc_cfu: 5.0e12,
+                tds_g: 1.0e6,
+                n_g: 2.0e4,
+                p_g: 800.0,
+            };
+            let day = l.step(&LakeInput {
+                inflow,
+                volume_m3: v,
+                downstream_m3: v / 500.0 * 0.9,
+                withdrawn_m3: v / 500.0 * 0.1,
+                air_temp_c: seasonal(d % 365),
+            });
+            for b in [&day.bod, &day.fc, &day.tds, &day.n] {
+                assert!(b.residual().abs() < 1e-6 * (1.0 + b.from_upstream), "{b:?}");
+            }
+            assert!(day.p.residual().abs() < 1e-6 * (1.0 + day.p.load_in));
+            sum.0 += inflow;
+            sum.1 += day.downstream + day.withdrawn;
+            sum.2 += Loads {
+                bod_g: day.bod.decay,
+                fc_cfu: day.fc.decay,
+                tds_g: 0.0,
+                n_g: day.n.decay,
+                p_g: day.p.buried,
+            };
+            sum.3 += day.p.buried;
+            assert!(l.mass.is_valid() && l.state.tp_g >= 0.0);
+        }
+        // Whole-run budget of TDS (conservative) and nitrogen (with decay).
+        let tds_err = start.tds_g + sum.0.tds_g - sum.1.tds_g - l.mass.tds_g;
+        assert!(tds_err.abs() < 1e-6 * sum.0.tds_g);
+        let n_err = start.n_g + sum.0.n_g - sum.1.n_g - sum.2.n_g - l.mass.n_g;
+        assert!(n_err.abs() < 1e-6 * sum.0.n_g);
+        let p_err = p0 + sum.0.p_g - sum.1.p_g - sum.3 - (l.state.tp_g + l.state.sediment_p_g);
+        assert!(p_err.abs() < 1e-6 * sum.0.p_g, "{p_err}");
+    }
+
+    #[test]
+    fn lake_conservative_steady_state_equals_inflow_concentration() {
+        // TDS in = out at steady state: lake concentration equals inflow concentration.
+        let mut l = lake();
+        let v = 4.0e6 * 15.0;
+        let q = v / 500.0;
+        let c_in = 120.0; // mg/L = g/m3
+        for d in 0..(365 * 12) {
+            l.step(&LakeInput {
+                inflow: Loads {
+                    tds_g: c_in * q,
+                    ..Loads::default()
+                },
+                volume_m3: v,
+                downstream_m3: q,
+                withdrawn_m3: 0.0,
+                air_temp_c: seasonal(d % 365),
+            });
+        }
+        let c = l.concentration(v).tds;
+        assert!((c - c_in).abs() / c_in < 1e-3, "{c}");
+    }
+
+    #[test]
+    fn lake_withdrawal_leaves_with_lake_concentration() {
+        let mut l = lake();
+        let v = 4.0e6 * 15.0;
+        l.set_concentration(
+            &ReachConcentration {
+                tds: 90.0,
+                ..Default::default()
+            },
+            v,
+        );
+        let day = l.step(&LakeInput {
+            inflow: Loads::default(),
+            volume_m3: v,
+            downstream_m3: 1.0e4,
+            withdrawn_m3: 3.0e3,
+            air_temp_c: 5.0,
+        });
+        let c_down = day.downstream.tds_g / 1.0e4;
+        let c_abs = day.withdrawn.tds_g / 3.0e3;
+        assert!((c_down - c_abs).abs() < 1e-9 * c_down.max(1.0));
+        assert!((c_down - 90.0).abs() < 1.0);
+    }
+
+    #[test]
+    fn lake_dilutes_and_retains_phosphorus_like_vollenweider() {
+        // Retention from the coupled lake equals 1 / (1 + 1/sqrt(tau)) at steady state.
+        let area = 1.0e7;
+        let v = area * 10.0;
+        let tau_yr: f64 = 2.0;
+        let q = v / (tau_yr * 365.0);
+        let load = 600.0 * area / 1000.0 / 365.0;
+        let mut l = LakeReach::from_geometry(area, v, q, 1.0, 4.0);
+        let mut last = LakeReachDay::default();
+        for _ in 0..(365 * 30) {
+            last = l.step(&LakeInput {
+                inflow: Loads {
+                    p_g: load,
+                    ..Loads::default()
+                },
+                volume_m3: v,
+                downstream_m3: q,
+                withdrawn_m3: 0.0,
+                air_temp_c: 4.0,
+            });
+        }
+        let retention = 1.0 - last.downstream.p_g / load;
+        assert!(
+            (retention - 1.0 / (1.0 + 1.0 / tau_yr.sqrt())).abs() < 2e-3,
+            "{retention}"
+        );
+    }
+
+    fn unit(share: f64) -> UnitGroundwater {
+        UnitGroundwater {
+            karst_share: share,
+            cell_volume: 5.0e6,
+            cell_drain: 3.0e3,
+            cell_pumping: 500.0,
+            cell_recharge: 6.0e3,
+            karst_volume: 2.0e6,
+            karst_spring: 8.0e3,
+            karst_withdrawn: 1.0e3,
+            karst_input: 8.0e3,
+        }
+    }
+
+    #[test]
+    fn groundwater_nitrogen_budget_closes() {
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams {
+                k_denit_per_day: 1e-4,
+                vadose_tanks: 3,
+            },
+            vec![2.0e4],
+            &[8.0],
+            vec![150.0],
+        );
+        let w = unit(0.5);
+        let start_n = g.vadose[0].total() + g.cell[0].nitrate_n_g + g.karst[0].nitrate_n_g;
+        let mut leached = 0.0;
+        let (mut out, mut denit) = (0.0, 0.0);
+        for _ in 0..(365 * 20) {
+            let d = g.step_unit(0, &w);
+            leached += 2.0e4;
+            out += d.cell.nitrate_out + d.karst.nitrate_out;
+            denit += d.cell.nitrate_denitrified + d.karst.nitrate_denitrified;
+        }
+        let end_n = g.vadose[0].total() + g.cell[0].nitrate_n_g + g.karst[0].nitrate_n_g;
+        let err = start_n + leached - out - denit - end_n;
+        assert!(err.abs() < 1e-6 * leached, "{err}");
+        assert!(g.cell[0].nitrate_n_g >= 0.0 && g.karst[0].tds_g >= 0.0);
+    }
+
+    #[test]
+    fn spun_up_groundwater_is_in_steady_state() {
+        let w = unit(0.3);
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![1.5e4],
+            &[6.0],
+            vec![200.0],
+        );
+        // Steady-state flows: cell outflow = recharge, karst spring = input.
+        let mut w2 = w;
+        w2.cell_drain = w.cell_recharge - w.cell_pumping;
+        g.spin_up(
+            &[w2],
+            &[w2.cell_drain + w2.cell_pumping],
+            &[w2.karst_spring],
+        );
+        let before = (
+            g.cell[0].nitrate_n_g,
+            g.karst[0].nitrate_n_g,
+            g.cell[0].tds_g,
+        );
+        for _ in 0..365 {
+            g.step_unit(0, &w2);
+        }
+        let after = (
+            g.cell[0].nitrate_n_g,
+            g.karst[0].nitrate_n_g,
+            g.cell[0].tds_g,
+        );
+        assert!(
+            (after.0 - before.0).abs() < 1e-6 * before.0,
+            "{before:?} {after:?}"
+        );
+        assert!((after.1 - before.1).abs() < 1e-6 * before.1);
+        assert!((after.2 - before.2).abs() < 1e-6 * before.2);
+    }
+
+    #[test]
+    fn spin_up_of_a_store_without_outflow_stays_finite() {
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![1.0e4],
+            &[5.0],
+            vec![100.0],
+        );
+        let mut w = unit(0.0);
+        w.cell_drain = 0.0;
+        w.cell_pumping = 0.0;
+        g.spin_up(&[w], &[0.0], &[0.0]);
+        let c = g.cell_concentration(0, w.cell_volume).0;
+        // L / (V / T) per m3: 1e4 g/day * 73000 days / 5e6 m3 = 146 mg/L at most.
+        assert!(c.is_finite() && c <= 1.0e4 * MAX_RESIDENCE_DAYS / w.cell_volume * 1.0001);
+    }
+
+    #[test]
+    fn halved_leaching_lowers_nitrate_only_after_the_vadose_delay() {
+        let flow = unit(0.0);
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![2.0e4],
+            &[15.0],
+            vec![0.0],
+        );
+        let mut w = flow;
+        w.cell_drain = w.cell_recharge - w.cell_pumping;
+        g.spin_up(&[w], &[w.cell_recharge], &[1.0]);
+        let c0 = g.cell_concentration(0, w.cell_volume).0;
+        g.leaching_n_g_day[0] *= 0.5;
+        for _ in 0..(365 * 2) {
+            g.step_unit(0, &w);
+        }
+        let c2 = g.cell_concentration(0, w.cell_volume).0;
+        assert!(c2 > 0.95 * c0, "no change expected for years: {c0} {c2}");
+        for _ in 0..(365 * 80) {
+            g.step_unit(0, &w);
+        }
+        let c80 = g.cell_concentration(0, w.cell_volume).0;
+        assert!(c80 < 0.6 * c0, "{c0} {c80}");
+    }
+
+    #[test]
+    fn karst_spring_carries_nitrate_and_withdrawal_reduces_river_share() {
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![1.0e4],
+            &[5.0],
+            vec![100.0],
+        );
+        let mut w = unit(1.0);
+        w.cell_drain = 0.0;
+        g.karst[0].nitrate_n_g = 3.0 * w.karst_volume;
+        let a = g.step_unit(0, &w);
+        w.karst_withdrawn = 0.0;
+        g.karst[0].nitrate_n_g = 3.0 * w.karst_volume;
+        let b = g.step_unit(0, &w);
+        assert!(b.to_river.n_g > a.to_river.n_g);
+        assert!(a.to_river.n_g > 0.0);
+    }
+}

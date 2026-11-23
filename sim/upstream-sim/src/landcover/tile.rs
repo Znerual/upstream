@@ -131,8 +131,7 @@ pub fn step(
 ) -> Fluxes {
     let f = day.forcing;
     let mut out = Fluxes::default();
-    let liquid_in;
-    match external {
+    let liquid_in = match external {
         None => {
             let p = f.precipitation.max(0.0);
             let t = f.temperature;
@@ -151,28 +150,25 @@ pub fn step(
                     .min(state.snow);
                 state.snow -= out.melt;
             }
-            liquid_in = out.rain + out.melt;
+            out.rain + out.melt
         }
         Some(s) => {
             out.rain = s.rain;
             out.snowfall = s.snowfall;
             out.melt = s.melt;
             state.snow = s.water;
-            liquid_in = s.outflow;
+            s.outflow
         }
-    }
+    };
 
     let pervious = 1.0 - class.impervious;
-    let capacity = day.interception_scale
-        * class.lai_storage_mm
-        * lai(class, day.day_of_year, day.peak_doy);
+    let capacity =
+        day.interception_scale * class.lai_storage_mm * lai(class, day.day_of_year, day.peak_doy);
     let intercepted = interception_mm(out.rain, capacity, class.wet_evap_ratio).min(liquid_in);
-    let demand = (day.kc_scale
-        * kc(class, day.day_of_year, day.peak_doy)
-        * f.pet.max(0.0)
-        * day.co2_factor
-        - intercepted)
-        .max(0.0);
+    let demand =
+        (day.kc_scale * kc(class, day.day_of_year, day.peak_doy) * f.pet.max(0.0) * day.co2_factor
+            - intercepted)
+            .max(0.0);
 
     let mut column = Fluxes::default();
     land::soil_and_response(

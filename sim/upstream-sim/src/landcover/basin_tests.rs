@@ -57,7 +57,16 @@ fn forcing(day: usize) -> Vec<Forcing> {
 fn shares(forest: f64) -> Vec<Vec<f64>> {
     let rest = 1.0 - forest;
     vec![
-        vec![forest * 0.6, forest * 0.4, 0.0, rest * 0.4, rest * 0.5, 0.0, rest * 0.1, 0.0];
+        vec![
+            forest * 0.6,
+            forest * 0.4,
+            0.0,
+            rest * 0.4,
+            rest * 0.5,
+            0.0,
+            rest * 0.1,
+            0.0
+        ];
         3
     ]
 }

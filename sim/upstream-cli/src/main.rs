@@ -26,13 +26,18 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
+//!   the complete water-quality chain with validation (see quality_cmd.rs).
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod demand_cmd;
 mod forcing_cmd;
+mod irrigation_cmd;
 mod landcover_cmd;
+mod quality_cmd;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -1428,6 +1433,53 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             (None, None) => None,
             _ => return Err("--lithology and --karst-table go together".into()),
         };
+    // Aquifer properties from permeability and porosity rasters (e.g. GLHYMPS, written by
+    // pipeline/rasterize_glhymps.py as <prefix>_logk.bin and <prefix>_porosity.bin on the label
+    // grid): conductivity per cell from permeability at 10 degrees C, averaged per unit in log
+    // space; porosity averaged per unit and used as the specific-yield pattern.
+    if let Some(prefix) = options.0.get("aquifer-raster") {
+        if options.0.contains_key("aquifer-table") {
+            return Err("use either --aquifer-raster or --aquifer-table".into());
+        }
+        let log_k_perm = read_f32(&format!("{prefix}_logk.bin"))?;
+        let porosity = read_f32(&format!("{prefix}_porosity.bin"))?;
+        if log_k_perm.len() != data.labels.len() || porosity.len() != data.labels.len() {
+            return Err("aquifer rasters do not match the label grid".into());
+        }
+        let log_k: Vec<f32> = log_k_perm
+            .iter()
+            .map(|&l| {
+                if l.is_finite() {
+                    groundwater::conductivity_from_permeability(10f64.powf(f64::from(l)), 10.0)
+                        .log10() as f32
+                } else {
+                    f32::NAN
+                }
+            })
+            .collect();
+        let n = data.reaches.len();
+        let mut pattern = basin::AquiferPattern {
+            log10_conductivity_ms: forcing::unit_mean(&data.labels, &log_k, n),
+            porosity: forcing::unit_mean(&data.labels, &porosity, n),
+        };
+        // Units without coverage take the basin mean.
+        for v in [&mut pattern.log10_conductivity_ms, &mut pattern.porosity] {
+            let valid: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+            let mean = valid.iter().sum::<f64>() / valid.len().max(1) as f64;
+            for x in v.iter_mut().filter(|x| !x.is_finite()) {
+                *x = mean;
+            }
+        }
+        for p in &mut pattern.porosity {
+            *p = p.max(0.005);
+        }
+        let (lo, hi) = pattern
+            .log10_conductivity_ms
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        println!("aquifer pattern from rasters: log10 K {lo:.2} to {hi:.2} across units");
+        data.aquifer_pattern = Some(pattern);
+    }
     if let Some(table_path) = options.0.get("aquifer-table") {
         let prefix = options
             .0
@@ -1494,7 +1546,12 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         return Err("calibrating snow melt factors needs the karst block (--lithology)".into());
     }
     // Land cover: the shares and the two calibrated levels (see landcover_cmd.rs).
-    data.landcover = landcover_cmd::prepare(&options, &data, spartacus, options.years("cal", (1963, 1992))?)?;
+    data.landcover = landcover_cmd::prepare(
+        &options,
+        &data,
+        spartacus,
+        options.years("cal", (1963, 1992))?,
+    )?;
     // With land cover, results go to --landcover-out (a new folder), never over existing files.
     let out_dir = match (&data.landcover, options.0.get("landcover-out")) {
         (Some(_), Some(dir)) => {
@@ -1588,7 +1645,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 (true, false) => "-gw",
                 _ => "",
             },
-            if data.landcover.is_some() { "-landcover" } else { "" }
+            if data.landcover.is_some() {
+                "-landcover"
+            } else {
+                ""
+            }
         );
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
@@ -1708,7 +1769,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
-    let simulated = if data.landcover.is_some() { "simulated-landcover" } else { "simulated" };
+    let simulated = if data.landcover.is_some() {
+        "simulated-landcover"
+    } else {
+        "simulated"
+    };
     fs::write(format!("{out_dir}/{simulated}.csv"), out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
         compare_springs(&data, &x, share, snow.as_ref(), springs)?;
@@ -1748,6 +1813,8 @@ fn main() {
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("landcover"), Some(_)) => landcover_cmd::run(args.get(2..).unwrap_or(&[])),
+        (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("irrigation"), Some(mode)) => irrigation_cmd::run(mode, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
