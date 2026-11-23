@@ -7,7 +7,15 @@
 //!
 //! Output in `<out>`: `forcing.bin` (float32, days x units x 6 variables: precipitation
 //! [mm], t_min [C], t_max [C], vapour pressure [kPa], solar radiation [MJ m-2], wind at 2 m
-//! [m/s]), `dates.txt`, and `forcing.json` with sizes, sources and check statistics.
+//! [m/s]), `dates.txt`, and `forcing.json` with sizes, sources, check statistics and the
+//! coverage of every unit by valid cells.
+//!
+//! Coverage guard (`--min-coverage`, a share, default 0.5): a unit mean over gridded cells is
+//! renormalised over the valid cells, so a unit that lies mostly outside the dataset (cells
+//! across a national border are NaN, or lie outside the exported window) would silently get
+//! the mean of a small part of its area. The command reports the coverage per unit, writes it
+//! to `forcing.json` and fails if any unit is below the threshold, for the gridded data and
+//! for the reanalysis nodes.
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -99,6 +107,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let (gridded, reanalysis, out) = (need("gridded")?, need("reanalysis")?, need("out")?);
     let (o0, o1) = options.years("overlap", (1961, 1990))?;
     let (c0, c1) = options.years("check", (1991, 2020))?;
+    let min_coverage: f64 = options.get("min-coverage", 0.5)?;
 
     let units_rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let units = units_rows.len();
@@ -125,11 +134,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .lines()
         .map(parse_date)
         .collect::<Result<_, _>>()?;
-    let g_weights = forcing::unit_weights(
-        &labels,
-        &read_u32_index(&format!("{gridded}/index.bin"))?,
-        units,
-    );
+    let g_index = read_u32_index(&format!("{gridded}/index.bin"))?;
+    let g_weights = forcing::unit_weights(&labels, &g_index, units);
+    let g_indexed = forcing::indexed_share(&labels, &g_index, units);
+    let mut g_coverage = vec![1.0_f64; units];
     let (rr, tn, tx) = (
         read_f32(&format!("{gridded}/RR.bin"))?,
         read_f32(&format!("{gridded}/TN.bin"))?,
@@ -138,6 +146,13 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let mut station: BTreeMap<i64, Vec<(f64, f64, f64)>> = BTreeMap::new();
     for (k, &day) in g_dates.iter().enumerate() {
         let span = k * cells..(k + 1) * cells;
+        for field in [&rr, &tn, &tx] {
+            let c = forcing::coverage(&g_weights, &g_indexed, &field[span.clone()]);
+            for (low, v) in g_coverage.iter_mut().zip(c) {
+                *low = low.min(v);
+            }
+        }
+        forcing::check_coverage(&g_coverage, min_coverage, "gridded data")?;
         let p = forcing::aggregate(&g_weights, &rr[span.clone()]);
         let lo = forcing::aggregate(&g_weights, &tn[span.clone()]);
         let hi = forcing::aggregate(&g_weights, &tx[span]);
@@ -172,11 +187,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             read_f32(&format!("{reanalysis}/node_{i}.bin")).map(|h| climate::daily_from_hourly(&h))
         })
         .collect::<Result<_, _>>()?;
-    let r_weights = forcing::unit_weights(
-        &labels,
-        &read_u32_index(&format!("{reanalysis}/index.bin"))?,
-        units,
-    );
+    let r_index = read_u32_index(&format!("{reanalysis}/index.bin"))?;
+    let r_weights = forcing::unit_weights(&labels, &r_index, units);
+    let r_coverage = forcing::indexed_share(&labels, &r_index, units);
+    forcing::check_coverage(&r_coverage, min_coverage, "reanalysis nodes")?;
     let r_days = node_days.iter().map(Vec::len).min().unwrap_or(0);
     let reanalysis_unit = |u: usize, k: usize| -> DailyWeather {
         let mut w = DailyWeather::default();
@@ -262,6 +276,15 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         }
     }
 
+    if let Some(i) = values.iter().position(|v| !v.is_finite()) {
+        let (day, rest) = (i / (units * VARIABLES.len()), i % (units * VARIABLES.len()));
+        return Err(format!(
+            "non-finite {} for unit {} on {}: the forcing package is not written",
+            VARIABLES[rest % VARIABLES.len()],
+            rest / VARIABLES.len(),
+            format_date(days[day])
+        ));
+    }
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
     fs::write(format!("{out}/forcing.bin"), bytes).map_err(|e| e.to_string())?;
@@ -285,6 +308,9 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "check_precipitation_bias_pct": bias,
         "check_precipitation_daily_r": r,
         "check_precipitation_30day_r": r_month,
+        "min_coverage": min_coverage,
+        "gridded_coverage": g_coverage,
+        "reanalysis_coverage": r_coverage,
         "check_tmax_bias_c": tmax_diff.0 / tmax_diff.1.max(1) as f64,
         "sources": {"precipitation_temperature": "gridded from gridded_from, scaled reanalysis before",
                     "humidity_radiation_wind": "reanalysis"},
@@ -301,6 +327,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         format_date(*days.last().unwrap_or(&days[0])),
         first_station_day.map_or("never".into(), format_date)
     );
+    println!("{}", coverage_report(&g_coverage, &r_coverage));
     println!(
         "check {c0}-{c1}, scaled reanalysis vs gridded, catchment mean: precipitation bias {bias:.1} %, daily r {r:.3}, 30-day r {r_month:.3}, t_max bias {:.2} C",
         tmax_diff.0 / tmax_diff.1.max(1) as f64
@@ -308,9 +335,52 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     Ok(())
 }
 
+/// One line per data set: the coverage range over the units, and every unit below 100 %.
+fn coverage_report(gridded: &[f64], reanalysis: &[f64]) -> String {
+    let describe = |name: &str, c: &[f64]| {
+        let low: Vec<String> = c
+            .iter()
+            .enumerate()
+            .filter(|&(_, &v)| v < 1.0 - 1e-9)
+            .map(|(u, v)| format!("{u}: {:.1} %", 100.0 * v))
+            .collect();
+        let min = c.iter().copied().fold(1.0, f64::min);
+        format!(
+            "coverage {name}: minimum {:.1} %, {} of {} units below 100 %{}{}",
+            100.0 * min,
+            low.len(),
+            c.len(),
+            if low.is_empty() {
+                ""
+            } else {
+                " (unit: coverage) "
+            },
+            low.join(", ")
+        )
+    };
+    format!(
+        "{}\n{}",
+        describe("gridded", gridded),
+        describe("reanalysis", reanalysis)
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn coverage_report_lists_units_below_full_coverage() {
+        let r = coverage_report(&[1.0, 0.25], &[1.0, 1.0]);
+        assert!(
+            r.contains("1: 25.0 %") && r.contains("minimum 25.0 %"),
+            "{r}"
+        );
+        assert!(
+            r.contains("coverage reanalysis: minimum 100.0 %, 0 of 2"),
+            "{r}"
+        );
+    }
 
     #[test]
     fn civil_day_round_trip() {

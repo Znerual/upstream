@@ -45,15 +45,97 @@ pub fn aggregate(weights: &Weights, field: &[f32]) -> Vec<f64> {
     weights
         .iter()
         .map(|w| {
-            let (sum, share) = w
-                .iter()
-                .filter(|&&(cell, _)| field[cell].is_finite())
-                .fold((0.0, 0.0), |(s, a), &(cell, share)| {
-                    (s + share * f64::from(field[cell]), a + share)
-                });
-            if share > 0.0 { sum / share } else { f64::NAN }
+            let (sum, share) = valid_sum(w, field);
+            // Full coverage keeps the plain weighted sum (no division by a share that only
+            // differs from 1 by rounding), so complete units are bit-identical to before.
+            if share >= 1.0 - 1e-12 {
+                sum
+            } else if share > 0.0 {
+                sum / share
+            } else {
+                f64::NAN
+            }
         })
         .collect()
+}
+
+/// Weighted sum of the valid cells of one unit and the weight share they carry.
+fn valid_sum(weights: &[(usize, f64)], field: &[f32]) -> (f64, f64) {
+    weights
+        .iter()
+        .filter(|&&(cell, _)| field[cell].is_finite())
+        .fold((0.0, 0.0), |(s, a), &(cell, share)| {
+            (s + share * f64::from(field[cell]), a + share)
+        })
+}
+
+/// Share of each unit's fine cells that have a forcing cell at all (`Some`), in 0..=1. Fine
+/// cells outside the forcing grid lower it; `unit_weights` renormalises over the others, so
+/// without this number a unit whose area lies mostly outside the grid looks fully covered.
+/// Units without fine cells get 0.
+pub fn indexed_share(labels: &[usize], forcing_cell: &[Option<usize>], units: usize) -> Vec<f64> {
+    assert_eq!(
+        labels.len(),
+        forcing_cell.len(),
+        "one forcing index per fine cell"
+    );
+    let mut count = vec![(0usize, 0usize); units];
+    for (&unit, cell) in labels.iter().zip(forcing_cell) {
+        if unit < units {
+            count[unit].1 += 1;
+            count[unit].0 += usize::from(cell.is_some());
+        }
+    }
+    count
+        .into_iter()
+        .map(|(with, all)| {
+            if all == 0 {
+                0.0
+            } else {
+                with as f64 / all as f64
+            }
+        })
+        .collect()
+}
+
+/// Coverage of every unit by valid values of one forcing field: the share of its fine cells
+/// that lie in the forcing grid (`indexed`, from [`indexed_share`]) and whose forcing cell
+/// holds a finite value. 1 means the unit mean uses its whole area; below 1 the mean
+/// ([`aggregate`]) rests on the covered part only.
+pub fn coverage(weights: &Weights, indexed: &[f64], field: &[f32]) -> Vec<f64> {
+    weights
+        .iter()
+        .zip(indexed)
+        .map(|(w, &i)| i * valid_sum(w, field).1)
+        .collect()
+}
+
+/// Fails if a unit's coverage is below `min` (a share, 0..=1), naming the worst units with
+/// their percentages. `what` names the data set in the message.
+pub fn check_coverage(coverage: &[f64], min: f64, what: &str) -> Result<(), String> {
+    let mut low: Vec<(usize, f64)> = coverage
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|&(_, c)| c.is_nan() || c < min)
+        .collect();
+    if low.is_empty() {
+        return Ok(());
+    }
+    low.sort_by(|a, b| a.1.total_cmp(&b.1));
+    let list: Vec<String> = low
+        .iter()
+        .take(10)
+        .map(|(u, c)| format!("unit {u}: {:.1} %", 100.0 * c))
+        .collect();
+    Err(format!(
+        "{what}: {} of {} units are covered by valid cells below {:.0} % ({}{}); the unit means would rest on a small part of the unit or on nothing, so the forcing is not built. Extend the data window (download margin) or lower the threshold knowingly",
+        low.len(),
+        coverage.len(),
+        100.0 * min,
+        list.join(", "),
+        if low.len() > 10 { ", ..." } else { "" }
+    ))
 }
 
 /// Mean of a per-class value over each unit: `class_value[c]` for every fine cell of
@@ -126,6 +208,29 @@ mod tests {
         let two: Weights = vec![vec![(0, 0.5), (1, 0.25), (2, 0.25)]];
         let out = aggregate(&two, &[2.0, f32::NAN, 6.0]);
         assert!((out[0] - (0.5 * 2.0 + 0.25 * 6.0) / 0.75).abs() < 1e-12);
+    }
+
+    #[test]
+    fn coverage_counts_cells_outside_the_grid_and_missing_values() {
+        // Unit 0: 4 fine cells, one outside the grid, one in a NaN cell, two valid.
+        // Unit 1: all cells in the NaN cell. Unit 2: all valid.
+        let labels = [0, 0, 0, 0, 1, 1, 2];
+        let cells = [Some(0), Some(0), Some(1), None, Some(1), Some(1), Some(0)];
+        let w = unit_weights(&labels, &cells, 3);
+        let indexed = indexed_share(&labels, &cells, 3);
+        assert_eq!(indexed, vec![0.75, 1.0, 1.0]);
+        let c = coverage(&w, &indexed, &[1.0, f32::NAN]);
+        assert!((c[0] - 0.5).abs() < 1e-12, "{c:?}");
+        assert_eq!(c[1], 0.0);
+        assert_eq!(c[2], 1.0);
+        let err = check_coverage(&c, 0.5, "test").unwrap_err();
+        assert!(
+            err.contains("unit 1: 0.0 %") && !err.contains("unit 2"),
+            "{err}"
+        );
+        assert!(check_coverage(&c, 0.5, "test").is_err());
+        assert!(check_coverage(&[1.0, 0.5], 0.5, "test").is_ok());
+        assert!(check_coverage(&[f64::NAN], 0.5, "test").is_err());
     }
 
     #[test]
