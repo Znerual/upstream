@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 const CRATES: [&str; 3] = ["upstream-godot", "upstream-sim", "upstream-game"];
 
 fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
-    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
     for entry in entries.flatten() {
         let path = entry.path();
         if path.is_dir() {
@@ -32,20 +34,29 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 fn main() {
-    let sim = Path::new(env!("CARGO_MANIFEST_DIR")).parent().expect("crate lies in sim/");
+    let sim = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .expect("crate lies in sim/");
     let mut files = Vec::new();
     for name in CRATES {
         let krate = sim.join(name);
         files.push(krate.join("Cargo.toml"));
         collect(&krate.join("src"), &mut files);
-        println!("cargo:rerun-if-changed={}", krate.join("Cargo.toml").display());
+        println!(
+            "cargo:rerun-if-changed={}",
+            krate.join("Cargo.toml").display()
+        );
         println!("cargo:rerun-if-changed={}", krate.join("src").display());
     }
     let mut lines: Vec<String> = files
         .iter()
         .map(|path| {
             let relative = path.strip_prefix(sim).expect("under sim/");
-            let relative = relative.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/");
+            let relative = relative
+                .components()
+                .map(|c| c.as_os_str().to_string_lossy())
+                .collect::<Vec<_>>()
+                .join("/");
             let bytes = std::fs::read(path).expect("readable source file");
             format!("{relative}:{}\n", hex(&Sha256::digest(&bytes)))
         })
