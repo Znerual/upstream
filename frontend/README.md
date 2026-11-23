@@ -196,7 +196,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | HUD panels and charts |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
-| `scripts/smoke.gd`, `scripts/smoke_landscape.gd` | Headless smoke test; landscape layers, quality views, land-use and wastewater orders |
+| `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |

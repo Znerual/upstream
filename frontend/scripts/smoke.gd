@@ -112,7 +112,7 @@ func _run() -> int:
 	if actions_status != 0:
 		return actions_status
 	# Landscape and supply layers (land cover, water bodies, quality chain, their actions).
-	var landscape_status: int = preload("res://scripts/smoke_landscape.gd").new().run(dir)
+	var landscape_status: int = preload("res://scripts/landscape_checks.gd").new().run(dir)
 	if landscape_status != 0:
 		return landscape_status
 	print("SMOKE OK")

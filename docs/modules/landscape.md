@@ -4,7 +4,7 @@ Code: `sim/upstream-godot/src/` `landscape.rs` (layers and day hooks), `supply_q
 chain), `landscape_actions.rs` (player actions, rules in `regions/common/landscape.toml`),
 `landscape_views.rs` (land-cover and glacier views, inspector rows), `landscape_export.rs` with the
 binary `export_landscape` (package), `landscape_api.rs` (GDScript calls); front end
-`frontend/scripts/landuse.gd`, `smoke_landscape.gd`. Tests: `actions/landscape_tests.rs`.
+`frontend/scripts/landuse.gd`, `landscape_checks.gd`. Tests: `actions/landscape_tests.rs`.
 The simulation of every layer is in `upstream-sim`; this page is about how the game uses it.
 
 ## Package

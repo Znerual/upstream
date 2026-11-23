@@ -1,7 +1,7 @@
 extends RefCounted
 ## Smoke test of the landscape and supply layers: the package has them, the new views draw,
 ## a land-use order and a wastewater upgrade go through the budget and change the model.
-## Called by smoke.gd; returns 0 on success.
+## Part of smoke.gd (not runnable alone with -s); returns 0 on success.
 
 const Native := preload("res://scripts/native.gd")
 
