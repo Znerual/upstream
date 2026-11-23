@@ -1,0 +1,326 @@
+//! `forcing` subcommand: builds the daily forcing package of a unit network.
+//!
+//! Per unit and day: precipitation, minimum and maximum temperature from the gridded
+//! station dataset where it exists (SPARTACUS in Austria), otherwise from reanalysis
+//! (ERA5-Land) scaled per unit and calendar month to the gridded dataset over an overlap
+//! period; vapour pressure, solar radiation and 2 m wind from the reanalysis for all days.
+//!
+//! Output in `<out>`: `forcing.bin` (float32, days x units x 6 variables: precipitation
+//! [mm], t_min [C], t_max [C], vapour pressure [kPa], solar radiation [MJ m-2], wind at 2 m
+//! [m/s]), `dates.txt`, and `forcing.json` with sizes, sources and check statistics.
+
+use std::collections::BTreeMap;
+use std::fs;
+
+use upstream_sim::climate::{self, DailyWeather, LinearScaling};
+use upstream_sim::forcing;
+
+use crate::{Options, RawGrid, read_csv, read_f32};
+
+/// Variables per unit and day in `forcing.bin`.
+pub const VARIABLES: [&str; 6] = [
+    "precipitation_mm",
+    "t_min_c",
+    "t_max_c",
+    "vapour_pressure_kpa",
+    "solar_radiation_mj",
+    "wind_2m_ms",
+];
+
+/// Days since 1970-01-01 of a proleptic Gregorian date (Hinnant's days_from_civil).
+pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
+    let y = if m <= 2 { y - 1 } else { y };
+    let era = y.div_euclid(400);
+    let yoe = y - era * 400;
+    let mp = (m + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + d - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Inverse of [`days_from_civil`].
+pub fn civil_from_days(z: i64) -> (i64, i64, i64) {
+    let z = z + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    (
+        if m <= 2 {
+            yoe + era * 400 + 1
+        } else {
+            yoe + era * 400
+        },
+        m,
+        d,
+    )
+}
+
+fn parse_date(s: &str) -> Result<i64, String> {
+    let p: Vec<i64> = s
+        .get(..10)
+        .ok_or(format!("bad date {s:?}"))?
+        .split(['-', 'T'])
+        .map(|x| x.parse().map_err(|_| format!("bad date {s:?}")))
+        .collect::<Result<_, _>>()?;
+    Ok(days_from_civil(p[0], p[1], p[2]))
+}
+
+fn format_date(day: i64) -> String {
+    let (y, m, d) = civil_from_days(day);
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn read_u32_index(path: &str) -> Result<Vec<Option<usize>>, String> {
+    Ok(fs::read(path)
+        .map_err(|e| format!("{path}: {e}"))?
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| match u32::from_le_bytes(*b) {
+            u32::MAX => None,
+            i => Some(i as usize),
+        })
+        .collect())
+}
+
+pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
+    let options = Options::parse(rest)?;
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("forcing needs --{k}"))
+    };
+    let (gridded, reanalysis, out) = (need("gridded")?, need("reanalysis")?, need("out")?);
+    let (o0, o1) = options.years("overlap", (1961, 1990))?;
+    let (c0, c1) = options.years("check", (1991, 2020))?;
+
+    let units_rows = read_csv(&format!("{units_dir}/units.csv"))?;
+    let units = units_rows.len();
+    let area: Vec<f64> = units_rows
+        .iter()
+        .map(|r| crate::field(r, "area_km2"))
+        .collect::<Result<_, _>>()?;
+    let total_area: f64 = area.iter().sum();
+    let labels: Vec<usize> = read_u32_index(&format!("{units_dir}/labels.bin"))?
+        .into_iter()
+        .map(|l| l.unwrap_or(usize::MAX))
+        .collect();
+    let _ = RawGrid::read(&format!("{units_dir}/labels"))?; // header must exist
+
+    // Gridded station data (SPARTACUS export): precipitation and temperature per unit.
+    let g_header: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(format!("{gridded}/spartacus.json")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let cells =
+        (g_header["ny"].as_u64().unwrap_or(0) * g_header["nx"].as_u64().unwrap_or(0)) as usize;
+    let g_dates: Vec<i64> = fs::read_to_string(format!("{gridded}/dates.txt"))
+        .map_err(|e| e.to_string())?
+        .lines()
+        .map(parse_date)
+        .collect::<Result<_, _>>()?;
+    let g_weights = forcing::unit_weights(
+        &labels,
+        &read_u32_index(&format!("{gridded}/index.bin"))?,
+        units,
+    );
+    let (rr, tn, tx) = (
+        read_f32(&format!("{gridded}/RR.bin"))?,
+        read_f32(&format!("{gridded}/TN.bin"))?,
+        read_f32(&format!("{gridded}/TX.bin"))?,
+    );
+    let mut station: BTreeMap<i64, Vec<(f64, f64, f64)>> = BTreeMap::new();
+    for (k, &day) in g_dates.iter().enumerate() {
+        let span = k * cells..(k + 1) * cells;
+        let p = forcing::aggregate(&g_weights, &rr[span.clone()]);
+        let lo = forcing::aggregate(&g_weights, &tn[span.clone()]);
+        let hi = forcing::aggregate(&g_weights, &tx[span]);
+        station.insert(day, (0..units).map(|u| (p[u], lo[u], hi[u])).collect());
+    }
+
+    // Reanalysis nodes: daily weather per node, then per unit.
+    let r_header: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(format!("{reanalysis}/era5land.json")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let first_hour = r_header["first_hour_utc"]
+        .as_str()
+        .ok_or("era5land.json: first_hour_utc")?;
+    if !first_hour.ends_with("T00") {
+        return Err(format!(
+            "reanalysis must start at 00 UTC, starts {first_hour}"
+        ));
+    }
+    let r_first_day = parse_date(first_hour)?;
+    let nodes = r_header["nodes"]
+        .as_array()
+        .ok_or("era5land.json: nodes")?
+        .len();
+    let node_days: Vec<Vec<DailyWeather>> = (0..nodes)
+        .map(|i| {
+            read_f32(&format!("{reanalysis}/node_{i}.bin")).map(|h| climate::daily_from_hourly(&h))
+        })
+        .collect::<Result<_, _>>()?;
+    let r_weights = forcing::unit_weights(
+        &labels,
+        &read_u32_index(&format!("{reanalysis}/index.bin"))?,
+        units,
+    );
+    let r_days = node_days.iter().map(Vec::len).min().unwrap_or(0);
+    let reanalysis_unit = |u: usize, k: usize| -> DailyWeather {
+        let mut w = DailyWeather::default();
+        for &(n, share) in &r_weights[u] {
+            let d = &node_days[n][k];
+            w.precipitation_mm += share * d.precipitation_mm;
+            w.t_min_c += share * d.t_min_c;
+            w.t_max_c += share * d.t_max_c;
+            w.vapour_pressure_kpa += share * d.vapour_pressure_kpa;
+            w.solar_radiation_mj += share * d.solar_radiation_mj;
+            w.wind_2m_ms += share * d.wind_2m_ms;
+            w.pressure_kpa += share * d.pressure_kpa;
+        }
+        w
+    };
+
+    // Fit the monthly scaling per unit on the overlap.
+    let year = |day: i64| civil_from_days(day).0;
+    let month = |day: i64| civil_from_days(day).1 as u8;
+    let in_years = |day: i64, a: i32, b: i32| (a as i64..=b as i64).contains(&year(day));
+    let scaling: Vec<LinearScaling> = (0..units)
+        .map(|u| {
+            let (mut model, mut reference, mut months) = (Vec::new(), Vec::new(), Vec::new());
+            for k in 0..r_days {
+                let day = r_first_day + k as i64;
+                if let (true, Some(s)) = (in_years(day, o0, o1), station.get(&day)) {
+                    model.push(reanalysis_unit(u, k));
+                    let (p, lo, hi) = s[u];
+                    reference.push(DailyWeather {
+                        precipitation_mm: p,
+                        t_min_c: lo,
+                        t_max_c: hi,
+                        ..Default::default()
+                    });
+                    months.push(month(day));
+                }
+            }
+            LinearScaling::fit(&model, &reference, &months)
+        })
+        .collect();
+
+    // Assemble the package and the check statistics.
+    let last_day = *g_dates.last().ok_or("no gridded dates")?;
+    let days: Vec<i64> = (r_first_day..=last_day.min(r_first_day + r_days as i64 - 1)).collect();
+    let mut values: Vec<f32> = Vec::with_capacity(days.len() * units * VARIABLES.len());
+    let mut first_station_day = None;
+    let (mut check_s, mut check_r) = (Vec::new(), Vec::new());
+    let mut tmax_diff = (0.0, 0usize);
+    for (k, &day) in days.iter().enumerate() {
+        let s = station.get(&day);
+        if s.is_some() && first_station_day.is_none() {
+            first_station_day = Some(day);
+        }
+        let (mut cs, mut cr) = (0.0, 0.0);
+        for u in 0..units {
+            let r = reanalysis_unit(u, k);
+            let scaled = scaling[u].apply(&r, month(day));
+            let (p, lo, hi) = s.map_or(
+                (scaled.precipitation_mm, scaled.t_min_c, scaled.t_max_c),
+                |v| v[u],
+            );
+            values.extend(
+                [
+                    p,
+                    lo,
+                    hi,
+                    r.vapour_pressure_kpa,
+                    r.solar_radiation_mj,
+                    r.wind_2m_ms,
+                ]
+                .map(|v| v as f32),
+            );
+            if let (true, Some(v)) = (in_years(day, c0, c1), s) {
+                cs += area[u] / total_area * v[u].0;
+                cr += area[u] / total_area * scaled.precipitation_mm;
+                tmax_diff.0 += area[u] / total_area * (scaled.t_max_c - v[u].2);
+            }
+        }
+        if in_years(day, c0, c1) && s.is_some() {
+            check_s.push(cs);
+            check_r.push(cr);
+            tmax_diff.1 += 1;
+        }
+    }
+
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+    fs::write(format!("{out}/forcing.bin"), bytes).map_err(|e| e.to_string())?;
+    let dates: String = days.iter().map(|&d| format_date(d) + "\n").collect();
+    fs::write(format!("{out}/dates.txt"), dates).map_err(|e| e.to_string())?;
+
+    let sum = |v: &[f64]| v.iter().sum::<f64>();
+    let bias = 100.0 * (sum(&check_r) / sum(&check_s) - 1.0);
+    let r = upstream_sim::metrics::kge(&check_r, &check_s).r;
+    let monthly = |v: &[f64]| v.chunks(30).map(|c| c.iter().sum()).collect::<Vec<f64>>();
+    let r_month = upstream_sim::metrics::kge(&monthly(&check_r), &monthly(&check_s)).r;
+    let meta = serde_json::json!({
+        "days": days.len(),
+        "units": units,
+        "variables": VARIABLES,
+        "first_date": format_date(days[0]),
+        "last_date": format_date(*days.last().unwrap_or(&days[0])),
+        "gridded_from": first_station_day.map(format_date),
+        "overlap_years": [o0, o1],
+        "check_years": [c0, c1],
+        "check_precipitation_bias_pct": bias,
+        "check_precipitation_daily_r": r,
+        "check_precipitation_30day_r": r_month,
+        "check_tmax_bias_c": tmax_diff.0 / tmax_diff.1.max(1) as f64,
+        "sources": {"precipitation_temperature": "gridded from gridded_from, scaled reanalysis before",
+                    "humidity_radiation_wind": "reanalysis"},
+    });
+    fs::write(
+        format!("{out}/forcing.json"),
+        serde_json::to_string_pretty(&meta).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    println!(
+        "{} days ({} to {}), {units} units; gridded data from {}",
+        days.len(),
+        format_date(days[0]),
+        format_date(*days.last().unwrap_or(&days[0])),
+        first_station_day.map_or("never".into(), format_date)
+    );
+    println!(
+        "check {c0}-{c1}, scaled reanalysis vs gridded, catchment mean: precipitation bias {bias:.1} %, daily r {r:.3}, 30-day r {r_month:.3}, t_max bias {:.2} C",
+        tmax_diff.0 / tmax_diff.1.max(1) as f64
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn civil_day_round_trip() {
+        assert_eq!(days_from_civil(1970, 1, 1), 0);
+        assert_eq!(
+            days_from_civil(2000, 3, 1) - days_from_civil(2000, 2, 28),
+            2
+        );
+        for z in [-10_000, -1, 0, 59, 11_016, 20_000] {
+            let (y, m, d) = civil_from_days(z);
+            assert_eq!(days_from_civil(y, m, d), z);
+        }
+        assert_eq!(
+            format_date(parse_date("1950-01-02T00").unwrap()),
+            "1950-01-02"
+        );
+    }
+}

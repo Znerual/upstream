@@ -2,24 +2,29 @@
 
 Uses the CDS dataset `reanalysis-era5-land-timeseries`, which returns the full hourly
 record of one 0.1 degree grid node per request (about 2.5 minutes and 37 MB each).
-The nodes are those nearest to at least one terrain-model cell inside the catchment mask.
+The nodes are those nearest to at least one cell of the catchment, given either as a mask
+GeoTIFF or as a raw label grid from the simulation (PREFIX.json + PREFIX.bin, uint32,
+2^32-1 outside).
 
 Needs a CDS account, the accepted ERA5-Land licence and ~/.cdsapirc; this script never
 reads that file itself.
 
-Usage: uv run --project pipeline python -I pipeline/era5land_points.py CATCHMENT_DIR OUT_DIR
+Usage: uv run --project pipeline python -I pipeline/era5land_points.py CATCHMENT OUT_DIR
+       (CATCHMENT: a directory with mask.tif, or a label grid prefix such as units-40/labels)
        [--dates 1950-01-01/2023-12-31] [--list]
 Each node lands in OUT_DIR/<lat>_<lon>/ as the unzipped NetCDF files. Existing nodes are
 skipped, so the script can be rerun after an interruption.
 """
 
 import argparse
+import json
 import pathlib
 import zipfile
 
 import numpy as np
 import rasterio
 from pyproj import Transformer
+from rasterio.transform import Affine
 
 VARIABLES = [
     "2m_temperature",
@@ -33,11 +38,19 @@ VARIABLES = [
 STEP = 0.1
 
 
+def read_catchment(catchment: pathlib.Path):
+    """Mask, transform and CRS from a mask GeoTIFF directory or a raw label grid prefix."""
+    if catchment.is_dir():
+        with rasterio.open(catchment / "mask.tif") as src:
+            return src.read(1) > 0, src.transform, src.crs
+    header = json.loads(catchment.with_suffix(".json").read_text())
+    labels = np.fromfile(catchment.with_suffix(".bin"), dtype="<u4").reshape(header["rows"], header["cols"])
+    return labels != 2**32 - 1, Affine.from_gdal(*header["transform"]), header["crs"]
+
+
 def catchment_nodes(catchment: pathlib.Path) -> list[tuple[float, float]]:
     """Return (lat, lon) of the ERA5-Land nodes nearest to the catchment cells."""
-    with rasterio.open(catchment / "mask.tif") as src:
-        mask = src.read(1)
-        transform, crs = src.transform, src.crs
+    mask, transform, crs = read_catchment(catchment)
     rows, cols = np.nonzero(mask)
     xs, ys = rasterio.transform.xy(transform, rows, cols)
     lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(np.asarray(xs), np.asarray(ys))

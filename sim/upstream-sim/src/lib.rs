@@ -9,6 +9,7 @@
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
 //! - [`calibrate`]: Dynamically Dimensioned Search for parameter calibration.
+//! - [`climate`]: daily weather from reanalysis hours; monthly linear bias scaling.
 //! - [`forcing`]: area-weighted aggregation of gridded forcing to unit catchments.
 //! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
@@ -19,6 +20,7 @@
 pub mod basin;
 pub mod calibrate;
 pub mod catchment;
+pub mod climate;
 pub mod forcing;
 pub mod groundwater;
 pub mod karst;

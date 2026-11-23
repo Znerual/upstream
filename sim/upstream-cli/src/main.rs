@@ -22,9 +22,14 @@
 //!   `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
+//! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
+//!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
+
+mod forcing_cmd;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -725,17 +730,6 @@ fn load_basin(
             l => l as usize,
         })
         .collect();
-    let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
-        .map_err(|e| e.to_string())?
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|b| match u32::from_le_bytes(*b) {
-            u32::MAX => None,
-            i => Some(i as usize),
-        })
-        .collect();
-    let weights = forcing::unit_weights(&labels, &index, reaches.len());
     let grid_cols = RawGrid::read(&format!("{units_dir}/labels"))?.cols;
     let unit_latitude: Vec<f64> = match latitude_raster {
         Some(path) => {
@@ -747,45 +741,105 @@ fn load_basin(
         }
         None => vec![latitude; reaches.len()],
     };
-    if let Some(k) = weights.iter().position(Vec::is_empty) {
-        return Err(format!("unit {k} has no SPARTACUS cell"));
-    }
-
-    let header: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(format!("{spartacus}/spartacus.json")).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    let cells = (header["ny"].as_u64().unwrap_or(0) * header["nx"].as_u64().unwrap_or(0)) as usize;
-    let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
-        .map_err(|e| e.to_string())?
-        .lines()
-        .map(str::to_string)
-        .collect();
-    let (rr, tn, tx) = (
-        read_f32(&format!("{spartacus}/RR.bin"))?,
-        read_f32(&format!("{spartacus}/TN.bin"))?,
-        read_f32(&format!("{spartacus}/TX.bin"))?,
-    );
-    if rr.len() != dates.len() * cells {
-        return Err("SPARTACUS cube size does not match dates and grid".into());
-    }
-    let mut forcing_days = Vec::with_capacity(dates.len());
-    for (d, date) in dates.iter().enumerate() {
-        let day = d * cells..(d + 1) * cells;
-        let p = forcing::aggregate(&weights, &rr[day.clone()]);
-        let lo = forcing::aggregate(&weights, &tn[day.clone()]);
-        let hi = forcing::aggregate(&weights, &tx[day]);
-        let doy = day_of_year(date)?;
-        forcing_days.push(
-            (0..reaches.len())
-                .map(|u| land::Forcing {
-                    precipitation: p[u],
-                    temperature: 0.5 * (lo[u] + hi[u]),
-                    pet: pet::hargreaves(lo[u], hi[u], unit_latitude[u], doy),
+    // A forcing package (`upstream-cli forcing`) gives Penman-Monteith inputs per unit;
+    // otherwise the directory is a raw SPARTACUS export and PET is Hargreaves.
+    let (dates, forcing_days, pet_method) =
+        if fs::metadata(format!("{spartacus}/forcing.json")).is_ok() {
+            let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
+                .map_err(|e| e.to_string())?
+                .lines()
+                .map(str::to_string)
+                .collect();
+            let values = read_f32(&format!("{spartacus}/forcing.bin"))?;
+            let n = reaches.len();
+            let vars = forcing_cmd::VARIABLES.len();
+            if values.len() != dates.len() * n * vars {
+                return Err("forcing package size does not match dates and units".into());
+            }
+            let mut forcing_days = Vec::with_capacity(dates.len());
+            for (d, date) in dates.iter().enumerate() {
+                let doy = day_of_year(date)?;
+                forcing_days.push(
+                    (0..n)
+                        .map(|u| {
+                            let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
+                            let weather = pet::DailyWeather {
+                                t_min_c: v(1),
+                                t_max_c: v(2),
+                                vapour_pressure_kpa: v(3),
+                                solar_radiation_mj: v(4),
+                                wind_2m_ms: v(5),
+                                elevation_m: geometry[u].mean_elevation_m,
+                            };
+                            land::Forcing {
+                                precipitation: v(0),
+                                temperature: 0.5 * (v(1) + v(2)),
+                                pet: pet::penman_monteith(&weather, unit_latitude[u], doy),
+                            }
+                        })
+                        .collect::<Vec<_>>(),
+                );
+            }
+            (dates, forcing_days, "Penman-Monteith")
+        } else {
+            let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
+                .map_err(|e| e.to_string())?
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| match u32::from_le_bytes(*b) {
+                    u32::MAX => None,
+                    i => Some(i as usize),
                 })
-                .collect(),
-        );
-    }
+                .collect();
+            let weights = forcing::unit_weights(&labels, &index, reaches.len());
+            if let Some(k) = weights.iter().position(Vec::is_empty) {
+                return Err(format!("unit {k} has no SPARTACUS cell"));
+            }
+            let header: serde_json::Value = serde_json::from_str(
+                &fs::read_to_string(format!("{spartacus}/spartacus.json"))
+                    .map_err(|e| e.to_string())?,
+            )
+            .map_err(|e| e.to_string())?;
+            let cells =
+                (header["ny"].as_u64().unwrap_or(0) * header["nx"].as_u64().unwrap_or(0)) as usize;
+            let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
+                .map_err(|e| e.to_string())?
+                .lines()
+                .map(str::to_string)
+                .collect();
+            let (rr, tn, tx) = (
+                read_f32(&format!("{spartacus}/RR.bin"))?,
+                read_f32(&format!("{spartacus}/TN.bin"))?,
+                read_f32(&format!("{spartacus}/TX.bin"))?,
+            );
+            if rr.len() != dates.len() * cells {
+                return Err("SPARTACUS cube size does not match dates and grid".into());
+            }
+            let mut forcing_days = Vec::with_capacity(dates.len());
+            for (d, date) in dates.iter().enumerate() {
+                let day = d * cells..(d + 1) * cells;
+                let p = forcing::aggregate(&weights, &rr[day.clone()]);
+                let lo = forcing::aggregate(&weights, &tn[day.clone()]);
+                let hi = forcing::aggregate(&weights, &tx[day]);
+                let doy = day_of_year(date)?;
+                forcing_days.push(
+                    (0..reaches.len())
+                        .map(|u| land::Forcing {
+                            precipitation: p[u],
+                            temperature: 0.5 * (lo[u] + hi[u]),
+                            pet: pet::hargreaves(lo[u], hi[u], unit_latitude[u], doy),
+                        })
+                        .collect(),
+                );
+            }
+            (dates, forcing_days, "Hargreaves")
+        };
+    println!(
+        "forcing: {} days from {}, PET {pet_method}",
+        dates.len(),
+        dates.first().map_or("-", String::as_str)
+    );
 
     let observed: BTreeMap<String, f64> = read_csv(discharge)?
         .iter()
@@ -1151,6 +1205,7 @@ fn main() {
         (Some("column"), Some(path)) => latitude().and_then(|lat| run_column(path, lat)),
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
+        (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
