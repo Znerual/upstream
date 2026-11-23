@@ -74,6 +74,22 @@ pub fn unit_class_mean(
         .collect()
 }
 
+/// Mean of a per-cell field over each unit (cells with label `>= units` or non-finite
+/// values are skipped; units without valid cells get NaN).
+pub fn unit_mean(labels: &[usize], values: &[f32], units: usize) -> Vec<f64> {
+    assert_eq!(labels.len(), values.len(), "one value per fine cell");
+    let mut sum = vec![(0.0, 0usize); units];
+    for (&unit, &v) in labels.iter().zip(values) {
+        if unit < units && v.is_finite() {
+            sum[unit].0 += f64::from(v);
+            sum[unit].1 += 1;
+        }
+    }
+    sum.into_iter()
+        .map(|(s, n)| if n == 0 { f64::NAN } else { s / n as f64 })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -102,5 +118,13 @@ mod tests {
         let out = unit_class_mean(&labels, &class, &[1.0, 0.25], 2);
         assert!((out[0] - 0.5).abs() < 1e-12);
         assert_eq!(out[1], 1.0);
+    }
+
+    #[test]
+    fn unit_mean_skips_invalid_cells() {
+        let labels = [0, 0, 1, usize::MAX];
+        let out = unit_mean(&labels, &[46.0, 48.0, f32::NAN, 50.0], 2);
+        assert_eq!(out[0], 47.0);
+        assert!(out[1].is_nan());
     }
 }

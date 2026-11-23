@@ -653,6 +653,8 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
 struct BasinData {
     reaches: Vec<river::Reach>,
     labels: Vec<usize>,
+    /// Columns of the label grid.
+    grid_cols: usize,
     geometry: Vec<basin::UnitGeometry>,
     links: Vec<groundwater::Link>,
     outlet: usize,
@@ -671,11 +673,15 @@ fn read_f32(path: &str) -> Result<Vec<f32>, String> {
         .collect())
 }
 
+/// `latitude` applies to every unit unless `latitude_raster` names a float32 raster of
+/// cell-centre latitudes on the label grid (`export_grid.py --latitude`), which is then
+/// averaged per unit.
 fn load_basin(
     units_dir: &str,
     spartacus: &str,
     discharge: &str,
     latitude: f64,
+    latitude_raster: Option<&str>,
 ) -> Result<BasinData, String> {
     let rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let mut reaches = Vec::with_capacity(rows.len());
@@ -730,6 +736,17 @@ fn load_basin(
         })
         .collect();
     let weights = forcing::unit_weights(&labels, &index, reaches.len());
+    let grid_cols = RawGrid::read(&format!("{units_dir}/labels"))?.cols;
+    let unit_latitude: Vec<f64> = match latitude_raster {
+        Some(path) => {
+            let values = read_f32(path)?;
+            if values.len() != labels.len() {
+                return Err(format!("{path} does not match the label grid"));
+            }
+            forcing::unit_mean(&labels, &values, reaches.len())
+        }
+        None => vec![latitude; reaches.len()],
+    };
     if let Some(k) = weights.iter().position(Vec::is_empty) {
         return Err(format!("unit {k} has no SPARTACUS cell"));
     }
@@ -764,7 +781,7 @@ fn load_basin(
                 .map(|u| land::Forcing {
                     precipitation: p[u],
                     temperature: 0.5 * (lo[u] + hi[u]),
-                    pet: pet::hargreaves(lo[u], hi[u], latitude, doy),
+                    pet: pet::hargreaves(lo[u], hi[u], unit_latitude[u], doy),
                 })
                 .collect(),
         );
@@ -781,6 +798,7 @@ fn load_basin(
     Ok(BasinData {
         reaches,
         labels,
+        grid_cols,
         geometry,
         links,
         outlet,
@@ -898,14 +916,11 @@ fn compare_springs(
     karst_share: &[f64],
     springs_file: &str,
 ) -> Result<(), String> {
-    let cols = RawGrid::read(&format!("{}/../grid/dem25", data_dir_hint(springs_file)))
-        .map(|g| g.cols)
-        .ok();
+    let cols = data.grid_cols;
     let rows = read_csv(springs_file)?;
     let mut units = Vec::new();
     for row in &rows {
         let (r, c) = (field(row, "row")? as usize, field(row, "col")? as usize);
-        let cols = cols.ok_or("cannot read the terrain grid header next to the springs file")?;
         let unit = data.labels[r * cols + c];
         if unit == usize::MAX {
             return Err(format!("spring {} lies outside the catchment", row["name"]));
@@ -941,13 +956,6 @@ fn compare_springs(
     Ok(())
 }
 
-/// Directory of a file path, for locating neighbouring inputs.
-fn data_dir_hint(path: &str) -> String {
-    std::path::Path::new(path)
-        .parent()
-        .map_or(".".into(), |p| p.to_string_lossy().into_owned())
-}
-
 fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
     fs::read_to_string(path)
         .map_err(|e| format!("cannot read {path}: {e}"))?
@@ -970,7 +978,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let options = Options::parse(options)?;
     let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
-    let data = load_basin(units_dir, spartacus, discharge, latitude)?;
+    let data = load_basin(
+        units_dir,
+        spartacus,
+        discharge,
+        latitude,
+        options.0.get("latitude-raster").map(String::as_str),
+    )?;
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
     let karst_share: Option<Vec<f64>> =

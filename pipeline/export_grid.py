@@ -7,7 +7,9 @@ Output: OUT.bin (row by row, north to south) and OUT.json with rows, cols, dtype
 transform (GDAL order: x0, dx, 0, y0, 0, dy), crs and nodata.
 
 Optionally converts points to the grid's CRS: --point X,Y,EPSG prints the transformed
-coordinates and the row and column they fall in.
+coordinates and the row and column they fall in. --latitude also writes OUT_lat.bin
+(float32, latitude of every cell centre in degrees north), so the simulation needs no
+map projection code.
 
 Usage: uv run --project pipeline python -I pipeline/export_grid.py IN.tif OUT [--point X,Y,EPSG]
 """
@@ -26,6 +28,7 @@ def main() -> None:
     parser.add_argument("src", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--point", action="append", default=[])
+    parser.add_argument("--latitude", action="store_true")
     args = parser.parse_args()
 
     with rasterio.open(args.src) as src:
@@ -49,6 +52,16 @@ def main() -> None:
     }
     args.out.with_suffix(".json").write_text(json.dumps(header, indent=2))
     print(f"{args.out.with_suffix('.bin')}: {header['rows']} x {header['cols']} {header['dtype']}")
+
+    if args.latitude:
+        cols = np.arange(header["cols"]) + 0.5
+        lat = np.empty((header["rows"], header["cols"]), dtype="<f4")
+        to_geo = Transformer.from_crs(crs, 4326, always_xy=True)
+        for r in range(header["rows"]):
+            x, y = transform * (cols, np.full_like(cols, r + 0.5))
+            lat[r] = to_geo.transform(x, y)[1]
+        lat.tofile(args.out.parent / f"{args.out.name}_lat.bin")
+        print(f"latitude {lat.min():.3f} to {lat.max():.3f} degrees north")
 
     for point in args.point:
         x, y, epsg = point.split(",")
