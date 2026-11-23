@@ -1,0 +1,7 @@
+/target
+/data/raw/
+/data/processed/
+*.nc
+*.zarr/
+.venv/
+__pycache__/

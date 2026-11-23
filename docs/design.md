@@ -1,0 +1,293 @@
+# Upstream: design draft 4
+
+Draft 4 adds the decisions of round 3 to draft 3, which merged the round-2 decisions with
+seven research reports in `docs/research/`:
+
+- `research/games.md`: comparable games and design lessons
+- `research/models.md`: simulation components
+- `research/data.md`: datasets and licences
+- `research/divergence.md`: history-plus-perturbation methods
+- `research/quality.md`: water quality, lakes, treatment, health
+- `research/knowledge-tree.md`: monitoring and forecasting history, 30-node tree
+- `research/languages-runtime.md`: model languages, runtime cost, Rust feasibility
+
+The reports carry the sources. Most rest on search summaries and abstracts, not full-paper
+reads; numbers must be checked against primary sources before they become game constants.
+
+## 1. Pitch
+
+You lead a real country that shares rivers, aquifers and rain with its neighbours. Keep
+every citizen supplied with safe drinking water. The weather is the real historic weather;
+your decisions, your neighbours' decisions and the world's emissions make it diverge.
+
+Design target: a scientifically grounded simulation under the hood, shown through a
+readable top-down low-poly map. Every outcome is traceable to its causes.
+
+## 2. Decisions taken
+
+| Topic | Decision |
+|---|---|
+| Turn | One season; four turns per year |
+| Map | Real geography, top-down, abstract low-poly; models for rivers, lakes, buildings |
+| Weather | Starts in a historic year and follows observed weather; deviation computed from player and world actions |
+| Knowledge | Research tree; briefing and preview detail depend on knowledge level |
+| Laws | Rules with parameters, delay, enforcement level, interest groups for and against |
+| Players | Single-player first, AI neighbours |
+| Realism | As scientifically based as possible; real simulation underneath |
+| Language | Rust for the game-time simulation (see section 6) |
+| Name | Upstream; repo `~/Code/Privat/upstream` |
+| First country | Austria, in the Danube basin |
+| Simulation domain | Player country at 5 km, rest of the basin at 10 to 25 km, globe only through the global temperature and ocean layer |
+| Campaign start | 1950 |
+| Technology dates | Each technology has a real earliest year; it appears suddenly as an opportunity, and the player decides whether to invest |
+| Weather after the record | Simulated, not resampled (section 5.1) |
+| Front end | Godot with godot-rust (gdext); simulation in a separate, engine-independent Rust crate |
+| Licence policy | No GPL or non-commercial code or data inside the game; such tools only offline |
+| First milestone | Rust simulation v0 for one Austrian catchment, validated against observed discharge |
+
+## 3. Game loop
+
+### 3.1 Time structure
+
+| Layer | Length | Content |
+|---|---|---|
+| Sim step | 1 day (hydrology), sub-daily where needed | Rain, snow, evaporation, runoff, recharge, routing, quality |
+| Turn | 1 season | Briefing, decisions, then the season animates on the map |
+| Year | 4 turns | Budget, background model runs, annual report |
+| Term | 4 to 5 years | Election or legitimacy check, treaty renewals |
+| Era | Decades | Climate drift, infrastructure ageing, summits, technology availability |
+
+Seasons are always four turns, but named and themed by local climate: temperate
+spring/summer/autumn/winter; Nile flood and dry phases; monsoon pre/main/post.
+
+### 3.2 The season turn
+
+1. **Briefing.** What the player knows, at the precision their monitoring network and
+   research allow (section 4). Early game: one sentence. Late game: stocks, quality,
+   forecasts with bands, the Day Zero countdown.
+2. **Decide.** Place and upgrade buildings on the map, pass or change laws, set budget,
+   act in diplomacy. Each proposal shows the **preview ghost**: expected effect with an
+   uncertainty band whose width and horizon depend on knowledge level.
+3. **Simulate.** The season plays out on the map: rain, snow, river levels, lake colour,
+   well levels, construction progress. Thresholds pause the animation.
+4. **Consequences.** Season report: water-balance diagram per basin, decomposition panel
+   for every crisis, click-through "why" tracer from a dry tap or a sick district back to
+   causes. Predicted vs actual for every law past its delay.
+
+### 3.3 Seasonal themes (temperate example)
+
+| Season | Challenges | Opportunities |
+|---|---|---|
+| Spring | Snowmelt floods, fertiliser runoff, planting decisions | Recharge, reservoir filling |
+| Summer | Peak demand, heat, low flow and poor dilution, algal blooms, stratified lakes | Construction on dry ground, tourism revenue |
+| Autumn | First-flush contamination after first heavy rain, harvest water demand | Refill, budget and law session |
+| Winter | Road salt, frozen pipes, snowpack uncertainty | Main recharge, construction window, maintenance |
+
+### 3.4 Signature mechanics
+
+1. **Fog of knowledge.** The true simulation state is hidden. The player sees measured
+   values only. Monitoring stations (gauges, wells, weather stations, radar, labs) are
+   buildings on the map; placement matters.
+2. **Groundwater as a hidden bank account.** Response times from years to millennia.
+   Overdraft shows late: dry wells, irreversible subsidence, dead springs, seawater intrusion.
+3. **Quality, not only quantity.** Summer blooms, first flush, nitrate arriving decades
+   after fertiliser, arsenic and fluoride in new wells, cholera risk in wet seasons with poor
+   sanitation.
+4. **Green and blue water.** Forests and wetlands act mainly locally: cooler, more
+   evaporation, flood buffer, recharge, filtering. Their effect on rain downwind is modest and
+   uncertain; the game shows it with its uncertainty, not as a strong lever.
+5. **Greenhouse gases.** Warming raises evaporation demand, shifts snow to rain, intensifies
+   extremes. Global emissions are a public-goods problem with all countries.
+6. **Upstream/downstream asymmetry** and **data as diplomacy**.
+7. **Virtual water** through food trade.
+8. **Supply portfolio** with stranded-cost risk (desalination, reuse).
+9. **Laws as rule systems** with parameters, delay, enforcement, interest groups; repeal
+   with credibility cost.
+
+### 3.5 Player levers
+
+- **Buildings:** dams, reservoirs, wells, pipelines and transfers, water treatment plants
+  (treatment train levels), wastewater plants, sewers, desalination, reuse, managed aquifer
+  recharge, leak repair, monitoring stations, research institutes.
+- **Land:** zoning brush (forest, wetland, crop type, city), buffer strips, drainage bans,
+  peatland rewetting.
+- **Laws:** allocation model and priorities, environmental flows, tariffs, pumping quotas
+  and fees, fertiliser rules, road salt rules, building codes.
+- **Energy and emissions:** generation mix, carbon price.
+- **Knowledge:** research tree (section 4).
+- **Diplomacy:** section 3.7.
+
+### 3.6 Politics
+
+Interest groups (cities, farmers, industry, environmentalists, rural, utilities) with
+approval that gates action: low approval raises enforcement cost, delays laws and can end
+the run.
+
+### 3.7 Diplomacy
+
+Few levers, centred on data sharing and benefit sharing:
+
+- Per neighbour: relation, trust (decays), dependency, treaties.
+- Treaties: minimum border flow, joint dam operation, aquifer caps, data sharing (Mekong-style
+  partial or Danube-style full), flood warning, pollution limits at the border.
+- Compliance is observable only through own or shared monitoring.
+- Trade, side payments, aid, joint projects; complaints, tariffs, sanctions.
+- Global climate summits with emission pledges and reputation.
+
+### 3.8 Win, lose, modes
+
+- Lose: Day Zero in the capital, epidemic, unrest, lost election.
+- Score: population-years with safe drinking water, ecosystem health, debt, standing.
+- Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
+  report after each run.
+
+## 4. Knowledge tree and preview
+
+Proposal from `research/knowledge-tree.md`: 30 nodes in tiers 0 to 5, each tied to a real
+technology or institution.
+
+- Tier 0: anecdote and expert opinion ("probably enough water").
+- Tier 1: rain gauges, weather stations, lake gauges, stream gauges, rating campaigns,
+  monitoring wells, evaporation pans.
+- Tier 2: national hydromet service, WMO data exchange, radiosondes, radar, water-quality
+  lab, operational hydrological model.
+- Tier 3: Landsat/Sentinel water mapping, satellite rainfall, soil-moisture satellites,
+  GRACE-class gravimetry, SWOT-class altimetry, isotope dating, pumping tests, geophysics.
+- Tier 4: ensemble NWP, flood forecasting, ENSO and seasonal outlooks, seasonal streamflow
+  forecasts, drought early warning, AI weather models.
+- Tier 5: regional climate projections, greenhouse-gas scenario module, transboundary
+  data-sharing treaty.
+
+Availability: each node has its real earliest year (for example Landsat 1972, GRACE 2002,
+AI weather models 2023). When the year arrives, the technology appears as an event ("a new
+satellite mission offers ..."); the player decides whether and when to invest.
+
+Preview rule: each quantity (rain, flow, storage, groundwater, evaporation, quality) has a
+band; owned nodes multiply its width down (floor 15 %). Horizon depends on node class:
+weather 1 to 2 turns, seasonal 1 to 3 turns as tercile odds, climate 10+ years as plumes
+with model-agreement flags. Networks decay without maintenance.
+
+Realism notes: seasonal rain skill is good in the tropics and weak in mid-latitudes; GRACE
+resolves only large areas (about 150,000 km2 and up); ENSO forecasts suffer a spring
+barrier.
+
+## 5. Simulation architecture
+
+### 5.1 Principle: history plus divergence
+
+From `research/divergence.md`:
+
+- ERA5 historic weather is the backbone.
+- Global warming from emissions (FaIR) adds a pseudo-global-warming delta to the historic
+  weather (temperature, humidity, precipitation scaling).
+- Local land-use effects come from response kernels computed offline with nudged paired
+  regional-model runs (perturbed minus control).
+- Downwind precipitation effects come from precomputed moisture-tracking matrices
+  (UTrack, WAM2layers), applied with stated uncertainty.
+- Hydrology, dams, groundwater and quality run fully in the game's own model; this is where
+  most player decisions act.
+- A season, once shown, is stored and never recomputed. Actions take effect from the next
+  season; unshown seasons are provisional.
+- After the end of the record, the weather is simulated (decision of round 3). Proposal, to be
+  checked: an ML atmosphere emulator (ACE2, or SpeedyWeather.jl as a physics fallback) runs
+  one year ahead in the background slot, forced by scenario SST, sea ice and CO2. Its coarse
+  output is downscaled to 5 km with a statistical model trained on the historic period
+  (ERA5 and Austrian gridded observations), and land-use kernels are added on top. Open
+  points: ACE2 weight licence, consumer-GPU speed, drift over decades, and how SST evolves
+  with the game's emissions.
+
+Why not a free-running atmosphere model: weather loses the historic storm sequence within
+about two weeks; local land-use rain effects are small and mostly inside natural noise; ACE2
+and NeuralGCM take no land-use input; regional climate models cost thousands of node-hours
+per simulated year.
+
+### 5.2 Three compute tiers
+
+| Tier | When | What | Language |
+|---|---|---|---|
+| Season (instant) | Every turn and every preview | Daily land column per cell (snow, soil layers, Penman-Monteith ET with vegetation class and CO2 effect), river routing on the HydroSHEDS graph, lakes and reservoirs with GLOBathy/HydroLAKES volumes, groundwater cells, water quality, demand and allocation | Rust |
+| Year (background) | While the player plays four seasons | Ensembles of the season model for preview bands; MODFLOW 6 groundwater model of the player's aquifers as a subprocess; optional SpeedyWeather.jl or ACE2 sidecar for SST/CO2 response in future years | Rust host, MODFLOW 6 (Fortran, public domain), sidecars |
+| Offline (before release) | Data pipeline | CTSM/CLM5 runs to calibrate the Rust land column; nudged paired runs for land-use kernels; WAM2layers matrices; DynQual comparisons; ERA5 and other data preprocessing | Python (uv), Fortran models on a cluster |
+
+Sizing: a country such as Austria at 5 km is about 3,400 cells; the Danube basin is about
+32,000 cells. A daily step over a season is cheap in Rust at that size (to be benchmarked).
+
+### 5.3 Why JULES and CLM5 are not in the game loop
+
+- CLM5/CTSM: permissive licence, but one 2015 benchmark gives about 59 simulated years per
+  day on 600 tasks at 1 degree. A global year does not fit in the background slot on a
+  desktop. A trimmed single-country run is borderline. Use offline to calibrate the Rust
+  land column.
+- JULES: licence for non-commercial research with registered access; redistribution not
+  confirmed. Use offline only, if at all.
+- Both: Fortran, MPI, NetCDF, large input sets, built for batch HPC.
+
+### 5.4 Water-quality module
+
+From `research/quality.md`:
+
+- River reach: flow, water temperature, BOD, faecal coliform proxy, TDS, N, P. Mass balance
+  with temperature-dependent first-order decay. Loads from population times emission times
+  (1 minus treatment removal), agricultural surplus, winter road salt.
+- Lake or reservoir: total phosphorus, chlorophyll, cyanobacteria index, hypolimnetic oxygen,
+  sediment phosphorus, stratification flag, sedimentation (0.5 to 1 % capacity per year).
+- Aquifer: head, nitrate (with vadose-zone lag), salinity and coastal interface, static
+  arsenic and fluoride probability maps, cumulative subsidence.
+- City: treatment train, non-revenue water, intermittent-supply ingress risk, cost per m3.
+- Health: diarrhoeal incidence by JMP service level with WASH modifiers, flood-season
+  multiplier, cholera risk, chronic risk counters for arsenic, fluoride, nitrate.
+
+### 5.5 Global and ocean layer
+
+- FaIR for emissions to concentrations to global temperature.
+- ENSO and AMOC states from historic indices during the record; simple oscillator and box
+  model beyond it; mapped to precipitation and temperature patterns.
+
+## 6. Technology
+
+Findings from `research/languages-runtime.md`:
+
+- The established models are mostly Fortran (CLM5, JULES, Noah-MP, ICON, MODFLOW 6,
+  CaMa-Flood), with Python (PCR-GLOBWB, CWatM, FaIR, ACE2), JAX (NeuralGCM), Julia
+  (SpeedyWeather.jl) and C/C++ (LPJmL, VIC).
+- No mature land-surface or hydrology model exists in Rust; the game-time model must be
+  written in Rust, following published formulations.
+- Licences: CTSM permissive, ICON and E3SM BSD-3, MODFLOW 6 public domain, CaMa-Flood and
+  mizuRoute Apache-2.0, FaIR Apache-2.0, SpeedyWeather.jl EUPL-1.2, NeuralGCM code Apache-2.0
+  with CC BY-SA weights, ACE2 code Apache-2.0; LPJmL AGPL; PCR-GLOBWB 2 and CWatM GPL-3.0.
+- Rust ecosystem: ndarray, rayon, faer for numerics; wgpu for GPU compute; ort (2.0 release
+  candidates) or burn/candle for ML inference; netcdf, zarrs, gdal crates for IO.
+- Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
+
+Plan: one engine-independent Rust crate for the simulation (headless, testable), a separate
+front end. Python only for the offline data pipeline.
+
+## 7. Data plan
+
+Unchanged from draft 2 (see `research/data.md`, section 11), plus:
+
+- HydroLAKES and GLOBathy for lake volumes (licences to confirm).
+- HydroWASTE for wastewater plants, JMP for sanitation and water service levels, GEMStat for
+  quality validation, Podgorski and Berg arsenic and fluoride maps.
+
+## 8. Open research gaps
+
+- Benchmarks: Rust land column speed, MODFLOW 6 regional run time, SpeedyWeather.jl and ACE2
+  on consumer GPUs.
+- Licences: JULES redistribution, DynQual, mHM, ACE2 weights, GLOBathy, HydroLAKES, GPCC,
+  GRanD/GDW, arsenic and fluoride maps.
+- Numbers: WHO guideline values, treatment costs per m3, per-capita pollutant loads,
+  groundwater storage uncertainty without wells, CMIP6 regional precipitation spread.
+- Springs: no global database found.
+
+## 9. Proposed next steps
+
+1. Create the repo, move docs and research in, update the home index.
+2. Paper prototype of one season turn for the first basin.
+3. Offline pipeline for the first basin: ERA5 daily forcing, HydroSHEDS graph, land cover,
+   soil, GLOBathy, HydroWASTE.
+4. Rust simulation crate v0: land column, routing, one reservoir, one aquifer, validated
+   offline against discharge records.
+5. Add FaIR and the pseudo-global-warming delta; check that +2 K gives plausible basin changes.
+6. Add the quality module and the knowledge-filtered briefing.
+7. Front end: map, season loop, preview ghost, "why" tracer.

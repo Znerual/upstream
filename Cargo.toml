@@ -1,0 +1,8 @@
+[workspace]
+resolver = "3"
+members = ["sim/upstream-sim", "sim/upstream-cli"]
+
+[workspace.package]
+edition = "2024"
+license = "UNLICENSED"
+publish = false
