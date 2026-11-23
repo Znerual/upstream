@@ -93,10 +93,10 @@ historical years and use `Fair` only for the difference (see integration).
 et al. 2021, Geoscientific Model Development 14, 5203-5233; Zenodo record 4589756). World total CO2,
 CH4, N2O emissions (CEDS, Global Carbon Project, PRIMAP; `historical` to 2014, then `ssp245`
 interpolated annually between 2015, 2020, 2030, ...), the non-CO2/CH4/N2O ERF series and the RCMIP
-concentrations for checks. The Zenodo record gives the licence as CC BY-SA 4.0: attribution is in the
-file header, and the file stays under CC BY-SA 4.0 (share-alike applies to the adapted data file, not
-to the game code, which only reads it in tests; if the file is ever shipped inside a game build,
-revisit). The upstream sources (CEDS, GCP, PRIMAP, Meinshausen et al. 2020) have their own terms,
+concentrations for checks. The v5.1.0 Zenodo record gives the licence as CC BY-SA 4.0, but its
+emissions file is MD5-identical to the v4.0.0 record (doi:10.5281/zenodo.4589727), which offers it
+under CC BY 4.0; the extract is therefore CC BY 4.0, with attribution in the file header
+(`docs/verification.md` 7.2). The upstream sources (CEDS, GCP, PRIMAP, Meinshausen et al. 2020) have their own terms,
 checked only through the RCMIP record.
 
 FaIR (OMS-NetZero/FAIR) is Apache-2.0. The port is a re-implementation of published equations in
@@ -351,7 +351,7 @@ UI) and the world's reaction to the player (AI countries copy pledges). Summits:
 the same way (their model decides how much of a pledge they follow). Previews for the knowledge tree
 (10-year plumes) use `preview` with a ledger copy and `params_with_ecs` for the climate-sensitivity spread. The
 adapter is `sim/upstream-godot/src/climate_game.rs` (`climate-game.md`). Scenario tables are inputs:
-`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, tests only); the game's tables come from `climate-game.md`, "World emissions".
+`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (files identical to v4.0.0, CC BY 4.0; tests only); the game's tables come from `climate-game.md`, "World emissions".
 
 Scenario sources and licences (checked 2026-11-23, details in `docs/verification.md` 7.2): the shipped baseline is built by
 `upstream-cli climate emissions` (`emissions_data.rs`) from RCMIP v4.0.0 (CC BY 4.0; the files are MD5-identical to v5.1.0, which is
@@ -437,6 +437,6 @@ new chain is in `docs/validation.md`.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if
    methane policy becomes a mechanic.
 6. Emission accounting units: CO2 as GtCO2 per year (not GtC), CH4 Mt, N2O Mt N2O (not N2).
-7. Data licence: the test extract is CC BY-SA 4.0 and stays in tests. The game's baseline tables (RCMIP v4.0.0 and PRIMAP-hist v2.6.1) are
+7. Data licence: the test extract is CC BY 4.0 (v4.0.0 record, identical files) and stays in tests. The game's baseline tables (RCMIP v4.0.0 and PRIMAP-hist v2.6.1) are
    CC BY 4.0 with attribution (`docs/verification.md` 7.2).
 8. (Decided, see `climate-game.md`.) Game weight 25 for the player's emissions plus AI countries that follow summit pledges; the realistic effect is shown next to it.

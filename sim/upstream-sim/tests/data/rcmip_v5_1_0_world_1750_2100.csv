@@ -1,5 +1,5 @@
 # Extract of RCMIP v5.1.0 (Nicholls et al. 2021, GMD 14, 5203; doi:10.5281/zenodo.4589756), World, scenario 'historical' 1750-2014 and 'ssp245' 2015-2100 (SSP2-4.5 emissions are given at 2015, 2020, 2030, ... and linearly interpolated to annual values).
-# Licence of the source data: CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). This extract is an adaptation and stays under CC BY-SA 4.0; see docs/modules/climate-layer.md.
+# Licence of the source data: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), as published in the RCMIP v4.0.0 record (doi:10.5281/zenodo.4589727), whose emissions file is MD5-identical to v5.1.0 (docs/verification.md 7.2); see docs/modules/climate-layer.md.
 # Columns: year; co2_gtco2 = total CO2 emissions (fossil+industrial+AFOLU), GtCO2/yr; ch4_mt = Mt CH4/yr; n2o_mt = Mt N2O/yr (source kt N2O/yr / 1000);
 # other_erf_wm2 = RCMIP total ERF (anthropogenic + natural) minus the CO2, CH4 and N2O ERF, minus its 1750 value (aerosols, ozone, albedo, other WMGHG, volcanic, solar), W m-2;
 # ref_co2_ppm, ref_ch4_ppb, ref_n2o_ppb = RCMIP annual-mean concentrations, for checks only.
