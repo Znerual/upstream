@@ -148,6 +148,11 @@ class Catchment:
         self.name = self.config["name"]
         self.dir = ROOT / "data/processed" / self.name
         self.force = force
+        # Frozen-ground experiments (docs/modules/soil-frost.md): `variant` redirects the
+        # calibration outputs to <catchment>/frost/<variant>/; the other two override the config.
+        self.variant = None
+        self.soil_frost = None
+        self.evaluations = None
         self.dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / "build.json"
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
@@ -564,8 +569,12 @@ class Catchment:
         (c0, c1), (v0, v1) = k["calibration_years"], k["validation_years"]
         args = [CLI, "basin", units, units / "forcing", self.dir / "discharge.csv", "0",
                 "--latitude-raster", self.dir / "grid/dem_lat.bin", "--groundwater", "1",
-                "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"],
+                "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}",
+                "--calibrate", self.evaluations or k["evaluations"],
                 "--objective", k.get("objective", "kge")]
+        soil_frost = k.get("soil_frost", False) if self.soil_frost is None else self.soil_frost
+        if soil_frost:
+            args += ["--soil-frost", "1"]
         if (self.dir / "grid/lithology.bin").exists():
             settings = self.country["lithology_settings"]
             args += ["--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"]]
@@ -591,7 +600,18 @@ class Catchment:
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]
         if (self.dir / "boundaries/boundaries.csv").exists():
             args += ["--boundaries", self.dir / "boundaries/boundaries.csv"]
-        run(*args)
+        if self.variant:
+            out = self.dir / "frost" / self.variant
+            out.mkdir(parents=True, exist_ok=True)
+            for flag, name in (("--params-out", "params.txt"), ("--simulated", "simulated.csv"),
+                               ("--waterbody-series", "series.csv")):
+                if flag in args:
+                    args[args.index(flag) + 1] = out / name
+                elif flag != "--waterbody-series":
+                    args += [flag, out / name]
+        text = run(*args)
+        if self.variant:
+            (self.dir / "frost" / self.variant / "log.txt").write_text(text)
 
 
     def emissions(self):
@@ -789,6 +809,9 @@ def main() -> None:
     parser.add_argument("config", type=pathlib.Path)
     parser.add_argument("--steps", default=",".join(STEPS))
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--variant", help="write calibration outputs to <catchment>/frost/<variant>/")
+    parser.add_argument("--soil-frost", type=int, choices=[0, 1], help="override [calibration] soil_frost")
+    parser.add_argument("--evaluations", type=int, help="override [calibration] evaluations")
     args = parser.parse_args()
     steps = args.steps.split(",")
     unknown = set(steps) - set(STEPS) - set(OPTIONAL_STEPS)
@@ -796,6 +819,7 @@ def main() -> None:
         raise SystemExit(f"unknown steps: {sorted(unknown)}")
     run("cargo", "build", "-q", "--release", "-p", "upstream-cli")
     catchment = Catchment(args.config, args.force)
+    catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
     for step in STEPS + OPTIONAL_STEPS:
         if step in steps:
             print(f"== {catchment.name}: {step}", flush=True)

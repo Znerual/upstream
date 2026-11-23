@@ -164,6 +164,7 @@ pub fn step(
         }
     };
 
+    land::update_frost(params, state, f.temperature);
     let pervious = 1.0 - class.impervious;
     let capacity =
         day.interception_scale * class.lai_storage_mm * lai(class, day.day_of_year, day.peak_doy);

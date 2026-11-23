@@ -720,6 +720,8 @@ struct BasinData {
     landcover: Option<landcover_cmd::Prepared>,
     /// Water bodies and boundary inflows (`--waterbodies`, `--boundaries`).
     extras: waterbodies_cmd::Extras,
+    /// Frozen-ground routine on (`--soil-frost 1`, see `docs/modules/soil-frost.md`).
+    soil_frost: bool,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -949,6 +951,7 @@ fn load_basin(
         glaciers: None,
         landcover: None,
         extras: waterbodies_cmd::Extras::default(),
+        soil_frost: false,
     })
 }
 
@@ -1102,7 +1105,10 @@ fn build_basin_driven(
     karst_share: Option<&[f64]>,
     snow: Option<&snow::SnowParams>,
 ) -> (basin::Basin, waterbodies_cmd::Driver) {
-    let (params, aquifer) = decode(x, groundwater);
+    let (mut params, aquifer) = decode(x, groundwater);
+    if data.soil_frost {
+        params.land.frost = Some(land::FrostParams::default());
+    }
     let snow = snow.map(|sp| decode_snow(x, sp));
     let glacier_snow = snow.clone();
     let mut model = basin::Basin::new(
@@ -1481,6 +1487,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         );
     }
     data.glaciers = glaciers;
+    data.soil_frost = options.get::<u8>("soil-frost", 0)? != 0;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
@@ -1890,7 +1897,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             data.reaches.len(),
             karst_share.as_deref(),
         )?;
-        let (params, aquifer) = decode(&x, groundwater);
+        let (mut params, aquifer) = decode(&x, groundwater);
+        if data.soil_frost {
+            params.land.frost = Some(land::FrostParams::default());
+        }
         let mut model = basin::Basin::new(
             data.reaches.clone(),
             params.clone(),
@@ -2121,6 +2131,7 @@ mod tests {
             glaciers: None,
             landcover: None,
             extras: waterbodies_cmd::Extras::default(),
+            soil_frost: false,
         }
     }
 

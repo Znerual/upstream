@@ -229,9 +229,10 @@ fn land_step_with_snow(
         melt: sf.melt,
         ..Default::default()
     };
+    state.snow = layer.packs[i].water();
+    land::update_frost(p, state, t);
     land::soil_and_response(p, state, &mut f, sf.outflow, forcing.pet, lower_zone);
     f.evapotranspiration -= sf.vapour;
-    state.snow = layer.packs[i].water();
     f
 }
 
@@ -381,6 +382,9 @@ pub struct BasinDay {
     pub evapotranspiration: f64,
     pub runoff: f64,
     pub snow: f64,
+    /// Frozen share of the ground of every unit, 0 to 1 (empty unless the frozen-ground
+    /// routine is on, `land::Params::frost`); for views and reports.
+    pub frozen_fraction: Vec<f64>,
     /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
     pub spring_mm: Vec<f64>,
     /// Aquifer inputs and outputs of every unit on this day (empty without an aquifer), for
@@ -817,6 +821,10 @@ impl Basin {
             day.evapotranspiration += w * flux.evapotranspiration;
             day.runoff += w * flux.runoff();
             day.snow += w * state.snow;
+            if self.params.land.frost.is_some() {
+                day.frozen_fraction
+                    .push(land::frozen_fraction(&self.params.land, state));
+            }
             day.rain += w * flux.rain;
             day.snowfall += w * flux.snowfall;
             day.melt += w * flux.melt;
