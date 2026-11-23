@@ -427,8 +427,12 @@ impl Basin {
         self.land_fraction[unit]
     }
 
-    /// Attaches snowpacks; their initial water equivalent is taken from the land columns.
+    /// Attaches snowpacks; their initial water equivalent is taken from the land columns,
+    /// and the rain/snow thresholds from the land parameters, so that one calibrated
+    /// partition applies to both snow paths.
     pub fn with_snow(mut self, mut layer: SnowLayer) -> Self {
+        layer.params.t_rain = self.params.land.t_rain;
+        layer.params.t_snow = self.params.land.t_snow;
         assert_eq!(
             layer.packs.len(),
             self.columns.len(),
