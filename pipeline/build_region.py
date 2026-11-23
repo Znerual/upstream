@@ -152,6 +152,8 @@ class Catchment:
         # calibration outputs to <catchment>/frost/<variant>/; the other two override the config.
         self.variant = None
         self.soil_frost = None
+        self.frost_band = None
+        self.seed = None
         self.evaluations = None
         self.dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / "build.json"
@@ -586,7 +588,13 @@ class Catchment:
         soil_frost = k.get("soil_frost", False) if self.soil_frost is None else self.soil_frost
         if soil_frost:
             args += ["--soil-frost", "1"]
-        if "seed" in k:
+            # Frozen band in degrees C days (default 56 / 83 in the model): `soil_frost_band = [lo, hi]`.
+            band = self.frost_band or k.get("soil_frost_band")
+            if band:
+                args += ["--frost-thresholds", f"{band[0]},{band[1]}"]
+        if self.seed is not None:
+            args += ["--seed", self.seed]
+        elif "seed" in k:
             args += ["--seed", k["seed"]]
         if "pet" in k:  # reference evapotranspiration of the forcing package ("pm" default, or "hargreaves")
             args += ["--pet", k["pet"]]
@@ -922,6 +930,8 @@ def main() -> None:
     parser.add_argument("--variant", help="write calibration outputs to <catchment>/frost/<variant>/")
     parser.add_argument("--soil-frost", type=int, choices=[0, 1], help="override [calibration] soil_frost")
     parser.add_argument("--evaluations", type=int, help="override [calibration] evaluations")
+    parser.add_argument("--seed", type=int, help="override [calibration] seed")
+    parser.add_argument("--frost-band", help="override [calibration] soil_frost_band, as LO,HI")
     args = parser.parse_args()
     steps = args.steps.split(",")
     unknown = set(steps) - set(STEPS) - set(OPTIONAL_STEPS)
@@ -930,6 +940,8 @@ def main() -> None:
     run("cargo", "build", "-q", "--release", "-p", "upstream-cli")
     catchment = Catchment(args.config, args.force)
     catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
+    catchment.seed = args.seed
+    catchment.frost_band = [float(v) for v in args.frost_band.split(",")] if args.frost_band else None
     # The optional steps feed the display step (patterns, weather generator, quality, wetlands), so
     # they run before it when both are requested.
     at = STEPS.index("display")
