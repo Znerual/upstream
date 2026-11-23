@@ -305,10 +305,27 @@ Findings.
 
 ### Irrigation on the Ybbs units
 
-`upstream-cli irrigation units` on `ybbs-greimpersdorf` (38 units of 5 km, INVEKOS rasterised on the
-25 m grid by `rasterize_crops.py`): see the numbers below (filled by the run recorded with this
-commit). The Ybbs catchment is grassland, forest and some maize; with the national
-`default_unit_scale` of 0.07 irrigation is negligible, as expected for the humid pre-Alps.
+`upstream-cli irrigation units` on `ybbs-greimpersdorf` (38 units of 5 km, forcing package with
+Penman-Monteith ET0, 1991-2020), INVEKOS Schlaege 2024_2 for the bounding box (104,882 parcels,
+rasterised on the 25 m grid by `rasterize_crops.py`: 141 classes, 68.9 % of cells without parcel,
+mostly forest). 30,984 ha fall in classes of the table (22,200 ha grassland, 4,250 ha maize, 3,560 ha
+winter cereals, 590 ha soybeans); 104 raster classes have no table entry.
+
+| Quantity | Value |
+|---|---|
+| Irrigated area (national `default_unit_scale` 0.07) | 172 ha |
+| Mean annual gross irrigation | 0.155 Mm3 (90 mm per irrigated ha), 0.023 to 0.230 Mm3 between years |
+| Rainfed relative yield: grassland / winter wheat / maize / soybean | 0.95 / 0.96 / 0.91 / 0.90 |
+
+Findings.
+- Irrigation is negligible, as expected for the humid pre-Alps; the demand varies by a factor of 10
+  between years (the 100 mm cap rarely binds here, unlike the Marchfeld), so this catchment shows
+  the weather sensitivity that the Marchfeld run hides.
+- Rainfed yields are plausible here (0.90-0.96), unlike the Marchfeld values: the stress there
+  comes from the dry climate, not from a systematic bias of the model alone. Still not validated
+  against yield statistics.
+- Outputs: `data/processed/ybbs-greimpersdorf/irrigation/` (`irrigation-daily.csv`,
+  `irrigation-units.csv`, `irrigation-seasons.csv`, `summary.txt`).
 
 ### River-aware prior appropriation demo (Ybbs at Greimpersdorf)
 
