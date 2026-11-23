@@ -28,6 +28,7 @@
 //! - [`world_emissions`]: world emissions bookkeeping and the yearly FaIR run.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
+//! - [`modflow`]: MODFLOW 6 valley-aquifer model (writer, runner, readers, coupling) for the yearly background slot.
 //! - [`weather`]: stochastic multi-site daily weather generator for the years after the record.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
@@ -45,6 +46,7 @@ pub mod karst;
 pub mod lakes;
 pub mod land;
 pub mod metrics;
+pub mod modflow;
 pub mod observe;
 pub mod pattern_fit;
 pub mod pet;

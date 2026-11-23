@@ -28,3 +28,16 @@ objective = "kge-logkge-mam7"
 hzb = 395590
 [[springs]]
 hzb = 395608
+
+# Groundwater wells of the Ybbs valley aquifer (Amstetten area) lie in and just below the
+# catchment; the MODFLOW 6 valley aquifer is calibrated on 1980-2000 and validated on 2001-2023.
+[wells]
+buffer_m = 3000
+min_years = 15
+
+# Pipeline options of the modflow step; overrides of the model settings go in a [modflow] table
+# (keys of regions/common/modflow.toml).
+[modflow_run]
+evaluations = 40
+calibration_years = [1980, 2000]
+validation_years = [2001, 2023]

@@ -11,6 +11,9 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
+Steps (default all, in this order): gauges terrain lithology network population climate springs
+calibrate display (game package in data/export/<catchment>/) wells modflow (valley aquifer of
+MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/, docs/modules/modflow.md)
 Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
 irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/); the steps `quality`
 (water-quality chain and its validation after calibrate) and `climate_patterns` (CMIP6 pattern scaling coefficients in
@@ -31,9 +34,13 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation",
+         "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
+# MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
+MF6_VERSION = "6.8.2"
+MF6_URL = "https://github.com/MODFLOW-ORG/modflow6/releases/download/{v}/mf6.{v}_linux.zip"
 
 
 def run(*cmd, capture=False) -> str:
@@ -447,6 +454,50 @@ class Catchment:
             raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
         run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",
             "--base", cfg.get("baseline_years", "1985-2014"))
+
+
+def mf6_binary() -> pathlib.Path:
+    """Downloads the official MODFLOW 6 Linux build into .tools/modflow6/ (no system install)."""
+    target = ROOT / ".tools/modflow6"
+    binary = target / "mf6"
+    if not binary.exists():
+        target.mkdir(parents=True, exist_ok=True)
+        archive = target / f"mf6.{MF6_VERSION}_linux.zip"
+        run("curl", "-sSL", "-m", "1800", "-o", archive, MF6_URL.format(v=MF6_VERSION))
+        with zipfile.ZipFile(archive) as zf:
+            data = zf.read(f"mf6.{MF6_VERSION}_linux/bin/mf6")
+        binary.write_bytes(data)
+        binary.chmod(0o755)
+        archive.unlink()
+    return binary
+
+
+    def wells(self):
+        """Groundwater monitoring wells next to the catchment (monthly heads), for the valley aquifer."""
+        if self.country["sources"].get("groundwater_wells") != "ehyd":
+            raise SystemExit("only eHYD groundwater wells are implemented")
+        w = self.config.get("wells", {})
+        units = self.config["calibration"]["units"]
+        if self.missing("modflow/wells/wells.csv"):
+            python("ehyd_wells.py", ehyd_bundle("gw"), self.dir / "grid/dem", self.dir / f"units-{units}/labels",
+                   self.dir / "modflow/wells", "--buffer-m", w.get("buffer_m", 3000),
+                   "--min-years", w.get("min_years", 15))
+
+    def modflow(self):
+        """MODFLOW 6 valley aquifer: calibrate against the wells, then validate year by year."""
+        settings = self.country["lithology_settings"]
+        m = self.config.get("modflow_run", {})
+        mf6_binary()
+        config = ROOT / "regions" / self.config["country"] / "catchments" / f"{self.name}.toml"
+        base = [CLI, "modflow", self.dir]
+        common = ["--units", self.config["calibration"]["units"], "--karst-table", settings["karst_table"],
+                  "--aquifer-table", settings["aquifer_table"], "--valley-class", settings["valley_fill_class"],
+                  "--settings", f"regions/common/modflow.toml,{config}"]
+        c0, c1 = m.get("calibration_years", [1980, 2000])
+        v0, v1 = m.get("validation_years", [2001, 2023])
+        if m.get("evaluations", 0) and self.missing("modflow/params-modflow.txt"):
+            run(*base, "calibrate", *common, "--calibrate", m["evaluations"], "--cal", f"{c0}-{c1}")
+        run(*base, "validate", *common, "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}")
 
 
 def main() -> None:

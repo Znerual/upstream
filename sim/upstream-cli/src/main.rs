@@ -26,6 +26,8 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli modflow <catchment_dir> domain|calibrate|validate [options]`: MODFLOW 6 valley
+//!   aquifer next to the fast aquifer (see modflow_cmd.rs and docs/modules/modflow.md).
 //! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
 //! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
 //!   the complete water-quality chain with validation (see quality_cmd.rs).
@@ -38,6 +40,7 @@ mod climate_cmd;
 mod demand_cmd;
 mod forcing_cmd;
 mod irrigation_cmd;
+mod modflow_cmd;
 mod quality_cmd;
 mod waterbodies_cmd;
 mod weather_cmd;
@@ -1831,6 +1834,7 @@ fn main() {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
         }
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("modflow"), Some(dir)) => modflow_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("irrigation"), Some(mode)) => irrigation_cmd::run(mode, args.get(3..).unwrap_or(&[])),
