@@ -1,0 +1,207 @@
+# Society, politics and diplomacy (roadmap module 10)
+
+Code: `sim/upstream-game/` (engine-independent, depends on `upstream-sim`, no Godot types).
+Data: `regions/common/{groups,policies,projects,treaties,rules}.toml` (defaults for every
+country) and `regions/<region>/society.toml` (country values). Money is million EUR at 2020
+prices, volumes m3 per season, people in persons, time in seasons (4 per year).
+
+Every table row or rules section has `status` (verified, derived, estimated) and `source`;
+`Config::validate` rejects empty sources, unknown group or sector ids, policies with bad ranges
+and projects whose central cost lies outside its range or does not equal `unit_size * EUR per
+unit / 1e6`. Nearly all balance values are game design and marked `estimated`; the verified or
+sourced facts are listed under "Sources and status".
+
+## Modules
+
+| File | Content |
+|---|---|
+| `data.rs` | serde tables, `Config::load(common_dir, region_dir)`, `validate()`, group shares by year, election interval by year |
+| `state.rs` | `CountryState` (everything that persists), `CountryState::new(&cfg, seed)` |
+| `summary.rs` | `SeasonSummary` (input from the simulation), `SummaryBuilder` that fills it from `BasinDay::allocation` and `quality::health::Outcome` |
+| `groups.rs` | approval update with exact decomposition, delay and enforcement multipliers, political capital gain |
+| `policy.rs` | enact, repeal, enforcement, delay, stances, mapping to `SimInputs` |
+| `projects.rs` | build, operate, maintain, decay, retire; capacity totals |
+| `economy.rs` | output gap from shortages, GDP, budget closure |
+| `diplomacy.rs` | neighbours, treaties, compliance with observation rules, proposals, complaints, sanctions, AI, summits |
+| `turn.rs` | `resolve_turn`, `Decisions`, `Event`, `TurnResult` |
+
+## Interest groups and approval
+
+Six groups (households and cities, farmers, industry and energy, environmentalists, rural,
+utilities). Per group `baseline`, `inertia` (share of the gap closed per season), `influence`
+(weight in the national mean on top of the population share, which is interpolated by year from
+`society.toml`) and a list of `(driver, weight)`.
+
+Target `T = baseline + sum drivers + sum policy stances + shocks`, `a' = a + k (T - a)`, clamped to
+0..100. The change splits exactly into `k c_i` per cause, `k (baseline - a)` as "reversion" and a
+"clamp" residual; the national mean change is the share-and-influence-weighted sum of the group
+parts (tested to 1e-9). `TurnResult::why` carries both: `groups[i].contributions` and
+`country` (sorted by magnitude), for the "why" panel.
+
+Driver unit values: unserved share of household, rural-household, farm (agriculture plus
+livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1
+(floor -0.5, cap 3); ecology = ecology index minus 0.5; prosperity = annual GDP growth minus
+trend; debt = max(0, debt in years of revenue - 1), cap 5; condition = capex-weighted asset
+condition minus 0.7. Weights are target points per unit, e.g. households: -90 per unit unserved
+household demand, so 10 % unserved lowers the target by 9 points.
+
+Political capital: gain per season `base_gain * clamp((mean - neutral)/span, 0, 1.5) * (0.5 +
+credibility/200)`, capped at 100. Enacting a law costs capital `capital_cost * (1 + opposition
+surcharge)`; the surcharge grows with the share of opposed groups, their stance weight and their
+discontent, so opinion changes what the player can do. Low national approval (below the
+threshold) lengthens law delays by `delay_slope * shortfall share` and raises enforcement cost by
+`enforcement_slope * shortfall share`. Protest events fire for groups below 25 with at least 12 %
+population share.
+
+Elections (legitimacy checks): every `election_interval(year)` years (Austria: 4 until 2007, 5
+from 2008, B-VG art. 27), win probability `logistic((mean - 45)/8)`, drawn with the seeded
+generator. A lost election ends the run.
+
+## Policies and laws
+
+Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
+road_salt_limit, tax. Each has a level range with default (= not in force) or choices
+(allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
+compliance floor, effect scale, and supporters and opponents with weights (stance at the
+maximum level, scaled by position between default and bound).
+
+Compliance `= (1 - corruption) * (floor + (1 - floor) * enforcement)`; the effective level of a
+law is `default + compliance * (level - default)`. Allocation rules apply only when compliance is
+at least 0.5. Delay: a decision after season s with delay d is in force for season s + 1 + d.
+Repeal is immediate, costs half the capital cost and `repeal_credibility_penalty` credibility
+(which lowers capital gain); cancelling a pending change is free.
+
+Explicit mappings to the simulation (`policy.rs`, all tested):
+
+| Policy | Simulation input |
+|---|---|
+| allocation choice | `Law::model` (`Proportional`, `SectorPriority(order)`, `Seniority`) |
+| env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0); range from Tennant 1976 |
+| pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff` |
+| tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
+| building_code q | household demand times `1 - 0.15 q_eff` |
+| fertiliser_limit q | `fertiliser_surplus_multiplier = 1 - 0.5 q_eff` |
+| road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
+| tax level | revenue `level_eff * GDP / 4` |
+
+## Projects
+
+Reservoir, well, treatment plant, wastewater plant, pipeline (cost per 100 km), monitoring
+station, desalination (`regions/common/projects.toml`). Capex is paid over the build time; the
+asset works at `units * unit_size * condition`; condition falls by `decay_per_season * (1 -
+maintenance_level)`; past its lifetime it is capped at 0.5, decays at twice the rate regardless of
+maintenance and retires at 0. Operation costs `capex * opex_frac / 4` per season, maintenance
+`capex * upkeep_frac / 4 * level`. Construction stalls (no progress, no cost) when debt exceeds
+`debt_limit_years_revenue` years of revenue. `SimInputs::capacity` gives the adapter the
+capacities after condition and the sites of operating border stations.
+
+## Economy and budget
+
+Potential GDP grows at the trend; the output gap is `sum_s gdp_share * sensitivity * unserved
+share` plus sanction hits, approached with `gap_smoothing` per season, so output recovers after a
+drought. Budget per season: revenue = water levy + tariff receipts (`ratio * reference tariff *
+delivered household and industry volume * (1 - corruption)`); costs = running cost of the existing
+network, project opex, maintenance, construction, enforcement, research, admin of new laws, side
+payments, interest. `debt_after = debt_before - (revenue - costs)` (tested).
+
+## Diplomacy
+
+Neighbours: relation (-100..100), trust (0..100, decays to a rest value unless data is shared),
+dependency (upstream, downstream, shared), trade share, monitoring quality, aggression, water
+stress. Treaties (`min_border_flow`, `data_sharing` partial or full, `joint_dam`,
+`pollution_limit`) have a threshold, tolerance, duration and utility numbers. Obligations follow
+dependency: the upstream neighbour owes flow and quality, the country owes it to downstream
+neighbours, shared means both.
+
+Observation: the player's compliance panel (`TurnResult::compliance`) shows the neighbour's side
+as `Unknown` unless a monitoring station is built at that neighbour's border (project `site` =
+neighbour id) or a data-sharing treaty exists; the truth is in `hidden_violations` (for the
+debrief only). Neighbours notice the player's violations with chance `monitoring_quality` per
+season, always under data sharing, and then lose trust, complain, and with probability
+`aggression * (1 + streak)/4 * (1 - trust/100)` sanction. Hostile neighbours with a flow treaty
+may cheat in secret (flow cut by `diversion_max`, visible only through monitoring);
+`SimInputs::border_flow_factor` carries the cut (also for hostile upstream neighbours without a
+treaty). Actions: propose (with side payment), side payment, complaint (upheld only with
+a real violation and proof), sanction, withdraw. Proposal response: utility from relation, trust,
+reputation, side payment and the role (obligor cost, beneficiary gain) plus seeded noise.
+Summits: every `interval_years` from `first_year`; the player pledges an emission cut at the open
+summit (no pledge costs reputation); at the next summit the achieved share of the pledged cut sets
+the reputation change.
+
+## Lose conditions and score
+
+- Day Zero: the capital's unserved share is at least 50 % and its reserve is empty. The countdown
+  `reserve / (deficit per day)` is shown from 180 days (event and a "Day Zero countdown" approval
+  shock on all groups).
+- Epidemic: deaths of at least 20 per 100,000 per season in two consecutive seasons (outbreak
+  event from 2 per 100,000).
+- Unrest: national approval below 15 for six consecutive seasons.
+- Lost election.
+- Score per season: safe-water person-years, ecosystem index, debt penalty, standing.
+
+## Sources and status
+
+| Value | Source | Status |
+|---|---|---|
+| Election interval 4 years until 2007, 5 from 2008 | B-VG art. 27; vienna.at and oesterreich.gv.at pages from a search; the primary RIS text was not opened | verified from search results |
+| Water investment about 1.15 to 1.2 billion EUR per year (2023 to 2025), federal grants 168 million EUR approved in 2025, 897.9 million EUR mobilised in water supply and sanitation | bmluk.gv.at (press releases and "Wasserwirtschaft in Oesterreich 2025") via search summaries | verified from search summaries; sets the order of magnitude of the water levy default (0.04 % of GDP) |
+| Residential price elasticity | Espey, Espey and Shaw 1997 mean -0.51 (as quoted by Marzano et al. 2018); Dalhuisen et al. 2003 (Land Economics 79(2), 292-308) is the meta-analysis but its pooled mean could not be retrieved | partly verified; household -0.4 and range -0.75 to -0.05 are estimates; the earlier unsourced recollection of "-0.41 (Dalhuisen)" is NOT used |
+| Desalination capex 1,000 to 2,500 USD per m3/day, Caldera and Breyer 2017 learning curve (1,580 USD per m3/day projected for 2030) | search summary of the paper's record plus a secondary blog for the range | derived, secondary |
+| Wastewater plant 1,450 to 1,850 USD per m3/day (conventional activated sludge) | vendor page waterandwastewater.com 2024, converted by the author (1 MGD = 3,785 m3/day) | estimated, not peer reviewed |
+| Drinking-water treatment, reservoir, well, pipeline, monitoring cost | none found | estimated |
+| Austria 1950 GDP (45,000 million EUR2020), population 6.9 million, group sizes, sector shares, tariff 0.45 EUR/m3, fixed opex | order-of-magnitude recollection, no primary source read | estimated |
+| Neighbour dependency (upstream, downstream, shared) | river geography from general knowledge | estimated; numbers (relation, trust, trade share) are game design |
+| Tennant fractions (10 % minimum, 30 % good) used as the env_flow range | Tennant 1975/1976 via docs/modules/water-use.md | verified there |
+| All group weights, stances, thresholds, probabilities | game design | estimated |
+
+Before release these need primary sources: BML/BMLUK cost data for Austrian plants, a dam cost
+database (for example ICOLD or national data), Statistik Austria series for GDP, population and
+sector shares, and the elasticity papers.
+
+## How the adapter calls it, per season
+
+1. Start: `Config::load(regions/common, regions/<region>)`, `CountryState::new(&cfg, seed)`,
+   `policy::sim_inputs(&cfg, &state)` for season 0.
+2. Before simulating a season apply `SimInputs`: `law` to `WaterSystem::law`; multiply every
+   `NodeDemand::demand_m3d` by `demand_multiplier[sector as usize]`; scale `permit_m3d` by
+   `permit_scale`; scale the nitrogen surplus and road-salt loads by the two multipliers; scale
+   the flow entering from each neighbour by `border_flow_factor`; set reservoir, well, treatment,
+   wastewater, pipeline and desalination capacities from `capacity` (condition included).
+3. Simulate the season. For each day pass `BasinDay::allocation` to
+   `SummaryBuilder::add_allocation(&alloc, &roles, 1.0)`, and the health `Outcome` of each exposure
+   group to `add_health`. Finish with `finish(served_share, capital_reserve_m3, ecology_index,
+   emissions_index, borders)`. The adapter derives `ecology_index` (share of reach-days with flow
+   at or above the environmental flow), the capital's reserve, the `BorderObs` per neighbour (flows
+   from the border reaches, a pollution index in the unit of the treaty limit) and the emissions
+   index from the climate layer.
+4. Show the player the previous `TurnResult` (events, `why`, `compliance`, budget), collect
+   `Decisions`, then `resolve_turn(&cfg, &state, &summary, &decisions)`. Keep `result.state`, use
+   `result.sim_inputs` for the next season, and stop when `state.status` is `Lost`.
+5. Seed fixes every random draw (elections, treaty responses, detection, AI); replays with the
+   same decisions reproduce the run.
+
+## Needs from `upstream-sim` (not changed here)
+
+- `BasinDay::allocation` is only `Some` when a water system exists; the capital's reserve (reservoir
+  plus usable groundwater) needs an accessor on `WaterSystem` or the lakes module.
+- Node-to-role mapping (capital, rural) is region data; a `role` or `name` field on `Node` would
+  avoid keeping a side table.
+- Scaling inputs (`permit_scale`, fertiliser and salt multipliers, border flow factors) need hooks
+  where the loads and border inflows are built (`quality::loads`, `Basin::step` external inflow).
+- A pollution index at border reaches (from `ReachConcentration`) in a documented unit.
+- Treatment capacity and removal as a function of the treatment-plant projects (`quality::treatment`).
+
+## Open design questions
+
+1. Season length and calendar: `season_of_year` is 0 to 3; which calendar season is index 0?
+2. Should group sizes also respond to migration and urbanisation inside the game rather than by a
+   fixed table by year?
+3. Is the national water fund the right scope for the budget, or should the player manage the whole
+   state budget with water as one item (then Austria's revenue is far larger and debt matters more)?
+4. Elections as a pure probability can feel arbitrary; alternative: a coalition model where the
+   weighted approval of named groups decides which laws pass.
+5. Sanctions are modelled as GDP hits only; trade in water-intensive goods (virtual water) is
+   left to a later module.
+6. Treaty obligations are symmetric by dependency; real treaties (Danube, Rhine, Mur) have
+   asymmetric clauses that need country data.
+7. How much of the neighbour AI should be visible (intentions) versus only outcomes?

@@ -1,0 +1,238 @@
+# Austria: society, politics and diplomacy inputs for upstream-game. Values in million EUR at
+# 2020 prices. status: verified (read from the source) | derived (arithmetic from verified
+# numbers) | estimated (judgement; replace when a source is found). Campaign starts in 1950.
+
+[country]
+name = "Austria"
+start_year = 1950
+population = 6900000.0
+# Annual GDP at 2020 prices, million EUR.
+gdp_meur_year = 45000.0
+# Net debt of the water economy, million EUR.
+debt_meur = 0.0
+# Annual running cost of the existing network (not modelled as projects), million EUR.
+fixed_opex_meur_year = 60.0
+# Reference tariff, EUR per m3 delivered (water supply only).
+tariff_ref_eur_m3 = 0.45
+# Corruption, 0 to 1 (reduces effective compliance).
+corruption = 0.08
+# Initial budget of political capital is in rules.toml.
+capital_city = "Vienna"
+status = "estimated"
+source = "Population: Statistik Austria census 1951 about 6.9 million (rounded, not re-read). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Fixed opex and tariff: estimates scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection)."
+
+[[election]]
+from_year = 1950
+interval_years = 4
+status = "verified"
+source = "Nationalrat legislative period 4 years until 2007, extended to 5 years from the 2008 term (B-VG art. 27; oesterreich.gv.at and vienna.at pages found by search)."
+
+[[election]]
+from_year = 2008
+interval_years = 5
+status = "verified"
+source = "B-VG art. 27: five-year legislative period (search results, parlament.gv.at / oesterreich.gv.at)."
+
+# Population shares of the interest groups, interpolated linearly between the listed years and
+# normalised to sum 1 at each time.
+[[group]]
+id = "households"
+points = [{ year = 1950, value = 0.35 }, { year = 2020, value = 0.55 }]
+status = "estimated"
+source = "Urban and suburban households; no source retrieved."
+
+[[group]]
+id = "farmers"
+points = [{ year = 1950, value = 0.22 }, { year = 2020, value = 0.03 }]
+status = "estimated"
+source = "Share of employment in agriculture and forestry fell from about a third in the early 1950s to a few percent (recollection of Statistik Austria census data, not re-read)."
+
+[[group]]
+id = "industry"
+points = [{ year = 1950, value = 0.18 }, { year = 2020, value = 0.12 }]
+status = "estimated"
+source = "No source retrieved."
+
+[[group]]
+id = "environmentalists"
+points = [{ year = 1950, value = 0.01 }, { year = 1985, value = 0.06 }, { year = 2020, value = 0.12 }]
+status = "estimated"
+source = "Politically active share; no source retrieved. Hainburg occupation 1984 as the turning point is a recollection."
+
+[[group]]
+id = "rural"
+points = [{ year = 1950, value = 0.22 }, { year = 2020, value = 0.14 }]
+status = "estimated"
+source = "No source retrieved."
+
+[[group]]
+id = "utilities"
+points = [{ year = 1950, value = 0.02 }, { year = 2020, value = 0.04 }]
+status = "estimated"
+source = "No source retrieved."
+
+# GDP shares by sector of water use (shares of GDP that depend on the sector's water; the rest
+# is not water-dependent). Sector names are the simulation's.
+[[sector]]
+sector = "household"
+gdp_share = 0.50
+status = "estimated"
+source = "Services and consumption broadly; order of magnitude only."
+
+[[sector]]
+sector = "livestock"
+gdp_share = 0.02
+status = "estimated"
+source = "Estimate."
+
+[[sector]]
+sector = "industry"
+gdp_share = 0.30
+status = "estimated"
+source = "Industry and construction about a quarter to a third of Austrian GDP (recollection, not re-read)."
+
+[[sector]]
+sector = "energy"
+gdp_share = 0.04
+status = "estimated"
+source = "Estimate."
+
+[[sector]]
+sector = "agriculture"
+gdp_share = 0.10
+status = "estimated"
+source = "Agriculture and forestry were about 10 to 15 % of GDP around 1950 and about 1 % now (recollection)."
+
+# Neighbours. dependency is from Austria's viewpoint: upstream = the neighbour lies upstream on
+# shared rivers (its actions change the flow Austria receives), downstream = the reverse,
+# shared = border river or mixed. Rivers are names for display; the simulation adapter maps
+# them to border reaches.
+[[neighbour]]
+id = "germany"
+name = "Germany"
+dependency = "shared"
+rivers = ["Danube", "Inn", "Salzach"]
+relation = 40.0
+trust = 55.0
+trade_share_gdp = 0.20
+monitoring_quality = 0.8
+aggression = 0.3
+water_stress = 0.2
+diversion_max = 0.15
+status = "estimated"
+source = "Dependency from river geography (Danube enters Austria from Germany; Inn and Salzach flow from Austria to Germany or form the border); numbers are game design estimates. Trade share of GDP is a rough order of magnitude."
+
+[[neighbour]]
+id = "czechia"
+name = "Czechia"
+dependency = "shared"
+rivers = ["Thaya", "Lainsitz", "March"]
+relation = 10.0
+trust = 40.0
+trade_share_gdp = 0.05
+monitoring_quality = 0.6
+aggression = 0.4
+water_stress = 0.4
+diversion_max = 0.2
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated. The 1950 relation reflects the Cold War border (estimate)."
+
+[[neighbour]]
+id = "slovakia"
+name = "Slovakia"
+dependency = "downstream"
+rivers = ["Danube", "March"]
+relation = 10.0
+trust = 40.0
+trade_share_gdp = 0.03
+monitoring_quality = 0.5
+aggression = 0.4
+water_stress = 0.3
+diversion_max = 0.1
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated."
+
+[[neighbour]]
+id = "hungary"
+name = "Hungary"
+dependency = "downstream"
+rivers = ["Danube", "Leitha", "Raab"]
+relation = 5.0
+trust = 40.0
+trade_share_gdp = 0.04
+monitoring_quality = 0.5
+aggression = 0.4
+water_stress = 0.5
+diversion_max = 0.1
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated."
+
+[[neighbour]]
+id = "slovenia"
+name = "Slovenia"
+dependency = "downstream"
+rivers = ["Mur", "Drau"]
+relation = 20.0
+trust = 45.0
+trade_share_gdp = 0.02
+monitoring_quality = 0.5
+aggression = 0.2
+water_stress = 0.3
+diversion_max = 0.1
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated. Slovenia was part of Yugoslavia in 1950, so the id stands for the neighbour state."
+
+[[neighbour]]
+id = "italy"
+name = "Italy"
+dependency = "upstream"
+rivers = ["Drau", "Gail"]
+relation = 30.0
+trust = 50.0
+trade_share_gdp = 0.08
+monitoring_quality = 0.7
+aggression = 0.3
+water_stress = 0.4
+diversion_max = 0.1
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated."
+
+[[neighbour]]
+id = "switzerland"
+name = "Switzerland"
+dependency = "upstream"
+rivers = ["Rhine", "Inn"]
+relation = 45.0
+trust = 60.0
+trade_share_gdp = 0.05
+monitoring_quality = 0.9
+aggression = 0.1
+water_stress = 0.1
+diversion_max = 0.05
+status = "estimated"
+source = "River geography from general knowledge (Rhine headwaters, Inn source in Switzerland); numbers estimated."
+
+[[neighbour]]
+id = "liechtenstein"
+name = "Liechtenstein"
+dependency = "shared"
+rivers = ["Rhine", "Ill"]
+relation = 50.0
+trust = 65.0
+trade_share_gdp = 0.005
+monitoring_quality = 0.8
+aggression = 0.05
+water_stress = 0.1
+diversion_max = 0.02
+status = "estimated"
+source = "River geography from general knowledge; numbers estimated."
+
+# Infrastructure existing at the start (small; the existing network's running cost is in
+# country.fixed_opex_meur_year).
+[[initial_project]]
+id = "monitoring"
+units = 3.0
+condition = 0.8
+site = ""
+status = "estimated"
+source = "Hydrographic gauge network existed from the 1890s; the number of stations relevant to the game is an estimate."

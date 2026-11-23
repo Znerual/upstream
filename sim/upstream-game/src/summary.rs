@@ -1,0 +1,405 @@
+//! The season's simulation summary that the society module consumes, and a builder that fills
+//! it from the daily outputs of `upstream-sim` (`BasinDay::allocation`, `quality::health`).
+//!
+//! Volumes are m3 per season, people are persons. The adapter decides how the sim's nodes map
+//! to roles (capital, rural) through [`NodeRoles`].
+
+use crate::data::PerSector;
+use upstream_sim::quality::health::Outcome;
+use upstream_sim::water_use::allocate::{Allocation, Sector, ShortageReason};
+
+/// Kind of a shortage reason (the payload of `ShortageReason` dropped).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum ReasonKind {
+    PermitCap,
+    NoSupply,
+    SourceDry,
+    EnvironmentalFlow,
+    SourceCapacity,
+    SourceShared,
+    OutrankedAtSource,
+    LinkCapacity,
+    TreatmentCapacity,
+}
+
+impl ReasonKind {
+    pub fn of(r: &ShortageReason) -> ReasonKind {
+        match r {
+            ShortageReason::PermitCap { .. } => ReasonKind::PermitCap,
+            ShortageReason::NoSupply => ReasonKind::NoSupply,
+            ShortageReason::SourceDry { .. } => ReasonKind::SourceDry,
+            ShortageReason::EnvironmentalFlow { .. } => ReasonKind::EnvironmentalFlow,
+            ShortageReason::SourceCapacity { .. } => ReasonKind::SourceCapacity,
+            ShortageReason::SourceShared { .. } => ReasonKind::SourceShared,
+            ShortageReason::OutrankedAtSource { .. } => ReasonKind::OutrankedAtSource,
+            ShortageReason::LinkCapacity { .. } => ReasonKind::LinkCapacity,
+            ShortageReason::TreatmentCapacity => ReasonKind::TreatmentCapacity,
+        }
+    }
+}
+
+/// Shortage volume attributed to one reason (a claim with several reasons splits equally).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ReasonVolume {
+    pub sector: Sector,
+    pub kind: ReasonKind,
+    pub shortage_m3: f64,
+}
+
+/// What the capital's supply looks like (Day Zero rule).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CapitalSupply {
+    pub requested_m3: f64,
+    pub delivered_m3: f64,
+    /// Water that can still be released to the capital (reservoir plus usable groundwater), m3.
+    pub reserve_m3: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct HealthSummary {
+    /// Diarrhoea episodes in the season.
+    pub cases: f64,
+    pub deaths: f64,
+    /// People-weighted relative risk against the baseline (1 = baseline).
+    pub relative_risk: f64,
+    /// Share of the population with drinking water meeting the guidelines, 0 to 1.
+    pub safe_share: f64,
+}
+
+/// Observation of one border at the end of the season. Which fields the player may read is
+/// decided by monitoring (`diplomacy::observable_by_player`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct BorderObs {
+    pub neighbour: String,
+    /// Mean flow from the neighbour into the country, m3/s, and its natural (unregulated)
+    /// counterpart.
+    pub flow_in_m3s: f64,
+    pub natural_in_m3s: f64,
+    /// Mean flow from the country to the neighbour and its natural counterpart.
+    pub flow_out_m3s: f64,
+    pub natural_out_m3s: f64,
+    /// Pollution index of the water entering and leaving (same unit as the treaty limit).
+    pub pollution_in: f64,
+    pub pollution_out: f64,
+    /// Share of the joint reservoir's release that went to the partner.
+    pub joint_release_share: f64,
+}
+
+/// Summary of one simulated season.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeasonSummary {
+    pub population: f64,
+    /// Share of the population served by the public network, 0 to 1.
+    pub served_share: f64,
+    pub requested_m3: PerSector,
+    pub delivered_m3: PerSector,
+    /// Household demand and delivery in rural nodes.
+    pub rural_requested_m3: f64,
+    pub rural_delivered_m3: f64,
+    pub reasons: Vec<ReasonVolume>,
+    pub capital: CapitalSupply,
+    pub health: HealthSummary,
+    /// Share of river reach-days at or above the environmental flow, 0 to 1 (1 = ecology fine).
+    pub ecology_index: f64,
+    /// Greenhouse-gas emissions relative to the campaign start (1 = start).
+    pub emissions_index: f64,
+    pub borders: Vec<BorderObs>,
+}
+
+impl SeasonSummary {
+    /// A calm season: everything delivered, no disease, no border data.
+    pub fn calm(population: f64) -> SeasonSummary {
+        SeasonSummary {
+            population,
+            served_share: 1.0,
+            requested_m3: [1.0e8; 5],
+            delivered_m3: [1.0e8; 5],
+            rural_requested_m3: 1.0e7,
+            rural_delivered_m3: 1.0e7,
+            reasons: Vec::new(),
+            capital: CapitalSupply {
+                requested_m3: 1.0e7,
+                delivered_m3: 1.0e7,
+                reserve_m3: 1.0e9,
+            },
+            health: HealthSummary {
+                cases: 0.0,
+                deaths: 0.0,
+                relative_risk: 1.0,
+                safe_share: 1.0,
+            },
+            ecology_index: 0.8,
+            emissions_index: 1.0,
+            borders: Vec::new(),
+        }
+    }
+
+    /// Unserved share of a sector, 0 to 1 (0 when nothing was requested).
+    pub fn shortage_frac(&self, s: Sector) -> f64 {
+        let r = self.requested_m3[s as usize];
+        if r <= 0.0 {
+            0.0
+        } else {
+            (1.0 - self.delivered_m3[s as usize] / r).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Unserved share of rural household demand; falls back to the household sector.
+    pub fn rural_shortage_frac(&self) -> f64 {
+        if self.rural_requested_m3 <= 0.0 {
+            self.shortage_frac(Sector::Household)
+        } else {
+            (1.0 - self.rural_delivered_m3 / self.rural_requested_m3).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Unserved share of the capital's demand.
+    pub fn capital_shortage_frac(&self) -> f64 {
+        if self.capital.requested_m3 <= 0.0 {
+            0.0
+        } else {
+            (1.0 - self.capital.delivered_m3 / self.capital.requested_m3).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Unserved share over a set of sectors, weighted by their demand.
+    pub fn shortage_frac_of(&self, sectors: &[Sector]) -> f64 {
+        let r: f64 = sectors.iter().map(|s| self.requested_m3[*s as usize]).sum();
+        if r <= 0.0 {
+            return 0.0;
+        }
+        let d: f64 = sectors.iter().map(|s| self.delivered_m3[*s as usize]).sum();
+        (1.0 - d / r).clamp(0.0, 1.0)
+    }
+
+    /// Main reasons of a sector's shortage as (kind, share of the sector's shortage), largest first.
+    pub fn top_reasons(&self, s: Sector) -> Vec<(ReasonKind, f64)> {
+        let total: f64 = self
+            .reasons
+            .iter()
+            .filter(|r| r.sector == s)
+            .map(|r| r.shortage_m3)
+            .sum();
+        let mut v: Vec<(ReasonKind, f64)> = Vec::new();
+        for r in self.reasons.iter().filter(|r| r.sector == s) {
+            match v.iter_mut().find(|(k, _)| *k == r.kind) {
+                Some(e) => e.1 += r.shortage_m3,
+                None => v.push((r.kind, r.shortage_m3)),
+            }
+        }
+        if total > 0.0 {
+            for e in &mut v {
+                e.1 /= total;
+            }
+        }
+        v.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        v
+    }
+}
+
+/// Role of each demand node of the simulation, set by the adapter from region data.
+#[derive(Clone, Debug, Default)]
+pub struct NodeRoles {
+    /// Node indices of the capital city.
+    pub capital: Vec<usize>,
+    /// Node indices of rural settlements.
+    pub rural: Vec<usize>,
+}
+
+/// Accumulates daily allocations and health outcomes into a [`SeasonSummary`].
+#[derive(Clone, Debug, Default)]
+pub struct SummaryBuilder {
+    requested: PerSector,
+    delivered: PerSector,
+    rural_req: f64,
+    rural_del: f64,
+    cap_req: f64,
+    cap_del: f64,
+    reasons: Vec<ReasonVolume>,
+    cases: f64,
+    deaths: f64,
+    rr_people: f64,
+    people: f64,
+    safe_people: f64,
+}
+
+impl SummaryBuilder {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Add one allocation (a day, or `days` identical days).
+    pub fn add_allocation(&mut self, a: &Allocation, roles: &NodeRoles, days: f64) {
+        for c in &a.claims {
+            let req = c.requested_m3d * days;
+            let del = c.delivered_m3d * days;
+            self.requested[c.sector as usize] += req;
+            self.delivered[c.sector as usize] += del;
+            if c.sector == Sector::Household {
+                if roles.rural.contains(&c.node) {
+                    self.rural_req += req;
+                    self.rural_del += del;
+                }
+                if roles.capital.contains(&c.node) {
+                    self.cap_req += req;
+                    self.cap_del += del;
+                }
+            }
+            let short = c.shortage_m3d * days;
+            if short > 0.0 && !c.reasons.is_empty() {
+                let part = short / c.reasons.len() as f64;
+                for r in &c.reasons {
+                    let kind = ReasonKind::of(r);
+                    match self
+                        .reasons
+                        .iter_mut()
+                        .find(|x| x.sector == c.sector && x.kind == kind)
+                    {
+                        Some(x) => x.shortage_m3 += part,
+                        None => self.reasons.push(ReasonVolume {
+                            sector: c.sector,
+                            kind,
+                            shortage_m3: part,
+                        }),
+                    }
+                }
+            }
+        }
+    }
+
+    /// Add the health outcome of a group of `people` of which `safe_people` have safe water.
+    pub fn add_health(&mut self, o: &Outcome, people: f64, safe_people: f64) {
+        self.cases += o.cases;
+        self.deaths += o.deaths;
+        self.rr_people += o.relative_risk * people;
+        self.people += people;
+        self.safe_people += safe_people;
+    }
+
+    /// Build the summary; the fields the builder does not know come from the arguments.
+    #[allow(clippy::too_many_arguments)]
+    pub fn finish(
+        self,
+        served_share: f64,
+        capital_reserve_m3: f64,
+        ecology_index: f64,
+        emissions_index: f64,
+        borders: Vec<BorderObs>,
+    ) -> SeasonSummary {
+        let people = self.people.max(1.0);
+        SeasonSummary {
+            population: self.people,
+            served_share,
+            requested_m3: self.requested,
+            delivered_m3: self.delivered,
+            rural_requested_m3: self.rural_req,
+            rural_delivered_m3: self.rural_del,
+            reasons: self.reasons,
+            capital: CapitalSupply {
+                requested_m3: self.cap_req,
+                delivered_m3: self.cap_del,
+                reserve_m3: capital_reserve_m3,
+            },
+            health: HealthSummary {
+                cases: self.cases,
+                deaths: self.deaths,
+                relative_risk: if self.people > 0.0 {
+                    self.rr_people / people
+                } else {
+                    1.0
+                },
+                safe_share: (self.safe_people / people).clamp(0.0, 1.0),
+            },
+            ecology_index,
+            emissions_index,
+            borders,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use upstream_sim::water_use::allocate::ClaimResult;
+
+    fn claim(
+        node: usize,
+        sector: Sector,
+        req: f64,
+        del: f64,
+        reasons: Vec<ShortageReason>,
+    ) -> ClaimResult {
+        ClaimResult {
+            node,
+            sector,
+            requested_m3d: req,
+            delivered_m3d: del,
+            shortage_m3d: req - del,
+            withdrawals: vec![],
+            reasons,
+        }
+    }
+
+    fn alloc(claims: Vec<ClaimResult>) -> Allocation {
+        Allocation {
+            claims,
+            source_withdrawal_m3d: vec![],
+            source_kind: vec![],
+            return_flows: vec![],
+            consumed_m3d: 0.0,
+            lost_m3d: 0.0,
+        }
+    }
+
+    #[test]
+    fn builder_aggregates_sectors_roles_and_reasons() {
+        let a = alloc(vec![
+            claim(
+                0,
+                Sector::Household,
+                100.0,
+                60.0,
+                vec![
+                    ShortageReason::SourceDry { source: 0 },
+                    ShortageReason::EnvironmentalFlow { source: 0 },
+                ],
+            ),
+            claim(1, Sector::Household, 50.0, 50.0, vec![]),
+            claim(
+                1,
+                Sector::Agriculture,
+                200.0,
+                100.0,
+                vec![ShortageReason::OutrankedAtSource { source: 1 }],
+            ),
+        ]);
+        let roles = NodeRoles {
+            capital: vec![1],
+            rural: vec![0],
+        };
+        let mut b = SummaryBuilder::new();
+        b.add_allocation(&a, &roles, 10.0);
+        b.add_health(
+            &Outcome {
+                cases: 5.0,
+                deaths: 1.0,
+                relative_risk: 2.0,
+            },
+            1000.0,
+            900.0,
+        );
+        let s = b.finish(0.9, 5.0e6, 0.7, 1.0, vec![]);
+        assert!((s.shortage_frac(Sector::Household) - 40.0 / 150.0).abs() < 1e-12);
+        assert!((s.shortage_frac(Sector::Agriculture) - 0.5).abs() < 1e-12);
+        assert!((s.rural_shortage_frac() - 0.4).abs() < 1e-12);
+        assert_eq!(s.capital_shortage_frac(), 0.0);
+        let top = s.top_reasons(Sector::Household);
+        assert_eq!(top.len(), 2);
+        assert!((top[0].1 - 0.5).abs() < 1e-12);
+        assert_eq!(s.health.relative_risk, 2.0);
+        assert!((s.health.safe_share - 0.9).abs() < 1e-12);
+        // Reasons add up to the shortage.
+        let tot: f64 = s.reasons.iter().map(|r| r.shortage_m3).sum();
+        assert!((tot - (400.0 + 1000.0)).abs() < 1e-9);
+    }
+}

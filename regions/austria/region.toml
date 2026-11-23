@@ -20,3 +20,4 @@ population = "ghsl-statistik-austria"
 
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
+aquifer_table = "regions/austria/lithology_aquifer.csv"

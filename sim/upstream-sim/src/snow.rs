@@ -200,6 +200,11 @@ pub struct SnowParams {
     pub holding: f64,
     /// Refreezing factor of temperature-index models, fraction of the melt factor.
     pub refreeze_factor: f64,
+    /// Factor on rainfall (gauge undercatch), applied inside the pack step after the
+    /// rain/snow partition, dimensionless. 1 for precipitation that is already corrected.
+    pub rain_correction: f64,
+    /// Factor on snowfall (gauge undercatch), applied like `rain_correction`.
+    pub snow_correction: f64,
     pub albedo: AlbedoParams,
     pub energy: EnergyParams,
 }
@@ -217,14 +222,16 @@ impl Default for SnowParams {
             t_snow: -1.0,
             holding: 0.05,
             refreeze_factor: 0.05,
+            rain_correction: 1.0,
+            snow_correction: 1.0,
             albedo: AlbedoParams::default(),
             energy: EnergyParams::default(),
         }
     }
 }
 
-/// Daily forcing of one snowpack. Precipitation is the amount that should enter the
-/// pack (any correction factor is applied by the caller).
+/// Daily forcing of one snowpack. Precipitation is the measured amount; the correction
+/// factors of [`SnowParams`] are applied after the rain/snow partition.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SnowInput {
     /// Precipitation, mm per day.
@@ -365,8 +372,8 @@ impl Snowpack {
         } else {
             (t - p.t_snow) / (p.t_rain - p.t_snow)
         };
-        f.rain = precip * rain_fraction;
-        f.snowfall = precip - f.rain;
+        f.rain = precip * rain_fraction * p.rain_correction;
+        f.snowfall = precip * (1.0 - rain_fraction) * p.snow_correction;
 
         // Albedo: aging, then reset by snowfall (fresh snow on a bare surface starts fresh).
         let a = &p.albedo;
@@ -580,6 +587,25 @@ mod tests {
             pressure_kpa: 80.0,
             underlying_albedo: 0.2,
         }
+    }
+
+    #[test]
+    fn corrections_apply_after_the_partition() {
+        let p = SnowParams {
+            rain_correction: 1.1,
+            snow_correction: 1.4,
+            ..SnowParams::default()
+        };
+        // Half rain, half snow at the middle of the transition band.
+        let t = 0.5 * (p.t_rain + p.t_snow);
+        let mut pack = Snowpack::default();
+        let f = pack.step(&p, &input(10.0, t, 0.0));
+        assert!((f.rain - 5.0 * 1.1).abs() < 1e-12, "rain {}", f.rain);
+        assert!(
+            (f.snowfall - 5.0 * 1.4).abs() < 1e-12,
+            "snow {}",
+            f.snowfall
+        );
     }
 
     struct Lcg(u64);

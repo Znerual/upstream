@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["sim/upstream-sim", "sim/upstream-cli", "sim/upstream-godot"]
+members = ["sim/upstream-sim", "sim/upstream-cli", "sim/upstream-godot", "sim/upstream-game"]
 
 [workspace.package]
 edition = "2024"

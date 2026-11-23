@@ -1,0 +1,257 @@
+//! Economy proxy and the season budget.
+//!
+//! Output. Potential GDP grows at the trend rate. The output gap is
+//! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
+//! less) plus the GDP hit of sanctions; actual output closes `gap_smoothing` of the distance to
+//! `potential * (1 - gap)` each season, so it recovers when the shortage ends.
+//!
+//! Budget (million EUR per season). Revenue: the water fund levy (`tax level * GDP / 4`) plus
+//! tariff receipts (`price ratio * reference tariff * delivered household and industry volume`),
+//! both reduced by corruption through the effective level. Costs: running cost of the existing
+//! network, project operation, maintenance and construction, enforcement, research, one-off
+//! administration of new laws, side payments to neighbours, and interest on debt
+//! (`max(debt, 0) * rate / 4`). `debt_after = debt_before - balance`, so the budget always closes.
+
+use crate::data::{Config, PolicyKind};
+use crate::policy;
+use crate::state::{CountryState, SEASONS_PER_YEAR};
+use crate::summary::SeasonSummary;
+use upstream_sim::water_use::allocate::Sector;
+
+/// Output gap from the shortages of the season (0 to 1).
+pub fn output_gap(cfg: &Config, s: &SeasonSummary) -> f64 {
+    let share = cfg.sector_gdp_share();
+    let sens = cfg.sector_sensitivity();
+    Sector::ALL
+        .iter()
+        .map(|sec| share[*sec as usize] * sens[*sec as usize] * s.shortage_frac(*sec))
+        .sum::<f64>()
+        .clamp(0.0, 1.0)
+}
+
+/// Result of the GDP step.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EconomyStep {
+    pub gdp_meur_year: f64,
+    pub potential_meur_year: f64,
+    /// Output gap from shortages, 0 to 1.
+    pub gap: f64,
+    /// Share of GDP lost to sanctions.
+    pub sanction_hit: f64,
+    /// Annualised growth of output over the season.
+    pub growth_annual: f64,
+}
+
+pub fn step_economy(cfg: &Config, st: &CountryState, s: &SeasonSummary) -> EconomyStep {
+    let e = &cfg.rules.economy;
+    let potential = st.potential_gdp_meur_year
+        * (1.0 + e.trend_growth_annual).powf(1.0 / f64::from(SEASONS_PER_YEAR));
+    let gap = output_gap(cfg, s);
+    let hit: f64 = st
+        .sanctions
+        .iter()
+        .map(|x| x.gdp_hit)
+        .sum::<f64>()
+        .clamp(0.0, 0.9);
+    // The gap moves towards its target by `gap_smoothing` per season; GDP is potential less gap.
+    let old_gap = (1.0 - st.gdp_meur_year / st.potential_gdp_meur_year).clamp(0.0, 1.0);
+    let target_gap = (gap + hit).min(1.0);
+    let new_gap = old_gap + e.gap_smoothing * (target_gap - old_gap);
+    let gdp = potential * (1.0 - new_gap);
+    EconomyStep {
+        gdp_meur_year: gdp,
+        potential_meur_year: potential,
+        gap,
+        sanction_hit: hit,
+        growth_annual: (gdp / st.gdp_meur_year).powi(SEASONS_PER_YEAR as i32) - 1.0,
+    }
+}
+
+/// Spending that is decided elsewhere in the turn and enters the budget.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Spending {
+    pub construction_meur: f64,
+    pub project_opex_meur: f64,
+    pub maintenance_meur: f64,
+    pub research_meur: f64,
+    pub admin_meur: f64,
+    pub side_payments_meur: f64,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct BudgetReport {
+    pub tax_revenue: f64,
+    pub tariff_revenue: f64,
+    pub fixed_opex: f64,
+    pub project_opex: f64,
+    pub maintenance: f64,
+    pub construction: f64,
+    pub enforcement: f64,
+    pub research: f64,
+    pub admin: f64,
+    pub side_payments: f64,
+    pub interest: f64,
+    pub debt_before: f64,
+    pub debt_after: f64,
+}
+
+impl BudgetReport {
+    pub fn revenue(&self) -> f64 {
+        self.tax_revenue + self.tariff_revenue
+    }
+    pub fn cost(&self) -> f64 {
+        self.fixed_opex
+            + self.project_opex
+            + self.maintenance
+            + self.construction
+            + self.enforcement
+            + self.research
+            + self.admin
+            + self.side_payments
+            + self.interest
+    }
+    /// Revenue minus cost; positive repays debt.
+    pub fn balance(&self) -> f64 {
+        self.revenue() - self.cost()
+    }
+}
+
+/// Close the season's budget. `gdp_meur_year` is the season's output.
+pub fn close_budget(
+    cfg: &Config,
+    st: &CountryState,
+    s: &SeasonSummary,
+    gdp_meur_year: f64,
+    spending: Spending,
+    approval_mult: f64,
+) -> BudgetReport {
+    let corruption = cfg.country.country.corruption;
+    let q = f64::from(SEASONS_PER_YEAR);
+    let tax_level = policy::effective_by_kind(cfg, st, PolicyKind::Tax);
+    let ratio = policy::tariff_ratio(cfg, st);
+    let billed: f64 =
+        s.delivered_m3[Sector::Household as usize] + s.delivered_m3[Sector::Industry as usize];
+    let tariff =
+        ratio * cfg.country.country.tariff_ref_eur_m3 * billed / 1.0e6 * (1.0 - corruption);
+    let interest = st.debt_meur.max(0.0) * cfg.rules.budget.interest_rate_annual / q;
+    let mut r = BudgetReport {
+        tax_revenue: tax_level * gdp_meur_year / q,
+        tariff_revenue: tariff,
+        fixed_opex: cfg.country.country.fixed_opex_meur_year / q,
+        project_opex: spending.project_opex_meur,
+        maintenance: spending.maintenance_meur,
+        construction: spending.construction_meur,
+        enforcement: policy::enforcement_cost_meur(cfg, st, approval_mult),
+        research: spending.research_meur,
+        admin: spending.admin_meur,
+        side_payments: spending.side_payments_meur,
+        interest,
+        debt_before: st.debt_meur,
+        debt_after: 0.0,
+    };
+    r.debt_after = r.debt_before - r.balance();
+    r
+}
+
+/// Debt in years of revenue, floored so that a missing revenue does not divide by zero.
+pub fn debt_in_years_of_revenue(report: &BudgetReport) -> f64 {
+    let annual = (report.revenue() * f64::from(SEASONS_PER_YEAR)).max(1e-9);
+    report.debt_after / annual
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::test_config;
+
+    #[test]
+    fn no_shortage_no_gap_and_growth_near_trend() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let s = SeasonSummary::calm(7e6);
+        let e = step_economy(&cfg, &st, &s);
+        assert_eq!(e.gap, 0.0);
+        assert!((e.growth_annual - cfg.rules.economy.trend_growth_annual).abs() < 0.005);
+    }
+
+    #[test]
+    fn shortages_cut_output_by_sector_weight_and_recover() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        let mut s = SeasonSummary::calm(7e6);
+        s.delivered_m3[Sector::Industry as usize] = 0.5e8;
+        let mut agri = SeasonSummary::calm(7e6);
+        agri.delivered_m3[Sector::Agriculture as usize] = 0.5e8;
+        let gi = output_gap(&cfg, &s);
+        let ga = output_gap(&cfg, &agri);
+        // 0.30 * 0.5 * 0.5 vs 0.10 * 0.7 * 0.5
+        assert!((gi - 0.075).abs() < 1e-12 && (ga - 0.035).abs() < 1e-12);
+        let base = st.gdp_meur_year;
+        for _ in 0..4 {
+            let e = step_economy(&cfg, &st, &s);
+            st.gdp_meur_year = e.gdp_meur_year;
+            st.potential_gdp_meur_year = e.potential_meur_year;
+        }
+        assert!(st.gdp_meur_year < st.potential_gdp_meur_year * 0.96);
+        assert!(st.gdp_meur_year < base * 1.02);
+        let calm = SeasonSummary::calm(7e6);
+        for _ in 0..40 {
+            let e = step_economy(&cfg, &st, &calm);
+            st.gdp_meur_year = e.gdp_meur_year;
+            st.potential_gdp_meur_year = e.potential_meur_year;
+        }
+        assert!(st.gdp_meur_year > st.potential_gdp_meur_year * 0.995);
+    }
+
+    #[test]
+    fn budget_closes_for_any_spending() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.debt_meur = 500.0;
+        let s = SeasonSummary::calm(7e6);
+        let sp = Spending {
+            construction_meur: 30.0,
+            project_opex_meur: 2.0,
+            maintenance_meur: 1.5,
+            research_meur: 4.0,
+            admin_meur: 0.7,
+            side_payments_meur: 3.0,
+        };
+        let r = close_budget(&cfg, &st, &s, st.gdp_meur_year, sp, 1.3);
+        assert!((r.debt_after - (r.debt_before - (r.revenue() - r.cost()))).abs() < 1e-9);
+        assert!(r.interest > 0.0 && r.revenue() > 0.0);
+        // Spending more raises debt by exactly that amount.
+        let sp2 = Spending {
+            research_meur: sp.research_meur + 10.0,
+            ..sp
+        };
+        let r2 = close_budget(&cfg, &st, &s, st.gdp_meur_year, sp2, 1.3);
+        assert!((r2.debt_after - r.debt_after - 10.0).abs() < 1e-9);
+        // Higher tariffs bring more revenue.
+        let mut st3 = st.clone();
+        st3.policies
+            .iter_mut()
+            .find(|p| p.id == "tariff")
+            .unwrap()
+            .level = 2.0;
+        let r3 = close_budget(&cfg, &st3, &s, st.gdp_meur_year, sp, 1.3);
+        assert!(r3.tariff_revenue > r.tariff_revenue * 1.9);
+    }
+
+    #[test]
+    fn reserves_earn_no_interest() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.debt_meur = -100.0;
+        let r = close_budget(
+            &cfg,
+            &st,
+            &SeasonSummary::calm(7e6),
+            st.gdp_meur_year,
+            Spending::default(),
+            1.0,
+        );
+        assert_eq!(r.interest, 0.0);
+        assert!(debt_in_years_of_revenue(&r).is_finite());
+    }
+}

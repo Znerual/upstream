@@ -58,6 +58,11 @@ it comes from the terrain module once available, 1.0 for flat ground. Precipitat
 factors (the snow and rain corrections of `land::Params`) are applied by the caller before
 `step`, as today.
 
+Calibration of the layer on the Ybbs at Opponitz (`docs/validation.md`, 2026-11-23): temperature
+index melt is the optimum, the radiation factors go to about zero; the layer's liquid holding and
+refreezing (defaults 0.05) cost skill when uncalibrated (`--snow-holding 0 --snow-refreeze 0`).
+The energy balance calibrates roughness length and the two albedos (`snow_bounds`).
+
 ## `glacier.rs`
 
 `Glacier { bands: Vec<GlacierBand> }`; a band holds `elevation_m`, `area_km2`,
