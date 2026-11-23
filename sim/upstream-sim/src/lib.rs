@@ -17,6 +17,7 @@
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
+//! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
 
 pub mod basin;
 pub mod calibrate;
@@ -31,3 +32,4 @@ pub mod metrics;
 pub mod pet;
 pub mod river;
 pub mod terrain;
+pub mod water_use;
