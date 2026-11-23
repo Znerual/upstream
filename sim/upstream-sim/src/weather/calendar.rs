@@ -22,7 +22,15 @@ pub fn civil_from_days(z: i64) -> (i64, i64, i64) {
     let mp = (5 * doy + 2) / 153;
     let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { yoe + era * 400 + 1 } else { yoe + era * 400 }, m, d)
+    (
+        if m <= 2 {
+            yoe + era * 400 + 1
+        } else {
+            yoe + era * 400
+        },
+        m,
+        d,
+    )
 }
 
 pub fn is_leap(year: i64) -> bool {
@@ -117,7 +125,12 @@ pub enum Season {
 }
 
 impl Season {
-    pub const ALL: [Season; 4] = [Season::Winter, Season::Spring, Season::Summer, Season::Autumn];
+    pub const ALL: [Season; 4] = [
+        Season::Winter,
+        Season::Spring,
+        Season::Summer,
+        Season::Autumn,
+    ];
 
     pub fn index(self) -> usize {
         self as usize
@@ -127,7 +140,10 @@ impl Season {
     /// of `year - 1`.
     pub fn days(self, year: i64) -> (i64, i64) {
         match self {
-            Season::Winter => (days_from_civil(year - 1, 12, 1), days_from_civil(year, 3, 1)),
+            Season::Winter => (
+                days_from_civil(year - 1, 12, 1),
+                days_from_civil(year, 3, 1),
+            ),
             Season::Spring => (days_from_civil(year, 3, 1), days_from_civil(year, 6, 1)),
             Season::Summer => (days_from_civil(year, 6, 1), days_from_civil(year, 9, 1)),
             Season::Autumn => (days_from_civil(year, 9, 1), days_from_civil(year, 12, 1)),
@@ -154,13 +170,22 @@ mod tests {
     #[test]
     fn civil_round_trip_and_leap_years() {
         assert_eq!(days_from_civil(1970, 1, 1), 0);
-        assert_eq!(days_from_civil(2000, 3, 1) - days_from_civil(2000, 2, 28), 2);
-        assert_eq!(days_from_civil(1900, 3, 1) - days_from_civil(1900, 2, 28), 1);
+        assert_eq!(
+            days_from_civil(2000, 3, 1) - days_from_civil(2000, 2, 28),
+            2
+        );
+        assert_eq!(
+            days_from_civil(1900, 3, 1) - days_from_civil(1900, 2, 28),
+            1
+        );
         for z in [-10_000, -1, 0, 59, 11_016, 20_000, 30_000] {
             let (y, m, d) = civil_from_days(z);
             assert_eq!(days_from_civil(y, m, d), z);
         }
-        assert_eq!(parse_date("2023-12-31").map(format_date).unwrap(), "2023-12-31");
+        assert_eq!(
+            parse_date("2023-12-31").map(format_date).unwrap(),
+            "2023-12-31"
+        );
     }
 
     #[test]

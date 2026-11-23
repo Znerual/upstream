@@ -60,12 +60,17 @@ use crate::calibrate::Rng;
 use crate::climate::DailyWeather;
 use crate::pet::saturation_vapour_pressure;
 
-use super::calendar::{Season, civil_from_days, decimal_year, month_blend, month_of, year_fraction};
+use super::calendar::{
+    Season, civil_from_days, decimal_year, month_blend, month_of, year_fraction,
+};
 use super::change::{ClimateChange, MonthConditioning};
 use super::numeric::{
-    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, norm_cdf, norm_inv, norm_pdf,
+    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, norm_cdf, norm_inv,
+    norm_pdf,
 };
-use super::params::{CLASSES, HARMONICS, OTHER, P_LEVELS, P_STEP, VARS, WeatherParams, Z_LEVELS, Z_N};
+use super::params::{
+    CLASSES, HARMONICS, OTHER, P_LEVELS, P_STEP, VARS, WeatherParams, Z_LEVELS, Z_N,
+};
 
 /// Index of solar radiation among the other variables: bounded on both sides by its table.
 const RADIATION: usize = 3;
@@ -110,14 +115,24 @@ pub(crate) fn table_score(tab: &[f64; Z_N], zl: &[f64; Z_N], x: f64, bounded: bo
             return zl[0];
         }
         let slope = (tab[8] - tab[1]) / (zl[8] - zl[1]);
-        return if slope > 1e-9 { zl[0] + (x - tab[0]) / slope } else { zl[0] }.max(-5.5);
+        return if slope > 1e-9 {
+            zl[0] + (x - tab[0]) / slope
+        } else {
+            zl[0]
+        }
+        .max(-5.5);
     }
     if x >= tab[Z_N - 1] {
         if bounded {
             return zl[Z_N - 1];
         }
         let slope = (tab[15] - tab[8]) / (zl[15] - zl[8]);
-        return if slope > 1e-9 { zl[Z_N - 1] + (x - tab[Z_N - 1]) / slope } else { zl[Z_N - 1] }.min(5.5);
+        return if slope > 1e-9 {
+            zl[Z_N - 1] + (x - tab[Z_N - 1]) / slope
+        } else {
+            zl[Z_N - 1]
+        }
+        .min(5.5);
     }
     // First and last segment that bracket x: the midpoint when the table is flat there.
     let k_hi = tab.partition_point(|&v| v < x); // first index with tab >= x
@@ -220,7 +235,8 @@ impl Generator {
         let phi_short = (-1.0 / params.tau_short_days).exp();
         let phi_long = (-1.0 / params.tau_long_days).exp();
         let l_slow = cholesky_jittered(&params.slow_corr, VARS);
-        let g: [f64; VARS] = std::array::from_fn(|v| (1.0 - params.alpha[v].powi(2)).max(1e-6).sqrt());
+        let g: [f64; VARS] =
+            std::array::from_fn(|v| (1.0 - params.alpha[v].powi(2)).max(1e-6).sqrt());
         let slow_lag = |v: usize| (1.0 - params.beta[v]) * phi_short + params.beta[v] * phi_long;
         let slow_cov = |a: usize, b: usize| {
             params.slow_corr[a * VARS + b]
@@ -230,12 +246,14 @@ impl Generator {
 
         let mut phi_p = [0.0; 12];
         let mut phi_a = [0.0; 12];
-        let (mut l_p, mut l_a, mut l_b, mut l_eps) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut l_p, mut l_a, mut l_b, mut l_eps) =
+            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         let (mut phi_bf, mut phi_eps) = (Vec::new(), Vec::new());
         for m in 0..12 {
             // Precipitation occurrence field.
             let a2 = params.alpha[0].powi(2) * slow_cov(0, 0);
-            phi_p[m] = ((params.p_phi[m] - params.alpha[0].powi(2) * slow_lag(0)) / g[0].powi(2)).clamp(0.0, 0.98);
+            phi_p[m] = ((params.p_phi[m] - params.alpha[0].powi(2) * slow_lag(0)) / g[0].powi(2))
+                .clamp(0.0, 0.98);
             let src = &params.p_corr[m * u * u..(m + 1) * u * u];
             let mut r: Vec<f64> = src.iter().map(|c| (c - a2) / g[0].powi(2)).collect();
             for i in 0..u {
@@ -244,11 +262,15 @@ impl Generator {
             l_p.push(cholesky_jittered(&r, u));
             // Amount field.
             phi_a[m] = params.amount_phi[m].clamp(0.0, 0.98);
-            l_a.push(cholesky_jittered(&params.amount_corr[m * u * u..(m + 1) * u * u], u));
+            l_a.push(cholesky_jittered(
+                &params.amount_corr[m * u * u..(m + 1) * u * u],
+                u,
+            ));
             // Basin factors of the other variables.
             let phi_tot = &params.other_phi_b[m * OTHER..(m + 1) * OTHER];
             let ph: [f64; OTHER] = std::array::from_fn(|k| {
-                ((phi_tot[k] - params.alpha[k + 1].powi(2) * slow_lag(k + 1)) / g[k + 1].powi(2)).clamp(0.0, 0.98)
+                ((phi_tot[k] - params.alpha[k + 1].powi(2) * slow_lag(k + 1)) / g[k + 1].powi(2))
+                    .clamp(0.0, 0.98)
             });
             let cb = &params.other_cb[m * OTHER * OTHER..(m + 1) * OTHER * OTHER];
             let mut cf = vec![0.0; OTHER * OTHER];
@@ -257,21 +279,44 @@ impl Generator {
                     cf[a * OTHER + b] = if a == b {
                         1.0
                     } else {
-                        ((cb[a * OTHER + b] - params.alpha[a + 1] * params.alpha[b + 1] * slow_cov(a + 1, b + 1))
+                        ((cb[a * OTHER + b]
+                            - params.alpha[a + 1] * params.alpha[b + 1] * slow_cov(a + 1, b + 1))
                             / (g[a + 1] * g[b + 1]))
                             .clamp(-0.999, 0.999)
                     };
                 }
             }
-            l_b.push(cholesky_jittered(&innovation_matrix(&cf, OTHER, |i| ph[i]), OTHER));
+            l_b.push(cholesky_jittered(
+                &innovation_matrix(&cf, OTHER, |i| ph[i]),
+                OTHER,
+            ));
             phi_bf.push(ph);
             // Local residuals.
-            let pe: [f64; OTHER] = std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
+            let pe: [f64; OTHER] =
+                std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
             let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
-            l_eps.push(cholesky_jittered(&innovation_matrix(ce, n, |i| pe[i / u]), n));
+            l_eps.push(cholesky_jittered(
+                &innovation_matrix(ce, n, |i| pe[i / u]),
+                n,
+            ));
             phi_eps.push(pe);
         }
-        Self { params, l_slow, phi_short, phi_long, g, phi_p, l_p, phi_a, l_a, phi_bf, l_b, phi_eps, l_eps, zl: z_levels() }
+        Self {
+            params,
+            l_slow,
+            phi_short,
+            phi_long,
+            g,
+            phi_p,
+            l_p,
+            phi_a,
+            l_a,
+            phi_bf,
+            l_b,
+            phi_eps,
+            l_eps,
+            zl: z_levels(),
+        }
     }
 
     pub fn units(&self) -> usize {
@@ -320,21 +365,33 @@ impl Generator {
             return 0;
         }
         let n = CLASSES - 2;
-        let thr = |k: usize| (1.0 - w) * self.params.class_thr[m0 * n + k] + w * self.params.class_thr[m1 * n + k];
+        let thr = |k: usize| {
+            (1.0 - w) * self.params.class_thr[m0 * n + k] + w * self.params.class_thr[m1 * n + k]
+        };
         1 + (0..n).filter(|&k| basin_mean_mm >= thr(k)).count()
     }
 
-    fn other_table_blend(&self, u: usize, k: usize, blend: (usize, usize, f64), class: usize) -> [f64; Z_N] {
+    fn other_table_blend(
+        &self,
+        u: usize,
+        k: usize,
+        blend: (usize, usize, f64),
+        class: usize,
+    ) -> [f64; Z_N] {
         let (m0, m1, w) = blend;
         let a = self.params.table_index(u, k, m0, class);
         let b = self.params.table_index(u, k, m1, class);
-        std::array::from_fn(|i| (1.0 - w) * self.params.other_table[a + i] + w * self.params.other_table[b + i])
+        std::array::from_fn(|i| {
+            (1.0 - w) * self.params.other_table[a + i] + w * self.params.other_table[b + i]
+        })
     }
 
     /// Smooth seasonal mean of other variable `k` at `unit` for a basis vector of the day.
     fn seasonal(&self, unit: usize, k: usize, basis: &[f64; HARMONICS]) -> f64 {
         let base = (unit * OTHER + k) * HARMONICS;
-        (0..HARMONICS).map(|a| self.params.seasonal_mean[base + a] * basis[a]).sum()
+        (0..HARMONICS)
+            .map(|a| self.params.seasonal_mean[base + a] * basis[a])
+            .sum()
     }
 
     fn loading(&self, blend: (usize, usize, f64), k: usize, unit: usize) -> f64 {
@@ -387,10 +444,15 @@ impl Generator {
     /// values with the trained tables, the slow parts start from the standardised means of the
     /// last 30 and 365 days (shrunk by `shrink`) and the fast parts from the last day's
     /// residuals. The trend removed in training is removed from the history first.
-    pub fn from_history(&self, next_day: i64, values: &[f32], shrink: f64) -> Result<WeatherState, String> {
+    pub fn from_history(
+        &self,
+        next_day: i64,
+        values: &[f32],
+        shrink: f64,
+    ) -> Result<WeatherState, String> {
         let u = self.units();
         let per_day = u * VARS;
-        if values.is_empty() || values.len() % per_day != 0 {
+        if values.is_empty() || !values.len().is_multiple_of(per_day) {
             return Err("history size does not match the units".into());
         }
         let days = values.len() / per_day;
@@ -403,7 +465,10 @@ impl Generator {
             let blend = month_blend(day);
             let t_years = decimal_year(day) - self.params.reference_year;
             let basis = harmonic_basis(year_fraction(day));
-            let bm: f64 = (0..u).map(|unit| f64::from(values[d * per_day + unit * VARS])).sum::<f64>() / u as f64;
+            let bm: f64 = (0..u)
+                .map(|unit| f64::from(values[d * per_day + unit * VARS]))
+                .sum::<f64>()
+                / u as f64;
             let class = self.class_of(blend, bm);
             let lat = &mut latent[d * VARS * u..(d + 1) * VARS * u];
             for unit in 0..u {
@@ -437,7 +502,9 @@ impl Generator {
             s / (n * u) as f64
         };
         let slow = |len: usize, scale: &[f64; VARS]| -> [f64; VARS] {
-            std::array::from_fn(|v| (shrink * mean_over(v, len) / scale[v].max(1e-6)).clamp(-2.5, 2.5))
+            std::array::from_fn(|v| {
+                (shrink * mean_over(v, len) / scale[v].max(1e-6)).clamp(-2.5, 2.5)
+            })
         };
         let slow_short = slow(30, &self.params.mean_std_30);
         let slow_long = slow(365, &self.params.mean_std_365);
@@ -446,7 +513,8 @@ impl Generator {
         let m = month_of(next_day - 1);
         let s_of = |v: usize| {
             self.params.alpha[v]
-                * ((1.0 - self.params.beta[v]).sqrt() * slow_short[v] + self.params.beta[v].sqrt() * slow_long[v])
+                * ((1.0 - self.params.beta[v]).sqrt() * slow_short[v]
+                    + self.params.beta[v].sqrt() * slow_long[v])
         };
         let fast_precip = (0..u)
             .map(|i| ((latent[last * VARS * u + i] - s_of(0)) / self.g[0]).clamp(-4.0, 4.0))
@@ -454,13 +522,18 @@ impl Generator {
         let mut fast_factor = [0.0; OTHER];
         let mut fast_resid = vec![0.0; OTHER * u];
         for k in 0..OTHER {
-            let mean_e = (0..u).map(|i| latent[(last * VARS + k + 1) * u + i]).sum::<f64>() / u as f64;
-            let b_total = (mean_e / self.params.other_sigma_b[m * OTHER + k].max(1e-6)).clamp(-4.0, 4.0);
+            let mean_e = (0..u)
+                .map(|i| latent[(last * VARS + k + 1) * u + i])
+                .sum::<f64>()
+                / u as f64;
+            let b_total =
+                (mean_e / self.params.other_sigma_b[m * OTHER + k].max(1e-6)).clamp(-4.0, 4.0);
             fast_factor[k] = ((b_total - s_of(k + 1)) / self.g[k + 1]).clamp(-4.0, 4.0);
             for i in 0..u {
                 let beta = self.loading(blend, k, i);
                 let s = (1.0 - beta * beta).max(1e-4).sqrt();
-                fast_resid[k * u + i] = ((latent[(last * VARS + k + 1) * u + i] - beta * b_total) / s).clamp(-4.0, 4.0);
+                fast_resid[k * u + i] =
+                    ((latent[(last * VARS + k + 1) * u + i] - beta * b_total) / s).clamp(-4.0, 4.0);
             }
         }
         Ok(WeatherState {
@@ -471,7 +544,13 @@ impl Generator {
             fast_amount: vec![0.0; u],
             fast_factor,
             fast_resid,
-            last_class: self.class_of(blend, (0..u).map(|i| f64::from(values[last * per_day + i * VARS])).sum::<f64>() / u as f64),
+            last_class: self.class_of(
+                blend,
+                (0..u)
+                    .map(|i| f64::from(values[last * per_day + i * VARS]))
+                    .sum::<f64>()
+                    / u as f64,
+            ),
         })
     }
 
@@ -503,7 +582,13 @@ impl Generator {
     }
 
     /// Advances the state by one day and writes `units x 6` values to `out`.
-    pub fn step(&self, state: &mut WeatherState, rng: &mut Rng, opts: &GenerateOptions<'_>, out: &mut [f32]) {
+    pub fn step(
+        &self,
+        state: &mut WeatherState,
+        rng: &mut Rng,
+        opts: &GenerateOptions<'_>,
+        out: &mut [f32],
+    ) {
         let u = self.units();
         let n = OTHER * u;
         let day = state.next_day;
@@ -513,7 +598,10 @@ impl Generator {
         let params = &self.params;
 
         // Slow parts.
-        for (phi, comp) in [(self.phi_short, &mut state.slow_short), (self.phi_long, &mut state.slow_long)] {
+        for (phi, comp) in [
+            (self.phi_short, &mut state.slow_short),
+            (self.phi_long, &mut state.slow_long),
+        ] {
             let z: [f64; VARS] = std::array::from_fn(|_| rng.normal());
             let mut c = [0.0; VARS];
             lower_mul(&self.l_slow, VARS, &z, &mut c);
@@ -527,7 +615,8 @@ impl Generator {
         let mut s = [0.0; VARS];
         for v in 0..VARS {
             let own = params.alpha[v]
-                * ((1.0 - params.beta[v]).sqrt() * state.slow_short[v] + params.beta[v].sqrt() * state.slow_long[v]);
+                * ((1.0 - params.beta[v]).sqrt() * state.slow_short[v]
+                    + params.beta[v].sqrt() * state.slow_long[v]);
             s[v] = match cond.and_then(|c| c[v]) {
                 Some(score) => {
                     let x = (score * params.mean_std_30[v]).clamp(-0.95, 0.95);
@@ -563,11 +652,19 @@ impl Generator {
                 field[i] = phi * field[i] + amp * inn[i];
             }
         }
-        ar1(&mut state.fast_resid, &self.l_eps[m], &|i| self.phi_eps[m][i / u], rng);
+        ar1(
+            &mut state.fast_resid,
+            &self.l_eps[m],
+            &|i| self.phi_eps[m][i / u],
+            rng,
+        );
         debug_assert_eq!(state.fast_resid.len(), n);
 
         let (warming, pgw_wet) = match opts.climate {
-            Some(c) => (c.warming_at(day), c.wet_day_change_per_k[m] * c.warming_at(day)),
+            Some(c) => (
+                c.warming_at(day),
+                c.wet_day_change_per_k[m] * c.warming_at(day),
+            ),
             None => (0.0, 0.0),
         };
         // Precipitation of every unit.
@@ -579,9 +676,12 @@ impl Generator {
             let p_dry = self.dry_probability(unit, blend, pgw_wet);
             if pz > p_dry {
                 let q = ((pz - p_dry) / (1.0 - p_dry)).clamp(1e-9, 1.0 - 1e-9);
-                let n_score = c * norm_inv(q) + (1.0 - c * c).max(0.0).sqrt() * state.fast_amount[unit];
+                let n_score =
+                    c * norm_inv(q) + (1.0 - c * c).max(0.0).sqrt() * state.fast_amount[unit];
                 let q2 = norm_cdf(n_score).clamp(0.0, 1.0 - 1e-12);
-                precip[unit] = self.precip_quantile(unit, blend, q2).max(params.wet_threshold_mm);
+                precip[unit] = self
+                    .precip_quantile(unit, blend, q2)
+                    .max(params.wet_threshold_mm);
             }
         }
         let basin_mean = precip.iter().sum::<f64>() / u as f64;
@@ -594,9 +694,12 @@ impl Generator {
             lower_mul(&self.l_b[m], OTHER, &eps, &mut inn);
             for k in 0..OTHER {
                 let ix = (m * OTHER + k) * CLASSES;
-                let delta = (params.other_delta[ix + state.last_class] + params.other_gamma[ix + class]) / self.g[k + 1];
-                state.fast_factor[k] =
-                    self.phi_bf[m][k] * state.fast_factor[k] + delta + params.other_resid_scale[m * OTHER + k] * inn[k];
+                let delta = (params.other_delta[ix + state.last_class]
+                    + params.other_gamma[ix + class])
+                    / self.g[k + 1];
+                state.fast_factor[k] = self.phi_bf[m][k] * state.fast_factor[k]
+                    + delta
+                    + params.other_resid_scale[m * OTHER + k] * inn[k];
             }
         }
 
@@ -606,9 +709,11 @@ impl Generator {
             for k in 0..OTHER {
                 let b = s[k + 1] + g[k + 1] * state.fast_factor[k];
                 let beta = self.loading(blend, k, unit);
-                let e = beta * b + (1.0 - beta * beta).max(0.0).sqrt() * state.fast_resid[k * u + unit];
+                let e =
+                    beta * b + (1.0 - beta * beta).max(0.0).sqrt() * state.fast_resid[k * u + unit];
                 let tab = self.other_table_blend(unit, k, blend, class);
-                vals[k] = table_value(&tab, &self.zl, e, k == RADIATION) + self.seasonal(unit, k, &basis);
+                vals[k] =
+                    table_value(&tab, &self.zl, e, k == RADIATION) + self.seasonal(unit, k, &basis);
             }
             let [mut t_min, mut t_max, mut ea, mut rs, mut wind] = vals;
             if t_max - t_min < params.min_dtr_k {
@@ -662,9 +767,19 @@ impl Generator {
         let mut rng = Rng::new(mix_seed(seed, stream));
         let mut values = vec![0.0f32; days * u * VARS];
         for d in 0..days {
-            self.step(state, &mut rng, opts, &mut values[d * u * VARS..(d + 1) * u * VARS]);
+            self.step(
+                state,
+                &mut rng,
+                opts,
+                &mut values[d * u * VARS..(d + 1) * u * VARS],
+            );
         }
-        Generated { first_day, days, units: u, values }
+        Generated {
+            first_day,
+            days,
+            units: u,
+            values,
+        }
     }
 
     /// Generates one meteorological season. The result depends only on `seed`, the season and
@@ -681,12 +796,21 @@ impl Generator {
     ) -> Result<Generated, String> {
         let (start, end) = season.days(year);
         if state.next_day < start {
-            return Err(format!("state is at day {}, season starts at day {start}", state.next_day));
+            return Err(format!(
+                "state is at day {}, season starts at day {start}",
+                state.next_day
+            ));
         }
         if state.next_day >= end {
             return Err("the season has already been generated".into());
         }
-        Ok(self.generate_until(state, end, seed, year as u64 * 4 + season.index() as u64, opts))
+        Ok(self.generate_until(
+            state,
+            end,
+            seed,
+            year as u64 * 4 + season.index() as u64,
+            opts,
+        ))
     }
 }
 

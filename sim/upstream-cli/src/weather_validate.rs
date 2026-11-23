@@ -27,8 +27,8 @@ use upstream_sim::weather::fit::{FitOptions, TrainingData, fit};
 use upstream_sim::weather::generator::{GenerateOptions, Generator};
 use upstream_sim::weather::params::{DETREND, VARS, WeatherParams};
 use upstream_sim::weather::stats::{
-    annual_maxima, autocorrelation, basin_mean, correlation, gumbel_return_level, mean, period_table,
-    quantile, rolling_sum, run_lengths, sd,
+    annual_maxima, autocorrelation, basin_mean, correlation, gumbel_return_level, mean,
+    period_table, quantile, rolling_sum, run_lengths, sd,
 };
 
 use crate::weather_cmd::{read_package, write_package};
@@ -36,7 +36,9 @@ use crate::{Options, read_csv};
 
 type Metrics = Vec<(String, f64)>;
 
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS: [&str; 12] = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+];
 
 struct Series<'a> {
     first_day: i64,
@@ -71,20 +73,33 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
     let u = s.units;
     let days = s.days();
     let mut m: Metrics = Vec::new();
-    let bm: Vec<Vec<f64>> = (0..VARS).map(|v| basin_mean(s.values, u, VARS, v, weights)).collect();
-    let tables: Vec<_> = (0..VARS).map(|v| period_table(s.first_day, &bm[v], v == 0)).collect();
+    let bm: Vec<Vec<f64>> = (0..VARS)
+        .map(|v| basin_mean(s.values, u, VARS, v, weights))
+        .collect();
+    let tables: Vec<_> = (0..VARS)
+        .map(|v| period_table(s.first_day, &bm[v], v == 0))
+        .collect();
     let names = ["P", "Tmin", "Tmax", "ea", "Rs", "wind"];
     for v in 0..VARS {
-        push_months(&mut m, &format!("mean_{}", names[v]), tables[v].month_means());
+        push_months(
+            &mut m,
+            &format!("mean_{}", names[v]),
+            tables[v].month_means(),
+        );
     }
     push_months(&mut m, "sd_P", tables[0].month_sds());
     push_months(&mut m, "sd_Tmax", tables[2].month_sds());
     // Daily standard deviation of the basin-mean maximum temperature and radiation by month.
-    let month_idx: Vec<usize> = (0..days).map(|d| upstream_sim::weather::calendar::month_of(s.first_day + d as i64)).collect();
+    let month_idx: Vec<usize> = (0..days)
+        .map(|d| upstream_sim::weather::calendar::month_of(s.first_day + d as i64))
+        .collect();
     for (v, label) in [(2usize, "dsd_Tmax"), (4, "dsd_Rs")] {
         let mut a = [0.0; 12];
         for (mo, slot) in a.iter_mut().enumerate() {
-            let xs: Vec<f64> = (0..days).filter(|&d| month_idx[d] == mo).map(|d| bm[v][d]).collect();
+            let xs: Vec<f64> = (0..days)
+                .filter(|&d| month_idx[d] == mo)
+                .map(|d| bm[v][d])
+                .collect();
             *slot = sd(&xs);
         }
         push_months(&mut m, label, a);
@@ -145,7 +160,11 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
     }
     push_months(&mut m, "wetfreq", wet);
     push_months(&mut m, "wetfreq1mm", wet1);
-    push(&mut m, "wet_after_wet", wet_given_wet as f64 / wet_prev.max(1) as f64);
+    push(
+        &mut m,
+        "wet_after_wet",
+        wet_given_wet as f64 / wet_prev.max(1) as f64,
+    );
     push(&mut m, "dry_spell_mean", mean(&dry_runs));
     push(&mut m, "dry_spell_p95", quantile(&dry_runs, 0.95));
     push(&mut m, "wet_spell_mean", mean(&wet_runs));
@@ -153,13 +172,21 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
     push(&mut m, "dry_spell_annual_max", mean(&max_dry));
     push(&mut m, "wet_day_p99_mm", quantile(&wet_amounts, 0.99));
     push(&mut m, "wet_day_p999_mm", quantile(&wet_amounts, 0.999));
-    push(&mut m, "days_ge_20mm_per_unit_year", ge20 / u as f64 / (days as f64 / 365.25));
+    push(
+        &mut m,
+        "days_ge_20mm_per_unit_year",
+        ge20 / u as f64 / (days as f64 / 365.25),
+    );
     push(&mut m, "annual_max_daily_P_unit", mean(&ann_max_unit));
     let am = annual_maxima(s.first_day, &bm[0]);
     push(&mut m, "annual_max_daily_P_basin", mean(&am));
     push(&mut m, "RL10_daily_P_basin", gumbel_return_level(&am, 10.0));
     let p3: Vec<f64> = rolling_sum(&bm[0], 3);
-    push(&mut m, "annual_max_3day_P_basin", mean(&annual_maxima(s.first_day, &p3)));
+    push(
+        &mut m,
+        "annual_max_3day_P_basin",
+        mean(&annual_maxima(s.first_day, &p3)),
+    );
 
     // Inter-site correlation of daily values (mean over all unit pairs, subsample of pairs).
     let step = (u / 12).max(1);
@@ -174,7 +201,11 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
                 lo = lo.min(c);
             }
         }
-        push(&mut m, &format!("corr_sites_{label}_mean"), sum / n.max(1) as f64);
+        push(
+            &mut m,
+            &format!("corr_sites_{label}_mean"),
+            sum / n.max(1) as f64,
+        );
         push(&mut m, &format!("corr_sites_{label}_min"), lo);
     }
 
@@ -205,14 +236,32 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
     push(&mut m, "annual_lag1_P", autocorrelation(&annual_p, 1));
     push(&mut m, "annual_sd_Tmax", sd(&tables[2].annual_values()));
     push(&mut m, "annual_sd_Rs", sd(&tables[4].annual_values()));
-    let monthly_p: Vec<f64> = tables[0].monthly.iter().flatten().copied().filter(|x| x.is_finite()).collect();
+    let monthly_p: Vec<f64> = tables[0]
+        .monthly
+        .iter()
+        .flatten()
+        .copied()
+        .filter(|x| x.is_finite())
+        .collect();
     for k in [3usize, 6, 12, 24] {
         let r = rolling_sum(&monthly_p, k);
         let reference = reference_annual_p * k as f64 / 12.0;
         let lowest = r.iter().copied().fold(f64::INFINITY, f64::min);
-        push(&mut m, &format!("drought_min_{k}month_pct"), 100.0 * lowest / reference);
+        push(
+            &mut m,
+            &format!("drought_min_{k}month_pct"),
+            100.0 * lowest / reference,
+        );
     }
-    push(&mut m, "years_below_85pct_share", annual_p.iter().filter(|&&a| a < 0.85 * reference_annual_p).count() as f64 / annual_p.len().max(1) as f64);
+    push(
+        &mut m,
+        "years_below_85pct_share",
+        annual_p
+            .iter()
+            .filter(|&&a| a < 0.85 * reference_annual_p)
+            .count() as f64
+            / annual_p.len().max(1) as f64,
+    );
     let mut longest = 0;
     let mut run = 0;
     for &a in &annual_p {
@@ -229,7 +278,9 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
 
 fn flow_metrics(dates: &[String], q: &[f64], y0: i64, y1: i64) -> Metrics {
     let year = |d: &String| d[..4].parse::<i64>().unwrap_or(0);
-    let idx: Vec<usize> = (0..dates.len()).filter(|&i| (y0..=y1).contains(&year(&dates[i]))).collect();
+    let idx: Vec<usize> = (0..dates.len())
+        .filter(|&i| (y0..=y1).contains(&year(&dates[i])))
+        .collect();
     let flows: Vec<f64> = idx.iter().map(|&i| q[i]).collect();
     let mut m = Metrics::new();
     push(&mut m, "flow_mean_m3s", mean(&flows));
@@ -239,7 +290,11 @@ fn flow_metrics(dates: &[String], q: &[f64], y0: i64, y1: i64) -> Metrics {
     let mut mam = Vec::new();
     let mut maxima = Vec::new();
     for y in y0..=y1 {
-        let yi: Vec<f64> = idx.iter().filter(|&&i| year(&dates[i]) == y).map(|&i| q[i]).collect();
+        let yi: Vec<f64> = idx
+            .iter()
+            .filter(|&&i| year(&dates[i]) == y)
+            .map(|&i| q[i])
+            .collect();
         if yi.len() < 360 {
             continue;
         }
@@ -248,13 +303,21 @@ fn flow_metrics(dates: &[String], q: &[f64], y0: i64, y1: i64) -> Metrics {
         maxima.push(yi.iter().copied().fold(0.0, f64::max));
     }
     push(&mut m, "flow_MAM7_mean_m3s", mean(&mam));
-    push(&mut m, "flow_MAM7_min_m3s", mam.iter().copied().fold(f64::INFINITY, f64::min));
+    push(
+        &mut m,
+        "flow_MAM7_min_m3s",
+        mam.iter().copied().fold(f64::INFINITY, f64::min),
+    );
     push(&mut m, "flow_annual_max_mean_m3s", mean(&maxima));
     push(&mut m, "flow_RL10_m3s", gumbel_return_level(&maxima, 10.0));
     push(&mut m, "flow_annual_mean_sd_m3s", {
         let ann: Vec<f64> = (y0..=y1)
             .map(|y| {
-                let v: Vec<f64> = idx.iter().filter(|&&i| year(&dates[i]) == y).map(|&i| q[i]).collect();
+                let v: Vec<f64> = idx
+                    .iter()
+                    .filter(|&&i| year(&dates[i]) == y)
+                    .map(|&i| q[i])
+                    .collect();
                 mean(&v)
             })
             .collect();
@@ -266,7 +329,9 @@ fn flow_metrics(dates: &[String], q: &[f64], y0: i64, y1: i64) -> Metrics {
 /// Applies `f` to `0..n` on all cores and returns the results in order.
 fn parallel_map<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let next = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism().map_or(4, |c| c.get()).min(n.max(1));
+    let workers = std::thread::available_parallelism()
+        .map_or(4, |c| c.get())
+        .min(n.max(1));
     let mut out: Vec<(usize, T)> = Vec::new();
     std::thread::scope(|scope| {
         let handles: Vec<_> = (0..workers)
@@ -296,7 +361,8 @@ fn detrended(values: &[f32], units: usize, first_day: i64, params: &WeatherParam
     let mut x = values.to_vec();
     let days = x.len() / (units * VARS);
     for d in 0..days {
-        let t = upstream_sim::weather::calendar::decimal_year(first_day + d as i64) - params.reference_year;
+        let t = upstream_sim::weather::calendar::decimal_year(first_day + d as i64)
+            - params.reference_year;
         for u in 0..units {
             for v in 0..VARS {
                 if DETREND[v] {
@@ -308,15 +374,22 @@ fn detrended(values: &[f32], units: usize, first_day: i64, params: &WeatherParam
     x
 }
 
-fn slice_days<'a>(values: &'a [f32], first: i64, units: usize, a: i64, b: i64) -> (&'a [f32], i64) {
+fn slice_days(values: &[f32], first: i64, units: usize, a: i64, b: i64) -> (&[f32], i64) {
     let n = (values.len() / (units * VARS)) as i64;
     let i0 = (a - first).clamp(0, n);
     let i1 = (b - first + 1).clamp(0, n);
-    (&values[(i0 as usize) * units * VARS..(i1 as usize) * units * VARS], first + i0)
+    (
+        &values[(i0 as usize) * units * VARS..(i1 as usize) * units * VARS],
+        first + i0,
+    )
 }
 
 pub fn run(dir: &str, options: &Options) -> Result<(), String> {
-    let out = options.0.get("out").ok_or("validate needs --out DIR")?.clone();
+    let out = options
+        .0
+        .get("out")
+        .ok_or("validate needs --out DIR")?
+        .clone();
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     let package = read_package(dir)?;
     let u = package.units;
@@ -340,7 +413,11 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
     };
     let started = std::time::Instant::now();
     let params = fit(
-        &TrainingData { first_day: package.first_day, units: u, values: &package.values },
+        &TrainingData {
+            first_day: package.first_day,
+            units: u,
+            values: &package.values,
+        },
         &FitOptions {
             train_from,
             train_to,
@@ -351,24 +428,53 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         },
     )?;
     fs::write(format!("{out}/params.txt"), params.to_text()).map_err(|e| e.to_string())?;
-    println!("trained on {t0}-{t1} in {:.1} s", started.elapsed().as_secs_f64());
+    println!(
+        "trained on {t0}-{t1} in {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
 
     // Observed series, detrended to the reference year.
-    let (train_obs, train_first) = slice_days(&package.values, package.first_day, u, train_from, train_to);
-    let (test_obs, test_first) = slice_days(&package.values, package.first_day, u, test_from, test_to);
+    let (train_obs, train_first) =
+        slice_days(&package.values, package.first_day, u, train_from, train_to);
+    let (test_obs, test_first) =
+        slice_days(&package.values, package.first_day, u, test_from, test_to);
     let train_det = detrended(train_obs, u, train_first, &params);
     let test_det = detrended(test_obs, u, test_first, &params);
-    let ref_p = mean(&period_table(train_first, &basin_mean(&train_det, u, VARS, 0, weights.as_deref()), true).annual_values());
+    let ref_p = mean(
+        &period_table(
+            train_first,
+            &basin_mean(&train_det, u, VARS, 0, weights.as_deref()),
+            true,
+        )
+        .annual_values(),
+    );
     let w = weights.as_deref();
-    let m_train = metrics(&Series { first_day: train_first, values: &train_det, units: u }, w, ref_p);
-    let m_test = metrics(&Series { first_day: test_first, values: &test_det, units: u }, w, ref_p);
+    let m_train = metrics(
+        &Series {
+            first_day: train_first,
+            values: &train_det,
+            units: u,
+        },
+        w,
+        ref_p,
+    );
+    let m_test = metrics(
+        &Series {
+            first_day: test_first,
+            values: &test_det,
+            units: u,
+        },
+        w,
+        ref_p,
+    );
 
     // Synthetic realisations of the test years, continuing from the end of the training years.
     let generator = Generator::new(params.clone());
     let hist_days = 400usize;
     let hist_first = train_to + 1 - hist_days as i64;
     let (hist, _) = slice_days(&package.values, package.first_day, u, hist_first, train_to);
-    let base = generator.from_history(train_to + 1, &detrended(hist, u, hist_first, &params), 0.7)?;
+    let base =
+        generator.from_history(train_to + 1, &detrended(hist, u, hist_first, &params), 0.7)?;
     let test_days = (test_to - train_to) as usize; // generate from the day after training to the end of test
     let gen_member = |k: usize, climate: Option<&ClimateChange>| -> Vec<f32> {
         let mut state = base.clone();
@@ -377,29 +483,66 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
             test_to + 1,
             seed.wrapping_add(k as u64 * 7919),
             k as u64,
-            &GenerateOptions { climate, conditioning: &[] },
+            &GenerateOptions {
+                climate,
+                conditioning: &[],
+            },
         );
         debug_assert_eq!(g.days, test_days);
         g.values
     };
     let started = std::time::Instant::now();
     let syn: Vec<Vec<f32>> = parallel_map(members, |k| gen_member(k, None));
-    println!("generated {members} realisations in {:.1} s", started.elapsed().as_secs_f64());
+    println!(
+        "generated {members} realisations in {:.1} s",
+        started.elapsed().as_secs_f64()
+    );
     let skip = (test_from - (train_to + 1)) as usize; // gap between training end and test start, days
     let syn_metrics: Vec<Metrics> = parallel_map(members, |k| {
         let vals = &syn[k][skip * u * VARS..];
-        metrics(&Series { first_day: test_from, values: vals, units: u }, w, ref_p)
+        metrics(
+            &Series {
+                first_day: test_from,
+                values: vals,
+                units: u,
+            },
+            w,
+            ref_p,
+        )
     });
 
     let mut report = String::new();
-    write_report(&mut report, &m_train, &m_test, &syn_metrics, (t0, t1), (v0, v1), members, &params);
+    write_report(
+        &mut report,
+        &m_train,
+        &m_test,
+        &syn_metrics,
+        (t0, t1),
+        (v0, v1),
+        members,
+        &params,
+    );
 
     // Hydrological response.
-    if let (Some(units_dir), Some(discharge)) = (options.0.get("units"), options.0.get("discharge")) {
+    if let (Some(units_dir), Some(discharge)) = (options.0.get("units"), options.0.get("discharge"))
+    {
         let hydro = hydrology(
-            &package.values, package.first_day, u, &params, &generator, &base, train_to, test_from, test_to,
-            units_dir, discharge, options.0.get("basin-args").map_or("", String::as_str),
-            options.get("hydro-members", members.min(100))?, seed, &out, (v0, v1),
+            &package.values,
+            package.first_day,
+            u,
+            &params,
+            &generator,
+            &base,
+            train_to,
+            test_from,
+            test_to,
+            units_dir,
+            discharge,
+            options.0.get("basin-args").map_or("", String::as_str),
+            options.get("hydro-members", members.min(100))?,
+            seed,
+            &out,
+            (v0, v1),
         )?;
         report.push_str(&hydro);
     }
@@ -427,32 +570,53 @@ fn write_report(
     let _ = writeln!(
         out,
         "Trained on {}-{}; held-out observations {}-{}; {members} synthetic realisations of {} years each ({} synthetic years). Observed temperature and vapour pressure are detrended to the end of the training period (trend per decade: t_min {:.2} K, t_max {:.2} K, vapour pressure {:.3} kPa).\n",
-        train_years.0, train_years.1, test_years.0, test_years.1, test_years.1 - test_years.0 + 1,
+        train_years.0,
+        train_years.1,
+        test_years.0,
+        test_years.1,
+        test_years.1 - test_years.0 + 1,
         members as i32 * (test_years.1 - test_years.0 + 1),
-        params.trend_per_year[1] * 10.0, params.trend_per_year[2] * 10.0, params.trend_per_year[3] * 10.0
+        params.trend_per_year[1] * 10.0,
+        params.trend_per_year[2] * 10.0,
+        params.trend_per_year[3] * 10.0
     );
-    let _ = writeln!(out, "Slow-component amplitude alpha per variable (P, t_min, t_max, e_a, Rs, wind): {:.2?}; long share beta: {:.2?}.\n", params.alpha, params.beta);
+    let _ = writeln!(
+        out,
+        "Slow-component amplitude alpha per variable (P, t_min, t_max, e_a, Rs, wind): {:.2?}; long share beta: {:.2?}.\n",
+        params.alpha, params.beta
+    );
     let col = |name: &str| -> Vec<f64> {
         let i = test.iter().position(|(n, _)| n == name).unwrap_or(0);
-        let mut v: Vec<f64> = syn.iter().map(|m| m[i].1).filter(|x| x.is_finite()).collect();
+        let mut v: Vec<f64> = syn
+            .iter()
+            .map(|m| m[i].1)
+            .filter(|x| x.is_finite())
+            .collect();
         v.sort_by(f64::total_cmp);
         v
     };
-    let get = |m: &Metrics, name: &str| m.iter().find(|(n, _)| n == name).map_or(f64::NAN, |(_, v)| *v);
+    let get = |m: &Metrics, name: &str| {
+        m.iter()
+            .find(|(n, _)| n == name)
+            .map_or(f64::NAN, |(_, v)| *v)
+    };
     // Grouped monthly rows.
     let mut groups: Vec<String> = Vec::new();
     for (n, _) in test {
-        if let Some((g, _)) = n.split_once('|') {
-            if !groups.iter().any(|x| x == g) {
-                groups.push(g.to_string());
-            }
+        if let Some((g, _)) = n.split_once('|')
+            && !groups.iter().any(|x| x == g)
+        {
+            groups.push(g.to_string());
         }
     }
     let _ = writeln!(out, "### Monthly statistics\n");
     for g in &groups {
-        let _ = writeln!(out, "**{g}** (obs test, synthetic median, difference in % of the observed value; * = observed outside the 5-95 % range of the realisations)\n");
+        let _ = writeln!(
+            out,
+            "**{g}** (obs test, synthetic median, difference in % of the observed value; * = observed outside the 5-95 % range of the realisations)\n"
+        );
         let _ = writeln!(out, "| | {} |", MONTHS.join(" | "));
-        let _ = writeln!(out, "|---|{}|", vec!["---:"; 12].join("|"));
+        let _ = writeln!(out, "|---|{}|", ["---:"; 12].join("|"));
         let (mut o, mut s, mut dlt) = (Vec::new(), Vec::new(), Vec::new());
         let mut train_row = Vec::new();
         for mo in 0..12 {
@@ -464,7 +628,10 @@ fn write_report(
             o.push(format!("{obs:.2}"));
             train_row.push(format!("{:.2}", get(train, &name)));
             s.push(format!("{med:.2}"));
-            dlt.push(format!("{:+.0}{flag}", 100.0 * (med - obs) / obs.abs().max(1e-9)));
+            dlt.push(format!(
+                "{:+.0}{flag}",
+                100.0 * (med - obs) / obs.abs().max(1e-9)
+            ));
         }
         let _ = writeln!(out, "| obs train | {} |", train_row.join(" | "));
         let _ = writeln!(out, "| obs test | {} |", o.join(" | "));
@@ -472,7 +639,10 @@ fn write_report(
         let _ = writeln!(out, "| difference % | {} |\n", dlt.join(" | "));
     }
     let _ = writeln!(out, "### Scalar statistics\n");
-    let _ = writeln!(out, "| statistic | obs train | obs test | synthetic median | p5 | p95 | obs test percentile |");
+    let _ = writeln!(
+        out,
+        "| statistic | obs train | obs test | synthetic median | p5 | p95 | obs test percentile |"
+    );
     let _ = writeln!(out, "|---|---:|---:|---:|---:|---:|---:|");
     for (name, obs) in test {
         if name.contains('|') {
@@ -482,7 +652,11 @@ fn write_report(
         let _ = writeln!(
             out,
             "| {name} | {:.3} | {:.3} | {:.3} | {:.3} | {:.3} | {:.0} % |",
-            get(train, name), obs, quantile(&v, 0.5), quantile(&v, 0.05), quantile(&v, 0.95),
+            get(train, name),
+            obs,
+            quantile(&v, 0.5),
+            quantile(&v, 0.05),
+            quantile(&v, 0.95),
             100.0 * percentile_of(&v, *obs)
         );
     }
@@ -512,31 +686,43 @@ fn hydrology(
     let work = format!("{out}/hydro");
     fs::create_dir_all(&work).map_err(|e| e.to_string())?;
     let extra: Vec<&str> = basin_args.split_whitespace().collect();
-    let run_basin = |tag: &str, values: &[f32], first: i64| -> Result<(Vec<String>, Vec<f64>), String> {
-        let pdir = format!("{work}/{tag}");
-        write_package(&pdir, first, u, values, "validation")?;
-        let sim = format!("{work}/{tag}.csv");
-        let output = std::process::Command::new(&exe)
-            .arg("basin").arg(units_dir).arg(&pdir).arg(discharge).arg("0")
-            .args(&extra)
-            .args(["--cal", &format!("{}-{}", years.0, years.0), "--val", &format!("{}-{}", years.0, years.0), "--sim-out", &sim])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !output.status.success() {
-            return Err(String::from_utf8_lossy(&output.stderr).to_string());
-        }
-        let text = fs::read_to_string(&sim).map_err(|e| e.to_string())?;
-        let _ = fs::remove_dir_all(&pdir);
-        let _ = fs::remove_file(&sim);
-        let mut dates = Vec::new();
-        let mut q = Vec::new();
-        for l in text.lines().skip(1) {
-            let f: Vec<&str> = l.split(',').collect();
-            dates.push(f[0].to_string());
-            q.push(f[1].parse::<f64>().unwrap_or(f64::NAN));
-        }
-        Ok((dates, q))
-    };
+    let run_basin =
+        |tag: &str, values: &[f32], first: i64| -> Result<(Vec<String>, Vec<f64>), String> {
+            let pdir = format!("{work}/{tag}");
+            write_package(&pdir, first, u, values, "validation")?;
+            let sim = format!("{work}/{tag}.csv");
+            let output = std::process::Command::new(&exe)
+                .arg("basin")
+                .arg(units_dir)
+                .arg(&pdir)
+                .arg(discharge)
+                .arg("0")
+                .args(&extra)
+                .args([
+                    "--cal",
+                    &format!("{}-{}", years.0, years.0),
+                    "--val",
+                    &format!("{}-{}", years.0, years.0),
+                    "--sim-out",
+                    &sim,
+                ])
+                .output()
+                .map_err(|e| e.to_string())?;
+            if !output.status.success() {
+                return Err(String::from_utf8_lossy(&output.stderr).to_string());
+            }
+            let text = fs::read_to_string(&sim).map_err(|e| e.to_string())?;
+            let _ = fs::remove_dir_all(&pdir);
+            let _ = fs::remove_file(&sim);
+            let mut dates = Vec::new();
+            let mut q = Vec::new();
+            for l in text.lines().skip(1) {
+                let f: Vec<&str> = l.split(',').collect();
+                dates.push(f[0].to_string());
+                q.push(f[1].parse::<f64>().unwrap_or(f64::NAN));
+            }
+            Ok((dates, q))
+        };
     // Observed forcing through the test years.
     let (obs_vals, obs_first) = slice_days(all, first_day, u, first_day, test_to);
     let (d, q) = run_basin("observed", obs_vals, obs_first)?;
@@ -547,7 +733,11 @@ fn hydrology(
     let _ = tdec_mid;
     // Trend ramp for the warm variant: the trained trend applied to the test years.
     let t_tmax = params.trend_per_year[2];
-    let ratio = if t_tmax.abs() > 1e-9 { params.trend_per_year[1] / t_tmax } else { 1.0 };
+    let ratio = if t_tmax.abs() > 1e-9 {
+        params.trend_per_year[1] / t_tmax
+    } else {
+        1.0
+    };
     let mut pattern = PgwPattern::none();
     pattern.t_max_per_k = [1.0; 12];
     pattern.t_min_per_k = [ratio; 12];
@@ -566,7 +756,10 @@ fn hydrology(
             test_to + 1,
             seed.wrapping_add(k as u64 * 7919),
             k as u64,
-            &GenerateOptions { climate, conditioning: &[] },
+            &GenerateOptions {
+                climate,
+                conditioning: &[],
+            },
         );
         let mut values = hist.to_vec();
         values.extend_from_slice(&g.values);
@@ -574,18 +767,42 @@ fn hydrology(
         let (d, q) = run_basin(&tag, &values, hist_first)?;
         Ok(flow_metrics(&d, &q, i64::from(years.0), i64::from(years.1)))
     };
-    let plain: Vec<Metrics> = parallel_map(members, |k| run_member(k, None)).into_iter().collect::<Result<_, _>>()?;
-    let warmed: Vec<Metrics> = parallel_map(members, |k| run_member(k, Some(&warm))).into_iter().collect::<Result<_, _>>()?;
+    let plain: Vec<Metrics> = parallel_map(members, |k| run_member(k, None))
+        .into_iter()
+        .collect::<Result<_, _>>()?;
+    let warmed: Vec<Metrics> = parallel_map(members, |k| run_member(k, Some(&warm)))
+        .into_iter()
+        .collect::<Result<_, _>>()?;
     let mut s = String::new();
-    let _ = writeln!(s, "### Hydrological response (outlet flow, basin model on observed history to {} then {} synthetic realisations; years {}-{})\n", year_of(train_to), members, years.0, years.1);
-    let _ = writeln!(s, "| statistic | observed forcing | synthetic median (p5 - p95) | synthetic with the trained warming trend, median (p5 - p95) |");
+    let _ = writeln!(
+        s,
+        "### Hydrological response (outlet flow, basin model on observed history to {} then {} synthetic realisations; years {}-{})\n",
+        year_of(train_to),
+        members,
+        years.0,
+        years.1
+    );
+    let _ = writeln!(
+        s,
+        "| statistic | observed forcing | synthetic median (p5 - p95) | synthetic with the trained warming trend, median (p5 - p95) |"
+    );
     let _ = writeln!(s, "|---|---:|---:|---:|");
     for (i, (name, obs)) in m_obs.iter().enumerate() {
         let col = |set: &[Metrics]| {
             let v: Vec<f64> = set.iter().map(|m| m[i].1).collect();
-            format!("{:.2} ({:.2} - {:.2})", quantile(&v, 0.5), quantile(&v, 0.05), quantile(&v, 0.95))
+            format!(
+                "{:.2} ({:.2} - {:.2})",
+                quantile(&v, 0.5),
+                quantile(&v, 0.05),
+                quantile(&v, 0.95)
+            )
         };
-        let _ = writeln!(s, "| {name} | {obs:.2} | {} | {} |", col(&plain), col(&warmed));
+        let _ = writeln!(
+            s,
+            "| {name} | {obs:.2} | {} | {} |",
+            col(&plain),
+            col(&warmed)
+        );
     }
     s.push('\n');
     Ok(s)

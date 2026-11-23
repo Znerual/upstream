@@ -1,8 +1,11 @@
+#![allow(clippy::needless_range_loop, clippy::too_many_arguments)]
 //! Stochastic weather generator (placeholder header).
 pub mod calendar;
 pub mod change;
+pub mod fit;
 pub mod generator;
 pub mod numeric;
 pub mod params;
 pub mod stats;
-pub mod fit;
+#[cfg(test)]
+mod tests;

@@ -251,7 +251,9 @@ pub fn solve_linear(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
     let mut m = a.to_vec();
     let mut x = b.to_vec();
     for col in 0..n {
-        let piv = (col..n).max_by(|&i, &j| m[i * n + col].abs().total_cmp(&m[j * n + col].abs())).unwrap_or(col);
+        let piv = (col..n)
+            .max_by(|&i, &j| m[i * n + col].abs().total_cmp(&m[j * n + col].abs()))
+            .unwrap_or(col);
         if m[piv * n + col].abs() < 1e-14 {
             continue;
         }
@@ -272,7 +274,11 @@ pub fn solve_linear(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
         for k in col + 1..n {
             s -= m[col * n + k] * x[k];
         }
-        x[col] = if m[col * n + col].abs() < 1e-14 { 0.0 } else { s / m[col * n + col] };
+        x[col] = if m[col * n + col].abs() < 1e-14 {
+            0.0
+        } else {
+            s / m[col * n + col]
+        };
     }
     x
 }
@@ -436,15 +442,33 @@ mod tests {
             (1.96, 0.975_002_104_851_779_5),
             (-8.0, 6.220_960_574_271_8e-16),
         ] {
-            assert!((norm_cdf(x) - p).abs() < 1e-12 * p.max(1e-3), "{x}: {}", norm_cdf(x));
+            assert!(
+                (norm_cdf(x) - p).abs() < 1e-12 * p.max(1e-3),
+                "{x}: {}",
+                norm_cdf(x)
+            );
         }
     }
 
     #[test]
     fn normal_quantile_inverts_the_cdf() {
-        for p in [1e-12, 1e-6, 0.001, 0.02, 0.2, 0.5, 0.77, 0.975, 0.999, 1.0 - 1e-9] {
+        for p in [
+            1e-12,
+            1e-6,
+            0.001,
+            0.02,
+            0.2,
+            0.5,
+            0.77,
+            0.975,
+            0.999,
+            1.0 - 1e-9,
+        ] {
             let x = norm_inv(p);
-            assert!((norm_cdf(x) - p).abs() < 1e-12 * p.min(1.0 - p).max(1e-12) + 1e-14, "{p}");
+            assert!(
+                (norm_cdf(x) - p).abs() < 1e-12 * p.min(1.0 - p).max(1e-12) + 1e-14,
+                "{p}"
+            );
         }
         assert!((norm_inv(0.975) - 1.959_963_984_540_054).abs() < 1e-9);
     }
@@ -455,19 +479,33 @@ mod tests {
         let rule = gauss_legendre(24);
         for rho in [-0.9, -0.3, 0.0, 0.5, 0.95, 0.999] {
             let exact = 0.25 + f64::asin(rho) / TAU;
-            assert!((bivariate_normal_cdf(0.0, 0.0, rho, &rule) - exact).abs() < 1e-9, "{rho}");
+            assert!(
+                (bivariate_normal_cdf(0.0, 0.0, rho, &rule) - exact).abs() < 1e-9,
+                "{rho}"
+            );
         }
         // Independence and the comonotone limit.
-        assert!((bivariate_normal_cdf(0.3, -0.4, 0.0, &rule) - norm_cdf(0.3) * norm_cdf(-0.4)).abs() < 1e-15);
+        assert!(
+            (bivariate_normal_cdf(0.3, -0.4, 0.0, &rule) - norm_cdf(0.3) * norm_cdf(-0.4)).abs()
+                < 1e-15
+        );
         assert!((bivariate_normal_cdf(0.3, 0.3, 0.999_999, &rule) - norm_cdf(0.3)).abs() < 1e-3);
     }
 
     #[test]
     fn tetrachoric_recovers_the_correlation() {
         let rule = gauss_legendre(24);
-        for (t1, t2, rho) in [(-0.3, 0.2, 0.7), (0.8, -0.5, 0.2), (0.0, 0.0, -0.4), (-0.4, -0.3, 0.97)] {
+        for (t1, t2, rho) in [
+            (-0.3, 0.2, 0.7),
+            (0.8, -0.5, 0.2),
+            (0.0, 0.0, -0.4),
+            (-0.4, -0.3, 0.97),
+        ] {
             let p = bivariate_normal_cdf(t1, t2, rho, &rule);
-            assert!((tetrachoric(t1, t2, p, &rule) - rho).abs() < 1e-6, "{t1} {t2} {rho}");
+            assert!(
+                (tetrachoric(t1, t2, p, &rule) - rho).abs() < 1e-6,
+                "{t1} {t2} {rho}"
+            );
         }
     }
 

@@ -19,7 +19,8 @@ pub fn basin_mean(
         .map(|d| {
             (0..units)
                 .map(|u| {
-                    weights.map_or(1.0, |w| w[u]) * f64::from(values[(d * units + u) * variables + variable])
+                    weights.map_or(1.0, |w| w[u])
+                        * f64::from(values[(d * units + u) * variables + variable])
                 })
                 .sum::<f64>()
                 / total
@@ -55,16 +56,26 @@ pub fn period_table(first_day: i64, series: &[f64], sum: bool) -> PeriodTable {
                 complete_year = false;
                 continue;
             }
-            let s: f64 = series[(a - first_day) as usize..(a - first_day + n) as usize].iter().sum();
+            let s: f64 = series[(a - first_day) as usize..(a - first_day + n) as usize]
+                .iter()
+                .sum();
             monthly[(y - y0) as usize][(m - 1) as usize] = if sum { s } else { s / n as f64 };
             year_total += s;
             year_days += n;
         }
         if complete_year {
-            annual[(y - y0) as usize] = if sum { year_total } else { year_total / year_days as f64 };
+            annual[(y - y0) as usize] = if sum {
+                year_total
+            } else {
+                year_total / year_days as f64
+            };
         }
     }
-    PeriodTable { first_year: y0, monthly, annual }
+    PeriodTable {
+        first_year: y0,
+        monthly,
+        annual,
+    }
 }
 
 impl PeriodTable {
@@ -79,20 +90,30 @@ impl PeriodTable {
     }
 
     pub fn annual_values(&self) -> Vec<f64> {
-        self.annual.iter().copied().filter(|v| v.is_finite()).collect()
+        self.annual
+            .iter()
+            .copied()
+            .filter(|v| v.is_finite())
+            .collect()
     }
 }
 
 /// Mean ignoring NaN.
 pub fn mean(v: &[f64]) -> f64 {
-    let (s, n) = v.iter().filter(|x| x.is_finite()).fold((0.0, 0), |(s, n), x| (s + x, n + 1));
+    let (s, n) = v
+        .iter()
+        .filter(|x| x.is_finite())
+        .fold((0.0, 0), |(s, n), x| (s + x, n + 1));
     s / n.max(1) as f64
 }
 
 /// Sample standard deviation ignoring NaN.
 pub fn sd(v: &[f64]) -> f64 {
     let m = mean(v);
-    let (s, n) = v.iter().filter(|x| x.is_finite()).fold((0.0, 0), |(s, n), x| (s + (x - m).powi(2), n + 1));
+    let (s, n) = v
+        .iter()
+        .filter(|x| x.is_finite())
+        .fold((0.0, 0), |(s, n), x| (s + (x - m).powi(2), n + 1));
     (s / (n.max(2) - 1) as f64).sqrt()
 }
 
@@ -126,7 +147,11 @@ pub fn quantile(v: &[f64], q: f64) -> f64 {
     let pos = q.clamp(0.0, 1.0) * (s.len() - 1) as f64;
     let i = pos.floor() as usize;
     let f = pos - i as f64;
-    if i + 1 < s.len() { s[i] * (1.0 - f) + s[i + 1] * f } else { s[i] }
+    if i + 1 < s.len() {
+        s[i] * (1.0 - f) + s[i + 1] * f
+    } else {
+        s[i]
+    }
 }
 
 /// Lengths of the runs where `flag` is true (`want = true`) or false.
@@ -178,10 +203,15 @@ pub fn gumbel_return_level(maxima: &[f64], years: f64) -> f64 {
         return f64::NAN;
     }
     let b0 = s.iter().sum::<f64>() / n;
-    let b1 = s.iter().enumerate().map(|(i, x)| i as f64 / (n - 1.0) * x).sum::<f64>() / n;
+    let b1 = s
+        .iter()
+        .enumerate()
+        .map(|(i, x)| i as f64 / (n - 1.0) * x)
+        .sum::<f64>()
+        / n;
     let l2 = 2.0 * b1 - b0;
     let scale = l2 / std::f64::consts::LN_2;
-    let loc = b0 - 0.577_215_664_9 * scale;
+    let loc = b0 - std::f64::consts::EULER_GAMMA * scale;
     loc - scale * (-(1.0 - 1.0 / years).ln()).ln()
 }
 
@@ -227,8 +257,14 @@ mod tests {
             })
             .collect();
         assert!((gumbel_return_level(&maxima, 100.0) - 96.0).abs() < 0.3);
-        assert_eq!(run_lengths(&[true, true, false, true, false, false], true), vec![2, 1]);
-        assert_eq!(run_lengths(&[true, true, false, true, false, false], false), vec![1, 2]);
+        assert_eq!(
+            run_lengths(&[true, true, false, true, false, false], true),
+            vec![2, 1]
+        );
+        assert_eq!(
+            run_lengths(&[true, true, false, true, false, false], false),
+            vec![1, 2]
+        );
         assert_eq!(rolling_sum(&[1.0, 2.0, 3.0, 4.0], 2), vec![3.0, 5.0, 7.0]);
         assert!((autocorrelation(&[1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 1) - 1.0).abs() < 1e-12);
     }

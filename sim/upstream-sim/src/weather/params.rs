@@ -247,20 +247,34 @@ impl WeatherParams {
             let (name, count) = head
                 .split_once(' ')
                 .ok_or_else(|| format!("bad field line {head:?}"))?;
-            let count: usize = count.parse().map_err(|_| format!("bad count in {head:?}"))?;
+            let count: usize = count
+                .parse()
+                .map_err(|_| format!("bad count in {head:?}"))?;
             let body = lines.next().ok_or(format!("field {name} has no values"))?;
             let values: Vec<f64> = body
                 .split_ascii_whitespace()
-                .map(|v| v.parse::<f64>().map_err(|_| format!("bad number in {name}")))
+                .map(|v| {
+                    v.parse::<f64>()
+                        .map_err(|_| format!("bad number in {name}"))
+                })
                 .collect::<Result<_, _>>()?;
             if values.len() != count {
-                return Err(format!("field {name}: {} values, expected {count}", values.len()));
+                return Err(format!(
+                    "field {name}: {} values, expected {count}",
+                    values.len()
+                ));
             }
             map.insert(name.to_string(), values);
         }
-        let get = |name: &str| map.get(name).cloned().ok_or(format!("missing field {name}"));
+        let get = |name: &str| {
+            map.get(name)
+                .cloned()
+                .ok_or(format!("missing field {name}"))
+        };
         let arr = |name: &str| -> Result<[f64; VARS], String> {
-            get(name)?.try_into().map_err(|_| format!("field {name} must have {VARS} values"))
+            get(name)?
+                .try_into()
+                .map_err(|_| format!("field {name} must have {VARS} values"))
         };
         let scalar = |name: &str| get(name).map(|v| v[0]);
         let units = scalar("units")? as usize;
@@ -309,7 +323,11 @@ impl WeatherParams {
         let reference = Self::zeros(self.units);
         for ((name, a), (_, b)) in self.fields().iter().zip(reference.fields().iter()) {
             if a.len() != b.len() {
-                return Err(format!("field {name}: {} values, expected {}", a.len(), b.len()));
+                return Err(format!(
+                    "field {name}: {} values, expected {}",
+                    a.len(),
+                    b.len()
+                ));
             }
         }
         Ok(())

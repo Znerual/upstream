@@ -126,7 +126,11 @@ mod tests {
 
     #[test]
     fn conditioning_is_found_by_year_and_month() {
-        let list = [MonthConditioning { year: 2031, month: 7, score: [Some(1.0), None, None, None, None, None] }];
+        let list = [MonthConditioning {
+            year: 2031,
+            month: 7,
+            score: [Some(1.0), None, None, None, None, None],
+        }];
         assert!(MonthConditioning::lookup(&list, days_from_civil(2031, 7, 15)).is_some());
         assert!(MonthConditioning::lookup(&list, days_from_civil(2031, 8, 1)).is_none());
         assert!(MonthConditioning::lookup(&[], days_from_civil(2031, 7, 15)).is_none());
