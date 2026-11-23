@@ -3,8 +3,9 @@
 Code: `sim/upstream-sim/src/land.rs` (`FrostParams`, `update_frost`, `frozen_fraction`,
 `soil_and_response`), `landcover/tile.rs` and `basin.rs` (call sites), switch in
 `sim/upstream-cli/src/main.rs` (`--soil-frost 1`) and `sim/upstream-godot/src/package.rs`
-(`soil_frost = 1` in `params.txt`). Pipeline: `[calibration] soil_frost = true` in the catchment
-configuration, `build_region.py --variant NAME --soil-frost 0|1 --evaluations N`. Validation:
+(`soil_frost = 1` in `params.txt`). Pipeline: `[calibration] soil_frost = true` and optionally
+`soil_frost_band = [16.5, 43.5]` in the catchment configuration, `build_region.py --variant NAME --soil-frost 0|1
+--frost-band LO,HI --evaluations N --seed S`. Validation:
 `sim/upstream-sim/src/frost_validation.rs` (metrics), `sim/upstream-cli/src/frost_cmd.rs`
 (`upstream-cli frost validate dwd|era5`), data scripts `pipeline/era5land_soil_points.py`,
 `export_soil_temperature.py`, `dwd_soil_download.py`. Game view: section "Soil frost view" below.
@@ -71,6 +72,18 @@ gives the frozen share of the ground per unit (empty when off), for views and th
 the game; the CLI `--water-series` file has the unit mean as column `frozen`. A package enables the
 routine with `soil_frost = 1` in `params.txt`, which `upstream-cli basin --calibrate` writes
 when the routine is on.
+
+Frozen band setting. The band (`thawed_below`, `frozen_above`, degrees C days) defaults to 56 / 83 and is the only
+frost constant that can be changed. Four places set it, all region independent: `[calibration] soil_frost_band = [LO, HI]` in
+a catchment configuration (read by `build_region.py`, passed on as `--frost-thresholds LO,HI`; `build_region.py --frost-band
+LO,HI` overrides it), `--frost-thresholds LO,HI` of `upstream-cli basin`, and the two lines `soil_frost_band_lo = LO` and
+`soil_frost_band_hi = HI` in `params.txt`, which the CLI and the game package loader (`upstream-godot` `package.rs`, requires
+LO < HI) read next to `soil_frost = 1`. The calibration writes the two lines only when the band differs from 56 / 83, so a
+params file of the default band is byte-identical to one written before the setting existed; tests:
+`package::tests::soil_frost_switch_in_the_params_file` (default band without the lines, band with them, bad order rejected) and
+the existing `land::tests::frost_off_is_bit_identical`.
+
+Which catchments use it: none. `soil_frost` and `soil_frost_band` are unset in every catchment configuration (see below).
 
 ## Evaluation
 
@@ -264,8 +277,8 @@ Effect on discharge with fixed parameters of the off calibration (validation per
 --frost-thresholds 16.5,43.5`): Opponitz KGE 0.849 and NSE(log) 0.691 with the literature band and with the proposal
 (0.690); Greimpersdorf 0.875 / 0.711 against 0.863 / 0.677 (the mean annual flood maximum goes from -11.3 % to -8.8 %,
 the calibration period from -20.7 % to -18.0 %); Traun 0.882 / 0.806 unchanged. Without recalibration only the
-direction can be read; the default is left at off and at 56 / 83 until the three catchments are recalibrated with
-the new band (`build_region.py --variant ... --soil-frost 1`).
+direction can be read; the three catchments were then recalibrated with the new
+band (section "Recalibration with the frozen band" below); the default stays off and 56 / 83.
 
 Limits. DWD stations are in Bavaria, flat and hilly (358 to 977 m), not Austrian alpine soils or karst; the soil
 temperature measured under grass at 5, 10 and 20 cm is a point value, the model a unit mean; the 20 cm score
@@ -274,6 +287,19 @@ land-surface model at 9 km and has its own snow insulation and bias; hit rates a
 a temperature-index model can reach against it. The model's Traun snow does not match ERA5-Land snow depth and
 the ground there is frozen below the snow for a large share of winter days in ERA5-Land (34 % of the unit days),
 which a snow-insulated index cannot reproduce. No Austrian soil temperature record could be used (section above).
+
+## Recalibration with the frozen band (2026-11-23)
+
+Ybbs at Opponitz, Ybbs at Greimpersdorf and Traun at Steeg were recalibrated with soil frost on and the band 16.5 / 43.5 (variant
+`band30`, 1500 DDS runs, seeds 1 and 2, configured objective and periods) and compared with the off calibrations of the same seeds and
+with the current parameter files; Opponitz also with 3000 runs. Results table and decision: `docs/validation.md`, section
+"Recalibration with the frozen band 16.5 / 43.5". In short: the frozen days per winter match ERA5-Land (Opponitz 32 against 29.6,
+Greimpersdorf 29-39 against 33.3; the Traun gets 12-14 against 51) and the onset error falls from about +30 days to +5 to +9 days, but the
+validation scores do not improve: Opponitz NSE(log) is lower in every seed pair (-0.01 to -0.05), Greimpersdorf KGE is lower in both
+seeds (mean -0.028), Traun loses 0.01 KGE and 0.02 NSE(log) in the mean, and the winter flood bias changes sign with the seed. The
+cost is small against the DDS seed spread of a single score (up to 0.05 KGE), but no catchment meets the adoption rule, so no catchment
+uses frozen soil and the band stays a setting. Output folders: `data/processed/<catchment>/frost/{off,off-s2,band30,band30-s2}`
+(Opponitz also `off-e3000-s2`, `band30-e3000`, `band30-e3000-s2`; Traun and Greimpersdorf without the 3000-run folders).
 
 ## Soil frost view (game)
 

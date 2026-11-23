@@ -1,6 +1,8 @@
 //! Writes the game package of the distributed basin model into the display terrain
 //! package directory. See `frontend/README.md`.
 //!
+//! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
+//!
 //! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40]
 //!
 //! `DIR` of `--catchment` is a catchment directory of `pipeline/build_region.py`; the
@@ -39,7 +41,11 @@ fn main() {
         units,
         out,
     };
-    match export(&options) {
+    let recording = upstream_godot::package_manifest::start("export_package");
+    match export(&options).and_then(|s| {
+        recording.finish(std::path::Path::new(&options.out))?;
+        Ok(s)
+    }) {
         Ok(s) => println!(
             "wrote package to {}: {} units, outlet unit {}, {} days {}..{}, {:.2} MB, {} inside display cells without a unit",
             options.out,

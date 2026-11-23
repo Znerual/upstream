@@ -214,6 +214,8 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     let known = |name: &str| {
         name == "velocity_ms"
             || name == "soil_frost"
+            || name == "soil_frost_band_lo"
+            || name == "soil_frost_band_hi"
             || [
                 "log10_conductivity_ms",
                 "specific_yield",
@@ -229,7 +231,19 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     }
     let mut land = land::Params::from_vec(&vector);
     if given.get("soil_frost").is_some_and(|&v| v > 0.5) {
-        land.frost = Some(land::FrostParams::default());
+        let mut frost = land::FrostParams::default();
+        // Frozen band in degrees C days; both values or none (default 56 / 83).
+        if let (Some(&lo), Some(&hi)) = (
+            given.get("soil_frost_band_lo"),
+            given.get("soil_frost_band_hi"),
+        ) {
+            if !(lo.is_finite() && hi.is_finite() && lo < hi) {
+                return Err("params: soil_frost_band_lo must be below soil_frost_band_hi".into());
+            }
+            frost.thawed_below = lo;
+            frost.frozen_above = hi;
+        }
+        land.frost = Some(frost);
     }
     let params = BasinParams {
         land,
@@ -320,10 +334,15 @@ pub struct Package {
     pub karst_share: Vec<f64>,
     /// Observed discharge at the outlet, m3/s per day; NaN where missing.
     pub observed_m3s: Vec<f64>,
-    /// CO2 by year, `(year, ppm)`, for the stomatal effect on the reference evapotranspiration
-    /// ([`pet::co2_resistance_ratio`], Yang et al. 2019): set by the game for runs without the
-    /// land-cover layer, which applies the effect per class itself. `None`: no effect.
-    pub pet_co2: Option<Vec<(i32, f64)>>,
+    /// Rise of CO2 by calendar year of the weather days, `(year, ppm)`, for the stomatal effect on
+    /// the reference evapotranspiration ([`pet::co2_resistance_ratio`], Yang et al. 2019): the CO2 of
+    /// the game year minus the CO2 under which the day's weather was observed (the observed
+    /// concentration of a record year; for generated days that of the generator's reference year).
+    /// The calibrated model reproduces the record without a CO2 term, so the effect acts only on
+    /// the departure from it, like the warming (`T_game - T_hist`): zero, and skipped, on every
+    /// record day replayed in its own year. Set by the game for runs without the land-cover layer,
+    /// which applies the effect per class itself. `None`: no effect.
+    pub pet_co2_rise: Option<Vec<(i32, f64)>>,
 }
 
 impl Package {
@@ -389,7 +408,7 @@ impl Package {
             latitude_deg,
             karst_share,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
-            pet_co2: None,
+            pet_co2_rise: None,
         })
     }
 
@@ -424,14 +443,14 @@ impl Package {
         self.forcing_from(
             &self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES],
             self.dates[day].day_of_year(),
-            self.pet_co2_ppm(self.dates[day].year),
+            self.pet_co2_rise(self.dates[day].year),
         )
     }
 
-    /// CO2 of `year` for the stomatal effect on the reference evapotranspiration, ppm: the series
-    /// of [`Package::pet_co2`] (linear between its years, constant outside); `None` without one.
-    pub fn pet_co2_ppm(&self, year: i32) -> Option<f64> {
-        let series = self.pet_co2.as_ref()?;
+    /// Rise of CO2 for the weather days of `year`, ppm: the value of [`Package::pet_co2_rise`] for the
+    /// year (exactly), linear between its years, constant outside; `None` without a series.
+    pub fn pet_co2_rise(&self, year: i32) -> Option<f64> {
+        let series = self.pet_co2_rise.as_ref()?;
         let (&(y0, p0), &(y1, p1)) = (series.first()?, series.last()?);
         if year <= y0 {
             return Some(p0);
@@ -440,17 +459,26 @@ impl Package {
             return Some(p1);
         }
         let k = series.iter().position(|&(y, _)| y >= year)?;
+        if series[k].0 == year {
+            return Some(series[k].1);
+        }
         let ((ya, pa), (yb, pb)) = (series[k - 1], series[k]);
         Some(pa + (pb - pa) * f64::from(year - ya) / f64::from(yb - ya))
     }
 
     /// [`Package::forcing`] for the weather values of one day that is not stored in the package
     /// (`units x VARIABLES` values in package order) on day of year `doy`: the preview ensembles
-    /// of generated or warmed weather use it. `co2_ppm` is the concentration of the stomatal effect on
-    /// the evapotranspiration (`None`: no effect): the reference evapotranspiration is multiplied by
-    /// [`pet::co2_resistance_ratio`] with the day's mean temperature, the unit's pressure and wind,
-    /// the same factor as the offline runs (`upstream-cli basin --pet-co2`).
-    pub fn forcing_from(&self, values: &[f32], doy: u32, co2_ppm: Option<f64>) -> Vec<Forcing> {
+    /// of generated or warmed weather use it. `co2_rise_ppm` is the rise of CO2 against the conditions
+    /// the weather was observed in (see [`Package::pet_co2_rise`]; `None` or 0: no effect): the reference
+    /// evapotranspiration is multiplied by [`pet::co2_resistance_ratio`] at `CO2_REFERENCE_PPM` plus
+    /// the rise (the factor depends on the difference only) with the day's mean temperature, the
+    /// unit's pressure and wind, the factor of the offline runs (`upstream-cli basin --pet-co2`).
+    pub fn forcing_from(
+        &self,
+        values: &[f32],
+        doy: u32,
+        co2_rise_ppm: Option<f64>,
+    ) -> Vec<Forcing> {
         let n = self.units();
         (0..n)
             .map(|u| {
@@ -465,12 +493,12 @@ impl Package {
                 };
                 let temperature = 0.5 * (v(1) + v(2));
                 let mut et0 = pet::penman_monteith(&weather, self.latitude_deg[u], doy);
-                if let Some(ppm) = co2_ppm {
+                if let Some(rise) = co2_rise_ppm.filter(|r| *r != 0.0) {
                     et0 *= pet::co2_resistance_ratio(
                         temperature,
                         pet::pressure_from_elevation(self.elevation_m[u]),
                         v(5),
-                        ppm,
+                        pet::CO2_REFERENCE_PPM + rise,
                         pet::CO2_REFERENCE_PPM,
                         pet::CO2_SLOPE_PER_PPM,
                     );
@@ -567,7 +595,7 @@ mod tests {
             latitude_deg: vec![30.0, 60.0],
             karst_share: vec![0.0, 0.5],
             observed_m3s: vec![5.0],
-            pet_co2: None,
+            pet_co2_rise: None,
         }
     }
 
@@ -663,6 +691,19 @@ mod tests {
         assert!(on.basin.land.frost.is_some());
         let zero = parse_params("velocity_ms = 1.0\nsoil_frost = 0\n").unwrap();
         assert!(zero.basin.land.frost.is_none());
+        let default = parse_params("velocity_ms = 1.0\nsoil_frost = 1\n").unwrap();
+        assert_eq!(default.basin.land.frost, Some(land::FrostParams::default()));
+        let band = parse_params(
+            "velocity_ms = 1.0\nsoil_frost = 1\nsoil_frost_band_lo = 16.5\nsoil_frost_band_hi = 43.5\n",
+        )
+        .unwrap();
+        let f = band.basin.land.frost.unwrap();
+        assert_eq!((f.thawed_below, f.frozen_above), (16.5, 43.5));
+        assert_eq!(f.decay, land::FrostParams::default().decay);
+        assert!(
+            parse_params("soil_frost = 1\nsoil_frost_band_lo = 50\nsoil_frost_band_hi = 40\n")
+                .is_err()
+        );
     }
 
     #[test]

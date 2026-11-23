@@ -1,5 +1,7 @@
 //! Adds the water demand tables to a game package.
 //!
+//! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
+//!
 //! Usage: export_demand --catchment DIR --water-use TOML --out DIR [--units 200|40]
 //!
 //! `DIR` of `--catchment` is the catchment directory of `pipeline/build_region.py` whose
@@ -32,12 +34,17 @@ fn main() {
         eprintln!("{USAGE}");
         std::process::exit(2);
     };
+    let recording = upstream_godot::package_manifest::start("export_demand");
     match upstream_godot::water::export_demand(
         Path::new(&catchment),
         units,
         Path::new(&water_use),
         Path::new(&out),
-    ) {
+    )
+    .and_then(|years| {
+        recording.finish(Path::new(&out))?;
+        Ok(years)
+    }) {
         Ok(years) => println!("wrote demand tables for {years:?} to {out}/demand"),
         Err(e) => {
             eprintln!("export_demand: {e}");

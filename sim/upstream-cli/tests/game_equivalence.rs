@@ -189,6 +189,34 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
         "year,mt_co2e,world_mt_co2e\n1950,36,10000\n1990,80,38000\n2023,70,53000\n",
     )
     .unwrap();
+    // Every country the AI groups name (in the common table and the region's neighbours) emits 1 %.
+    let mut codes: Vec<String> = Vec::new();
+    for file in ["common/climate_game.toml", "austria/region.toml"] {
+        let table: toml::Table = fs::read_to_string(regions.join(file))
+            .unwrap()
+            .parse()
+            .unwrap();
+        let lists = table
+            .get("ai")
+            .and_then(toml::Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(|g| g.get("members"))
+            .chain(table.get("emissions").and_then(|e| e.get("neighbours")));
+        for list in lists.filter_map(toml::Value::as_array) {
+            codes.extend(list.iter().filter_map(|c| c.as_str().map(str::to_string)));
+        }
+    }
+    codes.sort_unstable();
+    codes.dedup();
+    let countries: String = std::iter::once("area,year,mt_co2e,world_mt_co2e\n".to_string())
+        .chain(
+            codes
+                .iter()
+                .flat_map(|c| (2021..=2023).map(move |y| format!("{c},{y},530,53000\n"))),
+        )
+        .collect();
+    fs::write(emissions.join("countries.csv"), countries).unwrap();
     let line = export(&Options {
         catchment: catchment.display().to_string(),
         regions: regions.display().to_string(),

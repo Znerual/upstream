@@ -28,7 +28,7 @@ use upstream_sim::{
     wetland::{WetlandParams, parse_shares},
 };
 
-use crate::package::Table;
+use crate::{package::Table, package_manifest};
 
 /// Tables of the region that the exporter copies (all optional).
 #[derive(Clone, Debug, Default)]
@@ -45,14 +45,21 @@ pub struct Tables {
 }
 
 fn read(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+    package_manifest::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+    package_manifest::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Whether the optional input `path` exists; an absent one is noted, so that the package counts as
+/// stale when it appears.
+fn present(path: &Path) -> bool {
+    package_manifest::note_absent(path);
+    path.exists()
 }
 
 /// Copies the landscape inputs of `catchment` (units of `units_n`) into `<out>/landscape/`.
@@ -76,7 +83,7 @@ pub fn export_landscape(
 
     // Land cover.
     let shares = catchment.join(format!("landcover/units-{units_n}/shares.csv"));
-    if let (true, Some(table)) = (shares.exists(), &tables.landcover_table) {
+    if let (true, Some(table)) = (present(&shares), &tables.landcover_table) {
         let text = read(&shares)?;
         let history = ShareHistory::from_csv(&text)?;
         let class_table = read(table)?;
@@ -100,7 +107,7 @@ pub fn export_landscape(
 
     // Water bodies.
     let bodies = catchment.join("waterbodies/waterbodies.csv");
-    if bodies.exists() {
+    if present(&bodies) {
         let text = read(&bodies)?;
         let records = Record::parse_table(&text)?;
         if records.iter().any(|r| r.unit >= units) {
@@ -128,7 +135,7 @@ pub fn export_landscape(
 
     // Glaciers.
     let bands = catchment.join(format!("glaciers/units-{units_n}/glacier-bands.csv"));
-    if bands.exists() {
+    if present(&bands) {
         let text = read(&bands)?;
         let rows = glacier_layer::parse_band_rows(&text)?;
         if !rows.is_empty() {
@@ -137,7 +144,7 @@ pub fn export_landscape(
             let meta = bands.with_file_name("glaciers.json");
             write(
                 &dir.join("glaciers.json"),
-                &fs::read_to_string(&meta).unwrap_or_else(|_| "{}".into()),
+                &package_manifest::read_to_string(&meta).unwrap_or_else(|_| "{}".into()),
             )?;
             parts.push("glaciers".into());
         }
@@ -145,7 +152,7 @@ pub fn export_landscape(
 
     // Boundary inflows.
     let table = catchment.join("boundaries/boundaries.csv");
-    if table.exists() {
+    if present(&table) {
         let text = read(&table)?;
         let rows = boundary::parse_table(&text)?;
         let base = table.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -195,13 +202,13 @@ pub fn export_landscape(
 
     // Quality inputs.
     let loads = catchment.join("loads");
-    if let (true, Some(common)) = (loads.join("plants.csv").exists(), &tables.quality_common) {
+    if let (true, Some(common)) = (present(&loads.join("plants.csv")), &tables.quality_common) {
         let dir = root.join("quality");
         for name in ["landuse-units.csv", "plants.csv", "surplus.csv"] {
             write(&dir.join(name), &read(&loads.join(name))?)?;
         }
         let roads = loads.join("roads-units.csv");
-        if roads.exists() {
+        if present(&roads) {
             write(&dir.join("roads-units.csv"), &read(&roads)?)?;
         }
         write(&dir.join("quality-common.toml"), &read(common)?)?;
@@ -214,7 +221,7 @@ pub fn export_landscape(
     // Irrigation fields.
     let crops = catchment.join("irrigation/crops");
     if let (true, Some(crop_table), Some(region)) = (
-        crops.with_extension("bin").exists(),
+        present(&crops.with_extension("bin")),
         &tables.irrigation_crops,
         &tables.irrigation_region,
     ) {
@@ -229,17 +236,19 @@ pub fn export_landscape(
             .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.to_string())))
             .collect();
         let classes = class_names.iter().map(|c| c.0).max().map_or(0, |m| m + 1);
-        let class: Vec<u8> = fs::read(crops.with_extension("bin")).map_err(|e| e.to_string())?;
-        let labels: Vec<usize> = fs::read(catchment.join(format!("units-{units_n}/labels.bin")))
-            .map_err(|e| e.to_string())?
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|b| match u32::from_le_bytes(*b) {
-                u32::MAX => usize::MAX,
-                l => l as usize,
-            })
-            .collect();
+        let class: Vec<u8> =
+            package_manifest::read(crops.with_extension("bin")).map_err(|e| e.to_string())?;
+        let labels: Vec<usize> =
+            package_manifest::read(catchment.join(format!("units-{units_n}/labels.bin")))
+                .map_err(|e| e.to_string())?
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|b| match u32::from_le_bytes(*b) {
+                    u32::MAX => usize::MAX,
+                    l => l as usize,
+                })
+                .collect();
         if labels.len() != class.len() {
             return Err("crop raster does not match the unit labels".into());
         }
