@@ -305,6 +305,35 @@ pub struct ModelPattern {
     pub years: usize,
 }
 
+impl ModelPattern {
+    /// The mean of several fits (for example the regional models driven by one global model, so
+    /// that a driver with many regional runs does not weigh more than one with a single run).
+    /// Slopes and standard errors are averaged; the warming range spans the members.
+    pub fn average(models: &[ModelPattern]) -> Option<ModelPattern> {
+        let n = models.len() as f64;
+        let first = models.first()?;
+        let mut out = first.clone();
+        out.slope = [[0.0; 12]; NQ];
+        out.standard_error = [[0.0; 12]; NQ];
+        out.heavy_threshold_mm = 0.0;
+        out.warming_range_k = (f64::INFINITY, f64::NEG_INFINITY);
+        out.years = 0;
+        for m in models {
+            for q in 0..NQ {
+                for k in 0..12 {
+                    out.slope[q][k] += m.slope[q][k] / n;
+                    out.standard_error[q][k] += m.standard_error[q][k] / n;
+                }
+            }
+            out.heavy_threshold_mm += m.heavy_threshold_mm / n;
+            out.warming_range_k.0 = out.warming_range_k.0.min(m.warming_range_k.0);
+            out.warming_range_k.1 = out.warming_range_k.1.max(m.warming_range_k.1);
+            out.years += m.years;
+        }
+        Some(out)
+    }
+}
+
 /// Centred running mean with half-width `h`; years without a full window are dropped.
 fn smooth(series: &BTreeMap<i32, f64>, h: i32) -> BTreeMap<i32, f64> {
     series
@@ -471,33 +500,56 @@ impl PatternEnsemble {
     /// signal, the total change the circulation-dependent one). The models count and the heavy-day
     /// threshold stay with the daily ensemble.
     pub fn with_monthly(&self, monthly: &PatternEnsemble) -> PatternEnsemble {
+        self.with_quantities(
+            monthly,
+            &[
+                Quantity::TMin,
+                Quantity::TMax,
+                Quantity::RelativeHumidity,
+                Quantity::VapourPressure,
+                Quantity::Precipitation,
+                Quantity::SolarRadiation,
+                Quantity::Wind,
+            ],
+        )
+    }
+
+    /// This ensemble with only the total precipitation sensitivity taken from `regional` (for example
+    /// regional climate model runs, where the global models' summer drying is a known bias of the
+    /// coarse grid): temperatures, humidity, radiation and wind stay as they are. The heavy and light
+    /// sensitivities are shifted by the change of the total as in [`PatternEnsemble::with_monthly`], so
+    /// the intensification (heavy minus light) of this ensemble is kept. The model count is that of
+    /// `self`: the number of models of `regional` is the caller's to report.
+    pub fn with_regional_precipitation(&self, regional: &PatternEnsemble) -> PatternEnsemble {
+        let mut out = self.with_quantities(regional, &[Quantity::Precipitation]);
+        out.models = self.models;
+        out
+    }
+
+    /// Takes the listed quantities (mean and spread) from `other` and moves the heavy and light
+    /// precipitation sensitivities by the change of the total, when the total is among them.
+    fn with_quantities(&self, other: &PatternEnsemble, take: &[Quantity]) -> PatternEnsemble {
         let mut out = self.clone();
-        for q in [
-            Quantity::TMin,
-            Quantity::TMax,
-            Quantity::RelativeHumidity,
-            Quantity::VapourPressure,
-            Quantity::Precipitation,
-            Quantity::SolarRadiation,
-            Quantity::Wind,
-        ] {
+        for &q in take {
             let i = q.index();
-            out.mean[i] = monthly.mean[i];
-            out.sd[i] = monthly.sd[i];
-            out.min[i] = monthly.min[i];
-            out.max[i] = monthly.max[i];
+            out.mean[i] = other.mean[i];
+            out.sd[i] = other.sd[i];
+            out.min[i] = other.min[i];
+            out.max[i] = other.max[i];
         }
-        let pt = Quantity::Precipitation.index();
-        for m in 0..12 {
-            let shift = monthly.mean[pt][m] - self.mean[pt][m];
-            for q in [Quantity::PrecipitationLight, Quantity::PrecipitationHeavy] {
-                let i = q.index();
-                out.mean[i][m] += shift;
-                out.min[i][m] += shift;
-                out.max[i][m] += shift;
+        if take.contains(&Quantity::Precipitation) {
+            let pt = Quantity::Precipitation.index();
+            for m in 0..12 {
+                let shift = other.mean[pt][m] - self.mean[pt][m];
+                for q in [Quantity::PrecipitationLight, Quantity::PrecipitationHeavy] {
+                    let i = q.index();
+                    out.mean[i][m] += shift;
+                    out.min[i][m] += shift;
+                    out.max[i][m] += shift;
+                }
             }
         }
-        out.models = monthly.models;
+        out.models = other.models;
         out
     }
 
@@ -853,5 +905,52 @@ mod tests {
             );
             assert_eq!(merged.get(Quantity::TMax, m), big.get(Quantity::TMax, m));
         }
+    }
+
+    #[test]
+    fn regional_precipitation_replaces_only_the_total() {
+        let mk = |trend: f64, thr: f64| {
+            fit_model(&[monthly_run(&records(trend), 0)], (1985, 2014), 10, thr).unwrap()
+        };
+        let mut base = PatternEnsemble::combine(&[mk(0.01, 15.0), mk(0.02, 15.0)]).unwrap();
+        for m in 0..12 {
+            base.mean[Quantity::PrecipitationHeavy.index()][m] = 0.07;
+            base.mean[Quantity::PrecipitationLight.index()][m] = -0.01;
+        }
+        let regional = PatternEnsemble::combine(&[mk(0.04, 0.0)]).unwrap();
+        let merged = base.with_regional_precipitation(&regional);
+        assert_eq!(merged.models, base.models);
+        for m in 1..=12u8 {
+            assert_eq!(
+                merged.get(Quantity::Precipitation, m),
+                regional.get(Quantity::Precipitation, m)
+            );
+            // Everything else stays with the base ensemble.
+            for q in [
+                Quantity::TMin,
+                Quantity::TMax,
+                Quantity::RelativeHumidity,
+                Quantity::SolarRadiation,
+            ] {
+                assert_eq!(merged.get(q, m), base.get(q, m));
+            }
+            let diff = merged.get(Quantity::PrecipitationHeavy, m)
+                - merged.get(Quantity::PrecipitationLight, m);
+            assert!((diff - 0.08).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn model_average_is_the_mean_of_slopes() {
+        let mk = |trend: f64| {
+            fit_model(&[monthly_run(&records(trend), 0)], (1985, 2014), 10, 0.0).unwrap()
+        };
+        let (a, b) = (mk(0.02), mk(0.06));
+        let avg = ModelPattern::average(&[a.clone(), b.clone()]).unwrap();
+        let pt = Quantity::Precipitation.index();
+        for m in 0..12 {
+            assert!((avg.slope[pt][m] - 0.5 * (a.slope[pt][m] + b.slope[pt][m])).abs() < 1e-12);
+        }
+        assert!(ModelPattern::average(&[]).is_none());
     }
 }

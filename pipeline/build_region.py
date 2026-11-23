@@ -770,6 +770,8 @@ class Catchment:
         box = f"{s - m},{w - m},{n + m},{e + m}"
         out = self.dir / "climate"
         if not self.missing("climate/patterns.csv"):
+            if cfg.get("precipitation_source") == "euro-cordex":
+                self.climate_patterns_regional(cfg, out)
             return
         donor = self.config.get("climate_patterns_from")
         if donor:
@@ -811,6 +813,34 @@ class Catchment:
                 "pipeline/cmip6_pangeo_monthly.py", monthly, "--bbox", f"{s},{w},{n},{e}")
             run(CLI, "climate", "patterns-monthly", "--data", monthly, "--daily", out / "patterns.csv",
                 "--out", out / "patterns-monthly.csv", "--base", cfg.get("baseline_years", "1985-2014"))
+        if cfg.get("precipitation_source") == "euro-cordex":
+            self.climate_patterns_regional(cfg, out)
+
+    def climate_patterns_regional(self, cfg, out):
+        """Precipitation patterns from regional climate models (EURO-CORDEX, EUR-11), `precipitation_source =
+        "euro-cordex"` of `[climate_patterns]` (docs/modules/climate-layer.md).
+
+        Downloads monthly precipitation and temperature of the box and the global mean temperature of the
+        driving model (`cordex_download.py`, ESGF), converts them (`cordex_convert.py`) and fits the regional
+        total-precipitation sensitivity (`upstream-cli climate patterns-regional`), which replaces the global
+        models' one in a copy of `patterns-monthly.csv` (`patterns-monthly-cordex.csv`; temperature, humidity,
+        radiation and wind stay with the CMIP6 patterns). The CMIP6 files are not touched: the game reads the
+        regional file when the region's config asks for it.
+        """
+        target = out / "patterns-monthly-cordex.csv"
+        base = out / "patterns-monthly.csv" if (out / "patterns-monthly.csv").exists() else out / "patterns.csv"
+        if target.exists() or not base.exists():
+            return
+        s, w, n, e = self.config["bbox"]
+        box = f"{s},{w},{n},{e}"
+        raw = ROOT / "data/raw/euro-cordex"
+        converted = self.dir / "cordex"
+        with_libs = ["uv", "run", "-q", "--project", "pipeline", "--with", "netcdf4", "--with", "cftime", "python", "-I"]
+        run(*with_libs, "pipeline/cordex_download.py", raw, "--bbox", box)
+        run(*with_libs, "pipeline/cordex_convert.py", raw, converted, "--bbox", box,
+            "--margin", cfg.get("regional_margin_deg", 0.25))
+        run(CLI, "climate", "patterns-regional", "--data", converted, "--table", base, "--out", target,
+            "--regional-out", out / "patterns-cordex-regional.csv", "--base", cfg.get("baseline_years", "1985-2014"))
 
     def weather(self):
         """Trains the weather generator on the unit forcing (module 9, docs/modules/weather-generator.md).
