@@ -297,7 +297,7 @@ bands, fit metrics, DDS calibration.
 6. Water quality: rivers, lakes, aquifers, treatment, health.
 7. Climate layer: FaIR port, pseudo-global-warming deltas, land-use kernels, ENSO and AMOC.
 8. Observation model and forecast ensembles (fog of knowledge, preview bands).
-9. Weather after the record: emulator sidecar and downscaling.
+9. Weather after the record: stochastic multi-site generator in Rust (done, `modules/weather-generator.md`); emulator sidecar and downscaling stay optional (`research/weather-generator.md`).
 10. Society: budget, interest groups, laws, health, diplomacy, AI neighbours.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
