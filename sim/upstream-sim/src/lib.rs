@@ -10,6 +10,7 @@
 //! - [`metrics`]: goodness-of-fit measures against observations.
 //! - [`calibrate`]: Dynamically Dimensioned Search for parameter calibration.
 //! - [`forcing`]: area-weighted aggregation of gridded forcing to unit catchments.
+//! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
@@ -18,6 +19,7 @@ pub mod basin;
 pub mod calibrate;
 pub mod catchment;
 pub mod forcing;
+pub mod groundwater;
 pub mod land;
 pub mod metrics;
 pub mod pet;
