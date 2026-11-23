@@ -14,13 +14,20 @@
 //!   grid from `pipeline/export_grid.py`; delineates the catchment above the snapped
 //!   gauge and builds unit catchments of `factor` x `factor` cells.
 //!
+//! - `upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg>
+//!   [--params FILE] [--velocity M_S] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1]`:
+//!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
+//!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
+//!   in m3/s. With `--calibrate N`, runs N DDS evaluations over land parameters and
+//!   velocity and writes `<units_dir>/params-basin.txt`.
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 use std::{collections::BTreeMap, env, fs, process};
 
-use upstream_sim::{calibrate, catchment, land, metrics, pet, terrain};
+use upstream_sim::{basin, calibrate, catchment, forcing, land, metrics, pet, river, terrain};
 
 fn is_leap(year: u32) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
@@ -627,6 +634,239 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Inputs of the distributed model held in memory.
+struct BasinData {
+    reaches: Vec<river::Reach>,
+    outlet: usize,
+    dates: Vec<String>,
+    forcing: Vec<Vec<land::Forcing>>,
+    observed_m3s: Vec<f64>,
+}
+
+fn read_f32(path: &str) -> Result<Vec<f32>, String> {
+    let bytes = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    Ok(bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| f32::from_le_bytes(*b))
+        .collect())
+}
+
+fn load_basin(
+    units_dir: &str,
+    spartacus: &str,
+    discharge: &str,
+    latitude: f64,
+) -> Result<BasinData, String> {
+    let rows = read_csv(&format!("{units_dir}/units.csv"))?;
+    let mut reaches = Vec::with_capacity(rows.len());
+    let mut outlet = None;
+    for (k, row) in rows.iter().enumerate() {
+        let down = field(row, "downstream")?;
+        if down < 0.0 {
+            outlet = Some(k);
+        }
+        reaches.push(river::Reach {
+            downstream: (down >= 0.0).then_some(down as usize),
+            area_km2: field(row, "area_km2")?,
+            length_km: field(row, "reach_length_km")?,
+        });
+    }
+    let outlet = outlet.ok_or("no outlet unit")?;
+
+    let labels: Vec<usize> = fs::read(format!("{units_dir}/labels.bin"))
+        .map_err(|e| e.to_string())?
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| match u32::from_le_bytes(*b) {
+            u32::MAX => usize::MAX,
+            l => l as usize,
+        })
+        .collect();
+    let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
+        .map_err(|e| e.to_string())?
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| match u32::from_le_bytes(*b) {
+            u32::MAX => None,
+            i => Some(i as usize),
+        })
+        .collect();
+    let weights = forcing::unit_weights(&labels, &index, reaches.len());
+    if let Some(k) = weights.iter().position(Vec::is_empty) {
+        return Err(format!("unit {k} has no SPARTACUS cell"));
+    }
+
+    let header: serde_json::Value = serde_json::from_str(
+        &fs::read_to_string(format!("{spartacus}/spartacus.json")).map_err(|e| e.to_string())?,
+    )
+    .map_err(|e| e.to_string())?;
+    let cells = (header["ny"].as_u64().unwrap_or(0) * header["nx"].as_u64().unwrap_or(0)) as usize;
+    let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
+        .map_err(|e| e.to_string())?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let (rr, tn, tx) = (
+        read_f32(&format!("{spartacus}/RR.bin"))?,
+        read_f32(&format!("{spartacus}/TN.bin"))?,
+        read_f32(&format!("{spartacus}/TX.bin"))?,
+    );
+    if rr.len() != dates.len() * cells {
+        return Err("SPARTACUS cube size does not match dates and grid".into());
+    }
+    let mut forcing_days = Vec::with_capacity(dates.len());
+    for (d, date) in dates.iter().enumerate() {
+        let day = d * cells..(d + 1) * cells;
+        let p = forcing::aggregate(&weights, &rr[day.clone()]);
+        let lo = forcing::aggregate(&weights, &tn[day.clone()]);
+        let hi = forcing::aggregate(&weights, &tx[day]);
+        let doy = day_of_year(date)?;
+        forcing_days.push(
+            (0..reaches.len())
+                .map(|u| land::Forcing {
+                    precipitation: p[u],
+                    temperature: 0.5 * (lo[u] + hi[u]),
+                    pet: pet::hargreaves(lo[u], hi[u], latitude, doy),
+                })
+                .collect(),
+        );
+    }
+
+    let observed: BTreeMap<String, f64> = read_csv(discharge)?
+        .iter()
+        .map(|row| Ok((row["date"].clone(), field(row, "q_m3s")?)))
+        .collect::<Result<_, String>>()?;
+    let observed_m3s = dates
+        .iter()
+        .map(|d| observed.get(d).copied().unwrap_or(f64::NAN))
+        .collect();
+    Ok(BasinData {
+        reaches,
+        outlet,
+        dates,
+        forcing: forcing_days,
+        observed_m3s,
+    })
+}
+
+fn period_of(dates: &[String], first: i32, last: i32) -> std::ops::Range<usize> {
+    let start = dates
+        .iter()
+        .position(|d| year_of(d) >= first)
+        .unwrap_or(dates.len());
+    let end = dates
+        .iter()
+        .rposition(|d| year_of(d) <= last)
+        .map_or(start, |i| i + 1);
+    start..end.max(start)
+}
+
+fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
+    let [spartacus, discharge, lat, options @ ..] = rest else {
+        return Err("basin needs <spartacus_dir> <discharge.csv> <latitude_deg>".into());
+    };
+    let latitude: f64 = lat.parse().map_err(|_| format!("bad latitude {lat:?}"))?;
+    let options = Options::parse(options)?;
+    let started = std::time::Instant::now();
+    let data = load_basin(units_dir, spartacus, discharge, latitude)?;
+    println!(
+        "{} units, {} days, inputs prepared in {:.1} s",
+        data.reaches.len(),
+        data.dates.len(),
+        started.elapsed().as_secs_f64()
+    );
+    let land_params = match options.0.get("params") {
+        Some(path) => read_params(path)?,
+        None => land::Params::default(),
+    };
+    let mut params = basin::BasinParams {
+        land: land_params,
+        velocity_ms: options.get("velocity", 1.0)?,
+    };
+    let (cal0, cal1) = options.years("cal", (1963, 1992))?;
+    let (val0, val1) = options.years("val", (1993, 2023))?;
+    let cal = period_of(&data.dates, cal0, cal1);
+    let val = period_of(&data.dates, val0, val1);
+
+    let evaluations: usize = options.get("calibrate", 0)?;
+    if evaluations > 0 {
+        let mut bounds: Vec<(f64, f64)> = land::PARAM_BOUNDS
+            .iter()
+            .map(|&(_, lo, hi)| (lo, hi))
+            .collect();
+        bounds.push((0.1, 3.0)); // velocity, m/s
+        let mut start = params.land.to_vec();
+        start.push(params.velocity_ms);
+        let forcing = &data.forcing[..cal.end];
+        let objective = |x: &[f64]| {
+            let p = basin::BasinParams {
+                land: land::Params::from_vec(&x[..x.len() - 1]),
+                velocity_ms: x[x.len() - 1],
+            };
+            let sim = basin::simulate(
+                &data.reaches,
+                &p,
+                &initial_state(&p.land),
+                forcing,
+                data.outlet,
+            );
+            let k = metrics::kge(&sim[cal.clone()], &data.observed_m3s[cal.clone()]).kge;
+            if k.is_finite() { k } else { f64::NEG_INFINITY }
+        };
+        let t = std::time::Instant::now();
+        let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
+        let result = calibrate::dds(objective, &bounds, &start, evaluations, 0.2, &mut rng);
+        let n = result.best.len();
+        params = basin::BasinParams {
+            land: land::Params::from_vec(&result.best[..n - 1]),
+            velocity_ms: result.best[n - 1],
+        };
+        let path = format!("{units_dir}/params-basin.txt");
+        let text = format!(
+            "{}velocity_ms = {:.4}\n",
+            format_params(&params.land),
+            params.velocity_ms
+        );
+        fs::write(&path, &text).map_err(|e| e.to_string())?;
+        println!(
+            "{evaluations} DDS evaluations in {:.1} s; parameters in {path}:\n{text}",
+            t.elapsed().as_secs_f64()
+        );
+    }
+
+    let t = std::time::Instant::now();
+    let sim = basin::simulate(
+        &data.reaches,
+        &params,
+        &initial_state(&params.land),
+        &data.forcing,
+        data.outlet,
+    );
+    println!(
+        "one run of {} years in {:.2} s",
+        data.dates.len() / 365,
+        t.elapsed().as_secs_f64()
+    );
+    println!(
+        "calibration {cal0}-{cal1}: {}",
+        scores(&sim[cal.clone()], &data.observed_m3s[cal])
+    );
+    println!(
+        "validation  {val0}-{val1}: {}",
+        scores(&sim[val.clone()], &data.observed_m3s[val])
+    );
+    let mut out = String::from("date,q_sim_m3s,q_obs_m3s\n");
+    for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
+        out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
+    }
+    fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
 fn usage() -> ! {
     eprintln!("usage: upstream-cli column <forcing.csv> <latitude_deg>");
     eprintln!(
@@ -649,6 +889,7 @@ fn main() {
     let result = match (args.get(1).map(String::as_str), args.get(2)) {
         (Some("column"), Some(path)) => latitude().and_then(|lat| run_column(path, lat)),
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
+        (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
