@@ -55,6 +55,11 @@ pub struct Decisions {
     pub diplomacy: Vec<DiplomacyAction>,
     /// Emission cut pledged at an open summit (0 to 1); None at an open summit is free riding.
     pub pledge: Option<f64>,
+    /// Target shifts of interest groups that the game derives from the state of the land
+    /// (for example wetlands drained or restored by the player); added to the shocks of the
+    /// season, so they appear in the "why" decomposition under their label. A shift that is
+    /// sent every season acts like a policy stance as long as the state lasts.
+    pub shocks: Vec<Shock>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -474,6 +479,7 @@ pub fn resolve_turn(
             points: -15.0,
         });
     }
+    shocks.extend(decisions.shocks.iter().cloned());
     let why = groups::update_approvals(cfg, &mut st.groups, summary, &ctx, &stances, &shocks);
     let mean = why.mean_after;
 
@@ -700,6 +706,39 @@ mod tests {
             |c| matches!(&c.cause, groups::Cause::Policy(p) if p == "pumping_quota")
                 && c.points < 0.0
         ));
+    }
+
+    #[test]
+    fn game_shocks_of_the_decisions_move_only_their_group() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let plain = run(&cfg, &st, &calm(), &Decisions::default());
+        let d = Decisions {
+            shocks: vec![Shock {
+                label: "wetlands restored".into(),
+                group: Some("environmentalists".into()),
+                points: 10.0,
+            }],
+            ..Default::default()
+        };
+        let r = run(&cfg, &st, &calm(), &d);
+        let approval =
+            |r: &TurnResult, id: &str| r.state.groups.iter().find(|g| g.id == id).unwrap().approval;
+        let k = cfg.group("environmentalists").unwrap().inertia;
+        let gain = approval(&r, "environmentalists") - approval(&plain, "environmentalists");
+        assert!((gain - k * 10.0).abs() < 1e-9, "{gain}");
+        assert!((approval(&r, "farmers") - approval(&plain, "farmers")).abs() < 1e-12);
+        let env = r
+            .why
+            .groups
+            .iter()
+            .find(|g| g.id == "environmentalists")
+            .unwrap();
+        assert!(
+            env.contributions
+                .iter()
+                .any(|c| matches!(&c.cause, groups::Cause::Event(e) if e == "wetlands restored"))
+        );
     }
 
     #[test]

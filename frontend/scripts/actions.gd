@@ -3,7 +3,8 @@ extends RefCounted
 ## the current build tool and its parameters. It holds no rules; costs, validity, effects and
 ## the season loop are in Rust (`sim/upstream-godot/src/actions.rs`).
 ##
-## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station.
+## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station, land_use,
+## wastewater, wetland.
 
 signal tool_changed
 signal selection_changed
@@ -23,6 +24,8 @@ const TOOLS := [
 	# Landscape tools (landuse.gd): the controls and the rules are in landuse.gd and Rust.
 	{"id": "landuse", "name": "Land use", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "land_use", "landscape": true},
 	{"id": "wastewater", "name": "Sewage", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wastewater", "landscape": true},
+	# Drain or restore wetland (wetland_tool.gd); shown when the package has a wetland layer.
+	{"id": "wetland", "name": "Wetland", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wetland", "landscape": true, "needs": "wetlands"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -64,6 +67,13 @@ func _setup(p_sim, dir: String) -> String:
 	landuse = LandUse.new()
 	landuse.setup(self)
 	return err
+
+
+## Whether the tool can be used with this package (the wetland tool needs a wetland layer).
+func tool_available(id: String) -> bool:
+	if tool_def(id).get("needs", "") == "wetlands":
+		return landuse.wetland.available()
+	return true
 
 
 func tool_def(id: String) -> Dictionary:
@@ -116,7 +126,7 @@ func params(hover_unit := -1) -> Dictionary:
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
-		"landuse", "wastewater":
+		"landuse", "wastewater", "wetland":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
 		"pipeline":

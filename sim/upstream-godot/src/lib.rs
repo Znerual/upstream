@@ -31,6 +31,8 @@ pub mod time;
 pub mod views;
 mod views_godot;
 pub mod water;
+mod wetland_api;
+pub mod wetland_views;
 
 use std::path::Path;
 

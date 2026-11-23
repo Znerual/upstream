@@ -8,7 +8,7 @@
 //! |---|---|---|
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
-//! | `wetlands` | `wetlands.csv` (unit, share), `wetlands.toml` (store parameters) | `wetlands/units-<n>/` table and parameter file passed as arguments |
+//! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json` | `glaciers/units-<n>/` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
 //! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
@@ -42,6 +42,8 @@ pub struct Tables {
     /// Wetland share table (`unit,share`) and parameter file of the wetland layer.
     pub wetland_shares: Option<PathBuf>,
     pub wetland_params: Option<PathBuf>,
+    /// Restoration potential per unit (`unit,share`), the upper bound of the restore order.
+    pub wetland_potential: Option<PathBuf>,
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -118,10 +120,26 @@ pub fn export_landscape(
         let parsed = parse_shares(&text, units)?;
         let params_text = read(params)?;
         WetlandParams::from_toml(&params_text)?;
-        if parsed.iter().any(|s| *s > 0.0) {
+        let potential = match &tables.wetland_potential {
+            Some(path) => {
+                let text = read(path)?;
+                let parsed = parse_shares(&text, units)?;
+                Some((text, parsed))
+            }
+            None => None,
+        };
+        // A catchment with any wetland area, present or restorable, gets the layer; with no
+        // present area the store holds nothing until the player restores.
+        let any_potential = potential
+            .as_ref()
+            .is_some_and(|(_, p)| p.iter().any(|s| *s > 0.0));
+        if parsed.iter().any(|s| *s > 0.0) || any_potential {
             let dir = root.join("wetlands");
             write(&dir.join("wetlands.csv"), &text)?;
             write(&dir.join("wetlands.toml"), &params_text)?;
+            if let Some((text, _)) = &potential {
+                write(&dir.join("potential.csv"), text)?;
+            }
             parts.push("wetlands".into());
         }
     }

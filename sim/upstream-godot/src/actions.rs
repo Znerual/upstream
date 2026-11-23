@@ -323,7 +323,8 @@ struct ResearchJob {
 /// Message after a season.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Message {
-    /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `info`.
+    /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `info`,
+    /// `wetland` (a drain or restore order finished).
     pub kind: String,
     pub text: String,
 }
@@ -395,6 +396,15 @@ pub struct SeasonOutcome {
 // ---------------------------------------------------------------------------------------------
 // Preview
 // ---------------------------------------------------------------------------------------------
+
+/// The store or river the preview of an action shows besides the outlet and the shortage.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum PreviewStore {
+    Reservoir,
+    Aquifer,
+    /// Highest and lowest daily flow of the unit's reach (wetlands).
+    River,
+}
 
 /// One quantity of the preview ghost: its bands with and without the action, one per season.
 #[derive(Clone, Debug, PartialEq)]
@@ -943,6 +953,13 @@ impl Campaign {
                 let order = self.scape.wetland_order(game, *unit, *share)?;
                 priced_units = Some(order.units);
                 order.effect
+                    + &self
+                        .scape
+                        .wetland_approval_text(game, *unit, order.share, |g| {
+                            self.cfg
+                                .group(g)
+                                .map_or_else(|| g.to_string(), |d| d.name.clone())
+                        })
             }
             Action::Wastewater { unit, level, .. } => {
                 check_unit(*unit)?;
@@ -1682,6 +1699,8 @@ impl Campaign {
         let mut d = Decisions {
             policies: std::mem::take(&mut self.plan_policies),
             maintenance_level: self.plan_maintenance.take(),
+            // Interest groups and the land: wetlands drained or restored so far.
+            shocks: self.scape.wetland_shocks(game),
             ..Decisions::default()
         };
         let mut accepted = Vec::new();
@@ -1781,6 +1800,10 @@ impl Campaign {
                     });
                 }
             }
+            if let Some(m) = self.wetland_message(game, &action) {
+                messages.push(m);
+                continue;
+            }
             messages.push(Message {
                 kind: "finished".into(),
                 text: format!("Project finished: {}.", action.label()),
@@ -1824,6 +1847,39 @@ impl Campaign {
             }
         }
         let _ = game;
+    }
+
+    /// Message when a wetland order is finished: what changes from the coming season (the
+    /// share is applied in `prepare_landscape`) and how the interest groups take it.
+    fn wetland_message(&self, game: &Game, action: &Action) -> Option<Message> {
+        let Action::Wetland { unit, share, .. } = action else {
+            return None;
+        };
+        let order = self.scape.wetland_order(game, *unit, *share).ok()?;
+        let groups = self
+            .scape
+            .wetland_approval_text(game, *unit, order.share, |g| {
+                self.cfg
+                    .group(g)
+                    .map_or_else(|| g.to_string(), |d| d.name.clone())
+            });
+        let text = if order.restore {
+            format!(
+                "Wetland restored in unit {unit}: {:.0} ha are re-wetted from the coming season ({:.1} percent of the unit). The wetland now holds back runoff of the unit.{groups}",
+                order.hectares,
+                100.0 * order.share
+            )
+        } else {
+            format!(
+                "Wetland drained in unit {unit}: {:.0} ha become farmland from the coming season ({:.1} percent of the unit left). Its stored water runs off and flood peaks are no longer held back.{groups}",
+                order.hectares,
+                100.0 * order.share
+            )
+        };
+        Some(Message {
+            kind: "wetland".into(),
+            text,
+        })
     }
 
     // ----- preview -----------------------------------------------------------------------
@@ -1871,6 +1927,11 @@ impl Campaign {
         let mut basin = game.basin().clone();
         let mut model = self.model.clone();
         let mut infra = self.infrastructure();
+        if let Some(Action::Wetland { unit, share, .. }) = extra
+            && let Ok(order) = self.scape.wetland_order(game, *unit, *share)
+        {
+            basin.set_wetland_share(*unit, order.share);
+        }
         if let Some(a) = extra {
             match a {
                 Action::Wells { unit, capacity_m3d } => infra.wells_m3d[*unit] += capacity_m3d,
@@ -1919,7 +1980,7 @@ impl Campaign {
     fn run_preview(
         &mut self,
         game: &Game,
-        with: (Basin, Option<(usize, bool)>),
+        with: (Basin, Option<(usize, PreviewStore)>),
         without: Basin,
         label: &str,
     ) -> Result<Preview, String> {
@@ -1931,17 +1992,34 @@ impl Campaign {
         let base_n = targets.len();
         let (with_basin, extra) = with;
         let mut extra_labels: Vec<(String, String)> = Vec::new();
-        if let Some((unit, reservoir)) = extra {
-            if reservoir {
+        // Extra series compared with and without the action (`both`) or shown with it only.
+        let mut both = false;
+        match extra {
+            Some((unit, PreviewStore::Reservoir)) => {
                 targets.push(Target::WaterbodyStorage(unit));
                 extra_labels.push((format!("Reservoir storage, unit {unit}"), "Mm3".into()));
-            } else if with_basin.aquifer.is_some() {
+            }
+            Some((unit, PreviewStore::Aquifer)) if with_basin.aquifer.is_some() => {
                 targets.push(Target::GroundwaterHead(unit));
                 extra_labels.push((format!("Groundwater head, unit {unit}"), "m".into()));
             }
+            Some((unit, PreviewStore::River)) => {
+                // Wetlands act on the floods and low flows of their unit's river.
+                targets.push(Target::PeakDischarge(unit));
+                targets.push(Target::LowDischarge(unit));
+                extra_labels.push((format!("Highest daily flow, unit {unit}"), "m3/s".into()));
+                extra_labels.push((format!("Lowest daily flow, unit {unit}"), "m3/s".into()));
+                both = true;
+            }
+            _ => {}
         }
         let e_with = ensemble::run(&with_basin, &history, &targets, &cfg)?;
-        let e_without = ensemble::run(&without, &history, &targets[..base_n], &cfg)?;
+        let e_without = ensemble::run(
+            &without,
+            &history,
+            &targets[..if both { targets.len() } else { base_n }],
+            &cfg,
+        )?;
         let factor = {
             let owned = game.knowledge.owned();
             game.knowledge.tree.band_width(
@@ -1989,7 +2067,14 @@ impl Campaign {
             series.push(PreviewSeries {
                 label: name.clone(),
                 unit: unit.clone(),
-                without: vec![zero; pr.seasons],
+                without: if both {
+                    e_without.bands[base_n + j]
+                        .iter()
+                        .map(|b| scale(b, f))
+                        .collect()
+                } else {
+                    vec![zero; pr.seasons]
+                },
                 with: e_with.bands[base_n + j]
                     .iter()
                     .map(|b| scale(b, f))
@@ -2030,8 +2115,9 @@ impl Campaign {
         let (without, _) = self.scenario(game, None, &inputs);
         let (with, _) = self.scenario(game, Some(action), &inputs);
         let extra = match action {
-            Action::Reservoir { unit, .. } => Some((*unit, true)),
-            Action::Wells { unit, .. } => Some((*unit, false)),
+            Action::Reservoir { unit, .. } => Some((*unit, PreviewStore::Reservoir)),
+            Action::Wells { unit, .. } => Some((*unit, PreviewStore::Aquifer)),
+            Action::Wetland { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
         self.run_preview(game, (with, extra), without, &action.label())

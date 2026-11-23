@@ -37,8 +37,26 @@ restore_factor = 1.5
 drain_factor = 0.4
 # Largest change of the wetland share of a unit in one order (share of the unit area).
 max_change_share = 0.1
-# Largest wetland share of a unit the action can create.
+# Largest wetland share of a unit the action can create when the package has no restoration
+# potential (`landscape/wetlands/potential.csv`, GLWD v2 without the cells of modelled lakes);
+# with one, a restore order reaches at most the potential of the unit.
 max_share = 0.3
+
+# Interest groups and the land (regions/common/groups.toml): the net change of the wetland area
+# against the start of the game, in percent of the basin area, shifts the target approval of a
+# group by `points_per_percent` every season while it lasts (passed to the society crate as a
+# shock, shown in the "why" panel as "wetlands restored" or "wetlands drained"). Restoring takes
+# farmland out of production (farmers lose), draining gives it (farmers gain, the drained land
+# becomes farmland); environmental groups want the wetlands back. The basin stands for the country,
+# so 1 percent of the basin is a large national programme (in a basin of 500 km2, 500 ha). Scale:
+# households lose about 9 points for 10 percent of their demand unserved (groups.toml).
+# status: estimated (game design), no survey of attitudes was checked.
+[[wetland.approval]]
+group = "farmers"
+points_per_percent = -5.0
+[[wetland.approval]]
+group = "environmentalists"
+points_per_percent = 8.0
 
 [wastewater]
 # Design flow per person served: about 200 litres per person and day of wastewater (typical

@@ -426,6 +426,8 @@ mod tests {
             precipitation_mm: vec![300.0, 320.0, 280.0, 340.0, 250.0],
             temperature_c: vec![8.0, 9.0, 10.0, 11.0, 7.0],
             discharge_m3s: vec![1.0, 2.5, 3.0, 4.5, 0.8],
+            peak_discharge_m3s: Vec::new(),
+            low_discharge_m3s: Vec::new(),
             waterbody_storage_m3: vec![None, None, Some(2.0e6), None, None],
             groundwater_head_m: vec![600.0, 590.0, 580.0, 570.0, 610.0],
             soil_saturation: vec![0.7; 5],

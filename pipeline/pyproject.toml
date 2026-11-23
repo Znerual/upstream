@@ -14,5 +14,6 @@ dependencies = [
     "pyogrio>=0.13.0",
     "pyproj",
     "rasterio",
+    "scipy",
     "xarray",
 ]

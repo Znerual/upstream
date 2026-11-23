@@ -5,6 +5,9 @@
 //!   listed codes; `--pct RASTER[,RASTER]` instead sums rasters of area percent per cell (GLWD
 //!   class layers from `pipeline/wetland_rasters.py`, clamped to 100). Both write the table
 //!   `unit,share,source` of wetland shares of the unit area that `basin --wetlands` reads.
+//!   `--exclude MASK[,MASK]` drops every cell where a mask raster is 1 (the GLWD cells that
+//!   overlap a modelled lake or reservoir, `wetland_rasters.py lakes`): that water is a lake
+//!   in the model, so it is no wetland and no restoration potential.
 //! - `upstream-cli basin ... --wetlands CSV [--wetland-params TOML] [--wetland-scale F]`:
 //!   attaches the wetland layer (see [`upstream_sim::wetland`]); `--wetland-scale` multiplies
 //!   every share (for example 0.5 for a drained state).
@@ -65,10 +68,35 @@ impl Settings {
     }
 }
 
+/// Cells to leave out: 1 in any of the comma-separated mask rasters (uint16, 65535 no data).
+fn excluded_cells(list: Option<&String>, cells: usize) -> Result<Vec<bool>, String> {
+    let mut out = vec![false; cells];
+    let Some(list) = list else {
+        return Ok(out);
+    };
+    for path in list.split(',') {
+        let mask = read_codes(&format!("{path}.bin"))?;
+        if mask.len() != cells {
+            return Err(format!("{path}: does not match the unit label grid"));
+        }
+        exclude_where_set(&mut out, &mask);
+    }
+    Ok(out)
+}
+
+/// Marks the cells whose mask value is 1 (0 keeps a cell, 65535 is no data).
+fn exclude_where_set(out: &mut [bool], mask: &[u16]) {
+    for (o, &m) in out.iter_mut().zip(mask) {
+        if m == 1 {
+            *o = true;
+        }
+    }
+}
+
 /// `upstream-cli wetlands extent ...`.
 pub fn run(args: &[String]) -> Result<(), String> {
     let [verb, units_dir, rest @ ..] = args else {
-        return Err("usage: wetlands extent <units_dir> (--code RASTER:CODE,.. | --pct RASTER,..) --out CSV".into());
+        return Err("usage: wetlands extent <units_dir> (--code RASTER:CODE,.. | --pct RASTER,..) [--exclude MASK,..] --out CSV".into());
     };
     if verb != "extent" {
         return Err(format!("unknown wetlands command {verb:?}"));
@@ -85,8 +113,9 @@ pub fn run(args: &[String]) -> Result<(), String> {
     for &l in labels.iter().filter(|&&l| l != usize::MAX) {
         cells[l] += 1;
     }
+    let excluded = excluded_cells(options.0.get("exclude"), labels.len())?;
     let mut wet = vec![0.0f64; units];
-    let source;
+    let mut source;
     if let Some(spec) = options.0.get("code") {
         let (path, codes) = spec
             .split_once(':')
@@ -99,8 +128,8 @@ pub fn run(args: &[String]) -> Result<(), String> {
         if raster.len() != labels.len() {
             return Err(format!("{path}: does not match the unit label grid"));
         }
-        for (&l, &c) in labels.iter().zip(&raster) {
-            if l != usize::MAX && codes.contains(&c) {
+        for (k, (&l, &c)) in labels.iter().zip(&raster).enumerate() {
+            if l != usize::MAX && !excluded[k] && codes.contains(&c) {
                 wet[l] += 1.0;
             }
         }
@@ -114,7 +143,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
             return Err("a percent raster does not match the unit label grid".into());
         }
         for (k, &l) in labels.iter().enumerate() {
-            if l == usize::MAX {
+            if l == usize::MAX || excluded[k] {
                 continue;
             }
             let pct: f64 = rasters
@@ -126,6 +155,15 @@ pub fn run(args: &[String]) -> Result<(), String> {
         source = format!("percent rasters {list}");
     } else {
         return Err("give --code or --pct".into());
+    }
+    if let Some(list) = options.0.get("exclude") {
+        let n = labels
+            .iter()
+            .zip(&excluded)
+            .filter(|(l, e)| **l != usize::MAX && **e)
+            .count();
+        println!("excluded {n} cells of the masks {list}");
+        source = format!("{source} without the cells of {list}");
     }
     let area = {
         let rows = read_csv(&format!("{units_dir}/units.csv"))?;
@@ -162,4 +200,19 @@ pub fn run(args: &[String]) -> Result<(), String> {
         100.0 * total_wet / total_area
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::exclude_where_set;
+
+    #[test]
+    fn only_cells_set_to_one_are_excluded() {
+        let mut out = vec![false; 4];
+        exclude_where_set(&mut out, &[0, 1, 65535, 1]);
+        assert_eq!(out, vec![false, true, false, true]);
+        // A second mask adds to the first.
+        exclude_where_set(&mut out, &[1, 0, 0, 0]);
+        assert_eq!(out, vec![true, true, false, true]);
+    }
 }

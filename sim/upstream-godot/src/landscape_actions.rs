@@ -33,6 +33,7 @@ use upstream_sim::quality::{
 
 use crate::game::Game;
 use crate::supply_quality::{LEVELS, level_rank};
+use upstream_game::groups::Shock;
 
 /// Text of `regions/common/landscape.toml`.
 pub const RULES_TEXT: &str = include_str!("../../../regions/common/landscape.toml");
@@ -57,9 +58,22 @@ pub struct WetlandRules {
     /// Cost multiplier of restoring and of draining a hectare.
     pub restore_factor: f64,
     pub drain_factor: f64,
-    /// Largest change of a unit's wetland share per order, and the largest share it can reach.
+    /// Largest change of a unit's wetland share per order, and the largest share it can reach
+    /// without a restoration potential in the package.
     pub max_change_share: f64,
     pub max_share: f64,
+    /// Target approval of interest groups per percent of the basin area restored (negative
+    /// numbers: the group loses by restoring and gains by draining).
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct WetlandApproval {
+    /// Interest group id (`regions/common/groups.toml`).
+    pub group: String,
+    /// Target approval points per percent of the basin area of net wetland gain.
+    pub points_per_percent: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -292,21 +306,120 @@ impl LandscapeActions {
         ))
     }
 
+    /// Present wetland share of `unit` and the largest share a restore order may reach: the
+    /// unit's restoration potential when the package has one, else `max_share` of the rules
+    /// (never below the present share). `None` without a wetland layer.
+    pub fn wetland_bounds(&self, game: &Game, unit: usize) -> Option<(f64, f64)> {
+        let basin = game.basin();
+        basin.wetlands.as_ref()?;
+        let now = basin.wetland_share(unit);
+        let upper = game
+            .landscape
+            .as_ref()
+            .and_then(|l| l.wetland_potential(unit))
+            .unwrap_or(self.rules.wetland.max_share);
+        Some((now, upper.max(now)))
+    }
+
+    /// Net change of the wetland area against the start of the game, percent of the basin
+    /// area (positive: restored, negative: drained). With `order` the share of one unit is
+    /// replaced by the share the order reaches.
+    pub fn wetland_net_percent(&self, game: &Game, order: Option<(usize, f64)>) -> f64 {
+        let (Some(layer), Some(ls)) = (game.basin().wetlands.as_ref(), game.landscape.as_ref())
+        else {
+            return 0.0;
+        };
+        let reaches = &game.package().reaches;
+        let total: f64 = reaches.iter().map(|r| r.area_km2).sum();
+        let changed: f64 = reaches
+            .iter()
+            .enumerate()
+            .map(|(u, r)| {
+                let now = match order {
+                    Some((ou, share)) if ou == u => share,
+                    _ => layer.share[u],
+                };
+                (now - ls.wetland_start(u)) * r.area_km2
+            })
+            .sum();
+        if total > 0.0 {
+            100.0 * changed / total
+        } else {
+            0.0
+        }
+    }
+
+    /// Target shifts of the interest groups from the wetlands drained or restored so far
+    /// (`[[wetland.approval]]` of the rules); sent with the decisions of every season.
+    pub fn wetland_shocks(&self, game: &Game) -> Vec<Shock> {
+        let net = self.wetland_net_percent(game, None);
+        if net.abs() < 1e-6 {
+            return Vec::new();
+        }
+        let label = if net > 0.0 {
+            "wetlands restored"
+        } else {
+            "wetlands drained"
+        };
+        self.rules
+            .wetland
+            .approval
+            .iter()
+            .map(|a| Shock {
+                label: label.into(),
+                group: Some(a.group.clone()),
+                points: a.points_per_percent * net,
+            })
+            .collect()
+    }
+
+    /// One sentence on the standing approval shift after an order that sets `unit` to `share`;
+    /// `name` gives the display name of a group id.
+    pub fn wetland_approval_text(
+        &self,
+        game: &Game,
+        unit: usize,
+        share: f64,
+        name: impl Fn(&str) -> String,
+    ) -> String {
+        let net = self.wetland_net_percent(game, Some((unit, share)));
+        let parts: Vec<String> = self
+            .rules
+            .wetland
+            .approval
+            .iter()
+            .map(|a| format!("{} {:+.1}", name(&a.group), a.points_per_percent * net))
+            .collect();
+        if parts.is_empty() {
+            return String::new();
+        }
+        format!(
+            " Wetland area then {:+.2} percent of the basin against the start; target approval while it lasts: {}.",
+            net,
+            parts.join(", ")
+        )
+    }
+
     /// Wetland order for `unit`: the wetland share of the unit area to reach (`share`; lower
-    /// than now drains, higher restores). Needs a package with a wetland layer.
+    /// than now drains, higher restores up to [`Self::wetland_bounds`]). Needs a package with
+    /// a wetland layer.
     pub fn wetland_order(
         &self,
         game: &Game,
         unit: usize,
         share: f64,
     ) -> Result<WetlandOrder, String> {
-        let basin = game.basin();
-        if basin.wetlands.is_none() {
+        let Some((now, upper)) = self.wetland_bounds(game, unit) else {
             return Err("this package has no wetland data".into());
-        }
+        };
         let r = &self.rules.wetland;
-        let now = basin.wetland_share(unit);
-        let share = share.clamp(0.0, r.max_share.max(now));
+        if share > upper + 1e-9 {
+            return Err(format!(
+                "unit {unit} can hold at most {:.1} percent of wetland (its restoration potential)",
+                100.0 * upper
+            ));
+        }
+        let share = share.clamp(0.0, upper);
         let delta = share - now;
         if delta.abs() < 1e-4 {
             return Err("nothing changes: set the wetland share to another value".into());
@@ -326,15 +439,19 @@ impl LandscapeActions {
         } else {
             r.drain_factor
         };
+        // The hydrology follows the store of `upstream_sim::wetland` (docs/modules/wetlands.md):
+        // the wetland holds back runoff above its normal depth and releases it over days, and
+        // evaporates near the open-water rate; the sensitivity runs give lower flood peaks and,
+        // where summers are dry, slightly lower low flows with more wetland.
         let effect = if restore {
             format!(
-                "Restores {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): floods and dry spells are buffered, the land under the water leaves production",
+                "Restores {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): runoff of the unit passes the wetland, flood peaks are held back; the wetland evaporates like open water, so dry-season flows can fall a little; the land leaves farming.",
                 100.0 * now,
                 100.0 * share
             )
         } else {
             format!(
-                "Drains {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): the stored water runs off, floods get sharper and low flows fall, the land becomes farmland",
+                "Drains {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): the stored water runs off, flood peaks of the unit are no longer held back; the land becomes farmland.",
                 100.0 * now,
                 100.0 * share
             )
