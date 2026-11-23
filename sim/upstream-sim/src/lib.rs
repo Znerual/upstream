@@ -15,17 +15,21 @@
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
+//! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
+//! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 
 pub mod basin;
 pub mod calibrate;
 pub mod catchment;
 pub mod climate;
+pub mod fair;
 pub mod forcing;
 pub mod groundwater;
 pub mod karst;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod pgw;
 pub mod river;
 pub mod terrain;
