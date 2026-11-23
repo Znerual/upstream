@@ -1,13 +1,16 @@
 //! Terrain package of the front end and the low-poly meshes built from it.
 //!
 //! The package is written by `pipeline/terrain_export.py`: `terrain.json` (header),
-//! `elevation.f32`, `mask.u8` and `band.u8`. World coordinates: one unit is one grid cell
+//! `elevation.f32`, `mask.u8` and `band.u8`; the `export_package` binary adds `unit.u16`,
+//! the unit catchment of every cell. World coordinates: one unit is one grid cell
 //! (`cell_m` metres); x points east, z south, y up. Heights are the elevation in metres
 //! divided by `cell_m` and multiplied by the vertical exaggeration.
 
 use std::{fs, path::Path};
 
 use serde::Deserialize;
+
+use crate::package::NO_UNIT;
 
 /// Band index marking cells outside the catchment.
 pub const OUTSIDE: u8 = 255;
@@ -60,6 +63,8 @@ pub struct Terrain {
     pub mask: Vec<u8>,
     /// Elevation band per cell, [`OUTSIDE`] outside the catchment.
     pub band: Vec<u8>,
+    /// Unit catchment per cell, [`NO_UNIT`] outside the catchment.
+    pub unit: Vec<u16>,
     pub exaggeration: f32,
     /// Heights of the (width+1) x (height+1) cell corners, world units.
     corner_height: Vec<f32>,
@@ -75,6 +80,9 @@ pub struct MeshData {
     pub colors: Vec<[f32; 4]>,
     /// Two attributes per vertex, see the individual builders.
     pub uvs: Vec<[f32; 2]>,
+    /// Unit catchment index per vertex (-1 for none) in `x`; `y` is unused. Empty for
+    /// meshes without unit information.
+    pub uv2s: Vec<[f32; 2]>,
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -136,7 +144,13 @@ impl Terrain {
             .collect();
         let mask = read("mask.u8")?;
         let band = read("band.u8")?;
-        Self::from_parts(header, elevation, mask, band)
+        let unit = read("unit.u16")?
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|b| u16::from_le_bytes(*b))
+            .collect();
+        Self::from_parts(header, elevation, mask, band, unit)
     }
 
     fn from_parts(
@@ -144,12 +158,17 @@ impl Terrain {
         elevation: Vec<f32>,
         mask: Vec<u8>,
         band: Vec<u8>,
+        unit: Vec<u16>,
     ) -> Result<Self, String> {
         let cells = header.width * header.height;
         if header.width < 2 || header.height < 2 {
             return Err("terrain grid is smaller than 2 x 2 cells".into());
         }
-        if elevation.len() != cells || mask.len() != cells || band.len() != cells {
+        if elevation.len() != cells
+            || mask.len() != cells
+            || band.len() != cells
+            || unit.len() != cells
+        {
             return Err("terrain grid files do not match the header size".into());
         }
         let mut terrain = Self {
@@ -164,6 +183,7 @@ impl Terrain {
             elevation,
             mask,
             band,
+            unit,
             exaggeration: DEFAULT_EXAGGERATION,
             corner_height: Vec::new(),
         };
@@ -270,6 +290,7 @@ impl Terrain {
                     )
                 };
                 let color = [rgb[0], rgb[1], rgb[2], 1.0];
+                let unit = self.unit_at_cell(i, j);
                 let triangles = if (i + j) % 2 == 0 {
                     [[p00, p10, p11], [p00, p11, p01]]
                 } else {
@@ -282,11 +303,44 @@ impl Terrain {
                         mesh.normals.push(n);
                         mesh.colors.push(color);
                         mesh.uvs.push(uv);
+                        mesh.uv2s.push([unit, 0.0]);
                     }
                 }
             }
         }
         mesh
+    }
+
+    /// Unit index of cell `(i, j)` as a float for vertex attributes, -1 for none.
+    fn unit_at_cell(&self, i: usize, j: usize) -> f32 {
+        match self.unit[j * self.width + i] {
+            NO_UNIT => -1.0,
+            u => f32::from(u),
+        }
+    }
+
+    /// Unit catchment at the grid position `(x, y)` in cells; the nearest cell with a
+    /// unit within three cells if the position itself has none; -1 if there is none.
+    pub fn unit_at(&self, x: f32, y: f32) -> f32 {
+        let (ci, cj) = (
+            (x.floor() as isize).clamp(0, self.width as isize - 1),
+            (y.floor() as isize).clamp(0, self.height as isize - 1),
+        );
+        let mut best: Option<(isize, u16)> = None;
+        for dj in -3..=3_isize {
+            for di in -3..=3_isize {
+                let (i, j) = (ci + di, cj + dj);
+                if i < 0 || j < 0 || i >= self.width as isize || j >= self.height as isize {
+                    continue;
+                }
+                let u = self.unit[j as usize * self.width + i as usize];
+                let d = di * di + dj * dj;
+                if u != NO_UNIT && best.is_none_or(|(bd, _)| d < bd) {
+                    best = Some((d, u));
+                }
+            }
+        }
+        best.map_or(-1.0, |(_, u)| f32::from(u))
     }
 
     /// Boundary of the catchment as flat ribbons of `width` world units, lifted by
@@ -346,8 +400,8 @@ impl Terrain {
     ///
     /// Each vertex sits on the river centreline lifted by `lift`. `normal.xz` is the
     /// unit direction to offset the vertex sideways, `uv.x` is the side (-1 or 1) and
-    /// `uv.y` is the upstream area in km2; the vertex shader scales the offset by a
-    /// width derived from the area and the current runoff.
+    /// `uv.y` is the upstream area in km2 and `uv2.x` the unit catchment of the point;
+    /// the vertex shader scales the offset by a width derived from the unit's outflow.
     pub fn river_mesh(&self, lift: f32) -> MeshData {
         let mut mesh = MeshData::default();
         for line in &self.rivers {
@@ -367,6 +421,7 @@ impl Terrain {
                         [p.0, self.height_at(p.0, p.1) + lift, p.1],
                         [n[0], 0.0, n[1]],
                         [side, p.2],
+                        self.unit_at(p.0, p.1),
                     )
                 };
                 let quad = [
@@ -380,6 +435,7 @@ impl Terrain {
                     mesh.normals.push(quad[q].1);
                     mesh.colors.push([0.25, 0.5, 0.85, 1.0]);
                     mesh.uvs.push(quad[q].2);
+                    mesh.uv2s.push([quad[q].3, 0.0]);
                 }
             }
         }
@@ -448,7 +504,10 @@ mod tests {
         mask[6] = 1;
         band[5] = 0;
         band[6] = 1;
-        Terrain::from_parts(header, elevation, mask, band).unwrap()
+        let mut unit = vec![NO_UNIT; 12];
+        unit[5] = 0;
+        unit[6] = 1;
+        Terrain::from_parts(header, elevation, mask, band, unit).unwrap()
     }
 
     #[test]
@@ -488,6 +547,31 @@ mod tests {
     }
 
     #[test]
+    fn terrain_mesh_carries_the_unit_of_each_cell() {
+        let t = small();
+        let mesh = t.terrain_mesh();
+        assert_eq!(mesh.uv2s.len(), mesh.positions.len());
+        let units: std::collections::BTreeSet<i32> =
+            mesh.uv2s.iter().map(|u| u[0] as i32).collect();
+        assert_eq!(units, [-1, 0, 1].into_iter().collect());
+        // Cell 5 is column 1 of row 1: its six vertices carry unit 0.
+        assert!(mesh.uv2s[5 * 6..6 * 6].iter().all(|u| u[0] == 0.0));
+    }
+
+    #[test]
+    fn river_vertices_carry_the_unit_below_them() {
+        let t = small();
+        let mesh = t.river_mesh(0.3);
+        assert_eq!(mesh.uv2s.len(), mesh.positions.len());
+        // First point (1.5, 1.5) lies in cell (1, 1) = unit 0; second in cell (2, 1) = unit 1.
+        assert_eq!(t.unit_at(1.5, 1.5), 0.0);
+        assert_eq!(t.unit_at(2.5, 1.5), 1.0);
+        // A position outside snaps to the nearest unit cell within three cells.
+        assert_eq!(t.unit_at(0.5, 0.5), 0.0);
+        assert!(mesh.uv2s.iter().all(|u| u[0] == 0.0 || u[0] == 1.0));
+    }
+
+    #[test]
     fn outline_surrounds_the_catchment() {
         let t = small();
         // Two adjacent cells: perimeter edges 2 + 2 + 1 + 1 = 6, six vertices each.
@@ -517,7 +601,9 @@ mod tests {
             bands: Vec::new(),
             rivers: Vec::new(),
         };
-        assert!(Terrain::from_parts(header, vec![0.0; 3], vec![0; 4], vec![0; 4]).is_err());
+        assert!(
+            Terrain::from_parts(header, vec![0.0; 3], vec![0; 4], vec![0; 4], vec![0; 4]).is_err()
+        );
     }
 
     #[test]

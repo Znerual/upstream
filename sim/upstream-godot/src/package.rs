@@ -1,0 +1,473 @@
+//! Reading the game package of the distributed basin model.
+//!
+//! The package directory is written by the `export_package` binary (module
+//! [`crate::export`]) and holds
+//!
+//! - `basin.json`: manifest (unit count, outlet unit, days, first date, source names);
+//! - `units.csv`: one row per unit catchment (`unit`, `downstream`, `area_km2`,
+//!   `reach_length_km`, `mean_elevation_m`, `outlet_elevation_m`, ...);
+//! - `links.csv`: aquifer links between neighbouring units (`a`, `b`, `width_m`, `distance_m`);
+//! - `dates.txt`: one `YYYY-MM-DD` per forcing day, consecutive;
+//! - `forcing_precipitation.f32`, `forcing_tmin.f32`, `forcing_tmax.f32`: little-endian
+//!   float32, day-major (`days` x `units`): precipitation in mm per day and daily minimum
+//!   and maximum air temperature in degrees C, area-weighted means per unit;
+//! - `discharge_m3s.f32`: observed discharge at the outlet in m3/s per day, NaN if missing;
+//! - `params.txt`: `name = value` lines (land, velocity and optionally aquifer parameters);
+//! - `unit.u16`: unit index per display-grid cell (see [`crate::terrain`]), [`NO_UNIT`] outside.
+//!
+//! The terrain files of the display grid (`terrain.json`, `elevation.f32`, ...) live in
+//! the same directory.
+
+use std::{collections::BTreeMap, fs, path::Path};
+
+use serde::{Deserialize, Serialize};
+use upstream_sim::{
+    basin::{AquiferParams, BasinParams, UnitGeometry},
+    groundwater::Link,
+    land::{self, Forcing},
+    pet,
+    river::Reach,
+};
+
+use crate::calendar::Date;
+
+/// Value of `unit.u16` outside every unit catchment.
+pub const NO_UNIT: u16 = u16::MAX;
+
+/// Manifest `basin.json`.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+pub struct Manifest {
+    pub units: usize,
+    pub outlet_unit: usize,
+    pub days: usize,
+    pub first_date: String,
+    pub last_date: String,
+    /// Directory of the unit catchments the package was built from, for provenance.
+    pub source_units: String,
+}
+
+/// Parsed CSV table: header names and rows of fields.
+pub struct Table {
+    header: Vec<String>,
+    rows: Vec<Vec<String>>,
+}
+
+impl Table {
+    /// Parses CSV text with a header line (no quoting; the pipeline writes none).
+    pub fn parse(text: &str, what: &str) -> Result<Self, String> {
+        let mut lines = text.lines();
+        let header: Vec<String> = lines
+            .next()
+            .ok_or_else(|| format!("{what} is empty"))?
+            .split(',')
+            .map(|h| h.trim().to_string())
+            .collect();
+        let mut rows = Vec::new();
+        for (n, line) in lines.enumerate().filter(|(_, l)| !l.trim().is_empty()) {
+            let row: Vec<String> = line.split(',').map(|v| v.trim().to_string()).collect();
+            if row.len() < header.len() {
+                return Err(format!("{what} line {}: too few fields", n + 2));
+            }
+            rows.push(row);
+        }
+        Ok(Self { header, rows })
+    }
+
+    /// Index of the column `name`.
+    pub fn column(&self, name: &str) -> Result<usize, String> {
+        self.header
+            .iter()
+            .position(|h| h == name)
+            .ok_or_else(|| format!("missing column {name}"))
+    }
+
+    /// Numeric value of the column `name` in row `row`.
+    pub fn number(&self, row: usize, name: &str) -> Result<f64, String> {
+        let text = &self.rows[row][self.column(name)?];
+        text.parse::<f64>()
+            .map_err(|e| format!("row {}: {name} = {text:?}: {e}", row + 2))
+    }
+
+    /// Text of one field.
+    pub fn cell(&self, row: usize, column: usize) -> &str {
+        &self.rows[row][column]
+    }
+
+    /// Number of data rows.
+    pub fn len(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Whether the table has no data rows.
+    pub fn is_empty(&self) -> bool {
+        self.rows.is_empty()
+    }
+}
+
+/// Unit table: reaches, aquifer geometry and the outlet unit.
+pub fn parse_units(text: &str) -> Result<(Vec<Reach>, Vec<UnitGeometry>, usize), String> {
+    let table = Table::parse(text, "units.csv")?;
+    let mut reaches = Vec::with_capacity(table.len());
+    let mut geometry = Vec::with_capacity(table.len());
+    let mut outlet = None;
+    for k in 0..table.len() {
+        let down = table.number(k, "downstream")?;
+        if down < 0.0 {
+            if outlet.replace(k).is_some() {
+                return Err("units.csv has more than one outlet unit".into());
+            }
+        } else if down as usize >= table.len() {
+            return Err(format!("unit {k}: downstream {down} out of range"));
+        }
+        reaches.push(Reach {
+            downstream: (down >= 0.0).then_some(down as usize),
+            area_km2: table.number(k, "area_km2")?,
+            length_km: table.number(k, "reach_length_km")?,
+        });
+        geometry.push(UnitGeometry {
+            mean_elevation_m: table.number(k, "mean_elevation_m")?,
+            outlet_elevation_m: table.number(k, "outlet_elevation_m")?,
+        });
+    }
+    Ok((
+        reaches,
+        geometry,
+        outlet.ok_or("units.csv has no outlet unit")?,
+    ))
+}
+
+/// Aquifer links of `links.csv`; `units` is the unit count for range checks.
+pub fn parse_links(text: &str, units: usize) -> Result<Vec<Link>, String> {
+    let table = Table::parse(text, "links.csv")?;
+    (0..table.len())
+        .map(|k| {
+            let (a, b) = (
+                table.number(k, "a")? as usize,
+                table.number(k, "b")? as usize,
+            );
+            if a >= units || b >= units || a == b {
+                return Err(format!("links.csv row {}: bad link {a} - {b}", k + 2));
+            }
+            Ok(Link {
+                a,
+                b,
+                width_m: table.number(k, "width_m")?,
+                distance_m: table.number(k, "distance_m")?,
+            })
+        })
+        .collect()
+}
+
+/// Parses `name = value` lines into the basin parameters. Land parameters follow
+/// [`land::PARAM_BOUNDS`]; missing ones (such as `rain_correction` in older files) take
+/// the library default. The aquifer is present when `log10_conductivity_ms` is given;
+/// it then also needs `specific_yield`, `thickness_m` and `drain_time_days`.
+pub fn parse_params(text: &str) -> Result<(BasinParams, Option<AquiferParams>), String> {
+    let mut given: BTreeMap<String, f64> = BTreeMap::new();
+    for (n, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (name, value) = line
+            .split_once('=')
+            .ok_or_else(|| format!("params line {}: expected name = value", n + 1))?;
+        let value: f64 = value
+            .trim()
+            .parse()
+            .map_err(|e| format!("params line {}: {e}", n + 1))?;
+        given.insert(name.trim().to_string(), value);
+    }
+    let mut vector = land::Params::default().to_vec();
+    for (slot, (name, _, _)) in vector.iter_mut().zip(land::PARAM_BOUNDS) {
+        if let Some(&v) = given.get(name) {
+            *slot = v;
+        }
+    }
+    let known = |name: &str| {
+        name == "velocity_ms"
+            || [
+                "log10_conductivity_ms",
+                "specific_yield",
+                "thickness_m",
+                "drain_time_days",
+            ]
+            .contains(&name)
+            || land::PARAM_BOUNDS.iter().any(|(n, _, _)| *n == name)
+    };
+    if let Some(unknown) = given.keys().find(|k| !known(k)) {
+        return Err(format!("params: unknown name {unknown}"));
+    }
+    let params = BasinParams {
+        land: land::Params::from_vec(&vector),
+        velocity_ms: *given
+            .get("velocity_ms")
+            .ok_or("params: velocity_ms missing")?,
+    };
+    let aquifer = match given.get("log10_conductivity_ms") {
+        None => None,
+        Some(&log_k) => {
+            let need = |name: &str| {
+                given
+                    .get(name)
+                    .copied()
+                    .ok_or_else(|| format!("params: {name} missing for the aquifer"))
+            };
+            Some(AquiferParams {
+                conductivity_ms: 10f64.powf(log_k),
+                specific_yield: need("specific_yield")?,
+                thickness_m: need("thickness_m")?,
+                drain_time_days: need("drain_time_days")?,
+            })
+        }
+    };
+    Ok((params, aquifer))
+}
+
+/// Little-endian float32 values of a byte buffer.
+pub fn f32s_from_bytes(bytes: &[u8]) -> Result<Vec<f32>, String> {
+    let (chunks, rest) = bytes.as_chunks::<4>();
+    if !rest.is_empty() {
+        return Err("float32 file has a partial value".into());
+    }
+    Ok(chunks.iter().map(|b| f32::from_le_bytes(*b)).collect())
+}
+
+/// Little-endian bytes of float32 values.
+pub fn f32s_to_bytes(values: &[f32]) -> Vec<u8> {
+    values.iter().flat_map(|v| v.to_le_bytes()).collect()
+}
+
+/// Everything the season loop needs, read from a package directory.
+pub struct Package {
+    pub reaches: Vec<Reach>,
+    pub geometry: Vec<UnitGeometry>,
+    pub links: Vec<Link>,
+    /// Unit at the catchment outlet (the gauge).
+    pub outlet: usize,
+    pub params: BasinParams,
+    /// Aquifer parameters, `None` if the parameter file has none (lower-zone model).
+    pub aquifer: Option<AquiferParams>,
+    pub dates: Vec<Date>,
+    /// Daily precipitation per unit, mm, `[day * units + unit]`.
+    pub precipitation: Vec<f32>,
+    /// Daily minimum air temperature per unit, degrees C, same layout.
+    pub t_min: Vec<f32>,
+    /// Daily maximum air temperature per unit, degrees C, same layout.
+    pub t_max: Vec<f32>,
+    /// Observed discharge at the outlet, m3/s per day; NaN where missing.
+    pub observed_m3s: Vec<f64>,
+}
+
+impl Package {
+    /// Loads the package from `dir`.
+    pub fn load(dir: &Path) -> Result<Self, String> {
+        let read = |name: &str| {
+            fs::read(dir.join(name))
+                .map_err(|e| format!("cannot read {}: {e}", dir.join(name).display()))
+        };
+        let text = |name: &str| -> Result<String, String> {
+            String::from_utf8(read(name)?).map_err(|e| format!("{name}: {e}"))
+        };
+        let manifest: Manifest =
+            serde_json::from_slice(&read("basin.json")?).map_err(|e| format!("basin.json: {e}"))?;
+        let (reaches, geometry, outlet) = parse_units(&text("units.csv")?)?;
+        let links = parse_links(&text("links.csv")?, reaches.len())?;
+        let (params, aquifer) = parse_params(&text("params.txt")?)?;
+        let dates = parse_dates(&text("dates.txt")?)?;
+        let units = reaches.len();
+        let field = |name: &str| -> Result<Vec<f32>, String> {
+            let values = f32s_from_bytes(&read(name)?).map_err(|e| format!("{name}: {e}"))?;
+            if values.len() != dates.len() * units {
+                return Err(format!(
+                    "{name} has {} values, expected {} days x {units} units",
+                    values.len(),
+                    dates.len()
+                ));
+            }
+            Ok(values)
+        };
+        let precipitation = field("forcing_precipitation.f32")?;
+        let t_min = field("forcing_tmin.f32")?;
+        let t_max = field("forcing_tmax.f32")?;
+        let observed = f32s_from_bytes(&read("discharge_m3s.f32")?)?;
+        if observed.len() != dates.len() {
+            return Err("discharge_m3s.f32 does not match dates.txt".into());
+        }
+        if manifest.units != units || manifest.outlet_unit != outlet || manifest.days != dates.len()
+        {
+            return Err("basin.json does not match the package files".into());
+        }
+        Ok(Self {
+            reaches,
+            geometry,
+            links,
+            outlet,
+            params,
+            aquifer,
+            dates,
+            precipitation,
+            t_min,
+            t_max,
+            observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
+        })
+    }
+
+    /// Number of unit catchments.
+    pub fn units(&self) -> usize {
+        self.reaches.len()
+    }
+
+    /// Total catchment area, km2.
+    pub fn area_km2(&self) -> f64 {
+        self.reaches.iter().map(|r| r.area_km2).sum()
+    }
+
+    /// Upstream area of every unit (its own area plus all units draining into it), km2.
+    pub fn upstream_km2(&self) -> Vec<f64> {
+        let mut total: Vec<f64> = self.reaches.iter().map(|r| r.area_km2).collect();
+        for reach in &self.reaches {
+            let mut next = reach.downstream;
+            while let Some(d) = next {
+                total[d] += reach.area_km2;
+                next = self.reaches[d].downstream;
+            }
+        }
+        total
+    }
+
+    /// Mean observed discharge per catchment area, m3/s per km2 (0 without observations).
+    pub fn mean_specific_discharge(&self) -> f64 {
+        let observed: Vec<f64> = self
+            .observed_m3s
+            .iter()
+            .copied()
+            .filter(|v| !v.is_nan())
+            .collect();
+        if observed.is_empty() {
+            0.0
+        } else {
+            observed.iter().sum::<f64>() / observed.len() as f64 / self.area_km2()
+        }
+    }
+
+    /// Model forcing of every unit on day index `day`: precipitation, mean temperature
+    /// and Hargreaves-Samani PET (FAO-56 eq. 52) at `latitude_deg`.
+    pub fn forcing(&self, day: usize, latitude_deg: f64) -> Vec<Forcing> {
+        let n = self.units();
+        let doy = self.dates[day].day_of_year();
+        (day * n..(day + 1) * n)
+            .map(|k| {
+                let (lo, hi) = (f64::from(self.t_min[k]), f64::from(self.t_max[k]));
+                Forcing {
+                    precipitation: f64::from(self.precipitation[k]),
+                    temperature: 0.5 * (lo + hi),
+                    pet: pet::hargreaves(lo, hi, latitude_deg, doy),
+                }
+            })
+            .collect()
+    }
+}
+
+/// Parses `dates.txt`; the dates must be consecutive calendar days.
+pub fn parse_dates(text: &str) -> Result<Vec<Date>, String> {
+    let dates = text
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(Date::parse)
+        .collect::<Result<Vec<_>, _>>()?;
+    if dates.is_empty() {
+        return Err("dates.txt is empty".into());
+    }
+    if let Some(w) = dates.windows(2).find(|w| w[0].next_day() != w[1]) {
+        return Err(format!("forcing gap between {} and {}", w[0], w[1]));
+    }
+    Ok(dates)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const UNITS: &str = "unit,downstream,cells,area_km2,upstream_km2,reach_length_km,mean_elevation_m,outlet_row,outlet_col,outlet_elevation_m\n\
+        0,1,10,4.0,4.0,2.0,900.0,0,0,700.0\n1,-1,10,6.0,10.0,1.0,700.0,0,0,500.0\n";
+
+    #[test]
+    fn units_give_reaches_geometry_and_outlet() {
+        let (reaches, geometry, outlet) = parse_units(UNITS).unwrap();
+        assert_eq!(outlet, 1);
+        assert_eq!(reaches[0].downstream, Some(1));
+        assert_eq!(reaches[1].downstream, None);
+        assert_eq!(geometry[0].outlet_elevation_m, 700.0);
+        assert!(parse_units(&UNITS.replace("0,1,10", "0,5,10")).is_err());
+    }
+
+    #[test]
+    fn upstream_area_accumulates_along_the_network() {
+        let (reaches, geometry, outlet) = parse_units(UNITS).unwrap();
+        let package = Package {
+            reaches,
+            geometry,
+            links: Vec::new(),
+            outlet,
+            params: parse_params("velocity_ms = 1\n").unwrap().0,
+            aquifer: None,
+            dates: vec![Date::new(2000, 1, 1)],
+            precipitation: vec![0.0; 2],
+            t_min: vec![0.0; 2],
+            t_max: vec![0.0; 2],
+            observed_m3s: vec![5.0],
+        };
+        assert_eq!(package.upstream_km2(), vec![4.0, 10.0]);
+        assert!((package.mean_specific_discharge() - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn links_are_range_checked() {
+        let ok = "a,b,width_m,distance_m\n0,1,100,200\n";
+        assert_eq!(parse_links(ok, 2).unwrap()[0].width_m, 100.0);
+        assert!(parse_links("a,b,width_m,distance_m\n0,2,1,1\n", 2).is_err());
+    }
+
+    #[test]
+    fn params_default_the_missing_rain_correction() {
+        let text = "snow_correction = 1.4\nvelocity_ms = 0.5\nlog10_conductivity_ms = -5.0\n\
+                    specific_yield = 0.01\nthickness_m = 30\ndrain_time_days = 20\n";
+        let (p, a) = parse_params(text).unwrap();
+        assert_eq!(p.land.snow_correction, 1.4);
+        assert_eq!(p.land.rain_correction, 1.0);
+        assert_eq!(p.velocity_ms, 0.5);
+        let a = a.unwrap();
+        assert!((a.conductivity_ms - 1e-5).abs() < 1e-18);
+        assert_eq!(a.thickness_m, 30.0);
+    }
+
+    #[test]
+    fn params_without_aquifer_and_bad_names() {
+        let (_, a) = parse_params("velocity_ms = 1.0\n").unwrap();
+        assert!(a.is_none());
+        assert!(parse_params("velocity_ms = 1.0\nfoo = 2\n").is_err());
+        assert!(parse_params("snow_correction = 1.0\n").is_err());
+        assert!(parse_params("velocity_ms = 1\nlog10_conductivity_ms = -5\n").is_err());
+    }
+
+    #[test]
+    fn dates_must_be_consecutive() {
+        assert_eq!(
+            parse_dates("2000-02-28\n2000-02-29\n2000-03-01\n")
+                .unwrap()
+                .len(),
+            3
+        );
+        assert!(parse_dates("2000-01-01\n2000-01-03\n").is_err());
+    }
+
+    #[test]
+    fn float_buffers_round_trip() {
+        let v = [1.5_f32, f32::NAN, -2.0];
+        let back = f32s_from_bytes(&f32s_to_bytes(&v)).unwrap();
+        assert_eq!(back[0], 1.5);
+        assert!(back[1].is_nan());
+        assert!(f32s_from_bytes(&[0, 1, 2]).is_err());
+    }
+}

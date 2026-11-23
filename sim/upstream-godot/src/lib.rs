@@ -1,13 +1,15 @@
 //! Godot 4 GDExtension of Upstream.
 //!
-//! A thin adapter: the plain-Rust modules ([`calendar`], [`input`], [`game`], [`terrain`])
+//! A thin adapter: the plain-Rust modules ([`calendar`], [`package`], [`export`], [`game`],
+//! [`terrain`])
 //! hold all logic and contain no Godot types; this file only exposes them to GDScript as
 //! the classes `UpstreamSim` (season loop) and `UpstreamTerrain` (map meshes). All
 //! hydrology stays in the `upstream-sim` crate.
 
 pub mod calendar;
+pub mod export;
 pub mod game;
-pub mod input;
+pub mod package;
 pub mod terrain;
 
 use std::path::Path;
@@ -29,7 +31,7 @@ fn floats(values: impl IntoIterator<Item = f64>) -> PackedFloat32Array {
     values.into_iter().map(|v| v as f32).collect()
 }
 
-/// The season loop of one catchment.
+/// The season loop of the distributed basin.
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
 struct UpstreamSim {
@@ -39,19 +41,39 @@ struct UpstreamSim {
     base: Base<RefCounted>,
 }
 
+impl UpstreamSim {
+    /// Area-weighted mean of a per-unit quantity.
+    fn weighted(&self, value: impl Fn(usize) -> f64) -> f64 {
+        let Some(g) = &self.game else { return 0.0 };
+        let reaches = &g.package().reaches;
+        let area: f64 = reaches.iter().map(|r| r.area_km2).sum();
+        reaches
+            .iter()
+            .enumerate()
+            .map(|(u, r)| r.area_km2 * value(u))
+            .sum::<f64>()
+            / area
+    }
+}
+
 #[godot_api]
 impl UpstreamSim {
-    /// Loads the input package in `dir` and runs the silent warm-up. `latitude_deg` is
-    /// the catchment latitude for PET. Returns an empty string on success, else the error.
+    /// Loads the package in `dir` and runs the spin-up. `latitude_deg` is the catchment
+    /// latitude for PET. Returns an empty string on success, else the error.
     #[func]
     fn load(&mut self, dir: GString, latitude_deg: f64) -> GString {
-        let result = input::load(Path::new(&dir.to_string())).and_then(|input| {
-            let source = input.params_source.clone();
-            Game::new(input, latitude_deg, game::DEFAULT_WARMUP_YEARS).map(|g| (g, source))
+        let result = package::Package::load(Path::new(&dir.to_string())).and_then(|package| {
+            let source = if package.aquifer.is_some() {
+                "params.txt (land, velocity and aquifer)"
+            } else {
+                "params.txt (land and velocity, conceptual lower zone)"
+            };
+            Game::new(package, latitude_deg, game::DEFAULT_WARMUP_YEARS)
+                .map(|g| (g, source.to_string()))
         });
         match result {
             Ok((game, source)) => {
-                self.params_source = source.unwrap_or_else(|| "default parameters".into());
+                self.params_source = source;
                 self.game = Some(game);
                 self.last = None;
                 GString::new()
@@ -65,19 +87,67 @@ impl UpstreamSim {
         self.game.is_some()
     }
 
-    /// Where the land parameters came from.
+    /// Where the parameters came from.
     #[func]
     fn params_source(&self) -> GString {
         GString::from(&self.params_source)
     }
 
-    /// Name of the PET method.
+    /// Name of the PET method (the same for every unit).
     #[func]
     fn pet_method(&self) -> GString {
+        GString::from("Hargreaves-Samani")
+    }
+
+    /// Whether the model has an aquifer (groundwater head available).
+    #[func]
+    fn has_groundwater(&self) -> bool {
         self.game
             .as_ref()
-            .map(|g| GString::from(g.pet_method().display_name()))
-            .unwrap_or_default()
+            .is_some_and(|g| g.basin().aquifer.is_some())
+    }
+
+    /// Number of unit catchments.
+    #[func]
+    fn unit_count(&self) -> i64 {
+        self.game.as_ref().map_or(0, |g| g.package().units() as i64)
+    }
+
+    /// Index of the unit at the outlet (the gauge).
+    #[func]
+    fn outlet_unit(&self) -> i64 {
+        self.game.as_ref().map_or(-1, |g| g.package().outlet as i64)
+    }
+
+    /// Total basin area, km2.
+    #[func]
+    fn area_km2(&self) -> f64 {
+        self.game.as_ref().map_or(0.0, |g| g.package().area_km2())
+    }
+
+    /// Area of each unit, km2.
+    #[func]
+    fn unit_area_km2(&self) -> PackedFloat32Array {
+        floats(
+            self.game
+                .iter()
+                .flat_map(|g| g.package().reaches.iter().map(|r| r.area_km2)),
+        )
+    }
+
+    /// Result of the spin-up: `cycles`, `converged`, `change` (relative change of the
+    /// active storage over the last cycle), `storage` (mm).
+    #[func]
+    fn spinup(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        if let Some(g) = &self.game {
+            let s = g.spinup();
+            d.set("cycles", s.cycles as i64);
+            d.set("converged", s.converged);
+            d.set("change", s.last_change);
+            d.set("storage", s.storage_mm);
+        }
+        d
     }
 
     /// Advances one meteorological season. Returns false when the data end.
@@ -136,11 +206,14 @@ impl UpstreamSim {
         self.last.is_some()
     }
 
-    /// Totals of the last simulated season (mm unless noted), or an empty dictionary.
+    /// Totals of the last simulated season (mm over the basin unless noted), or an empty
+    /// dictionary.
     ///
-    /// Keys: `season`, `code`, `year`, `start`, `end`, `days`, `precipitation`, `rain`,
-    /// `snowfall`, `melt`, `evapotranspiration`, `runoff`, `observed_runoff` (scaled to
-    /// the full season, NaN if no observation), `observed_days`.
+    /// Keys: `season`, `code`, `year`, `start`, `end`, `days`, `precipitation`,
+    /// `evapotranspiration`, `generated_runoff` (before routing), `discharge` (outlet,
+    /// as depth), `observed_discharge` (as depth, scaled to the full season, NaN if no
+    /// observation), `observed_days`, `storage_start`, `storage_end`, `balance_error`,
+    /// `mean_discharge` and `mean_observed` (m3/s).
     #[func]
     fn last_season(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -154,72 +227,83 @@ impl UpstreamSim {
         d.set("end", r.end.to_string());
         d.set("days", r.days as i64);
         d.set("precipitation", r.precipitation_mm);
-        d.set("rain", r.rain_mm);
-        d.set("snowfall", r.snowfall_mm);
-        d.set("melt", r.melt_mm);
         d.set("evapotranspiration", r.evapotranspiration_mm);
-        d.set("runoff", r.runoff_mm);
-        d.set("observed_runoff", r.observed_runoff_complete_mm());
+        d.set("generated_runoff", r.generated_runoff_mm);
+        d.set("discharge", r.discharge_mm);
+        d.set("observed_discharge", r.observed_complete_mm());
         d.set("observed_days", r.observed_days as i64);
+        d.set("storage_start", r.storage_start_mm);
+        d.set("storage_end", r.storage_end_mm);
+        d.set("balance_error", r.balance_error_mm());
+        d.set("mean_discharge", r.mean_discharge_m3s());
+        d.set("mean_observed", r.mean_observed_m3s());
         d
     }
 
-    /// Daily simulated runoff of the last season, mm per day.
+    /// Daily simulated discharge at the outlet in the last season, m3/s.
     #[func]
-    fn daily_runoff(&self) -> PackedFloat32Array {
+    fn daily_discharge(&self) -> PackedFloat32Array {
         floats(
             self.last
                 .iter()
-                .flat_map(|r| r.daily_runoff_mm.iter().copied()),
+                .flat_map(|r| r.daily_discharge_m3s.iter().copied()),
         )
     }
 
-    /// Daily observed runoff of the last season, mm per day (NaN where missing).
+    /// Daily observed discharge at the outlet in the last season, m3/s (NaN where missing).
     #[func]
     fn daily_observed(&self) -> PackedFloat32Array {
         floats(
             self.last
                 .iter()
-                .flat_map(|r| r.daily_observed_mm.iter().copied()),
+                .flat_map(|r| r.daily_observed_m3s.iter().copied()),
         )
     }
 
-    /// Number of elevation bands.
+    /// Season mean outflow of every unit's river reach in the last season, m3/s. Before
+    /// the first season nothing is simulated yet; the values are then the upstream area
+    /// times the long-term mean observed discharge per area (an estimate for display).
     #[func]
-    fn band_count(&self) -> i64 {
-        self.game
-            .as_ref()
-            .map_or(0, |g| g.catchment().bands.len() as i64)
+    fn unit_outflow(&self) -> PackedFloat32Array {
+        match (&self.last, &self.game) {
+            (Some(r), _) => floats(r.unit_outflow_m3s.iter().copied()),
+            (None, Some(g)) => {
+                let specific = g.package().mean_specific_discharge();
+                floats(g.package().upstream_km2().into_iter().map(|a| a * specific))
+            }
+            (None, None) => PackedFloat32Array::new(),
+        }
     }
 
-    /// Area share of each band, 0 to 1.
+    /// Snow water equivalent of each unit, mm.
     #[func]
-    fn band_fraction(&self) -> PackedFloat32Array {
+    fn unit_snow(&self) -> PackedFloat32Array {
         floats(
             self.game
                 .iter()
-                .flat_map(|g| g.catchment().bands.iter().map(|b| b.fraction)),
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.snow)),
         )
     }
 
-    /// Snow water equivalent of each band, mm.
+    /// Soil moisture of each unit, mm.
     #[func]
-    fn band_snow(&self) -> PackedFloat32Array {
+    fn unit_soil(&self) -> PackedFloat32Array {
         floats(
             self.game
                 .iter()
-                .flat_map(|g| g.catchment().states.iter().map(|s| s.snow)),
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.soil)),
         )
     }
 
-    /// Soil moisture of each band, mm.
+    /// Groundwater head of each unit above its drain level, m (empty without aquifer).
     #[func]
-    fn band_soil(&self) -> PackedFloat32Array {
-        floats(
-            self.game
+    fn unit_head(&self) -> PackedFloat32Array {
+        floats(self.game.iter().flat_map(|g| {
+            g.basin()
+                .aquifer
                 .iter()
-                .flat_map(|g| g.catchment().states.iter().map(|s| s.soil)),
-        )
+                .flat_map(|a| a.head.iter().zip(&a.cells).map(|(h, c)| h - c.drain_m))
+        }))
     }
 
     /// Field capacity of the soil store, mm.
@@ -227,26 +311,44 @@ impl UpstreamSim {
     fn field_capacity(&self) -> f64 {
         self.game
             .as_ref()
-            .map_or(0.0, |g| g.catchment().params.field_capacity)
+            .map_or(0.0, |g| g.basin().params.land.field_capacity)
     }
 
     /// Area-weighted snow water equivalent, mm.
     #[func]
     fn catchment_snow(&self) -> f64 {
-        self.game.as_ref().map_or(0.0, |g| g.catchment().snow())
+        self.weighted(|u| {
+            self.game
+                .as_ref()
+                .map_or(0.0, |g| g.basin().columns[u].snow)
+        })
     }
 
     /// Area-weighted soil moisture, mm.
     #[func]
     fn catchment_soil(&self) -> f64 {
-        self.game.as_ref().map_or(0.0, |g| {
-            let c = g.catchment();
-            c.bands
-                .iter()
-                .zip(&c.states)
-                .map(|(b, s)| b.fraction * s.soil)
-                .sum()
+        self.weighted(|u| {
+            self.game
+                .as_ref()
+                .map_or(0.0, |g| g.basin().columns[u].soil)
         })
+    }
+
+    /// Area-weighted groundwater head above the drain level, m (0 without aquifer).
+    #[func]
+    fn catchment_head(&self) -> f64 {
+        self.weighted(|u| {
+            self.game
+                .as_ref()
+                .and_then(|g| g.basin().aquifer.as_ref())
+                .map_or(0.0, |a| a.head[u] - a.cells[u].drain_m)
+        })
+    }
+
+    /// Total stored water (land, rivers, aquifer), mm over the basin.
+    #[func]
+    fn storage(&self) -> f64 {
+        self.game.as_ref().map_or(0.0, Game::storage_mm)
     }
 }
 
@@ -273,6 +375,10 @@ fn arrays_of(mesh: &MeshData) -> VarArray {
     arrays.set(ArrayType::NORMAL.ord() as usize, &normals.to_variant());
     arrays.set(ArrayType::COLOR.ord() as usize, &colors.to_variant());
     arrays.set(ArrayType::TEX_UV.ord() as usize, &uvs.to_variant());
+    if mesh.uv2s.len() == mesh.positions.len() {
+        let uv2s: PackedVector2Array = mesh.uv2s.iter().map(|u| Vector2::new(u[0], u[1])).collect();
+        arrays.set(ArrayType::TEX_UV2.ord() as usize, &uv2s.to_variant());
+    }
     arrays
 }
 
@@ -315,7 +421,8 @@ impl UpstreamTerrain {
     }
 
     /// Flat-shaded terrain mesh. Vertex colour is the band colour; `UV.x` is the band
-    /// index (-1 outside the catchment) and `UV.y` is 1 inside, 0 outside.
+    /// index (-1 outside the catchment), `UV.y` is 1 inside, 0 outside, and `UV2.x` is the
+    /// unit catchment (-1 outside).
     #[func]
     fn terrain_mesh(&self) -> Option<Gd<ArrayMesh>> {
         self.terrain.as_ref().map(|t| mesh_of(&t.terrain_mesh()))
@@ -330,7 +437,7 @@ impl UpstreamTerrain {
     }
 
     /// River ribbons: `NORMAL.xz` is the sideways unit direction, `UV.x` the side
-    /// (-1 or 1) and `UV.y` the upstream area in km2.
+    /// (-1 or 1), `UV.y` the upstream area in km2 and `UV2.x` the unit catchment.
     #[func]
     fn river_mesh(&self, lift: f64) -> Option<Gd<ArrayMesh>> {
         self.terrain
