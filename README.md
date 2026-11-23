@@ -23,7 +23,7 @@ Status: design phase and simulation v0. No game front end yet.
 
 ```sh
 cargo test
-cargo run -p upstream-cli -- <forcing.csv> <latitude_deg>
+cargo run -p upstream-cli -- column <forcing.csv> <latitude_deg>
 ```
 
 The forcing CSV has the header `date,precipitation_mm,t_min_c,t_max_c`.
