@@ -18,7 +18,7 @@
 use std::fs;
 
 use upstream_sim::basin::Basin;
-use upstream_sim::glacier::{DeltaHClass, GlacierParams, Retreat};
+use upstream_sim::glacier::{GlacierParams, Retreat};
 use upstream_sim::glacier_layer::{self, GlacierLayer};
 use upstream_sim::snow::{MeltModel, SnowParams};
 
@@ -31,6 +31,16 @@ pub struct GlacierSetup {
     pub radiation: bool,
     /// Day of the 365-day calendar on which the hydrological year starts.
     pub year_start_doy: u32,
+    /// Surface type feedback: snow-free firn melts with the mean of the snow and ice factors
+    /// (`--glacier-firn on`, Huss and Hock 2015 section 3.1.4).
+    pub firn: bool,
+    /// Liquid water holding capacity and refreezing factor of the glacier snowpack
+    /// (`--glacier-holding`, `--glacier-refreeze`); `None` keeps the snow layer defaults (0.05).
+    pub holding: Option<f64>,
+    pub refreeze: Option<f64>,
+    /// Upper bound of the relative precipitation gradient on the calibration vector, per m
+    /// (`--glacier-gradient-max`).
+    pub gradient_max: f64,
 }
 
 /// Day of the 365-day calendar (no leap day) of an `MM-DD` string.
@@ -80,15 +90,41 @@ impl GlacierSetup {
             .cloned()
             .or(from_file)
             .unwrap_or_else(|| "10-01".to_string());
+        // Structure stored with a parameter file (`--params`) applies unless an option overrides it.
+        let stored = |key: &str| -> Option<bool> {
+            let text = fs::read_to_string(options.0.get("params")?).ok()?;
+            text.lines()
+                .filter_map(|l| l.split_once('='))
+                .find(|(k, _)| k.trim() == key)
+                .and_then(|(_, v)| v.trim().parse::<f64>().ok())
+                .map(|v| v > 0.5)
+        };
         let radiation = match options.0.get("glacier-model").map(String::as_str) {
+            None if stored("glacier_radiation") == Some(false) => false,
             None | Some("radiation") => true,
             Some("degree-day") => false,
             Some(other) => return Err(format!("unknown --glacier-model {other:?}")),
+        };
+        let firn = match options.0.get("glacier-firn").map(String::as_str) {
+            None => stored("glacier_firn").unwrap_or(false),
+            Some("off") => false,
+            Some("on") => true,
+            Some(other) => return Err(format!("unknown --glacier-firn {other:?}")),
         };
         Ok(Some(Self {
             rows,
             radiation,
             year_start_doy: doy_of_month_day(&start)?,
+            firn,
+            holding: options
+                .0
+                .get("glacier-holding")
+                .and_then(|v| v.parse().ok()),
+            refreeze: options
+                .0
+                .get("glacier-refreeze")
+                .and_then(|v| v.parse().ok()),
+            gradient_max: options.get("glacier-gradient-max", 0.001)?,
         }))
     }
 
@@ -102,13 +138,13 @@ impl GlacierSetup {
                 ("ice_temp_factor", 0.0, 6.0, 1.2),
                 ("ice_shortwave_factor", 0.0, 4.0, 2.6),
                 ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
-                ("glacier_precip_gradient", 0.0, 0.001, 0.0002),
+                ("glacier_precip_gradient", 0.0, self.gradient_max, 0.0002),
             ]
         } else {
             vec![
                 ("ice_degree_day_factor", 3.0, 12.0, 7.0),
                 ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
-                ("glacier_precip_gradient", 0.0, 0.001, 0.0002),
+                ("glacier_precip_gradient", 0.0, self.gradient_max, 0.0002),
             ]
         }
     }
@@ -125,7 +161,7 @@ impl GlacierSetup {
     ) -> GlacierLayer {
         let n = data.reaches.len();
         let mut params = GlacierParams {
-            retreat: Retreat::DeltaH(DeltaHClass::Medium),
+            retreat: Retreat::DeltaHBySize,
             ..GlacierParams::default()
         };
         // Snow on the glacier melts with its own degree-day factor (parameter, 1.5 to 6 mm K-1
@@ -140,6 +176,12 @@ impl GlacierSetup {
             melt: degree_day.clone(),
             ..SnowParams::default()
         });
+        if let Some(h) = self.holding {
+            params.snow.holding = h;
+        }
+        if let Some(r) = self.refreeze {
+            params.snow.refreeze_factor = r;
+        }
         let gradient = v[v.len() - 1];
         params.precipitation_gradient = gradient;
         let mut index = params.clone();
@@ -165,6 +207,12 @@ impl GlacierSetup {
         // degree-day parameter (or a typical ice value when the radiation set is calibrated).
         layer.index_params =
             glacier_layer::temperature_index_params(&index, snow_factor, land.t_melt, ice_factor);
+        if self.firn {
+            // The radiation model has no single ice factor; the ratio then uses the ice factor
+            // of the temperature-index fallback (7).
+            glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
+        }
+        layer.outline_ids = glacier_layer::outline_ids(&self.rows);
         layer.use_weather = self.radiation;
         layer.year_start_doy = self.year_start_doy;
         layer
@@ -276,6 +324,8 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     let mut balance = String::from(
         "date,unit,specific_balance_mm,area_before_km2,area_after_km2,volume_change_km3\n",
     );
+    let mut outlines =
+        String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
     for (k, date) in data.dates.iter().enumerate() {
         model.day_of_year = calendar_day(date);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
@@ -291,6 +341,14 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
                 .as_ref()
                 .map_or(String::new(), |y| format!("{:.1}", y.specific_balance_mm))
         ));
+        if let Some(y) = &d.glacier_year_end {
+            for o in &y.by_outline {
+                outlines.push_str(&format!(
+                    "{date},{},{:.1},{:.5},{:.5}\n",
+                    o.id, o.specific_balance_mm, o.area_before_km2, o.area_after_km2
+                ));
+            }
+        }
         if let (Some(_), Some(layer)) = (&d.glacier_year_end, &model.glaciers) {
             for (u, b) in layer.last_year.iter().enumerate() {
                 if let Some(b) = b {
@@ -306,6 +364,7 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
         }
     }
     fs::write(path, out).map_err(|e| e.to_string())?;
+    fs::write(format!("{path}.outlines.csv"), outlines).map_err(|e| e.to_string())?;
     fs::write(format!("{path}.balance.csv"), balance).map_err(|e| e.to_string())
 }
 
@@ -315,6 +374,37 @@ pub struct BalanceSeries {
     pub name: String,
     /// (hydrological year end, specific balance mm w.e.).
     pub observed: Vec<(i32, f64)>,
+    /// Identifier of the outline in the band table whose balance is the modelled counterpart
+    /// (`--balance-outlines NAME=ID,...`); `None` compares with the mean of all glaciers.
+    pub outline: Option<String>,
+}
+
+/// Modelled year-end balances: the mean over all glaciers of the basin and one series per
+/// outline (identifier, (hydrological year, mm w.e.)).
+#[derive(Clone, Debug, Default)]
+pub struct Balances {
+    pub mean: Vec<(i32, f64)>,
+    pub outlines: std::collections::BTreeMap<String, Vec<(i32, f64)>>,
+}
+
+impl Balances {
+    /// Only a mean series (no outlines).
+    #[cfg(test)]
+    pub fn mean_only(mean: Vec<(i32, f64)>) -> Self {
+        Self {
+            mean,
+            outlines: Default::default(),
+        }
+    }
+
+    /// The modelled counterpart of an observed series.
+    pub fn counterpart(&self, series: &BalanceSeries) -> &[(i32, f64)] {
+        series
+            .outline
+            .as_ref()
+            .and_then(|id| self.outlines.get(id))
+            .map_or(self.mean.as_slice(), Vec::as_slice)
+    }
 }
 
 /// Observed glacier mass balance used as a calibration term and a check
@@ -341,6 +431,16 @@ impl BalanceTarget {
         let Some(paths) = options.0.get("glacier-balance") else {
             return Ok(None);
         };
+        let outlines: std::collections::BTreeMap<String, String> = options
+            .0
+            .get("balance-outlines")
+            .map(|t| {
+                t.split(',')
+                    .filter_map(|kv| kv.split_once('='))
+                    .map(|(k, v)| (k.to_string(), v.to_string()))
+                    .collect()
+            })
+            .unwrap_or_default();
         let mut series = Vec::new();
         for path in paths.split(',').filter(|p| !p.is_empty()) {
             let observed = crate::read_csv(path)?
@@ -355,7 +455,12 @@ impl BalanceTarget {
             let name = std::path::Path::new(path)
                 .file_stem()
                 .map_or(path.to_string(), |s| s.to_string_lossy().into_owned());
-            series.push(BalanceSeries { name, observed });
+            let outline = outlines.get(&name).cloned();
+            series.push(BalanceSeries {
+                name,
+                observed,
+                outline,
+            });
         }
         Ok(Some(Self {
             series,
@@ -369,15 +474,23 @@ impl BalanceTarget {
         data: &crate::BasinData,
         mut model: Basin,
         days: usize,
-    ) -> (Vec<f64>, Vec<(i32, f64)>) {
+    ) -> (Vec<f64>, Balances) {
         let mut q = Vec::with_capacity(days);
-        let mut balance = Vec::new();
+        let mut balance = Balances::default();
         for d in 0..days {
             model.day_of_year = calendar_day(&data.dates[d]);
             let day = model.step_weather(&data.forcing[d], data.weather.get(d).map(Vec::as_slice));
             q.push(day.outflow[data.outlet]);
             if let Some(y) = day.glacier_year_end {
-                balance.push((closed_year(&data.dates[d]), y.specific_balance_mm));
+                let year = closed_year(&data.dates[d]);
+                balance.mean.push((year, y.specific_balance_mm));
+                for o in y.by_outline {
+                    balance
+                        .outlines
+                        .entry(o.id)
+                        .or_default()
+                        .push((year, o.specific_balance_mm));
+                }
             }
         }
         (q, balance)
@@ -385,11 +498,11 @@ impl BalanceTarget {
 
     /// Per series: name, modelled and observed mean balance over the years `first..=last` where
     /// both exist (mm w.e.); series without common years are left out.
-    pub fn means(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Vec<(&str, f64, f64)> {
+    pub fn means(&self, modelled: &Balances, first: i32, last: i32) -> Vec<(&str, f64, f64)> {
         self.series
             .iter()
             .filter_map(|s| {
-                let pairs = pairs(&s.observed, modelled, first, last);
+                let pairs = pairs(&s.observed, modelled.counterpart(s), first, last);
                 (!pairs.is_empty()).then(|| {
                     let n = pairs.len() as f64;
                     (
@@ -404,11 +517,19 @@ impl BalanceTarget {
 
     /// Objective term for the glacier mass balance over the years `first..=last`: the mean over
     /// the observed series of [`series_score`].
-    pub fn score(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> f64 {
+    pub fn score(&self, modelled: &Balances, first: i32, last: i32) -> f64 {
         let n = self.series.len().max(1) as f64;
         self.series
             .iter()
-            .map(|s| series_score(&s.observed, modelled, first, last, self.variability))
+            .map(|s| {
+                series_score(
+                    &s.observed,
+                    modelled.counterpart(s),
+                    first,
+                    last,
+                    self.variability,
+                )
+            })
             .sum::<f64>()
             / n
     }
@@ -506,6 +627,7 @@ mod tests {
             series: vec![BalanceSeries {
                 name: "test".into(),
                 observed: values.to_vec(),
+                outline: None,
             }],
             variability: false,
         }
@@ -520,19 +642,19 @@ mod tests {
             (2003, -500.0),
         ];
         let t = target(&obs);
-        assert!((t.score(&obs, 2000, 2003) - 1.0).abs() < 1e-12);
+        assert!((t.score(&Balances::mean_only(obs.to_vec()), 2000, 2003) - 1.0).abs() < 1e-12);
         // A constant offset of one standard deviation costs the bias term about one.
         let sd = 361.0;
         let shifted: Vec<_> = obs.iter().map(|&(y, b)| (y, b - sd)).collect();
-        let s = t.score(&shifted, 2000, 2003);
+        let s = t.score(&Balances::mean_only(shifted.to_vec()), 2000, 2003);
         assert!(s > 0.4 && s < 0.6, "{s}");
         // Reversed variability gives correlation -1.
         let flipped: Vec<_> = obs
             .iter()
             .map(|&(y, b)| (y, -1000.0 - (b + 1000.0)))
             .collect();
-        assert!(t.score(&flipped, 2000, 2003) < 0.0);
-        assert_eq!(t.score(&obs, 1990, 1995), 0.0);
+        assert!(t.score(&Balances::mean_only(flipped.to_vec()), 2000, 2003) < 0.0);
+        assert_eq!(t.score(&Balances::mean_only(obs.to_vec()), 1990, 1995), 0.0);
     }
 
     #[test]
@@ -540,12 +662,12 @@ mod tests {
         let obs = [(2000, -150.0), (2001, -100.0), (2002, -200.0)];
         let t = target(&obs);
         let a = t.score(
-            &[(2000, -1000.0), (2001, -950.0), (2002, -1050.0)],
+            &Balances::mean_only(vec![(2000, -1000.0), (2001, -950.0), (2002, -1050.0)]),
             2000,
             2002,
         );
         let b = t.score(
-            &[(2000, -600.0), (2001, -550.0), (2002, -650.0)],
+            &Balances::mean_only(vec![(2000, -600.0), (2001, -550.0), (2002, -650.0)]),
             2000,
             2002,
         );
@@ -567,12 +689,12 @@ mod tests {
             .map(|&(y, b)| (y, mean + 0.5 * (b - mean)))
             .collect();
         let mut t = target(&obs);
-        let without = t.score(&flat, 2000, 2003);
+        let without = t.score(&Balances::mean_only(flat.to_vec()), 2000, 2003);
         t.variability = true;
-        let with = t.score(&flat, 2000, 2003);
+        let with = t.score(&Balances::mean_only(flat.to_vec()), 2000, 2003);
         assert!((without - 1.0).abs() < 1e-9, "{without}");
         assert!((with - (2.0 + 0.5) / 3.0).abs() < 1e-9, "{with}");
-        assert!((t.score(&obs, 2000, 2003) - 1.0).abs() < 1e-12);
+        assert!((t.score(&Balances::mean_only(obs.to_vec()), 2000, 2003) - 1.0).abs() < 1e-12);
     }
 
     #[test]
@@ -583,12 +705,13 @@ mod tests {
         t.series.push(BalanceSeries {
             name: "b".into(),
             observed: b.to_vec(),
+            outline: None,
         });
         let model: Vec<_> = a.to_vec();
-        let single = target(&a).score(&model, 2000, 2002);
-        let both = t.score(&model, 2000, 2002);
-        let only_b = target(&b).score(&model, 2000, 2002);
+        let single = target(&a).score(&Balances::mean_only(model.clone()), 2000, 2002);
+        let both = t.score(&Balances::mean_only(model.to_vec()), 2000, 2002);
+        let only_b = target(&b).score(&Balances::mean_only(model.clone()), 2000, 2002);
         assert!((both - 0.5 * (single + only_b)).abs() < 1e-12);
-        assert_eq!(t.means(&model, 2000, 2002).len(), 2);
+        assert_eq!(t.means(&Balances::mean_only(model), 2000, 2002).len(), 2);
     }
 }

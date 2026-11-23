@@ -66,6 +66,9 @@ pub const WATER_DENSITY: f64 = 1000.0;
 /// Conversion of one metre of ice to mm of water equivalent.
 const ICE_M_TO_MM_WE: f64 = 1000.0 * ICE_DENSITY / WATER_DENSITY;
 
+/// Years of balance history that decide the surface type (Huss and Hock 2015, section 3.1.4).
+pub const FIRN_YEARS: usize = 5;
+
 /// Bahr et al. (1997) exponent for valley glaciers and ice caps.
 pub const BAHR_GAMMA: f64 = 1.375;
 /// Bahr et al. (1997) scaling constant for area in km2 and volume in km3.
@@ -122,8 +125,12 @@ impl DeltaHClass {
 /// How glacier geometry follows the mass balance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Retreat {
-    /// Delta-h parameterisation (Huss et al. 2010).
+    /// Delta-h parameterisation (Huss et al. 2010) with one size class for every outline.
     DeltaH(DeltaHClass),
+    /// Delta-h parameterisation (Huss et al. 2010) with the size class of every outline taken
+    /// from the area of the whole outline ([`DeltaHClass::from_area_km2`]; the area of the part
+    /// in the glacier object when the outline area is unknown).
+    DeltaHBySize,
     /// Relative volume-area scaling with exponent `gamma` (Bahr et al. 1997).
     VolumeArea { gamma: f64 },
 }
@@ -139,6 +146,18 @@ pub struct IceParams {
     pub t_threshold: f64,
     /// Albedo of bare ice, dimensionless (Oerlemans and Knap 1998: 0.34 on an Alpine glacier).
     pub albedo: f64,
+    /// Surface type feedback after Huss and Hock (2015, Frontiers in Earth Science 3, 54,
+    /// section 3.1.4): `Some(r)` lets a snow-free band melt like firn, with `r` times the
+    /// potential ice melt, while the band's mean annual balance over the preceding five years
+    /// is positive (their firn degree-day factor is the mean of the snow and ice factors, so
+    /// `r = (f_snow + f_ice) / (2 f_ice)`); `None` melts every snow-free band like ice.
+    /// With `firn_melt_ratio` the radiation term of a firn surface uses this albedo instead of
+    /// the ice albedo (Oerlemans and Knap 1998: 0.53 for firn, 0.34 for ice); Pellicciotti et
+    /// al. (2005) use one temperature factor for snow and ice and let the albedo carry the
+    /// difference. The ratio then scales the temperature factor only when the radiation term is
+    /// off (degree-day melt, `shortwave_factor` 0).
+    pub firn_albedo: f64,
+    pub firn_melt_ratio: Option<f64>,
 }
 
 impl Default for IceParams {
@@ -150,6 +169,8 @@ impl Default for IceParams {
             shortwave_factor: 0.0094 * 24.0 / 0.0864,
             t_threshold: 1.0,
             albedo: 0.34,
+            firn_albedo: 0.53,
+            firn_melt_ratio: None,
         }
     }
 }
@@ -192,6 +213,19 @@ pub struct GlacierBand {
     pub snow: Snowpack,
     /// Ice melted this hydrological year, mm w.e.
     pub ice_melt_year_mm: f64,
+    /// Annual balances of the last five years, mm w.e. (newest last): the memory of the surface
+    /// type. `history_len` counts the year-ends seen (0, 1, then the history is full).
+    pub balance_history_mm: [f64; FIRN_YEARS],
+    pub history_len: usize,
+    /// The surface below the snow is firn (mean balance of the last five years positive).
+    pub firn: bool,
+    /// Area of the whole outline the band belongs to (also the part in other units), km2;
+    /// 0 when unknown. The delta-h size class follows it.
+    pub outline_area_km2: f64,
+    /// Index of the outline the band belongs to (0 when the glacier is not split into outlines).
+    /// Balance and retreat are computed per outline, because a unit can hold several glaciers
+    /// that do not share one ice surface.
+    pub outline: u32,
 }
 
 impl GlacierBand {
@@ -204,7 +238,19 @@ impl GlacierBand {
             ice_thickness_m: if live { ice_thickness_m } else { 0.0 },
             snow: Snowpack::default(),
             ice_melt_year_mm: 0.0,
+            balance_history_mm: [0.0; FIRN_YEARS],
+            history_len: 0,
+            firn: false,
+            outline_area_km2: 0.0,
+            outline: 0,
         }
+    }
+
+    /// The same band assigned to outline `outline` of total area `outline_area_km2`.
+    pub fn with_outline(mut self, outline: u32, outline_area_km2: f64) -> Self {
+        self.outline = outline;
+        self.outline_area_km2 = outline_area_km2;
+        self
     }
 }
 
@@ -232,6 +278,9 @@ pub struct YearBalance {
     pub area_after_km2: f64,
     /// Ice volume change, km3 of ice.
     pub volume_change_km3: f64,
+    /// The same figures per outline (outline index, balance of that outline), empty inside the
+    /// entries themselves.
+    pub by_outline: Vec<(u32, YearBalance)>,
 }
 
 /// A glacier: elevation bands ordered from low to high.
@@ -244,6 +293,23 @@ impl Glacier {
     /// Creates a glacier from bands (any order; they are sorted by elevation).
     pub fn new(mut bands: Vec<GlacierBand>) -> Self {
         bands.sort_by(|a, b| a.elevation_m.total_cmp(&b.elevation_m));
+        // First surface type as in Huss and Hock (2015, section 3.1.4): firn above the median
+        // elevation (area-weighted, per outline), bare ice below.
+        let mut ids: Vec<u32> = bands.iter().map(|b| b.outline).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        for id in ids {
+            let total: f64 = bands
+                .iter()
+                .filter(|b| b.outline == id)
+                .map(|b| b.area_km2)
+                .sum();
+            let mut below = 0.0;
+            for b in bands.iter_mut().filter(|b| b.outline == id) {
+                below += b.area_km2;
+                b.firn = below - 0.5 * b.area_km2 > 0.5 * total;
+            }
+        }
         Self { bands }
     }
 
@@ -300,12 +366,23 @@ impl Glacier {
                 / saturation_vapour_pressure(input.temperature_c);
             bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
                 / pressure_from_elevation(reference_elevation_m);
-            bi.underlying_albedo = params.ice.albedo;
+            bi.underlying_albedo = if band.firn && params.ice.firn_melt_ratio.is_some() {
+                params.ice.firn_albedo
+            } else {
+                params.ice.albedo
+            };
 
             let sf: SnowFluxes = band.snow.step(&params.snow, &bi);
             let ice = &params.ice;
+            // Surface type feedback (Huss and Hock 2015, section 3.1.4): firn below the snow.
+            let firn = band.firn && ice.firn_melt_ratio.is_some();
+            let (temp_factor, albedo) = match ice.firn_melt_ratio {
+                Some(r) if firn && ice.shortwave_factor == 0.0 => (ice.temp_factor * r, ice.albedo),
+                Some(_) if firn => (ice.temp_factor, ice.firn_albedo),
+                _ => (ice.temp_factor, ice.albedo),
+            };
             let potential = if t > ice.t_threshold {
-                ice.temp_factor * t + ice.shortwave_factor * (1.0 - ice.albedo) * input.shortwave_mj
+                temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * input.shortwave_mj
             } else {
                 0.0
             };
@@ -329,13 +406,67 @@ impl Glacier {
     }
 
     /// Closes the hydrological year: converts surviving snow to ice, computes the balance
-    /// and updates thickness, elevation and area with the chosen [`Retreat`].
+    /// and updates thickness, elevation and area with the chosen [`Retreat`]. Every outline
+    /// ([`GlacierBand::outline`]) is closed on its own (its own balance, its own delta-h
+    /// function and size class); the returned balance is the area-weighted total and
+    /// [`YearBalance::by_outline`] lists the outlines.
     pub fn end_of_year(&mut self, params: &GlacierParams) -> YearBalance {
+        let mut ids: Vec<u32> = self.bands.iter().map(|b| b.outline).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        let mut rest = std::mem::take(&mut self.bands);
+        let mut total = YearBalance::default();
+        let mut balance_km2_mm = 0.0;
+        let mut merged = Vec::with_capacity(rest.len());
+        for id in ids {
+            let (mine, others): (Vec<_>, Vec<_>) = rest.into_iter().partition(|b| b.outline == id);
+            rest = others;
+            let mut part = Glacier { bands: mine };
+            let y = part.close_year(params);
+            if y.area_before_km2 > 0.0 {
+                balance_km2_mm += y.specific_balance_mm * y.area_before_km2;
+                total.area_before_km2 += y.area_before_km2;
+                total.area_after_km2 += y.area_after_km2;
+                total.volume_change_km3 += y.volume_change_km3;
+                total.by_outline.push((id, y));
+            }
+            merged.extend(part.bands);
+        }
+        self.bands = merged;
+        self.bands
+            .sort_by(|a, b| a.elevation_m.total_cmp(&b.elevation_m));
+        if total.area_before_km2 > 0.0 {
+            total.specific_balance_mm = balance_km2_mm / total.area_before_km2;
+        }
+        total
+    }
+
+    /// Year end of one outline (all bands of `self` are treated as one glacier).
+    fn close_year(&mut self, params: &GlacierParams) -> YearBalance {
         let area_before = self.area_km2();
         let mut balance_km2_mm = 0.0; // km2 x mm w.e.
         for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
             let gain = b.snow.water();
-            balance_km2_mm += b.area_km2 * (gain - b.ice_melt_year_mm);
+            let annual = gain - b.ice_melt_year_mm;
+            balance_km2_mm += b.area_km2 * annual;
+            // Surface type of the next year: firn while the mean of the last five annual
+            // balances is positive (Huss and Hock 2015, section 3.1.4). The first year-end of a
+            // run closes a partial year (no snow at the start), so it is not used: the initial
+            // type (firn above the median elevation) stays, and the first full year seeds the
+            // history because the earlier years are unknown.
+            match b.history_len {
+                0 => b.history_len = 1,
+                1 => {
+                    b.balance_history_mm = [annual; FIRN_YEARS];
+                    b.history_len = FIRN_YEARS;
+                    b.firn = annual > 0.0;
+                }
+                _ => {
+                    b.balance_history_mm.rotate_left(1);
+                    b.balance_history_mm[FIRN_YEARS - 1] = annual;
+                    b.firn = b.balance_history_mm.iter().sum::<f64>() > 0.0;
+                }
+            }
             b.snow = Snowpack::default();
             b.ice_melt_year_mm = 0.0;
         }
@@ -343,6 +474,16 @@ impl Glacier {
         let dv_km3 = balance_km2_mm * 1e-6 * WATER_DENSITY / ICE_DENSITY;
         match params.retreat {
             Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
+            Retreat::DeltaHBySize => {
+                // The class follows the whole outline (the part in this unit can be small).
+                let whole = self
+                    .bands
+                    .iter()
+                    .map(|b| b.outline_area_km2)
+                    .fold(0.0, f64::max);
+                let size = if whole > 0.0 { whole } else { area_before };
+                self.apply_delta_h(dv_km3, DeltaHClass::from_area_km2(size))
+            }
             Retreat::VolumeArea { gamma } => self.apply_volume_area(dv_km3, gamma),
         }
         YearBalance {
@@ -354,6 +495,7 @@ impl Glacier {
             area_before_km2: area_before,
             area_after_km2: self.area_km2(),
             volume_change_km3: dv_km3,
+            by_outline: Vec::new(),
         }
     }
 
@@ -731,5 +873,170 @@ mod tests {
         // More loss than ice: the glacier disappears and the volume does not go negative.
         g.apply_delta_h(-100.0, DeltaHClass::Medium);
         assert!(g.area_km2() == 0.0 && g.ice_volume_km3() == 0.0);
+    }
+
+    /// Two outlines in one glacier object: each closes its year on its own, the balances add
+    /// up to the total, and mass is conserved per outline (no mass moves between outlines).
+    #[test]
+    fn outlines_close_their_years_separately() {
+        let mut bands = Vec::new();
+        for i in 0..5 {
+            let z = 2600.0 + 100.0 * f64::from(i);
+            bands.push(GlacierBand::new(z, 1.0, 80.0).with_outline(0, 0.0));
+            bands.push(GlacierBand::new(z + 50.0, 0.4, 60.0).with_outline(1, 0.0));
+        }
+        let mut g = Glacier::new(bands);
+        // Outline 0 melts 1000 mm, outline 1 gains 200 mm of surviving snow.
+        for b in g.bands.iter_mut() {
+            if b.outline == 0 {
+                b.ice_melt_year_mm = 1000.0;
+            } else {
+                b.snow.swe = 200.0;
+            }
+        }
+        let v1_before: f64 = g
+            .bands
+            .iter()
+            .filter(|b| b.outline == 1)
+            .map(|b| b.area_km2 * b.ice_thickness_m)
+            .sum();
+        let p = GlacierParams {
+            retreat: Retreat::DeltaHBySize,
+            ..GlacierParams::default()
+        };
+        let y = g.end_of_year(&p);
+        assert_eq!(y.by_outline.len(), 2);
+        let (b0, b1) = (&y.by_outline[0].1, &y.by_outline[1].1);
+        assert!((b0.specific_balance_mm + 1000.0).abs() < 1e-9);
+        assert!((b1.specific_balance_mm - 200.0).abs() < 1e-9);
+        let total = (b0.specific_balance_mm * b0.area_before_km2
+            + b1.specific_balance_mm * b1.area_before_km2)
+            / (b0.area_before_km2 + b1.area_before_km2);
+        assert!((y.specific_balance_mm - total).abs() < 1e-9);
+        // Outline 1 gained ice: 200 mm w.e. over 2 km2 = 0.4 km2 x 200 mm / 0.9 ice.
+        let v1_after: f64 = g
+            .bands
+            .iter()
+            .filter(|b| b.outline == 1)
+            .map(|b| b.area_km2 * b.ice_thickness_m)
+            .sum();
+        assert!((v1_after - v1_before - 2.0 * 200.0 / 0.9 / 1000.0).abs() < 1e-9);
+        assert!(b0.area_after_km2 <= b0.area_before_km2);
+    }
+
+    /// Huss and Hock (2015, section 3.1.4): firn melts with the mean of the snow and ice factors
+    /// while the mean balance of the last five years is positive, then like ice.
+    #[test]
+    fn firn_melts_slower_than_ice_until_five_negative_years_pass() {
+        let mut p = GlacierParams {
+            lapse_rate: 0.0,
+            ..GlacierParams::default()
+        };
+        p.ice.shortwave_factor = 0.0;
+        p.ice.temp_factor = 8.0;
+        p.ice.t_threshold = 0.0;
+        p.ice.firn_melt_ratio = Some(0.5 * (1.0 + 4.0 / 8.0));
+        let warm = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 5.0,
+            shortwave_mj: 0.0,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.6,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.34,
+        };
+        // Upper band above the median is firn at the start, the lower one is ice.
+        let mut g = Glacier::new(vec![
+            GlacierBand::new(2500.0, 1.0, 100.0),
+            GlacierBand::new(3200.0, 1.0, 100.0),
+        ]);
+        assert!(!g.bands[0].firn && g.bands[1].firn);
+        g.step(&p, &warm, 2000.0);
+        let (ice, firn) = (g.bands[0].ice_melt_year_mm, g.bands[1].ice_melt_year_mm);
+        assert!((ice - 8.0 * 5.0).abs() < 1e-9, "{ice}");
+        assert!((firn / ice - 0.75).abs() < 1e-9, "{firn}");
+        // The first year-end (partial year) and a positive first full year keep the firn.
+        g.end_of_year(&p);
+        assert!(g.bands[1].firn);
+        g.bands[1].snow.swe = 300.0;
+        g.end_of_year(&p);
+        assert!(g.bands[1].firn);
+        // A history of +300 mm turns to ice only once the mean of the five years is negative:
+        // after the fourth year of -100 mm.
+        let mut was = Vec::new();
+        for _ in 0..4 {
+            g.bands[1].ice_melt_year_mm = 100.0;
+            g.end_of_year(&p);
+            was.push(g.bands[1].firn);
+        }
+        assert_eq!(was, [true, true, true, false]);
+    }
+
+    /// With the radiation term on, a firn surface differs from ice by its albedo only
+    /// (Pellicciotti et al. 2005 use one temperature factor; Oerlemans and Knap 1998 albedos).
+    #[test]
+    fn firn_differs_from_ice_by_albedo_in_the_radiation_model() {
+        let p = GlacierParams {
+            lapse_rate: 0.0,
+            ice: IceParams {
+                firn_melt_ratio: Some(0.8),
+                ..IceParams::default()
+            },
+            ..GlacierParams::default()
+        };
+        let i = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 5.0,
+            shortwave_mj: 25.0,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.6,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.34,
+        };
+        let mut g = Glacier::new(vec![
+            GlacierBand::new(2500.0, 1.0, 100.0),
+            GlacierBand::new(3200.0, 1.0, 100.0),
+        ]);
+        assert!(!g.bands[0].firn && g.bands[1].firn);
+        g.step(&p, &i, 2000.0);
+        let (ice, firn) = (g.bands[0].ice_melt_year_mm, g.bands[1].ice_melt_year_mm);
+        let (tf, srf) = (p.ice.temp_factor, p.ice.shortwave_factor);
+        assert!((ice - (tf * 5.0 + srf * (1.0 - 0.34) * 25.0)).abs() < 1e-9);
+        assert!((firn - (tf * 5.0 + srf * (1.0 - 0.53) * 25.0)).abs() < 1e-9);
+        assert!(firn < ice);
+    }
+
+    /// The size class follows the area of the whole outline, not the part in the glacier object.
+    #[test]
+    fn delta_h_class_follows_the_whole_outline() {
+        let make = |outline_area: f64| {
+            Glacier::new(
+                (0..8)
+                    .map(|k| {
+                        GlacierBand::new(2600.0 + 100.0 * f64::from(k), 0.25, 80.0)
+                            .with_outline(0, outline_area)
+                    })
+                    .collect(),
+            )
+        };
+        let p = GlacierParams {
+            retreat: Retreat::DeltaHBySize,
+            ..GlacierParams::default()
+        };
+        let (mut small, mut large) = (make(1.0), make(30.0));
+        for g in [&mut small, &mut large] {
+            for b in g.bands.iter_mut() {
+                b.ice_melt_year_mm = 1500.0;
+            }
+            g.end_of_year(&p);
+        }
+        // Same mass loss; the large-glacier function concentrates it nearer the terminus,
+        // the small one spreads it higher up: the lowest band lowers differently.
+        let (zs, zl) = (small.bands[0].elevation_m, large.bands[0].elevation_m);
+        assert!((zs - zl).abs() > 1e-6, "{zs} {zl}");
+        let v = |g: &Glacier| g.ice_volume_km3();
+        assert!((v(&small) - v(&large)).abs() < 1e-9);
     }
 }

@@ -312,6 +312,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "gridded_coverage": g_coverage,
         "reanalysis_coverage": r_coverage,
         "check_tmax_bias_c": tmax_diff.0 / tmax_diff.1.max(1) as f64,
+        // Cells without a value (the national grid ends at the border) are skipped and the unit
+        // mean renormalised; packages without this key were built with NaN units (read as no
+        // precipitation) and are rebuilt by the pipeline.
+        "aggregation": "skip-missing-cells",
         "sources": {"precipitation_temperature": "gridded from gridded_from, scaled reanalysis before",
                     "humidity_radiation_wind": "reanalysis"},
     });
