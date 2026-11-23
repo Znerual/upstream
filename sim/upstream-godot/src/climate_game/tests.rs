@@ -8,6 +8,7 @@ use upstream_game::turn::Event;
 use upstream_sim::{
     basin::BasinParams,
     calibrate::Rng,
+    climate_delta::{PatternTable, Undercatch},
     land::Params as LandParams,
     river::Reach,
     weather::{
@@ -100,7 +101,30 @@ fn pattern_text() -> String {
     s
 }
 
+/// Heavy-day shares and land parameters of the synthetic package, as `export_climate` writes them.
+fn perturbation_tables() -> (String, String) {
+    let (first, forcing) = synthetic_record();
+    let n = forcing.len() / (UNITS * VARIABLES);
+    let months: Vec<u8> = (0..n)
+        .map(|d| crate::time::date_of(first + d as i64).month as u8)
+        .collect();
+    let table = PatternTable::parse(&pattern_text()).unwrap();
+    let share = crate::climate_export::heavy_share_csv(&table, &months, &forcing, UNITS).unwrap();
+    let land = LandParams::default();
+    let land = vec![
+        Undercatch {
+            snow_correction: land.snow_correction,
+            rain_correction: land.rain_correction,
+            t_rain: land.t_rain,
+            t_snow: land.t_snow,
+        };
+        UNITS
+    ];
+    (share, crate::climate_export::land_params_csv(&land))
+}
+
 fn data() -> ClimateData {
+    let (heavy_share, land_params) = perturbation_tables();
     let mut config = include_str!("../../../../regions/common/climate_game.toml").to_string();
     config.push_str("\n[region]\nplayer_share = 0.0013\n");
     ClimateData {
@@ -110,6 +134,8 @@ fn data() -> ClimateData {
             .to_string(),
         observed_co2: include_str!("../../../../regions/common/co2_observed.csv").to_string(),
         patterns: pattern_text(),
+        heavy_share: Some(heavy_share),
+        land_params: Some(land_params),
         player_emissions: include_str!("../../../../regions/austria/emissions.csv").to_string(),
         weather_params: Some(weather_text().to_string()),
     }
@@ -162,6 +188,7 @@ fn package() -> Package {
         latitude_deg: vec![47.6, 47.8, 48.0],
         karst_share: vec![0.0; 3],
         observed_m3s: vec![1.0; n],
+        pet_co2: None,
     }
 }
 
@@ -203,13 +230,16 @@ fn record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity()
     let a = play_until(&mut with, Date::new(2001, 12, 1));
     let b = play_until(&mut without, Date::new(2001, 12, 1));
     assert_eq!(a.len(), b.len());
+    // The weather is the record bit for bit; the only difference of a game with a climate in the record
+    // is the stomatal effect of the observed CO2 on the reference evapotranspiration (the package
+    // has no land-cover layer), a reduction of a few percent that never raises ET.
+    let n = without.package().forcing.len();
+    assert_eq!(with.package().forcing[..n], without.package().forcing[..n]);
     for (x, y) in a.iter().zip(&b) {
-        assert_eq!(x.discharge_mm.to_bits(), y.discharge_mm.to_bits());
         assert_eq!(x.precipitation_mm.to_bits(), y.precipitation_mm.to_bits());
-        assert_eq!(
-            x.evapotranspiration_mm.to_bits(),
-            y.evapotranspiration_mm.to_bits()
-        );
+        assert!(x.evapotranspiration_mm <= y.evapotranspiration_mm + 1e-9);
+        assert!(x.evapotranspiration_mm > 0.9 * y.evapotranspiration_mm);
+        assert!(x.balance_error_mm().abs() < 1e-6);
     }
     let c = with.climate.as_ref().unwrap();
     for year in 1990..=2001 {
@@ -226,10 +256,10 @@ fn record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity()
     // dt = 0 changes nothing, bit for bit.
     let mut v = p.forcing[..UNITS * VARS].to_vec();
     let before = v.clone();
-    crate::time::warm_values(&mut v, 1, c.patterns(), 0.0);
+    crate::time::warm_values(&mut v, 1, c.perturbation(), 0.0);
     assert_eq!(v, before);
     // A positive warming does change the day.
-    crate::time::warm_values(&mut v, 1, c.patterns(), 1.0);
+    crate::time::warm_values(&mut v, 1, c.perturbation(), 1.0);
     assert!(v[1] > before[1] + 1.0);
 }
 
@@ -338,16 +368,10 @@ fn warming_shifts_generated_weather_by_the_pattern() {
     let mut p1 = package();
     let mut a = Continuation::new(weather_text()).unwrap();
     let mut b = Continuation::new(weather_text()).unwrap();
-    let patterns = vec![
-        ClimatePattern::from_ensemble(
-            PatternTable::parse(&pattern_text())
-                .unwrap()
-                .ensemble("*")
-                .unwrap(),
-            false,
-        );
-        UNITS
-    ];
+    let patterns = ClimateGame::new(data(), UNITS, 1990, record_end())
+        .unwrap()
+        .perturbation()
+        .to_vec();
     a.extend_one_season(&mut p0, &patterns, 0.0, 3).unwrap();
     b.extend_one_season(&mut p1, &patterns, 2.0, 3).unwrap();
     let n0 = package().dates.len();
@@ -617,4 +641,132 @@ fn the_placeholder_baseline_gives_a_plausible_present_and_future() {
         engine.state(2100).unwrap().co2_ppm
     );
     assert!(t2100 > 2.0 && t2100 < 3.2, "2100 warming {t2100}");
+}
+
+#[test]
+fn generated_days_are_the_generator_days_through_the_perturbation_chain() {
+    // The generator runs without a climate; the warming is applied afterwards by the same function
+    // that perturbs the record (`perturb_day`), so a season generated with 2 K equals the season
+    // generated with 0 K (same seed) perturbed by 2 K, bit for bit.
+    let c = ClimateGame::new(data(), UNITS, 1990, record_end()).unwrap();
+    assert!(c.corrected_chain());
+    let mut p0 = package();
+    let mut p1 = package();
+    let n0 = p0.dates.len();
+    let mut a = Continuation::new(weather_text()).unwrap();
+    let mut b = Continuation::new(weather_text()).unwrap();
+    a.extend_one_season(&mut p0, c.perturbation(), 0.0, 11)
+        .unwrap();
+    b.extend_one_season(&mut p1, c.perturbation(), 2.0, 11)
+        .unwrap();
+    let per_day = UNITS * VARIABLES;
+    let mut expected = p0.forcing[n0 * per_day..].to_vec();
+    let first = crate::time::epoch_day(p0.dates[n0]);
+    crate::time::perturb_values(&mut expected, first, c.perturbation(), 2.0);
+    assert_eq!(expected, p1.forcing[n0 * per_day..]);
+    assert_ne!(expected, p0.forcing[n0 * per_day..]);
+}
+
+#[test]
+fn the_closed_pattern_changes_the_record_precipitation_by_the_total_sensitivity() {
+    // Pattern of the test: total precipitation unchanged, light days -2 % and heavy days +6 % per K.
+    // Closed on the record the monthly totals of the record stay (almost) unchanged at 3 K, where
+    // the unclosed pattern would change them.
+    let (_, forcing) = synthetic_record();
+    // Equal gauge corrections: no conservation term, only the closure acts.
+    let mut d = data();
+    d.land_params = Some(crate::climate_export::land_params_csv(
+        &[Undercatch {
+            snow_correction: 1.0,
+            rain_correction: 1.0,
+            t_rain: 2.0,
+            t_snow: -1.0,
+        }; UNITS],
+    ));
+    let c = ClimateGame::new(d, UNITS, 1990, record_end()).unwrap();
+    let first = days_from_civil(1990, 1, 1);
+    let mut warmed = forcing.clone();
+    crate::time::perturb_values(&mut warmed, first, c.perturbation(), 3.0);
+    let total = |v: &[f32]| {
+        (0..v.len() / VARIABLES)
+            .map(|i| f64::from(v[i * VARIABLES]))
+            .sum::<f64>()
+    };
+    let ratio = total(&warmed) / total(&forcing);
+    // Snow turning to rain changes the gauge factor, which the conservation removes again.
+    assert!(
+        (ratio - 1.0).abs() < 0.01,
+        "precipitation changed by {ratio}"
+    );
+}
+
+#[test]
+fn co2_lowers_the_reference_evapotranspiration_like_the_offline_factor() {
+    let mut p = package();
+    let day = &p.forcing[100 * UNITS * VARIABLES..101 * UNITS * VARIABLES].to_vec();
+    let doy = p.dates[100].day_of_year();
+    let plain = p.forcing_from(day, doy, None);
+    let high = p.forcing_from(day, doy, Some(600.0));
+    for u in 0..UNITS {
+        let v = |k: usize| f64::from(day[u * VARIABLES + k]);
+        let ratio = upstream_sim::pet::co2_resistance_ratio(
+            0.5 * (v(1) + v(2)),
+            upstream_sim::pet::pressure_from_elevation(p.elevation_m[u]),
+            v(5),
+            600.0,
+            upstream_sim::pet::CO2_REFERENCE_PPM,
+            upstream_sim::pet::CO2_SLOPE_PER_PPM,
+        );
+        assert!(ratio < 1.0);
+        assert!((high[u].pet - plain[u].pet * ratio).abs() < 1e-12);
+        assert_eq!(high[u].precipitation, plain[u].precipitation);
+    }
+    // The series is read by year, linear between years and constant outside.
+    p.pet_co2 = Some(vec![(2000, 370.0), (2002, 380.0)]);
+    assert_eq!(p.pet_co2_ppm(1990), Some(370.0));
+    assert_eq!(p.pet_co2_ppm(2001), Some(375.0));
+    assert_eq!(p.pet_co2_ppm(2050), Some(380.0));
+}
+
+#[test]
+fn a_game_with_a_climate_takes_co2_from_the_engine() {
+    let mut g = game(true);
+    play_until(&mut g, Date::new(2004, 1, 1));
+    let c = g.climate.as_ref().unwrap();
+    let series = g.package().pet_co2.as_ref().expect("CO2 series set");
+    // Record years carry the observed concentration, later years the engine's (FaIR).
+    assert_eq!(series.first().unwrap().0, 1990);
+    for &(year, ppm) in series {
+        assert_eq!(Some(ppm), c.co2_ppm(year));
+    }
+    assert!(series.last().unwrap().1 > series.first().unwrap().1);
+}
+
+#[test]
+fn perturbation_tables_round_trip_and_reject_gaps() {
+    let (share, land) = perturbation_tables();
+    let s = crate::climate_export::parse_heavy_share(&share, UNITS).unwrap();
+    assert!(s.iter().flatten().all(|v| (0.0..=1.0).contains(v)));
+    let l = crate::climate_export::parse_land_params(&land, UNITS).unwrap();
+    assert_eq!(l.len(), UNITS);
+    assert_eq!(crate::climate_export::land_params_csv(&l), land);
+    // A missing unit is an error.
+    let cut: String = share
+        .lines()
+        .take(1 + 12 * (UNITS - 1))
+        .map(|l| format!("{l}\n"))
+        .collect();
+    assert!(crate::climate_export::parse_heavy_share(&cut, UNITS).is_err());
+    assert!(crate::climate_export::parse_land_params("unit,a\n0,1,1,1,1\n", UNITS).is_err());
+    // Only one of the two files is an error; neither loads the legacy chain.
+    let mut d = data();
+    d.land_params = None;
+    assert!(ClimateGame::new(d, UNITS, 1990, record_end()).is_err());
+    let mut d = data();
+    (d.heavy_share, d.land_params) = (None, None);
+    assert!(
+        !ClimateGame::new(d, UNITS, 1990, record_end())
+            .unwrap()
+            .corrected_chain()
+    );
 }

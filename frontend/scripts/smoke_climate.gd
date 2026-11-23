@@ -4,6 +4,8 @@ extends SceneTree
 ## knowledge gates. Run:
 ##   godot --headless --path frontend -s res://scripts/smoke_climate.gd
 ## UPSTREAM_SMOKE_UNTIL=YEAR sets the last year (default 2028; 2100 plays the whole campaign).
+## UPSTREAM_SMOKE_DUMP=PREFIX writes PREFIX-seasons.csv (water balance per season) and PREFIX-daily.csv
+## (daily discharge at the outlet) for the analysis of a campaign (see docs/modules/climate-game.md).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Native := preload("res://scripts/native.gd")
@@ -38,6 +40,14 @@ func _run() -> int:
 	var start: Dictionary = climate.status()
 	print("start: %d, %.2f K, %.1f ppm, country %.1f Mt" % [start["year"], start["temperature"], start["co2"], start["player_mt"]])
 
+	var dump_prefix := OS.get_environment("UPSTREAM_SMOKE_DUMP")
+	var seasons_csv: FileAccess = null
+	var daily_csv: FileAccess = null
+	if dump_prefix != "":
+		seasons_csv = FileAccess.open(dump_prefix + "-seasons.csv", FileAccess.WRITE)
+		daily_csv = FileAccess.open(dump_prefix + "-daily.csv", FileAccess.WRITE)
+		seasons_csv.store_line("year,season,start,days,precipitation,rain,snowfall,melt,evapotranspiration,discharge,temperature_k,co2_ppm")
+		daily_csv.store_line("date,q_m3s")
 	var first_simulated := ""
 	var record_precip := 0.0
 	var record_n := 0
@@ -55,6 +65,13 @@ func _run() -> int:
 			return _fail("implausible season " + label)
 		if absf(r["balance_error"]) > 1e-6:
 			return _fail("water balance error %g in %s" % [r["balance_error"], label])
+		if seasons_csv != null:
+			var status: Dictionary = climate.status()
+			seasons_csv.store_line("%d,%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.2f" % [r["year"], r["code"], r["start"], r["days"], r["precipitation"], r["rain"], r["snowfall"], r["melt"], r["evapotranspiration"], r["discharge"], status["temperature"], status["co2"]])
+			var q: PackedFloat32Array = sim.daily_discharge()
+			var t0 := Time.get_unix_time_from_datetime_string(String(r["start"]) + "T00:00:00")
+			for i in q.size():
+				daily_csv.store_line("%s,%.5f" % [Time.get_date_string_from_unix_time(int(t0) + i * 86400), q[i]])
 		var simulated: bool = r["end"] > "2023-12-31"
 		if simulated:
 			if first_simulated == "":

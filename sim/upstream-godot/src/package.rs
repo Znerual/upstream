@@ -310,6 +310,10 @@ pub struct Package {
     pub karst_share: Vec<f64>,
     /// Observed discharge at the outlet, m3/s per day; NaN where missing.
     pub observed_m3s: Vec<f64>,
+    /// CO2 by year, `(year, ppm)`, for the stomatal effect on the reference evapotranspiration
+    /// ([`pet::co2_resistance_ratio`], Yang et al. 2019): set by the game for runs without the
+    /// land-cover layer, which applies the effect per class itself. `None`: no effect.
+    pub pet_co2: Option<Vec<(i32, f64)>>,
 }
 
 impl Package {
@@ -375,6 +379,7 @@ impl Package {
             latitude_deg,
             karst_share,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
+            pet_co2: None,
         })
     }
 
@@ -409,13 +414,33 @@ impl Package {
         self.forcing_from(
             &self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES],
             self.dates[day].day_of_year(),
+            self.pet_co2_ppm(self.dates[day].year),
         )
+    }
+
+    /// CO2 of `year` for the stomatal effect on the reference evapotranspiration, ppm: the series
+    /// of [`Package::pet_co2`] (linear between its years, constant outside); `None` without one.
+    pub fn pet_co2_ppm(&self, year: i32) -> Option<f64> {
+        let series = self.pet_co2.as_ref()?;
+        let (&(y0, p0), &(y1, p1)) = (series.first()?, series.last()?);
+        if year <= y0 {
+            return Some(p0);
+        }
+        if year >= y1 {
+            return Some(p1);
+        }
+        let k = series.iter().position(|&(y, _)| y >= year)?;
+        let ((ya, pa), (yb, pb)) = (series[k - 1], series[k]);
+        Some(pa + (pb - pa) * f64::from(year - ya) / f64::from(yb - ya))
     }
 
     /// [`Package::forcing`] for the weather values of one day that is not stored in the package
     /// (`units x VARIABLES` values in package order) on day of year `doy`: the preview ensembles
-    /// of generated or warmed weather use it.
-    pub fn forcing_from(&self, values: &[f32], doy: u32) -> Vec<Forcing> {
+    /// of generated or warmed weather use it. `co2_ppm` is the concentration of the stomatal effect on
+    /// the evapotranspiration (`None`: no effect): the reference evapotranspiration is multiplied by
+    /// [`pet::co2_resistance_ratio`] with the day's mean temperature, the unit's pressure and wind,
+    /// the same factor as the offline runs (`upstream-cli basin --pet-co2`).
+    pub fn forcing_from(&self, values: &[f32], doy: u32, co2_ppm: Option<f64>) -> Vec<Forcing> {
         let n = self.units();
         (0..n)
             .map(|u| {
@@ -428,10 +453,22 @@ impl Package {
                     wind_2m_ms: v(5),
                     elevation_m: self.elevation_m[u],
                 };
+                let temperature = 0.5 * (v(1) + v(2));
+                let mut et0 = pet::penman_monteith(&weather, self.latitude_deg[u], doy);
+                if let Some(ppm) = co2_ppm {
+                    et0 *= pet::co2_resistance_ratio(
+                        temperature,
+                        pet::pressure_from_elevation(self.elevation_m[u]),
+                        v(5),
+                        ppm,
+                        pet::CO2_REFERENCE_PPM,
+                        pet::CO2_SLOPE_PER_PPM,
+                    );
+                }
                 Forcing {
                     precipitation: v(0),
-                    temperature: 0.5 * (v(1) + v(2)),
-                    pet: pet::penman_monteith(&weather, self.latitude_deg[u], doy),
+                    temperature,
+                    pet: et0,
                 }
             })
             .collect()
@@ -520,6 +557,7 @@ mod tests {
             latitude_deg: vec![30.0, 60.0],
             karst_share: vec![0.0, 0.5],
             observed_m3s: vec![5.0],
+            pet_co2: None,
         }
     }
 

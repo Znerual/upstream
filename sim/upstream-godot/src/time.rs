@@ -10,10 +10,12 @@
 //!   `continuation_starts_where_the_record_ends`);
 //! - a season depends only on `(game seed, season, state)` ([`Generator::generate_season`]), so a
 //!   run with the same seed and the same decisions gives the same weather;
-//! - the warming of the climate engine (see [`crate::climate_game`]) enters through the
-//!   generator's [`ClimateChange`] (pattern scaling per unit) and, for the relative humidity
-//!   change of the pattern that [`ClimateChange`] does not carry, a direct adjustment of the
-//!   vapour pressure here;
+//! - the generator reproduces the climate of its reference year; the warming of the climate engine
+//!   (see [`crate::climate_game`]) is applied afterwards to every generated day by
+//!   [`upstream_sim::climate_delta::perturb_day`], the function the offline experiments
+//!   (`upstream-cli climate perturb`) use on the observed record: pattern per unit with the
+//!   precipitation closure on the record, conservation of the true precipitation across the
+//!   gauge corrections, humidity, solar radiation and wind (`docs/modules/climate-game.md`);
 //! - the days are appended to the [`Package`], so the season loop, the observation model and
 //!   the views read generated days exactly like observed ones; they have no observed discharge.
 //!
@@ -23,11 +25,10 @@
 //! [`era`] tells the front end which kind of weather a date has ("record" or "simulated").
 
 use upstream_sim::{
-    climate_delta::ClimatePattern,
+    climate_delta::{Components, UnitPerturbation, perturb_day},
     land::Forcing,
     weather::{
         calendar::{Season as WSeason, civil_from_days, days_from_civil},
-        change::ClimateChange,
         generator::{GenerateOptions, Generator, WeatherState},
         params::{VARS, WeatherParams},
     },
@@ -138,11 +139,11 @@ impl Continuation {
 
     /// Generates the rest of the season that contains the day after the last package day and
     /// appends it to the package. `dt_k` is the warming against the generator's reference
-    /// climate, `patterns` the pattern of every unit (or one for all).
+    /// climate, `perturbation` the pattern and gauge factors of every unit (or one for all).
     pub fn extend_one_season(
         &mut self,
         package: &mut Package,
-        patterns: &[ClimatePattern],
+        perturbation: &[UnitPerturbation],
         dt_k: f64,
         seed: u64,
     ) -> Result<Date, String> {
@@ -161,15 +162,20 @@ impl Continuation {
             ));
         }
         let (season, year) = WSeason::of_day(next_day);
-        let change = change_for(patterns, package.units(), dt_k);
+        // The generator reproduces the climate of its reference year; the warming is applied below.
         let opts = GenerateOptions {
-            climate: Some(&change),
+            climate: None,
             conditioning: &[],
         };
         let mut generated = self
             .generator
             .generate_season(state, year, season, seed, &opts)?;
-        adjust_humidity(&mut generated.values, generated.first_day, patterns, dt_k);
+        perturb_values(
+            &mut generated.values,
+            generated.first_day,
+            perturbation,
+            dt_k,
+        );
         package.append_days(next, &generated.values)?;
         Ok(next)
     }
@@ -189,21 +195,22 @@ impl Continuation {
     /// streams (derived from `seed`, not the stream of the game's season). The result has the layout
     /// of the ensemble's history: `[year][day of year - 1][unit]`, rotated so that the cursor date
     /// stands at its own day of year, which is what [`upstream_sim::observe::ensemble::run`] reads.
+    /// `warming` is the warming against the generator's climate (K) and the CO2 of the stomatal effect (ppm).
     pub fn preview_years(
         &self,
         package: &Package,
         index: usize,
-        patterns: &[ClimatePattern],
-        dt_k: f64,
+        perturbation: &[UnitPerturbation],
+        warming: (f64, Option<f64>),
         seed: u64,
         years: usize,
     ) -> Result<Vec<Vec<Vec<Forcing>>>, String> {
+        let (dt_k, co2_ppm) = warming;
         let start_state = self.state_for_preview(package, index)?;
         let start_day = start_state.next_day;
         let doy0 = (date_of(start_day).day_of_year() as usize).saturating_sub(1);
-        let change = change_for(patterns, package.units(), dt_k);
         let opts = GenerateOptions {
-            climate: Some(&change),
+            climate: None,
             conditioning: &[],
         };
         let per_day = package.units() * VARS;
@@ -217,13 +224,14 @@ impl Continuation {
                 0x5EED_0000 + k as u64,
                 &opts,
             );
-            adjust_humidity(&mut g.values, g.first_day, patterns, dt_k);
+            perturb_values(&mut g.values, g.first_day, perturbation, dt_k);
             let mut days: Vec<Vec<Forcing>> = vec![Vec::new(); 365];
             for d in 0..365usize {
                 let date = date_of(start_day + d as i64);
                 days[(doy0 + d) % 365] = package.forcing_from(
                     &g.values[d * per_day..(d + 1) * per_day],
                     date.day_of_year(),
+                    co2_ppm,
                 );
             }
             out.push(days);
@@ -232,66 +240,37 @@ impl Continuation {
     }
 }
 
-/// The generator's climate change for a warming of `dt_k` K against its reference year.
-fn change_for(patterns: &[ClimatePattern], units: usize, dt_k: f64) -> ClimateChange {
-    let mut c = ClimateChange::none();
-    c.patterns = if patterns.is_empty() {
-        vec![ClimatePattern::none().pgw; 1]
-    } else {
-        patterns.iter().map(|p| p.pgw.clone()).collect()
-    };
-    debug_assert!(c.patterns.len() == 1 || c.patterns.len() == units);
-    c.warming_k = vec![(0.0, dt_k)];
-    c
-}
-
-/// Applies the relative humidity change of the pattern to the vapour pressure of generated days
-/// (the generator's [`ClimateChange`] holds the relative humidity constant).
-fn adjust_humidity(values: &mut [f32], first_day: i64, patterns: &[ClimatePattern], dt_k: f64) {
-    if dt_k == 0.0 || patterns.is_empty() {
+/// Perturbs generated days in place: `values` holds consecutive days from epoch day `first_day`
+/// (`days x units x 6`), `dt_k` is the warming against the climate the generator reproduces. Every day
+/// goes through [`perturb_day`] (all components of the pattern).
+pub fn perturb_values(
+    values: &mut [f32],
+    first_day: i64,
+    perturbation: &[UnitPerturbation],
+    dt_k: f64,
+) {
+    if dt_k == 0.0 || perturbation.is_empty() {
         return;
     }
-    let units = if patterns.len() == 1 {
+    let units = if perturbation.len() == 1 {
         values.len() / VARS
     } else {
-        patterns.len()
+        perturbation.len()
     };
-    let per_day = units * VARS;
-    for (d, day) in values.chunks_mut(per_day).enumerate() {
+    for (d, day) in values.chunks_mut(units * VARS).enumerate() {
         let (_, month, _) = civil_from_days(first_day + d as i64);
-        let m = (month - 1) as usize;
-        for (u, w) in day.chunks_mut(VARS).enumerate() {
-            let p = &patterns[u.min(patterns.len() - 1)];
-            let factor = 1.0 + p.relative_humidity_per_k[m] * dt_k;
-            w[3] = (f64::from(w[3]) * factor.max(0.0)) as f32;
-        }
+        perturb_day(day, month as u8, dt_k, perturbation, &Components::ALL);
     }
 }
 
-/// Weather days warmed from a record year to the climate of a game year, for the historical
-/// preview ensembles: `dt_k` is `T_game(game year) - T_hist(weather year)`.
-pub fn warm_values(values: &mut [f32], month: u8, patterns: &[ClimatePattern], dt_k: f64) {
-    use upstream_sim::climate::DailyWeather;
-    if dt_k == 0.0 {
+/// Weather of one record day (`units x 6` values) of calendar `month` warmed to the climate of a
+/// game year, for the historical preview ensembles: `dt_k` is `T_game(game year) - T_hist(weather
+/// year)`. The same chain as the generated days.
+pub fn warm_values(values: &mut [f32], month: u8, perturbation: &[UnitPerturbation], dt_k: f64) {
+    if dt_k == 0.0 || perturbation.is_empty() {
         return;
     }
-    for (u, w) in values.chunks_mut(VARS).enumerate() {
-        let p = &patterns[u.min(patterns.len() - 1)];
-        let day = DailyWeather {
-            precipitation_mm: f64::from(w[0]),
-            t_min_c: f64::from(w[1]),
-            t_max_c: f64::from(w[2]),
-            vapour_pressure_kpa: f64::from(w[3]),
-            solar_radiation_mj: f64::from(w[4]),
-            wind_2m_ms: f64::from(w[5]),
-            pressure_kpa: 0.0,
-        };
-        let out = p.apply(&day, month, dt_k);
-        w[0] = out.precipitation_mm as f32;
-        w[1] = out.t_min_c as f32;
-        w[2] = out.t_max_c as f32;
-        w[3] = out.vapour_pressure_kpa as f32;
-    }
+    perturb_day(values, month, dt_k, perturbation, &Components::ALL);
 }
 
 #[cfg(test)]

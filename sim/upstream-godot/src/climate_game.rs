@@ -46,7 +46,7 @@ use std::{cell::RefCell, collections::BTreeMap, fs, path::Path};
 use serde::Deserialize;
 use upstream_game::turn::Event;
 use upstream_sim::{
-    climate_delta::{ClimatePattern, GlobalWarming, HistoricalBasis, PatternTable},
+    climate_delta::{GlobalWarming, HistoricalBasis, PatternTable, UnitPerturbation},
     fair::Params,
     land::Forcing,
     world_emissions::{ClimateEngine, EmissionsLedger, ScenarioTable, params_with_ecs},
@@ -54,6 +54,7 @@ use upstream_sim::{
 
 use crate::{
     calendar::Date,
+    climate_export::{parse_heavy_share, parse_land_params},
     package::{Package, VARIABLES},
     time::{self, Continuation, HORIZON_YEAR},
 };
@@ -154,6 +155,11 @@ pub struct ClimateData {
     pub observed_temperature: String,
     pub observed_co2: String,
     pub patterns: String,
+    /// `heavy_share.csv` and `land_params.csv` (see [`crate::climate_export`]); a package exported
+    /// before they existed has neither, and its weather is perturbed without the closure of the
+    /// precipitation and the conservation across the gauge corrections.
+    pub heavy_share: Option<String>,
+    pub land_params: Option<String>,
     pub player_emissions: String,
     /// Trained weather generator; without it the game ends with the record.
     pub weather_params: Option<String>,
@@ -178,6 +184,8 @@ impl ClimateData {
             observed_temperature: text("gmt_observed.csv")?,
             observed_co2: text("co2_observed.csv")?,
             patterns: text("patterns.csv")?,
+            heavy_share: fs::read_to_string(dir.join("heavy_share.csv")).ok(),
+            land_params: fs::read_to_string(dir.join("land_params.csv")).ok(),
             player_emissions: text("player_emissions.csv")?,
             weather_params: fs::read_to_string(dir.join("weather_params.txt")).ok(),
         }))
@@ -268,8 +276,10 @@ pub struct ClimateGame {
     player: usize,
     real_player: usize,
     ai: Vec<AiState>,
-    /// One pattern per unit (the default pattern of the table where the table has no unit row).
-    patterns: Vec<ClimatePattern>,
+    /// Perturbation of every unit: its pattern (the default pattern of the table where the table has
+    /// no unit row; closed on the record) and the gauge correction factors of the land column.
+    perturbation: Vec<UnitPerturbation>,
+    corrected: bool,
     multiplier: f64,
     records: Vec<YearRecord>,
     summit_open: bool,
@@ -370,6 +380,37 @@ impl ClimateGame {
                     .ok_or_else(|| "patterns.csv has no default row".to_string())
             })
             .collect::<Result<Vec<_>, _>>()?;
+        let (shares, land) = match (&data.heavy_share, &data.land_params) {
+            (Some(h), Some(l)) => (
+                Some(parse_heavy_share(h, units)?),
+                Some(parse_land_params(l, units)?),
+            ),
+            (None, None) => {
+                eprintln!(
+                    "climate: the package has no heavy_share.csv and land_params.csv (export_climate \
+                     is outdated): weather is perturbed without the precipitation closure and the \
+                     conservation across the gauge corrections"
+                );
+                (None, None)
+            }
+            _ => {
+                return Err(
+                    "climate files: heavy_share.csv and land_params.csv go together".into(),
+                );
+            }
+        };
+        let corrected = shares.is_some();
+        let perturbation = patterns
+            .iter()
+            .enumerate()
+            .map(|(u, p)| {
+                UnitPerturbation::new(
+                    p,
+                    shares.as_ref().map(|s| &s[u]),
+                    land.as_ref().map(|l| l[u]),
+                )
+            })
+            .collect();
         Ok(Self {
             weight,
             start_year,
@@ -385,7 +426,8 @@ impl ClimateGame {
             player,
             real_player,
             ai,
-            patterns,
+            perturbation,
+            corrected,
             multiplier: 1.0,
             records: Vec::new(),
             summit_open: false,
@@ -581,9 +623,29 @@ impl ClimateGame {
         self.warming.warming_for_day(weather_year, game_year)
     }
 
-    /// Pattern of every unit.
-    pub fn patterns(&self) -> &[ClimatePattern] {
-        &self.patterns
+    /// Whether the weather is perturbed by the full corrected chain (closure of the precipitation on
+    /// the record and conservation across the gauge corrections); false for a package exported before
+    /// `heavy_share.csv` and `land_params.csv` existed.
+    pub fn corrected_chain(&self) -> bool {
+        self.corrected
+    }
+
+    /// Perturbation (pattern and gauge factors) of every unit.
+    pub fn perturbation(&self) -> &[UnitPerturbation] {
+        &self.perturbation
+    }
+
+    /// CO2 of a year for the stomatal effect on the reference evapotranspiration, ppm: the observed
+    /// concentration in record years, the climate engine's (FaIR) afterwards. `None` before the
+    /// engine has run `year`.
+    pub fn co2_ppm(&self, year: i32) -> Option<f64> {
+        self.record(year).map(|r| r.co2_ppm)
+    }
+
+    /// The series `(year, ppm)` of every year the engine has run, for the packages that apply the
+    /// stomatal effect to the reference evapotranspiration of the weather days.
+    pub fn co2_series(&self) -> Vec<(i32, f64)> {
+        self.records.iter().map(|r| (r.year, r.co2_ppm)).collect()
     }
 
     // ----- weather continuation ------------------------------------------------------------------
@@ -609,7 +671,7 @@ impl ClimateGame {
                 .weather
                 .as_mut()
                 .ok_or("the package has no weather generator parameters")?;
-            cont.extend_one_season(package, &self.patterns, dt, seed)?;
+            cont.extend_one_season(package, &self.perturbation, dt, seed)?;
         }
     }
 
@@ -661,12 +723,26 @@ impl ClimateGame {
             self.weather
                 .as_ref()
                 .expect("has generator")
-                .preview_years(package, index, &self.patterns, dt, seed, PREVIEW_YEARS)?
+                .preview_years(
+                    package,
+                    index,
+                    &self.perturbation,
+                    (dt, self.preview_co2(package, year)),
+                    seed,
+                    PREVIEW_YEARS,
+                )?
         } else {
             self.warmed_record_years(package, year)
         };
         *self.history_cache.borrow_mut() = Some((key, history.clone()));
         Ok(history)
+    }
+
+    /// CO2 of the preview weather of game year `year` for the stomatal effect on the reference
+    /// evapotranspiration, when the package applies it (see [`Package::pet_co2`]).
+    fn preview_co2(&self, package: &Package, year: i32) -> Option<f64> {
+        package.pet_co2.as_ref()?;
+        self.co2_ppm(year).or_else(|| package.pet_co2_ppm(year))
     }
 
     /// The record years of the package as daily forcing, warmed to the climate of `game_year`.
@@ -675,6 +751,7 @@ impl ClimateGame {
         let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
         let mut current = None;
         let record_end = self.record_end;
+        let co2 = self.preview_co2(package, game_year);
         for (d, date) in package.dates.iter().enumerate() {
             if *date > record_end {
                 break;
@@ -688,11 +765,12 @@ impl ClimateGame {
                 .warming_for_day(date.year, game_year)
                 .unwrap_or(0.0);
             let mut values = package.forcing[d * per_day..(d + 1) * per_day].to_vec();
-            time::warm_values(&mut values, date.month as u8, &self.patterns, dt);
-            years
-                .last_mut()
-                .expect("pushed")
-                .push(package.forcing_from(&values, date.day_of_year()));
+            time::warm_values(&mut values, date.month as u8, &self.perturbation, dt);
+            years.last_mut().expect("pushed").push(package.forcing_from(
+                &values,
+                date.day_of_year(),
+                co2,
+            ));
         }
         years
     }
