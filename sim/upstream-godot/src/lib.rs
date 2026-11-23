@@ -6,6 +6,8 @@
 //! the classes `UpstreamSim` (season loop) and `UpstreamTerrain` (map meshes). All
 //! hydrology stays in the `upstream-sim` crate.
 
+pub mod actions;
+pub mod actions_api;
 pub mod calendar;
 pub mod export;
 pub mod game;
@@ -15,6 +17,7 @@ pub mod package;
 pub mod terrain;
 pub mod views;
 mod views_godot;
+pub mod water;
 
 use std::path::Path;
 
