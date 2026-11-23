@@ -12,7 +12,7 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network population climate springs
-calibrate display (game package in data/export/<catchment>/)
+irrigation calibrate display (game package in data/export/<catchment>/)
 Existing outputs are kept unless --force is given.
 """
 
@@ -27,7 +27,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "climate", "springs", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "climate", "springs", "irrigation", "calibrate", "display"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -207,6 +207,34 @@ class Catchment:
                 writer = csv.DictWriter(handle, fieldnames=["name", "row", "col", "csv"])
                 writer.writeheader()
                 writer.writerows(rows)
+
+    # --- irrigation step (water-use extensions; delimited block) ---------------------------------
+    def irrigation(self):
+        """Crop areas per unit from field-parcel data, then the irrigation demand run.
+
+        Needs `sources.crops` in the country's region.toml (only "invekos" is implemented) and an
+        `[irrigation_settings]` table (crop table, region table, parcel year, run years). Outputs
+        go to data/processed/<catchment>/irrigation/ (see sim upstream-cli `irrigation units`).
+        """
+        source = self.country["sources"].get("crops")
+        if source is None:
+            print("no crop source in region.toml: irrigation step skipped")
+            return
+        if source != "invekos":
+            raise SystemExit("only INVEKOS field parcels are implemented as crop source")
+        s = self.country["irrigation_settings"]
+        out = self.dir / "irrigation"
+        parcels = ROOT / f"data/raw/invekos/{self.name}-{s['parcel_year']}.geojson"
+        if not parcels.exists():
+            python("invekos_download.py", parcels, "--bbox", self.bbox(), "--year", s["parcel_year"])
+        if self.missing("irrigation/crops.bin"):
+            python("rasterize_crops.py", parcels, self.dir / "grid/dem", out / "crops")
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        y0, y1 = s["run_years"]
+        run(CLI, "irrigation", "units", units, units / "forcing", self.dir / "discharge.csv", "0",
+            "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
+            "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
+            "--out", out)
 
     def calibrate(self):
         k = self.config["calibration"]

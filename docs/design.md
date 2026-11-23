@@ -291,7 +291,10 @@ bands, fit metrics, DDS calibration.
    the background slot.
 3. Lakes, reservoirs, wetlands: storage with bathymetry, operating rules, evaporation,
    sedimentation.
-4. Human water: sectoral demand, allocation by law, supply network, transfers.
+4. Human water: sectoral demand, allocation by law, supply network, transfers. Irrigation demand
+   comes from a daily FAO-56 crop water balance per unit and crop (yield loss under shortage feeds
+   the society module); under prior appropriation a senior downstream right calls on junior
+   upstream users along the reach graph (`docs/modules/water-use.md`).
 5. Land surface upgrade: energy-balance snow, glaciers, layered soil, vegetation classes,
    CO2 effect, interception.
 6. Water quality: rivers, lakes, aquifers, treatment, health.
