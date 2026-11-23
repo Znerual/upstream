@@ -24,14 +24,16 @@ present.
     cyclic interpolation); water above the curve is released over `flood_release_days`,
     downstream demand is served with hedging `((S-dead)/(target-dead))^h` below the curve,
     minimum flow always, cap at `max_release`, spill when full.
-  - `Hanasaki`: Hanasaki et al. (2006) eqs. 21-22, evaluated daily, for irrigation and other
-    purposes, alpha = 0.85. Wired up and tested against hand calculations; for a
+  - `Hanasaki`: Hanasaki et al. (2006), evaluated daily, for irrigation and other
+    purposes, alpha = 0.85 (checked against Hanasaki et al. 2008, Appendix E, eqs. E1-E2, and
+    Abeshu et al. 2023, eq. 1; the irrigation provisional release was corrected, see
+    `docs/verification.md`). Wired up and tested against hand calculations; for a
     player-built reservoir the rule curve is the primary scheme (it is controllable).
 - Sedimentation: `sedimentation_per_year` as a fraction of the original capacity
   (Wisser et al. 2013: 0.5-1 %/yr for most reservoirs). Sediment fills the dead pool first
   and then the live pool; `Reservoir::dredge` removes it (game lever). If storage exceeds
   the shrunken capacity the excess is spilled and counted in `spill_m3`.
-- `open_water_evaporation_mm(et0, kc)`: lake coefficient on FAO-56 ET0 (Kc 1.05 shallow).
+- `open_water_evaporation_mm(et0, kc)`: lake coefficient on FAO-56 ET0 (Kc 1.05 shallow, FAO-56 table 12; deep water 0.65 mid and 1.25 end).
 - `Waterbody` enum (`Lake` or `Reservoir`) with one `step(&Forcing, day_of_year)`.
 
 ## API
@@ -101,16 +103,28 @@ the river stretch above it, the water body then regulates what leaves.
 Mass conservation over 20,000 random days (lake) and 100 years (reservoir, both policies,
 with sedimentation and withdrawals); non-negative and bounded storage; analytic cone volume
 V = A H / 3 and level round trips; weir coefficient (Cd 0.611 gives 1.804) and the analytic
-steady-state level (Q / (C L))^(2/3); Hanasaki eqs. 21-22 by hand; sedimentation 0.75 %/yr
+steady-state level (Q / (C L))^(2/3); Hanasaki release rule (eq. E2) and the irrigation
+provisional release (Abeshu eq. 1) by hand; sedimentation 0.75 %/yr
 over ten years; minimum flow kept until the dead pool; spill when full; drawdown to the
 rule curve; hedging factor; rule-curve cyclic interpolation; run-time addition.
+
+## Verification status (2026-11, details in `docs/verification.md`)
+
+| Value | Source | Status |
+|---|---|---|
+| Open-water Kc 1.05 (shallow, below 2 m); deep water Kc mid 0.65, Kc end 1.25 | FAO-56 chapter 6, table 12, category p, footnote 25 | verified (page text); the old reference to chapter 4 was wrong |
+| Hanasaki alpha 0.85, criterion c = 0.5, squared exponent, `r = k r'` | Hanasaki et al. 2008, HESS 12, 1007, Appendix E, eqs. E1 and E2 (the author's own restatement) | verified against the restatement; the 2006 paper and its equation numbers 21-22 not opened |
+| Irrigation provisional release `r' = i/2 (1 + d/d_mean)` if d_mean >= 0.5 i, else `i + d - d_mean` | Abeshu et al. 2023, GMD 16, 5449, eq. 1 | corrected (code had `2 i / (1 + d/d_mean)`); test added |
+| Weir coefficient `C = (2/3) Cd sqrt(2 g)`, Cd 0.611 gives 1.804 | textbook (Chow 1959) | not a game constant, defaults are inputs; not re-checked in the book |
+| GLOBathy licence | figshare records of the dataset (collection 5243309: head-area-volume relations and bathymetry rasters) | CC0 1.0 verified; a UCAR mirror lists CC BY-NC 4.0, which is not the authors' statement |
+| HydroLAKES licence | hydrosheds.org product page | CC BY 4.0 verified |
 
 ## Open points
 
 - Area-volume exponent and weir coefficient defaults are inputs, not verified constants;
-  GLOBathy's own relation and licence (CC0 versus CC BY-NC, two catalogues disagree) must
-  be checked before data derived from it ships.
-- Hanasaki equations were checked against two later restatements, not the 2006 paper.
+  GLOBathy's own head-area-volume relation was not read (the paper page was not retrievable).
+- The 2006 Hanasaki paper itself is paywalled and was not opened; the scheme was checked
+  against the author's 2008 restatement and a 2023 restatement.
 - No thermal stratification or water quality here (module 6); no lake heat storage in
   the evaporation (Kc is one constant, deep lakes need a monthly Kc).
 - Reservoir evaporation uses the area at the start of the day; fine at daily step.

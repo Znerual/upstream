@@ -5,7 +5,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 ## 0. Executive summary
 
 - **Ship-safe (redistributable in a commercial game with attribution):** ERA5/ERA5-Land derived tables (CC-BY on the CDS page), CRU TS (ODbL, share-alike on the database), GLWD v2 (CC BY 4.0), HydroSHEDS v2 core (CC BY 4.0 per product page), ESA WorldCover (CC BY 4.0), Natural Earth (public domain), Global Carbon Budget (CC BY 4.0), WRI Aqueduct 4.0 (CC BY 4.0), ISIMIP3 model outputs (CC0 preferred; inputs may inherit licences), EDGAR non-CO2 GHG (CC BY 4.0, EU reuse policy).
-- **Do not ship, or ask first:** GRDC discharge (no passing to third parties without written GRDC consent), WorldClim 2.1 (non-commercial, redistribution needs permission), MSWEP (CC BY-NC 4.0, separate application for commercial entities), HydroSHEDS v1/HydroRIVERS/HydroLAKES (conflicting legacy licence statements: confirm against the licence file in each download).
+- **Do not ship, or ask first:** GRDC discharge (no passing to third parties without written GRDC consent), WorldClim 2.1 (non-commercial, redistribution needs permission), MSWEP (CC BY-NC 4.0, separate application for commercial entities), HydroSHEDS v1 core data and HydroRIVERS (WWF licence agreement: derivative works only, never stand-alone, end-user licence required; confirm each download's licence file). HydroLAKES is CC BY 4.0 and GLOBathy CC0 (checked 2026-11), so both are ship-safe with attribution.
 - **Recommended core stack for a 0.5 degree playable world:** ERA5 monthly (and daily where needed) for climate forcing, regridded to 0.5 degrees, with GPCC or CRU TS as an optional precipitation cross-check; ISIMIP3b bias-adjusted scenarios for futures; Meinshausen/SSP GHG concentrations for forcing; HydroSHEDS/HydroRIVERS (v2 if available) plus GLWD v2 and GDW/GRanD for the river network; ESA CCI/LUH2 for land cover; WRI Aqueduct and AQUASTAT for water-stress calibration and country balance.
 - **Whole processed climate package for 1950-2024 at 0.5 degrees monthly:** roughly 1-8 GB depending on packing and land-only masking (section 10). A game build can ship a few hundred MB to ~2 GB; raw downloads from providers are 100 GB to several TB and should never be shipped.
 
@@ -41,7 +41,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 ### 1.5 GPCC (Global Precipitation Climatology Centre)
 - What: gauge-based gridded land precipitation; Full Data Monthly v2022 at 0.25, 0.5, 1.0, 2.5 degrees; coverage 1891-2020 for v2022, with the Monitoring Product extending to near-present. **[V]** (DWD download gate pages)
 - Format: NetCDF; GPCC DOIs per resolution (e.g. 10.5676/DWD_GPCC/FD_M_V2022_250). **[V]**
-- License: DWD pages link "Terms of Use" but the text was not retrieved; one aggregator lists "Unknown". Treat as **unconfirmed**; DWD open data normally allows commercial reuse with attribution. **[I]** Verify at https://opendata.dwd.de/climate_environment/GPCC/html/download_gate.html
+- License (checked 2026-11): the GPCC product pages (opendata.dwd.de/climate_environment/GPCC/html/...) state only "Always quote citation when using data" and link DWD terms; DataCite has no rights entry for the DOIs. The DWD legal notice (https://www.dwd.de/EN/service/legal_notice/legal_notice_node.html) says open data of the Open Data server may be re-used "solely under the terms of the Creative Commons license BY 4.0" with source acknowledgement, and the server README points to it; DWD's separate CDC terms (Terms_of_use.pdf, May 2024) also say CC BY 4.0. **[V]** CC BY 4.0 with attribution is the working assumption; the GPCC folder carries no product-specific licence file, and third-party content is excluded by the notice, so it stays marked partial. See `docs/verification.md`.
 - Size: 0.5 degree monthly 1891-2020 is well under 1 GB. **[I]**
 - Recommendation: **core** observation reference for land precipitation (best long station record), pending licence check.
 
@@ -59,7 +59,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 ### 1.8 W5E5 / ISIMIP3a obsclim (GSWP3-W5E5)
 - What: bias-adjusted global 0.5 degree daily forcing combining WFDE5 over land and ERA5 over ocean; ISIMIP3a obsclim "GSWP3-W5E5" daily at 0.5 degrees, 1901-2019. **[V]** (ISIMIP pages via search; W5E5 composition per ECMWF page)
 - Variables: precipitation, temperature (mean, min, max), humidity, wind speed, shortwave/longwave radiation, surface pressure. **[I]**
-- License: the exact Rights field was not retrieved; the ECMWF page says a W5E5 version is distributed under the Licence to Use Copernicus Products. ISIMIP warns that some data inherit upstream licences. **[V]** that inheritance is possible, **unconfirmed** which applies. Check "Rights" on data.isimip.org for each DOI.
+- License (checked 2026-11, DataCite rights field of the ISIMIP DOIs): ISIMIP3a atmospheric climate input data (10.48364/ISIMIP.982724) and its hourly and 3b bias-adjusted counterparts (10.48364/ISIMIP.842396) are CC0 1.0; CHELSA-W5E5 (10.48364/ISIMIP.836809) CC0. The ECMWF page's statement about the Licence to Use Copernicus Products concerns the ECMWF W5E5 distribution, not the ISIMIP record. **[V]** Nitrogen deposition inputs (10.48364/isimip.759077.4, .600567.1, .916797) list CC0 plus CC BY-SA 4.0, and ISIMIP3b ocean input data is CC BY-SA 4.0 only: share-alike applies there.
 - Access: ISIMIP repository (https://data.isimip.org/), no login for download. **[V]** (download terms: agree to restrict use to the assigned licence)
 - Size: global 0.5 degree daily, one variable 1901-2019, is about 5 GB packed; whole input set ~50-100 GB. **[I]**
 - Recommendation: **core** as the single consistent daily, 0.5 degree, global forcing and historic baseline; it already matches ISIMIP3b scenario data (same grid, same bias-adjustment target). URL: https://www.isimip.org/gettingstarted/input-data-bias-adjustment/details/110
@@ -85,7 +85,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 
 ### 2.2 ISIMIP3b bias-adjusted climate inputs
 - What: 5 CMIP6 GCMs (GFDL-ESM4, IPSL-CM6A-LR, MPI-ESM1-2-HR, MRI-ESM2-0, UKESM1-0-LL) bias-adjusted and downscaled to 0.5 degree daily, SSP1-2.6, SSP3-7.0, SSP5-8.5 to 2100, historical to 2014 (ISIMIP3b design). **[I]**
-- License: ISIMIP states CC0 is preferred for ISIMIP3 model output, with licences inherited from input datasets in some cases (CC BY-SA 4.0 example). **[V]** Input datasets: confirm "Rights" per DOI.
+- License: ISIMIP3b bias-adjusted atmospheric input (10.48364/ISIMIP.842396) is CC0 1.0, secondary 3b inputs, population, land-use, wood-harvesting and land-transition input data (3a and 3b) are CC0 (DataCite rights fields, checked 2026-11); only ocean input data is CC BY-SA 4.0 only, and the nitrogen-deposition inputs list CC BY-SA 4.0 next to CC0. **[V]**
 - Recommendation: **core** for the future scenarios because it matches the W5E5 baseline exactly. URL: https://www.isimip.org/gettingstarted/terms-of-use/licenses-publicly-available-isimip-data ; https://data.isimip.org/
 
 ### 2.3 NEX-GDDP-CMIP6
@@ -145,7 +145,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 
 ### 5.1 HydroSHEDS family (HydroSHEDS, HydroRIVERS, HydroBASINS, HydroLAKES)
 - What: void-filled elevation derivatives, flow direction and accumulation (3-30 arcsec), river line vectors (HydroRIVERS, 8.5 million segments, discharge estimates), nested basins levels 1-12, 1.4 million lakes. **[I]**
-- License: HydroSHEDS v2 core products are advertised as free for scientific, educational and commercial use under CC BY 4.0. **[V]** (product page via search). v1 documentation says free for non-commercial and commercial use under a licence agreement with redistribution restrictions (Appendix A); legacy catalogues label it CC BY-NC 3.0; the website terms exclude commercial use of site materials. **[V]** (conflicting statements) Read the licence file inside each ZIP.
+- License (checked 2026-11): HydroSHEDS v2 core products are advertised as free for scientific, educational and commercial use under CC BY 4.0. **[V]** (product page). HydroSHEDS v1 (core data as defined in its Appendix A; HydroSHEDS Technical Documentation v1.4, section 7.1 and the "HydroSHEDS Version 1 - License Agreement") is free for non-commercial and commercial use under a WWF licence agreement, not a Creative Commons licence: the licensed material may be distributed only incorporated into Derivative Works and never as a stand-alone product, each end user must accept a licence at least as protective, and reverse engineering is forbidden. **[V]** The legacy catalogue label CC BY-NC 3.0 (Stanford) contradicts the primary document and is not the licensor's statement. HydroLAKES is CC BY 4.0 (hydrosheds.org/products/hydrolakes, "By downloading and using the data the user agrees to the terms"). **[V]** HydroRIVERS and HydroBASINS v1 licence statements were not opened (assumed to follow the v1 licence agreement). The website terms of use cover site text only.
 - Size: HydroRIVERS global ~1-2 GB shapefile; HydroBASINS levels 1-6 a few hundred MB; a 0.5 degree aggregated network is only a few MB. **[I]**
 - Recommendation: **core**. Preprocess into a game-grade river graph; ship the derived graph only after the licence of the exact product version is confirmed. URL: https://www.hydrosheds.org/products ; https://hydrosheds.org/terms-of-use
 
@@ -156,7 +156,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 
 ### 5.3 Reservoirs: GRanD and Global Dam Watch (GDW)
 - What: GRanD v1.3 has 7,320 records (v1.1 plus 458 reservoirs, dam-removal column); GDW (Lehner et al. 2024, Scientific Data) merges barrier and reservoir datasets (~41,000 dams, ~35,000 reservoirs). **[V]** (USGS catalog, Scientific Data article)
-- License: 2024 Scientific Data comparison table lists "Free (CC BY 4.0)" next to GRanD, but layout is jumbled; confirm on the Global Dam Watch download page. **[V]** partial
+- License (checked 2026-11): GDW v1 is "licensed under a Creative Commons Attribution 4.0 International License" per section 4.1 of the GDW technical documentation (pre-release delta version of the document, downloaded from the JRC open data server), with a request not to redistribute the data in whole in the original format on other websites. **[V]** The GRanD page on globaldamwatch.org states no licence, only a warranty disclaimer and the citation (Lehner et al. 2011); GRanD is superseded by GDW. **[V]** partial: use GDW, not GRanD, as the shipped source.
 - Access: https://www.globaldamwatch.org/ (organisation name requested, no sign-in needed)
 - Recommendation: **core** for existing dams and storage capacities. URL: https://www.globaldamwatch.org/directory
 
@@ -205,7 +205,7 @@ Research date: 2026-11-23. Legend: **[V]** = verified this session by fetching o
 - **AQUASTAT** (FAO): country-level water withdrawals by sector, renewable water resources, irrigated area, 1960s-present; CSV bulk download. Core database terms reference FAO statistical-database terms and CC; the 2025 snapshot publication is CC BY 4.0. **[V]** (partial) Check FAO's terms page for the core database; FAO commonly applies CC BY 4.0 with the IGO variant for some datasets. https://www.fao.org/aquastat/en/databases/maindatabase/
 - **WHO/UNICEF JMP**: national estimates of safely managed drinking water, 2000-2024, CSV/xlsx; open, CC BY-NC-SA 3.0 IGO is typical for WHO datasets, but the JMP site states "free to use with attribution". **[I]** Verify. https://washdata.org/data
 - **WRI Aqueduct 4.0**: baseline water stress/depletion/variability at HydroBASINS level 6 (monthly and annual, 1979-2019), future scenarios to 2080; licensed CC BY 4.0 with attribution "Source: WRI Aqueduct, accessed on [date]"; sharers are asked to register. Download is behind an email form. **[V]** https://www.wri.org/data/aqueduct-global-maps-40-data ; https://github.com/wri/Aqueduct40
-- **Huang et al. 2018** (Earth Syst. Sci. Data) gridded sectoral water withdrawal/consumption, 0.5 degree monthly 1971-2010 (irrigation, domestic, industry, livestock, thermal power); open on Zenodo (CC BY 4.0). **[I]** https://doi.org/10.5281/zenodo.1209296 . Recommendation: **core** as the baseline demand fields.
+- **Huang et al. 2018** (Hydrol. Earth Syst. Sci. 22, 2117-2133, not ESSD) gridded sectoral water withdrawal/consumption, 0.5 degree monthly 1971-2010 (irrigation, domestic, industry, livestock, thermal power); open on Zenodo (CC BY 4.0). **[I]** https://doi.org/10.5281/zenodo.1209296 . Recommendation: **core** as the baseline demand fields.
 - **ISIMIP3 water demand/socioeconomic inputs**: gridded population, GDP, land use, irrigation maps at 0.5 degree under ISIMIP licensing (check per dataset). **[I]** https://data.isimip.org/
 
 ## 9. Countries, borders, economy, transboundary water
@@ -253,15 +253,15 @@ Raw downloads you will make during preprocessing: ERA5 hourly subsets 1-2 TB, IS
 | Need | Dataset | Verdict | Licence status |
 |---|---|---|---|
 | Baseline climate | ERA5 (monthly + selected daily) | core | CC-BY [V] |
-| Precip correction | GPCC (or CRU TS) | core/optional | GPCC unconfirmed; CRU ODbL [V] |
-| Forcing for scenarios | ISIMIP3a/3b | core | CC0 outputs [V], inputs per DOI |
+| Precip correction | GPCC (or CRU TS) | core/optional | GPCC: DWD open data, CC BY 4.0 per DWD legal notice [V partial]; CRU ODbL [V] |
+| Forcing for scenarios | ISIMIP3a/3b | core | CC0 outputs and atmospheric/population/land-use inputs [V]; N deposition and ocean inputs CC BY-SA [V] |
 | Alternate scenarios | NEX-GDDP-CMIP6 | optional | NASA open [I] |
 | GHG history | NOAA GML, Meinshausen | core | open [I] |
 | Country emissions | GCB, EDGAR | core | CC BY 4.0 [V], IEA-CO2 caveat [V] |
 | SST/ENSO/AMOC | HadISST/ERA5 SST, NOAA ENSO, RAPID | core | open [I] |
-| River network | HydroSHEDS/HydroRIVERS | core | v2 CC BY [V], legacy conflicting [V] |
-| Wetlands, lakes | GLWD v2, HydroLAKES, GSW | core | GLWD CC BY 4.0 [V] |
-| Dams | GRanD/GDW | core | check page [V partial] |
+| River network | HydroSHEDS/HydroRIVERS | core | v2 CC BY [V]; v1 WWF licence agreement, derivatives only [V] |
+| Wetlands, lakes | GLWD v2, HydroLAKES, GSW | core | GLWD CC BY 4.0 [V]; HydroLAKES CC BY 4.0 [V]; GLOBathy CC0 (figshare) [V] |
+| Dams | GRanD/GDW | core | GDW v1 CC BY 4.0 [V]; GRanD page states none [V partial] |
 | Discharge validation | GRDC, GSIM | calibration only | GRDC restricted [V] |
 | Soil, aquifer | SoilGrids, GLHYMPS, WHYMAP, GRACE | optional | mixed, check [I] |
 | Land cover/veg | CCI LC, WorldCover, LUH2, MODIS LAI | core | WorldCover CC BY [V] |
@@ -269,4 +269,4 @@ Raw downloads you will make during preprocessing: ERA5 hourly subsets 1-2 TB, IS
 | Politics/economy | Natural Earth, World Bank, TFDD | core | NE public domain [V] |
 
 ## 12. Unverified items to confirm before shipping
-GPCC terms of use; ISIMIP3a/3b input "Rights" field per DOI; GRanD/GDW download licence; HydroRIVERS and HydroLAKES licence file; ESA CCI Land Cover and Hansen GFC licences; GLHYMPS, Fan water table, SoilGrids licences; AQUASTAT core database licence; TFDD terms; IGRAC/WHYMAP layer terms; CHELSA licence; IIASA SSP database terms; CHIRPS terms. Item-level claims tagged [I] come from prior knowledge, not from pages fetched this session.
+Checked 2026-11 and moved out of this list (details and sources in `docs/verification.md`): GPCC terms (DWD open data, CC BY 4.0, partial), ISIMIP3a/3b input rights (CC0 for atmospheric, population and land inputs; CC BY-SA for ocean and N-deposition), GRanD/GDW licence (GDW v1 CC BY 4.0, GRanD none stated), HydroSHEDS v1 (WWF licence agreement, Derivative Works only), HydroLAKES (CC BY 4.0). Still open: HydroRIVERS and HydroBASINS licence file; ESA CCI Land Cover and Hansen GFC licences; GLHYMPS, Fan water table, SoilGrids licences; AQUASTAT core database licence; TFDD terms; IGRAC/WHYMAP layer terms; CHELSA licence; IIASA SSP database terms; CHIRPS terms. Item-level claims tagged [I] come from prior knowledge, not from pages fetched this session.
