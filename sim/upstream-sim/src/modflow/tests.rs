@@ -365,7 +365,7 @@ mod coupling {
 fn theis_drawdown(q_m3d: f64, t_m2d: f64, s: f64, r_m: f64, t_days: f64) -> f64 {
     let u = r_m * r_m * s / (4.0 * t_m2d * t_days);
     assert!(u < 3.0);
-    let mut w = -0.577_215_664_901_532_9 - u.ln();
+    let mut w = -std::f64::consts::EULER_GAMMA - u.ln();
     let mut term = 1.0;
     for n in 1..30 {
         term *= -u / n as f64;

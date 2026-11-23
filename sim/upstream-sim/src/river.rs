@@ -66,6 +66,12 @@ pub struct RiverDay {
     pub storage_end_m3: Vec<f64>,
     /// Local inflow (runoff of the reach's own catchment plus return flow), m3.
     pub local_inflow_m3: Vec<f64>,
+    /// Water body at the reach outlet (zeros without one): volume that arrived from the
+    /// reach, and its storage at the start and end of the day, m3. The reach's own storage
+    /// is `storage_*_m3` minus these.
+    pub body_inflow_m3: Vec<f64>,
+    pub body_storage_start_m3: Vec<f64>,
+    pub body_storage_end_m3: Vec<f64>,
 }
 
 /// Seconds per day.
@@ -160,6 +166,9 @@ impl RiverNetwork {
             storage_start_m3: vec![0.0; n],
             storage_end_m3: vec![0.0; n],
             local_inflow_m3: vec![0.0; n],
+            body_inflow_m3: vec![0.0; n],
+            body_storage_start_m3: vec![0.0; n],
+            body_storage_end_m3: vec![0.0; n],
         };
         for &i in &self.order {
             let reach = &self.reaches[i];
@@ -181,6 +190,8 @@ impl RiverNetwork {
             let mut out_volume = (s0 + inflow_volume - s1).max(0.0);
             self.storage[i] = s0 + inflow_volume - out_volume;
             if let Some(body) = self.waterbodies[i].as_mut() {
+                day.body_inflow_m3[i] = out_volume;
+                day.body_storage_start_m3[i] = body.storage_m3();
                 let o = body.step(
                     &lakes::Forcing {
                         inflow_m3: out_volume,
@@ -195,6 +206,7 @@ impl RiverNetwork {
                 day.withdrawn_m3[i] = o.withdrawal_m3;
                 day.evaporation_m3[i] = o.evaporation_m3;
                 day.precipitation_m3[i] = o.precipitation_m3;
+                day.body_storage_end_m3[i] = body.storage_m3();
             } else {
                 let taken = input.withdrawal_m3.max(0.0).min(out_volume);
                 out_volume -= taken;

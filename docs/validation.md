@@ -41,6 +41,143 @@ Runtimes (one core, 7660 cells): MODFLOW year by year with 2 steps per month, me
 year (max 1.39 s, including writing and reading files), 47 years 46.5 s; the coupled pass adds the
 basin run; basin run 0.1 s for 74 years; calibration evaluation about 17 s for 24 years. This fits the
 background slot (a year of four seasons takes a player far longer).
+## 2026-11-23: climate layer end to end, Ybbs at Greimpersdorf under warming
+
+Pattern scaling coefficients (4 CMIP6 models, `docs/modules/climate-layer.md`), observed global
+temperature as `T_hist`, and the calibrated Greimpersdorf model (units-200, `mam7/params.txt`,
+KGE 0.854 calibration and 0.887 validation, reproduced by the baseline run) driven by the record
+1950-2023 with every day warmed by `upstream-cli climate perturb`. Water balance 1951-2023 (the
+degree-day routine of the land column; no glaciers; radiation, wind and land cover unchanged;
+Penman-Monteith with the pattern's temperature and humidity). Reproduce:
+`pipeline/climate_experiments.py regions/austria/catchments/ybbs-greimpersdorf.toml --scenario <emissions csv>`.
+
+Checks of the pieces:
+
+| Check | Result | Reference |
+|---|---|---|
+| Pattern annual mean temperature sensitivity | 1.30 K per K (DJF 1.12, JJA 1.71) | ÖKS15: +1.3 K 2021-2050 and +2.3 K 2071-2100 (RCP4.5) for 1.0-1.7 K global warming |
+| Precipitation closure: annual precipitation change at +1 K through `perturb` | +0.3 % | pattern annual mean of the monthly total sensitivities +0.3 to +0.5 %/K |
+| Vapour pressure sensitivity | +6 to +9 % per K | Clausius-Clapeyron 6-7 % per K local, times 1.3 local warming |
+| FaIR central run against HadCRUT5 | 2011-2020: 0.91 against 1.12 K; 1981-2010: 0.40 against 0.71 K | motivates the observed `T_hist` |
+| Replay: record applied in its own year | `dT = 0` exactly (test) | |
+| Game 2050 (SSP2-4.5 test extract) | `dT` 0.71 K (weather year 2023) to 1.55 K (1950s) | |
+
+Changes against the baseline (means over 1951-2023; `+1K` etc. are constant global warming, `2050` is the SSP2-4.5
+climate of 2050 applied to every year of the record):
+
+| Quantity | baseline | +1 K | +2 K | +3 K | SSP2-4.5 2050 |
+|---|---|---|---|---|---|
+| Mean discharge (m3/s) | 30.5 | 29.4 (-3.6 %) | 28.4 (-6.9 %) | 27.4 (-10.0 %) | 29.1 (-4.7 %) |
+| Winter (DJF) | 27.6 | +15.1 % | +24.5 % | +28.7 % | +19.1 % |
+| Spring (MAM) | 40.4 | -13.7 % | -23.3 % | -28.9 % | -17.5 % |
+| Summer (JJA) | 29.3 | -7.6 % | -14.3 % | -20.2 % | -9.8 % |
+| Autumn (SON) | 24.7 | -2.7 % | -6.0 % | -9.6 % | -3.5 % |
+| MAM7 drought flow (m3/s) | 8.65 | -2.3 % | -6.6 % | -11.8 % | -3.2 % |
+| Q95 low flow (m3/s) | 9.14 | -5.3 % | -12.3 % | -19.5 % | -7.0 % |
+| Mean annual maximum daily flow | 241 | +1.7 % | +4.3 % | +5.7 % | +2.8 % |
+| Snow store, annual maximum (mm) | 163 | -31 % | -54 % | -68 % | -40 % |
+| Snow store on 1 March (mm) | 124 | -43 % | -71 % | -85 % | -55 % |
+| Days with snow store above 1 mm | 165 | -15 % | -35 % | -53 % | -21 % |
+| Snowfall (mm per year) | 277 | -24 % | -44 % | -60 % | -31 % |
+| Precipitation (mm per year) | 1557 | +0.3 % | +0.7 % | +1.3 % | +0.3 % |
+| Evapotranspiration (mm per year) | 647 | +5.6 % | +11.3 % | +17.1 % | +7.3 % |
+
+Comparison with published Austrian studies:
+
+- Direction of the seasonal change agrees: winter discharge up, spring and summer down, snow store and snowfall
+  strongly down. Hanus et al. (2021, Hydrology and Earth System Sciences 25, 3429-3453; six Eastern Alpine
+  catchments, 14 EURO-CORDEX simulations, 2071-2100 against 1981-2010, +2-3 K under RCP4.5): winter runoff up in all
+  catchments, summer monthly runoff -10 to -20 % (RCP4.5), annual melt -10 to -30 % (RCP4.5). Our summer -14 % at +2 K
+  and snowfall -44 % are in this range, the winter increase has the same sign.
+- Annual runoff: Hanus et al. find about +5 % (RCP4.5) with annual precipitation +4 to +9 %; the pattern has +0.5 %
+  annual precipitation per K and ET rises 11 % at +2 K, so we get -7 %. The difference is the precipitation signal
+  (4 raw CMIP6 models against 14 regional models; ÖKS15 has +10 to +23 % in winter) and the potential evapotranspiration
+  response without a plant or CO2 effect (Penman-Monteith rises with the humidity deficit): treat the annual runoff
+  sign as uncertain, the seasonal shift as robust.
+- Low flows: Hanus et al. find annual minimum 7-day flows increasing (+12 to +50 % at high, up to +20 % at low
+  elevation under RCP4.5) because winter minima move to wetter, warmer winters; here MAM7 falls 3-12 %. The
+  catchment has a late-summer and autumn minimum controlled by the karst and aquifer stores and by the summer deficit, and
+  the pattern's summer drying is strong; this is a sign difference with the literature and listed as an open issue.
+  ÖKS15 (Chimani et al. 2016) shows no significant change of summer precipitation (RCP4.5: +0.5 % in 2021-2050, +3.5 % in
+  2071-2100), the pattern's -2.7 %/K for summer is the main cause.
+- Heavy flows: the mean annual maximum daily flow rises 2-6 %; Hanus et al. report +2 to +18 % (RCP4.5).
+
+Limits: single resolution of the 4-model pattern, interannual variability of the models not separated, no glacier and no
+change of the seasonality of radiation; the experiments are equilibrium-style (the same record at a warmer climate), not
+transient scenario runs with a weather generator.
+## 2026-11-23: water-quality chain (Ybbs at Opponitz and Greimpersdorf)
+
+`upstream-cli quality` (docs/modules/quality.md section 11) on the calibrated 5 km networks
+(23 and 38 units), 2000-2023 scored after a three-year spin-up, hydrology parameters
+`params-basin-karst.txt` unchanged. Inputs: HydroWASTE plants (4 inside the Opponitz network, 7
+inside Greimpersdorf), WorldCover land use (Opponitz: 85 % forest, 14 % grassland, 0.1 % cropland;
+Greimpersdorf 83 % and 16 %, 0.1 %), Eurostat national nutrient balance, deposition 12 kg N/ha/yr,
+road salt from a built-up-area proxy (the OSM table could not be built: the disk was full), all
+coefficients estimated (`regions/*/quality.toml`).
+
+**River temperature** against the eHYD monthly means (`WT-Monatsmittel`), months with at least
+25 simulated days. Two parameters were fitted on the Opponitz-catchment gauges (seasonal damping
+of the local inflow temperature 0.35 and equilibrium-temperature offset 3 K, scanned over 0 to 5);
+Ybbsitz and Greimpersdorf were not used for the fit.
+
+| Gauge (river) | Months | Obs mean C | Sim mean C | Bias K | Monthly RMSE K | r |
+|---|---|---|---|---|---|---|
+| Lunz am See (Ois), fitted | 280 | 7.43 | 7.78 | 0.35 | 0.96 | 0.967 |
+| Opponitz (Ybbs), fitted | 277 | 8.53 | 8.33 | -0.20 | 0.95 | 0.979 |
+| Ybbsitz (Kleine Ybbs), independent | 212 | 8.90 | 9.17 | 0.27 | 1.20 | 0.962 |
+| Greimpersdorf (Ybbs), independent | 288 | 10.36 | 9.12 | -1.24 | 2.49 | 0.976 |
+
+Without the damping (local inflow at a constant temperature) the seasonal amplitude was too small
+(Opponitz January 6.0 C against 3.5 C observed, July 10.7 against 13.9 C; monthly RMSE 2.2 K). The
+lowland gauge Greimpersdorf is 1.2 K too cold: its reach and the lowland heating are not
+represented (a single mixed box per 5 km unit, no shading or urban inflow). Karst spring
+temperature: the local inflow of the unit holding the springs is 8.0 and 8.3 C against 7.1 and 7.4 C
+observed at Reithbachquelle and Steinbachquelle (recharge area higher than the unit mean).
+
+**Nitrate and other constituents.** No open station time series was found (EEA Waterbase
+discodata returned gateway errors on 2026-11-23; the Austrian GZUEV chemistry is published in
+reports). Comparison with published values:
+
+| Quantity | Simulated | Published | Note |
+|---|---|---|---|
+| Greimpersdorf outlet, total N, mean 2015-2019 | 3.2 mg NO3/L (0.73 mg N/L) | Ybbs at Amstetten 8.28 mg NO3/L (winter 9.02, max 21.7), BML Nitratbericht 2024 | station 20 km below the outlet, in the intensively farmed Mostviertel, where WorldCover shows more cropland than in the catchment above; factor 2.6 low, as expected for the upstream point |
+| Opponitz outlet, mean 2000-2023 | 1.8 mg NO3/L | no station value retrieved | Alpine karst rivers typically 1 to 3 mg/L (magnitude only) |
+| Karst store nitrate, area weighted | 1.0 to 1.4 mg NO3/L | southern Flysch zone groundwater body 0.8 mg/L; karst springs typically 1 to 4 mg/L | magnitude |
+| Aquifer cells (Greimpersdorf, area weighted over non-karst area) | 6.6 mg NO3/L | Ybbstal / Ybbser Scheibe 26.9 mg/L (valley fill below the catchment) | magnitude, lower than a lowland aquifer as there is almost no cropland |
+| Dissolved solids at the outlet | 194 mg/L (Opponitz) | spring conductivity 292 uS/cm times 0.65 = 190 mg/L | recharge TDS is derived from the same springs, so this is not independent; road salt adds 130 to 230 t per year |
+| Domestic load share of N at the outlet (Opponitz) | 7 % (14 to 19 t N/yr of 250), groundwater (leaching) 83 %, surface delivery 10 % | none | assumption-dependent |
+
+Annual budget, Opponitz network 2015: domestic N 15.4 t, domestic P 1.7 t, diffuse surface N 23 t,
+groundwater N 182 t (deposition leaching dominates, 12 kg N/ha/yr), outlet N 216 t, outlet P 3.8 t.
+Faecal coliforms at the outlet 72 (Opponitz) and 400 (Greimpersdorf) per 100 mL on average, TP 9.5 and
+17 ug/L (no observations compared).
+
+**Drinking-water chain** (Greimpersdorf, demand year 2023, 38 nodes, last season 2023 SON): 6119
+cases, treatment cost 13.5 thousand USD, worst tap nitrate 31.8 mg NO3/L (below 50), no day failing
+the microbial guideline after UV or chlorination of spring and river water; Opponitz: 630 cases,
+worst nitrate 4.6 mg/L. These are model outputs without a reference (the baseline incidence is a
+placeholder), shown to demonstrate the chain.
+
+Tests: conservation (lake budgets for BOD, FC, TDS, N, P; groundwater N budget closing leaching,
+river mass, denitrification and storage change; TDS through the basin with a lake), analytical
+(lake retention equals 1 / (1 + 1/sqrt(tau)) of Vollenweider; conservative lake steady state;
+spun-up store in steady state), behaviour (road salt only below the threshold, treatment level
+lowers loads, bypass raises FC, nitrate delay of 2 years then fall after 80, heavy rain degrades
+spring water and raises cases, high nitrate fails the guideline, mixing by allocation share).
+
+## 2026-11-23: GLHYMPS 2.0 as aquifer source (Ybbs at Greimpersdorf)
+
+Same set-up as the drought fix below, but the spatial aquifer pattern comes from GLHYMPS 2.0
+(permeability converted to conductivity per cell, porosity as specific-yield pattern;
+`--aquifer-raster`) instead of the Austrian lithology table; 3000 DDS runs:
+
+| Aquifer source | Cal. KGE | Val. KGE | Val. NSE | Val. NSE(log) | MAM7 val. sim/obs |
+|---|---|---|---|---|---|
+| Lithology table (Austria) | 0.854 | 0.887 | 0.77 | 0.76 | 9.05 / 9.65 |
+| GLHYMPS 2.0 (global) | 0.853 | 0.887 | 0.77 | 0.76 | 8.89 / 9.65 |
+
+The global dataset is as good as the regional table here, so regions without a national
+geology table can start from GLHYMPS (`aquifer = "glhymps"` in the country file).
 
 ## 2026-11-23: Ybbs at Opponitz with the drought objective and the aquifer table
 
@@ -301,3 +438,173 @@ Findings:
 - ERA5-Land scaled to SPARTACUS, independent check 1991-2020: precipitation bias -1 to
   -6 % per band, monthly correlation 0.93, daily 0.75; temperature bias below 0.3 K,
   daily correlation 0.98.
+
+## 2026-11-23: weather generator, out-of-sample (Ybbs at Greimpersdorf)
+
+Set-up: `upstream-cli weather validate` on the 38-unit forcing package. Trained on 1961-1999
+(gridded precipitation and temperature years), held out 2000-2023; 100 synthetic realisations of 24
+years each, started from the observed state at the end of 1999 (as the game continues after the
+record), so 2400 synthetic years. Observed temperature and vapour pressure are detrended with the
+trained trend (t_min 0.38, t_max 0.29 K per decade) to the end of 1999 because the generator
+describes that climate. "obs train" is in-sample, "obs test" is the held-out period; the
+percentile says where the held-out value falls among the realisations (outside 5-95 % is
+flagged). Full report: `data/processed/ybbs-greimpersdorf/weather/validation-1961-1999.md`.
+Training takes 6-13 s, 100 realisations 1.2 s on 16 threads.
+
+Precipitation, monthly basin totals (mm), obs train / synthetic median:
+Jan 82.8/84.3, Feb 81.9/81.3, Mar 97.1/93.9, Apr 105.3/106.1, May 120.9/120.1, Jun 141.8/141.2,
+Jul 163.8/159.4, Aug 132.6/130.5, Sep 104.0/102.7, Oct 80.4/85.5, Nov 98.4/90.6, Dec 103.4/100.1.
+Temperature, vapour pressure, radiation and wind monthly means agree with the detrended
+training period to within 0.3 K, 0.02 kPa, 0.3 MJ m-2 and 0.05 m/s.
+
+| statistic | obs train | obs test | synthetic median (p5 - p95) |
+|---|---:|---:|---:|
+| wet-day persistence P(wet / wet) | 0.738 | 0.729 | 0.736 (0.726 - 0.746) |
+| mean dry spell, days | 2.78 | 2.77 | 2.78 (2.68 - 2.88) |
+| mean wet spell, days | 3.82 | 3.68 | 3.78 (3.65 - 3.94) |
+| 95th percentile wet spell, days | 11 | 10 | 11 (10 - 12) |
+| mean annual longest dry spell, days | 12.5 | 12.7 | 12.6 (11.4 - 13.6) |
+| 99th percentile wet-day amount per unit, mm | 39.7 | 45.3 | 38.7 (36.5 - 40.6) |
+| mean annual maximum daily precipitation per unit, mm | 51.9 | 60.8 | 52.5 (48.0 - 57.9) |
+| basin-mean 10-year daily precipitation, mm | 66.2 | 83.9 | 68.5 (58.7 - 80.9) |
+| mean inter-unit correlation, daily precipitation | 0.943 | 0.950 | 0.942 (0.938 - 0.945) |
+| minimum pair correlation, daily precipitation | 0.843 | 0.851 | 0.852 (0.840 - 0.864) |
+| inter-unit correlation t_max / radiation | 0.986 / 0.995 | 0.989 / 0.996 | 0.984 / 0.994 |
+| SD of annual precipitation, mm | 166 | 194 | 189 (139 - 231) |
+| SD of annual mean t_max, K | 0.65 | 0.73 | 0.71 (0.52 - 0.87) |
+| lowest 12-month precipitation, % of mean | 72.7 | 74.2 | 66.6 (57.0 - 73.3) |
+| lowest 24-month precipitation, % of mean | 79.1 | 83.1 | 77.5 (69.6 - 84.1) |
+| years below 85 % of the mean annual total | 15 % | 17 % | 17 % (4 - 29 %) |
+| correlation daily precipitation, radiation | -0.20 | -0.20 | -0.20 |
+| t_max on wet minus dry days (basin mean, 1 mm), K | -1.58 | -1.93 | -1.90 (-2.28 - -1.43) |
+| lag-1 autocorrelation of t_max anomalies | 0.750 | 0.763 | 0.710 (0.698 - 0.725) |
+
+Reading: in-sample statistics (occurrence, spells, amounts, spatial coherence, annual variability)
+are reproduced; the held-out period is inside the spread for annual variability, spells and
+droughts. The held-out period has heavier extremes than the training period (99th percentile
+amount 45.3 against 39.7 mm, annual maxima 60.8 against 51.9 mm): that is a real change
+between the two periods (the realisations match the training value, 38.7 and 52.5 mm), not a
+generator error, but it shows that return levels carry the uncertainty of a 39-year record.
+Known deviations: t_max anomaly persistence 0.71 against 0.75 and the wet-day cooling (-1.9
+against -1.6 K, a compromise with `class_lag_weight` 0.5: weight 1 gives persistence 0.76 and cooling
+-2.5 K, weight 0 gives 0.65 and -1.4 K); the lowest 12-month precipitation is a little too
+severe in the median (66.6 against 72.7 %).
+
+Hydrological response: the basin model (`params-basin-karst.txt`, aquifer table, karst table) on the
+observed forcing to 1999 followed by 2000-2023 observed or synthetic weather; outlet flow in
+2000-2023, m3/s. "Warm" applies the trained temperature trend through the climate-change interface.
+
+| statistic | observed forcing | synthetic median (p5 - p95) | synthetic, warm trend (p5 - p95) |
+|---|---:|---:|---:|
+| mean flow | 30.9 | 30.0 (27.7 - 33.3) | 29.6 (27.3 - 32.8) |
+| Q95 (flow exceeded 95 % of days) | 9.85 | 8.63 (7.53 - 9.90) | 8.51 (7.40 - 9.85) |
+| median flow | 18.4 | 18.0 (16.7 - 19.4) | 17.8 (16.6 - 19.2) |
+| flow exceeded 5 % of days | 87.6 | 90.4 (83.0 - 99.9) | 89.8 (81.4 - 99.0) |
+| MAM7 mean of annual minima | 9.17 | 8.66 (7.88 - 10.0) | 8.65 (7.93 - 9.89) |
+| MAM7 lowest year | 6.04 | 5.39 (4.41 - 6.37) | 5.35 (4.40 - 6.21) |
+| mean annual maximum | 275 | 234 (208 - 264) | 234 (208 - 264) |
+| 10-year maximum (Gumbel) | 474 | 352 (296 - 430) | 350 (293 - 428) |
+| SD of annual mean flow | 6.8 | 6.6 (5.0 - 8.3) | 6.6 (5.0 - 8.3) |
+
+Mean, median, high-flow exceedance, low flows and inter-annual variability of the held-out
+observed run are inside the synthetic spread. Flood maxima of 2000-2023 (including the 2002 and 2013
+events) lie at the top of the synthetic range because that period's precipitation extremes exceed
+the training period; the warm trend lowers mean flow by about 1.5 % and low flows by 1-2 %.
+
+Production parameters (1961-2023, reference year 2024.0, trend 0.44 K per decade for t_min and t_max):
+`data/processed/ybbs-greimpersdorf/weather/params.txt`.
+## 2026-11-23: irrigation demand and river-aware prior appropriation
+
+### Irrigation demand, Marchfeld magnitude check
+
+Setup: one irrigation district. Forcing: SPARTACUS v2 daily precipitation and temperature at
+48.33 N, 16.72 E (`pipeline/spartacus_point.py`, 1961-2023, used 1991-2020), Hargreaves ET0.
+Areas: INVEKOS Schlaege 2024 (collection 2024_2), bounding box 48.2-48.4 N, 16.4-17.0 E, 35,805
+parcels, 60,031 ha, class areas by `pipeline/invekos_class_areas.py`; 49,307 ha fall in classes
+of `regions/austria/irrigation.toml`. Crop model: FAO-56 dual coefficient, loam, sprinkler 75 %,
+`upstream-cli irrigation point ... --from 1991 --to 2020`. The class shares were set so that about
+18,000 ha are irrigated (17,072 ha result), against about 20,000 ha reported; the depth per
+hectare is not tuned except through the season cap below.
+
+| Case | Mean annual gross irrigation | Per irrigated ha (gross) | Highest / lowest year |
+|---|---|---|---|
+| Agronomic requirement (no cap), refill at RAW | 69.7 Mm3 | 408 mm (net about 300 mm) | 91.8 / 47.5 Mm3 |
+| With `season_limit_mm = 100` (shipped) | 22.6 Mm3 | 132 mm (net 100 mm) | 22.7 / 19.2 Mm3 |
+| Reported | about 25 Mm3 (Deissenberger 2021, 20,000 ha); 26 Mm3 (Neudorfer 2018, 1992-2005, 65,000 ha at 40 mm); Austria 69 Mm3/year (BMLRT 2021b) | about 125 mm gross on irrigated land; 100-120 mm per irrigated field, 200 mm in dry years for field vegetables | 15 to 69 mm over the area (Neudorfer 2018) |
+
+Findings.
+- The unconstrained crop model asks for about three times the reported use: farmers irrigate
+  below the agronomic requirement (deficit irrigation, pump and quota limits). The cap of 100 mm
+  net per season is taken from the reported 100-120 mm and gives 22.6 Mm3, 10 % below the
+  reported 25 Mm3. It is a practice parameter, not a validated model result; open issue 8 in
+  `docs/modules/water-use.md`.
+- With the cap the use is nearly constant between years (19.2 to 22.7 Mm3) because the cap
+  binds almost every year; the reported range is 15 to 69 mm over the area, a factor 4.6. Only the
+  uncapped run follows the weather (factor 1.9), and still less than the data. A behavioural rule
+  is needed for realistic year-to-year variation.
+- Yield response: rainfed relative yields in the model are low (winter wheat 0.78, maize 0.63,
+  potatoes 0.50) and irrigated at the cap 0.57 to 0.93 (field vegetables 0.58). Hargreaves ET0
+  (probably high for the Marchfeld), one loam soil and a 130 mm/m available-water capacity favour
+  stress; the yield loss is not validated against Austrian yield statistics and should be read as
+  a relative indicator.
+- Supplying 50 % of the demand changes nothing with the cap in place (the cap binds first).
+- Outputs: `data/processed/marchfeld/irrigation/` (`irrigation-daily.csv`, `irrigation-seasons.csv`,
+  summaries).
+
+### Irrigation on the Ybbs units
+
+`upstream-cli irrigation units` on `ybbs-greimpersdorf` (38 units of 5 km, forcing package with
+Penman-Monteith ET0, 1991-2020), INVEKOS Schlaege 2024_2 for the bounding box (104,882 parcels,
+rasterised on the 25 m grid by `rasterize_crops.py`: 141 classes, 68.9 % of cells without parcel,
+mostly forest). 30,984 ha fall in classes of the table (22,200 ha grassland, 4,250 ha maize, 3,560 ha
+winter cereals, 590 ha soybeans); 104 raster classes have no table entry.
+
+| Quantity | Value |
+|---|---|
+| Irrigated area (national `default_unit_scale` 0.07) | 172 ha |
+| Mean annual gross irrigation | 0.155 Mm3 (90 mm per irrigated ha), 0.023 to 0.230 Mm3 between years |
+| Rainfed relative yield: grassland / winter wheat / maize / soybean | 0.95 / 0.96 / 0.91 / 0.90 |
+
+Findings.
+- Irrigation is negligible, as expected for the humid pre-Alps; the demand varies by a factor of 10
+  between years (the 100 mm cap rarely binds here, unlike the Marchfeld), so this catchment shows
+  the weather sensitivity that the Marchfeld run hides.
+- Rainfed yields are plausible here (0.90-0.96), unlike the Marchfeld values: the stress there
+  comes from the dry climate, not from a systematic bias of the model alone. Still not validated
+  against yield statistics.
+- Outputs: `data/processed/ybbs-greimpersdorf/irrigation/` (`irrigation-daily.csv`,
+  `irrigation-units.csv`, `irrigation-seasons.csv`, `summary.txt`).
+
+### River-aware prior appropriation demo (Ybbs at Greimpersdorf)
+
+`upstream-cli irrigation call-demo data/processed/ybbs-greimpersdorf/units-200 .../units-200/forcing
+.../discharge.csv 47.9 --params .../units-200/params-basin-karst.txt --out .../irrigation/call-demo.csv`.
+Basin of 38 units without groundwater coupling (the land parameters and velocity of the calibrated
+karst run, lower-zone mode: a stylised model, not the calibrated one). Senior right (rank 1850)
+at the outlet unit 2, junior right (1950) at unit 30 upstream; demands are 90 % of the flow
+available above the environmental minimum (2 % of the previous year's mean flow) at the 25th
+percentile of the baseline flows of the dry window. Drought: precipitation times 0.4 from
+2003-04-01 for 120 days (after two years of warm-up).
+
+| Law | Senior delivered | Junior delivered | Call days | Days below env. minimum caused by withdrawals | Lowest flow at senior intake |
+|---|---|---|---|---|---|
+| Proportional sharing | 81 % | 85 % | 0 | 17 | 0.000 m3/s |
+| Seniority, independent stocks (before) | 81 % | 85 % | 0 | 17 | 0.000 m3/s |
+| Seniority, river-aware (call) | 98 % | 83 % | 27 | 28 | 0.709 m3/s |
+
+Findings.
+- With independent stocks each user sees its own reach's flow, so the senior downstream right is
+  not protected: the river runs dry at its intake (0 m3/s) and it receives 81 %. River-aware, the
+  junior upstream user is curtailed on 27 days (called by the senior at the outlet reach) and the
+  senior receives 98 %. Taken together the river-aware run delivers more (about 165,000 against 146,000 m3/day on average):
+  in the independent run a source sees yesterday's outflow, which is already reduced by its own
+  diversion, so it under-uses the river and oscillates; the natural-flow reconstruction removes that.
+- Proportional and independent seniority coincide here because no single reach is short when
+  looked at alone.
+- The environmental minimum is breached on 28 days in the river-aware run (17 in the independent
+  run, which has other days at zero flow): the allocation of a day uses the previous day's natural
+  flow, and on the falling limb of the drought hydrograph the flow is lower than assumed. Counted
+  are days on which the flow at the senior intake fell below the minimum or below the baseline flow.
+  A forecast or a safety margin on the slack would remove it (open issue 1).
+- Conservation: the basin water balance closes with and without the sweep
+  (`basin::tests::river_aware_seniority_conserves_water_and_reduces_undelivered_water`).

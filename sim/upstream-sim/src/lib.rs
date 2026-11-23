@@ -21,15 +21,20 @@
 //! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
 //! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
+//! - [`pattern_fit`]: CMIP6 pattern scaling coefficients per month (offline derivation).
+//! - [`climate_delta`]: warming signal of the game (patterns, observed plus FaIR global temperature).
+//! - [`world_emissions`]: world emissions bookkeeping and the yearly FaIR run.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
 //! - [`modflow`]: MODFLOW 6 valley-aquifer model (writer, runner, readers, coupling) for the yearly background slot.
+//! - [`weather`]: stochastic multi-site daily weather generator for the years after the record.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod basin;
 pub mod calibrate;
 pub mod catchment;
 pub mod climate;
+pub mod climate_delta;
 pub mod fair;
 pub mod forcing;
 pub mod glacier;
@@ -40,6 +45,7 @@ pub mod land;
 pub mod metrics;
 pub mod modflow;
 pub mod observe;
+pub mod pattern_fit;
 pub mod pet;
 pub mod pgw;
 pub mod population;
@@ -48,3 +54,5 @@ pub mod river;
 pub mod snow;
 pub mod terrain;
 pub mod water_use;
+pub mod weather;
+pub mod world_emissions;

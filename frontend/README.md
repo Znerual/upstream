@@ -182,3 +182,15 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   the spun-up model on its last day.
 - Flow layer scale: logarithmic, 0.1 to 100 m3/s; karst spring layer: logarithmic, 0.01 to 10 m3/s.
 - The first turn starts after the spin-up described above, in spring of the first forcing year.
+
+## Player actions
+
+`scripts/actions.gd` (controller), `build_mode.gd` (unit picking, hover highlight, markers, lakes) and
+`action_panels.gd` (action bar, build panel with the preview ghost, project queue, event messages, windows for
+research, law, supply with the "why" panel and Day Zero, budget) use the class `UpstreamActions`
+(`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
+tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
+--water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
+Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
+`UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`.

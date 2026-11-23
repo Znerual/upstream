@@ -164,6 +164,18 @@ pub struct ReachDay {
     pub temp_c: f64,
 }
 
+/// What leaves a reach towards the downstream reach when a water body at its outlet
+/// replaces the plain reach outflow.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Outlet {
+    /// Mass passed downstream (g, CFU).
+    pub mass: Loads,
+    /// Volume passed downstream, m3.
+    pub volume: f64,
+    /// Temperature of that water, degrees C.
+    pub temp_c: f64,
+}
+
 /// Concentrations in a reach.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ReachConcentration {
@@ -264,6 +276,21 @@ impl RiverQuality {
         weather: &[ReachWeather],
         local: &[Loads],
     ) -> Vec<ReachDay> {
+        self.step_with_outlets(water, weather, local, &mut |_, _, _| None)
+    }
+
+    /// Like [`RiverQuality::step`], with a hook per reach that can replace what leaves the
+    /// reach box towards the downstream reach: `outlet(reach, mass, temp_c)` receives the mass
+    /// (g, CFU) and temperature that leave the reach box downstream and may return an
+    /// [`Outlet`] to take its place (a lake at the reach outlet, see `quality::coupling`).
+    /// A reach with a lake passes the river-only storage and outflow in `water`.
+    pub fn step_with_outlets(
+        &mut self,
+        water: &[ReachWater],
+        weather: &[ReachWeather],
+        local: &[Loads],
+        outlet: &mut dyn FnMut(usize, &Loads, f64) -> Option<Outlet>,
+    ) -> Vec<ReachDay> {
         let n = self.state.len();
         assert!(
             water.len() == n && weather.len() == n && local.len() == n,
@@ -345,16 +372,23 @@ impl RiverQuality {
                 p: d_p,
                 temp_c: t1,
             };
+            let mut down = Loads {
+                bod_g: o_bod,
+                fc_cfu: o_fc,
+                tds_g: o_tds,
+                n_g: o_n,
+                p_g: o_p,
+            };
+            let (mut down_vol, mut down_temp) = (w.outflow.max(0.0), t1);
+            if let Some(o) = outlet(i, &down, t1) {
+                down = o.mass;
+                down_vol = o.volume.max(0.0);
+                down_temp = o.temp_c;
+            }
             if let Some(d) = self.downstream[i] {
-                up_mass[d] += Loads {
-                    bod_g: o_bod,
-                    fc_cfu: o_fc,
-                    tds_g: o_tds,
-                    n_g: o_n,
-                    p_g: o_p,
-                };
-                up_vol[d] += w.outflow.max(0.0);
-                up_heat[d] += w.outflow.max(0.0) * t1;
+                up_mass[d] += down;
+                up_vol[d] += down_vol;
+                up_heat[d] += down_vol * down_temp;
             }
         }
         days

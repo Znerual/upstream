@@ -291,13 +291,16 @@ bands, fit metrics, DDS calibration.
    the background slot.
 3. Lakes, reservoirs, wetlands: storage with bathymetry, operating rules, evaporation,
    sedimentation.
-4. Human water: sectoral demand, allocation by law, supply network, transfers.
+4. Human water: sectoral demand, allocation by law, supply network, transfers. Irrigation demand
+   comes from a daily FAO-56 crop water balance per unit and crop (yield loss under shortage feeds
+   the society module); under prior appropriation a senior downstream right calls on junior
+   upstream users along the reach graph (`docs/modules/water-use.md`).
 5. Land surface upgrade: energy-balance snow, glaciers, layered soil, vegetation classes,
    CO2 effect, interception.
 6. Water quality: rivers, lakes, aquifers, treatment, health.
 7. Climate layer: FaIR port, pseudo-global-warming deltas, land-use kernels, ENSO and AMOC.
 8. Observation model and forecast ensembles (fog of knowledge, preview bands).
-9. Weather after the record: emulator sidecar and downscaling.
+9. Weather after the record: stochastic multi-site generator in Rust (done, `modules/weather-generator.md`); emulator sidecar and downscaling stay optional (`research/weather-generator.md`).
 10. Society: budget, interest groups, laws, health, diplomacy, AI neighbours.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads

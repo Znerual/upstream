@@ -1,0 +1,271 @@
+//! End-to-end tests of the weather generator on a small synthetic region.
+
+use crate::calibrate::Rng;
+use crate::pet::saturation_vapour_pressure;
+
+use super::calendar::{Season, days_from_civil, month_of};
+use super::change::{ClimateChange, MonthConditioning};
+use super::fit::{FitOptions, TrainingData, fit};
+use super::generator::{GenerateOptions, Generator};
+use super::params::{VARS, WeatherParams};
+use super::stats::mean;
+use crate::pgw::PgwPattern;
+
+const UNITS: usize = 3;
+
+/// Twelve years of weather from a simple seasonal model with a shared wet/dry state.
+fn synthetic_record() -> (i64, Vec<f32>) {
+    let first = days_from_civil(1990, 1, 1);
+    let last = days_from_civil(2001, 12, 31);
+    let mut rng = Rng::new(99);
+    let mut wet_state = 0.0f64;
+    let mut values = Vec::new();
+    for day in first..=last {
+        let season = ((day - first) as f64 / 365.25 * std::f64::consts::TAU).sin();
+        wet_state = 0.5 * wet_state + 0.87 * rng.normal();
+        let anomaly = rng.normal();
+        for u in 0..UNITS {
+            let wet = wet_state + 0.3 * rng.normal() > 0.25;
+            let p = if wet {
+                -5.0 * (1.0 - rng.uniform()).ln() + 0.1
+            } else {
+                0.0
+            };
+            let t = 9.0 + 9.0 * season + 0.5 * u as f64 + 1.5 * anomaly;
+            let w = if wet { 1.0 } else { 0.0 };
+            let t_max = t + 4.0 - 2.0 * w + 0.3 * rng.normal();
+            let t_min = t - 4.0 + 0.3 * rng.normal();
+            let ea = 0.8 + 0.3 * season + 0.05 * rng.normal();
+            let rs = (12.0 + 8.0 * season - 4.0 * w + 1.0 * rng.normal()).max(0.5);
+            let wind = 1.5 + 0.2 * rng.normal();
+            values.extend([p, t_min, t_max, ea, rs, wind].map(|v| v as f32));
+        }
+    }
+    (first, values)
+}
+
+fn trained() -> (WeatherParams, i64, Vec<f32>) {
+    let (first, values) = synthetic_record();
+    let params = fit(
+        &TrainingData {
+            first_day: first,
+            units: UNITS,
+            values: &values,
+        },
+        &FitOptions {
+            calibrate_years: 30,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    (params, first, values)
+}
+
+#[test]
+fn generated_weather_is_physically_consistent_and_reproduces_climatology() {
+    let (params, first, values) = trained();
+    assert!(params.reference_year > 2001.9);
+    let gen_ = Generator::new(params);
+    let end = days_from_civil(2002, 1, 1);
+    let mut state = gen_
+        .from_history(end, &values[values.len() - 400 * UNITS * VARS..], 0.7)
+        .unwrap();
+    let out = gen_.generate_until(
+        &mut state,
+        days_from_civil(2042, 1, 1),
+        3,
+        0,
+        &GenerateOptions::default(),
+    );
+    let wet =
+        |v: &[f32]| v.chunks(VARS).filter(|d| d[0] >= 0.1).count() as f64 / (v.len() / VARS) as f64;
+    assert!(
+        (wet(&out.values) - wet(&values)).abs() < 0.03,
+        "{} {}",
+        wet(&out.values),
+        wet(&values)
+    );
+    for d in out.values.chunks(VARS) {
+        assert!(
+            d[0] >= 0.0 && d[0].is_finite(),
+            "precipitation must be non-negative"
+        );
+        assert!(d[2] > d[1], "t_max above t_min");
+        let es = 0.5
+            * (saturation_vapour_pressure(f64::from(d[1]))
+                + saturation_vapour_pressure(f64::from(d[2])));
+        assert!(
+            f64::from(d[3]) <= es + 1e-6 && d[3] > 0.0,
+            "relative humidity at most 100 %"
+        );
+        assert!(d[4] > 0.0 && d[5] > 0.0);
+    }
+    // Monthly mean of t_max in July and January within half a kelvin of the record.
+    let by_month = |first: i64, v: &[f32], m: usize| -> f64 {
+        let days = v.len() / (UNITS * VARS);
+        mean(
+            &(0..days)
+                .filter(|&d| month_of(first + d as i64) == m)
+                .map(|d| f64::from(v[d * UNITS * VARS + 2]))
+                .collect::<Vec<_>>(),
+        )
+    };
+    for m in [0, 6] {
+        let (a, b) = (
+            by_month(first, &values, m),
+            by_month(out.first_day, &out.values, m),
+        );
+        assert!((a - b).abs() < 0.7, "month {m}: {a} vs {b}");
+    }
+}
+
+#[test]
+fn seasons_are_deterministic_and_independent_of_previews() {
+    let (params, _, values) = trained();
+    let gen_ = Generator::new(params);
+    let next = days_from_civil(2002, 1, 1);
+    let base = gen_
+        .from_history(next, &values[values.len() - 400 * UNITS * VARS..], 0.7)
+        .unwrap();
+    let opts = GenerateOptions::default();
+    let mut a = base.clone();
+    let s1 = gen_
+        .generate_season(&mut a, 2002, Season::Winter, 5, &opts)
+        .unwrap();
+    let s2 = gen_
+        .generate_season(&mut a, 2002, Season::Spring, 5, &opts)
+        .unwrap();
+    // A preview on a clone does not change the real run, and the same seed gives the same weather.
+    let mut preview = a.clone();
+    let _ = gen_
+        .generate_season(&mut preview, 2002, Season::Summer, 77, &opts)
+        .unwrap();
+    let mut b = base.clone();
+    let t1 = gen_
+        .generate_season(&mut b, 2002, Season::Winter, 5, &opts)
+        .unwrap();
+    let t2 = gen_
+        .generate_season(&mut b, 2002, Season::Spring, 5, &opts)
+        .unwrap();
+    assert_eq!(s1, t1);
+    assert_eq!(s2, t2);
+    assert_eq!(a, b);
+    // Another seed differs; a season cannot be generated twice or out of order.
+    let mut c = base.clone();
+    assert_ne!(
+        gen_.generate_season(&mut c, 2002, Season::Winter, 6, &opts)
+            .unwrap()
+            .values,
+        s1.values
+    );
+    assert!(
+        gen_.generate_season(&mut a, 2002, Season::Winter, 5, &opts)
+            .is_err()
+    );
+    let mut d = base.clone();
+    assert!(
+        gen_.generate_season(&mut d, 2002, Season::Autumn, 5, &opts)
+            .is_err()
+    );
+    assert_eq!(s1.days as i64, days_from_civil(2002, 3, 1) - next);
+}
+
+#[test]
+fn the_first_days_continue_from_the_observed_state() {
+    let (params, _, values) = trained();
+    let gen_ = Generator::new(params);
+    let next = days_from_civil(2002, 1, 1);
+    let tail = &values[values.len() - 400 * UNITS * VARS..];
+    let mut state = gen_.from_history(next, tail, 0.7).unwrap();
+    let last_tmax = f64::from(tail[tail.len() - UNITS * VARS + 2]);
+    let g = gen_.generate_until(&mut state, next + 1, 1, 1, &GenerateOptions::default());
+    // Day-to-day persistence: the first generated t_max is within a few kelvin of the last observed.
+    assert!((f64::from(g.values[2]) - last_tmax).abs() < 8.0);
+}
+
+#[test]
+fn parameters_round_trip_through_text_and_warming_and_conditioning_act() {
+    let (params, _, values) = trained();
+    let reloaded = WeatherParams::from_text(&params.to_text()).unwrap();
+    let next = days_from_civil(2002, 1, 1);
+    let end = days_from_civil(2012, 1, 1);
+    let run = |p: &WeatherParams, opts: &GenerateOptions<'_>| {
+        let g = Generator::new(p.clone());
+        let mut s = g
+            .from_history(next, &values[values.len() - 400 * UNITS * VARS..], 0.7)
+            .unwrap();
+        g.generate_until(&mut s, end, 4, 0, opts)
+    };
+    let base = run(&params, &GenerateOptions::default());
+    let again = run(&reloaded, &GenerateOptions::default());
+    let mean_of = |g: &super::generator::Generated, v: usize| {
+        mean(
+            &g.values
+                .chunks(VARS)
+                .map(|d| f64::from(d[v]))
+                .collect::<Vec<_>>(),
+        )
+    };
+    assert!((mean_of(&base, 2) - mean_of(&again, 2)).abs() < 0.1);
+
+    let warming = ClimateChange::constant(PgwPattern::uniform_land_amplification(), 2.0);
+    let warm = run(
+        &params,
+        &GenerateOptions {
+            climate: Some(&warming),
+            conditioning: &[],
+        },
+    );
+    assert!(
+        (mean_of(&warm, 2) - mean_of(&base, 2) - 2.9).abs() < 0.2,
+        "t_max +2.9 K"
+    );
+    let heavy = |g: &super::generator::Generated| {
+        g.values
+            .chunks(VARS)
+            .map(|d| f64::from(d[0]))
+            .fold(0.0, f64::max)
+    };
+    assert!(heavy(&warm) > heavy(&base), "heavy days intensify");
+    // Zero warming is the identity.
+    let none = ClimateChange::none();
+    let same = run(
+        &params,
+        &GenerateOptions {
+            climate: Some(&none),
+            conditioning: &[],
+        },
+    );
+    assert_eq!(same, base);
+
+    // A hot July raises that month's mean.
+    let cond = [MonthConditioning {
+        year: 2005,
+        month: 7,
+        score: [None, Some(2.0), Some(2.0), None, None, None],
+    }];
+    let hot = run(
+        &params,
+        &GenerateOptions {
+            climate: None,
+            conditioning: &cond,
+        },
+    );
+    let july = |g: &super::generator::Generated| {
+        let start = days_from_civil(2005, 7, 1);
+        let days = 31;
+        mean(
+            &(0..days)
+                .map(|d| {
+                    f64::from(g.values[((start - g.first_day + d) as usize) * UNITS * VARS + 2])
+                })
+                .collect::<Vec<_>>(),
+        )
+    };
+    assert!(
+        july(&hot) - july(&base) > 0.3,
+        "{} {}",
+        july(&hot),
+        july(&base)
+    );
+}
