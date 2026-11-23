@@ -1,0 +1,765 @@
+//! Landscape and supply layers of the game: land cover, glaciers, water bodies from data,
+//! boundary inflows, irrigation fields and the quality chain ([`crate::supply_quality`]).
+//!
+//! [`Landscape`] reads the package folder `landscape/` (written by `export_landscape`; every
+//! component is optional) and hooks into the season loop:
+//!
+//! - [`Landscape::attach_static`] runs while the basin is built, before the spin-up: land
+//!   cover tiles with the shares of the first year, glaciers, boundary inflows and the water
+//!   bodies that exist at the start (natural lakes and dams of earlier years).
+//! - [`Landscape::attach_quality`] runs after the spin-up and the water system are in place.
+//! - [`Landscape::before_day`] and [`Landscape::after_day`] are called around every
+//!   `Basin::step`: they follow the land-cover history year by year (the player's own land-use
+//!   changes stay: the history then acts as a trend of changes, not as absolute shares), set
+//!   the CO2 of the year, place dams in their construction year, keep the basin calendar on the
+//!   real day of year when glaciers or rule curves need it, run the irrigation fields and the
+//!   daily loads of the quality chain.
+//! - The season-level levers ([`Landscape::set_border_factors`], wastewater plant levels, land
+//!   use) are called by the player-action layer (`actions.rs`) between seasons.
+//!
+//! Conservation: all changes go through `upstream-sim` operations that conserve water
+//! (`Basin::change_land_use`, `set_waterbody`, the glacier year end). Water bodies that exist
+//! at the start start at their initial state during the spin-up, later dams start empty.
+//!
+//! Nothing here names a region; tables and series come from the package.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use upstream_sim::{
+    basin::{Basin, BasinDay},
+    boundary::{self, BoundaryInflow, BoundaryInflows, Source},
+    glacier::{DeltaHClass, GlacierParams, Retreat},
+    glacier_layer::{self, GlacierLayer},
+    land::{Forcing, State},
+    landcover::{ClassTable, LandCover, LandCoverParams, history::ShareHistory},
+    snow::MeltModel,
+    water_use::irrigation::{IrrigationSystem, RegionIrrigation},
+    waterbodies::{Record, WaterbodySchedule},
+};
+
+use crate::calendar::Date;
+use crate::package::Package;
+use crate::supply_quality::SupplyQuality;
+
+/// Groups the player can set with the land-use tool, in the order of the sliders.
+pub const TOOL_GROUPS: [&str; 4] = ["forest", "wetland", "crop", "built"];
+
+/// Land-cover data of the package.
+#[derive(Clone, Debug)]
+struct LandCoverData {
+    table: ClassTable,
+    history: ShareHistory,
+    /// Column of every land class of the table in the shares file.
+    land_cols: Vec<usize>,
+    co2: Vec<(i32, f64)>,
+    /// Shares of the mean over all years (the mix the calibrated parameters refer to).
+    reference: Vec<Vec<f64>>,
+    wind_2m_ms: f64,
+}
+
+impl LandCoverData {
+    /// Land-class shares `[unit][land class]` of a year.
+    fn shares_in(&self, year: i32) -> Vec<Vec<f64>> {
+        self.history
+            .at(year)
+            .iter()
+            .map(|row| self.land_cols.iter().map(|&c| row[c]).collect())
+            .collect()
+    }
+}
+
+/// CO2 of a year from a series (linear, held constant outside); `None` for an empty series.
+fn co2_of(series: &[(i32, f64)], year: i32) -> Option<f64> {
+    let (&(y0, p0), &(y1, p1)) = (series.first()?, series.last()?);
+    if year <= y0 {
+        return Some(p0);
+    }
+    if year >= y1 {
+        return Some(p1);
+    }
+    let k = series.iter().position(|&(y, _)| y >= year)?;
+    let ((ya, pa), (yb, pb)) = (series[k - 1], series[k]);
+    Some(pa + (pb - pa) * f64::from(year - ya) / f64::from(yb - ya))
+}
+
+/// Irrigation fields with the daily demand they set on the water system.
+struct Irrigation {
+    system: IrrigationSystem,
+    irrigated_ha: f64,
+    /// Demand set today per unit, m3/day.
+    demand: Vec<f64>,
+    /// Claim of the node that carries the irrigation (public agriculture).
+    claim: usize,
+}
+
+impl std::fmt::Debug for Irrigation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Irrigation({:.1} ha)", self.irrigated_ha)
+    }
+}
+
+/// A loaded landscape with the population tables the quality chain starts from.
+pub struct Setup {
+    pub landscape: Landscape,
+    /// Population and population on the public sewer per unit in the start year.
+    pub population: Vec<f64>,
+    pub connected: Vec<f64>,
+    /// Population in the year of the wastewater plant list.
+    pub reference_population: Vec<f64>,
+}
+
+/// The landscape and supply layers of a game (see the module documentation).
+#[derive(Debug)]
+pub struct Landscape {
+    landcover: Option<LandCoverData>,
+    /// CO2 series that replaces the package's (the climate layer sets it); `(year, ppm)`.
+    pub co2_override: Option<Vec<(i32, f64)>>,
+    schedule: Option<WaterbodySchedule>,
+    glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
+    boundary: Option<BoundaryInflows>,
+    /// The quality chain, if the package has quality inputs.
+    pub quality: Option<SupplyQuality>,
+    /// Season reports of the demand nodes of the last season (set by the campaign).
+    pub last_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
+    irrigation: Option<Irrigation>,
+    /// Units whose land use the player has changed.
+    player_changed: Vec<bool>,
+    applied_year: i32,
+    first_year: i32,
+    units: usize,
+    /// Class names of the land-cover layer in share order.
+    pub class_names: Vec<String>,
+    /// Water the placements added before the run started, m3 (initial condition).
+    pub placed_m3: f64,
+    /// Water that placements during the run added since the last [`Landscape::take_added_m3`].
+    added_m3: f64,
+    components: Vec<String>,
+}
+
+fn calendar_day(date: Date) -> u32 {
+    let doy = date.day_of_year();
+    let leap = date.year % 4 == 0 && (date.year % 100 != 0 || date.year % 400 == 0);
+    (if leap && doy > 59 { doy - 1 } else { doy }).min(365)
+}
+
+fn doy_of_month_day(text: &str) -> Option<u32> {
+    let (m, d) = text.split_once('-')?;
+    let (m, d): (usize, u32) = (m.parse().ok()?, d.parse().ok()?);
+    const DAYS: [u32; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    ((1..=12).contains(&m) && d >= 1 && d <= DAYS[m - 1])
+        .then(|| DAYS[..m - 1].iter().sum::<u32>() + d)
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Reads a `date,value` CSV aligned to `dates`; missing days are NaN.
+fn aligned_series(path: &Path, dates: &[Date]) -> Result<Vec<f64>, String> {
+    let mut by_date: BTreeMap<String, f64> = BTreeMap::new();
+    for line in read(path)?.lines().skip(1) {
+        let mut f = line.split(',');
+        if let (Some(d), Some(v)) = (f.next(), f.next())
+            && let Ok(v) = v.trim().parse::<f64>()
+        {
+            by_date.insert(d.trim().to_string(), v);
+        }
+    }
+    Ok(dates
+        .iter()
+        .map(|d| {
+            by_date
+                .get(&format!("{:04}-{:02}-{:02}", d.year, d.month, d.day))
+                .copied()
+                .unwrap_or(f64::NAN)
+        })
+        .collect())
+}
+
+impl Landscape {
+    /// Loads `<dir>/landscape/` of the package; `Ok(None)` if the package has none.
+    pub fn load(dir: &Path, package: &Package) -> Result<Option<Self>, String> {
+        let root = dir.join("landscape");
+        let Ok(manifest) = fs::read_to_string(root.join("landscape.json")) else {
+            return Ok(None);
+        };
+        let manifest: serde_json::Value =
+            serde_json::from_str(&manifest).map_err(|e| format!("landscape.json: {e}"))?;
+        let units = package.units();
+        let has = |name: &str| {
+            manifest["components"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|c| c.as_str() == Some(name)))
+        };
+        let first_year = package
+            .dates
+            .first()
+            .map(|d| d.season_start_on_or_after().season_year())
+            .ok_or("no forcing days")?;
+        let mut landscape = Self {
+            landcover: None,
+            co2_override: None,
+            schedule: None,
+            glaciers: None,
+            boundary: None,
+            quality: None,
+            last_nodes: Vec::new(),
+            irrigation: None,
+            player_changed: vec![false; units],
+            applied_year: i32::MIN,
+            first_year,
+            units,
+            class_names: Vec::new(),
+            placed_m3: 0.0,
+            added_m3: 0.0,
+            components: Vec::new(),
+        };
+
+        if has("landcover") {
+            let dir = root.join("landcover");
+            let table = ClassTable::parse(&read(&dir.join("landcover.toml"))?)?;
+            let history = ShareHistory::from_csv(&read(&dir.join("shares.csv"))?)?;
+            let land_cols: Vec<usize> = table
+                .land_names()
+                .iter()
+                .map(|n| {
+                    history
+                        .classes
+                        .iter()
+                        .position(|c| c == n)
+                        .ok_or(format!("shares file has no class {n:?}"))
+                })
+                .collect::<Result<_, _>>()?;
+            let co2 = read(&dir.join("co2.csv"))
+                .map(|t| {
+                    t.lines()
+                        .filter(|l| !l.starts_with('#') && !l.starts_with("year"))
+                        .filter_map(|l| {
+                            let (y, p) = l.split_once(',')?;
+                            Some((y.trim().parse().ok()?, p.trim().parse().ok()?))
+                        })
+                        .collect::<Vec<(i32, f64)>>()
+                })
+                .unwrap_or_default();
+            // Mean wind of the forcing for the CO2 factor.
+            let wind = {
+                let (mut sum, mut n) = (0.0, 0usize);
+                for chunk in package.forcing.chunks(crate::package::VARIABLES) {
+                    let w = f64::from(chunk[5]);
+                    if w.is_finite() {
+                        sum += w;
+                        n += 1;
+                    }
+                }
+                if n > 0 { sum / n as f64 } else { 2.0 }
+            };
+            let mut data = LandCoverData {
+                reference: Vec::new(),
+                table,
+                history,
+                land_cols,
+                co2,
+                wind_2m_ms: wind,
+            };
+            let years: Vec<i32> = (data.history.first_year..=data.history.last_year()).collect();
+            let classes = data.land_cols.len();
+            let mut reference = vec![vec![0.0; classes]; units];
+            for &y in &years {
+                for (r, row) in reference.iter_mut().zip(data.shares_in(y)) {
+                    for (a, b) in r.iter_mut().zip(row) {
+                        *a += b / years.len() as f64;
+                    }
+                }
+            }
+            data.reference = reference;
+            landscape.class_names = data
+                .table
+                .land_names()
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            landscape.landcover = Some(data);
+            landscape.components.push("landcover".into());
+        }
+
+        if has("waterbodies") {
+            let records = Record::parse_table(&read(&root.join("waterbodies/waterbodies.csv"))?)?;
+            landscape.schedule = Some(WaterbodySchedule::new(records));
+            landscape.components.push("waterbodies".into());
+        }
+
+        if has("glaciers") {
+            let gdir = root.join("glaciers");
+            let rows = glacier_layer::parse_band_rows(&read(&gdir.join("glacier-bands.csv"))?)?;
+            let start = fs::read_to_string(gdir.join("glaciers.json"))
+                .ok()
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|v| v["hydrological_year_start"].as_str().map(str::to_string))
+                .unwrap_or_else(|| "10-01".into());
+            let values = fs::read_to_string(dir.join("params.txt"))
+                .ok()
+                .map(|t| params_map(&t))
+                .unwrap_or_default();
+            landscape.glaciers = Some((
+                rows,
+                doy_of_month_day(&start).ok_or("bad hydrological year start")?,
+                values,
+            ));
+            landscape.components.push("glaciers".into());
+        }
+
+        if has("boundaries") {
+            let dir = root.join("boundaries");
+            let rows = boundary::parse_table(&read(&dir.join("boundaries.csv"))?)?;
+            let doy: Vec<u32> = package.dates.iter().map(|d| calendar_day(*d)).collect();
+            let mut inflows = Vec::new();
+            for row in rows {
+                let mut b = if row.series == "live" {
+                    BoundaryInflow::new(&row.name, row.kind, row.reach, Source::Live)
+                } else if let Ok(q) = row.series.parse::<f64>() {
+                    BoundaryInflow::new(&row.name, row.kind, row.reach, Source::Constant(q))
+                } else {
+                    let series = aligned_series(&dir.join(&row.series), &package.dates)?;
+                    BoundaryInflow::from_series(&row.name, row.kind, row.reach, &series, &doy)
+                };
+                if let Some(n) = &row.neighbour {
+                    b = b.from_neighbour(n);
+                }
+                inflows.push(b);
+            }
+            landscape.boundary = Some(BoundaryInflows::new(inflows));
+            landscape.components.push("boundaries".into());
+        }
+
+        if has("quality") {
+            let area: Vec<f64> = package.reaches.iter().map(|r| r.area_km2).collect();
+            landscape.quality = Some(SupplyQuality::load(&root.join("quality"), units, &area)?);
+            landscape.components.push("quality".into());
+        }
+
+        if has("irrigation") {
+            let dir = root.join("irrigation");
+            let table = RegionIrrigation::parse(
+                &read(&dir.join("crops.toml"))?,
+                &read(&dir.join("irrigation.toml"))?,
+            )?;
+            let t = crate::package::Table::parse(
+                &read(&dir.join("class_areas.csv"))?,
+                "class_areas.csv",
+            )?;
+            let (cu, cc, ca) = (t.column("unit")?, t.column("class")?, t.column("area_ha")?);
+            let mut area = vec![vec![0.0; table.class_names.len()]; units];
+            for k in 0..t.len() {
+                let u: usize = t
+                    .cell(k, cu)
+                    .parse()
+                    .map_err(|_| "class_areas.csv: bad unit")?;
+                if let (true, Some(c)) = (u < units, table.class_index(t.cell(k, cc))) {
+                    area[u][c] += t
+                        .cell(k, ca)
+                        .parse::<f64>()
+                        .map_err(|_| "class_areas.csv: bad area")?;
+                }
+            }
+            let system = IrrigationSystem::new(&table, &area, None);
+            let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
+            landscape.irrigation = Some(Irrigation {
+                system,
+                irrigated_ha,
+                demand: vec![0.0; units],
+                claim: 3,
+            });
+            landscape.components.push("irrigation".into());
+        }
+        Ok(Some(landscape))
+    }
+
+    /// Water that water bodies placed during the run brought as initial storage since the last
+    /// call, m3; the season report counts it as an inflow so that the balance closes.
+    pub fn take_added_m3(&mut self) -> f64 {
+        std::mem::take(&mut self.added_m3)
+    }
+
+    /// Table record of the water body in `unit` (lakes and dams of the package data).
+    pub fn water_body_record(&self, unit: usize) -> Option<&Record> {
+        self.schedule
+            .as_ref()
+            .and_then(|s| s.records.iter().find(|r| r.unit == unit))
+    }
+
+    /// Components present in the package.
+    pub fn components(&self) -> &[String] {
+        &self.components
+    }
+
+    /// Whether the package has a land-cover layer.
+    pub fn has_landcover(&self) -> bool {
+        self.landcover.is_some()
+    }
+
+    /// Whether the package has glaciers.
+    pub fn has_glaciers(&self) -> bool {
+        self.glaciers.is_some()
+    }
+
+    /// Irrigated area of the fields, ha (0 without irrigation).
+    pub fn irrigated_ha(&self) -> f64 {
+        self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)
+    }
+
+    /// CO2 concentration of a year, ppm: the climate layer's series if set, else the package's.
+    pub fn co2_ppm(&self, year: i32) -> Option<f64> {
+        if let Some(series) = &self.co2_override
+            && let Some(v) = co2_of(series, year)
+        {
+            return Some(v);
+        }
+        self.landcover
+            .as_ref()
+            .and_then(|d| co2_of(&d.co2, year))
+            .or(self.landcover.as_ref().map(|d| d.table.co2_reference_ppm))
+    }
+
+    // ----- attaching ---------------------------------------------------------------------
+
+    /// Attaches land cover, glaciers, boundary inflows and the water bodies that exist at the
+    /// start. Call on the freshly built basin before the spin-up.
+    pub fn attach_static(&mut self, mut basin: Basin, package: &Package, initial: &State) -> Basin {
+        let area: Vec<f64> = package.reaches.iter().map(|r| r.area_km2).collect();
+        if let Some(d) = &self.landcover {
+            let mut layer = LandCover::new(
+                &d.table,
+                LandCoverParams::default(),
+                &d.shares_in(self.first_year),
+                &d.reference,
+                &area,
+                &package.elevation_m,
+                initial,
+            );
+            layer.wind_2m_ms = d.wind_2m_ms;
+            layer.co2_ppm = self
+                .co2_ppm(self.first_year)
+                .unwrap_or(d.table.co2_reference_ppm);
+            basin = basin.with_landcover(layer);
+        }
+        if let Some((rows, start, values)) = &self.glaciers {
+            let land = basin.params.land.clone();
+            let get = |k: &str, d: f64| values.get(k).copied().unwrap_or(d);
+            let mut params = GlacierParams {
+                retreat: Retreat::DeltaH(DeltaHClass::Medium),
+                ..GlacierParams::default()
+            };
+            let snow_factor = get("glacier_snow_degree_day_factor", 3.5);
+            let degree_day = MeltModel::DegreeDay {
+                factor: snow_factor,
+                t_melt: land.t_melt,
+            };
+            params.snow.melt = degree_day;
+            params.precipitation_gradient = get("glacier_precip_gradient", 0.0002);
+            let ice_factor = get("ice_degree_day_factor", 7.0);
+            let mut layer = GlacierLayer::new(
+                params.clone(),
+                glacier_layer::glaciers_from_rows(rows, package.units()),
+                package.latitude_deg.clone(),
+                package.elevation_m.clone(),
+                area.clone(),
+            );
+            layer.index_params = glacier_layer::temperature_index_params(
+                &params,
+                snow_factor,
+                land.t_melt,
+                ice_factor,
+            );
+            layer.use_weather = false;
+            layer.year_start_doy = *start;
+            basin = basin.with_glaciers(layer);
+        }
+        if let Some(b) = &self.boundary {
+            basin = basin.with_boundary(b.clone());
+        }
+        if let Some(s) = self.schedule.as_mut() {
+            self.placed_m3 += s.place_due(&mut basin, self.first_year, self.first_year);
+        }
+        basin
+    }
+
+    /// Attaches the quality chain to the spun-up basin (with the water system attached). `cycle`
+    /// is the forcing of the spin-up cycle, `population` and `connected` the demand table of
+    /// the start year and `reference_population` that of the plant list's year.
+    pub fn attach_quality(
+        &mut self,
+        basin: Basin,
+        package: &Package,
+        cycle: &[Vec<Forcing>],
+        population: (&[f64], &[f64]),
+        reference_population: &[f64],
+    ) -> Basin {
+        let Some(q) = self.quality.as_mut() else {
+            return basin;
+        };
+        q.set_population(population.0, population.1);
+        q.set_reference_population(reference_population);
+        if let Some(lc) = basin.landcover.as_ref() {
+            q.set_land_shares(land_shares(lc, self.units));
+        }
+        q.attach(basin, package, cycle, self.first_year)
+    }
+
+    /// Plant list year of the quality chain (the demand table is read at it).
+    pub fn plant_reference_year(&self) -> Option<f64> {
+        self.quality.as_ref().map(|q| q.plant_reference_year)
+    }
+
+    // ----- the day loop --------------------------------------------------------------------
+
+    /// Call before `Basin::step` of day `day`.
+    pub fn before_day(
+        &mut self,
+        basin: &mut Basin,
+        package: &Package,
+        day: usize,
+        forcing: &[Forcing],
+    ) {
+        let date = package.dates[day];
+        if self.applied_year != date.year {
+            self.apply_year(basin, date.year);
+        }
+        if self.schedule.is_some() || basin.glaciers.is_some() {
+            basin.day_of_year = calendar_day(date);
+        }
+        if let Some(s) = self.schedule.as_mut() {
+            self.added_m3 += s.place_due(basin, date.year, self.first_year);
+        }
+        if let Some(q) = self.quality.as_mut() {
+            q.before_day(basin, forcing, date.year);
+        }
+        if let (Some(irr), Some(water)) = (self.irrigation.as_mut(), basin.water.as_mut())
+            && irr.irrigated_ha > 0.0
+        {
+            irr.demand = irr.system.demand_m3d(date.day_of_year());
+            for (u, node) in water.nodes.iter_mut().enumerate() {
+                if let Some(d) = node.demands.get_mut(irr.claim) {
+                    d.demand_m3d = irr.demand[u];
+                    d.consumptive_fraction = irr.system.efficiency(u);
+                }
+            }
+        }
+    }
+
+    /// Call after `Basin::step` of day `day` with its result.
+    pub fn after_day(
+        &mut self,
+        package: &Package,
+        day: usize,
+        forcing: &[Forcing],
+        result: &BasinDay,
+    ) {
+        if let Some(q) = self.quality.as_mut() {
+            q.after_day(result);
+        }
+        if let Some(irr) = self.irrigation.as_mut()
+            && irr.irrigated_ha > 0.0
+        {
+            let mut delivered = vec![1.0; self.units];
+            if let Some(a) = &result.allocation {
+                for c in a
+                    .claims
+                    .iter()
+                    .filter(|c| c.sector == upstream_sim::water_use::allocate::Sector::Agriculture)
+                {
+                    if c.requested_m3d > 0.0 && c.node < delivered.len() {
+                        delivered[c.node] = c.delivered_m3d / c.requested_m3d;
+                    }
+                }
+            }
+            let et0: Vec<f64> = forcing.iter().map(|f| f.pet).collect();
+            let rain: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
+            irr.system
+                .step(package.dates[day].day_of_year(), &et0, &rain, &delivered);
+        }
+    }
+
+    /// Follows the land-cover history and the CO2 series at the start of `year`.
+    fn apply_year(&mut self, basin: &mut Basin, year: i32) {
+        let previous = self.applied_year;
+        self.applied_year = year;
+        let Some(d) = &self.landcover else { return };
+        if let Some(ppm) = self.co2_ppm(year)
+            && let Some(lc) = basin.landcover.as_mut()
+        {
+            lc.co2_ppm = ppm;
+        }
+        if basin.landcover.is_none() {
+            return;
+        }
+        let now = d.shares_in(year);
+        let before = (previous != i32::MIN).then(|| d.shares_in(year - 1));
+        for (u, row) in now.iter().enumerate() {
+            let current = basin
+                .landcover
+                .as_ref()
+                .expect("checked")
+                .shares(u)
+                .to_vec();
+            let target: Vec<f64> = if self.player_changed[u] {
+                // The player's land use stays; the history adds its year-to-year change.
+                match &before {
+                    Some(b) => current
+                        .iter()
+                        .zip(row.iter().zip(&b[u]))
+                        .map(|(c, (n, o))| (c + n - o).max(0.0))
+                        .collect(),
+                    None => current.clone(),
+                }
+            } else {
+                row.clone()
+            };
+            if target
+                .iter()
+                .zip(&current)
+                .any(|(a, b)| (a - b).abs() > 1e-9)
+            {
+                basin.change_land_use(u, &target);
+            }
+        }
+        if let (Some(q), Some(lc)) = (self.quality.as_mut(), basin.landcover.as_ref()) {
+            q.set_land_shares(land_shares(lc, self.units));
+        }
+    }
+
+    // ----- levers of the player -----------------------------------------------------------
+
+    /// Applies the neighbours' border-flow factors of the society module (once per season).
+    pub fn set_border_factors(&mut self, basin: &mut Basin, factors: &[(String, f64)]) {
+        if let Some(b) = basin.boundary.as_mut() {
+            b.apply_border_flow_factors(factors);
+        }
+        if let Some(b) = self.boundary.as_mut() {
+            b.apply_border_flow_factors(factors);
+        }
+    }
+
+    /// Shares of the groups of one unit, `[(group, share)]` over all land classes.
+    pub fn unit_groups(&self, basin: &Basin, unit: usize) -> Vec<(String, f64)> {
+        let Some(lc) = basin.landcover.as_ref() else {
+            return Vec::new();
+        };
+        let mut groups: Vec<(String, f64)> = Vec::new();
+        for c in lc.classes() {
+            if !groups.iter().any(|g| g.0 == c.group) {
+                groups.push((c.group.clone(), lc.group_share(unit, &c.group)));
+            }
+        }
+        groups
+    }
+
+    /// New class shares for `targets` (group, share of the unit's land): the groups named take
+    /// their share (split among their classes as they are now), the others share the rest in
+    /// proportion to what they have. Returns `None` if the targets sum to more than 1 or name
+    /// an unknown group.
+    pub fn shares_for_targets(
+        &self,
+        basin: &Basin,
+        unit: usize,
+        targets: &[(String, f64)],
+    ) -> Option<Vec<f64>> {
+        let lc = basin.landcover.as_ref()?;
+        let sum: f64 = targets.iter().map(|t| t.1.max(0.0)).sum();
+        if sum > 1.0 + 1e-9
+            || targets
+                .iter()
+                .any(|t| !lc.classes().iter().any(|c| c.group == t.0))
+        {
+            return None;
+        }
+        let current = lc.shares(unit);
+        let rest = (1.0 - sum).max(0.0);
+        let others: f64 = lc
+            .classes()
+            .iter()
+            .zip(current)
+            .filter(|(c, _)| !targets.iter().any(|t| t.0 == c.group))
+            .map(|(_, s)| s)
+            .sum();
+        let mut out = vec![0.0; current.len()];
+        for (k, c) in lc.classes().iter().enumerate() {
+            out[k] = match targets.iter().find(|t| t.0 == c.group) {
+                Some(t) => {
+                    let group_now = lc.group_share(unit, &c.group);
+                    if group_now > 1e-12 {
+                        t.1.max(0.0) * current[k] / group_now
+                    } else {
+                        // Empty group: the first class of the group takes the share.
+                        let first = lc.classes().iter().position(|x| x.group == c.group);
+                        if first == Some(k) { t.1.max(0.0) } else { 0.0 }
+                    }
+                }
+                None if others > 1e-12 => rest * current[k] / others,
+                None => 0.0,
+            };
+        }
+        if others <= 1e-12 && rest > 1e-12 {
+            // Nothing to take the remainder: the first class that is not a target gets it.
+            if let Some(k) = lc
+                .classes()
+                .iter()
+                .position(|c| !targets.iter().any(|t| t.0 == c.group))
+            {
+                out[k] += rest;
+            }
+        }
+        Some(out)
+    }
+
+    /// Changes the land use of `unit` to `shares` (one per land class) with conservation of
+    /// every store; the history of later years then acts as a trend. Returns the water released
+    /// into the river, m3.
+    pub fn change_land_use(&mut self, basin: &mut Basin, unit: usize, shares: &[f64]) -> f64 {
+        self.player_changed[unit] = true;
+        let m3 = basin.change_land_use(unit, shares);
+        if let (Some(q), Some(lc)) = (self.quality.as_mut(), basin.landcover.as_ref()) {
+            q.set_land_shares(land_shares(lc, self.units));
+        }
+        m3
+    }
+
+    /// Whether the player changed the land use of a unit.
+    pub fn player_changed(&self, unit: usize) -> bool {
+        self.player_changed.get(unit).copied().unwrap_or(false)
+    }
+
+    /// Glacier summary: `(unit, area km2, ice volume km3)` of every unit with ice.
+    pub fn glacier_units(&self, basin: &Basin) -> Vec<(usize, f64, f64)> {
+        basin.glaciers.as_ref().map_or(Vec::new(), |g| {
+            g.glaciers
+                .iter()
+                .enumerate()
+                .filter_map(|(u, x)| x.as_ref().map(|x| (u, x.area_km2(), x.ice_volume_km3())))
+                .collect()
+        })
+    }
+}
+
+/// `[crop, grass, other]` shares of the units' area from the land-cover layer (the part of the
+/// unit that is not open water or ice).
+pub fn land_shares(lc: &LandCover, units: usize) -> Vec<[f64; 3]> {
+    (0..units)
+        .map(|u| {
+            let crop = lc.group_share(u, "crop");
+            let grass = lc.group_share(u, "grass");
+            [crop, grass, (1.0 - crop - grass).max(0.0)]
+        })
+        .collect()
+}
+
+/// `name = value` lines of a parameter file.
+fn params_map(text: &str) -> BTreeMap<String, f64> {
+    text.lines()
+        .filter_map(|l| {
+            let (k, v) = l.split_once('=')?;
+            Some((k.trim().to_string(), v.trim().parse().ok()?))
+        })
+        .collect()
+}

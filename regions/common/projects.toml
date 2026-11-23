@@ -87,7 +87,7 @@ upkeep_frac_year = 0.03
 lifetime_years = 40
 decay_per_season = 0.010
 status = "estimated"
-source = "Vendor benchmark (waterandwastewater.com, 2024): conventional activated sludge 5.5 to 7.0 million USD per MGD, about 1450 to 1850 USD per m3/day by the author's conversion (1 MGD = 3785 m3/day); secondary source, not peer reviewed. Bardenpho-type nutrient removal is higher (8.5 to 10 million USD per MGD)."
+source = "Vendor benchmark (waterandwastewater.com, 2024): conventional activated sludge 5.5 to 7.0 million USD per MGD, about 1450 to 1850 USD per m3/day by the author's conversion (1 MGD = 3785 m3/day); secondary source, not peer reviewed. Bardenpho-type nutrient removal is higher (8.5 to 10 million USD per MGD). Cross-check, round 2 (derived, rough): OEWAV Branchenbild 2024 states about 52 billion EUR invested in Austrian wastewater disposal since 1959 (nominal), about 75 % of it in the network, so about 13 billion EUR in treatment for 23 million EW of plant capacity, which is several times the 1200 EUR per m3/day here at 0.15 to 0.2 m3 per EW and day; the nominal sum includes refurbishments and the split is stated only as about 75 %, so the order of magnitude is the finding, not a corrected value. Operating cost per the same report: 41 EUR per EW and year at 5,000 to 20,000 EW falling to 18 above 100,000 EW; capital cost is 40 % of the total cost of plant, sewer and administration."
 
 [[project]]
 id = "pipeline"
@@ -145,3 +145,28 @@ lifetime_years = 25
 decay_per_season = 0.012
 status = "derived"
 source = "Caldera and Breyer 2017 (learning curve for SWRO, 4,237 plants 1977 to 2015): global average capex 1,580 USD per m3/day projected for 2030 at 10 % capacity growth; industry-cited range 1,000 to 2,500 USD per m3/day (secondary, IDA via a blog); Carlsbad about 5,000 USD per m3/day is an outlier. EUR value treated as equal to USD (estimate)."
+
+# Land-use change programme (zoning, afforestation, wetland restoration, conversion to
+# farmland or town). The society crate has no land-use project kind yet; `kind = "monitoring"`
+# is its only kind without a capacity effect, so the project only carries cost and delay. One
+# unit is 100 ha of cost weight (the hectares converted times the cost factor of the target
+# class, regions/common/landscape.toml); the effect on the basin is applied by the game when the
+# project is finished. No running or upkeep cost, the programme does not decay.
+[[project]]
+id = "land_use"
+name = "Land-use change programme"
+kind = "monitoring"
+capacity_unit = "100 ha cost weight"
+unit_size = 100.0
+capex_central_eur = 5000.0
+capex_low = 2000.0
+capex_high = 15000.0
+capex_meur_per_unit = 0.5
+per_100km = false
+build_seasons = 4
+opex_frac_year = 0.0
+upkeep_frac_year = 0.0
+lifetime_years = 1000
+decay_per_season = 0.0
+status = "estimated"
+source = "Author estimate: 2,000 to 15,000 EUR per ha for afforestation, wetland restoration or conversion incl. planning and compensation (forest planting grants and farmland prices are of this order); no source retrieved. Delay of four seasons for planning, consent and planting."

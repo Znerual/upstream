@@ -27,9 +27,9 @@ use crate::{
 
 #[derive(GodotClass)]
 #[class(base=RefCounted, init)]
-struct UpstreamActions {
-    campaign: Option<Campaign>,
-    sim: Option<Gd<UpstreamSim>>,
+pub(crate) struct UpstreamActions {
+    pub(crate) campaign: Option<Campaign>,
+    pub(crate) sim: Option<Gd<UpstreamSim>>,
     error: String,
     base: Base<RefCounted>,
 }
@@ -141,6 +141,29 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
         "treatment" => Action::Treatment {
             unit: unit_arg(d, "unit", units)?,
             capacity_m3d: f(d, "capacity_m3d", 1000.0),
+            train: d
+                .get("train")
+                .and_then(|v| v.try_to::<GString>().ok())
+                .map(|s| s.to_string())
+                .unwrap_or_default(),
+        },
+        "wastewater" => Action::Wastewater {
+            unit: unit_arg(d, "unit", units)?,
+            level: d
+                .get("level")
+                .and_then(|v| v.try_to::<GString>().ok())
+                .map(|s| s.to_string())
+                .unwrap_or_default(),
+            units: 0.0,
+        },
+        "land_use" => Action::LandUse {
+            unit: unit_arg(d, "unit", units)?,
+            targets: ["forest", "wetland", "crop", "built"]
+                .iter()
+                .filter(|g| d.contains_key(**g))
+                .map(|g| ((*g).to_string(), f(d, g, 0.0).clamp(0.0, 1.0)))
+                .collect(),
+            units: 0.0,
         },
         "station" => {
             let unit = u(d, "unit", -1);

@@ -163,7 +163,8 @@ impl Runtime {
             season: k.season.saturating_sub(1),
             basin_area_km2: p.area_km2(),
         };
-        let frame = views::build_frame(&input);
+        let frame = crate::landscape_views::build(view, status.level, game, &self.grid)
+            .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
     }
 }
@@ -280,7 +281,13 @@ impl UpstreamSim {
             let ins = views::inspect(input, frame, unit.max(0) as usize);
             d.set("title", ins.title.as_str());
             let mut rows = VarArray::new();
-            for (a, b) in &ins.rows {
+            let extra = crate::landscape_views::extra_rows(
+                game,
+                &id.to_string(),
+                frame.level,
+                unit.max(0) as usize,
+            );
+            for (a, b) in ins.rows.iter().chain(&extra) {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());

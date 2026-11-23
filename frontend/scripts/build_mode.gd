@@ -18,6 +18,8 @@ const KIND_COLORS := {
 	"pipeline": Color(0.85, 0.55, 0.15),
 	"monitoring": Color(0.55, 0.30, 0.75),
 	"station": Color(0.55, 0.30, 0.75),
+	"land_use": Color(0.35, 0.70, 0.25),
+	"wastewater_plant": Color(0.62, 0.45, 0.20),
 }
 
 var controller

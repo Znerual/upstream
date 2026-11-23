@@ -69,7 +69,10 @@ pub fn interception_mm(rain_mm: f64, capacity_mm: f64, ratio: f64) -> f64 {
 /// `(D + g (1 + 0.34 u)) / (D + g (1 + u (0.34 + slope (C - C0) s)))` with the slope of the
 /// resistance term, the wind `u` at 2 m, the psychrometric constant `g`, the slope `D` of the
 /// saturation vapour pressure curve and the class sensitivity `s` (0 to 1). Clamped to 0.5 to
-/// 1.5.
+/// 1.5. The constants 0.34, slope 2.4e-4 per ppm and reference 300 ppm are verified against
+/// eq. 2 of Yang et al. 2020 (HESS Discussions hess-2019-701, section 2.3), which restates the
+/// Yang et al. 2019 derivation: `EP = (0.408 Rn* + g 900/(T+273) u D) / (D + g (1 + u (0.34 +
+/// 2.4e-4 ([CO2] - 300))))`. The class sensitivity `s` is a game input, not a published value.
 pub fn co2_factor(
     t_mean_c: f64,
     pressure_kpa: f64,

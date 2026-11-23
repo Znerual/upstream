@@ -73,7 +73,7 @@ source = "kg P per ha and year exported from all land (natural export)."
 [nutrients.deposition_n]
 value = 12.0
 status = "estimated"
-source = "Atmospheric N deposition on land, kg N per ha and year; Austrian Pre-Alpine forests receive roughly 10 to 20 (national monitoring, value not retrieved). Set 0 to switch deposition off."
+source = "Atmospheric N deposition on land, kg N per ha and year; Austrian forest monitoring gives about 12 to over 30 kg N per ha and year (plant-available N; Level II sites up to 21 open field and 29 throughfall; Zoebelboden in the Northern Limestone Alps, which is the Ybbs setting, 25.5 spruce and 19.9 mixed forest; read in search summaries of UBA and Zoebelboden papers, round 2 in docs/verification.md). 12 is the lower end of that range; raise after reading the primary reports. Set 0 to switch deposition off."
 [nutrients.deposition_leaching]
 value = 0.25
 status = "estimated"
@@ -95,7 +95,7 @@ source = "Salting days: daily mean air temperature below this value."
 [sewer_overflow.bypass_share]
 value = 0.05
 status = "estimated"
-source = "Share of plant load bypassing treatment (combined sewer overflows) on heavy-runoff days; Austrian combined sewers are common in towns, the share is a guess (BML Mischwasserentlastung study not read)."
+source = "Share of plant load bypassing treatment (combined sewer overflows) on heavy-runoff days; Austrian combined sewers are common in towns, the share is a guess. Context read in the BMLUK UWWTD Lagebericht 2026 (sections 5 and 6): about 10,000 overflow structures, combined sewers 26 % of the 94,200 km network; the OEWAV Regelblatt 19 minimum design brings 40 to 60 % of the annual rain runoff and 55 to 75 % of its suspended solids to the plant, and about 60 % of the combined systems meet it. No national overflow load share was found."
 [sewer_overflow.runoff_ratio]
 value = 5.0
 status = "estimated"
@@ -137,7 +137,7 @@ source = "Rise of the spring indicator at heavy rain (fast conduit flow carries 
 [supply.baseline_incidence]
 value = 1.5
 status = "estimated"
-source = "Episodes of infectious intestinal disease per person and year against unimproved water and no sanitation, chosen so that the best rung (RR 0.48 * 0.53 * 0.70 = 0.18) gives about 0.27, the community incidence of the UK IID2 study (Tam et al. 2012, Gut 61, 69-77; figure recalled, not re-read)."
+source = "Episodes of infectious intestinal disease per person and year against unimproved water and no sanitation, chosen so that the best rung (RR 0.48 * 0.53 * 0.70 = 0.18) gives about 0.27, the community incidence of the UK IID2 study (Tam et al. 2012, Gut 61, 69-77; community incidence 274 per 1000 person-years, 95 % CI 254 to 296, from the abstract as quoted in the LSHTM and UEA repository records; the baseline 1.5 itself is a design choice)."
 [supply.handwashing]
 value = 0.5
 status = "estimated"

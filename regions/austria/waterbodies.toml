@@ -1,0 +1,6 @@
+# Austria overrides of regions/common/waterbodies.toml (read after the common table).
+
+[selection]
+# Alpine lakes are small: the Lunzer See (HydroLAKES, 0.48 km2) is the one lake of the upper
+# Ybbs and matters for its quality and for the local water supply.
+min_lake_area_km2 = 0.3

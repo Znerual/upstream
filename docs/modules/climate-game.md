@@ -39,7 +39,7 @@ generator (`Generator::generate_season`):
 ### World emissions
 
 `EmissionsLedger` with one source per emitter: the player's country (share from `region.toml [emissions] player_share`,
-0.13 %), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
+0.12 %), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
 year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
 - **Baseline** `B`: `regions/common/scenario_placeholder.csv`, **a placeholder, flagged**. No scenario cleared for shipping was

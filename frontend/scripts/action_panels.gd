@@ -368,9 +368,14 @@ func _rebuild_tool() -> void:
 		"pipeline": "Click the unit that gives water, then the unit that receives it.",
 		"treatment": "Click a unit. The plant sets the treatment level of its supply.",
 		"station": "Click a unit for the station. Station types need research.",
+		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
+		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
 	}
 	_label(_tool_box, hint[controller.tool], 12, DIM_TEXT, true)
-	if def["param"] != "":
+	_capacity_label = null
+	if def.get("landscape", false):
+		controller.landuse.build_controls(_tool_box, controller.tool)
+	elif def["param"] != "":
 		_capacity_label = _label(_tool_box, "", 13)
 		var slider := HSlider.new()
 		slider.min_value = def["min"]
@@ -380,6 +385,8 @@ func _rebuild_tool() -> void:
 		slider.custom_minimum_size = Vector2(0, 20)
 		slider.value_changed.connect(func(v: float): controller.set_capacity(v))
 		_tool_box.add_child(slider)
+		if controller.tool == "treatment":
+			controller.landuse.build_controls(_tool_box, "treatment")
 	else:
 		var stations: Array = api.buildable_stations()
 		if stations.is_empty():
@@ -403,6 +410,8 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
+	if controller.tool == "landuse" or controller.tool == "wastewater":
+		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 
 
@@ -423,7 +432,7 @@ func _update_quote() -> void:
 		_capacity_label.text = "Capacity: %s %s" % [_fmt_capacity(controller.capacity), def["unit"]]
 	_hover_label.text = _unit_text(_hover_unit) if _hover_unit >= 0 else "Move the mouse over a unit."
 	var q: Dictionary = controller.quote(_hover_unit)
-	var complete: Dictionary = api.quote(controller.tool, controller.params())
+	var complete: Dictionary = api.quote(controller.kind(), controller.params())
 	if q["ok"]:
 		var lines := PackedStringArray()
 		lines.append("Cost %s, build time %d seasons, running cost %s per year." % [

@@ -5,7 +5,7 @@
 
 [player]
 # Game weight of the player's emissions in the world ledger (1 = realistic). Austria emits about
-# 0.13 % of the world's greenhouse gases (regions/austria/region.toml [emissions]); at weight 1 the
+# 0.12 % of the world's greenhouse gases (regions/austria/region.toml [emissions]); at weight 1 the
 # best possible policy moves the 2100 temperature by about 0.003 K (docs/modules/climate-layer.md,
 # test `small_country_has_a_small_effect`), so nothing the player does could ever be seen. The
 # weight 25 makes the player's country stand for a leading bloc of about 3 % of the world (about

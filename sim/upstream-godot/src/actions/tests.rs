@@ -10,14 +10,14 @@ use upstream_sim::{
     river::Reach,
 };
 
-const WATER_USE: &str = include_str!("../../../../regions/austria/water_use.toml");
+pub(super) const WATER_USE: &str = include_str!("../../../../regions/austria/water_use.toml");
 
-fn regions() -> std::path::PathBuf {
+pub(super) fn regions() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions")
 }
 
 /// Four units (three headwaters and the outlet), eight years from 2000.
-fn package(years: i32) -> Package {
+pub(super) fn package(years: i32) -> Package {
     let reaches = vec![
         Reach {
             downstream: Some(3),
@@ -123,7 +123,7 @@ fn row(pop: f64) -> DemandRow {
 }
 
 /// Demand grows tenfold between 2000 and 2004 so that the start capacity runs out.
-fn demand(growth: f64) -> DemandTable {
+pub(super) fn demand(growth: f64) -> DemandTable {
     let a: Vec<DemandRow> = [300.0, 200.0, 5000.0, 100.0].map(row).to_vec();
     let b: Vec<DemandRow> = [300.0, 200.0, 5000.0, 100.0]
         .map(|p| row(p * growth))
@@ -577,6 +577,7 @@ fn society_budget_pays_for_construction_and_approval_has_a_why() {
         Action::Treatment {
             unit: 2,
             capacity_m3d: 10_000.0,
+            train: String::new(),
         },
     )
     .unwrap();
@@ -602,6 +603,7 @@ fn treatment_plants_set_the_quality_flag() {
         Action::Treatment {
             unit: 2,
             capacity_m3d: 10_000.0,
+            train: String::new(),
         },
     )
     .unwrap();
@@ -645,6 +647,7 @@ fn preview_is_deterministic_and_shows_the_effect() {
     let plant = Action::Treatment {
         unit: 2,
         capacity_m3d: 1000.0,
+        train: String::new(),
     };
     let p = c.preview(&g, &plant).unwrap();
     for s in &p.series {

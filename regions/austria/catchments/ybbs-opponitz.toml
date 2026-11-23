@@ -30,3 +30,12 @@ objective = "kge-logkge-mam7"
 hzb = 395590              # Reithbachquelle
 [[springs]]
 hzb = 395608              # Steinbachquelle
+
+# Land cover and crop rasters are cut out of the larger Ybbs catchment on the same terrain grid
+# (pipeline/raster_window.py) instead of downloading HILDA+ (2.7 GB) and the parcels again.
+[raster_window]
+donor = "ybbs-greimpersdorf"
+
+# Lakes and reservoirs from the region's water body sources (Lunzer See and others).
+[waterbodies]
+enabled = true
