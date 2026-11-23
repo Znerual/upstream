@@ -11,13 +11,14 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population loads climate
-springs irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/) wells modflow
-(valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
+Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
+moisture loads climate springs irrigation waterbodies boundaries calibrate display (game package in
+data/export/<catchment>/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
 `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
 docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
+landcover and moisture: docs/modules/landcover.md
 Existing outputs are kept unless --force is given.
 """
 
@@ -32,8 +33,8 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "loads", "climate", "springs",
-         "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
+         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
@@ -297,6 +298,72 @@ class Catchment:
         python("population_download.py", raw)
         if self.missing("population/population.json"):
             python("export_population.py", raw, self.dir / "grid/dem", self.dir / "population")
+
+    # --- land cover and moisture recycling (data/processed/<catchment>/landcover/) --------------
+
+    def landcover(self):
+        """Land-cover rasters of the datasets named in region.toml, then class shares per unit and
+        year (Rust: `upstream-cli landcover compose`). Sources: esa-worldcover (present),
+        corine-at (surveys 1990-2018, Austria), hilda-plus (reconstruction to 1950)."""
+        src, cfg = self.country["sources"], self.country["landcover"]
+        out = self.dir / "landcover"
+        out.mkdir(exist_ok=True)
+        grid = self.dir / "grid/dem"
+        raw = ROOT / "data/raw"
+        if src["landcover_present"] != "esa-worldcover":
+            raise SystemExit("only ESA WorldCover is implemented as present land cover")
+        year = cfg["present_year"]
+        if self.missing(f"landcover/esa-worldcover-{year}.bin"):
+            python("landcover_rasters.py", "worldcover", grid, out / f"esa-worldcover-{year}", "--year", year)
+        manifest = {"table": cfg["table"],
+                    "present": {"year": year, "raster": f"esa-worldcover-{year}",
+                                "map": "regions/common/landcover_map_esa-worldcover.csv"},
+                    "changes": [], "history": [], "refine": None}
+        if src.get("landcover_changes") == "corine-at":
+            shares = cfg["corine-at"]["shares"]
+            for y in cfg["change_years"]:
+                folder = raw / "corine-at" / f"x{y}"
+                if not folder.is_dir():
+                    folder.parent.mkdir(parents=True, exist_ok=True)
+                    archive = folder.parent / f"clc{y}.zip"
+                    run("curl", "-sSL", "-m", "1800", "-o", archive, cfg["corine-at"]["url"].format(id=shares[str(y)]))
+                    with zipfile.ZipFile(archive) as zf:
+                        zf.extractall(folder)
+                if self.missing(f"landcover/corine-at-{y}.bin"):
+                    python("landcover_rasters.py", "corine-at", grid, out / f"corine-at-{y}", next(folder.glob("*.shp")))
+                manifest["changes"].append({"year": y, "raster": f"corine-at-{y}",
+                                            "map": "regions/common/landcover_map_corine.csv"})
+            manifest["refine"] = dict(manifest["changes"][-1])
+        elif src.get("landcover_changes"):
+            raise SystemExit(f"landcover_changes {src['landcover_changes']!r} is not implemented")
+        if src.get("landcover_history") == "hilda-plus":
+            states = raw / "hilda/hildaplus_GLOB-1-0-f_states.nc"
+            years = cfg["history_years"]
+            if self.missing(*[f"landcover/hilda-plus-{y}.bin" for y in years]):
+                python("landcover_hilda_fetch.py", raw / "hilda")  # 2.7 GB; delete it afterwards
+                python("landcover_rasters.py", "hilda", grid, out / "hilda-plus", states, *years)
+            manifest["history"] = [{"year": y, "raster": f"hilda-plus-{y}",
+                                    "map": "regions/common/landcover_map_hilda-plus.csv"} for y in years]
+        elif src.get("landcover_history"):
+            raise SystemExit(f"landcover_history {src['landcover_history']!r} is not implemented")
+        (out / "landcover.json").write_text(json.dumps(manifest, indent=2))
+        for f in self.config["grid"]["unit_blocks"]:
+            (out / f"units-{f}").mkdir(exist_ok=True)
+            if self.missing(f"landcover/units-{f}/shares.csv"):
+                run(CLI, "landcover", "compose", self.dir / f"units-{f}", out, "--first-year", cfg["first_year"],
+                    "--last-year", cfg["last_year"], "--out", out / f"units-{f}/shares.csv")
+
+    def moisture(self):
+        """Moisture-recycling links of the region from the UTrack climatology (see
+        landcover_moisture.py); one set per unit block."""
+        if self.country["sources"].get("moisture") != "utrack":
+            raise SystemExit("only the UTrack climatology is implemented as moisture-tracking source")
+        for f in self.config["grid"]["unit_blocks"]:
+            target = f"landcover/units-{f}/moisture/links.csv"
+            (self.dir / f"landcover/units-{f}").mkdir(parents=True, exist_ok=True)
+            if self.missing(target):
+                python("landcover_moisture.py", self.dir / "grid/dem", self.dir / f"units-{f}/labels",
+                       self.dir / f"landcover/units-{f}/moisture", ROOT / "data/raw/utrack")
 
     def loads(self):
         """Inputs of the constituent sources per unit (quality/sources.rs): plants, land use, road

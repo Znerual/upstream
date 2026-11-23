@@ -1,0 +1,200 @@
+# Land-cover class parameters for the land column (sim/upstream-sim/src/landcover).
+#
+# Global defaults, shared by all regions. A region may ship its own copy in
+# regions/<country>/landcover.toml (same layout) and select it by path. The values are
+# literature-based first estimates, not calibrated; calibration keeps the pattern between
+# classes and tunes two levels (kc_scale, interception_scale) plus the existing land
+# parameters. Status "estimate" = midpoint of a published range, to be checked against the
+# primary source before it is treated as a game constant (AGENTS.md).
+#
+# Quantities, per class:
+#   kc_min, kc_max      crop/vegetation coefficient on FAO-56 reference ET (Allen et al. 1998,
+#                       FAO Irrigation and Drainage Paper 56, table 12 for crops, pasture, trees);
+#                       Kc follows the seasonal phenology curve between kc_min (dormant) and
+#                       kc_max (peak).
+#   lai_min, lai_max    leaf area index, m2 m-2, seasonal range (Asner et al. 2003, Global
+#                       Ecology and Biogeography 12, 191-205, synthesis of field LAI by biome).
+#   lai_storage_mm      canopy water storage per unit LAI, mm (Aston 1979, Dickinson 1984,
+#                       von Hoyningen-Huene 1983: about 0.2 mm per unit LAI).
+#   wet_evap_ratio      evaporation of intercepted water during rain relative to rain
+#                       (Gash 1979 and Gash et al. 1995, Journal of Hydrology 170, 79-86:
+#                       mean wet-canopy evaporation rate over mean rainfall rate).
+#   root_depth_m        effective rooting depth, m (FAO-56 table 22; Canadell et al. 1996,
+#                       Oecologia 108, 583-595). Scales the soil store relatively.
+#   albedo_free         albedo without snow (Oke 1987; Betts and Ball 1997, JGR 102, 28901).
+#   albedo_snow         albedo of the class when snow-covered (same sources).
+#   melt_scale          degree-day melt factor relative to open land (forest shading;
+#                       estimate from HBV practice and Hock 2003, J. Hydrology 282, 104-115).
+#   impervious          share of the class that sheds rain and melt straight to the river.
+#   co2_sensitivity     0 to 1, share of the stomatal response to CO2 (Yang et al. 2019)
+#                       that applies to the class.
+# kind = "land" classes run a land column; "other" classes (open water, permanent ice) are
+# handled by the water-body and glacier modules and excluded here.
+
+[phenology]
+# Day of year of peak canopy (northern mid-latitudes); southern or tropical regions override.
+peak_doy = 196
+
+[co2]
+# Surface resistance of the reference crop rises with CO2 (Yang et al. 2019, Nature Climate
+# Change 9, 44-48, as printed in the PM[CO2] equation of Yang et al. 2020, HESS Discussions
+# hess-2019-701, eq. 2): denominator Delta + gamma * (1 + u * (0.34 + slope * (C - reference))).
+reference_ppm = 300.0
+slope_per_ppm = 2.4e-4
+
+# group: classes of one group share the group's land-cover share (the datasets resolve
+# only the group, e.g. tree cover); the split between them comes from a finer layer.
+
+[[class]]
+name = "forest_conifer"
+group = "forest"
+kind = "land"
+kc_min = 0.85
+kc_max = 1.00
+lai_min = 5.0
+lai_max = 5.5
+lai_storage_mm = 0.25
+wet_evap_ratio = 0.08
+root_depth_m = 1.2
+albedo_free = 0.10
+albedo_snow = 0.30
+melt_scale = 0.60
+impervious = 0.0
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "forest_broadleaf"
+group = "forest"
+kind = "land"
+kc_min = 0.35
+kc_max = 1.00
+lai_min = 0.8
+lai_max = 5.1
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.05
+root_depth_m = 1.5
+albedo_free = 0.16
+albedo_snow = 0.40
+melt_scale = 0.75
+impervious = 0.0
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "shrub"
+group = "shrub"
+kind = "land"
+kc_min = 0.45
+kc_max = 0.80
+lai_min = 0.8
+lai_max = 2.1
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.04
+root_depth_m = 1.0
+albedo_free = 0.18
+albedo_snow = 0.55
+melt_scale = 0.90
+impervious = 0.0
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "grass"
+group = "grass"
+kind = "land"
+kc_min = 0.55
+kc_max = 0.95
+lai_min = 0.7
+lai_max = 2.5
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.03
+root_depth_m = 0.6
+albedo_free = 0.23
+albedo_snow = 0.75
+melt_scale = 1.00
+impervious = 0.0
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "crop"
+group = "crop"
+kind = "land"
+kc_min = 0.35
+kc_max = 1.10
+lai_min = 0.3
+lai_max = 4.0
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.03
+root_depth_m = 0.9
+albedo_free = 0.20
+albedo_snow = 0.75
+melt_scale = 1.00
+impervious = 0.0
+co2_sensitivity = 0.8
+status = "estimate"
+
+[[class]]
+name = "wetland"
+group = "wetland"
+kind = "land"
+kc_min = 0.60
+kc_max = 1.20
+lai_min = 0.5
+lai_max = 3.0
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.03
+root_depth_m = 0.5
+albedo_free = 0.14
+albedo_snow = 0.65
+melt_scale = 1.00
+impervious = 0.0
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "built"
+group = "built"
+kind = "land"
+kc_min = 0.45
+kc_max = 0.75
+lai_min = 0.5
+lai_max = 1.0
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.03
+root_depth_m = 0.4
+albedo_free = 0.15
+albedo_snow = 0.50
+melt_scale = 1.10
+impervious = 0.60
+co2_sensitivity = 1.0
+status = "estimate"
+
+[[class]]
+name = "bare"
+group = "bare"
+kind = "land"
+kc_min = 0.25
+kc_max = 0.25
+lai_min = 0.0
+lai_max = 0.2
+lai_storage_mm = 0.20
+wet_evap_ratio = 0.02
+root_depth_m = 0.2
+albedo_free = 0.28
+albedo_snow = 0.80
+melt_scale = 1.00
+impervious = 0.20
+co2_sensitivity = 0.0
+status = "estimate"
+
+[[class]]
+name = "water"
+group = "water"
+kind = "other"
+
+[[class]]
+name = "ice"
+group = "ice"
+kind = "other"

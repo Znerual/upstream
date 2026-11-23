@@ -1,0 +1,15 @@
+# ESA WorldCover 10 m v200 (Zanaga et al. 2022), class codes to model classes or groups
+# (regions/common/landcover.toml). Tree cover is mapped to the group "forest"; the split
+# into leaf types comes from the survey layer. Moss and lichen (tundra) count as grass.
+code,name,class,weight
+10,Tree cover,forest,1
+20,Shrubland,shrub,1
+30,Grassland,grass,1
+40,Cropland,crop,1
+50,Built-up,built,1
+60,Bare / sparse vegetation,bare,1
+70,Snow and ice,ice,1
+80,Permanent water bodies,water,1
+90,Herbaceous wetland,wetland,1
+95,Mangroves,forest,1
+100,Moss and lichen,grass,1

@@ -22,6 +22,7 @@ use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
+use crate::landcover::{LandCover, tile::ExternalSnow};
 use crate::quality::coupling::{
     GroundwaterQuality, LakeInput, LakeReach, LakeReachDay, UnitGroundwater, UnitGroundwaterDay,
 };
@@ -234,6 +235,60 @@ fn land_step_with_snow(
     f
 }
 
+/// Land step of unit `i` with land-cover tiles ([`crate::landcover`]). With a snow layer and
+/// weather, the unit's snowpack is simulated once and shared by the tiles (its rain,
+/// snowfall, melt and outflow enter every tile; sublimation counts as evapotranspiration of
+/// the unit); the snow-free ground albedo of the layer follows the class mix. Afterwards the
+/// unit's column is the share-weighted mean of the tiles.
+#[allow(clippy::too_many_arguments)]
+fn land_step_with_cover(
+    cover: &mut LandCover,
+    p: &land::Params,
+    snow: Option<(&mut SnowLayer, &[DailyWeather])>,
+    i: usize,
+    state: &mut State,
+    forcing: &Forcing,
+    day_of_year: u32,
+    lower_zone: bool,
+) -> land::Fluxes {
+    cover.sync_to_column(i, state);
+    let flux = match snow {
+        Some((layer, w)) => {
+            layer.ground_albedo = cover.ground_albedo(i);
+            let mut input = SnowInput::from_weather(
+                &w[i],
+                layer.latitude_deg[i],
+                day_of_year,
+                layer.elevation_m[i],
+                1.0,
+                layer.ground_albedo,
+            );
+            input.precipitation_mm = forcing.precipitation.max(0.0);
+            input.temperature_c = forcing.temperature;
+            let sf = layer.packs[i].step(&layer.params, &input);
+            let mut f = cover.step_unit(
+                i,
+                p,
+                forcing,
+                day_of_year,
+                lower_zone,
+                Some(ExternalSnow {
+                    rain: sf.rain,
+                    snowfall: sf.snowfall,
+                    melt: sf.melt,
+                    outflow: sf.outflow,
+                    water: layer.packs[i].water(),
+                }),
+            );
+            f.evapotranspiration -= sf.vapour;
+            f
+        }
+        None => cover.step_unit(i, p, forcing, day_of_year, lower_zone, None),
+    };
+    *state = cover.aggregate(i);
+    flux
+}
+
 /// River water quality ([`crate::quality::river`]) run on the basin's daily water fluxes.
 ///
 /// The caller sets the constituent loads entering every reach each day (`loads`, from
@@ -400,6 +455,8 @@ pub struct Basin {
     pub snow: Option<SnowLayer>,
     pub glaciers: Option<GlacierLayer>,
     pub quality: Option<QualityLayer>,
+    /// Land-cover tiles per unit (see [`crate::landcover`]); `None` keeps one land column per unit.
+    pub landcover: Option<LandCover>,
     /// Inflows from outside the modelled network ([`crate::boundary`]).
     pub boundary: Option<BoundaryInflows>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
@@ -428,6 +485,7 @@ impl Basin {
             snow: None,
             glaciers: None,
             quality: None,
+            landcover: None,
             boundary: None,
             open_water_kc: 1.05,
             day_of_year: 1,
@@ -592,6 +650,39 @@ impl Basin {
         self
     }
 
+    /// Attaches the land-cover layer: every unit then runs one tile per land-cover class
+    /// instead of one land column, and the unit's column is the share-weighted mean of its
+    /// tiles. The layer's tiles start from the layer's own initial state.
+    pub fn with_landcover(mut self, layer: LandCover) -> Self {
+        assert_eq!(
+            layer.area_km2s().len(),
+            self.columns.len(),
+            "one land-cover row per unit"
+        );
+        for (i, column) in self.columns.iter_mut().enumerate() {
+            *column = layer.aggregate(i);
+        }
+        self.landcover = Some(layer);
+        self
+    }
+
+    /// Changes the land-cover shares of a unit (land-use change by the player or a scenario)
+    /// with conservation of every store. Water that has no tile to stay in, for example when
+    /// fields become town, is released into the unit's reach; returns that water, m3.
+    pub fn change_land_use(&mut self, unit: usize, shares: &[f64]) -> f64 {
+        let lc = self
+            .landcover
+            .as_mut()
+            .expect("no land-cover layer attached");
+        lc.sync_to_column(unit, &self.columns[unit]);
+        let released_mm = lc.change_shares(unit, shares);
+        self.columns[unit] = lc.aggregate(unit);
+        let m3 =
+            released_mm * self.land_fraction[unit] * self.river.reaches[unit].area_km2 * 1000.0;
+        self.river.storage[unit] += m3;
+        m3
+    }
+
     /// Finishes the season of the drinking-water chain: summary per demand node since the last
     /// call (empty without a supply system).
     pub fn season_report(&mut self) -> Vec<NodeSeason> {
@@ -696,8 +787,18 @@ impl Basin {
             .zip(&self.land_fraction)
             .enumerate()
         {
-            let flux = match (&mut self.snow, weather) {
-                (Some(layer), Some(w)) => land_step_with_snow(
+            let flux = match (&mut self.landcover, &mut self.snow, weather) {
+                (Some(cover), layer, w) => land_step_with_cover(
+                    cover,
+                    &self.params.land,
+                    layer.as_mut().zip(w),
+                    i,
+                    state,
+                    f,
+                    day_of_year,
+                    lower_zone,
+                ),
+                (None, Some(layer), Some(w)) => land_step_with_snow(
                     &self.params.land,
                     layer,
                     i,

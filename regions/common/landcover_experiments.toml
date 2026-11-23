@@ -1,0 +1,30 @@
+# Land-use experiments for `upstream-cli basin --lc-experiments Y0-Y1`.
+# Each experiment multiplies (factor) or increases by an absolute share (add) the area of one
+# class group in the selected units, taking the area from (or giving it to) the donor groups
+# in proportion to their present share. top_units limits it to the units with the largest
+# share of the group. Group names are those of regions/common/landcover.toml.
+
+[[experiment]]
+name = "forest+20"
+group = "forest"
+factor = 1.2
+from = ["crop", "grass", "shrub"]
+
+[[experiment]]
+name = "forest-20"
+group = "forest"
+factor = 0.8
+from = ["crop", "grass", "shrub"]
+
+[[experiment]]
+name = "city+5pp"
+group = "built"
+add = 0.05
+from = ["crop", "grass"]
+top_units = 5
+
+[[experiment]]
+name = "reforest-farms"
+group = "forest"
+add = 0.10
+from = ["crop"]

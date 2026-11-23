@@ -1,0 +1,21 @@
+# Global annual mean atmospheric CO2, ppm: 1950 from the Law Dome ice-core record (Etheridge
+# et al. 1996, JGR 101, 4115-4128), later years from the NOAA GML Mauna Loa and global means
+# (public domain). Values at anchor years, to be interpolated linearly. Approximate (about
+# +-1 ppm); the climate layer (fair.rs) replaces them with its own concentrations.
+year,ppm
+1950,310.7
+1955,313.5
+1960,316.9
+1965,320.0
+1970,325.7
+1975,331.1
+1980,338.8
+1985,346.0
+1990,354.4
+1995,360.8
+2000,369.6
+2005,379.8
+2010,389.9
+2015,400.8
+2020,414.2
+2023,419.3
