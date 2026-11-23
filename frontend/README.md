@@ -72,6 +72,21 @@ catchment directory written by `pipeline/build_region.py` (for example
    current 1:500,000 geology maps this catchment as carbonate rock almost everywhere, so
    the karst share is 1 for nearly every unit.
 
+3. The landscape and supply inputs (land cover, water bodies, glaciers, boundary inflows, quality
+   loads, irrigation fields), added to the package by `export_landscape` (the `display` step of
+   `build_region.py` calls it; see `docs/modules/landscape.md`):
+
+   ```sh
+   cargo run --release -p upstream-godot --bin export_landscape -- --catchment $C \
+     --landcover-table regions/common/landcover.toml --co2 regions/common/co2_observed.csv \
+     --quality-common regions/common/quality.toml --quality-region regions/austria/quality.toml \
+     --irrigation-crops regions/common/crops.toml --irrigation-region regions/austria/irrigation.toml \
+     --out data/export/ybbs-opponitz
+   ```
+
+   It writes `landscape/` (a component the catchment lacks is skipped). Without that folder the game
+   runs as before.
+
 PET is the FAO-56 Penman-Monteith equation per unit from the six forcing variables, the
 unit mean elevation and the unit mean latitude (from the latitude raster); there is no
 catchment-wide latitude constant.
@@ -129,10 +144,11 @@ godot --headless --path frontend --import
 godot --headless --path frontend -s res://scripts/smoke.gd
 
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
-# terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality; knowledge nodes and
+# terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
+# watertemp, landcover, glaciers; knowledge nodes and
 # stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
-# satellites, springs, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
+# satellites, springs, quality, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N.
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
@@ -148,7 +164,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera, season loop |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | HUD panels and charts |
-| `scripts/smoke.gd` | Headless smoke test |
+| `scripts/smoke.gd`, `scripts/smoke_landscape.gd` | Headless smoke test; landscape layers, quality views, land-use and wastewater orders |
+| `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
@@ -193,4 +210,6 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`.
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+farmland and town of a unit) and `wastewater` (upgrade of the plants of a unit); the plant tool has a
+treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`).

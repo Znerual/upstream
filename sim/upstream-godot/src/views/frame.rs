@@ -175,6 +175,8 @@ fn draw(seed: u64, season: u64, view: &str, unit: usize) -> f64 {
 fn unit_factor(m: Measurand) -> f64 {
     match m {
         Measurand::WaterbodyStorage => 1e-6,
+        // Nitrogen is measured as mg N/L, the nitrate view shows mg NO3/L.
+        Measurand::Nitrogen => upstream_sim::quality::aquifer::nitrate_n_to_no3(1.0),
         _ => 1.0,
     }
 }

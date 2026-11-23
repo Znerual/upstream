@@ -1,0 +1,793 @@
+//! Water quality and the drinking-water chain inside the game loop.
+//!
+//! Builds the [`QualityLayer`] of `upstream-sim` (rivers, lakes, aquifer and karst nitrate,
+//! drinking-water chain per demand node) from the quality inputs of the game package
+//! (`landscape/quality/`, written by `export_landscape`), drives it every day and keeps the
+//! levers the player has: the treatment level of the wastewater plants, the fertiliser and
+//! road-salt multipliers of the laws in force, and the land use (cropland and grassland area
+//! of the unit, read from the land-cover layer when there is one).
+//!
+//! This is the game counterpart of `upstream-cli quality` (`quality_cmd.rs`); the method is
+//! the same and documented in `docs/modules/quality.md`:
+//!
+//! 1. A pass over one forcing cycle of the spun-up hydrology without loads gives the mean
+//!    flow of every reach (channel depth after Leopold and Maddock, 1953, from the table), the
+//!    mean recharge and the mean groundwater volumes (vadose travel time, steady-state nitrate).
+//! 2. The real layer is attached; every day the sources of every unit
+//!    (`quality::sources::unit_day`) enter the reaches, nitrate of aquifers and karst drains
+//!    into the reaches, water bodies get a lake quality box.
+//! 3. With a water system attached the supply chain runs after every day's allocation; the
+//!    season report per node (cases, deaths, tap water, compliance) goes to the society crate.
+//!
+//! The loads use the runoff of the previous day, the diffuse nitrogen surplus follows the
+//! national series (scaled to the reference period) and the fertiliser multiplier of the
+//! policy `fertiliser_limit`. Nothing in here names a region: tables come from the package.
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::Path;
+
+use toml::Value;
+use upstream_sim::{
+    basin::{Basin, BasinDay, QualityLayer},
+    land::Forcing,
+    quality::{
+        aquifer::vadose_travel_time_years,
+        coupling::{GroundwaterParams, GroundwaterQuality, LakeReach, UnitGroundwater},
+        loads::Loads,
+        river::{RiverParams, RiverQuality},
+        sources::{Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
+        supply::{NodePeople, SourceClass, SupplyParams, SupplySystem, stage_by_name},
+        treatment::TreatmentTrain,
+    },
+};
+
+use crate::package::{Package, Table};
+
+/// Merged common and region tables with the `value` / `status` / `source` layout of
+/// `regions/common/quality.toml`.
+#[derive(Clone, Debug)]
+struct Tables(Value);
+
+fn merge(base: &mut Value, over: Value) {
+    match (base, over) {
+        (Value::Table(b), Value::Table(o)) => {
+            for (k, v) in o {
+                match b.get_mut(&k) {
+                    Some(existing) => merge(existing, v),
+                    None => {
+                        b.insert(k, v);
+                    }
+                }
+            }
+        }
+        (b, o) => *b = o,
+    }
+}
+
+impl Tables {
+    fn parse(common: &str, region: Option<&str>) -> Result<Self, String> {
+        let mut base: Value = toml::from_str(common).map_err(|e| format!("quality-common: {e}"))?;
+        if let Some(r) = region {
+            merge(
+                &mut base,
+                toml::from_str(r).map_err(|e| format!("quality-region: {e}"))?,
+            );
+        }
+        Ok(Self(base))
+    }
+
+    fn node(&self, path: &str) -> Option<&Value> {
+        path.split('.').try_fold(&self.0, |v, k| v.get(k))
+    }
+
+    fn num(&self, path: &str) -> Option<f64> {
+        let v = self.node(path)?;
+        let v = v.get("value").unwrap_or(v);
+        v.as_float().or_else(|| v.as_integer().map(|i| i as f64))
+    }
+
+    fn need(&self, path: &str) -> Result<f64, String> {
+        self.num(path)
+            .ok_or_else(|| format!("quality table has no number at {path}"))
+    }
+
+    fn text(&self, path: &str) -> Option<String> {
+        let v = self.node(path)?;
+        v.get("value").unwrap_or(v).as_str().map(str::to_string)
+    }
+
+    fn series(&self, path: &str) -> Vec<(f64, f64)> {
+        let mut out: Vec<(f64, f64)> = self
+            .node(path)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|e| {
+                        let y = e.get("year")?;
+                        Some((
+                            y.as_float().or_else(|| y.as_integer().map(|i| i as f64))?,
+                            e.get("value")?.as_float()?,
+                        ))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out
+    }
+}
+
+/// Linear interpolation in a series sorted by x, held constant outside.
+pub fn interp(series: &[(f64, f64)], x: f64) -> f64 {
+    match series {
+        [] => 0.0,
+        [only] => only.1,
+        _ => {
+            if x <= series[0].0 {
+                return series[0].1;
+            }
+            for w in series.windows(2) {
+                if x <= w[1].0 {
+                    let t = (x - w[0].0) / (w[1].0 - w[0].0).max(1e-12);
+                    return w[0].1 + t * (w[1].1 - w[0].1);
+                }
+            }
+            series[series.len() - 1].1
+        }
+    }
+}
+
+fn train_from(table: &Tables, key: &str, default: &TreatmentTrain) -> TreatmentTrain {
+    match table.text(key) {
+        Some(s) => TreatmentTrain::new(
+            s.split(',')
+                .filter(|n| !n.trim().is_empty())
+                .filter_map(stage_by_name)
+                .collect(),
+        ),
+        None => default.clone(),
+    }
+}
+
+/// Wastewater treatment level names in the order of improvement.
+pub const LEVELS: [(&str, TreatmentLevel); 4] = [
+    ("none", TreatmentLevel::None),
+    ("primary", TreatmentLevel::Primary),
+    ("secondary", TreatmentLevel::Secondary),
+    ("advanced", TreatmentLevel::Advanced),
+];
+
+/// Rank of a level (0 none to 3 advanced).
+pub fn level_rank(level: TreatmentLevel) -> usize {
+    LEVELS.iter().position(|(_, l)| *l == level).unwrap_or(0)
+}
+
+/// Land use of a unit for the diffuse loads, hectares.
+#[derive(Clone, Copy, Debug, Default)]
+struct Landuse {
+    crop: f64,
+    grass: f64,
+    other: f64,
+}
+
+/// Quality inputs and run state of the game's quality chain.
+#[derive(Clone, Debug)]
+pub struct SupplyQuality {
+    units: usize,
+    base: SourceParams,
+    params: SourceParams,
+    landuse: Vec<Landuse>,
+    /// Plants per unit with their current treatment level (the player upgrades them).
+    pub plants: Vec<Vec<Plant>>,
+    roads_km: Vec<f64>,
+    surplus: Vec<(f64, f64, f64)>,
+    n_ref: f64,
+    p_ref: f64,
+    sewer: Vec<(f64, f64)>,
+    /// Year of the plant list; persons served are scaled by population year / this year.
+    pub plant_reference_year: f64,
+    pop: Vec<f64>,
+    connected: Vec<f64>,
+    pop_ref: Vec<f64>,
+    unit_sources: Vec<UnitSources>,
+    area_ha: Vec<f64>,
+    /// Class shares of the land cover (crop, grass, other land, water excluded) if known.
+    shares_override: Option<Vec<[f64; 3]>>,
+    table: Tables,
+    mean_outflow_m3s: Vec<f64>,
+    mean_air_c: Vec<f64>,
+    mean_runoff_mm: f64,
+    prev_runoff_mm: Vec<f64>,
+    air_ema: Vec<f64>,
+    local_offset: f64,
+    damping: f64,
+    fertiliser_multiplier: f64,
+    road_salt_multiplier: f64,
+    /// Whether the supply chain (drinking water per node) is attached.
+    pub supply: bool,
+    year: i32,
+    dirty: bool,
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn rows(text: &str, what: &str) -> Result<Table, String> {
+    Table::parse(text, what)
+}
+
+impl SupplyQuality {
+    /// Reads `<dir>` (`landscape/quality/` of the package) for a package with `units` units
+    /// and the unit areas in km2.
+    pub fn load(dir: &Path, units: usize, area_km2: &[f64]) -> Result<Self, String> {
+        let table = Tables::parse(
+            &read(&dir.join("quality-common.toml"))?,
+            read(&dir.join("quality-region.toml")).ok().as_deref(),
+        )?;
+        let mut landuse = vec![Landuse::default(); units];
+        let t = rows(&read(&dir.join("landuse-units.csv"))?, "landuse-units.csv")?;
+        for k in 0..t.len() {
+            let u = t.number(k, "unit")? as usize;
+            if u >= units {
+                continue;
+            }
+            let g = |name: &str| t.number(k, name).unwrap_or(0.0);
+            landuse[u] = Landuse {
+                crop: g("crop_ha"),
+                grass: g("grass_ha"),
+                other: g("tree_ha")
+                    + g("shrub_ha")
+                    + g("bare_ha")
+                    + g("wetland_ha")
+                    + g("built_ha"),
+            };
+        }
+        let mut plants: Vec<Vec<Plant>> = vec![Vec::new(); units];
+        let t = rows(&read(&dir.join("plants.csv"))?, "plants.csv")?;
+        let level_col = t.column("level")?;
+        for k in 0..t.len() {
+            let u = t.number(k, "unit")? as usize;
+            if u >= units {
+                continue;
+            }
+            let level = TreatmentLevel::parse(t.cell(k, level_col))
+                .ok_or("plants.csv: unknown treatment level")?;
+            plants[u].push(Plant {
+                people: t.number(k, "pop_served")?,
+                level,
+            });
+        }
+        let t = rows(&read(&dir.join("surplus.csv"))?, "surplus.csv")?;
+        let surplus: Vec<(f64, f64, f64)> = (0..t.len())
+            .map(|k| {
+                Ok((
+                    t.number(k, "year")?,
+                    t.number(k, "n_kg_ha")?,
+                    t.number(k, "p_kg_ha")?,
+                ))
+            })
+            .collect::<Result<_, String>>()?;
+        let mean = |pick: fn(&(f64, f64, f64)) -> f64| {
+            let v: Vec<f64> = surplus
+                .iter()
+                .filter(|s| (2015.0..=2019.0).contains(&s.0))
+                .map(pick)
+                .collect();
+            if v.is_empty() {
+                f64::NAN
+            } else {
+                v.iter().sum::<f64>() / v.len() as f64
+            }
+        };
+        let (w_major, w_minor, w_local) = (
+            table.need("roads.weight_major")?,
+            table.need("roads.weight_minor")?,
+            table.need("roads.weight_local")?,
+        );
+        let roads_km: Vec<f64> = match fs::read_to_string(dir.join("roads-units.csv")) {
+            Ok(text) => {
+                let t = rows(&text, "roads-units.csv")?;
+                let mut out = vec![0.0; units];
+                for k in 0..t.len() {
+                    let u = t.number(k, "unit")? as usize;
+                    if u < units {
+                        out[u] = w_major * t.number(k, "major_km")?
+                            + w_minor * t.number(k, "minor_km")?
+                            + w_local * t.number(k, "local_km")?;
+                    }
+                }
+                out
+            }
+            // No road table (OpenStreetMap data is offline only): street length per hectare of
+            // built-up land.
+            Err(_) => {
+                let per_ha = table.need("roads.km_per_built_ha")?;
+                let t = rows(&read(&dir.join("landuse-units.csv"))?, "landuse-units.csv")?;
+                let mut out = vec![0.0; units];
+                for k in 0..t.len() {
+                    let u = t.number(k, "unit")? as usize;
+                    if u < units {
+                        out[u] = per_ha * t.number(k, "built_ha").unwrap_or(0.0);
+                    }
+                }
+                out
+            }
+        };
+        let base = SourceParams {
+            crop_n_surplus: table.need("nutrients.crop_n_surplus")?,
+            grass_n_surplus: table.need("nutrients.grass_n_surplus")?,
+            crop_p_surplus: table.need("nutrients.crop_p_surplus")?,
+            grass_p_surplus: table.need("nutrients.grass_p_surplus")?,
+            n_leaching: table.need("nutrients.n_leaching")?,
+            n_surface_delivery: table.need("nutrients.n_surface_delivery")?,
+            p_delivery: table.need("nutrients.p_delivery")?,
+            p_background: table.need("nutrients.p_background")?,
+            deposition_n: table.num("nutrients.deposition_n").unwrap_or(0.0),
+            deposition_leaching: table.need("nutrients.deposition_leaching")?,
+            salt_dose_g_m2: table.need("roads.salt_dose_g_m2")?,
+            road_width_m: table.need("roads.width_m")?,
+            salt_below_c: table.need("roads.salt_below_c")?,
+            bypass_share: table.need("sewer_overflow.bypass_share")?,
+            bypass_runoff_ratio: table.need("sewer_overflow.runoff_ratio")?,
+            ..SourceParams::default()
+        };
+        Ok(Self {
+            units,
+            params: base.clone(),
+            base,
+            landuse,
+            plants,
+            roads_km,
+            n_ref: mean(|s| s.1),
+            p_ref: mean(|s| s.2),
+            surplus,
+            sewer: table.series("sewer.connection_rate"),
+            plant_reference_year: table.need("plants.reference_year")?,
+            pop: vec![0.0; units],
+            connected: vec![0.0; units],
+            pop_ref: vec![0.0; units],
+            unit_sources: vec![UnitSources::default(); units],
+            area_ha: area_km2.iter().map(|a| a * 100.0).collect(),
+            shares_override: None,
+            local_offset: table.need("local_water.offset_c")?,
+            damping: table.num("local_water.seasonal_damping").unwrap_or(0.0),
+            table,
+            mean_outflow_m3s: vec![0.0; units],
+            mean_air_c: vec![8.0; units],
+            mean_runoff_mm: 1.0,
+            prev_runoff_mm: vec![1.0; units],
+            air_ema: vec![8.0; units],
+            fertiliser_multiplier: 1.0,
+            road_salt_multiplier: 1.0,
+            supply: false,
+            year: i32::MIN,
+            dirty: true,
+        })
+    }
+
+    /// Population of every unit and the part on the public sewer: the demand table of the year.
+    pub fn set_population(&mut self, population: &[f64], connected: &[f64]) {
+        if self.pop != population || self.connected != connected {
+            self.pop = population.to_vec();
+            self.connected = connected.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// Population of the year of the plant list (the plants' served persons refer to it).
+    pub fn set_reference_population(&mut self, population: &[f64]) {
+        self.pop_ref = population.to_vec();
+        self.dirty = true;
+    }
+
+    /// Fertiliser and road-salt multipliers of the laws in force (1 = no law).
+    pub fn set_policy_multipliers(&mut self, fertiliser: f64, road_salt: f64) {
+        if (fertiliser - self.fertiliser_multiplier).abs() > 1e-12
+            || (road_salt - self.road_salt_multiplier).abs() > 1e-12
+        {
+            self.fertiliser_multiplier = fertiliser;
+            self.road_salt_multiplier = road_salt;
+            self.dirty = true;
+        }
+    }
+
+    /// Land use of the units from the land-cover layer (crop, grass, other shares of the unit
+    /// area); without it the area table of the package (`landuse-units.csv`) is used.
+    pub fn set_land_shares(&mut self, shares: Vec<[f64; 3]>) {
+        self.shares_override = Some(shares);
+        self.dirty = true;
+    }
+
+    /// Sets the treatment level of every plant of `unit` to at least `level`.
+    pub fn upgrade_plants(&mut self, unit: usize, level: TreatmentLevel) {
+        for p in &mut self.plants[unit] {
+            if level_rank(p.level) < level_rank(level) {
+                p.level = level;
+            }
+        }
+        self.dirty = true;
+    }
+
+    /// Persons served by the plants of a unit and their lowest treatment level (`None` without
+    /// a plant), at the plant list's reference population.
+    pub fn plant_summary(&self, unit: usize) -> Option<(f64, TreatmentLevel)> {
+        let p = self.plants.get(unit)?;
+        let lowest = p.iter().map(|p| p.level).min_by_key(|l| level_rank(*l))?;
+        Some((p.iter().map(|p| p.people).sum(), lowest))
+    }
+
+    /// Mean flow of every reach found by the first pass, m3/s.
+    pub fn mean_outflow_m3s(&self) -> &[f64] {
+        &self.mean_outflow_m3s
+    }
+
+    fn scale_at(&self, year: f64, pick: fn(&(f64, f64, f64)) -> f64, reference: f64) -> f64 {
+        let s: Vec<(f64, f64)> = self.surplus.iter().map(|r| (r.0, pick(r))).collect();
+        if reference.is_nan() || reference.abs() < 1e-9 || s.is_empty() {
+            1.0
+        } else {
+            (interp(&s, year) / reference).max(0.0)
+        }
+    }
+
+    /// Recomputes the per-unit sources after a change of year, population, laws, plants or land.
+    fn refresh(&mut self, year: i32) {
+        let t = f64::from(year) + 0.5;
+        let rate = interp(&self.sewer, t).clamp(0.0, 1.0);
+        let n_scale = self.scale_at(t, |s| s.1, self.n_ref) * self.fertiliser_multiplier;
+        let p_scale = self.scale_at(t, |s| s.2, self.p_ref);
+        self.params.crop_n_surplus = self.base.crop_n_surplus * n_scale;
+        self.params.grass_n_surplus = self.base.grass_n_surplus * n_scale;
+        self.params.crop_p_surplus = self.base.crop_p_surplus * p_scale;
+        self.params.grass_p_surplus = self.base.grass_p_surplus * p_scale;
+        for u in 0..self.units {
+            let (crop, grass, other) = match &self.shares_override {
+                Some(s) => (
+                    s[u][0] * self.area_ha[u],
+                    s[u][1] * self.area_ha[u],
+                    s[u][2] * self.area_ha[u],
+                ),
+                None => (
+                    self.landuse[u].crop,
+                    self.landuse[u].grass,
+                    self.landuse[u].other,
+                ),
+            };
+            let reference = self.pop_ref.get(u).copied().unwrap_or(0.0);
+            self.unit_sources[u] = UnitSources {
+                people: self.pop.get(u).copied().unwrap_or(0.0),
+                sewer_connection: rate,
+                plants: self.plants[u].clone(),
+                plant_scale: if reference > 0.0 {
+                    self.pop.get(u).copied().unwrap_or(0.0) / reference
+                } else {
+                    1.0
+                },
+                cropland_ha: crop,
+                grassland_ha: grass,
+                other_land_ha: other,
+                salted_road_km: self.roads_km[u] * self.road_salt_multiplier,
+            };
+        }
+        self.year = year;
+        self.dirty = false;
+    }
+
+    /// Public sewer share of the year (the series of the region).
+    pub fn sewer_share(&self, year: i32) -> f64 {
+        interp(&self.sewer, f64::from(year) + 0.5).clamp(0.0, 1.0)
+    }
+
+    fn river_params(&self) -> RiverParams {
+        let d = RiverParams::default();
+        RiverParams {
+            equilibrium_offset: self
+                .table
+                .num("river.equilibrium_offset_c")
+                .unwrap_or(d.equilibrium_offset),
+            heat_exchange: self
+                .table
+                .num("river.heat_exchange_w_m2_k")
+                .unwrap_or(d.heat_exchange),
+            ..d
+        }
+    }
+
+    fn make_layer(
+        &self,
+        package: &Package,
+        depth: Vec<f64>,
+        leaching: Vec<f64>,
+        tau: &[f64],
+        local_t: Vec<f64>,
+    ) -> QualityLayer {
+        let n = self.units;
+        let downstream: Vec<Option<usize>> = package.reaches.iter().map(|r| r.downstream).collect();
+        let mut layer = QualityLayer::new(
+            RiverQuality::new(downstream, depth, self.river_params()),
+            vec![Loads::default(); n],
+            local_t,
+        );
+        layer.groundwater = Some(GroundwaterQuality::new(
+            GroundwaterParams {
+                k_denit_per_day: self
+                    .table
+                    .num("groundwater.denitrification_per_day")
+                    .unwrap_or(0.0),
+                vadose_tanks: self.table.num("groundwater.vadose_tanks").unwrap_or(3.0) as usize,
+            },
+            leaching,
+            tau,
+            vec![
+                self.table
+                    .num("groundwater.recharge_tds_mg_l")
+                    .unwrap_or(0.0);
+                n
+            ],
+        ));
+        layer
+    }
+
+    /// Supply parameters (treatment trains per source class and the microbial baselines) of the
+    /// quality table.
+    pub fn supply_params(&self) -> SupplyParams {
+        let t = &self.table;
+        let mut sp = SupplyParams::default();
+        let def = sp.trains.clone();
+        sp.trains[SourceClass::Spring.index()] = train_from(t, "supply.spring_train", &def[0]);
+        sp.trains[SourceClass::Aquifer.index()] = train_from(t, "supply.aquifer_train", &def[1]);
+        sp.trains[SourceClass::River.index()] = train_from(t, "supply.river_train", &def[2]);
+        sp.trains[SourceClass::Reservoir.index()] =
+            train_from(t, "supply.reservoir_train", &def[3]);
+        let set = |name: &str, target: &mut f64| {
+            if let Some(v) = t.num(name) {
+                *target = v;
+            }
+        };
+        set("supply.virus_per_fc", &mut sp.virus_per_fc);
+        set("supply.protozoa_per_fc", &mut sp.protozoa_per_fc);
+        set("supply.spring_fc_base", &mut sp.spring_fc_base);
+        set("supply.aquifer_fc_base", &mut sp.aquifer_fc_base);
+        set(
+            "supply.groundwater_rain_multiplier",
+            &mut sp.groundwater_rain_multiplier,
+        );
+        set("supply.heavy_rain_runoff_mm", &mut sp.heavy_rain_runoff_mm);
+        set("supply.handwashing", &mut sp.handwashing);
+        set(
+            "supply.baseline_incidence",
+            &mut sp.health.baseline_incidence,
+        );
+        sp
+    }
+
+    /// Attaches the quality layer to the spun-up `basin`. `cycle` is one cycle of forcing days
+    /// (the spin-up cycle) for the first pass. With a water system on the basin the supply chain
+    /// is attached too, with one node per unit.
+    pub fn attach(
+        &mut self,
+        basin: Basin,
+        package: &Package,
+        cycle: &[Vec<Forcing>],
+        year: i32,
+    ) -> Basin {
+        let n = self.units;
+        // Pass one: mean flows and groundwater volumes of a probe copy without water use.
+        let mut probe = basin.clone();
+        probe.water = None;
+        let day_count = cycle.len().max(1) as f64;
+        let probe_layer = self.make_layer(
+            package,
+            vec![0.5; n],
+            vec![0.0; n],
+            &vec![5.0; n],
+            vec![8.0; n],
+        );
+        probe = probe.with_quality(probe_layer);
+        let mut mean_q = vec![0.0; n];
+        let mut mean_t = vec![0.0; n];
+        let mut mean_gw = vec![UnitGroundwater::default(); n];
+        let mut mean_runoff = 0.0;
+        for day in cycle {
+            let d = probe.step(day);
+            mean_runoff += d.runoff / day_count;
+            for u in 0..n {
+                mean_q[u] += d.outflow[u] / day_count;
+                mean_t[u] += day[u].temperature / day_count;
+                let (m, w) = (&mut mean_gw[u], &d.gw_water[u]);
+                m.karst_share = w.karst_share;
+                m.cell_volume += w.cell_volume / day_count;
+                m.cell_drain += w.cell_drain / day_count;
+                m.cell_pumping += w.cell_pumping / day_count;
+                m.cell_recharge += w.cell_recharge / day_count;
+                m.karst_volume += w.karst_volume / day_count;
+                m.karst_spring += w.karst_spring / day_count;
+                m.karst_input += w.karst_input / day_count;
+            }
+        }
+        self.mean_outflow_m3s = mean_q.clone();
+        self.mean_air_c = mean_t.clone();
+        self.air_ema = mean_t.clone();
+        self.mean_runoff_mm = mean_runoff.max(1e-6);
+        self.prev_runoff_mm = vec![self.mean_runoff_mm; n];
+        let t = &self.table;
+        let local_t: Vec<f64> = mean_t.iter().map(|x| x + self.local_offset).collect();
+        let depth: Vec<f64> = {
+            let (dc, df, dmin) = (
+                t.num("channel.depth_coefficient").unwrap_or(0.3),
+                t.num("channel.depth_exponent").unwrap_or(0.4),
+                t.num("channel.min_depth_m").unwrap_or(0.2),
+            );
+            mean_q
+                .iter()
+                .map(|q| (dc * q.max(1e-3).powf(df)).max(dmin))
+                .collect()
+        };
+        let (vdepth, vtheta) = (
+            t.num("groundwater.vadose_depth_m").unwrap_or(10.0),
+            t.num("groundwater.vadose_water_content").unwrap_or(0.1),
+        );
+        let tau: Vec<f64> = (0..n)
+            .map(|u| {
+                let area_m2 = package.reaches[u].area_km2 * 1e6;
+                let recharge_m3 = mean_gw[u].cell_recharge + mean_gw[u].karst_input;
+                vadose_travel_time_years(vdepth, vtheta, recharge_m3 * 365.0 / area_m2 * 1000.0)
+            })
+            .collect();
+        self.refresh(year);
+        let mut layer = self.make_layer(package, depth, vec![0.0; n], &tau, local_t);
+        // Leaching of the first year and the groundwater steady state for the mean flows.
+        for u in 0..n {
+            let day = unit_day(
+                &self.unit_sources[u],
+                &self.params,
+                self.mean_runoff_mm,
+                self.mean_runoff_mm,
+                self.mean_air_c[u],
+            );
+            if let Some(g) = layer.groundwater.as_mut() {
+                g.leaching_n_g_day[u] = day.leaching_n_g;
+            }
+        }
+        for (u, body) in basin.river.waterbodies.iter().enumerate() {
+            if let Some(b) = body {
+                layer.lakes[u] = Some(lake_box(b, mean_q[u], mean_t[u]));
+            }
+        }
+        if basin.water.is_some() {
+            let people = self.node_people(year);
+            layer.supply = Some(SupplySystem::new(self.supply_params(), people));
+            self.supply = true;
+        }
+        let mut out = basin.with_quality(layer);
+        out.spin_up_groundwater_quality(&mean_gw);
+        out
+    }
+
+    /// People per demand node from the population of the year.
+    pub fn node_people(&self, year: i32) -> Vec<NodePeople> {
+        let sewer = self.sewer_share(year);
+        (0..self.units)
+            .map(|u| {
+                let pop = self.pop.get(u).copied().unwrap_or(0.0);
+                let conn = self.connected.get(u).copied().unwrap_or(0.0).min(pop);
+                NodePeople {
+                    public: conn,
+                    private: pop - conn,
+                    sewer_share: sewer,
+                }
+            })
+            .collect()
+    }
+
+    /// Sets the loads of the day on the basin's quality layer; call before `Basin::step`.
+    pub fn before_day(&mut self, basin: &mut Basin, forcing: &[Forcing], year: i32) {
+        if self.dirty || year != self.year {
+            self.refresh(year);
+            if let Some(q) = basin.quality.as_mut()
+                && let Some(s) = q.supply.as_mut()
+            {
+                s.people = self.node_people(year);
+            }
+        }
+        // Water bodies placed since the layer was attached (dams of a later year, the player's
+        // reservoirs) get a lake quality box.
+        for (u, body) in basin.river.waterbodies.iter().enumerate() {
+            if let (Some(b), Some(q)) = (body, basin.quality.as_mut())
+                && q.lakes[u].is_none()
+            {
+                q.lakes[u] = Some(lake_box(b, self.mean_outflow_m3s[u], self.mean_air_c[u]));
+            }
+        }
+        let Some(q) = basin.quality.as_mut() else {
+            return;
+        };
+        for (u, f) in forcing.iter().enumerate().take(self.units) {
+            self.air_ema[u] += (f.temperature - self.air_ema[u]) / 30.0;
+            q.local_water_temp_c[u] = (self.mean_air_c[u]
+                + self.local_offset
+                + self.damping * (self.air_ema[u] - self.mean_air_c[u]))
+                .max(0.1);
+            let day = unit_day(
+                &self.unit_sources[u],
+                &self.params,
+                self.prev_runoff_mm[u],
+                self.mean_runoff_mm,
+                f.temperature,
+            );
+            q.loads[u] = day.to_river;
+            if let Some(g) = q.groundwater.as_mut() {
+                g.leaching_n_g_day[u] = day.leaching_n_g;
+            }
+        }
+    }
+
+    /// Keeps the runoff of the day for the loads of the next.
+    pub fn after_day(&mut self, day: &BasinDay) {
+        if day.unit_runoff_mm.len() == self.units {
+            self.prev_runoff_mm.clone_from(&day.unit_runoff_mm);
+        }
+    }
+
+    /// Quality-table numbers by path (for the front end and tests).
+    pub fn table_number(&self, path: &str) -> Option<f64> {
+        self.table.num(path)
+    }
+
+    /// Treatment train of the quality table as stage names, by key (for example
+    /// `supply.river_train`).
+    pub fn table_text(&self, path: &str) -> Option<String> {
+        self.table.text(path)
+    }
+
+    /// Source classes and their default trains, by name (for the unit inspector).
+    pub fn default_trains(&self) -> BTreeMap<String, String> {
+        ["spring", "aquifer", "river", "reservoir"]
+            .iter()
+            .filter_map(|c| {
+                Some((
+                    (*c).to_string(),
+                    self.table.text(&format!("supply.{c}_train"))?,
+                ))
+            })
+            .collect()
+    }
+}
+
+/// Lake quality box of a water body from its reference geometry.
+fn lake_box(
+    body: &upstream_sim::lakes::Waterbody,
+    mean_outflow_m3s: f64,
+    mean_air_c: f64,
+) -> LakeReach {
+    let area = body.reference_area_m2().max(1.0);
+    let volume = body.storage_m3().max(0.05 * area * 5.0);
+    LakeReach::from_geometry(
+        area,
+        volume,
+        (mean_outflow_m3s * 86_400.0).max(1.0),
+        5.0,
+        mean_air_c.max(4.0),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn levels_are_ordered() {
+        assert!(level_rank(TreatmentLevel::None) < level_rank(TreatmentLevel::Primary));
+        assert!(level_rank(TreatmentLevel::Secondary) < level_rank(TreatmentLevel::Advanced));
+    }
+
+    #[test]
+    fn interpolation_holds_outside() {
+        let s = [(2000.0, 1.0), (2010.0, 3.0)];
+        assert_eq!(interp(&s, 1990.0), 1.0);
+        assert_eq!(interp(&s, 2020.0), 3.0);
+        assert!((interp(&s, 2005.0) - 2.0).abs() < 1e-12);
+    }
+}

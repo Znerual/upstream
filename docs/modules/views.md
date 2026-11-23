@@ -32,6 +32,9 @@ checks every id against the knowledge tree, the station types and the measurands
 | Lakes and reservoirs | water surfaces always visible | storage and level with a level gauge or SWOT-class altimetry | | |
 | Springs | karst share per unit (nmhs) | spring discharge with spring gauges, estimated for other karst units | | |
 | Water quality | locked until a laboratory stands | TDS where sampled, estimated along the network | | |
+| Nitrate, Faecal bacteria, River temperature | locked until a laboratory stands | nitrogen (shown as mg NO3/L), faecal coliforms, water temperature where sampled, estimated along the network | | |
+| Land cover | class shares of every unit (map data, always) | | | |
+| Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the

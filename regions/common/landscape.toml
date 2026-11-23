@@ -1,0 +1,90 @@
+# Rules of the landscape and supply-quality actions (region independent), read by
+# sim/upstream-godot/src/landscape_actions.rs. Money and delay run through the society
+# crate: the land-use order buys the project `land_use`, the wastewater upgrade the project
+# `wastewater_plant`, the treatment train the project `treatment_plant`
+# (regions/common/projects.toml). status: estimated unless noted; no cost study was checked.
+
+[land_use]
+# One unit of the project `land_use` carries `unit_ha` hectares of cost weight; its capex per
+# unit and its build time (the delay until the new cover is in place) are in projects.toml.
+project = "land_use"
+unit_ha = 100.0
+# Largest share of a unit that one order may convert (zoning needs time and consent).
+max_change_share = 0.5
+
+# Cost of converting a hectare, relative to the project's cost per weight, by the group the
+# land becomes. Afforestation and wetland restoration cost more than letting farmland be;
+# building on land costs most (plots, roads, utilities). status: estimated (author estimate).
+[land_use.cost_factor]
+forest = 1.0
+wetland = 1.5
+crop = 0.6
+grass = 0.4
+shrub = 0.3
+built = 6.0
+bare = 0.3
+
+[wastewater]
+# Design flow per person served: about 200 litres per person and day of wastewater (typical
+# 150 to 300 for central Europe; ATV-DVWK A 198 uses a similar order). status: estimated.
+m3_per_person_day = 0.2
+
+# Cost of raising a plant to a level, relative to building a new plant of the same size.
+# Nutrient removal (advanced) is a new stage on a secondary plant; primary is a basic upgrade
+# of an untreated outfall. status: estimated.
+[wastewater.upgrade_factor]
+primary = 0.3
+secondary = 0.7
+advanced = 1.0
+
+# Drinking-water treatment trains of the treatment plant action. `stages` are the stage names
+# of upstream_sim::quality::supply::stage_by_name (log removals and chemical removals in
+# quality/treatment.rs); `cost_factor` multiplies the cost of the project `treatment_plant`;
+# `rank` orders the trains: the best working plant of a unit sets the train of its supply.
+[[treatment_train]]
+id = "disinfection"
+name = "Disinfection (chlorination)"
+stages = ["chlorination"]
+cost_factor = 0.4
+rank = 1
+note = "Kills bacteria and most viruses; does nothing against protozoa, nitrate or salts."
+
+[[treatment_train]]
+id = "slow_sand_uv"
+name = "Slow sand filter and UV"
+stages = ["slow_sand", "uv"]
+cost_factor = 0.7
+rank = 2
+note = "Biological filtration and UV: good against bacteria, viruses and protozoa, low running cost."
+
+[[treatment_train]]
+id = "filtration"
+name = "Coagulation, filtration and chlorination"
+stages = ["coagulation_filtration", "chlorination"]
+cost_factor = 1.0
+rank = 3
+note = "The conventional surface-water plant: protozoa and turbidity, then disinfection."
+
+[[treatment_train]]
+id = "membrane"
+name = "Ultrafiltration, activated carbon and UV"
+stages = ["ultrafiltration", "activated_carbon", "uv"]
+cost_factor = 2.0
+rank = 4
+note = "Membrane barrier against all pathogens, carbon against organics and toxins."
+
+[[treatment_train]]
+id = "nitrate_removal"
+name = "Nitrate ion exchange and chlorination"
+stages = ["coagulation_filtration", "nitrate_ion_exchange", "chlorination"]
+cost_factor = 1.8
+rank = 5
+note = "Removes most nitrate from polluted groundwater and river water."
+
+[[treatment_train]]
+id = "reverse_osmosis"
+name = "Ultrafiltration, reverse osmosis and chlorination"
+stages = ["ultrafiltration", "reverse_osmosis", "chlorination"]
+cost_factor = 3.0
+rank = 6
+note = "Removes nearly everything including salts and nitrate; the most expensive train."
