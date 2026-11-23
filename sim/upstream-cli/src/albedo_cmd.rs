@@ -4,7 +4,7 @@
 //! ```text
 //! upstream-cli glacier albedo --scenes DIR --dem PREFIX --outlines PREFIX --out DIR
 //!     [--inventories YEAR=PREFIX,...] [--stations PREFIX,...] [--ela NAME=OUTLINE=FILE,...]
-//!     [--snow-albedo 0.5] [--ndsi-min 0.4] [--diffuse 0.15] [--min-cos 0.407]
+//!     [--snow-albedo 0.5] [--ndsi-min 0.4] [--diffuse 0.15] [--min-cos 0.3]
 //!     [--msi-formula li2018|liang]
 //!     [--late-summer 08-01/09-30] [--min-valid 0.3] [--min-ice-cells 20]
 //!     [--min-area-km2 1] [--shadow-km 10] [--threads 4]
@@ -27,11 +27,12 @@
 //!
 //! Outputs in `--out`:
 //! - `glacier-scenes.csv`: per scene and glacier (outlines of at least `--min-area-km2`, plus `all`)
-//!   the valid, ice, snow and other cells, median and mean bare-ice albedo, mean snow albedo, the
+//!   the illuminated, valid (illuminated and clear), ice, snow and other cells, median and mean bare-ice albedo, mean snow albedo, the
 //!   snowline (`at`, `below` = all snow, `above` = no snow) and the glacier's elevation range.
 //! - `ice-albedo.csv`: late-summer bare-ice albedo per glacier and year (`glacier,year,albedo,
 //!   scenes,ice_cells`), the mean over the late-summer scenes with at least `--min-valid` of the
-//!   glacier's cells valid and `--min-ice-cells` ice cells of the per-scene median. The input of
+//!   glacier's illuminated cells clear (and a fifth of its cells illuminated) and
+//!   `--min-ice-cells` ice cells of the per-scene median. The input of
 //!   `basin --glacier-albedo`.
 //! - `snowline.csv`: end-of-summer snowline per glacier and year (highest late-summer snowline).
 //! - `snow-albedo-season.csv`: mean snow albedo of all glaciers by half month and sensor.
@@ -78,6 +79,8 @@ struct Cell {
 #[derive(Clone, Default)]
 struct GlacierScene {
     cells: usize,
+    /// Cells usable by their illumination (incidence angle, no cast shadow).
+    lit: usize,
     valid: usize,
     ice: Vec<f64>,
     snow_sum: f64,
@@ -236,7 +239,9 @@ pub fn run(rest: &[String]) -> Result<(), String> {
             ndsi_min: options.get("ndsi-min", 0.4)?,
         },
         diffuse: options.get("diffuse", 0.15)?,
-        min_cos: options.get("min-cos", 66f64.to_radians().cos())?,
+        // 0.3: incidence up to 72.5 degrees (Klok et al. 2003 used 66 degrees, which leaves
+        // too few cells on north-facing glaciers in late summer; the results barely differ).
+        min_cos: options.get("min-cos", 0.3)?,
         late: (month_day(late0)?, month_day(late1)?),
         min_valid: options.get("min-valid", 0.3)?,
         min_ice_cells: options.get("min-ice-cells", 20)?,
@@ -348,6 +353,13 @@ pub fn run(rest: &[String]) -> Result<(), String> {
         n_rep
     );
 
+    // A glacier is covered in a scene when at least `min_valid` of its illuminated cells are
+    // clear and at least a fifth of all its cells are illuminated.
+    let covered = |g: &GlacierScene| {
+        g.cells > 0
+            && g.lit as f64 >= 0.2 * g.cells as f64
+            && g.valid as f64 >= settings.min_valid * g.lit as f64
+    };
     let process = |path: &std::path::Path| -> Result<Option<SceneResult>, String> {
         let meta: serde_json::Value = serde_json::from_str(
             &fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?,
@@ -435,16 +447,7 @@ pub fn run(rest: &[String]) -> Result<(), String> {
                     g.z_max = g.z_max.max(c.elevation);
                 }
             }
-            // Quality mask.
-            let q = band(6, k);
-            let clear = if landsat {
-                q != 0 && q & 0b1_1111 == 0
-            } else {
-                !matches!(q, 0 | 1 | 2 | 3 | 8 | 9 | 10)
-            };
-            if !clear || (0..6).any(|b| band(b, k) == 0) {
-                continue;
-            }
+            // Illumination: slope facing the sun enough and outside cast shadows.
             let Some((slope, aspect)) = c.slope_aspect else {
                 continue;
             };
@@ -454,6 +457,21 @@ pub fn run(rest: &[String]) -> Result<(), String> {
             }
             let ratio = ga::irradiance_ratio(cos_i, slope, &sun, settings.diffuse);
             if ratio < 0.25 || ga::in_cast_shadow(&dem, cell_m, c.index, &sun, settings.shadow_m) {
+                continue;
+            }
+            for &t in &targets {
+                if t != usize::MAX {
+                    glaciers[t].lit += 1;
+                }
+            }
+            // Quality mask.
+            let q = band(6, k);
+            let clear = if landsat {
+                q != 0 && q & 0b1_1111 == 0
+            } else {
+                !matches!(q, 0 | 1 | 2 | 3 | 8 | 9 | 10)
+            };
+            if !clear || (0..6).any(|b| band(b, k) == 0) {
                 continue;
             }
             let r = |b: usize| band(b, k) as f64 * scale + offset;
@@ -507,7 +525,7 @@ pub fn run(rest: &[String]) -> Result<(), String> {
         let snowlines = glaciers
             .iter_mut()
             .map(|g| {
-                if (g.valid as f64) < settings.min_valid * g.cells as f64 {
+                if !covered(g) {
                     None
                 } else {
                     ga::snowline(&mut g.classified, 0.02)
@@ -577,7 +595,7 @@ pub fn run(rest: &[String]) -> Result<(), String> {
 
     // glacier-scenes.csv
     let mut text = String::from(
-        "scene,date,doy,sensor,glacier,cells,valid,ice,snow,other,ice_albedo_median,ice_albedo_mean,snow_albedo_mean,snowline,snowline_m,z_min_m,z_max_m\n",
+        "scene,date,doy,sensor,glacier,cells,lit,valid,ice,snow,other,ice_albedo_median,ice_albedo_mean,snow_albedo_mean,snowline,snowline_m,z_min_m,z_max_m\n",
     );
     for r in &mut results {
         for (s, g) in r.glaciers.iter_mut().enumerate() {
@@ -599,13 +617,14 @@ pub fn run(rest: &[String]) -> Result<(), String> {
             };
             let _ = writeln!(
                 text,
-                "{},{},{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4},{kind},{:.0},{:.0},{:.0}",
+                "{},{},{},{},{},{},{},{},{},{},{},{:.4},{:.4},{:.4},{kind},{:.0},{:.0},{:.0}",
                 r.scene,
                 r.date,
                 r.doy,
                 sensor_name(r.sensor),
                 name_of(s),
                 g.cells,
+                g.lit,
                 g.valid,
                 ice_n,
                 g.snow,
@@ -629,11 +648,7 @@ pub fn run(rest: &[String]) -> Result<(), String> {
 
     // Late-summer selection.
     let late = |r: &SceneResult| r.doy >= settings.late.0 && r.doy <= settings.late.1;
-    let usable = |g: &GlacierScene| {
-        g.cells > 0
-            && g.valid as f64 >= settings.min_valid * g.cells as f64
-            && g.ice.len() >= settings.min_ice_cells
-    };
+    let usable = |g: &GlacierScene| covered(g) && g.ice.len() >= settings.min_ice_cells;
     // ice-albedo.csv: per glacier and year (also per sensor family for the comparison).
     // (glacier slot, year) -> (median ice albedo, ice cells, sensor) of every usable scene.
     type Scenes = Vec<(f64, usize, Sensor)>;
@@ -706,7 +721,7 @@ pub fn run(rest: &[String]) -> Result<(), String> {
     let mut season: BTreeMap<(u32, &'static str), (f64, usize)> = BTreeMap::new();
     for r in &results {
         let g = &r.glaciers[n_rep];
-        if g.snow >= 50 && g.valid as f64 >= settings.min_valid * g.cells as f64 {
+        if g.snow >= 50 && covered(g) {
             let e = season
                 .entry(((r.doy - 1) * 24 / 365, sensor_name(r.sensor)))
                 .or_default();
@@ -910,7 +925,7 @@ pub fn run_check(rest: &[String]) -> Result<(), String> {
     let (c_date, c_g, c_cells, c_valid, c_snow, c_alb, c_sensor) = (
         col("date")?,
         col("glacier")?,
-        col("cells")?,
+        col("lit")?,
         col("valid")?,
         col("snow")?,
         col("snow_albedo_mean")?,

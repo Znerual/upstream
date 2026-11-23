@@ -1917,6 +1917,9 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             if let Some(r) = g.snow_albedo_reference {
                 text.push_str(&format!("glacier_snow_albedo = {r}\n"));
             }
+            if g.snow_albedo_brock {
+                text.push_str("glacier_snow_albedo_brock = 1\n");
+            }
         }
         let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
             format!(

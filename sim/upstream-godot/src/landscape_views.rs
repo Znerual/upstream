@@ -12,7 +12,10 @@
 //!   rock high) with a little noise; the shares are data, the placement is an illustration and
 //!   the statement says so.
 //! - **Glaciers** (`glaciers`): the glacier area as a share of the unit; at level 2 the
-//!   inspector adds the ice volume.
+//!   inspector adds the ice volume. Level 3 (glacier darkening, with satellite mapping) colours
+//!   the glacier units by their observed late-summer bare-ice albedo (Landsat and Sentinel-2,
+//!   `upstream-cli glacier albedo`, package file `glaciers/ice-albedo.csv`), the latest value
+//!   observed up to the current year; packages without the table keep the area map.
 
 use crate::geology::class_color;
 use crate::{
@@ -96,6 +99,14 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     };
     match view.id.as_str() {
         "landcover" => landcover(&mut frame, game, grid),
+        _ if level >= 3
+            && game
+                .landscape
+                .as_ref()
+                .is_some_and(|l| l.has_glacier_albedo()) =>
+        {
+            glacier_albedo(&mut frame, game, grid)
+        }
         _ => glaciers(&mut frame, view, game, grid),
     }
     Some(frame)
@@ -257,6 +268,52 @@ fn glaciers(frame: &mut Frame, view: &View, game: &Game, grid: &DisplayGrid) {
     let _ = units;
 }
 
+/// Bare-ice albedo of the glacier units (level 3 of the glacier view): dark ice melts faster.
+fn glacier_albedo(frame: &mut Frame, game: &Game, grid: &DisplayGrid) {
+    let (lo, hi) = (0.1, 0.5);
+    frame.legend.ramp = vec![[0.25, 0.22, 0.2], [0.62, 0.66, 0.7], [0.95, 0.97, 1.0]];
+    frame.legend.title = "Bare-ice albedo, late summer".into();
+    frame.legend.low = format!("{lo:.1} dark");
+    frame.legend.high = format!("{hi:.1} bright");
+    let year = game.current_date().map_or(2000, |d| d.year);
+    let Some(ls) = game.landscape.as_ref() else {
+        return;
+    };
+    let basin = game.basin();
+    let mut seen = Vec::new();
+    for (u, km2, _) in ls.glacier_units(basin) {
+        if let Some(a) = ls.glacier_albedo(basin, u, year) {
+            frame.unit_value[u] = a;
+            frame.unit_kind[u] = Kind::Static;
+            seen.push((a, km2));
+        }
+    }
+    for (c, &u) in frame.cells.iter_mut().zip(&grid.unit) {
+        *c = if u == NO_UNIT {
+            [0.0; 4]
+        } else if frame.unit_kind[usize::from(u)] == Kind::Static {
+            texel(
+                normalise(frame.unit_value[usize::from(u)], lo, hi, Scale::Linear),
+                0.0,
+                Kind::Static,
+            )
+        } else {
+            texel(0.0, 0.0, Kind::NotApplicable)
+        };
+    }
+    let area: f64 = seen.iter().map(|s| s.1).sum();
+    frame.statement = if area > 0.0 {
+        let mean = seen.iter().map(|s| s.0 * s.1).sum::<f64>() / area;
+        format!(
+            "Satellite albedo of the bare ice in late summer: {mean:.2} on average. Dust, \
+             algae and debris darken the ice, and dark ice melts faster."
+        )
+    } else {
+        "No satellite albedo for these glaciers.".into()
+    };
+    frame.counts = [0, seen.len(), 0];
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
 pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(String, String)> {
     let mut rows = Vec::new();
@@ -285,6 +342,12 @@ pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(St
                 rows.push(("Glacier area".into(), format!("{km2:.2} km2")));
                 if level >= 2 {
                     rows.push(("Ice volume".into(), format!("{:.3} km3 of ice", volume)));
+                }
+                let year = game.current_date().map_or(2000, |d| d.year);
+                if level >= 3
+                    && let Some(a) = ls.glacier_albedo(basin, unit, year)
+                {
+                    rows.push(("Bare-ice albedo".into(), format!("{a:.2} (late summer)")));
                 }
             }
         }

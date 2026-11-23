@@ -55,6 +55,9 @@ pub struct GlacierSetup {
     /// E-folding time of the snow albedo decay on the glacier, days (`--glacier-snow-albedo-days`;
     /// default the Oerlemans and Knap 1998 value of [`upstream_sim::snow::AlbedoParams`]).
     pub snow_albedo_days: Option<f64>,
+    /// Snow albedo aging by accumulated temperature (`--glacier-snow-albedo-aging brock`,
+    /// Brock et al. 2000 eq. 2, coefficients 0.713 and 0.112) instead of time (`time`, default).
+    pub snow_albedo_brock: bool,
 }
 
 /// Day of the 365-day calendar (no leap day) of an `MM-DD` string.
@@ -182,6 +185,17 @@ impl GlacierSetup {
                         .map_err(|_| format!("bad --glacier-snow-albedo-days {v:?}"))
                 })
                 .transpose()?,
+            snow_albedo_brock: match options
+                .0
+                .get("glacier-snow-albedo-aging")
+                .map(String::as_str)
+            {
+                None | Some("time") => false,
+                Some("brock") => true,
+                Some(other) => {
+                    return Err(format!("unknown --glacier-snow-albedo-aging {other:?}"));
+                }
+            },
         }))
     }
 
@@ -281,6 +295,9 @@ impl GlacierSetup {
             }
             if let Some(d) = self.snow_albedo_days {
                 p.snow.albedo.decay_days = d;
+            }
+            if self.snow_albedo_brock {
+                p.snow.albedo.brock = Some((0.713, 0.112));
             }
         }
         layer.use_weather = self.radiation;

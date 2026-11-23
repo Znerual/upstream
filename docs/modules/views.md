@@ -34,7 +34,7 @@ checks every id against the knowledge tree, the station types and the measurands
 | Water quality | locked until a laboratory stands | TDS where sampled, estimated along the network | | |
 | Nitrate, Faecal bacteria, River temperature | locked until a laboratory stands | nitrogen (shown as mg NO3/L), faecal coliforms, water temperature where sampled, estimated along the network | | |
 | Land cover | class shares of every unit (map data, always) | | | |
-| Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
+| Glaciers | area share of the unit (always) | ice volume (nmhs) | glacier darkening: late-summer bare-ice albedo from Landsat and Sentinel-2 (nmhs + surface_water_mapping; package file `glaciers/ice-albedo.csv`, display only) | |
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the

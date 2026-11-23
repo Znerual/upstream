@@ -9,7 +9,7 @@
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share), `wetlands.toml` (store parameters) | `wetlands/units-<n>/` table and parameter file passed as arguments |
-//! | `glaciers` | `glacier-bands.csv`, `glaciers.json` | `glaciers/units-<n>/` |
+//! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
 //! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
 //! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
@@ -139,6 +139,17 @@ pub fn export_landscape(
                 &dir.join("glaciers.json"),
                 &fs::read_to_string(&meta).unwrap_or_else(|_| "{}".into()),
             )?;
+            // Observed bare-ice albedo (`upstream-cli glacier albedo`), for the glacier view.
+            let albedo = catchment.join("albedo/ice-albedo.csv");
+            if albedo.exists() {
+                let text = read(&albedo)?;
+                upstream_sim::glacier_albedo::IceAlbedoSeries::parse(
+                    &text,
+                    "all",
+                    upstream_sim::glacier_albedo::Before::First,
+                )?;
+                write(&dir.join("ice-albedo.csv"), &text)?;
+            }
             parts.push("glaciers".into());
         }
     }

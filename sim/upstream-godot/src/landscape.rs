@@ -121,6 +121,9 @@ pub struct Landscape {
     /// Wetland shares per unit and parameters (`landscape/wetlands/`), if the package has them.
     wetlands: Option<(Vec<f64>, WetlandParams)>,
     glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
+    /// Observed late-summer bare-ice albedo per outline and year (`glaciers/ice-albedo.csv`),
+    /// shown by the glacier view; it does not change the simulation.
+    ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
     pub quality: Option<SupplyQuality>,
@@ -207,6 +210,7 @@ impl Landscape {
             schedule: None,
             wetlands: None,
             glaciers: None,
+            ice_albedo: None,
             boundary: None,
             quality: None,
             last_nodes: Vec::new(),
@@ -314,6 +318,16 @@ impl Landscape {
                 .ok()
                 .map(|t| params_map(&t))
                 .unwrap_or_default();
+            landscape.ice_albedo = fs::read_to_string(gdir.join("ice-albedo.csv"))
+                .ok()
+                .map(|t| {
+                    upstream_sim::glacier_albedo::IceAlbedoSeries::parse(
+                        &t,
+                        "all",
+                        upstream_sim::glacier_albedo::Before::First,
+                    )
+                })
+                .transpose()?;
             landscape.glaciers = Some((
                 rows,
                 doy_of_month_day(&start).ok_or("bad hydrological year start")?,
@@ -780,6 +794,33 @@ impl Landscape {
     /// Whether the player changed the land use of a unit.
     pub fn player_changed(&self, unit: usize) -> bool {
         self.player_changed.get(unit).copied().unwrap_or(false)
+    }
+
+    /// Observed bare-ice albedo of the glacier of `unit` in `year` (the latest observed value
+    /// after the last satellite year): area-weighted over the unit's outlines, each outline's
+    /// own series or the catchment series. `None` without the albedo table or ice.
+    pub fn glacier_albedo(&self, basin: &Basin, unit: usize, year: i32) -> Option<f64> {
+        let series = self.ice_albedo.as_ref()?;
+        let layer = basin.glaciers.as_ref()?;
+        let g = layer.glaciers.get(unit)?.as_ref()?;
+        let (mut sum, mut area) = (0.0, 0.0);
+        for b in g.bands.iter().filter(|b| b.area_km2 > 0.0) {
+            let id = layer
+                .outline_ids
+                .get(b.outline as usize)
+                .cloned()
+                .unwrap_or_default();
+            if let Some(a) = series.value(&id, year) {
+                sum += a * b.area_km2;
+                area += b.area_km2;
+            }
+        }
+        (area > 0.0).then(|| sum / area)
+    }
+
+    /// Whether the package has the observed bare-ice albedo table.
+    pub fn has_glacier_albedo(&self) -> bool {
+        self.ice_albedo.is_some()
     }
 
     /// Glacier summary: `(unit, area km2, ice volume km3)` of every unit with ice.

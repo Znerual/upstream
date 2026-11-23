@@ -4,8 +4,8 @@ Searches the Microsoft Planetary Computer STAC API (anonymous; assets are signed
 SAS token endpoint, no account) for Landsat 4/5/7/8/9 Collection 2 Level-2 (`landsat-c2-l2`) and
 Sentinel-2 Level-2A (`sentinel-2-l2a`) scenes of the melt season, reads only the window around the
 glaciers from the cloud-optimised GeoTIFFs, resamples the bands onto the terrain grid of the catchment
-(25 m; bilinear for Landsat reflectance, average for the 10 and 20 m Sentinel-2 bands, nearest for the
-quality bands) and keeps the cells of a glacier mask. No reflectance is changed: the digital numbers,
+(25 m; bilinear for Landsat reflectance, average for the Sentinel-2 bands, the 10 m bands read from their
+20 m overview, nearest for the quality bands) and keeps the cells of a glacier mask. No reflectance is changed: the digital numbers,
 the scale and offset of the product and the quality bands are stored as they are; the albedo, the
 masks and every correction are computed by `upstream-cli glacier albedo` (Rust).
 
@@ -153,7 +153,9 @@ def read_band(href, token, grid, resampling, fill=None):
     env = {"GDAL_DISABLE_READDIR_ON_OPEN": "EMPTY_DIR", "GDAL_HTTP_MAX_RETRY": "4", "GDAL_HTTP_RETRY_DELAY": "3",
            "CPL_VSIL_CURL_ALLOWED_EXTENSIONS": ".tif,.TIF"}
     with rasterio.Env(**env):
-        with rasterio.open(f"{href}?{token}") as src:
+        # The 10 m Sentinel-2 bands are read from their first overview (20 m), still finer than the grid.
+        opts = {"overview_level": 0} if "/R10m/" in href else {}
+        with rasterio.open(f"{href}?{token}", **opts) as src:
             nodata = fill if fill is not None else (src.nodata if src.nodata is not None else 0)
             with WarpedVRT(src, crs=crs, transform=transform, width=cols, height=rows,
                            resampling=resampling, src_nodata=nodata, nodata=0) as vrt:
