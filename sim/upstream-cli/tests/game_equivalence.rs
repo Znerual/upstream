@@ -160,10 +160,33 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
         "unit,month,quantity,mean,sd,min,max,models\n",
     )
     .unwrap();
+    // Emissions tables of the pipeline step `emissions` (synthetic: the copy is what is tested).
+    let emissions = dir.join("emissions");
+    fs::create_dir_all(&emissions).unwrap();
+    let world: String = std::iter::once("year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2\n".to_string())
+        .chain((1750..=2100).map(|y| {
+            let t = f64::from(y - 1750) / 350.0;
+            format!(
+                "{y},{:.3},{:.2},{:.4},0.0\n",
+                1.0 + 40.0 * t,
+                20.0 + 350.0 * t,
+                0.1 + 8.0 * t
+            )
+        }))
+        .collect();
+    for id in ["ssp126", "ssp245", "ssp370"] {
+        fs::write(emissions.join(format!("world_{id}.csv")), &world).unwrap();
+    }
+    fs::write(
+        emissions.join("country_AUT.csv"),
+        "year,mt_co2e\n1950,36\n1990,80\n2023,70\n",
+    )
+    .unwrap();
     let line = export(&Options {
         catchment: catchment.display().to_string(),
         regions: regions.display().to_string(),
         region: "austria".into(),
+        emissions: emissions.display().to_string(),
         out: package.display().to_string(),
     })
     .unwrap();
@@ -236,7 +259,10 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
             "--obs",
             package.join("climate/gmt_observed.csv").to_str().unwrap(),
             "--scenario",
-            package.join("climate/scenario.csv").to_str().unwrap(),
+            package
+                .join("climate/scenario_ssp245.csv")
+                .to_str()
+                .unwrap(),
         ],
     );
     let mut from_game = values.clone();

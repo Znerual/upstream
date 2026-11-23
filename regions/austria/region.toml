@@ -102,7 +102,11 @@ monthly_ensemble = true
 # inventory REP-0980, 2022: 73.5 Mt) against 57.1 GtCO2e worldwide in 2023 (UNEP Emissions Gap
 # Report 2024, 2022: 56.4 Gt): 0.00120 for 2023, 0.00130 for 2022. Verified in round 2,
 # docs/verification.md; the share is held constant over the run.
+# `iso3` is the country's code in PRIMAP-hist (ISO 3166 alpha-3): the `emissions` step of
+# pipeline/build_region.py writes the country's history (data/processed/emissions/country_<iso3>.csv) from
+# it, and the game carries it beyond 2023 at a constant share of the world baseline (docs/modules/climate-game.md).
 [emissions]
+iso3 = "AUT"
 player_share = 0.0012
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection

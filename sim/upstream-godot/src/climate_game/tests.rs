@@ -123,20 +123,25 @@ fn perturbation_tables() -> (String, String) {
     (share, crate::climate_export::land_params_csv(&land))
 }
 
+/// A country's greenhouse-gas history in MtCO2e (rounded values of a small European country; the
+/// real table is built by `upstream-cli climate emissions`), ending in 2023 like PRIMAP-hist.
+const PLAYER_HISTORY: &str = "year,mt_co2e\n1950,36\n1970,66\n1990,80\n2005,95\n2014,77\n2023,70\n";
+
 fn data() -> ClimateData {
     let (heavy_share, land_params) = perturbation_tables();
     let mut config = include_str!("../../../../regions/common/climate_game.toml").to_string();
     config.push_str("\n[region]\nplayer_share = 0.0013\n");
     ClimateData {
         config: toml::from_str(&config).unwrap(),
-        scenario: include_str!("../../../../regions/common/scenario_placeholder.csv").to_string(),
+        scenario: include_str!("../../../upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv")
+            .to_string(),
         observed_temperature: include_str!("../../../../regions/common/gmt_observed.csv")
             .to_string(),
         observed_co2: include_str!("../../../../regions/common/co2_observed.csv").to_string(),
         patterns: pattern_text(),
         heavy_share: Some(heavy_share),
         land_params: Some(land_params),
-        player_emissions: include_str!("../../../../regions/austria/emissions.csv").to_string(),
+        player_emissions: PLAYER_HISTORY.to_string(),
         weather_params: Some(weather_text().to_string()),
     }
 }
@@ -595,10 +600,19 @@ fn climate_files_round_trip_through_the_export() {
     std::fs::write(catchment.join("climate/patterns.csv"), pattern_text()).unwrap();
     std::fs::write(catchment.join("weather/params.txt"), weather_text()).unwrap();
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../regions");
+    // The tables of the `emissions` step: one baseline per scenario of the configuration and the
+    // history of the country named by `region.toml`.
+    let emissions = dir.join("emissions");
+    std::fs::create_dir_all(&emissions).unwrap();
+    for id in &data().config.scenario.available {
+        std::fs::write(emissions.join(format!("world_{id}.csv")), data().scenario).unwrap();
+    }
+    std::fs::write(emissions.join("country_AUT.csv"), PLAYER_HISTORY).unwrap();
     let line = crate::climate_export::export(&crate::climate_export::Options {
         catchment: catchment.display().to_string(),
         regions: root.to_string(),
         region: "austria".into(),
+        emissions: emissions.display().to_string(),
         out: dir.display().to_string(),
     })
     .unwrap();
@@ -608,6 +622,17 @@ fn climate_files_round_trip_through_the_export() {
         .unwrap();
     assert!(c.has_generator());
     assert!(c.player_share() > 0.0 && c.player_share() < 0.01);
+    // Every available baseline is in the package; the default one is read.
+    for id in &data().config.scenario.available {
+        assert!(dir.join("climate").join(scenario_file(id)).is_file());
+    }
+    assert!(
+        ClimateData::read(&dir)
+            .unwrap()
+            .unwrap()
+            .scenario
+            .starts_with('#')
+    );
     assert!(
         ClimateGame::load(&dir.join("nothing"), UNITS, 1990, record_end())
             .unwrap()
@@ -617,9 +642,10 @@ fn climate_files_round_trip_through_the_export() {
 }
 
 #[test]
-fn the_placeholder_baseline_gives_a_plausible_present_and_future() {
-    // The scenario file is a placeholder (see docs/modules/climate-game.md); it must at least give
-    // the concentration and warming of today and a warming between 2 and 3.2 K in 2100.
+fn the_baseline_gives_a_plausible_present_and_future() {
+    // The test baseline (RCMIP extract, SSP2-4.5) must give the concentration and warming of today
+    // and a warming between 2 and 3.2 K in 2100; the shipped tables are checked against the observed
+    // record by `upstream-cli climate check` (docs/modules/climate-game.md).
     let d = data();
     let scenario = ScenarioTable::parse(&d.scenario).unwrap();
     let mut engine =
@@ -769,4 +795,42 @@ fn perturbation_tables_round_trip_and_reject_gaps() {
             .unwrap()
             .corrected_chain()
     );
+}
+
+#[test]
+fn the_player_path_follows_its_history_and_then_the_world_path_at_a_constant_share() {
+    let d = data();
+    let scenario = ScenarioTable::parse(&d.scenario).unwrap();
+    let history = Anchors::parse(PLAYER_HISTORY).unwrap();
+    let gwp = (d.config.scenario.gwp_ch4, d.config.scenario.gwp_n2o);
+    let path = extend_with_world(&history, &scenario, gwp, 2100).unwrap();
+    // The history is untouched, including the held value between anchors.
+    assert_eq!(path.at(1990.0), 80.0);
+    assert_eq!(path.at(2023.0), 70.0);
+    // After the last year the share of the world path is constant.
+    let world = |y: i32| {
+        let e = scenario.get(y).unwrap();
+        e.co2_gtco2 * 1000.0 + e.ch4_mt * gwp.0 + e.n2o_mt * gwp.1
+    };
+    for y in [2024, 2050, 2100] {
+        let share = path.at(f64::from(y)) / world(y);
+        assert!((share - 70.0 / world(2023)).abs() < 1e-12, "{y}");
+    }
+    // A history that already reaches the horizon is not extended.
+    let long = Anchors::parse("year,mt_co2e\n2000,50\n2100,40\n").unwrap();
+    assert_eq!(
+        extend_with_world(&long, &scenario, gwp, 2100)
+            .unwrap()
+            .last_year(),
+        2100
+    );
+}
+
+#[test]
+fn the_baseline_scenarios_are_selectable_by_the_configuration() {
+    let c = data().config.scenario;
+    assert!(c.available.contains(&c.baseline));
+    for id in ["ssp126", "ssp245", "ssp370"] {
+        assert!(c.available.iter().any(|a| a == id), "{id}");
+    }
 }

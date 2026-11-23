@@ -12,7 +12,8 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
-moisture loads climate springs irrigation waterbodies boundaries calibrate display (game package in
+moisture loads climate springs irrigation waterbodies boundaries calibrate emissions (world and country emissions tables
+in data/processed/emissions/, shared by all catchments, see docs/modules/climate-game.md) display (game package in
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
 `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
@@ -37,7 +38,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
+         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
@@ -593,6 +594,31 @@ class Catchment:
         run(*args)
 
 
+    def emissions(self):
+        """World baselines and the country's emissions history for the climate of the game.
+
+        Shared by all catchments: `data/processed/emissions/world_<scenario>.csv` for each scenario
+        of `[scenario] available` in regions/common/climate_game.toml and `country_<iso3>.csv` for the
+        `[emissions] iso3` of the region's region.toml, so another country changes only that code.
+        Python downloads the raw files (RCMIP, PRIMAP-hist, checksummed, `emissions_download.py`);
+        the splice and the unit conversions are `upstream-cli climate emissions`.
+        """
+        iso3 = self.country["emissions"]["iso3"]
+        game = tomllib.loads((ROOT / "regions/common/climate_game.toml").read_text())
+        scenarios = game["scenario"]["available"]
+        out = ROOT / "data/processed/emissions"
+        wanted = [out / f"world_{s}.csv" for s in scenarios] + [out / f"country_{iso3}.csv"]
+        if not self.force and all(p.exists() for p in wanted):
+            print(f"emissions: {len(wanted)} tables present in {out}")
+            return
+        python("emissions_download.py")
+        raw = ROOT / "data/raw/emissions"
+        run(CLI, "climate", "emissions",
+            "--rcmip-emissions", raw / "rcmip/rcmip-emissions-annual-means-v5-1-0.csv",
+            "--rcmip-forcing", raw / "rcmip/rcmip-radiative-forcing-annual-means-v5-1-0.csv",
+            "--primap", raw / "primap-hist/Guetschow_et_al_2025-PRIMAP-hist_v2.6.1_final_13-Mar-2025.csv",
+            "--scenarios", ",".join(scenarios), "--country", iso3, "--out", out)
+
     def display(self):
         """Game package: display terrain from the unit labels plus the simulation inputs."""
         units = self.config["calibration"]["units"]
@@ -617,6 +643,7 @@ class Catchment:
         if (self.dir / "climate/patterns.csv").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_climate", "--",
                 "--catchment", self.dir, "--regions", ROOT / "regions", "--region", self.config["country"],
+                "--emissions", ROOT / "data/processed/emissions",
                 "--out", out)
         else:
             print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")

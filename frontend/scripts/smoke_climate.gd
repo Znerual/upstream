@@ -96,9 +96,9 @@ func _run() -> int:
 
 	var st: Dictionary = climate.status()
 	print("climate %d: %.2f K, %.1f ppm, world %.1f GtCO2, country %.1f Mt, forcing %.2f W/m2" % [st["year"], st["temperature"], st["co2"], st["world_co2_gt"], st["player_mt"], st["erf"]])
-	if st["year"] < until or st["temperature"] < 1.0 or st["temperature"] > 4.0:
+	if st["year"] < until or st["temperature"] < 1.0 or st["temperature"] > 5.0:
 		return _fail("global temperature implausible")
-	if st["co2"] < 405.0 or st["co2"] > 700.0:
+	if st["co2"] < 405.0 or st["co2"] > 1000.0:
 		return _fail("CO2 implausible")
 	era = climate.era()
 	if not era["simulated"] or era["warming_k"] < 0.0:

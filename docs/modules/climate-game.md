@@ -6,9 +6,9 @@ land parameters),
 `climate_api.rs` (class `UpstreamClimate`); front end `frontend/scripts/climate_panel.gd`. Hooks in shared files:
 `game.rs` (field `climate`, `current_date`, `has_full_season`, the start of `advance_season`), `actions.rs`
 (five delimited blocks, see "Hooks"), `package.rs` (`forcing_from`, `append_days`), `lib.rs` (modules and `attach`).
-Package files (`<package>/climate/`): `config.toml`, `scenario.csv`, `gmt_observed.csv`, `co2_observed.csv`, `player_emissions.csv`,
+Package files (`<package>/climate/`): `config.toml`, `scenario_<id>.csv` (one per `[scenario] available`), `gmt_observed.csv`, `co2_observed.csv`, `player_emissions.csv`,
 `patterns.csv`, `heavy_share.csv`, `land_params.csv`, `weather_params.txt`.
-Data: `regions/common/climate_game.toml`, `regions/common/scenario_placeholder.csv`, `regions/austria/emissions.csv`,
+Data: `regions/common/climate_game.toml` (with `[scenario]`), the tables of the pipeline step `emissions` (`data/processed/emissions/world_<scenario>.csv`, `country_<ISO3>.csv`; not in git),
 the policy `energy_transition` in `regions/common/policies.toml`. Libraries used unchanged: `world_emissions.rs`,
 `fair.rs`, `climate_delta.rs`, `pgw.rs`, `weather/` (docs `climate-layer.md`, `weather-generator.md`).
 
@@ -45,18 +45,43 @@ generator (`Generator::generate_season`):
 0.12 %), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
 year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
-- **Baseline** `B`: `regions/common/scenario_placeholder.csv`, **a placeholder, flagged**. No scenario cleared for shipping was
-  available: RCMIP v5.1.0 is CC BY-SA 4.0 (share-alike; stays in the tests of `upstream-sim` and offline use) and the IIASA SSP
-  database may not be shared. The placeholder is authored by `pipeline/scenario_placeholder.py` from rounded aggregate figures
-  (Global Carbon Budget order of magnitude for CO2, AR6 for CH4, N2O and other forcing) and a game-defined middle path to 2100
-  (CO2 38 to 17.5 GtCO2). Its FaIR run gives 1.17 K and 417 ppm in 2023 (observed 1.2 to 1.5 K, 419 ppm) and 2.3 K and 547 ppm in 2100. Replace it before a release (open
-  question 7 of `climate-layer.md`).
+- **Baseline** `B`: one table per scenario, `world_<id>.csv` (`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`, 1750 to 2100), built
+  by the pipeline step `emissions` (`pipeline/emissions_download.py` downloads RCMIP v5.1.0 and PRIMAP-hist v2.6.1 with checksums,
+  `upstream-cli climate emissions` = `upstream-sim/src/emissions_data.rs` splices; licences in `docs/verification.md` 7.2).
+  Splice: RCMIP `historical` to 2014; 2015 to 2023 the PRIMAP-hist world totals (fossil CO2, CH4, N2O; `HISTCR`, category `M.0.EL`)
+  scaled to the RCMIP level of 2012 to 2014 (factors 1.02 CO2, 1.35 CH4, 1.12 N2O, the inventories differ in scope), land use and the non-gas
+  forcing from the reference scenario SSP2-4.5 so that the history to 2023 is identical in all baselines; after 2023 the SSP marker
+  plus the offset at 2023 fading to zero over 20 years. The other forcing is RCMIP's anthropogenic forcing minus the CO2, CH4 and
+  N2O forcing, plus solar and volcanic forcing relative to 1750 to 1850; RCMIP's volcanic series has a background of about
+  0.18 W m-2 up to 2014 that the scenarios drop, which taken as a forcing would cool FaIR by 0.2 to 0.3 W m-2, so the background is
+  removed and no volcanic forcing is assumed after 2014.
+  **Selectable** with `[scenario] baseline` in `climate_game.toml` (`ssp126`, `ssp245` default, `ssp370`; override
+  `UPSTREAM_BASELINE`); `export_climate` puts every id of `available` into the package as `scenario_<id>.csv`.
+  The tables are derived data and stay out of git; the RCMIP licence reading is open (see the verification table).
+  **FaIR against the record** (`upstream-cli climate check`, central parameters, ssp245 table; the history is the same in all
+  three): 1850 to 2023 bias -0.13 K and RMSE 0.21 K against HadCRUT5 (decades: 1850 to 1920 within 0.07 K, 1930 to 1990 cold by
+  0.2 to 0.35 K, 2010 to 2023 -0.17 K), 2023 1.20 K (observed single year 1.48 K, El Nino), 422 ppm CO2 (observed 419), 1882 ppb CH4
+  (observed about 1920), 337 ppb N2O; 2011 to 2020 mean 0.94 K against 1.12 K (HadCRUT5) and the AR6 assessed 1.09 K (very likely
+  0.95 to 1.20). Warming in 2081 to 2100 (2100 alone): SSP1-2.6 1.76 K (1.73), SSP2-4.5 2.56 K (2.65), SSP3-7.0 3.46 K (3.85) against the
+  AR6 assessed 1.8, 2.7 and 3.6 K (very likely 1.3 to 2.4, 2.1 to 3.5, 2.8 to 4.6): all inside, 0.05 to 0.15 K low. Investigation
+  of the cold bias: FaIR's own gas forcing in 2014 matches RCMIP's (CO2 2.00 against 2.04, CH4 0.52 against 0.53, N2O 0.21 against
+  0.17 W m-2) and the concentrations are within 3 ppm, 40 ppb and 0.3 ppb of the observed ones, so the emissions are not the cause;
+  the cold years are the mid-century, where RCMIP's aerosol forcing is strong (-0.77 W m-2 in 1950, -1.31 in 2014) and the observed record
+  warm, and the response of the median parameter set (ECS 3.03 K, TCR 1.78 K). A warmer set helps the present but not the shape:
+  ECS 3.5 K gives bias -0.12 K, 2011 to 2020 1.01 K and 1.94, 2.81, 3.79 K in 2081 to 2100; ECS 4 K gives -0.11 K and 2.12, 3.05, 4.10 K.
+  The parameters were not changed (the game anchors on the observed record up to 2025 and uses FaIR only for the change after it;
+  an ECS around 3.3 K would sit nearest the AR6 numbers, a decision for the engine owner).
 - **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
   (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
   delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
-  summit pledges refer to) is `bau(year) / bau(start) * multiplier`; `bau` is `regions/austria/emissions.csv` (Mt CO2e anchors:
-  1990 to 2023 rounded from the Umweltbundesamt inventory by recollection, earlier and later values game estimates; status
-  estimated, check before release).
+  summit pledges refer to) is `bau(year) / bau(start) * multiplier`; `bau` is the country's PRIMAP-hist history (`country_<ISO3>.csv`, MtCO2e, `KYOTOGHG (AR6GWP100)`,
+  category `M.0.EL` = national total without LULUCF, country-reported priority; ISO3 code from `region.toml [emissions] iso3`;
+  Austria 70.5 Mt in 2023, 36 Mt in 1950, share of the world total 0.141 % on this basis against `player_share` 0.12 % of the
+  inventory with LULUCF) up to 2023 and **the world path at a constant share afterwards**: `bau(y) = bau(2023) W(y) / W(2023)` with `W` the baseline
+  in CO2 equivalents (`CO2 + 27.9 CH4 + 273 N2O`, `[scenario] gwp_*`; `extend_with_world`), so it follows the chosen SSP. An official projection
+  (Umweltbundesamt WEM/WAM) was not used: the reports were not checked for a licence that allows redistribution, and a region that
+  has one can end its history file later. The numbers of the lever calibration in the next bullets were measured with the earlier
+  placeholder baseline and the estimated Austrian path; the orders of magnitude hold, the figures were not re-measured.
 - **Game weight** of the player's emissions: `[player] game_weight = 25` in `climate_game.toml`, override
   `UPSTREAM_CLIMATE_WEIGHT`. Reason: at weight 1 even a complete phase-out changes the 2100 temperature by about 0.003 K
   (`climate-layer.md`), so no decision could be seen. Weight 25 makes the country stand for a leading bloc of about 3 % of the
@@ -169,13 +194,17 @@ knowledge gates and the plume.
 ## How to add a region
 
 1. Steps `climate_patterns` (or `climate_patterns_from`, which also takes the donor's `patterns-monthly.csv`) and `weather` of
-   `pipeline/build_region.py`, then `display` (which runs `export_climate` after `export_package`; it needs the package's
-   `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
-2. `regions/<country>/emissions.csv` (business-as-usual path of the country) and `[emissions] player_share` in `region.toml`.
+   `pipeline/build_region.py`, then `emissions` (shared tables, downloaded once) and `display` (which runs `export_climate` after
+   `export_package`; it needs the package's `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land
+   parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
+2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history) and `player_share`.
+   Nothing else: the baseline and the history come from the shared data.
 
 ## Open issues
 
-- The scenario baseline and the country's emissions path are placeholders or estimates (flagged above).
+- The RCMIP licence reading is ambiguous (verification table): the baseline tables are not distributed; FaIR with the central
+  parameters runs 0.05 to 0.15 K below the AR6 assessed 2081 to 2100 warming and 0.13 K below HadCRUT5 on average.
+- `player_share` (0.12 %) and the AI group shares are inventory-based or rounded estimates and were not re-derived from PRIMAP-hist.
 - The land parameters are one set for the package today (`land_params.csv` has a row per unit for later per-unit calibration);
   the heavy-day share is taken over the whole record of the package. A package exported before `heavy_share.csv` and
   `land_params.csv` existed still loads, with a warning and without the closure and the conservation: re-export it.
