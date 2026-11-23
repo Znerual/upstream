@@ -11,7 +11,7 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology network population climate springs
+Steps (default all, in this order): gauges terrain lithology hydrogeology network population climate springs
 calibrate display (game package in data/export/<catchment>/)
 Existing outputs are kept unless --force is given.
 """
@@ -27,7 +27,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "network", "population", "climate", "springs", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "climate", "springs", "calibrate", "display"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -144,6 +144,16 @@ class Catchment:
         if self.missing("grid/lithology.bin"):
             python("rasterize_lithology.py", gdb, self.dir / "grid/dem", self.dir / "grid/lithology")
 
+    def hydrogeology(self):
+        """Permeability and porosity rasters from GLHYMPS 2.0 (global; used when the country
+        selects aquifer = "glhymps", and kept for comparison otherwise)."""
+        archive = ROOT / "data/raw/glhymps/GLHYMPS.zip"
+        if not archive.exists():
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            run("curl", "-sSL", "-m", "14400", "-o", archive, "https://borealisdata.ca/api/access/datafile/71909")
+        if self.missing("grid/glhymps_logk.bin"):
+            python("rasterize_glhymps.py", archive, self.dir / "grid/dem", self.dir / "grid/glhymps")
+
     def network(self):
         o = self.state["outlet"]
         for f in self.config["grid"]["unit_blocks"]:
@@ -209,7 +219,10 @@ class Catchment:
         if (self.dir / "grid/lithology.bin").exists():
             settings = self.country["lithology_settings"]
             args += ["--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"]]
-            if "aquifer_table" in settings:
+            aquifer = self.country["sources"].get("aquifer", "lithology-table")
+            if aquifer == "glhymps":
+                args += ["--aquifer-raster", self.dir / "grid/glhymps"]
+            elif "aquifer_table" in settings:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]

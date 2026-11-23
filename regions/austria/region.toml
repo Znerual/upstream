@@ -12,6 +12,9 @@ reanalysis = "era5land"
 terrain = "bev-als"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
 lithology = "geosphere-500k"
+# Aquifer properties: "lithology-table" (per-class table below, validated for the Ybbs) or
+# "glhymps" (GLHYMPS 2.0 permeability and porosity, global, CC BY 4.0).
+aquifer = "lithology-table"
 
 # Population: GHSL GHS-POP R2023A 100 m epochs 1975-2020 (JRC, CC BY 4.0) for the spatial
 # pattern, scaled to Statistik Austria municipal populations (censuses 1951-2001, annual
