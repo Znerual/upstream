@@ -770,3 +770,47 @@ fn real_campaign_plays_seasons_with_water_use() {
         assert!(out.report.balance_error_mm().abs() < 1e-3);
     }
 }
+
+/// Plays the whole campaign without player action and reports the health events: the share of
+/// seasons with an outbreak event and the distribution of deaths per 100,000 per season.
+/// Needs the exported package (`UPSTREAM_DATA`); run with `cargo test --release -p upstream-godot
+/// real_campaign_health -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_health_events_are_rare() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let mut seasons = 0;
+    let mut outbreaks = 0;
+    let mut by_season = [0usize; 4];
+    let mut worst: f64 = 0.0;
+    let mut sum = 0.0;
+    while c.state().status == GameStatus::Running && seasons < 296 {
+        let out = c.advance(&mut g).unwrap();
+        seasons += 1;
+        let d = out.turn.deaths_per_100k;
+        sum += d;
+        worst = worst.max(d);
+        if out
+            .turn
+            .events
+            .iter()
+            .any(|e| matches!(e, upstream_game::turn::Event::Outbreak { .. }))
+        {
+            outbreaks += 1;
+            by_season[out.season as usize % 4] += 1;
+        }
+        println!("{} {} deaths/100k {d:.3}", out.year, out.season.code());
+    }
+    println!(
+        "seasons {seasons} outbreaks {outbreaks} by season {by_season:?} mean {:.3} worst {worst:.3}",
+        sum / f64::from(seasons.max(1))
+    );
+    assert!(
+        outbreaks * 10 <= seasons,
+        "outbreaks in {outbreaks} of {seasons} seasons"
+    );
+}

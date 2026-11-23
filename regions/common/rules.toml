@@ -74,11 +74,11 @@ status = "estimated"
 source = "Game design. Interest rate is a round figure."
 
 [health]
-outbreak_deaths_per_100k = 2.0
+outbreak_deaths_per_100k = 1.5
 epidemic_deaths_per_100k = 20.0
 epidemic_seasons = 2
 status = "estimated"
-source = "Game design thresholds; deaths come from quality::health::season_outcome (docs/modules/quality.md)."
+source = "Game design thresholds, per season and for the whole population; deaths come from quality::health::season_outcome (docs/modules/quality.md, Plausibility of health events). The outbreak threshold of 1.5 per 100,000 and season (6 per year) is about 2.5 to 3 times the model value of a normal Austrian season and about twice the age-standardised diarrhoeal death rate of high-income regions (IHME GBD), so it fires only when drinking water fails; the 20 per 100,000 of the epidemic loss is a catastrophe on the scale of the Milwaukee 1993 outbreak and beyond, and no failure of treated supply in a high-income setting reaches it."
 
 [day_zero]
 warn_days = 180.0
