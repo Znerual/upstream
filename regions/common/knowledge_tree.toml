@@ -1,0 +1,531 @@
+# Default knowledge tree of Upstream (region-independent): 31 nodes (research numbers 0 to 30).
+#
+# Source of the structure: docs/research/knowledge-tree.md, section 5. Numbers there are
+# mostly proposals ([I]); every node here carries a `status` in the sense of
+# docs/verification.md:
+#   verified  : the value (year, size) was found in a named source,
+#   partial   : a secondary summary agrees, primary text not read,
+#   estimated : game-design value or inferred from memory, to be checked before release.
+#
+# Fields
+#   id, number, name, tier   identification (number = numbering of the research file)
+#   prereq                   all of these nodes must be owned
+#   prereq_any               at least one of these must be owned (empty = no constraint)
+#   earliest_year            first real year the technology existed (gate for the game year)
+#   cost_units               1 unit = one season of a small ministry's discretionary budget
+#   build_turns              seasons until the node is usable
+#   unlocks                  station type ids (see stations.toml) and feature tags
+#   [[node.band]]            multiplier on the width of the preview band of `quantity`;
+#                            `min_area_km2` restricts the effect to basins of at least that area
+#                            (GRACE-class gravimetry). Combined width = product of all owned
+#                            multipliers, floor 0.15 (`[tree] band_floor`).
+#
+# The multiplier of a node is the ratio "band after / band before" read from the research
+# file ("flow band 0.5 to 0.3" gives 0.6).
+
+[tree]
+band_floor = 0.15
+
+[[node]]
+id = "anecdote"
+number = 0
+name = "Anecdote and expert opinion"
+tier = 0
+prereq = []
+earliest_year = 1800
+cost_units = 0.0
+build_turns = 0
+unlocks = ["feature:qualitative_statement"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md section 5, node 0"
+
+[[node]]
+id = "rain_gauges"
+number = 1
+name = "Rain gauge network"
+tier = 1
+prereq = ["anecdote"]
+earliest_year = 1860
+cost_units = 1.0
+build_turns = 2
+unlocks = ["station:rain_gauge", "feature:season_rainfall_vs_normal"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 1 (oldest instrument class [I]); band 0.8 is a game value"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.8
+
+[[node]]
+id = "weather_stations"
+number = 2
+name = "Weather stations and synoptic reporting"
+tier = 1
+prereq = ["rain_gauges"]
+earliest_year = 1873
+cost_units = 2.0
+build_turns = 3
+unlocks = ["station:weather_station", "feature:current_conditions"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 2; WMO World Weather Watch 1963 [I]; year 1873 (International Meteorological Organization) from memory"
+[[node.band]]
+quantity = "temperature"
+multiplier = 0.7
+
+[[node]]
+id = "lake_gauges"
+number = 3
+name = "Lake and reservoir level gauges"
+tier = 1
+prereq = ["anecdote"]
+earliest_year = 1860
+cost_units = 1.0
+build_turns = 2
+unlocks = ["station:lake_level_gauge"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 3 (storage band 1.0 to 0.4)"
+[[node.band]]
+quantity = "storage"
+multiplier = 0.4
+
+[[node]]
+id = "stream_gauges"
+number = 4
+name = "Stream gauges"
+tier = 1
+prereq = ["anecdote"]
+earliest_year = 1889
+cost_units = 2.0
+build_turns = 3
+unlocks = ["station:stream_gauge_uncalibrated", "station:spring_gauge"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 4 (flow band 1.0 to 0.5); USGS cost per station https://pubs.usgs.gov/publication/70247303 [V]; year 1889 (USGS gauging begins) from memory"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.5
+
+[[node]]
+id = "rating_curves"
+number = 5
+name = "Rating-curve campaigns (gauging crews)"
+tier = 1
+prereq = ["stream_gauges"]
+earliest_year = 1890
+cost_units = 1.0
+build_turns = 2
+unlocks = ["station:stream_gauge", "feature:rating_campaign"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 5; rating-curve uncertainty widths from Kiang et al. 2018, Water Resources Research 54, 7149, doi 10.1029/2018WR022708 (abstract read)"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.6
+
+[[node]]
+id = "groundwater_wells"
+number = 6
+name = "Groundwater monitoring wells"
+tier = 1
+prereq = ["anecdote"]
+earliest_year = 1890
+cost_units = 3.0
+build_turns = 4
+unlocks = ["station:groundwater_well", "feature:aquifer_trend"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 6; Jasechko et al. 2024 well network [V]"
+[[node.band]]
+quantity = "groundwater"
+multiplier = 0.5
+
+[[node]]
+id = "evaporation_pans"
+number = 7
+name = "Evaporation pans"
+tier = 1
+prereq = ["weather_stations"]
+earliest_year = 1900
+cost_units = 1.0
+build_turns = 2
+unlocks = ["feature:evaporation_losses"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 7; the band 0.7 is a game value (no size in the research file)"
+[[node.band]]
+quantity = "evaporation"
+multiplier = 0.7
+
+[[node]]
+id = "nmhs"
+number = 8
+name = "National hydromet service"
+tier = 2
+prereq = ["weather_stations", "stream_gauges"]
+earliest_year = 1950
+cost_units = 3.0
+build_turns = 6
+unlocks = ["feature:maintenance_protection", "feature:data_archive"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 8; WMO founded 1950 [I]"
+
+[[node]]
+id = "wmo_exchange"
+number = 9
+name = "WMO data exchange membership"
+tier = 2
+prereq = ["nmhs"]
+earliest_year = 1963
+cost_units = 1.0
+build_turns = 2
+unlocks = ["feature:short_term_rain_preview"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 9; WMO Resolution 40 (1995), Resolution 25 (1999) [V]; World Weather Watch 1963 [I]"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.8
+
+[[node]]
+id = "radiosonde"
+number = 10
+name = "Radiosonde station"
+tier = 2
+prereq = ["wmo_exchange"]
+earliest_year = 1963
+cost_units = 3.0
+build_turns = 4
+unlocks = ["feature:local_nwp_initial_conditions"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 10 (3-day rain band cut by about 10 percent [I]); game gate: needs WMO exchange (1963); radiosondes existed from the 1930s"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.9
+
+[[node]]
+id = "radar"
+number = 11
+name = "Weather radar"
+tier = 2
+prereq = ["wmo_exchange"]
+earliest_year = 1963
+cost_units = 6.0
+build_turns = 8
+unlocks = ["station:weather_radar", "feature:flash_flood_warning"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 11; NEXRAD 1988 [V] https://www.nationalacademies.org/read/9642/chapter/2; WSR-57 year from memory; game gate: needs WMO exchange (1963); first operational weather radars 1950s"
+[[node.band]]
+quantity = "flood"
+multiplier = 0.7
+[[node.band]]
+quantity = "rain"
+multiplier = 0.9
+
+[[node]]
+id = "water_quality_lab"
+number = 12
+name = "Water-quality laboratory"
+tier = 2
+prereq = ["nmhs"]
+earliest_year = 1950
+cost_units = 3.0
+build_turns = 4
+unlocks = ["station:water_quality_lab", "feature:usable_supply_fraction"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 12; Danube TNMN network [V]; the band 0.5 is a game value"
+[[node.band]]
+quantity = "quality"
+multiplier = 0.5
+
+[[node]]
+id = "hydrological_model"
+number = 13
+name = "Hydrological model for operations"
+tier = 2
+prereq = ["rating_curves", "nmhs", "lake_gauges"]
+earliest_year = 1970
+cost_units = 3.0
+build_turns = 6
+unlocks = ["feature:flow_and_storage_forecast", "feature:preview_ensemble"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 13 (flow and storage band 0.4 to 0.3, ratio 0.75); operational models behind GloFAS/EFAS/HEFS [V]"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.75
+[[node.band]]
+quantity = "storage"
+multiplier = 0.75
+
+[[node]]
+id = "surface_water_mapping"
+number = 14
+name = "Landsat and Sentinel surface-water mapping"
+tier = 3
+prereq = ["nmhs"]
+earliest_year = 1972
+cost_units = 2.0
+build_turns = 3
+unlocks = ["feature:waterbody_area_mapping"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 14; Landsat 1972 [I], Sentinel-1/2 reservoir mapping https://link.springer.com/article/10.1038/s41598-022-17074-6 [V]; band 0.9 is a game value"
+[[node.band]]
+quantity = "storage"
+multiplier = 0.9
+
+[[node]]
+id = "satellite_precipitation"
+number = 15
+name = "Satellite precipitation (TRMM/GPM/IMERG)"
+tier = 3
+prereq = ["nmhs"]
+earliest_year = 1997
+cost_units = 2.0
+build_turns = 3
+unlocks = ["station:satellite_precipitation"]
+status = "verified"
+source = "TRMM 1997-2015, GPM core launch Feb 2014, IMERG 0.1 degree and 30 minutes (https://gpm.nasa.gov/data/directory); band 0.9 to 0.7 gives 0.78"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.78
+
+[[node]]
+id = "soil_moisture_satellite"
+number = 16
+name = "Soil-moisture satellites (SMAP/SMOS)"
+tier = 3
+prereq = ["satellite_precipitation", "hydrological_model"]
+earliest_year = 2009
+cost_units = 2.0
+build_turns = 4
+unlocks = ["station:soil_moisture_satellite"]
+status = "partial"
+source = "SMAP launched Jan 2015 [V]; SMOS 2009 from memory; runoff band 0.85 from docs/research/knowledge-tree.md node 16"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.85
+[[node.band]]
+quantity = "soil_moisture"
+multiplier = 0.7
+
+[[node]]
+id = "grace"
+number = 17
+name = "GRACE-class gravimetry"
+tier = 3
+prereq = []
+prereq_any = ["groundwater_wells", "surface_water_mapping"]
+earliest_year = 2002
+cost_units = 3.0
+build_turns = 5
+unlocks = ["station:grace_satellite"]
+status = "verified"
+source = "GRACE launched 17 Mar 2002, GRACE-FO 22 May 2018 (https://podaac.jpl.nasa.gov/GRACE-FO); footprint about 150000 to 200000 km2 (https://www.mdpi.com/2072-4292/10/6/852/htm, Long et al. 2015)"
+[[node.band]]
+quantity = "groundwater"
+multiplier = 0.7
+min_area_km2 = 150000.0
+
+[[node]]
+id = "swot"
+number = 18
+name = "SWOT-class altimetry"
+tier = 3
+prereq = ["surface_water_mapping"]
+earliest_year = 2022
+cost_units = 3.0
+build_turns = 5
+unlocks = ["station:swot_satellite", "feature:upstream_reservoir_check"]
+status = "verified"
+source = "SWOT launched 16 Dec 2022, rivers wider than 100 m, lakes over 250 m x 250 m (https://cnes.fr/en/projects/swot); the band 0.4 of the research file applies to foreign reservoirs only and is not used for the home basin, 0.9 is a game value"
+[[node.band]]
+quantity = "storage"
+multiplier = 0.9
+
+[[node]]
+id = "isotopes"
+number = 19
+name = "Isotope tracing of groundwater age"
+tier = 3
+prereq = ["groundwater_wells"]
+earliest_year = 1960
+cost_units = 2.0
+build_turns = 4
+unlocks = ["feature:recharge_vs_mining"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 19 (groundwater band 'to 0.5', already reached by wells; 0.9 is a game value)"
+[[node.band]]
+quantity = "groundwater"
+multiplier = 0.9
+
+[[node]]
+id = "pumping_tests"
+number = 20
+name = "Pumping tests and aquifer characterisation"
+tier = 3
+prereq = ["groundwater_wells"]
+earliest_year = 1935
+cost_units = 3.0
+build_turns = 5
+unlocks = ["feature:aquifer_capacity_and_yield"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 20 (groundwater band 0.5 to 0.35, ratio 0.7); Theis 1935 from memory"
+[[node.band]]
+quantity = "groundwater"
+multiplier = 0.7
+
+[[node]]
+id = "geophysics"
+number = 21
+name = "Geophysical surveys"
+tier = 3
+prereq = ["pumping_tests"]
+earliest_year = 1980
+cost_units = 5.0
+build_turns = 8
+unlocks = ["feature:aquifer_geometry", "feature:saline_intrusion_risk"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 21 (groundwater band to 0.25 in surveyed aquifers, ratio 0.7 after node 20)"
+[[node.band]]
+quantity = "groundwater"
+multiplier = 0.7
+
+[[node]]
+id = "nwp_ensemble"
+number = 22
+name = "Numerical weather prediction access (regional ensemble)"
+tier = 4
+prereq = ["wmo_exchange", "radiosonde"]
+earliest_year = 1979
+cost_units = 4.0
+build_turns = 6
+unlocks = ["feature:rain_forecast_7_10_days"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 22 (days-ahead band halves); Bauer, Thorpe, Brunet 2015, Nature 525, 47, doi 10.1038/NATURE14956 [V]; year of operational ensemble prediction from memory; game gate: ECMWF operational medium-range forecasts 1979 (memory), ensemble prediction from 1992"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.5
+
+[[node]]
+id = "flood_forecasting"
+number = 23
+name = "Flood forecasting system (EFAS/GloFAS-style)"
+tier = 4
+prereq = ["hydrological_model", "nwp_ensemble"]
+earliest_year = 2011
+cost_units = 4.0
+build_turns = 6
+unlocks = ["feature:flood_and_low_flow_probability"]
+status = "partial"
+source = "docs/research/knowledge-tree.md node 23 (flow band 0.3 to 0.2); GloFAS skill https://hess.copernicus.org/articles/27/1/2023/ [V]"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.67
+[[node.band]]
+quantity = "flood"
+multiplier = 0.7
+
+[[node]]
+id = "enso_outlook"
+number = 24
+name = "ENSO monitoring and seasonal outlook"
+tier = 4
+prereq = ["nwp_ensemble", "weather_stations"]
+earliest_year = 1985
+cost_units = 4.0
+build_turns = 8
+unlocks = ["feature:seasonal_tercile_outlook"]
+status = "verified"
+source = "Cane and Zebiak, Nature 321, 827 (1986), first real-time El Nino forecast issued autumn 1985 (doi 10.1038/321827a0); multiplier 0.95 is the mid-latitude value of docs/research/knowledge-tree.md node 24 (tropics 0.7)"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.95
+
+[[node]]
+id = "seasonal_streamflow"
+number = 25
+name = "Seasonal streamflow and water-supply forecasts"
+tier = 4
+prereq = ["enso_outlook", "hydrological_model"]
+earliest_year = 1990
+cost_units = 3.0
+build_turns = 6
+unlocks = ["feature:seasonal_inflow_range"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 25 (inflow band 0.7 in snow basins; applied to all basins in v1); skill plateau [V]"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.7
+
+[[node]]
+id = "drought_warning"
+number = 26
+name = "Drought early warning system (FEWS NET-style)"
+tier = 4
+prereq = ["enso_outlook", "satellite_precipitation", "soil_moisture_satellite"]
+earliest_year = 2009
+cost_units = 4.0
+build_turns = 8
+unlocks = ["feature:shortage_risk_warning"]
+status = "partial"
+source = "FEWS NET created 1985 (https://en.wikipedia.org/wiki/Famine_Early_Warning_Systems_Network); the shortage band 0.8 is a game value; game gate: needs soil-moisture satellites; the FEWS NET institution dates from 1985"
+[[node.band]]
+quantity = "shortage"
+multiplier = 0.8
+
+[[node]]
+id = "ai_weather"
+number = 27
+name = "AI weather models"
+tier = 4
+prereq = ["nwp_ensemble"]
+earliest_year = 2023
+cost_units = 2.0
+build_turns = 3
+unlocks = ["feature:ai_ensemble_option"]
+status = "verified"
+source = "GraphCast beats ECMWF HRES on 89.3 percent of 2760 targets, 10-day forecast in under 60 s (https://deepmind.google/discover/blog/graphcast-ai-model-for-faster-and-more-accurate-global-weather-forecasting/); ECMWF AIFS ENS operational 1 Jul 2025; days-ahead band 0.85 per research node 27"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.85
+
+[[node]]
+id = "climate_downscaling"
+number = 28
+name = "Regional climate downscaling and CMIP6 ensembles"
+tier = 5
+prereq = ["nwp_ensemble", "nmhs"]
+earliest_year = 1995
+cost_units = 5.0
+build_turns = 10
+unlocks = ["feature:multi_decade_plume"]
+status = "estimated"
+source = "docs/research/knowledge-tree.md node 28 (long-horizon band narrows only slightly: model spread dominates); IPCC AR6 ranges [V]"
+[[node.band]]
+quantity = "rain"
+multiplier = 0.95
+[[node.band]]
+quantity = "flow"
+multiplier = 0.95
+
+[[node]]
+id = "ghg_scenarios"
+number = 29
+name = "Greenhouse-gas attribution and scenario module"
+tier = 5
+prereq = ["climate_downscaling"]
+earliest_year = 1990
+cost_units = 3.0
+build_turns = 6
+unlocks = ["feature:emission_scenario_sliders"]
+status = "partial"
+source = "First IPCC assessment 1990 [I]; equilibrium climate sensitivity range 2.5 to 4 C in AR6 (https://www.metoffice.gov.uk/research/news/2020/new-science-shows-global-warming-unlikely-to-be-small)"
+
+[[node]]
+id = "data_treaty"
+number = 30
+name = "Transboundary data-sharing treaty"
+tier = 5
+prereq = ["nmhs", "swot"]
+earliest_year = 2022
+cost_units = 2.0
+build_turns = 4
+unlocks = ["feature:upstream_neighbour_data", "feature:release_early_warning"]
+status = "partial"
+source = "Mekong data arrangement 2002 and 2020 extension (https://www.rfa.org/english/news/china/pledges-08242020185639.html); DanubeHIS 2023; band 0.8 for the home basin is a game value (research value 0.3 applies to the upstream flow); game gate: needs SWOT-class monitoring; data sharing existed from 2002"
+[[node.band]]
+quantity = "flow"
+multiplier = 0.8
