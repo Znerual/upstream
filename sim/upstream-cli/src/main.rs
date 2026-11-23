@@ -1764,6 +1764,7 @@ mod tests {
             weather,
             unit_latitude: vec![47.8],
             observed_m3s: Vec::new(),
+            aquifer_pattern: None,
         }
     }
 
