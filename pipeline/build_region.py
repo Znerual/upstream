@@ -259,7 +259,8 @@ class Catchment:
                 "pipeline/cmip6_pangeo_download.py", raw, "--bbox", box)
         else:
             raise SystemExit(f"unknown climate_patterns source {cfg['source']!r}")
-        python("export_climate_patterns.py", raw, out / "cmip6")
+        run("uv", "run", "-q", "--project", "pipeline", "--with", "cftime", "python", "-I",
+            "pipeline/export_climate_patterns.py", raw, out / "cmip6")
         if not (out / "cmip6").is_dir() or not any((out / "cmip6").glob("*/ssp*")):
             raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
         run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",

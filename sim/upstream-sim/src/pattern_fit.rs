@@ -15,8 +15,8 @@
 //! global mean temperature. Per year `y` and calendar month `m`, with the baseline period `B`:
 //!
 //! ```text
-//! q(y, m)     monthly mean of a field (t_min, t_max, relative humidity, vapour pressure) or
-//!             monthly mean daily precipitation, total, on light days (< P_h) and on heavy days (>= P_h)
+//! q(y, m)     monthly mean of a field (t_min, t_max, relative humidity, vapour pressure), monthly
+//!             mean daily precipitation, or the mean of the three heaviest days of the month
 //! P_h         the `heavy_quantile` (default 0.95) of the wet-day precipitation (>= 1 mm) of the
 //!             baseline period, all months pooled, one threshold per model
 //! x(y)        G(y) - mean_B G         (G = global mean temperature, K)
@@ -33,10 +33,16 @@
 //! a diagnostic. The pattern is the mean of the models' slopes, the spread their standard
 //! deviation (n - 1), minimum and maximum.
 //!
-//! Heavy-day sensitivity: precipitation on days at or above the fixed baseline threshold `P_h`,
-//! as a fraction of its baseline mean, per K. It contains changes in intensity and in frequency
-//! of heavy days. Light-day sensitivity: the same for the days below `P_h`. Wet-day frequency of
-//! the light days is not separated.
+//! Precipitation closure. The application ([`crate::pgw::PgwPattern`]) scales every day by
+//! `1 + dT ((1 - w) s + w s_x)` with the weight `w = min(P / P_h, 1)`, a per-day intensity change.
+//! The heavy-day sensitivity `s_x` is therefore the fractional change per K of the heavy-day
+//! intensity, the mean of the three largest daily totals of the month (about 10 % of the days;
+//! [`HEAVY_DAYS_PER_MONTH`]). The total change `s_tot` of the monthly mean is fitted as well, and the
+//! light-day sensitivity follows by closure, `s = (s_tot - f s_x) / (1 - f)` with `f` the baseline share of the
+//! weighted precipitation `sum w P / sum P`, so that applying the pattern to the baseline days
+//! reproduces the model's total change of the month. Changes in the number of wet days are not
+//! separated: they are part of `s`. `P_h` is the 95th percentile of the baseline wet-day
+//! (at least 1 mm) precipitation of the model, one value per model.
 //!
 //! Units: temperature in degrees C or K, relative humidity in percent, vapour pressure in kPa,
 //! precipitation in mm per day, sensitivities per K of global warming.
@@ -58,9 +64,9 @@ pub enum Quantity {
     VapourPressure,
     /// Total precipitation, fractional change per K.
     Precipitation,
-    /// Precipitation on days below the heavy-day threshold, fractional change per K.
+    /// Precipitation on light days, fractional change per K, by closure with the total.
     PrecipitationLight,
-    /// Precipitation on days at or above the heavy-day threshold, fractional change per K.
+    /// Intensity of the heaviest days of the month, fractional change per K.
     PrecipitationHeavy,
 }
 
@@ -151,14 +157,25 @@ pub fn heavy_threshold(days: &DailyBox, base: (i32, i32), wet_mm: f64, q: f64) -
     Some(wet[lo] + (wet[hi] - wet[lo]) * (pos - lo as f64))
 }
 
-/// Monthly statistics of one year: the fitted quantities as monthly means.
+/// Monthly statistics of one year, in the order of [`Quantity::ALL`]. The slots of the two
+/// precipitation quantities hold intermediate values: slot 5 the weighted heavy mass
+/// `mean(w(P) P)` and slot 6 the heavy-day intensity (see [`monthly_fields`]).
 type MonthFields = [f64; NQ];
 
-/// Monthly fields of every year of `days` (years with all twelve months only), for the heavy-day
-/// threshold `heavy_mm`. Precipitation is the monthly mean daily rate, mm per day, so that light
-/// plus heavy equals total.
+/// Number of days per month that define the heavy-day intensity (about 10 % of the days).
+pub const HEAVY_DAYS_PER_MONTH: usize = 3;
+
+/// Monthly fields of every year of `days` (years with all twelve months only):
+///
+/// - temperatures and relative humidity: monthly means; vapour pressure: monthly mean of
+///   `RH / 100 * e_s(mean)`;
+/// - precipitation: monthly mean daily rate, mm per day;
+/// - heavy-day intensity: the mean of the [`HEAVY_DAYS_PER_MONTH`] largest daily totals of the month;
+/// - heavy mass: the monthly mean of `w(P) P` with the weight `w = min(P / heavy_mm, 1)` of
+///   [`crate::pgw::PgwPattern`], the share of the precipitation that the heavy-day rate of the
+///   application acts on.
 pub fn monthly_fields(days: &DailyBox, heavy_mm: f64) -> BTreeMap<i32, [MonthFields; 12]> {
-    let mut acc: BTreeMap<(i32, u8), (MonthFields, usize)> = BTreeMap::new();
+    let mut acc: BTreeMap<(i32, u8), (MonthFields, Vec<f64>)> = BTreeMap::new();
     for i in 0..days.len() {
         let (tn, tx, rh, p) = (
             days.t_min_c[i],
@@ -169,19 +186,28 @@ pub fn monthly_fields(days: &DailyBox, heavy_mm: f64) -> BTreeMap<i32, [MonthFie
         let es = 0.5 * (saturation_vapour_pressure(tn) + saturation_vapour_pressure(tx));
         let ea = rh / 100.0 * es;
         let e = acc.entry((days.year[i], days.month[i])).or_default();
-        let (light, heavy) = if p >= heavy_mm { (0.0, p) } else { (p, 0.0) };
-        for (slot, v) in e.0.iter_mut().zip([tn, tx, rh, ea, p, light, heavy]) {
+        let w = if heavy_mm > 0.0 {
+            (p / heavy_mm).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        for (slot, v) in e.0.iter_mut().zip([tn, tx, rh, ea, p, w * p, 0.0]) {
             *slot += v;
         }
-        e.1 += 1;
+        e.1.push(p);
     }
     let mut out: BTreeMap<i32, [MonthFields; 12]> = BTreeMap::new();
     let mut count: BTreeMap<i32, usize> = BTreeMap::new();
-    for ((year, month), (sum, n)) in acc {
+    for ((year, month), (sum, mut values)) in acc {
+        let n = values.len() as f64;
+        values.sort_by(|a, b| b.partial_cmp(a).unwrap());
+        let top = &values[..HEAVY_DAYS_PER_MONTH.min(values.len())];
         let months = out.entry(year).or_insert([[0.0; NQ]; 12]);
-        for (slot, s) in months[usize::from(month - 1)].iter_mut().zip(sum) {
-            *slot = s / n as f64;
+        let cell = &mut months[usize::from(month - 1)];
+        for (slot, v) in cell.iter_mut().zip(sum) {
+            *slot = v / n;
         }
+        cell[6] = top.iter().sum::<f64>() / top.len() as f64;
         *count.entry(year).or_default() += 1;
     }
     out.retain(|y, _| count[y] == 12);
@@ -237,6 +263,7 @@ pub fn fit_model(
     let mut syy = [[0.0f64; 12]; NQ];
     let mut sxx = 0.0;
     let mut n = 0usize;
+    let mut heavy_share = [0.0f64; 12];
     let (mut lo, mut hi) = (f64::INFINITY, f64::NEG_INFINITY);
     for run in runs {
         let base_years = base.0..=base.1;
@@ -252,6 +279,10 @@ pub fn fit_model(
                 base_mean[q][m] = mean_over(&s, &base_years).ok_or("baseline years missing")?;
                 series[q][m] = smooth(&s, half_width);
             }
+        }
+        for (m, share) in heavy_share.iter_mut().enumerate() {
+            // Heavy mass over total precipitation of the baseline period (the same in all runs).
+            *share = base_mean[5][m] / base_mean[Quantity::Precipitation.index()][m].max(1e-12);
         }
         for (&y, &gs) in &g {
             if y < run.fit_from {
@@ -291,6 +322,19 @@ pub fn fit_model(
             let rss = (syy[q][m] - slope[q][m] * sxy[q][m]).max(0.0);
             se[q][m] = (rss / (n as f64 - 1.0) / sxx).sqrt();
         }
+    }
+    // Light-day sensitivity by closure: applying `s` to the weight-free part and the heavy-day
+    // sensitivity `s_x` to the heavy part must give the model's total precipitation change,
+    // `s_tot = (1 - f) s + f s_x`, with `f` the baseline share of the heavy mass.
+    let (pt, pl, ph) = (
+        Quantity::Precipitation.index(),
+        Quantity::PrecipitationLight.index(),
+        Quantity::PrecipitationHeavy.index(),
+    );
+    for m in 0..12 {
+        let f = heavy_share[m].clamp(0.0, 0.95);
+        slope[pl][m] = (slope[pt][m] - f * slope[ph][m]) / (1.0 - f);
+        se[pl][m] = se[pt][m] / (1.0 - f);
     }
     Ok(ModelPattern {
         slope,
@@ -463,9 +507,9 @@ mod tests {
             let x = g(y);
             for month in 1..=12u8 {
                 let seasonal = f64::from(month);
-                for day in 0..4 {
-                    let heavy = day == 3;
-                    let base_p = if heavy { 30.0 } else { 2.0 + f64::from(day) };
+                for day in 0..6 {
+                    let heavy = day >= 3;
+                    let base_p = if heavy { 30.0 } else { 2.0 + f64::from(day) }; // 2, 3, 4 and 3 x 30 mm
                     let rate = if heavy { k.heavy } else { k.light };
                     d.push(
                         y,
@@ -521,7 +565,12 @@ mod tests {
             assert!((m.slope[Quantity::TMin.index()][month] - k.t_min).abs() < 1e-9);
             assert!((m.slope[Quantity::TMax.index()][month] - k.t_max).abs() < 1e-9);
             assert!((m.slope[Quantity::RelativeHumidity.index()][month] - k.rh).abs() < 1e-9);
-            assert!((m.slope[Quantity::PrecipitationLight.index()][month] - k.light).abs() < 1e-9);
+            // Closure: s = (s_tot - f s_x) / (1 - f); with P_h = 10 mm the weights of the 2, 3, 4 mm
+            // days are 0.2, 0.3, 0.4, so sum(wP) = 2.9 + 90 of 99 mm and s_tot = (9 L + 90 H) / 99.
+            let light = (9.0 * k.light - 2.9 * k.heavy) / 6.1;
+            assert!((m.slope[Quantity::PrecipitationLight.index()][month] - light).abs() < 1e-3);
+            let total = (9.0 * k.light + 90.0 * k.heavy) / 99.0;
+            assert!((m.slope[Quantity::Precipitation.index()][month] - total).abs() < 1e-9);
             assert!((m.slope[Quantity::PrecipitationHeavy.index()][month] - k.heavy).abs() < 1e-9);
             assert!(m.standard_error[0][month] < 1e-6);
         }
@@ -546,13 +595,15 @@ mod tests {
     }
 
     #[test]
-    fn light_plus_heavy_precipitation_is_the_total() {
+    fn heavy_fields_are_the_top_days_and_the_weighted_mass() {
         let g = |y: i32| 0.02 * f64::from(y - 1950);
         let d = synthetic(1950..=1960, g, &sens());
-        for months in monthly_fields(&d, 10.0).values() {
+        for (&y, months) in &monthly_fields(&d, 10.0) {
+            let x = g(y);
             for f in months {
-                let (total, light, heavy) = (f[4], f[5], f[6]);
-                assert!((total - (light + heavy)).abs() < 1e-12);
+                let (total, mass, top) = (f[4], f[5], f[6]);
+                assert!(mass <= total + 1e-12 && mass > 0.9 * total);
+                assert!((top - 30.0 * (1.0 + sens().heavy * x)).abs() < 1e-9);
             }
         }
     }

@@ -66,12 +66,16 @@ def store(rows: list[dict], model: str, member: str, scenario: str, variable: st
     ]
     if not found:
         raise SystemExit(f"no store for {model} {member} {scenario} {variable}")
-    return sorted(found, key=lambda r: r["version"])[-1]["zstore"].replace("gs://", "https://storage.googleapis.com/")
+    return [r["zstore"].replace("gs://", "https://storage.googleapis.com/") for r in found]
 
 
 def fetch(job: tuple, out: pathlib.Path, bbox: tuple, first_year: int) -> dict:
     model, scenario, variable, url = job
-    ds = xr.open_zarr(url, consolidated=True)
+    # Several stores of one run exist when a model split it (extensions to 2300, other versions): the
+    # one with the most time steps is the full run to 2100 or longer.
+    candidates = [xr.open_zarr(u, consolidated=True) for u in (url if isinstance(url, list) else [url])]
+    ds = max(candidates, key=lambda d: d.sizes["time"])
+    url = candidates.index(ds) if len(candidates) > 1 else url
     da = ds[variable]
     if scenario == "historical":
         da = da.sel(time=slice(f"{first_year}-01-01", None))
@@ -92,7 +96,7 @@ def fetch(job: tuple, out: pathlib.Path, bbox: tuple, first_year: int) -> dict:
         # Written under a temporary name: a folder with a .nc file is a finished download.
         sub.to_dataset(name=variable).to_netcdf(folder / f"{name}.tmp")
         (folder / f"{name}.tmp").rename(folder / f"{name}.nc")
-    return {"key": name, "license": ds.attrs.get("license", "")[:160], "store": url}
+    return {"key": name, "license": ds.attrs.get("license", "")[:160], "store": str(url)}
 
 
 def main() -> None:

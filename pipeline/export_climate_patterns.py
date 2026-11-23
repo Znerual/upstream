@@ -11,7 +11,8 @@ Output per model and scenario in OUT/<model>/<scenario>/:
 Only unit conversions and concatenation happen here (K to C, kg m-2 s-1 to mm per day); the aggregation
 and the fit are Rust.
 
-Usage: uv run --project pipeline python -I pipeline/export_climate_patterns.py RAW_DIR OUT_DIR
+Usage: uv run --project pipeline --with cftime python -I pipeline/export_climate_patterns.py RAW_DIR OUT_DIR
+(cftime is needed for the 365-day calendars of some models.)
 """
 
 import argparse
@@ -23,6 +24,7 @@ import pandas as pd
 import xarray as xr
 
 VARIABLES = ["tasmin", "tasmax", "pr", "hurs"]
+LAST_YEAR = 2100
 
 
 def read_series(folder: pathlib.Path, variable: str):
@@ -32,15 +34,17 @@ def read_series(folder: pathlib.Path, variable: str):
         raise SystemExit(f"no cut-out files in {folder}")
     dates, blocks, grid = [], [], None
     for f in files:
-        with xr.open_dataset(f, decode_times=True, use_cftime=True) as ds:
+        with xr.open_dataset(f) as ds:
             data = ds[variable].transpose("time", "lat", "lon")
             lat, lon = ds["lat"].values, ds["lon"].values
             if grid is None:
                 grid = (lat, lon)
             elif not (np.array_equal(grid[0], lat) and np.array_equal(grid[1], lon)):
                 raise SystemExit(f"{f}: grid differs from the first file")
-            dates += list(ds.indexes["time"].strftime("%Y-%m-%d"))
-            blocks.append(data.values.reshape(data.shape[0], -1).astype(np.float64))
+            stamps = list(ds.indexes["time"].strftime("%Y-%m-%d"))
+            keep = [i for i, d in enumerate(stamps) if int(d[:4]) <= LAST_YEAR]  # some runs continue to 2300
+            dates += [stamps[i] for i in keep]
+            blocks.append(data.values.reshape(data.shape[0], -1).astype(np.float64)[keep])
     return dates, np.concatenate(blocks), grid[0], grid[1], [f.name for f in files]
 
 
@@ -74,11 +78,17 @@ def main() -> None:
         if target.exists():
             print(f"{target} exists, kept")
             continue
+        dates_ok = False
         series = {v: read_series(regional[v], v) for v in VARIABLES}
         dates = series["tasmin"][0]
         for v in VARIABLES:
             if series[v][0] != dates:
-                raise SystemExit(f"{gcm} {scenario}: dates of {v} differ from tasmin")
+                print(f"skipping {gcm} {scenario}: dates of {v} differ from tasmin")
+                break
+        else:
+            dates_ok = True
+        if not dates_ok:
+            continue
         gmt_dates, gmt = read_global_mean(gmt_dir)
         if gmt_dates != dates:
             # Monthly global means (CMIP6 Amon): every day of a month gets the monthly value.
@@ -105,7 +115,9 @@ def main() -> None:
                     "lat": [float(v) for v in lat],
                     "lon": [float(v) for v in lon],
                     "variables": ["t_min_c", "t_max_c", "precipitation_mm_day", "relative_humidity_percent"],
-                    "source": "ISIMIP3b bias-adjusted (w5e5), CC0 1.0",
+                    "source": "ISIMIP3b bias-adjusted (w5e5), CC0 1.0"
+                    if (args.raw / "jobs.json").exists()
+                    else "CMIP6 raw output (Pangeo), licence per centre, see licences.json",
                     "files": {v: series[v][4] for v in VARIABLES},
                 },
                 indent=1,

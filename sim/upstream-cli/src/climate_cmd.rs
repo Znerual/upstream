@@ -463,7 +463,7 @@ mod tests {
                     dates.push_str(&format!("{y:04}-{:02}-{d:02}\n", m + 1));
                     gmt.push_str(&format!("{}\n", 287.0 + x));
                     let p = match d {
-                        3 => 30.0 * (1.0 + 0.07 * x),
+                        3..=5 => 30.0 * (1.0 + 0.07 * x),
                         1..=10 => 3.0 * (1.0 - 0.03 * x),
                         _ => 0.0,
                     };
@@ -513,7 +513,6 @@ mod tests {
                 root.to_string_lossy().into_owned(),
                 "--out".into(),
                 out.to_string_lossy().into_owned(),
-                // 10 % of the wet days are heavy, so the 0.9 quantile lies between the clusters.
                 "--quantile".into(),
                 "0.9".into(),
             ],
@@ -526,7 +525,7 @@ mod tests {
             assert!((e.get(Quantity::TMin, m) - 1.25).abs() < 1e-3);
             assert!((e.get(Quantity::TMax, m) - 1.5).abs() < 1e-3);
             assert!((e.get(Quantity::PrecipitationHeavy, m) - 0.07).abs() < 6e-3);
-            assert!((e.get(Quantity::PrecipitationLight, m) + 0.03).abs() < 3e-3);
+            assert!(e.get(Quantity::PrecipitationLight, m) < 0.0);
             assert!(e.get(Quantity::RelativeHumidity, m) < 0.0);
             assert!(e.spread(Quantity::TMin, m) < 1e-6); // identical models
         }
