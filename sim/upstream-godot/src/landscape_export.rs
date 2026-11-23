@@ -1,0 +1,245 @@
+//! Writes the landscape and supply inputs of a catchment into the game package.
+//!
+//! The package gets a folder `landscape/` with one sub-folder per component that the
+//! catchment has (a component the catchment lacks is simply absent, nothing is region
+//! specific), and the manifest `landscape/landscape.json` listing the components:
+//!
+//! | Component | Files | Source in the catchment folder |
+//! |---|---|---|
+//! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
+//! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
+//! | `glaciers` | `glacier-bands.csv`, `glaciers.json` | `glaciers/units-<n>/` |
+//! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
+//! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
+//! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
+//!
+//! Every table is parsed with the loader the game uses before it is copied, so a bad file
+//! fails here and not in the game.
+
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use upstream_sim::{
+    boundary,
+    glacier_layer,
+    landcover::{ClassTable, history::ShareHistory},
+    waterbodies::Record,
+    water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
+};
+
+use crate::package::Table;
+
+/// Tables of the region that the exporter copies (all optional).
+#[derive(Clone, Debug, Default)]
+pub struct Tables {
+    pub landcover_table: Option<PathBuf>,
+    pub co2_series: Option<PathBuf>,
+    pub quality_common: Option<PathBuf>,
+    pub quality_region: Option<PathBuf>,
+    pub irrigation_crops: Option<PathBuf>,
+    pub irrigation_region: Option<PathBuf>,
+}
+
+fn read(path: &Path) -> Result<String, String> {
+    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+fn write(path: &Path, text: &str) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    fs::write(path, text).map_err(|e| format!("{}: {e}", path.display()))
+}
+
+/// Copies the landscape inputs of `catchment` (units of `units_n`) into `<out>/landscape/`.
+/// Returns the names of the components written.
+pub fn export_landscape(
+    catchment: &Path,
+    units_n: u32,
+    tables: &Tables,
+    out: &Path,
+) -> Result<Vec<String>, String> {
+    let units = Table::parse(
+        &read(&catchment.join(format!("units-{units_n}/units.csv")))?,
+        "units.csv",
+    )?
+    .len();
+    let root = out.join("landscape");
+    if root.exists() {
+        fs::remove_dir_all(&root).map_err(|e| e.to_string())?;
+    }
+    let mut parts: Vec<String> = Vec::new();
+
+    // Land cover.
+    let shares = catchment.join(format!("landcover/units-{units_n}/shares.csv"));
+    if let (true, Some(table)) = (shares.exists(), &tables.landcover_table) {
+        let text = read(&shares)?;
+        let history = ShareHistory::from_csv(&text)?;
+        let class_table = read(table)?;
+        let classes = ClassTable::parse(&class_table)?;
+        for name in classes.land_names() {
+            if !history.classes.iter().any(|c| c == name) {
+                return Err(format!("shares file has no class {name:?}"));
+            }
+        }
+        if history.shares[0].len() != units {
+            return Err("land-cover shares do not match the number of units".into());
+        }
+        let dir = root.join("landcover");
+        write(&dir.join("shares.csv"), &text)?;
+        write(&dir.join("landcover.toml"), &class_table)?;
+        if let Some(co2) = &tables.co2_series {
+            write(&dir.join("co2.csv"), &read(co2)?)?;
+        }
+        parts.push("landcover".into());
+    }
+
+    // Water bodies.
+    let bodies = catchment.join("waterbodies/waterbodies.csv");
+    if bodies.exists() {
+        let text = read(&bodies)?;
+        let records = Record::parse_table(&text)?;
+        if records.iter().any(|r| r.unit >= units) {
+            return Err("a water body lies in a unit that does not exist".into());
+        }
+        if records.iter().any(|r| !r.dropped) {
+            write(&root.join("waterbodies/waterbodies.csv"), &text)?;
+            parts.push("waterbodies".into());
+        }
+    }
+
+    // Glaciers.
+    let bands = catchment.join(format!("glaciers/units-{units_n}/glacier-bands.csv"));
+    if bands.exists() {
+        let text = read(&bands)?;
+        let rows = glacier_layer::parse_band_rows(&text)?;
+        if !rows.is_empty() {
+            let dir = root.join("glaciers");
+            write(&dir.join("glacier-bands.csv"), &text)?;
+            let meta = bands.with_file_name("glaciers.json");
+            write(
+                &dir.join("glaciers.json"),
+                &fs::read_to_string(&meta).unwrap_or_else(|_| "{}".into()),
+            )?;
+            parts.push("glaciers".into());
+        }
+    }
+
+    // Boundary inflows.
+    let table = catchment.join("boundaries/boundaries.csv");
+    if table.exists() {
+        let text = read(&table)?;
+        let rows = boundary::parse_table(&text)?;
+        let base = table.parent().map(Path::to_path_buf).unwrap_or_default();
+        let dir = root.join("boundaries");
+        let mut rewritten = String::from("name,kind,reach,neighbour,series\n");
+        for r in &rows {
+            if r.reach >= units {
+                return Err(format!("boundary {} enters a unit that does not exist", r.name));
+            }
+            let mut series = r.series.clone();
+            if series != "live" && series.parse::<f64>().is_err() {
+                let source = Path::new(&series);
+                let source = if source.is_absolute() {
+                    source.to_path_buf()
+                } else {
+                    base.join(source)
+                };
+                let name = format!(
+                    "{}-{}",
+                    r.name,
+                    source.file_name().map_or(String::new(), |n| n.to_string_lossy().into())
+                );
+                write(&dir.join(&name), &read(&source)?)?;
+                series = name;
+            }
+            rewritten.push_str(&format!(
+                "{},{},{},{},{}\n",
+                r.name,
+                match r.kind {
+                    boundary::BoundaryKind::Observed => "observed",
+                    boundary::BoundaryKind::Neighbour => "neighbour",
+                    boundary::BoundaryKind::Scenario => "scenario",
+                },
+                r.reach,
+                r.neighbour.clone().unwrap_or_default(),
+                series
+            ));
+        }
+        write(&dir.join("boundaries.csv"), &rewritten)?;
+        parts.push("boundaries".into());
+    }
+
+    // Quality inputs.
+    let loads = catchment.join("loads");
+    if let (true, Some(common)) = (loads.join("plants.csv").exists(), &tables.quality_common) {
+        let dir = root.join("quality");
+        for name in ["landuse-units.csv", "plants.csv", "surplus.csv"] {
+            write(&dir.join(name), &read(&loads.join(name))?)?;
+        }
+        let roads = loads.join("roads-units.csv");
+        if roads.exists() {
+            write(&dir.join("roads-units.csv"), &read(&roads)?)?;
+        }
+        write(&dir.join("quality-common.toml"), &read(common)?)?;
+        if let Some(region) = &tables.quality_region {
+            write(&dir.join("quality-region.toml"), &read(region)?)?;
+        }
+        parts.push("quality".into());
+    }
+
+    // Irrigation fields.
+    let crops = catchment.join("irrigation/crops");
+    if let (true, Some(crop_table), Some(region)) = (
+        crops.with_extension("bin").exists(),
+        &tables.irrigation_crops,
+        &tables.irrigation_region,
+    ) {
+        let (crop_text, region_text) = (read(crop_table)?, read(region)?);
+        RegionIrrigation::parse(&crop_text, &region_text)?;
+        let header: serde_json::Value =
+            serde_json::from_str(&read(&crops.with_extension("json"))?).map_err(|e| e.to_string())?;
+        let class_names: Vec<(usize, String)> = header["classes"]
+            .as_object()
+            .ok_or("crop raster header has no classes")?
+            .iter()
+            .filter_map(|(k, v)| Some((k.parse().ok()?, v.as_str()?.to_string())))
+            .collect();
+        let classes = class_names.iter().map(|c| c.0).max().map_or(0, |m| m + 1);
+        let class: Vec<u8> = fs::read(crops.with_extension("bin")).map_err(|e| e.to_string())?;
+        let labels: Vec<usize> = fs::read(catchment.join(format!("units-{units_n}/labels.bin")))
+            .map_err(|e| e.to_string())?
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| match u32::from_le_bytes(*b) {
+                u32::MAX => usize::MAX,
+                l => l as usize,
+            })
+            .collect();
+        if labels.len() != class.len() {
+            return Err("crop raster does not match the unit labels".into());
+        }
+        let cell_m = header["transform"][1].as_f64().ok_or("crop raster header has no cell size")?;
+        let area = unit_class_area_ha(&labels, &class, classes, units, cell_m * cell_m / 1e4);
+        let mut text = String::from("unit,class,area_ha\n");
+        for (u, row) in area.iter().enumerate() {
+            for (c, name) in &class_names {
+                if row[*c] > 0.0 {
+                    text.push_str(&format!("{u},{name},{:.3}\n", row[*c]));
+                }
+            }
+        }
+        let dir = root.join("irrigation");
+        write(&dir.join("class_areas.csv"), &text)?;
+        write(&dir.join("crops.toml"), &crop_text)?;
+        write(&dir.join("irrigation.toml"), &region_text)?;
+        parts.push("irrigation".into());
+    }
+
+    write(
+        &root.join("landscape.json"),
+        &serde_json::json!({ "units": units, "components": parts }).to_string(),
+    )?;
+    Ok(parts)
+}

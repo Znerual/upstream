@@ -13,7 +13,7 @@ Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
 moisture loads climate springs irrigation waterbodies boundaries calibrate display (game package in
-data/export/<catchment>/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
+data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
 `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
 docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
@@ -121,6 +121,16 @@ class Catchment:
 
     def bbox(self) -> str:
         return ",".join(str(v) for v in self.config["bbox"])
+
+    def window(self, folder: str, name: str) -> None:
+        """Takes the raster `folder/name` from the donor catchment named in `[raster_window]`
+        (a larger catchment on the same terrain grid) instead of downloading it again."""
+        donor = self.config.get("raster_window", {}).get("donor")
+        target = self.dir / folder / name
+        source = ROOT / "data/processed" / str(donor) / folder / name
+        if donor and not target.with_suffix(".bin").exists() and source.with_suffix(".bin").exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            python("raster_window.py", source, self.dir / "grid/dem", target)
 
     def gauges(self):
         if self.country["sources"]["gauges"] != "ehyd":
@@ -313,6 +323,9 @@ class Catchment:
         if src["landcover_present"] != "esa-worldcover":
             raise SystemExit("only ESA WorldCover is implemented as present land cover")
         year = cfg["present_year"]
+        donor = ROOT / "data/processed" / str(self.config.get("raster_window", {}).get("donor", "")) / "landcover"
+        for raster in sorted(donor.glob("*.bin")) if donor.is_dir() else []:
+            self.window("landcover", raster.stem)
         if self.missing(f"landcover/esa-worldcover-{year}.bin"):
             python("landcover_rasters.py", "worldcover", grid, out / f"esa-worldcover-{year}", "--year", year)
         manifest = {"table": cfg["table"],
@@ -464,8 +477,9 @@ class Catchment:
             raise SystemExit("only INVEKOS field parcels are implemented as crop source")
         s = self.country["irrigation_settings"]
         out = self.dir / "irrigation"
+        self.window("irrigation", "crops")
         parcels = ROOT / f"data/raw/invekos/{self.name}-{s['parcel_year']}.geojson"
-        if not parcels.exists():
+        if not parcels.exists() and self.missing("irrigation/crops.bin"):
             python("invekos_download.py", parcels, "--bbox", self.bbox(), "--year", s["parcel_year"])
         if self.missing("irrigation/crops.bin"):
             python("rasterize_crops.py", parcels, self.dir / "grid/dem", out / "crops")
@@ -526,6 +540,28 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
+        self.display_landscape(units, out)
+
+    def display_landscape(self, units, out):
+        """Landscape and supply inputs of the package (land cover shares per unit and year, water
+        bodies with construction years, glacier bands, boundary inflows, quality loads and plants,
+        irrigation fields): `export_landscape` copies what the catchment has into `<out>/landscape/`
+        and skips the rest. The tables of the region are passed in, nothing is region specific."""
+        args = ["--catchment", self.dir, "--units", units, "--out", out]
+        landcover = self.country.get("landcover", {})
+        if "table" in landcover:
+            args += ["--landcover-table", ROOT / landcover["table"]]
+        co2 = ROOT / "regions/common/co2_observed.csv"
+        if co2.exists():
+            args += ["--co2", co2]
+        quality = self.country.get("quality", {})
+        if "table" in quality:
+            args += ["--quality-common", ROOT / "regions/common/quality.toml", "--quality-region", ROOT / quality["table"]]
+        irrigation = self.country.get("irrigation_settings", {})
+        if "crop_table" in irrigation:
+            args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
+                     "--irrigation-region", ROOT / irrigation["region_table"]]
+        run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--", *args)
 
     def climate_patterns(self):
         """Pattern scaling coefficients per month from CMIP6 (climate layer, docs/modules/climate-layer.md).

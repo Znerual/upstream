@@ -1,0 +1,402 @@
+//! Player actions on the landscape and the supply quality: land-use change, wastewater plant
+//! upgrades and the treatment train of drinking-water plants.
+//!
+//! The rules (costs per hectare, upgrade cost factors, the catalogue of treatment trains)
+//! live in `regions/common/landscape.toml` ([`LandscapeRules`], embedded like the other
+//! tables); the money and the delay run through the society crate as projects
+//! (`land_use`, `wastewater_plant`, `treatment_plant` of `regions/common/projects.toml`), so
+//! the budget, the approval and the queue treat them like every other build. This module only
+//! turns an order into project units and says what the finished project does:
+//!
+//! - land use: [`Landscape::shares_for_targets`] gives the new class shares of the unit and
+//!   `Basin::change_land_use` applies them with conservation of every store; the diffuse loads
+//!   of the quality chain follow the new crop and grass area;
+//! - wastewater: the plants of the unit are raised to the new level; the domestic loads of the
+//!   quality chain use the removal of the level (`quality::loads::Removal` presets);
+//! - treatment: the train of the best working plant of a unit becomes the node's train of the
+//!   drinking-water chain (`SupplySystem::node_trains`) instead of the train of the source class.
+//!
+//! The effect of a laws is separate: the fertiliser and road-salt multipliers of the policies in
+//! force reach the quality chain through `SimInputs` (see `actions.rs`, `prepare`).
+
+use std::collections::BTreeSet;
+
+use serde::Deserialize;
+use std::collections::BTreeMap;
+use upstream_game::summary::SummaryBuilder;
+use upstream_sim::quality::{
+    health::Outcome,
+    sources::TreatmentLevel,
+    supply::{NodeSeason, stage_by_name},
+    treatment::TreatmentTrain,
+};
+
+use crate::game::Game;
+use crate::supply_quality::{LEVELS, level_rank};
+
+/// Text of `regions/common/landscape.toml`.
+pub const RULES_TEXT: &str = include_str!("../../../regions/common/landscape.toml");
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct LandUseRules {
+    /// Society project that carries cost and delay (one unit is `unit_ha` hectares of cost
+    /// weight).
+    pub project: String,
+    pub unit_ha: f64,
+    /// Largest area a single order may convert, share of the unit.
+    pub max_change_share: f64,
+    /// Cost multiplier by the group the land is converted to.
+    pub cost_factor: BTreeMap<String, f64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct WastewaterRules {
+    /// Design flow per person served, m3 per day.
+    pub m3_per_person_day: f64,
+    /// Cost multiplier of an order that raises the plants to a level (a new plant is 1).
+    pub upgrade_factor: BTreeMap<String, f64>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct TrainDef {
+    pub id: String,
+    pub name: String,
+    /// Stage names of `quality::supply::stage_by_name`, in order.
+    pub stages: Vec<String>,
+    /// Cost multiplier on the treatment plant project.
+    pub cost_factor: f64,
+    /// Higher is better; the best working plant of a unit sets its train.
+    pub rank: u32,
+    pub note: String,
+}
+
+impl TrainDef {
+    /// The train as a model object.
+    pub fn train(&self) -> TreatmentTrain {
+        TreatmentTrain::new(self.stages.iter().filter_map(|s| stage_by_name(s)).collect())
+    }
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct LandscapeRules {
+    pub land_use: LandUseRules,
+    pub wastewater: WastewaterRules,
+    #[serde(rename = "treatment_train")]
+    pub trains: Vec<TrainDef>,
+}
+
+impl LandscapeRules {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let rules: Self = toml::from_str(text).map_err(|e| format!("landscape.toml: {e}"))?;
+        for t in &rules.trains {
+            if t.stages.iter().any(|s| stage_by_name(s).is_none()) {
+                return Err(format!("train {}: unknown stage", t.id));
+            }
+        }
+        if rules.trains.is_empty() {
+            return Err("landscape.toml has no treatment train".into());
+        }
+        Ok(rules)
+    }
+
+    pub fn default_rules() -> Self {
+        Self::parse(RULES_TEXT).expect("embedded landscape.toml parses")
+    }
+
+    /// The embedded rules, parsed once.
+    pub fn shared() -> &'static Self {
+        static RULES: std::sync::OnceLock<LandscapeRules> = std::sync::OnceLock::new();
+        RULES.get_or_init(Self::default_rules)
+    }
+
+    /// Train by id; the empty id is the first (cheapest) train.
+    pub fn train(&self, id: &str) -> Option<&TrainDef> {
+        if id.is_empty() {
+            self.trains.first()
+        } else {
+            self.trains.iter().find(|t| t.id == id)
+        }
+    }
+}
+
+/// What a land-use order changes and costs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct LandUseOrder {
+    /// Area that changes class, hectares.
+    pub hectares: f64,
+    /// Project units for the society crate (cost weight in units of `unit_ha`).
+    pub units: f64,
+    /// Share change per group, `(group, new - old)`.
+    pub changes: Vec<(String, f64)>,
+    pub effect: String,
+}
+
+/// What a wastewater order costs and does.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WastewaterOrder {
+    pub units: f64,
+    pub persons: f64,
+    pub effect: String,
+}
+
+/// Parses a treatment level name of the order.
+pub fn level_of(name: &str) -> Option<TreatmentLevel> {
+    LEVELS.iter().find(|(n, _)| *n == name).map(|(_, l)| *l)
+}
+
+/// Name of a level.
+pub fn level_name(level: TreatmentLevel) -> &'static str {
+    LEVELS[level_rank(level)].0
+}
+
+/// State of the landscape actions of a campaign.
+#[derive(Clone, Debug)]
+pub struct LandscapeActions {
+    pub rules: LandscapeRules,
+    /// Projects whose one-time effect has been applied.
+    applied: BTreeSet<u32>,
+    /// Season reports of the demand nodes of the last season (empty without the supply chain).
+    pub nodes: Vec<NodeSeason>,
+}
+
+impl LandscapeActions {
+    pub fn new() -> Self {
+        Self {
+            rules: LandscapeRules::default_rules(),
+            applied: BTreeSet::new(),
+            nodes: Vec::new(),
+        }
+    }
+
+    /// Marks the project's effect as applied; false if it was already.
+    pub fn mark_applied(&mut self, uid: u32) -> bool {
+        self.applied.insert(uid)
+    }
+
+    /// Land-use order for `unit`: the group shares to reach (`targets`, share of the unit's
+    /// land) turned into class shares, the area converted and the project units.
+    pub fn land_use_order(
+        &self,
+        game: &Game,
+        unit: usize,
+        targets: &[(String, f64)],
+    ) -> Result<(LandUseOrder, Vec<f64>), String> {
+        let landscape = game
+            .landscape
+            .as_ref()
+            .filter(|l| l.has_landcover())
+            .ok_or("this package has no land-cover data")?;
+        let basin = game.basin();
+        let shares = landscape
+            .shares_for_targets(basin, unit, targets)
+            .ok_or("the shares are above 100 percent or name an unknown land class")?;
+        let lc = basin.landcover.as_ref().ok_or("no land-cover layer")?;
+        let area_ha = game.package().reaches[unit].area_km2 * 100.0;
+        let mut changes: Vec<(String, f64)> = Vec::new();
+        for (k, c) in lc.classes().iter().enumerate() {
+            let delta = shares[k] - lc.shares(unit)[k];
+            match changes.iter_mut().find(|x| x.0 == c.group) {
+                Some(x) => x.1 += delta,
+                None => changes.push((c.group.clone(), delta)),
+            }
+        }
+        let converted: f64 = changes.iter().map(|c| c.1.max(0.0)).sum();
+        if converted < 1e-4 {
+            return Err("nothing changes: set at least one share to another value".into());
+        }
+        if converted > self.rules.land_use.max_change_share {
+            return Err(format!(
+                "an order may convert at most {:.0} percent of the unit; this one {:.0} percent",
+                100.0 * self.rules.land_use.max_change_share,
+                100.0 * converted
+            ));
+        }
+        let weight: f64 = changes
+            .iter()
+            .map(|(g, d)| {
+                d.max(0.0)
+                    * self
+                        .rules
+                        .land_use
+                        .cost_factor
+                        .get(g)
+                        .copied()
+                        .unwrap_or(1.0)
+            })
+            .sum();
+        let hectares = converted * area_ha;
+        let list: Vec<String> = changes
+            .iter()
+            .filter(|c| c.1.abs() >= 5e-4)
+            .map(|(g, d)| format!("{g} {:+.1} points", 100.0 * d))
+            .collect();
+        Ok((
+            LandUseOrder {
+                hectares,
+                units: weight * area_ha / self.rules.land_use.unit_ha,
+                changes: changes.clone(),
+                effect: format!(
+                    "Converts {hectares:.0} ha of unit {unit} ({}); evapotranspiration, runoff and the nutrient loads follow the new cover",
+                    list.join(", ")
+                ),
+            },
+            shares,
+        ))
+    }
+
+    /// Wastewater upgrade of the plants of `unit` to `level`.
+    pub fn wastewater_order(
+        &self,
+        game: &Game,
+        unit: usize,
+        level: &str,
+    ) -> Result<WastewaterOrder, String> {
+        let target = level_of(level).ok_or_else(|| format!("unknown treatment level {level:?}"))?;
+        let q = game
+            .landscape
+            .as_ref()
+            .and_then(|l| l.quality.as_ref())
+            .ok_or("this package has no water-quality data")?;
+        let (persons, lowest) = q
+            .plant_summary(unit)
+            .ok_or("no wastewater plant in this unit")?;
+        if level_rank(target) <= level_rank(lowest) {
+            return Err(format!(
+                "the plants of this unit already treat at the {} level",
+                level_name(lowest)
+            ));
+        }
+        let factor = self
+            .rules
+            .wastewater
+            .upgrade_factor
+            .get(level)
+            .copied()
+            .ok_or_else(|| format!("no cost factor for level {level}"))?;
+        let design_m3d = persons * self.rules.wastewater.m3_per_person_day;
+        Ok(WastewaterOrder {
+            units: design_m3d * factor / 10_000.0,
+            persons,
+            effect: format!(
+                "Raises the wastewater plants of unit {unit} ({persons:.0} people served) from {} to {level} treatment: lower nutrient, oxygen-demand and bacteria loads in the river",
+                level_name(lowest)
+            ),
+        })
+    }
+
+    /// Node trains from the working treatment plants: `plants` lists `(unit, train id,
+    /// capacity after condition in m3/day)`; a plant counts when `covered` says its capacity
+    /// serves the unit's public demand at least at the basic level.
+    pub fn node_trains(
+        &self,
+        units: usize,
+        plants: &[(usize, String, f64)],
+        covered: impl Fn(usize, f64) -> bool,
+    ) -> Vec<Option<TreatmentTrain>> {
+        let mut best: Vec<Option<&TrainDef>> = vec![None; units];
+        let mut capacity = vec![0.0; units];
+        for (u, id, cap) in plants {
+            capacity[*u] += cap;
+            if let Some(t) = self.rules.train(id)
+                && best[*u].is_none_or(|b| t.rank > b.rank)
+            {
+                best[*u] = Some(t);
+            }
+        }
+        (0..units)
+            .map(|u| {
+                best[u]
+                    .filter(|_| covered(u, capacity[u]))
+                    .map(TrainDef::train)
+            })
+            .collect()
+    }
+
+    /// Feeds the season of the demand nodes to the society crate's summary builder: cases,
+    /// deaths and the relative risk of each node, people and the people whose water meets the
+    /// guidelines. `people[u] = (public, private)`; `scale` brings the catchment to the country;
+    /// `private_safe_share` is the share of private wells and springs that meets the guidelines.
+    pub fn add_health(
+        &self,
+        builder: &mut SummaryBuilder,
+        nodes: &[NodeSeason],
+        people: &[(f64, f64)],
+        scale: f64,
+        private_safe_share: f64,
+    ) {
+        for (n, (public, private)) in nodes.iter().zip(people) {
+            let days = f64::from(n.days.max(1));
+            let compliant = f64::from(n.days_compliant) / days;
+            let total = (public + private) * scale;
+            let safe = (public * compliant + private * private_safe_share) * scale;
+            builder.add_health(
+                &Outcome {
+                    cases: n.cases * scale,
+                    deaths: n.deaths * scale,
+                    relative_risk: n.relative_risk_mean.max(0.0),
+                },
+                total,
+                safe,
+            );
+        }
+    }
+
+    /// Messages about drinking water of a season: nitrate above the guideline, microbial
+    /// failures (unit index, text).
+    pub fn quality_messages(&self, nodes: &[NodeSeason]) -> Vec<(usize, String)> {
+        let mut out = Vec::new();
+        for (u, n) in nodes.iter().enumerate() {
+            let days = f64::from(n.days.max(1));
+            if n.days_nitrate_fail > 0 {
+                out.push((
+                    u,
+                    format!(
+                        "Drinking water in unit {u} exceeded the nitrate guideline (50 mg/L) on {} of {} days (maximum {:.0} mg/L).",
+                        n.days_nitrate_fail, n.days, n.nitrate_max
+                    ),
+                ));
+            }
+            if f64::from(n.days_microbial_fail) / days > 0.05 {
+                out.push((
+                    u,
+                    format!(
+                        "Drinking water in unit {u} failed the microbial check on {} of {} days; {:.0} cases of diarrhoea this season.",
+                        n.days_microbial_fail, n.days, n.cases
+                    ),
+                ));
+            }
+        }
+        out
+    }
+}
+
+impl Default for LandscapeActions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_embedded_rules_parse_and_have_ordered_trains() {
+        let r = LandscapeRules::default_rules();
+        assert!(r.trains.len() >= 3);
+        let ranks: Vec<u32> = r.trains.iter().map(|t| t.rank).collect();
+        assert!(ranks.windows(2).all(|w| w[0] < w[1]), "{ranks:?}");
+        for t in &r.trains {
+            assert_eq!(t.train().stages.len(), t.stages.len(), "{}", t.id);
+        }
+        assert!(r.land_use.cost_factor.contains_key("built"));
+    }
+
+    #[test]
+    fn levels_round_trip() {
+        for (name, level) in LEVELS {
+            assert_eq!(level_of(name), Some(level));
+            assert_eq!(level_name(level), name);
+        }
+    }
+}

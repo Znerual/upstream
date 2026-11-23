@@ -577,6 +577,7 @@ fn society_budget_pays_for_construction_and_approval_has_a_why() {
         Action::Treatment {
             unit: 2,
             capacity_m3d: 10_000.0,
+            train: String::new(),
         },
     )
     .unwrap();
@@ -602,6 +603,7 @@ fn treatment_plants_set_the_quality_flag() {
         Action::Treatment {
             unit: 2,
             capacity_m3d: 10_000.0,
+            train: String::new(),
         },
     )
     .unwrap();
@@ -645,6 +647,7 @@ fn preview_is_deterministic_and_shows_the_effect() {
     let plant = Action::Treatment {
         unit: 2,
         capacity_m3d: 1000.0,
+        train: String::new(),
     };
     let p = c.preview(&g, &plant).unwrap();
     for s in &p.series {

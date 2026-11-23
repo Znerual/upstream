@@ -145,3 +145,28 @@ lifetime_years = 25
 decay_per_season = 0.012
 status = "derived"
 source = "Caldera and Breyer 2017 (learning curve for SWRO, 4,237 plants 1977 to 2015): global average capex 1,580 USD per m3/day projected for 2030 at 10 % capacity growth; industry-cited range 1,000 to 2,500 USD per m3/day (secondary, IDA via a blog); Carlsbad about 5,000 USD per m3/day is an outlier. EUR value treated as equal to USD (estimate)."
+
+# Land-use change programme (zoning, afforestation, wetland restoration, conversion to
+# farmland or town). The society crate has no land-use project kind yet; `kind = "monitoring"`
+# is its only kind without a capacity effect, so the project only carries cost and delay. One
+# unit is 100 ha of cost weight (the hectares converted times the cost factor of the target
+# class, regions/common/landscape.toml); the effect on the basin is applied by the game when the
+# project is finished. No running or upkeep cost, the programme does not decay.
+[[project]]
+id = "land_use"
+name = "Land-use change programme"
+kind = "monitoring"
+capacity_unit = "100 ha cost weight"
+unit_size = 100.0
+capex_central_eur = 5000.0
+capex_low = 2000.0
+capex_high = 15000.0
+capex_meur_per_unit = 0.5
+per_100km = false
+build_seasons = 4
+opex_frac_year = 0.0
+upkeep_frac_year = 0.0
+lifetime_years = 1000
+decay_per_season = 0.0
+status = "estimated"
+source = "Author estimate: 2,000 to 15,000 EUR per ha for afforestation, wetland restoration or conversion incl. planning and compensation (forest planting grants and farmland prices are of this order); no source retrieved. Delay of four seasons for planning, consent and planting."

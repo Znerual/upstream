@@ -64,6 +64,7 @@ use upstream_game::{
 };
 use upstream_sim::{
     basin::Basin,
+    quality::supply::NodeSeason,
     land::Forcing,
     observe::{
         ensemble::{self, Band, EnsembleConfig, Target},
@@ -75,6 +76,8 @@ use upstream_sim::{
 
 use crate::calendar::Season;
 use crate::game::{Game, SeasonReport};
+use crate::landscape::Setup;
+use crate::landscape_actions::{LandscapeActions, LandscapeRules};
 use crate::water::{
     ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
     SeasonSetup, SupplyReport, TreatmentLevel, WaterModel, consumptive_fractions,
@@ -98,8 +101,28 @@ pub enum Action {
         to: usize,
         capacity_m3d: f64,
     },
-    /// Water treatment plant in `unit`.
-    Treatment { unit: usize, capacity_m3d: f64 },
+    /// Water treatment plant in `unit` with the treatment train `train` (an id of
+    /// `regions/common/landscape.toml`; empty: the cheapest train).
+    Treatment {
+        unit: usize,
+        capacity_m3d: f64,
+        train: String,
+    },
+    /// Land-use change in `unit`: the share of each land group (`forest`, `wetland`, `crop`,
+    /// `built`, ...) of the unit's land after the change; `units` is the cost weight in project
+    /// units, set by [`Campaign::plan`] and [`Campaign::quote`].
+    LandUse {
+        unit: usize,
+        targets: Vec<(String, f64)>,
+        units: f64,
+    },
+    /// Raises the wastewater plants of `unit` to `level` (`primary`, `secondary`, `advanced`);
+    /// `units` as above.
+    Wastewater {
+        unit: usize,
+        level: String,
+        units: f64,
+    },
     /// Monitoring station of `type_id`; `unit` is `None` for wide-area stations.
     Station {
         type_id: String,
@@ -115,6 +138,8 @@ impl Action {
             Self::Wells { .. } => "well",
             Self::Pipeline { .. } => "pipeline",
             Self::Treatment { .. } => "treatment_plant",
+            Self::LandUse { .. } => "land_use",
+            Self::Wastewater { .. } => "wastewater_plant",
             Self::Station { .. } => "monitoring",
         }
     }
@@ -133,8 +158,25 @@ impl Action {
                 to,
                 capacity_m3d,
             } => format!("Pipeline {capacity_m3d:.0} m3/day, unit {from} to unit {to}"),
-            Self::Treatment { unit, capacity_m3d } => {
-                format!("Treatment plant {capacity_m3d:.0} m3/day at unit {unit}")
+            Self::Treatment {
+                unit,
+                capacity_m3d,
+                train,
+            } => {
+                let name = LandscapeRules::shared()
+                    .train(train)
+                    .map_or("treatment", |t| t.name.as_str());
+                format!("Treatment plant {capacity_m3d:.0} m3/day at unit {unit}: {name}")
+            }
+            Self::LandUse { unit, targets, .. } => {
+                let list: Vec<String> = targets
+                    .iter()
+                    .map(|(g, s)| format!("{g} {:.0} percent", 100.0 * s))
+                    .collect();
+                format!("Land use of unit {unit}: {}", list.join(", "))
+            }
+            Self::Wastewater { unit, level, .. } => {
+                format!("Wastewater plants of unit {unit} upgraded to {level}")
             }
             Self::Station { type_id, unit } => match unit {
                 Some(u) => format!("Station {type_id} at unit {u}"),
@@ -148,7 +190,9 @@ impl Action {
         match self {
             Self::Reservoir { unit, .. }
             | Self::Wells { unit, .. }
-            | Self::Treatment { unit, .. } => Some(*unit),
+            | Self::Treatment { unit, .. }
+            | Self::LandUse { unit, .. }
+            | Self::Wastewater { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -166,9 +210,26 @@ impl Action {
             .ok_or_else(|| format!("project {} missing in projects.toml", self.project_id()))?;
         let capacity = match self {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
-            Self::Wells { capacity_m3d, .. }
-            | Self::Pipeline { capacity_m3d, .. }
-            | Self::Treatment { capacity_m3d, .. } => *capacity_m3d,
+            Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
+            Self::Treatment {
+                capacity_m3d,
+                train,
+                ..
+            } => {
+                let factor = LandscapeRules::shared()
+                    .train(train)
+                    .ok_or_else(|| format!("unknown treatment train {train:?}"))?
+                    .cost_factor;
+                *capacity_m3d * factor
+            }
+            Self::LandUse { units, .. } | Self::Wastewater { units, .. } => {
+                return Ok(BuildOrder {
+                    project: def.id.clone(),
+                    units: *units,
+                    length_km: 0.0,
+                    site: String::new(),
+                });
+            }
             Self::Station { type_id, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
@@ -407,6 +468,8 @@ pub struct Campaign {
     units: usize,
     /// Sandbox lever: factor on every water demand (1 = the demand table).
     stress: f64,
+    /// Landscape and supply-quality actions (land use, wastewater, treatment trains).
+    pub scape: LandscapeActions,
 }
 
 impl Campaign {
@@ -422,6 +485,32 @@ impl Campaign {
         water_use_toml: &str,
         centroids_km: Vec<(f64, f64)>,
         seed: u64,
+    ) -> Result<(Self, Game), String> {
+        Self::new_with_landscape(
+            package,
+            cfg,
+            params,
+            demand,
+            water_use_toml,
+            centroids_km,
+            seed,
+            None,
+        )
+    }
+
+    /// Like [`Campaign::new`] with the landscape and supply layers of the package (land cover,
+    /// glaciers, water bodies, boundary inflows, irrigation, quality chain; see
+    /// [`crate::landscape`]).
+    #[allow(clippy::too_many_arguments)]
+    pub fn new_with_landscape(
+        package: crate::package::Package,
+        cfg: Config,
+        params: ActionParams,
+        demand: DemandTable,
+        water_use_toml: &str,
+        centroids_km: Vec<(f64, f64)>,
+        seed: u64,
+        landscape: Option<crate::landscape::Landscape>,
     ) -> Result<(Self, Game), String> {
         let units = package.units();
         if demand.units() != units {
@@ -443,7 +532,23 @@ impl Campaign {
             consumptive_fractions(water_use_toml)?,
         );
         let mean_outflow = climatological_outflow(&package);
-        let game = Game::with_water(package, crate::game::DEFAULT_WARMUP_YEARS, water)?;
+        let setup = landscape.map(|landscape| {
+            let reference = landscape
+                .plant_reference_year()
+                .map_or_else(|| start.clone(), |y| demand.at(y));
+            Setup {
+                landscape,
+                population: start.iter().map(|r| r.population).collect(),
+                connected: start.iter().map(|r| r.connected_population).collect(),
+                reference_population: reference.iter().map(|r| r.population).collect(),
+            }
+        });
+        let game = Game::with_landscape(
+            package,
+            crate::game::DEFAULT_WARMUP_YEARS,
+            water,
+            setup,
+        )?;
         let state = CountryState::new(&cfg, seed);
         let inputs = policy::sim_inputs(&cfg, &state);
         let (capital, roles) = roles_of(&start, &params);
@@ -470,6 +575,7 @@ impl Campaign {
             history: None,
             units,
             stress: 1.0,
+            scape: LandscapeActions::new(),
         };
         Ok((campaign, game))
     }
@@ -495,7 +601,10 @@ impl Campaign {
                 .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
                 .collect()
         });
-        Self::new(package, cfg, params, demand, &water_use, centroids, seed)
+        let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
+        Self::new_with_landscape(
+            package, cfg, params, demand, &water_use, centroids, seed, landscape,
+        )
     }
 
     // ----- accessors ---------------------------------------------------------------------
@@ -585,7 +694,9 @@ impl Campaign {
             let cap = p.units * def.unit_size;
             match &meta.action {
                 Action::Wells { unit, .. } => infra.wells_m3d[*unit] += cap * p.condition,
-                Action::Treatment { unit, .. } => infra.treatment_m3d[*unit] += cap * p.condition,
+                Action::Treatment {
+                    unit, capacity_m3d, ..
+                } => infra.treatment_m3d[*unit] += capacity_m3d * p.condition,
                 Action::Pipeline { from, to, .. } => infra.pipelines.push(PipelineAsset {
                     uid: p.uid,
                     from: *from,
@@ -597,7 +708,7 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: cap,
                 }),
-                Action::Station { .. } => {}
+                Action::Station { .. } | Action::LandUse { .. } | Action::Wastewater { .. } => {}
             }
         }
         infra
@@ -652,6 +763,7 @@ impl Campaign {
         let committed = self.committed();
         let mut warnings = Vec::new();
         let mut length_km = 0.0;
+        let mut priced_units: Option<f64> = None;
         let effect = match action {
             Action::Reservoir { unit, capacity_m3 } => {
                 check_unit(*unit)?;
@@ -758,20 +870,33 @@ impl Campaign {
                     "Takes up to {capacity_m3d:.0} m3/day from the river of unit {from} for unit {to} ({length_km:.1} km); used when the local sources fall short"
                 )
             }
-            Action::Treatment { unit, capacity_m3d } => {
+            Action::Treatment {
+                unit,
+                capacity_m3d,
+                train,
+            } => {
                 check_unit(*unit)?;
                 if *capacity_m3d <= 0.0 {
                     return Err("capacity must be positive".into());
                 }
+                let def = self
+                    .scape
+                    .rules
+                    .train(train)
+                    .ok_or_else(|| format!("unknown treatment train {train:?}"))?;
                 let have = self.infrastructure().treatment_m3d[*unit];
                 let level = TreatmentLevel::of(
                     have + capacity_m3d,
                     rows[*unit].public_withdrawal(),
                     &self.params.treatment,
                 );
-                warnings.push("treatment sets the supplied-quality flag only; the quality module is not connected yet".into());
+                if def.stages.iter().any(|s| s == "reverse_osmosis") {
+                    warnings.push("reverse osmosis is expensive to run and wastes part of the water".into());
+                }
                 format!(
-                    "Treatment level of unit {unit} becomes {} (now {})",
+                    "{}: {} Capacity covers the public demand of unit {unit} at the {} level (now {}).",
+                    def.name,
+                    def.note,
                     level.name(),
                     TreatmentLevel::of(
                         have,
@@ -780,6 +905,30 @@ impl Campaign {
                     )
                     .name()
                 )
+            }
+            Action::LandUse { unit, targets, .. } => {
+                check_unit(*unit)?;
+                if committed
+                    .iter()
+                    .any(|a| matches!(a, Action::LandUse { unit: u, .. } if u == unit))
+                {
+                    return Err("this unit already has a land-use order".into());
+                }
+                let (order, _) = self.scape.land_use_order(game, *unit, targets)?;
+                priced_units = Some(order.units);
+                order.effect
+            }
+            Action::Wastewater { unit, level, .. } => {
+                check_unit(*unit)?;
+                if committed
+                    .iter()
+                    .any(|a| matches!(a, Action::Wastewater { unit: u, .. } if u == unit))
+                {
+                    return Err("this unit already has a wastewater order".into());
+                }
+                let order = self.scape.wastewater_order(game, *unit, level)?;
+                priced_units = Some(order.units);
+                order.effect
             }
             Action::Station { type_id, unit } => {
                 let t = game
@@ -825,7 +974,10 @@ impl Campaign {
                 format!("{} measures {}", t.name, measures.join(", "))
             }
         };
-        let order = action.build_order(&self.cfg, &self.params, length_km)?;
+        let mut order = action.build_order(&self.cfg, &self.params, length_km)?;
+        if let Some(units) = priced_units {
+            order.units = units;
+        }
         let def = self.cfg.project(&order.project).ok_or("project missing")?;
         let capex = projects::capex_meur(def, order.units, order.length_km);
         if let (Some(last), true) = (self.last.as_ref(), capex > 0.0) {
@@ -850,8 +1002,20 @@ impl Campaign {
     // ----- the queue ---------------------------------------------------------------------
 
     /// Queues a build order for the end of the season. Returns its index in the plan.
-    pub fn plan(&mut self, game: &Game, action: Action) -> Result<usize, String> {
+    pub fn plan(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
         self.quote(game, &action)?;
+        // Land-use and wastewater orders carry their cost weight (what the quote priced).
+        match &mut action {
+            Action::LandUse {
+                unit,
+                targets,
+                units,
+            } => *units = self.scape.land_use_order(game, *unit, targets)?.0.units,
+            Action::Wastewater { unit, level, units } => {
+                *units = self.scape.wastewater_order(game, *unit, level)?.units;
+            }
+            _ => {}
+        }
         self.plan_builds.push(action);
         Ok(self.plan_builds.len() - 1)
     }
@@ -1108,6 +1272,7 @@ impl Campaign {
         let date = game.current_date();
         let season = date.map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
+        self.prepare_landscape(game, &rows);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -1118,6 +1283,85 @@ impl Campaign {
                 &self.params,
             );
         }
+    }
+
+    /// Landscape and quality levers of the coming season: population, the fertiliser and
+    /// road-salt laws, the border-flow factors, the one-time effects of finished land-use and
+    /// wastewater projects and the treatment trains of the working plants.
+    fn prepare_landscape(&mut self, game: &mut Game, rows: &[DemandRow]) {
+        if game.landscape.is_none() {
+            return;
+        }
+        // One-time effects of finished projects.
+        let finished: Vec<(u32, Action)> = self
+            .state
+            .projects
+            .iter()
+            .filter(|p| p.phase == ProjectPhase::Operating)
+            .filter_map(|p| Some((p.uid, self.meta.get(&p.uid)?.action.clone())))
+            .filter(|(_, a)| matches!(a, Action::LandUse { .. } | Action::Wastewater { .. }))
+            .collect();
+        for (uid, action) in finished {
+            if !self.scape.mark_applied(uid) {
+                continue;
+            }
+            match action {
+                Action::LandUse { unit, targets, .. } => {
+                    if let Ok((_, shares)) = self.scape.land_use_order(game, unit, &targets)
+                        && let Some(mut ls) = game.landscape.take()
+                    {
+                        ls.change_land_use(game.basin_mut(), unit, &shares);
+                        game.landscape = Some(ls);
+                    }
+                }
+                Action::Wastewater { unit, level, .. } => {
+                    if let (Some(level), Some(q)) = (
+                        crate::landscape_actions::level_of(&level),
+                        game.landscape.as_mut().and_then(|l| l.quality.as_mut()),
+                    ) {
+                        q.upgrade_plants(unit, level);
+                    }
+                }
+                _ => {}
+            }
+        }
+        // Treatment trains of the working plants.
+        let plants: Vec<(usize, String, f64)> = self
+            .state
+            .projects
+            .iter()
+            .filter(|p| p.phase == ProjectPhase::Operating)
+            .filter_map(|p| match &self.meta.get(&p.uid)?.action {
+                Action::Treatment {
+                    unit,
+                    capacity_m3d,
+                    train,
+                } => Some((*unit, train.clone(), capacity_m3d * p.condition)),
+                _ => None,
+            })
+            .collect();
+        let trains = self.scape.node_trains(self.units, &plants, |u, cap| {
+            TreatmentLevel::of(cap, rows[u].public_withdrawal(), &self.params.treatment)
+                != TreatmentLevel::None
+        });
+        let Some(mut ls) = game.landscape.take() else {
+            return;
+        };
+        if let Some(q) = ls.quality.as_mut() {
+            let pop: Vec<f64> = rows.iter().map(|r| r.population).collect();
+            let conn: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
+            q.set_population(&pop, &conn);
+            q.set_policy_multipliers(
+                self.inputs.fertiliser_surplus_multiplier,
+                self.inputs.road_salt_multiplier,
+            );
+        }
+        let basin = game.basin_mut();
+        ls.set_border_factors(basin, &self.inputs.border_flow_factor);
+        if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
+            s.node_trains = trains;
+        }
+        game.landscape = Some(ls);
     }
 
     /// Plays one season: infrastructure and law in force are applied, the season is simulated,
@@ -1133,12 +1377,15 @@ impl Campaign {
             .advance_season()
             .ok_or("no full season left in the forcing")?;
         let supply = SupplyReport::from_allocations(&report.allocations, &self.model);
+        let nodes = game.basin_mut().season_report();
+        self.scape.nodes.clone_from(&nodes);
 
         // Summary for the society crate.
         let k = self.scale(&rows);
         let capital = self.capital_supply(game, &rows, &supply, &report);
         let treatment = self.treatment_levels(&rows);
-        let (summary, safe_share) = self.summary(game, &rows, &report, &capital, &treatment, k);
+        let (summary, safe_share) =
+            self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
 
         // Decisions.
         let (decisions, accepted) = self.take_decisions(game)?;
@@ -1241,6 +1488,7 @@ impl Campaign {
         capital: &CapitalSupply,
         treatment: &[TreatmentLevel],
         k: f64,
+        nodes: &[NodeSeason],
     ) -> (SeasonSummary, f64) {
         let mut b = SummaryBuilder::new();
         for a in &report.allocations {
@@ -1248,6 +1496,23 @@ impl Campaign {
         }
         let people: f64 = rows.iter().map(|r| r.population).sum();
         let connected: f64 = rows.iter().map(|r| r.connected_population).sum();
+        if !nodes.is_empty() {
+            // Real health outcome of the drinking-water chain of the quality module.
+            let pairs: Vec<(f64, f64)> = rows
+                .iter()
+                .map(|r| {
+                    let c = r.connected_population.min(r.population);
+                    (c, r.population - c)
+                })
+                .collect();
+            self.scape.add_health(
+                &mut b,
+                nodes,
+                &pairs,
+                k,
+                self.params.treatment.untreated_safe_share,
+            );
+        }
         let mut s = b.finish(1.0, capital.reserve_m3 * k, 0.5, 1.0, Vec::new());
         for v in s.requested_m3.iter_mut().chain(s.delivered_m3.iter_mut()) {
             *v *= k;
@@ -1295,13 +1560,17 @@ impl Campaign {
             };
             safe += r.population * share;
         }
-        let safe_share = if people > 0.0 { safe / people } else { 1.0 };
-        s.health = HealthSummary {
-            cases: 0.0,
-            deaths: 0.0,
-            relative_risk: 1.0,
-            safe_share,
-        };
+        let mut safe_share = if people > 0.0 { safe / people } else { 1.0 };
+        if nodes.is_empty() {
+            s.health = HealthSummary {
+                cases: 0.0,
+                deaths: 0.0,
+                relative_risk: 1.0,
+                safe_share,
+            };
+        } else {
+            safe_share = s.health.safe_share;
+        }
         let _ = game;
         (s, safe_share)
     }
@@ -1415,6 +1684,12 @@ impl Campaign {
                 text: format!("Project finished: {}.", action.label()),
             });
         }
+        for (_, text) in self.scape.quality_messages(&self.scape.nodes) {
+            messages.push(Message {
+                kind: "quality".into(),
+                text,
+            });
+        }
         // Shortages and their causes.
         for s in &supply.sectors {
             if s.reliability() < 0.99 && s.requested_m3 > 0.0 {
@@ -1482,7 +1757,9 @@ impl Campaign {
         if let Some(a) = extra {
             match a {
                 Action::Wells { unit, capacity_m3d } => infra.wells_m3d[*unit] += capacity_m3d,
-                Action::Treatment { unit, capacity_m3d } => {
+                Action::Treatment {
+                    unit, capacity_m3d, ..
+                } => {
                     infra.treatment_m3d[*unit] += capacity_m3d;
                 }
                 Action::Pipeline {
@@ -1500,9 +1777,12 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: *capacity_m3,
                 }),
-                Action::Station { .. } => {}
+                Action::Station { .. } | Action::LandUse { .. } | Action::Wastewater { .. } => {}
             }
         }
+        // The quality chain does not feed back into the water balance and costs time in an
+        // ensemble of many seasons: the previews run without it.
+        basin.quality = None;
         model.sync(&mut basin, &infra, &self.mean_outflow_m3s, &self.params);
         let season = game.current_date().map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
