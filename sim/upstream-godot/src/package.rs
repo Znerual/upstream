@@ -214,6 +214,8 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     let known = |name: &str| {
         name == "velocity_ms"
             || name == "soil_frost"
+            || name == "soil_frost_band_lo"
+            || name == "soil_frost_band_hi"
             || [
                 "log10_conductivity_ms",
                 "specific_yield",
@@ -229,7 +231,19 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     }
     let mut land = land::Params::from_vec(&vector);
     if given.get("soil_frost").is_some_and(|&v| v > 0.5) {
-        land.frost = Some(land::FrostParams::default());
+        let mut frost = land::FrostParams::default();
+        // Frozen band in degrees C days; both values or none (default 56 / 83).
+        if let (Some(&lo), Some(&hi)) = (
+            given.get("soil_frost_band_lo"),
+            given.get("soil_frost_band_hi"),
+        ) {
+            if !(lo.is_finite() && hi.is_finite() && lo < hi) {
+                return Err("params: soil_frost_band_lo must be below soil_frost_band_hi".into());
+            }
+            frost.thawed_below = lo;
+            frost.frozen_above = hi;
+        }
+        land.frost = Some(frost);
     }
     let params = BasinParams {
         land,
@@ -677,6 +691,19 @@ mod tests {
         assert!(on.basin.land.frost.is_some());
         let zero = parse_params("velocity_ms = 1.0\nsoil_frost = 0\n").unwrap();
         assert!(zero.basin.land.frost.is_none());
+        let default = parse_params("velocity_ms = 1.0\nsoil_frost = 1\n").unwrap();
+        assert_eq!(default.basin.land.frost, Some(land::FrostParams::default()));
+        let band = parse_params(
+            "velocity_ms = 1.0\nsoil_frost = 1\nsoil_frost_band_lo = 16.5\nsoil_frost_band_hi = 43.5\n",
+        )
+        .unwrap();
+        let f = band.basin.land.frost.unwrap();
+        assert_eq!((f.thawed_below, f.frozen_above), (16.5, 43.5));
+        assert_eq!(f.decay, land::FrostParams::default().decay);
+        assert!(
+            parse_params("soil_frost = 1\nsoil_frost_band_lo = 50\nsoil_frost_band_hi = 40\n")
+                .is_err()
+        );
     }
 
     #[test]
