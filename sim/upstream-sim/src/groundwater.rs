@@ -258,6 +258,74 @@ pub fn conductivity_from_permeability(permeability_m2: f64, temperature_c: f64) 
     permeability_m2 * 1000.0 * 9.81 / viscosity
 }
 
+/// Splits one CSV line into fields, honouring double quotes around fields with commas.
+pub fn split_csv_line(line: &str) -> Vec<String> {
+    let mut fields = Vec::new();
+    let mut field = String::new();
+    let mut quoted = false;
+    for ch in line.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            ',' if !quoted => fields.push(std::mem::take(&mut field)),
+            _ => field.push(ch),
+        }
+    }
+    fields.push(field);
+    fields.into_iter().map(|f| f.trim().to_string()).collect()
+}
+
+/// Aquifer properties per lithology class, read from a region's table (CSV with the columns
+/// `class,log10_conductivity_ms,specific_yield`, further columns ignored; `#` comments). A
+/// row named `default` applies to classes not listed.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct AquiferClassTable {
+    rows: std::collections::BTreeMap<String, (f64, f64)>,
+}
+
+impl AquiferClassTable {
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut rows = std::collections::BTreeMap::new();
+        let mut header_seen = false;
+        for (n, line) in text.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let f = split_csv_line(line);
+            if !header_seen {
+                header_seen = true;
+                if f.first().is_some_and(|c| c == "class") {
+                    continue;
+                }
+            }
+            if f.len() < 3 {
+                return Err(format!(
+                    "line {}: expected class,log10_conductivity_ms,specific_yield",
+                    n + 1
+                ));
+            }
+            let num = |s: &str| s.parse::<f64>().map_err(|e| format!("line {}: {e}", n + 1));
+            let (log_k, sy) = (num(&f[1])?, num(&f[2])?);
+            if !(0.0..=0.6).contains(&sy) {
+                return Err(format!(
+                    "line {}: specific yield {sy} outside 0..0.6",
+                    n + 1
+                ));
+            }
+            rows.insert(f[0].clone(), (log_k, sy));
+        }
+        Ok(Self { rows })
+    }
+
+    /// (log10 conductivity in m/s, specific yield) of a class, or of `default`.
+    pub fn get(&self, class: &str) -> Option<(f64, f64)> {
+        self.rows
+            .get(class.trim())
+            .or_else(|| self.rows.get("default"))
+            .copied()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -377,5 +445,19 @@ mod tests {
             conductivity_from_permeability(1e-11, 5.0) < k,
             "colder water is more viscous"
         );
+    }
+
+    #[test]
+    fn aquifer_class_table_reads_quoted_classes_and_default() {
+        let table = AquiferClassTable::parse(
+            "# comment\nclass,log10_conductivity_ms,specific_yield,status,source\ndefault,-6,0.03,estimated,x\n\"Quaternary: alluvium, moraines\",-3,0.2,estimated,\"a, b\"\n",
+        )
+        .unwrap();
+        assert_eq!(
+            table.get("Quaternary: alluvium, moraines"),
+            Some((-3.0, 0.2))
+        );
+        assert_eq!(table.get("unknown"), Some((-6.0, 0.03)));
+        assert!(AquiferClassTable::parse("x,-3,0.9\n").is_err());
     }
 }

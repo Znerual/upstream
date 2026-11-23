@@ -1,8 +1,10 @@
 """Rasterise the GeoSphere Austria geological base map 1:500,000 onto a terrain grid.
 
-Format conversion only: every terrain cell gets the index of the lithology class
-(LITHOLOGIE_EN) of the polygon containing its centre; 255 where no polygon covers it or
-the class is empty. Which classes count as karst, and how much, is decided in the
+Format conversion only: every terrain cell gets the index of the class of the polygon
+containing its centre; 255 where no polygon covers it. The class is the lithology
+(LITHOLOGIE_EN); polygons without lithology (Quaternary sediments, Molasse, Flysch,
+glaciers) use "<HEADING1_EN>: <LEG_DESC_EN>" instead, so valley aquifers keep their own
+class. Which classes count as karst, and how much, is decided in the
 simulation (Rust), not here.
 
 Source: Geologische Basiskarte Oesterreich 1:500.000, (c) GeoSphere Austria, CC BY 4.0,
@@ -34,8 +36,13 @@ def main() -> None:
 
     header = json.loads(args.terrain.with_suffix(".json").read_text())
     transform = Affine.from_gdal(*header["transform"])
-    df = pyogrio.read_dataframe(args.gdb, layer="planar_austria", columns=["LITHOLOGIE_EN"])
+    df = pyogrio.read_dataframe(
+        args.gdb, layer="planar_austria", columns=["LITHOLOGIE_EN", "HEADING1_EN", "LEG_DESC_EN"]
+    )
     df = df.to_crs(header["crs"])
+    lith = df.LITHOLOGIE_EN.fillna("").astype(str).str.strip()
+    legend = df.HEADING1_EN.fillna("").astype(str).str.strip() + ": " + df.LEG_DESC_EN.fillna("").astype(str).str.strip()
+    df["LITHOLOGIE_EN"] = lith.where(lith != "", legend)
     classes = sorted(c for c in df.LITHOLOGIE_EN.dropna().unique() if c.strip())
     index = {name: i for i, name in enumerate(classes)}
     if len(classes) > 254:

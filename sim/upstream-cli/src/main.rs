@@ -672,6 +672,8 @@ struct BasinData {
     weather: Vec<Vec<upstream_sim::climate::DailyWeather>>,
     unit_latitude: Vec<f64>,
     observed_m3s: Vec<f64>,
+    /// Spatial aquifer properties per unit from a lithology table (`--aquifer-table`).
+    aquifer_pattern: Option<basin::AquiferPattern>,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -889,6 +891,7 @@ fn load_basin(
         weather: weather_days,
         unit_latitude,
         observed_m3s,
+        aquifer_pattern: None,
     })
 }
 
@@ -985,6 +988,20 @@ fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::Aq
     (params, aquifer)
 }
 
+/// Aquifer of the basin: spatial properties when a pattern is loaded, else uniform.
+fn make_aquifer(data: &BasinData, a: &basin::AquiferParams) -> groundwater::Aquifer {
+    match &data.aquifer_pattern {
+        Some(pattern) => basin::build_aquifer_spatial(
+            &data.reaches,
+            &data.geometry,
+            data.links.clone(),
+            a,
+            pattern,
+        ),
+        None => basin::build_aquifer(&data.reaches, &data.geometry, data.links.clone(), a),
+    }
+}
+
 fn simulate_basin(
     data: &BasinData,
     x: &[f64],
@@ -1000,12 +1017,7 @@ fn simulate_basin(
         initial_state(&params.land),
     );
     if let Some(a) = aquifer {
-        model = model.with_aquifer(basin::build_aquifer(
-            &data.reaches,
-            &data.geometry,
-            data.links.clone(),
-            &a,
-        ));
+        model = model.with_aquifer(make_aquifer(data, &a));
     }
     if let Some(share) = karst_share {
         model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
@@ -1060,12 +1072,7 @@ fn spring_series(
         params.clone(),
         initial_state(&params.land),
     )
-    .with_aquifer(basin::build_aquifer(
-        &data.reaches,
-        &data.geometry,
-        data.links.clone(),
-        &aquifer,
-    ))
+    .with_aquifer(make_aquifer(data, &aquifer))
     .with_karst(basin::Karst::new(decode_karst(x), karst_share.to_vec()));
     if let Some(sp) = snow {
         let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
@@ -1253,6 +1260,36 @@ fn water_system_from_demand(
     Ok(basin::WaterSystem::new(sources, nodes, law))
 }
 
+/// Mean annual minimum of the 7-day mean flow (MAM7), a standard low-flow index (e.g. WMO
+/// 2008, Manual on Low-flow Estimation and Prediction, Operational Hydrology Report 50),
+/// of simulated and observed flow over the days in `range` (years from `dates`).
+fn mam7(dates: &[String], sim: &[f64], obs: &[f64], range: std::ops::Range<usize>) -> (f64, f64) {
+    let mut by_year: BTreeMap<i32, (f64, f64)> = BTreeMap::new();
+    for (end, date) in dates
+        .iter()
+        .enumerate()
+        .take(range.end)
+        .skip(range.start + 6)
+    {
+        let window = end - 6..end + 1;
+        let (s, o): (Vec<f64>, Vec<f64>) = window.map(|k| (sim[k], obs[k])).unzip();
+        if o.iter().any(|v| !v.is_finite()) {
+            continue;
+        }
+        let (ms, mo) = (s.iter().sum::<f64>() / 7.0, o.iter().sum::<f64>() / 7.0);
+        let e = by_year
+            .entry(year_of(date))
+            .or_insert((f64::INFINITY, f64::INFINITY));
+        e.0 = e.0.min(ms);
+        e.1 = e.1.min(mo);
+    }
+    let n = by_year.len().max(1) as f64;
+    (
+        by_year.values().map(|v| v.0).sum::<f64>() / n,
+        by_year.values().map(|v| v.1).sum::<f64>() / n,
+    )
+}
+
 fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
     fs::read_to_string(path)
         .map_err(|e| format!("cannot read {path}: {e}"))?
@@ -1276,7 +1313,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
     let snow = snow_model(&options)?;
-    let data = load_basin(
+    let mut data = load_basin(
         units_dir,
         spartacus,
         discharge,
@@ -1324,6 +1361,40 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             (None, None) => None,
             _ => return Err("--lithology and --karst-table go together".into()),
         };
+    if let Some(table_path) = options.0.get("aquifer-table") {
+        let prefix = options
+            .0
+            .get("lithology")
+            .ok_or("--aquifer-table needs --lithology")?;
+        let raw = RawGrid::read(prefix)?;
+        let table = groundwater::AquiferClassTable::parse(
+            &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
+        )?;
+        let classes = raw.header["classes"]
+            .as_object()
+            .ok_or("lithology header has no classes")?;
+        let default = table
+            .get("default")
+            .ok_or("aquifer table needs a default row")?;
+        let (mut log_k, mut sy) = (vec![default.0; 255], vec![default.1; 255]);
+        for (k, name) in classes {
+            let i: usize = k.parse().map_err(|_| "bad class index")?;
+            let (lk, y) = table.get(name.as_str().unwrap_or("")).unwrap_or(default);
+            log_k[i] = lk;
+            sy[i] = y;
+        }
+        let n = data.reaches.len();
+        let pattern = basin::AquiferPattern {
+            log10_conductivity_ms: forcing::unit_class_mean(&data.labels, &raw.bytes, &log_k, n),
+            porosity: forcing::unit_class_mean(&data.labels, &raw.bytes, &sy, n),
+        };
+        let (lo, hi) = pattern
+            .log10_conductivity_ms
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        println!("aquifer pattern: log10 K {lo:.2} to {hi:.2} across units");
+        data.aquifer_pattern = Some(pattern);
+    }
     println!(
         "{} units, {} links, {} days, inputs prepared in {:.1} s; groundwater model: {}",
         data.reaches.len(),
@@ -1452,6 +1523,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "validation  {val0}-{val1}: {}",
         scores(&sim[val.clone()], &data.observed_m3s[val.clone()])
     );
+    let (ms, mo) = mam7(&data.dates, &sim, &data.observed_m3s, val.clone());
+    let (cs, co) = mam7(&data.dates, &sim, &data.observed_m3s, cal.clone());
+    println!(
+        "low flows MAM7 (sim/obs, m3/s): calibration {cs:.2}/{co:.2}, validation {ms:.2}/{mo:.2}"
+    );
     if let Some(demand) = options.0.get("demand") {
         let water_use = options
             .0
@@ -1470,12 +1546,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             initial_state(&params.land),
         );
         if let Some(a) = aquifer {
-            model = model.with_aquifer(basin::build_aquifer(
-                &data.reaches,
-                &data.geometry,
-                data.links.clone(),
-                &a,
-            ));
+            model = model.with_aquifer(make_aquifer(&data, &a));
         }
         if let Some(share) = &karst_share {
             model = model.with_karst(basin::Karst::new(decode_karst(&x), share.clone()));

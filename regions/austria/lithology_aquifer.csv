@@ -1,0 +1,18 @@
+# Aquifer properties per lithology class of the GeoSphere Austria geological base map
+# 1:500,000 (class names as written by pipeline/rasterize_lithology.py). Values are
+# log10 hydraulic conductivity [m/s] and specific yield [-] for the non-karst aquifer part;
+# karst behaviour comes from lithology_karst.csv. Calibration keeps this spatial pattern and
+# tunes one basin-wide level (basin::build_aquifer_spatial).
+# Status "estimated": midpoints of textbook ranges, to be replaced by GLHYMPS 2.0 values:
+#   [FC79] Freeze and Cherry 1979, Groundwater, table 2.2 (conductivity) and table 2.4 (porosity);
+#   [J67]  Johnson 1967, USGS Water-Supply Paper 1662-D (specific yield).
+class,log10_conductivity_ms,specific_yield,status,source
+default,-6.0,0.03,estimated,"generic fractured or low-permeability rock [FC79]"
+"Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)",-3.0,0.20,estimated,"sand and gravel 1e-5 to 1e-1 m/s [FC79]; specific yield of sand and gravel about 0.2 to 0.25 [J67]"
+"Tertiary Basins: Molasse-Zone; late Eocene - Miocene; intramontane basins; Neogene",-6.0,0.05,estimated,"sandstone, silt and marl 1e-9 to 1e-5 m/s [FC79]"
+"Tertiary Basins: allochthonous and parautochthonous molasse; late Eocene - Miocene",-6.5,0.04,estimated,"consolidated molasse sandstone and marl [FC79]"
+"Penninic Units: Rhenodanubian Flysch; Lower Cretaceous - Eocene",-7.0,0.02,estimated,"sandstone-marl alternation, low permeability [FC79]"
+carbonatic rock,-5.0,0.02,estimated,"fissured matrix of karstified limestone (karst conduits handled separately) [FC79]"
+marble,-5.0,0.02,estimated,"as carbonate rock [FC79]"
+paragneiss,-8.0,0.01,estimated,"fractured metamorphic rock 1e-9 to 1e-6 m/s [FC79]"
+granitoid,-8.0,0.01,estimated,"fractured igneous rock [FC79]"
