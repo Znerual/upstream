@@ -1769,6 +1769,15 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "soil-frost",
         u8::from(given.get("soil_frost").is_some_and(|&v| v > 0.5)),
     )? != 0;
+    // Frozen band (degrees C days): `--frost-thresholds LO,HI` or `soil_frost_band_lo` and
+    // `soil_frost_band_hi` in the parameter file; default 56 / 83.
+    if let (Some(&lo), Some(&hi)) = (
+        given.get("soil_frost_band_lo"),
+        given.get("soil_frost_band_hi"),
+    ) {
+        data.frost_params.thawed_below = lo;
+        data.frost_params.frozen_above = hi;
+    }
     if let Some(text) = options.0.get("frost-thresholds") {
         let (lo, hi) = text
             .split_once(',')
@@ -1949,6 +1958,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .chain(data.soil_frost.then(|| "soil_frost = 1\n".to_string()))
+            .chain(
+                (data.soil_frost && data.frost_params != land::FrostParams::default()).then(|| {
+                    format!(
+                        "soil_frost_band_lo = {}\nsoil_frost_band_hi = {}\n",
+                        data.frost_params.thawed_below, data.frost_params.frozen_above
+                    )
+                }),
+            )
             .collect();
         // Structure of the glacier model the values belong to (the game rebuilds the layer
         // from this file): 1 or 0.
