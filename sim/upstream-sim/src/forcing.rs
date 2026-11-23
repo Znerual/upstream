@@ -51,6 +51,29 @@ pub fn aggregate(weights: &Weights, field: &[f32]) -> Vec<f64> {
         .collect()
 }
 
+/// Mean of a per-class value over each unit: `class_value[c]` for every fine cell of
+/// class `c` (cells with class outside the table, or label `>= units`, are skipped).
+/// Used for shares such as the karst fraction of every unit. Units without classified
+/// cells get 0.
+pub fn unit_class_mean(
+    labels: &[usize],
+    class: &[u8],
+    class_value: &[f64],
+    units: usize,
+) -> Vec<f64> {
+    assert_eq!(labels.len(), class.len(), "one class per fine cell");
+    let mut sum = vec![(0.0, 0usize); units];
+    for (&unit, &c) in labels.iter().zip(class) {
+        if unit < units && (c as usize) < class_value.len() {
+            sum[unit].0 += class_value[c as usize];
+            sum[unit].1 += 1;
+        }
+    }
+    sum.into_iter()
+        .map(|(s, n)| if n == 0 { 0.0 } else { s / n as f64 })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -70,5 +93,14 @@ mod tests {
         let out = aggregate(&w, &[4.0, 8.0]);
         assert!((out[0] - 7.0).abs() < 1e-12);
         assert!(out[1].is_nan());
+    }
+
+    #[test]
+    fn class_mean_per_unit() {
+        let labels = [0, 0, 0, 1, 1, usize::MAX];
+        let class = [0u8, 1, 1, 0, 255, 1];
+        let out = unit_class_mean(&labels, &class, &[1.0, 0.25], 2);
+        assert!((out[0] - 0.5).abs() < 1e-12);
+        assert_eq!(out[1], 1.0);
     }
 }

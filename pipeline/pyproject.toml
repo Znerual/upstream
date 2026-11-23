@@ -5,11 +5,13 @@ description = "Offline data pipeline for the Upstream simulation"
 requires-python = ">=3.11"
 dependencies = [
     "cdsapi>=0.7.7",
+    "geopandas>=1.2.0",
     "h5netcdf",
     "h5py>=3.16.0",
     "numpy",
     "pandas>=3.1.1",
     "pyflwdir",
+    "pyogrio>=0.13.0",
     "pyproj",
     "rasterio",
     "xarray",

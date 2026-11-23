@@ -8,8 +8,15 @@
 //! With an [`Aquifer`] attached, the land columns run without their conceptual lower
 //! zone: percolation recharges the aquifer cell of the unit, and the aquifer's drain
 //! outflow (baseflow, springs, seepage) enters the unit's river reach on the same day.
+//!
+//! With [`Karst`] attached as well, each unit splits its recharge by its karst share: the
+//! karst part of everything leaving the soil (fast runoff, interflow and percolation, since
+//! karst has hardly any surface runoff) passes the conduit and matrix stores of
+//! [`crate::karst`] and leaves as spring discharge into the unit's reach; the non-karst
+//! part runs off or recharges the aquifer as before.
 
 use crate::groundwater::{Aquifer, Cell, Link};
+use crate::karst::{self, KarstParams, KarstState};
 use crate::land::{self, Forcing, Params, State};
 use crate::river::{Reach, RiverNetwork};
 
@@ -74,6 +81,27 @@ pub fn build_aquifer(
     Aquifer::new(cells, links, head)
 }
 
+/// Karst systems of a basin: one per unit, weighted by the unit's karst share.
+#[derive(Clone, Debug)]
+pub struct Karst {
+    pub params: KarstParams,
+    /// Karst share of every unit, 0 to 1.
+    pub fraction: Vec<f64>,
+    /// Store of every unit, mm over the unit's karst area.
+    pub states: Vec<KarstState>,
+}
+
+impl Karst {
+    pub fn new(params: KarstParams, fraction: Vec<f64>) -> Self {
+        let states = vec![KarstState::default(); fraction.len()];
+        Self {
+            params,
+            fraction,
+            states,
+        }
+    }
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -84,6 +112,8 @@ pub struct BasinDay {
     pub evapotranspiration: f64,
     pub runoff: f64,
     pub snow: f64,
+    /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
+    pub spring_mm: Vec<f64>,
 }
 
 /// Basin state.
@@ -93,6 +123,7 @@ pub struct Basin {
     pub columns: Vec<State>,
     pub river: RiverNetwork,
     pub aquifer: Option<Aquifer>,
+    pub karst: Option<Karst>,
     total_area_km2: f64,
 }
 
@@ -105,6 +136,7 @@ impl Basin {
             columns,
             river: RiverNetwork::new(reaches),
             aquifer: None,
+            karst: None,
             total_area_km2,
         }
     }
@@ -117,6 +149,21 @@ impl Basin {
             "one aquifer cell per unit"
         );
         self.aquifer = Some(aquifer);
+        self
+    }
+
+    /// Attaches karst systems; requires an aquifer for the non-karst share of recharge.
+    pub fn with_karst(mut self, karst: Karst) -> Self {
+        assert!(
+            self.aquifer.is_some(),
+            "karst needs an aquifer for the non-karst recharge"
+        );
+        assert_eq!(
+            karst.fraction.len(),
+            self.columns.len(),
+            "one karst share per unit"
+        );
+        self.karst = Some(karst);
         self
     }
 
@@ -141,6 +188,24 @@ impl Basin {
             day.snow += w * state.snow;
             runoff.push(flux.runoff());
             recharge.push(if lower_zone { 0.0 } else { flux.percolation });
+        }
+        if let Some(k) = &mut self.karst {
+            for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
+                let share = k.fraction[i].clamp(0.0, 1.0);
+                let w = reach.area_km2 / self.total_area_km2;
+                // In karst, water leaving the soil sinks through fissures and shafts instead
+                // of running off: fast runoff, interflow and percolation all feed the karst.
+                let input = runoff[i] + *r;
+                let spring = if share > 0.0 {
+                    karst::step(&k.params, &mut k.states[i], input)
+                } else {
+                    0.0
+                };
+                day.runoff += w * share * (spring - runoff[i]);
+                runoff[i] = (1.0 - share) * runoff[i] + share * spring;
+                *r *= 1.0 - share;
+                day.spring_mm.push(spring);
+            }
         }
         if let Some(aquifer) = &mut self.aquifer {
             let pumping = vec![0.0; recharge.len()];
@@ -169,7 +234,16 @@ impl Basin {
             .sum::<f64>()
             / self.total_area_km2;
         let aquifer = self.aquifer.as_ref().map_or(0.0, |a| a.storage_m3());
-        land + (self.river.total_storage() + aquifer) / (self.total_area_km2 * 1000.0)
+        let karst: f64 = self.karst.as_ref().map_or(0.0, |k| {
+            k.states
+                .iter()
+                .zip(&k.fraction)
+                .zip(&self.river.reaches)
+                .map(|((s, f), r)| s.total() * f * r.area_km2)
+                .sum::<f64>()
+                / self.total_area_km2
+        });
+        land + karst + (self.river.total_storage() + aquifer) / (self.total_area_km2 * 1000.0)
     }
 }
 
@@ -257,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn basin_with_aquifer_conserves_water() {
+    fn basin_with_aquifer_and_karst_conserves_water() {
         let params = BasinParams {
             land: Params::default(),
             velocity_ms: 0.8,

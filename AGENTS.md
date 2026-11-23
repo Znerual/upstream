@@ -21,6 +21,12 @@ taken so far.
 - Anything that changes simulation results lives in Rust with tests (terrain analysis,
   aggregation, bias correction, models). Python only downloads data and converts formats;
   run it through `uv`.
+- Keep the code region-independent so new regions and countries need only data and
+  configuration: no region names, coordinates, CRS codes, dataset class names, gauge IDs or
+  calibrated values in Rust code. Region specifics live in `regions/<region>/` (tables such
+  as lithology-to-karst shares, configuration) and in the processed data; code takes them
+  as inputs. Per-cell quantities that vary in space (latitude, elevation, lithology) come
+  from rasters, not from one constant per run.
 - Research claims in `docs/research/` rest mostly on search summaries. Check a number
   against its primary source before it becomes a game constant.
 - Raw and processed data stay out of git (`data/raw/`, `data/processed/`).

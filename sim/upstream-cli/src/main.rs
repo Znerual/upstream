@@ -29,7 +29,7 @@
 use std::{collections::BTreeMap, env, fs, process};
 
 use upstream_sim::{
-    basin, calibrate, catchment, forcing, groundwater, land, metrics, pet, river, terrain,
+    basin, calibrate, catchment, forcing, groundwater, karst, land, metrics, pet, river, terrain,
 };
 
 fn is_leap(year: u32) -> bool {
@@ -652,6 +652,7 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
 /// Inputs of the distributed model held in memory.
 struct BasinData {
     reaches: Vec<river::Reach>,
+    labels: Vec<usize>,
     geometry: Vec<basin::UnitGeometry>,
     links: Vec<groundwater::Link>,
     outlet: usize,
@@ -779,6 +780,7 @@ fn load_basin(
         .collect();
     Ok(BasinData {
         reaches,
+        labels,
         geometry,
         links,
         outlet,
@@ -808,6 +810,11 @@ const AQUIFER_BOUNDS: [(&str, f64, f64); 4] = [
     ("drain_time_days", 5.0, 1000.0),
 ];
 
+/// Decodes the karst parameters at the end of a parameter vector.
+fn decode_karst(x: &[f64]) -> karst::KarstParams {
+    karst::KarstParams::from_vec(&x[x.len() - karst::KARST_BOUNDS.len()..])
+}
+
 /// Decodes a parameter vector: land parameters, velocity, then optionally the aquifer.
 fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::AquiferParams>) {
     let n = land::PARAM_BOUNDS.len();
@@ -824,7 +831,13 @@ fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::Aq
     (params, aquifer)
 }
 
-fn simulate_basin(data: &BasinData, x: &[f64], groundwater: bool, days: usize) -> Vec<f64> {
+fn simulate_basin(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    days: usize,
+) -> Vec<f64> {
     let (params, aquifer) = decode(x, groundwater);
     let mut model = basin::Basin::new(
         data.reaches.clone(),
@@ -839,7 +852,100 @@ fn simulate_basin(data: &BasinData, x: &[f64], groundwater: bool, days: usize) -
             &a,
         ));
     }
+    if let Some(share) = karst_share {
+        model = model.with_karst(basin::Karst::new(decode_karst(x), share.to_vec()));
+    }
     basin::simulate_with(model, &data.forcing[..days], data.outlet)
+}
+
+/// Daily karst spring discharge (mm over the karst area) of the given units.
+fn spring_series(
+    data: &BasinData,
+    x: &[f64],
+    karst_share: &[f64],
+    units: &[usize],
+) -> Vec<Vec<f64>> {
+    let (params, aquifer) = decode(x, true);
+    let aquifer = aquifer.expect("karst runs with an aquifer");
+    let mut model = basin::Basin::new(
+        data.reaches.clone(),
+        params.clone(),
+        initial_state(&params.land),
+    )
+    .with_aquifer(basin::build_aquifer(
+        &data.reaches,
+        &data.geometry,
+        data.links.clone(),
+        &aquifer,
+    ))
+    .with_karst(basin::Karst::new(decode_karst(x), karst_share.to_vec()));
+    let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
+    for day in &data.forcing {
+        let d = model.step(day);
+        for (series, &u) in out.iter_mut().zip(units) {
+            series.push(d.spring_mm[u]);
+        }
+    }
+    out
+}
+
+/// Compares simulated karst outflow with observed spring discharge. Both series are
+/// divided by their mean over the common days, because the spring's catchment area is
+/// unknown; the implied area follows from the two means.
+fn compare_springs(
+    data: &BasinData,
+    x: &[f64],
+    karst_share: &[f64],
+    springs_file: &str,
+) -> Result<(), String> {
+    let cols = RawGrid::read(&format!("{}/../grid/dem25", data_dir_hint(springs_file)))
+        .map(|g| g.cols)
+        .ok();
+    let rows = read_csv(springs_file)?;
+    let mut units = Vec::new();
+    for row in &rows {
+        let (r, c) = (field(row, "row")? as usize, field(row, "col")? as usize);
+        let cols = cols.ok_or("cannot read the terrain grid header next to the springs file")?;
+        let unit = data.labels[r * cols + c];
+        if unit == usize::MAX {
+            return Err(format!("spring {} lies outside the catchment", row["name"]));
+        }
+        units.push(unit);
+    }
+    let simulated = spring_series(data, x, karst_share, &units);
+    for ((row, unit), sim) in rows.iter().zip(&units).zip(&simulated) {
+        let observed: BTreeMap<String, f64> = read_csv(&row["csv"])?
+            .iter()
+            .map(|r| Ok((r["date"].clone(), field(r, "value")?)))
+            .collect::<Result<_, String>>()?;
+        let pairs: Vec<(f64, f64)> = data
+            .dates
+            .iter()
+            .zip(sim)
+            .filter_map(|(d, &s)| observed.get(d).map(|&o| (s, o)))
+            .collect();
+        let mean_s = pairs.iter().map(|p| p.0).sum::<f64>() / pairs.len() as f64;
+        let mean_o = pairs.iter().map(|p| p.1).sum::<f64>() / pairs.len() as f64;
+        let s: Vec<f64> = pairs.iter().map(|p| p.0 / mean_s).collect();
+        let o: Vec<f64> = pairs.iter().map(|p| p.1 / mean_o).collect();
+        // Observed in l/s, simulated in mm/day: area = Q / q.
+        let area_km2 = mean_o / 1000.0 * 86_400.0 / (mean_s / 1000.0) / 1e6;
+        println!(
+            "spring {} (unit {unit}, karst share {:.2}): {} days, normalised {}; implied catchment {area_km2:.1} km2",
+            row["name"],
+            karst_share[*unit],
+            pairs.len(),
+            scores(&s, &o)
+        );
+    }
+    Ok(())
+}
+
+/// Directory of a file path, for locating neighbouring inputs.
+fn data_dir_hint(path: &str) -> String {
+    std::path::Path::new(path)
+        .parent()
+        .map_or(".".into(), |p| p.to_string_lossy().into_owned())
 }
 
 fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
@@ -865,6 +971,43 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
     let data = load_basin(units_dir, spartacus, discharge, latitude)?;
+    // Karst share per unit from a lithology raster (same grid as the unit labels) and the
+    // region's class table.
+    let karst_share: Option<Vec<f64>> =
+        match (options.0.get("lithology"), options.0.get("karst-table")) {
+            (Some(prefix), Some(table_path)) => {
+                if !groundwater {
+                    return Err("karst needs --groundwater 1".into());
+                }
+                let raw = RawGrid::read(prefix)?;
+                if raw.bytes.len() != data.labels.len() {
+                    return Err("lithology raster does not match the unit label grid".into());
+                }
+                let table = karst::KarstShareTable::parse(
+                    &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
+                )?;
+                let classes = raw.header["classes"]
+                    .as_object()
+                    .ok_or("lithology header has no classes")?;
+                let mut value = vec![0.0; 255];
+                for (k, name) in classes {
+                    let i: usize = k.parse().map_err(|_| "bad class index")?;
+                    value[i] = table.share(name.as_str().unwrap_or(""));
+                }
+                let share =
+                    forcing::unit_class_mean(&data.labels, &raw.bytes, &value, data.reaches.len());
+                let mean = share
+                    .iter()
+                    .zip(&data.reaches)
+                    .map(|(s, r)| s * r.area_km2)
+                    .sum::<f64>()
+                    / data.reaches.iter().map(|r| r.area_km2).sum::<f64>();
+                println!("karst share: {:.1} % of the area", mean * 100.0);
+                Some(share)
+            }
+            (None, None) => None,
+            _ => return Err("--lithology and --karst-table go together".into()),
+        };
     println!(
         "{} units, {} links, {} days, inputs prepared in {:.1} s; groundwater model: {}",
         data.reaches.len(),
@@ -879,26 +1022,22 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         Some(path) => read_named_values(path)?,
         None => BTreeMap::new(),
     };
-    let defaults = land::Params::default().to_vec();
+    let mut defaults = land::Params::default().to_vec();
     let mut names: Vec<(&str, f64, f64)> = land::PARAM_BOUNDS.to_vec();
     names.push(("velocity_ms", 0.1, 3.0));
+    defaults.push(1.0);
     if groundwater {
         names.extend(AQUIFER_BOUNDS);
+        defaults.extend([-5.0, 0.05, 30.0, 60.0]);
     }
-    let fallback = |i: usize, lo: f64, hi: f64| defaults.get(i).copied().unwrap_or(0.5 * (lo + hi));
+    if karst_share.is_some() {
+        names.extend(karst::KARST_BOUNDS);
+        defaults.extend(karst::KarstParams::default().to_vec());
+    }
     let mut x: Vec<f64> = names
         .iter()
-        .enumerate()
-        .map(|(i, &(name, lo, hi))| {
-            given
-                .get(name)
-                .copied()
-                .unwrap_or(if name == "velocity_ms" {
-                    1.0
-                } else {
-                    fallback(i, lo, hi)
-                })
-        })
+        .zip(&defaults)
+        .map(|(&(name, _, _), &d)| given.get(name).copied().unwrap_or(d))
         .collect();
 
     let (cal0, cal1) = options.years("cal", (1963, 1992))?;
@@ -910,7 +1049,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if evaluations > 0 {
         let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
         let objective = |v: &[f64]| {
-            let sim = simulate_basin(&data, v, groundwater, cal.end);
+            let sim = simulate_basin(&data, v, groundwater, karst_share.as_deref(), cal.end);
             let k = metrics::kge(&sim[cal.clone()], &data.observed_m3s[cal.clone()]).kge;
             if k.is_finite() { k } else { f64::NEG_INFINITY }
         };
@@ -924,7 +1063,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .collect();
         let path = format!(
             "{units_dir}/params-basin{}.txt",
-            if groundwater { "-gw" } else { "" }
+            match (groundwater, karst_share.is_some()) {
+                (true, true) => "-karst",
+                (true, false) => "-gw",
+                _ => "",
+            }
         );
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
@@ -934,7 +1077,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
 
     let t = std::time::Instant::now();
-    let sim = simulate_basin(&data, &x, groundwater, data.dates.len());
+    let sim = simulate_basin(
+        &data,
+        &x,
+        groundwater,
+        karst_share.as_deref(),
+        data.dates.len(),
+    );
     println!(
         "one run of {} years in {:.2} s",
         data.dates.len() / 365,
@@ -953,6 +1102,9 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
     fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
+    if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
+        compare_springs(&data, &x, share, springs)?;
+    }
     Ok(())
 }
 

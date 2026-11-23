@@ -1,0 +1,10 @@
+# Karst share per lithology class of the GeoSphere Austria geological base map 1:500,000
+# (field LITHOLOGIE_EN of layer planar_austria). Pure carbonate rock and marble count fully,
+# mixed classes by their nominal carbonate share. First estimates; replace with a karst map
+# where one becomes available. Classes not listed count as non-karst.
+class,karst_share
+carbonatic rock,1.0
+marble,1.0
+"marble, calcsilicaschist",0.5
+"limestone, pelitic rock",0.5
+clastic rock and carbonate rock,0.3
