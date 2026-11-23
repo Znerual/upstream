@@ -8,7 +8,9 @@
 //! - [`land`]: daily land column (snow, soil moisture, runoff response).
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
+//! - [`calibrate`]: Dynamically Dimensioned Search for parameter calibration.
 
+pub mod calibrate;
 pub mod catchment;
 pub mod land;
 pub mod metrics;

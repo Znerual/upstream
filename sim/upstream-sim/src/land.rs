@@ -66,6 +66,68 @@ impl Default for Params {
     }
 }
 
+/// Parameter names in the order of [`Params::to_vec`], with calibration bounds.
+///
+/// Ranges follow the TUWmodel calibration ranges (Parajka et al. 2007, table I), narrowed
+/// at the lower end of `field_capacity` and `lp_ratio` so that the soil store never
+/// divides by zero.
+pub const PARAM_BOUNDS: [(&str, f64, f64); 13] = [
+    ("snow_correction", 0.9, 1.5),
+    ("degree_day_factor", 0.0, 5.0),
+    ("t_rain", 1.0, 3.0),
+    ("t_snow", -3.0, 1.0),
+    ("t_melt", -2.0, 2.0),
+    ("field_capacity", 50.0, 600.0),
+    ("lp_ratio", 0.1, 1.0),
+    ("beta", 0.0, 20.0),
+    ("k0", 0.0, 2.0),
+    ("k1", 2.0, 30.0),
+    ("k2", 30.0, 250.0),
+    ("upper_threshold", 1.0, 100.0),
+    ("percolation", 0.0, 8.0),
+];
+
+impl Params {
+    /// Parameters as a vector, in the order of [`PARAM_BOUNDS`].
+    pub fn to_vec(&self) -> Vec<f64> {
+        vec![
+            self.snow_correction,
+            self.degree_day_factor,
+            self.t_rain,
+            self.t_snow,
+            self.t_melt,
+            self.field_capacity,
+            self.lp_ratio,
+            self.beta,
+            self.k0,
+            self.k1,
+            self.k2,
+            self.upper_threshold,
+            self.percolation,
+        ]
+    }
+
+    /// Parameters from a vector in the order of [`PARAM_BOUNDS`].
+    pub fn from_vec(v: &[f64]) -> Self {
+        assert_eq!(v.len(), PARAM_BOUNDS.len(), "wrong number of parameters");
+        Self {
+            snow_correction: v[0],
+            degree_day_factor: v[1],
+            t_rain: v[2],
+            t_snow: v[3],
+            t_melt: v[4],
+            field_capacity: v[5],
+            lp_ratio: v[6],
+            beta: v[7],
+            k0: v[8],
+            k1: v[9],
+            k2: v[10],
+            upper_threshold: v[11],
+            percolation: v[12],
+        }
+    }
+}
+
 /// Water stores of one land column, mm.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct State {

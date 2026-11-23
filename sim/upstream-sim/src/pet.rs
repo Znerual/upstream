@@ -1,10 +1,10 @@
-//! Potential evapotranspiration.
+//! Potential (reference) evapotranspiration.
 //!
-//! v0 uses the Hargreaves-Samani equation, which needs only daily minimum and maximum
-//! temperature. Gridded Austrian observations provide these from 1961 onward. A
-//! Penman-Monteith version follows once radiation, humidity and wind forcing are in the
-//! pipeline. Equations and constants follow FAO Irrigation and Drainage Paper 56
-//! (Allen et al. 1998), chapter 3 (equations 21 to 25) and chapter 4 (equation 52).
+//! Two methods, both from FAO Irrigation and Drainage Paper 56 (Allen et al. 1998):
+//! - [`penman_monteith`]: the FAO-56 reference equation (eq. 6) for a grass surface,
+//!   from temperature, humidity, solar radiation and wind. This is the standard method.
+//! - [`hargreaves`]: Hargreaves-Samani (eq. 52), from temperature only. Fallback when
+//!   humidity, radiation or wind are missing; it overestimates in humid climates.
 
 use std::f64::consts::PI;
 
@@ -41,6 +41,68 @@ pub fn hargreaves(t_min_c: f64, t_max_c: f64, latitude_deg: f64, day_of_year: u3
     (0.0023 * ra_mm * (t_mean + 17.8) * range.sqrt()).max(0.0)
 }
 
+/// Stefan-Boltzmann constant in MJ K-4 m-2 day-1 (FAO-56, eq. 39).
+const STEFAN_BOLTZMANN: f64 = 4.903e-9;
+
+/// Saturation vapour pressure over water in kPa at `t_c` degrees C (FAO-56, eq. 11).
+pub fn saturation_vapour_pressure(t_c: f64) -> f64 {
+    0.6108 * (17.27 * t_c / (t_c + 237.3)).exp()
+}
+
+/// Atmospheric pressure in kPa at `elevation_m` from the standard atmosphere (FAO-56, eq. 7).
+pub fn pressure_from_elevation(elevation_m: f64) -> f64 {
+    101.3 * ((293.0 - 0.0065 * elevation_m) / 293.0).powf(5.26)
+}
+
+/// Wind speed at 2 m from wind speed measured at `height_m` (FAO-56, eq. 47).
+pub fn wind_at_2m(speed_ms: f64, height_m: f64) -> f64 {
+    speed_ms * 4.87 / (67.8 * height_m - 5.42).ln()
+}
+
+/// Daily weather for the Penman-Monteith equation.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DailyWeather {
+    /// Daily minimum and maximum air temperature, degrees C.
+    pub t_min_c: f64,
+    pub t_max_c: f64,
+    /// Actual vapour pressure, kPa.
+    pub vapour_pressure_kpa: f64,
+    /// Incoming shortwave (solar) radiation, MJ m-2 day-1.
+    pub solar_radiation_mj: f64,
+    /// Wind speed at 2 m height, m s-1.
+    pub wind_2m_ms: f64,
+    /// Elevation of the surface, m above sea level.
+    pub elevation_m: f64,
+}
+
+/// FAO-56 Penman-Monteith reference evapotranspiration for grass in mm day-1 (eq. 6),
+/// with soil heat flux neglected for daily steps (eq. 42).
+///
+/// The actual vapour pressure is capped at the mean saturation vapour pressure, so a
+/// humidity value taken from a lower and warmer grid cell cannot produce a negative
+/// vapour pressure deficit. Returns zero instead of negative values (dew).
+pub fn penman_monteith(w: &DailyWeather, latitude_deg: f64, day_of_year: u32) -> f64 {
+    let t_mean = 0.5 * (w.t_min_c + w.t_max_c);
+    let gamma = 0.000665 * pressure_from_elevation(w.elevation_m); // eq. 8
+    let es = 0.5 * (saturation_vapour_pressure(w.t_min_c) + saturation_vapour_pressure(w.t_max_c));
+    let ea = w.vapour_pressure_kpa.clamp(0.0, es);
+    let delta = 4098.0 * saturation_vapour_pressure(t_mean) / (t_mean + 237.3).powi(2); // eq. 13
+
+    let ra = extraterrestrial_radiation(latitude_deg, day_of_year);
+    let rso = (0.75 + 2e-5 * w.elevation_m) * ra; // eq. 37
+    let rs = w.solar_radiation_mj.max(0.0);
+    let rns = (1.0 - 0.23) * rs; // eq. 38, grass albedo 0.23
+    let relative_shortwave = if rso > 0.0 { (rs / rso).min(1.0) } else { 0.5 };
+    let tk4 = 0.5 * ((w.t_max_c + 273.16).powi(4) + (w.t_min_c + 273.16).powi(4));
+    let rnl =
+        STEFAN_BOLTZMANN * tk4 * (0.34 - 0.14 * ea.sqrt()) * (1.35 * relative_shortwave - 0.35); // eq. 39
+    let rn = rns - rnl;
+
+    let u2 = w.wind_2m_ms.max(0.0);
+    let numerator = 0.408 * delta * rn + gamma * 900.0 / (t_mean + 273.0) * u2 * (es - ea);
+    (numerator / (delta + gamma * (1.0 + 0.34 * u2))).max(0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -64,6 +126,46 @@ mod tests {
         // Vienna, mid-July, 17 to 28 degrees C: expect roughly 4 to 6 mm per day.
         let et0 = hargreaves(17.0, 28.0, 48.2, 196);
         assert!((4.0..6.0).contains(&et0), "ET0 = {et0}");
+    }
+
+    /// FAO-56, example 18 (Brussels, 6 July): ET0 = 3.9 mm per day. Inputs from the
+    /// example: ea = 1.409 kPa from RHmax 84 % and RHmin 63 %, Rs = 22.07 MJ m-2 day-1
+    /// from 9.25 hours of sunshine, wind 10 m/s at 10 m.
+    #[test]
+    fn penman_monteith_matches_fao56_example_18() {
+        let u2 = wind_at_2m(10.0 / 3.6, 10.0);
+        assert!((u2 - 2.078).abs() < 0.01, "u2 = {u2}");
+        let weather = DailyWeather {
+            t_min_c: 12.3,
+            t_max_c: 21.5,
+            vapour_pressure_kpa: 1.409,
+            solar_radiation_mj: 22.07,
+            wind_2m_ms: u2,
+            elevation_m: 100.0,
+        };
+        let et0 = penman_monteith(&weather, 50.8, 187);
+        assert!((et0 - 3.9).abs() < 0.05, "ET0 = {et0}");
+    }
+
+    #[test]
+    fn saturation_vapour_pressure_matches_fao56_table() {
+        // FAO-56, annex 2, table 2.3: 1.228 kPa at 10 C, 4.243 kPa at 30 C.
+        assert!((saturation_vapour_pressure(10.0) - 1.228).abs() < 0.001);
+        assert!((saturation_vapour_pressure(30.0) - 4.243).abs() < 0.001);
+    }
+
+    #[test]
+    fn penman_monteith_is_small_in_winter_and_never_negative() {
+        let weather = DailyWeather {
+            t_min_c: -12.0,
+            t_max_c: -6.0,
+            vapour_pressure_kpa: 0.4,
+            solar_radiation_mj: 3.0,
+            wind_2m_ms: 1.0,
+            elevation_m: 1500.0,
+        };
+        let et0 = penman_monteith(&weather, 47.8, 15);
+        assert!((0.0..0.8).contains(&et0), "ET0 = {et0}");
     }
 
     #[test]

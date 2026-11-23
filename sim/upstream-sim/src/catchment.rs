@@ -79,6 +79,21 @@ impl Catchment {
     }
 }
 
+/// Runs a fresh catchment over a forcing series (`forcing[day][band]`) and returns daily
+/// catchment runoff in mm. Used by calibration, which needs many independent runs.
+pub fn simulate(
+    bands: &[Band],
+    params: &Params,
+    initial: &State,
+    forcing: &[Vec<Forcing>],
+) -> Vec<f64> {
+    let mut catchment = Catchment::new(bands.to_vec(), params.clone(), initial.clone());
+    forcing
+        .iter()
+        .map(|day| catchment.step(day).runoff())
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

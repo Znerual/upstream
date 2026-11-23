@@ -5,7 +5,7 @@ Each terrain-model cell inside the catchment is mapped to the SPARTACUS 1 km cel
 contains it, so a band's forcing is the area-weighted mean over its own cells.
 
 Writes to OUT_DIR:
-- forcing_bands.csv: date, band, precipitation_mm, t_min_c, t_max_c
+- spartacus_bands.csv: date, band, precipitation_mm, t_min_c, t_max_c
 - bands.csv: band, fraction, mean_elevation_m
 - discharge.csv: date, q_m3s, runoff_mm (observed, from the eHYD daily file)
 
@@ -76,7 +76,7 @@ def main() -> None:
 
     files = sorted(args.spartacus.glob("spartacus-*.nc"))
     weights = None
-    with open(args.out / "forcing_bands.csv", "w", newline="") as handle:
+    with open(args.out / "spartacus_bands.csv", "w", newline="") as handle:
         writer = csv.writer(handle)
         writer.writerow(["date", "band", "precipitation_mm", "t_min_c", "t_max_c"])
         for path in files:
