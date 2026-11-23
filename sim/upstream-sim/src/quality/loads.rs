@@ -77,7 +77,15 @@ impl Mul<f64> for Loads {
 ///   standard values per population equivalent, ATV-DVWK-A 131 (2000), table 1, confirmed
 ///   for N through a university course sheet quoting that table (BOD5 60, COD 120, TKN 11)
 ///   and for P only through a secondary encyclopedia entry; an Austrian source gives 8.8 g
-///   N and 1.5 g P per EW60. The standard itself was not opened.
+///   N and 1.5 g P per EW60. The standard itself was not opened. Round 2: the NRW state
+///   agency LANUV (Lagebericht Einleiterueberwachung) uses 11 g N and 1.75 g P per inhabitant
+///   and day in its plant calculations. Cross-check from the BMLUK UWWTD Lagebericht 2026
+///   (reference year 2024; plants above 50 EW): influent load back-calculated from the
+///   removed shares, 9,550 t N left after 81 % removal and 690 t P after 91 %, over the
+///   14.7 million EW of actual load of the plants of at least 2,000 EW, gives about 9.4 g N
+///   and 1.4 g P per EW and day (also about 112 g COD against the EW120 convention); these
+///   are per population equivalent, including industry and tourism, not per resident, so
+///   they bracket 11 and 1.8 from below and leave them unchanged.
 /// - TDS 0 by default (DynQual uses 100 g per person and day in every region).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Emission {
@@ -124,7 +132,8 @@ impl Removal {
     }
 
     /// Primary treatment. Typical textbook efficiencies (Metcalf and Eddy 2014, ch. 5;
-    /// not verified against the primary text): BOD 30 %, N 10 %, P 10 %, 0.3 log FC.
+    /// not verified against the primary text, the book was not reachable): BOD 30 %, N 10 %,
+    /// P 10 %, 0.3 log FC.
     pub fn primary() -> Self {
         Self {
             bod: 0.30,
@@ -148,7 +157,14 @@ impl Removal {
     }
 
     /// Tertiary with nutrient removal and disinfection: BOD 95 %, N 70 %, P 90 %, 3 log FC
-    /// (typical ranges; not verified).
+    /// (typical ranges). Round 2 anchors: Council Directive 91/271/EEC Annex I requires at least
+    /// 70 to 90 % BOD5 and 75 % COD reduction (table 1) and, in sensitive areas, 80 % P and
+    /// 70 to 80 % N (table 2; legislation.gov.uk consolidated text, 2014-01-01); the Austrian
+    /// plants above 50 EW removed on average 99 % BOD5, 95 % COD, 81 % N and 91 % P in 2024
+    /// (BMLUK UWWTD Lagebericht 2026, section 6.3; the BMLUK page gives the same four
+    /// numbers). These defaults sit at or below the Austrian means (N 70 against 81 %), so
+    /// a region that wants its measured means sets them in its own table; log FC is not
+    /// covered by either source.
     pub fn tertiary() -> Self {
         Self {
             bod: 0.95,

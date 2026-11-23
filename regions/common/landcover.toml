@@ -7,6 +7,16 @@
 # parameters. Status "estimate" = midpoint of a published range, to be checked against the
 # primary source before it is treated as a game constant (AGENTS.md).
 #
+# Round 2 check (docs/verification.md section 7), against FAO-56 table 12 as hosted by FAO:
+# kc_max of conifer (1.00, spruce), wetland (1.20, cattails, bulrush) and grass (0.95 cool-season
+# turf, pasture 0.75 to 1.05) match the table; crop 1.10 is a mix of cereals (1.15), maize
+# (1.20) and vegetables (1.00 to 1.15); broadleaf 1.00 lies in the deciduous orchard range 0.90
+# to 1.20; shrub 0.80 has no FAO row (berries 1.05, coffee 0.95). The dormant minima, LAI,
+# interception, rooting depth, melt scale and impervious shares are not verified. Snow
+# albedo of grass 0.75 equals the winter mean of snow-covered grass in Betts and Ball 1997
+# (BOREAS), whose forest values are lower (conifer 0.13, aspen 0.21, snow under canopy);
+# the forest values here are higher and stay estimates. The CO2 constants below are verified.
+#
 # Quantities, per class:
 #   kc_min, kc_max      crop/vegetation coefficient on FAO-56 reference ET (Allen et al. 1998,
 #                       FAO Irrigation and Drainage Paper 56, table 12 for crops, pasture, trees);

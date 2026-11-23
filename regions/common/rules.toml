@@ -13,7 +13,7 @@ max = -0.05
 # Share of the gap between the current and the target demand multiplier closed per season.
 adjustment = 0.25
 status = "estimated"
-source = "Espey, Espey and Shaw 1997 report a mean residential price elasticity of -0.51 (quoted by Marzano et al. 2018; the primary paper was not read here). Dalhuisen et al. 2003 (Land Economics 79(2), 292-308) is a meta-analysis of price elasticities of residential demand; its pooled mean was not retrievable in this session, so the household value of -0.4 and the range are estimates in line with the order of magnitude. Non-household values are estimates."
+source = "Espey, Espey and Shaw 1997 report a mean residential price elasticity of -0.51 (124 estimates from 24 articles, 1967 to 1993, about 90 % between -0.75 and 0; read in the restatement in Dalhuisen et al. 2003, Land Economics 79(2), 292-308, section Robustness, and quoted by Marzano et al. 2018; the primary paper was not opened). Dalhuisen et al. 2003 pool 314 estimates from 64 studies: sample mean -0.41, median -0.35 (data description; the PDF text layer drops the minus signs, read as -0.41 and -0.35). The household value of -0.4 therefore matches the pooled mean (verified, round 2); the range and the non-household values remain estimates. Non-household values are estimates."
 
 [capital]
 # Political capital per season = base_gain * clamp((mean approval - neutral) / span, 0, max_factor)
