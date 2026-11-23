@@ -37,6 +37,7 @@ use upstream_sim::{
     snow::MeltModel,
     water_use::irrigation::{IrrigationSystem, RegionIrrigation},
     waterbodies::{Record, WaterbodySchedule},
+    wetland::{WetlandLayer, WetlandParams, parse_shares},
 };
 
 use crate::calendar::Date;
@@ -117,6 +118,8 @@ pub struct Landscape {
     /// CO2 series that replaces the package's (the climate layer sets it); `(year, ppm)`.
     pub co2_override: Option<Vec<(i32, f64)>>,
     schedule: Option<WaterbodySchedule>,
+    /// Wetland shares per unit and parameters (`landscape/wetlands/`), if the package has them.
+    wetlands: Option<(Vec<f64>, WetlandParams)>,
     glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
@@ -202,6 +205,7 @@ impl Landscape {
             landcover: None,
             co2_override: None,
             schedule: None,
+            wetlands: None,
             glaciers: None,
             boundary: None,
             quality: None,
@@ -288,6 +292,14 @@ impl Landscape {
             let records = Record::parse_table(&read(&root.join("waterbodies/waterbodies.csv"))?)?;
             landscape.schedule = Some(WaterbodySchedule::new(records));
             landscape.components.push("waterbodies".into());
+        }
+
+        if has("wetlands") {
+            let dir = root.join("wetlands");
+            let shares = parse_shares(&read(&dir.join("wetlands.csv"))?, units)?;
+            let params = WetlandParams::from_toml(&read(&dir.join("wetlands.toml"))?)?;
+            landscape.wetlands = Some((shares, params));
+            landscape.components.push("wetlands".into());
         }
 
         if has("glaciers") {
@@ -399,6 +411,11 @@ impl Landscape {
         self.landcover.is_some()
     }
 
+    /// Whether the package has a wetland layer.
+    pub fn has_wetlands(&self) -> bool {
+        self.wetlands.is_some()
+    }
+
     /// Whether the package has glaciers.
     pub fn has_glaciers(&self) -> bool {
         self.glaciers.is_some()
@@ -443,6 +460,9 @@ impl Landscape {
                 .co2_ppm(self.first_year)
                 .unwrap_or(d.table.co2_reference_ppm);
             basin = basin.with_landcover(layer);
+        }
+        if let Some((shares, params)) = &self.wetlands {
+            basin = basin.with_wetlands(WetlandLayer::new(params.clone(), shares.clone()));
         }
         if let Some((rows, start, values)) = &self.glaciers {
             let land = basin.params.land.clone();
@@ -616,6 +636,9 @@ impl Landscape {
             } else {
                 row.clone()
             };
+            // With a wetland layer the wetland store owns the wetland area; the history's
+            // wetland group is not run as land tiles as well.
+            let target = self.without_wetland_group(basin, target);
             if target
                 .iter()
                 .zip(&current)
@@ -629,7 +652,31 @@ impl Landscape {
         }
     }
 
+    /// `target` with the shares of the wetland layer's land-cover group set to zero (the other
+    /// classes keep their proportions) when the basin has a wetland layer.
+    fn without_wetland_group(&self, basin: &Basin, mut target: Vec<f64>) -> Vec<f64> {
+        let (Some(w), Some(lc)) = (&basin.wetlands, &basin.landcover) else {
+            return target;
+        };
+        let group = w.params.landcover_group.as_str();
+        if group.is_empty() {
+            return target;
+        }
+        for (t, c) in target.iter_mut().zip(lc.classes()) {
+            if c.group == group {
+                *t = 0.0;
+            }
+        }
+        target
+    }
+
     // ----- levers of the player -----------------------------------------------------------
+
+    /// Sets the wetland share of `unit` (share of the unit area; draining lowers it, restoring
+    /// raises it) with conservation of water. Returns the water released into the river, m3.
+    pub fn set_wetland_share(&mut self, basin: &mut Basin, unit: usize, share: f64) -> f64 {
+        basin.set_wetland_share(unit, share)
+    }
 
     /// Applies the neighbours' border-flow factors of the society module (once per season).
     pub fn set_border_factors(&mut self, basin: &mut Basin, factors: &[(String, f64)]) {

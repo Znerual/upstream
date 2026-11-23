@@ -16,7 +16,7 @@ moisture loads climate springs irrigation waterbodies boundaries calibrate emiss
 in data/processed/emissions/, shared by all catchments, see docs/modules/climate-game.md) display (game package in
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
-`climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
+`wetlands` (wetland extent per unit from GLWD v2, docs/modules/wetlands.md), `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
 patterns-monthly.csv that the game package takes in place of it, see
 docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
@@ -39,7 +39,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
          "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "display", "wells", "modflow"]
-OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
+OPTIONAL_STEPS = ["quality", "climate_patterns", "weather", "wetlands"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
 MF6_VERSION = "6.8.2"
@@ -649,6 +649,42 @@ class Catchment:
             print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")
         self.display_landscape(units, out)
 
+    def wetlands(self):
+        """Wetland extent per unit for the wetland store (docs/modules/wetlands.md), optional.
+
+        Needs a `[wetlands]` table in the catchment TOML (`enabled = true`, `source = "glwd2"`) and
+        the country's `[wetlands]` table (`glwd_classes`, `glwd_url`). GLWD v2 (CC BY 4.0) is
+        downloaded once to data/raw/wetlands/glwd2/, converted to percent rasters on the terrain
+        grid by wetland_rasters.py, and the unit shares are written by `upstream-cli wetlands
+        extent` to `wetlands/units-<n>/<source>.csv`. Nothing is overwritten.
+        """
+        cfg = self.config.get("wetlands", {})
+        if not cfg.get("enabled"):
+            print("wetlands: not enabled for this catchment ([wetlands] enabled = true)")
+            return
+        if cfg.get("source", "glwd2") != "glwd2":
+            raise SystemExit("only source = 'glwd2' is implemented for wetlands")
+        c = self.country["wetlands"]
+        raw = ROOT / "data/raw/wetlands/glwd2"
+        archive = raw / "GLWD_v2_0_area_by_class_ha_tif.zip"
+        if not archive.exists():
+            raw.mkdir(parents=True, exist_ok=True)
+            run("curl", "-sSL", "-m", "3600", "-o", archive, c["glwd_url"])
+        out = self.dir / "wetlands"
+        out.mkdir(exist_ok=True)
+        classes = [int(k) for k in c["glwd_classes"]]
+        if self.missing(*[f"wetlands/glwd2-class-{k:02d}.bin" for k in classes[:1]]):
+            python("wetland_rasters.py", "glwd", self.dir / "grid/dem", out / "glwd2", archive, *classes)
+        rasters = ",".join(str(p.with_suffix("")) for p in sorted(out.glob("glwd2-class-*.bin")))
+        for f in self.config["grid"]["unit_blocks"]:
+            table = out / f"units-{f}/glwd2.csv"
+            if table.exists() and not self.force:
+                print(f"wetlands: {table} present")
+                continue
+            if table.exists():
+                table.unlink()
+            run(CLI, "wetlands", "extent", self.dir / f"units-{f}", "--pct", rasters, "--out", table)
+
     def display_landscape(self, units, out):
         """Landscape and supply inputs of the package (land cover shares per unit and year, water
         bodies with construction years, glacier bands, boundary inflows, quality loads and plants,
@@ -668,6 +704,9 @@ class Catchment:
         if "crop_table" in irrigation:
             args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
                      "--irrigation-region", ROOT / irrigation["region_table"]]
+        wet = self.dir / f"wetlands/units-{units}/glwd2.csv"
+        if self.config.get("wetlands", {}).get("enabled") and wet.exists():
+            args += ["--wetlands", wet, "--wetland-params", ROOT / "regions/common/wetlands.toml"]
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--", *args)
 
     def climate_patterns(self):

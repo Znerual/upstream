@@ -3,7 +3,7 @@
 //!
 //! Usage: export_landscape --catchment DIR --out DIR [--units 200|40] [--landcover-table TOML]
 //! [--co2 CSV] [--quality-common TOML] [--quality-region TOML] [--irrigation-crops TOML]
-//! [--irrigation-region TOML]
+//! [--irrigation-region TOML] [--wetlands CSV --wetland-params TOML]
 //!
 //! `--catchment` is the catchment directory of `pipeline/build_region.py`, `--out` the package
 //! directory written by `export_package`. Components the catchment lacks are skipped; see
@@ -15,7 +15,7 @@ use upstream_godot::landscape_export::{Tables, export_landscape};
 
 const USAGE: &str = "usage: export_landscape --catchment DIR --out DIR [--units 200|40] \
 [--landcover-table TOML] [--co2 CSV] [--quality-common TOML] [--quality-region TOML] \
-[--irrigation-crops TOML] [--irrigation-region TOML]";
+[--irrigation-crops TOML] [--irrigation-region TOML] [--wetlands CSV --wetland-params TOML]";
 
 fn main() {
     let (mut catchment, mut out, mut units) = (None, None, 200u32);
@@ -37,6 +37,8 @@ fn main() {
             "--quality-region" => tables.quality_region = Some(path),
             "--irrigation-crops" => tables.irrigation_crops = Some(path),
             "--irrigation-region" => tables.irrigation_region = Some(path),
+            "--wetlands" => tables.wetland_shares = Some(path),
+            "--wetland-params" => tables.wetland_params = Some(path),
             _ => {
                 eprintln!("{USAGE}");
                 std::process::exit(2);

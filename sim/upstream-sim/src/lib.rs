@@ -67,4 +67,5 @@ pub mod terrain;
 pub mod water_use;
 pub mod waterbodies;
 pub mod weather;
+pub mod wetland;
 pub mod world_emissions;
