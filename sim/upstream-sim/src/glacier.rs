@@ -158,6 +158,12 @@ pub struct IceParams {
     /// off (degree-day melt, `shortwave_factor` 0).
     pub firn_albedo: f64,
     pub firn_melt_ratio: Option<f64>,
+    /// Share `w` of the ice degree-day factor that follows an observed ice albedo
+    /// ([`GlacierBand::ice_albedo`]) in the temperature-index model: the factor becomes
+    /// `f ((1 - w) + w (1 - alpha_obs) / (1 - albedo))`, so `albedo` is the reference albedo at
+    /// which the factor is `f`. 1 scales the whole factor with the absorbed shortwave share
+    /// `1 - alpha`; 0 ignores the observed albedo. Without observed albedo nothing changes.
+    pub albedo_weight: f64,
 }
 
 impl Default for IceParams {
@@ -171,6 +177,7 @@ impl Default for IceParams {
             albedo: 0.34,
             firn_albedo: 0.53,
             firn_melt_ratio: None,
+            albedo_weight: 1.0,
         }
     }
 }
@@ -226,6 +233,12 @@ pub struct GlacierBand {
     /// Balance and retreat are computed per outline, because a unit can hold several glaciers
     /// that do not share one ice surface.
     pub outline: u32,
+    /// Observed bare-ice albedo of the band this year (for example late-summer satellite albedo
+    /// of its outline, set by [`crate::glacier_layer::GlacierLayer::set_year`]); `None` uses
+    /// [`IceParams::albedo`]. In the radiation model it replaces the ice albedo; in the
+    /// temperature-index model (shortwave factor 0) it scales the ice degree-day factor, see
+    /// [`IceParams::albedo_weight`].
+    pub ice_albedo: Option<f64>,
 }
 
 impl GlacierBand {
@@ -243,6 +256,7 @@ impl GlacierBand {
             firn: false,
             outline_area_km2: 0.0,
             outline: 0,
+            ice_albedo: None,
         }
     }
 
@@ -366,20 +380,29 @@ impl Glacier {
                 / saturation_vapour_pressure(input.temperature_c);
             bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
                 / pressure_from_elevation(reference_elevation_m);
+            let ice_albedo = band.ice_albedo.unwrap_or(params.ice.albedo);
             bi.underlying_albedo = if band.firn && params.ice.firn_melt_ratio.is_some() {
                 params.ice.firn_albedo
             } else {
-                params.ice.albedo
+                ice_albedo
             };
 
             let sf: SnowFluxes = band.snow.step(&params.snow, &bi);
             let ice = &params.ice;
             // Surface type feedback (Huss and Hock 2015, section 3.1.4): firn below the snow.
             let firn = band.firn && ice.firn_melt_ratio.is_some();
+            // Observed ice albedo in the temperature-index model: the absorbed shortwave share.
+            let ice_factor = match band.ice_albedo {
+                Some(a) if ice.shortwave_factor == 0.0 => {
+                    let w = ice.albedo_weight;
+                    ice.temp_factor * ((1.0 - w) + w * (1.0 - a) / (1.0 - ice.albedo))
+                }
+                _ => ice.temp_factor,
+            };
             let (temp_factor, albedo) = match ice.firn_melt_ratio {
                 Some(r) if firn && ice.shortwave_factor == 0.0 => (ice.temp_factor * r, ice.albedo),
                 Some(_) if firn => (ice.temp_factor, ice.firn_albedo),
-                _ => (ice.temp_factor, ice.albedo),
+                _ => (ice_factor, ice_albedo),
             };
             let potential = if t > ice.t_threshold {
                 temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * input.shortwave_mj
@@ -1006,6 +1029,49 @@ mod tests {
         assert!((ice - (tf * 5.0 + srf * (1.0 - 0.34) * 25.0)).abs() < 1e-9);
         assert!((firn - (tf * 5.0 + srf * (1.0 - 0.53) * 25.0)).abs() < 1e-9);
         assert!(firn < ice);
+    }
+
+    /// An observed ice albedo replaces the ice albedo of the radiation model and scales the
+    /// degree-day factor of the temperature-index model by the absorbed shortwave share; without
+    /// it nothing changes.
+    #[test]
+    fn observed_ice_albedo_in_both_melt_models() {
+        let i = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 5.0,
+            shortwave_mj: 25.0,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.6,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.34,
+        };
+        let melt = |p: &GlacierParams, observed: Option<f64>| {
+            let mut b = GlacierBand::new(2500.0, 1.0, 100.0);
+            b.ice_albedo = observed;
+            let mut g = Glacier::new(vec![b]);
+            g.step(p, &i, 2500.0);
+            g.bands[0].ice_melt_year_mm
+        };
+        let radiation = GlacierParams {
+            lapse_rate: 0.0,
+            ..GlacierParams::default()
+        };
+        let (tf, srf) = (radiation.ice.temp_factor, radiation.ice.shortwave_factor);
+        assert!((melt(&radiation, None) - (tf * 5.0 + srf * 0.66 * 25.0)).abs() < 1e-9);
+        assert!((melt(&radiation, Some(0.2)) - (tf * 5.0 + srf * 0.8 * 25.0)).abs() < 1e-9);
+        let mut index = radiation.clone();
+        index.ice.shortwave_factor = 0.0;
+        index.ice.temp_factor = 7.0;
+        index.ice.t_threshold = 0.0;
+        assert!((melt(&index, None) - 35.0).abs() < 1e-9);
+        // Darker ice (0.2 against the reference 0.34) melts 0.8 / 0.66 times faster.
+        assert!((melt(&index, Some(0.2)) - 35.0 * 0.8 / 0.66).abs() < 1e-9);
+        index.ice.albedo_weight = 0.5;
+        assert!((melt(&index, Some(0.2)) - 35.0 * (0.5 + 0.5 * 0.8 / 0.66)).abs() < 1e-9);
+        // The reference albedo itself changes nothing.
+        index.ice.albedo_weight = 1.0;
+        assert!((melt(&index, Some(0.34)) - 35.0).abs() < 1e-9);
     }
 
     /// The size class follows the area of the whole outline, not the part in the glacier object.

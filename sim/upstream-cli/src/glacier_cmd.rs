@@ -41,6 +41,20 @@ pub struct GlacierSetup {
     /// Upper bound of the relative precipitation gradient on the calibration vector, per m
     /// (`--glacier-gradient-max`).
     pub gradient_max: f64,
+    /// Observed late-summer bare-ice albedo per outline and year (`--glacier-albedo FILE`, the
+    /// `ice-albedo.csv` of `upstream-cli glacier albedo`; rows of glacier `all` are the fallback
+    /// for outlines without their own series). Before the first year: `--glacier-albedo-before
+    /// first|trend`. See `docs/modules/snow-glacier.md`.
+    pub ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
+    /// Share of the ice degree-day factor that follows the observed albedo
+    /// (`--glacier-albedo-weight`, default 1; [`upstream_sim::glacier::IceParams::albedo_weight`]).
+    pub albedo_weight: f64,
+    /// Reference albedo of the albedo-dependent snow degree-day factor on the glacier
+    /// (`--glacier-snow-albedo REF`; [`upstream_sim::snow::AlbedoParams::degree_day_reference`]).
+    pub snow_albedo_reference: Option<f64>,
+    /// E-folding time of the snow albedo decay on the glacier, days (`--glacier-snow-albedo-days`;
+    /// default the Oerlemans and Knap 1998 value of [`upstream_sim::snow::AlbedoParams`]).
+    pub snow_albedo_days: Option<f64>,
 }
 
 /// Day of the 365-day calendar (no leap day) of an `MM-DD` string.
@@ -65,6 +79,15 @@ pub fn calendar_day(date: &str) -> u32 {
     let year = crate::year_of(date);
     let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
     (if leap && doy > 59 { doy - 1 } else { doy }).min(365)
+}
+
+/// Sets the basin clock for `date`: the 365-day calendar day and, for a layer with observed ice
+/// albedo, the year of the albedo ([`upstream_sim::glacier_layer::GlacierLayer::set_year`]).
+pub fn set_date(model: &mut Basin, date: &str) {
+    model.day_of_year = calendar_day(date);
+    if let Some(layer) = model.glaciers.as_mut() {
+        layer.set_year(crate::year_of(date));
+    }
 }
 
 impl GlacierSetup {
@@ -125,6 +148,40 @@ impl GlacierSetup {
                 .get("glacier-refreeze")
                 .and_then(|v| v.parse().ok()),
             gradient_max: options.get("glacier-gradient-max", 0.001)?,
+            ice_albedo: match options.0.get("glacier-albedo") {
+                None => None,
+                Some(file) => {
+                    let before = match options.0.get("glacier-albedo-before").map(String::as_str) {
+                        None | Some("first") => upstream_sim::glacier_albedo::Before::First,
+                        Some("trend") => upstream_sim::glacier_albedo::Before::Trend,
+                        Some(other) => {
+                            return Err(format!("unknown --glacier-albedo-before {other:?}"));
+                        }
+                    };
+                    Some(upstream_sim::glacier_albedo::IceAlbedoSeries::parse(
+                        &fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?,
+                        "all",
+                        before,
+                    )?)
+                }
+            },
+            albedo_weight: options.get("glacier-albedo-weight", 1.0)?,
+            snow_albedo_reference: options
+                .0
+                .get("glacier-snow-albedo")
+                .map(|v| {
+                    v.parse()
+                        .map_err(|_| format!("bad --glacier-snow-albedo {v:?}"))
+                })
+                .transpose()?,
+            snow_albedo_days: options
+                .0
+                .get("glacier-snow-albedo-days")
+                .map(|v| {
+                    v.parse()
+                        .map_err(|_| format!("bad --glacier-snow-albedo-days {v:?}"))
+                })
+                .transpose()?,
         }))
     }
 
@@ -213,6 +270,19 @@ impl GlacierSetup {
             glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
         }
         layer.outline_ids = glacier_layer::outline_ids(&self.rows);
+        if let Some(series) = &self.ice_albedo {
+            layer.ice_albedo = Some(series.clone());
+            layer.params.ice.albedo_weight = self.albedo_weight;
+            layer.index_params.ice.albedo_weight = self.albedo_weight;
+        }
+        for p in [&mut layer.params, &mut layer.index_params] {
+            if let Some(r) = self.snow_albedo_reference {
+                p.snow.albedo.degree_day_reference = Some(r);
+            }
+            if let Some(d) = self.snow_albedo_days {
+                p.snow.albedo.decay_days = d;
+            }
+        }
         layer.use_weather = self.radiation;
         layer.year_start_doy = self.year_start_doy;
         layer
@@ -315,7 +385,9 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
 /// Writes a daily glacier series for diagnosis (`--glacier-series FILE`): basin-mean snow, ice
 /// melt, glacier runoff and basin runoff (mm), ice volume (km3) and glacier area (km2); the
 /// year-end balance (specific balance of all glaciers, mm w.e.) is filled on the day the
-/// hydrological year ends, and `<path>.balance.csv` gets the per-unit balances of every year-end.
+/// hydrological year ends, and `<path>.balance.csv` gets the per-unit balances of every year-end,
+/// `<path>.outlines.csv` the balance per outline and `<path>.snow-albedo.csv` the daily snow
+/// albedo of the outlines of at least 1 km2 from May to October.
 /// `model` must be freshly built.
 pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Result<(), String> {
     let mut out = String::from(
@@ -326,9 +398,32 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     );
     let mut outlines =
         String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
+    // Snow albedo of the larger outlines (at least 1 km2 at the start) in May to October, for
+    // the check against satellite snow albedo (`upstream-cli glacier albedo-check`).
+    let mut snow_albedo = String::from("date,outline,snow_albedo,snow_share\n");
+    let large: std::collections::BTreeSet<String> = {
+        let mut area: std::collections::BTreeMap<String, f64> = Default::default();
+        for (id, a) in self_rows(&model) {
+            *area.entry(id).or_default() += a;
+        }
+        area.into_iter()
+            .filter(|(_, a)| *a >= 1.0)
+            .map(|(k, _)| k)
+            .collect()
+    };
     for (k, date) in data.dates.iter().enumerate() {
-        model.day_of_year = calendar_day(date);
+        set_date(&mut model, date);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
+        let month: u32 = date.get(5..7).and_then(|m| m.parse().ok()).unwrap_or(0);
+        if (5..=10).contains(&month)
+            && let Some(layer) = &model.glaciers
+        {
+            for (id, a, share) in layer.snow_albedo_by_outline(10.0) {
+                if large.contains(&id) && a.is_finite() {
+                    snow_albedo.push_str(&format!("{date},{id},{a:.4},{share:.3}\n"));
+                }
+            }
+        }
         out.push_str(&format!(
             "{date},{:.4},{:.4},{:.4},{:.4},{:.5},{:.4},{}\n",
             d.glacier_melt,
@@ -365,7 +460,31 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     }
     fs::write(path, out).map_err(|e| e.to_string())?;
     fs::write(format!("{path}.outlines.csv"), outlines).map_err(|e| e.to_string())?;
+    fs::write(format!("{path}.snow-albedo.csv"), snow_albedo).map_err(|e| e.to_string())?;
     fs::write(format!("{path}.balance.csv"), balance).map_err(|e| e.to_string())
+}
+
+/// (outline identifier, area km2) of every band of the model's glacier layer.
+fn self_rows(model: &Basin) -> Vec<(String, f64)> {
+    let Some(layer) = &model.glaciers else {
+        return Vec::new();
+    };
+    layer
+        .glaciers
+        .iter()
+        .flatten()
+        .flat_map(|g| g.bands.iter())
+        .map(|b| {
+            (
+                layer
+                    .outline_ids
+                    .get(b.outline as usize)
+                    .cloned()
+                    .unwrap_or_else(|| b.outline.to_string()),
+                b.area_km2,
+            )
+        })
+        .collect()
 }
 
 /// One observed annual balance series.
@@ -478,7 +597,7 @@ impl BalanceTarget {
         let mut q = Vec::with_capacity(days);
         let mut balance = Balances::default();
         for d in 0..days {
-            model.day_of_year = calendar_day(&data.dates[d]);
+            set_date(&mut model, &data.dates[d]);
             let day = model.step_weather(&data.forcing[d], data.weather.get(d).map(Vec::as_slice));
             q.push(day.outflow[data.outlet]);
             if let Some(y) = day.glacier_year_end {
