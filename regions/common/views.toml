@@ -1,0 +1,321 @@
+# Map views of the game (region independent): what the player sees on the map, and how much.
+#
+# A view shows one quantity (or the terrain). Its detail level grows with the knowledge nodes
+# the player owns (`knowledge_tree.toml`) and the stations placed in the monitoring network
+# (`stations.toml`). Level 0 (locked) is implicit; the levels listed here are 1, 2, ... and
+# the highest level whose requirements are all met is the one in force.
+#
+# [[view]]
+#   id, name, description  identification and a one-sentence description for the selector
+#   measurand              measurand of `observe::stations::Measurand` (readings of the
+#                          observation); absent for views that carry no measurement
+#   quantity               band quantity of the knowledge tree (`observe::Quantity`) whose
+#                          `band_width` scales the uncertainty of model levels
+#   transform              "none"; "depth_below_ground" (unit mean ground elevation minus head)
+#   range, scale           legend range of the value in the view unit and "linear" or "log"
+#   unit                   display unit of the value
+#   ramp                   three colours (low, middle, high) of the continuous legend
+#   categorical            true for class maps (geology): the legend lists classes
+#   prior_rel_sigma,       1-sigma uncertainty of a model estimate without any knowledge:
+#   prior_abs_sigma        relative part and absolute part (value units); the level's model
+#                          uncertainty is sqrt(rel*v)^2 + abs^2 times `band_width(quantity)`
+#                          times the level's `sigma_factor`
+#   interpolate            "idw": a "display" resolution level interpolates the unit values to
+#                          the display grid (inverse-distance weights between unit centres)
+#
+# [[view.level]]
+#   level                  1, 2, ... (strictly increasing)
+#   name, note             short name of the detail level; note says what the player gets
+#   source                 "visible": what one sees from the ground (no values); "static": data
+#                          of the region (geology); "qualitative": a statement about the whole
+#                          basin; "stations": measured readings, estimated elsewhere from the
+#                          observation; "model": a model field, measured values where stations
+#                          stand and a model estimate elsewhere
+#   resolution             "basin", "unit" (default) or "display" (fine grid)
+#   nodes                  knowledge nodes that must all be owned
+#   nodes_any              at least one of these nodes must be owned (empty: no constraint)
+#   stations_any           at least one station of these types must stand in the network
+#   sigma_factor           extra factor on the model uncertainty (default 1)
+#
+# [dev.preset.<name>]    development presets: nodes granted and stations placed without the
+#                        player-actions UI (`UPSTREAM_DEV_PRESET=a,b`). A station `at` is
+#                        "outlet" or "spread:N" (N units spread evenly over the unit list);
+#                        wide-area types stand at the basin.
+
+[[view]]
+id = "terrain"
+name = "Terrain"
+description = "Elevation bands of the catchment."
+unit = "m"
+  [[view.level]]
+  level = 1
+  name = "Terrain"
+  note = "The land can be seen from the ground."
+  source = "visible"
+  resolution = "display"
+
+[[view]]
+id = "rivers"
+name = "Rivers and flow"
+description = "River network and season mean discharge."
+measurand = "discharge"
+quantity = "flow"
+unit = "m3/s"
+range = [0.1, 100.0]
+scale = "log"
+ramp = ["#d4e8f6", "#5498d2", "#08306b"]
+prior_rel_sigma = 0.6
+  [[view.level]]
+  level = 1
+  name = "Rivers seen"
+  note = "The river lines are visible; their flow is not measured."
+  source = "visible"
+  [[view.level]]
+  level = 2
+  name = "Gauged reaches"
+  note = "Discharge where gauges stand, estimated along the network elsewhere."
+  source = "stations"
+  stations_any = ["stream_gauge_uncalibrated", "stream_gauge"]
+  [[view.level]]
+  level = 3
+  name = "Gauges and model"
+  note = "An operational hydrological model gives a flow field with a narrower uncertainty."
+  source = "model"
+  nodes = ["hydrological_model"]
+  stations_any = ["stream_gauge_uncalibrated", "stream_gauge"]
+
+[[view]]
+id = "snow"
+name = "Snow"
+description = "Snow cover and snow water equivalent."
+measurand = "snow_water_equivalent"
+quantity = "rain"
+unit = "mm"
+range = [0.0, 300.0]
+scale = "linear"
+ramp = ["#7f9a86", "#bcd6ee", "#ffffff"]
+prior_rel_sigma = 0.6
+prior_abs_sigma = 5.0
+  [[view.level]]
+  level = 1
+  name = "Snow cover seen"
+  note = "Snow cover is visible; the amount of water in it is not known."
+  source = "visible"
+  [[view.level]]
+  level = 2
+  name = "Snow-pack estimate"
+  note = "Snow water equivalent from rain gauges and weather stations, with its uncertainty."
+  source = "model"
+  nodes = ["rain_gauges", "weather_stations"]
+  [[view.level]]
+  level = 3
+  name = "With satellite mapping"
+  note = "Satellite snow-cover mapping tightens the estimate."
+  source = "model"
+  nodes = ["rain_gauges", "weather_stations", "surface_water_mapping"]
+  sigma_factor = 0.5
+
+[[view]]
+id = "soil"
+name = "Soil moisture"
+description = "Soil moisture relative to field capacity."
+measurand = "soil_moisture"
+quantity = "soil_moisture"
+unit = "-"
+range = [0.0, 1.0]
+scale = "linear"
+ramp = ["#e9d7a6", "#6fae8c", "#1c5a8c"]
+prior_rel_sigma = 0.3
+  [[view.level]]
+  level = 1
+  name = "Satellite product"
+  note = "A soil-moisture satellite sees every unit, with a stated error."
+  source = "stations"
+  stations_any = ["soil_moisture_satellite"]
+  [[view.level]]
+  level = 2
+  name = "Assimilated in a model"
+  note = "A hydrological model combines the satellite product with the water balance."
+  source = "model"
+  nodes = ["hydrological_model"]
+  stations_any = ["soil_moisture_satellite"]
+
+[[view]]
+id = "geology"
+name = "Geology"
+description = "Lithology classes of the 1:500,000 geological map."
+unit = ""
+categorical = true
+  [[view.level]]
+  level = 1
+  name = "Generalised, unit level"
+  note = "Dominant lithology class of every unit catchment."
+  source = "static"
+  resolution = "unit"
+  nodes = ["nmhs"]
+  [[view.level]]
+  level = 2
+  name = "Survey map, display resolution"
+  note = "The full 1:500,000 map at display resolution, with karst share and aquifer classes."
+  source = "static"
+  resolution = "display"
+  nodes = ["nmhs", "geophysics"]
+
+[[view]]
+id = "groundwater"
+name = "Groundwater"
+description = "Depth of the water table below ground."
+measurand = "groundwater_head"
+quantity = "groundwater"
+transform = "depth_below_ground"
+unit = "m"
+range = [0.0, 600.0]
+scale = "linear"
+ramp = ["#2a2870", "#3fa7a0", "#f4eec4"]
+prior_abs_sigma = 40.0
+interpolate = "idw"
+  [[view.level]]
+  level = 1
+  name = "Qualitative statement"
+  note = "Only a statement about the basin as a whole; nothing is monitored."
+  source = "qualitative"
+  resolution = "basin"
+  [[view.level]]
+  level = 2
+  name = "Wells, interpolated"
+  note = "Values only where monitoring wells stand, interpolated elsewhere with the uncertainty shown."
+  source = "stations"
+  nodes = ["groundwater_wells"]
+  stations_any = ["groundwater_well"]
+  [[view.level]]
+  level = 3
+  name = "Groundwater model, unit field"
+  note = "A groundwater model node gives a field at unit resolution."
+  source = "model"
+  nodes = ["hydrological_model"]
+  [[view.level]]
+  level = 4
+  name = "Fine resolution"
+  note = "Pumping tests and geophysics give a field at display resolution with a low uncertainty."
+  source = "model"
+  resolution = "display"
+  nodes = ["hydrological_model", "pumping_tests", "geophysics"]
+  stations_any = ["groundwater_well"]
+
+[[view]]
+id = "lakes"
+name = "Lakes and reservoirs"
+description = "Water surfaces; storage and level where gauged."
+measurand = "waterbody_storage"
+quantity = "storage"
+unit = "Mm3"
+range = [0.0, 50.0]
+scale = "linear"
+ramp = ["#d4e8f6", "#5498d2", "#08306b"]
+  [[view.level]]
+  level = 1
+  name = "Water surfaces"
+  note = "Lake and reservoir surfaces are visible; storage and level are not known."
+  source = "visible"
+  [[view.level]]
+  level = 2
+  name = "Gauged storage"
+  note = "Storage and level where a level gauge or satellite altimetry serves the water body."
+  source = "stations"
+  stations_any = ["lake_level_gauge", "swot_satellite"]
+
+[[view]]
+id = "springs"
+name = "Springs"
+description = "Karst areas and spring discharge."
+measurand = "spring_discharge"
+quantity = "flow"
+unit = "mm/day"
+range = [0.0, 10.0]
+scale = "linear"
+ramp = ["#f3e9d2", "#e08a3c", "#7a1f1f"]
+prior_rel_sigma = 0.6
+  [[view.level]]
+  level = 1
+  name = "Karst areas"
+  note = "Karst share of the units from the generalised geology; no discharge."
+  source = "static"
+  nodes = ["nmhs"]
+  [[view.level]]
+  level = 2
+  name = "Gauged springs"
+  note = "Spring discharge where spring gauges stand, estimated for other karst units."
+  source = "stations"
+  nodes = ["nmhs"]
+  stations_any = ["spring_gauge"]
+
+[[view]]
+id = "quality"
+name = "Water quality"
+description = "Total dissolved solids of the river water."
+measurand = "tds"
+quantity = "quality"
+unit = "mg/L"
+range = [0.0, 600.0]
+scale = "linear"
+ramp = ["#e6f0d2", "#b8a038", "#6a2a1a"]
+prior_rel_sigma = 0.5
+  [[view.level]]
+  level = 1
+  name = "Laboratory samples"
+  note = "Dissolved solids where a laboratory samples, estimated along the network elsewhere."
+  source = "stations"
+  stations_any = ["water_quality_lab"]
+
+[dev.preset.none]
+
+[dev.preset.gauges]
+nodes = ["stream_gauges", "rating_curves", "lake_gauges"]
+stations = [{ type = "stream_gauge", at = "outlet" }, { type = "stream_gauge", at = "spread:2" }]
+
+[dev.preset.wells]
+nodes = ["groundwater_wells"]
+stations = [{ type = "groundwater_well", at = "spread:3" }]
+
+[dev.preset.survey]
+nodes = ["nmhs"]
+
+[dev.preset.groundwater_model]
+nodes = ["hydrological_model", "groundwater_wells", "nmhs"]
+stations = [{ type = "groundwater_well", at = "spread:3" }]
+
+[dev.preset.groundwater_full]
+nodes = ["hydrological_model", "groundwater_wells", "pumping_tests", "geophysics", "nmhs"]
+stations = [{ type = "groundwater_well", at = "spread:3" }]
+
+[dev.preset.geology_survey]
+nodes = ["nmhs", "geophysics"]
+
+[dev.preset.weather]
+nodes = ["rain_gauges", "weather_stations"]
+stations = [{ type = "rain_gauge", at = "spread:2" }, { type = "weather_station", at = "outlet" }]
+
+[dev.preset.satellites]
+nodes = ["soil_moisture_satellite", "surface_water_mapping"]
+stations = [{ type = "soil_moisture_satellite", at = "basin" }]
+
+[dev.preset.springs]
+nodes = ["nmhs", "stream_gauges"]
+stations = [{ type = "spring_gauge", at = "spread:3" }]
+
+[dev.preset.all]
+nodes = [
+  "rain_gauges", "weather_stations", "stream_gauges", "rating_curves", "lake_gauges", "groundwater_wells",
+  "nmhs", "hydrological_model", "water_quality_lab", "pumping_tests", "geophysics",
+  "soil_moisture_satellite", "surface_water_mapping",
+]
+stations = [
+  { type = "stream_gauge", at = "outlet" },
+  { type = "stream_gauge", at = "spread:2" },
+  { type = "groundwater_well", at = "spread:3" },
+  { type = "spring_gauge", at = "spread:3" },
+  { type = "rain_gauge", at = "spread:2" },
+  { type = "weather_station", at = "outlet" },
+  { type = "water_quality_lab", at = "outlet" },
+  { type = "soil_moisture_satellite", at = "basin" },
+]

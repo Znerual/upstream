@@ -1,0 +1,79 @@
+// Flat-shaded terrain with the map view on top. Vertex colour is the elevation-band colour
+// (the plain terrain); UV2.x is the unit catchment (-1 outside).
+//
+// `view_cells` is a float texture with one texel per display cell (world x, z in cells):
+//   R  value 0..1 on the legend scale (class index for class maps, snow cover for snow)
+//   G  uncertainty amount 0..1 (0 certain, 1 unknown)
+//   B  source kind: 0 not applicable, 1 unknown, 2 estimated, 3 measured, 4 model estimate,
+//      5 map data, 6 visible
+//   A  1 inside the catchment
+// Uncertainty is drawn as desaturation proportional to the amount and as diagonal hatching:
+// estimated and model cells hatch with their amount, unknown cells are flat grey with full
+// hatching, measured cells are solid.
+//
+// mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
+// cover (kind 6 cells whiten the terrain by R).
+shader_type spatial;
+
+uniform sampler2D view_cells : filter_nearest, repeat_disable;
+uniform sampler2D palette : filter_nearest, repeat_disable;
+uniform int mode = 0;
+uniform vec3 ramp_low : source_color = vec3(0.9, 0.83, 0.64);
+uniform vec3 ramp_mid : source_color = vec3(0.44, 0.69, 0.54);
+uniform vec3 ramp_high : source_color = vec3(0.12, 0.35, 0.54);
+uniform vec3 snow_color : source_color = vec3(0.96, 0.97, 1.0);
+uniform vec3 unknown_color : source_color = vec3(0.62, 0.64, 0.68);
+uniform float hatch_scale = 1.6;
+uniform int selected_unit = -1;
+
+varying vec2 v_cell;
+varying float v_unit;
+
+void vertex() {
+	v_cell = VERTEX.xz;
+	v_unit = UV2.x;
+}
+
+void fragment() {
+	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	vec3 col = base;
+	ivec2 size = textureSize(view_cells, 0);
+	ivec2 c = clamp(ivec2(floor(v_cell)), ivec2(0), size - ivec2(1));
+	vec4 t = texelFetch(view_cells, c, 0);
+	int kind = int(t.b + 0.5);
+	if (mode != 0 && t.a > 0.5 && kind != 0) {
+		vec3 vc = base;
+		float amount = clamp(t.g, 0.0, 1.0);
+		if (kind == 1) {
+			vc = unknown_color;
+		} else if (kind == 6) {
+			if (mode == 3) {
+				vc = mix(base, snow_color, clamp(t.r, 0.0, 1.0) * 0.92);
+			}
+		} else if (mode == 2) {
+			vc = pow(texelFetch(palette, ivec2(int(t.r + 0.5), 0), 0).rgb, vec3(2.2));
+		} else {
+			float x = clamp(t.r, 0.0, 1.0);
+			vc = x < 0.5 ? mix(ramp_low, ramp_mid, x * 2.0) : mix(ramp_mid, ramp_high, x * 2.0 - 1.0);
+		}
+		float hatch = 0.0;
+		if (kind == 2 || kind == 4) {
+			float grey = dot(vc, vec3(0.299, 0.587, 0.114));
+			vc = mix(vc, vec3(grey), 0.85 * amount);
+			hatch = amount;
+		} else if (kind == 3) {
+			float grey = dot(vc, vec3(0.299, 0.587, 0.114));
+			vc = mix(vc, vec3(grey), 0.85 * amount);
+		} else if (kind == 1) {
+			hatch = 0.9;
+		}
+		float stripe = step(0.5, fract((v_cell.x + v_cell.y) * hatch_scale));
+		col = mix(vc, vc * 0.55, stripe * hatch);
+	}
+	if (selected_unit >= 0 && int(v_unit + 0.5) == selected_unit) {
+		col = mix(col, vec3(1.0, 0.95, 0.6), 0.22);
+	}
+	ALBEDO = col;
+	ROUGHNESS = 1.0;
+	SPECULAR = 0.0;
+}

@@ -1,0 +1,441 @@
+extends Node
+## Map views: the selector with locked views and detail levels, the legend with the
+## measured / estimated / unknown key, the inspector of a clicked unit, station markers and
+## lake surfaces. Colours and uncertainty come from the Rust extension (`UpstreamSim`:
+## `view_info`, `view_frame`, `view_inspect`, `stations`, `lake_surfaces`); this script is UI
+## glue and holds no hydrology.
+##
+## Environment variables for automated runs:
+##   UPSTREAM_VIEW=ID      view shown at start (terrain, rivers, snow, soil, geology,
+##                         groundwater, lakes, springs, quality)
+##   UPSTREAM_INSPECT=N    unit shown in the inspector at start
+## The knowledge of the player is set up by the extension (UPSTREAM_DEV_PRESET, see
+## sim/upstream-godot/src/views_godot.rs).
+
+const PANEL_BG := Color(0.10, 0.13, 0.18, 0.84)
+const TEXT := Color(0.92, 0.94, 0.97)
+const DIM_TEXT := Color(0.66, 0.72, 0.80)
+const LOCKED_TEXT := Color(0.55, 0.58, 0.64)
+const KIND_COLORS := {
+	"measured": Color(0.55, 0.9, 0.6),
+	"estimated": Color(0.95, 0.8, 0.45),
+	"model estimate": Color(0.95, 0.8, 0.45),
+	"not known": Color(0.75, 0.75, 0.78),
+}
+
+var sim
+var terrain
+var camera: Camera3D
+var terrain_material: ShaderMaterial
+var river_material: ShaderMaterial
+var current := "terrain"
+var selected_unit := -1
+
+var _ids: PackedStringArray
+var _selector: VBoxContainer
+var _buttons := {}
+var _legend_panel: PanelContainer
+var _legend_title: Label
+var _legend_level: Label
+var _legend_statement: Label
+var _legend_body: VBoxContainer
+var _inspector_title: Label
+var _inspector_rows: VBoxContainer
+var _inspector_source: Label
+var _markers: Node3D
+var _lakes: Node3D
+var _press_position := Vector2.ZERO
+var _ui: CanvasLayer
+
+
+## Hatched swatch of the legend key.
+class Swatch:
+	extends Control
+
+	var color := Color.WHITE
+	var hatch := 0.0
+
+	func _init(p_color: Color, p_hatch: float) -> void:
+		color = p_color
+		hatch = p_hatch
+		custom_minimum_size = Vector2(26, 14)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		clip_contents = true
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), color)
+		if hatch > 0.0:
+			var dark := color * 0.55
+			dark.a = 1.0
+			var x := -size.y
+			while x < size.x:
+				draw_line(Vector2(x, size.y), Vector2(x + size.y, 0), dark, 2.0 * hatch + 0.5)
+				x += 6.0
+
+
+func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMaterial, p_river_material: ShaderMaterial) -> void:
+	sim = p_sim
+	terrain = p_terrain
+	camera = p_camera
+	terrain_material = p_terrain_material
+	river_material = p_river_material
+	_ids = sim.view_ids()
+	var wanted := OS.get_environment("UPSTREAM_VIEW")
+	if wanted != "" and wanted in _ids:
+		current = wanted
+	var unit_text := OS.get_environment("UPSTREAM_INSPECT")
+	if unit_text != "":
+		selected_unit = int(unit_text)
+	_markers = Node3D.new()
+	_markers.name = "StationMarkers"
+	add_child(_markers)
+	_lakes = Node3D.new()
+	_lakes.name = "LakeSurfaces"
+	add_child(_lakes)
+	_build_ui()
+	refresh()
+
+
+func _panel(anchor_preset: int, offset: Vector2, min_size: Vector2) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = PANEL_BG
+	style.set_corner_radius_all(8)
+	style.set_content_margin_all(12)
+	panel.add_theme_stylebox_override("panel", style)
+	_ui.add_child(panel)
+	panel.set_anchors_preset(anchor_preset)
+	var right := anchor_preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
+	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM]
+	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
+	if anchor_preset == Control.PRESET_CENTER_BOTTOM:
+		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
+	panel.offset_left = offset.x
+	panel.offset_right = offset.x
+	panel.offset_top = offset.y
+	panel.offset_bottom = offset.y
+	panel.custom_minimum_size = min_size
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 5)
+	panel.add_child(box)
+	if anchor_preset == Control.PRESET_CENTER_BOTTOM:
+		_legend_panel = panel
+	return box
+
+
+func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", font_size)
+	label.add_theme_color_override("font_color", color)
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(270, 0)
+	parent.add_child(label)
+	return label
+
+
+func _build_ui() -> void:
+	_ui = CanvasLayer.new()
+	_ui.layer = 2
+	add_child(_ui)
+	# View selector, left below the header.
+	var box := _panel(Control.PRESET_TOP_LEFT, Vector2(16, 170), Vector2(300, 0))
+	_label(box, "Map view", 13, DIM_TEXT)
+	_selector = VBoxContainer.new()
+	_selector.add_theme_constant_override("separation", 3)
+	box.add_child(_selector)
+	# Legend, bottom centre.
+	var legend := _panel(Control.PRESET_CENTER_BOTTOM, Vector2(0, -52), Vector2(520, 0))
+	_legend_title = _label(legend, "", 15)
+	_legend_level = _label(legend, "", 12, DIM_TEXT)
+	_legend_statement = _label(legend, "", 12, DIM_TEXT, true)
+	_legend_statement.custom_minimum_size = Vector2(500, 0)
+	_legend_body = VBoxContainer.new()
+	legend.add_child(_legend_body)
+	# Inspector, bottom right.
+	var inspector := _panel(Control.PRESET_BOTTOM_RIGHT, Vector2(-16, -16), Vector2(380, 0))
+	_inspector_title = _label(inspector, "Inspector", 15)
+	_inspector_rows = VBoxContainer.new()
+	inspector.add_child(_inspector_rows)
+	_inspector_source = _label(inspector, "", 13, TEXT, true)
+	_inspector_source.custom_minimum_size = Vector2(350, 0)
+
+
+## Updates everything that depends on the player's knowledge or the season.
+func refresh() -> void:
+	_refresh_selector()
+	var info: Dictionary = sim.view_info(current)
+	if info.is_empty() or info["locked"]:
+		current = "terrain"
+	_apply_frame()
+	_refresh_markers()
+	_refresh_lakes()
+	_refresh_inspector()
+
+
+func select_view(id: String) -> void:
+	if id in _ids:
+		current = id
+		refresh()
+
+
+func _pips(level: int, max_level: int) -> String:
+	var text := ""
+	for i in max_level:
+		text += "■" if i < level else "□"
+	return text
+
+
+func _refresh_selector() -> void:
+	for child in _selector.get_children():
+		_selector.remove_child(child)
+		child.queue_free()
+	_buttons.clear()
+	var group := ButtonGroup.new()
+	for id in _ids:
+		var info: Dictionary = sim.view_info(id)
+		if info.is_empty():
+			continue
+		var row := VBoxContainer.new()
+		row.add_theme_constant_override("separation", 0)
+		_selector.add_child(row)
+		var line := HBoxContainer.new()
+		row.add_child(line)
+		var button := Button.new()
+		button.text = info["name"]
+		button.toggle_mode = true
+		button.button_group = group
+		button.button_pressed = id == current
+		button.disabled = info["locked"]
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		button.tooltip_text = _tooltip(info)
+		button.pressed.connect(select_view.bind(id))
+		line.add_child(button)
+		var pips := _label(line, _pips(info["level"], info["max_level"]), 12, LOCKED_TEXT if info["locked"] else TEXT)
+		pips.tooltip_text = _tooltip(info)
+		pips.mouse_filter = Control.MOUSE_FILTER_STOP
+		if info["locked"]:
+			_label(row, "  " + info["needs"], 11, LOCKED_TEXT, true)
+		_buttons[id] = button
+
+
+func _tooltip(info: Dictionary) -> String:
+	var text: String = info["description"]
+	if info["locked"]:
+		return "%s\nLocked: %s" % [text, info["needs"]]
+	text += "\nDetail level %d of %d: %s\n%s" % [info["level"], info["max_level"], info["level_name"], info["level_note"]]
+	if info["needs"] != "":
+		text += "\nNext level %s" % info["needs"]
+	return text
+
+
+func _apply_frame() -> void:
+	var info: Dictionary = sim.view_info(current)
+	var frame: Dictionary = sim.view_frame(current)
+	var width: int = frame["width"]
+	var height: int = frame["height"]
+	var cells := Image.create_from_data(width, height, false, Image.FORMAT_RGBAF, (frame["cells"] as PackedFloat32Array).to_byte_array())
+	terrain_material.set_shader_parameter("view_cells", ImageTexture.create_from_image(cells))
+	var palette: PackedFloat32Array = frame["palette"]
+	if palette.size() == 256 * 3:
+		var image := Image.create_from_data(256, 1, false, Image.FORMAT_RGBF, palette.to_byte_array())
+		terrain_material.set_shader_parameter("palette", ImageTexture.create_from_image(image))
+	var legend: Dictionary = frame["legend"]
+	var ramp: PackedColorArray = legend["ramp"]
+	var mode := 0
+	if current == "snow" and frame["level"] == 1:
+		mode = 3
+	elif info["categorical"]:
+		mode = 2
+	elif ramp.size() == 3:
+		mode = 1
+		terrain_material.set_shader_parameter("ramp_low", ramp[0])
+		terrain_material.set_shader_parameter("ramp_mid", ramp[1])
+		terrain_material.set_shader_parameter("ramp_high", ramp[2])
+	terrain_material.set_shader_parameter("mode", mode)
+	terrain_material.set_shader_parameter("selected_unit", selected_unit)
+	_apply_rivers(frame)
+	_fill_legend(info, frame, mode)
+
+
+## River width and colour follow the flow only where the rivers view has values; elsewhere
+## all reaches get the same neutral flow so that no true flow shows.
+func _neutral_flow() -> float:
+	return 3.0
+
+
+func _apply_rivers(frame: Dictionary) -> void:
+	var units: int = sim.unit_count()
+	var flow := PackedFloat32Array()
+	flow.resize(units)
+	var show_values: bool = current == "rivers" and frame["level"] >= 2
+	var values: PackedFloat32Array = frame["unit_value"]
+	var kinds: PackedInt64Array = frame["unit_kind"]
+	for u in units:
+		var neutral := _neutral_flow()
+		if show_values and kinds[u] >= 2 and not is_nan(values[u]):
+			flow[u] = values[u]
+		else:
+			flow[u] = neutral
+	var image := Image.create_from_data(units, 1, false, Image.FORMAT_RF, flow.to_byte_array())
+	river_material.set_shader_parameter("unit_flow", ImageTexture.create_from_image(image))
+
+
+func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
+	var legend: Dictionary = frame["legend"]
+	_legend_title.text = legend["title"]
+	if info["level"] > 0:
+		_legend_level.text = "Detail level %d of %d: %s" % [info["level"], info["max_level"], info["level_name"]]
+	else:
+		_legend_level.text = ""
+	var statement: String = frame["statement"]
+	if info["needs"] != "":
+		statement += ("  " if statement != "" else "") + "Next level " + info["needs"] + "."
+	_legend_statement.text = statement
+	for child in _legend_body.get_children():
+		_legend_body.remove_child(child)
+		child.queue_free()
+	var ramp: PackedColorArray = legend["ramp"]
+	if mode == 1 and ramp.size() == 3 and info["source"] in ["stations", "model", "static"]:
+		var gradient := Gradient.new()
+		gradient.colors = ramp
+		gradient.offsets = PackedFloat32Array([0.0, 0.5, 1.0])
+		var texture := GradientTexture1D.new()
+		texture.gradient = gradient
+		texture.width = 256
+		var bar := TextureRect.new()
+		bar.texture = texture
+		bar.custom_minimum_size = Vector2(0, 12)
+		bar.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bar.stretch_mode = TextureRect.STRETCH_SCALE
+		_legend_body.add_child(bar)
+		var ends := HBoxContainer.new()
+		_legend_body.add_child(ends)
+		var low := _label(ends, legend["low"], 12)
+		low.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(ends, legend["high"], 12)
+	var classes: Array = legend["classes"]
+	if mode == 2:
+		for entry in classes:
+			var row := HBoxContainer.new()
+			_legend_body.add_child(row)
+			row.add_child(Swatch.new(entry["color"], 0.0))
+			_label(row, entry["name"], 11)
+	# Key: measured, estimated, unknown.
+	if info["source"] in ["stations", "model", "qualitative"]:
+		var key := HBoxContainer.new()
+		key.add_theme_constant_override("separation", 6)
+		_legend_body.add_child(key)
+		var mid: Color = ramp[1] if ramp.size() == 3 else Color(0.6, 0.65, 0.7)
+		key.add_child(Swatch.new(mid, 0.0))
+		_label(key, "measured", 12)
+		key.add_child(Swatch.new(mid.lerp(Color(0.6, 0.6, 0.6), 0.5), 0.8))
+		_label(key, "estimated (hatching grows with the uncertainty)", 12)
+		key.add_child(Swatch.new(Color(0.62, 0.64, 0.68), 1.0))
+		_label(key, "unknown", 12)
+	_legend_panel.visible = info["level"] > 0 and current != "terrain"
+
+
+func _refresh_markers() -> void:
+	for child in _markers.get_children():
+		child.queue_free()
+	var shape := CylinderMesh.new()
+	shape.top_radius = 0.0
+	shape.bottom_radius = 0.5
+	shape.height = 1.5
+	for s in sim.stations():
+		if s["unit"] < 0:
+			continue
+		var marker := MeshInstance3D.new()
+		marker.mesh = shape
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.85, 0.25, 0.2) if s["failed"] else Color(0.12, 0.2, 0.45)
+		marker.material_override = material
+		marker.position = Vector3(s["x"], s["y"] + 1.2, s["z"])
+		marker.name = "Station%d" % s["id"]
+		_markers.add_child(marker)
+
+
+func _refresh_lakes() -> void:
+	for child in _lakes.get_children():
+		child.queue_free()
+	for lake in sim.lake_surfaces():
+		var disc := MeshInstance3D.new()
+		var mesh := CylinderMesh.new()
+		mesh.top_radius = lake["radius"]
+		mesh.bottom_radius = lake["radius"]
+		mesh.height = 0.15
+		disc.mesh = mesh
+		var material := StandardMaterial3D.new()
+		material.albedo_color = Color(0.25, 0.5, 0.78, 0.9)
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		disc.material_override = material
+		disc.position = Vector3(lake["x"], lake["y"] + 0.3, lake["z"])
+		_lakes.add_child(disc)
+
+
+func _refresh_inspector() -> void:
+	for child in _inspector_rows.get_children():
+		_inspector_rows.remove_child(child)
+		child.queue_free()
+	terrain_material.set_shader_parameter("selected_unit", selected_unit)
+	if selected_unit < 0:
+		_inspector_title.text = "Inspector"
+		_label(_inspector_rows, "Click a unit on the map.", 12, DIM_TEXT)
+		_inspector_source.text = ""
+		return
+	var info: Dictionary = sim.view_inspect(current, selected_unit)
+	if info.is_empty():
+		return
+	_inspector_title.text = "%s, unit %d" % [info["title"], selected_unit]
+	for pair in info["rows"]:
+		var row := HBoxContainer.new()
+		_inspector_rows.add_child(row)
+		var name_label := _label(row, pair[0], 12, DIM_TEXT)
+		name_label.custom_minimum_size = Vector2(110, 0)
+		var value := _label(row, pair[1], 12, TEXT, true)
+		value.custom_minimum_size = Vector2(240, 0)
+	var source: String = info["source"]
+	_inspector_source.text = "Source: " + source
+	var tint: Color = KIND_COLORS.get(info["kind"], TEXT)
+	_inspector_source.add_theme_color_override("font_color", tint)
+
+
+func select_unit(unit: int) -> void:
+	selected_unit = unit
+	_refresh_inspector()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if camera == null or not event is InputEventMouseButton:
+		return
+	var button := event as InputEventMouseButton
+	if button.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if button.pressed:
+		_press_position = button.position
+	elif button.position.distance_to(_press_position) < 5.0:
+		select_unit(_pick(button.position))
+
+
+## Unit under a screen position: marches the camera ray down to the terrain surface.
+func _pick(screen: Vector2) -> int:
+	var origin := camera.project_ray_origin(screen)
+	var direction := camera.project_ray_normal(screen)
+	var t := 0.0
+	var step := 0.4
+	while t < 700.0:
+		var p := origin + direction * t
+		if p.y <= terrain_height(p.x, p.z):
+			return sim.unit_at_cell(int(floor(p.x)), int(floor(p.z)))
+		t += step
+	return -1
+
+
+func terrain_height(x: float, z: float) -> float:
+	return sim.ground_height(x, z)

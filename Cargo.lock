@@ -270,6 +270,7 @@ dependencies = [
  "godot",
  "serde",
  "serde_json",
+ "toml",
  "upstream-sim",
 ]
 
