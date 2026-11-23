@@ -40,6 +40,9 @@ edge_drain_distance_m = 200.0
 edge_drain_height_m = 0.0
 # Multiplier on K of the edge drains; calibration parameter.
 edge_drain_scale = 1.0
+# Every cell also drains at the land surface (conductance K A / thickness): groundwater that
+# would rise above the ground leaves as seepage and overland flow.
+surface_drain_thickness_m = 20.0
 
 # --- Rivers (RIV package) --------------------------------------------------------------------
 # Stage from discharge by at-a-station hydraulic geometry, d = depth_coef Q^depth_exp and
@@ -68,8 +71,8 @@ specific_storage = 1.0e-5
 # Time steps per stress period (a stress period is one month in the validation runs).
 steps_per_period = 2
 # IMS settings (MODFLOW 6 Input and Output, IMS package): head and flow closure.
-head_closure_m = 1.0e-5
-flow_closure_m3d = 1.0e-3
+head_closure_m = 1.0e-3
+flow_closure_m3d = 1.0
 
 # --- Coupling to the fast aquifer (couple.rs) -----------------------------------------------
 # Yearly corrections of the game's single-layer aquifer by the MODFLOW result. Heads: the fast

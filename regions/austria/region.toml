@@ -10,6 +10,8 @@ gridded_climate = "spartacus"
 reanalysis = "era5land"
 # Terrain (BEV airborne laser scanning terrain model, CC BY 4.0).
 terrain = "bev-als"
+# Groundwater monitoring wells (eHYD groundwater bundle, monthly mean levels).
+groundwater_wells = "ehyd"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
 lithology = "geosphere-500k"
 
@@ -21,3 +23,6 @@ population = "ghsl-statistik-austria"
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
+# Lithology class whose aquifer-table row describes the valley fill of the MODFLOW 6 valley
+# aquifer (alluvial and terrace gravels, which the 1:500,000 map does not resolve in narrow valleys).
+valley_fill_class = "Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)"

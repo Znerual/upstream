@@ -147,8 +147,7 @@ fn budget_files_close_the_water_balance() {
         &periods,
     )
     .unwrap();
-    let recharge: f64 = sim.array_volume_m3("RCHA", n).iter().sum::<f64>()
-        + sim.list_volume_m3("RCHA", n).iter().sum::<f64>();
+    let recharge: f64 = sim.list_volume_m3("RCH", n).iter().sum();
     let river: f64 = sim.list_volume_m3("RIV", n).iter().sum();
     let wells: f64 = sim.list_volume_m3("WEL", n).iter().sum();
     let storage: f64 = sim.array_volume_m3("STO-SY", n).iter().sum::<f64>()
@@ -357,4 +356,81 @@ mod coupling {
         let c = tiny.update(&[110.0], &[1.0e9], &[286.0], &[1.0e5]);
         assert_eq!((c.head_delta_m[0], c.drain_factor[0]), (0.0, 1.0));
     }
+}
+
+/// Theis (1935) drawdown s = Q / (4 pi T) W(u), u = r^2 S / (4 T t), for a well pumping at a
+/// constant rate Q in a confined-like aquifer (the unconfined correction is below 0.1 % here:
+/// drawdown 0.2 m in 1000 m of saturated thickness). W(u) from its power series (Abramowitz and
+/// Stegun 5.1.11) for u < 3.
+fn theis_drawdown(q_m3d: f64, t_m2d: f64, s: f64, r_m: f64, t_days: f64) -> f64 {
+    let u = r_m * r_m * s / (4.0 * t_m2d * t_days);
+    assert!(u < 3.0);
+    let mut w = -0.577_215_664_901_532_9 - u.ln();
+    let mut term = 1.0;
+    for n in 1..30 {
+        term *= -u / n as f64;
+        w -= term / n as f64;
+    }
+    q_m3d / (4.0 * std::f64::consts::PI * t_m2d) * w
+}
+
+#[test]
+fn pumping_drawdown_follows_the_theis_solution() {
+    let Some(mf6) = find_mf6() else {
+        eprintln!("MODFLOW 6 not installed: test skipped");
+        return;
+    };
+    let (n, dx, k, sy, h0) = (81usize, 100.0, 1.0e-5, 0.1, 1000.0);
+    let mut valley = Valley::rectangle(n, n, dx, h0 + 100.0, 0.0, k, sy);
+    // Fixed heads along the whole boundary (river cells with a huge conductance).
+    for r in 0..n {
+        for c in 0..n {
+            if r == 0 || c == 0 || r == n - 1 || c == n - 1 {
+                valley.river_length_m[r * n + c] = dx;
+                valley.river_level_m[r * n + c] = h0;
+            }
+        }
+    }
+    let rivers = super::input::river_cells(&valley);
+    let bc = RiverBc {
+        stage_m: h0,
+        conductance_m2d: 1.0e9,
+        bottom_m: 0.0,
+    };
+    let centre = (n / 2) * n + n / 2;
+    let q = 5000.0;
+    let period = Period {
+        days: 40.0,
+        recharge_m_d: vec![0.0; n * n],
+        rivers: vec![bc; rivers.len()],
+        wells: vec![(centre, q)],
+    };
+    let mut s = settings();
+    s.steps_per_period = 80;
+    s.head_closure_m = 1.0e-7;
+    s.flow_closure_m3d = 1.0e-4;
+    let sim = model::simulate(
+        &mf6,
+        &scratch("theis"),
+        &valley,
+        &s,
+        &vec![h0; n * n],
+        false,
+        &[period],
+    )
+    .unwrap();
+    let t_m2d = k * DAY_S * h0;
+    // Storage coefficient of the water table: specific yield plus elastic storage of the
+    // saturated thickness.
+    let storage = sy + s.specific_storage * h0;
+    for cells in [6usize, 8, 12, 16] {
+        let r_m = cells as f64 * dx;
+        let drawdown = h0 - sim.final_heads()[centre + cells];
+        let theis = theis_drawdown(q, t_m2d, storage, r_m, 40.0);
+        assert!(
+            (drawdown / theis - 1.0).abs() < 0.03,
+            "r = {r_m} m: MODFLOW {drawdown:.4} m, Theis {theis:.4} m"
+        );
+    }
+    assert!(sim.budget_error_percent < 0.01);
 }

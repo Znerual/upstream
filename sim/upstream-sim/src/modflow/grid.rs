@@ -118,7 +118,8 @@ impl Valley {
 ///
 /// `dem` in m, `labels` the unit of every terrain cell (`usize::MAX` outside the catchment),
 /// `fine_m` the terrain cell size, `conductivity_ms` and `specific_yield` the properties of the
-/// valley fill (from the region's aquifer table, times the scales of `settings`).
+/// valley fill from the region's aquifer table (the calibration scales of `settings` are applied
+/// by [`super::couple::Coupler::new`]).
 pub fn build(
     dem: &Grid<f64>,
     labels: &[usize],
@@ -354,8 +355,8 @@ pub fn build(
         bottom_m: bottom,
         base_level_m: base_level,
         unit,
-        conductivity_ms: vec![conductivity_ms * settings.conductivity_scale; n],
-        specific_yield: vec![(specific_yield * settings.specific_yield_scale).clamp(0.001, 0.5); n],
+        conductivity_ms: vec![conductivity_ms; n],
+        specific_yield: vec![specific_yield; n],
         river_length_m: river_len,
         river_level_m: river_level,
         edge_faces,

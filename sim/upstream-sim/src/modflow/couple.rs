@@ -87,8 +87,10 @@ pub struct Timings {
 /// Result of a coupled run, per stress period.
 #[derive(Clone, Debug)]
 pub struct RunResult {
-    /// Mean head of the time steps of each period, per grid cell (m; dry cells at the base).
+    /// Mean head of the time steps of each period, per node (m; dry cells at the base); use
+    /// [`RunResult::head`] to read a grid cell.
     pub heads: Vec<Vec<f64>>,
+    node_of: std::sync::Arc<Vec<u32>>,
     /// Area-weighted mean head of the active cells of every unit, per period (NaN without cells).
     pub unit_head_m: Vec<Vec<f64>>,
     /// Water leaving the aquifer to rivers (RIV, negative when the river loses) per period and
@@ -105,6 +107,16 @@ pub struct RunResult {
     pub timings: Timings,
 }
 
+impl RunResult {
+    /// Mean head of `period` in grid cell `cell` (NaN for inactive cells).
+    pub fn head(&self, period: usize, cell: usize) -> f64 {
+        match self.node_of[cell] {
+            u32::MAX => f64::NAN,
+            k => self.heads[period][k as usize],
+        }
+    }
+}
+
 /// MODFLOW 6 valley model with state, run year by year.
 pub struct Coupler {
     pub valley: Valley,
@@ -115,23 +127,35 @@ pub struct Coupler {
     unit_cells: Vec<Vec<usize>>,
     river_cells: Vec<usize>,
     reference_q_m3s: Vec<f64>,
+    node_of: std::sync::Arc<Vec<u32>>,
     /// Heads of every grid cell at the end of the last run.
     pub head: Vec<f64>,
 }
 
 impl Coupler {
-    /// `reference_q_m3s` is the long-term mean discharge of every unit: the DEM water surface
-    /// of a river cell is the stage at this discharge.
+    /// `valley` holds the table values of conductivity and specific yield; the calibration
+    /// scales of `settings` are applied here. `reference_q_m3s` is the long-term mean discharge
+    /// of every unit: the DEM water surface of a river cell is the stage at this discharge.
     pub fn new(
-        valley: Valley,
+        mut valley: Valley,
         settings: Settings,
         mf6: PathBuf,
         workdir: PathBuf,
         units: usize,
         reference_q_m3s: Vec<f64>,
     ) -> Self {
+        for k in &mut valley.conductivity_ms {
+            *k *= settings.conductivity_scale;
+        }
+        for sy in &mut valley.specific_yield {
+            *sy = (*sy * settings.specific_yield_scale).clamp(0.001, 0.5);
+        }
         let unit_cells = valley.cells_by_unit(units);
         let river_cells = river_cells(&valley);
+        let mut node_of = vec![u32::MAX; valley.active.len()];
+        for (k, c) in valley.active_cells().into_iter().enumerate() {
+            node_of[c] = k as u32;
+        }
         let head = (0..valley.active.len())
             .map(|i| {
                 if valley.active[i] {
@@ -150,6 +174,7 @@ impl Coupler {
             unit_cells,
             river_cells,
             reference_q_m3s,
+            node_of: std::sync::Arc::new(node_of),
             head,
         }
     }
@@ -221,7 +246,7 @@ impl Coupler {
             true,
             &[period],
         )?;
-        self.head = clean_heads(&self.valley, sim.final_heads());
+        self.head = clean_heads(&self.valley, &sim.layout.nodes, sim.final_heads());
         Ok(sim.info)
     }
 
@@ -241,19 +266,19 @@ impl Coupler {
         )?;
         let total = started.elapsed().as_secs_f64();
         let result = self.summarise(&sim, forcing.len(), total);
-        self.head = clean_heads(&self.valley, sim.final_heads());
+        self.head = clean_heads(&self.valley, &sim.layout.nodes, sim.final_heads());
         Ok(result)
     }
 
     fn summarise(&self, sim: &Simulation, periods: usize, total_s: f64) -> RunResult {
         let v = &self.valley;
-        let n = v.active.len();
-        // Mean heads per period.
-        let mut heads = vec![vec![0.0; n]; periods];
+        // Mean heads per period and node.
+        let nn = sim.layout.nodes.len();
+        let mut heads = vec![vec![0.0; nn]; periods];
         let mut count = vec![0usize; periods];
         for r in &sim.heads {
             let k = (r.kper - 1) as usize;
-            let clean = clean_heads(v, &r.heads);
+            let clean = clean_node_heads(v, &sim.layout.nodes, &r.heads);
             for (a, b) in heads[k].iter_mut().zip(&clean) {
                 *a += b;
             }
@@ -273,7 +298,11 @@ impl Coupler {
                         if cells.is_empty() {
                             f64::NAN
                         } else {
-                            cells.iter().map(|&c| h[c]).sum::<f64>() / cells.len() as f64
+                            cells
+                                .iter()
+                                .map(|&c| h[self.node_of[c] as usize])
+                                .sum::<f64>()
+                                / cells.len() as f64
                         }
                     })
                     .collect()
@@ -301,14 +330,14 @@ impl Coupler {
             };
             match &r.data {
                 super::output::BudgetData::List(list) => {
-                    for &(c, q) in list {
-                        add(c - 1, q);
+                    for &(node, q) in list {
+                        add(sim.layout.nodes[node - 1], q);
                     }
                 }
                 super::output::BudgetData::Array(a) => {
-                    for (c, &q) in a.iter().enumerate() {
+                    for (&cell, &q) in sim.layout.nodes.iter().zip(a) {
                         if q != 0.0 {
-                            add(c, q);
+                            add(cell, q);
                         }
                     }
                 }
@@ -316,6 +345,7 @@ impl Coupler {
         }
         RunResult {
             heads,
+            node_of: self.node_of.clone(),
             unit_head_m,
             river_discharge_m3: river,
             drain_discharge_m3: drain,
@@ -330,21 +360,28 @@ impl Coupler {
     }
 }
 
-/// Heads with the "no head" marker replaced by the aquifer base (dry cells) or zero (inactive).
-pub fn clean_heads(valley: &Valley, heads: &[f64]) -> Vec<f64> {
+/// Node heads with the "no head" marker replaced by the aquifer base (dry cells).
+fn clean_node_heads(valley: &Valley, nodes: &[usize], heads: &[f64]) -> Vec<f64> {
     heads
         .iter()
-        .enumerate()
-        .map(|(i, &h)| {
-            if !valley.active[i] {
-                0.0
-            } else if h >= 0.99 * NO_HEAD || !h.is_finite() {
-                valley.bottom_m[i]
+        .zip(nodes)
+        .map(|(&h, &cell)| {
+            if h >= 0.99 * NO_HEAD || !h.is_finite() {
+                valley.bottom_m[cell]
             } else {
                 h
             }
         })
         .collect()
+}
+
+/// Heads on the structured grid from node heads (dry cells at the base, inactive cells 0).
+pub fn clean_heads(valley: &Valley, nodes: &[usize], heads: &[f64]) -> Vec<f64> {
+    let mut out = vec![0.0; valley.active.len()];
+    for (&h, &cell) in clean_node_heads(valley, nodes, heads).iter().zip(nodes) {
+        out[cell] = h;
+    }
+    out
 }
 
 /// Correction of the fast aquifer for every unit.

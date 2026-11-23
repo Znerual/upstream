@@ -12,7 +12,7 @@ use super::settings::Settings;
 #[derive(Clone, Debug)]
 pub struct Simulation {
     pub layout: Layout,
-    /// Heads of every saved step in time order.
+    /// Heads of every saved step in time order, one value per node of `layout.nodes`.
     pub heads: Vec<HeadRecord>,
     pub budget: Vec<BudgetRecord>,
     pub info: RunInfo,
@@ -32,9 +32,12 @@ pub fn simulate(
 ) -> Result<Simulation, String> {
     let layout = input::write_model(dir, valley, settings, start_head, steady_first, periods)?;
     let info = run::run(mf6, dir)?;
-    let heads = output::read_heads(&dir.join("model.hds"), valley.ncol, valley.nrow)?;
+    let heads = output::read_heads(&dir.join("model.hds"), layout.nodes.len(), 1)?;
     let budget = output::read_budget(&dir.join("model.cbc"))?;
     let budget_error_percent = output::max_budget_discrepancy_percent(&dir.join("mfsim.lst"))?;
+    // The binary results are in memory now; do not leave them on disk.
+    let _ = std::fs::remove_file(dir.join("model.hds"));
+    let _ = std::fs::remove_file(dir.join("model.cbc"));
     let expected: usize = layout.steps.iter().sum();
     if heads.len() != expected {
         return Err(format!(
@@ -58,26 +61,27 @@ impl Simulation {
     }
 
     /// Volume, m3, of a list budget term summed over all steps (flow times step length),
-    /// positive into the aquifer, per grid cell (`n` cells).
+    /// positive into the aquifer, per grid cell (`n` cells of the structured grid).
     pub fn list_volume_m3(&self, term: &str, n: usize) -> Vec<f64> {
         let mut v = vec![0.0; n];
         for r in self.budget.iter().filter(|r| r.term == term) {
             if let output::BudgetData::List(list) = &r.data {
-                for &(cell, q) in list {
-                    v[cell - 1] += q * r.delt_days;
+                for &(node, q) in list {
+                    v[self.layout.nodes[node - 1]] += q * r.delt_days;
                 }
             }
         }
         v
     }
 
-    /// Volume, m3, of an array budget term summed over all steps, positive into the aquifer.
+    /// Volume, m3, of an array budget term summed over all steps, positive into the aquifer,
+    /// per grid cell.
     pub fn array_volume_m3(&self, term: &str, n: usize) -> Vec<f64> {
         let mut v = vec![0.0; n];
         for r in self.budget.iter().filter(|r| r.term == term) {
             if let output::BudgetData::Array(a) = &r.data {
-                for (x, q) in v.iter_mut().zip(a) {
-                    *x += q * r.delt_days;
+                for (&cell, q) in self.layout.nodes.iter().zip(a) {
+                    v[cell] += q * r.delt_days;
                 }
             }
         }
