@@ -62,8 +62,13 @@ impl UpstreamSites {
         self.sites.years.iter().copied().collect()
     }
 
-    /// Settlement `i` in `year`: `index, id, name, unit, x, y (ground height), z, population,
-    /// demand_m3d, per_head_l (litres per person and day), radius (cells), buildings`.
+    /// Settlement `i` in `year`: `index, id, name` (of the municipality), `main` (the largest
+    /// settlement of its municipality; the others are its hamlets), `unit, x, y (ground height),
+    /// z, population, demand_m3d` (public supply), `per_head_l` (public supply in litres per
+    /// resident and day), `self_m3d` and `self_sigma_m3d` (household wells, an estimate),
+    /// `total_m3d`, `self_share` (wells over the total), `connected_share` (NaN unknown),
+    /// `household_l` (household use per person and day, NaN unknown), `radius` (cells), the
+    /// footprint ellipse `major`, `minor` (semi-axes, cells) and `angle_deg`, `buildings`.
     #[func]
     fn settlement_info(&self, i: i64, year: i64) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -73,10 +78,25 @@ impl UpstreamSites {
         ) else {
             return d;
         };
-        let (pop, demand) = s.at_year(&self.sites.years, year as i32);
+        let w = s.water_at(&self.sites.years, year as i32);
+        let (pop, demand) = (w.population, w.public_m3d);
         d.set("index", i);
         d.set("id", s.id.as_str());
         d.set("name", s.name.as_str());
+        d.set("main", s.main);
+        d.set("self_m3d", w.self_m3d);
+        d.set("self_sigma_m3d", w.self_sigma_m3d);
+        d.set("total_m3d", w.total_m3d());
+        d.set(
+            "self_share",
+            if w.total_m3d() > 0.0 {
+                w.self_m3d / w.total_m3d()
+            } else {
+                0.0
+            },
+        );
+        d.set("connected_share", w.connected_share);
+        d.set("household_l", w.household_l_day);
         d.set("unit", s.unit as i64);
         d.set("x", f64::from(s.x));
         d.set("z", f64::from(s.z));
@@ -92,13 +112,16 @@ impl UpstreamSites {
             },
         );
         d.set("radius", f64::from(s.major.max(s.minor).max(1.0)));
+        d.set("major", f64::from(s.major));
+        d.set("minor", f64::from(s.minor));
+        d.set("angle_deg", f64::from(s.angle_deg));
         d.set("buildings", sites::building_count(pop) as i64);
         d
     }
 
     /// Industrial site `i` in `year`: `index, id, kind (factory|plant), name, source, unit, x, y,
-    /// z (model anchor), size (1 to 3), area_ha, load (persons served), active, has_outflow,
-    /// out_x, out_y, out_z, out_unit`.
+    /// z (model anchor), size (1 to 3), area_ha, load (persons served), active, radius (of the
+    /// yard at scale 1, cells), has_outflow, out_x, out_y, out_z, out_unit`.
     #[func]
     fn industry_info(&self, i: i64, year: i64) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -126,6 +149,7 @@ impl UpstreamSites {
         d.set("area_ha", s.area_ha);
         d.set("load", s.load);
         d.set("active", s.active(year as i32));
+        d.set("radius", f64::from(sites::yard_radius(s)));
         d.set("has_outflow", s.outflow.is_some());
         if let Some((p, u)) = s.outflow {
             d.set("out_x", f64::from(p[0]));

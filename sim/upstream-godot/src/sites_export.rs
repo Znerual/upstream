@@ -15,8 +15,8 @@
 //! The water use of a settlement is its population times the public withdrawal per person of
 //! its unit from that table. The centre is the population-weighted centroid of the newest
 //! epoch, the footprint an ellipse (semi-axes 2 sigma of the block positions). The name is
-//! that of the municipality holding most of it, later settlements of one municipality get a
-//! number.
+//! that of the municipality holding most of it; several settlements of one municipality share
+//! the name and the code, and the map names only the largest (`sites::mark_main`).
 //!
 //! **Industry** (`landscape/industry.csv`) from the candidate list of
 //! `industry_download.py`: `factory` rows (survey polygons, merged over survey years when
@@ -506,14 +506,6 @@ pub fn settlements(
         let last = |r: &SettlementRow| r.population.last().copied().unwrap_or(0.0);
         last(b).total_cmp(&last(a))
     });
-    let mut count: HashMap<String, usize> = HashMap::new();
-    for r in &mut out {
-        let n = count.entry(r.name.clone()).or_default();
-        *n += 1;
-        if *n > 1 {
-            r.name = format!("{} ({})", r.name, n);
-        }
-    }
     Ok(out)
 }
 

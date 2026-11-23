@@ -244,8 +244,9 @@ impl UpstreamSim {
     /// The frame of a view for the last observed season: `width`, `height`, `cells`
     /// (RGBA float32 per display cell: value, uncertainty amount, source kind, inside),
     /// `palette` (RGB per class, empty unless categorical), `legend` (`title`, `low`,
-    /// `high`, `ramp`, `classes`), `statement`, `level`, `counts` (measured, estimated or
-    /// model, unknown units), `unit_value` and `unit_kind` per unit.
+    /// `high`, `ramp`, `classes`, `key`: label and hatch of a view-specific key),
+    /// `statement`, `level`, `counts` (measured, estimated or model, unknown units),
+    /// `unit_value` and `unit_kind` per unit.
     #[func]
     fn view_frame(&self, id: GString) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -273,6 +274,14 @@ impl UpstreamSim {
                 classes.push(&e.to_variant());
             }
             legend.set("classes", &classes.to_variant());
+            let mut key = VarArray::new();
+            for (label, hatch) in &f.legend.key {
+                let mut e = VarDictionary::new();
+                e.set("label", label.as_str());
+                e.set("hatch", *hatch);
+                key.push(&e.to_variant());
+            }
+            legend.set("key", &key.to_variant());
             d.set("legend", &legend.to_variant());
             d.set("statement", f.statement.as_str());
             d.set("level", i64::from(f.level));

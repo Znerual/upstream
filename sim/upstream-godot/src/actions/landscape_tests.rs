@@ -753,3 +753,84 @@ fn a_wetland_order_needs_a_wetland_layer_and_a_land_use_order_refuses_the_wetlan
     };
     assert!(c.quote(&g, &too_much).unwrap_err().contains("at most"));
 }
+
+#[test]
+fn the_tap_water_row_shows_only_what_a_laboratory_in_the_unit_measures() {
+    use upstream_sim::observe::stations::Location;
+    let f = Fixture::new("tap", &["quality"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    c.advance(&mut g).unwrap();
+    let tap = |g: &Game, unit: usize| {
+        crate::landscape_views::extra_rows(g, "nitrate", 1, unit, None)
+            .into_iter()
+            .find(|r| r.0 == "Tap water")
+            .map(|r| r.1)
+    };
+    let truth = g.landscape.as_ref().unwrap().last_nodes[2].nitrate_mean;
+    let text = tap(&g, 2).expect("the unit has a public supply");
+    assert!(text.starts_with("not measured"), "{text}");
+    assert!(!text.contains(&format!("{truth:.1}")), "{text}");
+    // A laboratory in another unit does not measure this one.
+    g.knowledge.grant_node("water_quality_lab").unwrap();
+    g.knowledge
+        .add_station("water_quality_lab", Location::Unit(0), None)
+        .unwrap();
+    assert!(tap(&g, 2).unwrap().starts_with("not measured"));
+    // One in the unit does, with the error of its station type.
+    let id = g
+        .knowledge
+        .add_station("water_quality_lab", Location::Unit(2), None)
+        .unwrap();
+    let text = tap(&g, 2).unwrap();
+    assert!(
+        text.contains(&format!("measured by station {id}")),
+        "{text}"
+    );
+    assert!(text.contains("+-") && text.contains("samples"), "{text}");
+    // A failed laboratory measures nothing.
+    g.knowledge.network.stations[id].failed = true;
+    assert!(tap(&g, 2).unwrap().contains("out of service"));
+}
+
+#[test]
+fn the_water_use_view_adds_the_wells_as_an_estimate() {
+    use crate::sites::{SELF_SUPPLY_REL_SIGMA, Settlement, Sites};
+    use crate::views::{DisplayGrid, ViewTable, appearance::Kind, frame::Legend};
+    let f = Fixture::new("wateruse", &["landcover"]);
+    let (_, g) = campaign_with_landscape(&f, 1.0);
+    let year = g.current_date().map_or(2000, |d| d.year);
+    let town = |unit: usize, own: f64| Settlement {
+        name: format!("Town {unit}"),
+        main: true,
+        unit,
+        population: vec![500.0],
+        demand_m3d: vec![40.0],
+        self_supply_m3d: vec![own],
+        connected_share: vec![0.8],
+        household_l_day: vec![100.0],
+        ..Settlement::default()
+    };
+    let sites = Sites {
+        years: vec![year],
+        settlements: vec![town(0, 10.0), town(1, 0.0)],
+        industry: Vec::new(),
+    };
+    let unit: Vec<u16> = (0..64).map(|i| ((i % 8) / 4) as u16).collect();
+    let grid = DisplayGrid::new(8, 8, unit, vec![0.0; 64], 4);
+    let table = ViewTable::default_table();
+    let frame =
+        crate::landscape_views::build(table.view("water_use").unwrap(), 1, &g, &grid, Some(&sites))
+            .unwrap();
+    // Unit 0: 40 public plus 10 from wells, an estimate; unit 1 public supply only.
+    assert_eq!(frame.unit_value[0], 50.0);
+    assert_eq!(frame.unit_kind[0], Kind::Estimated);
+    assert!((frame.unit_sigma[0] - SELF_SUPPLY_REL_SIGMA * 10.0).abs() < 1e-9);
+    assert_eq!(frame.unit_value[1], 40.0);
+    assert_eq!(frame.unit_kind[1], Kind::Static);
+    let hatch = |u: u16| frame.cells[grid.unit.iter().position(|&x| x == u).unwrap()][1];
+    assert!(hatch(0) > 0.0 && hatch(1) == 0.0);
+    assert!(frame.statement.contains("wells"), "{}", frame.statement);
+    assert_ne!(frame.legend.key, Legend::default().key);
+    let rows = crate::landscape_views::extra_rows(&g, "water_use", 1, 0, Some(&sites));
+    assert!(rows[0].1.contains("wells about 10"), "{rows:?}");
+}

@@ -55,11 +55,24 @@ pub const CHURCH_FROM: f64 = 250.0;
 /// Population from which the centre has apartment blocks.
 pub const BLOCK_FROM: f64 = 1200.0;
 
+/// Relative uncertainty (1 sigma) of the household self-supply of a settlement. Wells of
+/// households are not metered: the volume is the unconnected population times the use per
+/// person, so the map shows it as an estimate (`docs/modules/sites.md`). A display choice of the
+/// fog of knowledge, not a calibrated value.
+pub const SELF_SUPPLY_REL_SIGMA: f64 = 0.3;
+
 /// A settlement of the table.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub struct Settlement {
     pub id: String,
+    /// Name of the municipality (older tables numbered further settlements, "Name (2)"; the
+    /// loader drops the number).
     pub name: String,
+    /// Municipality code (empty when the table has none).
+    pub municipality: String,
+    /// Largest settlement of its municipality (in the last table year): it carries the name
+    /// on the map, the others are its hamlets.
+    pub main: bool,
     pub unit: usize,
     /// Centre, display cells.
     pub x: f32,
@@ -72,6 +85,103 @@ pub struct Settlement {
     /// Population and public water use (m3/d) at the campaign years of the table.
     pub population: Vec<f64>,
     pub demand_m3d: Vec<f64>,
+    /// Household self-supply (wells), m3/d, at the table years: the population times the
+    /// self-supplied household use per person of its unit (`household_self_supply_m3d` over
+    /// `population` of `demand/demand-<year>.csv`); empty without demand tables.
+    pub self_supply_m3d: Vec<f64>,
+    /// Share of the unit's population connected to the public supply at the table years
+    /// (`connected_population / population`); empty without demand tables.
+    pub connected_share: Vec<f64>,
+    /// Household use per person (public supply and wells), litres per day, at the table
+    /// years; empty without demand tables.
+    pub household_l_day: Vec<f64>,
+}
+
+/// Water use of a settlement in one year. Population, connection and public supply are census
+/// and supply statistics; the self-supply from household wells is an estimate.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct WaterUse {
+    pub population: f64,
+    /// Public supply withdrawn for the settlement (households, trade, public industry and
+    /// network losses), m3/d.
+    pub public_m3d: f64,
+    /// Household wells, m3/d (estimate), and its 1-sigma uncertainty.
+    pub self_m3d: f64,
+    pub self_sigma_m3d: f64,
+    /// Connected share of the population, 0 to 1 (`NaN` unknown).
+    pub connected_share: f64,
+    /// Household use per person, L/day (`NaN` unknown).
+    pub household_l_day: f64,
+}
+
+impl WaterUse {
+    /// Public supply plus household wells, m3/d.
+    pub fn total_m3d(&self) -> f64 {
+        self.public_m3d + self.self_m3d
+    }
+}
+
+/// Name without the number older tables gave to further settlements of a municipality:
+/// "Lunz am See (2)" gives "Lunz am See".
+pub fn base_name(name: &str) -> &str {
+    if let Some(stem) = name.strip_suffix(')')
+        && let Some((head, number)) = stem.rsplit_once(" (")
+        && !number.is_empty()
+        && number.bytes().all(|b| b.is_ascii_digit())
+    {
+        return head;
+    }
+    name
+}
+
+/// Marks the largest settlement of every municipality as its main one (largest population in
+/// the last table year, the first on ties); settlements without a municipality code are all
+/// main.
+pub fn mark_main(settlements: &mut [Settlement]) {
+    let mut best: std::collections::HashMap<String, (usize, f64)> =
+        std::collections::HashMap::new();
+    for (i, s) in settlements.iter().enumerate() {
+        let last = s.population.last().copied().unwrap_or(0.0);
+        if s.municipality.is_empty() || s.municipality == "0" {
+            continue;
+        }
+        let e = best.entry(s.municipality.clone()).or_insert((i, last));
+        if last > e.1 {
+            *e = (i, last);
+        }
+    }
+    for (i, s) in settlements.iter_mut().enumerate() {
+        s.main = s.municipality.is_empty()
+            || s.municipality == "0"
+            || best.get(&s.municipality).is_some_and(|b| b.0 == i);
+    }
+}
+
+/// Per unit and table year from `demand/demand-<year>.csv`: self-supply per person (m3/d),
+/// connected share and household use per person (L/d). `None` when a table is missing.
+#[allow(clippy::type_complexity)]
+fn unit_supply(dir: &Path, years: &[i32]) -> Option<Vec<Vec<(f64, f64, f64)>>> {
+    let mut out = Vec::new();
+    for y in years {
+        let text = fs::read_to_string(dir.join(format!("demand/demand-{y}.csv"))).ok()?;
+        let t = Table::parse(&text, "demand").ok()?;
+        let mut v: Vec<(f64, f64, f64)> = Vec::new();
+        for r in 0..t.len() {
+            let unit = t.number(r, "unit").ok()? as usize;
+            let pop = t.number(r, "population").ok()?;
+            let own = t.number(r, "household_self_supply_m3d").ok()?;
+            let public = t.number(r, "household_public_m3d").ok()?;
+            let connected = t.number(r, "connected_population").ok()?;
+            if v.len() <= unit {
+                v.resize(unit + 1, (0.0, f64::NAN, f64::NAN));
+            }
+            if pop > 0.0 {
+                v[unit] = (own / pop, connected / pop, (own + public) / pop * 1000.0);
+            }
+        }
+        out.push(v);
+    }
+    Some(out)
 }
 
 /// Kind of an industrial site.
@@ -146,7 +256,12 @@ impl Sites {
                 };
                 sites.settlements.push(Settlement {
                     id: format!("settlement-{}", t.cell(r, t.column("id")?)),
-                    name: t.cell(r, t.column("name")?).to_string(),
+                    name: base_name(t.cell(r, t.column("name")?)).to_string(),
+                    municipality: t
+                        .column("municipality")
+                        .map(|c| t.cell(r, c).to_string())
+                        .unwrap_or_default(),
+                    main: true,
                     unit: field(&t, r, "unit")? as usize,
                     x: field(&t, r, "x")? as f32,
                     z: field(&t, r, "z")? as f32,
@@ -155,7 +270,23 @@ impl Sites {
                     angle_deg: field(&t, r, "angle_deg")? as f32,
                     population: pick("pop")?,
                     demand_m3d: pick("demand")?,
+                    ..Settlement::default()
                 });
+            }
+            mark_main(&mut sites.settlements);
+            if let Some(supply) = unit_supply(dir, &years) {
+                for s in &mut sites.settlements {
+                    let at = |i: usize| supply[i].get(s.unit).copied();
+                    s.self_supply_m3d = (0..years.len())
+                        .map(|i| s.population[i] * at(i).map_or(0.0, |v| v.0))
+                        .collect();
+                    s.connected_share = (0..years.len())
+                        .map(|i| at(i).map_or(f64::NAN, |v| v.1))
+                        .collect();
+                    s.household_l_day = (0..years.len())
+                        .map(|i| at(i).map_or(f64::NAN, |v| v.2))
+                        .collect();
+                }
             }
             sites.years = years;
         }
@@ -212,6 +343,34 @@ impl Settlement {
             upstream_sim::population::interpolate(&pts, f64::from(year)).unwrap_or(0.0)
         };
         (blend(&self.population), blend(&self.demand_m3d))
+    }
+
+    /// Water use in `year`, split into public supply and household wells (linear between the
+    /// table years, constant outside).
+    pub fn water_at(&self, years: &[i32], year: i32) -> WaterUse {
+        let blend = |v: &[f64]| -> f64 {
+            if v.len() != years.len() {
+                return f64::NAN;
+            }
+            let pts: Vec<(f64, f64)> = years
+                .iter()
+                .zip(v)
+                .filter(|(_, p)| p.is_finite())
+                .map(|(&y, &p)| (f64::from(y), p))
+                .collect();
+            upstream_sim::population::interpolate(&pts, f64::from(year)).unwrap_or(f64::NAN)
+        };
+        let (population, public_m3d) = self.at_year(years, year);
+        let own = blend(&self.self_supply_m3d);
+        let self_m3d = if own.is_finite() { own.max(0.0) } else { 0.0 };
+        WaterUse {
+            population,
+            public_m3d,
+            self_m3d,
+            self_sigma_m3d: SELF_SUPPLY_REL_SIGMA * self_m3d,
+            connected_share: blend(&self.connected_share),
+            household_l_day: blend(&self.household_l_day),
+        }
     }
 
     /// Largest population of the table.
@@ -767,6 +926,13 @@ impl Sites {
     }
 }
 
+/// Radius of the yard of a site in cells as drawn at scale 1 (with the exaggeration of the
+/// models); the map darkens the view colour under it when the site is emphasised.
+pub fn yard_radius(site: &Industry) -> f32 {
+    let (w, d) = yard_size(site);
+    0.5 * w.hypot(d) * INDUSTRY_SIZE
+}
+
 /// Yard size (x, z) in cells of a site (before the exaggeration of the models).
 fn yard_size(site: &Industry) -> (f32, f32) {
     let k = f32::from(site.size.clamp(1, 3));
@@ -951,6 +1117,7 @@ mod tests {
             angle_deg: 20.0,
             population: vec![pop * 0.5, pop],
             demand_m3d: vec![10.0, 20.0],
+            ..Settlement::default()
         }
     }
 
@@ -1053,6 +1220,74 @@ mod tests {
     }
 
     #[test]
+    fn numbered_names_lose_the_number() {
+        assert_eq!(base_name("Lunz am See (2)"), "Lunz am See");
+        assert_eq!(base_name("Lunz am See"), "Lunz am See");
+        assert_eq!(base_name("Ort (Nord)"), "Ort (Nord)");
+        assert_eq!(base_name("A (12)"), "A");
+    }
+
+    #[test]
+    fn the_largest_settlement_of_a_municipality_is_main() {
+        let mk = |m: &str, pop: f64| Settlement {
+            municipality: m.into(),
+            population: vec![pop],
+            ..Settlement::default()
+        };
+        let mut s = vec![mk("1", 100.0), mk("1", 900.0), mk("2", 50.0), mk("", 10.0)];
+        mark_main(&mut s);
+        let main: Vec<bool> = s.iter().map(|s| s.main).collect();
+        assert_eq!(main, [false, true, true, true]);
+    }
+
+    #[test]
+    fn water_use_splits_public_supply_and_wells() {
+        let dir = std::env::temp_dir().join(format!("upstream-sites-water-{}", std::process::id()));
+        fs::create_dir_all(dir.join("landscape")).unwrap();
+        fs::create_dir_all(dir.join("demand")).unwrap();
+        fs::write(
+            dir.join("landscape/settlements.csv"),
+            "id,name,municipality,unit,x,z,major_cells,minor_cells,angle_deg,pop_1951,pop_2023,demand_1951,demand_2023\n\
+             0,Ort,7,1,5,5,2,1,0,400,350,14.0,70.0\n\
+             1,Ort (2),7,1,9,9,1,1,0,80,90,3.0,18.0\n",
+        )
+        .unwrap();
+        let header =
+            "unit,population,connected_population,household_public_m3d,household_self_supply_m3d\n";
+        // 1951: 1000 people, 350 connected, 50 L each: 17.5 public, 32.5 from wells.
+        fs::write(
+            dir.join("demand/demand-1951.csv"),
+            format!("{header}0,10,10,1.3,0\n1,1000,350,17.5,32.5\n"),
+        )
+        .unwrap();
+        fs::write(
+            dir.join("demand/demand-2023.csv"),
+            format!("{header}0,10,10,1.3,0\n1,1000,950,123.5,6.5\n"),
+        )
+        .unwrap();
+        let sites = Sites::load(&dir).unwrap();
+        let (a, b) = (&sites.settlements[0], &sites.settlements[1]);
+        assert_eq!((a.name.as_str(), b.name.as_str()), ("Ort", "Ort"));
+        assert!(a.main && !b.main);
+        let w = a.water_at(&sites.years, 1951);
+        assert_eq!(w.population, 400.0);
+        assert_eq!(w.public_m3d, 14.0);
+        // 400 people times 32.5 m3/d per 1000 people.
+        assert!((w.self_m3d - 13.0).abs() < 1e-9);
+        assert!((w.self_sigma_m3d - SELF_SUPPLY_REL_SIGMA * 13.0).abs() < 1e-9);
+        assert!((w.connected_share - 0.35).abs() < 1e-9);
+        assert!((w.household_l_day - 50.0).abs() < 1e-9);
+        assert!((w.total_m3d() - 27.0).abs() < 1e-9);
+        // Without demand tables the wells are unknown and count as zero.
+        fs::remove_dir_all(dir.join("demand")).unwrap();
+        let bare = Sites::load(&dir).unwrap();
+        let w = bare.settlements[0].water_at(&bare.years, 1951);
+        assert_eq!((w.self_m3d, w.public_m3d), (0.0, 14.0));
+        assert!(w.connected_share.is_nan());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn year_interpolation() {
         let s = village("a", 1000.0);
         let (p, d) = s.at_year(&[1951, 2023], 1951);
@@ -1082,6 +1317,7 @@ mod avoid_tests {
             angle_deg: 0.0,
             population: vec![1000.0],
             demand_m3d: vec![10.0],
+            ..Settlement::default()
         };
         let free = settlement_mesh(&s, 1000.0, 1.0, &t, &[]);
         let disk = [(20.0, 20.0, 2.4)];
