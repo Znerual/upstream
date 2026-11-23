@@ -1,0 +1,31 @@
+# Traun at Steeg (Seeausfluss), the outflow of the Hallstaetter See: Dachstein and Totes
+# Gebirge limestone plateaus, the Salzkammergut valleys and the lake itself. Validation
+# catchment for the water-body module (lake outflow gauge, lake level gauge).
+name = "traun-steeg"
+country = "austria"
+bbox = [47.4, 13.35, 47.8, 14.15]
+
+[outlet]
+hzb = 205146              # Steeg (Seeausfluss), 615.2 km2, daily discharge from 1951
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+
+[calibration]
+units = 200
+calibration_years = [1963, 1992]
+validation_years = [1993, 2023]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+
+# Water bodies come from the region's sources (regions/austria/region.toml, [waterbodies]).
+[waterbodies]
+enabled = true
+# Lake level gauge (eHYD water level, cm above the gauge zero) for the level comparison.
+level_gauge_hzb = 205146

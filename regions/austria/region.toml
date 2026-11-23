@@ -49,6 +49,11 @@ reference = "regions/austria/quality_reference.toml"
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
 
+# Water bodies: HydroLAKES points (CC BY 4.0) for lakes, Global Dam Watch v1.0 (CC BY 4.0;
+# includes GRanD) for reservoirs, GLOBathy maximum depths (CC0). pipeline/waterbodies_candidates.py.
+# regions/austria/reservoirs.csv (optional) overrides capacity, year or purpose by id.
+[waterbodies]
+sources = ["hydrolakes", "gdw", "globathy"]
 # Climate layer: CMIP6 pattern scaling of the weather (docs/modules/climate-layer.md). `source` names
 # the function in pipeline/build_region.py: "isimip3b" (bias-adjusted ISIMIP3b, CC0, 0.5 degree) or
 # "cmip6-pangeo" (raw CMIP6 from the Pangeo archive, per-centre licences, some CC BY-SA: offline only).

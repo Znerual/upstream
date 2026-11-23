@@ -14,6 +14,8 @@
 //! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
+//! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
+//! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
@@ -30,6 +32,7 @@
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod basin;
+pub mod boundary;
 pub mod calibrate;
 pub mod catchment;
 pub mod climate;
@@ -52,5 +55,6 @@ pub mod river;
 pub mod snow;
 pub mod terrain;
 pub mod water_use;
+pub mod waterbodies;
 pub mod weather;
 pub mod world_emissions;

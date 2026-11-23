@@ -361,6 +361,7 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         unit_latitude: vec![latitude],
         observed_m3s: Vec::new(),
         aquifer_pattern: None,
+        extras: Default::default(),
     };
     let first = year_of(&data.dates[0]);
     let last = year_of(data.dates.last().ok_or("empty forcing")?);

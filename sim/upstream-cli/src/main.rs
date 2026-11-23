@@ -39,6 +39,7 @@ mod demand_cmd;
 mod forcing_cmd;
 mod irrigation_cmd;
 mod quality_cmd;
+mod waterbodies_cmd;
 mod weather_cmd;
 mod weather_validate;
 
@@ -576,7 +577,14 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
     let dirs = terrain::flow_directions(&filled);
     let acc = terrain::accumulation(&dirs);
     let outlet = terrain::snap_outlet(&acc, row, col, snap_cells, area_km2 / cell_km2);
-    let mask = terrain::catchment_mask(&dirs, outlet);
+    let mut mask = terrain::catchment_mask(&dirs, outlet);
+    // Optional border points: everything that drains through them lies outside the model.
+    let cuts = match options.0.get("boundary") {
+        Some(spec) => {
+            waterbodies_cmd::cut_at_boundaries(&dirs, &acc, &mut mask, spec, snap_cells, cell_km2)?
+        }
+        None => Vec::new(),
+    };
     let net = terrain::unit_catchments(&dirs, &acc, factor, factor * factor / 4, &mask);
     let elapsed = started.elapsed().as_secs_f64();
 
@@ -640,6 +648,18 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
                 dem.data[u.outlet]
             ));
         }
+        if let (Some(dir), Some(spec)) = (options.0.get("boundary-out"), options.0.get("boundary"))
+        {
+            waterbodies_cmd::write_geometry(
+                dir,
+                &cuts,
+                &net.label,
+                &acc,
+                cell_km2,
+                raw.cell_size(),
+                spec,
+            )?;
+        }
         fs::write(format!("{out}/units.csv"), csv).map_err(|e| e.to_string())?;
         let mut links = String::from("a,b,width_m,distance_m\n");
         for l in terrain::unit_links(&net.label, dem.rows, dem.cols, net.units.len()) {
@@ -684,6 +704,8 @@ struct BasinData {
     observed_m3s: Vec<f64>,
     /// Spatial aquifer properties per unit from a lithology table (`--aquifer-table`).
     aquifer_pattern: Option<basin::AquiferPattern>,
+    /// Water bodies and boundary inflows (`--waterbodies`, `--boundaries`).
+    extras: waterbodies_cmd::Extras,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -902,6 +924,7 @@ fn load_basin(
         unit_latitude,
         observed_m3s,
         aquifer_pattern: None,
+        extras: waterbodies_cmd::Extras::default(),
     })
 }
 
@@ -1034,7 +1057,8 @@ fn make_aquifer(data: &BasinData, a: &basin::AquiferParams) -> groundwater::Aqui
     }
 }
 
-/// The distributed model for a parameter vector, with the snow layer when `snow` is given.
+/// The distributed model for a parameter vector, with the snow layer when `snow` is given;
+/// boundary inflows attached, water bodies not placed (see [`build_basin_driven`]).
 fn build_basin(
     data: &BasinData,
     x: &[f64],
@@ -1042,6 +1066,18 @@ fn build_basin(
     karst_share: Option<&[f64]>,
     snow: Option<&snow::SnowParams>,
 ) -> basin::Basin {
+    build_basin_driven(data, x, groundwater, karst_share, snow).0
+}
+
+/// Like [`build_basin`], plus the driver that places water bodies day by day
+/// (`--waterbodies`) and keeps the calendar on the dates.
+fn build_basin_driven(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
+) -> (basin::Basin, waterbodies_cmd::Driver) {
     let (params, aquifer) = decode(x, groundwater);
     let snow = snow.map(|sp| decode_snow(x, sp));
     let mut model = basin::Basin::new(
@@ -1063,7 +1099,7 @@ fn build_basin(
             elevation,
         ));
     }
-    model
+    data.extras.attach(model)
 }
 
 fn simulate_basin(
@@ -1074,18 +1110,19 @@ fn simulate_basin(
     snow: Option<&snow::SnowParams>,
     days: usize,
 ) -> Vec<f64> {
-    let mut model = build_basin(data, x, groundwater, karst_share, snow);
-    if snow.is_some() {
-        (0..days)
-            .map(|d| {
+    let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
+    (0..days)
+        .map(|d| {
+            driver.before_day(&mut model, d);
+            if snow.is_some() {
                 model
                     .step_weather(&data.forcing[d], Some(&data.weather[d]))
                     .outflow[data.outlet]
-            })
-            .collect()
-    } else {
-        basin::simulate_with(model, &data.forcing[..days], data.outlet)
-    }
+            } else {
+                model.step(&data.forcing[d]).outflow[data.outlet]
+            }
+        })
+        .collect()
 }
 
 /// Writes the basin-mean daily water balance terms (mm) to `path` for diagnosis: stored
@@ -1098,9 +1135,10 @@ fn write_water_series(
     snow: Option<&snow::SnowParams>,
     path: &str,
 ) -> Result<(), String> {
-    let mut model = build_basin(data, x, groundwater, karst_share, snow);
+    let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
     let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff\n");
     for (k, date) in data.dates.iter().enumerate() {
+        driver.before_day(&mut model, k);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         out.push_str(&format!(
             "{date},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}\n",
@@ -1140,9 +1178,10 @@ fn spring_series(
     snow: Option<&snow::SnowParams>,
     units: &[usize],
 ) -> Vec<Vec<f64>> {
-    let mut model = build_basin(data, x, true, Some(karst_share), snow);
+    let (mut model, mut driver) = build_basin_driven(data, x, true, Some(karst_share), snow);
     let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
     for (k, day) in data.forcing.iter().enumerate() {
+        driver.before_day(&mut model, k);
         let d = model.step_weather(day, data.weather.get(k).map(Vec::as_slice));
         for (series, &u) in out.iter_mut().zip(units) {
             series.push(d.spring_mm[u]);
@@ -1383,6 +1422,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if snow.is_some() && data.weather.is_empty() {
         return Err("--snow needs a forcing package (upstream-cli forcing)".into());
     }
+    data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
     let karst_share: Option<Vec<f64>> =
@@ -1718,6 +1758,24 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             path,
         )?;
     }
+    if let Some(path) = options.0.get("waterbody-series") {
+        let (model, driver) = build_basin_driven(
+            &data,
+            &x,
+            groundwater,
+            karst_share.as_deref(),
+            snow.as_ref(),
+        );
+        waterbodies_cmd::write_series(
+            model,
+            driver,
+            &data.dates,
+            &data.forcing,
+            &data.weather,
+            snow.is_some(),
+            path,
+        )?;
+    }
     let mut out = String::from("date,q_sim_m3s,q_obs_m3s\n");
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
@@ -1747,6 +1805,9 @@ fn usage() -> ! {
         "       upstream-cli network <grid_prefix> --row R --col C --area-km2 A [--factor N] [--snap-cells N] [--compare PREFIX] [--out DIR]"
     );
     eprintln!(
+        "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
+    );
+    eprintln!(
         "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
     );
     process::exit(2);
@@ -1766,6 +1827,9 @@ fn main() {
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
+        (Some("waterbodies"), Some(prefix)) => {
+            waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
+        }
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
@@ -1831,6 +1895,7 @@ mod tests {
             unit_latitude: vec![47.8],
             observed_m3s: Vec::new(),
             aquifer_pattern: None,
+            extras: waterbodies_cmd::Extras::default(),
         }
     }
 

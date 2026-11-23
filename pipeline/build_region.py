@@ -12,9 +12,11 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
-irrigation calibrate display (game package in data/export/<catchment>/); the steps `quality` (water-quality chain
-and its validation after calibrate) and `climate_patterns` (CMIP6 pattern scaling coefficients in
-<catchment>/climate/patterns.csv, see docs/modules/climate-layer.md) are not in the default list
+irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/); the steps `quality`
+(water-quality chain and its validation after calibrate) and `climate_patterns` (CMIP6 pattern scaling coefficients in
+<catchment>/climate/patterns.csv, see docs/modules/climate-layer.md) are not in the default list.
+`waterbodies` and `boundaries` act only if the catchment TOML has [waterbodies] enabled = true or [[boundary]]
+entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 Existing outputs are kept unless --force is given.
 """
 
@@ -29,7 +31,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display"]
 OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
@@ -159,10 +161,92 @@ class Catchment:
 
     def network(self):
         o = self.state["outlet"]
+        points = self.boundary_points()
         for f in self.config["grid"]["unit_blocks"]:
             if self.missing(f"units-{f}/units.csv"):
+                extra = []
+                if points:  # cut the catchment at the border points (boundary inflows)
+                    spec = ";".join(f"{p['name']}:{p['row']},{p['col']},{p['area_km2']}" for p in points)
+                    extra = ["--boundary", spec, "--boundary-out", self.dir / f"boundaries/units-{f}"]
                 run(CLI, "network", self.dir / "grid/dem", "--row", o["row"], "--col", o["col"],
-                    "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}")
+                    "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}", *extra)
+
+    # --- boundary inflows and water bodies (docs/modules/boundaries.md, lakes.md) -----------
+
+    def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
+        """Row and column of a point (given in `epsg`) on the terrain grid."""
+        from pyproj import Transformer
+        grid = json.loads((self.dir / "grid/dem.json").read_text())
+        gx, gy = Transformer.from_crs(epsg, grid["crs"], always_xy=True).transform(x, y)
+        x0, dx, _, y0, _, dy = grid["transform"]
+        return int((gy - y0) / dy), int((gx - x0) / dx)
+
+    def boundary_points(self) -> list[dict]:
+        """Border points of the [[boundary]] entries: grid cell and upstream area."""
+        points = []
+        for b in self.config.get("boundary", []):
+            if "point_hzb" in b:
+                x, y, epsg, area = outlet_from_ehyd(b["point_hzb"])
+            else:
+                x, y, epsg, area = b["x"], b["y"], b["crs"], b["area_km2"]
+            row, col = self.grid_cell(x, y, epsg)
+            points.append({"name": b["name"], "row": row, "col": col, "area_km2": area})
+        return points
+
+    def waterbodies(self):
+        """Candidates from the region's water body sources, snapped to the unit network."""
+        wb = self.config.get("waterbodies", {})
+        if not wb.get("enabled"):
+            return
+        out = self.dir / "waterbodies"
+        defaults = [ROOT / "regions/common/waterbodies.toml"]
+        region_defaults = ROOT / "regions" / self.config["country"] / "waterbodies.toml"
+        if region_defaults.exists():
+            defaults.append(region_defaults)
+        defaults = ",".join(str(d) for d in defaults)
+        sources = ",".join(self.country.get("waterbodies", {}).get("sources", ["hydrolakes", "gdw", "globathy"]))
+        overrides = ROOT / "regions" / self.config["country"] / "reservoirs.csv"
+        args = ["--grid", self.dir / "grid/dem", "--bbox", self.bbox(), "--raw", ROOT / "data/raw",
+                "--defaults", defaults, "--sources", sources]
+        if overrides.exists():
+            args += ["--overrides", overrides]
+        python("waterbodies_candidates.py", out / "candidates.csv", *args)
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        run(CLI, "waterbodies", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
+            "--defaults", defaults, "--out", out / "waterbodies.csv")
+        if "level_gauge_hzb" in wb and self.country["sources"]["gauges"] == "ehyd":
+            hzb = wb["level_gauge_hzb"]
+            python("ehyd_series.py", ehyd_series_file("owf", "W-Tagesmittel", hzb), out / "level_cm.csv",
+                   "--value-name", "level_cm")
+
+    def boundaries(self):
+        """Boundary table for the calibration units: reach, kind and the inflow series."""
+        entries = self.config.get("boundary", [])
+        if not entries:
+            return
+        k = self.config["calibration"]["units"]
+        geometry = {r["name"]: r for r in csv.DictReader((self.dir / f"boundaries/units-{k}/geometry.csv").read_text().splitlines())}
+        rows = []
+        for b in entries:
+            kind = b["kind"]
+            if kind == "observed":
+                if "point_hzb" not in b:
+                    raise SystemExit(f"boundary {b['name']}: observed inflow needs point_hzb (gauge series)")
+                target = self.dir / f"boundaries/{b['name']}.csv"
+                python("ehyd_series.py", ehyd_series_file("owf", "Q-Tagesmittel", b["point_hzb"]), target,
+                       "--value-name", "q_m3s")
+                series = target.name
+            elif kind == "neighbour":
+                series = str(ROOT / "data/processed" / b["catchment"] / f"units-{b.get('units', 200)}/simulated.csv")
+            elif kind == "scenario":
+                series = str(b["constant_m3s"])
+            else:
+                raise SystemExit(f"boundary {b['name']}: unknown kind {kind}")
+            rows.append([b["name"], kind, geometry[b["name"]]["reach"], b.get("neighbour", ""), series])
+        with open(self.dir / "boundaries/boundaries.csv", "w", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["name", "kind", "reach", "neighbour", "series"])
+            writer.writerows(rows)
 
     def population(self):
         """Population rasters per epoch, municipality raster and yearly totals (see population.rs)."""
@@ -302,6 +386,11 @@ class Catchment:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
+        if (self.dir / "waterbodies/waterbodies.csv").exists():
+            args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
+                     "--waterbody-series", self.dir / "waterbodies/series.csv"]
+        if (self.dir / "boundaries/boundaries.csv").exists():
+            args += ["--boundaries", self.dir / "boundaries/boundaries.csv"]
         run(*args)
 
 
