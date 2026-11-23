@@ -46,8 +46,11 @@ def fetch(month: int, raw: pathlib.Path) -> pathlib.Path:
         for attempt in range(8):
             try:
                 with urllib.request.urlopen(URL.format(month=month), timeout=120) as r, open(part, "wb") as out:
+                    size = int(r.headers["Content-Length"])
                     while chunk := r.read(1 << 22):
                         out.write(chunk)
+                if part.stat().st_size != size:
+                    raise OSError("truncated download")
                 break
             except OSError as error:  # the PANGAEA server answers 503 now and then
                 print(f"  retry after {error}", flush=True)
