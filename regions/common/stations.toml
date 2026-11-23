@@ -1,0 +1,232 @@
+# Default monitoring station types of Upstream (region-independent).
+#
+# Error model of one channel (what a station type measures), applied to the true value v of the
+# season (docs/modules/observe.md):
+#   measured = v (1 + bias_rel) + bias_abs + v e_sys_rel + e_sys_abs + e_rand
+#   e_sys_rel ~ N(0, systematic_rel_sigma), e_sys_abs ~ N(0, systematic_abs_sigma)
+#               drawn once per station and channel (persistent over seasons, a rating curve
+#               or datum error), multiplied by the decay factor
+#   e_rand    ~ N(0, sqrt((rel_sigma v)^2 + abs_sigma^2) / sqrt(n)) drawn per season,
+#               n = max(1, season length / interval_days) samples averaged
+#   outside the calibrated range [range_rel_lo, range_rel_hi] x reference value the relative
+#   sigma grows by extrapolation_growth per unit of relative excess.
+# Sigmas are one standard deviation. Decay factor = 1 + decay_sigma_growth x seasons without
+# maintenance.
+#
+# Type fields
+#   interval_days   sampling interval; longer than a season means only some seasons have data
+#   wide_area       one station serves every location of its measurand (radar, satellites)
+#   min_area_km2    smallest basin area (basin-scope measurands) or upstream area (reach-scope
+#                   measurands) the product can resolve; below it the reading is missing
+#   failure_prob    probability per season that the sensor fails until maintained
+#   status          verified / partial / estimated (docs/verification.md)
+#
+# Sources and status of each value are given per type in `source`; `status = "estimated"`
+# marks game values without a primary source.
+
+[[station_type]]
+id = "rain_gauge"
+name = "Rain gauge"
+interval_days = 1.0
+failure_prob = 0.02
+decay_sigma_growth = 0.05
+status = "partial"
+source = "Undercatch of 3.4 to 11.2 percent for an aerodynamic gauge at 0.5 m (Pollock et al. 2018, Water Resources Research, via search summary); WMO undercatch of a few percent up to about 15 percent in exposed sites (Sevruk 1985, Goodison et al. 1998, cited in land.rs). Point-to-unit representativeness 10 percent is estimated."
+[[station_type.channel]]
+measurand = "precipitation"
+rel_sigma = 0.03
+bias_rel = -0.06
+systematic_rel_sigma = 0.10
+
+[[station_type]]
+id = "weather_station"
+name = "Weather station"
+interval_days = 1.0
+failure_prob = 0.02
+decay_sigma_growth = 0.05
+status = "estimated"
+source = "Temperature 0.3 C and rain as the rain gauge: game values (WMO CIMO accuracy classes not read)."
+[[station_type.channel]]
+measurand = "temperature"
+abs_sigma = 0.3
+systematic_abs_sigma = 0.3
+[[station_type.channel]]
+measurand = "precipitation"
+rel_sigma = 0.03
+bias_rel = -0.06
+systematic_rel_sigma = 0.10
+
+[[station_type]]
+id = "stream_gauge_uncalibrated"
+name = "Stream gauge without rating campaigns"
+interval_days = 1.0
+failure_prob = 0.03
+decay_sigma_growth = 0.10
+status = "estimated"
+source = "Research node 5: error 40 percent and more before gauging campaigns [I]; 1 sigma 0.20 is a game value."
+[[station_type.channel]]
+measurand = "discharge"
+rel_sigma = 0.03
+systematic_rel_sigma = 0.20
+range_rel_lo = 0.3
+range_rel_hi = 2.0
+extrapolation_growth = 0.25
+
+[[station_type]]
+id = "stream_gauge"
+name = "Stream gauge with rating curve"
+interval_days = 1.0
+failure_prob = 0.03
+decay_sigma_growth = 0.10
+status = "partial"
+source = "Kiang et al. 2018, Water Resources Research 54, 7149: full-width 95 percent intervals 3 to 17 percent at median flow of a simple site (1 sigma 0.8 to 4.3 percent, 0.03 used), 41 to 200 percent for extrapolated high flow and 28 to 101 percent for low flow at complex sites (1 sigma 7 to 50 percent, growth 0.25 per unit of relative excess gives 0.25 at twice the calibrated maximum). Abstract and USGS summary read, not the full text. Calibrated range 0.3 to 2 x mean flow is estimated."
+[[station_type.channel]]
+measurand = "discharge"
+rel_sigma = 0.02
+systematic_rel_sigma = 0.03
+range_rel_lo = 0.3
+range_rel_hi = 2.0
+extrapolation_growth = 0.25
+
+[[station_type]]
+id = "lake_level_gauge"
+name = "Lake and reservoir level gauge"
+interval_days = 1.0
+failure_prob = 0.02
+decay_sigma_growth = 0.05
+status = "estimated"
+source = "Research table section 1: stage to storage via a stage-volume curve [I]; 1 percent random and 3 percent stage-volume error are game values."
+[[station_type.channel]]
+measurand = "waterbody_storage"
+rel_sigma = 0.01
+systematic_rel_sigma = 0.03
+
+[[station_type]]
+id = "groundwater_well"
+name = "Groundwater monitoring well"
+interval_days = 30.0
+failure_prob = 0.01
+decay_sigma_growth = 0.05
+status = "partial"
+source = "In-service electric tapes read to about 0.05 ft per 100 ft without calibration and do not all meet the 0.01 ft recommendation (USGS OFR 2014-1236 and OFR 2015-1137, abstracts); 0.02 m random error is estimated from that. Local-to-cell representativeness and datum error 0.5 m are estimated."
+[[station_type.channel]]
+measurand = "groundwater_head"
+abs_sigma = 0.02
+systematic_abs_sigma = 0.5
+
+[[station_type]]
+id = "spring_gauge"
+name = "Spring gauge (weir or flume)"
+interval_days = 1.0
+failure_prob = 0.03
+decay_sigma_growth = 0.10
+status = "estimated"
+source = "Game values: 5 percent random, 10 percent systematic."
+[[station_type.channel]]
+measurand = "spring_discharge"
+rel_sigma = 0.05
+systematic_rel_sigma = 0.10
+
+[[station_type]]
+id = "water_quality_lab"
+name = "Water-quality laboratory with sampling"
+interval_days = 30.0
+failure_prob = 0.01
+decay_sigma_growth = 0.05
+status = "estimated"
+source = "Game values; grab-sample representativeness dominates analytical error. Faecal coliform counts are log-normal in reality; a relative Gaussian is used."
+[[station_type.channel]]
+measurand = "tds"
+rel_sigma = 0.05
+systematic_rel_sigma = 0.05
+[[station_type.channel]]
+measurand = "nitrogen"
+rel_sigma = 0.10
+systematic_rel_sigma = 0.05
+[[station_type.channel]]
+measurand = "phosphorus"
+rel_sigma = 0.15
+systematic_rel_sigma = 0.05
+[[station_type.channel]]
+measurand = "bod"
+rel_sigma = 0.15
+systematic_rel_sigma = 0.05
+[[station_type.channel]]
+measurand = "faecal_coliform"
+rel_sigma = 0.5
+systematic_rel_sigma = 0.1
+[[station_type.channel]]
+measurand = "water_temperature"
+abs_sigma = 0.2
+
+[[station_type]]
+id = "grace_satellite"
+name = "GRACE-class total water storage"
+interval_days = 30.0
+wide_area = true
+min_area_km2 = 150000.0
+failure_prob = 0.0
+decay_sigma_growth = 0.0
+status = "partial"
+source = "Resolvable area about 150000 km2 (NASA summary) to 200000 km2 (Long et al. 2015, 450 km x 450 km footprint); gridded measurement error up to about 36 mm water equivalent (Landerer and Swenson 2012, Water Resources Research 48, W04531, via search summary). 20 mm is a typical-value estimate. Reports storage change; the game subtracts the first season."
+[[station_type.channel]]
+measurand = "total_water_storage"
+abs_sigma = 20.0
+
+[[station_type]]
+id = "swot_satellite"
+name = "SWOT-class river discharge"
+interval_days = 10.0
+wide_area = true
+min_area_km2 = 10000.0
+failure_prob = 0.0
+decay_sigma_growth = 0.0
+status = "partial"
+source = "Rivers wider than 100 m (CNES, https://cnes.fr/en/projects/swot); discharge uncertainty below 30 percent for most reaches when unconstrained by in-situ data (Durand et al. 2022, Water Resources Research, via search summary). The upstream area of 10000 km2 as proxy for a 100 m wide river is estimated; river width is not simulated."
+[[station_type.channel]]
+measurand = "discharge"
+rel_sigma = 0.15
+systematic_rel_sigma = 0.25
+
+[[station_type]]
+id = "soil_moisture_satellite"
+name = "Soil-moisture satellite (SMAP/SMOS class)"
+interval_days = 3.0
+wide_area = true
+failure_prob = 0.0
+decay_sigma_growth = 0.0
+status = "partial"
+source = "SMAP requirement and validation: unbiased RMSE 0.04 m3/m3, 0.038 for the L2 passive product, 0.035 for L4 at 9 km (Colliander et al. 2022, IEEE JSTARS; Reichle et al.; search summaries). Divided by an assumed porosity of 0.45 to express relative saturation: 0.09. Only the top few cm are seen; the game maps it to the whole soil store (simplification)."
+[[station_type.channel]]
+measurand = "soil_moisture"
+abs_sigma = 0.09
+
+[[station_type]]
+id = "weather_radar"
+name = "Weather radar"
+interval_days = 1.0
+wide_area = true
+failure_prob = 0.03
+decay_sigma_growth = 0.10
+status = "estimated"
+source = "Radar-only QPE underestimates (MRMS study, qualitative, search summary); sizes are game values: bias -15 percent, 20 percent systematic, 10 percent random."
+[[station_type.channel]]
+measurand = "precipitation"
+rel_sigma = 0.10
+bias_rel = -0.15
+systematic_rel_sigma = 0.20
+
+[[station_type]]
+id = "satellite_precipitation"
+name = "Satellite precipitation (IMERG class)"
+interval_days = 1.0
+wide_area = true
+failure_prob = 0.0
+decay_sigma_growth = 0.0
+status = "estimated"
+source = "IMERG 0.1 degree, 30 minutes (https://gpm.nasa.gov/data/directory) [V]; error sizes are game values: bias -10 percent, 15 percent systematic, 30 percent random."
+[[station_type.channel]]
+measurand = "precipitation"
+rel_sigma = 0.30
+bias_rel = -0.10
+systematic_rel_sigma = 0.15

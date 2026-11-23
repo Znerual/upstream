@@ -267,6 +267,9 @@ dependencies = [
 [[package]]
 name = "upstream-sim"
 version = "0.1.0"
+dependencies = [
+ "toml",
+]
 
 [[package]]
 name = "venial"

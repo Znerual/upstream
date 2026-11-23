@@ -23,6 +23,7 @@
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
+//! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod basin;
 pub mod calibrate;
@@ -36,6 +37,7 @@ pub mod karst;
 pub mod lakes;
 pub mod land;
 pub mod metrics;
+pub mod observe;
 pub mod pet;
 pub mod pgw;
 pub mod population;
