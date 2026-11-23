@@ -87,7 +87,7 @@ upkeep_frac_year = 0.03
 lifetime_years = 40
 decay_per_season = 0.010
 status = "estimated"
-source = "Vendor benchmark (waterandwastewater.com, 2024): conventional activated sludge 5.5 to 7.0 million USD per MGD, about 1450 to 1850 USD per m3/day by the author's conversion (1 MGD = 3785 m3/day); secondary source, not peer reviewed. Bardenpho-type nutrient removal is higher (8.5 to 10 million USD per MGD)."
+source = "Vendor benchmark (waterandwastewater.com, 2024): conventional activated sludge 5.5 to 7.0 million USD per MGD, about 1450 to 1850 USD per m3/day by the author's conversion (1 MGD = 3785 m3/day); secondary source, not peer reviewed. Bardenpho-type nutrient removal is higher (8.5 to 10 million USD per MGD). Cross-check, round 2 (derived, rough): OEWAV Branchenbild 2024 states about 52 billion EUR invested in Austrian wastewater disposal since 1959 (nominal), about 75 % of it in the network, so about 13 billion EUR in treatment for 23 million EW of plant capacity, which is several times the 1200 EUR per m3/day here at 0.15 to 0.2 m3 per EW and day; the nominal sum includes refurbishments and the split is stated only as about 75 %, so the order of magnitude is the finding, not a corrected value. Operating cost per the same report: 41 EUR per EW and year at 5,000 to 20,000 EW falling to 18 above 100,000 EW; capital cost is 40 % of the total cost of plant, sewer and administration."
 
 [[project]]
 id = "pipeline"

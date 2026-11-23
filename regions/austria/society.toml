@@ -19,7 +19,7 @@ corruption = 0.08
 # Initial budget of political capital is in rules.toml.
 capital_city = "Vienna"
 status = "estimated"
-source = "Population: Statistik Austria census 1951 about 6.9 million (rounded, not re-read). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Fixed opex and tariff: estimates scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection)."
+source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Fixed opex and tariff: estimates scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection)."
 
 [[election]]
 from_year = 1950
@@ -45,7 +45,7 @@ source = "Urban and suburban households; no source retrieved."
 id = "farmers"
 points = [{ year = 1950, value = 0.22 }, { year = 2020, value = 0.03 }]
 status = "estimated"
-source = "Share of employment in agriculture and forestry fell from about a third in the early 1950s to a few percent (recollection of Statistik Austria census data, not re-read)."
+source = "Share of employment in agriculture and forestry fell from about a third in the early 1950s to a few percent (WIFO Monatsberichte 1965: 32 % of the employed in 1951, 36 % in 1934, 23 % in 1961, confirmed by the 1951 census counts 1,079.6 thousand of 3,361 thousand; employment shares, not population shares. The 0.22 here is a game weight of the farmer group against the other groups and is not equal to the employment share, so it stays an estimate. The 2020 value of 0.03 was not re-read)."
 
 [[group]]
 id = "industry"
