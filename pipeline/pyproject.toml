@@ -4,7 +4,9 @@ version = "0.1.0"
 description = "Offline data pipeline for the Upstream simulation"
 requires-python = ">=3.11"
 dependencies = [
+    "cdsapi>=0.7.7",
     "h5netcdf",
+    "h5py>=3.16.0",
     "numpy",
     "pyflwdir",
     "pyproj",
