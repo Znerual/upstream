@@ -1,4 +1,5 @@
-# Default knowledge tree of Upstream (region-independent): 31 nodes (research numbers 0 to 30).
+# Default knowledge tree of Upstream (region-independent): 33 nodes (research numbers 0 to 32;
+# 31 and 32 are the public-health nodes of the cholera scenario, docs/modules/quality.md).
 #
 # Source of the structure: docs/research/knowledge-tree.md, section 5. Numbers there are
 # mostly proposals ([I]); every node here carries a `status` in the sense of
@@ -529,3 +530,29 @@ source = "Mekong data arrangement 2002 and 2020 extension (https://www.rfa.org/e
 [[node.band]]
 quantity = "flow"
 multiplier = 0.8
+
+[[node]]
+id = "health_surveillance"
+number = 31
+name = "Health surveillance"
+tier = 2
+prereq = ["water_quality_lab"]
+earliest_year = 1950
+cost_units = 2.0
+build_turns = 4
+unlocks = ["feature:health_surveillance"]
+status = "estimated"
+source = "Game design for the cholera scenario: notifiable-disease reporting with laboratory confirmation of Vibrio cholerae. With it the player sees the case counts of an epidemic in the season it happens; without it only the deaths, one season late (sim/upstream-game/src/epidemic.rs). Austria has had notifiable disease reporting since the Epidemic Act of 1913 (recalled, not checked); the node stands for the water-sector link between laboratory and case data."
+
+[[node]]
+id = "oral_rehydration"
+number = 32
+name = "Oral rehydration and clinical protocols"
+tier = 2
+prereq = ["anecdote"]
+earliest_year = 1970
+cost_units = 3.0
+build_turns = 6
+unlocks = ["feature:oral_rehydration"]
+status = "estimated"
+source = "Healthcare level of the cholera scenario: oral rehydration salts (Cash and Nalin, Cholera Research Laboratory, Dhaka, 1968 to 1970; WHO programme 1975; recalled, not checked) bring the case fatality towards the WHO target of below 1 % (rules.toml [cholera] care_rehydration). Without the node the care level is care_base. Cost and build time are game values."

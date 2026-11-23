@@ -95,6 +95,10 @@ pub enum PolicyKind {
     /// Energy and transport transition: strictness `q` cuts the country's greenhouse-gas
     /// emissions by `effect_scale q` (see `policy::SimInputs::emissions_multiplier`).
     EnergyTransition,
+    /// Public-health law (boil-water notices, hygiene promotion, emergency chlorination
+    /// orders): strictness `q` multiplies the exposure to waterborne pathogens by
+    /// `1 - effect_scale q` (see `policy::SimInputs::public_health_multiplier`).
+    PublicHealth,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -182,6 +186,9 @@ pub enum TreatyKind {
     DataSharing,
     JointDam,
     PollutionLimit,
+    /// Health checks at the border: the threshold is the share of imported cholera cases the
+    /// checks catch (`epidemic::screening`).
+    HealthChecks,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -290,6 +297,38 @@ pub struct HealthRules {
     pub source: String,
 }
 
+/// Cholera scenario of the game (docs/modules/quality.md, "Severe epidemics"): introduction,
+/// declaration of an epidemic and what the player knows. The transmission model itself is in
+/// `regions/common/quality.toml`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CholeraRules {
+    /// Expected infected persons arriving per season from the rest of the world at the
+    /// campaign start, and its growth per year (travel).
+    pub import_per_season: f64,
+    pub import_growth_per_year: f64,
+    /// Chance per season and unit of `NeighbourDef::health_risk` that a neighbour has an
+    /// outbreak, its length in seasons and the expected infected persons it sends per season.
+    pub neighbour_outbreak_prob: f64,
+    pub neighbour_outbreak_seasons: u32,
+    pub neighbour_import_persons: f64,
+    /// An epidemic is declared at this many cases per 100,000 and season (with health
+    /// surveillance) and ends below `end_cases_per_100k`.
+    pub epidemic_cases_per_100k: f64,
+    pub end_cases_per_100k: f64,
+    /// Without surveillance only deaths are seen, one season late: declared at this many deaths
+    /// per 100,000 and season, over below a tenth of it.
+    pub notice_deaths_per_100k: f64,
+    /// Healthcare level (0..1) without and with the oral-rehydration node.
+    pub care_base: f64,
+    pub care_rehydration: f64,
+    /// Knowledge unlock strings that give surveillance and rehydration care.
+    pub surveillance_feature: String,
+    pub rehydration_feature: String,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct DayZeroRules {
@@ -363,6 +402,7 @@ pub struct Rules {
     pub economy: EconomyRules,
     pub budget: BudgetRules,
     pub health: HealthRules,
+    pub cholera: CholeraRules,
     pub day_zero: DayZeroRules,
     pub unrest: UnrestRules,
     pub diplomacy: DiplomacyRules,
@@ -447,6 +487,10 @@ pub struct NeighbourDef {
     pub water_stress: f64,
     /// Largest cut of the border flow when the neighbour is hostile and bound by no treaty.
     pub diversion_max: f64,
+    /// Health risk of the neighbour, 0 to 1 (chance and size of cholera outbreaks across the
+    /// border; 0 if absent).
+    #[serde(default)]
+    pub health_risk: f64,
     pub status: Status,
     pub source: String,
 }
@@ -605,6 +649,7 @@ impl Config {
             ("economy", &r.economy.source),
             ("budget", &r.budget.source),
             ("health", &r.health.source),
+            ("cholera", &r.cholera.source),
             ("day_zero", &r.day_zero.source),
             ("unrest", &r.unrest.source),
             ("diplomacy", &r.diplomacy.source),

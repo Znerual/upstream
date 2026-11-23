@@ -60,7 +60,7 @@ generator. A lost election ends the run.
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, energy_transition, public_health. Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -83,6 +83,7 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | fertiliser_limit q | `fertiliser_surplus_multiplier = 1 - 0.5 q_eff` |
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
+| public_health q | `public_health_multiplier = 1 - 0.8 q_eff` on the dose and direct route of waterborne pathogens (boil-water notices, hygiene), `quality::supply::PublicHealth::exposure_multiplier` |
 
 ## Projects
 
@@ -124,17 +125,37 @@ may cheat in secret (flow cut by `diversion_max`, visible only through monitorin
 treaty). Actions: propose (with side payment), side payment, complaint (upheld only with
 a real violation and proof), sanction, withdraw. Proposal response: utility from relation, trust,
 reputation, side payment and the role (obligor cost, beneficiary gain) plus seeded noise.
+Health checks at the border (`TreatyKind::HealthChecks`, treaty `health_checks`): the threshold
+is the share of imported cholera cases from that neighbour that the checks catch
+(`epidemic::screening`); there is nothing to violate. Neighbours with a `health_risk` have
+cholera outbreaks (public news, `Event::NeighbourOutbreak`) that raise the imports.
 Summits: every `interval_years` from `first_year`; the player pledges an emission cut at the open
 summit (no pledge costs reputation); at the next summit the achieved share of the pledged cut sets
 the reputation change.
+
+## Cholera: introduction, declaration and fog (`epidemic.rs`)
+
+The transmission model is in `upstream-sim` (`quality/epidemic.rs`, docs/modules/quality.md, Severe
+epidemics). The society side adds: introduction (a Poisson draw of the infected persons that enter
+in the next season, `SimInputs::cholera_imports`: world imports of `import_per_season` growing with
+travel, plus `neighbour_import_persons` per neighbour outbreak, times one minus the health-checks
+screening), the healthcare level (`care_base`, or `care_rehydration` with the node
+`oral_rehydration`; set by the adapter), and the declaration with the fog of knowledge. With the
+node `health_surveillance` the season's case counts are known and the epidemic is declared at
+`epidemic_cases_per_100k` (`Event::EpidemicStart` with the cases); without it only deaths are seen,
+one season late, declared at `notice_deaths_per_100k` (no case count in the event). It ends below
+`end_cases_per_100k` (or a tenth of the notice deaths). The adapter shows cholera figures per node
+only with surveillance. The diarrhoea event `Outbreak` excludes cholera deaths.
 
 ## Lose conditions and score
 
 - Day Zero: the capital's unserved share is at least 50 % and its reserve is empty. The countdown
   `reserve / (deficit per day)` is shown from 180 days (event and a "Day Zero countdown" approval
   shock on all groups).
-- Epidemic: deaths of at least 20 per 100,000 per season in two consecutive seasons (outbreak
-  event from 2 per 100,000).
+- Epidemic: deaths (diarrhoea and cholera together, true values) of at least 20 per 100,000 per
+  season in two consecutive seasons. The outbreak event fires from 1.5 per 100,000 for
+  diarrhoeal deaths alone. With high-income case fatality only a failure of the supply with
+  cholera in it reaches the loss condition (docs/modules/quality.md, Severe epidemics).
 - Unrest: national approval below 15 for six consecutive seasons.
 - Lost election.
 - Score per season: safe-water person-years, ecosystem index, debt penalty, standing.

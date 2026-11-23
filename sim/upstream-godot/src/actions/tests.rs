@@ -773,9 +773,13 @@ fn real_campaign_plays_seasons_with_water_use() {
 }
 
 /// Plays the whole campaign without player action and reports the health events: the share of
-/// seasons with an outbreak event and the distribution of deaths per 100,000 per season.
-/// Needs the exported package (`UPSTREAM_DATA`); run with `cargo test --release -p upstream-godot
-/// real_campaign_health -- --include-ignored --nocapture`.
+/// seasons with an outbreak event, the distribution of deaths per 100,000 per season, and the
+/// cholera scenario: infected persons that entered, neighbour outbreaks, the largest cholera
+/// incidence and the epidemic declarations. In a normal campaign cholera is introduced now and
+/// then but the treated supply stops it: no epidemic. Needs the exported package
+/// (`UPSTREAM_DATA`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p upstream-godot
+/// real_campaign_health -- --include-ignored --nocapture` (without the switch an election is
+/// lost around 1990 and the campaign ends).
 #[test]
 #[ignore = "needs the exported game package"]
 fn real_campaign_health_events_are_rare() {
@@ -784,34 +788,203 @@ fn real_campaign_health_events_are_rare() {
         .map(std::path::PathBuf::from)
         .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
     let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let pop: f64 = c.demand_now(&g).iter().map(|r| r.population).sum();
     let mut seasons = 0;
     let mut outbreaks = 0;
+    let mut epidemics = 0;
+    let mut neighbour_outbreaks = 0;
+    let mut imported = 0.0;
     let mut by_season = [0usize; 4];
     let mut worst: f64 = 0.0;
+    let mut worst_cholera: f64 = 0.0;
     let mut sum = 0.0;
     while c.state().status == GameStatus::Running && seasons < 296 {
+        imported += c.inputs().cholera_imports;
         let out = c.advance(&mut g).unwrap();
+        let (events, year, season) = (out.turn.events.clone(), out.year, out.season);
         seasons += 1;
         let d = out.turn.deaths_per_100k;
         sum += d;
         worst = worst.max(d);
-        if out
-            .turn
-            .events
-            .iter()
-            .any(|e| matches!(e, upstream_game::turn::Event::Outbreak { .. }))
-        {
-            outbreaks += 1;
-            by_season[out.season as usize % 4] += 1;
+        let cholera: f64 = c.scape.nodes.iter().map(|n| n.cholera_cases).sum();
+        worst_cholera = worst_cholera.max(cholera / pop * 1.0e5);
+        for e in &events {
+            match e {
+                upstream_game::turn::Event::Outbreak { .. } => {
+                    outbreaks += 1;
+                    by_season[season as usize % 4] += 1;
+                }
+                upstream_game::turn::Event::EpidemicStart { .. } => epidemics += 1,
+                upstream_game::turn::Event::NeighbourOutbreak { .. } => neighbour_outbreaks += 1,
+                _ => {}
+            }
         }
-        println!("{} {} deaths/100k {d:.3}", out.year, out.season.code());
+        println!("{} {} deaths/100k {d:.3}", year, season.code());
     }
     println!(
         "seasons {seasons} outbreaks {outbreaks} by season {by_season:?} mean {:.3} worst {worst:.3}",
         sum / f64::from(seasons.max(1))
     );
+    println!(
+        "cholera: {imported:.0} infected persons imported, {neighbour_outbreaks} neighbour outbreaks, worst {worst_cholera:.4} cases per 100,000 and season, {epidemics} epidemics"
+    );
     assert!(
         outbreaks * 10 <= seasons,
         "outbreaks in {outbreaks} of {seasons} seasons"
+    );
+    assert!(imported > 0.0, "cholera was never introduced");
+    assert_eq!(epidemics, 0, "a normal campaign has no cholera epidemic");
+    assert!(
+        worst_cholera < c.config().rules.cholera.epidemic_cases_per_100k,
+        "{worst_cholera}"
+    );
+}
+
+/// What a run of the cholera failure scenario reports.
+#[derive(Debug, Default)]
+struct CholeraRun {
+    /// Seasons with an epidemic declaration and the first season of one.
+    declared: usize,
+    first_declared: Option<usize>,
+    /// Infected persons introduced.
+    imported: f64,
+    /// Cases per 100,000 in the worst season and the deaths per 100,000 over the whole run.
+    worst_cases_per_100k: f64,
+    total_deaths_per_100k: f64,
+    /// The game was lost to the epidemic condition (`UPSTREAM_DEV_KEEP_OFFICE=1` keeps it going).
+    lost_to_epidemic: bool,
+    /// Text of the first declaration.
+    first_text: String,
+    /// Share of the people on their own wells (not protected by treatment plants).
+    private_share: f64,
+}
+
+/// Plays `seasons` seasons of the package in `dir` (the supply trains of its quality table),
+/// introducing `persons` infected people at the start of each season of `introduce`.
+/// With `plants`, disinfection plants are ordered in all units first (the player's lever).
+fn cholera_run(
+    dir: &std::path::Path,
+    seasons: usize,
+    introduce: std::ops::Range<usize>,
+    persons: f64,
+    plants: bool,
+    law: bool,
+) -> CholeraRun {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
+    let rows = c.demand_now(&g);
+    let pop: f64 = rows.iter().map(|r| r.population).sum();
+    if plants {
+        for (u, r) in rows.iter().enumerate() {
+            if r.public_withdrawal() > 0.0 {
+                let _ = c.plan(
+                    &g,
+                    Action::Treatment {
+                        unit: u,
+                        capacity_m3d: 3.0 * r.public_withdrawal(),
+                        train: "disinfection".into(),
+                    },
+                );
+            }
+        }
+    }
+    if law {
+        c.plan_policy("public_health", 1.0, None).unwrap();
+        c.plan_enforcement("public_health", 1.0).unwrap();
+    }
+    let mut run = CholeraRun {
+        private_share: 1.0
+            - rows
+                .iter()
+                .map(|r| r.connected_population.min(r.population))
+                .sum::<f64>()
+                / pop,
+        ..CholeraRun::default()
+    };
+    for i in 0..seasons {
+        if introduce.contains(&i) {
+            c.inputs.cholera_imports = persons;
+            run.imported += persons;
+        }
+        let out = c.advance(&mut g).unwrap();
+        let (events, messages) = (out.turn.events.clone(), out.messages.clone());
+        let cases: f64 = c.scape.nodes.iter().map(|n| n.cholera_cases).sum();
+        let deaths: f64 = c.scape.nodes.iter().map(|n| n.cholera_deaths).sum();
+        run.worst_cases_per_100k = run.worst_cases_per_100k.max(cases / pop * 1.0e5);
+        run.total_deaths_per_100k += deaths / pop * 1.0e5;
+        for e in &events {
+            match e {
+                upstream_game::turn::Event::EpidemicStart { .. } => {
+                    run.declared += 1;
+                    run.first_declared.get_or_insert(i);
+                }
+                upstream_game::turn::Event::GameLost {
+                    reason: upstream_game::state::LoseReason::Epidemic,
+                } => run.lost_to_epidemic = true,
+                _ => {}
+            }
+        }
+        if run.first_text.is_empty()
+            && let Some(m) = messages
+                .iter()
+                .find(|m| m.text.starts_with("Cholera epidemic"))
+        {
+            run.first_text = m.text.clone();
+        }
+    }
+    run
+}
+
+fn cholera_dir(name: &str) -> std::path::PathBuf {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    match std::env::var("UPSTREAM_DATA") {
+        Ok(d) if name.is_empty() => std::path::PathBuf::from(d),
+        _ => root.join("data/export").join(if name.is_empty() {
+            "ybbs-opponitz-cholera"
+        } else {
+            name
+        }),
+    }
+}
+
+/// Failure scenario of the plausibility plan: the supply of the package has no treatment (the
+/// package `ybbs-opponitz-cholera` is the Ybbs-Opponitz export with empty trains in
+/// `landscape/quality/quality-region.toml` and the current common quality table), cholera is
+/// introduced in several seasons, and the campaign plays through floods. Deaths over the
+/// run per 100,000 must lie between the Haiti 2010 national rate (about 100) and Hamburg
+/// 1892 (about 1,300); disinfection plants (the player's lever) contain it. Run with
+/// `UPSTREAM_DATA=<dir> cargo test --release -p upstream-godot real_campaign_cholera --
+/// --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported cholera test package"]
+fn real_campaign_cholera_failure_scenario() {
+    let dir = cholera_dir("");
+    let open = cholera_run(&dir, 40, 8..16, 3.0, false, false);
+    println!("untreated: {open:#?}");
+    let plants = cholera_run(&dir, 40, 8..16, 3.0, true, false);
+    println!("with disinfection plants: {plants:#?}");
+    let both = cholera_run(&dir, 40, 8..16, 3.0, true, true);
+    println!("plants and public-health law: {both:#?}");
+    assert!(open.declared >= 1, "no epidemic declared: {open:?}");
+    assert!(open.lost_to_epidemic, "{open:?}");
+    assert!(open.worst_cases_per_100k > 100.0, "{open:?}");
+    assert!(
+        (100.0..3000.0).contains(&open.total_deaths_per_100k),
+        "{open:?}"
+    );
+    // Without surveillance the first report is about deaths, with no case count.
+    assert!(open.first_text.contains("suspected"), "{}", open.first_text);
+    // Plants protect the public supply only, not the people on their own wells.
+    assert!(
+        plants.total_deaths_per_100k < open.total_deaths_per_100k,
+        "{plants:?}"
+    );
+    assert!(
+        plants.total_deaths_per_100k > 0.5 * open.private_share * open.total_deaths_per_100k,
+        "{plants:?}"
+    );
+    assert!(
+        both.total_deaths_per_100k < plants.total_deaths_per_100k,
+        "{both:?}"
     );
 }

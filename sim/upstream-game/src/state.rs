@@ -88,6 +88,25 @@ pub struct NeighbourState {
     pub player_violation_streak: u32,
     /// The neighbour secretly breaks its treaty obligations (true state, hidden from the player).
     pub cheating: bool,
+    /// Seasons left of a cholera outbreak in the neighbour (0 = none); public news.
+    pub outbreak_seasons: u32,
+}
+
+/// Cholera epidemic as the player knows it (`epidemic.rs`): what is declared, and the figures
+/// the next season's tracking and the simulation need.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EpidemicState {
+    /// An epidemic is declared (the player knows of it).
+    pub declared: bool,
+    /// Seasons since the declaration and the deaths seen since, per 100,000.
+    pub seasons: u32,
+    pub deaths_seen_per_100k: f64,
+    /// Cholera deaths of the last season per 100,000: reported one season late when there is no
+    /// surveillance.
+    pub prev_deaths_per_100k: f64,
+    /// Infected persons entering the country in the next season (drawn at the end of this
+    /// turn), an input of the simulation.
+    pub imports_next: f64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -172,6 +191,7 @@ pub struct CountryState {
     pub next_election_season: u32,
     pub day_zero_days: Option<f64>,
     pub epidemic_streak: u32,
+    pub epidemic: EpidemicState,
     pub unrest_streak: u32,
     pub research_total_meur: f64,
     pub score: ScoreState,
@@ -246,6 +266,7 @@ impl CountryState {
                     trust: n.trust,
                     player_violation_streak: 0,
                     cheating: false,
+                    outbreak_seasons: 0,
                 })
                 .collect(),
             treaties: Vec::new(),
@@ -255,6 +276,7 @@ impl CountryState {
             next_election_season: 0,
             day_zero_days: None,
             epidemic_streak: 0,
+            epidemic: EpidemicState::default(),
             unrest_streak: 0,
             research_total_meur: 0.0,
             score: ScoreState::default(),

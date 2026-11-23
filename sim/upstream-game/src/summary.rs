@@ -64,6 +64,11 @@ pub struct HealthSummary {
     pub relative_risk: f64,
     /// Share of the population with drinking water meeting the guidelines, 0 to 1.
     pub safe_share: f64,
+    /// Cholera cases (severe) and deaths of the season; included in `cases` and `deaths`.
+    pub cholera_cases: f64,
+    pub cholera_deaths: f64,
+    /// The country has health surveillance (case counts are known, not only deaths).
+    pub surveillance: bool,
 }
 
 /// Observation of one border at the end of the season. Which fields the player may read is
@@ -127,6 +132,7 @@ impl SeasonSummary {
                 deaths: 0.0,
                 relative_risk: 1.0,
                 safe_share: 1.0,
+                ..HealthSummary::default()
             },
             ecology_index: 0.8,
             emissions_index: 1.0,
@@ -221,6 +227,8 @@ pub struct SummaryBuilder {
     rr_people: f64,
     people: f64,
     safe_people: f64,
+    cholera_cases: f64,
+    cholera_deaths: f64,
 }
 
 impl SummaryBuilder {
@@ -276,6 +284,12 @@ impl SummaryBuilder {
         self.safe_people += safe_people;
     }
 
+    /// Add the cholera part of the cases and deaths (already included in the diarrhoea outcome).
+    pub fn add_cholera(&mut self, cases: f64, deaths: f64) {
+        self.cholera_cases += cases;
+        self.cholera_deaths += deaths;
+    }
+
     /// Build the summary; the fields the builder does not know come from the arguments.
     #[allow(clippy::too_many_arguments)]
     pub fn finish(
@@ -309,6 +323,9 @@ impl SummaryBuilder {
                     1.0
                 },
                 safe_share: (self.safe_people / people).clamp(0.0, 1.0),
+                cholera_cases: self.cholera_cases,
+                cholera_deaths: self.cholera_deaths,
+                surveillance: false,
             },
             ecology_index,
             emissions_index,

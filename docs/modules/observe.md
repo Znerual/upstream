@@ -2,7 +2,7 @@
 
 Code: `sim/upstream-sim/src/observe/` (`stations`, `truth`, `observation`, `knowledge`,
 `ensemble`, `briefing`). Data: `regions/common/stations.toml` (station types, error models,
-sources) and `regions/common/knowledge_tree.toml` (31 nodes). Both are region independent and
+sources) and `regions/common/knowledge_tree.toml` (33 nodes). Both are region independent and
 embedded with `include_str!` (`StationTypes::default_table()`, `KnowledgeTree::default_tree()`);
 a region can supply its own tables through `from_toml`. The module adds the `toml` crate to
 `upstream-sim` (parse only). Design context: `docs/design.md` sections 3.2, 3.4 and 4,

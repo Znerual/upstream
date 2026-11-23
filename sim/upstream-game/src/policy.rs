@@ -392,6 +392,11 @@ pub struct SimInputs {
     pub capacity: CapacityTotals,
     /// Factor on the natural flow the neighbour passes to the country, by neighbour id.
     pub border_flow_factor: Vec<(String, f64)>,
+    /// Factor on the exposure to waterborne pathogens (public-health law: boil-water notices,
+    /// hygiene promotion), 1 = no law.
+    pub public_health_multiplier: f64,
+    /// Infected persons entering the country in the next season (cholera introduction).
+    pub cholera_imports: f64,
 }
 
 fn strict_mult(cfg: &Config, st: &CountryState, kind: PolicyKind) -> f64 {
@@ -415,6 +420,8 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
+        public_health_multiplier: strict_mult(cfg, st, PolicyKind::PublicHealth),
+        cholera_imports: st.epidemic.imports_next,
     }
 }
 

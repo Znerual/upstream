@@ -561,6 +561,28 @@ impl SupplyQuality {
             &mut sp.health.baseline_incidence,
         );
         set("supply.case_fatality", &mut sp.health.case_fatality);
+        set(
+            "supply.cross_connection_share",
+            &mut sp.cross_connection_share,
+        );
+        set("supply.sewage_fc_per_100ml", &mut sp.sewage_fc_per_100ml);
+        let c = &mut sp.cholera;
+        set("cholera.drinking_ml_per_day", &mut c.drinking_ml_per_day);
+        set("cholera.alpha", &mut c.alpha);
+        set("cholera.n50", &mut c.n50);
+        set("cholera.vibrio_per_fc", &mut c.vibrio_per_fc);
+        set("cholera.acid_barrier", &mut c.acid_barrier);
+        set("cholera.severe_share", &mut c.severe_share);
+        set("cholera.infectious_days", &mut c.infectious_days);
+        set("cholera.env_decay_per_day", &mut c.env_decay_per_day);
+        set(
+            "cholera.immunity_loss_per_day",
+            &mut c.immunity_loss_per_day,
+        );
+        set("cholera.direct_r0", &mut c.direct_r0);
+        set("cholera.cfr_treated", &mut c.cfr_treated);
+        set("cholera.cfr_untreated", &mut c.cfr_untreated);
+        set("cholera.min_infectious", &mut c.min_infectious);
         sp
     }
 
@@ -832,6 +854,32 @@ mod health_plausibility_tests {
             filter,
         };
         season_outcome(&sp.health, &Guidelines::default(), &group, tap, flood, 91.0).deaths
+    }
+
+    /// The cholera parameters of the common table and the code defaults are the same numbers.
+    #[test]
+    fn cholera_defaults_match_the_common_table() {
+        let t = Tables::parse(COMMON, None).unwrap();
+        let c = upstream_sim::quality::epidemic::CholeraParams::default();
+        for (name, value) in [
+            ("drinking_ml_per_day", c.drinking_ml_per_day),
+            ("alpha", c.alpha),
+            ("n50", c.n50),
+            ("vibrio_per_fc", c.vibrio_per_fc),
+            ("acid_barrier", c.acid_barrier),
+            ("severe_share", c.severe_share),
+            ("infectious_days", c.infectious_days),
+            ("env_decay_per_day", c.env_decay_per_day),
+            ("direct_r0", c.direct_r0),
+            ("cfr_treated", c.cfr_treated),
+            ("cfr_untreated", c.cfr_untreated),
+            ("min_infectious", c.min_infectious),
+        ] {
+            let v = t.need(&format!("cholera.{name}")).unwrap();
+            assert!((v - value).abs() < 1e-12, "{name}: {v} vs {value}");
+        }
+        let v = t.need("cholera.immunity_loss_per_day").unwrap();
+        assert!((v - c.immunity_loss_per_day).abs() < 1e-5);
     }
 
     fn outbreak_threshold() -> f64 {

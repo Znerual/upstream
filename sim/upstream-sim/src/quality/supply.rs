@@ -21,6 +21,7 @@
 //! clean.
 
 use super::aquifer::{Guidelines, nitrate_n_to_no3};
+use super::epidemic::{CholeraParams, CholeraState, Exposure};
 use super::health::{
     ChronicCounter, Group, HealthParams, Sanitation, Service, microbial_class, season_outcome,
 };
@@ -130,6 +131,13 @@ pub struct SupplyParams {
     /// Daily runoff above which a day counts as heavy rain (mm); the intensity is
     /// `min(1, runoff / (2 * threshold))` above it.
     pub heavy_rain_runoff_mm: f64,
+    /// Cholera transmission and outcome ([`super::epidemic`]).
+    pub cholera: CholeraParams,
+    /// Volume share of sewage in the public tap water: a cross-connection between sewer and
+    /// supply (0 = none; failure scenario input), and the faecal indicator of sewage per 100 mL
+    /// (raw domestic sewage 1e6 to 1e8, Metcalf and Eddy; assumed 1e7).
+    pub cross_connection_share: f64,
+    pub sewage_fc_per_100ml: f64,
 }
 
 impl Default for SupplyParams {
@@ -158,6 +166,9 @@ impl Default for SupplyParams {
             handwashing: 0.8,
             filter: 0.0,
             heavy_rain_runoff_mm: 20.0,
+            cholera: CholeraParams::default(),
+            cross_connection_share: 0.0,
+            sewage_fc_per_100ml: 1.0e7,
         }
     }
 }
@@ -186,6 +197,9 @@ pub struct NodeSupplyDay {
     pub service: Option<Service>,
     pub cases: f64,
     pub deaths: f64,
+    /// Cholera cases and deaths of the day (included in `cases` and `deaths`).
+    pub cholera_cases: f64,
+    pub cholera_deaths: f64,
     /// Treatment cost of the day, USD.
     pub cost_usd: f64,
     /// Public volume of the day, m3.
@@ -198,6 +212,11 @@ pub struct NodeSeason {
     pub days: u32,
     pub cases: f64,
     pub deaths: f64,
+    /// Cholera cases and deaths of the season (included in `cases` and `deaths`) and the
+    /// largest share of the node's people infected on a day.
+    pub cholera_cases: f64,
+    pub cholera_deaths: f64,
+    pub cholera_infected_max: f64,
     pub cost_usd: f64,
     pub volume_m3: f64,
     /// Mean tap-water nitrate, mg NO3/L, and its season maximum.
@@ -218,6 +237,28 @@ pub struct NodeSeason {
     pub nitrate_person_years: f64,
 }
 
+/// Public-health state the game sets for the next season.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PublicHealth {
+    /// Healthcare level 0..1 (case fatality of cholera interpolates with it).
+    pub care_level: f64,
+    /// Multiplier on the dose and the direct route from boil-water notices and hygiene
+    /// promotion (1 = none).
+    pub exposure_multiplier: f64,
+    /// Country people per catchment person (see [`Exposure::scale`]).
+    pub scale: f64,
+}
+
+impl Default for PublicHealth {
+    fn default() -> Self {
+        Self {
+            care_level: 1.0,
+            exposure_multiplier: 1.0,
+            scale: 1.0,
+        }
+    }
+}
+
 /// Drinking-water chain of all nodes with the season accumulators.
 #[derive(Clone, Debug)]
 pub struct SupplySystem {
@@ -227,6 +268,10 @@ pub struct SupplySystem {
     /// of the source class for every source of that node. Empty or `None`: the class trains of
     /// `params`. The game sets it from the plants the player built.
     pub node_trains: Vec<Option<TreatmentTrain>>,
+    /// Cholera compartments per node.
+    pub cholera: Vec<CholeraState>,
+    /// Public-health state set by the game each season.
+    pub measures: PublicHealth,
     season: Vec<NodeSeason>,
     chronic: Vec<ChronicCounter>,
 }
@@ -238,8 +283,25 @@ impl SupplySystem {
             params,
             people,
             node_trains: Vec::new(),
+            cholera: vec![CholeraState::default(); n],
+            measures: PublicHealth::default(),
             season: vec![NodeSeason::default(); n],
             chronic: vec![ChronicCounter::default(); n],
+        }
+    }
+
+    /// Introduces `persons` infected people (country equivalents) with cholera, spread over
+    /// the nodes in proportion to their people.
+    pub fn introduce_cholera(&mut self, persons: f64) {
+        let total: f64 = self.people.iter().map(|p| p.public + p.private).sum();
+        if total <= 0.0 || persons <= 0.0 {
+            return;
+        }
+        let scale = self.measures.scale.max(1e-12);
+        for (st, p) in self.cholera.iter_mut().zip(&self.people) {
+            let n = p.public + p.private;
+            // Node persons: share of the import, scaled down to the catchment.
+            st.seed(persons * n / total / scale, n);
         }
     }
 
@@ -389,6 +451,13 @@ impl SupplySystem {
             day.shares.push((s, w));
         }
         day.tap = tap_water(&day.treated, &day.raw, p.intermittent_share, p.ingress_log);
+        if p.cross_connection_share > 0.0 {
+            // Sewage entering the network after treatment (cross-connection).
+            let fc = p.cross_connection_share.min(1.0) * p.sewage_fc_per_100ml;
+            day.tap.bacteria += fc;
+            day.tap.virus += fc * p.virus_per_fc;
+            day.tap.protozoa += fc * p.protozoa_per_fc;
+        }
         day.volume_m3 = public.iter().sum();
         let ptotal: f64 = private.iter().sum();
         if ptotal > 0.0 {
@@ -451,6 +520,31 @@ impl SupplySystem {
             &day.tap,
             &p.guidelines,
         ));
+        // Cholera: only with infected people; spreads through the tap and private water.
+        let mut cholera = super::epidemic::CholeraDay::default();
+        if self.cholera[k].i > 0.0 {
+            let m = self.measures;
+            let hand = 1.0 - p.handwashing.clamp(0.0, 1.0) * (1.0 - p.health.rr_handwashing);
+            let direct =
+                (sewer * p.health.rr_sewer + (1.0 - sewer) * p.health.rr_sanitation) * hand;
+            cholera = self.cholera[k].step(
+                &p.cholera,
+                &Exposure {
+                    public: people.public,
+                    private: people.private,
+                    tap_fc: day.tap.bacteria,
+                    private_fc: day.private.bacteria,
+                    multiplier: m.exposure_multiplier,
+                    direct_rr: direct,
+                    care: m.care_level,
+                    scale: m.scale,
+                },
+            );
+        }
+        cases += cholera.cases;
+        deaths += cholera.deaths;
+        day.cholera_cases = cholera.cases;
+        day.cholera_deaths = cholera.deaths;
         day.cases = cases;
         day.deaths = deaths;
 
@@ -460,6 +554,9 @@ impl SupplySystem {
         s.days += 1;
         s.cases += cases;
         s.deaths += deaths;
+        s.cholera_cases += cholera.cases;
+        s.cholera_deaths += cholera.deaths;
+        s.cholera_infected_max = s.cholera_infected_max.max(cholera.infected);
         s.cost_usd += day.cost_usd;
         s.volume_m3 += day.volume_m3;
         s.nitrate_mean += day.tap.nitrate_no3;
@@ -720,5 +817,141 @@ mod tests {
             0.0,
         );
         assert!((w.microcystin - 0.05 * 40.0 * 0.8).abs() < 1e-12);
+    }
+
+    /// Failure scenarios of cholera on the whole chain (docs/modules/quality.md, "Severe
+    /// epidemics"). A node of 10,000 people on a polluted river, one infected person
+    /// introduced, 120 days with a flood of ten days in the middle.
+    mod cholera_scenarios {
+        use super::*;
+
+        struct Run {
+            cases: f64,
+            deaths: f64,
+        }
+
+        fn run(
+            train: Option<TreatmentTrain>,
+            cross: f64,
+            intermittent: f64,
+            ingress_log: f64,
+            multiplier: f64,
+            care: f64,
+        ) -> Run {
+            let params = SupplyParams {
+                cross_connection_share: cross,
+                intermittent_share: intermittent,
+                ingress_log,
+                ..SupplyParams::default()
+            };
+            let mut s = SupplySystem::new(
+                params,
+                vec![NodePeople {
+                    public: 9000.0,
+                    private: 1000.0,
+                    sewer_share: 0.9,
+                }],
+            );
+            s.node_trains = vec![train];
+            s.measures = PublicHealth {
+                care_level: care,
+                exposure_multiplier: multiplier,
+                scale: 1.0,
+            };
+            let (mut cases, mut deaths) = (0.0, 0.0);
+            for day in 0..120 {
+                if day == 53 {
+                    // Three infected arrivals two days before the flood.
+                    s.introduce_cholera(3.0);
+                }
+                let runoff = if (55..65).contains(&day) { 60.0 } else { 1.0 };
+                let fc = if runoff > 20.0 { 5000.0 } else { 300.0 };
+                let d = s.day(
+                    &alloc(0.0, 400.0, 100.0),
+                    &[node()],
+                    &sources(fc, 1.0),
+                    runoff,
+                );
+                cases += d[0].cholera_cases;
+                deaths += d[0].cholera_deaths;
+            }
+            Run { cases, deaths }
+        }
+
+        fn chlorine() -> Option<TreatmentTrain> {
+            Some(TreatmentTrain::new(vec![Stage::chlorination()]))
+        }
+
+        fn none() -> Option<TreatmentTrain> {
+            Some(TreatmentTrain::new(vec![]))
+        }
+
+        /// Normal supply (the default river train, coagulation and chlorination) with an
+        /// imported case: no epidemic.
+        #[test]
+        fn treated_supply_stops_an_imported_case() {
+            let r = run(None, 0.0, 0.0, 2.0, 1.0, 1.0);
+            println!("normal: {} cases {} deaths", r.cases, r.deaths);
+            assert!(r.cases < 30.0, "{}", r.cases);
+            assert!(r.deaths < 1.0, "{}", r.deaths);
+        }
+
+        /// No treatment and a flood: a severe epidemic. Deaths per 100,000 over the 120 days
+        /// lie between the Haiti 2010-11 national rate (about 100) and Hamburg 1892 (about
+        /// 1,300; 8,605 deaths among 640,000 people) with the untreated case fatality.
+        #[test]
+        fn untreated_supply_and_a_flood_give_a_severe_epidemic() {
+            let r = run(none(), 0.0, 0.0, 2.0, 1.0, 0.5);
+            let per_100k = r.deaths / 10_000.0 * 1.0e5;
+            println!(
+                "untreated: {} cases {} deaths {per_100k} per 100k",
+                r.cases, r.deaths
+            );
+            assert!(r.cases > 500.0, "{}", r.cases);
+            assert!((100.0..2000.0).contains(&per_100k), "{per_100k}");
+        }
+
+        /// Chlorination alone (4 log for bacteria) contains the same epidemic.
+        #[test]
+        fn chlorination_contains_it() {
+            let open = run(none(), 0.0, 0.0, 2.0, 1.0, 0.5);
+            let chlorinated = run(chlorine(), 0.0, 0.0, 2.0, 1.0, 0.5);
+            println!(
+                "chlorinated: {} cases {} deaths",
+                chlorinated.cases, chlorinated.deaths
+            );
+            assert!(chlorinated.cases < 0.05 * open.cases);
+        }
+
+        /// A sewer cross-connection defeats treatment; a boil-water notice and care reduce it.
+        #[test]
+        fn cross_connection_and_measures() {
+            let treated = chlorine();
+            let leak = run(treated.clone(), 1.0e-5, 0.0, 2.0, 1.0, 0.5);
+            let clean = run(treated.clone(), 0.0, 0.0, 2.0, 1.0, 0.5);
+            assert!(leak.cases > 20.0 * clean.cases.max(1.0));
+            let boiled = run(treated.clone(), 1.0e-5, 0.0, 2.0, 0.02, 0.5);
+            println!(
+                "leak {} {} boiled {}",
+                leak.cases, leak.deaths, boiled.cases
+            );
+            assert!(boiled.cases < 0.5 * leak.cases);
+            let cared = run(treated, 1.0e-5, 0.0, 2.0, 1.0, 1.0);
+            assert!(cared.deaths < 0.1 * leak.deaths);
+            assert!((cared.cases - leak.cases).abs() < 1e-6 * leak.cases);
+        }
+
+        /// Intermittent supply: ingress of source water after treatment.
+        #[test]
+        fn intermittent_supply_lets_cholera_through() {
+            let leak = run(chlorine(), 0.0, 1.0, 1.0, 1.0, 0.5);
+            let tight = run(chlorine(), 0.0, 0.0, 1.0, 1.0, 0.5);
+            assert!(
+                leak.cases > 5.0 * tight.cases.max(1.0),
+                "{} {}",
+                leak.cases,
+                tight.cases
+            );
+        }
     }
 }

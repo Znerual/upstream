@@ -89,3 +89,68 @@ source = "Basin-mean daily runoff above which the day counts as heavy rain for t
 value = 0.35
 status = "estimated"
 source = "Share of the departure of the 30-day mean air temperature from the annual mean that the local inflow follows (quick flow follows the weather, springs and groundwater do not). Fitted on the eHYD monthly temperatures of Lunz am See (Ois) and Opponitz (Mirenau) 2000-2023 (monthly RMSE 0.9 to 1.1 K at damping 0.3 to 0.4, 2.2 K and 1.25 K without damping); Ybbsitz and Greimpersdorf are an independent check (docs/validation.md)."
+
+# Cholera (severe waterborne epidemic), sim/upstream-sim/src/quality/epidemic.rs. Equation numbers
+# refer to docs/modules/quality.md, "Severe epidemics". Region-independent; a region file may
+# override single keys.
+[supply.cross_connection_share]
+value = 0.0
+status = "estimated"
+source = "Volume share of sewage in the public tap water through a sewer and supply cross-connection (0 = none). A failure-scenario input; nothing in a normal campaign sets it."
+[supply.sewage_fc_per_100ml]
+value = 10000000.0
+status = "estimated"
+source = "Faecal coliforms of raw domestic sewage, per 100 mL: 1e6 to 1e8 in textbook values (Metcalf and Eddy), 1e7 chosen."
+
+[cholera.drinking_ml_per_day]
+value = 2000.0
+status = "verified"
+source = "Drinking water per person and day of the WHO guidelines for QMRA (2 L), dose of eq. 6."
+[cholera.alpha]
+value = 0.25
+status = "partial"
+source = "Beta-Poisson alpha for Vibrio cholerae infection, fit of the Hornick et al. 1971 volunteer data with buffer (Haas, Rose and Gerba 1999); value as listed in the QMRA Wiki (experiment 249) and used in the 2024 river QMRA, Discover Water, doi 10.1007/s43832-024-00059-z. The Hornick paper itself was not read."
+[cholera.n50]
+value = 243.0
+status = "partial"
+source = "Median infectious dose N50 (cells) of the same fit; with alpha 0.25."
+[cholera.vibrio_per_fc]
+value = 10.0
+status = "estimated"
+source = "Vibrio per faecal-indicator organism when the whole community is infected (concentration ratio rho in eq. 5). A cholera patient sheds 1e10 to 1e12 Vibrio per day (stool 1e7 to 1e9 per mL, several litres), a healthy person 1e8 to 1e10 E. coli per day; about 10 chosen (a share of the indicator load in groundwater is animal, not human). Calibrated together with acid_barrier: the water route alone reaches R0 = 1 (eq. 10) at about 65 indicator organisms per 100 mL, inside the WHO intermediate-risk class (10 to 100) and below the high-risk class, so conforming, low-risk and spring or well water in heavy rain do not carry an epidemic and high-risk surface water does. A first run with 100 let private wells in a rainy spring of 1972 start an epidemic."
+[cholera.acid_barrier]
+value = 0.001
+status = "estimated"
+source = "Dose multiplier of the gastric-acid barrier (eq. 6). The beta-Poisson fit is for volunteers given bicarbonate; the infectious dose without buffering is about 1e4 times higher (Cash et al. 1974, J. Infect. Dis. 129, 45-52, recalled), with food in between; 1e-3 chosen."
+[cholera.severe_share]
+value = 0.05
+status = "partial"
+source = "Share of infections that are severe, treatment-seeking cases (eq. 8): about 75 % of infections are asymptomatic and 80 % of the symptomatic mild, Nelson et al. 2009, Nat. Rev. Microbiol. 7, 693-702 (recalled); WHO fact sheet: most infected people have no symptoms. King et al. 2008, Nature 454, 877-880 give lower symptomatic ratios for El Tor."
+[cholera.infectious_days]
+value = 5.0
+status = "partial"
+source = "Mean duration of shedding, 1/gamma in eq. 2. WHO fact sheet: infected people shed in the stool for 1 to 10 days."
+[cholera.env_decay_per_day]
+value = 0.2
+status = "estimated"
+source = "Decay rate xi of the environmental load w (eq. 4, Tien and Earn 2010): the load follows the infected share with a time constant of five days. Persistence of V. cholerae in water is days to weeks."
+[cholera.immunity_loss_per_day]
+value = 0.000548
+status = "estimated"
+source = "Rate omega of loss of immunity (eq. 1 and 3), one per five years; natural immunity after cholera lasts years (the exponential model of Tien and Earn 2010 has the same term)."
+[cholera.direct_r0]
+value = 0.8
+status = "estimated"
+source = "Direct (person-to-person, food, household) reproduction number beta_I / gamma without sanitation or hygiene. With the sanitation and hand-washing relative risks of Wolf et al. 2022 (sewer 0.53, hand washing 0.70) it is below one, so only the water route can sustain an epidemic in Austria."
+[cholera.cfr_treated]
+value = 0.01
+status = "verified"
+source = "Case fatality with full care. WHO: the case fatality in treatment centres should stay below 1 %."
+[cholera.cfr_untreated]
+value = 0.30
+status = "partial"
+source = "Case fatality of severe cholera without rehydration, 25 to 50 % (Sack et al. 2004, Lancet 363, 223-233, as recalled; the current WHO fact sheet gives no percentage). 0.30 is the lower middle of the range. Eq. 9 interpolates with the healthcare level."
+[cholera.min_infectious]
+value = 0.5
+status = "estimated"
+source = "Fewer infected persons (country equivalents) than this: stochastic fade-out, the infected share is set to zero."

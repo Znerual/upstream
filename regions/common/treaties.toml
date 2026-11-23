@@ -1,11 +1,12 @@
 # Treaty types, region-independent defaults.
 #
-# kind: min_border_flow | data_sharing | joint_dam | pollution_limit
+# kind: min_border_flow | data_sharing | joint_dam | pollution_limit | health_checks
 # threshold: kind-specific. min_border_flow: share of natural border flow that must pass
 # (observed flow / natural flow >= threshold). pollution_limit: maximum pollution index at the
 # border (index units chosen by the simulation adapter; 1.0 = the agreed limit). joint_dam: share
 # of a joint reservoir's release owed to the partner. data_sharing: no threshold (level 1 =
-# partial, 2 = full, Mekong-style vs Danube-style in docs/design.md 3.7).
+# partial, 2 = full, Mekong-style vs Danube-style in docs/design.md 3.7). health_checks: share of
+# imported cholera cases caught by the border health checks (docs/modules/quality.md).
 # obligor_cost and beneficiary_gain are utility points in the neighbour's response function
 # (diplomacy.rs); tolerance is the shortfall (share of threshold) accepted before a violation.
 # trust_gain: trust points per season while all parties comply.
@@ -75,3 +76,16 @@ beneficiary_gain = 14.0
 trust_gain = 0.8
 status = "estimated"
 source = "Game design; kind from docs/design.md 3.7."
+
+[[treaty]]
+id = "health_checks"
+name = "Border health checks"
+kind = "health_checks"
+threshold = 0.7
+tolerance = 0.0
+duration_seasons = 80
+obligor_cost = 5.0
+beneficiary_gain = 8.0
+trust_gain = 0.8
+status = "estimated"
+source = "Game design: screening of arrivals and departures for cholera; catches 70 % of the imported cases from that neighbour (an estimate; symptom screening misses incubating and asymptomatic carriers, about 95 % of infections). The utility terms follow the other treaties."
