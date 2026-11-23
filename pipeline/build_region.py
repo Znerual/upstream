@@ -10,7 +10,7 @@ Layout: shared raw data in data/raw/ (eHYD bundles, ERA5-Land node cache, geolog
 catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
-         regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
+         regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
 moisture loads climate springs irrigation waterbodies boundaries calibrate emissions (world and country emissions tables
 in data/processed/emissions/, shared by all catchments, see docs/modules/climate-game.md) display (game package in
@@ -22,11 +22,15 @@ docs/modules/climate-layer.md) and `weather` (trained weather generator in <catc
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 landcover and moisture: docs/modules/landcover.md
-Existing outputs are kept unless --force is given.
+Existing outputs are kept unless --force is given. The display step records what the package was
+made from in <package>/manifest.json (sim/upstream-godot/src/package_manifest.rs); the game compares it
+with the checkout at start-up and offers to rerun the display step when it no longer matches.
 """
 
 import argparse
 import csv
+import hashlib
+import os
 import json
 import pathlib
 import re
@@ -34,6 +38,7 @@ import shutil
 import subprocess
 import sys
 import tomllib
+import time
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -138,12 +143,97 @@ def check_forcing_package(folder: pathlib.Path, min_coverage: float) -> None:
               f"{len(low)} of {len(meta['gridded_coverage'])} units below 100 %", flush=True)
 
 
+# --- package manifest -------------------------------------------------------------------------
+
+# Provenance of a game package (format of sim/upstream-godot/src/package_manifest.rs): the Rust
+# exporters add their sections, the display step adds the section `display` (the Python display
+# terrain: labels_to_catchment.py and terrain_export.py) and the catchment configuration that the
+# game re-exports the package from when the manifest no longer matches the checkout.
+MANIFEST = "manifest.json"
+DISPLAY_CODE = ["pipeline/labels_to_catchment.py", "pipeline/terrain_export.py"]
+
+
+def sha256(path: pathlib.Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def repo_path(path: pathlib.Path) -> str:
+    """Path relative to the repository root with `/` when it lies under it (without resolving
+    links: data/ may be a link into another checkout), else absolute."""
+    absolute = pathlib.Path(os.path.normpath(os.path.abspath(path)))
+    try:
+        return absolute.relative_to(ROOT).as_posix()
+    except ValueError:
+        return str(absolute)
+
+
+def files_written_since(folder: pathlib.Path, started: float) -> list[pathlib.Path]:
+    """Files under `folder` modified at or after `started` (one second of slack for the coarse
+    file system clock), the manifest excepted."""
+    return sorted(p for p in folder.rglob("*")
+                  if p.is_file() and p.name != MANIFEST and p.stat().st_mtime >= started - 1.0)
+
+
+def record_display(out: pathlib.Path, config: pathlib.Path, inputs: list[pathlib.Path],
+                   outputs: list[pathlib.Path]) -> None:
+    """Adds the section `display` and `catchment_toml` to `<out>/manifest.json`."""
+    file = out / MANIFEST
+    manifest = json.loads(file.read_text()) if file.exists() else {"format": 1, "exporters": {}}
+    manifest["catchment_toml"] = repo_path(config)
+    manifest.setdefault("exporters", {})["display"] = {
+        "code": {c: sha256(ROOT / c) for c in DISPLAY_CODE},
+        "inputs": {repo_path(p): sha256(p) if p.is_file() else None for p in inputs},
+        "outputs": {p.relative_to(out).as_posix(): sha256(p) for p in outputs if p.is_file()},
+    }
+    file.write_text(json.dumps(manifest, indent=2) + "\n")
+
+
+# --- SPARTACUS download window --------------------------------------------------------------
+
+# Margin around the catchment box for the SPARTACUS download, degrees, for every region; a catchment
+# may override it with `[climate] spartacus_margin_deg`. The box touches the catchment boundary, so
+# without a margin the 1 km cells of the border are cut off (in ybbs-greimpersdorf a unit of
+# units-200 kept 80 % of its area and one of units-40 none). 0.05 degrees are about 5.5 km north
+# to south and 3.7 km west to east at 48 degrees north, several cells on every side.
+DEFAULT_SPARTACUS_MARGIN_DEG = 0.05
+
+
+def spartacus_margin(climate: dict) -> float:
+    return float(climate.get("spartacus_margin_deg", DEFAULT_SPARTACUS_MARGIN_DEG))
+
+
+def spartacus_raw_dir(name: str, margin: float) -> pathlib.Path:
+    """Raw download folder of a catchment: the old name without a margin, a separate folder per
+    margin otherwise (the downloader refuses to mix windows in one folder)."""
+    base = ROOT / "data/raw/spartacus"
+    return base / name if margin == 0 else base / f"{name}-margin{margin:g}"
+
+
+def warn_spartacus_window(header: pathlib.Path, raw: pathlib.Path) -> None:
+    """Warns when the kept spartacus-raw/ was converted from another download folder than the
+    current window's (for example before the margin); it is not rebuilt in place, because the
+    forcing packages built from it would change: rerun the climate step with --force to switch."""
+    source = json.loads(header.read_text()).get("source")
+    if source != str(raw):
+        banner = "!" * 78
+        print(f"{banner}\nSPARTACUS WARNING {header.parent}: converted from {source or 'a download without margin'}, "
+              f"the current window is {raw}; rerun the climate step with --force to switch\n{banner}",
+              flush=True, file=sys.stderr)
+
+
 # --- steps ---------------------------------------------------------------------------------
 
 
 class Catchment:
     def __init__(self, config_path: pathlib.Path, force: bool):
+        self.config_path = config_path
         self.config = tomllib.loads(config_path.read_text())
+        # Package directory of the display step (default data/export/<name>, option --out).
+        self.out = None
         self.country = tomllib.loads((ROOT / "regions" / self.config["country"] / "region.toml").read_text())
         self.name = self.config["name"]
         self.dir = ROOT / "data/processed" / self.name
@@ -509,10 +599,13 @@ class Catchment:
         if self.country["sources"]["gridded_climate"] != "spartacus":
             raise SystemExit("only SPARTACUS is implemented as gridded climate")
         y0, y1 = c["gridded_years"]
-        raw = ROOT / "data/raw/spartacus" / self.name
-        python("spartacus_download.py", raw, "--bbox", self.bbox(), "--years", f"{y0}-{y1}")
+        margin = spartacus_margin(c)
+        raw = spartacus_raw_dir(self.name, margin)
+        python("spartacus_download.py", raw, "--bbox", self.bbox(), "--years", f"{y0}-{y1}", "--margin-deg", margin)
         if self.missing("spartacus-raw/spartacus.json"):
             python("export_spartacus.py", raw, self.dir / "grid/dem", self.dir / "spartacus-raw")
+        else:
+            warn_spartacus_window(self.dir / "spartacus-raw/spartacus.json", raw)
         finest = min(self.config["grid"]["unit_blocks"])
         labels = self.dir / f"units-{finest}/labels"
         cache = ROOT / "data/raw/era5land/nodes"
@@ -677,11 +770,21 @@ class Catchment:
         """Game package: display terrain from the unit labels plus the simulation inputs."""
         units = self.config["calibration"]["units"]
         finest = min(self.config["grid"]["unit_blocks"])
-        catchment = self.dir / "display" / "catchment"
+        # A package outside data/export/<name> (--out) gets its own display mask folder, so that the
+        # shared one of the default package is not rewritten.
+        catchment = self.dir / "display" / "catchment" if self.out is None else self.dir / "display" / self.out.name / "catchment"
         python("labels_to_catchment.py", self.dir / "dem.tif", self.dir / f"units-{finest}/labels",
                self.dir / f"units-{units}/units.csv", catchment)
-        out = ROOT / "data/export" / self.name
+        out = self.out or ROOT / "data/export" / self.name
+        out.mkdir(parents=True, exist_ok=True)
+        # The manifest is rebuilt from scratch: every exporter adds its section (package_manifest.rs).
+        (out / MANIFEST).unlink(missing_ok=True)
+        started = time.time()
         python("terrain_export.py", self.dir / "dem.tif", catchment, out)
+        terrain_outputs = files_written_since(out, started)
+        display_inputs = [self.config_path, ROOT / "regions" / self.config["country"] / "region.toml",
+                          self.dir / "dem.tif", self.dir / f"units-{finest}/labels.bin",
+                          self.dir / f"units-{finest}/labels.json", self.dir / f"units-{units}/units.csv"]
         settings = self.country["lithology_settings"]
         extra = ["--aquifer-table", settings["aquifer_table"]] if "aquifer_table" in settings else []
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
@@ -703,6 +806,7 @@ class Catchment:
             print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")
         self.display_landscape(units, out)
         self.display_sites(out)
+        record_display(out, self.config_path, display_inputs, terrain_outputs)
 
     def wetlands(self):
         """Wetland extent per unit for the wetland store (docs/modules/wetlands.md), optional.
@@ -959,6 +1063,8 @@ def main() -> None:
     parser.add_argument("--evaluations", type=int, help="override [calibration] evaluations")
     parser.add_argument("--seed", type=int, help="override [calibration] seed")
     parser.add_argument("--frost-band", help="override [calibration] soil_frost_band, as LO,HI")
+    parser.add_argument("--out", type=pathlib.Path,
+                        help="package directory of the display step (default data/export/<catchment name>)")
     args = parser.parse_args()
     steps = args.steps.split(",")
     unknown = set(steps) - set(STEPS) - set(OPTIONAL_STEPS)
@@ -966,6 +1072,8 @@ def main() -> None:
         raise SystemExit(f"unknown steps: {sorted(unknown)}")
     run("cargo", "build", "-q", "--release", "-p", "upstream-cli")
     catchment = Catchment(args.config, args.force)
+    if args.out:
+        catchment.out = pathlib.Path(os.path.abspath(args.out))
     catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
     catchment.seed = args.seed
     catchment.frost_band = [float(v) for v in args.frost_band.split(",")] if args.frost_band else None

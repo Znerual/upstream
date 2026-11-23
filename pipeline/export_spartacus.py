@@ -65,6 +65,7 @@ def main() -> None:
         "dtype": "<f4",
         "crs": crs,
         "terrain": str(args.terrain),
+        "source": str(args.spartacus),
         "terrain_rows": rows,
         "terrain_cols": cols,
     }

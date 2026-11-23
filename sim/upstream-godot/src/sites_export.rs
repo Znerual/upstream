@@ -34,6 +34,7 @@ use upstream_sim::population;
 
 use crate::{
     package::{NO_UNIT, Table},
+    package_manifest,
     terrain::Terrain,
 };
 
@@ -86,11 +87,11 @@ impl SiteParams {
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
+    package_manifest::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn read_f32(path: &Path) -> Result<Vec<f32>, String> {
-    let bytes = fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let bytes = package_manifest::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     Ok(bytes
         .as_chunks::<4>()
         .0
@@ -287,7 +288,7 @@ pub fn settlements(
         .map(|r| zone_table.cell(r, name_col).to_string())
         .collect();
     let index_of: HashMap<u32, usize> = codes.iter().enumerate().map(|(i, &c)| (c, i)).collect();
-    let zone_cells: Vec<usize> = fs::read(pop_dir.join("zones.bin"))
+    let zone_cells: Vec<usize> = package_manifest::read(pop_dir.join("zones.bin"))
         .map_err(|e| format!("zones.bin: {e}"))?
         .as_chunks::<4>()
         .0
@@ -783,7 +784,7 @@ pub fn export_sites(
     let rows = settlements(catchment, out, &terrain, &years, &params)?;
     let dir = out.join("landscape");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-    fs::write(dir.join("settlements.csv"), settlements_csv(&rows, &years))
+    package_manifest::write(dir.join("settlements.csv"), settlements_csv(&rows, &years))
         .map_err(|e| e.to_string())?;
     let mut industrial = 0;
     if let Some(candidates) = candidates {
@@ -810,8 +811,8 @@ pub fn export_sites(
                 ))
             })
             .collect();
-        let zone_raw =
-            fs::read(pop_dir.join("zones.bin")).map_err(|e| format!("zones.bin: {e}"))?;
+        let zone_raw = package_manifest::read(pop_dir.join("zones.bin"))
+            .map_err(|e| format!("zones.bin: {e}"))?;
         let lookup = |x: f64, y: f64| -> Option<String> {
             if tf.len() != 6 {
                 return None;
@@ -829,7 +830,8 @@ pub fn export_sites(
         };
         let sites = industry(candidates, out, &terrain, &lookup, &params)?;
         industrial = sites.len();
-        fs::write(dir.join("industry.csv"), industry_csv(&sites)).map_err(|e| e.to_string())?;
+        package_manifest::write(dir.join("industry.csv"), industry_csv(&sites))
+            .map_err(|e| e.to_string())?;
     }
     Ok((rows.len(), industrial))
 }

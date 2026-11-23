@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Builds the GDExtension and checks that every script loads (check_scripts.gd) and the game
-# starts without script errors. Run it after any merge or change that touches sim/ or frontend/.
-# Usage: frontend/check.sh   (the game start needs xvfb-run; it is skipped without it)
+# Builds the GDExtension and checks that every script loads (check_scripts.gd), the game package is
+# complete and current (check_package.gd: its manifest matches the region tables, processed inputs
+# and exporter code of the checkout), the smoke tests pass and the game starts and exits cleanly.
+# Run it after any merge or change that touches sim/ or frontend/.
+# Usage: frontend/check.sh   (the package is UPSTREAM_DATA or data/export/ybbs-opponitz; the game
+# start needs xvfb-run and is skipped without it)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
@@ -9,7 +12,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -32,6 +35,7 @@ echo "ok   build"
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
+step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
