@@ -177,6 +177,7 @@ impl Runtime {
             &self.grid,
             self.sites.as_ref(),
         )
+        .or_else(|| crate::health_view::build(view, status.level, game, &self.grid))
         .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
     }
@@ -306,7 +307,13 @@ impl UpstreamSim {
                 unit.max(0) as usize,
                 rt.sites.as_ref(),
             );
-            for (a, b) in ins.rows.iter().chain(&extra) {
+            let health = crate::health_view::extra_rows(
+                game,
+                &id.to_string(),
+                frame.level,
+                unit.max(0) as usize,
+            );
+            for (a, b) in ins.rows.iter().chain(&extra).chain(&health) {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());
@@ -403,6 +410,45 @@ impl UpstreamSim {
                     e.set("z", 0.0);
                 }
             }
+            out.push(&e.to_variant());
+        }
+        out
+    }
+
+    /// Epidemic markers of the health view: `{unit, x, y, z}` (world position of the unit
+    /// centre) for every unit whose known cholera figure reaches the declaration threshold
+    /// (`health_view::markers`, fog of knowledge). Empty while the view is locked.
+    #[func]
+    fn health_markers(&self) -> VarArray {
+        let mut out = VarArray::new();
+        let Some((game, rt)) = game_runtime(self) else {
+            return out;
+        };
+        let Some(view) = rt.table.view(crate::health_view::VIEW) else {
+            return out;
+        };
+        let k = &game.knowledge;
+        let level = view
+            .resolve(
+                k.owned(),
+                &k.station_types_present(),
+                &k.tree,
+                &k.network.types,
+            )
+            .level;
+        if level == 0 {
+            return out;
+        }
+        for u in crate::health_view::markers(game, level) {
+            let c = rt.grid.centroid(u);
+            if !c[0].is_finite() {
+                continue;
+            }
+            let mut e = VarDictionary::new();
+            e.set("unit", u as i64);
+            e.set("x", f64::from(c[0]));
+            e.set("y", f64::from(rt.terrain.height_at(c[0], c[1])));
+            e.set("z", f64::from(c[1]));
             out.push(&e.to_variant());
         }
         out

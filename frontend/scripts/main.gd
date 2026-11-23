@@ -23,6 +23,7 @@ const Hud := preload("res://scripts/hud.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
+const Health := preload("res://scripts/health.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
@@ -182,6 +183,11 @@ func _build_actions() -> void:
 	action_panels.setup(actions, build_mode, layout)
 	# The build panel takes the place of the view legend while a tool is open.
 	actions.tool_changed.connect(func(): views.set_legend_visible(actions.tool == ""))
+	# Public health: epidemic markers of the Health view and the Health window.
+	var health = Health.new()
+	add_child(health)
+	health.setup(sim, actions.api, views)
+	action_panels.health_panel = health
 
 
 func _build_environment() -> void:

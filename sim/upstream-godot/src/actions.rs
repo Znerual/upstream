@@ -323,7 +323,8 @@ struct ResearchJob {
 /// Message after a season.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Message {
-    /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `info`.
+    /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `health`,
+    /// `info`.
     pub kind: String,
     pub text: String,
 }
@@ -468,6 +469,8 @@ pub struct Campaign {
     plan_policies: Vec<PolicyAction>,
     plan_research: Vec<String>,
     plan_maintenance: Option<f64>,
+    /// Treaty proposals queued for the end of the turn (border health checks, `health.rs`).
+    plan_diplomacy: Vec<upstream_game::diplomacy::DiplomacyAction>,
     centroids_km: Vec<(f64, f64)>,
     /// Climatological mean outflow of every unit, m3/s.
     mean_outflow_m3s: Vec<f64>,
@@ -572,6 +575,7 @@ impl Campaign {
             plan_policies: Vec::new(),
             plan_research: Vec::new(),
             plan_maintenance: None,
+            plan_diplomacy: Vec::new(),
             centroids_km,
             mean_outflow_m3s: mean_outflow,
             capital,
@@ -1450,7 +1454,7 @@ impl Campaign {
         let nodes = game.basin_mut().season_report();
         self.scape.nodes.clone_from(&nodes);
         if let Some(l) = game.landscape.as_mut() {
-            l.last_nodes.clone_from(&nodes);
+            l.prev_nodes = std::mem::replace(&mut l.last_nodes, nodes.clone());
         }
 
         // Summary for the society crate.
@@ -1682,6 +1686,7 @@ impl Campaign {
         let mut d = Decisions {
             policies: std::mem::take(&mut self.plan_policies),
             maintenance_level: self.plan_maintenance.take(),
+            diplomacy: std::mem::take(&mut self.plan_diplomacy),
             ..Decisions::default()
         };
         let mut accepted = Vec::new();
@@ -2220,11 +2225,11 @@ fn describe_event(e: &Event) -> Option<Message> {
             format!("Protest by {group} (approval {approval:.0})."),
         ),
         Event::Outbreak { deaths_per_100k } => (
-            "shortage",
+            "health",
             format!("Disease outbreak: {deaths_per_100k:.1} deaths per 100,000."),
         ),
         Event::NeighbourOutbreak { neighbour } => (
-            "shortage",
+            "health",
             format!(
                 "Cholera outbreak in {neighbour}: imported cases are likely. Border health checks and treated drinking water protect the country."
             ),
@@ -2233,7 +2238,7 @@ fn describe_event(e: &Event) -> Option<Message> {
             cases_per_100k,
             deaths_per_100k,
         } => (
-            "shortage",
+            "health",
             match cases_per_100k {
                 Some(c) => format!(
                     "Cholera epidemic: {c:.0} cases and {deaths_per_100k:.1} deaths per 100,000 this season. Chlorinate or treat the supply, order boil-water notices (public-health law) and invest in care."
@@ -2247,7 +2252,7 @@ fn describe_event(e: &Event) -> Option<Message> {
             seasons,
             deaths_per_100k,
         } => (
-            "info",
+            "health",
             format!(
                 "The cholera epidemic is over after {seasons} seasons; {deaths_per_100k:.1} deaths per 100,000 were reported."
             ),
@@ -2278,6 +2283,18 @@ fn describe_event(e: &Event) -> Option<Message> {
         ),
         Event::Unrest => ("politics", "Unrest: approval stays very low.".into()),
         Event::GameLost { reason } => ("politics", format!("Game lost: {reason:?}.")),
+        Event::TreatySigned { neighbour, treaty } if treaty == "health_checks" => (
+            "health",
+            format!(
+                "Border health checks agreed with {neighbour}: most cholera cases from there are now caught at the border."
+            ),
+        ),
+        Event::TreatyRefused { neighbour, treaty } if treaty == "health_checks" => (
+            "health",
+            format!(
+                "{neighbour} refused border health checks; better relations or a side payment may help."
+            ),
+        ),
         _ => return None,
     };
     Some(Message {
@@ -2363,6 +2380,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
     Some(centroids_km(&raster, width, cell, units))
 }
 
+mod health;
 #[cfg(test)]
 mod landscape_tests;
 #[cfg(test)]

@@ -19,6 +19,7 @@ const KIND_COLORS := {
 	"finished": Color(0.45, 0.85, 0.55), "research": Color(0.55, 0.75, 1.0),
 	"law": Color(0.78, 0.62, 0.98), "politics": Color(0.98, 0.85, 0.40),
 	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
+	"health": Color(1.0, 0.56, 0.60),
 }
 
 var controller
@@ -45,6 +46,7 @@ var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
 var _law_preview_box: VBoxContainer
+var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _preview_col: VBoxContainer
 
 
@@ -173,7 +175,7 @@ func _build_bar() -> void:
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
 	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"]]:
+	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
 
@@ -524,6 +526,10 @@ func _fill_window() -> void:
 		"budget":
 			_window_title.text = "Budget and approval"
 			_fill_budget()
+		"health":
+			_window_title.text = "Public health"
+			if health_panel != null:
+				health_panel.fill(self, _window_body)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -587,6 +593,14 @@ func _fill_law() -> void:
 		if not p["water"]:
 			continue
 		_law_row(p)
+	# Public health: boil-water notices and hygiene against waterborne epidemics.
+	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
+	if not health_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_label(_window_body, "Public health", 15)
+		_label(_window_body, "Boil-water notices and hygiene promotion cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Strictness 1 cuts it by 80 % at full compliance.", 12, DIM_TEXT, true)
+		for p in health_laws:
+			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
