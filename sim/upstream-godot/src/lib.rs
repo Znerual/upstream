@@ -74,10 +74,10 @@ impl UpstreamSim {
     /// Name of the PET method.
     #[func]
     fn pet_method(&self) -> GString {
-        match self.game.as_ref().map(Game::pet_method) {
-            Some(game::PetMethod::Hargreaves) => "Hargreaves-Samani".into(),
-            None => GString::new(),
-        }
+        self.game
+            .as_ref()
+            .map(|g| GString::from(g.pet_method().display_name()))
+            .unwrap_or_default()
     }
 
     /// Advances one meteorological season. Returns false when the data end.

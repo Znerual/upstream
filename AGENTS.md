@@ -7,7 +7,7 @@ taken so far.
 ## Rules
 
 - The simulation crate (`sim/upstream-sim`) stays engine-independent: no rendering, no
-  game-engine types, no global state. The front end (Godot with godot-rust) comes later.
+  game-engine types, no global state. The Godot 4 front end (`frontend/`, `sim/upstream-godot`) only adapts it.
 - Implement models from published equations. Cite the source (paper, equation number) in the
   module documentation. Do not copy code from GPL, AGPL or non-commercial models
   (TUWmodel, PCR-GLOBWB, CWatM, LPJmL, JULES); reading their papers is fine.

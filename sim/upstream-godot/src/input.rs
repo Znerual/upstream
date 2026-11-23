@@ -10,6 +10,44 @@ use upstream_sim::{catchment::Band, land::Params};
 
 use crate::calendar::Date;
 
+/// Potential evapotranspiration method.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PetMethod {
+    /// FAO-56 Penman-Monteith (Allen et al. 1998, eq. 6); needs humidity, radiation and wind.
+    PenmanMonteith,
+    /// Hargreaves-Samani from temperature only (FAO-56 eq. 52).
+    Hargreaves,
+}
+
+impl PetMethod {
+    /// Name used in file names, matching `upstream-cli`.
+    pub fn file_name(self) -> &'static str {
+        match self {
+            PetMethod::PenmanMonteith => "pm",
+            PetMethod::Hargreaves => "hargreaves",
+        }
+    }
+
+    /// Display name.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            PetMethod::PenmanMonteith => "Penman-Monteith",
+            PetMethod::Hargreaves => "Hargreaves-Samani",
+        }
+    }
+}
+
+/// Extra weather for Penman-Monteith.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PmInputs {
+    /// Actual vapour pressure, kPa.
+    pub vapour_pressure_kpa: f64,
+    /// Incoming shortwave radiation, MJ m-2 day-1.
+    pub solar_radiation_mj: f64,
+    /// Wind speed at 2 m height, m s-1.
+    pub wind_2m_ms: f64,
+}
+
 /// Weather of one band on one day.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct BandWeather {
@@ -18,6 +56,8 @@ pub struct BandWeather {
     /// Daily minimum and maximum air temperature, degrees C.
     pub t_min_c: f64,
     pub t_max_c: f64,
+    /// Humidity, radiation and wind; present when the forcing has these columns.
+    pub pm: Option<PmInputs>,
 }
 
 /// Forcing of all bands on one day, in band order.
@@ -113,6 +153,18 @@ pub fn parse_forcing(text: &str, band_index: &BTreeMap<String, usize>) -> Result
         table.column("t_min_c")?,
         table.column("t_max_c")?,
     );
+    let pm_columns = if table.has("vapour_pressure_kpa")
+        && table.has("solar_radiation_mj")
+        && table.has("wind_2m_ms")
+    {
+        Some((
+            table.column("vapour_pressure_kpa")?,
+            table.column("solar_radiation_mj")?,
+            table.column("wind_2m_ms")?,
+        ))
+    } else {
+        None
+    };
     let n_bands = band_index.len();
     let mut days: BTreeMap<Date, Vec<Option<BandWeather>>> = BTreeMap::new();
     for (n, row) in table.rows.iter().enumerate() {
@@ -125,6 +177,14 @@ pub fn parse_forcing(text: &str, band_index: &BTreeMap<String, usize>) -> Result
             precipitation_mm: number(row, cp, line)?,
             t_min_c: number(row, cn, line)?,
             t_max_c: number(row, cx, line)?,
+            pm: match pm_columns {
+                Some((cv, cs, cw)) => Some(PmInputs {
+                    vapour_pressure_kpa: number(row, cv, line)?,
+                    solar_radiation_mj: number(row, cs, line)?,
+                    wind_2m_ms: number(row, cw, line)?,
+                }),
+                None => None,
+            },
         });
     }
     let mut out: Vec<Day> = Vec::with_capacity(days.len());
@@ -203,28 +263,37 @@ pub struct Input {
     pub days: Vec<Day>,
     pub observed: BTreeMap<Date, f64>,
     pub params: Params,
+    /// PET method: Penman-Monteith if the forcing has humidity, radiation and wind,
+    /// else Hargreaves-Samani.
+    pub pet_method: PetMethod,
     /// Name of the parameter file that was applied, if any.
     pub params_source: Option<String>,
 }
 
-/// Loads the input package from `dir`. `params-hargreaves.txt` is used if present,
-/// otherwise [`Params::default`].
+/// Loads the input package from `dir`. The parameter file `params-<pet>.txt` of the
+/// chosen PET method is used if present, otherwise [`Params::default`].
 pub fn load(dir: &Path) -> Result<Input, String> {
     let (bands, index) = parse_bands(&read(dir, "bands.csv")?)?;
     let days = parse_forcing(&read(dir, "forcing_bands.csv")?, &index)?;
     let observed = parse_observed(&read(dir, "discharge.csv")?)?;
+    let pet_method = if days[0].bands.iter().all(|b| b.pm.is_some()) {
+        PetMethod::PenmanMonteith
+    } else {
+        PetMethod::Hargreaves
+    };
     let mut params = Params::default();
     let mut params_source = None;
-    let params_file = "params-hargreaves.txt";
-    if dir.join(params_file).exists() {
-        apply_params(&read(dir, params_file)?, &mut params)?;
-        params_source = Some(params_file.to_string());
+    let params_file = format!("params-{}.txt", pet_method.file_name());
+    if dir.join(&params_file).exists() {
+        apply_params(&read(dir, &params_file)?, &mut params)?;
+        params_source = Some(params_file);
     }
     Ok(Input {
         bands,
         days,
         observed,
         params,
+        pet_method,
         params_source,
     })
 }
@@ -270,11 +339,22 @@ mod tests {
     }
 
     #[test]
-    fn extra_forcing_columns_are_tolerated() {
+    fn humidity_radiation_wind_columns_select_penman_monteith_inputs() {
         let (_, index) = parse_bands("band,fraction,mean_elevation_m\n0,1.0,500\n").unwrap();
-        let text = "date,band,precipitation_mm,t_min_c,t_max_c,vapour_pressure_kpa,source\n\
-                    2000-01-01,0,1,0,1,0.5,era5\n";
-        assert_eq!(parse_forcing(text, &index).unwrap().len(), 1);
+        let text = "date,band,precipitation_mm,t_min_c,t_max_c,vapour_pressure_kpa,\
+                    solar_radiation_mj,wind_2m_ms,source\n2000-01-01,0,1,0,1,0.5,6.5,2.0,era5\n";
+        let days = parse_forcing(text, &index).unwrap();
+        assert_eq!(
+            days[0].bands[0].pm,
+            Some(PmInputs {
+                vapour_pressure_kpa: 0.5,
+                solar_radiation_mj: 6.5,
+                wind_2m_ms: 2.0
+            })
+        );
+        // Without the three columns the extra column `source` alone changes nothing.
+        let plain = "date,band,precipitation_mm,t_min_c,t_max_c,source\n2000-01-01,0,1,0,1,x\n";
+        assert_eq!(parse_forcing(plain, &index).unwrap()[0].bands[0].pm, None);
     }
 
     #[test]

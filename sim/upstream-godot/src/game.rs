@@ -14,7 +14,7 @@ use upstream_sim::{
 
 use crate::{
     calendar::{Date, Season},
-    input::{Day, Input},
+    input::{BandWeather, Day, Input, PetMethod},
 };
 
 /// Default latitude of the Ybbs catchment, degrees north.
@@ -67,13 +67,6 @@ impl SeasonReport {
     }
 }
 
-/// Potential evapotranspiration method.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum PetMethod {
-    /// Hargreaves-Samani from temperature only (FAO-56 eq. 52).
-    Hargreaves,
-}
-
 /// A catchment run through the forcing series, one season per call.
 pub struct Game {
     model: Catchment,
@@ -106,7 +99,7 @@ impl Game {
             observed: input.observed,
             cursor: 0,
             latitude_deg,
-            pet_method: PetMethod::Hargreaves,
+            pet_method: input.pet_method,
         };
         let start = Date::new(first.year + warmup_years, 1, 1).season_start_on_or_after();
         if start <= first {
@@ -154,6 +147,25 @@ impl Game {
         }
     }
 
+    /// Potential evapotranspiration of one band on day `doy`, mm per day.
+    fn pet(&self, w: &BandWeather, elevation_m: f64, doy: u32) -> f64 {
+        match (self.pet_method, w.pm) {
+            (PetMethod::PenmanMonteith, Some(pm)) => pet::penman_monteith(
+                &pet::DailyWeather {
+                    t_min_c: w.t_min_c,
+                    t_max_c: w.t_max_c,
+                    vapour_pressure_kpa: pm.vapour_pressure_kpa,
+                    solar_radiation_mj: pm.solar_radiation_mj,
+                    wind_2m_ms: pm.wind_2m_ms,
+                    elevation_m,
+                },
+                self.latitude_deg,
+                doy,
+            ),
+            _ => pet::hargreaves(w.t_min_c, w.t_max_c, self.latitude_deg, doy),
+        }
+    }
+
     /// Steps one day; returns (precipitation, fluxes).
     fn step_day(&mut self) -> (f64, upstream_sim::land::Fluxes) {
         let day = &self.days[self.cursor];
@@ -161,14 +173,11 @@ impl Game {
         let forcing: Vec<Forcing> = day
             .bands
             .iter()
-            .map(|w| Forcing {
+            .zip(&self.model.bands)
+            .map(|(w, band)| Forcing {
                 precipitation: w.precipitation_mm,
                 temperature: 0.5 * (w.t_min_c + w.t_max_c),
-                pet: match self.pet_method {
-                    PetMethod::Hargreaves => {
-                        pet::hargreaves(w.t_min_c, w.t_max_c, self.latitude_deg, doy)
-                    }
-                },
+                pet: self.pet(w, band.mean_elevation_m, doy),
             })
             .collect();
         let precipitation: f64 = day
@@ -254,6 +263,7 @@ mod tests {
                     precipitation_mm: precipitation,
                     t_min_c: t - 4.0,
                     t_max_c: t + 4.0,
+                    pm: None,
                 }],
             });
             if date.day != 15 {
@@ -269,6 +279,7 @@ mod tests {
             days,
             observed,
             params: Params::default(),
+            pet_method: PetMethod::Hargreaves,
             params_source: None,
         }
     }
@@ -330,6 +341,35 @@ mod tests {
         let error = start + input_mm - output_mm - game.catchment().storage();
         assert!(error.abs() < 1e-6, "balance error {error}");
         assert!(input_mm > 0.0 && output_mm > 0.0);
+    }
+
+    #[test]
+    fn penman_monteith_forcing_changes_pet_and_runoff() {
+        let mut pm_input = input(6, 3.0);
+        pm_input.pet_method = PetMethod::PenmanMonteith;
+        for day in &mut pm_input.days {
+            for band in &mut day.bands {
+                // Dry, sunny, windy air: much higher demand than Hargreaves gives.
+                band.pm = Some(crate::input::PmInputs {
+                    vapour_pressure_kpa: 0.3,
+                    solar_radiation_mj: 18.0,
+                    wind_2m_ms: 4.0,
+                });
+            }
+        }
+        let mut hargreaves = Game::new(input(6, 3.0), YBBS_LATITUDE_DEG, 2).unwrap();
+        let mut penman = Game::new(pm_input, YBBS_LATITUDE_DEG, 2).unwrap();
+        assert_eq!(penman.pet_method(), PetMethod::PenmanMonteith);
+        let (h, p) = (
+            hargreaves.advance_season().unwrap(),
+            penman.advance_season().unwrap(),
+        );
+        assert!(
+            (h.evapotranspiration_mm - p.evapotranspiration_mm).abs() > 1.0,
+            "PET method has no effect: {} vs {}",
+            h.evapotranspiration_mm,
+            p.evapotranspiration_mm
+        );
     }
 
     #[test]
