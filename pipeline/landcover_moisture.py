@@ -12,8 +12,10 @@ dataset makes rows sum to about 1.05; the dataset paper says to divide by the su
 
 The 0.5 degree files are 9.6 GB each (115 GB in all); the 1 degree files used here are about
 0.95 GB each. Each month is downloaded, extracted and deleted (use --keep-raw to keep it).
-Cell labels are taken as cell centres (the file names them "location of evaporation"; the
-dataset paper does not state the convention, so a 0.5 degree offset is possible).
+The dataset does not state how its integer labels (latitude 90 to -89, longitude 0 to 359)
+relate to cells; a cell centred on 90 N cannot exist, so they are taken as north-west
+corners, and the coordinates written to the CSV files are the cell centres (label - 0.5,
+label + 0.5).
 
 Output in OUT: links.csv (month, src_lat, src_lon, tgt_lat, tgt_lon, fraction), unit_cells.csv
 (unit, lat, lon, weight: pixel share of the unit in each cell) and moisture.json.
@@ -82,20 +84,24 @@ def main() -> None:
     x = t[0] + (cols + 0.5) * t[1]
     y = t[3] + (rows + 0.5) * t[5]
     lon, lat = Transformer.from_crs(header["crs"], 4326, always_xy=True).transform(x, y)
-    # Cell labels are integer degrees: latitude 90 - row, longitude 0..359.
-    lat_idx = np.rint(90 - lat).astype(int)
-    lon_idx = np.rint(lon).astype(int) % 360
+    # Cell labels are integer degrees running from 90 to -89 north and 0 to 359 east, i.e. the
+    # north-west corner of 1 degree cells (a cell centred on 90 N cannot exist): label L
+    # covers (L - 1, L] in latitude and [K, K + 1) in longitude.
+    lat_idx = 90 - np.ceil(lat).astype(int)
+    lon_idx = np.floor(lon).astype(int) % 360
     cell = lat_idx * 360 + lon_idx
     pairs, counts = np.unique(np.stack([unit, cell]), axis=1, return_counts=True)
     totals = np.bincount(pairs[0], weights=counts)
     args.out.mkdir(parents=True, exist_ok=True)
-    wrap = lambda lo: lo - 360 if lo > 180 else lo
+    wrap = lambda lo: lo - 360 if lo >= 180 else lo
+    clat = lambda row: 89.5 - row  # centre latitude of grid row
+    clon = lambda col: wrap(col) + 0.5  # centre longitude of grid column
     with open(args.out / "unit_cells.csv", "w") as handle:
         handle.write("unit,lat,lon,weight\n")
         for (u, c), n in zip(pairs.T, counts):
-            handle.write(f"{u},{90 - c // 360:.1f},{wrap(c % 360):.1f},{n / totals[u]:.6f}\n")
+            handle.write(f"{u},{clat(c // 360):.1f},{clon(c % 360):.1f},{n / totals[u]:.6f}\n")
     region = sorted(set(cell.tolist()))
-    print(f"{len(region)} cells hold the region: " + ", ".join(f"({90 - c // 360},{wrap(c % 360)})" for c in region))
+    print(f"{len(region)} cells hold the region: " + ", ".join(f"({clat(c // 360)},{clon(c % 360)})" for c in region))
 
     cache = args.out / "months"
     cache.mkdir(exist_ok=True)
@@ -112,13 +118,13 @@ def main() -> None:
                 for c in region:
                     fp = footprint(d[c // 360, c % 360]) / row_sum
                     for i, j in zip(*np.where(fp >= args.threshold)):
-                        rows_month.append((month, 90 - c // 360, wrap(c % 360), 90 - i, wrap(j), fp[i, j]))
+                        rows_month.append((month, clat(c // 360), clon(c % 360), clat(i), clon(j), fp[i, j]))
                     tracked += fp[fp >= args.threshold].sum()
                 for c in region:
                     inflow = footprint(d[:, :, c // 360, c % 360]) / row_sum
                     for i, j in zip(*np.where(inflow >= args.threshold)):
                         if i * 360 + j not in region:
-                            rows_month.append((month, 90 - i, wrap(j), 90 - c // 360, wrap(c % 360), inflow[i, j]))
+                            rows_month.append((month, clat(i), clon(j), clat(c // 360), clon(c % 360), inflow[i, j]))
             print(f"month {month}: row sum {row_sum:.4f}, tracked share kept {tracked / len(region):.4f}", flush=True)
             done.write_text(f"# row_sum {row_sum:.5f} tracked {tracked / len(region):.5f}\n" + "".join(
                 f"{r[0]},{r[1]:.1f},{r[2]:.1f},{r[3]:.1f},{r[4]:.1f},{r[5]:.6f}\n" for r in rows_month))
@@ -132,7 +138,7 @@ def main() -> None:
     (args.out / "moisture.json").write_text(json.dumps({
         "source": "UTrack climatology 1 degree, Tuinenburg et al. 2020, doi:10.1594/PANGAEA.912710, CC BY 4.0",
         "cell_deg": 1.0, "threshold": args.threshold, "mean_row_sums": sums, "links": len(rows_out),
-        "cell_label": "centre (assumed)",
+        "cell_label": "labels are north-west corners; coordinates written are cell centres",
     }, indent=2))
     print(f"{len(rows_out)} links written to {args.out / 'links.csv'}")
 

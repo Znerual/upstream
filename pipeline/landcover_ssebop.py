@@ -11,13 +11,15 @@ window of the catchment is read, through HTTP range requests into the zip.
 For each month the script averages the pixels inside the catchment (unit labels) and writes a
 CSV `year,month,et_mm` for the units of the label grid, area-weighted over the catchment.
 
-Usage: uv run --project pipeline python -I pipeline/landcover_ssebop.py LABELS OUT.csv --years 2003-2020
+Usage: uv run --project pipeline python -I pipeline/landcover_ssebop.py LABELS OUT.csv --years 2005-2005
 """
 
 import argparse
-import io
 import json
 import pathlib
+import shutil
+import tempfile
+import time
 import urllib.request
 import zipfile
 
@@ -29,49 +31,35 @@ from rasterio.windows import Window
 BASE = "https://edcintl.cr.usgs.gov/downloads/sciweb1/shared/fews/web/global/monthly/eta/downloads/m{year}{month:02d}.zip"
 
 
-class HttpFile(io.RawIOBase):
-    """Seekable read-only view of a remote file through HTTP range requests."""
-
-    def __init__(self, url):
-        self.url, self.pos = url, 0
-        self.size = int(urllib.request.urlopen(urllib.request.Request(url, method="HEAD")).headers["Content-Length"])
-
-    def seekable(self):
-        return True
-
-    def readable(self):
-        return True
-
-    def tell(self):
-        return self.pos
-
-    def seek(self, offset, whence=0):
-        self.pos = {0: offset, 1: self.pos + offset, 2: self.size + offset}[whence]
-        return self.pos
-
-    def readinto(self, buffer):
-        if not len(buffer) or self.pos >= self.size:
-            return 0
-        end = min(self.pos + len(buffer), self.size) - 1
-        data = urllib.request.urlopen(
-            urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{end}"})
-        ).read()
-        buffer[: len(data)] = data
-        self.pos += len(data)
-        return len(data)
-
-
-def month_mean(year: int, month: int, lon: np.ndarray, lat: np.ndarray) -> float:
+def month_mean(year: int, month: int, lon: np.ndarray, lat: np.ndarray, tmp: pathlib.Path) -> float:
+    """Downloads one monthly zip (about 120 MB; the server is slow), reads the catchment's
+    pixels and deletes the files again."""
     url = BASE.format(year=year, month=month)
-    members = zipfile.ZipFile(HttpFile(url)).namelist()
-    tif = next(m for m in members if m.lower().endswith(".tif"))
-    with rasterio.open(f"/vsizip//vsicurl/{url}/{tif}") as src:
-        rows, cols = rasterio.transform.rowcol(src.transform, lon, lat)
-        r0, r1, c0, c1 = min(rows), max(rows) + 1, min(cols), max(cols) + 1
-        data = src.read(1, window=Window(c0, r0, c1 - c0, r1 - r0)).astype("float64")
-        values = data[np.array(rows) - r0, np.array(cols) - c0]
-        nodata = src.nodata
-    good = values < 250 if nodata is None else (values != nodata) & (values < 250)
+    archive = tmp / f"m{year}{month:02d}.zip"
+    try:
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(url, timeout=300) as r, open(archive, "wb") as out:
+                    shutil.copyfileobj(r, out, 1 << 22)
+                zipfile.ZipFile(archive).testzip()
+                break
+            except (OSError, zipfile.BadZipFile):
+                time.sleep(10 * (attempt + 1))
+        else:
+            raise OSError("download failed")
+        with zipfile.ZipFile(archive) as z:
+            tif = next(m for m in z.namelist() if m.lower().endswith(".tif"))
+            z.extract(tif, tmp)
+        path = tmp / tif
+        with rasterio.open(path) as src:
+            rows, cols = rasterio.transform.rowcol(src.transform, lon, lat)
+            r0, r1, c0, c1 = min(rows), max(rows) + 1, min(cols), max(cols) + 1
+            data = src.read(1, window=Window(c0, r0, c1 - c0, r1 - r0)).astype("float64")
+            values = data[np.array(rows) - r0, np.array(cols) - c0]
+        path.unlink()
+    finally:
+        archive.unlink(missing_ok=True)
+    good = values < 250
     return float(values[good].mean()) if good.any() else float("nan")
 
 
@@ -92,12 +80,13 @@ def main() -> None:
     lon, lat = Transformer.from_crs(header["crs"], 4326, always_xy=True).transform(x, y)
     y0, y1 = (int(v) for v in args.years.split("-"))
     lines = ["year,month,et_mm"]
+    tmp = pathlib.Path(tempfile.mkdtemp(prefix="ssebop-"))
     for year in range(y0, y1 + 1):
         for month in range(1, 13):
             if year == 2021 and month > 6:
                 break
             try:
-                et = month_mean(year, month, lon, lat)
+                et = month_mean(year, month, lon, lat, tmp)
             except Exception as error:  # a missing month stays missing
                 print(f"{year}-{month:02d}: {error}", flush=True)
                 et = float("nan")

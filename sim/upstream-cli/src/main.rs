@@ -1581,14 +1581,15 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .collect();
         let path = format!(
-            "{out_dir}/params-basin{}.txt",
+            "{out_dir}/params-basin{}{}.txt",
             match (groundwater, karst_share.is_some()) {
                 (true, true) if snow.is_some() => "-karst-snow",
                 (true, true) => "-karst",
                 (true, false) => "-gw",
                 _ => "",
-            }
-        ) + if data.landcover.is_some() { "-landcover" } else { "" };
+            },
+            if data.landcover.is_some() { "-landcover" } else { "" }
+        );
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
             "{evaluations} DDS evaluations in {:.1} s; parameters in {path}:\n{text}",

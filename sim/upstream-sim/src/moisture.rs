@@ -41,7 +41,8 @@ pub fn cell_area_m2(lat_deg: f64, cell_deg: f64) -> f64 {
         (lat_deg - half).to_radians().sin(),
         (lat_deg + half).to_radians().sin(),
     );
-    EARTH_RADIUS_M * EARTH_RADIUS_M * cell_deg.to_radians() * (s1 - s0).abs()
+    // Cells reaching past a pole are clipped by the sine, never negative or zero-sized.
+    EARTH_RADIUS_M * EARTH_RADIUS_M * cell_deg.to_radians() * (s1 - s0).abs().max(1e-9)
 }
 
 /// Share of the evaporation response that becomes net precipitation: low, central and high.

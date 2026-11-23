@@ -488,9 +488,7 @@ fn apply_experiment(
     };
     let mut order: Vec<usize> = (0..shares.len()).collect();
     order.sort_by(|&a, &b| {
-        share_of(&shares[b], &e.group)
-            .partial_cmp(&share_of(&shares[a], &e.group))
-            .unwrap()
+        share_of(&shares[b], &e.group).total_cmp(&share_of(&shares[a], &e.group))
     });
     let selected: Vec<usize> = order.into_iter().take(e.top.unwrap_or(shares.len())).collect();
     let mut out = shares.to_vec();
@@ -724,7 +722,7 @@ pub fn experiments(
                 .filter(|(c, _)| !region_cells.contains(c))
                 .map(|(&c, &v)| (c, v))
                 .collect();
-            top.sort_by(|a, b| b.1.abs().partial_cmp(&a.1.abs()).unwrap());
+            top.sort_by(|a, b| b.1.abs().total_cmp(&a.1.abs()));
             for (c, v) in top.iter().take(3) {
                 let cell = links.cells[*c];
                 println!(
