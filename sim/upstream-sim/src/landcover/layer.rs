@@ -215,6 +215,7 @@ impl LandCover {
         {
             let w = share * (1.0 - class.impervious);
             out.snow += share * tile.snow;
+            out.frost += share * tile.frost;
             out.soil += w * tile.soil;
             out.upper += w * tile.upper;
             out.lower += w * tile.lower;
@@ -449,6 +450,7 @@ mod tests {
                 upper: 5.0,
                 lower: 30.0,
                 snow: 4.0,
+                ..State::default()
             },
         )
     }

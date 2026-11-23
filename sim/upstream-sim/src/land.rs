@@ -47,6 +47,63 @@ pub struct Params {
     pub upper_threshold: f64,
     /// Maximum percolation from upper to lower zone, mm per day.
     pub percolation: f64,
+    /// Frozen-ground routine (see [`FrostParams`]); `None` switches it off, and the
+    /// column is then identical to one without the routine. Not calibrated.
+    pub frost: Option<FrostParams>,
+}
+
+/// Constants of the continuous frozen-ground index (CFGI) of Molnau and Bissell (1983), with
+/// the values used by Follum et al. (2018, Hydrology and Earth System Sciences 22, 2669-2688,
+/// eq. 10). All are literature values, none is calibrated; see `docs/modules/soil-frost.md`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrostParams {
+    /// Daily decay of the index, dimensionless (0.97).
+    pub decay: f64,
+    /// Snow insulation coefficient on cooling days (air temperature below 0), per cm of snow
+    /// depth (0.08).
+    pub snow_k_cold: f64,
+    /// Snow insulation coefficient on warming days, per cm of snow depth (0.5).
+    pub snow_k_warm: f64,
+    /// Bulk density of the snowpack that converts snow water equivalent to depth, kg per m3.
+    pub snow_density: f64,
+    /// Index below which the ground is thawed, degrees C days (56).
+    pub thawed_below: f64,
+    /// Index above which the ground is frozen, degrees C days (83).
+    pub frozen_above: f64,
+}
+
+impl Default for FrostParams {
+    fn default() -> Self {
+        Self {
+            decay: 0.97,
+            snow_k_cold: 0.08,
+            snow_k_warm: 0.5,
+            snow_density: 250.0,
+            thawed_below: 56.0,
+            frozen_above: 83.0,
+        }
+    }
+}
+
+impl FrostParams {
+    /// Frozen fraction of the ground for a frost index `index` (degrees C days): 0 below
+    /// `thawed_below`, 1 above `frozen_above`, linear in the band where Molnau and Bissell
+    /// found the state uncertain.
+    pub fn frozen_fraction(&self, index: f64) -> f64 {
+        ((index - self.thawed_below) / (self.frozen_above - self.thawed_below)).clamp(0.0, 1.0)
+    }
+
+    /// One day of the index: `F = A F_prev - T exp(-0.4 K D)` with `D` the snow depth in cm
+    /// (snow water equivalent `swe_mm` over the bulk density), never below zero.
+    pub fn advance(&self, index: f64, temperature: f64, swe_mm: f64) -> f64 {
+        let depth_cm = swe_mm.max(0.0) / self.snow_density * 100.0;
+        let k = if temperature < 0.0 {
+            self.snow_k_cold
+        } else {
+            self.snow_k_warm
+        };
+        (self.decay * index - temperature * (-0.4 * k * depth_cm).exp()).max(0.0)
+    }
 }
 
 impl Default for Params {
@@ -68,6 +125,7 @@ impl Default for Params {
             k2: 100.0,
             upper_threshold: 20.0,
             percolation: 2.0,
+            frost: None,
         }
     }
 }
@@ -134,6 +192,7 @@ impl Params {
             upper_threshold: v[11],
             percolation: v[12],
             rain_correction: v[13],
+            frost: None,
         }
     }
 }
@@ -149,6 +208,8 @@ pub struct State {
     pub upper: f64,
     /// Lower response zone (groundwater feeding baseflow).
     pub lower: f64,
+    /// Continuous frozen-ground index, degrees C days; stays 0 unless [`Params::frost`] is set.
+    pub frost: f64,
 }
 
 impl State {
@@ -231,9 +292,27 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
         state.snow -= f.melt;
     }
 
+    update_frost(params, state, t);
     let liquid = f.rain + f.melt;
     soil_and_response(params, state, &mut f, liquid, forcing.pet, lower_zone);
     f
+}
+
+/// Advances the frozen-ground index of a column by one day, with the snow water equivalent
+/// in `state.snow`. Does nothing when the routine is off. Call it once per day after the
+/// snow routine and before [`soil_and_response`].
+pub fn update_frost(params: &Params, state: &mut State, temperature: f64) {
+    if let Some(frost) = &params.frost {
+        state.frost = frost.advance(state.frost, temperature, state.snow);
+    }
+}
+
+/// Frozen fraction of the column's ground, 0 when the routine is off.
+pub fn frozen_fraction(params: &Params, state: &State) -> f64 {
+    params
+        .frost
+        .as_ref()
+        .map_or(0.0, |f| f.frozen_fraction(state.frost))
 }
 
 /// Soil and response routines for a given liquid input (rain plus snowmelt reaching the
@@ -248,6 +327,11 @@ pub fn soil_and_response(
     pet: f64,
     lower_zone: bool,
 ) {
+    // Frozen ground: the frozen share of the liquid input runs off at the surface instead of
+    // entering the soil, and the same share of the percolation capacity is closed.
+    let frozen = frozen_fraction(params, state);
+    let surface = liquid * frozen;
+    let liquid = liquid - surface;
     // Soil routine: the share of liquid input that recharges the response zones
     // grows with soil wetness; whatever exceeds field capacity also recharges.
     let wetness = (state.soil / params.field_capacity).clamp(0.0, 1.0);
@@ -264,15 +348,15 @@ pub fn soil_and_response(
     // Response routine: upper zone drains by fast runoff, interflow and percolation;
     // the lower zone drains by baseflow.
     state.upper += f.recharge;
-    f.percolation = params.percolation.min(state.upper);
+    f.percolation = (params.percolation * (1.0 - frozen)).min(state.upper);
     state.upper -= f.percolation;
     if lower_zone {
         state.lower += f.percolation;
     }
 
     let above = (state.upper - params.upper_threshold).max(0.0);
-    f.fast_runoff = above * drained_fraction(params.k0);
-    state.upper -= f.fast_runoff;
+    f.fast_runoff = above * drained_fraction(params.k0) + surface;
+    state.upper -= f.fast_runoff - surface;
     f.interflow = state.upper * drained_fraction(params.k1);
     state.upper -= f.interflow;
     if lower_zone {
@@ -492,5 +576,137 @@ mod tests {
         let error =
             start + f.input() - f.evapotranspiration - f.runoff() - f.percolation - state.total();
         assert!(error.abs() < 1e-9, "balance error {error}");
+    }
+    fn frost_params() -> Params {
+        Params {
+            frost: Some(FrostParams::default()),
+            ..Params::default()
+        }
+    }
+
+    #[test]
+    fn frost_index_follows_the_molnau_bissell_recursion() {
+        // Constant -5 degrees C for 20 days without snow: F = 5 (1 - A^20) / (1 - A), A = 0.97.
+        let frost = FrostParams::default();
+        let mut index = 0.0;
+        for _ in 0..20 {
+            index = frost.advance(index, -5.0, 0.0);
+        }
+        let closed_form = 5.0 * (1.0 - 0.97f64.powi(20)) / (1.0 - 0.97);
+        assert!(
+            (index - closed_form).abs() < 1e-9,
+            "{index} vs {closed_form}"
+        );
+        // Thresholds of Molnau and Bissell (1983): thawed below 56, frozen above 83.
+        assert_eq!(frost.frozen_fraction(50.0), 0.0);
+        assert_eq!(frost.frozen_fraction(90.0), 1.0);
+        assert!((frost.frozen_fraction(69.5) - 0.5).abs() < 1e-12);
+        assert!(frost.frozen_fraction(closed_form) > 0.6);
+    }
+
+    #[test]
+    fn snow_cover_insulates_and_warm_days_thaw() {
+        let frost = FrostParams::default();
+        let (mut bare, mut covered) = (0.0, 0.0);
+        for _ in 0..20 {
+            bare = frost.advance(bare, -5.0, 0.0);
+            covered = frost.advance(covered, -5.0, 100.0); // 100 mm SWE = 40 cm of snow
+        }
+        assert!(covered < 0.35 * bare, "covered {covered}, bare {bare}");
+        let mut thawing = bare;
+        for _ in 0..10 {
+            thawing = frost.advance(thawing, 5.0, 0.0);
+        }
+        assert!(thawing == 0.0 || thawing < 0.4 * bare);
+        assert!(frost.advance(0.0, 8.0, 0.0) == 0.0, "index never negative");
+    }
+
+    #[test]
+    fn frozen_ground_sends_rain_to_the_surface_and_closes_percolation() {
+        let wet = State {
+            soil: 100.0,
+            upper: 30.0,
+            lower: 20.0,
+            ..State::default()
+        };
+        let rain = Forcing {
+            precipitation: 20.0,
+            temperature: 4.0,
+            pet: 0.0,
+        };
+        let mut open = wet.clone();
+        let free = step(&frost_params(), &mut open, rain);
+        let mut frozen = State {
+            frost: 120.0,
+            ..wet.clone()
+        };
+        let blocked = step(&frost_params(), &mut frozen, rain);
+        assert!(blocked.fast_runoff > free.fast_runoff + 15.0);
+        assert!(blocked.recharge < 1e-9 && blocked.percolation < 1e-9);
+        assert!(
+            frozen.soil <= wet.soil + 1e-12,
+            "no water enters frozen soil"
+        );
+        // Water balance on the frozen day.
+        let error = wet.total() + blocked.input()
+            - blocked.evapotranspiration
+            - blocked.runoff()
+            - frozen.total();
+        assert!(error.abs() < 1e-9, "balance error {error}");
+    }
+
+    #[test]
+    fn frost_balances_and_keeps_stores_non_negative_over_ten_years() {
+        let params = frost_params();
+        let mut state = State {
+            soil: 100.0,
+            ..State::default()
+        };
+        let start = state.total();
+        let (mut input, mut output, mut frozen_days) = (0.0, 0.0, 0);
+        let mut rng = Lcg(42);
+        for day in 0..3650 {
+            let mut forcing = random_forcing(&mut rng, day);
+            forcing.temperature -= 10.0; // a continental climate, so that the ground freezes
+            let f = step(&params, &mut state, forcing);
+            input += f.input();
+            output += f.evapotranspiration + f.runoff();
+            frozen_days += (frozen_fraction(&params, &state) > 0.0) as u32;
+            assert!(state.soil >= 0.0 && state.upper >= -1e-12 && state.lower >= 0.0);
+        }
+        assert!(
+            frozen_days > 20,
+            "the routine must be active: {frozen_days}"
+        );
+        let error = start + input - output - state.total();
+        assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    /// With the routine off, or on with thresholds that are never reached, every flux and
+    /// store is bit-identical to the column without the routine.
+    #[test]
+    fn frost_off_is_bit_identical() {
+        let off = Params::default();
+        let never = Params {
+            frost: Some(FrostParams {
+                thawed_below: 1e30,
+                frozen_above: 2e30,
+                ..FrostParams::default()
+            }),
+            ..Params::default()
+        };
+        let (mut a, mut b) = (State::default(), State::default());
+        let mut rng = Lcg(7);
+        for day in 0..3650 {
+            let forcing = random_forcing(&mut rng, day);
+            let fa = step(&off, &mut a, forcing);
+            let fb = step(&never, &mut b, forcing);
+            assert_eq!(fa, fb, "day {day}");
+            assert_eq!(
+                (a.soil, a.upper, a.lower, a.snow),
+                (b.soil, b.upper, b.lower, b.snow)
+            );
+        }
+        assert_eq!(a.frost, 0.0);
     }
 }

@@ -1158,3 +1158,12 @@ Findings:
 
 Game test package: `data/export/ybbs-opponitz-wetlands` (copy of `ybbs-opponitz` with the landscape component
 `wetlands` from GLWD v2, 2.0 % of the catchment, written by `export_landscape --wetlands`).
+
+## 2026-11-23: frozen ground (CFGI), optional, off by default
+
+Formulation, constants and sources: `docs/modules/soil-frost.md`. 1500 DDS runs, seed 1, with and without the routine
+on the Ybbs at Opponitz and Greimpersdorf and the Traun at Steeg: validation KGE 0.849 / 0.849, 0.875 / 0.872 and
+0.882 / 0.882 (off / on), winter flood maxima unchanged within DDS noise (still 20-40 % low), frozen ground on only
+1-6 % of the days. No open soil frost or soil temperature record exists for Austria that could validate the index
+(GeoSphere ground-state codes are too sparse, TAWES soil temperature starts in 2026). The routine stays off in all
+catchment configurations.

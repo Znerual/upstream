@@ -208,6 +208,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     }
     let known = |name: &str| {
         name == "velocity_ms"
+            || name == "soil_frost"
             || [
                 "log10_conductivity_ms",
                 "specific_yield",
@@ -221,8 +222,12 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
         return Err(format!("params: unknown name {unknown}"));
     }
+    let mut land = land::Params::from_vec(&vector);
+    if given.get("soil_frost").is_some_and(|&v| v > 0.5) {
+        land.frost = Some(land::FrostParams::default());
+    }
     let params = BasinParams {
-        land: land::Params::from_vec(&vector),
+        land,
         velocity_ms: *given
             .get("velocity_ms")
             .ok_or("params: velocity_ms missing")?,
@@ -643,6 +648,16 @@ mod tests {
         let a = a.unwrap();
         assert!((a.conductivity_ms - 1e-5).abs() < 1e-18);
         assert_eq!(a.thickness_m, 30.0);
+    }
+
+    #[test]
+    fn soil_frost_switch_in_the_params_file() {
+        let off = parse_params("velocity_ms = 1.0\n").unwrap();
+        assert!(off.basin.land.frost.is_none());
+        let on = parse_params("velocity_ms = 1.0\nsoil_frost = 1\n").unwrap();
+        assert!(on.basin.land.frost.is_some());
+        let zero = parse_params("velocity_ms = 1.0\nsoil_frost = 0\n").unwrap();
+        assert!(zero.basin.land.frost.is_none());
     }
 
     #[test]
