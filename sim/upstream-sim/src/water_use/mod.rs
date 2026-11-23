@@ -3,6 +3,7 @@
 //! The module is a pair of pure functions and no state:
 //! - [`demand`]: demand per unit and day by sector (households, industry, energy cooling,
 //!   irrigation, livestock), with the consumptive fraction of each.
+//! - [`river_call`]: prior appropriation along a river (calls of downstream senior rights).
 //! - [`allocate`]: given what every supply source can give today and what every demand node
 //!   asks, apply the player's [`Law`] and return withdrawals per source, deliveries,
 //!   shortages with a reason trace, and return flows.
@@ -14,7 +15,10 @@
 //! See `docs/modules/water-use.md` for how `basin.rs` should call it each day.
 
 pub mod allocate;
+pub mod crop;
 pub mod demand;
+pub mod irrigation;
+pub mod river_call;
 
 pub use allocate::{
     Allocation, ClaimResult, EnvFlow, Law, Link, Model, Node, NodeDemand, ReturnFlow, ReturnKind,

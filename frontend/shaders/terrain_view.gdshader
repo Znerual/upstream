@@ -25,6 +25,12 @@ uniform vec3 snow_color : source_color = vec3(0.96, 0.97, 1.0);
 uniform vec3 unknown_color : source_color = vec3(0.62, 0.64, 0.68);
 uniform float hatch_scale = 1.6;
 uniform int selected_unit = -1;
+// Build mode (build_mode.gd): the hovered unit is tinted with `hover_color` (green where the
+// tool can be placed, red where not), the picked unit with `pick_color`; -1 = none.
+uniform float hover_unit = -1.0;
+uniform vec3 hover_color : source_color = vec3(0.25, 0.85, 0.40);
+uniform float pick_unit = -1.0;
+uniform vec3 pick_color : source_color = vec3(1.0, 0.95, 0.45);
 
 varying vec2 v_cell;
 varying float v_unit;
@@ -72,6 +78,12 @@ void fragment() {
 	}
 	if (selected_unit >= 0 && int(v_unit + 0.5) == selected_unit) {
 		col = mix(col, vec3(1.0, 0.95, 0.6), 0.22);
+	}
+	if (pick_unit > -0.5 && abs(v_unit - pick_unit) < 0.5) {
+		col = mix(col, pick_color, 0.55);
+	}
+	if (hover_unit > -0.5 && abs(v_unit - hover_unit) < 0.5) {
+		col = mix(col, hover_color, 0.55);
 	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;

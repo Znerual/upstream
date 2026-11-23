@@ -26,13 +26,22 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
+//! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
+//!   the complete water-quality chain with validation (see quality_cmd.rs).
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
+mod climate_cmd;
 mod demand_cmd;
 mod forcing_cmd;
+mod irrigation_cmd;
+mod quality_cmd;
 mod waterbodies_cmd;
+mod weather_cmd;
+mod weather_validate;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -1048,8 +1057,21 @@ fn make_aquifer(data: &BasinData, a: &basin::AquiferParams) -> groundwater::Aqui
     }
 }
 
-/// The distributed model for a parameter vector, with the snow layer when `snow` is given.
+/// The distributed model for a parameter vector, with the snow layer when `snow` is given;
+/// boundary inflows attached, water bodies not placed (see [`build_basin_driven`]).
 fn build_basin(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
+) -> basin::Basin {
+    build_basin_driven(data, x, groundwater, karst_share, snow).0
+}
+
+/// Like [`build_basin`], plus the driver that places water bodies day by day
+/// (`--waterbodies`) and keeps the calendar on the dates.
+fn build_basin_driven(
     data: &BasinData,
     x: &[f64],
     groundwater: bool,
@@ -1088,7 +1110,7 @@ fn simulate_basin(
     snow: Option<&snow::SnowParams>,
     days: usize,
 ) -> Vec<f64> {
-    let (mut model, mut driver) = build_basin(data, x, groundwater, karst_share, snow);
+    let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
     (0..days)
         .map(|d| {
             driver.before_day(&mut model, d);
@@ -1113,7 +1135,7 @@ fn write_water_series(
     snow: Option<&snow::SnowParams>,
     path: &str,
 ) -> Result<(), String> {
-    let (mut model, mut driver) = build_basin(data, x, groundwater, karst_share, snow);
+    let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
     let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff\n");
     for (k, date) in data.dates.iter().enumerate() {
         driver.before_day(&mut model, k);
@@ -1156,7 +1178,7 @@ fn spring_series(
     snow: Option<&snow::SnowParams>,
     units: &[usize],
 ) -> Vec<Vec<f64>> {
-    let (mut model, mut driver) = build_basin(data, x, true, Some(karst_share), snow);
+    let (mut model, mut driver) = build_basin_driven(data, x, true, Some(karst_share), snow);
     let mut out = vec![Vec::with_capacity(data.forcing.len()); units.len()];
     for (k, day) in data.forcing.iter().enumerate() {
         driver.before_day(&mut model, k);
@@ -1438,6 +1460,53 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             (None, None) => None,
             _ => return Err("--lithology and --karst-table go together".into()),
         };
+    // Aquifer properties from permeability and porosity rasters (e.g. GLHYMPS, written by
+    // pipeline/rasterize_glhymps.py as <prefix>_logk.bin and <prefix>_porosity.bin on the label
+    // grid): conductivity per cell from permeability at 10 degrees C, averaged per unit in log
+    // space; porosity averaged per unit and used as the specific-yield pattern.
+    if let Some(prefix) = options.0.get("aquifer-raster") {
+        if options.0.contains_key("aquifer-table") {
+            return Err("use either --aquifer-raster or --aquifer-table".into());
+        }
+        let log_k_perm = read_f32(&format!("{prefix}_logk.bin"))?;
+        let porosity = read_f32(&format!("{prefix}_porosity.bin"))?;
+        if log_k_perm.len() != data.labels.len() || porosity.len() != data.labels.len() {
+            return Err("aquifer rasters do not match the label grid".into());
+        }
+        let log_k: Vec<f32> = log_k_perm
+            .iter()
+            .map(|&l| {
+                if l.is_finite() {
+                    groundwater::conductivity_from_permeability(10f64.powf(f64::from(l)), 10.0)
+                        .log10() as f32
+                } else {
+                    f32::NAN
+                }
+            })
+            .collect();
+        let n = data.reaches.len();
+        let mut pattern = basin::AquiferPattern {
+            log10_conductivity_ms: forcing::unit_mean(&data.labels, &log_k, n),
+            porosity: forcing::unit_mean(&data.labels, &porosity, n),
+        };
+        // Units without coverage take the basin mean.
+        for v in [&mut pattern.log10_conductivity_ms, &mut pattern.porosity] {
+            let valid: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+            let mean = valid.iter().sum::<f64>() / valid.len().max(1) as f64;
+            for x in v.iter_mut().filter(|x| !x.is_finite()) {
+                *x = mean;
+            }
+        }
+        for p in &mut pattern.porosity {
+            *p = p.max(0.005);
+        }
+        let (lo, hi) = pattern
+            .log10_conductivity_ms
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        println!("aquifer pattern from rasters: log10 K {lo:.2} to {hi:.2} across units");
+        data.aquifer_pattern = Some(pattern);
+    }
     if let Some(table_path) = options.0.get("aquifer-table") {
         let prefix = options
             .0
@@ -1690,7 +1759,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         )?;
     }
     if let Some(path) = options.0.get("waterbody-series") {
-        let (model, driver) = build_basin(
+        let (model, driver) = build_basin_driven(
             &data,
             &x,
             groundwater,
@@ -1711,7 +1780,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
-    fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
+    // `--sim-out FILE` redirects the simulated series (used by `weather validate`).
+    let sim_path = options
+        .0
+        .get("sim-out")
+        .cloned()
+        .unwrap_or_else(|| format!("{units_dir}/simulated.csv"));
+    fs::write(sim_path, out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
         compare_springs(&data, &x, share, snow.as_ref(), springs)?;
     }
@@ -1751,10 +1826,14 @@ fn main() {
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("waterbodies"), Some(prefix)) => {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
         }
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
+        (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("irrigation"), Some(mode)) => irrigation_cmd::run(mode, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }

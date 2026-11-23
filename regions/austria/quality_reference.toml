@@ -1,0 +1,43 @@
+# Published reference values for `upstream-cli quality --reference`: magnitudes to compare the
+# simulated water quality with, because no open station time series of nitrate for these
+# rivers was retrievable (see docs/validation.md). Layout: one [[reference]] per value.
+
+[[reference]]
+catchment = "ybbs-greimpersdorf"
+variable = "outlet_nitrate_no3_mg_l"
+value = 8.28
+period = [2015, 2019]
+location = "Ybbs at Amstetten (station FW30900037, 49 samples), about 20 km below the Greimpersdorf gauge"
+source = "BML, Nitratbericht 2024, Zusatzband Auswertungen, Tabelle 1: mean nitrate in rivers 2015-2019 8.28 mg/L (winter mean 9.02, maximum 21.71)"
+
+[[reference]]
+catchment = "ybbs-greimpersdorf"
+variable = "aquifer_nitrate_no3_mg_l"
+value = 26.9
+period = [2015, 2019]
+location = "groundwater body Ybbstal / Ybbser Scheibe (valley fill of the lower Ybbs; the simulated value is the area mean over all units and so is only a magnitude check)"
+source = "BML, Nitratbericht 2024, Zusatzband, Grundwasserkoerper table: mean nitrate 2015-2019 26.9 mg/L (max 35.5); southern Flysch zone 0.8 mg/L"
+
+# Karst spring water temperature: mean of the eHYD daily series (Quellwassertemperatur-Tagesmittel),
+# against the simulated temperature of the local inflow of the unit (annual mean air temperature
+# of the unit plus the offset of regions/common/quality.toml). row and col are the spring's cell
+# on the terrain grid (data/processed/<catchment>/springs/springs.csv).
+[[reference]]
+catchment = "ybbs-opponitz"
+variable = "spring_temp_c"
+value = 7.08
+period = [1996, 2022]
+row = 777
+col = 872
+location = "Reithbachquelle (HZB 395590), mean of 8792 daily values, range 5.6 to 7.5"
+source = "eHYD (BML), CC BY 4.0"
+
+[[reference]]
+catchment = "ybbs-opponitz"
+variable = "spring_temp_c"
+value = 7.44
+period = [1999, 2022]
+row = 927
+col = 549
+location = "Steinbachquelle (HZB 395608), mean of 7847 daily values, range 6.5 to 7.8"
+source = "eHYD (BML), CC BY 4.0"
