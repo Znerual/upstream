@@ -15,6 +15,7 @@
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
+//! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 
 pub mod basin;
@@ -27,5 +28,6 @@ pub mod karst;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod quality;
 pub mod river;
 pub mod terrain;
