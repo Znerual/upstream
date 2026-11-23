@@ -66,6 +66,9 @@ context: `docs/modules/lakes.md`, `water-use.md`, `quality.md`, `snow-glacier.md
 | RGI 7.0 licence | "CC BY 4.0 per user guide, NSIDC ambiguous" | **CC BY 4.0** | verified in the user guide section 1.3; the NSIDC page states only a citation requirement; outlines comply with the GLIMS licence agreement | RGI 7.0 user guide, https://zenodo.org/records/8362857 (Zenodo licence cc-by-4.0) |
 | Farinotti et al. 2019 ice thickness | "believed CC BY 4.0" | **CC BY-NC-SA 4.0** | verified; not shippable (non-commercial, share-alike); offline use only | ETH Research Collection record 20.500.11850/315707, Rights field |
 | Austrian Glacier Inventory GI 3 (2006), GI 4 (2015) | "GI 3 CC BY 3.0; GI 4 not found" | both **CC BY 3.0** | verified | PANGAEA 10.1594/PANGAEA.844985 (GI 3, Fischer et al.), 10.1594/PANGAEA.887415 (GI 4, Buckel and Otto), license field |
+| RGI 7.0 via the Copernicus CDS (`insitu-glaciers-extent`, version `rgi_7_0`, vector) | NSIDC download needs an Earthdata login | CDS repackaging of RGI 7.0, licence **CC BY 4.0** (catalogue `license` field, DOI 10.24381/cds.553f1387); used by `pipeline/rgi_download.py` | verified 2026-11-23; shippable with attribution (RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz) | CDS catalogue entry, https://cds.climate.copernicus.eu/datasets/insitu-glaciers-extent |
+| PANGAEA mass balance series (Hintereisferner 10.1594/PANGAEA.818898, Vernagtferner 10.1594/PANGAEA.854639) | not checked | **CC BY 3.0** (license field of each dataset) | verified; used offline for calibration and validation only, not shipped; attribution in `docs/validation.md` | PANGAEA dataset headers |
+| Volume-area scaling constants | `V = 0.034 A^1.375` | unchanged; 10 km2 gives 0.81 km3 (test) | verified against `glacier.rs` doc and test | Bahr et al. 1997, J. Geophys. Res. 102(B9), 20355-20362 |
 
 ## 5. Data licences (`docs/research/data.md` section 12)
 

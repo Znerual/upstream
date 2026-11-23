@@ -11,8 +11,8 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology network population climate springs
-calibrate display (game package in data/export/<catchment>/)
+Steps (default all, in this order): gauges terrain lithology network glaciers population climate
+springs calibrate display (game package in data/export/<catchment>/)
 Existing outputs are kept unless --force is given.
 """
 
@@ -27,7 +27,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "network", "population", "climate", "springs", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "network", "glaciers", "population", "climate", "springs", "calibrate", "display"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -151,6 +151,42 @@ class Catchment:
                 run(CLI, "network", self.dir / "grid/dem", "--row", o["row"], "--col", o["col"],
                     "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}")
 
+    def glaciers(self):
+        """Glacier band tables per unit set: outlines rasterised on the terrain grid (Python), then
+        intersected with the unit labels and elevation bands (Rust, `upstream-cli glaciers`).
+        Skipped where the region names no glacier source or the catchment holds no ice."""
+        source = self.country["sources"].get("glaciers")
+        if source is None:
+            return
+        if source != "rgi7":
+            raise SystemExit("only RGI 7.0 glacier outlines are implemented")
+        settings = self.country.get("glaciers", {})
+        raw = ROOT / "data/raw/rgi7/cds-vector"
+        python("rgi_download.py", raw)
+        shapefile = next((raw / "shapefile").glob("*.shp"))
+        grid = self.dir / "glaciers/glacier-grid"
+        if self.missing("glaciers/glacier-grid.bin"):
+            python("rasterize_glaciers.py", shapefile, self.dir / "grid/dem", grid)
+        for f in self.config["grid"]["unit_blocks"]:
+            out = self.dir / f"glaciers/units-{f}"
+            if self.missing(f"glaciers/units-{f}/glacier-bands.csv"):
+                run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
+                    "--band-m", settings.get("band_m", 50), "--out", out)
+            if (out / "glacier-bands.csv").exists():
+                (out / "glaciers.json").write_text(json.dumps({
+                    "source": source,
+                    "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
+                }, indent=1))
+        # Observed glacier mass balance for calibration and validation (PANGAEA, CC BY 3.0, never shipped).
+        for series in self.config.get("glacier_balance", []):
+            target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
+            if self.missing(f"glaciers/validation/{series['name']}-balance.csv"):
+                if "table" in series:
+                    python("pangaea_balance.py", target, "--table", series["table"])
+                else:
+                    python("pangaea_balance.py", target, "--yearly", series["first"], series["last"],
+                           "--title", series["title"])
+
     def population(self):
         """Population rasters per epoch, municipality raster and yearly totals (see population.rs)."""
         if self.country["sources"].get("population") != "ghsl-statistik-austria":
@@ -213,6 +249,12 @@ class Catchment:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
+        bands = self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
+        if bands.exists() and k.get("glaciers", True):
+            args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
+                     "--simulated", units / "simulated-glacier.csv"]
+            if "glacier_balance" in k:
+                args += ["--glacier-balance", self.dir / f"glaciers/validation/{k['glacier_balance']}-balance.csv"]
         run(*args)
 
 

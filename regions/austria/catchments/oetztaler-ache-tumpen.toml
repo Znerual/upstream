@@ -1,0 +1,40 @@
+# Oetztaler Ache above the gauge Tumpen (786 km2): high Alpine, about a fifth of the area
+# glacierised (Hintereisferner, Vernagtferner, Gepatschferner is outside, Gurgler Ferner and
+# others). First catchment to exercise the glacier coupling (docs/modules/snow-glacier.md).
+# Runoff is mostly natural; small run-of-river plants and snow making are not modelled.
+name = "oetztaler-ache-tumpen"
+country = "austria"
+bbox = [46.75, 10.55, 47.25, 11.2]
+
+[outlet]
+hzb = 201434
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+
+[calibration]
+units = 200
+calibration_years = [1963, 1992]
+validation_years = [1993, 2023]
+evaluations = 3000
+objective = "kge-logkge"
+# Glacier mass balance series that joins the objective (mean over the calibration years).
+# Vernagtferner is used for calibration, Hintereisferner and the later Vernagtferner years
+# only for validation.
+glacier_balance = "vernagtferner"
+
+# Observed annual glacier mass balance (PANGAEA, CC BY 3.0; offline validation data, not shipped).
+[[glacier_balance]]
+name = "vernagtferner"
+table = 854639            # Reinwarth et al. 2015, Vernagtferner 1964-2014
+[[glacier_balance]]
+name = "hintereisferner"
+first = 818774            # Fischer et al. 2013, Hintereisferner 1952/53-2010/11 (one dataset per year)
+last = 818838
+title = "Glacier mass balance Hintereisferner, Ötztal Alps, Austria"

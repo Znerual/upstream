@@ -8,6 +8,8 @@ gauges = "ehyd"
 gridded_climate = "spartacus"
 # Reanalysis for humidity, radiation and wind, and for years before the gridded data.
 reanalysis = "era5land"
+# Glacier outlines (Randolph Glacier Inventory 7.0, CC BY 4.0).
+glaciers = "rgi7"
 # Terrain (BEV airborne laser scanning terrain model, CC BY 4.0).
 terrain = "bev-als"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
@@ -17,6 +19,13 @@ lithology = "geosphere-500k"
 # pattern, scaled to Statistik Austria municipal populations (censuses 1951-2001, annual
 # register from 2002, CC BY 4.0).
 population = "ghsl-statistik-austria"
+
+[glaciers]
+# Start of the hydrological year (month-day): glacier mass balance is closed and the glacier
+# geometry updated on this day. 1 October in the Alps (WGMS practice).
+hydrological_year_start = "10-01"
+# Elevation band height of the glacier band table, m.
+band_m = 50
 
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
