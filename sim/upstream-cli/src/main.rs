@@ -9,13 +9,18 @@
 //! - `upstream-cli calibrate <dir> <latitude_deg> [options]`: DDS calibration on one
 //!   period, evaluation on another; writes `<dir>/params-<pet>.txt`.
 //!
+//! - `upstream-cli network <grid_prefix> --row R --col C --area-km2 A [--factor N]
+//!   [--snap-cells N] [--compare MASK_PREFIX] [--out DIR]`: terrain analysis on a raw
+//!   grid from `pipeline/export_grid.py`; delineates the catchment above the snapped
+//!   gauge and builds unit catchments of `factor` x `factor` cells.
+//!
 //! Options: `--pet pm|hargreaves` (default pm if the forcing has humidity, radiation and
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 use std::{collections::BTreeMap, env, fs, process};
 
-use upstream_sim::{calibrate, catchment, land, metrics, pet};
+use upstream_sim::{calibrate, catchment, land, metrics, pet, terrain};
 
 fn is_leap(year: u32) -> bool {
     (year.is_multiple_of(4) && !year.is_multiple_of(100)) || year.is_multiple_of(400)
@@ -476,6 +481,152 @@ fn run_calibrate(dir: &str, latitude: f64, options: &Options) -> Result<(), Stri
     Ok(())
 }
 
+/// Raw grid written by `pipeline/export_grid.py`: header and values.
+struct RawGrid {
+    header: serde_json::Value,
+    rows: usize,
+    cols: usize,
+    bytes: Vec<u8>,
+}
+
+impl RawGrid {
+    fn read(prefix: &str) -> Result<Self, String> {
+        let text = fs::read_to_string(format!("{prefix}.json"))
+            .map_err(|e| format!("{prefix}.json: {e}"))?;
+        let header: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{prefix}.json: {e}"))?;
+        let dim = |k: &str| {
+            header[k]
+                .as_u64()
+                .map(|v| v as usize)
+                .ok_or(format!("{prefix}.json: missing {k}"))
+        };
+        let (rows, cols) = (dim("rows")?, dim("cols")?);
+        let bytes = fs::read(format!("{prefix}.bin")).map_err(|e| format!("{prefix}.bin: {e}"))?;
+        Ok(Self {
+            header,
+            rows,
+            cols,
+            bytes,
+        })
+    }
+
+    fn cell_size(&self) -> f64 {
+        self.header["transform"][1].as_f64().unwrap_or(1.0).abs()
+    }
+
+    fn f32_grid(&self) -> Result<terrain::Grid<f64>, String> {
+        if self.bytes.len() != self.rows * self.cols * 4 {
+            return Err("grid is not float32 of the stated size".into());
+        }
+        let data = self
+            .bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| f32::from_le_bytes(*b) as f64)
+            .collect();
+        Ok(terrain::Grid::new(self.rows, self.cols, data))
+    }
+}
+
+fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
+    let raw = RawGrid::read(prefix)?;
+    let dem = raw.f32_grid()?;
+    let cell_km2 = raw.cell_size().powi(2) / 1e6;
+    let row: usize = options.get("row", usize::MAX)?;
+    let col: usize = options.get("col", usize::MAX)?;
+    let area_km2: f64 = options.get("area-km2", f64::NAN)?;
+    if row >= dem.rows || col >= dem.cols || !area_km2.is_finite() {
+        return Err("--row, --col and --area-km2 are required and must lie on the grid".into());
+    }
+    let factor: usize = options.get("factor", 40)?;
+    let snap_cells: usize = options.get("snap-cells", 40)?;
+
+    let started = std::time::Instant::now();
+    let filled = terrain::fill_depressions(&dem);
+    let dirs = terrain::flow_directions(&filled);
+    let acc = terrain::accumulation(&dirs);
+    let outlet = terrain::snap_outlet(&acc, row, col, snap_cells, area_km2 / cell_km2);
+    let mask = terrain::catchment_mask(&dirs, outlet);
+    let net = terrain::unit_catchments(&dirs, &acc, factor, factor * factor / 4, &mask);
+    let elapsed = started.elapsed().as_secs_f64();
+
+    let (orow, ocol) = dem.row_col(outlet);
+    let snap_m = ((orow as f64 - row as f64).hypot(ocol as f64 - col as f64)) * raw.cell_size();
+    let inside = mask.iter().filter(|&&m| m).count();
+    println!(
+        "terrain analysis of {} x {} cells in {elapsed:.2} s; catchment {:.1} km2 (target {area_km2}), outlet snapped {snap_m:.0} m",
+        dem.rows,
+        dem.cols,
+        inside as f64 * cell_km2
+    );
+    println!(
+        "{} unit catchments from {factor} x {factor} cell blocks ({:.2} km), slivers under a quarter block merged",
+        net.units.len(),
+        factor as f64 * raw.cell_size() / 1000.0
+    );
+
+    if let Some(other) = options.0.get("compare") {
+        let reference = RawGrid::read(other)?;
+        if reference.bytes.len() != mask.len() {
+            return Err("comparison mask has a different size".into());
+        }
+        let both = mask
+            .iter()
+            .zip(&reference.bytes)
+            .filter(|(m, r)| **m && **r == 1)
+            .count();
+        let either = mask
+            .iter()
+            .zip(&reference.bytes)
+            .filter(|(m, r)| **m || **r == 1)
+            .count();
+        println!(
+            "agreement with {other}: intersection over union {:.4}",
+            both as f64 / either as f64
+        );
+    }
+
+    if let Some(out) = options.0.get("out") {
+        fs::create_dir_all(out).map_err(|e| e.to_string())?;
+        let mut elevation_sum = vec![0.0; net.units.len()];
+        for (i, &l) in net.label.iter().enumerate() {
+            if l != usize::MAX {
+                elevation_sum[l] += dem.data[i];
+            }
+        }
+        let mut csv = String::from(
+            "unit,downstream,cells,area_km2,upstream_km2,reach_length_km,mean_elevation_m,outlet_row,outlet_col\n",
+        );
+        for (k, u) in net.units.iter().enumerate() {
+            let (r, c) = dem.row_col(u.outlet);
+            csv.push_str(&format!(
+                "{k},{},{},{:.4},{:.4},{:.4},{:.1},{r},{c}\n",
+                u.downstream.map_or(-1, |d| d as i64),
+                u.cells,
+                u.cells as f64 * cell_km2,
+                u.upstream_cells * cell_km2,
+                u.reach_length * raw.cell_size() / 1000.0,
+                elevation_sum[k] / u.cells.max(1) as f64
+            ));
+        }
+        fs::write(format!("{out}/units.csv"), csv).map_err(|e| e.to_string())?;
+        let labels: Vec<u8> = net
+            .label
+            .iter()
+            .flat_map(|&l| (if l == usize::MAX { u32::MAX } else { l as u32 }).to_le_bytes())
+            .collect();
+        fs::write(format!("{out}/labels.bin"), labels).map_err(|e| e.to_string())?;
+        let mut header = raw.header.clone();
+        header["dtype"] = "<u4".into();
+        header["nodata"] = u32::MAX.into();
+        fs::write(format!("{out}/labels.json"), header.to_string()).map_err(|e| e.to_string())?;
+        println!("wrote {out}/units.csv and labels.bin");
+    }
+    Ok(())
+}
+
 fn usage() -> ! {
     eprintln!("usage: upstream-cli column <forcing.csv> <latitude_deg>");
     eprintln!(
@@ -498,6 +649,9 @@ fn main() {
     let result = match (args.get(1).map(String::as_str), args.get(2)) {
         (Some("column"), Some(path)) => latitude().and_then(|lat| run_column(path, lat)),
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
+        (Some("network"), Some(prefix)) => {
+            Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
+        }
         (Some("calibrate"), Some(dir)) => {
             latitude().and_then(|lat| run_calibrate(dir, lat, &options()?))
         }
