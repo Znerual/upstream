@@ -3,6 +3,9 @@ name = "ybbs-opponitz"
 country = "austria"
 # Search box for data downloads: lat_min, lon_min, lat_max, lon_max (degrees).
 bbox = [47.65, 14.6, 48.0, 15.25]
+# The patterns of the climate layer are fitted from the model cut-outs of the larger catchment
+# whose box contains this one (pipeline/build_region.py, step climate_patterns).
+climate_patterns_from = "ybbs-greimpersdorf"
 
 [outlet]
 hzb = 207654              # eHYD gauge number; position and published area from eHYD

@@ -597,9 +597,11 @@ impl Campaign {
                 .collect()
         });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
-        Self::new_with_landscape(
+        let (campaign, mut game) = Self::new_with_landscape(
             package, cfg, params, demand, &water_use, centroids, seed, landscape,
-        )
+        )?;
+        crate::climate_game::attach(&mut game, package_dir)?;
+        Ok((campaign, game))
     }
 
     // ----- accessors ---------------------------------------------------------------------
@@ -1269,6 +1271,10 @@ impl Campaign {
         let date = game.current_date();
         let season = date.map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
+        if let Some(climate) = game.climate.as_mut() {
+            // The energy transition law in force sets the emissions of the coming game year.
+            climate.set_multiplier(self.inputs.emissions_multiplier);
+        }
         self.prepare_landscape(game, &rows);
         let basin = game.basin_mut();
         self.model
@@ -1388,7 +1394,9 @@ impl Campaign {
             self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
 
         // Decisions.
-        let (decisions, accepted) = self.take_decisions(game)?;
+        let (mut decisions, accepted) = self.take_decisions(game)?;
+        let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
+        decisions.pledge = climate_pledge;
         let before: BTreeMap<u32, bool> = self
             .state
             .projects
@@ -1398,6 +1406,11 @@ impl Campaign {
         let next_uid = self.state.next_uid;
         let turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
         self.state = turn.state.clone();
+        if std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some() {
+            // Development lever: automated runs through decades without decisions lose an
+            // election long before the interesting years; the game goes on.
+            self.state.status = GameStatus::Running;
+        }
         self.inputs = turn.sim_inputs.clone();
 
         // Register the new projects in order.
@@ -1423,6 +1436,13 @@ impl Campaign {
 
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
+        if let Some(climate) = game.climate.as_mut() {
+            for (kind, text) in
+                climate.after_turn(&turn.events, self.state.reputation, climate_pledge)
+            {
+                messages.push(Message { kind, text });
+            }
+        }
         self.finish_research(game, &mut messages);
         self.reserve_prev_m3 = capital.reserve_m3;
         self.last = Some(SeasonOutcome {
@@ -1497,6 +1517,12 @@ impl Campaign {
         }
         let people: f64 = rows.iter().map(|r| r.population).sum();
         let connected: f64 = rows.iter().map(|r| r.connected_population).sum();
+        let emissions_index = game.climate.as_ref().map_or(1.0, |c| {
+            c.emissions_index(
+                game.current_date()
+                    .map_or(c.start_year(), |d| d.season_year()),
+            )
+        });
         if !nodes.is_empty() {
             // Real health outcome of the drinking-water chain of the quality module.
             let pairs: Vec<(f64, f64)> = rows
@@ -1514,7 +1540,13 @@ impl Campaign {
                 self.params.treatment.untreated_safe_share,
             );
         }
-        let mut s = b.finish(1.0, capital.reserve_m3 * k, 0.5, 1.0, Vec::new());
+        let mut s = b.finish(
+            1.0,
+            capital.reserve_m3 * k,
+            0.5,
+            emissions_index,
+            Vec::new(),
+        );
         for v in s.requested_m3.iter_mut().chain(s.delivered_m3.iter_mut()) {
             *v *= k;
         }
@@ -1744,6 +1776,21 @@ impl Campaign {
         self.history.as_ref().expect("set")
     }
 
+    /// History for the preview ensembles: with a climate (`climate_game.rs`) the record years warmed
+    /// to the current game year, or synthetic years of the weather generator where the preview
+    /// reaches past the record; else the plain record years.
+    fn preview_history(&mut self, game: &Game) -> Result<Vec<Vec<Vec<Forcing>>>, String> {
+        match game.climate.as_ref() {
+            Some(c) => c.preview_history(
+                game.package(),
+                game.cursor(),
+                self.params.preview.seed,
+                self.params.preview.seasons,
+            ),
+            None => Ok(self.history(game).clone()),
+        }
+    }
+
     /// Basin and water model for the next season, optionally with an action finished or a
     /// different set of inputs.
     fn scenario(
@@ -1806,7 +1853,7 @@ impl Campaign {
     ) -> Result<Preview, String> {
         let pr = self.params.preview.clone();
         let outlet = game.package().outlet;
-        let history = self.history(game).clone();
+        let history = self.preview_history(game)?;
         let cfg = EnsembleConfig::new(pr.members, pr.seasons, 91, pr.seed);
         let mut targets = vec![Target::Discharge(outlet), Target::Shortage];
         let base_n = targets.len();

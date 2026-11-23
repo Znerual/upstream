@@ -87,6 +87,19 @@ catchment directory written by `pipeline/build_region.py` (for example
    It writes `landscape/` (a component the catchment lacks is skipped). Without that folder the game
    runs as before.
 
+4. The climate of the game (campaign after the record, climate engine; `docs/modules/climate-game.md`), written into
+   the same package directory after `export_package`:
+
+   ```sh
+   cargo run --release -p upstream-godot --bin export_climate -- \
+     --catchment $C --regions regions --region austria --out data/export/ybbs-opponitz
+   ```
+
+   It copies the configuration, the world emissions baseline (a placeholder, see the doc), the observed global temperature
+   and CO2, `$C/climate/patterns.csv`, the country's emissions path and `$C/weather/params.txt` into `climate/`. The
+   pipeline steps `climate_patterns` and `weather` of `build_region.py` produce its inputs and `display` runs the export.
+   A package without `climate/` ends with the forcing (2023), as before.
+
 PET is the FAO-56 Penman-Monteith equation per unit from the six forcing variables, the
 unit mean elevation and the unit mean latitude (from the latitude raster); there is no
 catchment-wide latitude constant.
@@ -143,6 +156,11 @@ godot --headless --path frontend --import
 # melt and recharge, and the water balance, prints values and SMOKE OK.
 godot --headless --path frontend -s res://scripts/smoke.gd
 
+# Time and climate: plays 1950 to 2028 (UPSTREAM_SMOKE_UNTIL=2100: the whole campaign), checks the
+# continuation with simulated weather after 2023, the climate engine and the knowledge gates, prints
+# SMOKE CLIMATE OK.
+godot --headless --path frontend -s res://scripts/smoke_climate.gd
+
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
 # terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
 # watertemp, landcover, glaciers; knowledge nodes and
@@ -164,8 +182,10 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera, season loop |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | HUD panels and charts |
+| `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/smoke_landscape.gd` | Headless smoke test; landscape layers, quality views, land-use and wastewater orders |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
+| `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
@@ -185,6 +205,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   palette, legend, statement, per-unit values), `view_inspect(id, unit)`, `unit_at_cell(x, z)`,
   `ground_height(x, z)`, `lake_surfaces()`, `stations()`, `owned_nodes()`, `grant_node(id)`,
   `add_station(type, unit)`.
+- `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
+  `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,
   `river_mesh(lift)` (`UV2.x` unit), `band_limits()`, `band_color(i)`, `area_km2()`, `outlet_position()`.
 
@@ -210,6 +232,6 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
 farmland and town of a unit) and `wastewater` (upgrade of the plants of a unit); the plant tool has a
 treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`).

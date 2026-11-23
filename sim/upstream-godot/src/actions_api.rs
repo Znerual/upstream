@@ -940,6 +940,7 @@ impl UpstreamActions {
                             | PolicyKind::EnvFlow
                             | PolicyKind::PumpingQuota
                             | PolicyKind::Tariff
+                            | PolicyKind::EnergyTransition
                     ),
                 );
                 d.to_variant()

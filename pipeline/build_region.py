@@ -16,7 +16,8 @@ moisture loads climate springs irrigation waterbodies boundaries calibrate displ
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
 `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
-docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
+docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
+docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 landcover and moisture: docs/modules/landcover.md
 Existing outputs are kept unless --force is given.
@@ -35,7 +36,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
          "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
-OPTIONAL_STEPS = ["quality", "climate_patterns"]
+OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
 MF6_VERSION = "6.8.2"
@@ -540,6 +541,13 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
+        # Climate of the game (docs/modules/climate-game.md): patterns, scenario, weather generator.
+        if (self.dir / "climate/patterns.csv").exists():
+            run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_climate", "--",
+                "--catchment", self.dir, "--regions", ROOT / "regions", "--region", self.config["country"],
+                "--out", out)
+        else:
+            print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")
         self.display_landscape(units, out)
 
     def display_landscape(self, units, out):
@@ -579,6 +587,16 @@ class Catchment:
         out = self.dir / "climate"
         if not self.missing("climate/patterns.csv"):
             return
+        donor = self.config.get("climate_patterns_from")
+        if donor:
+            # A catchment inside the box of another one (for example the upper Ybbs inside the
+            # box of Greimpersdorf) fits its patterns from the same model cut-outs.
+            data = ROOT / "data/processed" / donor / "climate/cmip6"
+            if not data.is_dir():
+                raise SystemExit(f"climate_patterns_from = {donor!r}: run its climate_patterns step first")
+            run(CLI, "climate", "patterns", "--data", data, "--out", out / "patterns.csv",
+                "--base", cfg.get("baseline_years", "1985-2014"))
+            return
         gmt = ROOT / "regions/common/gmt_observed.csv"
         if not gmt.exists():
             python("hadcrut_download.py", gmt)
@@ -597,6 +615,18 @@ class Catchment:
             raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
         run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",
             "--base", cfg.get("baseline_years", "1985-2014"))
+
+    def weather(self):
+        """Trains the weather generator on the unit forcing (module 9, docs/modules/weather-generator.md).
+
+        `data/processed/<catchment>/weather/params.txt` carries every region-specific number of the
+        generator; the game package takes it (`export_climate`) to continue the campaign after the
+        end of the record. Training starts in the year of `gridded_from` of the forcing package.
+        """
+        units = self.config["calibration"]["units"]
+        if not self.missing("weather/params.txt"):
+            return
+        run(CLI, "weather", "fit", self.dir / f"units-{units}/forcing", "--out", self.dir / "weather")
 
 
 def mf6_binary() -> pathlib.Path:

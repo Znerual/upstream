@@ -69,6 +69,11 @@ upstream-cli weather validate <forcing_dir> --out DIR --members 100 --units <uni
 on demand and delete. The default training start is the year of `gridded_from` in `forcing.json`
 (before it, precipitation and temperature are scaled reanalysis with a different drizzle bias).
 
+## Use in the game
+
+The game continues the campaign after the record with `generate_season`; see `climate-game.md` (state from the last 400
+observed days, seed per game, warming through `ClimateChange` per unit, previews from synthetic years).
+
 ## How to add a region
 
 1. Build the region's forcing package with `upstream-cli forcing` (same format for every region).

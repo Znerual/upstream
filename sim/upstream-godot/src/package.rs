@@ -406,10 +406,20 @@ impl Package {
     /// its weather, elevation and latitude ([`pet::penman_monteith`]).
     pub fn forcing(&self, day: usize) -> Vec<Forcing> {
         let n = self.units();
-        let doy = self.dates[day].day_of_year();
+        self.forcing_from(
+            &self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES],
+            self.dates[day].day_of_year(),
+        )
+    }
+
+    /// [`Package::forcing`] for the weather values of one day that is not stored in the package
+    /// (`units x VARIABLES` values in package order) on day of year `doy`: the preview ensembles
+    /// of generated or warmed weather use it.
+    pub fn forcing_from(&self, values: &[f32], doy: u32) -> Vec<Forcing> {
+        let n = self.units();
         (0..n)
             .map(|u| {
-                let v = |k: usize| f64::from(self.forcing[(day * n + u) * VARIABLES + k]);
+                let v = |k: usize| f64::from(values[u * VARIABLES + k]);
                 let weather = pet::DailyWeather {
                     t_min_c: v(1),
                     t_max_c: v(2),
@@ -425,6 +435,28 @@ impl Package {
                 }
             })
             .collect()
+    }
+
+    /// Appends consecutive days after the last one (a continuation of the record, see
+    /// [`crate::time`]): `values` holds `days x units x VARIABLES` values; there is no observed
+    /// discharge for them.
+    pub fn append_days(&mut self, first: Date, values: &[f32]) -> Result<(), String> {
+        let per_day = self.units() * VARIABLES;
+        if values.is_empty() || !values.len().is_multiple_of(per_day) {
+            return Err("appended weather does not match the units".into());
+        }
+        if self.dates.last().map(|d| d.next_day()) != Some(first) {
+            return Err(format!("appended days must start the day after {first}"));
+        }
+        let days = values.len() / per_day;
+        let mut date = first;
+        for _ in 0..days {
+            self.dates.push(date);
+            self.observed_m3s.push(f64::NAN);
+            date = date.next_day();
+        }
+        self.forcing.extend_from_slice(values);
+        Ok(())
     }
 
     /// [`Package::forcing`] for a range of day indices.
