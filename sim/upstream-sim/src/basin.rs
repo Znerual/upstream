@@ -20,6 +20,10 @@ use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
+use crate::quality::loads::Loads;
+use crate::quality::river::{
+    ReachConcentration, ReachDay as QualityDay, ReachWater, ReachWeather, RiverQuality,
+};
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
@@ -221,6 +225,18 @@ fn land_step_with_snow(
     f
 }
 
+/// River water quality ([`crate::quality::river`]) run on the basin's daily water fluxes.
+///
+/// The caller sets the constituent loads entering every reach each day (`loads`, from
+/// population, treatment and agriculture) and the temperature of local inflow
+/// (`local_water_temp_c`, about the annual mean air temperature).
+#[derive(Clone, Debug)]
+pub struct QualityLayer {
+    pub river: RiverQuality,
+    pub loads: Vec<Loads>,
+    pub local_water_temp_c: Vec<f64>,
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -256,6 +272,8 @@ pub struct BasinDay {
     /// Precipitation on and evaporation from lakes and reservoirs, m3.
     pub waterbody_precipitation_m3: f64,
     pub waterbody_evaporation_m3: f64,
+    /// River quality balances per reach (empty without a quality layer).
+    pub quality: Vec<QualityDay>,
 }
 
 /// Basin state.
@@ -268,6 +286,7 @@ pub struct Basin {
     pub karst: Option<Karst>,
     pub water: Option<WaterSystem>,
     pub snow: Option<SnowLayer>,
+    pub quality: Option<QualityLayer>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
     /// reservoirs ([`lakes::open_water_evaporation_mm`]).
     pub open_water_kc: f64,
@@ -292,6 +311,7 @@ impl Basin {
             karst: None,
             water: None,
             snow: None,
+            quality: None,
             open_water_kc: 1.05,
             day_of_year: 1,
             land_fraction: vec![1.0; n_units],
@@ -378,6 +398,22 @@ impl Basin {
         }
         self.snow = Some(layer);
         self
+    }
+
+    /// Attaches river water quality.
+    pub fn with_quality(mut self, layer: QualityLayer) -> Self {
+        assert_eq!(layer.loads.len(), self.columns.len(), "one load per reach");
+        self.quality = Some(layer);
+        self
+    }
+
+    /// Concentrations in every reach at the end of the last step (empty without quality).
+    pub fn concentrations(&self) -> Vec<ReachConcentration> {
+        self.quality.as_ref().map_or(Vec::new(), |q| {
+            (0..self.columns.len())
+                .map(|i| q.river.concentration(i, self.river.storage[i].max(1.0)))
+                .collect()
+        })
     }
 
     /// Basin area, km2.
@@ -597,6 +633,26 @@ impl Basin {
         let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
         day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
+        if let Some(q) = &mut self.quality {
+            let water: Vec<ReachWater> = (0..n)
+                .map(|i| ReachWater {
+                    storage_start: river.storage_start_m3[i],
+                    storage_end: river.storage_end_m3[i],
+                    outflow: river.outflow[i] * 86_400.0,
+                    local_inflow: river.local_inflow_m3[i],
+                    abstraction: river.withdrawn_m3[i],
+                })
+                .collect();
+            let weather: Vec<ReachWeather> = (0..n)
+                .map(|i| ReachWeather {
+                    air_temp_c: forcing[i].temperature,
+                    // MJ m-2 per day to mean W m-2; a mid-latitude default without weather.
+                    solar_w_m2: weather.map_or(150.0, |w| w[i].solar_radiation_mj * 1e6 / 86_400.0),
+                    local_water_temp_c: q.local_water_temp_c[i],
+                })
+                .collect();
+            day.quality = q.river.step(&water, &weather, &q.loads);
+        }
         day.waterbody_precipitation_m3 = river.precipitation_m3.iter().sum();
         day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
         if let (Some(water), Some(alloc)) = (&mut self.water, &day.allocation) {
@@ -1027,5 +1083,72 @@ mod tests {
             let error = start + p - et - q_out - basin.storage_mm();
             assert!(error.abs() < 1e-6, "balance error {error} mm");
         }
+    }
+
+    #[test]
+    fn quality_mass_balance_closes_inside_the_basin() {
+        use crate::quality::river::RiverParams;
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        let load = Loads {
+            bod_g: 5.0e5,
+            fc_cfu: 1.0e12,
+            tds_g: 2.0e6,
+            n_g: 1.0e5,
+            p_g: 2.0e4,
+        };
+        let layer = QualityLayer {
+            river: RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+            loads: vec![load, Loads::default(), load],
+            local_water_temp_c: vec![8.0; 3],
+        };
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_quality(layer);
+        let (mut added, mut left, mut decayed) = (0.0, 0.0, 0.0);
+        for day in 0..400 {
+            let t = 8.0 - 10.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+            let forcing: Vec<Forcing> = (0..3)
+                .map(|u| Forcing {
+                    precipitation: ((day + u) % 3) as f64 * 5.0,
+                    temperature: t,
+                    pet: 1.0,
+                })
+                .collect();
+            let d = basin.step(&forcing);
+            added += 2.0 * load.tds_g;
+            left += d.quality[2].tds.outflow;
+            decayed += d.quality.iter().map(|q| q.tds.decay).sum::<f64>();
+            assert!(
+                d.quality
+                    .iter()
+                    .all(|q| q.bod.residual().abs() < 1e-6 * load.bod_g)
+            );
+        }
+        let stored: f64 = basin
+            .quality
+            .as_ref()
+            .unwrap()
+            .river
+            .state
+            .iter()
+            .map(|s| s.mass.tds_g)
+            .sum();
+        assert!(decayed.abs() < 1e-9, "TDS is conservative");
+        assert!(
+            (added - left - stored).abs() < 1e-6 * added,
+            "TDS balance {}",
+            added - left - stored
+        );
+        assert_eq!(basin.concentrations().len(), 3);
     }
 }

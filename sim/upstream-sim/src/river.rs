@@ -61,6 +61,11 @@ pub struct RiverDay {
     /// Water-body evaporation and precipitation per reach, m3.
     pub evaporation_m3: Vec<f64>,
     pub precipitation_m3: Vec<f64>,
+    /// Water in the reach and its water body at the start and end of the day, m3.
+    pub storage_start_m3: Vec<f64>,
+    pub storage_end_m3: Vec<f64>,
+    /// Local inflow (runoff of the reach's own catchment plus return flow), m3.
+    pub local_inflow_m3: Vec<f64>,
 }
 
 /// Seconds per day.
@@ -152,14 +157,22 @@ impl RiverNetwork {
             withdrawn_m3: vec![0.0; n],
             evaporation_m3: vec![0.0; n],
             precipitation_m3: vec![0.0; n],
+            storage_start_m3: vec![0.0; n],
+            storage_end_m3: vec![0.0; n],
+            local_inflow_m3: vec![0.0; n],
         };
         for &i in &self.order {
             let reach = &self.reaches[i];
             let input = &inputs[i];
             // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
-            let inflow_volume = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0
-                + upstream_volume[i]
-                + input.return_m3.max(0.0);
+            let local =
+                local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0 + input.return_m3.max(0.0);
+            let inflow_volume = local + upstream_volume[i];
+            day.local_inflow_m3[i] = local;
+            day.storage_start_m3[i] = self.storage[i]
+                + self.waterbodies[i]
+                    .as_ref()
+                    .map_or(0.0, Waterbody::storage_m3);
             let inflow_rate = inflow_volume / DAY_S;
             let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
             let decay = (-DAY_S / k).exp();
@@ -188,6 +201,10 @@ impl RiverNetwork {
                 day.withdrawn_m3[i] = taken;
             }
             day.outflow[i] = out_volume / DAY_S;
+            day.storage_end_m3[i] = self.storage[i]
+                + self.waterbodies[i]
+                    .as_ref()
+                    .map_or(0.0, Waterbody::storage_m3);
             if let Some(d) = reach.downstream {
                 upstream_volume[d] += out_volume;
             }
