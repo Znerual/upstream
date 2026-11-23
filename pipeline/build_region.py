@@ -194,7 +194,8 @@ class Catchment:
         (c0, c1), (v0, v1) = k["calibration_years"], k["validation_years"]
         args = [CLI, "basin", units, units / "forcing", self.dir / "discharge.csv", "0",
                 "--latitude-raster", self.dir / "grid/dem_lat.bin", "--groundwater", "1",
-                "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"]]
+                "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"],
+                "--objective", k.get("objective", "kge")]
         if (self.dir / "grid/lithology.bin").exists():
             args += ["--lithology", self.dir / "grid/lithology",
                      "--karst-table", self.country["lithology_settings"]["karst_table"]]

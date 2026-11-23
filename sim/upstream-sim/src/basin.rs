@@ -195,11 +195,15 @@ pub struct Basin {
     pub open_water_kc: f64,
     /// Day of year used by reservoir rule curves; advanced by [`Basin::step`].
     pub day_of_year: u32,
+    /// Land share of every unit (1 minus the reference area of its water body); land
+    /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
+    land_fraction: Vec<f64>,
     total_area_km2: f64,
 }
 
 impl Basin {
     pub fn new(reaches: Vec<Reach>, params: BasinParams, initial: State) -> Self {
+        let n_units = reaches.len();
         let total_area_km2 = reaches.iter().map(|r| r.area_km2).sum();
         let columns = vec![initial; reaches.len()];
         Self {
@@ -211,6 +215,7 @@ impl Basin {
             water: None,
             open_water_kc: 1.05,
             day_of_year: 1,
+            land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
     }
@@ -245,6 +250,40 @@ impl Basin {
     pub fn with_water(mut self, water: WaterSystem) -> Self {
         self.water = Some(water);
         self
+    }
+
+    /// Places a lake or reservoir at the outlet of `reach` and takes its reference area out
+    /// of the unit's land. Water stored on the flooded land moves into the reach. The water
+    /// body's own storage enters the basin as an initial condition: a reservoir built during
+    /// a game should start empty and fill from its inflow (returns the water added, m3).
+    pub fn set_waterbody(&mut self, reach: usize, body: lakes::Waterbody) -> f64 {
+        let added = body.storage_m3();
+        let area_m2 = self.river.reaches[reach].area_km2 * 1e6;
+        let new_fraction = (1.0 - body.reference_area_m2() / area_m2).clamp(0.05, 1.0);
+        let old_fraction = self.land_fraction[reach];
+        if new_fraction < old_fraction {
+            let flooded_mm = self.columns[reach].total() * (old_fraction - new_fraction);
+            self.river.storage[reach] += flooded_mm * self.river.reaches[reach].area_km2 * 1000.0;
+        } else {
+            scale_state(&mut self.columns[reach], old_fraction / new_fraction);
+        }
+        self.land_fraction[reach] = new_fraction;
+        self.river.set_waterbody(reach, body);
+        added
+    }
+
+    /// Removes the water body at `reach`: its water is released into the reach and the land
+    /// share returns to 1 (land stores are spread over the larger area).
+    pub fn remove_waterbody(&mut self, reach: usize) {
+        let water = self.river.remove_waterbody(reach);
+        self.river.storage[reach] += water;
+        scale_state(&mut self.columns[reach], self.land_fraction[reach]);
+        self.land_fraction[reach] = 1.0;
+    }
+
+    /// Land share of a unit (1 without a water body).
+    pub fn land_fraction(&self, unit: usize) -> f64 {
+        self.land_fraction[unit]
     }
 
     /// Basin area, km2.
@@ -296,14 +335,15 @@ impl Basin {
         let mut runoff = Vec::with_capacity(forcing.len());
         let mut recharge = Vec::with_capacity(forcing.len());
         let lower_zone = self.aquifer.is_none();
-        for ((state, f), reach) in self
+        for (((state, f), reach), &land) in self
             .columns
             .iter_mut()
             .zip(forcing)
             .zip(&self.river.reaches)
+            .zip(&self.land_fraction)
         {
             let flux = land::step_with(&self.params.land, state, *f, lower_zone);
-            let w = reach.area_km2 / self.total_area_km2;
+            let w = land * reach.area_km2 / self.total_area_km2;
             day.precipitation += w * flux.input();
             day.evapotranspiration += w * flux.evapotranspiration;
             day.runoff += w * flux.runoff();
@@ -312,8 +352,12 @@ impl Basin {
             day.snowfall += w * flux.snowfall;
             day.melt += w * flux.melt;
             day.recharge += w * flux.percolation;
-            runoff.push(flux.runoff());
-            recharge.push(if lower_zone { 0.0 } else { flux.percolation });
+            runoff.push(land * flux.runoff());
+            recharge.push(if lower_zone {
+                0.0
+            } else {
+                land * flux.percolation
+            });
         }
         if let Some(k) = &mut self.karst {
             for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
@@ -475,7 +519,8 @@ impl Basin {
             .columns
             .iter()
             .zip(&self.river.reaches)
-            .map(|(s, r)| s.total() * r.area_km2)
+            .zip(&self.land_fraction)
+            .map(|((s, r), f)| s.total() * f * r.area_km2)
             .sum::<f64>()
             / self.total_area_km2;
         let aquifer = self.aquifer.as_ref().map_or(0.0, |a| a.storage_m3());
@@ -517,6 +562,15 @@ pub fn simulate_with(mut basin: Basin, forcing: &[Vec<Forcing>], gauge: usize) -
         .iter()
         .map(|day| basin.step(day).outflow[gauge])
         .collect()
+}
+
+/// Multiplies every store of a land column by `factor` (used when a unit's land area
+/// changes, so the stored volume stays the same).
+fn scale_state(state: &mut State, factor: f64) {
+    state.snow *= factor;
+    state.soil *= factor;
+    state.upper *= factor;
+    state.lower *= factor;
 }
 
 #[cfg(test)]
@@ -756,14 +810,22 @@ mod tests {
         )
         .with_aquifer(build_aquifer(&reaches(), &geometry, links, &aq))
         .with_water(WaterSystem::new(sources, vec![node], law));
-        basin
-            .river
-            .set_waterbody(1, Waterbody::Reservoir(reservoir));
+        let mut reservoir = Some(reservoir);
         let m3_per_mm = 25.0 * 1000.0;
         let start = basin.storage_mm();
         let mut balance = 0.0;
         let mut supplied = 0.0;
         for day in 0..1200 {
+            // The player builds the dam after 300 days and removes it after 900.
+            if day == 300 {
+                let added = basin.set_waterbody(1, Waterbody::Reservoir(reservoir.take().unwrap()));
+                balance += added / m3_per_mm;
+                assert!(basin.land_fraction(1) < 1.0);
+            }
+            if day == 900 {
+                basin.remove_waterbody(1);
+                assert_eq!(basin.land_fraction(1), 1.0);
+            }
             let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
             let forcing: Vec<Forcing> = (0..3)
                 .map(|u| Forcing {

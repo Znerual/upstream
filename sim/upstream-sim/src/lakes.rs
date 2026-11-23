@@ -623,6 +623,15 @@ impl Waterbody {
     }
 
     /// Water stored, m3.
+    /// Reference surface area, m2: the area at full supply for a reservoir, at the sill
+    /// level for a natural lake. Used to take the water surface out of the land area.
+    pub fn reference_area_m2(&self) -> f64 {
+        match self {
+            Self::Lake(l) => l.params.bathymetry.area_at_level(l.params.sill_level_m),
+            Self::Reservoir(r) => r.params.bathymetry.area_at_volume(r.params.capacity_m3),
+        }
+    }
+
     pub fn storage_m3(&self) -> f64 {
         match self {
             Self::Lake(l) => l.storage_m3,
