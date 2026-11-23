@@ -24,6 +24,7 @@ const KIND_COLORS := {
 var controller
 var api
 var build_mode
+var layout  # layout.gd
 
 var _bar_buttons := {}
 var _window_buttons := {}
@@ -60,7 +61,8 @@ class BandChart:
 	var with_action: Array = []
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(310, 78)
+		custom_minimum_size = Vector2(270, 78)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
@@ -107,7 +109,8 @@ class BandChart:
 		draw_circle(Vector2(x, _y(b["p50"], area, low, high)), 2.5, color)
 
 
-func setup(p_controller, p_build_mode) -> void:
+func setup(p_controller, p_build_mode, p_layout) -> void:
+	layout = p_layout
 	controller = p_controller
 	api = controller.api
 	build_mode = p_build_mode
@@ -126,36 +129,6 @@ func setup(p_controller, p_build_mode) -> void:
 # Building blocks
 # ---------------------------------------------------------------------------------------------
 
-func _panel(anchor_preset: int, offset: Vector2, min_size: Vector2) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(10)
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
-	panel.set_anchors_preset(anchor_preset)
-	var right := anchor_preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
-	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM]
-	var middle := anchor_preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER, Control.PRESET_CENTER_BOTTOM]
-	if middle:
-		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	else:
-		panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
-	if anchor_preset == Control.PRESET_CENTER:
-		panel.grow_vertical = Control.GROW_DIRECTION_BOTH
-	panel.offset_left = offset.x
-	panel.offset_right = offset.x
-	panel.offset_top = offset.y
-	panel.offset_bottom = offset.y
-	panel.custom_minimum_size = min_size
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	panel.add_child(box)
-	return box
-
-
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
 	var label := Label.new()
 	label.text = text
@@ -163,7 +136,8 @@ func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap 
 	label.add_theme_color_override("font_color", color)
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(parent.custom_minimum_size.x, 0)
+		label.custom_minimum_size = Vector2(100, 0)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
 	return label
 
@@ -185,71 +159,72 @@ func _clear(node: Node) -> void:
 
 
 func _build_bar() -> void:
-	var box := _panel(Control.PRESET_CENTER_TOP, Vector2(0, 12), Vector2(0, 0))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 4)
-	box.add_child(row)
+	# Top bar groups: resources, build tools, windows (the climate window follows from
+	# climate_panel.gd).
+	var resources: HBoxContainer = layout.add_top_group()
+	_readout = _label(resources, "", 13)
+	_readout.tooltip_text = "Debt (or reserve), political capital, approval and number of stations."
+	_readout.mouse_filter = Control.MOUSE_FILTER_STOP
+	var tools: HBoxContainer = layout.add_top_group(4)
+	_label(tools, "Build", 12, DIM_TEXT)
 	for t in controller.TOOLS:
 		var id: String = t["id"]
-		var b := _button(row, t["name"], func(): _on_tool_pressed(id), true)
+		var b := _button(tools, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
-	row.add_child(VSeparator.new())
+	var windows: HBoxContainer = layout.add_top_group(4)
 	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"]]:
 		var id: String = entry[0]
-		_window_buttons[id] = _button(row, entry[1], func(): _toggle_window(id), true)
-	_readout = _label(box, "", 12, DIM_TEXT)
-	_readout.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
 
 
 func _build_tool_panel() -> void:
-	# Bottom centre, above the footer: controls on the left, preview charts on the right. The
-	# map views are on the left and the inspector at the bottom right, so this is free space.
-	var outer := _panel(Control.PRESET_CENTER_BOTTOM, Vector2(0, -64), Vector2(0, 0))
-	_tool_panel = outer.get_parent()
+	# Bottom centre of the map area, in the place of the view legend: controls on the left,
+	# preview charts on the right; it scrolls when the area is too low.
+	var made: Array = layout.add_region_panel(true, 0, 0.9)
+	_tool_panel = made[0]
 	_tool_panel.visible = false
 	var cols := HBoxContainer.new()
 	cols.add_theme_constant_override("separation", 14)
-	outer.add_child(cols)
+	made[1].add_child(cols)
 	_tool_box = VBoxContainer.new()
-	_tool_box.custom_minimum_size = Vector2(300, 0)
+	_tool_box.custom_minimum_size = Vector2(270, 0)
 	_tool_box.add_theme_constant_override("separation", 5)
 	cols.add_child(_tool_box)
 	_preview_col = VBoxContainer.new()
-	_preview_col.custom_minimum_size = Vector2(310, 0)
+	_preview_col.custom_minimum_size = Vector2(270, 0)
 	_preview_col.add_theme_constant_override("separation", 3)
 	cols.add_child(_preview_col)
 
 
 func _build_queue() -> void:
-	# Right column under the season panel; the inspector sits below.
-	_queue_box = _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 556), Vector2(420, 0))
+	# Second tab of the right dock.
+	_queue_box = layout.add_page("Projects")
+	layout.move_page("Projects", 1)
 
 
 func _build_messages() -> void:
-	_messages_box = _panel(Control.PRESET_CENTER_TOP, Vector2(0, 84), Vector2(560, 0))
-	_messages_panel = _messages_box.get_parent()
+	# Top centre of the map area.
+	var made: Array = layout.add_region_panel(false, 440, 0.6)
+	_messages_panel = made[0]
+	_messages_box = made[1]
 	_messages_panel.visible = false
 
 
 func _build_window() -> void:
-	_window_body = _panel(Control.PRESET_CENTER, Vector2(0, 30), Vector2(800, 0))
-	_window = _window_body.get_parent()
-	_window.visible = false
-	var window_style := StyleBoxFlat.new()
-	window_style.bg_color = Color(0.09, 0.115, 0.16, 0.985)
-	window_style.set_corner_radius_all(8)
-	window_style.set_content_margin_all(10)
-	_window.add_theme_stylebox_override("panel", window_style)
+	_window = layout.add_window(Vector2(820, 640), Color(0.09, 0.115, 0.16, 0.985))
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 5)
+	_window.add_child(outer)
 	var header := HBoxContainer.new()
-	_window_body.add_child(header)
+	outer.add_child(header)
 	_window_title = _label(header, "", 18)
 	_window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header, "Close", func(): _toggle_window(_open_window))
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(780, 470)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_window_body.add_child(scroll)
+	outer.add_child(scroll)
 	var content := VBoxContainer.new()
 	content.name = "Content"
 	content.add_theme_constant_override("separation", 6)
@@ -269,7 +244,7 @@ func refresh() -> void:
 		var money := "Debt %s" % controller.meur(t["debt_meur"])
 		if t["debt_meur"] < 0.0:
 			money = "Reserve %s" % controller.meur(-t["debt_meur"])
-		_readout.text = "%s   Political capital %.0f   Approval %.0f   Stations %d   %s" % [
+		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d  %s" % [
 			money, t["political_capital"], t["approval"], t["stations"],
 			"" if api.status() == "running" else api.status()]
 	_refresh_queue()
@@ -305,8 +280,9 @@ func show_messages() -> void:
 
 func _refresh_queue() -> void:
 	_clear(_queue_box)
-	_label(_queue_box, "Projects", 14)
 	var list: Array = api.projects()
+	layout.set_page_title("Projects", "Projects (%d)" % list.size() if not list.is_empty() else "Projects")
+	_label(_queue_box, "Projects", 14)
 	if list.is_empty():
 		_label(_queue_box, "Nothing ordered. Pick a tool in the action bar and click a unit.", 12, DIM_TEXT)
 	var shown := 0
@@ -331,7 +307,7 @@ func _refresh_queue() -> void:
 		var l := _label(row, "%s: %s" % [p["label"], status], 12, color)
 		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(340, 0)
+		l.custom_minimum_size = Vector2(100, 0)
 		if p["planned"]:
 			var index: int = p["index"]
 			_button(row, "x", func():

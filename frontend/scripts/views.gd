@@ -45,7 +45,12 @@ var _inspector_source: Label
 var _markers: Node3D
 var _lakes: Node3D
 var _press_position := Vector2.ZERO
-var _ui: CanvasLayer
+var layout  # layout.gd
+var _locked_box: VBoxContainer
+var _locked_toggle: Button
+var _locked_open := false
+var _legend_hidden := false
+var _legend_wanted := false
 
 
 ## Hatched swatch of the legend key.
@@ -73,7 +78,8 @@ class Swatch:
 				x += 6.0
 
 
-func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMaterial, p_river_material: ShaderMaterial) -> void:
+func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMaterial, p_river_material: ShaderMaterial, p_layout) -> void:
+	layout = p_layout
 	sim = p_sim
 	terrain = p_terrain
 	camera = p_camera
@@ -93,35 +99,9 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMater
 	_lakes.name = "LakeSurfaces"
 	add_child(_lakes)
 	_build_ui()
+	if selected_unit >= 0:
+		layout.show_page("Inspector")
 	refresh()
-
-
-func _panel(anchor_preset: int, offset: Vector2, min_size: Vector2) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
-	_ui.add_child(panel)
-	panel.set_anchors_preset(anchor_preset)
-	var right := anchor_preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
-	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM]
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
-	if anchor_preset == Control.PRESET_CENTER_BOTTOM:
-		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
-	panel.offset_left = offset.x
-	panel.offset_right = offset.x
-	panel.offset_top = offset.y
-	panel.offset_bottom = offset.y
-	panel.custom_minimum_size = min_size
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 5)
-	panel.add_child(box)
-	if anchor_preset == Control.PRESET_CENTER_BOTTOM:
-		_legend_panel = panel
-	return box
 
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
@@ -131,36 +111,30 @@ func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap 
 	label.add_theme_color_override("font_color", color)
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(270, 0)
+		label.custom_minimum_size = Vector2(100, 0)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
 	return label
 
 
 func _build_ui() -> void:
-	_ui = CanvasLayer.new()
-	_ui.layer = 2
-	add_child(_ui)
-	# View selector, left below the header.
-	var box := _panel(Control.PRESET_TOP_LEFT, Vector2(16, 170), Vector2(300, 0))
-	_label(box, "Map view", 13, DIM_TEXT)
-	_selector = VBoxContainer.new()
-	_selector.add_theme_constant_override("separation", 3)
-	box.add_child(_selector)
-	# Legend, bottom centre.
-	var legend := _panel(Control.PRESET_CENTER_BOTTOM, Vector2(0, -52), Vector2(520, 0))
-	_legend_title = _label(legend, "", 15)
-	_legend_level = _label(legend, "", 12, DIM_TEXT)
-	_legend_statement = _label(legend, "", 12, DIM_TEXT, true)
-	_legend_statement.custom_minimum_size = Vector2(500, 0)
+	# Map view selector: the left dock (layout.gd); locked views are folded below the others.
+	_selector = layout.left_body
+	# Legend: bottom centre of the map area.
+	var legend: Array = layout.add_region_panel(true, 480, 0.5)
+	_legend_panel = legend[0]
+	var legend_box: VBoxContainer = legend[1]
+	_legend_title = _label(legend_box, "", 15)
+	_legend_level = _label(legend_box, "", 12, DIM_TEXT)
+	_legend_statement = _label(legend_box, "", 12, DIM_TEXT, true)
 	_legend_body = VBoxContainer.new()
-	legend.add_child(_legend_body)
-	# Inspector, bottom right.
-	var inspector := _panel(Control.PRESET_BOTTOM_RIGHT, Vector2(-16, -16), Vector2(380, 0))
+	legend_box.add_child(_legend_body)
+	# Inspector: third tab of the right dock.
+	var inspector: VBoxContainer = layout.add_page("Inspector")
 	_inspector_title = _label(inspector, "Inspector", 15)
 	_inspector_rows = VBoxContainer.new()
 	inspector.add_child(_inspector_rows)
 	_inspector_source = _label(inspector, "", 13, TEXT, true)
-	_inspector_source.custom_minimum_size = Vector2(350, 0)
 
 
 ## Updates everything that depends on the player's knowledge or the season.
@@ -194,32 +168,63 @@ func _refresh_selector() -> void:
 		child.queue_free()
 	_buttons.clear()
 	var group := ButtonGroup.new()
+	var locked: Array[String] = []
 	for id in _ids:
 		var info: Dictionary = sim.view_info(id)
 		if info.is_empty():
 			continue
-		var row := VBoxContainer.new()
-		row.add_theme_constant_override("separation", 0)
-		_selector.add_child(row)
-		var line := HBoxContainer.new()
-		row.add_child(line)
-		var button := Button.new()
-		button.text = info["name"]
-		button.toggle_mode = true
-		button.button_group = group
-		button.button_pressed = id == current
-		button.disabled = info["locked"]
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.tooltip_text = _tooltip(info)
-		button.pressed.connect(select_view.bind(id))
-		line.add_child(button)
-		var pips := _label(line, _pips(info["level"], info["max_level"]), 12, LOCKED_TEXT if info["locked"] else TEXT)
-		pips.tooltip_text = _tooltip(info)
-		pips.mouse_filter = Control.MOUSE_FILTER_STOP
 		if info["locked"]:
-			_label(row, "  " + info["needs"], 11, LOCKED_TEXT, true)
-		_buttons[id] = button
+			locked.append(id)
+			continue
+		_add_view_row(_selector, id, info, group)
+	if locked.is_empty():
+		return
+	_locked_toggle = Button.new()
+	_locked_toggle.flat = true
+	_locked_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_locked_toggle.add_theme_font_size_override("font_size", 12)
+	_locked_toggle.add_theme_color_override("font_color", DIM_TEXT)
+	_locked_toggle.focus_mode = Control.FOCUS_NONE
+	_locked_toggle.tooltip_text = "Views that need research, stations or knowledge you do not have yet."
+	_selector.add_child(_locked_toggle)
+	_locked_box = VBoxContainer.new()
+	_locked_box.add_theme_constant_override("separation", 3)
+	_locked_box.visible = _locked_open
+	_selector.add_child(_locked_box)
+	var count := locked.size()
+	_locked_toggle.text = "%s Locked views (%d)" % ["▾" if _locked_open else "▸", count]
+	_locked_toggle.pressed.connect(func():
+		_locked_open = not _locked_open
+		_locked_box.visible = _locked_open
+		_locked_toggle.text = "%s Locked views (%d)" % ["▾" if _locked_open else "▸", count])
+	for id in locked:
+		_add_view_row(_locked_box, id, sim.view_info(id), group)
+
+
+func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonGroup) -> void:
+	var row := VBoxContainer.new()
+	row.add_theme_constant_override("separation", 0)
+	parent.add_child(row)
+	var line := HBoxContainer.new()
+	row.add_child(line)
+	var button := Button.new()
+	button.text = info["name"]
+	button.toggle_mode = true
+	button.button_group = group
+	button.button_pressed = id == current
+	button.disabled = info["locked"]
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.clip_text = true
+	button.tooltip_text = _tooltip(info)
+	button.pressed.connect(select_view.bind(id))
+	line.add_child(button)
+	var pips := _label(line, _pips(info["level"], info["max_level"]), 12, LOCKED_TEXT if info["locked"] else TEXT)
+	pips.tooltip_text = _tooltip(info)
+	pips.mouse_filter = Control.MOUSE_FILTER_STOP
+	if info["locked"]:
+		_label(row, "  " + info["needs"], 11, LOCKED_TEXT, true)
+	_buttons[id] = button
 
 
 func _tooltip(info: Dictionary) -> String:
@@ -286,8 +291,9 @@ func _apply_rivers(frame: Dictionary) -> void:
 
 ## Shows or hides the legend (the build panel uses its place).
 func set_legend_visible(shown: bool) -> void:
+	_legend_hidden = not shown
 	if _legend_panel != null:
-		_legend_panel.visible = shown
+		_legend_panel.visible = shown and _legend_wanted
 
 
 func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
@@ -325,15 +331,19 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		_label(ends, legend["high"], 12)
 	var classes: Array = legend["classes"]
 	if mode == 2:
+		var flow := HFlowContainer.new()
+		flow.add_theme_constant_override("h_separation", 12)
+		flow.add_theme_constant_override("v_separation", 2)
+		_legend_body.add_child(flow)
 		for entry in classes:
 			var row := HBoxContainer.new()
-			_legend_body.add_child(row)
+			flow.add_child(row)
 			row.add_child(Swatch.new(entry["color"], 0.0))
 			_label(row, entry["name"], 11)
 	# Key: measured, estimated, unknown.
 	if info["source"] in ["stations", "model", "qualitative"]:
-		var key := HBoxContainer.new()
-		key.add_theme_constant_override("separation", 6)
+		var key := HFlowContainer.new()
+		key.add_theme_constant_override("h_separation", 6)
 		_legend_body.add_child(key)
 		var mid: Color = ramp[1] if ramp.size() == 3 else Color(0.6, 0.65, 0.7)
 		key.add_child(Swatch.new(mid, 0.0))
@@ -342,7 +352,8 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		_label(key, "estimated (hatching grows with the uncertainty)", 12)
 		key.add_child(Swatch.new(Color(0.62, 0.64, 0.68), 1.0))
 		_label(key, "unknown", 12)
-	_legend_panel.visible = info["level"] > 0 and current != "terrain"
+	_legend_wanted = info["level"] > 0 and current != "terrain"
+	_legend_panel.visible = _legend_wanted and not _legend_hidden
 
 
 func _refresh_markers() -> void:
@@ -404,8 +415,8 @@ func _refresh_inspector() -> void:
 		_inspector_rows.add_child(row)
 		var name_label := _label(row, pair[0], 12, DIM_TEXT)
 		name_label.custom_minimum_size = Vector2(110, 0)
-		var value := _label(row, pair[1], 12, TEXT, true)
-		value.custom_minimum_size = Vector2(240, 0)
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_label(row, pair[1], 12, TEXT, true)
 	var source: String = info["source"]
 	_inspector_source.text = "Source: " + source
 	var tint: Color = KIND_COLORS.get(info["kind"], TEXT)
@@ -414,6 +425,8 @@ func _refresh_inspector() -> void:
 
 func select_unit(unit: int) -> void:
 	selected_unit = unit
+	if unit >= 0:
+		layout.show_page("Inspector")
 	_refresh_inspector()
 
 

@@ -15,6 +15,7 @@ const OBS_COLOR := Color(1.0, 0.66, 0.25)
 var sim
 var terrain
 var history: Array[Dictionary] = []
+var layout  # layout.gd
 
 var _title: Label
 var _subtitle: Label
@@ -41,12 +42,14 @@ class LineChart:
 	var series: Array[Dictionary] = []  # {values: PackedFloat32Array, color: Color}
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(380, 120)
+		custom_minimum_size = Vector2(0, 130)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
-		draw_string(font, Vector2(4, 13), heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.66, 0.72, 0.80))
-		var area := Rect2(Vector2(34, 22), size - Vector2(42, 30))
+		var head_height := font.get_multiline_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12).y
+		font.draw_multiline_string(get_canvas_item(), Vector2(4, 12), heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12, -1, Color(0.66, 0.72, 0.80))
+		var area := Rect2(Vector2(34, head_height + 8.0), Vector2(size.x - 42.0, size.y - head_height - 16.0))
 		draw_rect(area, Color(1, 1, 1, 0.05))
 		var top := 0.5
 		var count := 0
@@ -76,39 +79,19 @@ class LineChart:
 				draw_polyline(run, s["color"], 2.0, true)
 
 
-func setup(p_sim, p_terrain) -> void:
+func setup(p_sim, p_terrain, p_layout) -> void:
 	sim = p_sim
 	terrain = p_terrain
+	layout = p_layout
 	_build()
 
 
-func _panel(anchor_preset: int, offset: Vector2, min_size: Vector2) -> VBoxContainer:
-	var panel := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(12)
-	panel.add_theme_stylebox_override("panel", style)
-	add_child(panel)
-	panel.set_anchors_preset(anchor_preset)
-	# Grow away from the anchored corner so panels stay on screen at any content size.
-	var right := anchor_preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
-	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT]
-	panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN if right else Control.GROW_DIRECTION_END
-	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN if bottom else Control.GROW_DIRECTION_END
-	panel.offset_left = offset.x
-	panel.offset_right = offset.x
-	panel.offset_top = offset.y
-	panel.offset_bottom = offset.y
-	panel.custom_minimum_size = min_size
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 6)
-	panel.add_child(box)
-	return box
-
-
-func _label(parent: Control, text: String, font_size := 14, color := TEXT) -> Label:
+func _label(parent: Control, text: String, font_size := 14, color := TEXT, wrap := false) -> Label:
 	var label := Label.new()
+	if wrap:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size = Vector2(100, 0)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
@@ -139,7 +122,11 @@ func _stat(parent: Control, title: String, color: Color, bar_max := 0.0) -> Arra
 	parent.add_child(row)
 	var name_label := _label(row, title, 13, DIM_TEXT)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var value := _label(row, "-", 15)
+	var value := _label(row, "-", 14)
+	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	value.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	value.custom_minimum_size = Vector2(120, 0)
+	value.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var bar: ProgressBar = null
 	if bar_max > 0.0:
 		bar = _bar(parent, bar_max, color)
@@ -147,24 +134,27 @@ func _stat(parent: Control, title: String, color: Color, bar_max := 0.0) -> Arra
 
 
 func _build() -> void:
-	# Header, top left.
-	var header := _panel(Control.PRESET_TOP_LEFT, Vector2(16, 16), Vector2(300, 0))
-	_title = _label(header, "", 28)
-	_subtitle = _label(header, "", 13, DIM_TEXT)
+	# Top bar: season, date and the Next season button.
+	var group: HBoxContainer = layout.add_top_group(12)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	group.add_child(names)
+	_title = _label(names, "", 22)
+	_subtitle = _label(names, "", 12, DIM_TEXT)
 	_button = Button.new()
 	_button.text = "Next season"
-	_button.custom_minimum_size = Vector2(0, 40)
-	_button.add_theme_font_size_override("font_size", 16)
+	_button.custom_minimum_size = Vector2(0, 36)
+	_button.add_theme_font_size_override("font_size", 15)
 	_button.pressed.connect(func(): next_season_pressed.emit())
-	header.add_child(_button)
+	group.add_child(_button)
 
-	# Season panel, right.
-	var season := _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 16), Vector2(420, 0))
+	# Season report, first tab of the right dock. The charts stay hidden until they have data.
+	var season: VBoxContainer = layout.add_page("Season")
 	_label(season, "Last season", 16)
 	var rain := _stat(season, "Precipitation", Color.WHITE)
 	_rain_value = rain[0]
-	_rain_detail = _label(season, "", 12, DIM_TEXT)
-	_flux_detail = _label(season, "", 12, DIM_TEXT)
+	_rain_detail = _label(season, "", 12, DIM_TEXT, true)
+	_flux_detail = _label(season, "", 12, DIM_TEXT, true)
 	var et := _stat(season, "Evapotranspiration", Color.WHITE)
 	_et_value = et[0]
 	_label(season, "Outlet discharge" if not dev_truth else "Outlet discharge as depth over the basin", 13, DIM_TEXT)
@@ -176,24 +166,27 @@ func _build() -> void:
 	_runoff_obs_bar = obs_row[1]
 	_daily_chart = LineChart.new()
 	_daily_chart.heading = "Daily discharge, m3/s (blue simulated, orange observed)" if dev_truth else ""
+	_daily_chart.visible = false
 	season.add_child(_daily_chart)
 	_history_chart = LineChart.new()
 	_history_chart.heading = "Mean discharge per season, m3/s (blue sim., orange obs.)" if dev_truth else "Your measured outlet discharge per season, m3/s"
+	_history_chart.visible = false
 	season.add_child(_history_chart)
-	_balance_label = _label(season, "", 11, DIM_TEXT)
+	_balance_label = _label(season, "", 11, DIM_TEXT, true)
 
-	# Footer, bottom left.
-	var foot := _panel(Control.PRESET_BOTTOM_LEFT, Vector2(16, -16), Vector2(0, 0))
-	_footer = _label(foot, "", 12, DIM_TEXT)
+	# Status line along the bottom edge.
 	var spin: Dictionary = sim.spinup()
-	_footer.text = "Drag to pan, wheel to zoom. %d units, %.0f km2. PET: %s per unit. Parameters: %s. Spin-up: %d cycles%s." % [
+	layout.set_status("Drag to pan, wheel to zoom. %d units, %.0f km2. PET: %s per unit. Parameters: %s. Spin-up: %d cycles%s." % [
 		sim.unit_count(), sim.area_km2(), sim.pet_method(), sim.params_source(),
-		spin["cycles"], "" if spin["converged"] else " (not converged)"]
+		spin["cycles"], "" if spin["converged"] else " (not converged)"])
 
 
 ## Stores the last season in the history charts.
 func record_season() -> void:
 	history.append(sim.last_season())
+	# The player's own reading of the outlet discharge (NaN: not measured), for the chart.
+	var reading := _outlet_reading()
+	measured_history.append(reading[0] if reading[1] >= KIND_ESTIMATED else NAN)
 
 
 ## Developer mode (UPSTREAM_DEV_TRUTH=1) shows the true model state and the historic gauge
@@ -230,7 +223,9 @@ func _outlet_reading() -> Array:
 func refresh() -> void:
 	_title.text = "%s %d" % [sim.current_season(), sim.current_year()]
 	if sim.can_advance():
-		_subtitle.text = "Next turn starts %s. One turn is one season." % sim.current_date()
+		_subtitle.text = "Next turn starts %s" % sim.current_date()
+		_subtitle.tooltip_text = "One turn is one season."
+		_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
 	else:
 		_subtitle.text = "End of the forcing data reached."
 	_button.disabled = not sim.can_advance()
@@ -268,22 +263,30 @@ func _refresh_measured() -> void:
 	# The historic gauge record belongs to developer mode only.
 	_runoff_obs_value.get_parent().visible = false
 	_runoff_obs_bar.visible = false
-	_daily_chart.visible = false
 	if kind == KIND_MEASURED and not is_nan(q):
-		_runoff_sim_value.text = "%.1f m3/s, measured at the outlet gauge" % q
+		_runoff_sim_value.text = "%.1f m3/s (measured)" % q
 	elif (kind == KIND_ESTIMATED or kind == KIND_MODEL) and not is_nan(q):
 		_runoff_sim_value.text = "about %.1f m3/s (estimate)" % q
 	else:
-		_runoff_sim_value.text = "not measured (no stream gauge)"
+		_runoff_sim_value.text = "not measured (no gauge)"
 		q = NAN
-	measured_history.append(q if not is_nan(q) else 0.0)
 	_runoff_sim_bar.max_value = maxf(q if not is_nan(q) else 0.0, 1.0)
 	_runoff_sim_bar.value = q if not is_nan(q) else 0.0
 	_balance_label.text = ""
 	_daily_chart.series = []
 	_history_chart.series = [{"values": measured_history, "color": SIM_COLOR}]
+	_daily_chart.visible = false
+	_history_chart.visible = _valid_count(measured_history) >= 2
 	_daily_chart.queue_redraw()
 	_history_chart.queue_redraw()
+
+
+func _valid_count(values: PackedFloat32Array) -> int:
+	var n := 0
+	for v in values:
+		if not is_nan(v):
+			n += 1
+	return n
 
 
 ## Developer mode: true model state against the historic record.
@@ -312,6 +315,8 @@ func _refresh_truth() -> void:
 		_runoff_obs_bar.value = q_obs
 	_balance_label.text = "Water balance residual of the season: %.3f mm" % info["balance_error"]
 
+	_daily_chart.visible = true
+	_history_chart.visible = history.size() >= 2
 	_daily_chart.series = [
 		{"values": sim.daily_observed(), "color": OBS_COLOR},
 		{"values": sim.daily_discharge(), "color": SIM_COLOR},

@@ -18,6 +18,7 @@ extends Node3D
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -25,8 +26,11 @@ const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
 const Native := preload("res://scripts/native.gd")
 
+const MAX_SIZE := 260.0  # largest orthographic size (zoomed out)
+
 var sim
 var terrain
+var layout  # screen regions (layout.gd)
 var hud
 var camera: Camera3D
 var terrain_material: ShaderMaterial
@@ -73,19 +77,26 @@ func _ready() -> void:
 	_build_environment()
 	_build_map()
 	_build_camera()
+	layout = Layout.new()
+	add_child(layout)
+	layout.build()
 	hud = Hud.new()
 	add_child(hud)
-	hud.setup(sim, terrain)
+	hud.setup(sim, terrain, layout)
 	hud.next_season_pressed.connect(_advance)
 	views = Views.new()
 	add_child(views)
-	views.setup(sim, terrain, camera, terrain_material, river_material)
+	views.setup(sim, terrain, camera, terrain_material, river_material, layout)
 	if actions != null:
 		_build_actions()
 	climate_panel = ClimatePanel.new()
 	add_child(climate_panel)
-	climate_panel.setup(sim, actions)
+	climate_panel.setup(sim, actions, layout)
 	hud.refresh()
+	# The docks take space: zoom so that the whole map fits into the free area.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_fit_camera()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
@@ -133,7 +144,7 @@ func _build_actions() -> void:
 	build_mode.setup(actions, terrain, camera, terrain_material)
 	action_panels = ActionPanels.new()
 	add_child(action_panels)
-	action_panels.setup(actions, build_mode)
+	action_panels.setup(actions, build_mode, layout)
 	# The build panel takes the place of the view legend while a tool is open.
 	actions.tool_changed.connect(func(): views.set_legend_visible(actions.tool == ""))
 
@@ -226,9 +237,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				camera.size = clampf(camera.size * 0.9, 15.0, 160.0)
+				camera.size = clampf(camera.size * 0.9, 15.0, MAX_SIZE)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				camera.size = clampf(camera.size / 0.9, 15.0, 160.0)
+				camera.size = clampf(camera.size / 0.9, 15.0, MAX_SIZE)
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
 				_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
@@ -246,11 +257,34 @@ func _pan(delta_px: Vector2) -> void:
 func _process(delta: float) -> void:
 	if camera == null:
 		return
+	_centre_in_free_area()
 	var step := Vector2(
 		Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down")
 	)
 	if step != Vector2.ZERO:
 		_pan(step * delta * 500.0)
+
+
+## Sets the zoom so that the catchment fits the free area between the docks.
+func _fit_camera() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var free: Rect2 = layout.free_rect()
+	var box: AABB = $Terrain.mesh.get_aabb()
+	var tilt := deg_to_rad(52.0)
+	var map_height := box.size.z * sin(tilt) + box.size.y * cos(tilt)
+	# The display grid has a margin around the catchment; the catchment fills about 0.9 of it.
+	var wanted := maxf(box.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 0.9 * 1.04
+	camera.size = clampf(wanted, 15.0, MAX_SIZE)
+
+
+## Shifts the view so that the map is centred in the area between the docks and below the
+## top bar, not in the whole window.
+func _centre_in_free_area() -> void:
+	var vp := get_viewport().get_visible_rect().size
+	var free: Rect2 = layout.free_rect()
+	var units_per_px := camera.size / vp.y
+	camera.h_offset = -(free.get_center().x - vp.x / 2.0) * units_per_px
+	camera.v_offset = (free.get_center().y - vp.y / 2.0) * units_per_px
 
 
 func _screenshot_run(path: String) -> void:
