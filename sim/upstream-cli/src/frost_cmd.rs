@@ -328,6 +328,25 @@ fn validate_dwd(options: &Options) -> Result<(), String> {
         print_winter_row(&st.id, &st.dates, &obs, &model);
     }
 
+    if let Some((cutoff, scale, decay)) = proposed(options)? {
+        println!(
+            "\nSame with the proposed constants (cut-off {cutoff}, scale {scale}, decay {decay}):\n"
+        );
+        println!(
+            "| station | winters | obs frozen days | model frozen days | correlation of winter counts | onset diff (d) | thaw diff (d) |\n|---|---|---|---|---|---|---|"
+        );
+        for st in &stations {
+            let (index, complete) = station_index(st, scale, decay);
+            let obs: Vec<Option<bool>> = (0..index.len())
+                .map(|k| (complete[k] && st.soil[0][k].is_finite()).then(|| st.soil[0][k] < 0.0))
+                .collect();
+            let model: Vec<Option<bool>> = (0..index.len())
+                .map(|k| obs[k].map(|_| index[k] > cutoff))
+                .collect();
+            print_winter_row(&st.id, &st.dates, &obs, &model);
+        }
+    }
+
     // Constants: grid search, pooled and leave-one-station-out.
     println!("\n## Constants\n");
     let pooled_hist = |exclude: Option<usize>, c: usize, depth: usize| {
@@ -842,6 +861,38 @@ fn validate_era5(options: &Options) -> Result<(), String> {
         &obs_b,
         &mod_b,
     );
+
+    if let Some((cutoff, scale, decay)) = proposed(options)? {
+        // Model frozen on a day when units covering at least half of the basin exceed the cut-off.
+        let p = FrostParams {
+            decay,
+            snow_density: 250.0 / scale,
+            ..FrostParams::default()
+        };
+        let mut share_above = vec![0.0; days];
+        for (u, unit_area) in area.iter().enumerate() {
+            let mut index = 0.0;
+            for (k, above) in share_above.iter_mut().enumerate() {
+                index = p.advance(
+                    index,
+                    series.at(k, VAR_TEMPERATURE, u),
+                    series.at(k, VAR_SWE, u),
+                );
+                if index > cutoff {
+                    *above += unit_area / total_area;
+                }
+            }
+        }
+        let proposed_b: Vec<Option<bool>> = (0..days)
+            .map(|k| valid[k].then(|| share_above[k] >= 0.5))
+            .collect();
+        print_winter_row(
+            &format!("basin, proposed (cut-off {cutoff}, scale {scale}, decay {decay})"),
+            &series.dates,
+            &obs_b,
+            &proposed_b,
+        );
+    }
 
     // Grid search on ERA5-Land layer 1.
     println!("\n## Constants\n");

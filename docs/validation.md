@@ -1167,3 +1167,27 @@ on the Ybbs at Opponitz and Greimpersdorf and the Traun at Steeg: validation KGE
 1-6 % of the days. No open soil frost or soil temperature record exists for Austria that could validate the index
 (GeoSphere ground-state codes are too sparse, TAWES soil temperature starts in 2026). The routine stays off in all
 catchment configurations.
+
+### Frozen ground against soil temperature (2026-11-23)
+
+Details, method and tables: `docs/modules/soil-frost.md`, section "Validation against soil temperature". Data: ERA5-Land
+soil temperature layers 1-4 and snow depth for the 64 nodes of the catchments, 1950-2023 (CC-BY), and DWD CDC daily soil
+temperature at 5, 10 and 20 cm with air temperature and snow depth for 13 Bavarian stations (CC BY 4.0); the licences are
+in `docs/verification.md`, section 9. Scored on November to March days, model = CFGI of `upstream-cli basin --soil-frost 1
+--frost-units` with the existing calibrations (`frost/off/params.txt`), frozen above 69.5 degrees C days.
+
+| Source | Depth | Hit rate | False alarm rate | HSS | Frozen days per winter obs / model |
+|---|---|---|---|---|---|
+| DWD, 12 stations | 5 / 10 / 20 cm | 0.18 / 0.24 / 0.33 | 0.006 / 0.007 / 0.014 | 0.25 / 0.33 / 0.41 | 7.9-46 / 0.5-10 (5 cm) |
+| ERA5-Land ybbs-opponitz | 0-7 cm | 0.06 | 0.003 | 0.09 | 29.6 / 1.9 |
+| ERA5-Land ybbs-greimpersdorf | 0-7 cm | 0.10 | 0.007 | 0.14 | 33.3 / 3.2 |
+| ERA5-Land traun-steeg | 0-7 cm | 0.01 | 0.000 | 0.02 | 50.8 / 0.8 |
+
+The literature constants detect little frozen ground. A cut-off at 30 degrees C days (frozen band 16.5 / 43.5 instead of
+56 / 83) raises the HSS to 0.48 / 0.49 / 0.37 (DWD 5 / 10 / 20 cm) and 0.32 / 0.39 / 0.08 (ERA5-Land Opponitz /
+Greimpersdorf / Traun), with frozen days per winter 27.0 / 35.4 / 9.4 against 29.6 / 33.3 / 50.8 in the three
+catchments; leave-one-station-out on DWD 0.43 against 0.31. The snow density 250 kg/m3 and the decay 0.97 are not
+contradicted by the data. With the parameters of the off calibration and the proposed band the discharge scores change by
+-0.01 (Opponitz NSE(log) 0.691 to 0.690), -0.03 (Greimpersdorf NSE(log) 0.711 to 0.677, mean annual flood maximum
+-11.3 % to -8.8 %) and 0 (Traun) in validation. The routine stays off by default and the band stays 56 / 83 until the
+calibrations are rerun with the proposal. The Soil frost map view shows the diagnostic index (literature constants).
