@@ -21,8 +21,16 @@
 //!   Lloyd and Bartram 1991): conforming below 1 per 100 mL, low risk 1 to 10, intermediate
 //!   10 to 100, high above 100.
 //!
-//! The relative risks of the lower rungs (limited, basic) are NOT from Wolf et al.; they are
-//! interpolated placeholders and are inputs.
+//! Wolf et al. 2022, table 1 (relative risk against an unimproved source): improved source
+//! not on premises 0.81 (0.70-0.94, p 0.006), improved source on premises 0.79 (0.60-1.03,
+//! p 0.076), on premises with higher water quality 0.48 (0.26-0.87), continuous supply on
+//! premises 0.73 (0.37-1.44). Wolf et al. 2023 (Lancet 2023; the burden-of-disease
+//! analysis, PMC10290941) uses only 0.48 for safely managed water, 0.53 for sewer-connected
+//! sanitation and 0.70 for handwashing in its main text and gives nothing for the basic and
+//! limited rungs there. The defaults for limited (0.81) and basic (0.79) are a mapping of
+//! the "not on premises" and "on premises" rows of the 2022 table onto the JMP rungs, not
+//! values the paper assigns to them; the unimproved and surface rungs are the reference (1.0).
+//! They are inputs.
 
 use super::aquifer::Guidelines;
 use super::treatment::Water;
@@ -120,7 +128,7 @@ impl Default for HealthParams {
     fn default() -> Self {
         Self {
             baseline_incidence: 3.0,
-            rr_water: [1.0, 1.0, 0.9, 0.8, 0.48],
+            rr_water: [1.0, 1.0, 0.81, 0.79, 0.48],
             rr_sanitation: 0.76,
             rr_sewer: 0.53,
             rr_handwashing: 0.70,
@@ -216,6 +224,24 @@ mod tests {
             handwashing: 0.0,
             filter: 0.0,
         }
+    }
+
+    /// Default relative risks are the Wolf et al. (2022) point estimates (table 1 and
+    /// abstract): not on premises 0.81, on premises 0.79, higher quality 0.48, sewer 0.53,
+    /// handwashing 0.70, filtration 0.50, improved sanitation 0.76.
+    #[test]
+    fn default_relative_risks_are_wolf_2022_point_estimates() {
+        let p = HealthParams::default();
+        assert_eq!(p.rr_water, [1.0, 1.0, 0.81, 0.79, 0.48]);
+        assert_eq!(p.rr_sanitation, 0.76);
+        assert_eq!(p.rr_sewer, 0.53);
+        assert_eq!(p.rr_handwashing, 0.70);
+        assert_eq!(p.rr_filter, 0.50);
+        let g = Guidelines::default();
+        assert_eq!(g.arsenic_ug_l, 10.0);
+        assert_eq!(g.fluoride_mg_l, 1.5);
+        assert_eq!(g.nitrate_no3_mg_l, 50.0);
+        assert_eq!(g.microcystin_ug_l, 1.0);
     }
 
     #[test]

@@ -16,8 +16,10 @@
 //!   (Khazaei et al. 2022, Scientific Data 9, 36) supplies head-area-volume relations for
 //!   HydroLAKES polygons (Messager et al. 2016, Nature Communications 7, 13603); such a
 //!   relation enters through [`Bathymetry::Table`]. The exponent is a free input here and
-//!   is not a verified default. The GLOBathy licence is stated inconsistently (CC0 in one
-//!   catalogue, CC BY-NC in another): check before shipping derived data.
+//!   is not a verified default. Licences (checked 2026-11, see `docs/verification.md`):
+//!   GLOBathy is CC0 1.0 in the figshare records of its authors (the UCAR mirror lists
+//!   CC BY-NC 4.0, which is not the publisher's statement); HydroLAKES is CC BY 4.0
+//!   (hydrosheds.org product page).
 //! - Natural lake outflow: the free-overflow weir equation Q = C L H^(3/2) with
 //!   C = (2/3) Cd sqrt(2 g) (for example Chow 1959, Open-Channel Hydraulics, ch. 2 and 14;
 //!   Cd about 0.61 for a sharp-crested weir gives C about 1.80 m^0.5/s, a broad-crested
@@ -25,8 +27,11 @@
 //!   (backward Euler), which is unconditionally stable and never empties below the sill.
 //! - Open-water evaporation: [`open_water_evaporation_mm`] scales FAO-56 reference
 //!   evapotranspiration by a lake coefficient (Allen et al. 1998, FAO Irrigation and
-//!   Drainage Paper 56, chapter 4, open water: Kc about 1.05 for shallow water, below
-//!   2 m; deep lakes lag the season by heat storage and need a monthly Kc, 0.65 to 1.25).
+//!   Drainage Paper 56, chapter 6, table 12, category "p. Special", open water: Kc mid and
+//!   Kc end 1.05 for shallow water, below 2 m or in subhumid climates and the tropics;
+//!   for deep clear water (above 5 m, temperate climate) Kc mid 0.65 and Kc end 1.25,
+//!   footnote 25: Kc mid is the period of heat gain and Kc end the period of heat release,
+//!   "to be used with caution"; deep lakes lag the season and need a seasonal Kc).
 //!   Pass any other estimate directly as `evaporation_mm`.
 //! - Reservoir release, scheme 1 ([`ReleasePolicy::RuleCurve`]): a rule curve of target
 //!   storage by day of year (generic rule-curve operation, as in standard reservoir
@@ -36,13 +41,17 @@
 //!   environmental flow is always kept, release is capped at the outlet capacity and
 //!   the rest spills when the reservoir is full.
 //! - Reservoir release, scheme 2 ([`ReleasePolicy::Hanasaki`]): Hanasaki et al. (2006),
-//!   Journal of Hydrology 327, 22-41: eq. 22 `k = S_first / (alpha C)` with alpha = 0.85,
-//!   eq. 21 `r = k r'` for C/I >= 0.5 and `r = (c/0.5)^2 k r' + (1 - (c/0.5)^2) i`
+//!   Journal of Hydrology 327, 22-41: `k = S_first / (alpha C)` with alpha = 0.85,
+//!   `r = k r'` for c = C/I >= 0.5 and `r = (c/0.5)^2 k r' + (1 - (c/0.5)^2) i`
 //!   otherwise, with r' the mean annual inflow (non-irrigation) or the demand-following
-//!   provisional release (irrigation). The equations were checked against restatements in
-//!   Hanasaki's scheme as written in Zhao et al. (HESS 22, 831, 2018) and the GMD 16, 5449
-//!   (2023) description, not against the 2006 paper itself. The paper is monthly; here
-//!   the same formula is evaluated daily with the day's inflow and demand.
+//!   provisional release (irrigation). Verified against the author's own restatement,
+//!   Hanasaki et al. (2008, HESS 12, 1007-1025, Appendix E, eqs. E1 and E2: coefficient
+//!   0.85 "set semi-empirically", criterion c = 0.5 and the squared exponent "set
+//!   empirically"), and for the irrigation branch against Abeshu et al. (2023, GMD 16,
+//!   5449, eq. 1): `r' = (i_mean/2)(1 + d/d_mean)` if d_mean >= 0.5 i_mean, else
+//!   `i_mean + d - d_mean`. The 2006 paper (paywalled) and its equation numbers 21-22 were
+//!   not opened. The scheme is monthly; here the same formula is evaluated daily with the
+//!   day's inflow and demand.
 //! - Sedimentation: reservoirs lose 0.5 to 1.0 % of installed capacity per year for
 //!   most reservoirs (Wisser et al. 2013, Water Resources Research 49, 5732-5739).
 //!   The loss is a linear fraction of the original capacity per year, deposited first
@@ -53,7 +62,7 @@ const DAY_S: f64 = 86_400.0;
 const G: f64 = 9.81;
 
 /// Open-water evaporation in mm/day from FAO-56 reference evapotranspiration `et0_mm`
-/// (mm/day) and a lake coefficient (about 1.05 for shallow water, FAO-56 chapter 4).
+/// (mm/day) and a lake coefficient (1.05 for shallow water, FAO-56 chapter 6, table 12).
 pub fn open_water_evaporation_mm(et0_mm: f64, lake_coefficient: f64) -> f64 {
     (et0_mm * lake_coefficient).max(0.0)
 }
@@ -546,7 +555,7 @@ impl Reservoir {
                 let d = f.demand_m3.max(0.0) / DAY_S;
                 let provisional = match purpose {
                     Purpose::Other => *im,
-                    Purpose::Irrigation if *dm >= 0.5 * im => 2.0 * im / (1.0 + d / dm.max(1e-12)),
+                    Purpose::Irrigation if *dm >= 0.5 * im => 0.5 * im * (1.0 + d / dm.max(1e-12)),
                     Purpose::Irrigation => im + d - dm,
                 }
                 .max(0.0);
@@ -918,7 +927,7 @@ mod tests {
         assert!((b - 1.0e6).abs() < 1.0e4);
     }
 
-    /// Hanasaki eq. 21-22 worked by hand.
+    /// Hanasaki release rule (Hanasaki et al. 2008, Appendix E, eq. E2) worked by hand.
     #[test]
     fn hanasaki_release_matches_equations() {
         let policy = |mean_inflow_m3s| ReleasePolicy::Hanasaki {
@@ -951,6 +960,43 @@ mod tests {
         let c = 500.0e6 / (100.0 * 365.0 * DAY_S);
         let expect = (c / 0.5f64).powi(2) * 100.0;
         assert!((big(100.0, 0.85 * 500.0e6) - expect).abs() < 1e-9);
+    }
+
+    /// Irrigation provisional release, Abeshu et al. (2023) eq. 1, with k = 1 and c >= 0.5:
+    /// r' = i/2 (1 + d/d_mean) for d_mean >= 0.5 i and i + d - d_mean otherwise.
+    #[test]
+    fn hanasaki_irrigation_provisional_release_matches_published_form() {
+        let release = |im: f64, dm: f64, d_m3s: f64| {
+            let mut res = Reservoir::new(
+                ReservoirParams {
+                    capacity_m3: 500.0e6,
+                    dead_storage_m3: 0.0,
+                    bathymetry: Bathymetry::from_volume_area(500.0e6, 20.0e6, 1.5),
+                    min_release_m3s: 0.0,
+                    max_release_m3s: 1000.0,
+                    sedimentation_per_year: 0.0,
+                    policy: ReleasePolicy::Hanasaki {
+                        purpose: Purpose::Irrigation,
+                        mean_inflow_m3s: im,
+                        mean_demand_m3s: dm,
+                        alpha: 0.85,
+                        year_start_day: 1,
+                    },
+                },
+                0.85 * 500.0e6, // k = 1
+            );
+            let f = Forcing {
+                demand_m3: d_m3s * DAY_S,
+                ..Forcing::default()
+            };
+            res.step(&f, 1).release_m3 / DAY_S
+        };
+        // d_mean = 8 >= 0.5 * 10: r' = 5 (1 + d / 8); equals i_mean at d = d_mean.
+        assert!((release(10.0, 8.0, 8.0) - 10.0).abs() < 1e-9);
+        assert!((release(10.0, 8.0, 16.0) - 15.0).abs() < 1e-9);
+        assert!((release(10.0, 8.0, 0.0) - 5.0).abs() < 1e-9);
+        // d_mean = 2 < 0.5 * 10: r' = i + d - d_mean.
+        assert!((release(10.0, 2.0, 5.0) - 13.0).abs() < 1e-9);
     }
 
     /// 0.75 % of the original capacity per year (Wisser et al. 2013 range 0.5-1 %).

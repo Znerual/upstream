@@ -18,7 +18,7 @@ consumptive fraction (consumed share; the rest returns as wastewater, drainage o
 | Livestock | `livestock_demand_m3_day(&[Herd])` | head * L/head/day / 1000 |
 
 Helpers: `CropStages::kc(day)` (FAO-56 piecewise-linear Kc curve), `kc_climate_adjusted` (FAO-56
-eq. 62), `effective_precip_usda_monthly` (USDA-SCS, FAO Irrigation and Drainage Paper 33).
+eq. 62), `effective_precip_usda_monthly` (USDA-SCS formula as in CROPWAT, FAO Irrigation and Drainage Paper 46; not Paper 33).
 ET0 comes from `pet.rs` (Penman-Monteith or Hargreaves).
 
 Allocation (`water_use::allocate`):
@@ -95,13 +95,13 @@ Nothing below is a game constant; the game takes values from region data.
 | Value | Source | Status |
 |---|---|---|
 | Kc_mid climate adjustment, example Kc_mid 1.20 -> 1.22 (u2 1.1 m/s, RHmin 30 %, h 0.75 m) | FAO-56 ch. 6, eq. 62 | verified against the FAO text (unit test) |
-| Effective precipitation Pe = P(125 - 0.2P)/125, P <= 250 mm/month; 125 + 0.1P above | USDA-SCS, FAO Irrig. Drain. Paper 33 | formula from memory of CROPWAT; tested for continuity at 250 mm; check against Paper 33 |
-| Domestic: 7.5 L/person/day health minimum; service levels about 20, 50, 100+ L/person/day | Howard and Bartram 2003, WHO/SDE/WSH/03.02 | search summary, tier labels unconfirmed |
-| Livestock drinking water: sheep 4 to 10, dairy cow 68 to 155, sow 12 to 45, poultry 0.09 to 0.22 L/head/day | extension services (DAERA NI, Ontario, WA, NSW), not FAO | verified on the pages, ranges wide |
-| Cooling water: once-through withdraws about two orders more than towers, consumes less | Macknick et al. 2012, ERL 7, 045802 | direction verified; per-MWh medians (NETL slide: once-through about 269 gal/MWh and tower about 672 gal/MWh for nuclear) are not verified, read Table 1 before use |
-| Sector split, 0.5 degree monthly withdrawal and consumption, consumption coefficients from Floerke et al. 2013 and USGS | Huang et al. 2018, HESS 22, 2117-2133 | verified from abstract and Zenodo record; coefficient values not retrieved |
-| Environmental flow 10 % (minimum) and 30 % (good) of mean annual flow | Tennant 1976 | from memory, not retrieved; check |
-| Non-revenue water 346 million m3/day | docs/research/quality.md | unverified there |
+| Effective precipitation Pe = P(125 - 0.2P)/125, P <= 250 mm/month; 125 + 0.1P above | USDA-SCS method as implemented in CROPWAT (Smith 1992, FAO Irrig. Drain. Paper 46) | formula confirmed in several secondary sources; primary FAO page not retrievable, **still flagged**. The earlier attribution to FAO Paper 33 was wrong (Paper 33 is "Yield response to water"; the SCS method in Paper 25, Dastane 1974, is a table that depends on consumptive use) |
+| Domestic service levels: no access below 5, basic average unlikely to exceed 20, intermediate (one tap on plot) about 50, optimal (multiple taps) 100 and above up to 300 L/person/day; 7.5 L/person/day for consumption | Howard and Bartram 2003, WHO/SDE/WSH/03.02, tables S1 and 6, section 3 | verified in the report text. "Basic" is an upper bound for the average, not a typical use |
+| Livestock drinking water: sheep 4 to 10, dairy cow in milk 68 to 155, poultry 0.09 to 0.22 L/head/day | extension services (DAERA NI, Warwick compilation), not FAO | verified on the pages, ranges wide; no FAO primary table retrieved, inputs only |
+| Cooling water medians in US gal/MWh (withdrawal / consumption): nuclear tower 1101 / 672, once-through 44 350 / 269, pond 7050 / 610; coal generic tower 1005 / 687, once-through 36 350 / 250; gas combined cycle tower 255 / 205, once-through 11 380 / 100 | Macknick et al. 2012, ERL 7, 045802, tables 2 and 3 (table 1 is renewables) | verified in the paper; `Cooling::from_us_gal_per_mwh` and a test use them. The earlier NETL-slide numbers 269 and 672 were the consumption medians of table 2, not withdrawals |
+| Sector split, 0.5 degree monthly withdrawal; consumption from consumptive water use efficiency of Floerke et al. 2013 and USGS | Huang et al. 2018, HESS 22, 2117-2133 (the paper covers withdrawals; consumption is in the Zenodo record 10.5281/zenodo.1209296, CC BY 4.0) | verified from the paper and the Zenodo record; the paper holds no sectoral coefficient table, the code fixes none |
+| Environmental flow 10 % (minimum instantaneous flow for short-term survival habitat) and 30 % (base flow for good survival habitat) of average flow | Tennant 1975 report / 1976 Fisheries 1(4), text under figs. 4 and 5 and table 3 | verified in the 1975 report text. Table 3 grades base flows: poor 10/10 %, fair 10/30 %, good 20/40 %, excellent 30/50 %, outstanding 40/60 % (Oct-Mar / Apr-Sep), optimum 60-100 % |
+| Non-revenue water 346 million m3/day | docs/research/quality.md | unverified there, not touched here |
 
 ## Tests
 

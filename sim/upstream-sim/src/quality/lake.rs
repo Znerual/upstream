@@ -14,8 +14,12 @@
 //!   which is how the dynamic form is run here (Vollenweider 1976 treats sigma as a
 //!   function of tau; the identity is shown in the unit test).
 //! - Chlorophyll: log10 Chl = a log10 TP + b, default OECD annual-mean relation a = 0.91,
-//!   b = -0.435 (Vollenweider and Kerekes 1982, OECD Eutrophication of Waters; coefficients
-//!   quoted from memory and NOT verified against the report, see docs/modules/quality.md).
+//!   b = -0.435 (Vollenweider and Kerekes 1982, OECD Eutrophication of Waters). NOT
+//!   verified: the OECD report was not retrievable. The nearest published values found are
+//!   in the comparison table of Phillips et al. (2008, Aquat. Ecol. 42, 213-226, table 2):
+//!   slope 0.910 and constant -0.432 (R2 0.76) credited to Vollenweider (1976), and slope
+//!   0.79 with constant -0.432 credited to OECD (1982). The default stays as a placeholder
+//!   (see `docs/verification.md`).
 //!   Scaled with temperature, 1.07^(T - 15), to give the summer peak (heuristic), and
 //!   relaxed towards this value with a time constant of 1/0.1 days.
 //! - Bloom: cyanobacteria bloom risk rises with chlorophyll above the WHO alert level 1
@@ -24,10 +28,13 @@
 //!   (Paerl and Huisman 2008, Environ. Microbiol. Rep. 1, 27; Rigosi et al. 2014, Limnol.
 //!   Oceanogr. 59, 99) and with stratification. The logistic form and widths are heuristics.
 //! - Internal load: when hypolimnetic oxygen falls below the anoxia threshold the
-//!   sediment releases phosphorus at a rate per sediment area (Nuernberg 1988, Limnol.
-//!   Oceanogr. 33, 1190; compilation values around 6 mg P/m2/day mesotrophic and 11
-//!   eutrophic, quoted second-hand), limited by the mobile phosphorus in the sediment
-//!   store, which fills from sedimentation.
+//!   sediment releases phosphorus at a rate per sediment area, limited by the mobile
+//!   phosphorus in the sediment store, which fills from sedimentation. Rates by trophic
+//!   state, second-hand (a 2020 lake study citing Nuernberg 1997): about 6.1 mesotrophic,
+//!   10.8 eutrophic and 25.6 hypertrophic mg P/m2/day, none for oligotrophic; the Nuernberg
+//!   papers themselves were not retrieved. (Nuernberg 1988, Can. J. Fish. Aquat. Sci. 45,
+//!   453-462 relates release to sediment P fractions; the earlier citation to Limnol.
+//!   Oceanogr. 33, 1190 could not be matched to that title.) The default is 10 mg P/m2/day.
 //! - Hypolimnetic oxygen deficit: areal rate AHOD = ahod_base + ahod_per_chl Chl in
 //!   g O2/m2/day, anchored on the Mortimer (1941) trophic limits 0.25 and 0.55 g/m2/day
 //!   (heuristic; Cornett and Rigler 1980 give regressions on TP that were not retrieved).

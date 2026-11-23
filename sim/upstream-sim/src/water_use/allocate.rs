@@ -25,8 +25,13 @@
 //!
 //! Permit quotas (`Law::enforce_permits`) cap every claim at its `permit_m3d` before ranking.
 //! The minimum environmental flow reserves part of river sources; the rule of thumb of
-//! Tennant (1976, Fisheries 1(4), 6-10) is 10 % of the mean annual flow as the minimum to
-//! sustain short-term survival of aquatic life and 30 % for good conditions.
+//! Tennant (1976, Fisheries 1(4), 6-10; text of the 1975 Montana report, figs. 4 and 5) is
+//! 10 % of the average flow as the minimum instantaneous flow that sustains short-term
+//! survival habitat for most aquatic life and 30 % as a base flow that sustains good
+//! survival habitat. His table 3 grades the base flow regimens (October-March / April-
+//! September): poor or minimum 10 / 10 %, fair 10 / 30 %, good 20 / 40 %, excellent 30 / 50 %,
+//! outstanding 40 / 60 %, optimum range 60 to 100 %, so 30 % is "excellent" in the winter
+//! half-year and "fair" in the summer half-year; the text calls it good survival habitat.
 //!
 //! Within a ranking group the water is shared by progressive filling: every unsatisfied claim
 //! asks its first source with spare water and capacity; where a constraint (source, pipe,

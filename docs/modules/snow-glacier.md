@@ -20,7 +20,7 @@ One `Snowpack { swe, liquid, cold_content, albedo }`, advanced by
 | Model | Equation | Source |
 |---|---|---|
 | `DegreeDay` | `M = DDF (T - Tm)` | classic; same as `land.rs` |
-| `Hock` | `M = (MF + RF I) T`, `T > Tm`, `I` clear-sky radiation (here FAO-56 Rso) | Hock 1999, J. Glaciol. 45(149), 101-111, eq. 5 |
+| `Hock` | `M = (MF + RF I) T`, `T > Tm`, `I` clear-sky radiation (here FAO-56 Rso) | Hock 1999, J. Glaciol. 45(149), 101-111, eq. 2 (model 2; eq. 5 is the variant with measured global radiation; the earlier eq. 5 reference was wrong) |
 | `Pellicciotti` | `M = TF T + SRF (1 - alpha) G`, `T > TT`, else 0 | Pellicciotti et al. 2005, J. Glaciol. 51(175), 573-587, eq. 3 (model D, table 2) |
 | `EnergyBalance` | single-layer pack: SW, LW, sensible, latent, precipitation heat, cold content, liquid water, refreezing | after Tarboton and Luce 1996 (Utah Energy Balance), Walter et al. 2005, J. Hydrol. 300, 65-75 |
 
@@ -31,9 +31,13 @@ transfer with `r_a = ln(z/z0)^2 / (k^2 u)`; latent heat of sublimation over an i
 (Magnus form, Alduchov and Eskridge 1996). Albedo: aging, snowfall reset, thin-pack blending after
 Oerlemans and Knap (1998, J. Glaciol. 44(147), 231-238).
 
-Published-constant checks in the tests: Pellicciotti table 2 (TF 0.05 mm/h/K, SRF 0.0094,
-TT 1 C; Hock form MF 0.082, RF_snow 0.00052). `MeltModel::pellicciotti_published()` converts the
-hourly values to daily units.
+Published-constant checks in the tests: Pellicciotti table 2 (TF 0.05 mm/h/K, SRF 0.0094 m2 mm W-1 h-1,
+TT 1 C; Hock form MF 0.082, RF_snow 0.00052, RF_ice 0.00106), all verified in the paper (2026-11). Hock's
+own Storglaciaren values (table 1, read from the PDF text layer): MF 1.8 mm d-1 K-1, RF_ice 0.0008 and
+RF_snow 0.0006 m2 W-1 mm h-1 K-1. `MeltModel::pellicciotti_published()` converts the
+hourly values to daily units by multiplying with 24: the daily mean temperature and radiation stand in
+for every hour and the diurnal cycle (hours below the threshold) is ignored; recalibrate at daily
+resolution (the factors are hourly-calibrated, Pellicciotti et al. 2005 table 2 and Hock 1999 table 1).
 
 Known simplifications of the energy balance (all documented in the source): daily time step
 with `Ts = min(Ta, 0)` instead of the iterative surface temperature; no atmospheric stability
@@ -138,13 +142,13 @@ snow corrections with `Pellicciotti`/`EnergyBalance`); (b) steps 5 and 6 for gla
 ## Data for Austria (offline pipeline, not in this code)
 
 Inputs of the module are bands: elevation, area, mean ice thickness per band per unit catchment.
-Licences are from search summaries and must be checked at the source before shipping (AGENTS.md).
+Licences checked 2026-11 (details in `docs/verification.md`). Rule from AGENTS.md: no non-commercial data in the game.
 
 | Data | Use | Source | Licence (to verify) |
 |---|---|---|---|
-| Randolph Glacier Inventory 7.0 | outlines, area, ids | NSIDC-0770, DOI 10.5067/F6JMOVY5NAVZ | user guide states CC BY 4.0; NSIDC catalogue entries are ambiguous, check the DOI page |
-| Farinotti et al. 2019 consensus ice thickness | thickness per RGI glacier | ETH Research Collection, Nature Geoscience 12, 168-173 | not confirmed by search; check the record (believed CC BY 4.0) |
-| Austrian Glacier Inventory GI 3 (2006) / GI 4 (2015) | national outlines, newer than RGI | PANGAEA, Fischer et al. 2015 (The Cryosphere 9, 753); GI 4 by Buckel and Otto, DOI 10.1594/PANGAEA.887415 | GI 3 listed as CC BY 3.0; GI 4 licence not found |
+| Randolph Glacier Inventory 7.0 | outlines, area, ids | NSIDC-0770, DOI 10.5067/F6JMOVY5NAVZ | **CC BY 4.0**: user guide section 1.3 "The RGI may be used freely under the Creative Commons Attribution 4.0 International License with due acknowledgement"; the NSIDC page states only a citation requirement; outlines derive from GLIMS and comply with the GLIMS licence agreement |
+| Farinotti et al. 2019 consensus ice thickness | thickness per RGI glacier | ETH Research Collection, DOI 10.3929/ethz-b-000315707, Nature Geoscience 12, 168-173 | **CC BY-NC-SA 4.0** (record's Rights / License field): NOT usable in the shipped game (non-commercial and share-alike); offline calibration only, outputs only where the terms allow, or replace by a thickness estimate of our own (for example volume-area scaling, already in `glacier.rs`) |
+| Austrian Glacier Inventory GI 3 (2006) / GI 4 (2015) | national outlines, newer than RGI | PANGAEA, Fischer et al. 2015 (The Cryosphere 9, 753), GI 3 DOI 10.1594/PANGAEA.844985; GI 4 by Buckel and Otto, DOI 10.1594/PANGAEA.887415 | **CC BY 3.0** for both (PANGAEA metadata JSON-LD license field) |
 | DEM | hypsometry per glacier | already in the terrain pipeline | per DEM |
 
 Pipeline sketch (Python via `uv`, only converts): intersect glacier outlines with unit catchments,
@@ -158,6 +162,6 @@ names or coordinates are never in code.
 2. Daily recalibration of the Pellicciotti/Hock constants (hourly published). Which calibration target:
    glacier mass balance (WGMS/Austrian records) or runoff only?
 3. Glacier area advance (positive balance) is not modelled; acceptable for a century-scale warming game?
-4. Delta-h coefficients are for Swiss glaciers; keep or refit for Austria from repeated inventories?
+4. Delta-h coefficients are for Swiss glaciers (Huss et al. 2010, fig. 3b, verified; samples of 8, 12 and 14 glaciers); keep or refit for Austria from repeated inventories?
 5. Should glacier runoff partly recharge the aquifer instead of going directly to the reach?
 6. Debris-covered glaciers and avalanche or wind redistribution are ignored.

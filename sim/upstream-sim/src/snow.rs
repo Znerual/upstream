@@ -7,8 +7,11 @@
 //!
 //! 1. [`MeltModel::DegreeDay`]: classic temperature index, `M = DDF (T - Tm)`. It reproduces
 //!    the land-column routine, plus liquid water holding and refreezing.
-//! 2. [`MeltModel::Hock`]: Hock (1999, Journal of Glaciology 45(149), 101-111, eq. 5):
+//! 2. [`MeltModel::Hock`]: Hock (1999, Journal of Glaciology 45(149), 101-111, eq. 2, "model
+//!    2"; eq. 5 is the variant that also scales by measured global radiation):
 //!    `M = (MF + RF I) T` for `T > Tm`, where `I` is potential clear-sky shortwave radiation.
+//!    Hock's own hourly Storglaciaren values (table 1, read from the PDF text layer) are
+//!    MF = 1.8 mm d-1 K-1 and RF = 0.0008 (ice) and 0.0006 (snow) m2 W-1 mm h-1 K-1.
 //!    Original `I` is potential direct radiation; here the clear-sky global radiation `Rso`
 //!    of FAO-56 (eq. 37) stands in for it.
 //! 3. [`MeltModel::Pellicciotti`]: Pellicciotti et al. (2005, Journal of Glaciology 51(175),
@@ -94,7 +97,7 @@ const MIN_WIND: f64 = 0.5;
 pub enum MeltModel {
     /// `M = factor (T - t_melt)`, mm per degree C per day.
     DegreeDay { factor: f64, t_melt: f64 },
-    /// Hock (1999) eq. 5, `M = (melt_factor + radiation_factor I) (T - 0)` for `T > t_melt`.
+    /// Hock (1999) eq. 2, `M = (melt_factor + radiation_factor I) (T - 0)` for `T > t_melt`.
     /// `melt_factor` in mm K-1 day-1, `radiation_factor` in mm K-1 day-1 per W m-2 of
     /// clear-sky radiation `I`.
     Hock {
@@ -115,8 +118,8 @@ pub enum MeltModel {
 
 impl MeltModel {
     /// Pellicciotti et al. (2005) model D constants as published for hourly data on Haut
-    /// Glacier d'Arolla (table 2): `TF` = 0.05 mm h-1 K-1, `SRF` = 0.0094 mm m2 W-1 h-1,
-    /// `TT` = 1 C, converted to daily units (x 24 for TF; x 24 x 11.574 for SRF per MJ m-2
+    /// Glacier d'Arolla (table 2, verified in the paper: `TF` = 0.05 mm h-1 K-1, `SRF` =
+    /// 0.0094 m2 mm W-1 h-1; text: `TT` = 1 C), converted to daily units (x 24 for TF; x 24 x 11.574 for SRF per MJ m-2
     /// day-1). Applying hourly-calibrated factors to daily means underestimates melt on
     /// days with a strong diurnal cycle; recalibrate for daily use.
     pub fn pellicciotti_published() -> Self {
@@ -128,7 +131,8 @@ impl MeltModel {
     }
 
     /// Hock (1999) form with the snow constants of Pellicciotti et al. (2005) table 2, model B
-    /// (`MF` = 0.082 mm h-1 K-1, `RF_snow` = 0.00052 mm m2 W-1 h-1 K-1), daily units.
+    /// (`MF` = 0.082 mm h-1 K-1, `RF_snow` = 0.00052 m2 mm W-1 h-1 K-1, `RF_ice` = 0.00106;
+    /// verified in the paper), daily units.
     pub fn hock_published_snow() -> Self {
         MeltModel::Hock {
             melt_factor: 0.082 * 24.0,

@@ -66,11 +66,19 @@ impl Mul<f64> for Loads {
 
 /// Per-capita emission to sewage or the environment, per person per day.
 ///
-/// Defaults: BOD5 60 g (definition of the population equivalent in Council Directive
-/// 91/271/EEC, Art. 2), total N 11 g and total P 1.8 g (German standard values, ATV-DVWK-A
-/// 131; textbook values for domestic wastewater, Metcalf and Eddy 2014 give a similar
-/// range), faecal coliforms 2e9 CFU (order of magnitude used for WorldQual-type models; the
-/// DynQual per-region table S1 was not available, verify before use). TDS 0 by default.
+/// Defaults and sources (see `docs/verification.md`):
+/// - BOD5 60 g: definition of the population equivalent in Council Directive 91/271/EEC,
+///   Art. 2(6), and the DynQual table S1 row of 60 g (Jones et al. 2023, supplement; the
+///   rows range from 37 to 65 g by region, after UNEP 2016 and Williams et al. 2012).
+/// - Faecal coliforms 1.3e10 CFU: the same DynQual table S1 row (all rows lie between 4.7e9
+///   and 1.9e10 CFU per person and day, after UNEP 2016 and Reder et al. 2015). Replaced the
+///   earlier unverified 2e9.
+/// - Total N 11 g (Kjeldahl N, as total N without nitrate) and total P 1.8 g: the German
+///   standard values per population equivalent, ATV-DVWK-A 131 (2000), table 1, confirmed
+///   for N through a university course sheet quoting that table (BOD5 60, COD 120, TKN 11)
+///   and for P only through a secondary encyclopedia entry; an Austrian source gives 8.8 g
+///   N and 1.5 g P per EW60. The standard itself was not opened.
+/// - TDS 0 by default (DynQual uses 100 g per person and day in every region).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Emission {
     pub bod_g: f64,
@@ -84,7 +92,7 @@ impl Default for Emission {
     fn default() -> Self {
         Self {
             bod_g: 60.0,
-            fc_cfu: 2.0e9,
+            fc_cfu: 1.3e10,
             tds_g: 0.0,
             n_g: 11.0,
             p_g: 1.8,
