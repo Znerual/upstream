@@ -345,14 +345,13 @@ UI) and the world's reaction to the player (AI countries copy pledges). Summits:
 the same way (their model decides how much of a pledge they follow). Previews for the knowledge tree
 (10-year plumes) use `preview` with a ledger copy and `params_with_ecs` for the climate-sensitivity spread. The
 adapter is `sim/upstream-godot/src/climate_game.rs` (`climate-game.md`). Scenario tables are inputs:
-`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, offline use).
+`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, tests only); the game's tables come from `climate-game.md`, "World emissions".
 
-Scenario sources and licences (checked 2026-11-23): RCMIP v5.1.0 (Zenodo, CC BY-SA 4.0): share-alike, used only in tests and
-offline; IIASA SSP Public Database: its licence page adapts CC BY 4.0 but limits sharing to "parts" of the data and
-adaptations to research, communication and policy consultancy: do not ship; the paper of Gidden et al. (2019,
-Geoscientific Model Development 12, 1443) is CC BY 4.0, the licence of the CMIP6 input4MIPs emission files was not found.
-For a shipped baseline the options are Global Carbon Budget (CC BY 4.0) for history plus a game-defined
-projection, or a licence clarification from the SSP database authors; this stays open.
+Scenario sources and licences (checked 2026-11-23, details in `docs/verification.md` 7.2): the shipped baseline is built by
+`upstream-cli climate emissions` (`emissions_data.rs`) from RCMIP v5.1.0 (history to 2014 and the SSP markers; licence
+ambiguous: CC BY-SA 4.0 on the v5.1.0 record, CC BY 4.0 on the v4.0.0 record with identical files) and PRIMAP-hist v2.6.1 (CC BY
+4.0; later versions are non-commercial) for the world totals to 2023. The IIASA SSP Public Database was not used (its licence
+adapts CC BY 4.0 but limits sharing to "parts" of the data). The tables are derived data and stay out of git.
 
 ### How to add a region
 
@@ -432,6 +431,7 @@ new chain is in `docs/validation.md`.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if
    methane policy becomes a mechanic.
 6. Emission accounting units: CO2 as GtCO2 per year (not GtC), CH4 Mt, N2O Mt N2O (not N2).
-7. Data licence: the bundled RCMIP extract is CC BY-SA 4.0; decide whether to regenerate a
-   fully permissive extract from Global Carbon Budget (CC BY 4.0) and CEDS. The same applies to the SSP baseline for the game (see "World emissions bookkeeping").
+7. Data licence: the test extract is CC BY-SA 4.0 and stays in tests. The game's baseline tables (RCMIP and PRIMAP-hist v2.6.1) are derived
+   offline and not distributed; the RCMIP licence reading is open (`docs/verification.md` 7.2). A fully permissive baseline would be Global
+   Carbon Budget (CC BY 4.0) for history plus a game-defined projection.
 8. (Decided, see `climate-game.md`.) Game weight 25 for the player's emissions plus AI countries that follow summit pledges; the realistic effect is shown next to it.
