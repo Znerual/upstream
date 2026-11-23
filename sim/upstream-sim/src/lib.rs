@@ -15,6 +15,8 @@
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
+//! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
+//! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 
 pub mod basin;
@@ -22,10 +24,12 @@ pub mod calibrate;
 pub mod catchment;
 pub mod climate;
 pub mod forcing;
+pub mod glacier;
 pub mod groundwater;
 pub mod karst;
 pub mod land;
 pub mod metrics;
 pub mod pet;
 pub mod river;
+pub mod snow;
 pub mod terrain;
