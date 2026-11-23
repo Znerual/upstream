@@ -1,0 +1,60 @@
+# Defaults for deriving lake and reservoir parameters from open data
+# (sim/upstream-sim/src/waterbodies.rs; equations in docs/modules/lakes.md). A region may add
+# regions/<country>/waterbodies.toml, which overrides single keys. All values are design
+# defaults or textbook values, not calibrated constants; where a source is named it is
+# listed in docs/modules/lakes.md.
+
+[selection]
+# Candidates below these sizes are not modelled (read by pipeline/waterbodies_candidates.py).
+min_lake_area_km2 = 0.5
+min_reservoir_capacity_mm3 = 1.0
+
+[snapping]
+# Radius (cells) searched for the cell whose upstream area matches the source outlet.
+radius_cells = 40
+# Accepted ratio between the snapped and the source catchment area (sources use other
+# terrain models); outside 1/ratio .. ratio the water body is skipped.
+max_area_ratio = 1.6
+
+[shape]
+# Limits of the power-law exponent p = Hmax / Hmean - 1 of the storage-area relation.
+min_exponent = 0.3
+max_exponent = 6.0
+
+[lake]
+# Head above the outlet sill at the long-term mean outflow, m (sets the weir width).
+mean_head_m = 0.5
+# Discharge coefficient of the free overflow, Q = (2/3) Cd sqrt(2 g) L H^1.5 (Chow 1959).
+discharge_coefficient = 0.611
+# Area-volume exponent b in V ~ A^b when no maximum depth is known.
+area_volume_exponent = 1.5
+
+[reservoir]
+area_volume_exponent = 1.5
+dead_fraction = 0.10
+# Minimum release as a share of the mean inflow (Tennant 1976: 10 % is the minimum flow for
+# survival habitat).
+min_release_fraction = 0.10
+max_release_factor = 10.0
+# Wisser et al. 2013: 0.5 to 1 % of the capacity per year for most reservoirs.
+sedimentation_per_year = 0.0075
+flood_release_days = 10.0
+hedging_exponent = 1.0
+# Share of the live storage at the start of a run for a dam that already exists.
+initial_fraction = 0.7
+# Used when the mean inflow is unknown: capacity / (regulation * year) is the mean inflow.
+default_degree_of_regulation = 0.2
+# Below this degree of regulation V / (Q yr) a reservoir is run of river (always near full).
+run_of_river_below_regulation = 0.02
+
+# Rule curves: target share of the live storage by month (January first). Game design
+# assumptions by purpose: Alpine hydropower stores snowmelt in summer and draws down in
+# winter; irrigation reservoirs fill in spring and are drawn down by the end of summer;
+# flood-control reservoirs are kept low before the flood season.
+[rule_curve]
+other = [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]
+run_of_river = [0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97, 0.97]
+supply = [0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9, 0.9]
+hydropower = [0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6]
+irrigation = [0.6, 0.65, 0.8, 0.95, 1.0, 1.0, 0.85, 0.6, 0.4, 0.4, 0.5, 0.55]
+flood_control = [0.5, 0.4, 0.4, 0.4, 0.45, 0.5, 0.5, 0.5, 0.55, 0.55, 0.5, 0.5]

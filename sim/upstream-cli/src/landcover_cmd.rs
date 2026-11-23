@@ -435,18 +435,6 @@ pub fn apply_year(model: &mut Basin, data: &BasinData, k: usize) {
     }
 }
 
-/// Runs a prepared basin day by day with the share and CO2 updates and returns the daily
-/// outflow at the outlet, m3/s.
-pub fn simulate(mut model: Basin, data: &BasinData, with_snow: bool, days: usize) -> Vec<f64> {
-    (0..days)
-        .map(|d| {
-            apply_year(&mut model, data, d);
-            let weather = with_snow.then(|| data.weather[d].as_slice());
-            model.step_weather(&data.forcing[d], weather).outflow[data.outlet]
-        })
-        .collect()
-}
-
 // ---------------------------------------------------------------------------------------
 // Experiments
 

@@ -1,7 +1,12 @@
-# Climate layer (roadmap module 7), part 1
+# Climate layer (roadmap module 7)
 
-Modules: `sim/upstream-sim/src/fair.rs` (FaIR simple climate model) and `sim/upstream-sim/src/pgw.rs`
-(pseudo-global-warming deltas). Not yet done in module 7: land-use kernels, ENSO and AMOC.
+Modules in `sim/upstream-sim/src/`: `fair.rs` (FaIR simple climate model), `pgw.rs`
+(pseudo-global-warming deltas), `pattern_fit.rs` (CMIP6 pattern scaling coefficients),
+`climate_delta.rs` (the warming signal of the game: patterns, global temperature, the delta
+function), `world_emissions.rs` (world emissions bookkeeping and the yearly run). Command line:
+`upstream-cli climate patterns|gmt|perturb` (`sim/upstream-cli/src/climate_cmd.rs`). Pipeline step
+`climate_patterns`. Part 2 (integration) is described from "Integration of the layer" on. Not yet done in
+module 7: land-use kernels, ENSO and AMOC.
 
 ## Role
 
@@ -131,7 +136,9 @@ Known limits: the hydrological response over land varies in sign by region and s
 humidity over land falls slightly in GCMs; heavy-day weighting does not renormalise monthly totals;
 wet-day frequency is not changed.
 
-## Integration
+## Integration (design, part 1)
+
+Superseded in detail by "Integration of the layer" below; kept for the reasoning.
 
 ### Forcing pipeline (`forcing_cmd.rs`)
 
@@ -165,18 +172,216 @@ Inputs the game must supply: annual emissions per scenario (SSP-like background 
 aggregated non-CO2/CH4/N2O forcing per year (a scenario input; later from aerosol and land-use
 modules), the per-unit patterns, the baseline of the emission inventory.
 
+## Integration of the layer
+
+Implemented in `climate_delta.rs`, `pattern_fit.rs`, `world_emissions.rs` and `climate_cmd.rs`.
+
+### Interface for the game, the replay and the weather generator
+
+```rust
+use upstream_sim::climate_delta::{climate_delta, warmed_day, ClimatePattern, GlobalWarming, HistoricalBasis, PatternTable};
+
+// Region data, once per catchment: patterns (data/processed/<catchment>/climate/patterns.csv) and the
+// observed global temperature (regions/common/gmt_observed.csv).
+let table = PatternTable::parse(&patterns_csv)?;
+let pattern: ClimatePattern = table.pattern(&unit.to_string(), false).unwrap();   // unit or the default "*"
+let mut warming = GlobalWarming::new(GlobalWarming::parse_observed(&gmt_csv)?, 20, HistoricalBasis::Observed);
+
+// Each game year, after ClimateEngine::advance(): the FaIR temperature enters the warming signal.
+engine.fill(&mut warming);
+
+// When the game reads a day (per unit and day, a few floating point operations, nothing stored):
+let day2 = warmed_day(&day, weather_year, month, game_year, &pattern, &warming);
+
+// The delta alone, for the observation and preview module (display, plumes):
+let d = climate_delta(&pattern, month, d_t);       // ClimateDelta { t_min_k, t_max_k, precipitation_light, ... }
+```
+
+Contract with the weather generator (branch `sim/weather-generator`): a generator produces days of the
+climate of the record years `a..=b` it was fitted on (the historical state); its days are turned into days of
+the game year with `warming.warming_vs_reference(game_year, (a, b))` and `ClimatePattern::apply`. A day
+resampled from record year `h` uses `warming.warming_for_day(h, game_year)`. Both are smoothed, positive
+for later warming, and zero when a record year is replayed in its own year. Nothing in the generator needs
+FaIR, patterns or emissions: it only has to hand over the calendar month (1-12) and, for resampling, the
+record year of each day. If the generator calibrates its precipitation or temperature on the record, the pattern
+applies on top of that (the delta is relative to the climate of the record years, not an absolute level).
+
+### Historical baseline: which global temperature defines `T_hist`
+
+Decision (answers open question 2): **the observed global mean temperature (HadCRUT5) defines `T_hist`
+of every historical day; FaIR defines only the change after the end of the record.** The game series is
+`S(y) = O(y)` up to the last observed year `a` and `S(y) = O(a) + F(y) - F(a)` after it (`O` observed, `F` FaIR),
+both smoothed with a trailing mean of 20 years (`GlobalWarming`; the window is a parameter).
+
+Why: (a) the record is replayed without any delta (`T_game(y) = T_hist(y)` exactly), while a FaIR-based
+`T_hist` would shift every day by the model error of the historical run; (b) FaIR's central run is too
+cool (table below), and retuning it to the record would hide the emission response in the fit; (c) future
+warming is a response to emissions, which is what the player changes, so only differences of FaIR matter
+and its constant offset cancels. Trailing windows let the game compute `T_game` in the year it simulates;
+the lag (about 0.1 K for 20 years at 0.01 K per year) cancels in `dT` for steady trends. The fallback
+`HistoricalBasis::Fair` uses FaIR for both, for scenarios without a record.
+
+HadCRUT5 (Morice et al. 2021): Met Office, Open Government Licence v3 (ship-safe with the acknowledgement in the header of
+`regions/common/gmt_observed.csv`; terms page checked 2026-11-23). Berkeley Earth (licence CC BY 4.0 per its data page; not re-checked here) would be an alternative source.
+
+### Patterns: CMIP6 pattern scaling (`pattern_fit.rs`, pipeline step `climate_patterns`)
+
+Answers open question 3. Per calendar month the local change of `t_min`, `t_max`, relative humidity,
+vapour pressure, precipitation (total, on light days, on heavy days) per K of global warming, fitted for each
+model and pooled over its scenarios, then averaged over the models; the spread across models is kept
+for the observation and preview module (`PatternEnsemble::sd, min, max`).
+
+Method (module header of `pattern_fit.rs`): baseline period 1985-2014; per model and scenario the box mean
+of the daily fields is aggregated to monthly means per year; global warming `x(y)` is the model's own global
+mean temperature minus its baseline mean; local change `d(y, m)` is absolute for temperatures and fractional
+for the others; both are smoothed with a centred 21-year running mean; the sensitivity is the least-squares
+slope through the origin pooled over the years of all the model's scenario runs (historical years counted
+once). Precipitation is fitted so that the application reproduces the model: the heavy-day sensitivity `s_x`
+is the fractional change per K of the mean of the three heaviest days of the month (an intensity, as the per-day
+scaling of `pgw.rs` needs), the total monthly change `s_tot` is fitted too, and the light-day sensitivity follows by
+closure, `s = (s_tot - f s_x) / (1 - f)`, with `f` the baseline share of the weighted precipitation `sum w P / sum P`
+(`w = min(P / P_h, 1)` as in `pgw.rs`, `P_h` the 95th percentile of the model's baseline wet-day precipitation, mean over
+the models stored as `heavy_day_mm`). Changes in wet-day frequency are therefore part of `s`. Vapour pressure
+is computed from the models' relative humidity and the saturation vapour pressure of `t_min` and `t_max` (FAO-56
+eq. 12, as in `pet.rs`) and stored for display and checks; the application holds the pattern's relative humidity (a
+small negative change over land in CMIP6) and lets the vapour pressure follow (`ClimatePattern::apply`).
+
+Output `data/processed/<catchment>/climate/patterns.csv`: one row per unit (`*` = default for all units), quantity
+and month with mean, standard deviation, minimum, maximum across the models and their number; month 0 holds
+the heavy-day threshold. The format has a unit column so that large catchments can get per-unit patterns
+(fit the model cells nearest the unit); a catchment of a few 0.5 degree cells has one pattern.
+
+Data sources, chosen by name in `regions/<country>/region.toml` `[climate_patterns] source`:
+
+| Source | Content | Licence | Status |
+| --- | --- | --- | --- |
+| `isimip3b` | ISIMIP3b bias-adjusted (W5E5) CMIP6 daily `tasmin, tasmax, pr, hurs` for the box and global-mean `tas`, 5 models (GFDL-ESM4, IPSL-CM6A-LR, MPI-ESM1-2-HR, MRI-ESM2-0, UKESM1-0-LL), historical, SSP1-2.6, SSP3-7.0, SSP5-8.5, via the ISIMIP files API (`cutout_bbox`, `select_bbox` with `compute_mean`) | CC0 1.0 (DataCite rights field of the dataset record, read via the ISIMIP API 2026-11-23, in agreement with `docs/verification.md`) | downloader written and jobs submitted; the public job queue processed only a few jobs per hour on 2026-11-23, so the results below do not use it. Rerun `build_region.py --steps climate_patterns` after switching `source` to `isimip3b` to replace them. |
+| `cmip6-pangeo` | CMIP6 raw daily output from the Pangeo Google Cloud archive (box and monthly global-mean `tas`), 4 models used (GFDL-ESM4, IPSL-CM6A-LR, MRI-ESM2-0, NorESM2-MM; run 1, `r1i1p1f1`), historical, SSP1-2.6 and SSP5-8.5 (no SSP3-7.0, no UKESM1-0-LL, whose Pangeo archive has no daily `tasmax`; ACCESS-CM2 was dropped because its archive splits SSP runs into stores that do not match) | licence per modelling centre in the `license` attribute of each zarr store, recorded in `licences.json` of the download folder; NOAA-GFDL is CC BY-SA 4.0 | offline only. Raw data is never shipped; the coefficient table is a statistical summary of it (12 x 7 numbers per model), shipped only after the ISIMIP (CC0) fit replaces it or the licences are cleared |
+
+#### Result for the Ybbs catchment (`cmip6-pangeo`, 4 models, box 46.4-49.4 N, 13.45-16.45 E)
+
+Multi-model mean per month, `patterns.csv` (sd across the models in brackets; fitted years 1961-2090, global warming
+up to 3.2-5.0 K above 1985-2014):
+
+| Month | t_min K/K | t_max K/K | RH %/K | P total %/K | P light %/K | P heavy %/K |
+|---|---|---|---|---|---|---|
+| Jan | 1.21 (0.48) | 1.13 (0.25) | -0.6 (0.4) | -0.5 (1.9) | -3.9 (1.4) | +4.6 (3.3) |
+| Feb | 1.11 (0.60) | 1.09 (0.28) | -0.8 (0.8) | +1.1 (7.2) | -1.2 (8.4) | +4.2 (6.1) |
+| Mar | 0.97 (0.47) | 1.11 (0.24) | -1.0 (0.7) | +3.3 (1.8) | +1.4 (2.6) | +5.7 (4.4) |
+| Apr | 1.04 (0.34) | 1.30 (0.35) | -1.2 (0.5) | +0.5 (3.0) | -2.3 (4.7) | +2.8 (4.0) |
+| May | 0.98 (0.19) | 1.31 (0.16) | -2.0 (0.9) | +0.5 (4.5) | -3.1 (9.7) | +2.9 (0.8) |
+| Jun | 1.38 (0.07) | 1.66 (0.30) | -2.6 (1.5) | -0.8 (2.1) | -4.6 (2.6) | +2.1 (3.5) |
+| Jul | 1.61 (0.29) | 1.79 (0.61) | -3.6 (3.1) | -1.8 (5.5) | -6.2 (4.3) | +1.7 (6.5) |
+| Aug | 1.77 (0.23) | 2.03 (0.54) | -3.4 (2.9) | -5.4 (6.3) | -6.7 (6.7) | -4.5 (6.6) |
+| Sep | 1.31 (0.19) | 1.53 (0.42) | -2.7 (2.1) | -1.1 (3.0) | -5.5 (3.0) | +1.8 (3.1) |
+| Oct | 1.14 (0.19) | 1.38 (0.30) | -1.5 (1.1) | +0.4 (6.4) | -8.5 (8.6) | +5.9 (6.9) |
+| Nov | 1.03 (0.27) | 1.18 (0.19) | -0.5 (0.8) | +3.7 (5.6) | -1.7 (6.9) | +8.5 (5.1) |
+| Dec | 1.10 (0.30) | 1.10 (0.13) | -0.2 (0.7) | +5.9 (4.4) | +4.0 (5.7) | +8.1 (3.8) |
+
+Annual mean temperature sensitivity 1.30 K per K of global warming (DJF 1.12, JJA 1.71); precipitation +2.2 %/K in
+winter, -2.7 %/K in summer, +0.5 %/K annual; vapour pressure +6 to +9 %/K (Clausius-Clapeyron times local warming,
+`e_a` column of the CLI output). The month-to-month noise of the precipitation sensitivities is large (the spread of
+four models, one run each, is as large as the signal in most months): do not read single months. A smoother or larger
+ensemble (all five ISIMIP3b models and further runs) is the planned improvement.
+
+Check against ÖKS15 (Chimani et al. 2016, ÖKS15 Zusammenfassung für Entscheidungstragende, 13 EURO-CORDEX
+simulations, median, Austria, against 1971-2000): annual mean temperature +1.3 K for 2021-2050 and +2.3 K for 2071-2100
+under RCP4.5 (RCP8.5: +1.4 and +4.0 K); winter precipitation +11 % (RCP4.5, 2021-2050) and +23 % (RCP8.5, 2071-2100),
+summer precipitation +0.5 % and -0.7 %. The game's global series for SSP2-4.5 (observed to 2025, FaIR after, `climate gmt`)
+is 1.15 K (2021-2050) and 2.12 K (2071-2100) above 1971-2000; times the pattern's 1.30 K per K this gives +1.5 and +2.8 K,
+about 15-20 % above the ÖKS15 RCP4.5 median (the CMIP6 SSP2-4.5 and the FaIR central parameters are warmer than the
+CMIP5 RCP4.5 driven ÖKS15 ensemble). Winter precipitation (+2.2 %/K) undershoots ÖKS15 and the pattern's summer drying (-2.7 %/K)
+is stronger than the ÖKS15 median, which shows no significant summer change.
+
+The raw CMIP6 models are not bias-adjusted. Pattern scaling uses the change per K of global warming, which the
+trend-preserving ISIMIP3b method keeps (Lange 2019); the heavy-day threshold and the relative humidity
+level depend on the model bias but enter only as ratios.
+
+Region data lives in `data/processed/<catchment>/climate/` (cut-outs in `data/raw/<source>/<catchment>/`),
+the global temperature record in `regions/common/gmt_observed.csv`.
+
+### Applying the warming: perturbed forcing package (experiments)
+
+The game applies the delta when it reads a day (`warmed_day`), without copies. For experiments and checks:
+
+```text
+upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns.csv --delta-k 2
+upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns.csv \
+    --game-year 2050 --obs regions/common/gmt_observed.csv --scenario <emissions csv>
+upstream-cli climate gmt --obs regions/common/gmt_observed.csv --scenario <emissions csv> --until 2100
+```
+
+The first adds a constant warming `K` to every day of the record; the second turns every day of the record into
+a day of the climate of the game year (`dT = T_game(2050) - T_hist(day's year)`, so early record years get a
+larger delta); `gmt` prints observed, FaIR, `T_hist` and `T_game` per year. The package has the layout of
+`forcing` output (`forcing.bin`, `dates.txt`, `forcing.json` with a `perturbation` entry). The heavy-day cap at the
+Clausius-Clapeyron rate (`--limit-cc 1`) is off by default: the pattern sensitivities are per K of global warming,
+local warming is 1.2-1.5 times larger.
+
+### World emissions bookkeeping (`world_emissions.rs`)
+
+The game sums the world's emissions per year and runs FaIR once per game year:
+
+```rust
+let mut ledger = EmissionsLedger::new(ScenarioTable::parse(&scenario_csv)?);   // baseline: history and an SSP
+let home = ledger.add_source("home", 0.0013, 1.0);       // share of world emissions, game weight (region data)
+let ai = ledger.add_source("neighbour", 0.002, 1.0);
+let mut engine = ClimateEngine::new(Params::default(), ledger, start_year)?;  // runs the history to start_year - 1
+// per game year:
+engine.ledger_mut().set_index(home, year, summary.emissions_index);            // emissions relative to the baseline
+engine.ledger_mut().set_index(ai, year, ai_index);
+engine.advance()?;                                    // FaIR: one step, year -> state
+engine.fill(&mut warming);                            // GlobalWarming of climate_delta.rs
+let plume = engine.preview(&hypothetical_ledger, 2100)?;   // temperature path under another policy
+```
+
+World emissions of a gas in year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`; the aggregated
+non-CO2/CH4/N2O forcing is the baseline's. The result is realistic and small for a small country (a complete
+phase-out of a 0.2 % source changes the 2100 warming by 0.003 K, test `small_country_has_a_small_effect`), so the
+design choice is between a game weight above 1 for the player (the game then deviates from reality, documented in the
+UI) and the world's reaction to the player (AI countries copy pledges). Summits: `Pledge::target_index` of
+`upstream-game` is a future index of the player's emissions; it enters the ledger only through the
+`emissions_index` of the seasons that follow, averaged over each year; a summit changes the AI countries' indices
+the same way (their model decides how much of a pledge they follow). Previews for the knowledge tree
+(10-year plumes) use `preview` with a ledger copy and `params_with_ecs` for the climate-sensitivity spread. The
+adapter in `upstream-game` is not part of this branch (requested change below). Scenario tables are inputs:
+`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`; the repository's test extract is RCMIP v5.1.0 (CC BY-SA 4.0, offline use).
+
+Scenario sources and licences (checked 2026-11-23): RCMIP v5.1.0 (Zenodo, CC BY-SA 4.0): share-alike, used only in tests and
+offline; IIASA SSP Public Database: its licence page adapts CC BY 4.0 but limits sharing to "parts" of the data and
+adaptations to research, communication and policy consultancy: do not ship; the paper of Gidden et al. (2019,
+Geoscientific Model Development 12, 1443) is CC BY 4.0, the licence of the CMIP6 input4MIPs emission files was not found.
+For a shipped baseline the options are Global Carbon Budget (CC BY 4.0) for history plus a game-defined
+projection, or a licence clarification from the SSP database authors; this stays open.
+
+### How to add a region
+
+1. In `regions/<country>/region.toml` add `[climate_patterns]` with `source` (`isimip3b` once its queue allows, or
+   `cmip6-pangeo`), `margin_deg` (the catchment box is widened by it: about 0.5 degree for the 0.5 degree ISIMIP grid,
+   1.5 for the 1 degree CMIP6 grids) and optionally `baseline_years`, and `[emissions] player_share` (share of the world's
+   greenhouse-gas emissions of the country, with source).
+2. Run `uv run --project pipeline python -I pipeline/build_region.py regions/<country>/catchments/<name>.toml --steps climate_patterns`.
+   It downloads the model runs for the catchment box (`data/raw/<source>/<catchment>/`), converts them
+   (`export_climate_patterns.py`) and fits `data/processed/<catchment>/climate/patterns.csv` with
+   `upstream-cli climate patterns`. A new data source is a new branch of `Catchment.climate_patterns` and a script that
+   writes the same cut-out layout; the Rust code is unchanged. For a station-based country with a different
+   record, nothing else changes: patterns need only the models, not the observations.
+3. The global temperature record `regions/common/gmt_observed.csv` is shared (`hadcrut_download.py`).
+4. The weather replay of the region applies `warmed_day` with the region's patterns; no region name, coordinate or
+   fitted number appears in Rust.
+
 ## Open questions
 
 1. Parameter set: one central set (current) or the calibrated 841-member ensemble with a member per
    difficulty setting? The medians of the ensemble give a slightly cool historical run.
-2. Past years: use observed or FaIR temperature for `T_hist`? Observed global series (HadCRUT5,
-   Berkeley Earth) avoids model error in `dT` for the record; FaIR only for future minus now.
-3. Patterns: source and fit for CMIP6 (which models, which scenarios, per month, `t_min` and `t_max`
-   separately, precipitation sign and wet-day frequency).
+2. (Decided, see "Historical baseline".) Observed global temperature (HadCRUT5) defines `T_hist`; FaIR only the change after the record.
+3. (Decided, see "Patterns".) CMIP6 multi-model pattern per month. Open: wet-day frequency, per-unit patterns for large
+   basins, replacing the raw CMIP6 fit by the CC0 ISIMIP3b fit.
 4. Sub-annual forcing: annual steps are enough for seasonal turns; ENSO and volcanic years enter as
    the other-forcing input.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if
    methane policy becomes a mechanic.
 6. Emission accounting units: CO2 as GtCO2 per year (not GtC), CH4 Mt, N2O Mt N2O (not N2).
 7. Data licence: the bundled RCMIP extract is CC BY-SA 4.0; decide whether to regenerate a
-   fully permissive extract from Global Carbon Budget (CC BY 4.0) and CEDS.
+   fully permissive extract from Global Carbon Budget (CC BY 4.0) and CEDS. The same applies to the SSP baseline for the game (see "World emissions bookkeeping").
+8. Game weight of the player's emissions and the AI countries' response (a realistic small country moves the global climate by about 0.003 K).

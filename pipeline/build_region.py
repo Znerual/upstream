@@ -12,8 +12,13 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network population landcover moisture
-loads climate springs irrigation calibrate display (game package in data/export/<catchment>/); the step `quality`
-(not in the default list) runs the water-quality chain and its validation after calibrate
+loads climate springs irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/)
+wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
+docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
+`climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
+docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
+TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
+landcover and moisture: docs/modules/landcover.md
 Existing outputs are kept unless --force is given.
 """
 
@@ -29,9 +34,12 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "landcover", "moisture", "loads",
-         "climate", "springs", "irrigation", "calibrate", "display"]
-OPTIONAL_STEPS = ["quality"]
+         "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
+OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
+# MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
+MF6_VERSION = "6.8.2"
+MF6_URL = "https://github.com/MODFLOW-ORG/modflow6/releases/download/{v}/mf6.{v}_linux.zip"
 
 
 def run(*cmd, capture=False) -> str:
@@ -159,10 +167,92 @@ class Catchment:
 
     def network(self):
         o = self.state["outlet"]
+        points = self.boundary_points()
         for f in self.config["grid"]["unit_blocks"]:
             if self.missing(f"units-{f}/units.csv"):
+                extra = []
+                if points:  # cut the catchment at the border points (boundary inflows)
+                    spec = ";".join(f"{p['name']}:{p['row']},{p['col']},{p['area_km2']}" for p in points)
+                    extra = ["--boundary", spec, "--boundary-out", self.dir / f"boundaries/units-{f}"]
                 run(CLI, "network", self.dir / "grid/dem", "--row", o["row"], "--col", o["col"],
-                    "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}")
+                    "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}", *extra)
+
+    # --- boundary inflows and water bodies (docs/modules/boundaries.md, lakes.md) -----------
+
+    def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
+        """Row and column of a point (given in `epsg`) on the terrain grid."""
+        from pyproj import Transformer
+        grid = json.loads((self.dir / "grid/dem.json").read_text())
+        gx, gy = Transformer.from_crs(epsg, grid["crs"], always_xy=True).transform(x, y)
+        x0, dx, _, y0, _, dy = grid["transform"]
+        return int((gy - y0) / dy), int((gx - x0) / dx)
+
+    def boundary_points(self) -> list[dict]:
+        """Border points of the [[boundary]] entries: grid cell and upstream area."""
+        points = []
+        for b in self.config.get("boundary", []):
+            if "point_hzb" in b:
+                x, y, epsg, area = outlet_from_ehyd(b["point_hzb"])
+            else:
+                x, y, epsg, area = b["x"], b["y"], b["crs"], b["area_km2"]
+            row, col = self.grid_cell(x, y, epsg)
+            points.append({"name": b["name"], "row": row, "col": col, "area_km2": area})
+        return points
+
+    def waterbodies(self):
+        """Candidates from the region's water body sources, snapped to the unit network."""
+        wb = self.config.get("waterbodies", {})
+        if not wb.get("enabled"):
+            return
+        out = self.dir / "waterbodies"
+        defaults = [ROOT / "regions/common/waterbodies.toml"]
+        region_defaults = ROOT / "regions" / self.config["country"] / "waterbodies.toml"
+        if region_defaults.exists():
+            defaults.append(region_defaults)
+        defaults = ",".join(str(d) for d in defaults)
+        sources = ",".join(self.country.get("waterbodies", {}).get("sources", ["hydrolakes", "gdw", "globathy"]))
+        overrides = ROOT / "regions" / self.config["country"] / "reservoirs.csv"
+        args = ["--grid", self.dir / "grid/dem", "--bbox", self.bbox(), "--raw", ROOT / "data/raw",
+                "--defaults", defaults, "--sources", sources]
+        if overrides.exists():
+            args += ["--overrides", overrides]
+        python("waterbodies_candidates.py", out / "candidates.csv", *args)
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        run(CLI, "waterbodies", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
+            "--defaults", defaults, "--out", out / "waterbodies.csv")
+        if "level_gauge_hzb" in wb and self.country["sources"]["gauges"] == "ehyd":
+            hzb = wb["level_gauge_hzb"]
+            python("ehyd_series.py", ehyd_series_file("owf", "W-Tagesmittel", hzb), out / "level_cm.csv",
+                   "--value-name", "level_cm")
+
+    def boundaries(self):
+        """Boundary table for the calibration units: reach, kind and the inflow series."""
+        entries = self.config.get("boundary", [])
+        if not entries:
+            return
+        k = self.config["calibration"]["units"]
+        geometry = {r["name"]: r for r in csv.DictReader((self.dir / f"boundaries/units-{k}/geometry.csv").read_text().splitlines())}
+        rows = []
+        for b in entries:
+            kind = b["kind"]
+            if kind == "observed":
+                if "point_hzb" not in b:
+                    raise SystemExit(f"boundary {b['name']}: observed inflow needs point_hzb (gauge series)")
+                target = self.dir / f"boundaries/{b['name']}.csv"
+                python("ehyd_series.py", ehyd_series_file("owf", "Q-Tagesmittel", b["point_hzb"]), target,
+                       "--value-name", "q_m3s")
+                series = target.name
+            elif kind == "neighbour":
+                series = str(ROOT / "data/processed" / b["catchment"] / f"units-{b.get('units', 200)}/simulated.csv")
+            elif kind == "scenario":
+                series = str(b["constant_m3s"])
+            else:
+                raise SystemExit(f"boundary {b['name']}: unknown kind {kind}")
+            rows.append([b["name"], kind, geometry[b["name"]]["reach"], b.get("neighbour", ""), series])
+        with open(self.dir / "boundaries/boundaries.csv", "w", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["name", "kind", "reach", "neighbour", "series"])
+            writer.writerows(rows)
 
     def population(self):
         """Population rasters per epoch, municipality raster and yearly totals (see population.rs)."""
@@ -368,6 +458,11 @@ class Catchment:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
+        if (self.dir / "waterbodies/waterbodies.csv").exists():
+            args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
+                     "--waterbody-series", self.dir / "waterbodies/series.csv"]
+        if (self.dir / "boundaries/boundaries.csv").exists():
+            args += ["--boundaries", self.dir / "boundaries/boundaries.csv"]
         run(*args)
 
 
@@ -389,6 +484,85 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
+
+    def climate_patterns(self):
+        """Pattern scaling coefficients per month from CMIP6 (climate layer, docs/modules/climate-layer.md).
+
+        The model runs come from the source named in the region's `[climate_patterns]` table
+        (`isimip3b`: bias-adjusted, CC0, via the ISIMIP files API, queued on the server, so a run
+        may need repeating until all jobs are finished; `cmip6-pangeo`: raw CMIP6 from the Pangeo
+        archive). Python only downloads and converts; the fit is `upstream-cli climate patterns`.
+        The global temperature record is regions/common/gmt_observed.csv (HadCRUT5).
+        """
+        cfg = self.country["climate_patterns"]
+        s, w, n, e = self.config["bbox"]
+        m = cfg["margin_deg"]
+        box = f"{s - m},{w - m},{n + m},{e + m}"
+        out = self.dir / "climate"
+        if not self.missing("climate/patterns.csv"):
+            return
+        gmt = ROOT / "regions/common/gmt_observed.csv"
+        if not gmt.exists():
+            python("hadcrut_download.py", gmt)
+        raw = ROOT / "data/raw" / cfg["source"] / self.name
+        if cfg["source"] == "isimip3b":
+            python("isimip_download.py", raw, "--bbox", box)
+        elif cfg["source"] == "cmip6-pangeo":
+            run("uv", "run", "-q", "--project", "pipeline", "--with", "zarr", "--with", "fsspec", "--with", "aiohttp",
+                "--with", "requests", "--with", "dask", "--with", "cftime", "python", "-I",
+                "pipeline/cmip6_pangeo_download.py", raw, "--bbox", box)
+        else:
+            raise SystemExit(f"unknown climate_patterns source {cfg['source']!r}")
+        run("uv", "run", "-q", "--project", "pipeline", "--with", "cftime", "python", "-I",
+            "pipeline/export_climate_patterns.py", raw, out / "cmip6")
+        if not (out / "cmip6").is_dir() or not any((out / "cmip6").glob("*/ssp*")):
+            raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
+        run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",
+            "--base", cfg.get("baseline_years", "1985-2014"))
+
+
+def mf6_binary() -> pathlib.Path:
+    """Downloads the official MODFLOW 6 Linux build into .tools/modflow6/ (no system install)."""
+    target = ROOT / ".tools/modflow6"
+    binary = target / "mf6"
+    if not binary.exists():
+        target.mkdir(parents=True, exist_ok=True)
+        archive = target / f"mf6.{MF6_VERSION}_linux.zip"
+        run("curl", "-sSL", "-m", "1800", "-o", archive, MF6_URL.format(v=MF6_VERSION))
+        with zipfile.ZipFile(archive) as zf:
+            data = zf.read(f"mf6.{MF6_VERSION}_linux/bin/mf6")
+        binary.write_bytes(data)
+        binary.chmod(0o755)
+        archive.unlink()
+    return binary
+
+
+    def wells(self):
+        """Groundwater monitoring wells next to the catchment (monthly heads), for the valley aquifer."""
+        if self.country["sources"].get("groundwater_wells") != "ehyd":
+            raise SystemExit("only eHYD groundwater wells are implemented")
+        w = self.config.get("wells", {})
+        units = self.config["calibration"]["units"]
+        if self.missing("modflow/wells/wells.csv"):
+            python("ehyd_wells.py", ehyd_bundle("gw"), self.dir / "grid/dem", self.dir / f"units-{units}/labels",
+                   self.dir / "modflow/wells", "--buffer-m", w.get("buffer_m", 3000),
+                   "--min-years", w.get("min_years", 15))
+
+    def modflow(self):
+        """MODFLOW 6 valley aquifer: calibrate against the wells, then validate year by year."""
+        settings = self.country["lithology_settings"]
+        m = self.config.get("modflow_run", {})
+        mf6_binary()
+        config = ROOT / "regions" / self.config["country"] / "catchments" / f"{self.name}.toml"
+        base = [CLI, "modflow", self.dir]
+        common = ["--units", self.config["calibration"]["units"], "--karst-table", settings["karst_table"],
+                  "--aquifer-table", settings["aquifer_table"], "--valley-class", settings["valley_fill_class"],
+                  "--settings", f"regions/common/modflow.toml,{config}"]
+        c0, c1 = m.get("calibration_years", [1980, 2000])
+        v0, v1 = m.get("validation_years", [2001, 2023])
+        if m.get("evaluations", 0) and self.missing("modflow/params-modflow.txt"):
+            run(*base, "calibrate", *common, "--calibrate", m["evaluations"], "--cal", f"{c0}-{c1}")
+        run(*base, "validate", *common, "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}")
 
 
 def main() -> None:

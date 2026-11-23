@@ -10,6 +10,8 @@ gridded_climate = "spartacus"
 reanalysis = "era5land"
 # Terrain (BEV airborne laser scanning terrain model, CC BY 4.0).
 terrain = "bev-als"
+# Groundwater monitoring wells (eHYD groundwater bundle, monthly mean levels).
+groundwater_wells = "ehyd"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
 lithology = "geosphere-500k"
 # Aquifer properties: "lithology-table" (per-class table below, validated for the Ybbs) or
@@ -56,7 +58,29 @@ reference = "regions/austria/quality_reference.toml"
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
+# Lithology class whose aquifer-table row describes the valley fill of the MODFLOW 6 valley
+# aquifer (alluvial and terrace gravels, which the 1:500,000 map does not resolve in narrow valleys).
+valley_fill_class = "Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)"
 
+# Water bodies: HydroLAKES points (CC BY 4.0) for lakes, Global Dam Watch v1.0 (CC BY 4.0;
+# includes GRanD) for reservoirs, GLOBathy maximum depths (CC0). pipeline/waterbodies_candidates.py.
+# regions/austria/reservoirs.csv (optional) overrides capacity, year or purpose by id.
+[waterbodies]
+sources = ["hydrolakes", "gdw", "globathy"]
+# Climate layer: CMIP6 pattern scaling of the weather (docs/modules/climate-layer.md). `source` names
+# the function in pipeline/build_region.py: "isimip3b" (bias-adjusted ISIMIP3b, CC0, 0.5 degree) or
+# "cmip6-pangeo" (raw CMIP6 from the Pangeo archive, per-centre licences, some CC BY-SA: offline only).
+# `margin_deg` widens the catchment box to several model cells.
+[climate_patterns]
+source = "cmip6-pangeo"
+margin_deg = 1.5
+baseline_years = "1985-2014"
+
+# Share of the world's greenhouse-gas emissions of the playable country, for the emissions
+# bookkeeping (upstream_sim::world_emissions). Estimate: about 70 MtCO2e of about 53 GtCO2e (2022,
+# Umweltbundesamt, EDGAR); check before use.
+[emissions]
+player_share = 0.0013
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.

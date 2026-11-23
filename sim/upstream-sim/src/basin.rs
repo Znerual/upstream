@@ -15,6 +15,7 @@
 //! [`crate::karst`] and leaves as spring discharge into the unit's reach; the non-karst
 //! part runs off or recharges the aquifer as before.
 
+use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
 use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
@@ -381,6 +382,12 @@ pub struct BasinDay {
     pub snow: f64,
     /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
     pub spring_mm: Vec<f64>,
+    /// Aquifer inputs and outputs of every unit on this day (empty without an aquifer), for
+    /// the MODFLOW coupling (`crate::modflow`): recharge into the unit's cell, mm over the
+    /// unit; requested pumping, m3/s; water drained to the river, m3.
+    pub aquifer_recharge_mm: Vec<f64>,
+    pub aquifer_pumping_m3s: Vec<f64>,
+    pub aquifer_drain_m3: Vec<f64>,
     /// Area-weighted basin means of rain, snowfall (after correction), melt and
     /// groundwater recharge (percolation), mm.
     pub rain: f64,
@@ -409,6 +416,8 @@ pub struct BasinDay {
     pub waterbody_evaporation_m3: f64,
     /// River quality balances per reach (empty without a quality layer).
     pub quality: Vec<QualityDay>,
+    /// Water that entered through boundary inflows today, m3 ([`crate::boundary`]).
+    pub boundary_inflow_m3: f64,
     /// Lake quality balances per reach (None for reaches without a lake quality box).
     pub lakes: Vec<Option<LakeReachDay>>,
     /// Groundwater quality of every unit (empty without a groundwater quality layer).
@@ -435,6 +444,8 @@ pub struct Basin {
     pub quality: Option<QualityLayer>,
     /// Land-cover tiles per unit (see [`crate::landcover`]); `None` keeps one land column per unit.
     pub landcover: Option<LandCover>,
+    /// Inflows from outside the modelled network ([`crate::boundary`]).
+    pub boundary: Option<BoundaryInflows>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
     /// reservoirs ([`lakes::open_water_evaporation_mm`]).
     pub open_water_kc: f64,
@@ -461,6 +472,7 @@ impl Basin {
             snow: None,
             quality: None,
             landcover: None,
+            boundary: None,
             open_water_kc: 1.05,
             day_of_year: 1,
             land_fraction: vec![1.0; n_units],
@@ -497,6 +509,20 @@ impl Basin {
     /// Attaches a water system (demands, sources, law).
     pub fn with_water(mut self, water: WaterSystem) -> Self {
         self.water = Some(water);
+        self
+    }
+
+    /// Attaches boundary inflows (water entering from outside the network, see
+    /// [`crate::boundary`]); the water is part of the balance as `BasinDay::boundary_inflow_m3`.
+    pub fn with_boundary(mut self, boundary: BoundaryInflows) -> Self {
+        assert!(
+            boundary
+                .inflows
+                .iter()
+                .all(|b| b.reach < self.columns.len()),
+            "boundary inflow on a reach that does not exist"
+        );
+        self.boundary = Some(boundary);
         self
     }
 
@@ -765,6 +791,12 @@ impl Basin {
                 ..Default::default()
             })
             .collect();
+        if let Some(boundary) = &mut self.boundary {
+            for (input, m3) in inputs.iter_mut().zip(boundary.volumes_m3(n)) {
+                input.boundary_m3 = m3;
+                day.boundary_inflow_m3 += m3;
+            }
+        }
         let mut pumping = vec![0.0; n];
         let mut pumped_actual = 0.0;
         if let Some(water) = &mut self.water {
@@ -863,6 +895,9 @@ impl Basin {
         }
         if let Some(aquifer) = &mut self.aquifer {
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
+            day.aquifer_recharge_mm = recharge.clone();
+            day.aquifer_pumping_m3s = pumping.clone();
+            day.aquifer_drain_m3 = balance.drain_per_cell.clone();
             day.withdrawn_m3 += balance.pumping;
             pumped_actual = balance.pumping;
             let requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
