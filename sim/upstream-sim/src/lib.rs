@@ -9,11 +9,15 @@
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
 //! - [`calibrate`]: Dynamically Dimensioned Search for parameter calibration.
+//! - [`river`]: linear-reservoir routing through a reach network.
+//! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 
+pub mod basin;
 pub mod calibrate;
 pub mod catchment;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod river;
 pub mod terrain;
