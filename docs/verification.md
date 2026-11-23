@@ -29,6 +29,12 @@ context: `docs/modules/lakes.md`, `water-use.md`, `quality.md`, `snow-glacier.md
 | Howard and Bartram service levels | "about 20, 50, 100+; tier labels unconfirmed" | no access: often below 5 l/c/d; basic: average unlikely to exceed 20; intermediate (one tap on plot): about 50; optimal (multiple taps): 100 and above, up to 300; 7.5 l/c/d for consumption | verified | Howard and Bartram 2003, WHO/SDE/WSH/03.02, tables S1 and 6, section 3 |
 | Huang et al. 2018 coefficients | "coefficient values not retrieved" | the HESS paper reconstructs withdrawals only; consumption is derived from consumptive water use efficiency (Floerke et al. 2013 simulation and USGS) in the Zenodo record (10.5281/zenodo.1209296, CC BY 4.0). The paper has no sectoral coefficient table and the code fixes none | verified (nothing to correct in code); journal name in `data.md` corrected (HESS, not ESSD) | Huang et al. 2018, HESS 22, 2117-2133 |
 | Livestock drinking water | sheep 4-10, dairy 68-155, sow 12-45, poultry 0.09-0.22 L/head/day | sheep 4-6.5 to 9-10.5, dairy cow in milk 68-155, sow 13-23 (DAERA) or 24-45 lactating (WA), poultry 0.09-0.22 per bird | partial: extension services only; no FAO or primary table found; kept as input ranges | https://www.daera-ni.gov.uk/articles/water-advice-livestock-farmers , https://www.agric.wa.gov.au (search results) |
+| FAO-56 crop parameters (irrigation model) | not in code | Kc, Kcb, stage lengths, root depth, p for 11 crops entered in `regions/common/crops.toml` | verified against the FAO-hosted chapters 6, 7 and 8 (table 12 `Kc ini` partly an image: group values used; table 17 partly garbled in the extract: reconstructed from column layout, cross-checked against table 12). Planting days, `root_ini_m` and the onion-as-vegetables choice are estimates | https://www.fao.org/4/x0490e/x0490e0b.htm (tables 11, 12), x0490e0c.htm (tables 17, 19, 20), x0490e0e.htm (table 22) |
+| FAO-56 equations 71-85, 88 | not in code | implemented in `water_use/crop.rs` | partial: eq. 71, 72, 73, 75, 82-85 confirmed in the chapter text; eq. 74 and 77 are rendered as images, forms taken from example 31 and the standard form; eq. 76 (fc) and 88 (DP) from the published method as recalled, not re-read | same chapters |
+| Yield response factor Ky | not in code | winter wheat 1.05, spring wheat 1.15, maize 1.25, potato 1.1, sugar beet 1.0, sunflower 0.95, soybean 0.85, onion 1.1, tomato 1.05, alfalfa 1.1; `1 - Ya/Ym = Ky (1 - ETa/ETm)` | verified; grape 0.85, orchard 1.0, grass 1.0 not in that table (estimated, flagged) | Steduto et al. 2012, FAO Irrigation and Drainage Paper 66, chapter 2 (https://fao.org/4/i2800e/i2800e02.pdf), table 1 and eq. 1 |
+| INVEKOS Schlaege licence | unknown | CC BY 4.0 (INSPIRE metadata of the data.gv.at record, issuer Agrarmarkt Austria; the wording "CC-BY-AT 4.0" also appears); attribution "Datenquelle: Agrarmarkt Austria" | partial: licence read in a search summary of the INSPIRE record, the INSPIRE and data.gv.at pages were not reachable for a direct check; re-check before shipping derived data | data.gv.at datasets "INVEKOS Schlaege Oesterreich", https://gis.lfrz.gv.at/api/geodata/i009501/ogc/features/v1 |
+| SPARTACUS v2 point series (validation forcing) | n/a | GeoSphere Austria data hub, CC BY 4.0 | verified in the pipeline docstrings of the existing SPARTACUS scripts | https://data.hub.geosphere.at/dataset/spartacus-v2-1d-1km |
+| Austrian irrigation magnitude | irrigable 155,084 ha (Statistik Austria 2022), 2.3 % of agricultural land irrigated (BML 2009 study) | Austria 69 Mm3/year (BMLRT 2021b), Marchfeld about 20,000 of 60,000 ha, about 25 Mm3/year (Deissenberger 2021); 26 Mm3/year (1992-2005), 100-120 mm per irrigated field (Neudorfer 2018) | partial: read in the Umweltbundesamt AREAL report and the NOe water-future report, which cite the studies; the studies were not opened | https://www.bmluk.gv.at (AREAL Endbericht), https://www.noe.gv.at/noe/Wasser/Wasserzukunft_NOE_2050_Endbericht_der_Studie.pdf |
 
 ## 3. Water quality
 
@@ -84,3 +90,18 @@ context: `docs/modules/lakes.md`, `water-use.md`, `quality.md`, `snow-glacier.md
 - `quality/health.rs`: limited and basic RR 0.81 and 0.79, test added.
 - `water_use/demand.rs`: gallon converter and Macknick test, doc comments.
 - `snow.rs`, `glacier.rs`: citation fixes, delta-h test.
+- `water_use/crop.rs`, `irrigation.rs`, `river_call.rs`: new (FAO-56 crop model, irrigation demand, river-aware prior appropriation); see `docs/modules/water-use.md`.
+
+## 6. Quality chain data (2026-11)
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| HydroWASTE v1.0 licence | CC BY 4.0 | verified (figshare API record, licence field) | https://api.figshare.com/v2/articles/14847786 |
+| ESA WorldCover 2021 v200 | CC BY 4.0 per the product page; tiles read as cloud-optimised GeoTIFF from the public bucket | stated by provider, not re-read in the legal text | https://esa-worldcover.org/en/data-access |
+| Eurostat aei_pr_gnb | Eurostat reuse policy (CC BY 4.0); N and P balances per ha UAA for Austria 2000-2023 read through the dissemination API | verified (data read) | https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/aei_pr_gnb |
+| OpenStreetMap (Geofabrik) | ODbL 1.0, share-alike: offline use only | stated by provider | https://www.openstreetmap.org/copyright |
+| Sewer connection Austria | 96 % (2020) and 96.5 % (2025); Upper Austria 92.2 % (2024) | read in search summaries of BMLUK pages and the UWWTD Lagebericht 2026, reports not opened | https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/Abwasserentsorgung.html |
+| Nitrate in Ybbs at Amstetten | 8.28 mg/L mean 2015-2019 (49 samples, winter 9.02, max 21.71); Ybbstal groundwater body 26.9 mg/L | verified (PDF text, Tabelle 1 and groundwater table) | BML Nitratbericht 2024, Zusatzband Auswertungen |
+| Road salt amounts | Innsbruck 3.8 t per road km and winter; ASFINAG 41,000 to 70,000 t per winter | press reports in search summaries, not primary | search results 2026-11 |
+| UK IID2 incidence 0.27 per person-year | used to set the baseline incidence | recalled, not re-read | Tam et al. 2012, Gut 61, 69-77 |
+

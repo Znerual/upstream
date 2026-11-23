@@ -1,0 +1,1011 @@
+//! GDScript face of the player actions: the class `UpstreamActions`.
+//!
+//! A thin adapter over [`crate::actions::Campaign`]; all rules live there. The class works
+//! on an `UpstreamSim` (the season loop the HUD already uses): `load` builds the campaign
+//! with the water system and installs the resulting game into the `UpstreamSim`, so the
+//! HUD, the map layers and the smoke test keep reading from `UpstreamSim` as before.
+//! `advance_season` plays the season through the campaign and stores the report in the
+//! `UpstreamSim`, so `UpstreamSim.last_season()` stays valid.
+//!
+//! Actions are described by a kind string and a dictionary: `reservoir` (`unit`,
+//! `capacity_mm3`), `wells` (`unit`, `capacity_m3d`), `pipeline` (`from`, `to`,
+//! `capacity_m3d`), `treatment` (`unit`, `capacity_m3d`), `station` (`type`, `unit`, -1 for
+//! wide-area types). Errors come back as strings or as `{"ok": false, "error": ...}`.
+
+use std::path::Path;
+
+use godot::prelude::*;
+use upstream_game::{data::PolicyKind, state::GameStatus};
+use upstream_sim::{observe::ensemble::Band, water_use::allocate::Sector};
+
+use crate::{
+    UpstreamSim, UpstreamTerrain,
+    actions::{Action, Campaign, Message, Preview, SeasonOutcome},
+    game::Game,
+    water::{TreatmentLevel, sector_name},
+};
+
+#[derive(GodotClass)]
+#[class(base=RefCounted, init)]
+struct UpstreamActions {
+    campaign: Option<Campaign>,
+    sim: Option<Gd<UpstreamSim>>,
+    error: String,
+    base: Base<RefCounted>,
+}
+
+fn g(s: &str) -> GString {
+    GString::from(s)
+}
+
+fn band_dict(b: &Band) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("p05", b.p05);
+    d.set("p25", b.p25);
+    d.set("p50", b.p50);
+    d.set("p75", b.p75);
+    d.set("p95", b.p95);
+    d
+}
+
+fn bands(v: &[Band]) -> VarArray {
+    v.iter().map(|b| band_dict(b).to_variant()).collect()
+}
+
+fn preview_dict(p: &Preview) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("ok", true);
+    d.set("note", &g(&p.note));
+    d.set("width_factor", p.width_factor);
+    let seasons: VarArray = p.seasons.iter().map(|s| g(s).to_variant()).collect();
+    d.set("seasons", &seasons);
+    let series: VarArray = p
+        .series
+        .iter()
+        .map(|s| {
+            let mut e = VarDictionary::new();
+            e.set("label", &g(&s.label));
+            e.set("unit", &g(&s.unit));
+            e.set("without", &bands(&s.without));
+            e.set("with", &bands(&s.with));
+            e.to_variant()
+        })
+        .collect();
+    d.set("series", &series);
+    d
+}
+
+fn error_dict(message: &str) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    d.set("ok", false);
+    d.set("error", &g(message));
+    d
+}
+
+fn messages(m: &[Message]) -> VarArray {
+    m.iter()
+        .map(|x| {
+            let mut d = VarDictionary::new();
+            d.set("kind", &g(&x.kind));
+            d.set("text", &g(&x.text));
+            d.to_variant()
+        })
+        .collect()
+}
+
+fn u(d: &VarDictionary, key: &str, default: i64) -> i64 {
+    d.get(key)
+        .and_then(|v| {
+            v.try_to::<i64>()
+                .ok()
+                .or_else(|| v.try_to::<f64>().ok().map(|f| f as i64))
+        })
+        .unwrap_or(default)
+}
+
+fn f(d: &VarDictionary, key: &str, default: f64) -> f64 {
+    d.get(key)
+        .and_then(|v| {
+            v.try_to::<f64>()
+                .ok()
+                .or_else(|| v.try_to::<i64>().ok().map(|i| i as f64))
+        })
+        .unwrap_or(default)
+}
+
+fn unit_arg(d: &VarDictionary, key: &str, units: usize) -> Result<usize, String> {
+    let v = u(d, key, -1);
+    if v < 0 || v as usize >= units {
+        Err(format!("pick a unit on the map ({key})"))
+    } else {
+        Ok(v as usize)
+    }
+}
+
+/// Builds an [`Action`] from the kind string and the parameter dictionary.
+fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, String> {
+    Ok(match kind {
+        "reservoir" => Action::Reservoir {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3: f(d, "capacity_mm3", 1.0) * 1.0e6,
+        },
+        "wells" => Action::Wells {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3d: f(d, "capacity_m3d", 1000.0),
+        },
+        "pipeline" => Action::Pipeline {
+            from: unit_arg(d, "from", units)?,
+            to: unit_arg(d, "to", units)?,
+            capacity_m3d: f(d, "capacity_m3d", 1000.0),
+        },
+        "treatment" => Action::Treatment {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3d: f(d, "capacity_m3d", 1000.0),
+        },
+        "station" => {
+            let unit = u(d, "unit", -1);
+            Action::Station {
+                type_id: d
+                    .get("type")
+                    .and_then(|v| v.try_to::<GString>().ok())
+                    .map(|s| s.to_string())
+                    .unwrap_or_default(),
+                unit: (unit >= 0).then_some(unit as usize),
+            }
+        }
+        other => return Err(format!("unknown action kind {other}")),
+    })
+}
+
+fn level_name(l: TreatmentLevel) -> &'static str {
+    l.name()
+}
+
+impl UpstreamActions {
+    /// Runs `body` with the campaign and the game of the connected `UpstreamSim`.
+    fn with<R>(&mut self, body: impl FnOnce(&mut Campaign, &mut Game) -> R) -> Option<R> {
+        let campaign = self.campaign.as_mut()?;
+        let mut sim = self.sim.clone()?;
+        let mut sim = sim.bind_mut();
+        let game = sim.game.as_mut()?;
+        Some(body(campaign, game))
+    }
+
+    fn outcome_dict(&self, out: &SeasonOutcome, campaign: &Campaign) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        d.set("year", i64::from(out.year));
+        d.set("season", &g(out.season.name()));
+        d.set("code", &g(out.season.code()));
+        d.set("reliability", out.supply.reliability());
+        d.set("requested_m3", out.supply.requested_m3());
+        d.set("delivered_m3", out.supply.delivered_m3());
+        d.set("safe_share", out.safe_share);
+        let sectors: VarArray = out
+            .supply
+            .sectors
+            .iter()
+            .map(|s| {
+                let mut e = VarDictionary::new();
+                e.set("name", &g(sector_name(s.sector)));
+                e.set("requested_m3", s.requested_m3);
+                e.set("delivered_m3", s.delivered_m3);
+                e.set("reliability", s.reliability());
+                let reasons: VarArray = s
+                    .reasons
+                    .iter()
+                    .take(4)
+                    .map(|r| {
+                        let mut x = VarDictionary::new();
+                        x.set("text", &g(&r.text));
+                        x.set("m3", r.shortage_m3);
+                        x.to_variant()
+                    })
+                    .collect();
+                e.set("reasons", &reasons);
+                e.to_variant()
+            })
+            .collect();
+        d.set("sectors", &sectors);
+        let units: VarArray = out
+            .supply
+            .units
+            .iter()
+            .map(|s| {
+                let mut e = VarDictionary::new();
+                e.set("unit", s.unit as i64);
+                e.set("requested_m3", s.requested_m3);
+                e.set("reliability", s.reliability());
+                e.set("why", &g(&s.why));
+                e.set("treatment", &g(level_name(out.treatment[s.unit])));
+                e.to_variant()
+            })
+            .collect();
+        d.set("units", &units);
+        let c = &out.capital;
+        let mut cap = VarDictionary::new();
+        cap.set("unit", c.unit as i64);
+        cap.set("population", c.population);
+        cap.set("requested_m3", c.requested_m3);
+        cap.set("delivered_m3", c.delivered_m3);
+        cap.set("reserve_m3", c.reserve_m3);
+        cap.set("reserve_prev_m3", c.reserve_prev_m3);
+        cap.set("trend_days", c.trend_days.unwrap_or(-1.0));
+        cap.set("crate_days", c.crate_days.unwrap_or(-1.0));
+        cap.set(
+            "countdown_days",
+            c.countdown_days(campaign.params().day_zero.show_below_days)
+                .unwrap_or(-1.0),
+        );
+        d.set("capital", &cap);
+        d.set("messages", &messages(&out.messages));
+        let b = &out.turn.budget;
+        let mut bd = VarDictionary::new();
+        bd.set("tax", b.tax_revenue);
+        bd.set("tariff", b.tariff_revenue);
+        bd.set("fixed_opex", b.fixed_opex);
+        bd.set("project_opex", b.project_opex);
+        bd.set("maintenance", b.maintenance);
+        bd.set("construction", b.construction);
+        bd.set("enforcement", b.enforcement);
+        bd.set("research", b.research);
+        bd.set("admin", b.admin);
+        bd.set("interest", b.interest);
+        bd.set("debt_before", b.debt_before);
+        bd.set("debt_after", b.debt_after);
+        d.set("budget", &bd);
+        let w = &out.turn.why;
+        let mut why = VarDictionary::new();
+        why.set("before", w.mean_before);
+        why.set("after", w.mean_after);
+        let causes: VarArray = w
+            .country
+            .iter()
+            .take(8)
+            .map(|c| {
+                let mut x = VarDictionary::new();
+                x.set("cause", &g(&cause_text(&c.cause)));
+                x.set("points", c.points);
+                x.to_variant()
+            })
+            .collect();
+        why.set("causes", &causes);
+        d.set("why", &why);
+        d
+    }
+}
+
+fn cause_text(c: &upstream_game::groups::Cause) -> String {
+    use upstream_game::data::Driver;
+    use upstream_game::groups::Cause;
+    match c {
+        Cause::Driver(dr) => match dr {
+            Driver::ShortageHousehold => "household shortage",
+            Driver::ShortageRural => "rural shortage",
+            Driver::ShortageFarm => "farm shortage",
+            Driver::ShortageIndustry => "industry shortage",
+            Driver::Health => "health",
+            Driver::Ecology => "river ecology",
+            Driver::Prosperity => "economy",
+            Driver::Debt => "debt",
+            Driver::Condition => "state of the infrastructure",
+        }
+        .to_string(),
+        Cause::Policy(id) => format!("law: {id}"),
+        Cause::Event(e) => e.clone(),
+        Cause::Reversion => "drift back to the baseline".to_string(),
+        Cause::Clamp => "limit of the scale".to_string(),
+    }
+}
+
+#[godot_api]
+impl UpstreamActions {
+    /// Builds the campaign for the package in `dir` and installs its game into `sim`.
+    /// `regions_dir` holds `common/` and `<region>/`. Returns an error message or "".
+    #[func]
+    fn load(
+        &mut self,
+        sim: Gd<UpstreamSim>,
+        dir: GString,
+        regions_dir: GString,
+        region: GString,
+        seed: i64,
+        demand_stress: f64,
+    ) -> GString {
+        match Campaign::load(
+            Path::new(&dir.to_string()),
+            Path::new(&regions_dir.to_string()),
+            &region.to_string(),
+            seed.max(0) as u64,
+        ) {
+            Ok((mut campaign, game)) => {
+                if demand_stress > 0.0 {
+                    campaign.set_demand_stress(demand_stress);
+                }
+                let mut game = game;
+                let views = match crate::views_godot::Runtime::new(
+                    Path::new(&dir.to_string()),
+                    &mut game,
+                ) {
+                    Ok(v) => v,
+                    Err(e) => return g(&e),
+                };
+                let mut s = sim.clone();
+                {
+                    let mut b = s.bind_mut();
+                    b.params_source = "params.txt with water use and player actions".into();
+                    b.views = Some(views);
+                    b.game = Some(game);
+                    b.last = None;
+                }
+                self.sim = Some(sim);
+                self.campaign = Some(campaign);
+                GString::new()
+            }
+            Err(e) => g(&e),
+        }
+    }
+
+    #[func]
+    fn is_loaded(&self) -> bool {
+        self.campaign.is_some()
+    }
+
+    /// Plays one season with the queued decisions. False if the game is over or the data end;
+    /// `last_error()` says why.
+    #[func]
+    fn advance_season(&mut self) -> bool {
+        let Some(result) = self.with(|c, game| c.advance(game).map(|o| o.report.clone())) else {
+            self.error = "not loaded".into();
+            return false;
+        };
+        match result {
+            Ok(report) => {
+                if let Some(sim) = self.sim.as_mut() {
+                    sim.bind_mut().last = Some(report);
+                }
+                self.error.clear();
+                true
+            }
+            Err(e) => {
+                self.error = e;
+                false
+            }
+        }
+    }
+
+    #[func]
+    fn last_error(&self) -> GString {
+        g(&self.error)
+    }
+
+    /// "running", or why the game was lost.
+    #[func]
+    fn status(&self) -> GString {
+        match self.campaign.as_ref().map(|c| c.state().status) {
+            Some(GameStatus::Lost(r)) => g(&format!("lost: {r:?}")),
+            _ => g("running"),
+        }
+    }
+
+    /// Everything of the last season for the panels; empty before the first season.
+    #[func]
+    fn outcome(&self) -> VarDictionary {
+        match self.campaign.as_ref() {
+            Some(c) => c
+                .last()
+                .map(|o| self.outcome_dict(o, c))
+                .unwrap_or_default(),
+            None => VarDictionary::new(),
+        }
+    }
+
+    /// Delivered share of the demand of each unit in the last season (1 before the first).
+    #[func]
+    fn unit_reliability(&self) -> PackedFloat32Array {
+        let Some(c) = self.campaign.as_ref() else {
+            return PackedFloat32Array::new();
+        };
+        let mut v = vec![1.0f32; c.units()];
+        if let Some(o) = c.last() {
+            for s in &o.supply.units {
+                v[s.unit] = s.reliability() as f32;
+            }
+        }
+        v.into_iter().collect()
+    }
+
+    /// Maintenance level of the infrastructure (0 to 1), set when the season ends.
+    #[func]
+    fn plan_maintenance(&mut self, level: f64) {
+        if let Some(c) = self.campaign.as_mut() {
+            c.plan_maintenance_level(level);
+        }
+    }
+
+    /// Sandbox lever, see `Campaign::set_demand_stress`.
+    #[func]
+    fn set_demand_stress(&mut self, factor: f64) {
+        if let Some(c) = self.campaign.as_mut() {
+            c.set_demand_stress(factor);
+        }
+    }
+
+    /// Treasury and politics.
+    #[func]
+    fn treasury(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return d;
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return d;
+        };
+        let s = c.state();
+        d.set("season_index", i64::from(s.season));
+        d.set("debt_meur", s.debt_meur);
+        d.set("political_capital", s.political_capital);
+        d.set("credibility", s.credibility);
+        d.set("approval", s.mean_approval(c.config()));
+        d.set("gdp_meur_year", s.gdp_meur_year);
+        d.set("stations", c.station_count(game) as i64);
+        d.set("law", &g(&c.law_text()));
+        d.set("stress", c.demand_stress());
+        d.set("scale", c.scale(c.start_demand()));
+        d.set("capital_unit", c.capital_unit() as i64);
+        let groups: VarArray = s
+            .groups
+            .iter()
+            .map(|gr| {
+                let mut e = VarDictionary::new();
+                e.set("id", &g(&gr.id));
+                e.set("approval", gr.approval);
+                e.to_variant()
+            })
+            .collect();
+        d.set("groups", &groups);
+        d
+    }
+
+    // ----- build actions ------------------------------------------------------------------
+
+    /// Cost, time and validity of an action. `{"ok": true, capex_meur, build_seasons,
+    /// running_meur_year, length_km, effect, warnings}` or `{"ok": false, "error"}`.
+    #[func]
+    fn quote(&mut self, kind: GString, params: VarDictionary) -> VarDictionary {
+        let kind = kind.to_string();
+        self.with(|c, game| {
+            let action = action_of(&kind, &params, c.units())?;
+            c.quote(game, &action)
+        })
+        .map_or_else(
+            || error_dict("not loaded"),
+            |r| match r {
+                Ok(q) => {
+                    let mut d = VarDictionary::new();
+                    d.set("ok", true);
+                    d.set("capex_meur", q.capex_meur);
+                    d.set("build_seasons", i64::from(q.build_seasons));
+                    d.set("running_meur_year", q.running_meur_year);
+                    d.set("length_km", q.length_km);
+                    d.set("effect", &g(&q.effect));
+                    let w: VarArray = q.warnings.iter().map(|x| g(x).to_variant()).collect();
+                    d.set("warnings", &w);
+                    d
+                }
+                Err(e) => error_dict(&e),
+            },
+        )
+    }
+
+    /// Queues an action for the end of the season. Returns an error message or "".
+    #[func]
+    fn plan(&mut self, kind: GString, params: VarDictionary) -> GString {
+        let kind = kind.to_string();
+        let r = self.with(|c, game| {
+            let action = action_of(&kind, &params, c.units())?;
+            c.plan(game, action).map(|_| ())
+        });
+        match r {
+            Some(Ok(())) => GString::new(),
+            Some(Err(e)) => g(&e),
+            None => g("not loaded"),
+        }
+    }
+
+    #[func]
+    fn unplan(&mut self, index: i64) -> bool {
+        self.campaign
+            .as_mut()
+            .is_some_and(|c| c.unplan(index.max(0) as usize))
+    }
+
+    /// Preview ghost of an action: bands with and without it.
+    #[func]
+    fn preview(&mut self, kind: GString, params: VarDictionary) -> VarDictionary {
+        let kind = kind.to_string();
+        self.with(|c, game| {
+            let action = action_of(&kind, &params, c.units())?;
+            c.preview(game, &action)
+        })
+        .map_or_else(
+            || error_dict("not loaded"),
+            |r| r.map_or_else(|e| error_dict(&e), |p| preview_dict(&p)),
+        )
+    }
+
+    /// Queued orders, projects under construction and working projects.
+    #[func]
+    fn projects(&self) -> VarArray {
+        let Some(c) = self.campaign.as_ref() else {
+            return VarArray::new();
+        };
+        c.projects()
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let mut d = VarDictionary::new();
+                d.set("index", i as i64);
+                d.set("uid", i64::from(p.uid));
+                d.set("label", &g(&p.label));
+                d.set("planned", p.planned);
+                d.set("building", p.building);
+                d.set("seasons_left", i64::from(p.seasons_left));
+                d.set("condition", p.condition);
+                d.set("capex_meur", p.capex_meur);
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Planned orders only, in the order of `unplan`.
+    #[func]
+    fn planned_count(&self) -> i64 {
+        self.campaign
+            .as_ref()
+            .map_or(0, |c| c.planned().len() as i64)
+    }
+
+    /// Markers for the map: `{unit, kind, building}` of projects with a site.
+    #[func]
+    fn markers(&self) -> VarArray {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        let mut out: VarArray = c
+            .markers()
+            .into_iter()
+            .map(|(unit, kind, building)| {
+                let mut d = VarDictionary::new();
+                d.set("unit", unit as i64);
+                d.set("kind", &g(&kind));
+                d.set("building", building);
+                d.to_variant()
+            })
+            .collect();
+        for s in &game.knowledge.network.stations {
+            if let upstream_sim::observe::stations::Location::Unit(unit) = s.location {
+                let mut d = VarDictionary::new();
+                d.set("unit", unit as i64);
+                d.set("kind", &g("station"));
+                d.set("building", false);
+                d.set("type", &g(&s.type_id));
+                out.push(&d.to_variant());
+            }
+        }
+        out
+    }
+
+    /// Pipelines that work, `{from, to}`.
+    #[func]
+    fn pipelines(&self) -> VarArray {
+        let Some(c) = self.campaign.as_ref() else {
+            return VarArray::new();
+        };
+        c.infrastructure()
+            .pipelines
+            .iter()
+            .map(|p| {
+                let mut d = VarDictionary::new();
+                d.set("from", p.from as i64);
+                d.set("to", p.to as i64);
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Reservoirs that exist, `{unit, area_m2, storage_m3, capacity_m3}`.
+    #[func]
+    fn lakes(&self) -> VarArray {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        let _ = c;
+        game.basin()
+            .river
+            .waterbodies
+            .iter()
+            .enumerate()
+            .filter_map(|(unit, b)| {
+                let upstream_sim::lakes::Waterbody::Reservoir(r) = b.as_ref()? else {
+                    return None;
+                };
+                let mut d = VarDictionary::new();
+                d.set("unit", unit as i64);
+                d.set("area_m2", r.area_m2());
+                d.set("storage_m3", r.storage_m3);
+                d.set("capacity_m3", r.capacity_m3());
+                Some(d.to_variant())
+            })
+            .collect()
+    }
+
+    /// Stations of the network, `{id, type, unit}` (unit -1 for wide-area stations).
+    #[func]
+    fn stations(&self) -> VarArray {
+        let (Some(_c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        game.knowledge
+            .network
+            .stations
+            .iter()
+            .map(|s| {
+                let mut d = VarDictionary::new();
+                d.set("id", s.id as i64);
+                d.set("type", &g(&s.type_id));
+                d.set(
+                    "unit",
+                    match s.location {
+                        upstream_sim::observe::stations::Location::Unit(u) => u as i64,
+                        upstream_sim::observe::stations::Location::Basin => -1,
+                    },
+                );
+                d.set("failed", s.failed);
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Station types that can be built now: `{id, name, cost_meur, per_unit}`.
+    #[func]
+    fn buildable_stations(&self) -> VarArray {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        c.buildable_stations(game)
+            .into_iter()
+            .map(|(id, name, cost, per_unit)| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&id));
+                d.set("name", &g(&name));
+                d.set("cost_meur", cost);
+                d.set("per_unit", per_unit);
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Facts about one unit for the hover text.
+    #[func]
+    fn unit_info(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return d;
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return d;
+        };
+        if unit < 0 || unit as usize >= c.units() {
+            return d;
+        }
+        let u = unit as usize;
+        let rows = c.demand_now(game);
+        let infra = c.infrastructure();
+        d.set("unit", unit);
+        d.set("population", rows[u].population);
+        d.set("demand_m3d", rows[u].total());
+        d.set("area_km2", game.package().reaches[u].area_km2);
+        d.set("mean_flow_m3s", c.mean_outflow_m3s(u));
+        d.set("wells_m3d", infra.wells_m3d[u]);
+        d.set("treatment", &g(c.treatment_levels(&rows)[u].name()));
+        d.set("capital", u == c.capital_unit());
+        d.set(
+            "reliability",
+            c.last()
+                .and_then(|o| o.supply.unit(u).map(|s| s.reliability()))
+                .unwrap_or(1.0),
+        );
+        d
+    }
+
+    /// World position (x, y, z) of the dam site of every unit: the lowest cell of the unit,
+    /// lifted by `lift` above the terrain.
+    #[func]
+    fn unit_anchors(&self, terrain: Gd<UpstreamTerrain>, lift: f64) -> PackedVector3Array {
+        let t = terrain.bind();
+        let Some(t) = t.terrain.as_ref() else {
+            return PackedVector3Array::new();
+        };
+        let units = self.campaign.as_ref().map_or(0, Campaign::units);
+        let mut best: Vec<Option<(f32, usize)>> = vec![None; units];
+        for (i, (&u, &e)) in t.unit.iter().zip(&t.elevation).enumerate() {
+            if let Some(slot) = best.get_mut(usize::from(u))
+                && slot.is_none_or(|(be, _)| e < be)
+            {
+                *slot = Some((e, i));
+            }
+        }
+        best.into_iter()
+            .map(|b| match b {
+                Some((_, i)) => {
+                    let (x, z) = ((i % t.width) as f32 + 0.5, (i / t.width) as f32 + 0.5);
+                    Vector3::new(x, t.height_at(x, z) + lift as f32, z)
+                }
+                None => Vector3::ZERO,
+            })
+            .collect()
+    }
+
+    /// Picks the unit under a ray (from `Camera3D.project_ray_origin/normal`): `{unit,
+    /// position}`, unit -1 when the ray misses the catchment.
+    #[func]
+    fn pick_unit(
+        &self,
+        terrain: Gd<UpstreamTerrain>,
+        origin: Vector3,
+        direction: Vector3,
+    ) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        d.set("unit", -1_i64);
+        let t = terrain.bind();
+        let Some(t) = t.terrain.as_ref() else {
+            return d;
+        };
+        let dir = direction.normalized();
+        let mut prev = 0.0f32;
+        let mut hit = None;
+        let mut s = 0.0f32;
+        while s < 900.0 {
+            let p = origin + dir * s;
+            let inside = p.x >= 0.0 && p.z >= 0.0 && p.x < t.width as f32 && p.z < t.height as f32;
+            if inside && p.y <= t.height_at(p.x, p.z) {
+                let (mut lo, mut hi) = (prev, s);
+                for _ in 0..12 {
+                    let mid = 0.5 * (lo + hi);
+                    let q = origin + dir * mid;
+                    if q.y <= t.height_at(q.x, q.z) {
+                        hi = mid;
+                    } else {
+                        lo = mid;
+                    }
+                }
+                hit = Some(origin + dir * hi);
+                break;
+            }
+            prev = s;
+            s += 0.5;
+        }
+        if let Some(p) = hit {
+            let (i, j) = (p.x.floor() as isize, p.z.floor() as isize);
+            let cell = if i >= 0 && j >= 0 && (i as usize) < t.width && (j as usize) < t.height {
+                t.unit[j as usize * t.width + i as usize]
+            } else {
+                crate::package::NO_UNIT
+            };
+            // Only cells inside the catchment count (no snapping to far cells).
+            if cell != crate::package::NO_UNIT {
+                d.set("unit", i64::from(cell));
+            }
+            d.set("position", p);
+        }
+        d
+    }
+
+    // ----- research -----------------------------------------------------------------------
+
+    #[func]
+    fn research_list(&self) -> VarArray {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        c.research_list(game)
+            .iter()
+            .map(|e| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&e.id));
+                d.set("name", &g(&e.name));
+                d.set("tier", i64::from(e.tier));
+                d.set("cost_meur", e.cost_meur);
+                d.set("build_seasons", i64::from(e.build_seasons));
+                d.set("earliest_year", i64::from(e.earliest_year));
+                d.set("owned", e.owned);
+                d.set("in_progress", e.in_progress);
+                d.set("seasons_left", i64::from(e.seasons_left));
+                d.set("planned", e.planned);
+                d.set("blocked", &g(&e.blocked));
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    #[func]
+    fn plan_research(&mut self, id: GString) -> GString {
+        let id = id.to_string();
+        match self.with(|c, game| c.plan_research(game, &id)) {
+            Some(Ok(())) => GString::new(),
+            Some(Err(e)) => g(&e),
+            None => g("not loaded"),
+        }
+    }
+
+    #[func]
+    fn unplan_research(&mut self, id: GString) -> bool {
+        let id = id.to_string();
+        self.campaign
+            .as_mut()
+            .is_some_and(|c| c.unplan_research(&id))
+    }
+
+    // ----- laws ---------------------------------------------------------------------------
+
+    /// Policies of the society crate for the law panel.
+    #[func]
+    fn policies(&self) -> VarArray {
+        let Some(c) = self.campaign.as_ref() else {
+            return VarArray::new();
+        };
+        c.policy_views()
+            .iter()
+            .map(|p| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&p.id));
+                d.set("name", &g(&p.name));
+                d.set("kind", &g(&format!("{:?}", p.kind)));
+                d.set("min", p.min);
+                d.set("max", p.max);
+                d.set("level", p.level);
+                d.set("choice", &g(&p.choice));
+                let choices: VarArray = p
+                    .choices
+                    .iter()
+                    .map(|(id, name)| {
+                        let mut e = VarDictionary::new();
+                        e.set("id", &g(id));
+                        e.set("name", &g(name));
+                        e.to_variant()
+                    })
+                    .collect();
+                d.set("choices", &choices);
+                d.set("pending", p.pending_seasons > 0);
+                d.set("pending_level", p.pending_level.unwrap_or(-1.0));
+                d.set(
+                    "pending_choice",
+                    &g(p.pending_choice.as_deref().unwrap_or("")),
+                );
+                d.set("pending_seasons", i64::from(p.pending_seasons));
+                d.set("enforcement", p.enforcement);
+                d.set("delay_seasons", i64::from(p.delay_seasons));
+                d.set("capital_cost", p.capital_cost);
+                d.set("planned", p.planned);
+                d.set(
+                    "water",
+                    matches!(
+                        p.kind,
+                        PolicyKind::Allocation
+                            | PolicyKind::EnvFlow
+                            | PolicyKind::PumpingQuota
+                            | PolicyKind::Tariff
+                    ),
+                );
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Capital, delay and money of enacting a law (`choice` "" for level policies).
+    #[func]
+    fn quote_policy(&self, id: GString, level: f64, choice: GString) -> VarDictionary {
+        let Some(c) = self.campaign.as_ref() else {
+            return error_dict("not loaded");
+        };
+        let choice = choice.to_string();
+        match c.quote_policy(
+            &id.to_string(),
+            level,
+            (!choice.is_empty()).then_some(choice.as_str()),
+        ) {
+            Ok((capital, delay, money)) => {
+                let mut d = VarDictionary::new();
+                d.set("ok", true);
+                d.set("capital", capital);
+                d.set("delay_seasons", i64::from(delay));
+                d.set("money_meur", money);
+                d.set("have_capital", c.state().political_capital);
+                d
+            }
+            Err(e) => error_dict(&e),
+        }
+    }
+
+    #[func]
+    fn plan_policy(&mut self, id: GString, level: f64, choice: GString) -> GString {
+        let Some(c) = self.campaign.as_mut() else {
+            return g("not loaded");
+        };
+        let choice = choice.to_string();
+        match c.plan_policy(
+            &id.to_string(),
+            level,
+            (!choice.is_empty()).then_some(choice.as_str()),
+        ) {
+            Ok(()) => GString::new(),
+            Err(e) => g(&e),
+        }
+    }
+
+    #[func]
+    fn plan_repeal(&mut self, id: GString) -> GString {
+        match self
+            .campaign
+            .as_mut()
+            .map(|c| c.plan_repeal(&id.to_string()))
+        {
+            Some(Ok(())) => GString::new(),
+            Some(Err(e)) => g(&e),
+            None => g("not loaded"),
+        }
+    }
+
+    #[func]
+    fn unplan_policy(&mut self, id: GString) -> bool {
+        self.campaign
+            .as_mut()
+            .is_some_and(|c| c.unplan_policy(&id.to_string()))
+    }
+
+    /// Preview ghost of a law in force from the next season.
+    #[func]
+    fn preview_policy(&mut self, id: GString, level: f64, choice: GString) -> VarDictionary {
+        let (id, choice) = (id.to_string(), choice.to_string());
+        self.with(|c, game| {
+            c.preview_policy(
+                game,
+                &id,
+                level,
+                (!choice.is_empty()).then_some(choice.as_str()),
+            )
+        })
+        .map_or_else(
+            || error_dict("not loaded"),
+            |r| r.map_or_else(|e| error_dict(&e), |p| preview_dict(&p)),
+        )
+    }
+
+    /// Sector names in the default priority order.
+    #[func]
+    fn sector_names(&self) -> PackedStringArray {
+        Sector::ALL.iter().map(|s| g(sector_name(*s))).collect()
+    }
+}

@@ -12,11 +12,38 @@ reanalysis = "era5land"
 terrain = "bev-als"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
 lithology = "geosphere-500k"
+# Aquifer properties: "lithology-table" (per-class table below, validated for the Ybbs) or
+# "glhymps" (GLHYMPS 2.0 permeability and porosity, global, CC BY 4.0).
+aquifer = "lithology-table"
 
 # Population: GHSL GHS-POP R2023A 100 m epochs 1975-2020 (JRC, CC BY 4.0) for the spatial
 # pattern, scaled to Statistik Austria municipal populations (censuses 1951-2001, annual
 # register from 2002, CC BY 4.0).
 population = "ghsl-statistik-austria"
+
+# Field parcels with crop use (INVEKOS Schlaege, Agrarmarkt Austria, CC BY 4.0, data.gv.at).
+crops = "invekos"
+
+# Water-quality inputs (step `loads` of pipeline/build_region.py; sources and licences in
+# docs/modules/quality.md section 9).
+# Wastewater treatment plants: HydroWASTE v1.0 (Ehalt Macedo et al. 2022, CC BY 4.0).
+wastewater_plants = "hydrowaste"
+# Land use for diffuse loads: ESA WorldCover 2021 (CC BY 4.0).
+landuse = "esa-worldcover"
+# Roads for road salt: OpenStreetMap (ODbL, offline use only; the table is not shipped).
+roads = "osm-geofabrik"
+# Nutrient surplus per hectare of agricultural land: Eurostat gross nutrient balance (CC BY 4.0).
+nutrient_surplus = "eurostat-gnb"
+# River water temperature for validation: eHYD monthly means (CC BY 4.0).
+water_temperature = "ehyd-wt"
+
+[quality]
+# Country codes of the quality sources.
+hydrowaste_iso3 = "AUT"
+eurostat_geo = "AT"
+geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
+table = "regions/austria/quality.toml"
+reference = "regions/austria/quality_reference.toml"
 
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
@@ -36,3 +63,11 @@ baseline_years = "1985-2014"
 # Umweltbundesamt, EDGAR); check before use.
 [emissions]
 player_share = 0.0013
+# Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
+# parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
+# suffix and the years of the demand run.
+[irrigation_settings]
+crop_table = "regions/common/crops.toml"
+region_table = "regions/austria/irrigation.toml"
+parcel_year = "2024_2"
+run_years = [1991, 2020]

@@ -1,6 +1,7 @@
 # Water use and allocation (roadmap module 4)
 
-Code: `sim/upstream-sim/src/water_use/` (`demand.rs`, `allocate.rs`). Pure functions, no state.
+Code: `sim/upstream-sim/src/water_use/` (`demand.rs`, `allocate.rs`, `river_call.rs`, `crop.rs`,
+`irrigation.rs`). Mostly pure functions; the crop fields of `irrigation.rs` keep soil water state.
 Units: m3/day for flows, mm for depths, persons, ha. Region-independent: every population,
 per-capita value, crop area, capacity and permit is an input.
 
@@ -14,7 +15,8 @@ consumptive fraction (consumed share; the rest returns as wastewater, drainage o
 | Household | `Household::demand_m3_day(doy)` | persons * L/person/day * (1 + a cos(2 pi (d - d_peak)/365)) / 1000 |
 | Industry | `Industry { demand_m3_day, consumptive_fraction }` | input |
 | Energy | `Cooling::demand_m3_day()`, `consumptive_fraction()` | MWh/day * m3/MWh withdrawal; consumption factor / withdrawal factor |
-| Agriculture | `Irrigated::demand(doy, et0_mm, pe_mm)` | net = max(0, Kc ET0 - Pe); gross = net / efficiency; m3 = gross * ha * 10 |
+| Agriculture (simple) | `Irrigated::demand(doy, et0_mm, pe_mm)` | net = max(0, Kc ET0 - Pe); gross = net / efficiency; m3 = gross * ha * 10 |
+| Agriculture (crop model) | `irrigation::IrrigationSystem` | daily root-zone water balance per crop (see "Crop water model" below) |
 | Livestock | `livestock_demand_m3_day(&[Herd])` | head * L/head/day / 1000 |
 
 Helpers: `CropStages::kc(day)` (FAO-56 piecewise-linear Kc curve), `kc_climate_adjusted` (FAO-56
@@ -82,11 +84,109 @@ Order inside `Basin::step`, per day:
 7. Expose `alloc.claims` (delivered, shortage, reasons) in `BasinDay` for the "why" panel and
    for the society module (approval, health from unserved demand).
 
-Interpreting a source as a shared river: allocation treats sources as independent stocks. A
-reach's availability should already include upstream flow after upstream withdrawals. In a prior
-appropriation system a senior downstream right can "call" on junior upstream users; that needs a
-two-pass scheme (pass 1 on natural flows to find the call, pass 2 with reduced upstream
-availability) or a river-aware extension of `Source`. See open questions.
+Interpreting a source as a shared river: allocation treats sources as independent stocks unless the
+law is `Model::Seniority` and the water system is river-aware; then the river sources are linked
+along the reach graph (next section).
+
+## River-aware prior appropriation (`river_call.rs`)
+
+`allocate::allocate` treats river sources as independent stocks. `river_call::allocate_on_river(
+sources, nodes, law, &RiverGraph)` runs the same allocation with the reach graph under
+`Model::Seniority`; other models pass through unchanged (tested equal to `allocate`).
+
+Method: a priority sweep (StateMod and WEAP use the same rule). Rights are served in order of
+seniority. With `F_p` the natural flow at reach `p` (the `available_m3d` of its river sources),
+`R_p` reserve plus environmental flow, `D_q` the water already diverted at reach `q`, the slack of
+reach `p` is `F_p - R_p - sum of D_q over q upstream of or equal to p`; a diversion at reach `r` is
+limited by the minimum slack on the path from `r` to the outlet. Where that minimum lies below
+`r`, the junior right is curtailed by a call from that reach: a senior downstream right is
+served first and the junior upstream user gets only what may pass. This is equivalent to the
+two-pass form (first pass on natural flow to find the calls, second pass with the curtailed
+upstream withdrawals) and needs one pass. Intakes at one reach share one pool; each keeps its own
+capacity. Equal seniority shares by progressive filling as before; where equally senior users
+compete for one downstream constraint, the lower claim index goes first.
+
+Interface: `RiverGraph::new(downstream)`, `RiverGraph::accumulate_upstream`, `allocate_on_river`
+returns `RiverAllocation { allocation, calls }` with `RiverCall { source, reach, caller_reach,
+withheld_m3d }` for every curtailed source that still had unmet demand. A curtailed claim carries
+`ShortageReason::OutrankedAtSource` (no new enum variant: the game crate matches the enum
+exhaustively).
+
+Basin coupling (`basin.rs`, `WaterSystem::river_aware`, default true, effective only under
+`Model::Seniority`): the natural flow of a reach is yesterday's routed outflow plus yesterday's
+river intakes at and above the reach; the day's calls are in `BasinDay::river_calls`. Reservoir
+sources and aquifers stay independent. Tests: textbook senior-downstream and junior-downstream
+cases, a senior served from local inflow (no call), environmental flow, tributaries by
+seniority, a shared reach pool, a comparison with an independent chain sweep on 200 random rivers
+(also checking flow conservation and the flow minimum at every intake), pass-through of the
+other models, and a basin water balance with and without the sweep.
+
+Demo (`upstream-cli irrigation call-demo`, Ybbs at Greimpersdorf, results in `docs/validation.md`):
+two rights holders, an artificial drought, three laws.
+
+## Crop water model (`crop.rs`, `irrigation.rs`)
+
+`crop::Field` is one crop on one field per unit area; `irrigation::IrrigationSystem` runs all fields
+of all units. Equations (FAO-56 = Allen et al. 1998, FAO Irrigation and Drainage Paper 56): Kc curve
+with four stages (ch. 6, fig. 34); dual coefficient `Kc = Kcb + Ke` with `Ke = Kr (Kcmax - Kcb)`
+limited by `few Kcmax`, topsoil evaporation balance with TEW and REW (ch. 7, eq. 71-78); root zone
+`TAW`, `RAW = p TAW`, `Ks = (TAW - Dr) / ((1 - p) TAW)`, `ETc,act = (Ks Kcb + Ke) ET0`, `Dr,i = Dr,i-1 -
+(P - RO) - I + ETc + DP` (ch. 8, eq. 82-85, 88); yield `1 - Ya/Ym = Ky (1 - ETa/ETm)` over the season
+(FAO Paper 33, restated in FAO Paper 66 ch. 2). Single-coefficient mode (`Ks Kc ET0`) is selectable.
+
+Scheduling: irrigate when the depletion at the start of the day reaches `trigger_fraction_of_raw`
+times RAW and refill to field capacity (at most `max_net_mm_day`, at most `season_limit_mm` per
+season, none in the late stage); gross demand is net divided by the method's application efficiency;
+irrigation applied in the morning counts for Ks. The caller applies the delivered fraction (from the
+allocation) with `IrrigationSystem::step`, so a shortage lowers `ETa/ETm` and the yield.
+
+Coupling (the caller owns the loop, as for the other demands): before `Basin::step`, call
+`demand_m3d(doy)` and put each unit's value into its agriculture `NodeDemand` (`node_demand`
+builds one; consumptive fraction = area-weighted efficiency, the rest returns through the node's
+agricultural return share); after the step, compute `delivered / requested` per unit from
+`BasinDay::allocation` and pass it to `step(doy, et0, rain, delivered_fraction)` together with the
+unit's PET and precipitation. `take_harvests()` returns finished seasons (unit, crop, irrigated or
+rainfed, area, relative yield `Ya/Ym`, ETc and irrigation) for the society crate.
+
+Inputs per region: crop parameters (`regions/common/crops.toml`, generic FAO values), the region
+table (`regions/<country>/irrigation.toml`: `[soil]`, `[method.*]` efficiency and wetted fraction,
+`[rule]`, `[model]`, `[crop.*]` calendar overrides, `[[class]]` land-use class to crop, method and
+irrigated share) and the class areas per unit (`unit_class_area_ha` from a class raster on the unit
+label grid). A field group exists per (unit, crop, method) for the irrigated part and one for the
+rainfed remainder (yield loss only).
+
+Data for Austria: INVEKOS Schlaege (parcel polygons with crop use SNAR_BEZEICHNUNG, Agrarmarkt
+Austria, open government data, CC BY 4.0 per the INSPIRE metadata; attribution "Datenquelle:
+Agrarmarkt Austria"), downloaded for the catchment's bounding box from the OGC API Features
+service (`pipeline/invekos_download.py`), rasterised on the unit grid (`rasterize_crops.py`).
+INVEKOS does not flag irrigation; the irrigated share comes from the table (estimates, tuned on
+the Marchfeld totals of the AREAL report). Eurostat and Statistik Austria irrigation statistics
+(irrigable area 155,084 ha in 2022, in `water_use.toml`) are not used per unit.
+
+Run: `upstream-cli irrigation units <units_dir> <forcing_dir> <discharge.csv> <lat> --crops ...
+--table ... --crop-raster ...` (pipeline step `irrigation` of `build_region.py` does all), and
+`irrigation point <forcing.csv> <lat> --areas CSV` for one district (validation).
+
+## How to add a region (irrigation and river calls)
+
+1. Add the land-use source to `regions/<country>/region.toml` (`sources.crops = "<name>"`) and an
+   `[irrigation_settings]` table (crop table, region table, parcel year, run years); add the
+   source's download and rasterisation functions to the `irrigation` step in
+   `pipeline/build_region.py` (a new branch beside `invekos`), producing a class raster
+   (`crops.bin` and `crops.json` with `classes`) on the unit label grid in
+   `data/processed/<catchment>/irrigation/`.
+2. Copy `regions/austria/irrigation.toml`: set `[soil]` from FAO-56 table 19 for the region's
+   dominant soil (or add a soil raster later), `[method.*]` efficiencies from local practice,
+   `[crop.*]` planting day and stage lengths for the local climate (FAO-56 table 11), `[[class]]`
+   rows that map every class name of the land-use data to a crop id of `regions/common/crops.toml`
+   (add a crop there with its FAO-56 values and Ky if missing), the irrigated share inside an
+   irrigation district, `default_unit_scale` (share of farmland in districts) and
+   `season_limit_mm` from reported use.
+3. Check with `irrigation point` on one district against published irrigation volumes, record the
+   result in `docs/validation.md`.
+4. Prior appropriation needs no regional code: give the nodes' water rights `seniority` ranks
+   (for example the year of the right) and use `Model::Seniority`; the reach graph comes from the
+   unit network.
 
 ## Typical values and verification status
 
@@ -102,6 +202,11 @@ Nothing below is a game constant; the game takes values from region data.
 | Sector split, 0.5 degree monthly withdrawal; consumption from consumptive water use efficiency of Floerke et al. 2013 and USGS | Huang et al. 2018, HESS 22, 2117-2133 (the paper covers withdrawals; consumption is in the Zenodo record 10.5281/zenodo.1209296, CC BY 4.0) | verified from the paper and the Zenodo record; the paper holds no sectoral coefficient table, the code fixes none |
 | Environmental flow 10 % (minimum instantaneous flow for short-term survival habitat) and 30 % (base flow for good survival habitat) of average flow | Tennant 1975 report / 1976 Fisheries 1(4), text under figs. 4 and 5 and table 3 | verified in the 1975 report text. Table 3 grades base flows: poor 10/10 %, fair 10/30 %, good 20/40 %, excellent 30/50 %, outstanding 40/60 % (Oct-Mar / Apr-Sep), optimum 60-100 % |
 | Non-revenue water 346 million m3/day | docs/research/quality.md | unverified there, not touched here |
+| Crop Kc, Kcb, stage lengths, rooting depth and depletion fraction p | FAO-56 tables 11, 12, 17, 22 | verified from the FAO-hosted chapters (2026-11); table 12 `Kc ini` is partly an image in the HTML, group values used; calendars, `root_ini_m` and representative-crop choices are estimates (`estimated` list in `regions/common/crops.toml`) |
+| Ky: winter wheat 1.05, spring wheat 1.15, maize 1.25, potato 1.1, sugar beet 1.0, sunflower 0.95, soybean 0.85, onion 1.1, tomato 1.05, alfalfa 1.1 | FAO Irrigation and Drainage Paper 66, ch. 2, table 1 (values of Paper 33) | verified; grape 0.85, grass and orchard 1.0 are not in that table (estimated) |
+| Soil water: TEW eq. 73, Kcmax eq. 72, TEW and REW ranges (loam REW 8-10, TEW 16-22 mm, FC 0.20-0.30, WP 0.07-0.17) | FAO-56 ch. 7, tables 19, 20 | verified; eq. 74 and 77 rendered as images, forms taken from the worked example text and the standard form |
+| Application efficiency sprinkler 0.75, drip 0.90, surface 0.60 | FAO Irrigation Water Management Training Manual 4 (Brouwer et al. 1989) | not retrieved, estimated |
+| Marchfeld: about 60,000 ha developed, 20,000 ha (30 %) irrigated, 25 Mm3/year, Austria 69 Mm3/year; 100-120 mm per irrigated field, 200 mm in dry years; 40 mm/year over 65,000 ha (26 Mm3, 1992-2005) | Umweltbundesamt AREAL report (BMLUK), Wasserzukunft NOe 2050 (Neudorfer 2018, Deissenberger 2021, BMLRT 2021b) | read in the reports (2026-11), secondary to the cited studies |
 
 ## Tests
 
@@ -115,12 +220,20 @@ and that every shortage has a reason.
 
 ## Open questions
 
-1. River-aware allocation (call on upstream users, downstream seniority) as a second pass or a
-   network field in `Source`.
+1. River-aware allocation: implemented, see below. Open: the allocation uses the previous day's
+   flow (basin coupling), so on a falling hydrograph the environmental minimum can be breached
+   by the day-to-day recession; losses and travel time along the river are not modelled.
 2. Daily versus seasonal granularity of permits (m3/day cap or season volume with carry-over).
 3. Water markets and tariffs (demand response to price) belong to the society module; the
    per-capita demand is currently exogenous.
 4. Desalination and reuse are plain sources; their cost, energy and stranded-asset risk are not modelled.
 5. Reservoir operating rules (module 3) decide `available_m3d` and `reserved_m3d` of reservoirs.
-6. Dual crop coefficient, soil water storage and rice paddies are not modelled; the daily ETc - Pe
-   balance overstates irrigation when soil storage could buffer rain.
+6. Crop model: dual coefficient and root-zone storage are implemented (below). Not modelled: rice
+   paddies, salinity leaching, capillary rise, multiple cropping, a soil map (one soil per
+   region), climate adjustment of Kcb (standard u2 = 2 m/s, RHmin = 45 %), stage-wise Ky.
+7. Irrigated area per unit: crop shares inside an irrigation district come from a table, the share
+   of farmland in districts is one default or a per-unit CSV. A map of irrigation districts or
+   permits (Wasserbuch) is the next data step.
+8. Farmer practice: the agronomic requirement is about three times the reported use, the model
+   caps the net depth per season (`season_limit_mm`). A behavioural rule (irrigate at critical
+   stages only, economics) would restore the sensitivity of use to weather.

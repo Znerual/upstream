@@ -1,0 +1,152 @@
+extends RefCounted
+## Controller of the player actions: owns the `UpstreamActions` object of the Rust extension,
+## the current build tool and its parameters. It holds no rules; costs, validity, effects and
+## the season loop are in Rust (`sim/upstream-godot/src/actions.rs`).
+##
+## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station.
+
+signal tool_changed
+signal selection_changed
+signal season_played
+
+const REGIONS_ENV := "UPSTREAM_REGIONS"
+const REGION_ENV := "UPSTREAM_REGION"
+const STRESS_ENV := "UPSTREAM_DEMAND_STRESS"
+
+## Tools of the action bar: id, button text, parameter name, slider range, default, unit text.
+const TOOLS := [
+	{"id": "reservoir", "name": "Reservoir", "param": "capacity_mm3", "min": 0.2, "max": 20.0, "step": 0.1, "default": 2.0, "unit": "Mm3"},
+	{"id": "wells", "name": "Wells", "param": "capacity_m3d", "min": 250.0, "max": 5000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
+	{"id": "pipeline", "name": "Pipeline", "param": "capacity_m3d", "min": 100.0, "max": 5000.0, "step": 100.0, "default": 500.0, "unit": "m3/day"},
+	{"id": "treatment", "name": "Plant", "param": "capacity_m3d", "min": 250.0, "max": 10000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
+	{"id": "station", "name": "Station", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
+]
+
+var api  # UpstreamActions
+var sim  # UpstreamSim
+var tool := ""
+var capacity := 0.0
+var station_type := ""
+## Units picked on the map: "unit", or "from" and "to" for the pipeline (-1 = not picked).
+var picked := {"unit": -1, "from": -1, "to": -1}
+
+
+## Connects the campaign of the package in `dir` to `p_sim`. Returns "" or an error message.
+static func attach(p_sim, dir: String) -> Object:
+	var controller = load("res://scripts/actions.gd").new()
+	var err: String = controller._setup(p_sim, dir)
+	if err != "":
+		push_warning("player actions are not available: " + err)
+		return null
+	return controller
+
+
+func _setup(p_sim, dir: String) -> String:
+	sim = p_sim
+	api = UpstreamActions.new()
+	var regions := OS.get_environment(REGIONS_ENV)
+	if regions == "":
+		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
+	var region := OS.get_environment(REGION_ENV)
+	if region == "":
+		region = "austria"
+	var stress := 0.0
+	if OS.get_environment(STRESS_ENV) != "":
+		stress = float(OS.get_environment(STRESS_ENV))
+	return api.load(sim, dir, regions, region, 1, stress)
+
+
+func tool_def(id: String) -> Dictionary:
+	for t in TOOLS:
+		if t["id"] == id:
+			return t
+	return {}
+
+
+func select_tool(id: String) -> void:
+	tool = id if id != tool else ""
+	picked = {"unit": -1, "from": -1, "to": -1}
+	var def := tool_def(tool)
+	capacity = def.get("default", 0.0)
+	station_type = ""
+	tool_changed.emit()
+	selection_changed.emit()
+
+
+func set_capacity(value: float) -> void:
+	capacity = value
+	selection_changed.emit()
+
+
+func set_station_type(id: String) -> void:
+	station_type = id
+	selection_changed.emit()
+
+
+## Handles a click on `unit` in build mode; the pipeline needs two clicks (from, then to).
+func pick(unit: int) -> void:
+	if tool == "pipeline":
+		if picked["from"] < 0 or picked["to"] >= 0:
+			picked = {"unit": -1, "from": unit, "to": -1}
+		else:
+			picked["to"] = unit
+	else:
+		picked["unit"] = unit
+	selection_changed.emit()
+
+
+## Parameters of the current tool for `quote`, `plan` and `preview`; `hover_unit` replaces a
+## missing pick so that the quote follows the mouse.
+func params(hover_unit := -1) -> Dictionary:
+	var def := tool_def(tool)
+	var p := {}
+	match tool:
+		"reservoir", "wells", "treatment":
+			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
+			p[def["param"]] = capacity
+		"pipeline":
+			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit
+			p["to"] = picked["to"] if picked["to"] >= 0 else (hover_unit if picked["from"] >= 0 else -1)
+			p["capacity_m3d"] = capacity
+		"station":
+			p["type"] = station_type
+			var per_unit := true
+			for s in api.buildable_stations():
+				if s["id"] == station_type:
+					per_unit = s["per_unit"]
+			p["unit"] = (picked["unit"] if picked["unit"] >= 0 else hover_unit) if per_unit else -1
+	return p
+
+
+func quote(hover_unit := -1) -> Dictionary:
+	if tool == "":
+		return {"ok": false, "error": "choose a tool"}
+	return api.quote(tool, params(hover_unit))
+
+
+func order() -> String:
+	var err: String = api.plan(tool, params())
+	if err == "":
+		picked = {"unit": -1, "from": -1, "to": -1}
+		selection_changed.emit()
+	return err
+
+
+func preview() -> Dictionary:
+	return api.preview(tool, params())
+
+
+func advance() -> bool:
+	var ok: bool = api.advance_season()
+	if ok:
+		season_played.emit()
+	return ok
+
+
+## "12.3" style money text in million EUR.
+static func meur(value: float) -> String:
+	if absf(value) >= 100.0:
+		return "%.0f M EUR" % value
+	if absf(value) >= 10.0:
+		return "%.1f M EUR" % value
+	return "%.2f M EUR" % value
