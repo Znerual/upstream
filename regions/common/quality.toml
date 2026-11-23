@@ -20,9 +20,19 @@ status = "estimated"
 source = "Floor for headwater reaches."
 
 [local_water.offset_c]
-value = 1.0
+value = 0.0
 status = "estimated"
-source = "Temperature of local inflow (soil water, groundwater, springs) = annual mean air temperature of the unit plus this offset; groundwater is typically 1 to 2 K above the mean air temperature (Anderson 2005, Ground Water 43, 951)."
+source = "Temperature of local inflow (soil water, groundwater, springs) = annual mean air temperature of the unit plus this offset. The eHYD karst springs of the Opponitz catchment (7.1 and 7.4 C) are 1 K colder than the unit mean air temperature plus 0 (8.0 C), because their recharge area lies higher than the unit mean; groundwater is typically 1 to 2 K above the mean air temperature in lowlands (Anderson 2005, Ground Water 43, 951)."
+
+[river.equilibrium_offset_c]
+value = 3.0
+status = "estimated"
+source = "Equilibrium temperature minus air temperature, K (solar radiation heats Alpine rivers beyond the air temperature; Edinger, Brady and Geyer 1974 give the structure). Fitted together with the damping below on the eHYD monthly temperatures of Lunz am See and Opponitz 2000-2023: 0 K leaves Opponitz 1.2 K too cold, 3 K 0.6 K, 5 K 0.4 K; 3 K is taken as the smaller departure."
+
+[river.heat_exchange_w_m2_k]
+value = 30.0
+status = "estimated"
+source = "Bulk heat exchange coefficient (Edinger et al. 1974: 15 to 60 typical); the default of quality::river."
 
 [roads.weight_major]
 value = 1.0
@@ -73,4 +83,4 @@ source = "Basin-mean daily runoff above which the day counts as heavy rain for t
 [local_water.seasonal_damping]
 value = 0.35
 status = "estimated"
-source = "Share of the departure of the 30-day mean air temperature from the annual mean that the local inflow follows (quick flow follows the weather, springs and groundwater do not). Fitted on the eHYD monthly temperatures of Lunz am See (Ois) and Opponitz (Mirenau) 2000-2023 (RMSE 0.9 to 1.1 K at damping 0.3 to 0.4, 2.2 K and 1.25 K without); Ybbsitz and Greimpersdorf are an independent check (docs/validation.md)."
+source = "Share of the departure of the 30-day mean air temperature from the annual mean that the local inflow follows (quick flow follows the weather, springs and groundwater do not). Fitted on the eHYD monthly temperatures of Lunz am See (Ois) and Opponitz (Mirenau) 2000-2023 (monthly RMSE 0.9 to 1.1 K at damping 0.3 to 0.4, 2.2 K and 1.25 K without damping); Ybbsitz and Greimpersdorf are an independent check (docs/validation.md)."

@@ -522,10 +522,25 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let started = std::time::Instant::now();
     let dummy_loads = vec![Loads::default(); n];
     let downstream: Vec<Option<usize>> = data.reaches.iter().map(|r| r.downstream).collect();
+    let river_params = {
+        let d = RiverParams::default();
+        RiverParams {
+            equilibrium_offset: match options.0.get("eq-offset") {
+                Some(v) => v.parse::<f64>().map_err(|_| "bad --eq-offset")?,
+                None => table
+                    .num("river.equilibrium_offset_c")
+                    .unwrap_or(d.equilibrium_offset),
+            },
+            heat_exchange: table
+                .num("river.heat_exchange_w_m2_k")
+                .unwrap_or(d.heat_exchange),
+            ..d
+        }
+    };
     let make_layer =
         |depth: Vec<f64>, leaching: Vec<f64>, tau: Vec<f64>, tds: f64, local_t: Vec<f64>| {
             let mut layer = basin::QualityLayer::new(
-                RiverQuality::new(downstream.clone(), depth, RiverParams::default()),
+                RiverQuality::new(downstream.clone(), depth, river_params),
                 dummy_loads.clone(),
                 local_t,
             );
@@ -1087,6 +1102,19 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 }
                 "aquifer_nitrate_no3_mg_l" => gw_cell_no3 / eval_count.max(1.0),
                 "karst_nitrate_no3_mg_l" => gw_karst_no3 / eval_count.max(1.0),
+                // Annual mean temperature of the local inflow (springs and groundwater) of the
+                // unit that holds the grid cell (`row`, `col`).
+                "spring_temp_c" => {
+                    let cell = |k: &str| r.get(k).and_then(Value::as_integer).map(|v| v as usize);
+                    match (cell("row"), cell("col")) {
+                        (Some(row), Some(col)) => data
+                            .labels
+                            .get(row * data.grid_cols + col)
+                            .filter(|u| **u < n)
+                            .map_or(f64::NAN, |u| local_t[*u]),
+                        _ => f64::NAN,
+                    }
+                }
                 _ => f64::NAN,
             };
             println!(

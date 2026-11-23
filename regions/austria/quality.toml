@@ -102,9 +102,9 @@ status = "estimated"
 source = "Daily runoff over long-term mean above which overflows occur."
 
 [groundwater.recharge_tds_mg_l]
-value = 250.0
-status = "estimated"
-source = "Dissolved solids of recharge to karst and aquifers, from spring conductivity of the eHYD quality network (about 350 uS/cm times 0.7); to be checked per lithology class."
+value = 190.0
+status = "derived"
+source = "Dissolved solids of recharge to karst and aquifers: 0.65 times the mean spring conductivity of the two eHYD springs in the Opponitz catchment (Reithbachquelle 303 uS/cm, 7547 daily values; Steinbachquelle 282 uS/cm, 7963 values; mean 292). The factor 0.65 (typical 0.55 to 0.75 for carbonate waters) is an assumption; per-lithology values are still open."
 
 [supply.spring_train]
 value = "uv"
