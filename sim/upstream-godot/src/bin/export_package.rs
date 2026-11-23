@@ -1,18 +1,18 @@
 //! Writes the game package of the distributed basin model into the display terrain
 //! package directory. See `frontend/README.md`.
 //!
-//! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--units 200|40]
+//! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40]
 //!
 //! `DIR` of `--catchment` is a catchment directory of `pipeline/build_region.py`; the
 //! karst table is the region's lithology-to-karst table. The units default to 200.
 
 use upstream_godot::export::{Options, export};
 
-const USAGE: &str =
-    "usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--units 200|40]";
+const USAGE: &str = "usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40]";
 
 fn main() {
-    let (mut catchment, mut out, mut karst_table, mut units) = (None, None, None, 200);
+    let (mut catchment, mut out, mut karst_table, mut aquifer_table, mut units) =
+        (None, None, None, None, 200);
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next();
@@ -20,6 +20,7 @@ fn main() {
             ("--catchment", Some(v)) => catchment = Some(v),
             ("--out", Some(v)) => out = Some(v),
             ("--karst-table", Some(v)) => karst_table = Some(v),
+            ("--aquifer-table", Some(v)) => aquifer_table = Some(v),
             ("--units", Some(v)) if v.parse::<u32>().is_ok() => units = v.parse().unwrap(),
             _ => {
                 eprintln!("{USAGE}");
@@ -34,6 +35,7 @@ fn main() {
     let options = Options {
         catchment,
         karst_table,
+        aquifer_table,
         units,
         out,
     };

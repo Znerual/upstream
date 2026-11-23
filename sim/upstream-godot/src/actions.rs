@@ -48,7 +48,7 @@
 //!   [`LocalKnowledge`] is the minimal implementation; implement the trait for the views
 //!   crate's state and pass it to [`Campaign::set_knowledge`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::path::Path;
 
 use upstream_game::{
@@ -68,7 +68,7 @@ use upstream_sim::{
     observe::{
         ensemble::{self, Band, EnsembleConfig, Target},
         knowledge::{Blocked, KnowledgeTree},
-        stations::{Location, Network, StationTypes},
+        stations::Location,
     },
     water_use::allocate::Law,
 };
@@ -80,58 +80,6 @@ use crate::water::{
     SeasonSetup, SupplyReport, TreatmentLevel, WaterModel, consumptive_fractions,
     reservoir_area_m2, sector_name,
 };
-
-// ---------------------------------------------------------------------------------------------
-// Knowledge state hook
-// ---------------------------------------------------------------------------------------------
-
-/// What the actions need from the knowledge side: the research nodes the player owns and the
-/// monitoring network. The knowledge views implement this for their own state.
-pub trait KnowledgeState {
-    fn owned(&self) -> &BTreeSet<String>;
-    /// Marks a research node as finished.
-    fn grant(&mut self, node_id: &str);
-    fn network(&self) -> &Network;
-    fn network_mut(&mut self) -> &mut Network;
-}
-
-/// Minimal knowledge state: owned nodes and a network, nothing else.
-#[derive(Clone, Debug)]
-pub struct LocalKnowledge {
-    owned: BTreeSet<String>,
-    network: Network,
-}
-
-impl LocalKnowledge {
-    /// Tier-0 knowledge: only the anecdote node, an empty network.
-    pub fn new() -> Self {
-        Self {
-            owned: BTreeSet::from(["anecdote".to_string()]),
-            network: Network::new(StationTypes::default_table()),
-        }
-    }
-}
-
-impl Default for LocalKnowledge {
-    fn default() -> Self {
-        Self::new()
-    }
-}
-
-impl KnowledgeState for LocalKnowledge {
-    fn owned(&self) -> &BTreeSet<String> {
-        &self.owned
-    }
-    fn grant(&mut self, node_id: &str) {
-        self.owned.insert(node_id.to_string());
-    }
-    fn network(&self) -> &Network {
-        &self.network
-    }
-    fn network_mut(&mut self) -> &mut Network {
-        &mut self.network
-    }
-}
 
 // ---------------------------------------------------------------------------------------------
 // Actions
@@ -440,8 +388,6 @@ pub struct Campaign {
     model: WaterModel,
     state: CountryState,
     inputs: SimInputs,
-    tree: KnowledgeTree,
-    knowledge: Box<dyn KnowledgeState>,
     jobs: Vec<ResearchJob>,
     meta: BTreeMap<u32, ProjectMeta>,
     plan_builds: Vec<Action>,
@@ -500,7 +446,6 @@ impl Campaign {
         let state = CountryState::new(&cfg, seed);
         let inputs = policy::sim_inputs(&cfg, &state);
         let (capital, roles) = roles_of(&start, &params);
-        let knowledge = LocalKnowledge::new();
         let campaign = Self {
             cfg,
             params,
@@ -508,8 +453,6 @@ impl Campaign {
             model,
             state,
             inputs,
-            tree: KnowledgeTree::default_tree(),
-            knowledge: Box::new(knowledge),
             jobs: Vec::new(),
             meta: BTreeMap::new(),
             plan_builds: Vec::new(),
@@ -571,12 +514,6 @@ impl Campaign {
     pub fn last(&self) -> Option<&SeasonOutcome> {
         self.last.as_ref()
     }
-    pub fn tree(&self) -> &KnowledgeTree {
-        &self.tree
-    }
-    pub fn knowledge(&self) -> &dyn KnowledgeState {
-        self.knowledge.as_ref()
-    }
     pub fn units(&self) -> usize {
         self.units
     }
@@ -591,12 +528,6 @@ impl Campaign {
     }
     pub fn mean_outflow_m3s(&self, unit: usize) -> f64 {
         self.mean_outflow_m3s[unit]
-    }
-
-    /// Replaces the knowledge state, for example by the one of the knowledge views. The owned
-    /// nodes and stations of the new state are used from now on.
-    pub fn set_knowledge(&mut self, knowledge: Box<dyn KnowledgeState>) {
-        self.knowledge = knowledge;
     }
 
     /// Sandbox lever: multiplies every water demand (not the population) by `factor`. The
@@ -850,15 +781,16 @@ impl Campaign {
                 )
             }
             Action::Station { type_id, unit } => {
-                let t = self
+                let t = game
                     .knowledge
-                    .network()
+                    .network
                     .types
                     .get(type_id)
                     .ok_or_else(|| format!("unknown station type {type_id}"))?;
-                if !self
+                if !game
+                    .knowledge
                     .tree
-                    .station_types(self.knowledge.owned())
+                    .station_types(game.knowledge.owned())
                     .contains(type_id)
                 {
                     return Err(format!(
@@ -873,9 +805,9 @@ impl Campaign {
                     (false, Some(u)) => {
                         check_unit(*u)?;
                         if committed.iter().any(|a| matches!(a, Action::Station { type_id: ty, unit: Some(x) } if ty == type_id && x == u))
-                            || self
+                            || game
                                 .knowledge
-                                .network()
+                                .network
                                 .stations
                                 .iter()
                                 .any(|s| &s.type_id == type_id && s.location == Location::Unit(*u))
@@ -997,8 +929,9 @@ impl Campaign {
     // ----- research ----------------------------------------------------------------------
 
     /// Cost of a node in million EUR.
-    pub fn research_cost_meur(&self, id: &str) -> Option<f64> {
-        self.tree
+    pub fn research_cost_meur(&self, game: &Game, id: &str) -> Option<f64> {
+        game.knowledge
+            .tree
             .node(id)
             .map(|n| n.cost_units * self.params.research.meur_per_cost_unit)
     }
@@ -1006,15 +939,16 @@ impl Campaign {
     /// The whole tree with the state of every node.
     pub fn research_list(&self, game: &Game) -> Vec<ResearchEntry> {
         let year = self.game_year(game);
-        let owned = self.knowledge.owned();
-        self.tree
+        let owned = game.knowledge.owned();
+        game.knowledge
+            .tree
             .nodes
             .iter()
             .map(|n| {
                 let job = self.jobs.iter().find(|j| j.id == n.id);
-                let blocked = match self.tree.can_start(&n.id, year, owned) {
+                let blocked = match game.knowledge.tree.can_start(&n.id, year, owned) {
                     Ok(()) => String::new(),
-                    Err(b) => describe_blocked(&self.tree, &b),
+                    Err(b) => describe_blocked(&game.knowledge.tree, &b),
                 };
                 ResearchEntry {
                     id: n.id.clone(),
@@ -1036,9 +970,10 @@ impl Campaign {
     /// Queues a research node (prerequisites and the real-year gate are checked).
     pub fn plan_research(&mut self, game: &Game, id: &str) -> Result<(), String> {
         let year = self.game_year(game);
-        self.tree
-            .can_start(id, year, self.knowledge.owned())
-            .map_err(|b| describe_blocked(&self.tree, &b))?;
+        game.knowledge
+            .tree
+            .can_start(id, year, game.knowledge.owned())
+            .map_err(|b| describe_blocked(&game.knowledge.tree, &b))?;
         if self.jobs.iter().any(|j| j.id == id) {
             return Err("already in progress".into());
         }
@@ -1240,7 +1175,7 @@ impl Campaign {
 
         let mut messages = Vec::new();
         self.collect_messages(&before, &turn, &supply, &capital, &mut messages, game);
-        self.finish_research(&mut messages);
+        self.finish_research(game, &mut messages);
         self.reserve_prev_m3 = capital.reserve_m3;
         self.last = Some(SeasonOutcome {
             year: date.season_year(),
@@ -1392,7 +1327,7 @@ impl Campaign {
         }
         // Research: new jobs start now, money for every running job this season.
         for id in std::mem::take(&mut self.plan_research) {
-            if let Some(n) = self.tree.node(&id) {
+            if let Some(n) = game.knowledge.tree.node(&id) {
                 let seasons = n.build_turns.max(1);
                 self.jobs.push(ResearchJob {
                     id,
@@ -1407,7 +1342,7 @@ impl Campaign {
         Ok((d, accepted))
     }
 
-    fn finish_research(&mut self, messages: &mut Vec<Message>) {
+    fn finish_research(&mut self, game: &mut Game, messages: &mut Vec<Message>) {
         for j in &mut self.jobs {
             j.seasons_left = j.seasons_left.saturating_sub(1);
         }
@@ -1415,12 +1350,14 @@ impl Campaign {
             self.jobs.drain(..).partition(|j| j.seasons_left == 0);
         self.jobs = running;
         for j in done {
-            self.knowledge.grant(&j.id);
-            let name = self
+            let _ = game.knowledge.grant_node(&j.id);
+            let name = game
+                .knowledge
                 .tree
                 .node(&j.id)
                 .map_or(j.id.clone(), |n| n.name.clone());
-            let unlocks: Vec<String> = self
+            let unlocks: Vec<String> = game
+                .knowledge
                 .tree
                 .node(&j.id)
                 .map(|n| {
@@ -1449,7 +1386,7 @@ impl Campaign {
         supply: &SupplyReport,
         capital: &CapitalSupply,
         messages: &mut Vec<Message>,
-        game: &Game,
+        game: &mut Game,
     ) {
         // Projects that finished: were building before (or were ordered this very turn and
         // have a build time of one season) and operate now.
@@ -1465,7 +1402,7 @@ impl Campaign {
             if let Action::Station { type_id, unit } = &action {
                 let loc = unit.map_or(Location::Basin, Location::Unit);
                 let reference = unit.map(|u| self.mean_outflow_m3s[u]);
-                if let Err(e) = self.knowledge.network_mut().add(type_id, loc, reference) {
+                if let Err(e) = game.knowledge.add_station(type_id, loc, reference) {
                     messages.push(Message {
                         kind: "rejected".into(),
                         text: format!("Station could not be placed: {e}"),
@@ -1605,8 +1542,8 @@ impl Campaign {
         let e_with = ensemble::run(&with_basin, &history, &targets, &cfg)?;
         let e_without = ensemble::run(&without, &history, &targets[..base_n], &cfg)?;
         let factor = {
-            let owned = self.knowledge.owned();
-            self.tree.band_width(
+            let owned = game.knowledge.owned();
+            game.knowledge.tree.band_width(
                 upstream_sim::observe::Quantity::Flow,
                 owned,
                 game.package().area_km2(),
@@ -1733,15 +1670,15 @@ impl Campaign {
     // ----- views for the interface -------------------------------------------------------
 
     /// Number of stations of the player's network.
-    pub fn station_count(&self) -> usize {
-        self.knowledge.network().stations.len()
+    pub fn station_count(&self, game: &Game) -> usize {
+        game.knowledge.network.stations.len()
     }
 
     /// Station types the player may build now (research done), with the cost of one station
     /// in million EUR and whether it is placed on a unit.
-    pub fn buildable_stations(&self) -> Vec<(String, String, f64, bool)> {
-        let ok = self.tree.station_types(self.knowledge.owned());
-        let types = &self.knowledge.network().types;
+    pub fn buildable_stations(&self, game: &Game) -> Vec<(String, String, f64, bool)> {
+        let ok = game.knowledge.tree.station_types(game.knowledge.owned());
+        let types = &game.knowledge.network.types;
         ok.into_iter()
             .filter_map(|id| {
                 let t = types.get(&id)?;

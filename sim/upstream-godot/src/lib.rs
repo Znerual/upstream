@@ -11,8 +11,12 @@ pub mod actions_api;
 pub mod calendar;
 pub mod export;
 pub mod game;
+pub mod geology;
+pub mod knowledge_state;
 pub mod package;
 pub mod terrain;
+pub mod views;
+mod views_godot;
 pub mod water;
 
 use std::path::Path;
@@ -41,6 +45,8 @@ struct UpstreamSim {
     game: Option<Game>,
     last: Option<SeasonReport>,
     params_source: String,
+    /// Map views and display grid of the loaded package (see `views_godot`).
+    views: Option<views_godot::Runtime>,
     base: Base<RefCounted>,
 }
 
@@ -75,9 +81,14 @@ impl UpstreamSim {
             };
             Game::new(package, game::DEFAULT_WARMUP_YEARS).map(|g| (g, source.to_string()))
         });
+        let result = result.and_then(|(mut game, source)| {
+            let views = views_godot::Runtime::new(Path::new(&dir.to_string()), &mut game)?;
+            Ok((game, source, views))
+        });
         match result {
-            Ok((game, source)) => {
+            Ok((game, source, views)) => {
                 self.params_source = source;
+                self.views = Some(views);
                 self.game = Some(game);
                 self.last = None;
                 GString::new()

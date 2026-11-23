@@ -21,7 +21,7 @@ units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]
 evaluations = 3000
-objective = "kge-logkge"
+objective = "kge-logkge-mam7"
 
 [[springs]]
 hzb = 395590              # Reithbachquelle

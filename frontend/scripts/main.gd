@@ -1,11 +1,10 @@
 extends Node3D
-## Map scene: builds the low-poly terrain from the Rust extension, drives the season
-## loop and colours the unit catchments by the selected layer; river width follows the
-## outflow of each unit.
+## Map scene: builds the low-poly terrain from the Rust extension and drives the season
+## loop. The map views (what the player is allowed to see, from owned knowledge and the
+## monitoring network) are `views.gd`.
 ##
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
-##   UPSTREAM_LAYER=ID      map layer of the screenshot: terrain, soil, snow, groundwater, flow, spring
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
@@ -13,68 +12,26 @@ extends Node3D
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
+## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
+## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Hud := preload("res://scripts/hud.gd")
+const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 
-## Snow water equivalent at which the snow cover whitens the terrain (63 %), mm.
-const SNOW_COVER_SCALE_MM := 40.0
-## Snow layer scale end, mm.
-const SNOW_LAYER_MAX_MM := 300.0
-## River flow layer: outflow range of the logarithmic scale, m3/s.
-const FLOW_MIN_M3S := 0.1
-const FLOW_MAX_M3S := 100.0
-## Karst spring layer: discharge range of the logarithmic scale, m3/s.
-const SPRING_MIN_M3S := 0.01
-const SPRING_MAX_M3S := 10.0
-
-## Extra layer when the player actions are loaded: delivered share of the water demand.
-const SUPPLY_LAYER := {
-	"id": "supply", "name": "Supply", "title": "Delivered share of the water demand of the unit",
-	"ramp": [Color("c0392b"), Color("f1c40f"), Color("2e9d5b")],
-}
-
-## Map layers: colour ramps (low, middle, high) and legend titles.
-const LAYERS := [
-	{"id": "terrain", "name": "Terrain"},
-	{
-		"id": "soil", "name": "Soil moisture", "title": "Soil moisture (share of field capacity)",
-		"ramp": [Color("e9d7a6"), Color("6fae8c"), Color("1c5a8c")],
-	},
-	{
-		"id": "snow", "name": "Snow", "title": "Snow water equivalent",
-		"ramp": [Color("7f9a86"), Color("bcd6ee"), Color("ffffff")],
-	},
-	{
-		"id": "groundwater", "name": "Groundwater", "title": "Groundwater head above the drain",
-		"ramp": [Color("f4eec4"), Color("3fa7a0"), Color("2a2870")],
-	},
-	{
-		"id": "flow", "name": "River flow", "title": "River outflow of the unit (log scale)",
-		"ramp": [Color("d4e8f6"), Color("5498d2"), Color("08306b")],
-	},
-	{
-		"id": "spring", "name": "Karst springs", "title": "Karst spring discharge of the unit (log scale)",
-		"ramp": [Color("f3e9d2"), Color("e08a3c"), Color("7a1f1f")],
-	},
-]
-
 var sim
 var terrain
 var hud
-var actions  # player actions (actions.gd) or null when the package has no demand tables
-var build_mode
-var action_panels
-var layers: Array = LAYERS.duplicate()
 var camera: Camera3D
 var terrain_material: ShaderMaterial
 var river_material: ShaderMaterial
-var layer_index := 0
-var _unit_data: ImageTexture
-var _flow_data: ImageTexture
+var views
+var actions  # player actions (actions.gd) or null when the package has no demand tables
+var build_mode
+var action_panels
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -88,9 +45,7 @@ func _ready() -> void:
 		return
 	sim = UpstreamSim.new()
 	actions = Actions.attach(sim, dir)
-	if actions != null:
-		layers.append(SUPPLY_LAYER)
-	else:
+	if actions == null:
 		err = sim.load(dir)
 		if err != "":
 			push_error("simulation: " + err)
@@ -101,12 +56,13 @@ func _ready() -> void:
 	_build_camera()
 	hud = Hud.new()
 	add_child(hud)
-	hud.setup(sim, terrain, layers)
+	hud.setup(sim, terrain)
 	hud.next_season_pressed.connect(_advance)
-	hud.layer_selected.connect(_select_layer)
+	views = Views.new()
+	add_child(views)
+	views.setup(sim, terrain, camera, terrain_material, river_material)
 	if actions != null:
 		_build_actions()
-	_update_visuals()
 	hud.refresh()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
@@ -118,7 +74,7 @@ func _advance() -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
-	_update_visuals()
+	views.refresh()
 	hud.refresh()
 	if action_panels != null:
 		action_panels.show_messages()
@@ -133,96 +89,6 @@ func _build_actions() -> void:
 	action_panels = ActionPanels.new()
 	add_child(action_panels)
 	action_panels.setup(actions, build_mode)
-
-
-func _select_layer(index: int) -> void:
-	layer_index = index
-	hud.show_layer(index)
-	_update_visuals()
-	hud.refresh()
-
-
-## One-row float texture with one texel per unit.
-func _texture_of(values: PackedFloat32Array, rows := 1) -> ImageTexture:
-	var image := Image.create_from_data(values.size() / rows, rows, false, Image.FORMAT_RF, values.to_byte_array())
-	return ImageTexture.create_from_image(image)
-
-
-## Normalised (0 to 1) layer values per unit and the legend end labels.
-func _layer_values(id: String) -> Dictionary:
-	var out := PackedFloat32Array()
-	var low := "0"
-	var high := ""
-	match id:
-		"soil":
-			var capacity: float = maxf(sim.field_capacity(), 1.0)
-			for v in sim.unit_soil():
-				out.append(clampf(v / capacity, 0.0, 1.0))
-			low = "0 mm"
-			high = "%.0f mm" % capacity
-		"snow":
-			for v in sim.unit_snow():
-				out.append(clampf(v / SNOW_LAYER_MAX_MM, 0.0, 1.0))
-			low = "0 mm"
-			high = "%.0f mm" % SNOW_LAYER_MAX_MM
-		"groundwater":
-			var head: PackedFloat32Array = sim.unit_head()
-			var top := 1.0
-			for v in head:
-				top = maxf(top, v)
-			top = ceilf(top / 5.0) * 5.0
-			for v in head:
-				out.append(clampf(v / top, 0.0, 1.0))
-			low = "0 m"
-			high = "%.0f m" % top
-		"flow":
-			var span := log(FLOW_MAX_M3S / FLOW_MIN_M3S)
-			for v in sim.unit_outflow():
-				out.append(clampf(log(maxf(v, FLOW_MIN_M3S) / FLOW_MIN_M3S) / span, 0.0, 1.0))
-			low = "%.1f m3/s" % FLOW_MIN_M3S
-			high = "%.0f m3/s" % FLOW_MAX_M3S
-		"supply":
-			for v in actions.api.unit_reliability():
-				out.append(clampf(v, 0.0, 1.0))
-			low = "0 %"
-			high = "100 %"
-		"spring":
-			var span := log(SPRING_MAX_M3S / SPRING_MIN_M3S)
-			for v in sim.unit_spring():
-				out.append(clampf(log(maxf(v, SPRING_MIN_M3S) / SPRING_MIN_M3S) / span, 0.0, 1.0))
-			low = "%.2f m3/s" % SPRING_MIN_M3S
-			high = "%.0f m3/s" % SPRING_MAX_M3S
-	return {"values": out, "low": low, "high": high}
-
-
-func _update_visuals() -> void:
-	var layer: Dictionary = layers[layer_index]
-	var units: int = sim.unit_count()
-	var data := PackedFloat32Array()
-	data.resize(units * 2)
-	# Row 1: snow cover for the terrain layer.
-	var snow: PackedFloat32Array = sim.unit_snow()
-	for u in units:
-		data[units + u] = 1.0 - exp(-maxf(snow[u], 0.0) / SNOW_COVER_SCALE_MM)
-	if layer["id"] == "terrain":
-		terrain_material.set_shader_parameter("layer_mode", 0)
-	else:
-		var layer_data := _layer_values(layer["id"])
-		var values: PackedFloat32Array = layer_data["values"]
-		for u in units:
-			data[u] = values[u]
-		var ramp: Array = layer["ramp"]
-		terrain_material.set_shader_parameter("layer_mode", 1)
-		terrain_material.set_shader_parameter("ramp_low", ramp[0])
-		terrain_material.set_shader_parameter("ramp_mid", ramp[1])
-		terrain_material.set_shader_parameter("ramp_high", ramp[2])
-		hud.set_legend(layer["title"], layer_data["low"], layer_data["high"], ramp)
-	if layer["id"] == "terrain":
-		hud.set_legend("", "", "", [])
-	_unit_data = _texture_of(data, 2)
-	terrain_material.set_shader_parameter("unit_data", _unit_data)
-	_flow_data = _texture_of(sim.unit_outflow())
-	river_material.set_shader_parameter("unit_flow", _flow_data)
 
 
 func _build_environment() -> void:
@@ -246,7 +112,7 @@ func _build_map() -> void:
 	map_centre = terrain.centre_position()
 
 	terrain_material = ShaderMaterial.new()
-	terrain_material.shader = load("res://shaders/terrain.gdshader")
+	terrain_material.shader = load("res://shaders/terrain_view.gdshader")
 	var terrain_node := MeshInstance3D.new()
 	terrain_node.name = "Terrain"
 	terrain_node.mesh = terrain.terrain_mesh()
@@ -342,13 +208,9 @@ func _process(delta: float) -> void:
 
 func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
-	var wanted := OS.get_environment("UPSTREAM_LAYER")
 	await get_tree().process_frame
 	for i in seasons:
 		_advance()
-	for i in layers.size():
-		if layers[i]["id"] == wanted:
-			_select_layer(i)
 	if action_panels != null:
 		_screenshot_actions()
 	for i in 6:

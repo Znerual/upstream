@@ -321,10 +321,19 @@ impl UpstreamActions {
                 if demand_stress > 0.0 {
                     campaign.set_demand_stress(demand_stress);
                 }
+                let mut game = game;
+                let views = match crate::views_godot::Runtime::new(
+                    Path::new(&dir.to_string()),
+                    &mut game,
+                ) {
+                    Ok(v) => v,
+                    Err(e) => return g(&e),
+                };
                 let mut s = sim.clone();
                 {
                     let mut b = s.bind_mut();
                     b.params_source = "params.txt with water use and player actions".into();
+                    b.views = Some(views);
                     b.game = Some(game);
                     b.last = None;
                 }
@@ -425,7 +434,11 @@ impl UpstreamActions {
     #[func]
     fn treasury(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
-        let Some(c) = self.campaign.as_ref() else {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return d;
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
             return d;
         };
         let s = c.state();
@@ -435,7 +448,7 @@ impl UpstreamActions {
         d.set("credibility", s.credibility);
         d.set("approval", s.mean_approval(c.config()));
         d.set("gdp_meur_year", s.gdp_meur_year);
-        d.set("stations", c.station_count() as i64);
+        d.set("stations", c.station_count(game) as i64);
         d.set("law", &g(&c.law_text()));
         d.set("stress", c.demand_stress());
         d.set("scale", c.scale(c.start_demand()));
@@ -556,7 +569,11 @@ impl UpstreamActions {
     /// Markers for the map: `{unit, kind, building}` of projects with a site.
     #[func]
     fn markers(&self) -> VarArray {
-        let Some(c) = self.campaign.as_ref() else {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
             return VarArray::new();
         };
         let mut out: VarArray = c
@@ -570,7 +587,7 @@ impl UpstreamActions {
                 d.to_variant()
             })
             .collect();
-        for s in &c.knowledge().network().stations {
+        for s in &game.knowledge.network.stations {
             if let upstream_sim::observe::stations::Location::Unit(unit) = s.location {
                 let mut d = VarDictionary::new();
                 d.set("unit", unit as i64);
@@ -634,11 +651,15 @@ impl UpstreamActions {
     /// Stations of the network, `{id, type, unit}` (unit -1 for wide-area stations).
     #[func]
     fn stations(&self) -> VarArray {
-        let Some(c) = self.campaign.as_ref() else {
+        let (Some(_c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
             return VarArray::new();
         };
-        c.knowledge()
-            .network()
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        game.knowledge
+            .network
             .stations
             .iter()
             .map(|s| {
@@ -661,10 +682,14 @@ impl UpstreamActions {
     /// Station types that can be built now: `{id, name, cost_meur, per_unit}`.
     #[func]
     fn buildable_stations(&self) -> VarArray {
-        let Some(c) = self.campaign.as_ref() else {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
             return VarArray::new();
         };
-        c.buildable_stations()
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        c.buildable_stations(game)
             .into_iter()
             .map(|(id, name, cost, per_unit)| {
                 let mut d = VarDictionary::new();

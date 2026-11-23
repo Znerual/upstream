@@ -23,6 +23,7 @@ use upstream_sim::{forcing, karst::KarstShareTable};
 
 use crate::{
     calendar::Date,
+    geology,
     package::{self, Manifest, NO_UNIT, Table},
 };
 
@@ -173,6 +174,10 @@ pub struct Options {
     /// Region's lithology-to-karst table (CSV `class,karst_share`); without it all karst
     /// shares are zero.
     pub karst_table: Option<String>,
+    /// Region's lithology-to-aquifer table (CSV `class,log10_conductivity_ms,specific_yield`,
+    /// see `regions/austria/lithology_aquifer.csv`); without it the geology files carry no
+    /// aquifer properties.
+    pub aquifer_table: Option<String>,
     /// Unit resolution, the `n` of `units-<n>` (200 for 5 km, 40 for 1 km units).
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
@@ -228,6 +233,61 @@ fn geometry_of(header: &serde_json::Value) -> Result<GridGeometry, String> {
         origin_y: t.get(3).and_then(|v| v.as_f64()).ok_or_else(bad)?,
         cell_m: t.get(1).and_then(|v| v.as_f64()).ok_or_else(bad)?,
     })
+}
+
+/// Grids shared by the geology export.
+struct GeologyInput<'a> {
+    labels: &'a [usize],
+    fine: &'a GridGeometry,
+    display: &'a GridGeometry,
+    inside: &'a [bool],
+    units: usize,
+}
+
+/// Writes `geology.json` (class table), `lithology.u8` (class per display cell, 255 for
+/// none) and `unit_geology.csv` (dominant class and mean aquifer values per unit) from
+/// `grid/lithology.bin` and `.json` of the catchment. Returns false when the catchment has
+/// no lithology raster.
+fn write_geology(options: &Options, g: &GeologyInput) -> Result<bool, String> {
+    let grid = format!("{}/grid", options.catchment);
+    let (bin, json) = (
+        format!("{grid}/lithology.bin"),
+        format!("{grid}/lithology.json"),
+    );
+    if !Path::new(&bin).exists() || !Path::new(&json).exists() {
+        return Ok(false);
+    }
+    let header: serde_json::Value =
+        serde_json::from_str(&read_text(&json)?).map_err(|e| format!("lithology.json: {e}"))?;
+    let class = read(&bin)?;
+    if class.len() != g.labels.len() {
+        return Err("lithology raster does not match the unit label grid".into());
+    }
+    let karst = options
+        .karst_table
+        .as_ref()
+        .map(|p| KarstShareTable::parse(&read_text(p)?))
+        .transpose()?;
+    let aquifer = options
+        .aquifer_table
+        .as_ref()
+        .map(|p| upstream_sim::groundwater::AquiferClassTable::parse(&read_text(p)?))
+        .transpose()?;
+    let classes = geology::class_table(&header["classes"], karst.as_ref(), aquifer.as_ref())?;
+    let display_class = geology::resample_classes(&class, g.fine, g.display, g.inside)?;
+    let rows = geology::unit_geology(g.labels, &class, &classes, g.units);
+    write(
+        &options.out,
+        "geology.json",
+        serde_json::to_string_pretty(&classes).map_err(|e| e.to_string())?,
+    )?;
+    write(&options.out, "lithology.u8", &display_class)?;
+    write(
+        &options.out,
+        "unit_geology.csv",
+        geology::unit_geology_csv(&rows),
+    )?;
+    Ok(true)
 }
 
 /// Writes the package into `options.out`.
@@ -371,6 +431,19 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         .filter(|(u, i)| **i && **u == NO_UNIT)
         .count();
 
+    // Geology files (lithology per display cell and per unit) when the catchment has a
+    // lithology raster.
+    let geology_written = write_geology(
+        options,
+        &GeologyInput {
+            labels: &labels,
+            fine: &fine,
+            display: &display,
+            inside: &inside,
+            units,
+        },
+    )?;
+
     let manifest = Manifest {
         units,
         outlet_unit: outlet,
@@ -403,7 +476,7 @@ pub fn export(options: &Options) -> Result<Summary, String> {
             .flat_map(|u| u.to_le_bytes())
             .collect::<Vec<u8>>(),
     )?;
-    let bytes = [
+    let mut files = vec![
         "basin.json",
         "units.csv",
         "links.csv",
@@ -413,11 +486,15 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         "unit_attributes.csv",
         "discharge_m3s.f32",
         "unit.u16",
-    ]
-    .iter()
-    .filter_map(|f| fs::metadata(Path::new(out).join(f)).ok())
-    .map(|m| m.len())
-    .sum();
+    ];
+    if geology_written {
+        files.extend(["geology.json", "lithology.u8", "unit_geology.csv"]);
+    }
+    let bytes = files
+        .iter()
+        .filter_map(|f| fs::metadata(Path::new(out).join(f)).ok())
+        .map(|m| m.len())
+        .sum();
     Ok(Summary {
         manifest,
         bytes,

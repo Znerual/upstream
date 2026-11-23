@@ -207,8 +207,10 @@ class Catchment:
                 "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"],
                 "--objective", k.get("objective", "kge")]
         if (self.dir / "grid/lithology.bin").exists():
-            args += ["--lithology", self.dir / "grid/lithology",
-                     "--karst-table", self.country["lithology_settings"]["karst_table"]]
+            settings = self.country["lithology_settings"]
+            args += ["--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"]]
+            if "aquifer_table" in settings:
+                args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
         run(*args)

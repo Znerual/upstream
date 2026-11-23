@@ -304,13 +304,19 @@ fn stations_need_research_and_research_respects_prerequisites_and_years() {
 #[test]
 fn research_finishes_after_its_build_time_and_unlocks_stations() {
     let (mut c, mut g) = campaign();
-    let turns = c.tree().node("rain_gauges").unwrap().build_turns.max(1);
+    let turns = g
+        .knowledge
+        .tree
+        .node("rain_gauges")
+        .unwrap()
+        .build_turns
+        .max(1);
     c.plan_research(&g, "rain_gauges").unwrap();
     for i in 0..turns {
-        assert!(!c.knowledge().owned().contains("rain_gauges"), "turn {i}");
+        assert!(!g.knowledge.owned().contains("rain_gauges"), "turn {i}");
         c.advance(&mut g).unwrap();
     }
-    assert!(c.knowledge().owned().contains("rain_gauges"));
+    assert!(g.knowledge.owned().contains("rain_gauges"));
     assert!(
         c.last()
             .unwrap()
@@ -325,7 +331,7 @@ fn research_finishes_after_its_build_time_and_unlocks_stations() {
     };
     c.plan(&g, station.clone()).unwrap();
     c.advance(&mut g).unwrap();
-    assert_eq!(c.station_count(), 1);
+    assert_eq!(c.station_count(&g), 1);
     assert!(c.quote(&g, &station).unwrap_err().contains("already"));
     assert!(
         c.last()
