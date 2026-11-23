@@ -23,6 +23,7 @@ use upstream_sim::emissions_data::recent_share;
 use crate::{
     climate_game::{ClimateConfig, ClimateData, DIR, scenario_file},
     package::{VARIABLES, f32s_from_bytes, parse_dates, parse_params},
+    package_manifest,
 };
 
 /// Header of `heavy_share.csv`.
@@ -143,7 +144,8 @@ pub struct Options {
 }
 
 fn read(path: &Path) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
+    package_manifest::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
 /// Pattern table of the catchment for the region's precipitation source: the regional-model copy
@@ -154,6 +156,14 @@ pub fn pattern_file(
     precipitation_source: &str,
 ) -> Result<std::path::PathBuf, String> {
     let climate = catchment.join("climate");
+    // The table taken depends on which files exist: one that appears later makes the package stale.
+    for name in [
+        "patterns-monthly-cordex.csv",
+        "patterns-monthly.csv",
+        "patterns.csv",
+    ] {
+        package_manifest::note_absent(&climate.join(name));
+    }
     match precipitation_source {
         "euro-cordex" => {
             let regional = climate.join("patterns-monthly-cordex.csv");
@@ -212,7 +222,7 @@ pub fn export(o: &Options) -> Result<String, String> {
         toml::from_str(&config).map_err(|e| format!("climate_game.toml: {e}"))?;
 
     let write = |name: &str, text: &str| {
-        fs::write(out.join(name), text)
+        package_manifest::write(out.join(name), text)
             .map_err(|e| format!("cannot write {}: {e}", out.join(name).display()))
     };
     write("config.toml", &config)?;
@@ -240,6 +250,7 @@ pub fn export(o: &Options) -> Result<String, String> {
     let tables = write_perturbation_tables(&patterns_text, Path::new(&o.out), &out)?;
     let weather = catchment.join("weather/params.txt");
     let with_generator = weather.exists();
+    package_manifest::note_absent(&weather);
     if with_generator {
         write("weather_params.txt", &read(&weather)?)?;
     }
@@ -293,12 +304,12 @@ fn write_perturbation_tables(
         };
         units
     ];
-    fs::write(
+    package_manifest::write(
         out.join("heavy_share.csv"),
         heavy_share_csv(&table, &months, &forcing, units)?,
     )
     .map_err(|e| format!("cannot write heavy_share.csv: {e}"))?;
-    fs::write(out.join("land_params.csv"), land_params_csv(&land))
+    package_manifest::write(out.join("land_params.csv"), land_params_csv(&land))
         .map_err(|e| format!("cannot write land_params.csv: {e}"))?;
     Ok(format!(
         "heavy-day shares and land parameters of {units} units over {} days",

@@ -47,6 +47,8 @@ var climate_panel  # era badge and climate window (climate_panel.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
+signal _reexport_choice(reexport: bool)
+
 
 func _ready() -> void:
 	# A library built from other sources (after a merge or checkout without frontend/build.sh)
@@ -65,6 +67,11 @@ func _ready() -> void:
 		note.text = outcome
 		return
 	var dir := DataPaths.package_dir()
+	# A package made from other region tables, inputs or exporter code than the checkout is offered
+	# for re-export (native.gd); automated runs only warn (frontend/check.sh checks the package).
+	var stale := Native.package_problem(dir)
+	if not stale.is_empty() and not await _offer_reexport(dir, stale):
+		return
 	terrain = Native.make("UpstreamTerrain")
 	var err: String = terrain.load(dir)
 	if err != "":
@@ -139,6 +146,49 @@ func terrain_height_at(x: float, z: float) -> float:
 
 
 ## Full-screen notice about the game library; returns its label.
+## Shows why the package is stale and offers to re-export it. Returns true when the game should
+## start with the package as it is; quits for the restart after a successful re-export.
+## UPSTREAM_REEXPORT=1 re-exports without asking; screenshot runs otherwise only print a warning.
+func _offer_reexport(dir: String, stale: Dictionary) -> bool:
+	var problems: PackedStringArray = stale["problems"]
+	var detail := "\n".join(problems.slice(0, 8)) + ("\n..." if problems.size() > 8 else "")
+	var auto := OS.get_environment("UPSTREAM_REEXPORT") == "1"
+	if not auto and OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+		printerr("upstream: %s %s\n%s" % [stale["message"], dir, detail])
+		return true
+	var note := _library_note("%s\n%s\n\n%s" % [stale["message"], dir, detail])
+	if not auto:
+		var bar := HBoxContainer.new()
+		bar.alignment = BoxContainer.ALIGNMENT_CENTER
+		bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		bar.position.y -= 80
+		note.get_parent().add_child(bar)
+		var again := Button.new()
+		again.text = "Re-export and restart"
+		again.disabled = stale["catchment_toml"] == ""
+		again.pressed.connect(func(): _reexport_choice.emit(true))
+		bar.add_child(again)
+		var keep := Button.new()
+		keep.text = "Play with the old data"
+		keep.pressed.connect(func(): _reexport_choice.emit(false))
+		bar.add_child(keep)
+		var wanted: bool = await _reexport_choice
+		bar.queue_free()
+		if not wanted:
+			note.get_parent().queue_free()
+			return true
+	note.text = "Re-exporting the game data, this takes a minute ..."
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var outcome := Native.reexport(dir, stale)
+	if outcome == "restart":
+		get_tree().quit(0)
+		return false
+	printerr("upstream: " + outcome)
+	note.text = outcome
+	return false
+
+
 func _library_note(text: String) -> Label:
 	var layer := CanvasLayer.new()
 	add_child(layer)
