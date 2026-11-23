@@ -8,6 +8,11 @@
 //! linear-reservoir routing used in many global hydrological models (for example the
 //! river routing of WaterGAP, Doell et al. 2003, Journal of Hydrology 270, 105-134);
 //! a Muskingum-Cunge or kinematic-wave scheme can replace it later.
+//!
+//! A reach can end in a lake or reservoir ([`crate::lakes::Waterbody`]), which then
+//! regulates what leaves the reach; withdrawals and return flows enter per reach.
+
+use crate::lakes::{self, Waterbody};
 
 /// One reach of the network.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,7 +31,36 @@ pub struct RiverNetwork {
     pub reaches: Vec<Reach>,
     /// Water stored in each reach, m3.
     pub storage: Vec<f64>,
+    /// Lake or reservoir at the outlet of each reach, if any ([`crate::lakes`]).
+    pub waterbodies: Vec<Option<Waterbody>>,
     order: Vec<usize>,
+}
+
+/// Exchanges of one reach on one day besides its local runoff.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ReachInput {
+    /// Precipitation on a water body at the reach outlet, mm.
+    pub precip_mm: f64,
+    /// Open-water evaporation from that water body, mm.
+    pub evaporation_mm: f64,
+    /// Requested withdrawal from the reach (or its water body), m3.
+    pub withdrawal_m3: f64,
+    /// Downstream demand a reservoir is asked to release for, m3.
+    pub demand_m3: f64,
+    /// Return flow entering the reach (effluent, irrigation return), m3.
+    pub return_m3: f64,
+}
+
+/// Result of one day of the network.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct RiverDay {
+    /// Mean outflow of every reach (after water bodies and withdrawals), m3/s.
+    pub outflow: Vec<f64>,
+    /// Withdrawal actually supplied per reach, m3.
+    pub withdrawn_m3: Vec<f64>,
+    /// Water-body evaporation and precipitation per reach, m3.
+    pub evaporation_m3: Vec<f64>,
+    pub precipitation_m3: Vec<f64>,
 }
 
 /// Seconds per day.
@@ -55,6 +89,7 @@ impl RiverNetwork {
         }
         assert_eq!(order.len(), n, "river network contains a cycle");
         Self {
+            waterbodies: vec![None; n],
             storage: vec![0.0; n],
             reaches,
             order,
@@ -63,38 +98,101 @@ impl RiverNetwork {
 
     /// Total water in the river network, m3.
     pub fn total_storage(&self) -> f64 {
-        self.storage.iter().sum()
+        let bodies: f64 = self
+            .waterbodies
+            .iter()
+            .flatten()
+            .map(Waterbody::storage_m3)
+            .sum();
+        self.storage.iter().sum::<f64>() + bodies
+    }
+
+    /// Places a lake or reservoir at the outlet of `reach` (for example when the player
+    /// builds a dam). The topological order is unchanged, so no rebuild is needed.
+    pub fn set_waterbody(&mut self, reach: usize, body: Waterbody) {
+        self.waterbodies[reach] = Some(body);
+    }
+
+    /// Removes the water body at `reach` and returns the water it held, m3.
+    pub fn remove_waterbody(&mut self, reach: usize) -> f64 {
+        self.waterbodies[reach]
+            .take()
+            .map_or(0.0, |b| b.storage_m3())
     }
 
     /// Advances one day. `local_runoff_mm[i]` is the runoff generated in reach `i`'s own
     /// catchment. Returns the mean outflow of every reach in m3/s.
     pub fn step(&mut self, local_runoff_mm: &[f64], velocity_ms: f64) -> Vec<f64> {
-        assert_eq!(
-            local_runoff_mm.len(),
-            self.reaches.len(),
-            "one runoff value per reach"
-        );
+        let inputs = vec![ReachInput::default(); self.reaches.len()];
+        self.step_with(local_runoff_mm, velocity_ms, &inputs, 1)
+            .outflow
+    }
+
+    /// Advances one day with water bodies, withdrawals and return flows.
+    ///
+    /// Per reach, upstream first: inflow = local runoff + upstream outflow + return flow;
+    /// the reach routes it as a linear reservoir; a water body at the outlet then stores
+    /// and releases (and supplies the withdrawal), otherwise the withdrawal is taken from
+    /// the routed outflow, never more than is there.
+    pub fn step_with(
+        &mut self,
+        local_runoff_mm: &[f64],
+        velocity_ms: f64,
+        inputs: &[ReachInput],
+        day_of_year: u32,
+    ) -> RiverDay {
         let n = self.reaches.len();
+        assert!(
+            local_runoff_mm.len() == n && inputs.len() == n,
+            "one value per reach"
+        );
         let mut upstream_volume = vec![0.0; n];
-        let mut outflow = vec![0.0; n];
+        let mut day = RiverDay {
+            outflow: vec![0.0; n],
+            withdrawn_m3: vec![0.0; n],
+            evaporation_m3: vec![0.0; n],
+            precipitation_m3: vec![0.0; n],
+        };
         for &i in &self.order {
             let reach = &self.reaches[i];
+            let input = &inputs[i];
             // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
-            let inflow_volume =
-                local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0 + upstream_volume[i];
+            let inflow_volume = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0
+                + upstream_volume[i]
+                + input.return_m3.max(0.0);
             let inflow_rate = inflow_volume / DAY_S;
             let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
             let decay = (-DAY_S / k).exp();
             let s0 = self.storage[i];
             let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
-            let out_volume = (s0 + inflow_volume - s1).max(0.0);
+            let mut out_volume = (s0 + inflow_volume - s1).max(0.0);
             self.storage[i] = s0 + inflow_volume - out_volume;
-            outflow[i] = out_volume / DAY_S;
+            if let Some(body) = self.waterbodies[i].as_mut() {
+                let o = body.step(
+                    &lakes::Forcing {
+                        inflow_m3: out_volume,
+                        precip_mm: input.precip_mm,
+                        evaporation_mm: input.evaporation_mm,
+                        withdrawal_m3: input.withdrawal_m3,
+                        demand_m3: input.demand_m3,
+                    },
+                    day_of_year,
+                );
+                out_volume = o.outflow_m3;
+                day.withdrawn_m3[i] = o.withdrawal_m3;
+                day.evaporation_m3[i] = o.evaporation_m3;
+                day.precipitation_m3[i] = o.precipitation_m3;
+            } else {
+                let taken = input.withdrawal_m3.max(0.0).min(out_volume);
+                out_volume -= taken;
+                day.withdrawn_m3[i] = taken;
+            }
+            day.outflow[i] = out_volume / DAY_S;
             if let Some(d) = reach.downstream {
                 upstream_volume[d] += out_volume;
             }
         }
-        outflow
+        day
     }
 }
 
@@ -189,5 +287,61 @@ mod tests {
                 length_km: 1.0,
             },
         ]);
+    }
+
+    #[test]
+    fn balance_closes_with_reservoir_withdrawals_and_returns() {
+        use crate::lakes::{Bathymetry, ReleasePolicy, Reservoir, ReservoirParams, RuleCurve};
+        let mut net = y_network();
+        let params = ReservoirParams {
+            capacity_m3: 2.0e6,
+            dead_storage_m3: 1.0e5,
+            bathymetry: Bathymetry::from_volume_area(2.0e6, 4.0e5, 1.5),
+            min_release_m3s: 0.05,
+            max_release_m3s: 2.0,
+            sedimentation_per_year: 0.0,
+            policy: ReleasePolicy::RuleCurve {
+                curve: RuleCurve::constant(0.7),
+                flood_release_days: 10.0,
+                hedging_exponent: 1.0,
+            },
+        };
+        net.set_waterbody(1, Waterbody::Reservoir(Reservoir::new(params, 5.0e5)));
+        let start = net.total_storage();
+        let (mut input, mut output) = (0.0, 0.0);
+        for day in 0..400u32 {
+            let runoff = [(day % 7) as f64, 2.0, if day < 50 { 10.0 } else { 0.0 }];
+            let inputs = [
+                ReachInput {
+                    withdrawal_m3: 3_000.0,
+                    return_m3: 500.0,
+                    ..Default::default()
+                },
+                ReachInput {
+                    precip_mm: 2.0,
+                    evaporation_mm: 3.0,
+                    withdrawal_m3: 8_000.0,
+                    ..Default::default()
+                },
+                ReachInput {
+                    withdrawal_m3: 1.0e9,
+                    ..Default::default()
+                },
+            ];
+            let d = net.step_with(&runoff, 0.5, &inputs, day % 365 + 1);
+            input += runoff
+                .iter()
+                .zip(&net.reaches)
+                .map(|(r, x)| r * x.area_km2 * 1000.0)
+                .sum::<f64>()
+                + 500.0
+                + d.precipitation_m3.iter().sum::<f64>();
+            output += d.outflow[2] * DAY_S
+                + d.withdrawn_m3.iter().sum::<f64>()
+                + d.evaporation_m3.iter().sum::<f64>();
+            assert!(d.withdrawn_m3[0] <= 3_000.0 + 1e-9);
+        }
+        let error = start + input - output - net.total_storage();
+        assert!(error.abs() < 1e-6 * input, "balance error {error} m3");
     }
 }

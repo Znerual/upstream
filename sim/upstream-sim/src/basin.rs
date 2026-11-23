@@ -17,8 +17,11 @@
 
 use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
+use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
 use crate::river::{Reach, RiverNetwork};
+use crate::river::{ReachInput, RiverDay};
+use crate::water_use::allocate::{self, Allocation, Law, Node, Source, SourceKind};
 
 /// Parameters of the basin model.
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +105,45 @@ impl Karst {
     }
 }
 
+/// Human water use: sources, demand nodes and the water law, allocated every day.
+///
+/// The caller (the game) sets the demands of the nodes and the capacities of the sources;
+/// the basin updates the availability of hydrological sources each day: river reaches
+/// from the previous day's outflow, reservoirs from their storage, springs from the day's
+/// karst discharge, aquifer cells from drawable storage times `aquifer_daily_fraction`.
+/// Transfers, desalination and reuse keep the availability the caller sets. Return flows
+/// enter rivers and aquifers on the next day.
+#[derive(Clone, Debug)]
+pub struct WaterSystem {
+    pub sources: Vec<Source>,
+    pub nodes: Vec<Node>,
+    pub law: Law,
+    /// Share of the drawable aquifer storage that wells can lift per day.
+    pub aquifer_daily_fraction: f64,
+    pending_reach_m3: Vec<f64>,
+    pending_cell_m3: Vec<f64>,
+    last_outflow_m3d: Vec<f64>,
+}
+
+impl WaterSystem {
+    pub fn new(sources: Vec<Source>, nodes: Vec<Node>, law: Law) -> Self {
+        Self {
+            sources,
+            nodes,
+            law,
+            aquifer_daily_fraction: 0.01,
+            pending_reach_m3: Vec::new(),
+            pending_cell_m3: Vec::new(),
+            last_outflow_m3d: Vec::new(),
+        }
+    }
+
+    /// Return flows decided but not yet delivered, m3.
+    pub fn pending_m3(&self) -> f64 {
+        self.pending_reach_m3.iter().sum::<f64>() + self.pending_cell_m3.iter().sum::<f64>()
+    }
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -114,6 +156,29 @@ pub struct BasinDay {
     pub snow: f64,
     /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
     pub spring_mm: Vec<f64>,
+    /// Area-weighted basin means of rain, snowfall (after correction), melt and
+    /// groundwater recharge (percolation), mm.
+    pub rain: f64,
+    pub snowfall: f64,
+    pub melt: f64,
+    pub recharge: f64,
+    /// Allocation of the day when a water system is attached.
+    pub allocation: Option<Allocation>,
+    /// Water actually taken from rivers, reservoirs, springs and aquifers, m3.
+    pub withdrawn_m3: f64,
+    /// Water allocated from those sources but not physically available, m3.
+    pub supply_deficit_m3: f64,
+    /// Return flows delivered today (decided yesterday), m3.
+    pub returned_m3: f64,
+    /// Return flows decided today, delivered tomorrow, m3 (counted in the basin storage
+    /// until then).
+    pub returns_decided_m3: f64,
+    /// Water supplied from outside the hydrological system (desalination, transfers
+    /// from outside the basin), m3.
+    pub external_m3: f64,
+    /// Precipitation on and evaporation from lakes and reservoirs, m3.
+    pub waterbody_precipitation_m3: f64,
+    pub waterbody_evaporation_m3: f64,
 }
 
 /// Basin state.
@@ -124,6 +189,12 @@ pub struct Basin {
     pub river: RiverNetwork,
     pub aquifer: Option<Aquifer>,
     pub karst: Option<Karst>,
+    pub water: Option<WaterSystem>,
+    /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
+    /// reservoirs ([`lakes::open_water_evaporation_mm`]).
+    pub open_water_kc: f64,
+    /// Day of year used by reservoir rule curves; advanced by [`Basin::step`].
+    pub day_of_year: u32,
     total_area_km2: f64,
 }
 
@@ -137,6 +208,9 @@ impl Basin {
             river: RiverNetwork::new(reaches),
             aquifer: None,
             karst: None,
+            water: None,
+            open_water_kc: 1.05,
+            day_of_year: 1,
             total_area_km2,
         }
     }
@@ -167,6 +241,54 @@ impl Basin {
         self
     }
 
+    /// Attaches a water system (demands, sources, law).
+    pub fn with_water(mut self, water: WaterSystem) -> Self {
+        self.water = Some(water);
+        self
+    }
+
+    /// Basin area, km2.
+    pub fn total_area_km2(&self) -> f64 {
+        self.total_area_km2
+    }
+
+    /// Runs `forcing` repeatedly until the total storage changes by less than
+    /// `tolerance` (relative) between two cycles, at most `max_cycles` times; returns the
+    /// number of cycles run. Water below the aquifer drain levels is excluded from the
+    /// comparison, because that constant part would hide small changes.
+    pub fn spin_up(
+        &mut self,
+        forcing: &[Vec<Forcing>],
+        tolerance: f64,
+        max_cycles: usize,
+    ) -> usize {
+        let start_day = self.day_of_year;
+        let active = |b: &Basin| {
+            let fixed = b.aquifer.as_ref().map_or(0.0, |a| {
+                a.cells
+                    .iter()
+                    .map(|c| c.specific_yield * c.area_m2 * (c.drain_m - c.bottom_m).max(0.0))
+                    .sum::<f64>()
+            }) / (b.total_area_km2 * 1000.0);
+            b.storage_mm() - fixed
+        };
+        let mut previous = active(self);
+        for cycle in 1..=max_cycles {
+            self.day_of_year = start_day;
+            for day in forcing {
+                self.step(day);
+            }
+            let now = active(self);
+            if (now - previous).abs() <= tolerance * now.abs().max(1e-9) {
+                self.day_of_year = start_day;
+                return cycle;
+            }
+            previous = now;
+        }
+        self.day_of_year = start_day;
+        max_cycles
+    }
+
     /// Advances one day; `forcing[i]` belongs to unit `i`.
     pub fn step(&mut self, forcing: &[Forcing]) -> BasinDay {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
@@ -186,6 +308,10 @@ impl Basin {
             day.evapotranspiration += w * flux.evapotranspiration;
             day.runoff += w * flux.runoff();
             day.snow += w * state.snow;
+            day.rain += w * flux.rain;
+            day.snowfall += w * flux.snowfall;
+            day.melt += w * flux.melt;
+            day.recharge += w * flux.percolation;
             runoff.push(flux.runoff());
             recharge.push(if lower_zone { 0.0 } else { flux.percolation });
         }
@@ -207,9 +333,89 @@ impl Basin {
                 day.spring_mm.push(spring);
             }
         }
+        let n = runoff.len();
+        let mut inputs: Vec<ReachInput> = forcing
+            .iter()
+            .map(|f| ReachInput {
+                precip_mm: f.precipitation,
+                evaporation_mm: lakes::open_water_evaporation_mm(f.pet, self.open_water_kc),
+                ..Default::default()
+            })
+            .collect();
+        let mut pumping = vec![0.0; n];
+        let mut pumped_actual = 0.0;
+        if let Some(water) = &mut self.water {
+            if water.pending_reach_m3.len() != n {
+                water.pending_reach_m3 = vec![0.0; n];
+                water.pending_cell_m3 = vec![0.0; n];
+                water.last_outflow_m3d = vec![0.0; n];
+            }
+            // Yesterday's decided return flows arrive today.
+            for (input, r) in inputs.iter_mut().zip(water.pending_reach_m3.iter_mut()) {
+                input.return_m3 = std::mem::take(r);
+                day.returned_m3 += input.return_m3;
+            }
+            for (i, r) in water.pending_cell_m3.iter_mut().enumerate() {
+                let m3 = std::mem::take(r);
+                recharge[i] += m3 / (self.river.reaches[i].area_km2 * 1000.0);
+                day.returned_m3 += m3;
+            }
+            // Availability of hydrological sources.
+            for source in &mut water.sources {
+                source.available_m3d = match source.kind {
+                    SourceKind::River { reach } => water.last_outflow_m3d[reach],
+                    SourceKind::Reservoir(reach) => self.river.waterbodies[reach]
+                        .as_ref()
+                        .map_or(0.0, lakes::Waterbody::storage_m3),
+                    SourceKind::Spring(unit) => {
+                        let share = self.karst.as_ref().map_or(0.0, |k| k.fraction[unit]);
+                        day.spring_mm.get(unit).copied().unwrap_or(0.0)
+                            * share
+                            * self.river.reaches[unit].area_km2
+                            * 1000.0
+                    }
+                    SourceKind::Aquifer { cell } => self.aquifer.as_ref().map_or(0.0, |a| {
+                        let c = &a.cells[cell];
+                        c.specific_yield
+                            * c.area_m2
+                            * (a.head[cell] - c.bottom_m).max(0.0)
+                            * water.aquifer_daily_fraction
+                    }),
+                    _ => source.available_m3d,
+                };
+            }
+            let alloc = allocate::allocate(&water.sources, &water.nodes, &water.law);
+            for (k, kind) in alloc.source_kind.iter().enumerate() {
+                let m3 = alloc.source_withdrawal_m3d[k];
+                match *kind {
+                    SourceKind::River { reach } | SourceKind::Reservoir(reach) => {
+                        inputs[reach].withdrawal_m3 += m3;
+                    }
+                    SourceKind::Spring(unit) => {
+                        // Taken at the spring before it reaches the river.
+                        let mm = m3 / (self.river.reaches[unit].area_km2 * 1000.0);
+                        let taken = mm.min(runoff[unit]);
+                        runoff[unit] -= taken;
+                        day.withdrawn_m3 += taken * self.river.reaches[unit].area_km2 * 1000.0;
+                        day.supply_deficit_m3 +=
+                            (mm - taken) * self.river.reaches[unit].area_km2 * 1000.0;
+                    }
+                    SourceKind::Aquifer { cell } => {
+                        pumping[cell] += m3 / 86_400.0;
+                    }
+                    SourceKind::Transfer(_)
+                    | SourceKind::Desalination(_)
+                    | SourceKind::Reuse(_) => {
+                        day.external_m3 += m3;
+                    }
+                }
+            }
+            day.allocation = Some(alloc);
+        }
         if let Some(aquifer) = &mut self.aquifer {
-            let pumping = vec![0.0; recharge.len()];
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
+            day.withdrawn_m3 += balance.pumping;
+            pumped_actual = balance.pumping;
             for ((q, drained), reach) in runoff
                 .iter_mut()
                 .zip(&balance.drain_per_cell)
@@ -220,7 +426,46 @@ impl Basin {
                 day.runoff += mm * reach.area_km2 / self.total_area_km2;
             }
         }
-        day.outflow = self.river.step(&runoff, self.params.velocity_ms);
+        let river: RiverDay =
+            self.river
+                .step_with(&runoff, self.params.velocity_ms, &inputs, self.day_of_year);
+        let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
+        day.withdrawn_m3 += river_withdrawn;
+        let pumped_requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
+        let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
+        day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
+            + (pumped_requested - pumped_actual).max(0.0);
+        day.waterbody_precipitation_m3 = river.precipitation_m3.iter().sum();
+        day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
+        if let (Some(water), Some(alloc)) = (&mut self.water, &day.allocation) {
+            water.last_outflow_m3d = river.outflow.iter().map(|q| q * 86_400.0).collect();
+            // Return flows follow the water actually delivered: scale them down where the
+            // sources could not supply what was allocated.
+            let allocated: f64 = alloc.source_withdrawal_m3d.iter().sum();
+            let ratio = if allocated > 0.0 {
+                ((allocated - day.supply_deficit_m3) / allocated).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            for (r, m3) in water
+                .pending_reach_m3
+                .iter_mut()
+                .zip(alloc.return_to_reaches_m3d(n))
+            {
+                *r += ratio * m3;
+                day.returns_decided_m3 += ratio * m3;
+            }
+            for (c, m3) in water
+                .pending_cell_m3
+                .iter_mut()
+                .zip(alloc.return_to_cells_m3d(n))
+            {
+                *c += ratio * m3;
+                day.returns_decided_m3 += ratio * m3;
+            }
+        }
+        day.outflow = river.outflow;
+        self.day_of_year = self.day_of_year % 365 + 1;
         day
     }
 
@@ -243,7 +488,9 @@ impl Basin {
                 .sum::<f64>()
                 / self.total_area_km2
         });
-        land + karst + (self.river.total_storage() + aquifer) / (self.total_area_km2 * 1000.0)
+        let pending = self.water.as_ref().map_or(0.0, WaterSystem::pending_m3);
+        land + karst
+            + (self.river.total_storage() + aquifer + pending) / (self.total_area_km2 * 1000.0)
     }
 }
 
@@ -399,5 +646,142 @@ mod tests {
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-4, "balance error {error} mm");
         assert!(basin.columns.iter().all(|c| c.lower == 0.0));
+    }
+
+    #[test]
+    fn basin_with_reservoir_and_water_use_conserves_water() {
+        use crate::lakes::{
+            Bathymetry, ReleasePolicy, Reservoir, ReservoirParams, RuleCurve, Waterbody,
+        };
+        use crate::water_use::allocate::{EnvFlow, Model, NodeDemand, Sector};
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let geometry = vec![
+            UnitGeometry {
+                mean_elevation_m: 900.0,
+                outlet_elevation_m: 700.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 850.0,
+                outlet_elevation_m: 650.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 700.0,
+                outlet_elevation_m: 600.0,
+            },
+        ];
+        let links = vec![
+            Link {
+                a: 0,
+                b: 2,
+                width_m: 3000.0,
+                distance_m: 4000.0,
+            },
+            Link {
+                a: 1,
+                b: 2,
+                width_m: 2000.0,
+                distance_m: 3500.0,
+            },
+        ];
+        let aq = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 50.0,
+            drain_time_days: 60.0,
+        };
+        let source = |kind| Source {
+            kind,
+            available_m3d: 0.0,
+            capacity_m3d: 20_000.0,
+            reserved_m3d: 0.0,
+            mean_flow_m3d: 0.0,
+        };
+        let sources = vec![
+            source(SourceKind::River { reach: 2 }),
+            source(SourceKind::Reservoir(1)),
+            source(SourceKind::Aquifer { cell: 0 }),
+        ];
+        let demand = |sector, m3d, consumptive, public| NodeDemand {
+            sector,
+            demand_m3d: m3d,
+            consumptive_fraction: consumptive,
+            public,
+            permit_m3d: None,
+            seniority: 0,
+        };
+        let link = |source| allocate::Link {
+            source,
+            max_m3d: 50_000.0,
+        };
+        let mut node = Node::new(
+            vec![
+                demand(Sector::Household, 6_000.0, 0.2, true),
+                demand(Sector::Agriculture, 9_000.0, 0.7, false),
+            ],
+            vec![link(1), link(0), link(2)],
+        );
+        node.return_reach = Some(2);
+        node.return_cell = Some(2);
+        let law = Law {
+            model: Model::Proportional,
+            enforce_permits: false,
+            env_flow: EnvFlow::FractionOfMean(0.1),
+        };
+        let reservoir = Reservoir::new(
+            ReservoirParams {
+                capacity_m3: 3.0e6,
+                dead_storage_m3: 2.0e5,
+                bathymetry: Bathymetry::from_volume_area(3.0e6, 5.0e5, 1.5),
+                min_release_m3s: 0.02,
+                max_release_m3s: 3.0,
+                sedimentation_per_year: 0.0,
+                policy: ReleasePolicy::RuleCurve {
+                    curve: RuleCurve::constant(0.6),
+                    flood_release_days: 15.0,
+                    hedging_exponent: 1.0,
+                },
+            },
+            1.0e6,
+        );
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_aquifer(build_aquifer(&reaches(), &geometry, links, &aq))
+        .with_water(WaterSystem::new(sources, vec![node], law));
+        basin
+            .river
+            .set_waterbody(1, Waterbody::Reservoir(reservoir));
+        let m3_per_mm = 25.0 * 1000.0;
+        let start = basin.storage_mm();
+        let mut balance = 0.0;
+        let mut supplied = 0.0;
+        for day in 0..1200 {
+            let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+            let forcing: Vec<Forcing> = (0..3)
+                .map(|u| Forcing {
+                    precipitation: ((day + u) % 4) as f64 * 4.0,
+                    temperature: t - u as f64,
+                    pet: 2.0,
+                })
+                .collect();
+            let d = basin.step(&forcing);
+            balance += d.precipitation - d.evapotranspiration
+                + (d.waterbody_precipitation_m3 - d.waterbody_evaporation_m3 - d.withdrawn_m3
+                    + d.returns_decided_m3
+                    - d.outflow[2] * 86_400.0)
+                    / m3_per_mm;
+            supplied += d.withdrawn_m3;
+        }
+        let error = start + balance - basin.storage_mm();
+        assert!(error.abs() < 1e-4, "balance error {error} mm");
+        assert!(supplied > 0.0, "the water system never withdrew water");
     }
 }
