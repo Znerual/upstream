@@ -34,6 +34,7 @@ use upstream_sim::{
     quality::{
         aquifer::vadose_travel_time_years,
         coupling::{GroundwaterParams, GroundwaterQuality, LakeReach, UnitGroundwater},
+        epidemic::{Mixing, network_distances_km},
         loads::Loads,
         river::{RiverParams, RiverQuality},
         sources::{Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
@@ -206,6 +207,9 @@ pub struct SupplyQuality {
     road_salt_multiplier: f64,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
+    /// Distances between the units along the river network, km (mobility of the cholera
+    /// model; empty until the layer is attached).
+    distances_km: Vec<Vec<f64>>,
     year: i32,
     dirty: bool,
 }
@@ -362,6 +366,7 @@ impl SupplyQuality {
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
             supply: false,
+            distances_km: Vec::new(),
             year: i32::MIN,
             dirty: true,
         })
@@ -573,8 +578,10 @@ impl SupplyQuality {
         set("cholera.vibrio_per_fc", &mut c.vibrio_per_fc);
         set("cholera.acid_barrier", &mut c.acid_barrier);
         set("cholera.severe_share", &mut c.severe_share);
+        set("cholera.incubation_days", &mut c.incubation_days);
         set("cholera.infectious_days", &mut c.infectious_days);
         set("cholera.env_decay_per_day", &mut c.env_decay_per_day);
+        set("cholera.river_decay_factor", &mut c.river_decay_factor);
         set(
             "cholera.immunity_loss_per_day",
             &mut c.immunity_loss_per_day,
@@ -583,6 +590,10 @@ impl SupplyQuality {
         set("cholera.cfr_treated", &mut c.cfr_treated);
         set("cholera.cfr_untreated", &mut c.cfr_untreated);
         set("cholera.min_infectious", &mut c.min_infectious);
+        let m = &mut sp.mobility;
+        set("mobility.away_share", &mut m.away_share);
+        set("mobility.destination_exponent", &mut m.destination_exponent);
+        set("mobility.distance_km", &mut m.distance_km);
         sp
     }
 
@@ -681,12 +692,26 @@ impl SupplyQuality {
         }
         if basin.water.is_some() {
             let people = self.node_people(year);
-            layer.supply = Some(SupplySystem::new(self.supply_params(), people));
+            self.distances_km = network_distances_km(&package.reaches);
+            let mut system = SupplySystem::new(self.supply_params(), people);
+            system.mixing = self.mixing(&system);
+            layer.pathogen.decay_factor = system.params.cholera.river_decay_factor;
+            layer.supply = Some(system);
             self.supply = true;
         }
         let mut out = basin.with_quality(layer);
         out.spin_up_groundwater_quality(&mean_gw);
         out
+    }
+
+    /// Gravity mixing of the people of the nodes (cholera; `docs/modules/quality.md`, Severe
+    /// epidemics) for the people of `system`; one node per unit.
+    fn mixing(&self, system: &SupplySystem) -> Mixing {
+        if self.distances_km.len() != system.people.len() {
+            return Mixing::default();
+        }
+        let people: Vec<f64> = system.people.iter().map(|p| p.public + p.private).collect();
+        Mixing::gravity(&people, &self.distances_km, &system.params.mobility)
     }
 
     /// People per demand node from the population of the year.
@@ -713,6 +738,7 @@ impl SupplyQuality {
                 && let Some(s) = q.supply.as_mut()
             {
                 s.people = self.node_people(year);
+                s.mixing = self.mixing(s);
             }
         }
         // Water bodies placed since the layer was attached (dams of a later year, the player's
@@ -741,6 +767,9 @@ impl SupplyQuality {
                 f.temperature,
             );
             q.loads[u] = day.to_river;
+            if let Some(d) = q.pathogen.domestic_fc_cfu.get_mut(u) {
+                *d = day.domestic.fc_cfu;
+            }
             if let Some(g) = q.groundwater.as_mut() {
                 g.leaching_n_g_day[u] = day.leaching_n_g;
             }
@@ -868,8 +897,10 @@ mod health_plausibility_tests {
             ("vibrio_per_fc", c.vibrio_per_fc),
             ("acid_barrier", c.acid_barrier),
             ("severe_share", c.severe_share),
+            ("incubation_days", c.incubation_days),
             ("infectious_days", c.infectious_days),
             ("env_decay_per_day", c.env_decay_per_day),
+            ("river_decay_factor", c.river_decay_factor),
             ("direct_r0", c.direct_r0),
             ("cfr_treated", c.cfr_treated),
             ("cfr_untreated", c.cfr_untreated),
@@ -880,6 +911,15 @@ mod health_plausibility_tests {
         }
         let v = t.need("cholera.immunity_loss_per_day").unwrap();
         assert!((v - c.immunity_loss_per_day).abs() < 1e-5);
+        let m = upstream_sim::quality::epidemic::MobilityParams::default();
+        for (name, value) in [
+            ("away_share", m.away_share),
+            ("destination_exponent", m.destination_exponent),
+            ("distance_km", m.distance_km),
+        ] {
+            let v = t.need(&format!("mobility.{name}")).unwrap();
+            assert!((v - value).abs() < 1e-12, "{name}: {v} vs {value}");
+        }
     }
 
     fn outbreak_threshold() -> f64 {

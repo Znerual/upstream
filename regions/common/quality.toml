@@ -115,17 +115,21 @@ value = 243.0
 status = "partial"
 source = "Median infectious dose N50 (cells) of the same fit; with alpha 0.25."
 [cholera.vibrio_per_fc]
-value = 10.0
-status = "estimated"
-source = "Vibrio per faecal-indicator organism when the whole community is infected (concentration ratio rho in eq. 5). A cholera patient sheds 1e10 to 1e12 Vibrio per day (stool 1e7 to 1e9 per mL, several litres), a healthy person 1e8 to 1e10 E. coli per day; about 10 chosen (a share of the indicator load in groundwater is animal, not human). Calibrated together with acid_barrier: the water route alone reaches R0 = 1 (eq. 10) at about 65 indicator organisms per 100 mL, inside the WHO intermediate-risk class (10 to 100) and below the high-risk class, so conforming, low-risk and spring or well water in heavy rain do not carry an epidemic and high-risk surface water does. A first run with 100 let private wells in a rainy spring of 1972 start an epidemic."
+value = 1.4
+status = "derived"
+source = "Vibrio per faecal-indicator organism when the whole community is infected (rho, eq. 5). Prior from shedding: rice-water stool holds 1e10 to 1e12 vibrios per litre, asymptomatic carriers shed about 1e3 per gram for one day (Nelson et al. 2009, Nat. Rev. Microbiol. 7, 693, PMC3842031, verified); with several litres a day from the severe share (0.05) of the infected against 1.3e10 faecal coliforms per person and day (DynQual table S1, loads.rs) rho lies between about 0.2 and 20. The product rho a = 4.2e-4 (range 7e-5 to 1.7e-3) is the Hamburg 1892 fit of docs/modules/quality.md (Calibration); with a = 3e-4 that gives rho = 1.4, inside the prior."
 [cholera.acid_barrier]
-value = 0.001
-status = "estimated"
-source = "Dose multiplier of the gastric-acid barrier (eq. 6). The beta-Poisson fit is for volunteers given bicarbonate; the infectious dose without buffering is about 1e4 times higher (Cash et al. 1974, J. Infect. Dis. 129, 45-52, recalled), with food in between; 1e-3 chosen."
+value = 0.0003
+status = "derived"
+source = "Dose multiplier of the gastric-acid barrier (eq. 6). The beta-Poisson fit is for volunteers given bicarbonate; doses of 1e8 to 1e11 cells were needed for consistent colonisation without buffer and 1e4 to 1e8 with it (Nelson et al. 2009, PMC3842031, citing Cash et al. 1974; verified there), a factor 1e-4 to 1e-3; 3e-4 is the geometric middle. Only the product with rho is constrained by the outbreak data (see vibrio_per_fc)."
 [cholera.severe_share]
 value = 0.05
 status = "partial"
 source = "Share of infections that are severe, treatment-seeking cases (eq. 8): about 75 % of infections are asymptomatic and 80 % of the symptomatic mild, Nelson et al. 2009, Nat. Rev. Microbiol. 7, 693-702 (recalled); WHO fact sheet: most infected people have no symptoms. King et al. 2008, Nature 454, 877-880 give lower symptomatic ratios for El Tor."
+[cholera.incubation_days]
+value = 1.8
+status = "verified"
+source = "Mean incubation period, 1/kappa of the exposed compartment (SEIWR). Azman et al. 2013, J. Infect. 66, 432-438 (PMC3677557): log-normal, median 1.4 days (95 % CI 1.3 to 1.6), dispersion 1.98, 5th percentile 0.5 and 95th percentile 4.4 days for toxigenic V. cholerae; the mean of that log-normal is 1.4 exp(ln(1.98)^2 / 2) = 1.77 days."
 [cholera.infectious_days]
 value = 5.0
 status = "partial"
@@ -134,6 +138,10 @@ source = "Mean duration of shedding, 1/gamma in eq. 2. WHO fact sheet: infected 
 value = 0.2
 status = "estimated"
 source = "Decay rate xi of the environmental load w (eq. 4, Tien and Earn 2010): the load follows the infected share with a time constant of five days. Persistence of V. cholerae in water is days to weeks."
+[cholera.river_decay_factor]
+value = 1.0
+status = "estimated"
+source = "Loss rate of Vibrio carried down the rivers relative to the faecal-coliform loss rate of the reach (dark inactivation, sunlight, settling; DynQual eq. 5). Culturability of shed V. cholerae falls by 90 % in 24 hours (Nelson et al. 2009, PMC3842031), about 2.3 per day, the same order as the faecal-coliform rate of shallow reaches (2 to 5 per day); 1 keeps the same kinetics."
 [cholera.immunity_loss_per_day]
 value = 0.000548
 status = "estimated"
@@ -148,9 +156,25 @@ status = "verified"
 source = "Case fatality with full care. WHO: the case fatality in treatment centres should stay below 1 %."
 [cholera.cfr_untreated]
 value = 0.30
-status = "partial"
-source = "Case fatality of severe cholera without rehydration, 25 to 50 % (Sack et al. 2004, Lancet 363, 223-233, as recalled; the current WHO fact sheet gives no percentage). 0.30 is the lower middle of the range. Eq. 9 interpolates with the healthcare level."
+status = "derived"
+source = "Case fatality of severe cases without rehydration (eq. 9). Upper bound 'untreated: up to 50 %' (Nelson et al. 2009, table 1, PMC3842031, verified). Fit: Hamburg 1892 lost 1,344 per 100,000 (8,605 of 640,000; sanitation-history table, tekniskkulturarv.dk, secondary) with nearly everyone infected in the model, so severe share times fatality is about 0.013 to 0.015: 0.30 with severe_share 0.05. The reported 1892 cases (about 17,000, case fatality 0.51) are then about 55 % of the severe cases."
 [cholera.min_infectious]
 value = 0.5
 status = "estimated"
 source = "Fewer infected persons (country equivalents) than this: stochastic fade-out, the infected share is set to zero."
+
+# Mobility of people between the units for the cholera model (eq. 11 and 12 of
+# docs/modules/quality.md, Severe epidemics; Sattenspiel and Dietz 1995, Math. Biosci. 128,
+# 71-91). Region-independent.
+[mobility.away_share]
+value = 0.1
+status = "derived"
+source = "Share of a person's time spent away from the home unit, distributed over the units by the gravity kernel. Prior: about 59 % of the employed in Styria work outside their home municipality (Landesentwicklung Steiermark 2023, Erwerbsstatistik; verified), with about half the people employed and a third of the day at work about 0.1. Check: Hamburg and Altona 1892 (test epidemic::hamburg_and_altona_1892) give an Altona to Hamburg death ratio of 0.31 at 0.1 (0.47 at 0.2) against 0.17 observed."
+[mobility.destination_exponent]
+value = 0.64
+status = "verified"
+source = "Exponent of the destination population in the commuting gravity law, gamma = 0.64 +- 0.01 for distances up to 300 km (Balcan et al. 2009, PNAS 106, 21484, table 1, PMC2793313; 29 countries)."
+[mobility.distance_km]
+value = 82.0
+status = "verified"
+source = "Distance scale r of the exponential distance kernel exp(-d/r) of the same fit, 82 +- 2 km (Balcan et al. 2009, table 1). Distances are along the river network between unit midpoints (sim/upstream-sim/src/quality/epidemic.rs, network_distances_km)."
