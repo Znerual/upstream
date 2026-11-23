@@ -227,7 +227,8 @@ impl Terrain {
             .unwrap_or(0)
     }
 
-    fn band_t(&self, band: u8) -> f32 {
+    /// Position of `band` in the colour ramp, 0 (lowest band) to 1 (highest).
+    pub fn band_t(&self, band: u8) -> f32 {
         let n = self.band_count().max(2) - 1;
         f32::from(band) / n as f32
     }
@@ -264,7 +265,7 @@ impl Terrain {
                     let c = band_color(t);
                     let grey = (c[0] + c[1] + c[2]) / 3.0;
                     (
-                        std::array::from_fn(|k| (0.5 * c[k] + 0.5 * grey) * 0.55),
+                        std::array::from_fn(|k| (0.5 * c[k] + 0.5 * grey) * 0.8),
                         [-1.0, 0.0],
                     )
                 };

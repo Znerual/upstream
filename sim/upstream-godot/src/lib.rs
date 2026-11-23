@@ -380,6 +380,16 @@ impl UpstreamTerrain {
         out.into_iter().collect()
     }
 
+    /// Display colour of band `index`, as used by the terrain mesh.
+    #[func]
+    fn band_color(&self, index: i64) -> Color {
+        let Some(t) = &self.terrain else {
+            return Color::WHITE;
+        };
+        let c = terrain::band_color(t.band_t(index.clamp(0, 254) as u8));
+        Color::from_rgb(c[0], c[1], c[2])
+    }
+
     /// Largest river upstream area, km2.
     #[func]
     fn max_river_area_km2(&self) -> f64 {

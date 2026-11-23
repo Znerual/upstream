@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Builds the GDExtension and copies it to frontend/bin/ where upstream.gdextension looks.
+# Usage: frontend/build.sh [--debug]   (default: release build)
+set -euo pipefail
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(dirname "$here")"
+profile=release
+flag=--release
+if [[ "${1:-}" == "--debug" ]]; then profile=debug; flag=; fi
+cargo build $flag -p upstream-godot --manifest-path "$root/Cargo.toml"
+mkdir -p "$here/bin"
+cp "$root/target/$profile/libupstream_godot.so" "$here/bin/libupstream_godot.so"
+echo "copied $profile library to $here/bin/"
