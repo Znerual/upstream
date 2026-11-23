@@ -509,6 +509,9 @@ parameters. `snow_correction` at the bound has the same cause in every fit of th
 under-recorded by the forcing (SPARTACUS, and the 1.5 bound of `land::PARAM_BOUNDS`, which is shared by all catchments and was not
 changed). The precipitation gradient of the glacier layer cannot replace it for the land above the mean unit elevation.
 
+Outputs: `units-200/params-basin-karst-glacier.txt` (final parameters, reproduced exactly by `build_region.py ... --steps calibrate`, seed 2, 1500 runs), `units-200/simulated-glacier.csv`,
+`units-200/forcing` and `units-40/forcing` (NaN-free), `glaciers/inventory-<year>/`, `glaciers/validation/*-balance.csv` (WGMS; the PANGAEA copies are `*-balance-pangaea.csv`).
+
 Open issues. (1) HEF in the early decades and the contrast between VF and HEF (a single unit-mean climate for both; a
 glacier-specific accumulation or the measured area history are not modelled). (2) Area history (retreat too fast before 1998, too slow
 afterwards): the thickness of the tongue comes from volume-area scaling, Farinotti et al. (2019) thickness is non-commercial and
