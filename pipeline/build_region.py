@@ -13,10 +13,11 @@ Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population landcover
 moisture loads climate springs irrigation waterbodies boundaries calibrate display (game package in
-data/export/<catchment>/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
+data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
 `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
-docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
+docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
+docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 landcover and moisture: docs/modules/landcover.md
 Existing outputs are kept unless --force is given.
@@ -35,7 +36,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
          "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
-OPTIONAL_STEPS = ["quality", "climate_patterns"]
+OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
 MF6_VERSION = "6.8.2"
@@ -121,6 +122,16 @@ class Catchment:
 
     def bbox(self) -> str:
         return ",".join(str(v) for v in self.config["bbox"])
+
+    def window(self, folder: str, name: str) -> None:
+        """Takes the raster `folder/name` from the donor catchment named in `[raster_window]`
+        (a larger catchment on the same terrain grid) instead of downloading it again."""
+        donor = self.config.get("raster_window", {}).get("donor")
+        target = self.dir / folder / name
+        source = ROOT / "data/processed" / str(donor) / folder / name
+        if donor and not target.with_suffix(".bin").exists() and source.with_suffix(".bin").exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            python("raster_window.py", source, self.dir / "grid/dem", target)
 
     def gauges(self):
         if self.country["sources"]["gauges"] != "ehyd":
@@ -280,6 +291,30 @@ class Catchment:
                     "source": source,
                     "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
                 }, indent=1))
+        # Dated inventories (Austrian Glacier Inventories, PANGAEA, CC BY 3.0): band tables per inventory
+        # under glaciers/inventory-<year>/, to start a run from the geometry of its own period and to
+        # check the modelled area (docs/modules/snow-glacier.md, "Start geometry").
+        if self.country["sources"].get("glacier_inventories") == "austrian-gi":
+            raw_gi = ROOT / "data/raw/austrian-glacier-inventory"
+            python("glacier_inventory_download.py", raw_gi)
+            for inv in settings["inventories"]:
+                folder = raw_gi / inv["name"]
+                files = sorted(folder.rglob("*.shp"))
+                grid_gi = self.dir / f"glaciers/inventory-{inv['year']}/glacier-grid"
+                if self.missing(f"glaciers/inventory-{inv['year']}/glacier-grid.bin"):
+                    python("rasterize_glaciers.py", files[0], self.dir / "grid/dem", grid_gi, "--id-column", "nr",
+                           "--area-column", "", "--source", f"Austrian Glacier Inventory {inv['year']}, CC BY 3.0",
+                           *[a for f in files[1:] for a in ("--more", f)])
+                for f in self.config["grid"]["unit_blocks"]:
+                    out_gi = self.dir / f"glaciers/inventory-{inv['year']}/units-{f}"
+                    if self.missing(f"glaciers/inventory-{inv['year']}/units-{f}/glacier-bands.csv"):
+                        run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem",
+                            "--glacier-grid", grid_gi, "--band-m", settings.get("band_m", 50), "--out", out_gi)
+                    if (out_gi / "glacier-bands.csv").exists():
+                        (out_gi / "glaciers.json").write_text(json.dumps({
+                            "source": inv["name"], "year": inv["year"],
+                            "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
+                        }, indent=1))
         # Observed glacier mass balance for calibration and validation (PANGAEA, CC BY 3.0, never shipped).
         for series in self.config.get("glacier_balance", []):
             target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
@@ -313,6 +348,9 @@ class Catchment:
         if src["landcover_present"] != "esa-worldcover":
             raise SystemExit("only ESA WorldCover is implemented as present land cover")
         year = cfg["present_year"]
+        donor = ROOT / "data/processed" / str(self.config.get("raster_window", {}).get("donor", "")) / "landcover"
+        for raster in sorted(donor.glob("*.bin")) if donor.is_dir() else []:
+            self.window("landcover", raster.stem)
         if self.missing(f"landcover/esa-worldcover-{year}.bin"):
             python("landcover_rasters.py", "worldcover", grid, out / f"esa-worldcover-{year}", "--year", year)
         manifest = {"table": cfg["table"],
@@ -464,8 +502,9 @@ class Catchment:
             raise SystemExit("only INVEKOS field parcels are implemented as crop source")
         s = self.country["irrigation_settings"]
         out = self.dir / "irrigation"
+        self.window("irrigation", "crops")
         parcels = ROOT / f"data/raw/invekos/{self.name}-{s['parcel_year']}.geojson"
-        if not parcels.exists():
+        if not parcels.exists() and self.missing("irrigation/crops.bin"):
             python("invekos_download.py", parcels, "--bbox", self.bbox(), "--year", s["parcel_year"])
         if self.missing("irrigation/crops.bin"):
             python("rasterize_crops.py", parcels, self.dir / "grid/dem", out / "crops")
@@ -495,11 +534,15 @@ class Catchment:
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
         bands = self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
+        if "glacier_start_inventory" in k:  # geometry of the inventory of that year (glaciers step)
+            bands = self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}/units-{k['units']}/glacier-bands.csv"
         if bands.exists() and k.get("glaciers", True):
             args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
                      "--simulated", units / "simulated-glacier.csv"]
             if "glacier_balance" in k:
-                args += ["--glacier-balance", self.dir / f"glaciers/validation/{k['glacier_balance']}-balance.csv"]
+                names = k["glacier_balance"] if isinstance(k["glacier_balance"], list) else [k["glacier_balance"]]
+                args += ["--glacier-balance",
+                         ",".join(str(self.dir / f"glaciers/validation/{n}-balance.csv") for n in names)]
         if (self.dir / "waterbodies/waterbodies.csv").exists():
             args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]
@@ -526,6 +569,35 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
+        # Climate of the game (docs/modules/climate-game.md): patterns, scenario, weather generator.
+        if (self.dir / "climate/patterns.csv").exists():
+            run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_climate", "--",
+                "--catchment", self.dir, "--regions", ROOT / "regions", "--region", self.config["country"],
+                "--out", out)
+        else:
+            print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")
+        self.display_landscape(units, out)
+
+    def display_landscape(self, units, out):
+        """Landscape and supply inputs of the package (land cover shares per unit and year, water
+        bodies with construction years, glacier bands, boundary inflows, quality loads and plants,
+        irrigation fields): `export_landscape` copies what the catchment has into `<out>/landscape/`
+        and skips the rest. The tables of the region are passed in, nothing is region specific."""
+        args = ["--catchment", self.dir, "--units", units, "--out", out]
+        landcover = self.country.get("landcover", {})
+        if "table" in landcover:
+            args += ["--landcover-table", ROOT / landcover["table"]]
+        co2 = ROOT / "regions/common/co2_observed.csv"
+        if co2.exists():
+            args += ["--co2", co2]
+        quality = self.country.get("quality", {})
+        if "table" in quality:
+            args += ["--quality-common", ROOT / "regions/common/quality.toml", "--quality-region", ROOT / quality["table"]]
+        irrigation = self.country.get("irrigation_settings", {})
+        if "crop_table" in irrigation:
+            args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
+                     "--irrigation-region", ROOT / irrigation["region_table"]]
+        run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--", *args)
 
     def climate_patterns(self):
         """Pattern scaling coefficients per month from CMIP6 (climate layer, docs/modules/climate-layer.md).
@@ -542,6 +614,16 @@ class Catchment:
         box = f"{s - m},{w - m},{n + m},{e + m}"
         out = self.dir / "climate"
         if not self.missing("climate/patterns.csv"):
+            return
+        donor = self.config.get("climate_patterns_from")
+        if donor:
+            # A catchment inside the box of another one (for example the upper Ybbs inside the
+            # box of Greimpersdorf) fits its patterns from the same model cut-outs.
+            data = ROOT / "data/processed" / donor / "climate/cmip6"
+            if not data.is_dir():
+                raise SystemExit(f"climate_patterns_from = {donor!r}: run its climate_patterns step first")
+            run(CLI, "climate", "patterns", "--data", data, "--out", out / "patterns.csv",
+                "--base", cfg.get("baseline_years", "1985-2014"))
             return
         gmt = ROOT / "regions/common/gmt_observed.csv"
         if not gmt.exists():
@@ -570,6 +652,18 @@ class Catchment:
                 "pipeline/cmip6_pangeo_monthly.py", monthly, "--bbox", f"{s},{w},{n},{e}")
             run(CLI, "climate", "patterns-monthly", "--data", monthly, "--daily", out / "patterns.csv",
                 "--out", out / "patterns-monthly.csv", "--base", cfg.get("baseline_years", "1985-2014"))
+
+    def weather(self):
+        """Trains the weather generator on the unit forcing (module 9, docs/modules/weather-generator.md).
+
+        `data/processed/<catchment>/weather/params.txt` carries every region-specific number of the
+        generator; the game package takes it (`export_climate`) to continue the campaign after the
+        end of the record. Training starts in the year of `gridded_from` of the forcing package.
+        """
+        units = self.config["calibration"]["units"]
+        if not self.missing("weather/params.txt"):
+            return
+        run(CLI, "weather", "fit", self.dir / f"units-{units}/forcing", "--out", self.dir / "weather")
 
 
 def mf6_binary() -> pathlib.Path:

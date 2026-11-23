@@ -1,7 +1,7 @@
 # Policies and laws, region-independent defaults.
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
-#       road_salt_limit | tax
+#       road_salt_limit | tax | energy_transition
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -170,3 +170,22 @@ supporters = [{ group = "utilities", weight = 20.0 }, { group = "environmentalis
 opponents = [{ group = "households", weight = 25.0 }, { group = "industry", weight = 25.0 }, { group = "farmers", weight = 10.0 }]
 status = "estimated"
 source = "Default 0.04 % of GDP is the order of magnitude of federal water grants in Austria (168 million EUR approved in 2025, bmluk.gv.at press release 2026 on the 2025 water investments, about 0.035 % of GDP). Stances: game design."
+
+[[policy]]
+id = "energy_transition"
+name = "Energy and transport transition"
+kind = "energy_transition"
+unit = "strictness, 0 = none, 1 = greenhouse-gas emissions cut by effect_scale against the business-as-usual path"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 25.0
+money_cost_meur = 2.0
+enforcement_cost_meur = 3.0
+delay_seasons = 4
+compliance_floor = 0.3
+effect_scale = 0.8
+supporters = [{ group = "environmentalists", weight = 40.0 }, { group = "households", weight = 5.0 }]
+opponents = [{ group = "industry", weight = 25.0 }, { group = "rural", weight = 12.0 }, { group = "farmers", weight = 8.0 }]
+status = "estimated"
+source = "Game design: the climate lever of the player's country (emissions index of the society crate, which the summit pledges refer to). The cut of 80 % at full strictness, the costs and the stances are estimates; the Austrian government programme names climate neutrality by 2040 as its aim (to be checked against the primary text)."

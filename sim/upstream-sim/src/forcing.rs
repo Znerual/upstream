@@ -35,18 +35,23 @@ pub fn unit_weights(labels: &[usize], forcing_cell: &[Option<usize>], units: usi
 }
 
 /// Weighted mean of one forcing field (`field[cell]`) for every unit.
-/// Units without any forcing cell get NaN.
+///
+/// Forcing cells without a value (NaN, for example the cells of a national gridded dataset that
+/// lie across the border) are left out and the remaining weights are renormalised, so a unit that
+/// only partly lies inside the dataset gets the mean of its covered part. Units without any
+/// valid forcing cell get NaN. (Without the renormalisation one missing cell made the whole unit
+/// NaN, which the models read as no precipitation.)
 pub fn aggregate(weights: &Weights, field: &[f32]) -> Vec<f64> {
     weights
         .iter()
         .map(|w| {
-            if w.is_empty() {
-                f64::NAN
-            } else {
-                w.iter()
-                    .map(|&(cell, share)| share * f64::from(field[cell]))
-                    .sum()
-            }
+            let (sum, share) = w
+                .iter()
+                .filter(|&&(cell, _)| field[cell].is_finite())
+                .fold((0.0, 0.0), |(s, a), &(cell, share)| {
+                    (s + share * f64::from(field[cell]), a + share)
+                });
+            if share > 0.0 { sum / share } else { f64::NAN }
         })
         .collect()
 }
@@ -109,6 +114,18 @@ mod tests {
         let out = aggregate(&w, &[4.0, 8.0]);
         assert!((out[0] - 7.0).abs() < 1e-12);
         assert!(out[1].is_nan());
+    }
+
+    #[test]
+    fn aggregate_skips_missing_cells_and_renormalises() {
+        // Unit 0 covers a missing cell with 30 % of its area, unit 1 only missing cells.
+        let w: Weights = vec![vec![(0, 0.7), (1, 0.3)], vec![(1, 1.0)]];
+        let out = aggregate(&w, &[10.0, f32::NAN]);
+        assert!((out[0] - 10.0).abs() < 1e-12, "{}", out[0]);
+        assert!(out[1].is_nan());
+        let two: Weights = vec![vec![(0, 0.5), (1, 0.25), (2, 0.25)]];
+        let out = aggregate(&two, &[2.0, f32::NAN, 6.0]);
+        assert!((out[0] - (0.5 * 2.0 + 0.25 * 6.0) / 0.75).abs() < 1e-12);
     }
 
     #[test]

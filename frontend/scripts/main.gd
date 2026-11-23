@@ -6,12 +6,13 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
-##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station)
+##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
-##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget
+##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
+##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
@@ -21,6 +22,8 @@ const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
+const ClimatePanel := preload("res://scripts/climate_panel.gd")
+const Native := preload("res://scripts/native.gd")
 
 var sim
 var terrain
@@ -32,18 +35,34 @@ var views
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
+var climate_panel  # era badge and climate window (climate_panel.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
 
 func _ready() -> void:
+	# A library built from other sources (after a merge or checkout without frontend/build.sh)
+	# is rebuilt and the game restarted, before any script calls into it (native.gd).
+	var library := Native.problem()
+	if library != "":
+		var note := _library_note("Updating the game library, this takes a minute ...")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var outcome := Native.rebuild(library)
+		if outcome == "restart" or OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+			if outcome != "restart":
+				printerr("upstream: " + outcome)
+			get_tree().quit(0 if outcome == "restart" else 1)
+			return
+		note.text = outcome
+		return
 	var dir := DataPaths.package_dir()
-	terrain = UpstreamTerrain.new()
+	terrain = Native.make("UpstreamTerrain")
 	var err: String = terrain.load(dir)
 	if err != "":
 		push_error("terrain: " + err)
 		return
-	sim = UpstreamSim.new()
+	sim = Native.make("UpstreamSim")
 	actions = Actions.attach(sim, dir)
 	if actions == null:
 		err = sim.load(dir)
@@ -63,6 +82,9 @@ func _ready() -> void:
 	views.setup(sim, terrain, camera, terrain_material, river_material)
 	if actions != null:
 		_build_actions()
+	climate_panel = ClimatePanel.new()
+	add_child(climate_panel)
+	climate_panel.setup(sim, actions)
 	hud.refresh()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
@@ -70,12 +92,35 @@ func _ready() -> void:
 		_screenshot_run(shot)
 
 
-func _advance() -> void:
+## Full-screen notice about the game library; returns its label.
+func _library_note(text: String) -> Label:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var back := ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.12)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var label := Label.new()
+	label.text = text
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 18)
+	layer.add_child(label)
+	return label
+
+
+func _advance(refresh := true) -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
+	if not refresh:
+		return  # screenshot runs of many seasons redraw once at the end
 	views.refresh()
 	hud.refresh()
+	if climate_panel != null:
+		climate_panel.refresh()
 	if action_panels != null:
 		action_panels.show_messages()
 		action_panels.refresh()
@@ -89,6 +134,8 @@ func _build_actions() -> void:
 	action_panels = ActionPanels.new()
 	add_child(action_panels)
 	action_panels.setup(actions, build_mode)
+	# The build panel takes the place of the view legend while a tool is open.
+	actions.tool_changed.connect(func(): views.set_legend_visible(actions.tool == ""))
 
 
 func _build_environment() -> void:
@@ -210,7 +257,7 @@ func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
 	for i in seasons:
-		_advance()
+		_advance(i == seasons - 1)
 	if action_panels != null:
 		_screenshot_actions()
 	for i in 6:
@@ -244,5 +291,9 @@ func _screenshot_actions() -> void:
 			actions.order()
 			action_panels.refresh()
 	var panel := OS.get_environment("UPSTREAM_PANEL")
-	if panel != "":
+	if panel == "climate" or panel == "climate_end":
+		climate_panel.open()
+		if panel == "climate_end":
+			climate_panel.scroll_to_end()
+	elif panel != "":
 		action_panels.open_window(panel)

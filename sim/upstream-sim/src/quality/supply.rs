@@ -223,6 +223,10 @@ pub struct NodeSeason {
 pub struct SupplySystem {
     pub params: SupplyParams,
     pub people: Vec<NodePeople>,
+    /// Treatment train of a node's own plant (index = node); where set, it replaces the train
+    /// of the source class for every source of that node. Empty or `None`: the class trains of
+    /// `params`. The game sets it from the plants the player built.
+    pub node_trains: Vec<Option<TreatmentTrain>>,
     season: Vec<NodeSeason>,
     chronic: Vec<ChronicCounter>,
 }
@@ -233,6 +237,7 @@ impl SupplySystem {
         Self {
             params,
             people,
+            node_trains: Vec::new(),
             season: vec![NodeSeason::default(); n],
             chronic: vec![ChronicCounter::default(); n],
         }
@@ -372,7 +377,11 @@ impl SupplySystem {
             let class = class_of(s);
             let sw = sources.get(s).copied().unwrap_or_default();
             let raw = self.raw_water(class, &sw, rain);
-            let train = &p.trains[class.index()];
+            let train = self
+                .node_trains
+                .get(k)
+                .and_then(Option::as_ref)
+                .unwrap_or(&p.trains[class.index()]);
             let treated = train.treat(&raw, &cond(sw.bloom_risk));
             mix(&mut day.raw, w, &raw);
             mix(&mut day.treated, w, &treated);

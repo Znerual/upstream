@@ -9,12 +9,22 @@
 pub mod actions;
 pub mod actions_api;
 pub mod calendar;
+pub mod climate_api;
+pub mod climate_export;
+pub mod climate_game;
 pub mod export;
 pub mod game;
 pub mod geology;
 pub mod knowledge_state;
+pub mod landscape;
+pub mod landscape_actions;
+mod landscape_api;
+pub mod landscape_export;
+pub mod landscape_views;
 pub mod package;
+pub mod supply_quality;
 pub mod terrain;
+pub mod time;
 pub mod views;
 mod views_godot;
 pub mod water;
@@ -67,6 +77,13 @@ impl UpstreamSim {
 
 #[godot_api]
 impl UpstreamSim {
+    /// Fingerprint of the Rust sources this library was built from (see `build.rs`); the
+    /// front end compares it with the checkout to detect a stale `frontend/bin/` library.
+    #[func]
+    fn source_fingerprint(&self) -> GString {
+        env!("UPSTREAM_SOURCE_FINGERPRINT").into()
+    }
+
     /// Loads the package in `dir` and runs the spin-up. Returns an empty string on
     /// success, else the error.
     #[func]
@@ -82,6 +99,7 @@ impl UpstreamSim {
             Game::new(package, game::DEFAULT_WARMUP_YEARS).map(|g| (g, source.to_string()))
         });
         let result = result.and_then(|(mut game, source)| {
+            climate_game::attach(&mut game, Path::new(&dir.to_string()))?;
             let views = views_godot::Runtime::new(Path::new(&dir.to_string()), &mut game)?;
             Ok((game, source, views))
         });

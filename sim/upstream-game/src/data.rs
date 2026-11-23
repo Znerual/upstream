@@ -92,6 +92,9 @@ pub enum PolicyKind {
     BuildingCode,
     RoadSaltLimit,
     Tax,
+    /// Energy and transport transition: strictness `q` cuts the country's greenhouse-gas
+    /// emissions by `effect_scale q` (see `policy::SimInputs::emissions_multiplier`).
+    EnergyTransition,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -775,7 +778,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 7);
+        assert_eq!(c.projects.len(), 8);
     }
 
     #[test]

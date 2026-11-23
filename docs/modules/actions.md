@@ -6,6 +6,9 @@ Code: `sim/upstream-godot/src/water.rs` (demand, water system, supply report),
 Parameters: `regions/common/actions.toml` (every value `estimated`, game design). Costs, build
 times, operation, decay and retirement of projects come from `regions/common/projects.toml`
 through the society crate; laws, budget, approval and events from `upstream_game::resolve_turn`.
+Land-use change, wastewater upgrades and the treatment train of the plant action are described in
+`docs/modules/landscape.md` (the plant action now has a `train`; the quality flag is replaced by
+the drinking-water chain of the quality module).
 
 ## Water use
 

@@ -309,13 +309,24 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     fs::write(format!("{path}.balance.csv"), balance).map_err(|e| e.to_string())
 }
 
-/// Observed glacier mass balance used as a calibration term and a check
-/// (`--glacier-balance FILE`, header `hydro_year_end,balance_mm`, mm w.e. per hydrological
-/// year). The modelled counterpart is the area-weighted specific balance of all glaciers in
-/// the basin, so the series should come from glaciers representative of the basin.
-pub struct BalanceTarget {
+/// One observed annual balance series.
+pub struct BalanceSeries {
+    /// Name of the series (file stem), for reports.
+    pub name: String,
     /// (hydrological year end, specific balance mm w.e.).
     pub observed: Vec<(i32, f64)>,
+}
+
+/// Observed glacier mass balance used as a calibration term and a check
+/// (`--glacier-balance FILE[,FILE...]`, header `hydro_year_end,balance_mm`, mm w.e. per
+/// hydrological year). The modelled counterpart is the area-weighted specific balance of all
+/// glaciers in the basin, so the series should come from glaciers representative of the basin.
+/// With several files the objective term is the mean of the terms of the series.
+pub struct BalanceTarget {
+    pub series: Vec<BalanceSeries>,
+    /// Adds the variability term (ratio of the standard deviations) to the objective term,
+    /// objective suffix `-balance-var`.
+    pub variability: bool,
 }
 
 /// Hydrological year closed by a year-end update on `date`: a start in the second half of the
@@ -327,19 +338,29 @@ fn closed_year(date: &str) -> i32 {
 
 impl BalanceTarget {
     pub fn from_options(options: &Options) -> Result<Option<Self>, String> {
-        let Some(path) = options.0.get("glacier-balance") else {
+        let Some(paths) = options.0.get("glacier-balance") else {
             return Ok(None);
         };
-        let observed = crate::read_csv(path)?
-            .iter()
-            .map(|r| {
-                Ok((
-                    crate::field(r, "hydro_year_end")? as i32,
-                    crate::field(r, "balance_mm")?,
-                ))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
-        Ok(Some(Self { observed }))
+        let mut series = Vec::new();
+        for path in paths.split(',').filter(|p| !p.is_empty()) {
+            let observed = crate::read_csv(path)?
+                .iter()
+                .map(|r| {
+                    Ok((
+                        crate::field(r, "hydro_year_end")? as i32,
+                        crate::field(r, "balance_mm")?,
+                    ))
+                })
+                .collect::<Result<Vec<_>, String>>()?;
+            let name = std::path::Path::new(path)
+                .file_stem()
+                .map_or(path.to_string(), |s| s.to_string_lossy().into_owned());
+            series.push(BalanceSeries { name, observed });
+        }
+        Ok(Some(Self {
+            series,
+            variability: false,
+        }))
     }
 
     /// Daily outflow at the outlet over `days` and the year-end balances (year, mm w.e.).
@@ -362,56 +383,93 @@ impl BalanceTarget {
         (q, balance)
     }
 
-    /// Modelled and observed mean balance over the years `first..=last` where both exist
-    /// (mm w.e.); `None` without common years.
-    pub fn means(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Option<(f64, f64)> {
-        let pairs = self.pairs(modelled, first, last);
-        (!pairs.is_empty()).then(|| {
-            let n = pairs.len() as f64;
-            (
-                pairs.iter().map(|p| p.0).sum::<f64>() / n,
-                pairs.iter().map(|p| p.1).sum::<f64>() / n,
-            )
-        })
-    }
-
-    /// Objective term for the glacier mass balance over the years `first..=last`: the mean of
-    /// (a) `1 - |bias| / scale`, with the bias of the mean annual balance in mm w.e. and `scale`
-    /// the standard deviation of the observed annual balances in those years (at least
-    /// 300 mm w.e.; the term is floored at -4 for large errors), and (b) the correlation of
-    /// the annual balances, which asks the model to follow the year-to-year variability and not
-    /// only the mean. Both are at most 1. Without three common years the term is the bias term
-    /// alone, without any common year 0.
-    pub fn score(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> f64 {
-        let pairs = self.pairs(modelled, first, last);
-        if pairs.is_empty() {
-            return 0.0;
-        }
-        let n = pairs.len() as f64;
-        let (mm, mo) = (
-            pairs.iter().map(|p| p.0).sum::<f64>() / n,
-            pairs.iter().map(|p| p.1).sum::<f64>() / n,
-        );
-        let var = |f: &dyn Fn(&(f64, f64)) -> f64, mean: f64| {
-            pairs.iter().map(|p| (f(p) - mean).powi(2)).sum::<f64>() / n
-        };
-        let (vm, vo) = (var(&|p| p.0, mm), var(&|p| p.1, mo));
-        let scale = vo.sqrt().max(300.0);
-        let bias = 1.0 - ((mm - mo).abs() / scale).min(5.0);
-        if pairs.len() < 3 || vm <= 0.0 || vo <= 0.0 {
-            return bias;
-        }
-        let cov = pairs.iter().map(|p| (p.0 - mm) * (p.1 - mo)).sum::<f64>() / n;
-        0.5 * (bias + cov / (vm.sqrt() * vo.sqrt()))
-    }
-
-    /// (modelled, observed) balance of the years in `first..=last` present in both series.
-    fn pairs(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Vec<(f64, f64)> {
-        self.observed
+    /// Per series: name, modelled and observed mean balance over the years `first..=last` where
+    /// both exist (mm w.e.); series without common years are left out.
+    pub fn means(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Vec<(&str, f64, f64)> {
+        self.series
             .iter()
-            .filter(|(y, _)| (first..=last).contains(y))
-            .filter_map(|&(y, o)| modelled.iter().find(|m| m.0 == y).map(|m| (m.1, o)))
+            .filter_map(|s| {
+                let pairs = pairs(&s.observed, modelled, first, last);
+                (!pairs.is_empty()).then(|| {
+                    let n = pairs.len() as f64;
+                    (
+                        s.name.as_str(),
+                        pairs.iter().map(|p| p.0).sum::<f64>() / n,
+                        pairs.iter().map(|p| p.1).sum::<f64>() / n,
+                    )
+                })
+            })
             .collect()
+    }
+
+    /// Objective term for the glacier mass balance over the years `first..=last`: the mean over
+    /// the observed series of [`series_score`].
+    pub fn score(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> f64 {
+        let n = self.series.len().max(1) as f64;
+        self.series
+            .iter()
+            .map(|s| series_score(&s.observed, modelled, first, last, self.variability))
+            .sum::<f64>()
+            / n
+    }
+}
+
+/// (modelled, observed) balance of the years in `first..=last` present in both series.
+fn pairs(
+    observed: &[(i32, f64)],
+    modelled: &[(i32, f64)],
+    first: i32,
+    last: i32,
+) -> Vec<(f64, f64)> {
+    observed
+        .iter()
+        .filter(|(y, _)| (first..=last).contains(y))
+        .filter_map(|&(y, o)| modelled.iter().find(|m| m.0 == y).map(|m| (m.1, o)))
+        .collect()
+}
+
+/// Objective term of one observed series over the years `first..=last`: the mean of
+/// (a) `1 - |bias| / scale`, with the bias of the mean annual balance in mm w.e. and `scale`
+/// the standard deviation of the observed annual balances in those years (at least
+/// 300 mm w.e.; the term is floored at -4 for large errors), (b) the correlation of the annual
+/// balances, which asks the model to follow the year-to-year variability and not only the
+/// mean, and with `variability` (c) `1 - |s_sim / s_obs - 1|` (floored at -1), the variability
+/// ratio of the KGE (Gupta et al. 2009, J. Hydrol. 377, 80-91, eq. 9): without it the
+/// correlation lets a model with half the observed sensitivity to climate score as well as a
+/// right one. All are at most 1. Without three common years the term is the bias term alone,
+/// without any common year 0.
+pub fn series_score(
+    observed: &[(i32, f64)],
+    modelled: &[(i32, f64)],
+    first: i32,
+    last: i32,
+    variability: bool,
+) -> f64 {
+    let pairs = pairs(observed, modelled, first, last);
+    if pairs.is_empty() {
+        return 0.0;
+    }
+    let n = pairs.len() as f64;
+    let (mm, mo) = (
+        pairs.iter().map(|p| p.0).sum::<f64>() / n,
+        pairs.iter().map(|p| p.1).sum::<f64>() / n,
+    );
+    let var = |f: &dyn Fn(&(f64, f64)) -> f64, mean: f64| {
+        pairs.iter().map(|p| (f(p) - mean).powi(2)).sum::<f64>() / n
+    };
+    let (vm, vo) = (var(&|p| p.0, mm), var(&|p| p.1, mo));
+    let scale = vo.sqrt().max(300.0);
+    let bias = 1.0 - ((mm - mo).abs() / scale).min(5.0);
+    if pairs.len() < 3 || vm <= 0.0 || vo <= 0.0 {
+        return bias;
+    }
+    let cov = pairs.iter().map(|p| (p.0 - mm) * (p.1 - mo)).sum::<f64>() / n;
+    let corr = cov / (vm.sqrt() * vo.sqrt());
+    if variability {
+        let ratio = (1.0 - (vm.sqrt() / vo.sqrt() - 1.0).abs()).max(-1.0);
+        (bias + corr + ratio) / 3.0
+    } else {
+        0.5 * (bias + corr)
     }
 }
 
@@ -445,7 +503,11 @@ mod tests {
 
     fn target(values: &[(i32, f64)]) -> BalanceTarget {
         BalanceTarget {
-            observed: values.to_vec(),
+            series: vec![BalanceSeries {
+                name: "test".into(),
+                observed: values.to_vec(),
+            }],
+            variability: false,
         }
     }
 
@@ -488,5 +550,45 @@ mod tests {
             2002,
         );
         assert!(b > a);
+    }
+
+    #[test]
+    fn variability_term_separates_half_the_sensitivity_from_the_right_one() {
+        let obs = [
+            (2000, -300.0),
+            (2001, -900.0),
+            (2002, -1500.0),
+            (2003, -2100.0),
+        ];
+        // Same mean and correlation, half the spread.
+        let mean = -1200.0;
+        let flat: Vec<_> = obs
+            .iter()
+            .map(|&(y, b)| (y, mean + 0.5 * (b - mean)))
+            .collect();
+        let mut t = target(&obs);
+        let without = t.score(&flat, 2000, 2003);
+        t.variability = true;
+        let with = t.score(&flat, 2000, 2003);
+        assert!((without - 1.0).abs() < 1e-9, "{without}");
+        assert!((with - (2.0 + 0.5) / 3.0).abs() < 1e-9, "{with}");
+        assert!((t.score(&obs, 2000, 2003) - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn several_series_average_their_terms() {
+        let a = [(2000, -100.0), (2001, -300.0), (2002, -200.0)];
+        let b = [(2000, -1000.0), (2001, -3000.0), (2002, -2000.0)];
+        let mut t = target(&a);
+        t.series.push(BalanceSeries {
+            name: "b".into(),
+            observed: b.to_vec(),
+        });
+        let model: Vec<_> = a.to_vec();
+        let single = target(&a).score(&model, 2000, 2002);
+        let both = t.score(&model, 2000, 2002);
+        let only_b = target(&b).score(&model, 2000, 2002);
+        assert!((both - 0.5 * (single + only_b)).abs() < 1e-12);
+        assert_eq!(t.means(&model, 2000, 2002).len(), 2);
     }
 }
