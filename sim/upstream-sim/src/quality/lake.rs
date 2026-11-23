@@ -344,11 +344,11 @@ mod tests {
         let area = 1.0e7;
         let z = 10.0;
         let v = area * z;
-        let tau_yr = 2.0;
+        let tau_yr: f64 = 2.0;
         let q_day = v / (tau_yr * 365.0);
         let l_areal = 600.0; // mg/m2/yr
         let load_day = l_areal * area / 1000.0 / 365.0; // g/day
-        let expected = l_areal / (z / tau_yr * (1.0 + (tau_yr as f64).sqrt())); // mg/m3 = ug/L
+        let expected = l_areal / (z / tau_yr * (1.0 + tau_yr.sqrt())); // mg/m3 = ug/L
         let p = LakeParams::new(area, v, q_day);
         let mut s = LakeState::new(1.0, v, 10.0, 0.0);
         let w = LakeWater {
