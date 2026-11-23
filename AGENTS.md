@@ -18,7 +18,9 @@ taken so far.
 - Units: mm and mm per day for water depths and fluxes, degrees C, days. State units in doc
   comments.
 - Run `cargo fmt`, `cargo clippy --all-targets` and `cargo test` before committing.
-- Python is for the offline data pipeline only; run it through `uv`.
+- Anything that changes simulation results lives in Rust with tests (terrain analysis,
+  aggregation, bias correction, models). Python only downloads data and converts formats;
+  run it through `uv`.
 - Research claims in `docs/research/` rest mostly on search summaries. Check a number
   against its primary source before it becomes a game constant.
 - Raw and processed data stay out of git (`data/raw/`, `data/processed/`).

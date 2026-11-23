@@ -280,7 +280,30 @@ Unchanged from draft 2 (see `research/data.md`, section 11), plus:
   groundwater storage uncertainty without wells, CMIP6 regional precipitation spread.
 - Springs: no global database found.
 
-## 9. Proposed next steps
+## 9. Simulation roadmap
+
+Decided order (round 5). Done: PET (Hargreaves, Penman-Monteith), land column, elevation
+bands, fit metrics, DDS calibration.
+
+1. Grid and river network: terrain analysis in Rust (depression filling, D8, accumulation,
+   delineation, upscaling), model grid, river routing.
+2. Groundwater and springs: aquifer stores, karst springs, wells, subsidence; MODFLOW 6 in
+   the background slot.
+3. Lakes, reservoirs, wetlands: storage with bathymetry, operating rules, evaporation,
+   sedimentation.
+4. Human water: sectoral demand, allocation by law, supply network, transfers.
+5. Land surface upgrade: energy-balance snow, glaciers, layered soil, vegetation classes,
+   CO2 effect, interception.
+6. Water quality: rivers, lakes, aquifers, treatment, health.
+7. Climate layer: FaIR port, pseudo-global-warming deltas, land-use kernels, ENSO and AMOC.
+8. Observation model and forecast ensembles (fog of knowledge, preview bands).
+9. Weather after the record: emulator sidecar and downscaling.
+10. Society: budget, interest groups, laws, health, diplomacy, AI neighbours.
+
+Rule: anything that changes simulation results is Rust with tests; Python only downloads
+and converts formats. Bias correction moves to Rust with module 9.
+
+## 10. Proposed next steps
 
 1. Create the repo, move docs and research in, update the home index.
 2. Paper prototype of one season turn for the first basin.
