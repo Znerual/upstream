@@ -1,0 +1,27 @@
+# Display parameters of the settlement and industry layers of the map (region independent),
+# read by `export_sites` (sim/upstream-godot/src/sites_export.rs). They only decide how the
+# population grid and the candidate site list are turned into map sites; they change no
+# simulation result. All values are choices of the display, status "display".
+
+[settlements]
+# Edge of the aggregation block, m. The 25 m population cells are summed to blocks of this size
+# (100 m is the cell size of the source population grid).
+block_m = 100.0
+# A block belongs to a settlement core if it holds at least this many persons in any epoch
+# (3 persons per 100 m block is 300 persons per km2, the density threshold of an urban cluster
+# of the GHSL Degree of Urbanisation applied to hamlets and villages).
+min_block_persons = 3.0
+# Blocks closer than this many blocks (Chebyshev distance) belong to the same settlement.
+gap_blocks = 1
+# Settlements with fewer persons than this in every campaign year are not drawn.
+min_population = 40.0
+
+[industry]
+# Candidate polygons of different survey years closer than this, m, are one site.
+merge_m = 400.0
+# Size classes 2 and 3 of a factory start at these polygon areas, ha (class 1 below the first).
+factory_size_area_ha = [35.0, 70.0]
+# Size classes 2 and 3 of a wastewater plant start at these numbers of persons served.
+plant_size_persons = [2500.0, 6000.0]
+# A site discharges into a river if the river lies within this many display cells of it; the outflow pipe ends at the nearest river point.
+river_reach_cells = 4.0

@@ -1,0 +1,54 @@
+//! Adds the settlements and industrial sites of the map to a game package.
+//!
+//! Usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV]
+//!
+//! `--catchment` is the catchment directory of `pipeline/build_region.py` (with `population/`),
+//! `--out` the package directory (the display terrain and the demand tables must be in it),
+//! `--params` the display parameters (`regions/common/sites.toml`), `--industry` the candidate
+//! list of `pipeline/industry_download.py`. Writes `<out>/landscape/settlements.csv` and
+//! `industry.csv`; see `upstream_godot::sites_export`.
+
+use std::path::{Path, PathBuf};
+
+const USAGE: &str = "usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV]";
+
+fn main() {
+    let (mut catchment, mut out, mut params, mut industry) = (None, None, None, None);
+    let mut args = std::env::args().skip(1);
+    while let Some(flag) = args.next() {
+        let Some(value) = args.next() else {
+            eprintln!("{USAGE}");
+            std::process::exit(2);
+        };
+        let path = PathBuf::from(value);
+        match flag.as_str() {
+            "--catchment" => catchment = Some(path),
+            "--out" => out = Some(path),
+            "--params" => params = Some(path),
+            "--industry" => industry = Some(path),
+            _ => {
+                eprintln!("{USAGE}");
+                std::process::exit(2);
+            }
+        }
+    }
+    let (Some(catchment), Some(out), Some(params)) = (catchment, out, params) else {
+        eprintln!("{USAGE}");
+        std::process::exit(2);
+    };
+    match upstream_godot::sites_export::export_sites(
+        Path::new(&catchment),
+        Path::new(&out),
+        Path::new(&params),
+        industry.as_deref(),
+    ) {
+        Ok((s, i)) => println!(
+            "wrote {s} settlements and {i} industrial sites to {}/landscape",
+            out.display()
+        ),
+        Err(e) => {
+            eprintln!("export_sites: {e}");
+            std::process::exit(1);
+        }
+    }
+}
