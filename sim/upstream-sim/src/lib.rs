@@ -19,6 +19,8 @@
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
 //! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
 //! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
+//! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
+//! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
 
@@ -26,6 +28,7 @@ pub mod basin;
 pub mod calibrate;
 pub mod catchment;
 pub mod climate;
+pub mod fair;
 pub mod forcing;
 pub mod glacier;
 pub mod groundwater;
@@ -34,6 +37,7 @@ pub mod lakes;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod pgw;
 pub mod quality;
 pub mod river;
 pub mod snow;
