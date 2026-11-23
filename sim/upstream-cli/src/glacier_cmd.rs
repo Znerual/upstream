@@ -101,11 +101,13 @@ impl GlacierSetup {
             vec![
                 ("ice_temp_factor", 0.0, 6.0, 1.2),
                 ("ice_shortwave_factor", 0.0, 4.0, 2.6),
+                ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
                 ("glacier_precip_gradient", 0.0, 0.001, 0.0002),
             ]
         } else {
             vec![
                 ("ice_degree_day_factor", 3.0, 12.0, 7.0),
+                ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
                 ("glacier_precip_gradient", 0.0, 0.001, 0.0002),
             ]
         }
@@ -126,8 +128,12 @@ impl GlacierSetup {
             retreat: Retreat::DeltaH(DeltaHClass::Medium),
             ..GlacierParams::default()
         };
+        // Snow on the glacier melts with its own degree-day factor (parameter, 1.5 to 6 mm K-1
+        // day-1): the land column's factor is tuned for forest and soil surfaces and, when it is
+        // low, would let glacier snow accumulate for ever.
+        let snow_factor = v[v.len() - 2];
         let degree_day = MeltModel::DegreeDay {
-            factor: land.degree_day_factor,
+            factor: snow_factor,
             t_melt: land.t_melt,
         };
         params.snow = snow.cloned().unwrap_or(SnowParams {
@@ -157,12 +163,8 @@ impl GlacierSetup {
         );
         // Temperature-index path: degree-day snow as the land column, ice factor from the
         // degree-day parameter (or a typical ice value when the radiation set is calibrated).
-        layer.index_params = glacier_layer::temperature_index_params(
-            &index,
-            land.degree_day_factor,
-            land.t_melt,
-            ice_factor,
-        );
+        layer.index_params =
+            glacier_layer::temperature_index_params(&index, snow_factor, land.t_melt, ice_factor);
         layer.use_weather = self.radiation;
         layer.year_start_doy = self.year_start_doy;
         layer
@@ -382,5 +384,34 @@ impl BalanceTarget {
     pub fn score(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> f64 {
         self.means(modelled, first, last)
             .map_or(0.0, |(m, o)| 1.0 - (m / o - 1.0).abs().min(3.0))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hydrological_year_start_is_a_day_of_the_365_day_calendar() {
+        assert_eq!(doy_of_month_day("10-01").unwrap(), 274);
+        assert_eq!(doy_of_month_day("01-01").unwrap(), 1);
+        assert_eq!(doy_of_month_day("12-31").unwrap(), 365);
+        assert!(doy_of_month_day("02-30").is_err());
+        assert!(doy_of_month_day("13-01").is_err());
+    }
+
+    #[test]
+    fn calendar_day_repeats_the_leap_day_so_the_year_end_keeps_its_date() {
+        assert_eq!(calendar_day("2001-10-01"), 274);
+        assert_eq!(calendar_day("2004-10-01"), 274);
+        assert_eq!(calendar_day("2004-02-29"), 59);
+        assert_eq!(calendar_day("2004-12-31"), 365);
+        assert_eq!(calendar_day("1900-10-01"), 274);
+    }
+
+    #[test]
+    fn year_end_closes_the_hydrological_year_ending_that_calendar_year() {
+        assert_eq!(closed_year("1965-10-01"), 1965);
+        assert_eq!(closed_year("1966-01-01"), 1965);
     }
 }
