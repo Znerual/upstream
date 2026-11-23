@@ -1,0 +1,29 @@
+# Ybbs above the gauge Greimpersdorf: limestone Alps upstream, flysch and molasse with
+# valley gravels downstream.
+name = "ybbs-greimpersdorf"
+country = "austria"
+bbox = [47.65, 14.6, 48.2, 15.3]
+
+[outlet]
+hzb = 207688
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+
+[calibration]
+units = 200
+# The Greimpersdorf record starts in 1977.
+calibration_years = [1979, 2000]
+validation_years = [2001, 2023]
+evaluations = 3000
+
+[[springs]]
+hzb = 395590
+[[springs]]
+hzb = 395608

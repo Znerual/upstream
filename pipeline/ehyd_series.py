@@ -24,6 +24,7 @@ def main() -> None:
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--station-list", type=pathlib.Path)
     parser.add_argument("--terrain", type=pathlib.Path)
+    parser.add_argument("--value-name", default="value", help="name of the value column")
     args = parser.parse_args()
 
     lines = args.src.read_text(encoding="latin-1").splitlines()
@@ -46,7 +47,7 @@ def main() -> None:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", newline="") as handle:
         writer = csv.writer(handle)
-        writer.writerow(["date", "value"])
+        writer.writerow(["date", args.value_name])
         writer.writerows(rows)
     print(f"{header.get('Messstelle')} HZB {header.get('HZB-Nummer')}, unit {header.get('Einheit')}, "
           f"{rows[0][0]} to {rows[-1][0]}, {len(rows)} values")

@@ -1,0 +1,28 @@
+# Ybbs above the gauge Opponitz (Mirenau): limestone Alps, almost entirely karst.
+name = "ybbs-opponitz"
+country = "austria"
+# Search box for data downloads: lat_min, lon_min, lat_max, lon_max (degrees).
+bbox = [47.65, 14.6, 48.0, 15.25]
+
+[outlet]
+hzb = 207654              # eHYD gauge number; position and published area from eHYD
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]   # unit catchments of 5 km and 1 km
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+
+[calibration]
+units = 200
+calibration_years = [1963, 1992]
+validation_years = [1993, 2023]
+evaluations = 3000
+
+[[springs]]
+hzb = 395590              # Reithbachquelle
+[[springs]]
+hzb = 395608              # Steinbachquelle
