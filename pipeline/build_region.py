@@ -15,7 +15,8 @@ Steps (default all, in this order): gauges terrain lithology hydrogeology networ
 moisture loads climate springs irrigation waterbodies boundaries calibrate display (game package in
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
 docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
-`climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
+`climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
+patterns-monthly.csv that the game package takes in place of it, see
 docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
@@ -28,6 +29,7 @@ import csv
 import json
 import pathlib
 import re
+import shutil
 import subprocess
 import sys
 import tomllib
@@ -569,7 +571,9 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
-        # Climate of the game (docs/modules/climate-game.md): patterns, scenario, weather generator.
+        # Climate of the game (docs/modules/climate-game.md): patterns (the monthly ensemble when the
+        # catchment has it), the heavy-day share per unit and month and the land parameters per unit
+        # (both derived from the package just written), scenario, weather generator.
         if (self.dir / "climate/patterns.csv").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_climate", "--",
                 "--catchment", self.dir, "--regions", ROOT / "regions", "--region", self.config["country"],
@@ -624,6 +628,9 @@ class Catchment:
                 raise SystemExit(f"climate_patterns_from = {donor!r}: run its climate_patterns step first")
             run(CLI, "climate", "patterns", "--data", data, "--out", out / "patterns.csv",
                 "--base", cfg.get("baseline_years", "1985-2014"))
+            monthly = ROOT / "data/processed" / donor / "climate/patterns-monthly.csv"
+            if cfg.get("monthly_ensemble") and monthly.exists() and not (out / "patterns-monthly.csv").exists():
+                shutil.copyfile(monthly, out / "patterns-monthly.csv")  # same model cut-outs, same fit
             return
         gmt = ROOT / "regions/common/gmt_observed.csv"
         if not gmt.exists():
