@@ -191,3 +191,22 @@ Module page: `docs/modules/wetlands.md`.
 | Copernicus HRL Water and Wetness | candidate | not used; licence not checked | not found | none |
 | Historic drained wetland extent | wanted | no open dataset of a drained extent per year found; GLWD v2 is read as the potential extent and CORINE as the remaining extent. National figures: about 90 % of the original peatland area drained or damaged (Umweltbundesamt, Moorinventar Oesterreich; the 1950 baseline was not confirmed), 47.8 % of open wetlands and raised bogs lost in two Salzburg municipalities 1953 to 2007 (Arming et al. 2008, search summary only) | documented assumption; the Moorinventar Oesterreich geodata licence was not checked | https://www.umweltbundesamt.at/naturschutz/projekte/moorinventar (not opened), search results of 2026-11-23 |
 
+
+## 9. Settlements and industry on the map (2026-11-23)
+
+Module page: `docs/modules/sites.md`.
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| EEA Industrial Reporting database (IED and E-PRTR, v16, Feb 2026) licence | "License CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Copyright holder: European Environment Agency (EEA)." | verified 2026-11-23 in the licence text of the dataset page | https://www.eea.europa.eu/data-and-maps/data/industrial-reporting-under-the-industrial-4 |
+| EEA Industrial Reporting, the data files | the files sit on `sdi.eea.europa.eu/webdav/datastore/public/eea_t_ied-eprtr_p_2007-2024_v16_r00`; the host timed out (connect, 90 s, several tries) and the old E-PRTR v18 csv link of www.eea.europa.eu returns the web page, not the zip; discodata and industry.eea.europa.eu gave 502 or no connection | **not retrieved**: the game uses CORINE class 121 and the HydroWASTE plants instead; the facility table with releases to water is the missing source for factory loads | same page; checked 2026-11-23 |
+| CORINE Land Cover class 121 (industrial or commercial units), Austria 1990 to 2018 | CC BY 4.0 (Umweltbundesamt Austria on data.gv.at, EEA/Copernicus CLC); polygons of at least 25 ha, so small works are missing | unchanged from section 5 and `landcover.md`, not re-read on 2026-11-23 | https://docs.umweltbundesamt.at |
+| HydroWASTE v1.0 plant positions | CC BY 4.0; used for the position of wastewater plants (the estimated outfall of the list lay up to 6 km from the plant and is not used) | verified in section 6 | https://api.figshare.com/v2/articles/14847786 |
+| GHS-POP R2023A and Statistik Austria population | CC BY 4.0 | unchanged from `docs/modules/water-use.md` | as there |
+| Wikidata industrial sites | CC0, SPARQL service reachable; only two facilities in the display area (a former foundry and a brewery) | tried 2026-11-23, not used | https://query.wikidata.org |
+| OpenStreetMap landuse=industrial | ODbL share-alike | not used (see section 6) | https://www.openstreetmap.org/copyright |
+
+The test catchment (upper Ybbs above Opponitz) has no CORINE 121 polygon inside the display area
+(the nearest ones lie 600 m north of its edge), so its industry layer holds the four wastewater
+plants. The lower Ybbs catchment (Greimpersdorf) has 12 CORINE sites with their changes over the
+surveys.

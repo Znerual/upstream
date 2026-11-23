@@ -7,7 +7,7 @@ extends RefCounted
 ## library was built from (`sim/upstream-godot/build.rs`) with the sources on disk, and when
 ## they differ `rebuild()` runs `frontend/build.sh` and restarts the game once.
 
-const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate"]
+const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate", "UpstreamSites"]
 const CRATES := ["upstream-godot", "upstream-sim", "upstream-game"]
 ## Set for the restarted process, so a failed rebuild does not loop.
 const REBUILT_ENV := "UPSTREAM_LIBRARY_REBUILT"

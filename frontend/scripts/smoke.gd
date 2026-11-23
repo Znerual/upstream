@@ -115,6 +115,9 @@ func _run() -> int:
 	var landscape_status: int = preload("res://scripts/landscape_checks.gd").new().run(dir)
 	if landscape_status != 0:
 		return landscape_status
+	var sites_status: int = preload("res://scripts/sites_checks.gd").new().run(dir)
+	if sites_status != 0:
+		return sites_status
 	print("SMOKE OK")
 	return 0
 

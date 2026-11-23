@@ -22,6 +22,9 @@ mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
 pub mod package;
+pub mod sites;
+mod sites_api;
+pub mod sites_export;
 pub mod supply_quality;
 pub mod terrain;
 pub mod time;
@@ -435,7 +438,7 @@ fn arrays_of(mesh: &MeshData) -> VarArray {
     arrays
 }
 
-fn mesh_of(data: &MeshData) -> Gd<ArrayMesh> {
+pub(crate) fn mesh_of(data: &MeshData) -> Gd<ArrayMesh> {
     let mut mesh = ArrayMesh::new_gd();
     if !data.positions.is_empty() {
         mesh.add_surface_from_arrays(PrimitiveType::TRIANGLES, &arrays_of(data));

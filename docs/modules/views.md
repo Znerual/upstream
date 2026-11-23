@@ -35,6 +35,11 @@ checks every id against the knowledge tree, the station types and the measurands
 | Nitrate, Faecal bacteria, River temperature | locked until a laboratory stands | nitrogen (shown as mg NO3/L), faecal coliforms, water temperature where sampled, estimated along the network | | |
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
+| Water use | public water use of the settlements per unit (census and supply statistics, always); the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
+
+The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
+emphasise the industry and colour it by the value of the view at its discharge point, so what the player
+knows decides the colour.
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the

@@ -642,20 +642,22 @@ fn the_land_cover_view_has_a_class_for_every_cell_and_the_glacier_view_names_the
     let elevation: Vec<f32> = (0..64).map(|i| i as f32 * 10.0).collect();
     let grid = DisplayGrid::new(8, 8, unit, elevation, 4);
     let table = ViewTable::default_table();
-    let lc = crate::landscape_views::build(table.view("landcover").unwrap(), 1, &g, &grid).unwrap();
+    let lc = crate::landscape_views::build(table.view("landcover").unwrap(), 1, &g, &grid, None)
+        .unwrap();
     assert!(lc.legend.classes.len() >= 4, "{:?}", lc.legend.classes);
     assert!(
         lc.cells.iter().all(|c| c[3] == 1.0 && c[2] == 5.0),
         "every cell is map data"
     );
-    let ice = crate::landscape_views::build(table.view("glaciers").unwrap(), 1, &g, &grid).unwrap();
+    let ice =
+        crate::landscape_views::build(table.view("glaciers").unwrap(), 1, &g, &grid, None).unwrap();
     assert!(ice.unit_value[0] > 0.0, "{:?}", ice.unit_value);
     assert!(ice.unit_value[1].is_nan());
     assert!(ice.statement.contains("glacier"), "{}", ice.statement);
     // The inspector rows come from the data.
-    let rows = crate::landscape_views::extra_rows(&g, "landcover", 1, 2);
+    let rows = crate::landscape_views::extra_rows(&g, "landcover", 1, 2, None);
     assert!(rows.iter().any(|r| r.0 == "forest" || r.0 == "grass"));
-    let rows = crate::landscape_views::extra_rows(&g, "glaciers", 2, 0);
+    let rows = crate::landscape_views::extra_rows(&g, "glaciers", 2, 0, None);
     assert!(rows.iter().any(|r| r.0 == "Ice volume"));
 }
 
