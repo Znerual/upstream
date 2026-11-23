@@ -1,0 +1,58 @@
+# CORINE Land Cover level-3 codes to model classes (regions/common/landcover.toml).
+# Mixed classes are split by nominal composition (estimates): discontinuous urban fabric is
+# 60 % sealed or built and 40 % gardens; complex cultivation patterns and agriculture with
+# natural vegetation mix cropland with grass; transitional woodland-shrub (clear-cuts and
+# regrowth) is mostly shrub.
+code,name,class,weight
+111,Continuous urban fabric,built,1
+112,Discontinuous urban fabric,built,0.6
+112,Discontinuous urban fabric,grass,0.4
+121,Industrial or commercial units,built,1
+122,Road and rail networks,built,1
+123,Port areas,built,1
+124,Airports,built,0.6
+124,Airports,grass,0.4
+131,Mineral extraction sites,bare,1
+132,Dump sites,bare,1
+133,Construction sites,bare,1
+141,Green urban areas,grass,1
+142,Sport and leisure facilities,grass,1
+211,Non-irrigated arable land,crop,1
+212,Permanently irrigated land,crop,1
+213,Rice fields,crop,1
+221,Vineyards,crop,1
+222,Fruit trees and berry plantations,crop,1
+223,Olive groves,crop,1
+231,Pastures,grass,1
+241,Annual crops associated with permanent crops,crop,1
+242,Complex cultivation patterns,crop,0.6
+242,Complex cultivation patterns,grass,0.4
+243,Agriculture with natural vegetation,crop,0.5
+243,Agriculture with natural vegetation,grass,0.5
+244,Agro-forestry areas,crop,0.5
+244,Agro-forestry areas,forest_broadleaf,0.5
+311,Broad-leaved forest,forest_broadleaf,1
+312,Coniferous forest,forest_conifer,1
+313,Mixed forest,forest_conifer,0.5
+313,Mixed forest,forest_broadleaf,0.5
+321,Natural grasslands,grass,1
+322,Moors and heathland,shrub,1
+323,Sclerophyllous vegetation,shrub,1
+324,Transitional woodland-shrub,shrub,0.7
+324,Transitional woodland-shrub,forest_conifer,0.3
+331,Beaches dunes sands,bare,1
+332,Bare rocks,bare,1
+333,Sparsely vegetated areas,bare,0.5
+333,Sparsely vegetated areas,grass,0.5
+334,Burnt areas,bare,1
+335,Glaciers and perpetual snow,ice,1
+411,Inland marshes,wetland,1
+412,Peat bogs,wetland,1
+421,Salt marshes,wetland,1
+422,Salines,wetland,1
+423,Intertidal flats,wetland,1
+511,Water courses,water,1
+512,Water bodies,water,1
+521,Coastal lagoons,water,1
+522,Estuaries,water,1
+523,Sea and ocean,water,1

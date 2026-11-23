@@ -162,3 +162,39 @@ fn converting_fields_to_town_raises_fast_runoff() {
     };
     assert!(fast(0.4) > fast(0.0));
 }
+
+#[test]
+fn land_cover_with_the_snow_layer_conserves_water() {
+    use crate::basin::SnowLayer;
+    use crate::climate::DailyWeather;
+    use crate::snow::SnowParams;
+    let mut basin = basin_with(COMMON, shares(0.5)).with_snow(SnowLayer::new(
+        SnowParams::default(),
+        vec![47.8; 3],
+        vec![600.0, 700.0, 500.0],
+    ));
+    let initial = basin.storage_mm();
+    let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+    for day in 0..1200 {
+        let f = forcing(day);
+        let season = (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+        let weather: Vec<DailyWeather> = f
+            .iter()
+            .map(|x| DailyWeather {
+                precipitation_mm: x.precipitation,
+                t_min_c: x.temperature - 4.0,
+                t_max_c: x.temperature + 4.0,
+                vapour_pressure_kpa: 0.7,
+                solar_radiation_mj: 12.0 - 9.0 * season,
+                wind_2m_ms: 2.0,
+                pressure_kpa: 93.0,
+            })
+            .collect();
+        let d = basin.step_weather(&f, Some(&weather));
+        p += d.precipitation;
+        et += d.evapotranspiration;
+        q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+    }
+    let error = initial + p - et - q_out - basin.storage_mm();
+    assert!(error.abs() < 1e-5, "balance error {error} mm");
+}

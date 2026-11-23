@@ -84,6 +84,8 @@ pub struct LandCover {
     pub wind_2m_ms: f64,
     /// Atmospheric CO2 concentration, ppm.
     pub co2_ppm: f64,
+    /// Evapotranspiration of every unit on the last step, mm over its land (interception included).
+    last_et: Vec<f64>,
 }
 
 /// Normalises a share vector to sum 1 (equal shares if it is all zero).
@@ -150,6 +152,7 @@ impl LandCover {
             classes,
             wind_2m_ms: 2.0,
             co2_ppm: table.co2_reference_ppm,
+            last_et: vec![0.0; area_km2.len()],
         }
     }
 
@@ -278,7 +281,13 @@ impl LandCover {
             total.interflow += share * f.interflow;
             total.baseflow += share * f.baseflow;
         }
+        self.last_et[unit] = total.evapotranspiration;
         total
+    }
+
+    /// Evapotranspiration of every unit on the last step, mm over its land.
+    pub fn last_et(&self) -> &[f64] {
+        &self.last_et
     }
 
     /// Effective albedo of a unit: share-weighted, snow-covered tiles with the class's snow

@@ -32,6 +32,7 @@
 
 mod demand_cmd;
 mod forcing_cmd;
+mod landcover_cmd;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -675,6 +676,8 @@ struct BasinData {
     observed_m3s: Vec<f64>,
     /// Spatial aquifer properties per unit from a lithology table (`--aquifer-table`).
     aquifer_pattern: Option<basin::AquiferPattern>,
+    /// Land-cover tiles and shares (`--landcover-shares`), see `landcover_cmd.rs`.
+    landcover: Option<landcover_cmd::Prepared>,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -893,6 +896,7 @@ fn load_basin(
         unit_latitude,
         observed_m3s,
         aquifer_pattern: None,
+        landcover: None,
     })
 }
 
@@ -1054,6 +1058,15 @@ fn build_basin(
             elevation,
         ));
     }
+    // Land-cover tiles; their two levels sit after the karst block of the vector.
+    if let Some(p) = &data.landcover {
+        let start = land::PARAM_BOUNDS.len()
+            + 1
+            + if groundwater { AQUIFER_BOUNDS.len() } else { 0 }
+            + karst_share.map_or(0, |_| karst::KARST_BOUNDS.len());
+        let n = landcover_cmd::parameter_count(&data.landcover);
+        model = landcover_cmd::attach(model, data, p, &x[start..start + n], &params.land);
+    }
     model
 }
 
@@ -1066,6 +1079,9 @@ fn simulate_basin(
     days: usize,
 ) -> Vec<f64> {
     let mut model = build_basin(data, x, groundwater, karst_share, snow);
+    if data.landcover.is_some() {
+        return landcover_cmd::simulate(model, data, snow.is_some(), days);
+    }
     if snow.is_some() {
         (0..days)
             .map(|d| {
@@ -1092,6 +1108,7 @@ fn write_water_series(
     let mut model = build_basin(data, x, groundwater, karst_share, snow);
     let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff\n");
     for (k, date) in data.dates.iter().enumerate() {
+        landcover_cmd::apply_year(&mut model, data, k);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         out.push_str(&format!(
             "{date},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}\n",
@@ -1476,6 +1493,20 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     {
         return Err("calibrating snow melt factors needs the karst block (--lithology)".into());
     }
+    // Land cover: the shares and the two calibrated levels (see landcover_cmd.rs).
+    data.landcover = landcover_cmd::prepare(&options, &data, spartacus, options.years("cal", (1963, 1992))?)?;
+    // With land cover, results go to --landcover-out (a new folder), never over existing files.
+    let out_dir = match (&data.landcover, options.0.get("landcover-out")) {
+        (Some(_), Some(dir)) => {
+            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+            dir.clone()
+        }
+        _ => units_dir.to_string(),
+    };
+    for (name, lo, hi, start) in landcover_cmd::parameters(&data.landcover) {
+        names.push((name, lo, hi));
+        defaults.push(start);
+    }
     if let Some(sp) = &snow {
         for (name, lo, hi, start) in snow_bounds(&sp.melt) {
             names.push((name, lo, hi));
@@ -1550,14 +1581,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .collect();
         let path = format!(
-            "{units_dir}/params-basin{}.txt",
+            "{out_dir}/params-basin{}.txt",
             match (groundwater, karst_share.is_some()) {
                 (true, true) if snow.is_some() => "-karst-snow",
                 (true, true) => "-karst",
                 (true, false) => "-gw",
                 _ => "",
             }
-        );
+        ) + if data.landcover.is_some() { "-landcover" } else { "" };
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
             "{evaluations} DDS evaluations in {:.1} s; parameters in {path}:\n{text}",
@@ -1662,11 +1693,22 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             path,
         )?;
     }
+    if data.landcover.is_some() && options.0.contains_key("lc-experiments") {
+        landcover_cmd::experiments(
+            &data,
+            &x,
+            groundwater,
+            karst_share.as_deref(),
+            snow.as_ref(),
+            &out_dir,
+        )?;
+    }
     let mut out = String::from("date,q_sim_m3s,q_obs_m3s\n");
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
-    fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
+    let simulated = if data.landcover.is_some() { "simulated-landcover" } else { "simulated" };
+    fs::write(format!("{out_dir}/{simulated}.csv"), out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
         compare_springs(&data, &x, share, snow.as_ref(), springs)?;
     }
@@ -1704,6 +1746,7 @@ fn main() {
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("landcover"), Some(_)) => landcover_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
@@ -1765,6 +1808,7 @@ mod tests {
             unit_latitude: vec![47.8],
             observed_m3s: Vec::new(),
             aquifer_pattern: None,
+            landcover: None,
         }
     }
 

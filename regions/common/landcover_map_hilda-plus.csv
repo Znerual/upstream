@@ -1,0 +1,18 @@
+# HILDA+ GLOB-1.0-f state codes (Winkler et al. 2021) to model groups. Six generic
+# categories plus a forest sub-division (41 to 45); the leaf-type split is taken from the
+# survey layer, so all forest codes map to the group "forest". Unmanaged grass and shrubland
+# is split evenly between shrub and grass.
+code,name,class,weight
+11,Urban,built,1
+22,Cropland,crop,1
+33,Pasture and rangeland,grass,1
+40,Forest unknown type,forest,1
+41,Forest evergreen needle leaf,forest,1
+42,Forest evergreen broad leaf,forest,1
+43,Forest deciduous needle leaf,forest,1
+44,Forest deciduous broad leaf,forest,1
+45,Forest mixed,forest,1
+55,Unmanaged grass and shrubland,shrub,0.5
+55,Unmanaged grass and shrubland,grass,0.5
+66,Sparse or no vegetation,bare,1
+77,Water,water,1

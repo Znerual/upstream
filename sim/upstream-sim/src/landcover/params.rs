@@ -255,6 +255,18 @@ mod tests {
     }
 
     #[test]
+    fn peak_crop_coefficients_lie_in_the_fao56_table_ranges() {
+        // FAO-56 (Allen et al. 1998) table 12, mid-season Kc: small grains 1.15, maize 1.20,
+        // grazing pasture 0.85 to 1.05, coniferous trees 1.0, reed swamp 1.2.
+        let t = ClassTable::parse(COMMON).unwrap();
+        let kc = |n: &str| t.classes.iter().find(|c| c.name == n).unwrap().kc_max;
+        assert!((kc("crop") - 1.15).abs() <= 0.1);
+        assert!((0.85..=1.05).contains(&kc("grass")));
+        assert!((kc("forest_conifer") - 1.0).abs() <= 0.05);
+        assert!((kc("wetland") - 1.2).abs() <= 0.05);
+    }
+
+    #[test]
     fn code_map_normalises_weights_and_handles_quoted_names() {
         let m = CodeMap::parse("code,name,class,weight\n1,\"a, b\",forest,1\n2,mix,crop,1\n2,mix,grass,3\n")
             .unwrap();
