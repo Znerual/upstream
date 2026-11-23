@@ -16,6 +16,7 @@
 use crate::data::Config;
 use crate::diplomacy::{self, ComplaintResult, ComplianceReport, DiplomacyAction};
 use crate::economy::{self, BudgetReport, EconomyStep, Spending};
+use crate::epidemic;
 use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
 use crate::policy::{self, SimInputs};
 use crate::projects::{self, BuildOrder};
@@ -81,6 +82,21 @@ pub enum Event {
         approval: f64,
     },
     Outbreak {
+        deaths_per_100k: f64,
+    },
+    /// A neighbour has a cholera outbreak (public news; raises the import risk).
+    NeighbourOutbreak {
+        neighbour: String,
+    },
+    /// A cholera epidemic is declared. Cases per 100,000 are known only with health
+    /// surveillance; the deaths are those the player can see (one season late without it).
+    EpidemicStart {
+        cases_per_100k: Option<f64>,
+        deaths_per_100k: f64,
+    },
+    /// The epidemic is over after `seasons` seasons, with the deaths seen per 100,000.
+    EpidemicEnd {
+        seasons: u32,
         deaths_per_100k: f64,
     },
     DayZeroCountdown {
@@ -482,11 +498,36 @@ pub fn resolve_turn(
     } else {
         0.0
     };
-    if dp100k >= cfg.rules.health.outbreak_deaths_per_100k {
+    // The diarrhoea outbreak event sees the deaths of the season at once; cholera goes through
+    // the declaration with its fog of knowledge (`epidemic::track`).
+    let other_deaths = (summary.health.deaths - summary.health.cholera_deaths).max(0.0);
+    let other_dp100k = if summary.population > 0.0 {
+        other_deaths / summary.population * 1.0e5
+    } else {
+        0.0
+    };
+    if other_dp100k >= cfg.rules.health.outbreak_deaths_per_100k {
         events.push(Event::Outbreak {
-            deaths_per_100k: dp100k,
+            deaths_per_100k: other_dp100k,
         });
     }
+    let tracked = epidemic::track(cfg, &mut st, &summary.health, summary.population);
+    if let Some((cases, deaths)) = tracked.started {
+        events.push(Event::EpidemicStart {
+            cases_per_100k: cases,
+            deaths_per_100k: deaths,
+        });
+    }
+    if let Some((seasons, deaths)) = tracked.ended {
+        events.push(Event::EpidemicEnd {
+            seasons,
+            deaths_per_100k: deaths,
+        });
+    }
+    for n in epidemic::neighbour_outbreaks(cfg, &mut st) {
+        events.push(Event::NeighbourOutbreak { neighbour: n });
+    }
+    epidemic::draw_imports(cfg, &mut st);
     st.epidemic_streak = if dp100k >= cfg.rules.health.epidemic_deaths_per_100k {
         st.epidemic_streak + 1
     } else {
@@ -797,6 +838,106 @@ mod tests {
         let r1 = run(&cfg, &st, &s, &Decisions::default());
         let r2 = run(&cfg, &r1.state, &s, &Decisions::default());
         assert_eq!(r2.state.status, GameStatus::Lost(LoseReason::Epidemic));
+    }
+
+    /// Cholera: the epidemic is declared with an event, the loss condition follows the true
+    /// deaths (and is reached only by real failure: imported cases alone never lose), and the
+    /// public-health law and the neighbour's outbreak reach the simulation inputs.
+    #[test]
+    fn cholera_events_lose_condition_and_levers() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 4);
+        // Imports alone: tiny numbers, no event, no loss, over a whole campaign's length.
+        let mut s = calm();
+        s.health.surveillance = true;
+        let mut cur = st.clone();
+        for _ in 0..296 {
+            s.health.cholera_cases = s.population * 0.1 / 1.0e5;
+            cur = run(&cfg, &cur, &s, &Decisions::default()).state;
+            cur.next_election_season = u32::MAX;
+        }
+        assert_eq!(cur.status, GameStatus::Running);
+        assert!(!cur.epidemic.declared);
+        // A severe epidemic: 200 cases and 25 deaths per 100,000 for two seasons.
+        let mut sick = calm();
+        sick.health.surveillance = true;
+        sick.health.cholera_cases = sick.population * 200.0 / 1.0e5;
+        sick.health.cholera_deaths = sick.population * 25.0 / 1.0e5;
+        sick.health.deaths = sick.health.cholera_deaths;
+        let r1 = run(&cfg, &st, &sick, &Decisions::default());
+        assert!(r1.events.iter().any(|e| matches!(
+            e,
+            Event::EpidemicStart { cases_per_100k: Some(c), .. } if (*c - 200.0).abs() < 1e-6
+        )));
+        // The generic outbreak event does not repeat the cholera deaths.
+        assert!(
+            !r1.events
+                .iter()
+                .any(|e| matches!(e, Event::Outbreak { .. }))
+        );
+        let r2 = run(&cfg, &r1.state, &sick, &Decisions::default());
+        assert_eq!(r2.state.status, GameStatus::Lost(LoseReason::Epidemic));
+        // It ends when the cases fall.
+        let mut over = calm();
+        over.health.surveillance = true;
+        let r3 = run(&cfg, &r1.state, &over, &Decisions::default());
+        assert!(
+            r3.events
+                .iter()
+                .any(|e| matches!(e, Event::EpidemicEnd { seasons: 1, .. }))
+        );
+        assert!(!r3.state.epidemic.declared);
+        // Without surveillance the first season passes unnoticed.
+        sick.health.surveillance = false;
+        let q1 = run(&cfg, &st, &sick, &Decisions::default());
+        assert!(
+            !q1.events
+                .iter()
+                .any(|e| matches!(e, Event::EpidemicStart { .. }))
+        );
+        let q2 = run(&cfg, &q1.state, &calm(), &Decisions::default());
+        assert!(q2.events.iter().any(|e| matches!(
+            e,
+            Event::EpidemicStart { cases_per_100k: None, deaths_per_100k, .. } if (*deaths_per_100k - 25.0).abs() < 1e-6
+        )));
+    }
+
+    #[test]
+    fn public_health_law_and_imports_reach_the_simulation() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 2);
+        st.political_capital = 100.0;
+        assert_eq!(policy::sim_inputs(&cfg, &st).public_health_multiplier, 1.0);
+        let d = Decisions {
+            policies: vec![
+                PolicyAction::Enact {
+                    id: "public_health".into(),
+                    level: 1.0,
+                    choice: None,
+                },
+                PolicyAction::SetEnforcement {
+                    id: "public_health".into(),
+                    level: 1.0,
+                },
+            ],
+            ..Default::default()
+        };
+        let mut r = run(&cfg, &st, &calm(), &d);
+        for _ in 0..cfg.policy("public_health").unwrap().delay_seasons {
+            r = run(&cfg, &r.state, &calm(), &Decisions::default());
+        }
+        let m = r.sim_inputs.public_health_multiplier;
+        assert!(m < 0.5 && m > 0.0, "{m}");
+        // Imports are an input of the next season.
+        let mut st = CountryState::new(&cfg, 9);
+        st.neighbours[0].outbreak_seasons = 3;
+        let mut total = 0.0;
+        for _ in 0..40 {
+            st.neighbours[0].outbreak_seasons = 3;
+            let r = run(&cfg, &st, &calm(), &Decisions::default());
+            total += r.sim_inputs.cholera_imports;
+        }
+        assert!(total > 20.0, "{total}");
     }
 
     #[test]

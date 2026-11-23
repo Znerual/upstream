@@ -1,7 +1,7 @@
 # Policies and laws, region-independent defaults.
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
-#       road_salt_limit | tax | energy_transition
+#       road_salt_limit | tax | energy_transition | public_health
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -189,3 +189,22 @@ supporters = [{ group = "environmentalists", weight = 40.0 }, { group = "househo
 opponents = [{ group = "industry", weight = 25.0 }, { group = "rural", weight = 12.0 }, { group = "farmers", weight = 8.0 }]
 status = "estimated"
 source = "Game design: the climate lever of the player's country (emissions index of the society crate, which the summit pledges refer to). The cut of 80 % at full strictness, the costs and the stances are estimates; the Austrian government programme names climate neutrality by 2040 as its aim (to be checked against the primary text)."
+
+[[policy]]
+id = "public_health"
+name = "Public-health law (boil-water notices and hygiene)"
+kind = "public_health"
+unit = "strictness, 0 = none, 1 = exposure to waterborne pathogens cut by effect_scale (boil-water orders, hygiene promotion, emergency chlorination orders)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 8.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 1.0
+delay_seasons = 1
+compliance_floor = 0.4
+effect_scale = 0.8
+supporters = [{ group = "households", weight = 10.0 }, { group = "utilities", weight = 8.0 }]
+opponents = [{ group = "industry", weight = 6.0 }, { group = "rural", weight = 6.0 }]
+status = "estimated"
+source = "Game design: the player's lever in a cholera epidemic (docs/modules/quality.md, Severe epidemics). Boil-water notices and hygiene promotion cut the dose and the direct route by the strictness times 0.8 at full compliance; compliance with boil-water advice is partial in practice (compliance_floor 0.4, the effective level is compliance-adjusted). The delay of one season is short, because a health emergency is decided fast. Costs and stances are estimates."

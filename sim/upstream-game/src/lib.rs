@@ -9,6 +9,7 @@
 pub mod data;
 pub mod diplomacy;
 pub mod economy;
+pub mod epidemic;
 pub mod groups;
 pub mod policy;
 pub mod projects;

@@ -122,7 +122,7 @@ pub fn violations(
     let neigh_owes = matches!(dep, Dependency::Upstream | Dependency::Shared);
     let player_owes = matches!(dep, Dependency::Downstream | Dependency::Shared);
     match def.kind {
-        TreatyKind::DataSharing => (None, None),
+        TreatyKind::DataSharing | TreatyKind::HealthChecks => (None, None),
         TreatyKind::MinBorderFlow => (
             if neigh_owes {
                 shortfall_ratio(

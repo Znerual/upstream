@@ -341,6 +341,7 @@ impl LandscapeActions {
             let compliant = f64::from(n.days_compliant) / days;
             let total = (public + private) * scale;
             let safe = (public * compliant + private * private_safe_share) * scale;
+            builder.add_cholera(n.cholera_cases * scale, n.cholera_deaths * scale);
             builder.add_health(
                 &Outcome {
                     cases: n.cases * scale,
@@ -369,11 +370,15 @@ impl LandscapeActions {
                 ));
             }
             if f64::from(n.days_microbial_fail) / days > 0.05 {
+                // Cholera cases are not counted here: the player sees them only through the
+                // epidemic declaration (fog of knowledge, game crate `epidemic`).
                 out.push((
                     u,
                     format!(
                         "Drinking water in unit {u} failed the microbial check on {} of {} days; {:.0} cases of diarrhoea this season.",
-                        n.days_microbial_fail, n.days, n.cases
+                        n.days_microbial_fail,
+                        n.days,
+                        (n.cases - n.cholera_cases).max(0.0)
                     ),
                 ));
             }

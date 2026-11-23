@@ -131,12 +131,20 @@ impl UpstreamActions {
 
     /// Drinking water of the last season per demand node: array of `{unit, days, cases, deaths,
     /// nitrate_mean, nitrate_max, bacteria_mean, compliant_days, microbial_fail_days,
-    /// nitrate_fail_days, cost_usd}`; empty without the quality chain or before a season.
+    /// nitrate_fail_days, cost_usd}` plus `cholera_cases` and `cholera_deaths` with health
+    /// surveillance; empty without the quality chain or before a season.
     #[func]
     fn tap_water(&self) -> VarArray {
         let Some(c) = self.campaign.as_ref() else {
             return VarArray::new();
         };
+        // Cholera figures are shown only with health surveillance (fog of knowledge); `cases`
+        // and `deaths` are the diarrhoea figures without cholera.
+        let surveillance = self.sim.as_ref().is_some_and(|sim| {
+            sim.bind().game.as_ref().is_some_and(|game| {
+                c.has_feature(game, &c.config().rules.cholera.surveillance_feature)
+            })
+        });
         c.scape
             .nodes
             .iter()
@@ -146,8 +154,12 @@ impl UpstreamActions {
                 let mut e = VarDictionary::new();
                 e.set("unit", u as i64);
                 e.set("days", i64::from(n.days));
-                e.set("cases", n.cases);
-                e.set("deaths", n.deaths);
+                e.set("cases", (n.cases - n.cholera_cases).max(0.0));
+                e.set("deaths", (n.deaths - n.cholera_deaths).max(0.0));
+                if surveillance {
+                    e.set("cholera_cases", n.cholera_cases);
+                    e.set("cholera_deaths", n.cholera_deaths);
+                }
                 e.set("nitrate_mean", n.nitrate_mean);
                 e.set("nitrate_max", n.nitrate_max);
                 e.set("bacteria_mean", n.bacteria_mean);

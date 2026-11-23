@@ -70,7 +70,7 @@ use upstream_sim::{
         knowledge::{Blocked, KnowledgeTree},
         stations::Location,
     },
-    quality::supply::NodeSeason,
+    quality::supply::{NodeSeason, PublicHealth},
     water_use::allocate::Law,
 };
 
@@ -1359,12 +1359,36 @@ impl Campaign {
                 self.inputs.road_salt_multiplier,
             );
         }
+        // Public health of the coming season: healthcare level from the knowledge tree, the
+        // public-health law, and the cholera cases that enter the country.
+        let rules = &self.cfg.rules.cholera;
+        let care = if self.has_feature(game, &rules.rehydration_feature) {
+            rules.care_rehydration
+        } else {
+            rules.care_base
+        };
+        let measures = PublicHealth {
+            care_level: care,
+            exposure_multiplier: self.inputs.public_health_multiplier,
+            scale: self.scale(rows),
+        };
+        let imports = self.inputs.cholera_imports;
         let basin = game.basin_mut();
         ls.set_border_factors(basin, &self.inputs.border_flow_factor);
         if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
             s.node_trains = trains;
+            s.measures = measures;
+            s.introduce_cholera(imports);
         }
         game.landscape = Some(ls);
+    }
+
+    /// Whether the owned research nodes unlock the feature tag.
+    pub fn has_feature(&self, game: &Game, feature: &str) -> bool {
+        game.knowledge
+            .tree
+            .unlocks(game.knowledge.owned())
+            .contains(feature)
     }
 
     /// Plays one season: infrastructure and law in force are applied, the season is simulated,
@@ -1600,11 +1624,13 @@ impl Campaign {
                 deaths: 0.0,
                 relative_risk: 1.0,
                 safe_share,
+                ..HealthSummary::default()
             };
         } else {
             safe_share = s.health.safe_share;
         }
-        let _ = game;
+        s.health.surveillance =
+            self.has_feature(game, &self.cfg.rules.cholera.surveillance_feature);
         (s, safe_share)
     }
 
@@ -2150,6 +2176,35 @@ fn describe_event(e: &Event) -> Option<Message> {
         Event::Outbreak { deaths_per_100k } => (
             "shortage",
             format!("Disease outbreak: {deaths_per_100k:.1} deaths per 100,000."),
+        ),
+        Event::NeighbourOutbreak { neighbour } => (
+            "shortage",
+            format!(
+                "Cholera outbreak in {neighbour}: imported cases are likely. Border health checks and treated drinking water protect the country."
+            ),
+        ),
+        Event::EpidemicStart {
+            cases_per_100k,
+            deaths_per_100k,
+        } => (
+            "shortage",
+            match cases_per_100k {
+                Some(c) => format!(
+                    "Cholera epidemic: {c:.0} cases and {deaths_per_100k:.1} deaths per 100,000 this season. Chlorinate or treat the supply, order boil-water notices (public-health law) and invest in care."
+                ),
+                None => format!(
+                    "Cholera epidemic suspected: {deaths_per_100k:.1} deaths per 100,000 reported for last season; the number of cases is unknown without health surveillance. Chlorinate or treat the supply and order boil-water notices (public-health law)."
+                ),
+            },
+        ),
+        Event::EpidemicEnd {
+            seasons,
+            deaths_per_100k,
+        } => (
+            "info",
+            format!(
+                "The cholera epidemic is over after {seasons} seasons; {deaths_per_100k:.1} deaths per 100,000 were reported."
+            ),
         ),
         Event::DayZeroCountdown { days } => (
             "day_zero",

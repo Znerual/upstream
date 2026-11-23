@@ -242,9 +242,9 @@ mod tests {
     }
 
     #[test]
-    fn default_tree_loads_with_31_nodes() {
+    fn default_tree_loads_with_33_nodes() {
         let t = KnowledgeTree::default_tree();
-        assert_eq!(t.nodes.len(), 31);
+        assert_eq!(t.nodes.len(), 33);
         assert_eq!(t.band_floor, 0.15);
         for n in &t.nodes {
             assert!(!n.source.is_empty());

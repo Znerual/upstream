@@ -80,6 +80,25 @@ epidemic_seasons = 2
 status = "estimated"
 source = "Game design thresholds, per season and for the whole population; deaths come from quality::health::season_outcome (docs/modules/quality.md, Plausibility of health events). The outbreak threshold of 1.5 per 100,000 and season (6 per year) is about 2.5 to 3 times the model value of a normal Austrian season and about twice the age-standardised diarrhoeal death rate of high-income regions (IHME GBD), so it fires only when drinking water fails; the 20 per 100,000 of the epidemic loss is a catastrophe on the scale of the Milwaukee 1993 outbreak and beyond, and no failure of treated supply in a high-income setting reaches it."
 
+[cholera]
+# Cholera scenario of the game. Introduction: imports from the world and outbreaks in neighbour
+# countries (health_risk of the neighbour). Declaration and fog: with the surveillance node the
+# case counts of the season are seen; without it only the deaths, one season late.
+import_per_season = 0.05
+import_growth_per_year = 0.03
+neighbour_outbreak_prob = 0.04
+neighbour_outbreak_seasons = 2
+neighbour_import_persons = 2.0
+epidemic_cases_per_100k = 5.0
+end_cases_per_100k = 1.0
+notice_deaths_per_100k = 0.3
+care_base = 0.5
+care_rehydration = 0.97
+surveillance_feature = "feature:health_surveillance"
+rehydration_feature = "feature:oral_rehydration"
+status = "estimated"
+source = "Game design after the failure modes of cholera (docs/modules/quality.md, Severe epidemics). Imported cholera cases in high-income countries are a handful per year (ECDC reports a few per year for Austria, recalled, not checked): 0.05 infected persons per season at the start rising 3 % per year with travel is of that order and does not start an epidemic where the supply is treated. Neighbour outbreaks: 4 % per season at health risk 1, two seasons, two infected persons per season. The declaration threshold of 5 cases per 100,000 and season is far above the imported background; without surveillance an epidemic is noticed from 0.3 deaths per 100,000 and season, one season late. Care level: without oral rehydration therapy (Phillips 1960s intravenous protocols in hospitals only) half the severe cases are treated effectively, with it 97 % (ORS: Cash and Nalin 1968-70, WHO 1975; recalled). Equation numbers in docs/modules/quality.md."
+
 [day_zero]
 warn_days = 180.0
 shortage_threshold = 0.5
