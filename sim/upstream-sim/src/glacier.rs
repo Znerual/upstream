@@ -31,11 +31,15 @@
 //!   Earth System Sciences 14, 815-829): the thickness change of a band is `fs * dh(hr)` with
 //!   the normalised function of eq. 1 `dh = (hr + a)^gamma + b (hr + a) + c` and `hr` the
 //!   normalised elevation range (0 at the top, 1 at the terminus). The scale `fs` follows from
-//!   mass conservation, `dV = fs * sum(A_i dh_i)` (eq. 2); surface elevations change by
-//!   `fs * dh_i` (eq. 3). Bands whose ice runs out disappear, and the remaining loss is
-//!   redistributed over the other bands (iteratively, so mass is conserved exactly). The
-//!   coefficients are those fitted by Huss et al. for large (> 20 km2), medium (5 to 20 km2) and
-//!   small (< 5 km2) valley glaciers of the Swiss Alps; other regions should be recalibrated.
+//!   mass conservation, `dV = fs * sum(A_i dh_i)` (eq. 2, written there for the balance
+//!   `Ba = fs rho_ice sum(A_i dh_i)`); surface elevations change by `fs * dh_i`. Bands whose ice runs out disappear,
+//!   and the remaining loss is redistributed over the other bands (iteratively, so mass is conserved exactly). The
+//!   coefficients are those fitted by Huss et al. for large (> 20 km2, n = 8), medium (5 to
+//!   20 km2, n = 12) and small (< 5 km2, n = 14) glaciers of the Swiss Alps; verified against
+//!   fig. 3b of the paper: large `(hr - 0.02)^6 + 0.12 (hr - 0.02)`, medium
+//!   `(hr - 0.05)^4 + 0.19 (hr - 0.05) + 0.01`, small `(hr - 0.30)^2 + 0.60 (hr - 0.30)
+//!   plus 0.09`, equal to the `(gamma, a, b, c)` below. Other regions should be
+//!   recalibrated.
 //!   The parameterisation describes retreat. Gains are spread uniformly over the glacierised
 //!   bands, and a glacier does not advance into bands that lost their ice.
 //! - [`Retreat::VolumeArea`], volume-area scaling after Bahr et al. (1997, Journal of
@@ -682,6 +686,20 @@ mod tests {
         // Bahr et al. (1997): V = 0.034 A^1.375 (km3, km2), so 10 km2 hold about 0.81 km3.
         assert!((bahr_volume_km3(10.0) - 0.806).abs() < 0.01);
         assert!((bahr_area_km2(bahr_volume_km3(7.3)) - 7.3).abs() < 1e-9);
+    }
+
+    /// The three functions written exactly as printed in fig. 3b of Huss et al. (2010).
+    #[test]
+    fn delta_h_matches_printed_expressions() {
+        for i in 0..=20 {
+            let h = f64::from(i) / 20.0;
+            let large = ((h - 0.02).powi(6) + 0.12 * (h - 0.02)).clamp(0.0, 1.0);
+            let medium = ((h - 0.05).powi(4) + 0.19 * (h - 0.05) + 0.01).clamp(0.0, 1.0);
+            let small = ((h - 0.30).powi(2) + 0.60 * (h - 0.30) + 0.09).clamp(0.0, 1.0);
+            assert!((DeltaHClass::Large.dh(h) - large).abs() < 1e-12, "{h}");
+            assert!((DeltaHClass::Medium.dh(h) - medium).abs() < 1e-12, "{h}");
+            assert!((DeltaHClass::Small.dh(h) - small).abs() < 1e-12, "{h}");
+        }
     }
 
     #[test]

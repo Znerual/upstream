@@ -11,16 +11,30 @@
 //!   Drainage Paper 56, ETc = Kc * ET0 (eq. 58), climate adjustment of Kc (eq. 62), the
 //!   piecewise-linear Kc curve (figure 34, chapter 6). Irrigation requirement is ETc minus
 //!   effective precipitation, divided by the irrigation efficiency.
-//! - Effective precipitation: USDA Soil Conservation Service method as given in FAO
-//!   Irrigation and Drainage Paper 33 (Doorenbos and Kassam 1979) and used in CROPWAT.
-//! - Domestic demand by service level: Howard and Bartram (2003), WHO/SDE/WSH/03.02.
+//! - Effective precipitation: the monthly USDA Soil Conservation Service formula as
+//!   implemented in CROPWAT (Smith 1992, FAO Irrigation and Drainage Paper 46). FAO Paper 33
+//!   is "Yield response to water" and does not hold the formula; the FAO Paper 25 (Dastane
+//!   1974) SCS method is a table that depends on consumptive use. The two-branch formula
+//!   below was confirmed in several secondary sources (agency guides, papers) but the
+//!   primary FAO page could not be retrieved: still flagged in `docs/verification.md`.
+//! - Domestic demand by service level: Howard and Bartram (2003), WHO/SDE/WSH/03.02,
+//!   tables S1 and 6 (no access: often below 5 l/c/d; basic access: average unlikely to
+//!   exceed 20; intermediate, one tap on plot: about 50; optimal, multiple taps: 100 and
+//!   above, up to 300) and section 3 (7.5 l/c/d for consumption).
 //! - Sectoral withdrawal and consumption of the world: Huang et al. (2018), Hydrology and
 //!   Earth System Sciences 22, 2117-2133, doi:10.5194/hess-22-2117-2018.
 //! - Thermoelectric cooling: Macknick et al. (2012), Environmental Research Letters 7,
-//!   045802, per-MWh withdrawal and consumption factors by cooling technology.
+//!   045802, per-MWh withdrawal (table 3) and consumption (table 2, non-renewable; table 1,
+//!   renewable) medians in US gallons per MWh by cooling technology, for example nuclear:
+//!   tower 1101 withdrawn and 672 consumed, once-through 44 350 and 269, pond 7050 and 610;
+//!   coal generic: tower 1005 and 687, once-through 36 350 and 250; natural gas combined
+//!   cycle: tower 255 and 205, once-through 11 380 and 100. Verified against the paper.
+//!   [`Cooling::from_us_gal_per_mwh`] converts them.
 
 use std::f64::consts::PI;
 
+/// Cubic metres per US liquid gallon (exact: 231 cubic inches).
+pub const M3_PER_US_GALLON: f64 = 0.003_785_411_784;
 /// Litres per cubic metre.
 pub const LITRES_PER_M3: f64 = 1000.0;
 /// m3 per hectare for a water depth of 1 mm (10 000 m2 * 0.001 m).
@@ -87,6 +101,20 @@ pub struct Cooling {
 }
 
 impl Cooling {
+    /// Builds the cooling term from withdrawal and consumption factors in US gallons per MWh
+    /// (the unit of Macknick et al. 2012).
+    pub fn from_us_gal_per_mwh(
+        generation_mwh_day: f64,
+        withdrawal_gal_mwh: f64,
+        consumption_gal_mwh: f64,
+    ) -> Self {
+        Self {
+            generation_mwh_day,
+            withdrawal_m3_mwh: withdrawal_gal_mwh * M3_PER_US_GALLON,
+            consumption_m3_mwh: consumption_gal_mwh * M3_PER_US_GALLON,
+        }
+    }
+
     /// Withdrawal, m3/day.
     pub fn demand_m3_day(&self) -> f64 {
         self.generation_mwh_day.max(0.0) * self.withdrawal_m3_mwh.max(0.0)
@@ -107,8 +135,9 @@ pub struct Herd {
     /// Animals, head.
     pub head: f64,
     /// Drinking water per animal, litres per head per day (varies with species, milk yield
-    /// and temperature; extension services give about 4 to 10 for sheep, 50 to 150 for
-    /// dairy cattle, 0.1 to 0.2 for poultry).
+    /// and temperature; extension services give about 4 to 10 for sheep, 68 to 155 for a
+    /// dairy cow in milk, 0.09 to 0.22 for poultry; no FAO primary table was retrieved, so
+    /// these are ranges, not constants).
     pub litres_per_head_day: f64,
 }
 
@@ -372,6 +401,17 @@ mod tests {
         };
         close(c.demand_m3_day(), 100_000.0, 1e-9);
         close(c.consumptive_fraction(), 0.02, 1e-12);
+        // Macknick et al. (2012) medians, nuclear: once-through 44 350 gal withdrawn and 269
+        // gal consumed per MWh, tower 1101 and 672.
+        let once = Cooling::from_us_gal_per_mwh(1.0, 44_350.0, 269.0);
+        close(once.withdrawal_m3_mwh, 167.88, 0.01);
+        close(once.consumption_m3_mwh, 1.018, 0.001);
+        close(once.consumptive_fraction(), 269.0 / 44_350.0, 1e-12);
+        let tower = Cooling::from_us_gal_per_mwh(1.0, 1101.0, 672.0);
+        close(tower.consumptive_fraction(), 672.0 / 1101.0, 1e-12);
+        // Once-through withdraws about 40 times more and consumes less than a tower.
+        assert!(once.withdrawal_m3_mwh > 30.0 * tower.withdrawal_m3_mwh);
+        assert!(once.consumption_m3_mwh < tower.consumption_m3_mwh);
         let herds = [
             Herd {
                 head: 1000.0,

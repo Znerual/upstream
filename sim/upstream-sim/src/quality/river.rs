@@ -19,19 +19,33 @@
 //!   DynQual, Jones et al. 2023, citing Van Vliet et al. 2021; verified in the paper text).
 //! - Faecal coliforms: k = kd theta^(T-20) + ks I (1 - e^(-ke H)) / (ke H) + v/H, dark
 //!   inactivation, sunlight inactivation with depth-averaged light attenuation, and
-//!   settling (structure of DynQual, Jones et al. 2023, after Mancini 1978 and Auer and
-//!   Niehaus 1993; the numeric defaults here are assumptions: kd20 = 0.7 1/day is of the
-//!   order of the 0.73 1/day dark rate of Auer and Niehaus 1993, theta 1.07 is the
-//!   Chapra 1997 convention although Auer and Niehaus found little temperature dependence).
+//!   settling (DynQual, Jones et al. 2023, GMD 16, 4481-4500, eq. 5; after Mancini 1978,
+//!   Auer and Niehaus 1993 and Reder et al. 2015). Defaults are DynQual table 1 (page 4486,
+//!   "assumed parameter values for fecal coliform modelling"): kd = 0.82 1/day, theta =
+//!   1.07, ks = 0.0068 m2/W (per day), ke = 0.0931 TSS + 0.881 1/m (TSS in mg/L, see
+//!   [`fc_attenuation_per_m`]; the default uses TSS = 0, the clear-water lower bound),
+//!   settling velocity v = 1.656 m/day. Replaced the earlier assumed values (kd20 = 0.7,
+//!   ks = 0.005, ke = 1, v = 0.1 m/day).
 //! - TDS and chloride: conservative, k = 0 (Jones et al. 2023).
 //! - Nitrogen and phosphorus: net in-stream retention k = v/H with a net removal velocity
 //!   v (m/day), so that small streams retain more than large rivers (Alexander, Smith and
-//!   Schwarz 2000, Nature 403, 758: first-order N loss declines with channel size; the
-//!   defaults v_N = 0.1 and v_P = 0.02 m/day are assumptions of the order of that
-//!   relationship and must be calibrated).
+//!   Schwarz 2000, Nature 403, 758, table 1: first-order loss rates k = 0.455, 0.118, 0.051
+//!   and 0.005 1/day for mean flow below 28.3, 28.3 to 283, 283 to 850 and above 850 m3/s,
+//!   and "0.45 1/day in small streams to 0.005 1/day in the Mississippi"; these are rates by
+//!   size class, not settling velocities. The defaults v_N = 0.1 and v_P = 0.02 m/day are
+//!   assumptions (v_N gives k = 0.1/H, for example 0.15 1/day at H = 0.65 m, the depth of a
+//!   10 m3/s river by the paper's D = 0.2612 S^0.3966) and must be calibrated; the paper
+//!   covers nitrogen only, v_P has no source.)
 
 use super::loads::Loads;
 use super::{CP_W, DAY_S, PER_100ML_PER_M3, RHO_W, arrhenius, mixed_box_step, phi};
+
+/// Light attenuation coefficient for faecal coliform sunlight inactivation, 1/m, from the
+/// total suspended solids concentration `tss_mg_l` (DynQual, Jones et al. 2023, table 1:
+/// ke = 0.0931 TSS + 0.881).
+pub fn fc_attenuation_per_m(tss_mg_l: f64) -> f64 {
+    0.0931 * tss_mg_l.max(0.0) + 0.881
+}
 
 /// Process parameters shared by all reaches.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,11 +82,11 @@ impl Default for RiverParams {
         Self {
             bod_k20: 0.35,
             bod_theta: 1.047,
-            fc_kd20: 0.7,
+            fc_kd20: 0.82,
             fc_theta: 1.07,
-            fc_ks: 0.005,
-            fc_ke: 1.0,
-            fc_settling: 0.1,
+            fc_ks: 0.0068,
+            fc_ke: fc_attenuation_per_m(0.0),
+            fc_settling: 1.656,
             n_velocity: 0.1,
             n_theta: 1.07,
             p_velocity: 0.02,
@@ -404,6 +418,25 @@ mod tests {
         assert!((c.bod - 10.0 * (-0.35f64 * 5.0).exp()).abs() < 1e-9);
         assert!((c.tds - 300.0).abs() < 1e-9, "TDS is conservative");
         assert!((c.temp_c - 20.0).abs() < 1e-9);
+    }
+
+    /// Defaults of the faecal coliform and BOD decay are the published DynQual values
+    /// (Jones et al. 2023, table 1 and eq. 4).
+    #[test]
+    fn decay_defaults_follow_dynqual() {
+        let p = RiverParams::default();
+        assert_eq!(p.bod_k20, 0.35);
+        assert_eq!(p.bod_theta, 1.047);
+        assert_eq!(p.fc_kd20, 0.82);
+        assert_eq!(p.fc_theta, 1.07);
+        assert_eq!(p.fc_ks, 0.0068);
+        assert_eq!(p.fc_settling, 1.656);
+        assert!((fc_attenuation_per_m(0.0) - 0.881).abs() < 1e-12);
+        assert!((fc_attenuation_per_m(10.0) - 1.812).abs() < 1e-12);
+        assert_eq!(p.fc_ke, fc_attenuation_per_m(0.0));
+        // Dark plus settling decay at 20 degrees C in a 1 m deep reach without light.
+        let k = arrhenius(p.fc_kd20, p.fc_theta, 20.0) + p.fc_settling / 1.0;
+        assert!((k - (0.82 + 1.656)).abs() < 1e-12);
     }
 
     #[test]

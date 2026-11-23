@@ -19,10 +19,14 @@
 //! - Arsenic and fluoride are static inputs from geogenic probability maps (Podgorski and
 //!   Berg 2020, Science 368, 845; Podgorski and Berg 2022, Nat. Commun. 13, 4232): the
 //!   module only compares them with guideline values.
-//! - Guideline values: WHO Guidelines for drinking-water quality, 4th ed. with addenda
-//!   (2022): nitrate 50 mg/L as NO3 (11.3 mg/L as N), arsenic 10 ug/L (provisional),
-//!   fluoride 1.5 mg/L, microcystin-LR 1 ug/L (provisional, 1998; WHO 2020 background
-//!   document may give other values, not verified).
+//! - Guideline values, verified in WHO Guidelines for drinking-water quality, 4th ed.
+//!   incorporating the 1st addendum (2017), chemical fact sheet table: nitrate 50 mg/L as
+//!   NO3 ("based on short-term effects", 11.3 mg/L as N), arsenic 10 ug/L (marked A, T:
+//!   provisional because of analytical and treatment limits), fluoride 1.5 mg/L, microcystin-LR
+//!   1 ug/L (provisional, total free plus cell-bound). The WHO 2020 background document
+//!   "Cyanobacterial toxins: microcystins" (WHO/HEP/ECH/WSH/2020.6, section 8.1) keeps a
+//!   provisional lifetime guideline value of 1 ug/L for microcystins and adds a short-term
+//!   value of 12 ug/L (for about two weeks) and a recreational value of 24 ug/L.
 
 use super::mixed_box_step;
 
