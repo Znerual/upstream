@@ -267,6 +267,93 @@ prior_rel_sigma = 0.5
   source = "stations"
   stations_any = ["water_quality_lab"]
 
+[[view]]
+id = "nitrate"
+name = "Nitrate"
+description = "Nitrate in the river water, mg NO3/L (drinking-water limit 50)."
+measurand = "nitrogen"
+quantity = "quality"
+unit = "mg NO3/L"
+range = [0.0, 12.0]
+scale = "linear"
+ramp = ["#e8f1d8", "#e0a640", "#7a1f1f"]
+prior_rel_sigma = 0.5
+  [[view.level]]
+  level = 1
+  name = "Laboratory samples"
+  note = "Nitrate where a laboratory samples (nitrogen in mg N/L times 4.43), estimated along the network elsewhere."
+  source = "stations"
+  stations_any = ["water_quality_lab"]
+
+[[view]]
+id = "bacteria"
+name = "Faecal bacteria"
+description = "Faecal coliforms in the river water, per 100 mL (bathing limit 500, drinking-water source guide 1000)."
+measurand = "faecal_coliform"
+quantity = "quality"
+unit = "CFU/100 mL"
+range = [1.0, 10000.0]
+scale = "log"
+ramp = ["#e4f0e8", "#d49a3c", "#7a1f4a"]
+prior_rel_sigma = 1.0
+  [[view.level]]
+  level = 1
+  name = "Laboratory samples"
+  note = "Faecal coliform counts where a laboratory samples, estimated along the network elsewhere; counts vary a lot from day to day."
+  source = "stations"
+  stations_any = ["water_quality_lab"]
+
+[[view]]
+id = "watertemp"
+name = "River temperature"
+description = "Season mean temperature of the river water."
+measurand = "water_temperature"
+quantity = "quality"
+unit = "degC"
+range = [0.0, 20.0]
+scale = "linear"
+ramp = ["#3b5ba8", "#e8e4c0", "#c0452d"]
+prior_abs_sigma = 1.5
+  [[view.level]]
+  level = 1
+  name = "Laboratory samples"
+  note = "River temperature where a laboratory samples, estimated along the network elsewhere."
+  source = "stations"
+  stations_any = ["water_quality_lab"]
+
+[[view]]
+id = "landcover"
+name = "Land cover"
+description = "Forest, grass, farmland, wetland and town; the land use the player can change."
+categorical = true
+unit = ""
+  [[view.level]]
+  level = 1
+  name = "Satellite land-cover map"
+  note = "Class shares of every unit from land-cover maps (shown placed by elevation inside the unit)."
+  source = "static"
+  resolution = "display"
+
+[[view]]
+id = "glaciers"
+name = "Glaciers"
+description = "Glacier area of the units; ice volume with an inventory."
+unit = "% of unit"
+range = [0.0, 20.0]
+scale = "linear"
+ramp = ["#eef4fa", "#8fb8e0", "#1d4e89"]
+  [[view.level]]
+  level = 1
+  name = "Glaciers seen"
+  note = "The glaciers are visible from the valleys; their area is mapped, their ice volume is not known."
+  source = "static"
+  [[view.level]]
+  level = 2
+  name = "Glacier inventory"
+  note = "An inventory of the glaciers adds the ice volume and the thickness estimate."
+  source = "static"
+  nodes = ["nmhs"]
+
 [dev.preset.none]
 
 [dev.preset.gauges]
@@ -302,6 +389,10 @@ stations = [{ type = "soil_moisture_satellite", at = "basin" }]
 [dev.preset.springs]
 nodes = ["nmhs", "stream_gauges"]
 stations = [{ type = "spring_gauge", at = "spread:3" }]
+
+[dev.preset.quality]
+nodes = ["water_quality_lab", "stream_gauges", "nmhs"]
+stations = [{ type = "water_quality_lab", at = "spread:6" }, { type = "water_quality_lab", at = "outlet" }]
 
 [dev.preset.all]
 nodes = [

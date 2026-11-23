@@ -1,0 +1,152 @@
+# Time and climate in the game
+
+Code: `sim/upstream-godot/src/time.rs` (record and simulated weather), `climate_game.rs` (world emissions,
+climate engine, summits, warming), `climate_export.rs` and `bin/export_climate.rs` (package files),
+`climate_api.rs` (class `UpstreamClimate`); front end `frontend/scripts/climate_panel.gd`. Hooks in shared files:
+`game.rs` (field `climate`, `current_date`, `has_full_season`, the start of `advance_season`), `actions.rs`
+(five delimited blocks, see "Hooks"), `package.rs` (`forcing_from`, `append_days`), `lib.rs` (modules and `attach`).
+Data: `regions/common/climate_game.toml`, `regions/common/scenario_placeholder.csv`, `regions/austria/emissions.csv`,
+the policy `energy_transition` in `regions/common/policies.toml`. Libraries used unchanged: `world_emissions.rs`,
+`fair.rs`, `climate_delta.rs`, `pgw.rs`, `weather/` (docs `climate-layer.md`, `weather-generator.md`).
+
+## 1. The campaign beyond the record
+
+The forcing package ends on 2023-12-31. The campaign goes on season by season to autumn 2100 with the weather
+generator (`Generator::generate_season`):
+
+- At the first season that reaches past the record the generator state is built from the last 400 observed days
+  (`from_history`, shrink 0.7). Winter 2024 starts on 1 December 2023, so it is split: December observed, January and
+  February generated.
+- A season depends on `(game seed, season, state)`: same seed and same decisions give the same weather
+  (`Knowledge::seed`, environment `UPSTREAM_SEED`). The generated days are appended to the `Package`
+  (`Package::append_days`), so the season loop, the observation model and the views read them like observed days; they have no
+  observed discharge (`NaN`).
+- `Game::current_date` and `has_full_season` know the next season before its days exist; the days are generated when the
+  season is played, after the player's decisions (a shown season is never recomputed).
+- Trained parameters: pipeline step `weather` (`upstream-cli weather fit`, 7 s for 23 units, 3.6 MB text) writes
+  `data/processed/<catchment>/weather/params.txt`; `export_climate` copies it to `<package>/climate/weather_params.txt`.
+  Without it the campaign ends with the record as before.
+- `time::era(date, record_end)` is `Record` or `Simulated`; the HUD badge and `UpstreamClimate.era()` use it.
+- Preview ensembles (`Campaign::preview_history` -> `ClimateGame::preview_history`): previews whose seasons stay in the
+  record resample the record years **warmed to the current game year** (`dT = T_game(year) - T_hist(record year)`, the
+  `warmed_day` rule); previews that reach past the record use 16 synthetic years of the generator, generated from the
+  weather state at the cursor with their own random streams (not the stream of the real season, so a preview never
+  contains the coming weather), warmed like the real continuation. Library change requested below: the ensemble should
+  take a per-member generator instead of a fixed set of years.
+
+## 2. Climate change in the game
+
+### World emissions
+
+`EmissionsLedger` with one source per emitter: the player's country (share from `region.toml [emissions] player_share`,
+0.12 %), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
+year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
+
+- **Baseline** `B`: `regions/common/scenario_placeholder.csv`, **a placeholder, flagged**. No scenario cleared for shipping was
+  available: RCMIP v5.1.0 is CC BY-SA 4.0 (share-alike; stays in the tests of `upstream-sim` and offline use) and the IIASA SSP
+  database may not be shared. The placeholder is authored by `pipeline/scenario_placeholder.py` from rounded aggregate figures
+  (Global Carbon Budget order of magnitude for CO2, AR6 for CH4, N2O and other forcing) and a game-defined middle path to 2100
+  (CO2 38 to 17.5 GtCO2). Its FaIR run gives 1.17 K and 417 ppm in 2023 (observed 1.2 to 1.5 K, 419 ppm) and 2.3 K and 547 ppm in 2100. Replace it before a release (open
+  question 7 of `climate-layer.md`).
+- **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
+  (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
+  delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
+  summit pledges refer to) is `bau(year) / bau(start) * multiplier`; `bau` is `regions/austria/emissions.csv` (Mt CO2e anchors:
+  1990 to 2023 rounded from the Umweltbundesamt inventory by recollection, earlier and later values game estimates; status
+  estimated, check before release).
+- **Game weight** of the player's emissions: `[player] game_weight = 25` in `climate_game.toml`, override
+  `UPSTREAM_CLIMATE_WEIGHT`. Reason: at weight 1 even a complete phase-out changes the 2100 temperature by about 0.003 K
+  (`climate-layer.md`), so no decision could be seen. Weight 25 makes the country stand for a leading bloc of about 3 % of the
+  world that follows its lead. The UI states the weight and prints the effect on the global temperature with the weight and for
+  the player's emissions alone at real size (third engine `real`).
+- Size of the levers (a calibration run from 1990, full energy transition from the start, other values as in the table above;
+  temperature in 2100 against the baseline run): at weight 1 a complete phase-out is about 0.003 K (`climate-layer.md`); at weight 25 the player alone -0.05 K; at weight 60
+  -0.11 K; with a pledge of 30 % at every summit from 1995 (reputation 70) and weight 25 the AI reaction adds up to -0.41 K in
+  total (world CO2 in 2100 10.2 instead of 17.5 GtCO2). The summit diplomacy is therefore the larger lever, as intended: a small
+  country moves the world by leading.
+- **AI countries** react at summits (`ClimateGame::after_turn`): at an open summit each group moves its target cut by
+  `follow * pledge * reputation / 100` (capped at `max_cut`); a player who stays away lets them slip by `slip * follow`; a missed
+  pledge (the society crate's `PledgeEvaluated`, share below 0.8) cuts every target by `credibility_loss * (0.8 - ratio) / 0.8`.
+  Their index glides towards `1 - target cut` by 20 % of the gap per year. All numbers are game design (`climate_game.toml`).
+
+### Engine, clock and anchoring
+
+`ClimateEngine` (FaIR, `Params::default()`) is advanced once per game year at the first season of the year
+(`ensure_year`, from `Game::advance_season`), with the multiplier and the AI indices in force then; a policy therefore acts
+from the next year. Three engines run in lockstep (microseconds per step): the game's (player and AI), `base` (no deviation)
+and `real` (the player alone, weight 1).
+
+`GlobalWarming` uses the observed record (HadCRUT5, `regions/common/gmt_observed.csv`) up to its last year `a` (2025) and FaIR
+after it (decision of `climate-layer.md`). One change to the documented series `S(y) = O(a) + F(y) - F(a)`: the game puts the
+**baseline run's** `F_base(a)` at the anchor, so that everything the player and the AI countries changed in 1950 to `a` still
+shows in the later temperature. With `F(a)` of the same run the earlier changes cancel in the difference and a player who cut
+emissions in 1990 would see no effect (test `a_cut_before_the_last_observed_year_still_shows_in_the_later_warming`).
+
+### Warming of the weather
+
+- Record days of the campaign: `T_game(y) = T_hist(y)` exactly for every observed year, so `dT = 0` and the record replays
+  bit for bit (test `record_replays_unchanged...`).
+- Generated days: `ClimateChange` of the generator with the per-unit `PgwPattern` from `climate/patterns.csv` and the constant
+  warming of the season's year `dT = T_game(year) - T_hist(reference year of the generator)` (reference year = end of its training,
+  2023). The relative humidity change of the pattern, which `ClimateChange` does not carry, is applied to the vapour pressure in
+  `time::adjust_humidity`. Wet-day frequency change is not applied (the light-day change of the pattern contains it).
+- Patterns: `data/processed/<catchment>/climate/patterns.csv` (CMIP6, pattern scaling per month). For the upper Ybbs they are fitted
+  from the model cut-outs of `ybbs-greimpersdorf` (`climate_patterns_from` in the catchment TOML), whose box contains it.
+  **Licence flag**: they come from `cmip6-pangeo` (some models CC BY-SA); the package is for development, not for distribution,
+  until the ISIMIP3b (CC0) fit replaces them (`climate-layer.md`).
+
+## 3. Front end
+
+- `climate_panel.gd`: badge at the bottom left (year and "observed record" or "simulated weather"), button "Climate" opens the window
+  (`UPSTREAM_PANEL=climate` for screenshots): global temperature, CO2, world emissions and forcing; temperature chart 1950 to 2100;
+  the country's emissions chart with and without the law and a slider for the energy transition law (quote, enact at the end of the
+  turn); the AI groups; the summit with the pledge buttons (Stay away, 10, 20, 30, 50 %) and the list of past summits with the
+  judged pledges; the weight statement.
+- Knowledge (`climate_api.rs`): the past is public. `climate_downscaling` (feature `multi_decade_plume`) shows the plume to 2100
+  (climate sensitivity 2.5 to 4 K at the emissions of today) and the regional warming lines in the preview ghost;
+  `ghg_scenarios` (feature `emission_scenario_sliders`) adds the path at the full energy transition. Without them the preview says
+  the future change is unknown.
+- Messages: summits and judged pledges appear in the season messages (`kind` "climate").
+
+## Hooks in shared files
+
+| File | Edit |
+|---|---|
+| `game.rs` | field `climate`; `current_date`, `has_full_season`, `cursor`; engine and generated weather at the start of `advance_season` |
+| `actions.rs` | `Campaign::load` attaches the climate; `prepare` hands over the multiplier; `summary` uses the emissions index; `advance` hands over the pledge and processes the turn; `run_preview` uses `preview_history` |
+| `actions_api.rs` | the law `energy_transition` is listed as a water-window law |
+| `package.rs` | `forcing_from` (refactor of `forcing`), `append_days` |
+| `lib.rs` | modules, `attach` in `UpstreamSim::load`, Godot class registration (by the macro) |
+| `main.gd` | the climate panel is created, refreshed after a season, opened by `UPSTREAM_PANEL=climate` |
+| `upstream-game` | `PolicyKind::EnergyTransition`, `SimInputs::emissions_multiplier` |
+
+## Tests
+
+`cargo test -p upstream-godot climate_game` (synthetic package of 12 years, a generator trained on it, the repository's
+scenario, temperature and CO2): the record replays bit for bit with a climate attached and warming of zero is the identity;
+the continuation starts where the record ends (no gap, same units, steps across the boundary like inside, observed discharge
+only in the record); the game runs to 2008 with a balanced water budget; determinism in the seed; a warming of 2 K shifts
+generated temperatures by exactly the pattern times the warming; emissions bookkeeping (world CO2 equals baseline times the
+ledger factor each year, cut lowers the temperature, the real-size effect is far smaller); anchoring; one engine step per year;
+summit logic (pledge, free riding, credibility, glide); plume ordering; previews after the record use the generator and are
+deterministic; the export round trip. `cargo test -p upstream-game energy` tests the mapping of the law. Headless
+`frontend/scripts/smoke_climate.gd` plays 1950 to 2028 (`UPSTREAM_SMOKE_UNTIL=2100` the whole campaign: 603 seasons in about a
+second) and checks the first simulated season, balances, precipitation of the simulated weather against the record, temperature, CO2, the
+knowledge gates and the plume.
+
+## How to add a region
+
+1. Steps `climate_patterns` (or `climate_patterns_from`) and `weather` of `pipeline/build_region.py`, then `display` (which runs
+   `export_climate`), or `export_climate --catchment C --out PKG --region <country>` by hand.
+2. `regions/<country>/emissions.csv` (business-as-usual path of the country) and `[emissions] player_share` in `region.toml`.
+
+## Open issues
+
+- The scenario baseline and the country's emissions path are placeholders or estimates (flagged above).
+- Patterns come from raw CMIP6 (licences); no change of the wet-day frequency; one pattern for all units.
+- The seasonal precipitation of the generated weather is a few percent below the record mean in the first decades
+  (generator limit, `weather-generator.md`); the smoke test allows 40 %.
+- The emissions index starts the BAU path at the real 1950 level, but the player's law cannot change the years before the first
+  summit: summits begin in 1995 (`rules.toml`).
+- Preview ensembles of a fixed set of generated years; a per-member generator would also let members share the starting state
+  and differ only after it (requested library change).

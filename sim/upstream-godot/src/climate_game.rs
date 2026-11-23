@@ -1,0 +1,884 @@
+//! Climate in the game: the world emissions ledger, the climate engine (FaIR) advanced once per
+//! game year, the warming it gives the weather, and the countries that react to summits.
+//! Design and numbers: `docs/modules/climate-game.md`; library parts: `docs/modules/climate-layer.md`.
+//!
+//! # What the player changes
+//!
+//! World emissions of a gas in year `y` are `B(y) (1 + sum_s share_s weight_s (index_s(y) - 1))`
+//! (`upstream_sim::world_emissions::EmissionsLedger`), with `B` the scenario baseline and one
+//! source per emitter:
+//!
+//! - the player's country: share from the region (`[emissions] player_share`), **game weight**
+//!   from `regions/common/climate_game.toml` (default 25) and index = the emissions multiplier of
+//!   the law "energy transition" (`SimInputs::emissions_multiplier`, 1 = business as usual);
+//! - the AI countries ("neighbours", "major economies", "rest of the world"): index glides towards
+//!   `1 - target cut`; the target cut moves at the summits with the player's pledge and reputation
+//!   (see [`ClimateGame::after_turn`]).
+//!
+//! Why a game weight: Austria emits about 0.13 % of the world's greenhouse gases; at the real weight
+//! 1 even a complete phase-out changes the 2100 temperature by about 0.003 K, so no decision of the
+//! player could ever be seen. Weight 25 makes the country stand for a leading bloc of about 3 % of
+//! the world that follows its lead; the interface states the weight and shows the temperature effect
+//! of the player's own emissions at real size next to the effect with the weight (the third engine
+//! `real` below).
+//!
+//! # Clock
+//!
+//! The engine advances once per game year, at the first season of the year ([`ClimateGame::ensure_year`]),
+//! with the indices in force at that moment: a policy changes the emissions from the next year on
+//! (design 5.1, a shown season is never recomputed). Years before the campaign are the scenario
+//! baseline. FaIR state of year `y` is the state at its end; the weather of year `y` uses it as the
+//! climate of `y`, a lead of at most a year over the strict reading, documented in the module docs.
+//!
+//! # Warming of the weather
+//!
+//! `GlobalWarming` (observed record, FaIR after it, `HistoricalBasis::Observed`): `T_game(y)` and
+//! `T_hist(y)` coincide for every year up to the last observed one, so the record replays unchanged
+//! (`warming of zero leaves the record unchanged`). The FaIR part after the last observed year `a`
+//! is `O(a) + F(y) - F_base(a)` with `F_base` the run without any deviation from the baseline (the
+//! engine `base` below): everything the player and the AI countries changed before `a` therefore shows
+//! in the later temperature, instead of cancelling in the difference `F(y) - F(a)`.
+//! Generated days carry `T_game(y) - T_hist(reference year of the generator)`; historical days of the
+//! preview ensembles carry `T_game(game year) - T_hist(weather year)` ([`ClimateGame::preview_history`]).
+
+use std::{cell::RefCell, collections::BTreeMap, fs, path::Path};
+
+use serde::Deserialize;
+use upstream_game::turn::Event;
+use upstream_sim::{
+    climate_delta::{ClimatePattern, GlobalWarming, HistoricalBasis, PatternTable},
+    fair::Params,
+    land::Forcing,
+    world_emissions::{ClimateEngine, EmissionsLedger, ScenarioTable, params_with_ecs},
+};
+
+use crate::{
+    calendar::Date,
+    package::{Package, VARIABLES},
+    time::{self, Continuation, HORIZON_YEAR},
+};
+
+/// Directory of the climate files in the package.
+pub const DIR: &str = "climate";
+
+/// Environment variable that overrides the game weight of the player's emissions.
+pub const WEIGHT_ENV: &str = "UPSTREAM_CLIMATE_WEIGHT";
+
+/// Years of the synthetic weather of a generator-based preview.
+const PREVIEW_YEARS: usize = 16;
+
+// ----- configuration and data ------------------------------------------------------------------
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct PlayerConfig {
+    pub game_weight: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct EngineConfig {
+    pub ecs_low: f64,
+    pub ecs_high: f64,
+    pub horizon_year: i32,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct SummitConfig {
+    pub slip: f64,
+    pub credibility_loss: f64,
+    pub glide: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct AiConfig {
+    pub id: String,
+    pub name: String,
+    pub share: f64,
+    pub follow: f64,
+    pub max_cut: f64,
+}
+
+/// Region values the package export adds to the common table.
+#[derive(Clone, Debug, Deserialize)]
+pub struct RegionConfig {
+    /// Share of the world's emissions of the playable country.
+    pub player_share: f64,
+}
+
+/// `climate/config.toml` of the package: `regions/common/climate_game.toml` plus `[region]`.
+#[derive(Clone, Debug, Deserialize)]
+pub struct ClimateConfig {
+    pub player: PlayerConfig,
+    pub engine: EngineConfig,
+    pub summit: SummitConfig,
+    pub ai: Vec<AiConfig>,
+    pub region: RegionConfig,
+}
+
+/// Piecewise linear series of `(year, value)` anchors, held outside the range.
+#[derive(Clone, Debug, Default)]
+pub struct Anchors(Vec<(i32, f64)>);
+
+impl Anchors {
+    /// CSV with a header and the columns `year` and one value column; `#` lines are comments.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let map = GlobalWarming::parse_observed(text)?;
+        if map.is_empty() {
+            return Err("empty series".into());
+        }
+        Ok(Self(map.into_iter().collect()))
+    }
+
+    pub fn at(&self, year: f64) -> f64 {
+        let a = &self.0;
+        if year <= f64::from(a[0].0) {
+            return a[0].1;
+        }
+        for w in a.windows(2) {
+            let (y0, y1) = (f64::from(w[0].0), f64::from(w[1].0));
+            if year <= y1 {
+                return w[0].1 + (year - y0) / (y1 - y0) * (w[1].1 - w[0].1);
+            }
+        }
+        a[a.len() - 1].1
+    }
+
+    pub fn last_year(&self) -> i32 {
+        self.0[self.0.len() - 1].0
+    }
+}
+
+/// The climate files of a package directory, read but not yet interpreted.
+pub struct ClimateData {
+    pub config: ClimateConfig,
+    pub scenario: String,
+    pub observed_temperature: String,
+    pub observed_co2: String,
+    pub patterns: String,
+    pub player_emissions: String,
+    /// Trained weather generator; without it the game ends with the record.
+    pub weather_params: Option<String>,
+}
+
+impl ClimateData {
+    /// Reads `dir/climate/`; `Ok(None)` if the package has no climate directory.
+    pub fn read(package_dir: &Path) -> Result<Option<Self>, String> {
+        let dir = package_dir.join(DIR);
+        if !dir.is_dir() {
+            return Ok(None);
+        }
+        let text = |name: &str| {
+            fs::read_to_string(dir.join(name))
+                .map_err(|e| format!("cannot read {}: {e}", dir.join(name).display()))
+        };
+        let config: ClimateConfig = toml::from_str(&text("config.toml")?)
+            .map_err(|e| format!("climate/config.toml: {e}"))?;
+        Ok(Some(Self {
+            config,
+            scenario: text("scenario.csv")?,
+            observed_temperature: text("gmt_observed.csv")?,
+            observed_co2: text("co2_observed.csv")?,
+            patterns: text("patterns.csv")?,
+            player_emissions: text("player_emissions.csv")?,
+            weather_params: fs::read_to_string(dir.join("weather_params.txt")).ok(),
+        }))
+    }
+}
+
+// ----- state ---------------------------------------------------------------------------------
+
+/// An AI emitter group.
+#[derive(Clone, Debug)]
+pub struct AiState {
+    pub id: String,
+    pub name: String,
+    pub follow: f64,
+    pub max_cut: f64,
+    /// Cut against the baseline path the group is moving to (0 to `max_cut`).
+    pub target_cut: f64,
+    /// Emissions index against the baseline now (1 = baseline).
+    pub index: f64,
+    handle: usize,
+}
+
+/// What the engine said about one game year.
+#[derive(Clone, Debug)]
+pub struct YearRecord {
+    pub year: i32,
+    /// Global mean temperature of the game against 1850-1900, K (record: observed).
+    pub temperature_k: f64,
+    /// Atmospheric CO2, ppm (record: observed).
+    pub co2_ppm: f64,
+    /// Total effective radiative forcing of the engine, W m-2.
+    pub erf_wm2: f64,
+    /// World CO2 emissions of the year with all deviations and of the baseline, GtCO2.
+    pub world_co2_gt: f64,
+    pub baseline_co2_gt: f64,
+    /// Emissions of the player's country, MtCO2e, and its business-as-usual path.
+    pub player_mt: f64,
+    pub player_bau_mt: f64,
+    /// Emissions multiplier of the player's law that year.
+    pub multiplier: f64,
+    /// Index of every AI group that year.
+    pub ai_index: Vec<f64>,
+    /// Temperature effect of all deviations from the baseline so far (player and AI), K.
+    pub effect_k: f64,
+    /// Temperature effect of the player's emissions alone at real size (game weight 1), K.
+    pub real_effect_k: f64,
+}
+
+/// A summit and how it went.
+#[derive(Clone, Debug)]
+pub struct SummitRecord {
+    pub year: i32,
+    /// Cut pledged by the player, `None` if the player stayed away (free rider).
+    pub pledge: Option<f64>,
+    pub reputation: f64,
+    /// Target cut of every AI group after the summit.
+    pub ai_targets: Vec<f64>,
+    /// Filled when the pledge is evaluated at the next summit: share of the pledged cut achieved.
+    pub achieved: Option<f64>,
+}
+
+/// A point of the temperature plume.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlumePoint {
+    pub year: i32,
+    pub low: f64,
+    pub central: f64,
+    pub high: f64,
+}
+
+/// Climate state of a game.
+pub struct ClimateGame {
+    cfg: ClimateConfig,
+    weight: f64,
+    start_year: i32,
+    record_end: Date,
+    bau: Anchors,
+    observed: BTreeMap<i32, f64>,
+    co2_observed: Anchors,
+    warming: GlobalWarming,
+    params: Params,
+    /// Engine with the player's and the AI countries' emissions.
+    engine: ClimateEngine,
+    /// The same without any deviation from the baseline.
+    base: ClimateEngine,
+    /// Only the player at game weight 1: the realistic effect.
+    real: ClimateEngine,
+    player: usize,
+    real_player: usize,
+    ai: Vec<AiState>,
+    /// One pattern per unit (the default pattern of the table where the table has no unit row).
+    patterns: Vec<ClimatePattern>,
+    multiplier: f64,
+    records: Vec<YearRecord>,
+    summit_open: bool,
+    pledge_plan: Option<f64>,
+    summits: Vec<SummitRecord>,
+    /// The weather generator of the package; without it the campaign ends with the record.
+    weather: Option<Continuation>,
+    history_cache: RefCell<Option<(HistoryKey, History)>>,
+}
+
+/// Daily forcing of years for the preview ensembles: `[year][day][unit]`.
+pub type History = Vec<Vec<Vec<Forcing>>>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum HistoryKey {
+    Warmed(i32),
+    Generated(usize),
+}
+
+impl ClimateGame {
+    /// Loads the climate files of a package directory for a campaign of `units` units that starts in
+    /// `start_year` on a record that ends on `record_end`; `Ok(None)` if the package has none.
+    pub fn load(
+        package_dir: &Path,
+        units: usize,
+        start_year: i32,
+        record_end: Date,
+    ) -> Result<Option<Self>, String> {
+        match ClimateData::read(package_dir)? {
+            Some(data) => Self::new(data, units, start_year, record_end).map(Some),
+            None => Ok(None),
+        }
+    }
+
+    pub fn new(
+        data: ClimateData,
+        units: usize,
+        start_year: i32,
+        record_end: Date,
+    ) -> Result<Self, String> {
+        let cfg = data.config;
+        let weight = std::env::var(WEIGHT_ENV)
+            .ok()
+            .and_then(|v| v.parse::<f64>().ok())
+            .filter(|w| *w >= 0.0)
+            .unwrap_or(cfg.player.game_weight);
+        let scenario = ScenarioTable::parse(&data.scenario)?;
+        if scenario.last_year() < cfg.engine.horizon_year.min(HORIZON_YEAR) {
+            return Err("the scenario ends before the horizon".into());
+        }
+        let params = Params::default();
+        let observed = GlobalWarming::parse_observed(&data.observed_temperature)?;
+        let warming = GlobalWarming::new(observed.clone(), 20, HistoricalBasis::Observed);
+
+        let mut ledger = EmissionsLedger::new(scenario.clone());
+        let player = ledger.add_source("player", cfg.region.player_share, weight);
+        let mut ai = Vec::new();
+        for a in &cfg.ai {
+            let handle = ledger.add_source(&a.id, a.share, 1.0);
+            ai.push(AiState {
+                id: a.id.clone(),
+                name: a.name.clone(),
+                follow: a.follow,
+                max_cut: a.max_cut,
+                target_cut: 0.0,
+                index: 1.0,
+                handle,
+            });
+        }
+        let engine = ClimateEngine::new(params.clone(), ledger, start_year)?;
+        let base = ClimateEngine::new(
+            params.clone(),
+            EmissionsLedger::new(scenario.clone()),
+            start_year,
+        )?;
+        let mut real_ledger = EmissionsLedger::new(scenario);
+        let real_player = real_ledger.add_source("player", cfg.region.player_share, 1.0);
+        let real = ClimateEngine::new(params.clone(), real_ledger, start_year)?;
+
+        let weather = data
+            .weather_params
+            .as_deref()
+            .map(Continuation::new)
+            .transpose()?;
+        if let Some(w) = &weather
+            && w.units() != units
+        {
+            return Err(format!(
+                "weather generator has {} units, the package {units}",
+                w.units()
+            ));
+        }
+        let table = PatternTable::parse(&data.patterns)?;
+        let patterns = (0..units)
+            .map(|u| {
+                table
+                    .pattern(&u.to_string(), false)
+                    .ok_or_else(|| "patterns.csv has no default row".to_string())
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Self {
+            weight,
+            start_year,
+            record_end,
+            bau: Anchors::parse(&data.player_emissions)?,
+            observed,
+            co2_observed: Anchors::parse(&data.observed_co2)?,
+            warming,
+            params,
+            engine,
+            base,
+            real,
+            player,
+            real_player,
+            ai,
+            patterns,
+            multiplier: 1.0,
+            records: Vec::new(),
+            summit_open: false,
+            pledge_plan: None,
+            summits: Vec::new(),
+            weather,
+            history_cache: RefCell::new(None),
+            cfg,
+        })
+    }
+
+    // ----- simple accessors ------------------------------------------------------------------
+
+    pub fn config(&self) -> &ClimateConfig {
+        &self.cfg
+    }
+    /// Game weight of the player's emissions.
+    pub fn weight(&self) -> f64 {
+        self.weight
+    }
+    /// Share of the world's emissions of the player's country.
+    pub fn player_share(&self) -> f64 {
+        self.cfg.region.player_share
+    }
+    pub fn start_year(&self) -> i32 {
+        self.start_year
+    }
+    /// Last day of the record.
+    pub fn record_end(&self) -> Date {
+        self.record_end
+    }
+    pub fn records(&self) -> &[YearRecord] {
+        &self.records
+    }
+    pub fn ai(&self) -> &[AiState] {
+        &self.ai
+    }
+    pub fn summits(&self) -> &[SummitRecord] {
+        &self.summits
+    }
+    pub fn summit_open(&self) -> bool {
+        self.summit_open
+    }
+    pub fn plan(&self) -> Option<f64> {
+        self.pledge_plan
+    }
+    /// The emissions multiplier of the player's law in force.
+    pub fn multiplier(&self) -> f64 {
+        self.multiplier
+    }
+    /// The engine's configuration for the plume.
+    pub fn horizon_year(&self) -> i32 {
+        self.cfg.engine.horizon_year.min(HORIZON_YEAR)
+    }
+    /// Last year the engine has run.
+    pub fn last_year(&self) -> Option<i32> {
+        self.records.last().map(|r| r.year)
+    }
+    /// The record of `year`, if the engine has run it.
+    pub fn record(&self, year: i32) -> Option<&YearRecord> {
+        self.records.iter().find(|r| r.year == year)
+    }
+
+    /// The global warming series of the game (read only).
+    pub fn warming(&self) -> &GlobalWarming {
+        &self.warming
+    }
+
+    /// Whether the package carries a trained weather generator: without it the campaign ends with
+    /// the record.
+    pub fn has_generator(&self) -> bool {
+        self.weather.is_some()
+    }
+
+    /// Whether a season that starts on `date` can be played (generated) after the record.
+    pub fn can_run(&self, date: Date) -> bool {
+        self.has_generator() && date.season_year() <= HORIZON_YEAR
+    }
+
+    // ----- emissions -------------------------------------------------------------------------
+
+    /// Sets the emissions multiplier of the player's law (from the society crate's sim inputs);
+    /// it enters the ledger when the next game year is advanced.
+    pub fn set_multiplier(&mut self, multiplier: f64) {
+        self.multiplier = multiplier.clamp(0.0, 2.0);
+    }
+
+    /// Emissions of the player's country in `year`, MtCO2e.
+    pub fn player_emissions_mt(&self, year: i32) -> f64 {
+        self.bau.at(f64::from(year)) * self.multiplier
+    }
+
+    /// Greenhouse-gas emissions index of the player's country against the campaign start (1 = the
+    /// start year), the `emissions_index` of the society crate's season summary.
+    pub fn emissions_index(&self, year: i32) -> f64 {
+        self.bau.at(f64::from(year)) / self.bau.at(f64::from(self.start_year)) * self.multiplier
+    }
+
+    // ----- the yearly step ---------------------------------------------------------------------
+
+    /// Advances the climate engine up to and including `year` (once per game year): the AI groups
+    /// glide towards their targets, the indices in force enter the ledger, FaIR steps, and the
+    /// warming series is refreshed.
+    pub fn ensure_year(&mut self, year: i32) -> Result<(), String> {
+        while self.engine.next_year() <= year {
+            let y = self.engine.next_year();
+            if y > self.horizon_year() {
+                return Err(format!("the climate runs to {} only", self.horizon_year()));
+            }
+            let glide = self.cfg.summit.glide;
+            for a in &mut self.ai {
+                a.index += glide * ((1.0 - a.target_cut) - a.index);
+            }
+            let m = self.multiplier;
+            {
+                let ledger = self.engine.ledger_mut();
+                ledger.set_index(self.player, y, m);
+                for a in &self.ai {
+                    ledger.set_index(a.handle, y, a.index);
+                }
+            }
+            self.real.ledger_mut().set_index(self.real_player, y, m);
+            let state = self.engine.advance()?;
+            self.base.advance()?;
+            self.real.advance()?;
+            self.refresh_warming();
+            let base_state = self.base.state(y).expect("advanced");
+            let total = self.engine.ledger().total(y).expect("advanced");
+            let baseline = self.base.ledger().total(y).expect("advanced");
+            let t = self.engine.temperature_k(y).expect("advanced");
+            let t_base = self.base.temperature_k(y).expect("advanced");
+            let t_real = self.real.temperature_k(y).expect("advanced");
+            let a = self.warming.anchor_year();
+            let temperature_k = if y <= a {
+                self.observed.get(&y).copied().unwrap_or(t)
+            } else {
+                self.observed[&a] + t - self.base.temperature_k(a).unwrap_or(t_base)
+            };
+            let last_obs = self.co2_observed.last_year();
+            let co2_ppm = if y <= last_obs {
+                self.co2_observed.at(f64::from(y))
+            } else {
+                let at = self
+                    .base
+                    .state(last_obs)
+                    .map_or(base_state.co2_ppm, |s| s.co2_ppm);
+                self.co2_observed.at(f64::from(last_obs)) + state.co2_ppm - at
+            };
+            self.records.push(YearRecord {
+                year: y,
+                temperature_k,
+                co2_ppm,
+                erf_wm2: state.erf_total_wm2,
+                world_co2_gt: total.co2_gtco2,
+                baseline_co2_gt: baseline.co2_gtco2,
+                player_mt: self.player_emissions_mt(y),
+                player_bau_mt: self.bau.at(f64::from(y)),
+                multiplier: m,
+                ai_index: self.ai.iter().map(|a| a.index).collect(),
+                effect_k: t - t_base,
+                real_effect_k: t_real - t_base,
+            });
+        }
+        Ok(())
+    }
+
+    /// Hands the engine temperatures to the warming series; the anchor year takes the value of the
+    /// run without deviations (module documentation).
+    fn refresh_warming(&mut self) {
+        self.engine.fill(&mut self.warming);
+        let a = self.warming.anchor_year();
+        if let Some(t) = self.base.temperature_k(a) {
+            self.warming.set_fair(a, t);
+        }
+    }
+
+    // ----- warming of the weather -----------------------------------------------------------
+
+    /// Warming of generated weather of `year` against the climate the generator describes, K.
+    pub fn warming_of_generated(&self, year: i32) -> Result<f64, String> {
+        let reference = self
+            .weather
+            .as_ref()
+            .map_or(self.record_end.year, Continuation::reference_year);
+        self.warming
+            .warming_for_day(reference, year)
+            .ok_or_else(|| format!("no global temperature for {year}"))
+    }
+
+    /// Warming of a day of record year `weather_year` read in game year `game_year`
+    /// (`T_game(game_year) - T_hist(weather_year)`), K. Zero for every record year in its own year.
+    pub fn warming_of_record_day(&self, weather_year: i32, game_year: i32) -> Option<f64> {
+        self.warming.warming_for_day(weather_year, game_year)
+    }
+
+    /// Pattern of every unit.
+    pub fn patterns(&self) -> &[ClimatePattern] {
+        &self.patterns
+    }
+
+    // ----- weather continuation ------------------------------------------------------------------
+
+    /// Appends generated weather to the package until it covers the season that ends before
+    /// `end_exclusive` (the engine is advanced for every season's year first).
+    pub fn extend(
+        &mut self,
+        package: &mut Package,
+        seed: u64,
+        end_exclusive: Date,
+    ) -> Result<(), String> {
+        loop {
+            let last = *package.dates.last().ok_or("no forcing days")?;
+            let next = last.next_day();
+            if next >= end_exclusive {
+                return Ok(());
+            }
+            let year = next.season_year();
+            self.ensure_year(year)?;
+            let dt = self.warming_of_generated(year)?;
+            let cont = self
+                .weather
+                .as_mut()
+                .ok_or("the package has no weather generator parameters")?;
+            cont.extend_one_season(package, &self.patterns, dt, seed)?;
+        }
+    }
+
+    // ----- weather of the preview ensembles ----------------------------------------------------
+
+    /// History for the preview ensembles of `seasons` seasons from the game's cursor (`index` is the
+    /// package index of the next day to simulate). Seasons that stay in the record resample the
+    /// record years, warmed to the climate of the current game year (`warmed_day` with
+    /// `dT = T_game(year) - T_hist(record year)`); seasons that reach past the record use synthetic
+    /// years of the weather generator, warmed like the real continuation. `None` if the package has
+    /// no climate (the caller falls back to the plain record years).
+    pub fn preview_history(
+        &self,
+        package: &Package,
+        index: usize,
+        seed: u64,
+        seasons: usize,
+    ) -> Result<History, String> {
+        let cursor = package
+            .dates
+            .get(index)
+            .copied()
+            .unwrap_or_else(|| package.dates.last().copied().expect("not empty").next_day());
+        // The engine has run up to the last season played; a season of a new year is previewed with
+        // the climate of the last year the engine knows.
+        let year = cursor
+            .season_year()
+            .min(self.last_year().unwrap_or(cursor.season_year()));
+        let horizon = {
+            let mut d = cursor;
+            for _ in 0..seasons {
+                d = d.next_season_start();
+            }
+            d
+        };
+        let reaches_past_record = horizon > self.record_end.next_day() && self.has_generator();
+        let key = if reaches_past_record {
+            HistoryKey::Generated(index)
+        } else {
+            HistoryKey::Warmed(year)
+        };
+        if let Some((k, h)) = self.history_cache.borrow().as_ref()
+            && *k == key
+        {
+            return Ok(h.clone());
+        }
+        let history = if reaches_past_record {
+            let dt = self.warming_of_generated(year)?;
+            self.weather
+                .as_ref()
+                .expect("has generator")
+                .preview_years(package, index, &self.patterns, dt, seed, PREVIEW_YEARS)?
+        } else {
+            self.warmed_record_years(package, year)
+        };
+        *self.history_cache.borrow_mut() = Some((key, history.clone()));
+        Ok(history)
+    }
+
+    /// The record years of the package as daily forcing, warmed to the climate of `game_year`.
+    fn warmed_record_years(&self, package: &Package, game_year: i32) -> History {
+        let per_day = package.units() * VARIABLES;
+        let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
+        let mut current = None;
+        let record_end = self.record_end;
+        for (d, date) in package.dates.iter().enumerate() {
+            if *date > record_end {
+                break;
+            }
+            if current != Some(date.year) {
+                years.push(Vec::new());
+                current = Some(date.year);
+            }
+            let dt = self
+                .warming
+                .warming_for_day(date.year, game_year)
+                .unwrap_or(0.0);
+            let mut values = package.forcing[d * per_day..(d + 1) * per_day].to_vec();
+            time::warm_values(&mut values, date.month as u8, &self.patterns, dt);
+            years
+                .last_mut()
+                .expect("pushed")
+                .push(package.forcing_from(&values, date.day_of_year()));
+        }
+        years
+    }
+
+    // ----- summits --------------------------------------------------------------------------------
+
+    /// Sets (or clears) the pledge for the open summit; the turn takes it with
+    /// [`ClimateGame::take_pledge`].
+    pub fn set_pledge(&mut self, cut: Option<f64>) {
+        self.pledge_plan = cut.map(|c| c.clamp(0.0, 1.0));
+    }
+
+    /// The pledge to hand to the society crate this turn: the planned one while a summit is open.
+    /// `None` at an open summit means staying away (free riding in the crate's rules).
+    pub fn take_pledge(&mut self) -> Option<f64> {
+        let plan = self.pledge_plan.take();
+        if self.summit_open { plan } else { None }
+    }
+
+    /// Processes the turn the society crate resolved: `pledge` was the decision handed over,
+    /// `reputation` is the player's standing afterwards. Returns messages `(kind, text)`.
+    ///
+    /// At an open summit the AI groups react: each moves its target cut by
+    /// `follow * pledge * reputation / 100` (capped at its maximum); a player who stays away lets
+    /// every group slip back by `slip * follow`. A pledge that was missed (the crate's
+    /// `PledgeEvaluated` with an achieved share below 0.8) cuts every target by
+    /// `credibility_loss * (0.8 - ratio) / 0.8` of its value.
+    pub fn after_turn(
+        &mut self,
+        events: &[Event],
+        reputation: f64,
+        pledge: Option<f64>,
+    ) -> Vec<(String, String)> {
+        let mut messages = Vec::new();
+        let year = self.last_year().unwrap_or(self.start_year);
+        if self.summit_open {
+            self.summit_open = false;
+            let trust = (reputation / 100.0).clamp(0.0, 1.0);
+            for a in &mut self.ai {
+                match pledge {
+                    Some(p) => {
+                        a.target_cut = (a.target_cut + a.follow * p * trust).min(a.max_cut);
+                    }
+                    None => {
+                        a.target_cut = (a.target_cut - self.cfg.summit.slip * a.follow).max(0.0);
+                    }
+                }
+            }
+            self.summits.push(SummitRecord {
+                year,
+                pledge,
+                reputation,
+                ai_targets: self.ai.iter().map(|a| a.target_cut).collect(),
+                achieved: None,
+            });
+            let text = match pledge {
+                Some(p) => format!(
+                    "You pledged a cut of {:.0} % at the climate summit. Other countries respond: {}.",
+                    100.0 * p,
+                    self.ai_summary()
+                ),
+                None => format!(
+                    "You stayed away from the climate summit; the other countries slip back: {}.",
+                    self.ai_summary()
+                ),
+            };
+            messages.push(("climate".to_string(), text));
+        }
+        for e in events {
+            match e {
+                Event::PledgeEvaluated {
+                    achieved_ratio,
+                    reputation_delta,
+                } => {
+                    if let Some(s) = self.summits.iter_mut().rev().find(|s| s.pledge.is_some()) {
+                        s.achieved = Some(*achieved_ratio);
+                    }
+                    if *achieved_ratio < 0.8 {
+                        let loss = self.cfg.summit.credibility_loss
+                            * (0.8 - achieved_ratio.max(0.0))
+                            / 0.8;
+                        for a in &mut self.ai {
+                            a.target_cut *= 1.0 - loss;
+                        }
+                    }
+                    messages.push((
+                        "climate".to_string(),
+                        format!(
+                            "Your last pledge was {:.0} % fulfilled; standing {:+.1}.",
+                            100.0 * achieved_ratio,
+                            reputation_delta
+                        ),
+                    ));
+                }
+                Event::Summit { year } => {
+                    self.summit_open = true;
+                    messages.push((
+                        "climate".to_string(),
+                        format!(
+                            "Climate summit {year}: pledge an emission cut in the climate panel this season, or you count as a free rider."
+                        ),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        messages
+    }
+
+    fn ai_summary(&self) -> String {
+        self.ai
+            .iter()
+            .map(|a| {
+                format!(
+                    "{} target {:.0} %",
+                    a.name.to_lowercase(),
+                    100.0 * a.target_cut
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(", ")
+    }
+
+    // ----- plume -----------------------------------------------------------------------------------
+
+    /// Global temperature to the horizon if the player's multiplier were `multiplier` from the next
+    /// year on and the AI groups kept their current indices, for the central engine and for the low
+    /// and high climate sensitivity of the configuration. Values continue the game's series from the
+    /// last year the engine has run.
+    pub fn plume(&self, multiplier: f64) -> Result<Vec<PlumePoint>, String> {
+        let now = self
+            .last_year()
+            .ok_or("the climate engine has not run yet")?;
+        let t_now = self.record(now).expect("exists").temperature_k;
+        let horizon = self.horizon_year();
+        let mut ledger = self.engine.ledger().clone();
+        for y in now + 1..=horizon {
+            ledger.set_index(self.player, y, multiplier);
+            for a in &self.ai {
+                ledger.set_index(a.handle, y, a.index);
+            }
+        }
+        let run = |params: Params| -> Result<Vec<(i32, f64)>, String> {
+            let engine = ClimateEngine::new(params, ledger.clone(), now + 1)?;
+            let f_now = engine.temperature_k(now).expect("history run");
+            Ok(engine
+                .preview(&ledger, horizon)?
+                .into_iter()
+                .map(|(y, t)| (y, t_now + t - f_now))
+                .collect())
+        };
+        let low = run(params_with_ecs(&self.params, self.cfg.engine.ecs_low))?;
+        let central = run(self.params.clone())?;
+        let high = run(params_with_ecs(&self.params, self.cfg.engine.ecs_high))?;
+        Ok(central
+            .iter()
+            .zip(&low)
+            .zip(&high)
+            .map(|(((year, c), (_, l)), (_, h))| PlumePoint {
+                year: *year,
+                low: *l,
+                central: *c,
+                high: *h,
+            })
+            .collect())
+    }
+}
+
+/// Attaches the climate of the package in `package_dir` to the game, if the package has climate
+/// files, and runs the engine for the first game year.
+pub fn attach(game: &mut crate::game::Game, package_dir: &Path) -> Result<(), String> {
+    let (units, start, end) = {
+        let p = game.package();
+        let first = *p.dates.first().ok_or("no forcing days")?;
+        (
+            p.units(),
+            first.season_start_on_or_after().season_year(),
+            *p.dates.last().expect("not empty"),
+        )
+    };
+    if let Some(mut climate) = ClimateGame::load(package_dir, units, start, end)? {
+        climate.ensure_year(start)?;
+        game.climate = Some(climate);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

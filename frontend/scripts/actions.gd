@@ -20,9 +20,16 @@ const TOOLS := [
 	{"id": "pipeline", "name": "Pipeline", "param": "capacity_m3d", "min": 100.0, "max": 5000.0, "step": 100.0, "default": 500.0, "unit": "m3/day"},
 	{"id": "treatment", "name": "Plant", "param": "capacity_m3d", "min": 250.0, "max": 10000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
 	{"id": "station", "name": "Station", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
+	# Landscape tools (landuse.gd): the controls and the rules are in landuse.gd and Rust.
+	{"id": "landuse", "name": "Land use", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "land_use", "landscape": true},
+	{"id": "wastewater", "name": "Sewage", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wastewater", "landscape": true},
 ]
 
+const LandUse := preload("res://scripts/landuse.gd")
+const Native := preload("res://scripts/native.gd")
+
 var api  # UpstreamActions
+var landuse  # landuse.gd: controls of the landscape tools
 var sim  # UpstreamSim
 var tool := ""
 var capacity := 0.0
@@ -43,7 +50,7 @@ static func attach(p_sim, dir: String) -> Object:
 
 func _setup(p_sim, dir: String) -> String:
 	sim = p_sim
-	api = UpstreamActions.new()
+	api = Native.make("UpstreamActions")
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
 		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
@@ -53,7 +60,10 @@ func _setup(p_sim, dir: String) -> String:
 	var stress := 0.0
 	if OS.get_environment(STRESS_ENV) != "":
 		stress = float(OS.get_environment(STRESS_ENV))
-	return api.load(sim, dir, regions, region, 1, stress)
+	var err: String = api.load(sim, dir, regions, region, 1, stress)
+	landuse = LandUse.new()
+	landuse.setup(self)
+	return err
 
 
 func tool_def(id: String) -> Dictionary:
@@ -66,6 +76,7 @@ func tool_def(id: String) -> Dictionary:
 func select_tool(id: String) -> void:
 	tool = id if id != tool else ""
 	picked = {"unit": -1, "from": -1, "to": -1}
+	landuse.reset()
 	var def := tool_def(tool)
 	capacity = def.get("default", 0.0)
 	station_type = ""
@@ -104,6 +115,10 @@ func params(hover_unit := -1) -> Dictionary:
 		"reservoir", "wells", "treatment":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
+			p.merge(landuse.extra_params(tool))
+		"landuse", "wastewater":
+			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
+			p.merge(landuse.extra_params(tool))
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit
 			p["to"] = picked["to"] if picked["to"] >= 0 else (hover_unit if picked["from"] >= 0 else -1)
@@ -118,14 +133,19 @@ func params(hover_unit := -1) -> Dictionary:
 	return p
 
 
+## Kind string of the Rust API for the current tool (the landscape tools have their own).
+func kind() -> String:
+	return tool_def(tool).get("kind", tool)
+
+
 func quote(hover_unit := -1) -> Dictionary:
 	if tool == "":
 		return {"ok": false, "error": "choose a tool"}
-	return api.quote(tool, params(hover_unit))
+	return api.quote(kind(), params(hover_unit))
 
 
 func order() -> String:
-	var err: String = api.plan(tool, params())
+	var err: String = api.plan(kind(), params())
 	if err == "":
 		picked = {"unit": -1, "from": -1, "to": -1}
 		selection_changed.emit()
@@ -133,7 +153,7 @@ func order() -> String:
 
 
 func preview() -> Dictionary:
-	return api.preview(tool, params())
+	return api.preview(kind(), params())
 
 
 func advance() -> bool:

@@ -39,6 +39,7 @@ use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 use crate::{
     calendar::{Date, Season},
     knowledge_state::{DEFAULT_SEED, Knowledge},
+    landscape::{Landscape, Setup},
     package::Package,
 };
 
@@ -177,6 +178,12 @@ pub struct Game {
     last_truth: Option<SeasonTruth>,
     /// Records the days of the season being simulated.
     recorder: Option<SeasonRecorder>,
+    /// Climate engine and weather continuation after the record (`climate_game.rs`, `time.rs`);
+    /// `None` for packages without climate files: the campaign then ends with the forcing.
+    pub climate: Option<crate::climate_game::ClimateGame>,
+    /// Land cover, glaciers, water bodies, boundary inflows, irrigation and the quality chain
+    /// (see [`crate::landscape`]); `None` for a package without them.
+    pub landscape: Option<Landscape>,
 }
 
 impl Game {
@@ -215,12 +222,42 @@ impl Game {
         )
     }
 
+    /// Like [`Game::with_water`] with the landscape and supply layers of [`Setup`]: land cover,
+    /// glaciers, boundary inflows and the water bodies of the start year are in the basin during
+    /// the spin-up, the quality chain is attached after it.
+    pub fn with_landscape(
+        package: Package,
+        warmup_years: i32,
+        water: upstream_sim::basin::WaterSystem,
+        setup: Option<Setup>,
+    ) -> Result<Self, String> {
+        Self::with_spinup_landscape(
+            package,
+            warmup_years,
+            SPINUP_TOLERANCE,
+            MAX_SPINUP_CYCLES,
+            Some(water),
+            setup,
+        )
+    }
+
     fn with_spinup_water(
         package: Package,
         warmup_years: i32,
         tolerance: f64,
         max_cycles: usize,
         water: Option<upstream_sim::basin::WaterSystem>,
+    ) -> Result<Self, String> {
+        Self::with_spinup_landscape(package, warmup_years, tolerance, max_cycles, water, None)
+    }
+
+    fn with_spinup_landscape(
+        package: Package,
+        warmup_years: i32,
+        tolerance: f64,
+        max_cycles: usize,
+        water: Option<upstream_sim::basin::WaterSystem>,
+        setup: Option<Setup>,
     ) -> Result<Self, String> {
         let first = *package.dates.first().ok_or("no forcing days")?;
         let start = first.season_start_on_or_after();
@@ -236,7 +273,18 @@ impl Game {
             lower: 50.0,
             ..State::default()
         };
-        let mut model = Basin::new(package.reaches.clone(), package.params.clone(), initial);
+        let (mut landscape, people) = match setup {
+            Some(s) => (
+                Some(s.landscape),
+                Some((s.population, s.connected, s.reference_population)),
+            ),
+            None => (None, None),
+        };
+        let mut model = Basin::new(
+            package.reaches.clone(),
+            package.params.clone(),
+            initial.clone(),
+        );
         let mut dead_storage_mm = 0.0;
         if let Some(aq) = &package.aquifer {
             let aquifer = build_aquifer(
@@ -265,6 +313,9 @@ impl Game {
             ));
         }
 
+        if let Some(l) = landscape.as_mut() {
+            model = l.attach_static(model, &package, &initial);
+        }
         let cycles = model.spin_up(&package.forcing_days(0..cycle_days), tolerance, max_cycles);
         let mut game = Self {
             model,
@@ -281,8 +332,21 @@ impl Game {
             knowledge: Knowledge::new(DEFAULT_SEED),
             last_truth: None,
             recorder: None,
+            climate: None,
+            landscape,
         };
         game.model.water = water;
+        if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
+            let cycle = game.package.forcing_days(0..cycle_days);
+            game.model = l.attach_quality(
+                game.model.clone(),
+                &game.package,
+                &cycle,
+                (&pop, &conn),
+                &reference,
+            );
+            game.landscape = Some(l);
+        }
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
         let mut last = None;
@@ -359,7 +423,21 @@ impl Game {
 
     /// Date of the next day to simulate (first day of the next turn).
     pub fn current_date(&self) -> Option<Date> {
-        self.package.dates.get(self.cursor).copied()
+        self.package.dates.get(self.cursor).copied().or_else(|| {
+            // After the record the days are generated when the season is played; the date of
+            // the next season is known before.
+            let next = self.package.dates.last()?.next_day();
+            self.climate
+                .as_ref()
+                .filter(|c| c.can_run(next))
+                .map(|_| next)
+        })
+    }
+
+    /// Index in the package of the next day to simulate (the package length when the next season
+    /// is still to be generated).
+    pub fn cursor(&self) -> usize {
+        self.cursor
     }
 
     /// Whether the forcing series is exhausted.
@@ -375,7 +453,10 @@ impl Game {
     /// Whether a complete season remains in the forcing series.
     pub fn has_full_season(&self) -> bool {
         match self.current_date() {
-            Some(d) => d.next_season_start() <= self.last_date().next_day(),
+            Some(d) => {
+                d.next_season_start() <= self.last_date().next_day()
+                    || self.climate.as_ref().is_some_and(|c| c.can_run(d))
+            }
             None => false,
         }
     }
@@ -383,7 +464,13 @@ impl Game {
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
         let forcing = self.package.forcing(day);
+        if let Some(l) = self.landscape.as_mut() {
+            l.before_day(&mut self.model, &self.package, day, &forcing);
+        }
         let result = self.model.step(&forcing);
+        if let Some(l) = self.landscape.as_mut() {
+            l.after_day(&self.package, day, &forcing, &result);
+        }
         if let Some(recorder) = self.recorder.as_mut() {
             recorder.record(&forcing, &result);
         }
@@ -403,6 +490,28 @@ impl Game {
         }
         let start = self.current_date()?;
         let end_exclusive = start.next_season_start();
+        if let Some(climate) = self.climate.as_mut() {
+            // Climate engine for the game year, then the generated weather of the part of the
+            // season that lies after the record (climate_game.rs, time.rs).
+            let ready = climate.ensure_year(start.season_year()).and_then(|()| {
+                climate.extend(&mut self.package, self.knowledge.seed, end_exclusive)
+            });
+            if let Err(e) = ready {
+                eprintln!("climate: {e}");
+                return None;
+            }
+            // The engine's concentration replaces the observed CO2 of the landscape after the record.
+            if let Some(l) = self.landscape.as_mut() {
+                // Record years carry the observed values, later years the engine's.
+                l.co2_override = Some(
+                    climate
+                        .records()
+                        .iter()
+                        .map(|r| (r.year, r.co2_ppm))
+                        .collect(),
+                );
+            }
+        }
         let units = self.package.units();
         let outlet = self.package.outlet;
         let to_mm = 86_400.0 / (self.package.area_km2() * 1000.0);
@@ -436,6 +545,9 @@ impl Game {
         };
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
+        if let Some(l) = self.landscape.as_mut() {
+            l.take_added_m3();
+        }
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -457,7 +569,8 @@ impl Game {
             report.daily_unit_outflow_m3s.push(d.outflow.clone());
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3
-                - d.waterbody_precipitation_m3)
+                - d.waterbody_precipitation_m3
+                - d.boundary_inflow_m3)
                 / m3_per_mm;
             report.withdrawn_m3 += d.withdrawn_m3;
             report.supply_deficit_m3 += d.supply_deficit_m3;
@@ -489,6 +602,10 @@ impl Game {
             .chain(&mut report.unit_spring_m3s)
         {
             *v /= report.days as f64;
+        }
+        if let Some(l) = self.landscape.as_mut() {
+            // Water that data dams placed during the season brought as their initial storage.
+            report.water_use_net_mm -= l.take_added_m3() / m3_per_mm;
         }
         report.storage_end_mm = self.model.storage_mm();
         if let Some(recorder) = self.recorder.take() {

@@ -22,6 +22,8 @@ lithology = "geosphere-500k"
 # Aquifer properties: "lithology-table" (per-class table below, validated for the Ybbs) or
 # "glhymps" (GLHYMPS 2.0 permeability and porosity, global, CC BY 4.0).
 aquifer = "lithology-table"
+# Field parcels with crop use (INVEKOS Schlaege, Agrarmarkt Austria, CC BY 4.0, data.gv.at).
+crops = "invekos"
 
 # Land cover: present 10 m map (ESA WorldCover 2021 v200, CC BY 4.0), surveys 1990-2018
 # (CORINE Land Cover as published by Umweltbundesamt, CC BY 4.0), reconstruction back to
@@ -49,9 +51,6 @@ inventories = [
     { name = "gi3", year = 2006 },
     { name = "gi4", year = 2015 },
 ]
-
-# Field parcels with crop use (INVEKOS Schlaege, Agrarmarkt Austria, CC BY 4.0, data.gv.at).
-crops = "invekos"
 
 # Water-quality inputs (step `loads` of pipeline/build_region.py; sources and licences in
 # docs/modules/quality.md section 9).
@@ -96,10 +95,12 @@ margin_deg = 1.5
 baseline_years = "1985-2014"
 
 # Share of the world's greenhouse-gas emissions of the playable country, for the emissions
-# bookkeeping (upstream_sim::world_emissions). Estimate: about 70 MtCO2e of about 53 GtCO2e (2022,
-# Umweltbundesamt, EDGAR); check before use.
+# bookkeeping (upstream_sim::world_emissions). Austria 68.7 MtCO2e in 2023 (Umweltbundesamt
+# inventory REP-0980, 2022: 73.5 Mt) against 57.1 GtCO2e worldwide in 2023 (UNEP Emissions Gap
+# Report 2024, 2022: 56.4 Gt): 0.00120 for 2023, 0.00130 for 2022. Verified in round 2,
+# docs/verification.md; the share is held constant over the run.
 [emissions]
-player_share = 0.0013
+player_share = 0.0012
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.

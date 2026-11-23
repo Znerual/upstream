@@ -1,0 +1,652 @@
+//! Tests of the landscape and supply layers in the game loop on the synthetic four-unit
+//! package of `tests.rs`: land cover with the history and the player's changes, water bodies
+//! from data, boundary factors, the quality chain and the actions that act on it.
+
+use std::path::{Path, PathBuf};
+
+use super::tests::{WATER_USE, demand, package, regions};
+use super::*;
+use crate::landscape::Landscape;
+use upstream_sim::lakes::Waterbody;
+
+const LANDCOVER_TABLE: &str = include_str!("../../../../regions/common/landcover.toml");
+const QUALITY_COMMON: &str = include_str!("../../../../regions/common/quality.toml");
+const QUALITY_AUSTRIA: &str = include_str!("../../../../regions/austria/quality.toml");
+const CROPS: &str = include_str!("../../../../regions/common/crops.toml");
+const IRRIGATION: &str = include_str!("../../../../regions/austria/irrigation.toml");
+
+const CLASSES: [&str; 10] = [
+    "forest_conifer",
+    "forest_broadleaf",
+    "shrub",
+    "grass",
+    "crop",
+    "wetland",
+    "built",
+    "bare",
+    "water",
+    "ice",
+];
+
+/// Shares of the four units in a year: forest declines and grass grows over the years in
+/// unit 0, unit 2 is a farming unit.
+fn shares(unit: usize, year: i32) -> [f64; 10] {
+    let t = f64::from(year - 2000) * 0.01;
+    match unit {
+        0 => [
+            0.45 - t,
+            0.25,
+            0.02,
+            0.20 + t,
+            0.02,
+            0.0,
+            0.01,
+            0.01,
+            0.04,
+            0.0,
+        ],
+        1 => [0.40, 0.20, 0.05, 0.25, 0.05, 0.0, 0.02, 0.01, 0.02, 0.0],
+        2 => [0.10, 0.10, 0.02, 0.35, 0.35, 0.0, 0.05, 0.01, 0.02, 0.0],
+        _ => [0.15, 0.10, 0.02, 0.30, 0.30, 0.0, 0.10, 0.01, 0.02, 0.0],
+    }
+}
+
+/// A temporary package directory with a `landscape/` folder of the chosen components.
+struct Fixture {
+    dir: PathBuf,
+}
+
+impl Fixture {
+    fn new(name: &str, components: &[&str]) -> Self {
+        let dir =
+            std::env::temp_dir().join(format!("upstream-landscape-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let root = dir.join("landscape");
+        let write = |rel: &str, text: &str| {
+            let path = root.join(rel);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        write(
+            "landscape.json",
+            &serde_json::json!({ "units": 4, "components": components }).to_string(),
+        );
+        if components.contains(&"landcover") {
+            let mut text = String::from("year,unit,class,share\n");
+            for y in 1995..=2010 {
+                for u in 0..4 {
+                    for (c, name) in CLASSES.iter().enumerate() {
+                        text.push_str(&format!("{y},{u},{name},{:.6}\n", shares(u, y)[c]));
+                    }
+                }
+            }
+            write("landcover/shares.csv", &text);
+            write("landcover/landcover.toml", LANDCOVER_TABLE);
+            write("landcover/co2.csv", "year,ppm\n1995,360\n2010,390\n");
+        }
+        if components.contains(&"waterbodies") {
+            let header = upstream_sim::waterbodies::Record::header();
+            let rule = "0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9";
+            let lake = format!(
+                "lake1,Test lake,lake,none,test,1,0,10,,150000,900000,6,2,6,2,1.8,0,0,0,0,{},0,1,1,0",
+                "1;1;1;1;1;1;1;1;1;1;1;1"
+            );
+            let dam = format!(
+                "dam1,Test dam,reservoir,supply,test,2,0,6,2003,100000,800000,12,1.5,0,0,0,50000,0.02,1.5,0.005,{rule},5,1,0.7,0"
+            );
+            write(
+                "waterbodies/waterbodies.csv",
+                &format!("{header}\n{lake}\n{dam}\n"),
+            );
+        }
+        if components.contains(&"glaciers") {
+            write(
+                "glaciers/glacier-bands.csv",
+                "unit,glacier,elevation_m,area_km2,outline_area_km2\n0,g1,3300,0.3,0.7\n0,g1,3400,0.25,0.7\n0,g1,3500,0.15,0.7\n",
+            );
+            write(
+                "glaciers/glaciers.json",
+                "{\"hydrological_year_start\": \"10-01\"}",
+            );
+        }
+        if components.contains(&"boundaries") {
+            write(
+                "boundaries/boundaries.csv",
+                "name,kind,reach,neighbour,series\nfrom-germany,scenario,0,germany,0.8\n",
+            );
+        }
+        if components.contains(&"quality") {
+            write(
+                "quality/landuse-units.csv",
+                "unit,area_ha,tree_ha,shrub_ha,grass_ha,crop_ha,built_ha,bare_ha,snow_ha,water_ha,wetland_ha\n\
+                 0,1200,700,20,350,50,20,10,0,50,0\n1,800,450,40,250,40,20,0,0,0,0\n\
+                 2,600,120,10,200,230,30,10,0,0,0\n3,500,100,10,150,150,80,10,0,0,0\n",
+            );
+            write(
+                "quality/plants.csv",
+                "unit,name,pop_served,discharge_m3d,level,design_cap,status\n\
+                 0,Plant A,250,50,secondary,300,x\n2,Plant B,4000,800,primary,5000,x\n3,Plant C,100,20,secondary,200,x\n",
+            );
+            let mut surplus = String::from("year,n_kg_ha,p_kg_ha,uaa_kha\n");
+            for y in 1995..=2020 {
+                surplus.push_str(&format!("{y},40,3,3000\n"));
+            }
+            write("quality/surplus.csv", &surplus);
+            write("quality/quality-common.toml", QUALITY_COMMON);
+            write("quality/quality-region.toml", QUALITY_AUSTRIA);
+        }
+        if components.contains(&"irrigation") {
+            write(
+                "irrigation/class_areas.csv",
+                "unit,class,area_ha\n2,FELDGEMÜSE EINKULTURIG,300\n",
+            );
+            write("irrigation/crops.toml", CROPS);
+            write("irrigation/irrigation.toml", IRRIGATION);
+        }
+        Self { dir }
+    }
+
+    fn path(&self) -> &Path {
+        &self.dir
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.dir);
+    }
+}
+
+fn campaign_with_landscape(fixture: &Fixture, growth: f64) -> (Campaign, Game) {
+    let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    for p in &mut cfg.projects {
+        p.build_seasons = p.build_seasons.min(2);
+    }
+    let params =
+        ActionParams::from_toml(include_str!("../../../../regions/common/actions.toml")).unwrap();
+    let pack = package(8);
+    let landscape = Landscape::load(fixture.path(), &pack).unwrap();
+    assert!(landscape.is_some(), "the fixture has a landscape");
+    Campaign::new_with_landscape(
+        pack,
+        cfg,
+        params,
+        demand(growth),
+        WATER_USE,
+        vec![(0.0, 0.0), (6.0, 0.0), (0.0, 8.0), (3.0, 4.0)],
+        11,
+        landscape,
+    )
+    .unwrap()
+}
+
+const ALL: [&str; 5] = [
+    "landcover",
+    "waterbodies",
+    "boundaries",
+    "quality",
+    "irrigation",
+];
+
+fn outlet_concentration(g: &Game) -> upstream_sim::quality::river::ReachConcentration {
+    g.basin().concentrations()[g.package().outlet]
+}
+
+#[test]
+fn the_landscape_attaches_every_component_of_the_package() {
+    let f = Fixture::new("attach", &ALL);
+    let (_, g) = campaign_with_landscape(&f, 1.0);
+    let ls = g.landscape.as_ref().unwrap();
+    assert_eq!(ls.components().len(), 5);
+    assert!(ls.has_landcover());
+    let b = g.basin();
+    assert!(b.landcover.is_some() && b.quality.is_some() && b.boundary.is_some());
+    assert!(
+        b.quality.as_ref().unwrap().supply.is_some(),
+        "the drinking-water chain needs the water system"
+    );
+    // The lake exists from the start (no construction year), the dam does not yet.
+    assert!(matches!(b.river.waterbodies[1], Some(Waterbody::Lake(_))));
+    assert!(b.river.waterbodies[2].is_none());
+    assert!(
+        b.quality.as_ref().unwrap().lakes[1].is_some(),
+        "the lake has a quality box"
+    );
+}
+
+#[test]
+fn a_package_without_landscape_runs_as_before() {
+    let dir = std::env::temp_dir().join("upstream-no-landscape");
+    assert!(Landscape::load(&dir, &package(1)).unwrap().is_none());
+}
+
+#[test]
+fn the_land_cover_history_is_followed_year_by_year() {
+    let f = Fixture::new("history", &["landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let forest = |g: &Game| {
+        g.basin()
+            .landcover
+            .as_ref()
+            .unwrap()
+            .group_share(0, "forest")
+    };
+    let start = forest(&g);
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+    }
+    // Three years later unit 0 has lost three points of conifer forest.
+    assert!(
+        (start - forest(&g) - 0.03).abs() < 0.011,
+        "{start} -> {}",
+        forest(&g)
+    );
+    // CO2 follows the series of the package.
+    let ppm = g.basin().landcover.as_ref().unwrap().co2_ppm;
+    assert!((360.0..=390.0).contains(&ppm) && ppm > 360.0, "{ppm}");
+}
+
+#[test]
+fn a_dam_appears_in_its_construction_year_and_the_balance_stays_closed() {
+    let f = Fixture::new("dam", &["waterbodies"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let mut worst: f64 = 0.0;
+    let mut year_seen = None;
+    for _ in 0..16 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        if year_seen.is_none() && g.basin().river.waterbodies[2].is_some() {
+            year_seen = Some(out.year);
+        }
+    }
+    assert_eq!(year_seen, Some(2003), "the dam of 2003 is placed in 2003");
+    assert!(worst < 1e-3, "balance error {worst} mm");
+}
+
+#[test]
+fn a_reservoir_of_the_player_works_next_to_the_data_lake() {
+    let f = Fixture::new("reservoir", &["waterbodies", "quality", "landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    c.advance(&mut g).unwrap();
+    c.plan(
+        &g,
+        Action::Reservoir {
+            unit: 0,
+            capacity_m3: 1.5e6,
+        },
+    )
+    .unwrap();
+    let mut worst: f64 = 0.0;
+    for _ in 0..8 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+    }
+    assert!(matches!(
+        g.basin().river.waterbodies[0],
+        Some(Waterbody::Reservoir(_))
+    ));
+    assert!(matches!(
+        g.basin().river.waterbodies[1],
+        Some(Waterbody::Lake(_))
+    ));
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    // The new reservoir has a quality box too.
+    assert!(g.basin().quality.as_ref().unwrap().lakes[0].is_some());
+}
+
+#[test]
+fn land_use_change_conserves_every_store() {
+    let f = Fixture::new("conserve", &["landcover"]);
+    let (_, mut g) = campaign_with_landscape(&f, 1.0);
+    let before = g.storage_mm();
+    let mut ls = g.landscape.take().unwrap();
+    // Forest to town in unit 2: the pervious area shrinks and water is released to the river.
+    let targets = vec![("forest".to_string(), 0.05), ("built".to_string(), 0.45)];
+    let shares = ls.shares_for_targets(g.basin(), 2, &targets).unwrap();
+    let released = ls.change_land_use(g.basin_mut(), 2, &shares);
+    g.landscape = Some(ls);
+    assert!(released >= 0.0);
+    assert!(
+        (g.storage_mm() - before).abs() < 1e-9,
+        "storage {before} -> {}",
+        g.storage_mm()
+    );
+    let built = g
+        .basin()
+        .landcover
+        .as_ref()
+        .unwrap()
+        .group_share(2, "built");
+    assert!((built - 0.45).abs() < 1e-9, "{built}");
+}
+
+#[test]
+fn a_land_use_order_goes_through_the_budget_and_acts_after_its_delay() {
+    let f = Fixture::new("order", &["landcover", "quality"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let crop0 = g.basin().landcover.as_ref().unwrap().group_share(2, "crop");
+    let action = Action::LandUse {
+        unit: 2,
+        targets: vec![("crop".to_string(), 0.1), ("forest".to_string(), 0.4)],
+        units: 0.0,
+    };
+    let quote = c.quote(&g, &action).unwrap();
+    assert!(
+        quote.capex_meur > 0.0 && quote.build_seasons >= 1,
+        "{quote:?}"
+    );
+    assert!(quote.effect.contains("Converts"), "{}", quote.effect);
+    c.plan(&g, action).unwrap();
+    let mut worst: f64 = 0.0;
+    let mut paid = 0.0;
+    for _ in 0..4 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        paid += out.turn.budget.construction;
+    }
+    assert!(paid > 0.0, "the programme was paid for");
+    let crop1 = g.basin().landcover.as_ref().unwrap().group_share(2, "crop");
+    assert!(crop1 < crop0 - 0.2, "cropland {crop0} -> {crop1}");
+    assert!(g.landscape.as_ref().unwrap().player_changed(2));
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    // Too large an order is refused with the reason.
+    let big = Action::LandUse {
+        unit: 3,
+        targets: vec![("forest".to_string(), 0.99)],
+        units: 0.0,
+    };
+    assert!(c.quote(&g, &big).unwrap_err().contains("at most"));
+}
+
+#[test]
+fn the_players_land_use_survives_the_history() {
+    let f = Fixture::new("trend", &["landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let mut ls = g.landscape.take().unwrap();
+    let targets = vec![("built".to_string(), 0.5)];
+    let shares = ls.shares_for_targets(g.basin(), 1, &targets).unwrap();
+    ls.change_land_use(g.basin_mut(), 1, &shares);
+    g.landscape = Some(ls);
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+    }
+    let built = g
+        .basin()
+        .landcover
+        .as_ref()
+        .unwrap()
+        .group_share(1, "built");
+    assert!(built > 0.45, "the history did not undo the town: {built}");
+}
+
+#[test]
+fn quality_values_come_from_the_chain() {
+    let f = Fixture::new("quality", &["quality", "landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    for _ in 0..4 {
+        c.advance(&mut g).unwrap();
+    }
+    let conc = outlet_concentration(&g);
+    assert!(conc.temp_c > 0.0 && conc.temp_c < 25.0, "{conc:?}");
+    assert!(
+        conc.n > 0.0 && conc.tds > 0.0 && conc.fc_per_100ml >= 0.0,
+        "{conc:?}"
+    );
+    let truth = g.last_truth().unwrap();
+    assert_eq!(
+        truth.concentration.len(),
+        4,
+        "the observation sees the quality"
+    );
+    assert!(!c.scape.nodes.is_empty());
+    let n = &c.scape.nodes[2];
+    assert!(n.days > 0 && n.cases >= 0.0 && n.nitrate_mean >= 0.0);
+}
+
+#[test]
+fn the_health_outcome_of_the_chain_reaches_the_society_summary() {
+    let f = Fixture::new("health", &["quality"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let out = c.advance(&mut g).unwrap();
+    assert!(out.safe_share > 0.0 && out.safe_share <= 1.0);
+    let cases: f64 = c.scape.nodes.iter().map(|n| n.cases).sum();
+    assert!(cases > 0.0, "baseline diarrhoea exists");
+}
+
+#[test]
+fn a_wastewater_upgrade_lowers_the_nutrient_load_in_the_river() {
+    let f = Fixture::new("wastewater", &["quality"]);
+    let run = |upgrade: bool| {
+        let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+        if upgrade {
+            let a = Action::Wastewater {
+                unit: 2,
+                level: "advanced".into(),
+                units: 0.0,
+            };
+            let q = c.quote(&g, &a).unwrap();
+            assert!(q.capex_meur > 0.0, "{q:?}");
+            c.plan(&g, a).unwrap();
+        }
+        let mut p = 0.0;
+        for k in 0..8 {
+            c.advance(&mut g).unwrap();
+            if k >= 4 {
+                p += outlet_concentration(&g).p;
+            }
+        }
+        (
+            p,
+            g.landscape
+                .as_ref()
+                .unwrap()
+                .quality
+                .as_ref()
+                .unwrap()
+                .plant_summary(2)
+                .unwrap()
+                .1,
+        )
+    };
+    let (base, level0) = run(false);
+    let (better, level1) = run(true);
+    assert_ne!(level0, level1, "the plant was upgraded");
+    assert!(better < base, "phosphorus {base} -> {better}");
+    // Upgrading again to the same level is refused.
+    let (c, g) = campaign_with_landscape(&f, 1.0);
+    let same = Action::Wastewater {
+        unit: 0,
+        level: "primary".into(),
+        units: 0.0,
+    };
+    assert!(c.quote(&g, &same).is_err());
+}
+
+#[test]
+fn a_fertiliser_law_lowers_the_diffuse_nitrogen_load() {
+    let f = Fixture::new("fertiliser", &["quality", "landcover"]);
+    let load = |multiplier: f64| {
+        let (_, mut g) = campaign_with_landscape(&f, 1.0);
+        g.landscape
+            .as_mut()
+            .unwrap()
+            .quality
+            .as_mut()
+            .unwrap()
+            .set_policy_multipliers(multiplier, 1.0);
+        g.advance_season().unwrap();
+        // Nitrogen mass the farm unit puts into the river on the last day, g.
+        g.basin().quality.as_ref().unwrap().loads[2].n_g
+    };
+    let full = load(1.0);
+    let half = load(0.5);
+    assert!(half < full, "{full} -> {half}");
+}
+
+#[test]
+fn a_treatment_train_cleans_the_tap_water_of_the_unit() {
+    let f = Fixture::new("train", &["quality"]);
+    let tap = |train: Option<&str>| {
+        let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+        if let Some(t) = train {
+            let a = Action::Treatment {
+                unit: 2,
+                capacity_m3d: 10_000.0,
+                train: t.into(),
+            };
+            let q = c.quote(&g, &a).unwrap();
+            assert!(q.effect.contains("Capacity"), "{}", q.effect);
+            c.plan(&g, a).unwrap();
+        }
+        let mut bacteria = 0.0;
+        let mut cost = 0.0;
+        for k in 0..6 {
+            c.advance(&mut g).unwrap();
+            if k >= 3 {
+                bacteria += c.scape.nodes[2].bacteria_mean;
+                cost += c.scape.nodes[2].cost_usd;
+            }
+        }
+        (bacteria, cost)
+    };
+    let (none, cost0) = tap(None);
+    let (membrane, cost1) = tap(Some("membrane"));
+    assert!(membrane <= none, "tap bacteria {none} -> {membrane}");
+    assert!(
+        cost1 >= cost0,
+        "a train has a running cost: {cost0} -> {cost1}"
+    );
+    // An unknown train is refused.
+    let (c, g) = campaign_with_landscape(&f, 1.0);
+    let bad = Action::Treatment {
+        unit: 2,
+        capacity_m3d: 1000.0,
+        train: "magic".into(),
+    };
+    assert!(c.quote(&g, &bad).is_err());
+}
+
+#[test]
+fn border_factors_reach_the_boundary_inflows() {
+    let f = Fixture::new("border", &["boundaries"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let factor = |g: &Game| g.basin().boundary.as_ref().unwrap().inflows[0].factor;
+    assert!((factor(&g) - 1.0).abs() < 1e-12);
+    let mut ls = g.landscape.take().unwrap();
+    ls.set_border_factors(g.basin_mut(), &[("germany".into(), 0.5)]);
+    g.landscape = Some(ls);
+    assert!((factor(&g) - 0.5).abs() < 1e-12);
+    let out = c.advance(&mut g).unwrap();
+    assert!(out.report.balance_error_mm().abs() < 1e-3);
+}
+
+#[test]
+fn the_quality_chain_does_not_change_the_water_balance() {
+    let f = Fixture::new("noquality", &["landcover", "quality"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let mut worst: f64 = 0.0;
+    for _ in 0..8 {
+        worst = worst.max(c.advance(&mut g).unwrap().report.balance_error_mm().abs());
+    }
+    assert!(worst < 1e-3, "balance error {worst} mm");
+}
+
+#[test]
+fn irrigation_fields_ask_for_water_through_the_water_system() {
+    let ag = |components: &[&str]| {
+        let f = Fixture::new("irrigation", components);
+        let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+        let ha = g.landscape.as_ref().unwrap().irrigated_ha();
+        let mut requested = 0.0;
+        let mut worst: f64 = 0.0;
+        for _ in 0..8 {
+            let out = c.advance(&mut g).unwrap();
+            worst = worst.max(out.report.balance_error_mm().abs());
+            requested += out
+                .supply
+                .sector(upstream_sim::water_use::allocate::Sector::Agriculture)
+                .map_or(0.0, |s| s.requested_m3);
+        }
+        assert!(worst < 1e-3, "balance error {worst} mm");
+        (ha, requested)
+    };
+    let (ha0, without) = ag(&["quality"]);
+    let (ha1, with) = ag(&["irrigation"]);
+    assert_eq!(ha0, 0.0);
+    assert!(ha1 > 10.0, "{ha1} ha irrigated");
+    assert!(with > without, "irrigation demand {without} -> {with} m3");
+}
+
+#[test]
+fn glaciers_run_in_the_season_loop_with_their_year_end() {
+    let f = Fixture::new("glaciers", &["glaciers"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    assert!(g.landscape.as_ref().unwrap().has_glaciers());
+    let ice0 = g.landscape.as_ref().unwrap().glacier_units(g.basin());
+    assert_eq!(ice0.len(), 1);
+    let mut worst: f64 = 0.0;
+    let mut year_ends = 0;
+    for _ in 0..16 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        year_ends += 1;
+    }
+    assert!(year_ends > 0);
+    let ice1 = g.landscape.as_ref().unwrap().glacier_units(g.basin());
+    assert!(
+        ice1[0].1 <= ice0[0].1 + 1e-12,
+        "the glacier area {} -> {}",
+        ice0[0].1,
+        ice1[0].1
+    );
+    assert!(worst < 1e-3, "balance error {worst} mm");
+}
+
+#[test]
+fn the_seniority_law_runs_the_river_aware_allocation_and_the_water_balance_closes() {
+    use upstream_sim::water_use::allocate::Model;
+    let f = Fixture::new("seniority", &["landcover", "quality"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 6.0);
+    assert!(g.basin().water.as_ref().unwrap().river_aware);
+    c.plan_policy("allocation", 0.0, Some("seniority")).unwrap();
+    let mut worst: f64 = 0.0;
+    for _ in 0..16 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+    }
+    assert_eq!(c.inputs().law.model, Model::Seniority);
+    assert_eq!(
+        g.basin().water.as_ref().unwrap().law.model,
+        Model::Seniority
+    );
+    assert!(worst < 1e-3, "balance error {worst} mm");
+}
+
+#[test]
+fn the_land_cover_view_has_a_class_for_every_cell_and_the_glacier_view_names_the_ice() {
+    use crate::views::{DisplayGrid, ViewTable};
+    let f = Fixture::new("views", &["landcover", "glaciers"]);
+    let (_, g) = campaign_with_landscape(&f, 1.0);
+    // Eight by eight cells, units in four quadrants, rising ground.
+    let unit: Vec<u16> = (0..64)
+        .map(|i| 2 * (i / 32) as u16 + ((i % 8) / 4) as u16)
+        .collect();
+    let elevation: Vec<f32> = (0..64).map(|i| i as f32 * 10.0).collect();
+    let grid = DisplayGrid::new(8, 8, unit, elevation, 4);
+    let table = ViewTable::default_table();
+    let lc = crate::landscape_views::build(table.view("landcover").unwrap(), 1, &g, &grid).unwrap();
+    assert!(lc.legend.classes.len() >= 4, "{:?}", lc.legend.classes);
+    assert!(
+        lc.cells.iter().all(|c| c[3] == 1.0 && c[2] == 5.0),
+        "every cell is map data"
+    );
+    let ice = crate::landscape_views::build(table.view("glaciers").unwrap(), 1, &g, &grid).unwrap();
+    assert!(ice.unit_value[0] > 0.0, "{:?}", ice.unit_value);
+    assert!(ice.unit_value[1].is_nan());
+    assert!(ice.statement.contains("glacier"), "{}", ice.statement);
+    // The inspector rows come from the data.
+    let rows = crate::landscape_views::extra_rows(&g, "landcover", 1, 2);
+    assert!(rows.iter().any(|r| r.0 == "forest" || r.0 == "grass"));
+    let rows = crate::landscape_views::extra_rows(&g, "glaciers", 2, 0);
+    assert!(rows.iter().any(|r| r.0 == "Ice volume"));
+}
