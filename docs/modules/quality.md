@@ -1,12 +1,14 @@
 # Water quality module (roadmap module 6)
 
 Code: `sim/upstream-sim/src/quality/` (`mod.rs`, `loads.rs`, `river.rs`, `lake.rs`,
-`aquifer.rs`, `treatment.rs`, `health.rs`). Design context: `docs/design.md` sections 3.4, 5.4, 9;
-proposal and sources: `docs/research/quality.md` section 7.
+`aquifer.rs`, `treatment.rs`, `health.rs`, and the chain: `sources.rs`, `coupling.rs`,
+`supply.rs`). Design context: `docs/design.md` sections 3.4, 5.4, 9; proposal and sources:
+`docs/research/quality.md` section 7. The chain (sections 8 to 12 below) is wired into
+`basin.rs` (`QualityLayer`) and run by `upstream-cli quality`.
 
 The module owns no water balance. It takes the flows and volumes of the hydrology (rivers,
-lakes, aquifers) and advances constituent masses one day at a time. It does not edit
-`basin.rs`, `river.rs` or `groundwater.rs`; section 4 says what they have to expose.
+lakes, aquifers) and advances constituent masses one day at a time. Section 4 is the original
+proposal of what the hydrology had to expose; section 9 describes what is implemented.
 
 Units everywhere: concentrations in mg/L (= g/m3; faecal coliforms in CFU per 100 mL, lake
 phosphorus and chlorophyll in ug/L), masses in g (CFU), volumes in m3, flows in m3 per day,
@@ -165,3 +167,129 @@ Non-negative states are asserted in the long runs.
 4. N and P loads (11 g, 1.8 g) from ATV-DVWK-A 131 / DWA-A 198 itself (open, partly verified through secondary sources).
 5. Wolf et al. 2023 ladder risk ratios for the basic and limited rungs: not in the main text; mapped from Wolf 2022 table 1.
 6. Does the game need sub-daily steps or particulate P?
+
+## 8. Loads per unit and day (`sources.rs`)
+
+`unit_day(unit, params, runoff_mm, mean_runoff_mm, air_c)` gives, per unit catchment and day,
+the loads entering the reach (`to_river`), the domestic part, and the nitrogen leaching to the
+aquifer (`leaching_n_g`).
+
+| Source | Equation | Inputs |
+|---|---|---|
+| Wastewater plants (point sources) | `domestic_load(persons served x plant_scale, emission, removal of the level)`; removal presets none, primary, secondary, advanced (= tertiary) from `loads.rs` | plant list per unit (persons, level), `plant_scale` = unit population in the year / in the list's reference year |
+| Unsewered population | persons x (1 - sewer connection) x emission x (1 - on-site removal) | unit population, sewer connection series, on-site removal (BOD 60 %, FC 1 log, N 20 %, P 30 %, assumed) |
+| Combined-sewer bypass | share of the plant load untreated when runoff > ratio x mean runoff (heuristic) | `sewer_overflow.*` |
+| Diffuse N and P | surplus (kg/ha/yr) per cropland and grassland x area x delivery, scaled with runoff / mean runoff, clamped (`diffuse_agri_load`; SPARROW, Smith et al. 1997; Global NEWS, Seitzinger et al. 2005) | land use, surplus per class, scaled by year with the Eurostat national series |
+| N leaching | (surplus x leaching share + deposition x land x deposition leaching) / 365 to the vadose zone and aquifer or karst | `nutrients.*` |
+| Natural P export | `p_background` kg/ha/yr on all land | assumed |
+| Atmospheric deposition (optional) | `deposition_n` kg N/ha/yr on all land, surface and leaching parts; 0 switches it off (`--deposition`) | assumed 12 |
+| Road salt | on days below `salt_below_c`: salted km (class weights x km) x width x dose, as dissolved solids | road length per class from OSM, `roads.*` |
+
+The sewage returned by the water-use module (`ReturnKind::Wastewater`) is a water flow only; its
+constituent mass is carried here, so nothing is counted twice.
+
+Limits: plant levels are held constant over the years (older plants were less advanced); the
+runoff that scales surface delivery is that of the previous day; FC from grazing is not
+modelled, so the river FC comes from the plants only.
+
+## 9. Couplings in the basin (`coupling.rs`, `basin.rs`)
+
+`basin::QualityLayer::new(river, loads, local_water_temp_c)` plus the optional parts:
+
+- **Lakes** (`QualityLayer::lakes[reach] = Some(LakeReach)`). For a reach with a water body the
+  river box holds only the reach's own water; its outflow is the water body's inflow
+  (`RiverDay::body_inflow_m3`, new). The lake takes that mass, runs `quality::lake::step` for
+  phosphorus, chlorophyll, stratification and oxygen, and mixed boxes for BOD, FC, TDS and N (the
+  river's decay rates at the surface temperature, settling and net removal over the mean
+  depth). Release and intake leave with the lake concentration; the mass released flows to the
+  downstream reach, with the lake surface temperature
+  (`RiverQuality::step_with_outlets`, hook per reach). `BasinDay::lakes` holds the budgets.
+- **Aquifers and karst** (`QualityLayer::groundwater`). Per unit the leaching of
+  `sources.rs` is split by the karst share: the non-karst part passes the vadose cascade
+  (`Vadose`, mean travel time = depth x water content / recharge) into the aquifer cell's mixed
+  box; the karst part goes directly into the karst store's box. Drain mass (cell) and spring mass
+  (karst, minus the part withdrawn at the spring) enter the unit's reach with the local load the
+  same day (`BasinDay::groundwater`). Recharge carries geogenic dissolved solids. Pumping and
+  spring intakes leave with the store concentration. `Basin::spin_up_groundwater_quality` fills
+  the stores with the steady state for mean flows (a store without outflow is capped at 200 years
+  of residence).
+- **Mass balance.** Tests close the budgets: lake (all constituents, run budget of TDS,
+  N, P through the basin), groundwater N (leaching in = river + denitrified + storage change,
+  and drain plus spring mass = local load seen by the river).
+
+## 10. Drinking-water chain per demand node (`supply.rs`)
+
+`QualityLayer::supply = Some(SupplySystem)` runs after the allocation of each day:
+
+1. **Raw water**: the public claims of a node name the sources and volumes that supplied them
+   (`ClaimResult::withdrawals`); the raw water is the volume-weighted mix of the sources'
+   concentrations (river reach, lake box, karst store, aquifer cell; external supplies count as
+   clean). Faecal indicator of springs and wells is an input baseline that rises with heavy rain
+   (fast conduit flow); virus and protozoa are ratios to it; microcystin follows lake chlorophyll
+   in bloom.
+2. **Treatment**: a train per source class (`regions/<country>/quality.toml`, stage names of
+   `treatment.rs`) is applied to each source before mixing, with the day's heavy-rain and bloom
+   conditions; cost per m3 is the sum of the stages.
+3. **Tap water**: `tap_water` with the intermittent-supply share. People on their own wells
+   (non-public household claims) drink the raw groundwater.
+4. **Health**: per day and group (public x sewer or on-site sanitation, private x ...) the service
+   level is capped by the tap water (`effective_service`) and `season_outcome` gives cases and
+   deaths; they add up over the season.
+
+`Basin::season_report()` returns per node `NodeSeason` (cases, deaths, cost, tap and raw nitrate
+mean and maximum, mean indicator count, compliant days, microbial and nitrate failure days, mean
+relative risk, person-years above the nitrate guideline) and resets the counters; `BasinDay::supply`
+has the daily values (raw, treated, tap, source shares, service level) for the game's panels.
+
+Not wired: arsenic and fluoride (static maps are not part of any region yet; the hazard types
+exist), distribution-network ingress beyond the intermittent share.
+
+## 11. Running and validating
+
+```
+upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> --params FILE \
+  --lithology PREFIX --karst-table FILE --aquifer-table FILE --latitude-raster FILE \
+  --loads DIR --region regions/<country>/quality.toml --demand-dir DIR \
+  [--water-use FILE --supply-year Y] [--obs DIR] [--reference FILE --catchment NAME] \
+  [--eval Y0-Y1] [--lake UNIT,AREA_KM2,VOLUME_M3] [--out DIR]
+```
+
+or `uv run --project pipeline python -I pipeline/build_region.py <catchment.toml> --steps loads,quality`.
+The command prints the outlet means, the annual budget, groundwater nitrate, the river
+temperature comparison and the published reference values, and writes `quality-daily.csv`,
+`quality-loads.csv`, `quality-wt.csv` and `quality-supply.csv`. Results: `docs/validation.md`.
+
+## 12. Data and licences
+
+| Data | Used for | Licence (checked) | Shipped |
+|---|---|---|---|
+| HydroWASTE v1.0, Ehalt Macedo et al. 2022, ESSD 14, 559, doi 10.6084/m9.figshare.14847786 | wastewater plants: location, persons served, treatment level | CC BY 4.0 (figshare record, 2026-11) | processed table yes, with attribution |
+| EEA UWWTD plant data | alternative plant source | public GIS layers with INSPIRE access limits; downloads need Eionet login; not used | no |
+| ESA WorldCover 2021 v200, Zanaga et al. 2022 | land use (cropland, grassland, forest, built-up) | CC BY 4.0 | per-unit areas yes |
+| Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |
+| OpenStreetMap via Geofabrik | road length per class and unit | ODbL 1.0 (share-alike) | **offline only**; the per-unit table is not shipped |
+| eHYD (BML): WT-Monatsmittel, spring temperature and conductivity | validation, recharge TDS | CC BY 4.0 (as the other eHYD data used) | no (validation only) |
+| BML Nitratbericht 2024, Zusatzband | published nitrate values for comparison | publication; values quoted with source | quoted |
+
+Not found as open data: station time series of river nitrate or phosphorus for the Ybbs (the EEA
+Waterbase discodata endpoint returned errors on 2026-11-23, the Austrian GZUEV chemistry data are
+published in reports, not as an open download that was located; GEMStat has no Ybbs station
+that was checked).
+
+## 13. How to add a region
+
+1. `regions/<country>/region.toml`: name the sources under `[sources]`
+   (`wastewater_plants`, `landuse`, `roads`, `nutrient_surplus`, `water_temperature`) and fill
+   `[quality]` (country codes, URLs, paths of the two tables below). A source that does not exist
+   yet is a function in the pipeline step `loads` of `pipeline/build_region.py` that writes the same
+   CSV layout (`plants.csv`: unit, name, pop_served, discharge_m3d, level, design_cap, status;
+   `landuse-units.csv`: unit, area_ha and `<class>_ha`; `roads-units.csv`: unit, major_km,
+   minor_km, local_km; `surplus.csv`: year, n_kg_ha, p_kg_ha, uaa_kha; `quality-obs/stations.csv`).
+   HydroWASTE, WorldCover, Eurostat and OSM cover most countries (change the ISO and Eurostat codes).
+2. `regions/<country>/quality.toml`: sewer connection series, plant reference year, nutrient
+   surplus per class and delivery shares, deposition, road salt, bypass, supply trains and
+   microbial baselines, health baseline. Every number carries `status` and `source`; keys left out
+   fall back to `regions/common/quality.toml`.
+3. `regions/<country>/quality_reference.toml`: published values (nitrate, temperature) to compare with.
+4. Demand tables (`upstream-cli demand`) give the population per unit and year; the water-use
+   table gives the demand nodes. Nothing in the Rust code names a region.

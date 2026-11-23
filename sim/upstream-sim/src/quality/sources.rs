@@ -1,0 +1,395 @@
+//! Constituent sources per unit catchment and day: domestic wastewater (treatment plants as
+//! point sources, unsewered population on site), diffuse agricultural and background
+//! nitrogen and phosphorus, road salt and optional atmospheric deposition.
+//!
+//! Everything region specific is an input: land-use areas, populations, plant lists,
+//! per-class nutrient surpluses and all coefficients come from `regions/<country>/loads.toml`
+//! and the processed data (`pipeline/build_region.py`, step `loads`). The defaults in
+//! [`SourceParams::default`] are generic literature values, not calibrated to a region.
+//!
+//! Units: masses in g per day (faecal coliforms in CFU per day), areas in ha, lengths in km,
+//! runoff in mm per day, nutrient surpluses and export coefficients in kg per ha and year,
+//! temperatures in degrees C.
+//!
+//! Equations and sources:
+//! - Domestic: persons times per-capita emission times (1 - removal of the treatment level),
+//!   [`super::loads::domestic_load`] (WorldQual, DynQual: Jones et al. 2023, GMD 16, 4481).
+//!   Plants are point sources with the population they serve (HydroWASTE, Ehalt Macedo et al.
+//!   2022, ESSD 14, 559). The unsewered population is treated by the on-site removal. A share
+//!   of the plant load bypasses treatment on days with heavy runoff (combined sewer overflow,
+//!   a heuristic; the share and the runoff threshold are inputs).
+//! - Diffuse nutrients: the soil surplus (inputs minus crop removal; the Eurostat/OECD gross
+//!   nutrient balance) splits into a leaching part, which reaches the aquifer and the springs
+//!   through the vadose zone ([`super::aquifer::Vadose`]), and a surface delivery part that
+//!   enters the river with the runoff ([`super::loads::diffuse_agri_load`], after SPARROW,
+//!   Smith et al. 1997, and Global NEWS, Seitzinger et al. 2005). Atmospheric deposition on
+//!   all land leaches at a class-independent fraction (optional, zero by default).
+//! - Road salt: on days with air temperature below a threshold, the salted road length times
+//!   its width times a dose per day enters as dissolved solids (chloride and sodium). The dose
+//!   is an input; the order of magnitude follows published Alpine road-salt budgets (about 5
+//!   to 20 t NaCl per km and winter).
+
+use super::loads::{Emission, Loads, Removal, diffuse_agri_load, domestic_load};
+
+/// Wastewater treatment level of a plant (HydroWASTE classes primary, secondary, advanced).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TreatmentLevel {
+    None,
+    Primary,
+    Secondary,
+    Advanced,
+}
+
+impl TreatmentLevel {
+    /// Parses "none", "primary", "secondary", "advanced" or "tertiary" (case-insensitive).
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "none" | "untreated" => Some(Self::None),
+            "primary" => Some(Self::Primary),
+            "secondary" => Some(Self::Secondary),
+            "advanced" | "tertiary" => Some(Self::Advanced),
+            _ => None,
+        }
+    }
+
+    /// Removal of the level (presets of [`Removal`]).
+    pub fn removal(self) -> Removal {
+        match self {
+            Self::None => Removal::none(),
+            Self::Primary => Removal::primary(),
+            Self::Secondary => Removal::secondary(),
+            Self::Advanced => Removal::tertiary(),
+        }
+    }
+}
+
+/// A wastewater treatment plant discharging into a unit's reach.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plant {
+    /// Persons whose wastewater arrives at the plant.
+    pub people: f64,
+    pub level: TreatmentLevel,
+}
+
+/// Static description of the sources in one unit catchment.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitSources {
+    /// Resident population of the unit.
+    pub people: f64,
+    /// Share of the population connected to a sewer (0..1).
+    pub sewer_connection: f64,
+    pub plants: Vec<Plant>,
+    /// Multiplier on the people served by the plants (population change since the plant list
+    /// was compiled); 1 keeps the list.
+    pub plant_scale: f64,
+    pub cropland_ha: f64,
+    pub grassland_ha: f64,
+    /// All other land (forest, shrub, bare, snow, wetland) for deposition and background.
+    pub other_land_ha: f64,
+    /// Length of salted roads, km.
+    pub salted_road_km: f64,
+}
+
+impl Default for UnitSources {
+    fn default() -> Self {
+        Self {
+            people: 0.0,
+            sewer_connection: 0.0,
+            plants: Vec::new(),
+            plant_scale: 1.0,
+            cropland_ha: 0.0,
+            grassland_ha: 0.0,
+            other_land_ha: 0.0,
+            salted_road_km: 0.0,
+        }
+    }
+}
+
+impl UnitSources {
+    /// Land area counted for nutrients, ha.
+    pub fn land_ha(&self) -> f64 {
+        self.cropland_ha + self.grassland_ha + self.other_land_ha
+    }
+}
+
+/// Coefficients of the sources (region inputs; defaults are generic literature values).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SourceParams {
+    pub emission: Emission,
+    /// Removal of unsewered (on-site) treatment: septic tank plus soil passage.
+    pub onsite: Removal,
+    /// Nitrogen soil surplus, kg N per ha and year, of cropland and of grassland.
+    pub crop_n_surplus: f64,
+    pub grass_n_surplus: f64,
+    /// Phosphorus soil surplus, kg P per ha and year (negative balances count as zero).
+    pub crop_p_surplus: f64,
+    pub grass_p_surplus: f64,
+    /// Share of the nitrogen surplus that leaches to the aquifer.
+    pub n_leaching: f64,
+    /// Share of the nitrogen surplus delivered to the river with surface runoff and interflow.
+    pub n_surface_delivery: f64,
+    /// Share of the phosphorus surplus delivered to the river.
+    pub p_delivery: f64,
+    /// Phosphorus export of all land that is not agricultural surplus, kg P per ha and year.
+    pub p_background: f64,
+    /// Atmospheric nitrogen deposition on land, kg N per ha and year (0 switches it off), and
+    /// the share that leaches to groundwater.
+    pub deposition_n: f64,
+    pub deposition_leaching: f64,
+    /// Upper bound of the runoff scaling of surface delivery (see `diffuse_agri_load`).
+    pub max_runoff_scale: f64,
+    /// Road salt (as dissolved solids) per salted day, g per m2 of road surface; the road
+    /// width in m; salting happens when the air temperature is below `salt_below_c`.
+    pub salt_dose_g_m2: f64,
+    pub road_width_m: f64,
+    pub salt_below_c: f64,
+    /// Share of the plant load that bypasses treatment when runoff exceeds
+    /// `bypass_runoff_ratio` times the long-term mean runoff.
+    pub bypass_share: f64,
+    pub bypass_runoff_ratio: f64,
+}
+
+impl Default for SourceParams {
+    fn default() -> Self {
+        Self {
+            emission: Emission::default(),
+            onsite: Removal {
+                bod: 0.6,
+                fc_log10: 1.0,
+                tds: 0.0,
+                n: 0.2,
+                p: 0.3,
+            },
+            crop_n_surplus: 40.0,
+            grass_n_surplus: 25.0,
+            crop_p_surplus: 3.0,
+            grass_p_surplus: 1.0,
+            n_leaching: 0.3,
+            n_surface_delivery: 0.05,
+            p_delivery: 0.1,
+            p_background: 0.05,
+            deposition_n: 0.0,
+            deposition_leaching: 0.25,
+            max_runoff_scale: 8.0,
+            salt_dose_g_m2: 10.0,
+            road_width_m: 7.0,
+            salt_below_c: 1.0,
+            bypass_share: 0.0,
+            bypass_runoff_ratio: 5.0,
+        }
+    }
+}
+
+/// Sources of one unit and day.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct UnitDay {
+    /// Loads entering the unit's reach (plants, on-site, surface delivery, road salt).
+    pub to_river: Loads,
+    /// Part of `to_river` that is domestic.
+    pub domestic: Loads,
+    /// Nitrogen leaching to the vadose zone and aquifer or karst, g N per day.
+    pub leaching_n_g: f64,
+}
+
+/// Loads of a unit on a day with `runoff_mm` of runoff (long-term mean `mean_runoff_mm`) and
+/// daily air temperature `air_c`. Total nitrogen from surface delivery is added to `n_g`.
+pub fn unit_day(
+    u: &UnitSources,
+    p: &SourceParams,
+    runoff_mm: f64,
+    mean_runoff_mm: f64,
+    air_c: f64,
+) -> UnitDay {
+    let heavy = mean_runoff_mm > 0.0 && runoff_mm > p.bypass_runoff_ratio * mean_runoff_mm;
+    let bypass = if heavy {
+        p.bypass_share.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let mut domestic = Loads::default();
+    for plant in &u.plants {
+        let people = plant.people * u.plant_scale.max(0.0);
+        domestic += domestic_load(people * (1.0 - bypass), &p.emission, &plant.level.removal());
+        domestic += domestic_load(people * bypass, &p.emission, &Removal::none());
+    }
+    let unsewered = u.people.max(0.0) * (1.0 - u.sewer_connection.clamp(0.0, 1.0));
+    domestic += domestic_load(unsewered, &p.emission, &p.onsite);
+
+    let surplus =
+        |crop: f64, grass: f64| crop.max(0.0) * u.cropland_ha + grass.max(0.0) * u.grassland_ha;
+    let n_surplus_kg = surplus(p.crop_n_surplus, p.grass_n_surplus);
+    let p_surplus_kg = surplus(p.crop_p_surplus, p.grass_p_surplus);
+    // `diffuse_agri_load` takes kg/ha and ha; pass the area-weighted total as one block.
+    let n_surface = diffuse_agri_load(
+        n_surplus_kg,
+        1.0,
+        p.n_surface_delivery,
+        runoff_mm,
+        mean_runoff_mm,
+        p.max_runoff_scale,
+    );
+    let p_surface = diffuse_agri_load(
+        p_surplus_kg,
+        1.0,
+        p.p_delivery,
+        runoff_mm,
+        mean_runoff_mm,
+        p.max_runoff_scale,
+    ) + diffuse_agri_load(
+        p.p_background * u.land_ha(),
+        1.0,
+        1.0,
+        runoff_mm,
+        mean_runoff_mm,
+        p.max_runoff_scale,
+    );
+    let deposition_surface = diffuse_agri_load(
+        p.deposition_n.max(0.0) * u.land_ha(),
+        1.0,
+        p.n_surface_delivery,
+        runoff_mm,
+        mean_runoff_mm,
+        p.max_runoff_scale,
+    );
+    let salt = if air_c < p.salt_below_c {
+        u.salted_road_km.max(0.0) * 1000.0 * p.road_width_m.max(0.0) * p.salt_dose_g_m2.max(0.0)
+    } else {
+        0.0
+    };
+    let diffuse = Loads {
+        n_g: n_surface + deposition_surface,
+        p_g: p_surface,
+        tds_g: salt,
+        ..Loads::default()
+    };
+    let leaching_n_g = (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0)
+        + p.deposition_n.max(0.0) * u.land_ha() * p.deposition_leaching.clamp(0.0, 1.0))
+        * 1000.0
+        / 365.0;
+    UnitDay {
+        to_river: domestic + diffuse,
+        domestic,
+        leaching_n_g,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn unit() -> UnitSources {
+        UnitSources {
+            people: 3000.0,
+            sewer_connection: 0.9,
+            plants: vec![Plant {
+                people: 2500.0,
+                level: TreatmentLevel::Advanced,
+            }],
+            cropland_ha: 100.0,
+            grassland_ha: 400.0,
+            other_land_ha: 1500.0,
+            salted_road_km: 10.0,
+            ..UnitSources::default()
+        }
+    }
+
+    #[test]
+    fn domestic_is_plant_plus_onsite_loads() {
+        let p = SourceParams::default();
+        let d = unit_day(&unit(), &p, 2.0, 2.0, 10.0).domestic;
+        let plant = domestic_load(2500.0, &p.emission, &Removal::tertiary());
+        let onsite = domestic_load(300.0, &p.emission, &p.onsite);
+        assert!((d.bod_g - plant.bod_g - onsite.bod_g).abs() < 1e-6);
+        assert!((d.n_g - plant.n_g - onsite.n_g).abs() < 1e-6);
+        // Advanced treatment keeps 5 % BOD: the plant is a small share of the raw load.
+        assert!(plant.bod_g < 0.06 * 2500.0 * p.emission.bod_g);
+    }
+
+    #[test]
+    fn higher_treatment_level_lowers_loads() {
+        let p = SourceParams::default();
+        let mut u = unit();
+        let load = |u: &UnitSources| unit_day(u, &p, 2.0, 2.0, 10.0).to_river;
+        u.plants[0].level = TreatmentLevel::Primary;
+        let primary = load(&u);
+        u.plants[0].level = TreatmentLevel::Advanced;
+        let advanced = load(&u);
+        assert!(advanced.bod_g < primary.bod_g);
+        assert!(advanced.p_g < primary.p_g);
+        assert!(advanced.fc_cfu < primary.fc_cfu);
+    }
+
+    #[test]
+    fn yearly_diffuse_loads_match_surplus_times_delivery_at_mean_runoff() {
+        let p = SourceParams {
+            p_background: 0.0,
+            ..SourceParams::default()
+        };
+        let u = unit();
+        let day = unit_day(&u, &p, 3.0, 3.0, 10.0);
+        let n_kg_year = (100.0 * 40.0 + 400.0 * 25.0) * 0.05;
+        assert!(
+            (day.to_river.n_g * 365.0 / 1000.0 - n_kg_year - day.domestic.n_g * 365.0 / 1000.0)
+                .abs()
+                < 1e-6
+        );
+        let leach_kg_year = (100.0 * 40.0 + 400.0 * 25.0) * 0.3;
+        assert!((day.leaching_n_g * 365.0 / 1000.0 - leach_kg_year).abs() < 1e-6);
+        // Surface delivery plus leaching never exceeds the surplus.
+        assert!(p.n_surface_delivery + p.n_leaching <= 1.0);
+    }
+
+    #[test]
+    fn road_salt_only_when_cold_and_scales_with_road_length() {
+        let p = SourceParams::default();
+        let u = unit();
+        let cold = unit_day(&u, &p, 1.0, 2.0, -3.0).to_river.tds_g;
+        let warm = unit_day(&u, &p, 1.0, 2.0, 8.0).to_river.tds_g;
+        assert_eq!(warm, 0.0);
+        assert!((cold - 10.0 * 1000.0 * 7.0 * 10.0).abs() < 1e-6);
+        let mut u2 = u.clone();
+        u2.salted_road_km = 20.0;
+        assert!((unit_day(&u2, &p, 1.0, 2.0, -3.0).to_river.tds_g - 2.0 * cold).abs() < 1e-6);
+    }
+
+    #[test]
+    fn heavy_rain_bypass_raises_pathogen_load() {
+        let p = SourceParams {
+            bypass_share: 0.1,
+            ..SourceParams::default()
+        };
+        let u = unit();
+        let calm = unit_day(&u, &p, 2.0, 2.0, 10.0).to_river;
+        let storm = unit_day(&u, &p, 30.0, 2.0, 10.0).to_river;
+        assert!(storm.fc_cfu > 5.0 * calm.fc_cfu);
+    }
+
+    #[test]
+    fn deposition_is_optional() {
+        let mut p = SourceParams::default();
+        let u = unit();
+        let off = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        p.deposition_n = 10.0;
+        let on = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        assert!(on.leaching_n_g > off.leaching_n_g);
+        assert!(on.to_river.n_g > off.to_river.n_g);
+    }
+
+    #[test]
+    fn level_parser_accepts_hydrowaste_names() {
+        assert_eq!(
+            TreatmentLevel::parse("Advanced"),
+            Some(TreatmentLevel::Advanced)
+        );
+        assert_eq!(
+            TreatmentLevel::parse("secondary"),
+            Some(TreatmentLevel::Secondary)
+        );
+        assert_eq!(TreatmentLevel::parse("xyz"), None);
+        assert!(
+            unit_day(&unit(), &SourceParams::default(), 1.0, 1.0, 5.0)
+                .to_river
+                .is_valid()
+        );
+    }
+}

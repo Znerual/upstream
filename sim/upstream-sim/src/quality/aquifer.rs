@@ -90,8 +90,11 @@ impl Vadose {
     /// Fills the cascade with the steady-state storage for a constant leaching flux
     /// `leaching_g_day` (long-term fertiliser history before the simulation).
     pub fn spin_up(&mut self, leaching_g_day: f64) {
+        // Fixed point of the daily scheme of `step`: s = (s + L) (1 - frac) with the
+        // outflow fraction frac = 1 - exp(-rate).
+        let frac = -(-self.rate_per_day).exp_m1();
         for s in &mut self.stores {
-            *s = leaching_g_day / self.rate_per_day;
+            *s = leaching_g_day * (1.0 - frac) / frac;
         }
     }
 
