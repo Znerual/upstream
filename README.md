@@ -7,7 +7,7 @@ historic record; your decisions, your neighbours' decisions and global emissions
 diverge. A scientifically grounded climate, land and hydrology simulation runs underneath a
 top-down low-poly map.
 
-Status: design phase and simulation v0. No game front end yet.
+Status: design phase, simulation v0 and a first front-end vertical slice (Ybbs map and season loop).
 
 ## Layout
 
@@ -18,6 +18,8 @@ Status: design phase and simulation v0. No game front end yet.
 | `docs/brainstorm/` | Early brainstorm notes |
 | `sim/upstream-sim/` | Engine-independent Rust simulation crate |
 | `sim/upstream-cli/` | Command-line runner for the simulation |
+| `sim/upstream-godot/` | Godot 4 GDExtension (godot-rust) adapting the simulation and the terrain package |
+| `frontend/` | Godot 4 project: low-poly map, season loop UI (see `frontend/README.md`) |
 
 ## Build and test
 
@@ -57,3 +59,23 @@ cargo run --release -p upstream-cli -- bands data/processed/ybbs 47.85
 
 ERA5-Land (from 1950) needs a Copernicus CDS account and `~/.cdsapirc`; see
 `pipeline/era5land_download.py`.
+
+## Front end
+
+A Godot 4 front end (godot-rust, GL Compatibility renderer) shows the Ybbs catchment as a
+flat-shaded low-poly map coloured by elevation band, with the catchment outline and rivers.
+Each turn is one meteorological season: "Next season" runs the simulation for the 90 or so
+days of the season and updates snow cover per band (white tint), river width and colour
+(by runoff) and the HUD panels (snow, soil moisture, rainfall, evapotranspiration,
+simulated versus observed runoff). All hydrology stays in `upstream-sim`; `sim/upstream-godot`
+only adapts it, and the GDScript in `frontend/scripts/` is UI glue.
+
+```sh
+P=/path/to/main/checkout   # holds data/processed/ybbs
+uv run --project pipeline python -I pipeline/terrain_export.py $P/data/processed/ybbs/dem25.tif \
+  $P/data/processed/ybbs/catchment data/export/ybbs
+frontend/build.sh
+godot --path frontend            # Godot 4.7 editor binary
+```
+
+See `frontend/README.md` for the toolchain, controls, the headless smoke test and screenshots.
