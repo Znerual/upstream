@@ -379,6 +379,69 @@ pub fn unit_catchments(
     Network { units, label }
 }
 
+/// Neighbour relation between two units: shared boundary and centre distance, both in
+/// fine-cell widths.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitLink {
+    pub a: usize,
+    pub b: usize,
+    /// Number of fine-cell edges shared by the two units (4-neighbour adjacency).
+    pub shared_edges: usize,
+    /// Distance between the unit centroids, in fine-cell widths.
+    pub distance: f64,
+}
+
+/// Centroid (row, column) of every unit from the fine-cell labels.
+pub fn unit_centroids(label: &[usize], cols: usize, units: usize) -> Vec<(f64, f64)> {
+    let mut sum = vec![(0.0, 0.0, 0usize); units];
+    for (i, &l) in label.iter().enumerate() {
+        if l < units {
+            let (r, c) = (i / cols, i % cols);
+            sum[l].0 += r as f64;
+            sum[l].1 += c as f64;
+            sum[l].2 += 1;
+        }
+    }
+    sum.into_iter()
+        .map(|(r, c, n)| (r / n.max(1) as f64, c / n.max(1) as f64))
+        .collect()
+}
+
+/// Links between units that share at least one fine-cell edge, with `a < b`.
+pub fn unit_links(label: &[usize], rows: usize, cols: usize, units: usize) -> Vec<UnitLink> {
+    let mut shared = std::collections::BTreeMap::<(usize, usize), usize>::new();
+    for r in 0..rows {
+        for c in 0..cols {
+            let a = label[r * cols + c];
+            if a >= units {
+                continue;
+            }
+            for (nr, nc) in [(r + 1, c), (r, c + 1)] {
+                if nr < rows && nc < cols {
+                    let b = label[nr * cols + nc];
+                    if b < units && b != a {
+                        *shared.entry((a.min(b), a.max(b))).or_default() += 1;
+                    }
+                }
+            }
+        }
+    }
+    let centroids = unit_centroids(label, cols, units);
+    shared
+        .into_iter()
+        .map(|((a, b), n)| {
+            let (ra, ca) = centroids[a];
+            let (rb, cb) = centroids[b];
+            UnitLink {
+                a,
+                b,
+                shared_edges: n,
+                distance: (ra - rb).hypot(ca - cb),
+            }
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -522,5 +585,31 @@ mod tests {
                 .sum();
             assert_eq!(unit.upstream_cells, inflow + unit.cells as f64, "unit {k}");
         }
+    }
+
+    #[test]
+    fn unit_links_count_shared_edges() {
+        // Two units side by side (left 2 columns, right 2 columns), 3 rows; a third unit
+        // below the right half only.
+        let l = usize::MAX;
+        let label = vec![
+            0, 0, 1, 1, //
+            0, 0, 1, 1, //
+            0, 0, 1, 1, //
+            l, l, 2, 2,
+        ];
+        let links = unit_links(&label, 4, 4, 3);
+        assert_eq!(links.len(), 2);
+        assert_eq!(
+            links[0],
+            UnitLink {
+                a: 0,
+                b: 1,
+                shared_edges: 3,
+                distance: 2.0
+            }
+        );
+        assert_eq!((links[1].a, links[1].b, links[1].shared_edges), (1, 2, 2));
+        assert!((links[1].distance - 2.0).abs() < 1e-12);
     }
 }

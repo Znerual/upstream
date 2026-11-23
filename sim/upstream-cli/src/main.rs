@@ -604,21 +604,33 @@ fn run_network(prefix: &str, options: &Options) -> Result<(), String> {
             }
         }
         let mut csv = String::from(
-            "unit,downstream,cells,area_km2,upstream_km2,reach_length_km,mean_elevation_m,outlet_row,outlet_col\n",
+            "unit,downstream,cells,area_km2,upstream_km2,reach_length_km,mean_elevation_m,outlet_row,outlet_col,outlet_elevation_m\n",
         );
         for (k, u) in net.units.iter().enumerate() {
             let (r, c) = dem.row_col(u.outlet);
             csv.push_str(&format!(
-                "{k},{},{},{:.4},{:.4},{:.4},{:.1},{r},{c}\n",
+                "{k},{},{},{:.4},{:.4},{:.4},{:.1},{r},{c},{:.1}\n",
                 u.downstream.map_or(-1, |d| d as i64),
                 u.cells,
                 u.cells as f64 * cell_km2,
                 u.upstream_cells * cell_km2,
                 u.reach_length * raw.cell_size() / 1000.0,
-                elevation_sum[k] / u.cells.max(1) as f64
+                elevation_sum[k] / u.cells.max(1) as f64,
+                dem.data[u.outlet]
             ));
         }
         fs::write(format!("{out}/units.csv"), csv).map_err(|e| e.to_string())?;
+        let mut links = String::from("a,b,width_m,distance_m\n");
+        for l in terrain::unit_links(&net.label, dem.rows, dem.cols, net.units.len()) {
+            links.push_str(&format!(
+                "{},{},{:.1},{:.1}\n",
+                l.a,
+                l.b,
+                l.shared_edges as f64 * raw.cell_size(),
+                l.distance * raw.cell_size()
+            ));
+        }
+        fs::write(format!("{out}/links.csv"), links).map_err(|e| e.to_string())?;
         let labels: Vec<u8> = net
             .label
             .iter()
