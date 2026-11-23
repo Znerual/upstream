@@ -252,15 +252,24 @@ fn read_monthly(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String> 
         let (Some(y), Some(m)) = (num(0), num(1)) else {
             return Err(format!("{}: bad date on line {}", path.display(), i + 1));
         };
-        let need = |k: usize| num(k).ok_or(format!("{}: line {} field {k}", path.display(), i + 1));
+        // Runs of some models continue past 2100 with fewer variables: rows with a missing core
+        // field (or later than 2100) are skipped.
+        let (Some(g), Some(tn), Some(tx), Some(pr), Some(rh)) =
+            (num(2), num(3), num(4), num(5), num(6))
+        else {
+            continue;
+        };
+        if y as i32 > 2100 {
+            continue;
+        }
         out.push(pattern_fit::MonthlyRecord {
             year: y as i32,
             month: m as u8,
-            global_k: need(2)?,
-            t_min_c: need(3)? - 273.15,
-            t_max_c: need(4)? - 273.15,
-            precipitation_mm: need(5)? * 86400.0,
-            relative_humidity_percent: need(6)?,
+            global_k: g,
+            t_min_c: tn - 273.15,
+            t_max_c: tx - 273.15,
+            precipitation_mm: pr * 86400.0,
+            relative_humidity_percent: rh,
             solar_radiation: num(7).unwrap_or(f64::NAN),
             wind: num(8).unwrap_or(f64::NAN),
         });

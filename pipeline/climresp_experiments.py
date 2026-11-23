@@ -62,6 +62,8 @@ def experiments(which: str) -> list[dict]:
         at("precip_flat_only", k, ["--components", "precipitation", "--humidity", "constant", "--flat-precipitation", "1"])
         at("all_no_precip", k, ["--components", "temperature,humidity"])
         at("all_flat_precip", k, ["--flat-precipitation", "1"])
+        at("all_no_radiation_wind", k, ["--components", "temperature,precipitation,humidity"])
+        at("radiation_wind_only", k, ["--components", "radiation,wind", "--humidity", "constant"])
         at("all_solar_plus1", k, ["--solar-per-k", "0.01"])
         at("all_solar_minus1", k, ["--solar-per-k", "-0.01"])
         at("all_wind_minus1", k, ["--wind-per-k", "-0.01"])
@@ -73,7 +75,7 @@ def experiments(which: str) -> list[dict]:
         for k in (1.0, 2.0, 3.0):
             at(f"plus{k:g}K", k)
             at(f"plus{k:g}K_co2", k, [], co2=CO2_FOR_K[int(k)])
-        at("game2050", None, [], co2=506.9, game_year=2050)
+        at("game2050_co2", None, [], co2=506.9, game_year=2050)
     else:
         raise SystemExit(f"unknown set {which}")
     return out
@@ -116,7 +118,9 @@ def main() -> None:
     country = tomllib.loads((ROOT / "regions" / config["country"] / "region.toml").read_text())
     base = ROOT / "data/processed" / config["name"]
     units = base / f"units-{config['calibration']['units']}"
-    patterns = args.patterns or base / "climate/patterns.csv"
+    patterns = args.patterns or base / "climate/patterns-monthly.csv"
+    if not patterns.exists():
+        patterns = base / "climate/patterns.csv"
     params = args.params or units / "mam7/params.txt"
     root = base / "climresp" / (args.set + (f"-{args.label}" if args.label else ""))
     network = root / units.name
@@ -174,7 +178,7 @@ def main() -> None:
     for key, row in table.iterrows():
         cells = []
         for n in names:
-            ref = "baseline_co2obs" if "co2_" in n and n != "baseline_co2obs" else "baseline"
+            ref = "baseline_co2obs" if "co2" in n and n != "baseline_co2obs" else "baseline"
             rel = 100 * (row[n] / row[ref] - 1) if row[ref] else float("nan")
             cells.append(f"{row[n]:.2f}" if n in ("baseline", "baseline_co2obs") else f"{row[n]:.2f} ({rel:+.1f} %)")
         lines.append(f"| {key} | " + " | ".join(cells) + " |")

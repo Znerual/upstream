@@ -84,6 +84,9 @@ sources = ["hydrolakes", "gdw", "globathy"]
 source = "cmip6-pangeo"
 margin_deg = 1.5
 baseline_years = "1985-2014"
+# Larger ensemble of monthly CMIP6 output (15 models, Pangeo table Amon) for totals, temperatures, humidity,
+# radiation and wind; the daily models above give the heavy/light precipitation split.
+monthly_ensemble = true
 
 # Share of the world's greenhouse-gas emissions of the playable country, for the emissions
 # bookkeeping (upstream_sim::world_emissions). Austria 68.7 MtCO2e in 2023 (Umweltbundesamt

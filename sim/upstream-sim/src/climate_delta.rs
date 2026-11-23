@@ -219,8 +219,8 @@ impl ClimatePattern {
     /// totals by about 2.5 times the fitted annual change (Ybbs record, `docs/validation.md`).
     pub fn with_closure(&self, heavy_share: &[f64; 12]) -> Self {
         let mut p = self.clone();
-        for m in 0..12 {
-            let f = heavy_share[m].clamp(0.0, 0.95);
+        for (m, &share) in heavy_share.iter().enumerate() {
+            let f = share.clamp(0.0, 0.95);
             p.pgw.precipitation_per_k[m] = (self.precipitation_total_per_k[m]
                 - f * self.pgw.heavy_precipitation_per_k[m])
                 / (1.0 - f);

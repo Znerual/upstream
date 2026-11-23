@@ -119,7 +119,8 @@ formula against a hand calculation). Milly and Dunne (2016, Nature Climate Chang
 reach the same direction from available energy alone. Interception evaporation is not
 reduced; leaf area growth under CO2 (greening), which works the other way, is not modelled.
 The concentration comes from `regions/common/co2_observed.csv` now and from `fair.rs` later:
-set `LandCover::co2_ppm` per year.
+set `LandCover::co2_ppm` per year. The ratio is `pet::co2_resistance_ratio`, shared with runs without
+land cover (`basin --pet-co2`); `basin --co2-ppm X` holds one scenario concentration.
 
 ## Land-use change in the game
 

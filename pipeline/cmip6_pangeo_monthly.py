@@ -67,7 +67,8 @@ def stores(rows, model, member, scenario, variable) -> list[str]:
 def series(urls: list[str], variable: str, bbox, margin: float, first_year: int):
     cands = [xr.open_zarr(u, consolidated=True) for u in urls]
     ds = max(cands, key=lambda d: d.sizes["time"])
-    da = ds[variable].sel(time=slice(f"{first_year}-01-01", None))
+    da = ds[variable].sortby("time")  # a few stores (MPI-ESM1-2-HR historical) are not monotonic
+    da = da.sel(time=slice(f"{first_year}-01-01", None))
     if variable == "tas":
         weights = np.cos(np.deg2rad(da["lat"]))
         s = da.weighted(weights).mean(("lat", "lon"))

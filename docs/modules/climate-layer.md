@@ -370,13 +370,63 @@ projection, or a licence clarification from the SSP database authors; this stays
 4. The weather replay of the region applies `warmed_day` with the region's patterns; no region name, coordinate or
    fitted number appears in Rust.
 
+## Climate response: components, closure, gauge correction, CO2, larger ensemble
+
+Added after the attribution study of the Ybbs response (`docs/validation.md`, "climate response of the Ybbs").
+
+- **Components** (`climate_delta::Components`, `ClimatePattern::apply_with`): temperature, precipitation, humidity mode
+  (`Pattern`, `ConstantRelativeHumidity`, `FixedVapourPressure`), radiation, wind; `Components::ALL` is what the
+  game uses. `ClimatePattern` has two new monthly fields, `solar_radiation_per_k` and `wind_per_k` (fractional change
+  per K; pattern table quantities `solar_radiation` and `wind`, zero in tables that do not have them), and
+  `precipitation_total_per_k` (the fitted monthly total). `climate perturb` selects them with `--components`,
+  `--humidity`, `--flat-precipitation 1`, `--solar-per-k`, `--wind-per-k`.
+- **Precipitation closure on the record** (`ClimatePattern::with_closure`, `heavy_share_of_record`): the light-day
+  sensitivity is recomputed from the fitted monthly total and the heavy-day sensitivity with the heavy-day share
+  `sum w P / sum P` of the record the pattern is applied to, `s = (s_tot - f s_x) / (1 - f)`. Fitting `s` with the
+  models' share and applying it to a record with another share changed the totals by 2.5 times the fitted annual
+  change (Ybbs). `climate perturb` closes on the record by default (`--closure model` restores the old behaviour).
+  The game must compute the share per unit and month from the unit's weather record once (region data) and call
+  `with_closure`; open item for the game wiring.
+- **True precipitation across the snow-rain transition** (`Undercatch`, `Components::undercatch`): the land column's
+  `snow_correction` and `rain_correction` differ (1.47 and 1.14 for the Ybbs), so warming a snow day into a rain day
+  removed 22 % of its water. With the calibrated land parameters (`climate perturb --params`, or the four values
+  `snow_correction`, `rain_correction`, `t_rain`, `t_snow` in the game) the measured precipitation of the warmed day is
+  scaled by `factor(T_old) / factor(T_new)`, so the true precipitation changes only by the pattern. In the game this
+  belongs in the same place as `warmed_day`.
+- **CO2 and evaporative demand** (`pet::co2_resistance_ratio`, constants `CO2_REFERENCE_PPM` 300 and
+  `CO2_SLOPE_PER_PPM` 2.4e-4, Yang et al. 2019): shared by the land-cover tiles and, for runs without land cover, by
+  `basin --pet-co2 FILE` (series `year,ppm`) and `--pet-co2-ppm X`; with the land-cover layer use `--co2` and the new
+  `--co2-ppm X` (hold a scenario concentration). The game takes the concentration from `fair.rs` (`GlobalState::co2_ppm`).
+  `upstream-cli climate pet` tabulates monthly reference ET and its drivers of a forcing package (for example the
+  per-K sensitivity of a perturbed package).
+- **Larger ensemble**: `climate patterns-monthly --data DIR --daily patterns.csv --out patterns-monthly.csv` fits the
+  same pattern scaling to monthly model output (`pattern_fit::monthly_run`) and merges it into a daily table
+  (`PatternEnsemble::with_monthly`: temperatures, humidity, vapour pressure, total precipitation, radiation, wind from the
+  monthly ensemble; heavy and light precipitation shifted by the change of the total so that their difference stays that
+  of the daily models). Data: `pipeline/cmip6_pangeo_monthly.py` (Pangeo table Amon, one member per model family, 15
+  models, historical, SSP2-4.5 and SSP5-8.5; the box is widened by 1 degree), enabled in `regions/<country>/region.toml`
+  `[climate_patterns] monthly_ensemble = true` (the `climate_patterns` step then also writes
+  `patterns-monthly.csv`; for a region whose `patterns.csv` exists run the two commands by hand). Ybbs result: precipitation
+  +5.9 %/K in DJF, -3.8 %/K in JJA, +1.4 %/K annual mean over the months, temperature 1.40 K/K, solar radiation +1.9 %/K, wind
+  -1.0 %/K (table in `docs/validation.md`). `climresp_experiments.py` uses `patterns-monthly.csv` when it exists.
+- **Licences**: the WCRP-CMIP table of source licences (CMIP6_CVs, read 2026-11-23) lists CC BY 4.0 for 14 of the 15 models
+  of the monthly ensemble and for the daily models (GFDL-ESM4, IPSL-CM6A-LR, MRI-ESM2-0, NorESM2-MM), and CC0 1.0 for
+  GISS-E2-1-G; each was originally CC BY-SA 4.0 (IPSL: CC BY-NC-SA 4.0) and relaxed in 2021-2022. The `license` attribute of the
+  archived zarr stores (`licences.json`) still carries the old text for some centres; the table governs (docs/verification.md
+  7.2). Pattern tables derived from the models may ship with the model citations (attribution); the raw output stays offline
+  by the project's policy.
+
+Superseded numbers: the Ybbs result table above is the 4-model pattern with the old closure; the experiment table of the
+new chain is in `docs/validation.md`.
+
 ## Open questions
 
 1. Parameter set: one central set (current) or the calibrated 841-member ensemble with a member per
    difficulty setting? The medians of the ensemble give a slightly cool historical run.
 2. (Decided, see "Historical baseline".) Observed global temperature (HadCRUT5) defines `T_hist`; FaIR only the change after the record.
-3. (Decided, see "Patterns".) CMIP6 multi-model pattern per month. Open: wet-day frequency, per-unit patterns for large
-   basins, replacing the raw CMIP6 fit by the CC0 ISIMIP3b fit.
+3. (Decided, see "Patterns" and "Climate response".) CMIP6 multi-model pattern per month, now from 15 models. Open: wet-day
+   frequency, per-unit patterns for large basins, a regional-model (EURO-CORDEX) check of the summer precipitation
+   signal, the ISIMIP3b fit (queue too slow).
 4. Sub-annual forcing: annual steps are enough for seasonal turns; ENSO and volcanic years enter as
    the other-forcing input.
 5. CH4 and N2O: replace the Leach 2021 lifetime scaling with the Thornhill 2021 chemistry if
