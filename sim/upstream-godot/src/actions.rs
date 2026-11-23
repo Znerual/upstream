@@ -1419,7 +1419,7 @@ impl Campaign {
             exposure_multiplier: self.inputs.public_health_multiplier,
             scale: self.scale(rows),
         };
-        let imports = self.inputs.cholera_imports;
+        let imports = self.inputs.cholera_imports + dev_cholera_imports(self.state.season);
         let basin = game.basin_mut();
         ls.set_border_factors(basin, &self.inputs.border_flow_factor);
         if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
@@ -2301,6 +2301,25 @@ fn describe_event(e: &Event) -> Option<Message> {
         kind: kind.into(),
         text,
     })
+}
+
+/// Development lever `UPSTREAM_DEV_CHOLERA=persons[:first-last]`: infected persons (country
+/// equivalents) introduced in addition to the drawn imports in the seasons `first..=last`
+/// (default: every season), for screenshots and tests of an epidemic.
+fn dev_cholera_imports(season: u32) -> f64 {
+    let Ok(text) = std::env::var("UPSTREAM_DEV_CHOLERA") else {
+        return 0.0;
+    };
+    let (persons, range) = text.split_once(':').unwrap_or((text.as_str(), ""));
+    let persons: f64 = persons.trim().parse().unwrap_or(0.0);
+    let inside = match range.split_once('-') {
+        Some((a, b)) => {
+            let (a, b) = (a.trim().parse(), b.trim().parse());
+            matches!((a, b), (Ok(a), Ok(b)) if (a..=b).contains(&season))
+        }
+        None => true,
+    };
+    if inside { persons.max(0.0) } else { 0.0 }
 }
 
 fn upstream_units(reaches: &[upstream_sim::river::Reach], unit: usize) -> Vec<usize> {
