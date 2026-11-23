@@ -15,10 +15,10 @@
 //! snow and rain ([`upstream_sim::climate_delta::Undercatch`]). Both are derived from the package
 //! (`forcing.f32`, `dates.txt`, `params.txt`) and the patterns; nothing in them names a region.
 
-use std::{fs, path::Path};
+use std::{collections::BTreeMap, fs, path::Path};
 
 use upstream_sim::climate_delta::{PatternTable, Undercatch, heavy_share_of_record};
-use upstream_sim::emissions_data::recent_share;
+use upstream_sim::emissions_data::{recent_share, recent_shares};
 
 use crate::{
     climate_game::{ClimateConfig, ClimateData, DIR, scenario_file},
@@ -129,6 +129,83 @@ pub fn parse_land_params(text: &str, units: usize) -> Result<Vec<Undercatch>, St
         .collect()
 }
 
+/// Shares of the world's greenhouse-gas emissions of the AI groups (`[[ai]]` of `climate_game.toml`),
+/// `(id, share, countries)` in the order of the table. A group lists its countries by PRIMAP-hist area
+/// code in `members`, or names a list of the region in `region_members` (a key of `[emissions]` in
+/// `region.toml`, for example `neighbours`); `members = "rest"` takes what the player (`player`, the
+/// region's `iso3`, with `player_share`) and the other groups leave. A country counts in the first group
+/// that lists it and never in a group when it is the player's. `shares` are the recent shares of every
+/// area ([`recent_shares`] of `countries.csv`).
+pub fn ai_shares(
+    config: &toml::Table,
+    region_emissions: Option<&toml::Value>,
+    shares: &BTreeMap<String, f64>,
+    player: &str,
+    player_share: f64,
+) -> Result<Vec<(String, f64, usize)>, String> {
+    let groups = config
+        .get("ai")
+        .and_then(toml::Value::as_array)
+        .ok_or("climate_game.toml has no [[ai]] groups")?;
+    let mut taken = vec![player.to_string()];
+    let mut out = Vec::new();
+    let mut rest = None;
+    for g in groups {
+        let id = g
+            .get("id")
+            .and_then(toml::Value::as_str)
+            .ok_or("[[ai]] without id")?;
+        let list = match (g.get("members"), g.get("region_members")) {
+            (Some(toml::Value::String(r)), None) if r == "rest" => {
+                if rest.replace(out.len()).is_some() {
+                    return Err("more than one [[ai]] group with members = \"rest\"".into());
+                }
+                out.push((id.to_string(), 0.0, 0));
+                continue;
+            }
+            (Some(toml::Value::Array(a)), None) => a.clone(),
+            (None, Some(toml::Value::String(key))) => region_emissions
+                .and_then(|e| e.get(key))
+                .and_then(toml::Value::as_array)
+                .cloned()
+                .ok_or_else(|| format!("[[ai]] {id}: region.toml has no [emissions] {key}"))?,
+            _ => {
+                return Err(format!(
+                    "[[ai]] {id}: give members (a list of PRIMAP-hist codes or \"rest\") or region_members"
+                ));
+            }
+        };
+        let (mut share, mut n) = (0.0, 0);
+        for m in &list {
+            let code = m
+                .as_str()
+                .ok_or_else(|| format!("[[ai]] {id}: members must be strings"))?;
+            if taken.iter().any(|t| t == code) {
+                continue;
+            }
+            share += shares
+                .get(code)
+                .ok_or_else(|| format!("[[ai]] {id}: no emissions for {code} in countries.csv"))?;
+            n += 1;
+            taken.push(code.to_string());
+        }
+        out.push((id.to_string(), share, n));
+    }
+    if let Some(k) = rest {
+        let listed: f64 = out.iter().map(|g| g.1).sum();
+        let remainder = 1.0 - player_share - listed;
+        if remainder < 0.0 {
+            return Err("the AI groups and the player exceed the world total".into());
+        }
+        let countries = shares
+            .keys()
+            .filter(|a| a.len() == 3 && *a != "EARTH" && *a != "LDC");
+        out[k].1 = remainder;
+        out[k].2 = countries.filter(|a| !taken.contains(a)).count();
+    }
+    Ok(out)
+}
+
 /// Inputs of [`export`].
 pub struct Options {
     /// Catchment directory of the pipeline (`weather/params.txt`, `climate/patterns-monthly.csv` or
@@ -217,7 +294,23 @@ pub fn export(o: &Options) -> Result<String, String> {
         .and_then(toml::Value::as_integer)
         .ok_or("climate_game.toml has no [player] share_years")?;
     let share = recent_share(&country_table, years as usize)?;
-    config.push_str(&format!("\n[region]\nplayer_share = {share}\n"));
+    // The AI groups' shares from the table of every area, over the same years.
+    let all = recent_shares(&read(&emissions_dir.join("countries.csv"))?, years as usize)?;
+    let groups = ai_shares(
+        &toml::from_str(&config).map_err(|e| format!("climate_game.toml: {e}"))?,
+        emissions,
+        &all,
+        iso3,
+        share,
+    )?;
+    let listed: Vec<String> = groups
+        .iter()
+        .map(|(id, s, _)| format!("{id} = {s}"))
+        .collect();
+    config.push_str(&format!(
+        "\n[region]\nplayer_share = {share}\nai_shares = {{ {} }}\n",
+        listed.join(", ")
+    ));
     let parsed: ClimateConfig =
         toml::from_str(&config).map_err(|e| format!("climate_game.toml: {e}"))?;
 
@@ -257,9 +350,14 @@ pub fn export(o: &Options) -> Result<String, String> {
     // The files must read back.
     ClimateData::read(Path::new(&o.out))?.ok_or("climate directory missing after export")?;
     Ok(format!(
-        "wrote climate files to {}: patterns {}, {tables}, player share {share}, weather generator {}",
+        "wrote climate files to {}: patterns {}, {tables}, player share {share}, AI groups {}, weather generator {}",
         out.display(),
         pattern_file.display(),
+        groups
+            .iter()
+            .map(|(id, s, n)| format!("{id} {:.4} ({n} countries)", s))
+            .collect::<Vec<_>>()
+            .join(", "),
         if with_generator {
             "included"
         } else {

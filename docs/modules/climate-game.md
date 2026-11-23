@@ -42,7 +42,8 @@ generator (`Generator::generate_season`):
 ### World emissions
 
 `EmissionsLedger` with one source per emitter: the player's country (share of the world's greenhouse-gas emissions derived from the data, see below,
-0.15 % for Austria), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
+0.15 % for Austria), three AI groups (neighbouring countries 2.86 %, major economies 55.93 %, rest of the world 41.06 % for
+Austria, derived from PRIMAP-hist, see below). World emissions of a gas in
 year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
 - **Baseline** `B`: one table per scenario, `world_<id>.csv` (`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`, 1750 to 2100), built
@@ -85,6 +86,15 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   (2023 alone 0.141 %; the earlier hand-set 0.12 % divided the Umweltbundesamt inventory by a world total with LULUCF and aviation). The
   share multiplies the world baseline of every gas (CO2, CH4, N2O) in the ledger, a slightly different basis from the
   PRIMAP-hist total (F-gases in, land-use CO2 out), accepted as the same order.
+- **AI group shares** (`[region] ai_shares` of the package, computed by `export_climate`, not set by hand; `climate_export::ai_shares`):
+  each `[[ai]]` group of `climate_game.toml` names its countries by PRIMAP-hist code (`members`), or a list of the region
+  (`region_members = "neighbours"`, the key `[emissions] neighbours` of `region.toml`), or `members = "rest"`, the world minus the
+  player and the other groups. A country counts in the first group that lists it and never when it is the player's. The share of a
+  country is the one of the player (`KYOTOGHG (AR6GWP100)`, `M.0.EL`, mean of the yearly ratios over `share_years`), from
+  `countries.csv` of the `emissions` step (every PRIMAP-hist area from 1990). Austria: neighbours (DEU, ITA, CZE, SVK, HUN, SVN, CHE,
+  LIE) 2.86 % (estimate before: 3 %), major economies (CHN 29.8 %, USA 12.8 %, IND 7.2 %, JPN 2.3 % and the 20 EU members that are
+  not the player or a neighbour) 55.93 % (50 %), rest of the world 41.06 % (46 %). A package exported before carries the hand-set
+  `share` of the groups, which the game still reads.
 - **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
   (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
   delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
@@ -104,8 +114,9 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   `measure_the_levers` in `climate_game/tests.rs`, temperature in 2100 against the baseline run): at weight 1 a complete phase-out
   (multiplier 0) is -0.0031 K and the full energy transition (multiplier 0.2) -0.0024 K; at weight 25 the player alone
   -0.061 K; at weight 60 -0.147 K; with a pledge of 30 % at every summit from 1995 (reputation 70) and weight 25 the AI reaction adds
-  up to -0.46 K in total (world CO2 in 2100 5.6 instead of 9.7 GtCO2, the baseline of SSP2-4.5 now ends lower than the placeholder
-  with 17.5). Earlier values (placeholder baseline, share 0.12 %, default FaIR): -0.003, -0.05, -0.11, -0.41 K. The summit
+  up to -0.48 K in total (world CO2 in 2100 5.5 instead of 9.7 GtCO2, the baseline of SSP2-4.5 now ends lower than the placeholder
+  with 17.5). With the AI group shares derived from PRIMAP-hist (re-measured 2026-11-23) only the summit lever changed (-0.462 K and
+  5.6 GtCO2 with the rounded shares 3, 50 and 46 %): the major economies, which follow more than the rest, are larger. Earlier values (placeholder baseline, share 0.12 %, default FaIR): -0.003, -0.05, -0.11, -0.41 K. The summit
   diplomacy is the larger lever, as intended: a small country moves the world by leading.
 - **AI countries** react at summits (`ClimateGame::after_turn`): at an open summit each group moves its target cut by
   `follow * pledge * reputation / 100` (capped at `max_cut`); a player who stays away lets them slip by `slip * follow`; a missed
@@ -232,13 +243,15 @@ knowledge gates and the plume.
    `pipeline/build_region.py`, then `emissions` (shared tables, downloaded once) and `display` (which runs `export_climate` after
    `export_package`; it needs the package's `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land
    parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
-2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history and gives the share).
-   Nothing else: the baseline and the history come from the shared data.
+2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history and gives the share)
+   and `[emissions] neighbours` (PRIMAP-hist codes of the AI group of the neighbouring countries). Nothing else: the baseline, the
+   history and the AI group shares come from the shared data (`countries.csv` of the `emissions` step).
 
 ## Open issues
 
 - The climate response is fitted to the global record and the priors fix the ECS; the fit runs 0.09 K warm in 2011 to 2023 and 6 ppm
-  high in CO2 in 2023, and the aerosol forcing sits near the weak end of its AR6 range. The AI group shares (3 %, 50 %, 46 %) are rounded estimates.
+  high in CO2 in 2023, and the aerosol forcing sits near the weak end of its AR6 range. The AI groups are fixed lists; their shares are those of 2021 to 2023
+  for the whole campaign (the world path of the baseline, not each group's own path).
 - The test fixtures (`sim/upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv`) are an older extract of the same RCMIP files.
 - Patterns come from raw CMIP6 (licences); no change of the wet-day frequency; one pattern for all units.
 - The seasonal precipitation of the generated weather is a few percent below the record mean in the first decades

@@ -109,6 +109,8 @@ regional_margin_deg = 0.25
 # The country's share of world emissions (the ledger's `player_share`) is derived at export from the same table, not set here.
 [emissions]
 iso3 = "AUT"
+# Neighbouring countries (PRIMAP-hist codes): the AI group `neighbours` of regions/common/climate_game.toml.
+neighbours = ["DEU", "ITA", "CZE", "SVK", "HUN", "SVN", "CHE", "LIE"]
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.

@@ -102,7 +102,10 @@ pub struct SummitConfig {
 pub struct AiConfig {
     pub id: String,
     pub name: String,
-    pub share: f64,
+    /// Share of the world's emissions set by hand; a package exported with group members has the
+    /// derived share in `[region] ai_shares` instead, which takes precedence.
+    #[serde(default)]
+    pub share: Option<f64>,
     pub follow: f64,
     pub max_cut: f64,
 }
@@ -145,6 +148,10 @@ impl ResponseConfig {
 pub struct RegionConfig {
     /// Share of the world's emissions of the playable country.
     pub player_share: f64,
+    /// Share of the world's emissions of every AI group by id, derived by `export_climate` from the
+    /// group members (`climate_export::ai_shares`).
+    #[serde(default)]
+    pub ai_shares: std::collections::BTreeMap<String, f64>,
 }
 
 /// `climate/config.toml` of the package: `regions/common/climate_game.toml` plus `[region]`.
@@ -439,7 +446,14 @@ impl ClimateGame {
         let player = ledger.add_source("player", cfg.region.player_share, weight);
         let mut ai = Vec::new();
         for a in &cfg.ai {
-            let handle = ledger.add_source(&a.id, a.share, 1.0);
+            let share = cfg
+                .region
+                .ai_shares
+                .get(&a.id)
+                .copied()
+                .or(a.share)
+                .ok_or_else(|| format!("AI group {} has no share (rerun export_climate)", a.id))?;
+            let handle = ledger.add_source(&a.id, share, 1.0);
             ai.push(AiState {
                 id: a.id.clone(),
                 name: a.name.clone(),

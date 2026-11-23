@@ -130,7 +130,9 @@ const PLAYER_HISTORY: &str = "year,mt_co2e,world_mt_co2e\n1950,36,10000\n1970,66
 fn data() -> ClimateData {
     let (heavy_share, land_params) = perturbation_tables();
     let mut config = include_str!("../../../../regions/common/climate_game.toml").to_string();
-    config.push_str("\n[region]\nplayer_share = 0.0013\n");
+    config.push_str(
+        "\n[region]\nplayer_share = 0.0013\nai_shares = { neighbours = 0.0286, major_economies = 0.5593, rest_of_world = 0.4106 }\n",
+    );
     ClimateData {
         config: toml::from_str(&config).unwrap(),
         scenario: include_str!("../../../upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv")
@@ -620,6 +622,31 @@ fn climate_files_round_trip_through_the_export() {
         std::fs::write(emissions.join(format!("world_{id}.csv")), data().scenario).unwrap();
     }
     std::fs::write(emissions.join("country_AUT.csv"), PLAYER_HISTORY).unwrap();
+    // Every country of the AI groups emits 1 % of the world in 2021 to 2023.
+    let mut countries = String::from("# test\narea,year,mt_co2e,world_mt_co2e\n");
+    let common: toml::Table =
+        toml::from_str(include_str!("../../../../regions/common/climate_game.toml")).unwrap();
+    let region: toml::Table =
+        toml::from_str(include_str!("../../../../regions/austria/region.toml")).unwrap();
+    let mut codes: Vec<&str> = region["emissions"]["neighbours"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    for g in common["ai"].as_array().unwrap() {
+        if let Some(list) = g.get("members").and_then(toml::Value::as_array) {
+            codes.extend(list.iter().filter_map(toml::Value::as_str));
+        }
+    }
+    codes.sort_unstable();
+    codes.dedup();
+    for code in &codes {
+        for year in 2021..=2023 {
+            countries.push_str(&format!("{code},{year},530,53000\n"));
+        }
+    }
+    std::fs::write(emissions.join("countries.csv"), countries).unwrap();
     let line = crate::climate_export::export(&crate::climate_export::Options {
         catchment: catchment.display().to_string(),
         regions: root.to_string(),
@@ -634,6 +661,19 @@ fn climate_files_round_trip_through_the_export() {
         .unwrap();
     assert!(c.has_generator());
     assert!(c.player_share() > 0.0 && c.player_share() < 0.01);
+    // The AI group shares come from the members: 8 neighbours, the major economies without the
+    // player and the neighbours that are EU members, and the rest of the world total.
+    let shares = &ClimateData::read(&dir)
+        .unwrap()
+        .unwrap()
+        .config
+        .region
+        .ai_shares;
+    assert!((shares["neighbours"] - 0.08).abs() < 1e-12, "{shares:?}");
+    let major = 4 + 27 - 1 - 6;
+    assert!((shares["major_economies"] - 0.01 * f64::from(major)).abs() < 1e-12);
+    let total = c.player_share() + shares.values().sum::<f64>();
+    assert!((total - 1.0).abs() < 1e-12);
     // Every available baseline is in the package; the default one is read.
     for id in &data().config.scenario.available {
         assert!(dir.join("climate").join(scenario_file(id)).is_file());

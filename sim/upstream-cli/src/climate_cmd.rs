@@ -25,7 +25,8 @@
 //! - `upstream-cli climate emissions --rcmip-emissions FILE --rcmip-forcing FILE --primap FILE --out DIR
 //!   [--scenarios ssp126,ssp245,ssp370] [--country ISO3] [--fade-years 20] [--scale-years 3]
 //!   [--primap-scenario HISTCR] [--category M.0.EL] [--reference-scenario ssp245]`: writes the baseline tables
-//!   `DIR/world_<scenario>.csv` and, with `--country`, `DIR/country_<ISO3>.csv` from the raw
+//!   `DIR/world_<scenario>.csv`, `DIR/countries.csv` (every area from 1990, for the AI group shares) and,
+//!   with `--country`, `DIR/country_<ISO3>.csv` from the raw
 //!   downloads of `pipeline/emissions_download.py` (`upstream_sim::emissions_data`, splice rules in
 //!   its module documentation).
 //! - `upstream-cli climate check --obs FILE --scenarios a.csv,b.csv [--first 1850] [--last 2023] [--ecs K] [--config FILE]`: runs FaIR on the
@@ -680,8 +681,8 @@ fn gmt(options: &Options) -> Result<(), String> {
 
 fn emissions(options: &Options) -> Result<(), String> {
     use upstream_sim::emissions_data::{
-        BuildOptions, ObservedWorld, PrimapQuery, ScenarioSeries, build_world, country_csv,
-        country_history, read_primap, world_csv,
+        BuildOptions, ObservedWorld, PrimapQuery, ScenarioSeries, build_world, countries_csv,
+        country_csv, country_history, read_primap, read_primap_areas, world_csv,
     };
     let rcmip_e = read(need(options, "rcmip-emissions")?)?;
     let rcmip_f = read(need(options, "rcmip-forcing")?)?;
@@ -751,6 +752,26 @@ fn emissions(options: &Options) -> Result<(), String> {
             last.ch4_mt,
             last.n2o_mt
         );
+    }
+    // Every area's greenhouse-gas total (the basis of the AI group shares that `export_climate` derives,
+    // docs/modules/climate-game.md).
+    {
+        let entity = options
+            .0
+            .get("country-entity")
+            .map_or("KYOTOGHG (AR6GWP100)", String::as_str);
+        let areas = read_primap_areas(&primap, primap_scenario, entity, category)?;
+        let header = vec![
+            format!(
+                "Greenhouse-gas emissions of every PRIMAP-hist area (PRIMAP-hist v2.6.1 {primap_scenario}, {entity}, category {category}: national total without LULUCF), MtCO2e per year, from 1990."
+            ),
+            "Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289; built by `upstream-cli climate emissions`.".to_string(),
+            "area: ISO3 code, EARTH for the world, or a PRIMAP-hist aggregate (EU27BX, ANNEXI, ...); world_mt_co2e: the world total of the same entity and category.".to_string(),
+        ];
+        let path = out.join("countries.csv");
+        fs::write(&path, countries_csv(&areas, 1990, &header)?)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("{}: {} areas", path.display(), areas.len());
     }
     if let Some(iso3) = options.0.get("country") {
         let entity = options
