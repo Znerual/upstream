@@ -34,8 +34,11 @@ use upstream_sim::{
     land::State,
 };
 
+use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
+
 use crate::{
     calendar::{Date, Season},
+    knowledge_state::{DEFAULT_SEED, Knowledge},
     package::Package,
 };
 
@@ -150,6 +153,14 @@ pub struct Game {
     /// Outflow and karst spring discharge of every unit on the last spin-up day, m3/s.
     start_outflow_m3s: Vec<f64>,
     start_spring_m3s: Vec<f64>,
+    /// Owned knowledge nodes, monitoring network and last observation (views and player
+    /// actions; see [`crate::knowledge_state`]).
+    pub knowledge: Knowledge,
+    /// True state of the last simulated season. Not for display: only the observation
+    /// model and what is visible from the ground may read it.
+    last_truth: Option<SeasonTruth>,
+    /// Records the days of the season being simulated.
+    recorder: Option<SeasonRecorder>,
 }
 
 impl Game {
@@ -223,6 +234,9 @@ impl Game {
             },
             start_outflow_m3s: Vec::new(),
             start_spring_m3s: Vec::new(),
+            knowledge: Knowledge::new(DEFAULT_SEED),
+            last_truth: None,
+            recorder: None,
         };
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
@@ -318,7 +332,16 @@ impl Game {
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
         let forcing = self.package.forcing(day);
-        self.model.step(&forcing)
+        let result = self.model.step(&forcing);
+        if let Some(recorder) = self.recorder.as_mut() {
+            recorder.record(&forcing, &result);
+        }
+        result
+    }
+
+    /// True state of the last simulated season (`None` before the first). Not for display.
+    pub fn last_truth(&self) -> Option<&SeasonTruth> {
+        self.last_truth.as_ref()
     }
 
     /// Simulates the next meteorological season and returns its report, or `None` if
@@ -355,6 +378,7 @@ impl Game {
             unit_outflow_m3s: vec![0.0; units],
             unit_spring_m3s: vec![0.0; units],
         };
+        self.recorder = Some(SeasonRecorder::new(units));
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -400,6 +424,11 @@ impl Game {
             *v /= report.days as f64;
         }
         report.storage_end_mm = self.model.storage_mm();
+        if let Some(recorder) = self.recorder.take() {
+            let truth = recorder.finish(&self.model);
+            self.knowledge.observe(&truth);
+            self.last_truth = Some(truth);
+        }
         Some(report)
     }
 }
