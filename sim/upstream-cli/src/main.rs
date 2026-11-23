@@ -1135,6 +1135,124 @@ fn compare_springs(
     Ok(())
 }
 
+/// Builds a water system from a demand table (`upstream-cli demand`): one demand node per
+/// unit, supplied from the unit's karst springs (if any), then its aquifer cell, then its
+/// river reach; wastewater returns to the unit's reach. Consumptive fractions of the
+/// non-household sectors come from the region's water-use table.
+fn water_system_from_demand(
+    path: &str,
+    water_use_toml: &str,
+    units: usize,
+    karst_share: Option<&[f64]>,
+) -> Result<basin::WaterSystem, String> {
+    use upstream_sim::water_use::allocate::{
+        EnvFlow, Law, Link, Model, Node, NodeDemand, Sector, Source, SourceKind,
+    };
+    let table: toml::Value =
+        toml::from_str(&fs::read_to_string(water_use_toml).map_err(|e| e.to_string())?)
+            .map_err(|e| format!("{water_use_toml}: {e}"))?;
+    let fraction = |section: &str, default: f64| {
+        table
+            .get(section)
+            .and_then(|t| t.get("consumptive_fraction"))
+            .and_then(|t| t.get("value"))
+            .and_then(toml::Value::as_float)
+            .unwrap_or(default)
+    };
+    let commercial = fraction("commercial", 0.1);
+    let livestock = fraction("livestock", 1.0);
+    let big = 1.0e9;
+    let mut sources = Vec::new();
+    let mut nodes = Vec::new();
+    for row in read_csv(path)? {
+        let u = field(&row, "unit")? as usize;
+        if u >= units {
+            return Err(format!("{path}: unit {u} outside the network"));
+        }
+        let get = |k: &str| field(&row, k).unwrap_or(0.0);
+        let mut links = Vec::new();
+        let mut add = |kind| {
+            sources.push(Source {
+                kind,
+                available_m3d: 0.0,
+                capacity_m3d: big,
+                reserved_m3d: 0.0,
+                mean_flow_m3d: 0.0,
+            });
+            links.push(Link {
+                source: sources.len() - 1,
+                max_m3d: big,
+            });
+        };
+        if karst_share.is_some_and(|k| k[u] > 0.0) {
+            add(SourceKind::Spring(u));
+        }
+        add(SourceKind::Aquifer { cell: u });
+        add(SourceKind::River { reach: u });
+        let demand = |sector, m3d: f64, consumptive: f64, public| NodeDemand {
+            sector,
+            demand_m3d: m3d.max(0.0),
+            consumptive_fraction: consumptive,
+            public,
+            permit_m3d: None,
+            seniority: 0,
+        };
+        let public_total = get("household_public_m3d")
+            + get("service_m3d")
+            + get("industry_public_m3d")
+            + get("agriculture_public_m3d");
+        let mut node = Node::new(
+            vec![
+                demand(
+                    Sector::Household,
+                    get("household_public_m3d"),
+                    get("household_consumptive_fraction"),
+                    true,
+                ),
+                demand(
+                    Sector::Household,
+                    get("household_self_supply_m3d"),
+                    get("household_consumptive_fraction"),
+                    false,
+                ),
+                demand(
+                    Sector::Industry,
+                    get("service_m3d") + get("industry_public_m3d"),
+                    commercial,
+                    true,
+                ),
+                demand(
+                    Sector::Agriculture,
+                    get("agriculture_public_m3d"),
+                    commercial,
+                    true,
+                ),
+                demand(
+                    Sector::Industry,
+                    get("industry_self_supplied_m3d"),
+                    commercial,
+                    false,
+                ),
+                demand(Sector::Livestock, get("livestock_m3d"), livestock, false),
+            ],
+            links,
+        );
+        if public_total > 0.0 {
+            node.network_loss_fraction = (get("network_loss_m3d")
+                / (public_total + get("network_loss_m3d")))
+            .clamp(0.0, 0.9);
+        }
+        node.return_reach = Some(u);
+        nodes.push(node);
+    }
+    let law = Law {
+        model: Model::Proportional,
+        enforce_permits: false,
+        env_flow: EnvFlow::Off,
+    };
+    Ok(basin::WaterSystem::new(sources, nodes, law))
+}
+
 fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
     fs::read_to_string(path)
         .map_err(|e| format!("cannot read {path}: {e}"))?
@@ -1328,12 +1446,77 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     );
     println!(
         "calibration {cal0}-{cal1}: {}",
-        scores(&sim[cal.clone()], &data.observed_m3s[cal])
+        scores(&sim[cal.clone()], &data.observed_m3s[cal.clone()])
     );
     println!(
         "validation  {val0}-{val1}: {}",
-        scores(&sim[val.clone()], &data.observed_m3s[val])
+        scores(&sim[val.clone()], &data.observed_m3s[val.clone()])
     );
+    if let Some(demand) = options.0.get("demand") {
+        let water_use = options
+            .0
+            .get("water-use")
+            .ok_or("--demand needs --water-use TABLE")?;
+        let water = water_system_from_demand(
+            demand,
+            water_use,
+            data.reaches.len(),
+            karst_share.as_deref(),
+        )?;
+        let (params, aquifer) = decode(&x, groundwater);
+        let mut model = basin::Basin::new(
+            data.reaches.clone(),
+            params.clone(),
+            initial_state(&params.land),
+        );
+        if let Some(a) = aquifer {
+            model = model.with_aquifer(basin::build_aquifer(
+                &data.reaches,
+                &data.geometry,
+                data.links.clone(),
+                &a,
+            ));
+        }
+        if let Some(share) = &karst_share {
+            model = model.with_karst(basin::Karst::new(decode_karst(&x), share.clone()));
+        }
+        model = model.with_water(water);
+        let (mut withdrawn, mut deficit, mut shortage, mut demanded) = (0.0, 0.0, 0.0, 0.0);
+        let mut with_use = Vec::with_capacity(data.forcing.len());
+        for day in &data.forcing {
+            let d = model.step(day);
+            withdrawn += d.withdrawn_m3;
+            deficit += d.supply_deficit_m3;
+            if let Some(a) = &d.allocation {
+                shortage += a.claims.iter().map(|c| c.shortage_m3d).sum::<f64>();
+                demanded += a.claims.iter().map(|c| c.requested_m3d).sum::<f64>();
+            }
+            with_use.push(d.outflow[data.outlet]);
+        }
+        let days = data.forcing.len() as f64;
+        let low7 = |q: &[f64]| {
+            q.windows(7)
+                .map(|w| w.iter().sum::<f64>() / 7.0)
+                .fold(f64::INFINITY, f64::min)
+        };
+        let mean = |q: &[f64]| q.iter().sum::<f64>() / q.len() as f64;
+        println!(
+            "water use: demand {:.0} m3/day, withdrawn {:.0} m3/day, shortage {:.2} %, undelivered {:.0} m3/day",
+            demanded / days,
+            withdrawn / days,
+            100.0 * shortage / demanded.max(1e-9),
+            deficit / days
+        );
+        // Compare over the calibration and validation years, after the warm-up.
+        let span = cal.start.min(val.start)..val.end.max(cal.end);
+        println!(
+            "outlet with water use ({cal0}-{val1}): mean {:.3} m3/s (without {:.3}), lowest 7-day mean {:.3} m3/s (without {:.3})",
+            mean(&with_use[span.clone()]),
+            mean(&sim[span.clone()]),
+            low7(&with_use[span.clone()]),
+            low7(&sim[span])
+        );
+    }
     let mut out = String::from("date,q_sim_m3s,q_obs_m3s\n");
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
