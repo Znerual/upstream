@@ -913,7 +913,59 @@ const AQUIFER_BOUNDS: [(&str, f64, f64); 4] = [
 
 /// Decodes the karst parameters at the end of a parameter vector.
 fn decode_karst(x: &[f64]) -> karst::KarstParams {
-    karst::KarstParams::from_vec(&x[x.len() - karst::KARST_BOUNDS.len()..])
+    // Order of the vector: land, velocity, aquifer, karst, then snow melt parameters.
+    let start = land::PARAM_BOUNDS.len() + 1 + AQUIFER_BOUNDS.len();
+    karst::KarstParams::from_vec(&x[start..start + karst::KARST_BOUNDS.len()])
+}
+
+/// Calibratable melt parameters of a snow model: (name, lower, upper, start value).
+/// Ranges cover the published hourly constants converted to daily units and typical
+/// daily temperature-index values; the energy balance has none.
+fn snow_bounds(melt: &snow::MeltModel) -> Vec<(&'static str, f64, f64, f64)> {
+    match *melt {
+        snow::MeltModel::Hock {
+            melt_factor,
+            radiation_factor,
+            t_melt,
+        } => vec![
+            ("snow_melt_factor", 0.5, 6.0, melt_factor),
+            ("snow_radiation_factor", 0.0, 0.05, radiation_factor),
+            ("snow_t_melt", -2.0, 2.0, t_melt),
+        ],
+        snow::MeltModel::Pellicciotti {
+            temp_factor,
+            shortwave_factor,
+            t_threshold,
+        } => vec![
+            ("snow_temp_factor", 0.0, 6.0, temp_factor),
+            ("snow_shortwave_factor", 0.0, 4.0, shortwave_factor),
+            ("snow_t_threshold", -2.0, 3.0, t_threshold),
+        ],
+        _ => Vec::new(),
+    }
+}
+
+/// Snow parameters with the melt factors taken from the tail of the parameter vector.
+fn decode_snow(x: &[f64], base: &snow::SnowParams) -> snow::SnowParams {
+    let n = snow_bounds(&base.melt).len();
+    let v = &x[x.len() - n..];
+    let melt = match base.melt {
+        snow::MeltModel::Hock { .. } => snow::MeltModel::Hock {
+            melt_factor: v[0],
+            radiation_factor: v[1],
+            t_melt: v[2],
+        },
+        snow::MeltModel::Pellicciotti { .. } => snow::MeltModel::Pellicciotti {
+            temp_factor: v[0],
+            shortwave_factor: v[1],
+            t_threshold: v[2],
+        },
+        ref other => other.clone(),
+    };
+    snow::SnowParams {
+        melt,
+        ..base.clone()
+    }
 }
 
 /// Decodes a parameter vector: land parameters, velocity, then optionally the aquifer.
@@ -1178,6 +1230,17 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if karst_share.is_some() {
         names.extend(karst::KARST_BOUNDS);
         defaults.extend(karst::KarstParams::default().to_vec());
+    } else if snow
+        .as_ref()
+        .is_some_and(|sp| !snow_bounds(&sp.melt).is_empty())
+    {
+        return Err("calibrating snow melt factors needs the karst block (--lithology)".into());
+    }
+    if let Some(sp) = &snow {
+        for (name, lo, hi, start) in snow_bounds(&sp.melt) {
+            names.push((name, lo, hi));
+            defaults.push(start);
+        }
     }
     let mut x: Vec<f64> = names
         .iter()
@@ -1235,6 +1298,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         let path = format!(
             "{units_dir}/params-basin{}.txt",
             match (groundwater, karst_share.is_some()) {
+                (true, true) if snow.is_some() => "-karst-snow",
                 (true, true) => "-karst",
                 (true, false) => "-gw",
                 _ => "",
@@ -1275,7 +1339,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
-        compare_springs(&data, &x, share, snow.as_ref(), springs)?;
+        compare_springs(
+            &data,
+            &x,
+            share,
+            snow.as_ref().map(|sp| decode_snow(&x, sp)).as_ref(),
+            springs,
+        )?;
     }
     Ok(())
 }
