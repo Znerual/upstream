@@ -1194,14 +1194,21 @@ fn write_water_series(
     path: &str,
 ) -> Result<(), String> {
     let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
-    let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff\n");
+    let mut out = String::from("date,snow,rain,snowfall,melt,et,runoff,frozen\n");
     for (k, date) in data.dates.iter().enumerate() {
         driver.before_day(&mut model, k);
         landcover_cmd::apply_year(&mut model, data, k);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         out.push_str(&format!(
-            "{date},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3}\n",
-            d.snow, d.rain, d.snowfall, d.melt, d.evapotranspiration, d.runoff
+            "{date},{:.3},{:.3},{:.3},{:.3},{:.3},{:.3},{:.4}\n",
+            d.snow,
+            d.rain,
+            d.snowfall,
+            d.melt,
+            d.evapotranspiration,
+            d.runoff,
+            // Unit-mean frozen fraction (0 when the routine is off).
+            d.frozen_fraction.iter().sum::<f64>() / d.frozen_fraction.len().max(1) as f64
         ));
     }
     fs::write(path, out).map_err(|e| e.to_string())
@@ -1487,7 +1494,6 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         );
     }
     data.glaciers = glaciers;
-    data.soil_frost = options.get::<u8>("soil-frost", 0)? != 0;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
@@ -1621,6 +1627,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         Some(path) => read_named_values(path)?,
         None => BTreeMap::new(),
     };
+    // The frozen-ground switch (not calibrated): `--soil-frost 1`, or `soil_frost = 1` in the file.
+    data.soil_frost = options.get::<u8>(
+        "soil-frost",
+        u8::from(given.get("soil_frost").is_some_and(|&v| v > 0.5)),
+    )? != 0;
     let mut defaults = land::Params::default().to_vec();
     let mut names: Vec<(&str, f64, f64)> = land::PARAM_BOUNDS.to_vec();
     names.push(("velocity_ms", 0.1, 3.0));
@@ -1792,6 +1803,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .iter()
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
+            .chain(data.soil_frost.then(|| "soil_frost = 1\n".to_string()))
             .collect();
         let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
             format!(

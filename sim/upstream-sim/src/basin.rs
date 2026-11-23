@@ -1342,6 +1342,65 @@ mod tests {
         assert!(error.abs() < 1e-6, "balance error {error} mm");
     }
 
+    /// Frozen ground in a basin: the switch changes the outflow when the ground freezes, the
+    /// water balance still closes, the frozen fraction is reported per unit, and with the
+    /// routine off (or never triggered) the outflow is bit-identical.
+    #[test]
+    fn frozen_ground_in_a_basin() {
+        let run = |frost: Option<land::FrostParams>| {
+            let params = BasinParams {
+                land: Params {
+                    frost,
+                    ..Params::default()
+                },
+                velocity_ms: 0.8,
+            };
+            let mut basin = Basin::new(
+                reaches(),
+                params,
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            );
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+            let (mut outflow, mut frozen_max) = (Vec::new(), 0.0f64);
+            for day in 0..1500 {
+                let t = -2.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos()
+                    + 9.0 * (day as f64 / 9.0 * std::f64::consts::TAU).sin();
+                let forcing: Vec<Forcing> = (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 4) as f64 * 3.0,
+                        temperature: t - u as f64,
+                        pet: 1.5,
+                    })
+                    .collect();
+                let d = basin.step(&forcing);
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                outflow.push(d.outflow[2]);
+                assert!(d.frozen_fraction.is_empty() == basin.params.land.frost.is_none());
+                frozen_max = d.frozen_fraction.iter().fold(frozen_max, |m, &v| m.max(v));
+            }
+            let error = start + p - et - q_out - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+            (outflow, frozen_max)
+        };
+        let (off, none) = run(None);
+        let (never, _) = run(Some(land::FrostParams {
+            thawed_below: 1e30,
+            frozen_above: 2e30,
+            ..land::FrostParams::default()
+        }));
+        let (on, frozen) = run(Some(land::FrostParams::default()));
+        assert_eq!(none, 0.0);
+        assert_eq!(off, never, "routine never triggered must not change a bit");
+        assert!(frozen > 0.5, "the ground must freeze: {frozen}");
+        assert_ne!(off, on);
+    }
+
     #[test]
     fn basin_with_aquifer_and_karst_conserves_water() {
         let params = BasinParams {
