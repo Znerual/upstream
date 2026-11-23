@@ -91,3 +91,17 @@ context: `docs/modules/lakes.md`, `water-use.md`, `quality.md`, `snow-glacier.md
 - `water_use/demand.rs`: gallon converter and Macknick test, doc comments.
 - `snow.rs`, `glacier.rs`: citation fixes, delta-h test.
 - `water_use/crop.rs`, `irrigation.rs`, `river_call.rs`: new (FAO-56 crop model, irrigation demand, river-aware prior appropriation); see `docs/modules/water-use.md`.
+
+## 6. Quality chain data (2026-11)
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| HydroWASTE v1.0 licence | CC BY 4.0 | verified (figshare API record, licence field) | https://api.figshare.com/v2/articles/14847786 |
+| ESA WorldCover 2021 v200 | CC BY 4.0 per the product page; tiles read as cloud-optimised GeoTIFF from the public bucket | stated by provider, not re-read in the legal text | https://esa-worldcover.org/en/data-access |
+| Eurostat aei_pr_gnb | Eurostat reuse policy (CC BY 4.0); N and P balances per ha UAA for Austria 2000-2023 read through the dissemination API | verified (data read) | https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/aei_pr_gnb |
+| OpenStreetMap (Geofabrik) | ODbL 1.0, share-alike: offline use only | stated by provider | https://www.openstreetmap.org/copyright |
+| Sewer connection Austria | 96 % (2020) and 96.5 % (2025); Upper Austria 92.2 % (2024) | read in search summaries of BMLUK pages and the UWWTD Lagebericht 2026, reports not opened | https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/Abwasserentsorgung.html |
+| Nitrate in Ybbs at Amstetten | 8.28 mg/L mean 2015-2019 (49 samples, winter 9.02, max 21.71); Ybbstal groundwater body 26.9 mg/L | verified (PDF text, Tabelle 1 and groundwater table) | BML Nitratbericht 2024, Zusatzband Auswertungen |
+| Road salt amounts | Innsbruck 3.8 t per road km and winter; ASFINAG 41,000 to 70,000 t per winter | press reports in search summaries, not primary | search results 2026-11 |
+| UK IID2 incidence 0.27 per person-year | used to set the baseline incidence | recalled, not re-read | Tam et al. 2012, Gut 61, 69-77 |
+
