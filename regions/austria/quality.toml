@@ -1,0 +1,144 @@
+# Water-quality inputs for Austria, read by `upstream-cli quality` on top of
+# regions/common/quality.toml. Same layout and status words as there.
+
+[sewer]
+# Share of the population connected to a public sewer.
+[[sewer.connection_rate]]
+year = 1951
+value = 0.15
+status = "estimated"
+source = "No series retrieved; sewer networks were rare outside cities in the 1950s."
+[[sewer.connection_rate]]
+year = 1971
+value = 0.40
+status = "estimated"
+source = "Interpolation."
+[[sewer.connection_rate]]
+year = 1991
+value = 0.75
+status = "estimated"
+source = "Interpolation towards the verified 2020 value (national wastewater reports give a rise from the 1970s)."
+[[sewer.connection_rate]]
+year = 2020
+value = 0.96
+status = "verified"
+source = "BMLUK, Abwasserentsorgung (bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/Abwasserentsorgung.html): 96 % of the population connected in 2020; the rest uses cesspits and small plants."
+[[sewer.connection_rate]]
+year = 2025
+value = 0.965
+status = "verified"
+source = "BMLUK, UWWTD Lagebericht 2026: connection rate to the public sewer 96.5 % (9.18 million inhabitants). Upper Austria alone 92.2 % (2024, Land OOe)."
+
+[plants.reference_year]
+value = 2020
+status = "estimated"
+source = "Year of the plant list (HydroWASTE v1.0 takes Austrian plants from a national UWWTD-type record; the year is not stated in the README). The persons served are scaled by the unit population ratio year / reference year."
+
+[nutrients.crop_n_surplus]
+value = 45.0
+status = "estimated"
+source = "kg N per ha and year on cropland. National gross balance 2015-2019 mean 38.7 kg N per ha UAA (Eurostat aei_pr_gnb, BAL_UAA); split between cropland and grassland is an assumption such that the area-weighted mean (about 52 % arable) is the national value."
+[nutrients.grass_n_surplus]
+value = 25.0
+status = "estimated"
+source = "kg N per ha and year on grassland (meadow, pasture, alpine pasture); see crop_n_surplus."
+[nutrients.crop_p_surplus]
+value = 3.0
+status = "estimated"
+source = "kg P per ha and year; national gross P balance 2015-2019 about 1.8 kg per ha UAA (Eurostat aei_pr_gnb), negative in some years (set to zero here)."
+[nutrients.grass_p_surplus]
+value = 0.8
+status = "estimated"
+source = "kg P per ha and year on grassland."
+[nutrients.reference_period]
+value = 2017
+status = "derived"
+source = "Mid-year of 2015-2019; the Eurostat national series (surplus.csv) scales the values above by year relative to its 2015-2019 mean."
+[nutrients.n_leaching]
+value = 0.30
+status = "estimated"
+source = "Share of the N surplus that leaches to groundwater; the remainder is volatilised, denitrified in soils or delivered by surface pathways (typical 20 to 50 % in published surplus-leaching relations, not retrieved)."
+[nutrients.n_surface_delivery]
+value = 0.04
+status = "estimated"
+source = "Share of the N surplus delivered with surface runoff and interflow."
+[nutrients.p_delivery]
+value = 0.10
+status = "estimated"
+source = "Share of the P surplus delivered to streams (SPARROW-type catchment delivery; Smith et al. 1997)."
+[nutrients.p_background]
+value = 0.05
+status = "estimated"
+source = "kg P per ha and year exported from all land (natural export)."
+[nutrients.deposition_n]
+value = 12.0
+status = "estimated"
+source = "Atmospheric N deposition on land, kg N per ha and year; Austrian Pre-Alpine forests receive roughly 10 to 20 (national monitoring, value not retrieved). Set 0 to switch deposition off."
+[nutrients.deposition_leaching]
+value = 0.25
+status = "estimated"
+source = "Share of deposited N that leaches from forest and grassland soils (forests retain most deposition at moderate loads)."
+
+[roads.salt_dose_g_m2]
+value = 10.0
+status = "estimated"
+source = "Dissolved solids (NaCl) per salted day per m2 of road surface. Orders of magnitude: Innsbruck 3.8 t salt per road km and winter, Austrian motorways (ASFINAG) 41,000 to 70,000 t per winter on about 2,250 km (18 to 31 t per km), Styria 30,000 t on provincial roads (press reports 2019-2026)."
+[roads.width_m]
+value = 7.0
+status = "estimated"
+source = "Mean carriageway width."
+[roads.salt_below_c]
+value = 1.0
+status = "estimated"
+source = "Salting days: daily mean air temperature below this value."
+
+[sewer_overflow.bypass_share]
+value = 0.05
+status = "estimated"
+source = "Share of plant load bypassing treatment (combined sewer overflows) on heavy-runoff days; Austrian combined sewers are common in towns, the share is a guess (BML Mischwasserentlastung study not read)."
+[sewer_overflow.runoff_ratio]
+value = 5.0
+status = "estimated"
+source = "Daily runoff over long-term mean above which overflows occur."
+
+[groundwater.recharge_tds_mg_l]
+value = 190.0
+status = "derived"
+source = "Dissolved solids of recharge to karst and aquifers: 0.65 times the mean spring conductivity of the two eHYD springs in the Opponitz catchment (Reithbachquelle 303 uS/cm, 7547 daily values; Steinbachquelle 282 uS/cm, 7963 values; mean 292). The factor 0.65 (typical 0.55 to 0.75 for carbonate waters) is an assumption; per-lithology values are still open."
+
+[supply.spring_train]
+value = "uv"
+status = "estimated"
+source = "Austrian spring supplies are mostly disinfected by UV or chlorine; no register retrieved."
+[supply.aquifer_train]
+value = ""
+status = "estimated"
+source = "Groundwater from wells is frequently untreated in Austria."
+[supply.river_train]
+value = "coagulation_filtration,uv"
+status = "estimated"
+source = "Surface water treatment (not common in the Ybbs catchments)."
+[supply.reservoir_train]
+value = "coagulation_filtration,uv"
+status = "estimated"
+source = "As river."
+[supply.spring_fc_base]
+value = 1.0
+status = "estimated"
+source = "Faecal indicator per 100 mL in karst spring water in dry weather."
+[supply.aquifer_fc_base]
+value = 0.1
+status = "estimated"
+source = "Faecal indicator per 100 mL in well water in dry weather."
+[supply.groundwater_rain_multiplier]
+value = 20.0
+status = "estimated"
+source = "Rise of the spring indicator at heavy rain (fast conduit flow carries surface water, as seen in Alpine karst turbidity events); a heuristic."
+[supply.baseline_incidence]
+value = 1.5
+status = "estimated"
+source = "Episodes of infectious intestinal disease per person and year against unimproved water and no sanitation, chosen so that the best rung (RR 0.48 * 0.53 * 0.70 = 0.18) gives about 0.27, the community incidence of the UK IID2 study (Tam et al. 2012, Gut 61, 69-77; figure recalled, not re-read)."
+[supply.handwashing]
+value = 0.5
+status = "estimated"
+source = "Share practising handwashing with soap."

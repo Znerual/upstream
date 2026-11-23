@@ -11,8 +11,9 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology hydrogeology network population climate springs
-irrigation calibrate display (game package in data/export/<catchment>/)
+Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
+irrigation calibrate display (game package in data/export/<catchment>/); the step `quality` (not in the
+default list) runs the water-quality chain and its validation after calibrate
 Existing outputs are kept unless --force is given.
 """
 
@@ -27,7 +28,8 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "climate", "springs", "irrigation", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "calibrate", "display"]
+OPTIONAL_STEPS = ["quality"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -170,6 +172,51 @@ class Catchment:
         if self.missing("population/population.json"):
             python("export_population.py", raw, self.dir / "grid/dem", self.dir / "population")
 
+    def loads(self):
+        """Inputs of the constituent sources per unit (quality/sources.rs): plants, land use, road
+        length, nutrient surplus, and river-temperature gauges for validation. Each source is chosen
+        by name in region.toml; a new country adds a function here. Output: <catchment>/loads/ and
+        <catchment>/quality-obs/."""
+        src, q = self.country["sources"], self.country.get("quality", {})
+        units = self.config["calibration"]["units"]
+        labels = self.dir / f"units-{units}/labels"
+        out = self.dir / "loads"
+        if src.get("wastewater_plants") == "hydrowaste" and self.missing("loads/plants.csv"):
+            raw = ROOT / "data/raw/hydrowaste"
+            if not (raw / "v10/HydroWASTE_v10.csv").exists():
+                raw.mkdir(parents=True, exist_ok=True)
+                run("curl", "-sSL", "-o", raw / "HydroWASTE_v10.zip", "https://ndownloader.figshare.com/files/31910714")
+                run("unzip", "-oq", raw / "HydroWASTE_v10.zip", "-d", raw / "v10")
+            python("loads_plants_hydrowaste.py", raw / "v10/HydroWASTE_v10.csv", labels, out / "plants.csv",
+                   "--country", q["hydrowaste_iso3"])
+        if src.get("landuse") == "esa-worldcover" and self.missing("loads/landuse-units.csv"):
+            python("loads_landuse_worldcover.py", ROOT / "data/raw/worldcover", labels, out / "landuse-units.csv")
+        if src.get("nutrient_surplus") == "eurostat-gnb" and self.missing("loads/surplus.csv"):
+            python("loads_surplus_eurostat.py", ROOT / "data/raw/eurostat", q["eurostat_geo"], out / "surplus.csv")
+        if src.get("roads") == "osm-geofabrik" and self.missing("loads/roads-units.csv"):
+            pbf = ROOT / "data/raw/osm" / pathlib.Path(q["geofabrik_url"]).name
+            if not pbf.exists():
+                pbf.parent.mkdir(parents=True, exist_ok=True)
+                run("curl", "-sSL", "-o", pbf, q["geofabrik_url"])
+            python("loads_roads_osm.py", pbf, labels, out / "roads-units.csv")
+        if src.get("water_temperature") == "ehyd-wt" and self.missing("quality-obs/stations.csv"):
+            python("quality_obs_ehyd_wt.py", ehyd_bundle("owf"), labels, self.dir / "quality-obs")
+
+    def quality(self):
+        """Water-quality chain with validation (upstream-cli quality); prints the summary."""
+        k, q = self.config["calibration"], self.country["quality"]
+        units = self.dir / f"units-{k['units']}"
+        settings = self.country["lithology_settings"]
+        args = [CLI, "quality", units, units / "forcing", self.dir / "discharge.csv", "0",
+                "--latitude-raster", self.dir / "grid/dem_lat.bin", "--params", units / "params-basin-karst.txt",
+                "--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"],
+                "--aquifer-table", settings["aquifer_table"], "--loads", self.dir / "loads",
+                "--region", q["table"], "--demand-dir", self.dir / f"population/units-{k['units']}",
+                "--water-use", ROOT / "regions" / self.config["country"] / "water_use.toml",
+                "--obs", self.dir / "quality-obs", "--reference", q["reference"], "--catchment", self.name,
+                "--out", self.dir / "quality"]
+        run(*args)
+
     def climate(self):
         c = self.config["climate"]
         if self.country["sources"]["gridded_climate"] != "spartacus":
@@ -284,12 +331,12 @@ def main() -> None:
     parser.add_argument("--force", action="store_true")
     args = parser.parse_args()
     steps = args.steps.split(",")
-    unknown = set(steps) - set(STEPS)
+    unknown = set(steps) - set(STEPS) - set(OPTIONAL_STEPS)
     if unknown:
         raise SystemExit(f"unknown steps: {sorted(unknown)}")
     run("cargo", "build", "-q", "--release", "-p", "upstream-cli")
     catchment = Catchment(args.config, args.force)
-    for step in STEPS:
+    for step in STEPS + OPTIONAL_STEPS:
         if step in steps:
             print(f"== {catchment.name}: {step}", flush=True)
             getattr(catchment, step)()

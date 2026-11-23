@@ -20,10 +20,14 @@ use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
+use crate::quality::coupling::{
+    GroundwaterQuality, LakeInput, LakeReach, LakeReachDay, UnitGroundwater, UnitGroundwaterDay,
+};
 use crate::quality::loads::Loads;
 use crate::quality::river::{
-    ReachConcentration, ReachDay as QualityDay, ReachWater, ReachWeather, RiverQuality,
+    Outlet, ReachConcentration, ReachDay as QualityDay, ReachWater, ReachWeather, RiverQuality,
 };
+use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySystem};
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
@@ -233,11 +237,39 @@ fn land_step_with_snow(
 /// The caller sets the constituent loads entering every reach each day (`loads`, from
 /// population, treatment and agriculture) and the temperature of local inflow
 /// (`local_water_temp_c`, about the annual mean air temperature).
+///
+/// Optional parts (all in `crate::quality`): `lakes` gives a lake quality box to the water
+/// body of a reach (`quality::coupling::LakeReach`; the river box of that reach then holds
+/// only the reach's own water and passes its outflow through the lake), `groundwater` adds
+/// aquifer and karst nitrate whose drained and spring mass enters the reach with the
+/// unit's local load, and `supply` runs the drinking-water chain per demand node from the
+/// water system's allocation.
 #[derive(Clone, Debug)]
 pub struct QualityLayer {
     pub river: RiverQuality,
     pub loads: Vec<Loads>,
     pub local_water_temp_c: Vec<f64>,
+    /// Lake quality per reach with a water body (None: the reach box includes the water body).
+    pub lakes: Vec<Option<LakeReach>>,
+    pub groundwater: Option<GroundwaterQuality>,
+    pub supply: Option<SupplySystem>,
+    /// Groundwater volumes and flows of the last day, per unit.
+    gw_water: Vec<UnitGroundwater>,
+}
+
+impl QualityLayer {
+    pub fn new(river: RiverQuality, loads: Vec<Loads>, local_water_temp_c: Vec<f64>) -> Self {
+        let n = loads.len();
+        Self {
+            river,
+            loads,
+            local_water_temp_c,
+            lakes: vec![None; n],
+            groundwater: None,
+            supply: None,
+            gw_water: vec![UnitGroundwater::default(); n],
+        }
+    }
 }
 
 /// Spatial pattern of aquifer properties per unit, from a hydrogeological map: log10
@@ -322,6 +354,17 @@ pub struct BasinDay {
     pub waterbody_evaporation_m3: f64,
     /// River quality balances per reach (empty without a quality layer).
     pub quality: Vec<QualityDay>,
+    /// Lake quality balances per reach (None for reaches without a lake quality box).
+    pub lakes: Vec<Option<LakeReachDay>>,
+    /// Groundwater quality of every unit (empty without a groundwater quality layer).
+    pub groundwater: Vec<UnitGroundwaterDay>,
+    /// Groundwater volumes and flows of the day per unit, m3 (for spin-up of the quality).
+    pub gw_water: Vec<UnitGroundwater>,
+    /// Drinking-water chain per demand node (empty without a supply system).
+    pub supply: Vec<NodeSupplyDay>,
+    /// Runoff entering every unit's reach (land runoff, springs and aquifer drain), mm over
+    /// the unit; the runoff that drives diffuse loads.
+    pub unit_runoff_mm: Vec<f64>,
 }
 
 /// Basin state.
@@ -461,6 +504,26 @@ impl Basin {
         self
     }
 
+    /// Finishes the season of the drinking-water chain: summary per demand node since the last
+    /// call (empty without a supply system).
+    pub fn season_report(&mut self) -> Vec<NodeSeason> {
+        self.quality
+            .as_mut()
+            .and_then(|q| q.supply.as_mut())
+            .map_or(Vec::new(), SupplySystem::season_report)
+    }
+
+    /// Fills the vadose zone, aquifer and karst nitrate with their steady state for the mean
+    /// groundwater flows `mean` (average of `BasinDay::gw_water` over a warm-up of the
+    /// hydrology) and the leaching set in the quality layer.
+    pub fn spin_up_groundwater_quality(&mut self, mean: &[UnitGroundwater]) {
+        if let Some(g) = self.quality.as_mut().and_then(|q| q.groundwater.as_mut()) {
+            let cell: Vec<f64> = mean.iter().map(|m| m.cell_drain + m.cell_pumping).collect();
+            let karst: Vec<f64> = mean.iter().map(|m| m.karst_spring).collect();
+            g.spin_up(mean, &cell, &karst);
+        }
+    }
+
     /// Concentrations in every reach at the end of the last step (empty without quality).
     pub fn concentrations(&self) -> Vec<ReachConcentration> {
         self.quality.as_ref().map_or(Vec::new(), |q| {
@@ -567,6 +630,8 @@ impl Basin {
                 land * flux.percolation
             });
         }
+        let n_units = runoff.len();
+        let mut gw = vec![UnitGroundwater::default(); n_units];
         if let Some(k) = &mut self.karst {
             for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
                 let share = k.fraction[i].clamp(0.0, 1.0);
@@ -579,6 +644,11 @@ impl Basin {
                 } else {
                     0.0
                 };
+                let km2_to_m3 = reach.area_km2 * 1000.0 * share;
+                gw[i].karst_share = share;
+                gw[i].karst_input = input * km2_to_m3;
+                gw[i].karst_spring = spring * km2_to_m3;
+                gw[i].karst_volume = k.states[i].total() * km2_to_m3;
                 day.runoff += w * share * (spring - runoff[i]);
                 runoff[i] = (1.0 - share) * runoff[i] + share * spring;
                 *r *= 1.0 - share;
@@ -672,6 +742,8 @@ impl Basin {
                         let mm = m3 / (self.river.reaches[unit].area_km2 * 1000.0);
                         let taken = mm.min(runoff[unit]);
                         runoff[unit] -= taken;
+                        gw[unit].karst_withdrawn +=
+                            taken * self.river.reaches[unit].area_km2 * 1000.0;
                         day.withdrawn_m3 += taken * self.river.reaches[unit].area_km2 * 1000.0;
                         day.supply_deficit_m3 +=
                             (mm - taken) * self.river.reaches[unit].area_km2 * 1000.0;
@@ -692,6 +764,19 @@ impl Basin {
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
             day.withdrawn_m3 += balance.pumping;
             pumped_actual = balance.pumping;
+            let requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
+            let ratio = if requested > 0.0 {
+                (balance.pumping / requested).clamp(0.0, 1.0)
+            } else {
+                0.0
+            };
+            for (i, c) in aquifer.cells.iter().enumerate() {
+                gw[i].cell_volume =
+                    c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
+                gw[i].cell_drain = balance.drain_per_cell[i];
+                gw[i].cell_pumping = pumping[i] * 86_400.0 * ratio;
+                gw[i].cell_recharge = recharge[i] * self.river.reaches[i].area_km2 * 1000.0;
+            }
             for ((q, drained), reach) in runoff
                 .iter_mut()
                 .zip(&balance.drain_per_cell)
@@ -702,6 +787,7 @@ impl Basin {
                 day.runoff += mm * reach.area_km2 / self.total_area_km2;
             }
         }
+        day.unit_runoff_mm = runoff.clone();
         let river: RiverDay =
             self.river
                 .step_with(&runoff, self.params.velocity_ms, &inputs, self.day_of_year);
@@ -712,13 +798,49 @@ impl Basin {
         day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
         if let Some(q) = &mut self.quality {
+            let QualityLayer {
+                river: rq,
+                loads,
+                local_water_temp_c,
+                lakes,
+                groundwater,
+                supply,
+                gw_water,
+            } = q;
+            // Groundwater: nitrate and solids carried by the drain and the springs.
+            let mut local = loads.clone();
+            if let Some(g) = groundwater.as_mut() {
+                for (i, w) in gw.iter().enumerate() {
+                    let d = g.step_unit(i, w);
+                    local[i] += d.to_river;
+                    day.groundwater.push(d);
+                }
+            }
+            *gw_water = gw.clone();
+            day.gw_water = gw;
+            let has_lake = |i: usize| lakes.get(i).is_some_and(Option::is_some);
             let water: Vec<ReachWater> = (0..n)
-                .map(|i| ReachWater {
-                    storage_start: river.storage_start_m3[i],
-                    storage_end: river.storage_end_m3[i],
-                    outflow: river.outflow[i] * 86_400.0,
-                    local_inflow: river.local_inflow_m3[i],
-                    abstraction: river.withdrawn_m3[i],
+                .map(|i| {
+                    if has_lake(i) {
+                        // The reach box holds only the reach's own water; the lake takes
+                        // its outflow, releases and intakes.
+                        ReachWater {
+                            storage_start: river.storage_start_m3[i]
+                                - river.body_storage_start_m3[i],
+                            storage_end: river.storage_end_m3[i] - river.body_storage_end_m3[i],
+                            outflow: river.body_inflow_m3[i],
+                            local_inflow: river.local_inflow_m3[i],
+                            abstraction: 0.0,
+                        }
+                    } else {
+                        ReachWater {
+                            storage_start: river.storage_start_m3[i],
+                            storage_end: river.storage_end_m3[i],
+                            outflow: river.outflow[i] * 86_400.0,
+                            local_inflow: river.local_inflow_m3[i],
+                            abstraction: river.withdrawn_m3[i],
+                        }
+                    }
                 })
                 .collect();
             let weather: Vec<ReachWeather> = (0..n)
@@ -726,10 +848,90 @@ impl Basin {
                     air_temp_c: forcing[i].temperature,
                     // MJ m-2 per day to mean W m-2; a mid-latitude default without weather.
                     solar_w_m2: weather.map_or(150.0, |w| w[i].solar_radiation_mj * 1e6 / 86_400.0),
-                    local_water_temp_c: q.local_water_temp_c[i],
+                    local_water_temp_c: local_water_temp_c[i],
                 })
                 .collect();
-            day.quality = q.river.step(&water, &weather, &q.loads);
+            let mut lake_days: Vec<Option<LakeReachDay>> = vec![None; n];
+            day.quality = rq.step_with_outlets(&water, &weather, &local, &mut |i, mass, _t| {
+                let lake = lakes.get_mut(i).and_then(Option::as_mut)?;
+                let volume = 0.5 * (river.body_storage_start_m3[i] + river.body_storage_end_m3[i]);
+                let released = river.outflow[i] * 86_400.0;
+                let ld = lake.step(&LakeInput {
+                    inflow: *mass,
+                    volume_m3: volume,
+                    downstream_m3: released,
+                    withdrawn_m3: river.withdrawn_m3[i],
+                    air_temp_c: forcing[i].temperature,
+                });
+                lake_days[i] = Some(ld);
+                Some(Outlet {
+                    mass: ld.downstream,
+                    volume: released,
+                    temp_c: ld.temp_c,
+                })
+            });
+            day.lakes = lake_days;
+            // Drinking-water chain from the day's allocation and the sources' water.
+            if let (Some(sys), Some(ws), Some(alloc)) = (
+                supply.as_mut(),
+                self.water.as_ref(),
+                day.allocation.as_ref(),
+            ) {
+                let reach_water = |i: usize| {
+                    let c = rq.concentration(i, self.river.storage[i].max(1.0));
+                    SourceWater {
+                        fc_per_100ml: c.fc_per_100ml,
+                        nitrate_n_mg_l: c.n,
+                        tds_mg_l: c.tds,
+                        ..SourceWater::default()
+                    }
+                };
+                let sources: Vec<SourceWater> = ws
+                    .sources
+                    .iter()
+                    .map(|s| match s.kind {
+                        SourceKind::River { reach } => reach_water(reach),
+                        SourceKind::Reservoir(reach) => {
+                            match lakes.get(reach).and_then(Option::as_ref) {
+                                Some(l) => {
+                                    let v = river.body_storage_end_m3[reach].max(1.0);
+                                    let c = l.concentration(v);
+                                    SourceWater {
+                                        fc_per_100ml: c.fc_per_100ml,
+                                        nitrate_n_mg_l: c.n,
+                                        tds_mg_l: c.tds,
+                                        chl_ug_l: l.state.chl,
+                                        bloom_risk: l.state.bloom_risk,
+                                    }
+                                }
+                                None => reach_water(reach),
+                            }
+                        }
+                        SourceKind::Spring(u) => {
+                            groundwater.as_ref().map_or(SourceWater::default(), |g| {
+                                let (n, t) = g.karst_concentration(u, gw_water[u].karst_volume);
+                                SourceWater {
+                                    nitrate_n_mg_l: n,
+                                    tds_mg_l: t,
+                                    ..SourceWater::default()
+                                }
+                            })
+                        }
+                        SourceKind::Aquifer { cell } => {
+                            groundwater.as_ref().map_or(SourceWater::default(), |g| {
+                                let (n, t) = g.cell_concentration(cell, gw_water[cell].cell_volume);
+                                SourceWater {
+                                    nitrate_n_mg_l: n,
+                                    tds_mg_l: t,
+                                    ..SourceWater::default()
+                                }
+                            })
+                        }
+                        _ => SourceWater::default(),
+                    })
+                    .collect();
+                day.supply = sys.day(alloc, &ws.nodes, &sources, day.runoff);
+            }
         }
         day.waterbody_precipitation_m3 = river.precipitation_m3.iter().sum();
         day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
@@ -1353,11 +1555,11 @@ mod tests {
             n_g: 1.0e5,
             p_g: 2.0e4,
         };
-        let layer = QualityLayer {
-            river: RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
-            loads: vec![load, Loads::default(), load],
-            local_water_temp_c: vec![8.0; 3],
-        };
+        let layer = QualityLayer::new(
+            RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+            vec![load, Loads::default(), load],
+            vec![8.0; 3],
+        );
         let mut basin = Basin::new(
             reaches(),
             params,
@@ -1447,5 +1649,325 @@ mod tests {
             .sum::<f64>()
             / total;
         assert!((mean_sy - 0.05).abs() < 1e-9);
+    }
+
+    fn quality_test_aquifer() -> (Aquifer, Vec<Link>) {
+        let geometry = vec![
+            UnitGeometry {
+                mean_elevation_m: 900.0,
+                outlet_elevation_m: 700.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 850.0,
+                outlet_elevation_m: 650.0,
+            },
+            UnitGeometry {
+                mean_elevation_m: 700.0,
+                outlet_elevation_m: 600.0,
+            },
+        ];
+        let links = vec![Link {
+            a: 0,
+            b: 2,
+            width_m: 3000.0,
+            distance_m: 4000.0,
+        }];
+        let aq = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 50.0,
+            drain_time_days: 60.0,
+        };
+        (
+            build_aquifer(&reaches(), &geometry, links.clone(), &aq),
+            links,
+        )
+    }
+
+    fn quality_test_forcing(day: usize) -> Vec<Forcing> {
+        let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+        (0..3)
+            .map(|u| Forcing {
+                precipitation: ((day + u) % 4) as f64 * 4.0,
+                temperature: t - u as f64,
+                pet: 1.5,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn groundwater_nitrate_budget_closes_in_the_basin() {
+        use crate::quality::coupling::GroundwaterParams;
+        use crate::quality::river::RiverParams;
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let (aquifer, _) = quality_test_aquifer();
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_aquifer(aquifer)
+        .with_karst(Karst::new(
+            crate::karst::KarstParams::default(),
+            vec![0.6, 0.3, 0.0],
+        ));
+        let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        let leaching = vec![3.0e4, 2.0e4, 1.0e4];
+        let mut layer = QualityLayer::new(
+            RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+            vec![Loads::default(); 3],
+            vec![8.0; 3],
+        );
+        layer.groundwater = Some(GroundwaterQuality::new(
+            GroundwaterParams {
+                k_denit_per_day: 2e-5,
+                vadose_tanks: 3,
+            },
+            leaching.clone(),
+            &[4.0, 6.0, 8.0],
+            vec![120.0; 3],
+        ));
+        basin = basin.with_quality(layer);
+        // Warm-up of the hydrology, mean groundwater flows, then spin-up of the quality.
+        let mut mean = vec![UnitGroundwater::default(); 3];
+        let warm = 2 * 365;
+        for day in 0..warm {
+            let d = basin.step(&quality_test_forcing(day));
+            if day >= warm / 2 {
+                for (m, w) in mean.iter_mut().zip(&d.gw_water) {
+                    m.karst_share = w.karst_share;
+                    m.cell_volume += w.cell_volume / (warm / 2) as f64;
+                    m.cell_drain += w.cell_drain / (warm / 2) as f64;
+                    m.karst_volume += w.karst_volume / (warm / 2) as f64;
+                    m.karst_spring += w.karst_spring / (warm / 2) as f64;
+                }
+            }
+        }
+        basin.spin_up_groundwater_quality(&mean);
+        let stores = |b: &Basin| {
+            let g = b.quality.as_ref().unwrap().groundwater.as_ref().unwrap();
+            g.vadose.iter().map(|v| v.total()).sum::<f64>()
+                + g.cell.iter().map(|c| c.nitrate_n_g).sum::<f64>()
+                + g.karst.iter().map(|c| c.nitrate_n_g).sum::<f64>()
+        };
+        let start = stores(&basin);
+        let (mut leached, mut to_river, mut denit, mut local_in_river) = (0.0, 0.0, 0.0, 0.0);
+        for day in 0..1000 {
+            let d = basin.step(&quality_test_forcing(day));
+            leached += leaching.iter().sum::<f64>();
+            to_river += d.groundwater.iter().map(|g| g.to_river.n_g).sum::<f64>();
+            denit += d
+                .groundwater
+                .iter()
+                .map(|g| g.cell.nitrate_denitrified + g.karst.nitrate_denitrified)
+                .sum::<f64>();
+            local_in_river += d.quality.iter().map(|q| q.n.local_load).sum::<f64>();
+            assert!(
+                d.quality
+                    .iter()
+                    .all(|q| q.n.residual().abs()
+                        < 1e-6 * (1.0 + q.n.local_load + q.n.from_upstream))
+            );
+        }
+        let end = stores(&basin);
+        let err = start + leached - to_river - denit - end;
+        assert!(err.abs() < 1e-6 * leached, "groundwater N budget {err}");
+        // Everything that drained or sprang entered the river reaches as local load.
+        assert!((to_river - local_in_river).abs() < 1e-6 * to_river);
+        assert!(to_river > 0.0);
+        // Spun up in steady state: the outflow is close to the leaching (small denitrification).
+        assert!(to_river > 0.7 * leached, "{to_river} {leached}");
+    }
+
+    #[test]
+    fn lake_quality_on_a_reach_conserves_mass_and_damps_loads() {
+        use crate::lakes::{Bathymetry, Lake, LakeParams as WaterLakeParams, Waterbody};
+        use crate::quality::river::RiverParams;
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        let pulse = Loads {
+            bod_g: 2.0e5,
+            fc_cfu: 1.0e12,
+            tds_g: 3.0e6,
+            n_g: 1.0e5,
+            p_g: 4.0e3,
+        };
+        let mut layer = QualityLayer::new(
+            RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+            vec![Loads::default(); 3],
+            vec![8.0; 3],
+        );
+        let (area, volume) = (4.0e5, 2.0e6);
+        layer.lakes[1] = Some(LakeReach::from_geometry(area, volume, 3.0e4, 10.0, 6.0));
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_quality(layer);
+        let bathymetry = Bathymetry::from_volume_area(volume, area, 1.3);
+        basin.set_waterbody(
+            1,
+            Waterbody::Lake(Lake::new(WaterLakeParams {
+                bathymetry,
+                sill_level_m: 15.0,
+                weir_width_m: 6.0,
+                weir_coefficient: 1.7,
+            })),
+        );
+        // Load only in reach 0 (upstream of nothing) and reach 1 (inside the lake reach).
+        let mut tds_in = 0.0;
+        let (mut tds_out, mut p_in, mut p_out_lake) = (0.0, 0.0, 0.0);
+        let mut lake_in = 0.0;
+        let mut lake_out = 0.0;
+        for day in 0..1200 {
+            let load = if day % 5 == 0 {
+                pulse
+            } else {
+                Loads::default()
+            };
+            basin.quality.as_mut().unwrap().loads = vec![load, load, Loads::default()];
+            let d = basin.step(&quality_test_forcing(day));
+            tds_in += 2.0 * load.tds_g;
+            tds_out += d.quality[2].tds.outflow + d.quality[2].tds.abstracted;
+            let l = d.lakes[1].expect("lake day");
+            assert!(l.p.residual().abs() < 1e-6 * (1.0 + l.p.load_in));
+            for b in [l.bod, l.fc, l.tds, l.n] {
+                let scale = 1.0 + b.from_upstream + b.decay + b.outflow + b.storage_change.abs();
+                assert!(b.residual().abs() < 1e-9 * scale, "{b:?}");
+            }
+            p_in += l.p.load_in;
+            p_out_lake += l.downstream.p_g + l.withdrawn.p_g;
+            lake_in += l.tds.from_upstream;
+            lake_out += l.downstream.tds_g;
+            assert!(
+                d.quality.iter().all(|q| q.tds.residual().abs()
+                    < 1e-6 * (1.0 + q.tds.from_upstream + q.tds.local_load))
+            );
+        }
+        let q = basin.quality.as_ref().unwrap();
+        let stored: f64 = q.river.state.iter().map(|s| s.mass.tds_g).sum::<f64>()
+            + q.lakes[1].as_ref().unwrap().mass.tds_g;
+        assert!(
+            (tds_in - tds_out - stored).abs() < 1e-6 * tds_in,
+            "TDS budget {}",
+            tds_in - tds_out - stored
+        );
+        // The lake holds back and smooths: what leaves is less than what came in, in the
+        // sense that mass is stored; and the phosphorus leaving is below the load (retention).
+        assert!(lake_out <= lake_in + 1e-6 * lake_in + q.lakes[1].as_ref().unwrap().mass.tds_g);
+        assert!(p_out_lake < p_in);
+        assert!(q.lakes[1].as_ref().unwrap().state.tp_g > 0.0);
+    }
+
+    #[test]
+    fn supply_chain_reports_sources_and_tap_water_in_the_basin() {
+        use crate::quality::coupling::GroundwaterParams;
+        use crate::quality::river::RiverParams;
+        use crate::quality::supply::{NodePeople, SupplyParams};
+        use crate::water_use::allocate::{EnvFlow, Model, NodeDemand, Sector};
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let (aquifer, _) = quality_test_aquifer();
+        let source = |kind| Source {
+            kind,
+            available_m3d: 0.0,
+            capacity_m3d: 20_000.0,
+            reserved_m3d: 0.0,
+            mean_flow_m3d: 0.0,
+        };
+        let demand = |public| NodeDemand {
+            sector: Sector::Household,
+            demand_m3d: 1_000.0,
+            consumptive_fraction: 0.1,
+            public,
+            permit_m3d: None,
+            seniority: 0,
+        };
+        let link = |source| allocate::Link {
+            source,
+            max_m3d: 50_000.0,
+        };
+        let mut node = Node::new(vec![demand(true), demand(false)], vec![link(0), link(1)]);
+        node.return_reach = Some(2);
+        let water = WaterSystem::new(
+            vec![
+                source(SourceKind::Aquifer { cell: 2 }),
+                source(SourceKind::River { reach: 2 }),
+            ],
+            vec![node],
+            Law {
+                model: Model::Proportional,
+                enforce_permits: false,
+                env_flow: EnvFlow::Off,
+            },
+        );
+        let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        let mut layer = QualityLayer::new(
+            RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+            vec![
+                Loads {
+                    n_g: 5.0e4,
+                    fc_cfu: 1.0e12,
+                    ..Loads::default()
+                };
+                3
+            ],
+            vec![8.0; 3],
+        );
+        layer.groundwater = Some(GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![2.0e4; 3],
+            &[5.0; 3],
+            vec![100.0; 3],
+        ));
+        layer.supply = Some(SupplySystem::new(
+            SupplyParams::default(),
+            vec![NodePeople {
+                public: 6_000.0,
+                private: 500.0,
+                sewer_share: 0.9,
+            }],
+        ));
+        let mut basin = Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_aquifer(aquifer)
+        .with_water(water)
+        .with_quality(layer);
+        let mut last = BasinDay::default();
+        for day in 0..400 {
+            last = basin.step(&quality_test_forcing(day));
+            assert_eq!(last.supply.len(), 1);
+            let shares: f64 = last.supply[0].shares.iter().map(|s| s.1).sum();
+            assert!((shares - 1.0).abs() < 1e-9);
+            assert!(last.supply[0].cases > 0.0);
+        }
+        let report = basin.season_report();
+        assert_eq!(report.len(), 1);
+        assert_eq!(report[0].days, 400);
+        assert!(report[0].cases > 0.0 && report[0].cost_usd >= 0.0);
+        // The next season starts from zero.
+        assert_eq!(basin.season_report()[0].days, 0);
+        assert!(last.supply[0].tap.bacteria <= last.supply[0].raw.bacteria);
     }
 }
