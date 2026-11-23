@@ -21,3 +21,9 @@ population = "ghsl-statistik-austria"
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
+
+# Water bodies: HydroLAKES points (CC BY 4.0) for lakes, Global Dam Watch v1.0 (CC BY 4.0;
+# includes GRanD) for reservoirs, GLOBathy maximum depths (CC0). pipeline/waterbodies_candidates.py.
+# regions/austria/reservoirs.csv (optional) overrides capacity, year or purpose by id.
+[waterbodies]
+sources = ["hydrolakes", "gdw", "globathy"]

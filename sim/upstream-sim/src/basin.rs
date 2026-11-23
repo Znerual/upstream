@@ -15,6 +15,7 @@
 //! [`crate::karst`] and leaves as spring discharge into the unit's reach; the non-karst
 //! part runs off or recharges the aquifer as before.
 
+use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
 use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
@@ -307,6 +308,8 @@ pub struct BasinDay {
     pub waterbody_evaporation_m3: f64,
     /// River quality balances per reach (empty without a quality layer).
     pub quality: Vec<QualityDay>,
+    /// Water that entered through boundary inflows today, m3 ([`crate::boundary`]).
+    pub boundary_inflow_m3: f64,
 }
 
 /// Basin state.
@@ -320,6 +323,8 @@ pub struct Basin {
     pub water: Option<WaterSystem>,
     pub snow: Option<SnowLayer>,
     pub quality: Option<QualityLayer>,
+    /// Inflows from outside the modelled network ([`crate::boundary`]).
+    pub boundary: Option<BoundaryInflows>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
     /// reservoirs ([`lakes::open_water_evaporation_mm`]).
     pub open_water_kc: f64,
@@ -345,6 +350,7 @@ impl Basin {
             water: None,
             snow: None,
             quality: None,
+            boundary: None,
             open_water_kc: 1.05,
             day_of_year: 1,
             land_fraction: vec![1.0; n_units],
@@ -381,6 +387,20 @@ impl Basin {
     /// Attaches a water system (demands, sources, law).
     pub fn with_water(mut self, water: WaterSystem) -> Self {
         self.water = Some(water);
+        self
+    }
+
+    /// Attaches boundary inflows (water entering from outside the network, see
+    /// [`crate::boundary`]); the water is part of the balance as `BasinDay::boundary_inflow_m3`.
+    pub fn with_boundary(mut self, boundary: BoundaryInflows) -> Self {
+        assert!(
+            boundary
+                .inflows
+                .iter()
+                .all(|b| b.reach < self.columns.len()),
+            "boundary inflow on a reach that does not exist"
+        );
+        self.boundary = Some(boundary);
         self
     }
 
@@ -579,6 +599,12 @@ impl Basin {
                 ..Default::default()
             })
             .collect();
+        if let Some(boundary) = &mut self.boundary {
+            for (input, m3) in inputs.iter_mut().zip(boundary.volumes_m3(n)) {
+                input.boundary_m3 = m3;
+                day.boundary_inflow_m3 += m3;
+            }
+        }
         let mut pumping = vec![0.0; n];
         let mut pumped_actual = 0.0;
         if let Some(water) = &mut self.water {

@@ -1,0 +1,35 @@
+# Ybbs between the gauges Opponitz (Mirenau) and Greimpersdorf. Everything upstream of
+# Opponitz lies outside this model and enters as a boundary inflow from the observed gauge
+# series (docs/modules/boundaries.md). Validation of the mechanism against the full
+# Greimpersdorf model (ybbs-greimpersdorf.toml).
+name = "ybbs-greimpersdorf-below-opponitz"
+country = "austria"
+bbox = [47.65, 14.6, 48.2, 15.3]
+
+[outlet]
+hzb = 207688
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+
+[calibration]
+units = 200
+calibration_years = [1979, 2000]
+validation_years = [2001, 2023]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+
+# Water enters at the Opponitz gauge. kind: observed (gauge series), neighbour (simulated
+# outflow of another catchment's run) or scenario (constant or treaty flow). `neighbour` is
+# the id the society module's border_flow_factor refers to.
+[[boundary]]
+name = "opponitz"
+kind = "observed"
+point_hzb = 207654
+neighbour = "upstream"

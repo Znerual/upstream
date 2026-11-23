@@ -49,6 +49,8 @@ pub struct ReachInput {
     pub demand_m3: f64,
     /// Return flow entering the reach (effluent, irrigation return), m3.
     pub return_m3: f64,
+    /// Water entering from outside the modelled network ([`crate::boundary`]), m3.
+    pub boundary_m3: f64,
 }
 
 /// Result of one day of the network.
@@ -165,8 +167,9 @@ impl RiverNetwork {
             let reach = &self.reaches[i];
             let input = &inputs[i];
             // mm over km2 to m3: 1 mm * 1 km2 = 1000 m3.
-            let local =
-                local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0 + input.return_m3.max(0.0);
+            let local = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0
+                + input.return_m3.max(0.0)
+                + input.boundary_m3.max(0.0);
             let inflow_volume = local + upstream_volume[i];
             day.local_inflow_m3[i] = local;
             day.storage_start_m3[i] = self.storage[i]
