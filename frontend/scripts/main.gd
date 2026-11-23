@@ -114,7 +114,7 @@ func _ready() -> void:
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_fit_camera()
+	_fit_camera(dir)
 	if sites != null:
 		sites.set_reference_zoom(camera.size)
 	_dev_camera()
@@ -350,16 +350,48 @@ func _process(delta: float) -> void:
 		_pan(step * delta * 500.0)
 
 
-## Sets the zoom so that the catchment fits the free area between the docks.
-func _fit_camera() -> void:
+## Sets the zoom so that the catchment fits the free area between the docks, and centres the
+## view on it. The extent is that of the catchment mask of the package (the display grid has a
+## margin around it whose width differs between packages), the height range that of its cells.
+func _fit_camera(dir: String) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var free: Rect2 = layout.free_rect()
-	var box: AABB = $Terrain.mesh.get_aabb()
 	var tilt := deg_to_rad(52.0)
-	var map_height := box.size.z * sin(tilt) + box.size.y * cos(tilt)
-	# The display grid has a margin around the catchment; the catchment fills about 0.9 of it.
-	var wanted := maxf(box.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 0.9 * 1.04
+	var fit := catchment_extent(dir)
+	var rect: Rect2 = fit["rect"]
+	var map_height: float = rect.size.y * sin(tilt) + (fit["top"] - fit["bottom"]) * cos(tilt)
+	# 6 % of air around the catchment.
+	var wanted := maxf(rect.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 1.06
 	camera.size = clampf(wanted, 15.0, MAX_SIZE)
+	# The projected middle of the catchment: the ground at mid height of its cells.
+	var centre := Vector3(rect.get_center().x, (fit["top"] + fit["bottom"]) / 2.0, rect.get_center().y)
+	camera.position = centre + camera.transform.basis.z * 220.0
+
+
+## Extent of the catchment on the display grid: `rect` (cells, x east and z south, from the first
+## to past the last cell of the mask) and the lowest and highest ground of its cells (`bottom`,
+## `top`, world units). Without a readable mask the whole grid.
+func catchment_extent(dir: String) -> Dictionary:
+	var grid: Vector2i = terrain.grid_size()
+	var mask := FileAccess.get_file_as_bytes(dir.path_join("mask.u8"))
+	var lo := Vector2i(grid.x, grid.y)
+	var hi := Vector2i(-1, -1)
+	var bottom := INF
+	var top := -INF
+	if mask.size() == grid.x * grid.y:
+		for z in grid.y:
+			for x in grid.x:
+				if mask[z * grid.x + x] == 0:
+					continue
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, z))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, z))
+				var h: float = sim.ground_height(x + 0.5, z + 0.5)
+				bottom = minf(bottom, h)
+				top = maxf(top, h)
+	if hi.x < 0:
+		var box: AABB = $Terrain.mesh.get_aabb()
+		return {"rect": Rect2(0, 0, grid.x, grid.y), "bottom": box.position.y, "top": box.end.y}
+	return {"rect": Rect2(Vector2(lo), Vector2(hi - lo + Vector2i.ONE)), "bottom": bottom, "top": top}
 
 
 ## Shifts the view so that the map is centred in the area between the docks and below the
