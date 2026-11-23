@@ -19,7 +19,8 @@
 //!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
 //!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
 //!   in m3/s. `--groundwater 1` replaces the lower zone by the aquifer model. With
-//!   `--objective kge|kge-logkge|kge-logkge-mam7` selects the calibration objective.
+//!   `--objective kge|kge-logkge|kge-logkge-mam7`, each optionally with the suffix `-balance` (glacier
+//!   mass balance term, see glacier_cmd.rs), selects the calibration objective.
 //!   With `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
@@ -1593,11 +1594,22 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .get("objective")
         .map_or("kge", String::as_str)
         .to_string();
+    // A suffix `-balance` adds the glacier mass balance term (needs --glaciers and
+    // --glacier-balance); the base name selects the discharge terms.
+    let (objective_base, with_balance) = match objective_name.strip_suffix("-balance") {
+        Some(base) => (base.to_string(), true),
+        None => (objective_name.clone(), false),
+    };
     if !matches!(
-        objective_name.as_str(),
+        objective_base.as_str(),
         "kge" | "kge-logkge" | "kge-logkge-mam7"
     ) {
         return Err(format!("unknown --objective {objective_name:?}"));
+    }
+    if with_balance && (balance_target.is_none() || data.glaciers.is_none()) {
+        return Err(format!(
+            "--objective {objective_name} needs --glaciers and --glacier-balance"
+        ));
     }
     if evaluations > 0 {
         let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
@@ -1621,7 +1633,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 ),
             };
             let (sim_c, obs_c) = (&sim[cal.clone()], &data.observed_m3s[cal.clone()]);
-            let k = match objective_name.as_str() {
+            let k = match objective_base.as_str() {
                 "kge-logkge" => {
                     let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
                     0.5 * (metrics::kge(sim_c, obs_c).kge
@@ -1642,8 +1654,8 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             };
             // Optional glacier balance term, averaged in like one more objective term.
             let k = match &balance_target {
-                Some(t) if data.glaciers.is_some() => {
-                    let terms = match objective_name.as_str() {
+                Some(t) if with_balance && data.glaciers.is_some() => {
+                    let terms = match objective_base.as_str() {
                         "kge-logkge" => 2.0,
                         "kge-logkge-mam7" => 3.0,
                         _ => 1.0,
@@ -1678,6 +1690,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             "{evaluations} DDS evaluations in {:.1} s; parameters in {path}:\n{text}",
             t.elapsed().as_secs_f64()
         );
+        // Parameters within 2 % of their range of a bound: the search is limited by the
+        // bound and the value is not identified by the data.
+        for ((name, lo, hi), v) in names.iter().zip(&x) {
+            let edge = 0.02 * (hi - lo);
+            if *v <= lo + edge || *v >= hi - edge {
+                println!("at bound: {name} = {v:.4} in [{lo}, {hi}]");
+            }
+        }
     }
 
     let t = std::time::Instant::now();
@@ -1702,6 +1722,21 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "validation  {val0}-{val1}: {}",
         scores(&sim[val.clone()], &data.observed_m3s[val.clone()])
     );
+    // July to September: the glacier melt season and the months the glacier terms act on.
+    let summer = |range: &std::ops::Range<usize>| -> (Vec<f64>, Vec<f64>) {
+        range
+            .clone()
+            .filter(|&k| matches!(data.dates[k].get(5..7), Some("07" | "08" | "09")))
+            .map(|k| (sim[k], data.observed_m3s[k]))
+            .unzip()
+    };
+    for (name, a, b, range) in [
+        ("calibration", cal0, cal1, &cal),
+        ("validation", val0, val1, &val),
+    ] {
+        let (s, o) = summer(range);
+        println!("July-September {name} {a}-{b}: {}", scores(&s, &o));
+    }
     if let (Some(t), Some(_)) = (&balance_target, &data.glaciers) {
         let (_, balance) = t.simulate(
             &data,

@@ -23,8 +23,9 @@ units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]
 evaluations = 3000
-objective = "kge-logkge"
-# Glacier mass balance series that joins the objective (mean over the calibration years).
+objective = "kge-logkge-mam7-balance"
+# Glacier mass balance series that joins the objective through the suffix `-balance` (bias and
+# year-to-year correlation over the calibration years; docs/modules/snow-glacier.md).
 # Vernagtferner is used for calibration, Hintereisferner and the later Vernagtferner years
 # only for validation.
 glacier_balance = "vernagtferner"

@@ -147,6 +147,37 @@ band table parsing, basin balance with ice and retreat (four configurations), ye
 configured day once a year, area share leaving and returning to the land, degree-day ice melt
 `M = DDF T` through the basin, more late-summer flow than without glaciers.
 
+## Calibration with glaciers
+
+Glacier parameters join the basin calibration vector (`GlacierSetup::bounds`): the ice melt factors
+(radiation model: temperature and shortwave factor; degree-day model: `ice_degree_day_factor`, 3 to 12
+mm K-1 day-1), `glacier_snow_degree_day_factor` (1.5 to 6) and `glacier_precip_gradient` (0 to
+0.001 per m above the unit mean elevation). Snow on the glacier has its own degree-day factor
+because the land column's factor is tuned for forest and soil and, when low, lets glacier snow pile up
+for ever (evidence below).
+
+Objective names. `--objective` takes `kge`, `kge-logkge` or `kge-logkge-mam7`, each optionally with
+the suffix `-balance` (for example `kge-logkge-mam7-balance`); the suffix needs `--glaciers` and
+`--glacier-balance FILE` (header `hydro_year_end,balance_mm`, mm w.e. per hydrological year; region
+data: `[[glacier_balance]]` in the catchment configuration, named in `[calibration] glacier_balance`).
+The glacier term is averaged in with the same weight as one discharge term. It is the mean of
+(a) `1 - |B_sim - B_obs| / s` for the mean annual balance over the calibration years where both series
+exist, with `s` the standard deviation of the observed annual balances in those years (at least 300 mm
+w.e.; the term is floored at -4) and (b) the correlation of the annual balances. The earlier form
+`1 - |B_sim / B_obs - 1|` saturated, and so gave no gradient, whenever the observed mean was small
+(Vernagtferner -149 mm w.e. against a simulated -1043 scored the floor). `basin` prints `at bound:`
+for every parameter within 2 % of its range of a bound, July to September discharge scores next to the
+yearly ones, and the modelled and observed mean balance for the calibration and validation periods.
+
+Caveat: the observed series is one glacier (Vernagtferner), the modelled balance is the area-weighted
+mean of all glaciers in the basin. Treat the balance as a constraint on the mean level and the
+interannual variability, not as validation of single glaciers.
+
+Result, Oetztaler Ache at Tumpen (degree-day glacier model, 3000 DDS runs, calibration 1963-1992,
+validation 1993-2023; `docs/validation.md`): the balance term brings the calibration-period balance
+to the observed value and keeps the discharge skill; the validation balance (-182 against -671 mm w.e.)
+is still too positive, so the 1990s to 2020s mass loss is not reproduced.
+
 ## Glacier data and pipeline
 
 Source `rgi7` (`[sources] glaciers = "rgi7"` in `regions/<country>/region.toml`), step `glaciers` of

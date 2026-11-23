@@ -365,12 +365,7 @@ impl BalanceTarget {
     /// Modelled and observed mean balance over the years `first..=last` where both exist
     /// (mm w.e.); `None` without common years.
     pub fn means(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Option<(f64, f64)> {
-        let pairs: Vec<(f64, f64)> = self
-            .observed
-            .iter()
-            .filter(|(y, _)| (first..=last).contains(y))
-            .filter_map(|&(y, o)| modelled.iter().find(|m| m.0 == y).map(|m| (m.1, o)))
-            .collect();
+        let pairs = self.pairs(modelled, first, last);
         (!pairs.is_empty()).then(|| {
             let n = pairs.len() as f64;
             (
@@ -380,10 +375,43 @@ impl BalanceTarget {
         })
     }
 
-    /// Objective term 1 - |modelled / observed - 1| (at most 1; negative for large errors).
+    /// Objective term for the glacier mass balance over the years `first..=last`: the mean of
+    /// (a) `1 - |bias| / scale`, with the bias of the mean annual balance in mm w.e. and `scale`
+    /// the standard deviation of the observed annual balances in those years (at least
+    /// 300 mm w.e.; the term is floored at -4 for large errors), and (b) the correlation of
+    /// the annual balances, which asks the model to follow the year-to-year variability and not
+    /// only the mean. Both are at most 1. Without three common years the term is the bias term
+    /// alone, without any common year 0.
     pub fn score(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> f64 {
-        self.means(modelled, first, last)
-            .map_or(0.0, |(m, o)| 1.0 - (m / o - 1.0).abs().min(3.0))
+        let pairs = self.pairs(modelled, first, last);
+        if pairs.is_empty() {
+            return 0.0;
+        }
+        let n = pairs.len() as f64;
+        let (mm, mo) = (
+            pairs.iter().map(|p| p.0).sum::<f64>() / n,
+            pairs.iter().map(|p| p.1).sum::<f64>() / n,
+        );
+        let var = |f: &dyn Fn(&(f64, f64)) -> f64, mean: f64| {
+            pairs.iter().map(|p| (f(p) - mean).powi(2)).sum::<f64>() / n
+        };
+        let (vm, vo) = (var(&|p| p.0, mm), var(&|p| p.1, mo));
+        let scale = vo.sqrt().max(300.0);
+        let bias = 1.0 - ((mm - mo).abs() / scale).min(5.0);
+        if pairs.len() < 3 || vm <= 0.0 || vo <= 0.0 {
+            return bias;
+        }
+        let cov = pairs.iter().map(|p| (p.0 - mm) * (p.1 - mo)).sum::<f64>() / n;
+        0.5 * (bias + cov / (vm.sqrt() * vo.sqrt()))
+    }
+
+    /// (modelled, observed) balance of the years in `first..=last` present in both series.
+    fn pairs(&self, modelled: &[(i32, f64)], first: i32, last: i32) -> Vec<(f64, f64)> {
+        self.observed
+            .iter()
+            .filter(|(y, _)| (first..=last).contains(y))
+            .filter_map(|&(y, o)| modelled.iter().find(|m| m.0 == y).map(|m| (m.1, o)))
+            .collect()
     }
 }
 
@@ -413,5 +441,52 @@ mod tests {
     fn year_end_closes_the_hydrological_year_ending_that_calendar_year() {
         assert_eq!(closed_year("1965-10-01"), 1965);
         assert_eq!(closed_year("1966-01-01"), 1965);
+    }
+
+    fn target(values: &[(i32, f64)]) -> BalanceTarget {
+        BalanceTarget {
+            observed: values.to_vec(),
+        }
+    }
+
+    #[test]
+    fn balance_score_is_one_for_a_perfect_series_and_drops_with_bias_and_wrong_variability() {
+        let obs = [
+            (2000, -800.0),
+            (2001, -200.0),
+            (2002, -1200.0),
+            (2003, -500.0),
+        ];
+        let t = target(&obs);
+        assert!((t.score(&obs, 2000, 2003) - 1.0).abs() < 1e-12);
+        // A constant offset of one standard deviation costs the bias term about one.
+        let sd = 361.0;
+        let shifted: Vec<_> = obs.iter().map(|&(y, b)| (y, b - sd)).collect();
+        let s = t.score(&shifted, 2000, 2003);
+        assert!(s > 0.4 && s < 0.6, "{s}");
+        // Reversed variability gives correlation -1.
+        let flipped: Vec<_> = obs
+            .iter()
+            .map(|&(y, b)| (y, -1000.0 - (b + 1000.0)))
+            .collect();
+        assert!(t.score(&flipped, 2000, 2003) < 0.0);
+        assert_eq!(t.score(&obs, 1990, 1995), 0.0);
+    }
+
+    #[test]
+    fn balance_score_has_a_gradient_for_large_errors() {
+        let obs = [(2000, -150.0), (2001, -100.0), (2002, -200.0)];
+        let t = target(&obs);
+        let a = t.score(
+            &[(2000, -1000.0), (2001, -950.0), (2002, -1050.0)],
+            2000,
+            2002,
+        );
+        let b = t.score(
+            &[(2000, -600.0), (2001, -550.0), (2002, -650.0)],
+            2000,
+            2002,
+        );
+        assert!(b > a);
     }
 }
