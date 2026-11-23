@@ -282,6 +282,12 @@ pub struct BasinDay {
     pub snow: f64,
     /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
     pub spring_mm: Vec<f64>,
+    /// Aquifer inputs and outputs of every unit on this day (empty without an aquifer), for
+    /// the MODFLOW coupling (`crate::modflow`): recharge into the unit's cell, mm over the
+    /// unit; requested pumping, m3/s; water drained to the river, m3.
+    pub aquifer_recharge_mm: Vec<f64>,
+    pub aquifer_pumping_m3s: Vec<f64>,
+    pub aquifer_drain_m3: Vec<f64>,
     /// Area-weighted basin means of rain, snowfall (after correction), melt and
     /// groundwater recharge (percolation), mm.
     pub rain: f64,
@@ -651,6 +657,9 @@ impl Basin {
         }
         if let Some(aquifer) = &mut self.aquifer {
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
+            day.aquifer_recharge_mm = recharge.clone();
+            day.aquifer_pumping_m3s = pumping.clone();
+            day.aquifer_drain_m3 = balance.drain_per_cell.clone();
             day.withdrawn_m3 += balance.pumping;
             pumped_actual = balance.pumping;
             for ((q, drained), reach) in runoff

@@ -1,0 +1,86 @@
+# Settings of the MODFLOW 6 valley-aquifer model (sim/upstream-sim/src/modflow/), region-
+# independent defaults. A catchment file regions/<country>/catchments/<name>.toml may override any
+# key in its own [modflow] table; per-region tables (aquifer properties per lithology class, the
+# class that fills valleys) stay in regions/<country>/. Every value is "estimated" unless a
+# source is named: the model is conceptual and is calibrated against groundwater wells.
+# Lengths in m, times in days unless the key says otherwise.
+
+[modflow]
+# --- Grid and domain, derived from the terrain (grid.rs) -------------------------------------
+# Edge of the MODFLOW cells; the terrain grid is aggregated by whole blocks of terrain cells.
+cell_m = 100.0
+# A cell belongs to the valley aquifer when it lies near a stream that drains at least
+# `valley_stream_km2`, its height above that stream (HAND, Rennó et al. 2008, Remote Sensing of
+# Environment 112, 3469-3481) is at most `hand_max_m`, and its slope (m/m, from the block means)
+# is at most `slope_max`. This includes floodplain and terrace gravels, which carry the
+# productive aquifers of Alpine valleys.
+valley_stream_km2 = 50.0
+hand_max_m = 40.0
+slope_max = 0.04
+# Streams that drain at least `channel_km2` are river cells (RIV package) where they cross the
+# domain.
+channel_km2 = 10.0
+# The domain may extend this far beyond the catchment (the aquifer does not stop at the gauge).
+buffer_m = 2500.0
+# Connected patches with fewer cells are dropped.
+min_component_cells = 20
+# Aquifer base: this far below the stream bed the valley fill rests on bedrock or low-permeability
+# basin sediment; thickness is capped at `max_thickness_m` and at least `min_thickness_m`.
+base_below_channel_m = 5.0
+max_thickness_m = 60.0
+min_thickness_m = 2.0
+status_domain = "estimated"
+source_domain = "game design; valley-fill thickness needs borehole data (docs/research/hydrogeology-data.md)"
+
+# --- Boundaries ------------------------------------------------------------------------------
+# Edge cells drain toward the local base level: a drain at the stream-bed level plus
+# `edge_drain_height_m`, with conductance K b L / `edge_drain_distance_m` per outer face (b =
+# half the cell thickness, L = face length), a seepage-face approximation of terrace scarps.
+edge_drain_distance_m = 200.0
+edge_drain_height_m = 0.0
+# Multiplier on K of the edge drains; calibration parameter.
+edge_drain_scale = 1.0
+
+# --- Rivers (RIV package) --------------------------------------------------------------------
+# Stage from discharge by at-a-station hydraulic geometry, d = depth_coef Q^depth_exp and
+# w = width_coef Q^width_exp (Leopold and Maddock 1953, USGS Professional Paper 252: mean
+# exponents b = 0.26, f = 0.40 at a station). The stage of the DEM water surface is the stage at
+# the unit's mean discharge. Riverbed conductance C = bed_k L w / bed_thickness.
+depth_coef = 0.27
+depth_exp = 0.40
+width_coef = 4.0
+width_exp = 0.26
+bed_conductivity_ms = 1.0e-5
+bed_thickness_m = 1.0
+status_rivers = "estimated"
+source_rivers = "exponents Leopold and Maddock 1953; coefficients are estimates"
+
+# --- Aquifer ---------------------------------------------------------------------------------
+# Multipliers on the lithology table's conductivity and specific yield (calibration parameters)
+# and a multiplier on the basin model's recharge; > 1 stands for slope drainage entering the
+# valley from the hills.
+conductivity_scale = 1.0
+specific_yield_scale = 1.0
+recharge_factor = 1.0
+specific_storage = 1.0e-5
+
+# --- Time stepping and solver ----------------------------------------------------------------
+# Time steps per stress period (a stress period is one month in the validation runs).
+steps_per_period = 2
+# IMS settings (MODFLOW 6 Input and Output, IMS package): head and flow closure.
+head_closure_m = 1.0e-5
+flow_closure_m3d = 1.0e-3
+
+# --- Coupling to the fast aquifer (couple.rs) -----------------------------------------------
+# Yearly corrections of the game's single-layer aquifer by the MODFLOW result. Heads: the fast
+# cell's head anomaly (against a slow reference) moves by relax x valley share x (MODFLOW anomaly
+# minus fast anomaly). Drains: the fast cell's drain conductance is scaled by
+# 1 + relax x valley share x (r - 1), r = MODFLOW discharge / (valley share x fast discharge)
+# limited to [ratio_min, ratio_max]; the cumulative factor stays inside the same limits.
+# Both references follow the unit means with an exponential window of `reference_years`.
+coupling_relax_head = 0.5
+coupling_relax_drain = 0.5
+drain_ratio_min = 0.25
+drain_ratio_max = 4.0
+reference_years = 10.0
+coupling_min_valley_share = 0.01
