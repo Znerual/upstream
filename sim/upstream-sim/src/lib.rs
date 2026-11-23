@@ -34,6 +34,7 @@ pub mod lakes;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod population;
 pub mod quality;
 pub mod river;
 pub mod snow;
