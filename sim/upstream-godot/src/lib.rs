@@ -58,18 +58,19 @@ impl UpstreamSim {
 
 #[godot_api]
 impl UpstreamSim {
-    /// Loads the package in `dir` and runs the spin-up. `latitude_deg` is the catchment
-    /// latitude for PET. Returns an empty string on success, else the error.
+    /// Loads the package in `dir` and runs the spin-up. Returns an empty string on
+    /// success, else the error.
     #[func]
-    fn load(&mut self, dir: GString, latitude_deg: f64) -> GString {
+    fn load(&mut self, dir: GString) -> GString {
         let result = package::Package::load(Path::new(&dir.to_string())).and_then(|package| {
-            let source = if package.aquifer.is_some() {
+            let source = if package.karst.is_some() {
+                "params.txt (land, velocity, aquifer and karst)"
+            } else if package.aquifer.is_some() {
                 "params.txt (land, velocity and aquifer)"
             } else {
                 "params.txt (land and velocity, conceptual lower zone)"
             };
-            Game::new(package, latitude_deg, game::DEFAULT_WARMUP_YEARS)
-                .map(|g| (g, source.to_string()))
+            Game::new(package, game::DEFAULT_WARMUP_YEARS).map(|g| (g, source.to_string()))
         });
         match result {
             Ok((game, source)) => {
@@ -96,7 +97,15 @@ impl UpstreamSim {
     /// Name of the PET method (the same for every unit).
     #[func]
     fn pet_method(&self) -> GString {
-        GString::from("Hargreaves-Samani")
+        GString::from("Penman-Monteith")
+    }
+
+    /// Whether the model has karst springs (the spring layer has data).
+    #[func]
+    fn has_karst(&self) -> bool {
+        self.game
+            .as_ref()
+            .is_some_and(|g| g.basin().karst.is_some())
     }
 
     /// Whether the model has an aquifer (groundwater head available).
@@ -135,8 +144,8 @@ impl UpstreamSim {
         )
     }
 
-    /// Result of the spin-up: `cycles`, `converged`, `change` (relative change of the
-    /// active storage over the last cycle), `storage` (mm).
+    /// Result of the spin-up: `cycles`, `converged`, `storage` (active storage at the
+    /// campaign start, mm).
     #[func]
     fn spinup(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -144,7 +153,6 @@ impl UpstreamSim {
             let s = g.spinup();
             d.set("cycles", s.cycles as i64);
             d.set("converged", s.converged);
-            d.set("change", s.last_change);
             d.set("storage", s.storage_mm);
         }
         d
@@ -209,7 +217,8 @@ impl UpstreamSim {
     /// Totals of the last simulated season (mm over the basin unless noted), or an empty
     /// dictionary.
     ///
-    /// Keys: `season`, `code`, `year`, `start`, `end`, `days`, `precipitation`,
+    /// Keys: `season`, `code`, `year`, `start`, `end`, `days`, `precipitation`, `rain`,
+    /// `snowfall`, `melt`, `recharge` (percolation to the groundwater and karst),
     /// `evapotranspiration`, `generated_runoff` (before routing), `discharge` (outlet,
     /// as depth), `observed_discharge` (as depth, scaled to the full season, NaN if no
     /// observation), `observed_days`, `storage_start`, `storage_end`, `balance_error`,
@@ -227,6 +236,10 @@ impl UpstreamSim {
         d.set("end", r.end.to_string());
         d.set("days", r.days as i64);
         d.set("precipitation", r.precipitation_mm);
+        d.set("rain", r.rain_mm);
+        d.set("snowfall", r.snowfall_mm);
+        d.set("melt", r.melt_mm);
+        d.set("recharge", r.recharge_mm);
         d.set("evapotranspiration", r.evapotranspiration_mm);
         d.set("generated_runoff", r.generated_runoff_mm);
         d.set("discharge", r.discharge_mm);
@@ -261,16 +274,24 @@ impl UpstreamSim {
     }
 
     /// Season mean outflow of every unit's river reach in the last season, m3/s. Before
-    /// the first season nothing is simulated yet; the values are then the upstream area
-    /// times the long-term mean observed discharge per area (an estimate for display).
+    /// the first season it is the outflow of the spun-up model on the last day before
+    /// the campaign start.
     #[func]
     fn unit_outflow(&self) -> PackedFloat32Array {
         match (&self.last, &self.game) {
             (Some(r), _) => floats(r.unit_outflow_m3s.iter().copied()),
-            (None, Some(g)) => {
-                let specific = g.package().mean_specific_discharge();
-                floats(g.package().upstream_km2().into_iter().map(|a| a * specific))
-            }
+            (None, Some(g)) => floats(g.start_outflow_m3s().iter().copied()),
+            (None, None) => PackedFloat32Array::new(),
+        }
+    }
+
+    /// Season mean karst spring discharge of every unit in the last season, m3/s (zero
+    /// without karst); before the first season the value of the last spin-up day.
+    #[func]
+    fn unit_spring(&self) -> PackedFloat32Array {
+        match (&self.last, &self.game) {
+            (Some(r), _) => floats(r.unit_spring_m3s.iter().copied()),
+            (None, Some(g)) => floats(g.start_spring_m3s().iter().copied()),
             (None, None) => PackedFloat32Array::new(),
         }
     }

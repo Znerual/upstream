@@ -1,18 +1,25 @@
 //! Export of the game package of the distributed basin model.
 //!
-//! Reads the offline pipeline products (unit catchments, the SPARTACUS cubes on their
-//! grid, the observed discharge) and writes the compact package that [`crate::package`]
-//! loads. All numerical steps are here, in Rust:
+//! Reads the catchment directory of the offline pipeline (`pipeline/build_region.py`:
+//! unit catchments, the forcing package, terrain, latitude and lithology rasters, the
+//! observed discharge) and writes the compact package that [`crate::package`] loads. The
+//! numerical steps are here, in Rust, on the library's aggregation functions:
 //!
-//! - unit forcing: the mean over the 25 m terrain cells of every unit of the SPARTACUS
-//!   cell each of them lies in, via [`upstream_sim::forcing::unit_weights`] and
-//!   [`upstream_sim::forcing::aggregate`] (area-weighted remapping);
+//! - unit forcing: the forcing package of `upstream-cli forcing` (six variables per unit
+//!   and day, already aggregated to the units) is copied unchanged;
+//! - unit mean elevation and latitude: [`upstream_sim::forcing::unit_mean`] of the terrain
+//!   and latitude rasters over the 25 m cells of every unit;
+//! - unit karst share: [`upstream_sim::forcing::unit_class_mean`] of the lithology raster
+//!   with the region's lithology-to-karst table ([`upstream_sim::karst::KarstShareTable`]);
 //! - unit label raster for the map: the unit label of the 25 m cells is resampled to the
 //!   display grid of `terrain.json` by majority vote per display cell.
+//!
+//! Nothing here depends on the region: the catchment directory and the karst table are
+//! arguments.
 
 use std::{collections::BTreeMap, fs, path::Path};
 
-use upstream_sim::forcing;
+use upstream_sim::{forcing, karst::KarstShareTable};
 
 use crate::{
     calendar::Date,
@@ -32,39 +39,36 @@ pub struct GridGeometry {
     pub cell_m: f64,
 }
 
-/// Daily forcing of every unit from gridded fields.
+/// Karst share of every unit from the lithology raster.
 ///
-/// `labels[cell]` is the unit of every fine terrain cell (any value `>= units` marks no
-/// unit) and `forcing_cell[cell]` the index of the forcing-grid cell holding its centre.
-/// `fields[d][c]` is a forcing field (`days x forcing cells`, row-major) and the result
-/// is `days x units`, day-major, as float32.
-pub fn aggregate_cube(
+/// `class[cell]` is the lithology class of every fine cell (same grid as `labels`) and
+/// `classes` the header's map from class index (as text) to class name; the share of a
+/// class is looked up by name in the region's `table`. Cells outside the classes count
+/// as non-karst, units without classified cells get 0.
+pub fn karst_shares(
     labels: &[usize],
-    forcing_cell: &[Option<usize>],
+    class: &[u8],
+    classes: &serde_json::Value,
+    table: &KarstShareTable,
     units: usize,
-    cube: &[f32],
-    days: usize,
-) -> Result<Vec<f32>, String> {
-    if days == 0 || !cube.len().is_multiple_of(days) {
-        return Err("forcing cube size does not divide by the number of days".into());
+) -> Result<Vec<f64>, String> {
+    if labels.len() != class.len() {
+        return Err("lithology raster does not match the unit label grid".into());
     }
-    let cells = cube.len() / days;
-    let weights = forcing::unit_weights(labels, forcing_cell, units);
-    if let Some(k) = weights.iter().position(Vec::is_empty) {
-        return Err(format!("unit {k} has no forcing cell"));
+    let classes = classes
+        .as_object()
+        .ok_or("lithology header has no classes")?;
+    let mut value = vec![0.0; 255];
+    for (index, name) in classes {
+        let i: usize = index
+            .parse()
+            .map_err(|_| format!("bad lithology class index {index:?}"))?;
+        if i >= value.len() {
+            return Err(format!("lithology class index {i} out of range"));
+        }
+        value[i] = table.share(name.as_str().unwrap_or(""));
     }
-    if weights.iter().flatten().any(|&(c, _)| c >= cells) {
-        return Err("a forcing cell index lies outside the cube".into());
-    }
-    let mut out = Vec::with_capacity(days * units);
-    for d in 0..days {
-        out.extend(
-            forcing::aggregate(&weights, &cube[d * cells..(d + 1) * cells])
-                .into_iter()
-                .map(|v| v as f32),
-        );
-    }
-    Ok(out)
+    Ok(forcing::unit_class_mean(labels, class, &value, units))
 }
 
 /// Resamples the unit labels of the fine grid to the display grid by majority vote.
@@ -163,8 +167,12 @@ pub fn display_labels(
 
 /// Options of [`export`].
 pub struct Options {
-    /// Pipeline products: contains `units-<n>/`, `spartacus-raw/`, `discharge.csv`, `grid/`.
-    pub processed: String,
+    /// Catchment directory of the pipeline: contains `units-<n>/` (with `forcing/`),
+    /// `grid/` (terrain, latitude, lithology rasters) and `discharge.csv`.
+    pub catchment: String,
+    /// Region's lithology-to-karst table (CSV `class,karst_share`); without it all karst
+    /// shares are zero.
+    pub karst_table: Option<String>,
     /// Unit resolution, the `n` of `units-<n>` (200 for 5 km, 40 for 1 km units).
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
@@ -193,6 +201,14 @@ fn write(dir: &str, name: &str, bytes: impl AsRef<[u8]>) -> Result<(), String> {
     fs::write(&path, bytes).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
+fn f32_raster(path: &str, cells: usize, what: &str) -> Result<Vec<f32>, String> {
+    let values = package::f32s_from_bytes(&read(path)?).map_err(|e| format!("{path}: {e}"))?;
+    if values.len() != cells {
+        return Err(format!("{what} does not match the unit label grid"));
+    }
+    Ok(values)
+}
+
 fn u32s(bytes: &[u8]) -> Vec<u32> {
     bytes
         .as_chunks::<4>()
@@ -216,23 +232,46 @@ fn geometry_of(header: &serde_json::Value) -> Result<GridGeometry, String> {
 
 /// Writes the package into `options.out`.
 pub fn export(options: &Options) -> Result<Summary, String> {
-    let (p, out) = (options.processed.as_str(), options.out.as_str());
+    let (p, out) = (options.catchment.as_str(), options.out.as_str());
     let units_dir = format!("{p}/units-{}", options.units);
-    let spartacus = format!("{p}/spartacus-raw");
+    let forcing_dir = format!("{units_dir}/forcing");
+    let grid = format!("{p}/grid");
 
     let units_text = read_text(&format!("{units_dir}/units.csv"))?;
     let (_, _, outlet) = package::parse_units(&units_text)?;
     let units = Table::parse(&units_text, "units.csv")?.len();
     let links_text = read_text(&format!("{units_dir}/links.csv"))?;
     package::parse_links(&links_text, units)?;
-    let params_file = ["params-basin-gw.txt", "params-basin.txt"]
-        .into_iter()
-        .find(|f| Path::new(&format!("{units_dir}/{f}")).exists())
-        .ok_or("no parameter file params-basin-gw.txt or params-basin.txt")?;
+    let params_file = [
+        "params-basin-karst.txt",
+        "params-basin-gw.txt",
+        "params-basin.txt",
+    ]
+    .into_iter()
+    .find(|f| Path::new(&format!("{units_dir}/{f}")).exists())
+    .ok_or("no parameter file params-basin-karst.txt, params-basin-gw.txt or params-basin.txt")?;
     let params_text = read_text(&format!("{units_dir}/{params_file}"))?;
     package::parse_params(&params_text)?;
 
-    // Unit forcing.
+    // Forcing package, copied unchanged.
+    let dates_text = read_text(&format!("{forcing_dir}/dates.txt"))?;
+    let dates = package::parse_dates(&dates_text)?;
+    let forcing_bytes = read(&format!("{forcing_dir}/forcing.bin"))?;
+    let variables: serde_json::Value =
+        serde_json::from_str(&read_text(&format!("{forcing_dir}/forcing.json"))?)
+            .map_err(|e| format!("forcing.json: {e}"))?;
+    let listed = variables["variables"].as_array().map_or(0, Vec::len);
+    if listed != package::VARIABLES {
+        return Err(format!(
+            "forcing.json lists {listed} variables, expected {}",
+            package::VARIABLES
+        ));
+    }
+    if forcing_bytes.len() != dates.len() * units * package::VARIABLES * 4 {
+        return Err("forcing.bin does not match dates.txt and units.csv".into());
+    }
+
+    // Unit attributes from the rasters on the label grid.
     let labels: Vec<usize> = u32s(&read(&format!("{units_dir}/labels.bin"))?)
         .into_iter()
         .map(|l| {
@@ -243,18 +282,48 @@ pub fn export(options: &Options) -> Result<Summary, String> {
             }
         })
         .collect();
-    let index: Vec<Option<usize>> = u32s(&read(&format!("{spartacus}/index.bin"))?)
-        .into_iter()
-        .map(|i| (i != u32::MAX).then_some(i as usize))
-        .collect();
-    let dates_text = read_text(&format!("{spartacus}/dates.txt"))?;
-    let dates = package::parse_dates(&dates_text)?;
-    let cube = |name: &str| -> Result<Vec<f32>, String> {
-        package::f32s_from_bytes(&read(&format!("{spartacus}/{name}.bin"))?)
+    let elevation = forcing::unit_mean(
+        &labels,
+        &f32_raster(&format!("{grid}/dem.bin"), labels.len(), "terrain raster")?,
+        units,
+    );
+    let latitude = forcing::unit_mean(
+        &labels,
+        &f32_raster(
+            &format!("{grid}/dem_lat.bin"),
+            labels.len(),
+            "latitude raster",
+        )?,
+        units,
+    );
+    if let Some(k) = elevation
+        .iter()
+        .chain(&latitude)
+        .position(|v| !v.is_finite())
+    {
+        return Err(format!(
+            "unit {} has no terrain or latitude cell",
+            k % units
+        ));
+    }
+    let karst = match &options.karst_table {
+        Some(table_path) => {
+            let header: serde_json::Value =
+                serde_json::from_str(&read_text(&format!("{grid}/lithology.json"))?)
+                    .map_err(|e| format!("lithology.json: {e}"))?;
+            let class = read(&format!("{grid}/lithology.bin"))?;
+            let table = KarstShareTable::parse(&read_text(table_path)?)?;
+            karst_shares(&labels, &class, &header["classes"], &table, units)?
+        }
+        None => vec![0.0; units],
     };
-    let precipitation = aggregate_cube(&labels, &index, units, &cube("RR")?, dates.len())?;
-    let t_min = aggregate_cube(&labels, &index, units, &cube("TN")?, dates.len())?;
-    let t_max = aggregate_cube(&labels, &index, units, &cube("TX")?, dates.len())?;
+    let mut attributes = String::from("unit,elevation_m,latitude_deg,karst_share\n");
+    for u in 0..units {
+        attributes.push_str(&format!(
+            "{u},{:.3},{:.6},{:.6}\n",
+            elevation[u], latitude[u], karst[u]
+        ));
+    }
 
     // Observed discharge on the forcing dates.
     let discharge = Table::parse(&read_text(&format!("{p}/discharge.csv"))?, "discharge.csv")?;
@@ -308,7 +377,7 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         days: dates.len(),
         first_date: dates[0].to_string(),
         last_date: dates[dates.len() - 1].to_string(),
-        source_units: format!("units-{}", options.units),
+        source_units: format!("{p}/units-{}", options.units),
     };
     write(
         out,
@@ -319,13 +388,8 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     write(out, "links.csv", &links_text)?;
     write(out, "params.txt", &params_text)?;
     write(out, "dates.txt", &dates_text)?;
-    write(
-        out,
-        "forcing_precipitation.f32",
-        package::f32s_to_bytes(&precipitation),
-    )?;
-    write(out, "forcing_tmin.f32", package::f32s_to_bytes(&t_min))?;
-    write(out, "forcing_tmax.f32", package::f32s_to_bytes(&t_max))?;
+    write(out, "forcing.f32", &forcing_bytes)?;
+    write(out, "unit_attributes.csv", &attributes)?;
     write(
         out,
         "discharge_m3s.f32",
@@ -345,9 +409,8 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         "links.csv",
         "params.txt",
         "dates.txt",
-        "forcing_precipitation.f32",
-        "forcing_tmin.f32",
-        "forcing_tmax.f32",
+        "forcing.f32",
+        "unit_attributes.csv",
         "discharge_m3s.f32",
         "unit.u16",
     ]
@@ -367,22 +430,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn cube_aggregation_is_the_area_weighted_mean() {
-        // 6 fine cells: unit 0 on forcing cells 0,0,1; unit 1 on forcing cell 1; one outside.
-        let labels = [0, 0, 0, 1, 1, usize::MAX];
-        let cells = [Some(0), Some(0), Some(1), Some(1), Some(1), Some(0)];
-        // Two days, two forcing cells.
-        let cube = [1.0_f32, 4.0, 10.0, 20.0];
-        let out = aggregate_cube(&labels, &cells, 2, &cube, 2).unwrap();
-        // Day 0: unit 0 = (2 * 1 + 1 * 4) / 3 = 2, unit 1 = 4. Day 1: 40 / 3, 20.
-        assert!((out[0] - 2.0).abs() < 1e-6 && (out[1] - 4.0).abs() < 1e-6);
-        assert!((out[2] - 40.0 / 3.0).abs() < 1e-5 && (out[3] - 20.0).abs() < 1e-6);
-    }
-
-    #[test]
-    fn cube_aggregation_rejects_units_without_forcing() {
-        let err = aggregate_cube(&[0, 0], &[Some(0), Some(0)], 2, &[1.0], 1).unwrap_err();
-        assert!(err.contains("unit 1"), "{err}");
+    fn karst_share_is_the_class_mean_per_unit() {
+        // Unit 0: two cells of class 0 (limestone, 1.0), two of class 1 (clastic, 0.0);
+        // unit 1: one cell of class 2 (mixed, 0.5) and one nodata cell; one cell outside.
+        let labels = [0, 0, 0, 0, 1, 1, usize::MAX];
+        let class = [0u8, 0, 1, 1, 2, 255, 0];
+        let classes = serde_json::json!({"0": "limestone", "1": "clastic rock", "2": "mixed"});
+        let table =
+            KarstShareTable::parse("class,karst_share\nlimestone,1.0\nmixed,0.5\nclastic rock,0\n")
+                .unwrap();
+        let shares = karst_shares(&labels, &class, &classes, &table, 3).unwrap();
+        assert!((shares[0] - 0.5).abs() < 1e-12);
+        assert!((shares[1] - 0.5).abs() < 1e-12);
+        assert_eq!(shares[2], 0.0, "no cells");
+        assert!(karst_shares(&labels, &class[..3], &classes, &table, 3).is_err());
     }
 
     fn geometry(rows: usize, cols: usize, x: f64, y: f64, cell: f64) -> GridGeometry {
@@ -444,5 +505,92 @@ mod tests {
         let fine = geometry(4, 4, 0.0, 100.0, 25.0);
         let display = geometry(2, 2, 10.0, 100.0, 50.0);
         assert!(display_labels(&[0; 16], 1, &fine, &display, &[true; 4]).is_err());
+    }
+
+    /// Compares the exported package with the computation of the command line tool
+    /// (`upstream-cli basin`: `unit_mean` of the latitude raster, `unit_class_mean` of the
+    /// lithology raster with the region's table, elevation from `units.csv`) for the first
+    /// units. Needs `UPSTREAM_CATCHMENT` (catchment directory), `UPSTREAM_UNITS` (the `n` of
+    /// `units-<n>`, default 200), `UPSTREAM_KARST_TABLE` and `UPSTREAM_DATA` (the exported
+    /// package); skipped when they are not set.
+    #[test]
+    fn exported_attributes_match_the_cli_computation() {
+        let (Ok(catchment), Ok(table_path), Ok(data)) = (
+            std::env::var("UPSTREAM_CATCHMENT"),
+            std::env::var("UPSTREAM_KARST_TABLE"),
+            std::env::var("UPSTREAM_DATA"),
+        ) else {
+            eprintln!("skipped: UPSTREAM_CATCHMENT, UPSTREAM_KARST_TABLE or UPSTREAM_DATA not set");
+            return;
+        };
+        let n = std::env::var("UPSTREAM_UNITS").unwrap_or_else(|_| "200".into());
+        let units_dir = format!("{catchment}/units-{n}");
+        let package = package::Package::load(Path::new(&data)).unwrap();
+        let units = package.units();
+        let labels: Vec<usize> = u32s(&fs::read(format!("{units_dir}/labels.bin")).unwrap())
+            .into_iter()
+            .map(|l| {
+                if l == u32::MAX {
+                    usize::MAX
+                } else {
+                    l as usize
+                }
+            })
+            .collect();
+        // Sizes.
+        assert_eq!(package.elevation_m.len(), units);
+        assert_eq!(package.latitude_deg.len(), units);
+        assert_eq!(package.karst_share.len(), units);
+        assert_eq!(
+            package.forcing.len(),
+            package.dates.len() * units * package::VARIABLES
+        );
+        let source = package::f32s_from_bytes(
+            &fs::read(format!("{units_dir}/forcing/forcing.bin")).unwrap(),
+        )
+        .unwrap();
+        assert!(
+            package.forcing == source,
+            "forcing is copied without change"
+        );
+        // Latitude as the CLI computes it (`--latitude-raster`).
+        let lat =
+            package::f32s_from_bytes(&fs::read(format!("{catchment}/grid/dem_lat.bin")).unwrap())
+                .unwrap();
+        let expected_lat = forcing::unit_mean(&labels, &lat, units);
+        // Karst share as the CLI computes it (`--lithology`, `--karst-table`).
+        let header: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(format!("{catchment}/grid/lithology.json")).unwrap(),
+        )
+        .unwrap();
+        let class = fs::read(format!("{catchment}/grid/lithology.bin")).unwrap();
+        let table = KarstShareTable::parse(&fs::read_to_string(table_path).unwrap()).unwrap();
+        let mut value = vec![0.0; 255];
+        for (k, name) in header["classes"].as_object().unwrap() {
+            value[k.parse::<usize>().unwrap()] = table.share(name.as_str().unwrap());
+        }
+        let expected_karst = forcing::unit_class_mean(&labels, &class, &value, units);
+        // Elevation: the CLI takes it from units.csv.
+        let units_table = Table::parse(
+            &fs::read_to_string(format!("{units_dir}/units.csv")).unwrap(),
+            "units.csv",
+        )
+        .unwrap();
+        for u in 0..units.min(5) {
+            assert!(
+                (package.latitude_deg[u] - expected_lat[u]).abs() < 1e-5,
+                "latitude {u}"
+            );
+            assert!(
+                (package.karst_share[u] - expected_karst[u]).abs() < 1e-5,
+                "karst {u}"
+            );
+            let elevation = units_table.number(u, "mean_elevation_m").unwrap();
+            assert!(
+                (package.elevation_m[u] - elevation).abs() < 0.5,
+                "elevation {u}: {} against {elevation}",
+                package.elevation_m[u]
+            );
+        }
     }
 }

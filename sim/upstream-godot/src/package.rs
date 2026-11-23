@@ -8,11 +8,16 @@
 //!   `reach_length_km`, `mean_elevation_m`, `outlet_elevation_m`, ...);
 //! - `links.csv`: aquifer links between neighbouring units (`a`, `b`, `width_m`, `distance_m`);
 //! - `dates.txt`: one `YYYY-MM-DD` per forcing day, consecutive;
-//! - `forcing_precipitation.f32`, `forcing_tmin.f32`, `forcing_tmax.f32`: little-endian
-//!   float32, day-major (`days` x `units`): precipitation in mm per day and daily minimum
-//!   and maximum air temperature in degrees C, area-weighted means per unit;
+//! - `forcing.f32`: little-endian float32, `days` x `units` x [`VARIABLES`] values (the
+//!   forcing package of `upstream-cli forcing`, copied unchanged): precipitation (mm per
+//!   day), minimum and maximum air temperature (degrees C), vapour pressure (kPa), solar
+//!   radiation (MJ m-2 per day) and wind speed at 2 m (m s-1), one set per unit and day;
+//! - `unit_attributes.csv`: per unit `elevation_m` and `latitude_deg` (means of the
+//!   terrain and latitude rasters over the unit's 25 m cells) and `karst_share` (0 to 1,
+//!   from the lithology raster and the region's karst table);
 //! - `discharge_m3s.f32`: observed discharge at the outlet in m3/s per day, NaN if missing;
-//! - `params.txt`: `name = value` lines (land, velocity and optionally aquifer parameters);
+//! - `params.txt`: `name = value` lines (land, velocity and optionally aquifer and karst
+//!   parameters);
 //! - `unit.u16`: unit index per display-grid cell (see [`crate::terrain`]), [`NO_UNIT`] outside.
 //!
 //! The terrain files of the display grid (`terrain.json`, `elevation.f32`, ...) live in
@@ -24,12 +29,17 @@ use serde::{Deserialize, Serialize};
 use upstream_sim::{
     basin::{AquiferParams, BasinParams, UnitGeometry},
     groundwater::Link,
+    karst::{self, KarstParams},
     land::{self, Forcing},
     pet,
     river::Reach,
 };
 
 use crate::calendar::Date;
+
+/// Variables per unit and day in `forcing.f32`, in the order of the forcing package:
+/// precipitation, t_min, t_max, vapour pressure, solar radiation, wind at 2 m.
+pub const VARIABLES: usize = 6;
 
 /// Value of `unit.u16` outside every unit catchment.
 pub const NO_UNIT: u16 = u16::MAX;
@@ -158,11 +168,23 @@ pub fn parse_links(text: &str, units: usize) -> Result<Vec<Link>, String> {
         .collect()
 }
 
-/// Parses `name = value` lines into the basin parameters. Land parameters follow
+/// Model parameters of a package: land and routing, optional aquifer, optional karst.
+#[derive(Clone, Debug)]
+pub struct Parameters {
+    pub basin: BasinParams,
+    /// Present when the file gives `log10_conductivity_ms`.
+    pub aquifer: Option<AquiferParams>,
+    /// Present when the file gives the karst parameters; needs the aquifer.
+    pub karst: Option<KarstParams>,
+}
+
+/// Parses `name = value` lines into the model parameters. Land parameters follow
 /// [`land::PARAM_BOUNDS`]; missing ones (such as `rain_correction` in older files) take
 /// the library default. The aquifer is present when `log10_conductivity_ms` is given;
-/// it then also needs `specific_yield`, `thickness_m` and `drain_time_days`.
-pub fn parse_params(text: &str) -> Result<(BasinParams, Option<AquiferParams>), String> {
+/// it then also needs `specific_yield`, `thickness_m` and `drain_time_days`. Karst is
+/// present when any of the [`karst::KARST_BOUNDS`] names is given; it then needs all of
+/// them and the aquifer.
+pub fn parse_params(text: &str) -> Result<Parameters, String> {
     let mut given: BTreeMap<String, f64> = BTreeMap::new();
     for (n, line) in text.lines().enumerate() {
         let line = line.trim();
@@ -193,6 +215,7 @@ pub fn parse_params(text: &str) -> Result<(BasinParams, Option<AquiferParams>), 
                 "drain_time_days",
             ]
             .contains(&name)
+            || karst::KARST_BOUNDS.iter().any(|(n, _, _)| *n == name)
             || land::PARAM_BOUNDS.iter().any(|(n, _, _)| *n == name)
     };
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
@@ -221,7 +244,31 @@ pub fn parse_params(text: &str) -> Result<(BasinParams, Option<AquiferParams>), 
             })
         }
     };
-    Ok((params, aquifer))
+    let karst = if karst::KARST_BOUNDS
+        .iter()
+        .any(|(name, _, _)| given.contains_key(*name))
+    {
+        let values = karst::KARST_BOUNDS
+            .iter()
+            .map(|(name, _, _)| {
+                given
+                    .get(*name)
+                    .copied()
+                    .ok_or_else(|| format!("params: {name} missing for karst"))
+            })
+            .collect::<Result<Vec<_>, _>>()?;
+        if aquifer.is_none() {
+            return Err("params: karst needs the aquifer parameters".into());
+        }
+        Some(KarstParams::from_vec(&values))
+    } else {
+        None
+    };
+    Ok(Parameters {
+        basin: params,
+        aquifer,
+        karst,
+    })
 }
 
 /// Little-endian float32 values of a byte buffer.
@@ -248,13 +295,19 @@ pub struct Package {
     pub params: BasinParams,
     /// Aquifer parameters, `None` if the parameter file has none (lower-zone model).
     pub aquifer: Option<AquiferParams>,
+    /// Karst parameters, `None` if the parameter file has none.
+    pub karst: Option<KarstParams>,
     pub dates: Vec<Date>,
-    /// Daily precipitation per unit, mm, `[day * units + unit]`.
-    pub precipitation: Vec<f32>,
-    /// Daily minimum air temperature per unit, degrees C, same layout.
-    pub t_min: Vec<f32>,
-    /// Daily maximum air temperature per unit, degrees C, same layout.
-    pub t_max: Vec<f32>,
+    /// Daily forcing, `[(day * units + unit) * VARIABLES + variable]`: precipitation (mm),
+    /// t_min, t_max (degrees C), vapour pressure (kPa), solar radiation (MJ m-2) and
+    /// wind at 2 m (m s-1).
+    pub forcing: Vec<f32>,
+    /// Mean elevation of every unit, m, the elevation of its Penman-Monteith PET.
+    pub elevation_m: Vec<f64>,
+    /// Mean latitude of every unit, degrees north.
+    pub latitude_deg: Vec<f64>,
+    /// Karst share of every unit, 0 to 1.
+    pub karst_share: Vec<f64>,
     /// Observed discharge at the outlet, m3/s per day; NaN where missing.
     pub observed_m3s: Vec<f64>,
 }
@@ -273,23 +326,33 @@ impl Package {
             serde_json::from_slice(&read("basin.json")?).map_err(|e| format!("basin.json: {e}"))?;
         let (reaches, geometry, outlet) = parse_units(&text("units.csv")?)?;
         let links = parse_links(&text("links.csv")?, reaches.len())?;
-        let (params, aquifer) = parse_params(&text("params.txt")?)?;
+        let parameters = parse_params(&text("params.txt")?)?;
         let dates = parse_dates(&text("dates.txt")?)?;
         let units = reaches.len();
-        let field = |name: &str| -> Result<Vec<f32>, String> {
-            let values = f32s_from_bytes(&read(name)?).map_err(|e| format!("{name}: {e}"))?;
-            if values.len() != dates.len() * units {
-                return Err(format!(
-                    "{name} has {} values, expected {} days x {units} units",
-                    values.len(),
-                    dates.len()
-                ));
-            }
-            Ok(values)
+        let forcing =
+            f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
+        if forcing.len() != dates.len() * units * VARIABLES {
+            return Err(format!(
+                "forcing.f32 has {} values, expected {} days x {units} units x {VARIABLES} variables",
+                forcing.len(),
+                dates.len()
+            ));
+        }
+        let attributes = Table::parse(&text("unit_attributes.csv")?, "unit_attributes.csv")?;
+        if attributes.len() != units {
+            return Err("unit_attributes.csv does not match units.csv".into());
+        }
+        let column = |name: &str| -> Result<Vec<f64>, String> {
+            (0..units).map(|k| attributes.number(k, name)).collect()
         };
-        let precipitation = field("forcing_precipitation.f32")?;
-        let t_min = field("forcing_tmin.f32")?;
-        let t_max = field("forcing_tmax.f32")?;
+        let (elevation_m, latitude_deg, karst_share) = (
+            column("elevation_m")?,
+            column("latitude_deg")?,
+            column("karst_share")?,
+        );
+        if karst_share.iter().any(|s| !(0.0..=1.0).contains(s)) {
+            return Err("unit_attributes.csv: karst_share outside 0..1".into());
+        }
         let observed = f32s_from_bytes(&read("discharge_m3s.f32")?)?;
         if observed.len() != dates.len() {
             return Err("discharge_m3s.f32 does not match dates.txt".into());
@@ -303,12 +366,14 @@ impl Package {
             geometry,
             links,
             outlet,
-            params,
-            aquifer,
+            params: parameters.basin,
+            aquifer: parameters.aquifer,
+            karst: parameters.karst,
             dates,
-            precipitation,
-            t_min,
-            t_max,
+            forcing,
+            elevation_m,
+            latitude_deg,
+            karst_share,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
         })
     }
@@ -336,36 +401,35 @@ impl Package {
         total
     }
 
-    /// Mean observed discharge per catchment area, m3/s per km2 (0 without observations).
-    pub fn mean_specific_discharge(&self) -> f64 {
-        let observed: Vec<f64> = self
-            .observed_m3s
-            .iter()
-            .copied()
-            .filter(|v| !v.is_nan())
-            .collect();
-        if observed.is_empty() {
-            0.0
-        } else {
-            observed.iter().sum::<f64>() / observed.len() as f64 / self.area_km2()
-        }
-    }
-
     /// Model forcing of every unit on day index `day`: precipitation, mean temperature
-    /// and Hargreaves-Samani PET (FAO-56 eq. 52) at `latitude_deg`.
-    pub fn forcing(&self, day: usize, latitude_deg: f64) -> Vec<Forcing> {
+    /// and FAO-56 Penman-Monteith reference evapotranspiration, computed per unit from
+    /// its weather, elevation and latitude ([`pet::penman_monteith`]).
+    pub fn forcing(&self, day: usize) -> Vec<Forcing> {
         let n = self.units();
         let doy = self.dates[day].day_of_year();
-        (day * n..(day + 1) * n)
-            .map(|k| {
-                let (lo, hi) = (f64::from(self.t_min[k]), f64::from(self.t_max[k]));
+        (0..n)
+            .map(|u| {
+                let v = |k: usize| f64::from(self.forcing[(day * n + u) * VARIABLES + k]);
+                let weather = pet::DailyWeather {
+                    t_min_c: v(1),
+                    t_max_c: v(2),
+                    vapour_pressure_kpa: v(3),
+                    solar_radiation_mj: v(4),
+                    wind_2m_ms: v(5),
+                    elevation_m: self.elevation_m[u],
+                };
                 Forcing {
-                    precipitation: f64::from(self.precipitation[k]),
-                    temperature: 0.5 * (lo + hi),
-                    pet: pet::hargreaves(lo, hi, latitude_deg, doy),
+                    precipitation: v(0),
+                    temperature: 0.5 * (v(1) + v(2)),
+                    pet: pet::penman_monteith(&weather, self.latitude_deg[u], doy),
                 }
             })
             .collect()
+    }
+
+    /// [`Package::forcing`] for a range of day indices.
+    pub fn forcing_days(&self, days: std::ops::Range<usize>) -> Vec<Vec<Forcing>> {
+        days.map(|d| self.forcing(d)).collect()
     }
 }
 
@@ -402,24 +466,92 @@ mod tests {
         assert!(parse_units(&UNITS.replace("0,1,10", "0,5,10")).is_err());
     }
 
-    #[test]
-    fn upstream_area_accumulates_along_the_network() {
+    /// Two-unit package with six forcing variables for one day; unit 1 is higher and
+    /// further north than unit 0.
+    fn small_package() -> Package {
         let (reaches, geometry, outlet) = parse_units(UNITS).unwrap();
-        let package = Package {
+        Package {
             reaches,
             geometry,
             links: Vec::new(),
             outlet,
-            params: parse_params("velocity_ms = 1\n").unwrap().0,
+            params: parse_params("velocity_ms = 1\n").unwrap().basin,
             aquifer: None,
-            dates: vec![Date::new(2000, 1, 1)],
-            precipitation: vec![0.0; 2],
-            t_min: vec![0.0; 2],
-            t_max: vec![0.0; 2],
+            karst: None,
+            dates: vec![Date::new(2000, 7, 1)],
+            // precipitation, t_min, t_max, vapour pressure, radiation, wind per unit.
+            forcing: vec![
+                3.0, 12.0, 24.0, 1.25, 22.0, 2.0, //
+                1.0, 12.0, 24.0, 1.25, 22.0, 2.0,
+            ],
+            elevation_m: vec![200.0, 2000.0],
+            latitude_deg: vec![30.0, 60.0],
+            karst_share: vec![0.0, 0.5],
             observed_m3s: vec![5.0],
-        };
-        assert_eq!(package.upstream_km2(), vec![4.0, 10.0]);
-        assert!((package.mean_specific_discharge() - 0.5).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn upstream_area_accumulates_along_the_network() {
+        assert_eq!(small_package().upstream_km2(), vec![4.0, 10.0]);
+    }
+
+    #[test]
+    fn pet_is_penman_monteith_per_unit_elevation_and_latitude() {
+        let package = small_package();
+        let f = package.forcing(0);
+        assert_eq!(f.len(), 2);
+        let doy = package.dates[0].day_of_year();
+        for (u, forcing) in f.iter().enumerate() {
+            let weather = pet::DailyWeather {
+                t_min_c: 12.0,
+                t_max_c: 24.0,
+                vapour_pressure_kpa: 1.25,
+                solar_radiation_mj: 22.0,
+                wind_2m_ms: 2.0,
+                elevation_m: package.elevation_m[u],
+            };
+            let expected = pet::penman_monteith(&weather, package.latitude_deg[u], doy);
+            assert!((forcing.pet - expected).abs() < 1e-12, "unit {u}");
+            assert!((forcing.temperature - 18.0).abs() < 1e-12);
+            assert!(forcing.pet > 0.0);
+        }
+        assert_eq!((f[0].precipitation, f[1].precipitation), (3.0, 1.0));
+        // Same weather, different elevation and latitude: different PET.
+        assert!(
+            (f[0].pet - f[1].pet).abs() > 0.05,
+            "{} {}",
+            f[0].pet,
+            f[1].pet
+        );
+        assert_eq!(package.forcing_days(0..1).len(), 1);
+    }
+
+    #[test]
+    fn karst_parameters_come_with_the_aquifer() {
+        let aquifer = "log10_conductivity_ms = -5\nspecific_yield = 0.01\nthickness_m = 30\n\
+                       drain_time_days = 20\n";
+        let karst = "conduit_fraction = 0.7\nconduit_k_days = 1.5\nmatrix_k_days = 50\n";
+        let p = parse_params(&format!("velocity_ms = 1\n{aquifer}{karst}")).unwrap();
+        let k = p.karst.unwrap();
+        assert_eq!(
+            (k.conduit_fraction, k.conduit_k_days, k.matrix_k_days),
+            (0.7, 1.5, 50.0)
+        );
+        assert!(
+            parse_params(&format!("velocity_ms = 1\n{aquifer}"))
+                .unwrap()
+                .karst
+                .is_none()
+        );
+        // Karst without the aquifer, or with a missing parameter, is rejected.
+        assert!(parse_params(&format!("velocity_ms = 1\n{karst}")).is_err());
+        assert!(
+            parse_params(&format!(
+                "velocity_ms = 1\n{aquifer}conduit_fraction = 0.5\n"
+            ))
+            .is_err()
+        );
     }
 
     #[test]
@@ -433,7 +565,8 @@ mod tests {
     fn params_default_the_missing_rain_correction() {
         let text = "snow_correction = 1.4\nvelocity_ms = 0.5\nlog10_conductivity_ms = -5.0\n\
                     specific_yield = 0.01\nthickness_m = 30\ndrain_time_days = 20\n";
-        let (p, a) = parse_params(text).unwrap();
+        let parsed = parse_params(text).unwrap();
+        let (p, a) = (parsed.basin, parsed.aquifer);
         assert_eq!(p.land.snow_correction, 1.4);
         assert_eq!(p.land.rain_correction, 1.0);
         assert_eq!(p.velocity_ms, 0.5);
@@ -444,7 +577,7 @@ mod tests {
 
     #[test]
     fn params_without_aquifer_and_bad_names() {
-        let (_, a) = parse_params("velocity_ms = 1.0\n").unwrap();
+        let a = parse_params("velocity_ms = 1.0\n").unwrap().aquifer;
         assert!(a.is_none());
         assert!(parse_params("velocity_ms = 1.0\nfoo = 2\n").is_err());
         assert!(parse_params("snow_correction = 1.0\n").is_err());

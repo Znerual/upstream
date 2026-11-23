@@ -2,27 +2,32 @@
 //! meteorological season at a time.
 //!
 //! All hydrology lives in `upstream-sim` ([`upstream_sim::basin::Basin`] with river
-//! routing and the aquifer); this module splits the series into seasons, spins the model
-//! up before the first turn and totals the fluxes of each season.
+//! routing, the aquifer and, where the package has karst parameters, karst springs); this
+//! module splits the series into seasons, spins the model up before the first turn and
+//! totals the fluxes of each season. PET is Penman-Monteith per unit from the unit's
+//! weather, elevation and latitude (see [`Package::forcing`]); there is no catchment-wide
+//! latitude.
 //!
 //! # Spin-up
 //!
-//! The forcing starts on 1961-01-01 but the model has to begin with plausible stores
-//! (soil, snow, groundwater, rivers). Starting from a guess and playing the first season
-//! gives a large transient: the aquifer begins empty above its drain level, so the first
-//! baseflow is too low or, in the elevation-band model, the first season overshoot. The
-//! game therefore runs the model silently over one *cycle* of the first forcing years
-//! (the `warmup_years` calendar years from the first forcing day) and repeats the cycle
-//! until the active storage at the end of two consecutive cycles differs by less than
-//! [`SPINUP_TOLERANCE`] (relative), at most [`MAX_SPINUP_CYCLES`] cycles. Then the model
-//! runs once more from the end of the cycle to the first season start, and the calendar
-//! stands at that date: the first turn starts from a state consistent with the climate of
-//! the forcing years. The method is the standard repeated-forcing spin-up of land surface
-//! and hydrological models (equilibrium of the storage terms under cyclic forcing).
+//! The campaign starts in the first forcing year, on the first season start on or after
+//! the first forcing day (spring of that year). The model needs plausible stores (soil,
+//! snow, groundwater, rivers) at that date, which the forcing cannot give because it
+//! starts there. The model therefore runs silently over one *cycle* of the first forcing
+//! (`warmup_years` calendar years from the first forcing day) and repeats the cycle until
+//! the active storage changes by less than [`SPINUP_TOLERANCE`] (relative) between two
+//! cycles, at most [`MAX_SPINUP_CYCLES`] cycles, using [`Basin::spin_up`] of the
+//! simulation library. Then the model runs once more from the first forcing day to the
+//! campaign start, and the calendar stands at that date: the first turn starts from a
+//! state consistent with the climate of the first forcing year. The method is the
+//! standard repeated-forcing spin-up of land surface and hydrological models
+//! (equilibrium of the storage terms under cyclic forcing); the state is that of a
+//! typical year and not of the actual antecedent conditions, which are unknown.
 //!
 //! Active storage is [`Basin::storage_mm`] minus the water that sits below the drain level
 //! of every aquifer cell, which is part of the constant initial state and would otherwise
-//! hide changes of a few millimetres in a total of several hundred.
+//! hide changes of a few millimetres in a total of several hundred; the library applies
+//! the same rule.
 
 use upstream_sim::{
     basin::{Basin, build_aquifer},
@@ -34,12 +39,8 @@ use crate::{
     package::Package,
 };
 
-/// Default latitude of the Ybbs catchment, degrees north.
-pub const YBBS_LATITUDE_DEG: f64 = 47.85;
-
-/// Calendar years of forcing in one spin-up cycle, and the number of silent years before
-/// the first turn.
-pub const DEFAULT_WARMUP_YEARS: i32 = 2;
+/// Calendar years of forcing in one spin-up cycle.
+pub const DEFAULT_WARMUP_YEARS: i32 = 1;
 
 /// Relative change of the active storage between two cycles below which the spin-up stops.
 pub const SPINUP_TOLERANCE: f64 = 0.01;
@@ -54,9 +55,7 @@ pub struct SpinupReport {
     pub cycles: usize,
     /// Whether the tolerance was reached before the cycle cap.
     pub converged: bool,
-    /// Relative change of the active storage over the last cycle.
-    pub last_change: f64,
-    /// Active storage at the end of the last cycle, mm.
+    /// Active storage at the campaign start, mm.
     pub storage_mm: f64,
 }
 
@@ -72,6 +71,12 @@ pub struct SeasonReport {
     pub days: usize,
     /// Precipitation after correction (what enters the model), mm.
     pub precipitation_mm: f64,
+    /// Part of the precipitation that fell as rain and as snow, and snow melt, mm.
+    pub rain_mm: f64,
+    pub snowfall_mm: f64,
+    pub melt_mm: f64,
+    /// Groundwater recharge (percolation below the soil), mm.
+    pub recharge_mm: f64,
     /// Actual evapotranspiration, mm.
     pub evapotranspiration_mm: f64,
     /// Runoff generated in the unit catchments (land and aquifer drain), before routing, mm.
@@ -91,6 +96,8 @@ pub struct SeasonReport {
     pub daily_observed_m3s: Vec<f64>,
     /// Season mean outflow of every unit's reach, m3/s.
     pub unit_outflow_m3s: Vec<f64>,
+    /// Season mean karst spring discharge of every unit, m3/s (zero without karst).
+    pub unit_spring_m3s: Vec<f64>,
 }
 
 impl SeasonReport {
@@ -137,48 +144,41 @@ pub struct Game {
     model: Basin,
     package: Package,
     cursor: usize,
-    latitude_deg: f64,
     /// Water below the aquifer drain level in the initial state, mm over the basin.
     dead_storage_mm: f64,
     spinup: SpinupReport,
+    /// Outflow and karst spring discharge of every unit on the last spin-up day, m3/s.
+    start_outflow_m3s: Vec<f64>,
+    start_spring_m3s: Vec<f64>,
 }
 
 impl Game {
     /// Builds the model from the package and runs the spin-up described in the module
-    /// documentation. The first turn starts on the first season start on or after
-    /// January 1 of `first_forcing_year + warmup_years`.
-    pub fn new(package: Package, latitude_deg: f64, warmup_years: i32) -> Result<Self, String> {
-        Self::with_spinup(
-            package,
-            latitude_deg,
-            warmup_years,
-            SPINUP_TOLERANCE,
-            MAX_SPINUP_CYCLES,
-        )
+    /// documentation; the first turn starts on the first season start on or after the
+    /// first forcing day.
+    pub fn new(package: Package, warmup_years: i32) -> Result<Self, String> {
+        Self::with_spinup(package, warmup_years, SPINUP_TOLERANCE, MAX_SPINUP_CYCLES)
     }
 
     /// Like [`Game::new`] with an explicit spin-up tolerance and cycle cap.
     pub fn with_spinup(
         package: Package,
-        latitude_deg: f64,
         warmup_years: i32,
         tolerance: f64,
         max_cycles: usize,
     ) -> Result<Self, String> {
         let first = *package.dates.first().ok_or("no forcing days")?;
-        let start = Date::new(first.year + warmup_years, 1, 1).season_start_on_or_after();
+        let start = first.season_start_on_or_after();
         let cycle_end = Date::new(first.year + warmup_years, 1, 1);
         let day_index = |date: Date| package.dates.iter().position(|&d| d == date);
         let (cycle_days, start_index) = match (day_index(cycle_end), day_index(start)) {
             (Some(c), Some(s)) if warmup_years >= 1 && c > 0 => (c, s),
             _ => return Err(format!("forcing ends before the game start {start}")),
         };
-        if start_index >= package.dates.len() {
-            return Err(format!("forcing ends before the game start {start}"));
-        }
 
         let initial = State {
             soil: 0.5 * package.params.land.field_capacity,
+            lower: 50.0,
             ..State::default()
         };
         let mut model = Basin::new(package.reaches.clone(), package.params.clone(), initial);
@@ -200,56 +200,47 @@ impl Game {
                 * 1000.0;
             model = model.with_aquifer(aquifer);
         }
+        if let Some(params) = &package.karst {
+            if package.aquifer.is_none() {
+                return Err("karst parameters need an aquifer".into());
+            }
+            model = model.with_karst(upstream_sim::basin::Karst::new(
+                params.clone(),
+                package.karst_share.clone(),
+            ));
+        }
+
+        let cycles = model.spin_up(&package.forcing_days(0..cycle_days), tolerance, max_cycles);
         let mut game = Self {
             model,
             package,
             cursor: 0,
-            latitude_deg,
             dead_storage_mm,
             spinup: SpinupReport {
-                cycles: 0,
-                converged: false,
-                last_change: f64::NAN,
+                cycles,
+                converged: cycles < max_cycles,
                 storage_mm: 0.0,
             },
+            start_outflow_m3s: Vec::new(),
+            start_spring_m3s: Vec::new(),
         };
-        game.spin_up(cycle_days, start_index, tolerance, max_cycles);
+        // Run from the first forcing day to the campaign start; the last day gives the
+        // outflow of the spun-up state for the map before the first season.
+        let mut last = None;
+        for day in 0..start_index {
+            last = Some(game.step_day(day));
+        }
+        let units = game.package.units();
+        if let Some(day) = last {
+            game.start_spring_m3s = game.spring_m3s(&day.spring_mm);
+            game.start_outflow_m3s = day.outflow;
+        } else {
+            game.start_outflow_m3s = vec![0.0; units];
+            game.start_spring_m3s = vec![0.0; units];
+        }
+        game.cursor = start_index;
+        game.spinup.storage_mm = game.active_storage_mm();
         Ok(game)
-    }
-
-    /// Repeats the first `cycle_days` days until the active storage settles, then runs
-    /// on to `start_index` and leaves the calendar there.
-    fn spin_up(
-        &mut self,
-        cycle_days: usize,
-        start_index: usize,
-        tolerance: f64,
-        max_cycles: usize,
-    ) {
-        let mut previous = self.active_storage_mm();
-        let mut report = self.spinup;
-        for cycle in 1..=max_cycles {
-            for day in 0..cycle_days {
-                self.step_day(day);
-            }
-            let now = self.active_storage_mm();
-            report = SpinupReport {
-                cycles: cycle,
-                converged: false,
-                last_change: (now - previous).abs() / now.abs().max(1.0),
-                storage_mm: now,
-            };
-            previous = now;
-            if report.last_change < tolerance {
-                report.converged = true;
-                break;
-            }
-        }
-        for day in cycle_days..start_index {
-            self.step_day(day);
-        }
-        self.cursor = start_index;
-        self.spinup = report;
     }
 
     /// Storage that takes part in the dynamics, mm over the basin.
@@ -257,9 +248,33 @@ impl Game {
         self.model.storage_mm() - self.dead_storage_mm
     }
 
+    /// Karst spring discharge per unit, m3/s, from the daily depth over the karst area
+    /// (mm); zeros when `spring_mm` is empty (no karst).
+    fn spring_m3s(&self, spring_mm: &[f64]) -> Vec<f64> {
+        (0..self.package.units())
+            .map(|u| {
+                spring_mm.get(u).map_or(0.0, |mm| {
+                    mm * self.package.karst_share[u] * self.package.reaches[u].area_km2 * 1000.0
+                        / 86_400.0
+                })
+            })
+            .collect()
+    }
+
     /// Result of the spin-up.
     pub fn spinup(&self) -> SpinupReport {
         self.spinup
+    }
+
+    /// Outflow of every unit's reach on the last day before the first turn, m3/s: the
+    /// river state of the spun-up model.
+    pub fn start_outflow_m3s(&self) -> &[f64] {
+        &self.start_outflow_m3s
+    }
+
+    /// Karst spring discharge of every unit on the last day before the first turn, m3/s.
+    pub fn start_spring_m3s(&self) -> &[f64] {
+        &self.start_spring_m3s
     }
 
     /// The basin model with its unit states.
@@ -302,7 +317,7 @@ impl Game {
 
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
-        let forcing = self.package.forcing(day, self.latitude_deg);
+        let forcing = self.package.forcing(day);
         self.model.step(&forcing)
     }
 
@@ -324,6 +339,10 @@ impl Game {
             end: start,
             days: 0,
             precipitation_mm: 0.0,
+            rain_mm: 0.0,
+            snowfall_mm: 0.0,
+            melt_mm: 0.0,
+            recharge_mm: 0.0,
             evapotranspiration_mm: 0.0,
             generated_runoff_mm: 0.0,
             discharge_mm: 0.0,
@@ -334,6 +353,7 @@ impl Game {
             daily_discharge_m3s: Vec::new(),
             daily_observed_m3s: Vec::new(),
             unit_outflow_m3s: vec![0.0; units],
+            unit_spring_m3s: vec![0.0; units],
         };
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
@@ -344,6 +364,10 @@ impl Game {
             report.end = self.package.dates[day];
             report.days += 1;
             report.precipitation_mm += d.precipitation;
+            report.rain_mm += d.rain;
+            report.snowfall_mm += d.snowfall;
+            report.melt_mm += d.melt;
+            report.recharge_mm += d.recharge;
             report.evapotranspiration_mm += d.evapotranspiration;
             report.generated_runoff_mm += d.runoff;
             let q = d.outflow[outlet];
@@ -351,6 +375,13 @@ impl Game {
             report.daily_discharge_m3s.push(q);
             for (sum, out) in report.unit_outflow_m3s.iter_mut().zip(&d.outflow) {
                 *sum += out;
+            }
+            for (sum, spring) in report
+                .unit_spring_m3s
+                .iter_mut()
+                .zip(self.spring_m3s(&d.spring_mm))
+            {
+                *sum += spring;
             }
             let observed = self.package.observed_m3s[day];
             if observed.is_nan() {
@@ -361,7 +392,11 @@ impl Game {
                 report.daily_observed_m3s.push(observed);
             }
         }
-        for v in &mut report.unit_outflow_m3s {
+        for v in report
+            .unit_outflow_m3s
+            .iter_mut()
+            .chain(&mut report.unit_spring_m3s)
+        {
             *v /= report.days as f64;
         }
         report.storage_end_mm = self.model.storage_mm();
@@ -375,6 +410,7 @@ mod tests {
     use upstream_sim::{
         basin::{AquiferParams, BasinParams, UnitGeometry},
         groundwater::Link,
+        karst::KarstParams,
         land::Params,
         river::Reach,
     };
@@ -383,6 +419,11 @@ mod tests {
     /// seasonal temperature and a rain pattern; observed discharge is constant 1 m3/s
     /// except on the 15th of each month.
     fn package(years: i32, precipitation: f64, aquifer: bool) -> Package {
+        package_with_karst(years, precipitation, aquifer, false)
+    }
+
+    /// Like [`package`], optionally with karst on the two upper units.
+    fn package_with_karst(years: i32, precipitation: f64, aquifer: bool, karst: bool) -> Package {
         let reaches = vec![
             Reach {
                 downstream: Some(2),
@@ -421,8 +462,7 @@ mod tests {
                 distance_m: 3500.0,
             },
         ];
-        let (mut dates, mut p, mut tn, mut tx, mut obs) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let (mut dates, mut forcing, mut obs) = (Vec::new(), Vec::new(), Vec::new());
         let mut date = Date::new(2000, 1, 1);
         let end = Date::new(2000 + years, 1, 1);
         let mut k = 0usize;
@@ -431,13 +471,16 @@ mod tests {
             let t = 8.0 - 12.0 * phase.cos();
             for u in 0..3usize {
                 // Rain on every third day, same long-term mean as `precipitation`.
-                p.push(if (k + u).is_multiple_of(3) {
+                forcing.push(if (k + u).is_multiple_of(3) {
                     (3.0 * precipitation) as f32
                 } else {
                     0.0
                 });
-                tn.push((t - 4.0 - u as f64) as f32);
-                tx.push((t + 4.0 - u as f64) as f32);
+                forcing.push((t - 4.0 - u as f64) as f32);
+                forcing.push((t + 4.0 - u as f64) as f32);
+                forcing.push(0.9); // vapour pressure, kPa
+                forcing.push((14.0 - 10.0 * phase.cos()) as f32); // radiation, MJ m-2
+                forcing.push(2.0); // wind, m s-1
             }
             obs.push(if date.day == 15 { f64::NAN } else { 1.0 });
             dates.push(date);
@@ -459,22 +502,28 @@ mod tests {
                 thickness_m: 50.0,
                 drain_time_days: 60.0,
             }),
+            karst: (aquifer && karst).then(KarstParams::default),
             dates,
-            precipitation: p,
-            t_min: tn,
-            t_max: tx,
+            forcing,
+            elevation_m: vec![900.0, 850.0, 700.0],
+            latitude_deg: vec![47.6, 47.8, 48.0],
+            karst_share: if karst {
+                vec![0.6, 0.3, 0.0]
+            } else {
+                vec![0.0; 3]
+            },
             observed_m3s: obs,
         }
     }
 
     fn game(years: i32, precipitation: f64, aquifer: bool) -> Game {
-        Game::new(package(years, precipitation, aquifer), YBBS_LATITUDE_DEG, 2).unwrap()
+        Game::new(package(years, precipitation, aquifer), DEFAULT_WARMUP_YEARS).unwrap()
     }
 
     #[test]
-    fn first_turn_starts_at_a_season_start_after_warmup() {
+    fn first_turn_starts_in_spring_of_the_first_forcing_year() {
         let g = game(6, 3.0, true);
-        assert_eq!(g.current_date(), Some(Date::new(2002, 3, 1)));
+        assert_eq!(g.current_date(), Some(Date::new(2000, 3, 1)));
     }
 
     #[test]
@@ -490,10 +539,10 @@ mod tests {
             expected_start = r.start.next_season_start();
             seasons.push((r.season, r.year));
         }
-        // 2002-03 to 2005-12 holds 15 full seasons; the last winter is incomplete.
-        assert_eq!(seasons.len(), 15);
-        assert_eq!(seasons[0], (Season::Spring, 2002));
-        assert_eq!(seasons[14].0, Season::Autumn);
+        // 2000-03 to 2005-11 holds 23 full seasons; the last winter is incomplete.
+        assert_eq!(seasons.len(), 23);
+        assert_eq!(seasons[0], (Season::Spring, 2000));
+        assert_eq!(seasons[22].0, Season::Autumn);
         assert!(g.advance_season().is_none());
     }
 
@@ -545,15 +594,13 @@ mod tests {
         let g = game(6, 3.0, true);
         let s = g.spinup();
         assert!(s.converged, "no convergence: {s:?}");
-        assert!(s.last_change < SPINUP_TOLERANCE);
-        assert!(s.cycles >= 2 && s.cycles <= MAX_SPINUP_CYCLES);
+        assert!(s.cycles >= 2 && s.cycles < MAX_SPINUP_CYCLES);
         assert!(s.storage_mm.is_finite());
 
         // Running the spin-up to a far tighter tolerance leaves the game start state
         // close to the default one: the remaining drift of a slowly converging store is a
         // few times the change over the last cycle.
-        let tight =
-            Game::with_spinup(package(6, 3.0, true), YBBS_LATITUDE_DEG, 2, 1e-12, 60).unwrap();
+        let tight = Game::with_spinup(package(6, 3.0, true), 1, 1e-12, 60).unwrap();
         let (a, b) = (g.active_storage_mm(), tight.active_storage_mm());
         assert!(
             (a - b).abs() / b.abs().max(1.0) < 5.0 * SPINUP_TOLERANCE,
@@ -568,10 +615,11 @@ mod tests {
         let spun = game(6, 3.0, true).advance_season().unwrap();
         let mut cold = {
             let p = package(6, 3.0, true);
-            let mut g = Game::new(p, YBBS_LATITUDE_DEG, 2).unwrap();
+            let mut g = Game::new(p, 1).unwrap();
             // Reset to the initial guess and jump to the game start without spin-up.
             let initial = State {
                 soil: 0.5 * g.package.params.land.field_capacity,
+                lower: 50.0,
                 ..State::default()
             };
             let aq = g.package.aquifer.clone().unwrap();
@@ -629,44 +677,87 @@ mod tests {
 
     #[test]
     fn rejects_short_series() {
-        assert!(Game::new(package(2, 3.0, true), YBBS_LATITUDE_DEG, 2).is_err());
+        // One year ends on 2000-12-31, before the end of the first spin-up cycle.
+        assert!(Game::new(package(1, 3.0, true), DEFAULT_WARMUP_YEARS).is_err());
     }
 
-    /// Needs the exported package (`cargo run --release -p upstream-godot --bin
-    /// export_package`); run with `cargo test --release -- --ignored --nocapture`.
+    #[test]
+    fn rivers_before_the_first_season_come_from_the_spun_up_state() {
+        let g = game(6, 3.0, true);
+        let flow = g.start_outflow_m3s();
+        assert_eq!(flow.len(), 3);
+        assert!(flow.iter().all(|q| q.is_finite() && *q >= 0.0));
+        // The outlet receives the other two units, so it carries the most water.
+        assert!(flow[2] > flow[0] && flow[2] > flow[1], "{flow:?}");
+        assert!(g.start_spring_m3s().iter().all(|&q| q == 0.0), "no karst");
+    }
+
+    #[test]
+    fn karst_springs_balance_and_report_per_unit_discharge() {
+        let mut g =
+            Game::new(package_with_karst(6, 4.0, true, true), DEFAULT_WARMUP_YEARS).unwrap();
+        assert!(g.basin().karst.is_some());
+        assert!(g.spinup().converged);
+        let start = g.storage_mm();
+        let (mut input, mut output) = (0.0, 0.0);
+        let mut spring_mean = [0.0; 3];
+        while let Some(r) = g.advance_season() {
+            assert!(
+                r.balance_error_mm().abs() < 1e-6,
+                "{}",
+                r.balance_error_mm()
+            );
+            input += r.precipitation_mm;
+            output += r.evapotranspiration_mm + r.discharge_mm;
+            for (m, s) in spring_mean.iter_mut().zip(&r.unit_spring_m3s) {
+                assert!(*s >= 0.0 && s.is_finite());
+                *m += s;
+            }
+            assert!(r.rain_mm >= 0.0 && r.snowfall_mm >= 0.0 && r.melt_mm >= 0.0);
+            assert!(
+                (r.rain_mm + r.snowfall_mm - r.precipitation_mm).abs() < 1e-6,
+                "rain and snow make up the precipitation"
+            );
+        }
+        assert!((start + input - output - g.storage_mm()).abs() < 1e-6);
+        assert!(spring_mean[0] > 0.0 && spring_mean[1] > 0.0);
+        assert_eq!(spring_mean[2], 0.0, "unit without karst has no spring");
+        assert!(g.start_spring_m3s()[0] > 0.0);
+    }
+
+    #[test]
+    fn season_spring_discharge_converts_depth_over_the_karst_area() {
+        // One unit with all of its area karst: m3/s = mm * km2 * 1000 / 86400.
+        let g = Game::new(package_with_karst(6, 4.0, true, true), 1).unwrap();
+        let q = g.spring_m3s(&[2.0, 2.0, 2.0]);
+        assert!((q[0] - 2.0 * 0.6 * 12.0 * 1000.0 / 86_400.0).abs() < 1e-12);
+        assert!((q[1] - 2.0 * 0.3 * 8.0 * 1000.0 / 86_400.0).abs() < 1e-12);
+        assert_eq!(q[2], 0.0);
+        assert_eq!(g.spring_m3s(&[]), vec![0.0; 3]);
+    }
+
+    /// Needs the exported package (`export_package`, see the front-end README); run with
+    /// `UPSTREAM_DATA=<package> cargo test --release -- --ignored --nocapture`.
     #[test]
     #[ignore = "needs the exported game package"]
     fn real_package_spinup_and_first_seasons() {
-        let dir = std::env::var("UPSTREAM_DATA")
-            .unwrap_or_else(|_| format!("{}/../../data/export/ybbs", env!("CARGO_MANIFEST_DIR")));
+        let dir = std::env::var("UPSTREAM_DATA").expect("set UPSTREAM_DATA to the package");
         let package = Package::load(std::path::Path::new(&dir)).unwrap();
-        let mut g = Game::new(package, YBBS_LATITUDE_DEG, DEFAULT_WARMUP_YEARS).unwrap();
+        let mut g = Game::new(package, DEFAULT_WARMUP_YEARS).unwrap();
         let s = g.spinup();
         println!("spin-up: {s:?}, start {:?}", g.current_date());
         assert!(s.converged);
-        let area = g.package().area_km2();
-        let snow: f64 = g
-            .basin()
-            .columns
-            .iter()
-            .zip(&g.package().reaches)
-            .map(|(c, r)| c.snow * r.area_km2 / area)
-            .sum();
-        let soil: f64 = g
-            .basin()
-            .columns
-            .iter()
-            .zip(&g.package().reaches)
-            .map(|(c, r)| c.soil * r.area_km2 / area)
-            .sum();
-        println!("at game start: snow {snow:.0} mm, soil {soil:.0} mm");
         for _ in 0..8 {
             let r = g.advance_season().unwrap();
             println!(
-                "{:?} {}: P {:.0} ET {:.0} Q sim {:.0} obs {:.0} mm, mean {:.1} / {:.1} m3/s, storage {:.0} -> {:.0}, balance {:.1e}",
+                "{:?} {}: P {:.0} (rain {:.0} snow {:.0} melt {:.0} recharge {:.0}) ET {:.0} Q sim {:.0} obs {:.0} mm, mean {:.1} / {:.1} m3/s, storage {:.0} -> {:.0}, balance {:.1e}",
                 r.season,
                 r.year,
                 r.precipitation_mm,
+                r.rain_mm,
+                r.snowfall_mm,
+                r.melt_mm,
+                r.recharge_mm,
                 r.evapotranspiration_mm,
                 r.discharge_mm,
                 r.observed_complete_mm(),
@@ -677,6 +768,32 @@ mod tests {
                 r.balance_error_mm()
             );
             assert!(r.balance_error_mm().abs() < 1e-6);
+        }
+    }
+
+    /// Prints the simulated and observed runoff of every spring from the first season
+    /// to 1965 for the first-season check of the front end.
+    #[test]
+    #[ignore = "needs the exported game package"]
+    fn real_package_springs() {
+        let dir = std::env::var("UPSTREAM_DATA").expect("set UPSTREAM_DATA to the package");
+        let package = Package::load(std::path::Path::new(&dir)).unwrap();
+        let mut g = Game::new(package, DEFAULT_WARMUP_YEARS).unwrap();
+        while let Some(r) = g.advance_season() {
+            if r.season == Season::Spring && r.year <= 1965 {
+                println!(
+                    "Spring {}: Q sim {:.0} mm ({:.1} m3/s), obs {:.0} mm ({:.1} m3/s), P {:.0}",
+                    r.year,
+                    r.discharge_mm,
+                    r.mean_discharge_m3s(),
+                    r.observed_complete_mm(),
+                    r.mean_observed_m3s(),
+                    r.precipitation_mm
+                );
+            }
+            if r.year > 1965 {
+                break;
+            }
         }
     }
 }

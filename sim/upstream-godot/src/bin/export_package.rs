@@ -1,30 +1,42 @@
 //! Writes the game package of the distributed basin model into the display terrain
 //! package directory. See `frontend/README.md`.
 //!
-//! Usage: export_package [--processed DIR] [--units 200|40] [--out DIR]
-//! Defaults: `data/processed/ybbs`, 200 (5 km units), `data/export/ybbs`.
+//! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--units 200|40]
+//!
+//! `DIR` of `--catchment` is a catchment directory of `pipeline/build_region.py`; the
+//! karst table is the region's lithology-to-karst table. The units default to 200.
 
 use upstream_godot::export::{Options, export};
 
+const USAGE: &str =
+    "usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--units 200|40]";
+
 fn main() {
-    let mut options = Options {
-        processed: "data/processed/ybbs".into(),
-        units: 200,
-        out: "data/export/ybbs".into(),
-    };
+    let (mut catchment, mut out, mut karst_table, mut units) = (None, None, None, 200);
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next();
         match (flag.as_str(), value) {
-            ("--processed", Some(v)) => options.processed = v,
-            ("--out", Some(v)) => options.out = v,
-            ("--units", Some(v)) if v.parse::<u32>().is_ok() => options.units = v.parse().unwrap(),
+            ("--catchment", Some(v)) => catchment = Some(v),
+            ("--out", Some(v)) => out = Some(v),
+            ("--karst-table", Some(v)) => karst_table = Some(v),
+            ("--units", Some(v)) if v.parse::<u32>().is_ok() => units = v.parse().unwrap(),
             _ => {
-                eprintln!("usage: export_package [--processed DIR] [--units 200|40] [--out DIR]");
+                eprintln!("{USAGE}");
                 std::process::exit(2);
             }
         }
     }
+    let (Some(catchment), Some(out)) = (catchment, out) else {
+        eprintln!("{USAGE}");
+        std::process::exit(2);
+    };
+    let options = Options {
+        catchment,
+        karst_table,
+        units,
+        out,
+    };
     match export(&options) {
         Ok(s) => println!(
             "wrote package to {}: {} units, outlet unit {}, {} days {}..{}, {:.2} MB, {} inside display cells without a unit",
