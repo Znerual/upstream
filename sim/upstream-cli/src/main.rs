@@ -26,6 +26,7 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
 //! - `upstream-cli quality <units_dir> <forcing_dir> <discharge.csv> <latitude_deg> [options]`:
 //!   the complete water-quality chain with validation (see quality_cmd.rs).
 //!
@@ -33,6 +34,7 @@
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
+mod climate_cmd;
 mod demand_cmd;
 mod forcing_cmd;
 mod irrigation_cmd;
@@ -1763,6 +1765,7 @@ fn main() {
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),

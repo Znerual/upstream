@@ -12,8 +12,9 @@ catchment data in data/processed/<catchment name>/.
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
 Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
-irrigation calibrate display (game package in data/export/<catchment>/); the step `quality` (not in the
-default list) runs the water-quality chain and its validation after calibrate
+irrigation calibrate display (game package in data/export/<catchment>/); the steps `quality` (water-quality chain
+and its validation after calibrate) and `climate_patterns` (CMIP6 pattern scaling coefficients in
+<catchment>/climate/patterns.csv, see docs/modules/climate-layer.md) are not in the default list
 Existing outputs are kept unless --force is given.
 """
 
@@ -29,7 +30,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "calibrate", "display"]
-OPTIONAL_STEPS = ["quality"]
+OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -322,6 +323,41 @@ class Catchment:
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                 "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
+
+    def climate_patterns(self):
+        """Pattern scaling coefficients per month from CMIP6 (climate layer, docs/modules/climate-layer.md).
+
+        The model runs come from the source named in the region's `[climate_patterns]` table
+        (`isimip3b`: bias-adjusted, CC0, via the ISIMIP files API, queued on the server, so a run
+        may need repeating until all jobs are finished; `cmip6-pangeo`: raw CMIP6 from the Pangeo
+        archive). Python only downloads and converts; the fit is `upstream-cli climate patterns`.
+        The global temperature record is regions/common/gmt_observed.csv (HadCRUT5).
+        """
+        cfg = self.country["climate_patterns"]
+        s, w, n, e = self.config["bbox"]
+        m = cfg["margin_deg"]
+        box = f"{s - m},{w - m},{n + m},{e + m}"
+        out = self.dir / "climate"
+        if not self.missing("climate/patterns.csv"):
+            return
+        gmt = ROOT / "regions/common/gmt_observed.csv"
+        if not gmt.exists():
+            python("hadcrut_download.py", gmt)
+        raw = ROOT / "data/raw" / cfg["source"] / self.name
+        if cfg["source"] == "isimip3b":
+            python("isimip_download.py", raw, "--bbox", box)
+        elif cfg["source"] == "cmip6-pangeo":
+            run("uv", "run", "-q", "--project", "pipeline", "--with", "zarr", "--with", "fsspec", "--with", "aiohttp",
+                "--with", "requests", "--with", "dask", "--with", "cftime", "python", "-I",
+                "pipeline/cmip6_pangeo_download.py", raw, "--bbox", box)
+        else:
+            raise SystemExit(f"unknown climate_patterns source {cfg['source']!r}")
+        run("uv", "run", "-q", "--project", "pipeline", "--with", "cftime", "python", "-I",
+            "pipeline/export_climate_patterns.py", raw, out / "cmip6")
+        if not (out / "cmip6").is_dir() or not any((out / "cmip6").glob("*/ssp*")):
+            raise SystemExit("climate_patterns: model runs not complete yet (downloads queued); rerun later")
+        run(CLI, "climate", "patterns", "--data", out / "cmip6", "--out", out / "patterns.csv",
+            "--base", cfg.get("baseline_years", "1985-2014"))
 
 
 def main() -> None:
