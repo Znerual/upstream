@@ -285,6 +285,11 @@ impl Game {
             package.params.clone(),
             initial.clone(),
         );
+        // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
+        // routine is off: the index is then computed beside the hydrology, which it does not change.
+        if package.params.land.frost.is_none() {
+            model = model.with_frost_diagnostic(upstream_sim::land::FrostParams::default());
+        }
         let mut dead_storage_mm = 0.0;
         if let Some(aq) = &package.aquifer {
             let aquifer = build_aquifer(
@@ -744,6 +749,31 @@ mod tests {
     fn first_turn_starts_in_spring_of_the_first_forcing_year() {
         let g = game(6, 3.0, true);
         assert_eq!(g.current_date(), Some(Date::new(2000, 3, 1)));
+    }
+
+    /// With the frozen-ground routine off the season truth still carries a frozen fraction (the
+    /// diagnostic index): high in winter, zero in summer, and the hydrology is unchanged.
+    #[test]
+    fn season_truth_carries_a_diagnostic_frozen_fraction() {
+        let mut with = game(4, 0.3, true);
+        let mut without = game(4, 0.3, true);
+        without.model.frost_diagnostic = None;
+        let (mut winter, mut summer) = (Vec::new(), Vec::new());
+        while let Some(a) = with.advance_season() {
+            let b = without.advance_season().unwrap();
+            assert_eq!(a.daily_discharge_m3s, b.daily_discharge_m3s);
+            let frozen = &with.last_truth().unwrap().frozen_fraction;
+            assert_eq!(frozen.len(), 3);
+            assert!(frozen.iter().all(|f| (0.0..=1.0).contains(f)));
+            assert!(without.last_truth().unwrap().frozen_fraction.is_empty());
+            match a.season {
+                Season::Winter => winter.push(frozen[0]),
+                Season::Summer => summer.push(frozen[0]),
+                _ => {}
+            }
+        }
+        assert!(winter.iter().any(|&f| f > 0.3), "winter {winter:?}");
+        assert!(summer.iter().all(|&f| f == 0.0), "summer {summer:?}");
     }
 
     #[test]

@@ -7,7 +7,7 @@ extends Node
 ##
 ## Environment variables for automated runs:
 ##   UPSTREAM_VIEW=ID      view shown at start (terrain, rivers, snow, soil, geology,
-##                         groundwater, lakes, springs, quality)
+##                         groundwater, lakes, springs, frost, quality)
 ##   UPSTREAM_INSPECT=N    unit shown in the inspector at start
 ## The knowledge of the player is set up by the extension (UPSTREAM_DEV_PRESET, see
 ## sim/upstream-godot/src/views_godot.rs).

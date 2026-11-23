@@ -82,7 +82,7 @@ fn format_date(day: i64) -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn read_u32_index(path: &str) -> Result<Vec<Option<usize>>, String> {
+pub fn read_u32_index(path: &str) -> Result<Vec<Option<usize>>, String> {
     Ok(fs::read(path)
         .map_err(|e| format!("{path}: {e}"))?
         .as_chunks::<4>()
