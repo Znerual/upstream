@@ -306,11 +306,11 @@ fn read_params(path: &str) -> Result<land::Params, String> {
         .collect::<Result<_, String>>()?;
     let vector = land::PARAM_BOUNDS
         .iter()
-        .map(|(name, _, _)| {
-            values
-                .get(name)
-                .copied()
-                .ok_or(format!("{path}: missing {name}"))
+        .map(|(name, _, _)| match values.get(name) {
+            Some(v) => Ok(*v),
+            // Parameter files written before the rain correction existed.
+            None if *name == "rain_correction" => Ok(1.0),
+            None => Err(format!("{path}: missing {name}")),
         })
         .collect::<Result<Vec<_>, _>>()?;
     Ok(land::Params::from_vec(&vector))

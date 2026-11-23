@@ -238,6 +238,7 @@ pub fn apply_params(text: &str, params: &mut Params) -> Result<(), String> {
             .map_err(|e| format!("params line {}: {e}", n + 1))?;
         let slot = match name.trim() {
             "snow_correction" => &mut params.snow_correction,
+            "rain_correction" => &mut params.rain_correction,
             "degree_day_factor" => &mut params.degree_day_factor,
             "t_rain" => &mut params.t_rain,
             "t_snow" => &mut params.t_snow,

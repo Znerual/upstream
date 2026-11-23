@@ -18,6 +18,11 @@
 pub struct Params {
     /// Snow correction factor applied to snowfall (gauge undercatch), dimensionless.
     pub snow_correction: f64,
+    /// Rain correction factor applied to rainfall (gauge undercatch), dimensionless.
+    /// Wind-induced undercatch of liquid precipitation is typically a few percent up to
+    /// about 15 % in exposed mountain sites (Sevruk 1985, WMO Instruments and Observing
+    /// Methods Report 21; Goodison et al. 1998, WMO/TD-No. 872), smaller than for snow.
+    pub rain_correction: f64,
     /// Degree-day melt factor, mm per degree C per day.
     pub degree_day_factor: f64,
     /// Air temperature above which all precipitation is rain, degrees C.
@@ -50,6 +55,7 @@ impl Default for Params {
     fn default() -> Self {
         Self {
             snow_correction: 1.1,
+            rain_correction: 1.0,
             degree_day_factor: 2.5,
             t_rain: 2.0,
             t_snow: -1.0,
@@ -68,10 +74,11 @@ impl Default for Params {
 
 /// Parameter names in the order of [`Params::to_vec`], with calibration bounds.
 ///
-/// Ranges follow the TUWmodel calibration ranges (Parajka et al. 2007, table I), narrowed
+/// Ranges follow the TUWmodel calibration ranges (Parajka et al. 2007, table I), plus a
+/// rain correction factor (1.0 to 1.3, see [`Params::rain_correction`]), narrowed
 /// at the lower end of `field_capacity` and `lp_ratio` so that the soil store never
 /// divides by zero.
-pub const PARAM_BOUNDS: [(&str, f64, f64); 13] = [
+pub const PARAM_BOUNDS: [(&str, f64, f64); 14] = [
     ("snow_correction", 0.9, 1.5),
     ("degree_day_factor", 0.0, 5.0),
     ("t_rain", 1.0, 3.0),
@@ -85,6 +92,7 @@ pub const PARAM_BOUNDS: [(&str, f64, f64); 13] = [
     ("k2", 30.0, 250.0),
     ("upper_threshold", 1.0, 100.0),
     ("percolation", 0.0, 8.0),
+    ("rain_correction", 1.0, 1.3),
 ];
 
 impl Params {
@@ -104,6 +112,7 @@ impl Params {
             self.k2,
             self.upper_threshold,
             self.percolation,
+            self.rain_correction,
         ]
     }
 
@@ -124,6 +133,7 @@ impl Params {
             k2: v[10],
             upper_threshold: v[11],
             percolation: v[12],
+            rain_correction: v[13],
         }
     }
 }
@@ -213,7 +223,7 @@ pub fn step_with(params: &Params, state: &mut State, forcing: Forcing, lower_zon
     } else {
         (t - params.t_snow) / (params.t_rain - params.t_snow)
     };
-    f.rain = p * rain_fraction;
+    f.rain = p * rain_fraction * params.rain_correction;
     f.snowfall = p * (1.0 - rain_fraction) * params.snow_correction;
     state.snow += f.snowfall;
     if t > params.t_melt {
