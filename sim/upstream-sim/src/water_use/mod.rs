@@ -1,0 +1,22 @@
+//! Human water use: sectoral demand and allocation under a water law (roadmap module 4).
+//!
+//! The module is a pair of pure functions and no state:
+//! - [`demand`]: demand per unit and day by sector (households, industry, energy cooling,
+//!   irrigation, livestock), with the consumptive fraction of each.
+//! - [`allocate`]: given what every supply source can give today and what every demand node
+//!   asks, apply the player's [`Law`] and return withdrawals per source, deliveries,
+//!   shortages with a reason trace, and return flows.
+//!
+//! Units: volumes in m3 and rates in m3/day, depths in mm, populations in persons, areas in
+//! ha unless a field says otherwise. Nothing in here is tied to a place; every population,
+//! per-capita value, crop area and capacity is an input.
+//!
+//! See `docs/modules/water-use.md` for how `basin.rs` should call it each day.
+
+pub mod allocate;
+pub mod demand;
+
+pub use allocate::{
+    Allocation, ClaimResult, EnvFlow, Law, Link, Model, Node, NodeDemand, ReturnFlow, ReturnKind,
+    ReturnTarget, Sector, ShortageReason, Source, SourceKind, allocate,
+};

@@ -1,0 +1,1233 @@
+//! Allocation of water to demand nodes under a configurable water law.
+//!
+//! [`allocate`] is a pure, deterministic function of its arguments: no state, no randomness,
+//! all iteration in index order. Per day it takes
+//! - the supply [`Source`]s with what each can give today (river reach, aquifer cell, spring,
+//!   reservoir, transfer pipeline, desalination, reuse),
+//! - the demand [`Node`]s, each with its demands by [`Sector`], its supply links in order of
+//!   preference, distribution losses and treatment capacity, and
+//! - the player's [`Law`]: how claims rank, whether permit quotas bind, and the minimum
+//!   environmental flow that must stay in rivers,
+//!
+//! and returns an [`Allocation`]: withdrawals per source, delivery and shortage per claim with
+//! the reasons, and return flows. Water is conserved: the withdrawal of every claim equals
+//! consumption plus return flows plus losses, and a source never gives more than its
+//! availability minus reserve, nor more than its capacity.
+//!
+//! Allocation models (the law's `model`):
+//! - [`Model::Proportional`]: all claims sharing a scarce source are cut by the same factor
+//!   (riparian or administrative sharing).
+//! - [`Model::SectorPriority`]: sectors are served in the law's order; a lower sector gets
+//!   what the higher ones leave; claims of one sector share pro rata (a drinking-water-first
+//!   statute).
+//! - [`Model::Seniority`]: claims are served in order of `seniority` (smaller first), claims of
+//!   equal seniority pro rata: first in time, first in right of prior appropriation law.
+//!
+//! Permit quotas (`Law::enforce_permits`) cap every claim at its `permit_m3d` before ranking.
+//! The minimum environmental flow reserves part of river sources; the rule of thumb of
+//! Tennant (1976, Fisheries 1(4), 6-10) is 10 % of the mean annual flow as the minimum to
+//! sustain short-term survival of aquatic life and 30 % for good conditions.
+//!
+//! Within a ranking group the water is shared by progressive filling: every unsatisfied claim
+//! asks its first source with spare water and capacity; where a constraint (source, pipe,
+//! treatment plant) is oversubscribed all claims on it are scaled by the same factor; the
+//! rounds repeat on the next source until the claims are satisfied or out of options. Each
+//! round exhausts at least one constraint, so the loop ends.
+//!
+//! Distribution losses (non-revenue water) apply to publicly supplied claims: to deliver a
+//! volume at the tap the system must withdraw volume / ((1 - treatment loss) * (1 - network
+//! loss)); the network loss is leakage (physical losses; apparent losses such as metering
+//! errors do not remove water). Treatment capacity limits the water entering the plant.
+//! Typical values of non-revenue water are in docs/research/quality.md (not yet checked against
+//! a primary source); the loss fraction is an input.
+
+/// Water use sector. The order of the variants is the default priority order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Sector {
+    Household,
+    Livestock,
+    Industry,
+    Energy,
+    Agriculture,
+}
+
+impl Sector {
+    /// All sectors in default priority order.
+    pub const ALL: [Sector; 5] = [
+        Sector::Household,
+        Sector::Livestock,
+        Sector::Industry,
+        Sector::Energy,
+        Sector::Agriculture,
+    ];
+}
+
+/// Where a source takes its water from. The index identifies the object in the module that
+/// owns it (river reach, aquifer cell) or an object of the game (the other kinds).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SourceKind {
+    /// Abstraction from river reach `reach` (index into `river::RiverNetwork`).
+    River {
+        reach: usize,
+    },
+    /// Well field in aquifer cell `cell` (index into `groundwater::Aquifer`).
+    Aquifer {
+        cell: usize,
+    },
+    Spring(usize),
+    Reservoir(usize),
+    /// Pipeline carrying water from another unit; its availability is what the exporting side
+    /// can spare (set by the caller, for example from a first allocation pass).
+    Transfer(usize),
+    Desalination(usize),
+    Reuse(usize),
+}
+
+/// A supply source and what it can give today.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Source {
+    pub kind: SourceKind,
+    /// Water physically present for withdrawal today, m3/day (river: flow arriving plus
+    /// storage that may be drawn; aquifer: what the wells can lift; reservoir: releasable
+    /// storage per day).
+    pub available_m3d: f64,
+    /// Infrastructure limit (intake, pumps, pipe, plant), m3/day.
+    pub capacity_m3d: f64,
+    /// Water that must stay in place for other reasons (dead storage, downstream users),
+    /// m3/day. The environmental flow of the law is added for river sources.
+    pub reserved_m3d: f64,
+    /// Mean annual flow, m3/day; used by [`EnvFlow::FractionOfMean`] for river sources.
+    pub mean_flow_m3d: f64,
+}
+
+/// Minimum environmental flow rule of the law, applied to river sources.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum EnvFlow {
+    /// No protection.
+    Off,
+    /// A fixed flow that must stay in every river, m3/day.
+    Fixed(f64),
+    /// A fraction (0 to 1) of the mean annual flow of each river source (Tennant 1976).
+    FractionOfMean(f64),
+}
+
+/// Allocation model, see the module documentation.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Model {
+    Proportional,
+    /// Sectors in decreasing priority; sectors not listed come last in default order.
+    SectorPriority(Vec<Sector>),
+    Seniority,
+}
+
+/// Water law configured by the player.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Law {
+    pub model: Model,
+    /// Cap each claim at its permit (a claim without permit is uncapped).
+    pub enforce_permits: bool,
+    pub env_flow: EnvFlow,
+}
+
+/// A demand of one sector at a node.
+#[derive(Clone, Debug, PartialEq)]
+pub struct NodeDemand {
+    pub sector: Sector,
+    /// Water to deliver at the point of use, m3/day (output of [`super::demand`]).
+    pub demand_m3d: f64,
+    /// Consumed share of the delivery, dimensionless in [0, 1].
+    pub consumptive_fraction: f64,
+    /// Supplied through the public network (treatment and distribution losses apply).
+    pub public: bool,
+    /// Permit volume, m3/day, binding when `Law::enforce_permits`.
+    pub permit_m3d: Option<f64>,
+    /// Seniority rank of the water right; smaller is older and served first.
+    pub seniority: u32,
+}
+
+/// A supply connection from a node to a source.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Link {
+    /// Index into the `sources` slice.
+    pub source: usize,
+    /// Capacity of the connection (pump, pipe), m3/day, shared by the node's claims.
+    pub max_m3d: f64,
+}
+
+/// A demand node (a unit catchment, a city, an irrigation district).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Node {
+    pub demands: Vec<NodeDemand>,
+    /// Supply links in order of preference (cheapest first).
+    pub links: Vec<Link>,
+    /// Drinking-water treatment capacity (plant inflow), m3/day; applies to public claims.
+    pub treatment_capacity_m3d: f64,
+    /// Share of the plant inflow lost as residuals (backwash), dimensionless.
+    pub treatment_loss_fraction: f64,
+    /// Physical distribution loss as share of the water entering the network (the physical
+    /// part of non-revenue water), dimensionless in [0, 1).
+    pub network_loss_fraction: f64,
+    /// River reach receiving wastewater, cooling discharge and drainage.
+    pub return_reach: Option<usize>,
+    /// Aquifer cell receiving percolation and network leakage.
+    pub return_cell: Option<usize>,
+    /// Share of agricultural and livestock return flow that percolates to the aquifer, the
+    /// rest drains to the river; dimensionless.
+    pub agri_aquifer_share: f64,
+    /// Share of network leakage that reaches the aquifer (the rest evaporates or is lost
+    /// otherwise), dimensionless.
+    pub leak_aquifer_share: f64,
+}
+
+impl Node {
+    /// A node without losses, limits or return targets; set the fields you need.
+    pub fn new(demands: Vec<NodeDemand>, links: Vec<Link>) -> Self {
+        Self {
+            demands,
+            links,
+            treatment_capacity_m3d: f64::INFINITY,
+            treatment_loss_fraction: 0.0,
+            network_loss_fraction: 0.0,
+            return_reach: None,
+            return_cell: None,
+            agri_aquifer_share: 0.0,
+            leak_aquifer_share: 0.0,
+        }
+    }
+}
+
+/// Why a claim received less than it asked. The list in [`ClaimResult::reasons`] is in the
+/// order the checks run; the first entry is the primary reason.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ShortageReason {
+    /// The law capped the claim at its permit.
+    PermitCap { permit_m3d: f64 },
+    /// The node has no supply link.
+    NoSupply,
+    /// The source has nothing to give above its reserve (dry or at its reserve).
+    SourceDry { source: usize },
+    /// The minimum environmental flow keeps the remaining water in the river.
+    EnvironmentalFlow { source: usize },
+    /// The source's intake or pipe capacity was used up.
+    SourceCapacity { source: usize },
+    /// The source's water was used up by claims sharing it in the same ranking group.
+    SourceShared { source: usize },
+    /// The source's water was used up by claims that rank higher under the law.
+    OutrankedAtSource { source: usize },
+    /// The node's connection to the source is at capacity.
+    LinkCapacity { source: usize },
+    /// The treatment plant is at capacity.
+    TreatmentCapacity,
+}
+
+impl std::fmt::Display for ShortageReason {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::PermitCap { permit_m3d } => {
+                write!(f, "capped at permit of {permit_m3d:.0} m3/day")
+            }
+            Self::NoSupply => write!(f, "no supply link"),
+            Self::SourceDry { source } => {
+                write!(f, "source {source} has no water above its reserve")
+            }
+            Self::EnvironmentalFlow { source } => {
+                write!(
+                    f,
+                    "environmental flow keeps the water of source {source} in the river"
+                )
+            }
+            Self::SourceCapacity { source } => {
+                write!(f, "intake capacity of source {source} used up")
+            }
+            Self::SourceShared { source } => {
+                write!(f, "water of source {source} shared among claims")
+            }
+            Self::OutrankedAtSource { source } => {
+                write!(f, "water of source {source} taken by higher-ranking claims")
+            }
+            Self::LinkCapacity { source } => write!(f, "connection to source {source} at capacity"),
+            Self::TreatmentCapacity => write!(f, "treatment plant at capacity"),
+        }
+    }
+}
+
+/// Destination of a return flow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReturnTarget {
+    River { reach: usize },
+    Aquifer { cell: usize },
+}
+
+/// Origin of a return flow.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ReturnKind {
+    /// Household and industrial effluent (treatment of effluent belongs to the quality module).
+    Wastewater,
+    /// Cooling-water discharge.
+    Cooling,
+    /// Irrigation drainage and percolation, livestock return.
+    Agricultural,
+    /// Backwash from the drinking-water plant.
+    TreatmentResidual,
+    /// Leakage from the distribution network.
+    Leakage,
+}
+
+/// Water returned to the environment, m3/day.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ReturnFlow {
+    pub node: usize,
+    pub kind: ReturnKind,
+    pub target: ReturnTarget,
+    pub m3d: f64,
+}
+
+/// Result for one claim (one demand of one node).
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClaimResult {
+    pub node: usize,
+    pub sector: Sector,
+    /// Demand, m3/day.
+    pub requested_m3d: f64,
+    /// Delivered at the point of use, m3/day. `delivered + shortage = requested`.
+    pub delivered_m3d: f64,
+    pub shortage_m3d: f64,
+    /// Withdrawal per source (source index, m3/day), including treatment and network losses.
+    pub withdrawals: Vec<(usize, f64)>,
+    /// Why the shortage occurred; empty when there is none.
+    pub reasons: Vec<ShortageReason>,
+}
+
+impl ClaimResult {
+    /// One-line explanation of the shortage for the game's "why" panel.
+    pub fn explain(&self) -> String {
+        if self.reasons.is_empty() {
+            return format!("{:?} at node {}: demand met", self.sector, self.node);
+        }
+        let why: Vec<String> = self.reasons.iter().map(ToString::to_string).collect();
+        format!(
+            "{:?} at node {}: short by {:.0} of {:.0} m3/day: {}",
+            self.sector,
+            self.node,
+            self.shortage_m3d,
+            self.requested_m3d,
+            why.join("; ")
+        )
+    }
+}
+
+/// Complete result of one allocation.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Allocation {
+    /// One entry per demand, in node order and demand order.
+    pub claims: Vec<ClaimResult>,
+    /// Total withdrawal per source, m3/day, indexed like the `sources` argument.
+    pub source_withdrawal_m3d: Vec<f64>,
+    /// Kind of each source (copied for the helper methods).
+    pub source_kind: Vec<SourceKind>,
+    pub return_flows: Vec<ReturnFlow>,
+    /// Consumed water, m3/day (leaves the local cycle).
+    pub consumed_m3d: f64,
+    /// Water neither consumed nor returned (leakage not reaching an aquifer, return flow
+    /// without a target), m3/day.
+    pub lost_m3d: f64,
+}
+
+impl Allocation {
+    /// Shortage of a sector, m3/day.
+    pub fn shortage_by_sector(&self, sector: Sector) -> f64 {
+        self.claims
+            .iter()
+            .filter(|c| c.sector == sector)
+            .map(|c| c.shortage_m3d)
+            .sum()
+    }
+
+    /// Withdrawal from each river reach, m3/day (to subtract before routing).
+    pub fn river_withdrawal_m3d(&self, n_reaches: usize) -> Vec<f64> {
+        let mut v = vec![0.0; n_reaches];
+        for (k, kind) in self.source_kind.iter().enumerate() {
+            if let SourceKind::River { reach } = kind {
+                v[*reach] += self.source_withdrawal_m3d[k];
+            }
+        }
+        v
+    }
+
+    /// Pumping of each aquifer cell in m3/s, the `pumping_m3s` argument of `Aquifer::step`.
+    pub fn pumping_m3s(&self, n_cells: usize) -> Vec<f64> {
+        let mut v = vec![0.0; n_cells];
+        for (k, kind) in self.source_kind.iter().enumerate() {
+            if let SourceKind::Aquifer { cell } = kind {
+                v[*cell] += self.source_withdrawal_m3d[k] / 86_400.0;
+            }
+        }
+        v
+    }
+
+    /// Return flow into each river reach, m3/day.
+    pub fn return_to_reaches_m3d(&self, n_reaches: usize) -> Vec<f64> {
+        let mut v = vec![0.0; n_reaches];
+        for r in &self.return_flows {
+            if let ReturnTarget::River { reach } = r.target {
+                v[reach] += r.m3d;
+            }
+        }
+        v
+    }
+
+    /// Return flow into each aquifer cell, m3/day (divide by cell area for mm of recharge).
+    pub fn return_to_cells_m3d(&self, n_cells: usize) -> Vec<f64> {
+        let mut v = vec![0.0; n_cells];
+        for r in &self.return_flows {
+            if let ReturnTarget::Aquifer { cell } = r.target {
+                v[cell] += r.m3d;
+            }
+        }
+        v
+    }
+
+    /// Water balance residual, m3/day: total withdrawal - consumed - returned - lost.
+    /// Zero up to rounding.
+    pub fn balance_residual_m3d(&self) -> f64 {
+        let w: f64 = self.source_withdrawal_m3d.iter().sum();
+        let r: f64 = self.return_flows.iter().map(|r| r.m3d).sum();
+        w - self.consumed_m3d - r - self.lost_m3d
+    }
+}
+
+/// Volumes below this, m3/day, count as zero.
+const EPS: f64 = 1e-9;
+
+struct Claim {
+    node: usize,
+    demand: usize,
+    sector: Sector,
+    requested: f64,
+    /// Demand still to deliver, m3/day.
+    need: f64,
+    delivered: f64,
+    /// Withdrawal per delivered unit (1 for self-supplied).
+    gross: f64,
+    public: bool,
+    permit_cut: Option<f64>,
+    withdrawals: Vec<(usize, f64)>,
+    /// Per link: higher-ranking groups had already drawn on the source when this group started.
+    outranked: Vec<bool>,
+}
+
+/// Allocates water under `law`.
+///
+/// `sources` and `nodes` are as described in the module documentation. Panics when a link
+/// names a missing source.
+pub fn allocate(sources: &[Source], nodes: &[Node], law: &Law) -> Allocation {
+    // Usable water per source: available minus reserve (and environmental flow), capped by capacity.
+    let env: Vec<f64> = sources
+        .iter()
+        .map(|s| match (s.kind, law.env_flow) {
+            (SourceKind::River { .. }, EnvFlow::Fixed(q)) => q.max(0.0),
+            (SourceKind::River { .. }, EnvFlow::FractionOfMean(f)) => {
+                f.clamp(0.0, 1.0) * s.mean_flow_m3d.max(0.0)
+            }
+            _ => 0.0,
+        })
+        .collect();
+    let mut src_left: Vec<f64> = sources
+        .iter()
+        .zip(&env)
+        .map(|(s, e)| {
+            (s.available_m3d - s.reserved_m3d.max(0.0) - e)
+                .max(0.0)
+                .min(s.capacity_m3d.max(0.0))
+        })
+        .collect();
+    let usable0 = src_left.clone();
+    let mut link_left: Vec<Vec<f64>> = nodes
+        .iter()
+        .map(|n| {
+            n.links
+                .iter()
+                .map(|l| {
+                    assert!(
+                        l.source < sources.len(),
+                        "link to missing source {}",
+                        l.source
+                    );
+                    l.max_m3d.max(0.0)
+                })
+                .collect()
+        })
+        .collect();
+    let mut treat_left: Vec<f64> = nodes
+        .iter()
+        .map(|n| n.treatment_capacity_m3d.max(0.0))
+        .collect();
+
+    let mut claims: Vec<Claim> = Vec::new();
+    for (ni, n) in nodes.iter().enumerate() {
+        let t = n.treatment_loss_fraction.clamp(0.0, 0.99);
+        let l = n.network_loss_fraction.clamp(0.0, 0.99);
+        for (di, d) in n.demands.iter().enumerate() {
+            let requested = d.demand_m3d.max(0.0);
+            let mut need = requested;
+            let mut permit_cut = None;
+            if law.enforce_permits
+                && let Some(p) = d.permit_m3d
+                && need > p.max(0.0) + EPS
+            {
+                permit_cut = Some(p.max(0.0));
+                need = p.max(0.0);
+            }
+            claims.push(Claim {
+                node: ni,
+                demand: di,
+                sector: d.sector,
+                requested,
+                need,
+                delivered: 0.0,
+                gross: if d.public {
+                    1.0 / ((1.0 - t) * (1.0 - l))
+                } else {
+                    1.0
+                },
+                public: d.public,
+                permit_cut,
+                withdrawals: Vec::new(),
+                outranked: vec![false; n.links.len()],
+            });
+        }
+    }
+
+    // Ranking groups: lists of claim indices.
+    let groups: Vec<Vec<usize>> = match &law.model {
+        Model::Proportional => vec![(0..claims.len()).collect()],
+        Model::SectorPriority(order) => {
+            let mut ranked: Vec<Sector> = order.clone();
+            for s in Sector::ALL {
+                if !ranked.contains(&s) {
+                    ranked.push(s);
+                }
+            }
+            ranked
+                .iter()
+                .map(|s| {
+                    (0..claims.len())
+                        .filter(|&i| claims[i].sector == *s)
+                        .collect()
+                })
+                .collect()
+        }
+        Model::Seniority => {
+            let mut ranks: Vec<u32> = claims
+                .iter()
+                .map(|c| nodes[c.node].demands[c.demand].seniority)
+                .collect();
+            ranks.sort_unstable();
+            ranks.dedup();
+            ranks
+                .iter()
+                .map(|r| {
+                    (0..claims.len())
+                        .filter(|&i| {
+                            nodes[claims[i].node].demands[claims[i].demand].seniority == *r
+                        })
+                        .collect()
+                })
+                .collect()
+        }
+    };
+
+    for group in &groups {
+        for &ci in group {
+            let c = &mut claims[ci];
+            for (li, l) in nodes[c.node].links.iter().enumerate() {
+                c.outranked[li] = src_left[l.source] < usable0[l.source] - EPS;
+            }
+        }
+        fill_group(
+            group,
+            &mut claims,
+            nodes,
+            &mut src_left,
+            &mut link_left,
+            &mut treat_left,
+        );
+    }
+
+    // Results, return flows.
+    let mut results = Vec::with_capacity(claims.len());
+    let mut source_withdrawal = vec![0.0; sources.len()];
+    let mut returns: Vec<ReturnFlow> = Vec::new();
+    let (mut consumed, mut lost) = (0.0, 0.0);
+    for c in &claims {
+        let node = &nodes[c.node];
+        let d = &node.demands[c.demand];
+        let shortage = (c.requested - c.delivered).max(0.0);
+        let withdrawn: f64 = c.withdrawals.iter().map(|w| w.1).sum();
+        for &(s, v) in &c.withdrawals {
+            source_withdrawal[s] += v;
+        }
+        // Split the withdrawal: treatment residual, leakage, delivery.
+        let (residual, leakage) = if c.public {
+            let t = node.treatment_loss_fraction.clamp(0.0, 0.99);
+            let l = node.network_loss_fraction.clamp(0.0, 0.99);
+            (withdrawn * t, withdrawn * (1.0 - t) * l)
+        } else {
+            (0.0, 0.0)
+        };
+        let cons = c.delivered * d.consumptive_fraction.clamp(0.0, 1.0);
+        consumed += cons;
+        let back = c.delivered - cons;
+        let ctx = Route {
+            node: c.node,
+            n: node,
+        };
+        if residual > 0.0 {
+            lost += ctx.emit(&mut returns, ReturnKind::TreatmentResidual, residual, 0.0);
+        }
+        if leakage > 0.0 {
+            let aq = node.leak_aquifer_share.clamp(0.0, 1.0);
+            lost += ctx.emit_leak(&mut returns, leakage, aq);
+        }
+        if back > 0.0 {
+            let (kind, aq) = match c.sector {
+                Sector::Agriculture | Sector::Livestock => (
+                    ReturnKind::Agricultural,
+                    node.agri_aquifer_share.clamp(0.0, 1.0),
+                ),
+                Sector::Energy => (ReturnKind::Cooling, 0.0),
+                _ => (ReturnKind::Wastewater, 0.0),
+            };
+            lost += ctx.emit(&mut returns, kind, back, aq);
+        }
+        let reasons = if shortage > EPS {
+            explain_claim(
+                c,
+                nodes,
+                &src_left,
+                &usable0,
+                &env,
+                sources,
+                &link_left,
+                &treat_left,
+            )
+        } else {
+            Vec::new()
+        };
+        results.push(ClaimResult {
+            node: c.node,
+            sector: c.sector,
+            requested_m3d: c.requested,
+            delivered_m3d: c.delivered,
+            shortage_m3d: shortage,
+            withdrawals: c.withdrawals.clone(),
+            reasons,
+        });
+    }
+    Allocation {
+        claims: results,
+        source_withdrawal_m3d: source_withdrawal,
+        source_kind: sources.iter().map(|s| s.kind).collect(),
+        return_flows: returns,
+        consumed_m3d: consumed,
+        lost_m3d: lost,
+    }
+}
+
+struct Route<'a> {
+    node: usize,
+    n: &'a Node,
+}
+
+impl Route<'_> {
+    /// Splits `v` between aquifer (share `aq`) and river; returns the volume without a target.
+    fn emit(&self, out: &mut Vec<ReturnFlow>, kind: ReturnKind, v: f64, aq: f64) -> f64 {
+        let mut lost = 0.0;
+        let to_aq = v * aq;
+        let to_river = v - to_aq;
+        match (self.n.return_cell, self.n.return_reach) {
+            (Some(cell), _) if to_aq > 0.0 => {
+                out.push(self.flow(kind, ReturnTarget::Aquifer { cell }, to_aq))
+            }
+            _ => lost += to_aq,
+        }
+        match self.n.return_reach {
+            Some(reach) if to_river > 0.0 => {
+                out.push(self.flow(kind, ReturnTarget::River { reach }, to_river))
+            }
+            _ => lost += to_river,
+        }
+        lost
+    }
+
+    /// Leakage never reaches a river: the aquifer share is returned, the rest is lost.
+    fn emit_leak(&self, out: &mut Vec<ReturnFlow>, v: f64, aq: f64) -> f64 {
+        match self.n.return_cell {
+            Some(cell) if aq > 0.0 => {
+                out.push(self.flow(ReturnKind::Leakage, ReturnTarget::Aquifer { cell }, v * aq));
+                v * (1.0 - aq)
+            }
+            _ => v,
+        }
+    }
+
+    fn flow(&self, kind: ReturnKind, target: ReturnTarget, m3d: f64) -> ReturnFlow {
+        ReturnFlow {
+            node: self.node,
+            kind,
+            target,
+            m3d,
+        }
+    }
+}
+
+/// Progressive filling of one ranking group.
+fn fill_group(
+    group: &[usize],
+    claims: &mut [Claim],
+    nodes: &[Node],
+    src_left: &mut [f64],
+    link_left: &mut [Vec<f64>],
+    treat_left: &mut [f64],
+) {
+    // Every round exhausts a constraint or satisfies a claim; the bound is a safety net.
+    let max_rounds = 4 * (group.len() + src_left.len() + claims.len() + 4);
+    for _ in 0..max_rounds {
+        // Each active claim asks its first usable link.
+        let mut asks: Vec<(usize, usize, f64)> = Vec::new(); // (claim, link, source-side volume)
+        let mut src_ask = vec![0.0; src_left.len()];
+        let mut link_ask: Vec<Vec<f64>> = link_left.iter().map(|l| vec![0.0; l.len()]).collect();
+        let mut treat_ask = vec![0.0; treat_left.len()];
+        for &ci in group {
+            let c = &claims[ci];
+            if c.need <= EPS || (c.public && treat_left[c.node] <= EPS) {
+                continue;
+            }
+            let node = &nodes[c.node];
+            let Some(li) = (0..node.links.len())
+                .find(|&li| link_left[c.node][li] > EPS && src_left[node.links[li].source] > EPS)
+            else {
+                continue;
+            };
+            let want = c.need * c.gross;
+            asks.push((ci, li, want));
+            src_ask[node.links[li].source] += want;
+            link_ask[c.node][li] += want;
+            if c.public {
+                treat_ask[c.node] += want;
+            }
+        }
+        if asks.is_empty() {
+            return;
+        }
+        // Scale factors from the state at the start of the round, so claim order is irrelevant.
+        let (src0, link0, treat0) = (src_left.to_vec(), link_left.to_vec(), treat_left.to_vec());
+        for (ci, li, want) in asks {
+            let (node_i, public, gross) = {
+                let c = &claims[ci];
+                (c.node, c.public, c.gross)
+            };
+            let s = nodes[node_i].links[li].source;
+            let mut f = (src0[s] / src_ask[s])
+                .min(link0[node_i][li] / link_ask[node_i][li])
+                .min(1.0);
+            if public {
+                f = f.min(treat0[node_i] / treat_ask[node_i]);
+            }
+            let take = (want * f).min(src_left[s]).min(link_left[node_i][li]);
+            let take = if public {
+                take.min(treat_left[node_i])
+            } else {
+                take
+            };
+            src_left[s] -= take;
+            link_left[node_i][li] -= take;
+            if public {
+                treat_left[node_i] -= take;
+            }
+            let c = &mut claims[ci];
+            c.delivered += take / gross;
+            c.need = (c.need - take / gross).max(0.0);
+            match c.withdrawals.iter_mut().find(|w| w.0 == s) {
+                Some(w) => w.1 += take,
+                None => c.withdrawals.push((s, take)),
+            }
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn explain_claim(
+    c: &Claim,
+    nodes: &[Node],
+    src_left: &[f64],
+    usable0: &[f64],
+    env: &[f64],
+    sources: &[Source],
+    link_left: &[Vec<f64>],
+    treat_left: &[f64],
+) -> Vec<ShortageReason> {
+    let mut r = Vec::new();
+    if let Some(p) = c.permit_cut {
+        r.push(ShortageReason::PermitCap { permit_m3d: p });
+    }
+    if c.need <= EPS {
+        return r; // the whole shortfall is the permit cut
+    }
+    let node = &nodes[c.node];
+    if node.links.is_empty() {
+        r.push(ShortageReason::NoSupply);
+        return r;
+    }
+    if c.public && treat_left[c.node] <= EPS {
+        r.push(ShortageReason::TreatmentCapacity);
+    }
+    for (li, l) in node.links.iter().enumerate() {
+        let s = l.source;
+        let reason = if link_left[c.node][li] <= EPS {
+            ShortageReason::LinkCapacity { source: s }
+        } else if src_left[s] <= EPS {
+            let src = &sources[s];
+            let above_reserve = (src.available_m3d - src.reserved_m3d.max(0.0)).max(0.0);
+            if usable0[s] <= EPS {
+                if env[s] > 0.0 && above_reserve > EPS {
+                    ShortageReason::EnvironmentalFlow { source: s }
+                } else {
+                    ShortageReason::SourceDry { source: s }
+                }
+            } else if src.capacity_m3d < above_reserve - env[s] - EPS {
+                ShortageReason::SourceCapacity { source: s }
+            } else if c.outranked[li] {
+                ShortageReason::OutrankedAtSource { source: s }
+            } else {
+                ShortageReason::SourceShared { source: s }
+            }
+        } else {
+            continue;
+        };
+        if !r.contains(&reason) {
+            r.push(reason);
+        }
+    }
+    r
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn river(avail: f64) -> Source {
+        Source {
+            kind: SourceKind::River { reach: 0 },
+            available_m3d: avail,
+            capacity_m3d: f64::INFINITY,
+            reserved_m3d: 0.0,
+            mean_flow_m3d: avail,
+        }
+    }
+
+    fn demand(sector: Sector, m3d: f64) -> NodeDemand {
+        NodeDemand {
+            sector,
+            demand_m3d: m3d,
+            consumptive_fraction: 0.5,
+            public: false,
+            permit_m3d: None,
+            seniority: 0,
+        }
+    }
+
+    fn link(source: usize) -> Link {
+        Link {
+            source,
+            max_m3d: f64::INFINITY,
+        }
+    }
+
+    fn law(model: Model) -> Law {
+        Law {
+            model,
+            enforce_permits: false,
+            env_flow: EnvFlow::Off,
+        }
+    }
+
+    fn close(a: f64, b: f64) {
+        assert!((a - b).abs() < 1e-6, "{a} != {b}");
+    }
+
+    /// Conservation checks shared by all scenarios.
+    fn check(a: &Allocation, sources: &[Source], law: &Law) {
+        for c in &a.claims {
+            close(c.delivered_m3d + c.shortage_m3d, c.requested_m3d);
+            assert!(c.delivered_m3d >= -1e-12 && c.shortage_m3d >= -1e-9);
+        }
+        for (k, s) in sources.iter().enumerate() {
+            let e = match (s.kind, law.env_flow) {
+                (SourceKind::River { .. }, EnvFlow::Fixed(q)) => q,
+                (SourceKind::River { .. }, EnvFlow::FractionOfMean(f)) => f * s.mean_flow_m3d,
+                _ => 0.0,
+            };
+            let w = a.source_withdrawal_m3d[k];
+            assert!(w <= s.capacity_m3d + 1e-6, "capacity exceeded");
+            assert!(
+                w <= (s.available_m3d - s.reserved_m3d - e).max(0.0) + 1e-6,
+                "availability or reserve violated"
+            );
+        }
+        assert!(
+            a.balance_residual_m3d().abs() < 1e-6,
+            "residual {}",
+            a.balance_residual_m3d()
+        );
+    }
+
+    #[test]
+    fn ample_water_meets_all_demand() {
+        let s = [river(1000.0)];
+        let n = [Node::new(
+            vec![
+                demand(Sector::Household, 100.0),
+                demand(Sector::Agriculture, 300.0),
+            ],
+            vec![link(0)],
+        )];
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.source_withdrawal_m3d[0], 400.0);
+        assert!(a.claims.iter().all(|c| c.reasons.is_empty()));
+    }
+
+    #[test]
+    fn proportional_cuts_everyone_equally() {
+        let s = [river(200.0)];
+        let n = [
+            Node::new(vec![demand(Sector::Household, 100.0)], vec![link(0)]),
+            Node::new(vec![demand(Sector::Agriculture, 300.0)], vec![link(0)]),
+        ];
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.claims[0].delivered_m3d, 50.0);
+        close(a.claims[1].delivered_m3d, 150.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::SourceShared { source: 0 }]
+        );
+    }
+
+    #[test]
+    fn sector_priority_serves_household_first() {
+        let s = [river(200.0)];
+        let n = [
+            Node::new(vec![demand(Sector::Agriculture, 300.0)], vec![link(0)]),
+            Node::new(vec![demand(Sector::Household, 100.0)], vec![link(0)]),
+        ];
+        let l = law(Model::SectorPriority(vec![Sector::Household]));
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.claims[1].delivered_m3d, 100.0);
+        close(a.claims[0].delivered_m3d, 100.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::OutrankedAtSource { source: 0 }]
+        );
+        // Reversed order: agriculture first.
+        let l2 = law(Model::SectorPriority(vec![
+            Sector::Agriculture,
+            Sector::Household,
+        ]));
+        let a2 = allocate(&s, &n, &l2);
+        close(a2.claims[0].delivered_m3d, 200.0);
+        close(a2.claims[1].delivered_m3d, 0.0);
+    }
+
+    #[test]
+    fn seniority_orders_by_right_and_shares_ties() {
+        let s = [river(150.0)];
+        let mut junior = demand(Sector::Household, 100.0);
+        junior.seniority = 1900;
+        let mut senior_a = demand(Sector::Agriculture, 100.0);
+        senior_a.seniority = 1850;
+        let mut senior_b = demand(Sector::Agriculture, 100.0);
+        senior_b.seniority = 1850;
+        let n = [
+            Node::new(vec![junior], vec![link(0)]),
+            Node::new(vec![senior_a], vec![link(0)]),
+            Node::new(vec![senior_b], vec![link(0)]),
+        ];
+        let l = law(Model::Seniority);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.claims[1].delivered_m3d, 75.0);
+        close(a.claims[2].delivered_m3d, 75.0);
+        close(a.claims[0].delivered_m3d, 0.0);
+        assert!(matches!(
+            a.claims[0].reasons[0],
+            ShortageReason::OutrankedAtSource { .. }
+        ));
+    }
+
+    #[test]
+    fn permit_quota_caps_claim() {
+        let s = [river(1000.0)];
+        let mut d = demand(Sector::Agriculture, 300.0);
+        d.permit_m3d = Some(120.0);
+        let n = [Node::new(vec![d], vec![link(0)])];
+        let mut l = law(Model::Proportional);
+        l.enforce_permits = true;
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.claims[0].delivered_m3d, 120.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::PermitCap { permit_m3d: 120.0 }]
+        );
+        l.enforce_permits = false;
+        close(allocate(&s, &n, &l).claims[0].delivered_m3d, 300.0);
+    }
+
+    #[test]
+    fn environmental_flow_stays_in_river() {
+        let mut s = [river(100.0)];
+        s[0].mean_flow_m3d = 200.0;
+        let n = [Node::new(
+            vec![demand(Sector::Agriculture, 100.0)],
+            vec![link(0)],
+        )];
+        // Fixed 30 m3/day: 70 can be taken.
+        let mut l = law(Model::Proportional);
+        l.env_flow = EnvFlow::Fixed(30.0);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.source_withdrawal_m3d[0], 70.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::SourceShared { source: 0 }]
+        );
+        // 60 % of the mean (120) exceeds the flow: nothing may be taken.
+        l.env_flow = EnvFlow::FractionOfMean(0.6);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.source_withdrawal_m3d[0], 0.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::EnvironmentalFlow { source: 0 }]
+        );
+        // Aquifer sources are not subject to the river rule.
+        s[0].kind = SourceKind::Aquifer { cell: 0 };
+        close(allocate(&s, &n, &l).claims[0].delivered_m3d, 100.0);
+    }
+
+    #[test]
+    fn falls_back_to_next_source_and_reports_capacity() {
+        let mut s = [river(60.0), river(500.0)];
+        s[1].kind = SourceKind::Aquifer { cell: 3 };
+        s[1].capacity_m3d = 80.0;
+        let n = [Node::new(
+            vec![demand(Sector::Household, 200.0)],
+            vec![link(0), link(1)],
+        )];
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &n, &l);
+        check(&a, &s, &l);
+        close(a.claims[0].delivered_m3d, 140.0);
+        let r = &a.claims[0].reasons;
+        assert!(r.contains(&ShortageReason::SourceShared { source: 0 }));
+        assert!(r.contains(&ShortageReason::SourceCapacity { source: 1 }));
+        close(a.pumping_m3s(5)[3], 80.0 / 86_400.0);
+        close(a.river_withdrawal_m3d(1)[0], 60.0);
+    }
+
+    #[test]
+    fn link_and_treatment_capacity_limit() {
+        let s = [river(10_000.0)];
+        let mut d = demand(Sector::Household, 1000.0);
+        d.public = true;
+        let mut n = Node::new(
+            vec![d],
+            vec![Link {
+                source: 0,
+                max_m3d: 900.0,
+            }],
+        );
+        n.treatment_capacity_m3d = 600.0;
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &[n.clone()], &l);
+        check(&a, &s, &l);
+        close(a.claims[0].delivered_m3d, 600.0);
+        assert_eq!(a.claims[0].reasons[0], ShortageReason::TreatmentCapacity);
+        n.treatment_capacity_m3d = f64::INFINITY;
+        let a = allocate(&s, &[n], &l);
+        close(a.claims[0].delivered_m3d, 900.0);
+        assert_eq!(
+            a.claims[0].reasons,
+            vec![ShortageReason::LinkCapacity { source: 0 }]
+        );
+    }
+
+    #[test]
+    fn distribution_loss_and_returns() {
+        let s = [river(10_000.0)];
+        let mut d = demand(Sector::Household, 800.0);
+        d.public = true;
+        d.consumptive_fraction = 0.25;
+        let mut n = Node::new(vec![d], vec![link(0)]);
+        n.network_loss_fraction = 0.2; // 20 % non-revenue (physical) water
+        n.treatment_loss_fraction = 0.05;
+        n.return_reach = Some(2);
+        n.return_cell = Some(1);
+        n.leak_aquifer_share = 0.5;
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &[n], &l);
+        check(&a, &s, &l);
+        // withdrawal = 800 / (0.95 * 0.8) = 1052.63
+        close(a.source_withdrawal_m3d[0], 800.0 / (0.95 * 0.8));
+        let w = a.source_withdrawal_m3d[0];
+        close(a.return_to_cells_m3d(2)[1], w * 0.95 * 0.2 * 0.5);
+        // river gets wastewater (600) and backwash (5 %)
+        close(a.return_to_reaches_m3d(3)[2], 600.0 + w * 0.05);
+        close(a.consumed_m3d, 200.0);
+        close(a.lost_m3d, w * 0.95 * 0.2 * 0.5);
+    }
+
+    #[test]
+    fn agricultural_return_split_and_missing_target() {
+        let s = [river(10_000.0)];
+        let mut d = demand(Sector::Agriculture, 1000.0);
+        d.consumptive_fraction = 0.6;
+        let mut n = Node::new(vec![d], vec![link(0)]);
+        n.return_reach = Some(0);
+        n.return_cell = Some(0);
+        n.agri_aquifer_share = 0.25;
+        let l = law(Model::Proportional);
+        let a = allocate(&s, &[n.clone()], &l);
+        check(&a, &s, &l);
+        close(a.return_to_cells_m3d(1)[0], 100.0);
+        close(a.return_to_reaches_m3d(1)[0], 300.0);
+        n.return_reach = None;
+        n.return_cell = None;
+        let a = allocate(&s, &[n], &l);
+        check(&a, &s, &l);
+        close(a.lost_m3d, 400.0);
+    }
+
+    #[test]
+    fn no_supply_reason_and_explain() {
+        let n = [Node::new(vec![demand(Sector::Livestock, 10.0)], vec![])];
+        let a = allocate(&[], &n, &law(Model::Proportional));
+        assert_eq!(a.claims[0].reasons, vec![ShortageReason::NoSupply]);
+        assert!(a.claims[0].explain().contains("no supply link"));
+        assert_eq!(a.shortage_by_sector(Sector::Livestock), 10.0);
+    }
+
+    /// Deterministic pseudo-random scenarios: conservation under every model.
+    #[test]
+    fn conservation_on_random_scenarios() {
+        let mut x: u64 = 12345;
+        let mut rnd = move || {
+            x = x
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            ((x >> 33) as f64) / f64::from(1u32 << 31)
+        };
+        for case in 0..60 {
+            let n_src = 1 + (rnd() * 4.0) as usize;
+            let sources: Vec<Source> = (0..n_src)
+                .map(|k| Source {
+                    kind: if k % 2 == 0 {
+                        SourceKind::River { reach: k }
+                    } else {
+                        SourceKind::Aquifer { cell: k }
+                    },
+                    available_m3d: rnd() * 1000.0,
+                    capacity_m3d: if rnd() < 0.3 {
+                        rnd() * 300.0
+                    } else {
+                        f64::INFINITY
+                    },
+                    reserved_m3d: rnd() * 50.0,
+                    mean_flow_m3d: rnd() * 1000.0,
+                })
+                .collect();
+            let n_nodes = 1 + (rnd() * 5.0) as usize;
+            let nodes: Vec<Node> = (0..n_nodes)
+                .map(|_| {
+                    let demands = (0..(1 + (rnd() * 3.0) as usize))
+                        .map(|_| NodeDemand {
+                            sector: Sector::ALL[(rnd() * 5.0) as usize % 5],
+                            demand_m3d: rnd() * 400.0,
+                            consumptive_fraction: rnd(),
+                            public: rnd() < 0.5,
+                            permit_m3d: if rnd() < 0.4 {
+                                Some(rnd() * 300.0)
+                            } else {
+                                None
+                            },
+                            seniority: (rnd() * 3.0) as u32,
+                        })
+                        .collect();
+                    let links = (0..n_src)
+                        .filter_map(|s| {
+                            if rnd() < 0.7 {
+                                let m = if rnd() < 0.3 {
+                                    rnd() * 200.0
+                                } else {
+                                    f64::INFINITY
+                                };
+                                Some(Link {
+                                    source: s,
+                                    max_m3d: m,
+                                })
+                            } else {
+                                None
+                            }
+                        })
+                        .collect();
+                    let mut n = Node::new(demands, links);
+                    n.treatment_capacity_m3d = if rnd() < 0.4 {
+                        rnd() * 300.0
+                    } else {
+                        f64::INFINITY
+                    };
+                    n.treatment_loss_fraction = rnd() * 0.1;
+                    n.network_loss_fraction = rnd() * 0.4;
+                    n.return_reach = if rnd() < 0.7 { Some(0) } else { None };
+                    n.return_cell = if rnd() < 0.7 { Some(0) } else { None };
+                    n.agri_aquifer_share = rnd();
+                    n.leak_aquifer_share = rnd();
+                    n
+                })
+                .collect();
+            for model in [
+                Model::Proportional,
+                Model::SectorPriority(vec![Sector::Agriculture, Sector::Household]),
+                Model::Seniority,
+            ] {
+                let l = Law {
+                    model,
+                    enforce_permits: case % 2 == 0,
+                    env_flow: if case % 3 == 0 {
+                        EnvFlow::FractionOfMean(0.1)
+                    } else {
+                        EnvFlow::Off
+                    },
+                };
+                let a = allocate(&sources, &nodes, &l);
+                check(&a, &sources, &l);
+                // Determinism.
+                assert_eq!(a, allocate(&sources, &nodes, &l));
+                // A shortage always has a reason.
+                for c in &a.claims {
+                    if c.shortage_m3d > 1e-6 {
+                        assert!(
+                            !c.reasons.is_empty(),
+                            "case {case}: unexplained shortage {c:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}
