@@ -1,0 +1,182 @@
+# Water-use parameters for Austria, read by `upstream-cli demand`.
+#
+# Every number has `status` and `source`:
+#   verified  value read from the primary source named in `source`
+#   derived   computed here from verified numbers (the arithmetic is in `source`)
+#   estimated judgement or interpolation, not backed by a retrieved source; replace when found
+# Years are calendar years; between two entries the CLI interpolates linearly and holds the
+# first and last value outside the range. Litres are at the tap (delivered), per person and day.
+#
+# Primary sources:
+#   [BML2011] Neunteufel et al., "Wasserverbrauch und Wasserbedarf", BML, Zusammenfassung der
+#     Ergebnisse (info.bml.gv.at, project 2011/12): household survey, Hochrechnung Oesterreich.
+#   [BOKU2021] Neunteufel et al., "Trinkwasserbedarf in Oesterreich - Entwicklung eines
+#     Bedarfsmodells", Endbericht 03-2021, BML (opac.geologie.ac.at), chapter 5, Tabelle 2.
+#   [BMLUK] bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/trinkwasserverbrauch (read 2026-11).
+#   [BMF2019] Abschlussbericht Spending Review Siedlungswasserwirtschaft, BMF, section 3.2.
+
+[household]
+# Annual mean delivery to households, l/person/day.
+[[household.per_capita_l_day]]
+year = 1951
+value = 50.0
+status = "estimated"
+source = "Standpipe and early house connections; no national series retrieved. Lower bound of the Howard and Bartram (2003) house-connection band is 100, rural Alpine homes 1950s assumed below."
+[[household.per_capita_l_day]]
+year = 1971
+value = 95.0
+status = "estimated"
+source = "Interpolation between 1951 and 1991 values; no source retrieved."
+[[household.per_capita_l_day]]
+year = 1991
+value = 140.0
+status = "estimated"
+source = "Interpolation towards the verified 2011 value; Austrian per-capita use peaked in the 1990s (not retrieved)."
+[[household.per_capita_l_day]]
+year = 2011
+value = 135.0
+status = "verified"
+source = "[BML2011] Zusammenfassung: Hochrechnung Haushaltswasserverbrauch Oesterreich 135 l/Ed annual mean (winter 120, summer 150)."
+[[household.per_capita_l_day]]
+year = 2023
+value = 130.0
+status = "verified"
+source = "[BMLUK] average 130 l/person/day in households, excluding trade, industry and large consumers."
+
+[household.seasonal_amplitude]
+value = 0.111
+status = "derived"
+source = "[BML2011] Abbildung 2: winter 120, summer 150, annual 135 l/Ed gives a = (150 - 120) / (150 + 120) = 0.111 for factor 1 + a cos(2 pi (d - d_peak)/365)."
+
+[household.peak_day]
+value = 200
+status = "estimated"
+source = "Mid-July; [BML2011] shows summer above winter (outdoor use) but gives no peak day."
+
+[household.consumptive_fraction]
+value = 0.14
+status = "derived"
+source = "[BMLUK]: outdoor use (pool, plants) is 14 % of household water and is not returned to the sewer; indoor use is returned."
+
+[supply]
+# Share of the population connected to public water supply (the rest uses own wells and springs).
+[[supply.connection_rate]]
+year = 1951
+value = 0.35
+status = "estimated"
+source = "No retrieved series. [BMF2019]: conurbations had mains water from the early 1960s or earlier, other regions mostly from the 1970s."
+[[supply.connection_rate]]
+year = 1971
+value = 0.65
+status = "estimated"
+source = "As above."
+[[supply.connection_rate]]
+year = 1991
+value = 0.86
+status = "estimated"
+source = "Interpolation between 1971 and 2018."
+[[supply.connection_rate]]
+year = 2018
+value = 0.90
+status = "verified"
+source = "[BMF2019]: 90 % of residents have 24-hour access to public water supply (BMNT 2018); about 10 % self-supplied."
+[[supply.connection_rate]]
+year = 2023
+value = 0.93
+status = "verified"
+source = "[BMLUK]: about 93 % of the population served by central water supply, about 600,000 people by house wells and springs."
+
+# Real (physical) network loss as a share of the water entering the network.
+[[supply.network_loss_fraction]]
+year = 1951
+value = 0.30
+status = "estimated"
+source = "Older networks; no source retrieved."
+[[supply.network_loss_fraction]]
+year = 1991
+value = 0.20
+status = "estimated"
+source = "Interpolation towards the verified recent value."
+[[supply.network_loss_fraction]]
+year = 2016
+value = 0.138
+status = "derived"
+source = "[BOKU2021] Tabelle 2 (average 2014-2018): real losses 32 l/(household*day) of 234 total withdrawal minus 2 treatment loss: 32 / 232."
+
+[supply.treatment_loss_fraction]
+value = 0.01
+status = "derived"
+source = "[BOKU2021] Tabelle 2: treatment losses 2 of 234 l/(household*day), rounded up from 0.9 %."
+
+[commercial]
+# Demand of the public-supply customers other than households, as a ratio to the household
+# demand of the same people (same time series of per-capita use). [BOKU2021] section 5, average
+# 2014-2018, per main residence and day: households 126, services 30, industry and
+# manufacturing 20, agriculture 3. Earlier years use the same ratios (estimated).
+[commercial.service_ratio]
+value = 0.238
+status = "derived"
+source = "[BOKU2021]: 30 / 126 l/(household*day)."
+[commercial.industry_ratio]
+value = 0.159
+status = "derived"
+source = "[BOKU2021]: 20 / 126."
+[commercial.agriculture_ratio]
+value = 0.024
+status = "derived"
+source = "[BOKU2021]: 3 / 126 (agricultural users on the public network)."
+[commercial.consumptive_fraction]
+value = 0.10
+status = "estimated"
+source = "No source retrieved; 0.1 for services, small industry and farms on public supply."
+
+[industry]
+# Self-supplied industry and large single users are not in the public-supply ratios above.
+# [BOKU2021] excludes self-supply of trade, industry and agriculture. No facility list for the
+# Ybbs catchments has been compiled; per-unit self-supplied demand is an input (none here).
+self_supplied_m3_day_per_unit = 0.0
+status = "estimated"
+source = "Not retrieved. Large users (paper mills, hydropower) are not listed; check HZB/Wasserbuch for withdrawals."
+
+[cooling]
+# Thermoelectric cooling water. No large thermal power plant is known in the Ybbs catchments
+# (electricity there is mostly run-of-river hydropower); a Wasserbuch check is still open.
+plants = 0
+status = "estimated"
+source = "Not verified against a plant register."
+
+[irrigation]
+# Irrigated area per unit is an input. Austrian irrigation is concentrated in the east of Lower
+# Austria and Burgenland; the upper Ybbs is grassland and forest.
+area_ha_per_unit = 0.0
+status = "estimated"
+source = "Statistik Austria irrigation statistics: 155,084 ha irrigable (2022), about 6 % of agricultural land; a BML study of INVEKOS data found about 2.3 % of agricultural land (65,338 ha) irrigated in 2009, mostly in Lower Austria. No municipal figures for the Ybbs retrieved."
+
+[livestock]
+# Drinking water, l/head/day. Ranges verified on extension-service pages (see
+# docs/modules/water-use.md); the value is the midpoint, an estimate. Herd sizes per unit are an
+# input (`--livestock FILE`); municipal herd counts were not found as open data.
+[livestock.dairy_cow]
+value = 110.0
+status = "estimated"
+source = "Range 68-155 l/head/day (docs/modules/water-use.md, extension services)."
+[livestock.other_cattle]
+value = 40.0
+status = "estimated"
+source = "Not retrieved; roughly 40 % of a dairy cow."
+[livestock.sheep_goat]
+value = 7.0
+status = "estimated"
+source = "Range 4-10 l/head/day (extension services)."
+[livestock.pig]
+value = 25.0
+status = "estimated"
+source = "Sow range 12-45 l/head/day (extension services)."
+[livestock.poultry]
+value = 0.15
+status = "estimated"
+source = "Range 0.09-0.22 l/head/day (extension services)."
+[livestock.consumptive_fraction]
+value = 1.0
+status = "estimated"
+source = "Drinking water is consumed; manure return neglected (demand.rs)."

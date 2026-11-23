@@ -38,6 +38,7 @@ pub mod land;
 pub mod metrics;
 pub mod pet;
 pub mod pgw;
+pub mod population;
 pub mod quality;
 pub mod river;
 pub mod snow;

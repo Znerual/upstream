@@ -11,8 +11,8 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology network climate springs calibrate
-display (game package in data/export/<catchment>/)
+Steps (default all, in this order): gauges terrain lithology network population climate springs
+calibrate display (game package in data/export/<catchment>/)
 Existing outputs are kept unless --force is given.
 """
 
@@ -27,7 +27,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "network", "climate", "springs", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "network", "population", "climate", "springs", "calibrate", "display"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
 
@@ -150,6 +150,15 @@ class Catchment:
             if self.missing(f"units-{f}/units.csv"):
                 run(CLI, "network", self.dir / "grid/dem", "--row", o["row"], "--col", o["col"],
                     "--area-km2", o["area_km2"], "--factor", f, "--out", self.dir / f"units-{f}")
+
+    def population(self):
+        """Population rasters per epoch, municipality raster and yearly totals (see population.rs)."""
+        if self.country["sources"].get("population") != "ghsl-statistik-austria":
+            raise SystemExit("only GHS-POP with Statistik Austria municipal totals is implemented")
+        raw = ROOT / "data/raw/population"
+        python("population_download.py", raw)
+        if self.missing("population/population.json"):
+            python("export_population.py", raw, self.dir / "grid/dem", self.dir / "population")
 
     def climate(self):
         c = self.config["climate"]
