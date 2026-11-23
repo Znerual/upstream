@@ -1,0 +1,220 @@
+//! Constituent loads entering a reach or lake.
+//!
+//! Units: masses in g per day (faecal coliforms in CFU per day), areas in ha, flows in
+//! mm/day. The structure (population times per-capita emission times one minus treatment
+//! removal, plus diffuse agricultural load, plus conservative loads) follows WorldQual and
+//! DynQual (Voss et al. 2012 SCENES/WorldQual; Jones et al. 2023, GMD 16, 4481).
+
+use std::ops::{Add, AddAssign, Mul};
+
+/// Daily loads of the river constituents.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Loads {
+    /// Biochemical oxygen demand, g/day.
+    pub bod_g: f64,
+    /// Faecal coliforms, CFU/day.
+    pub fc_cfu: f64,
+    /// Total dissolved solids (conservative; includes chloride from road salt), g/day.
+    pub tds_g: f64,
+    /// Total nitrogen, g N/day.
+    pub n_g: f64,
+    /// Total phosphorus, g P/day.
+    pub p_g: f64,
+}
+
+impl Loads {
+    /// Sum of all components is not meaningful (different units); this helper tests for
+    /// finite non-negative values.
+    pub fn is_valid(&self) -> bool {
+        [self.bod_g, self.fc_cfu, self.tds_g, self.n_g, self.p_g]
+            .iter()
+            .all(|x| x.is_finite() && *x >= 0.0)
+    }
+}
+
+impl Add for Loads {
+    type Output = Loads;
+    fn add(self, o: Loads) -> Loads {
+        Loads {
+            bod_g: self.bod_g + o.bod_g,
+            fc_cfu: self.fc_cfu + o.fc_cfu,
+            tds_g: self.tds_g + o.tds_g,
+            n_g: self.n_g + o.n_g,
+            p_g: self.p_g + o.p_g,
+        }
+    }
+}
+
+impl AddAssign for Loads {
+    fn add_assign(&mut self, o: Loads) {
+        *self = *self + o;
+    }
+}
+
+impl Mul<f64> for Loads {
+    type Output = Loads;
+    fn mul(self, s: f64) -> Loads {
+        Loads {
+            bod_g: self.bod_g * s,
+            fc_cfu: self.fc_cfu * s,
+            tds_g: self.tds_g * s,
+            n_g: self.n_g * s,
+            p_g: self.p_g * s,
+        }
+    }
+}
+
+/// Per-capita emission to sewage or the environment, per person per day.
+///
+/// Defaults: BOD5 60 g (definition of the population equivalent in Council Directive
+/// 91/271/EEC, Art. 2), total N 11 g and total P 1.8 g (German standard values, ATV-DVWK-A
+/// 131; textbook values for domestic wastewater, Metcalf and Eddy 2014 give a similar
+/// range), faecal coliforms 2e9 CFU (order of magnitude used for WorldQual-type models; the
+/// DynQual per-region table S1 was not available, verify before use). TDS 0 by default.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Emission {
+    pub bod_g: f64,
+    pub fc_cfu: f64,
+    pub tds_g: f64,
+    pub n_g: f64,
+    pub p_g: f64,
+}
+
+impl Default for Emission {
+    fn default() -> Self {
+        Self {
+            bod_g: 60.0,
+            fc_cfu: 2.0e9,
+            tds_g: 0.0,
+            n_g: 11.0,
+            p_g: 1.8,
+        }
+    }
+}
+
+/// Removal of a wastewater treatment level. BOD, N, P and TDS as fractions in 0..1,
+/// faecal coliforms as log10 reduction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Removal {
+    pub bod: f64,
+    pub fc_log10: f64,
+    pub tds: f64,
+    pub n: f64,
+    pub p: f64,
+}
+
+impl Removal {
+    /// No treatment (direct discharge).
+    pub fn none() -> Self {
+        Self {
+            bod: 0.0,
+            fc_log10: 0.0,
+            tds: 0.0,
+            n: 0.0,
+            p: 0.0,
+        }
+    }
+
+    /// Primary treatment. Typical textbook efficiencies (Metcalf and Eddy 2014, ch. 5;
+    /// not verified against the primary text): BOD 30 %, N 10 %, P 10 %, 0.3 log FC.
+    pub fn primary() -> Self {
+        Self {
+            bod: 0.30,
+            fc_log10: 0.3,
+            tds: 0.0,
+            n: 0.10,
+            p: 0.10,
+        }
+    }
+
+    /// Secondary (activated sludge): BOD 90 %, N 30 %, P 25 %, 1.5 log FC (typical ranges,
+    /// Metcalf and Eddy 2014; not verified).
+    pub fn secondary() -> Self {
+        Self {
+            bod: 0.90,
+            fc_log10: 1.5,
+            tds: 0.0,
+            n: 0.30,
+            p: 0.25,
+        }
+    }
+
+    /// Tertiary with nutrient removal and disinfection: BOD 95 %, N 70 %, P 90 %, 3 log FC
+    /// (typical ranges; not verified).
+    pub fn tertiary() -> Self {
+        Self {
+            bod: 0.95,
+            fc_log10: 3.0,
+            tds: 0.0,
+            n: 0.70,
+            p: 0.90,
+        }
+    }
+}
+
+/// Load of `people` persons after treatment: population times per-capita emission times
+/// (1 - removal). Inputs: `people` (persons), `emission`, `removal`.
+pub fn domestic_load(people: f64, emission: &Emission, removal: &Removal) -> Loads {
+    let p = people.max(0.0);
+    let keep = |r: f64| (1.0 - r.clamp(0.0, 1.0)).max(0.0);
+    Loads {
+        bod_g: p * emission.bod_g * keep(removal.bod),
+        fc_cfu: p * emission.fc_cfu * 10f64.powf(-removal.fc_log10.max(0.0)),
+        tds_g: p * emission.tds_g * keep(removal.tds),
+        n_g: p * emission.n_g * keep(removal.n),
+        p_g: p * emission.p_g * keep(removal.p),
+    }
+}
+
+/// Diffuse agricultural load of nitrogen or phosphorus, g/day.
+///
+/// `surplus_kg_ha_yr` is the soil surplus (inputs minus crop removal), `area_ha` the
+/// agricultural area, `delivery` the long-term fraction of the surplus that reaches the
+/// stream (0..1; the rest is retained, denitrified or leached to groundwater),
+/// `runoff_mm_day` the day's runoff and `mean_runoff_mm_day` the long-term mean runoff of
+/// the unit. The delivered load is scaled with runoff / mean runoff, clamped to
+/// `0..=max_scale`, so that the annual load is close to surplus times delivery while
+/// floods carry more (export proportional to runoff, as in the runoff-driven nutrient
+/// export of Global NEWS, Seitzinger et al. 2005, GBC 19, GB4S01, and SPARROW, Smith et
+/// al. 1997, WRR 33, 2781).
+pub fn diffuse_agri_load(
+    surplus_kg_ha_yr: f64,
+    area_ha: f64,
+    delivery: f64,
+    runoff_mm_day: f64,
+    mean_runoff_mm_day: f64,
+    max_scale: f64,
+) -> f64 {
+    let scale = if mean_runoff_mm_day > 0.0 {
+        (runoff_mm_day.max(0.0) / mean_runoff_mm_day).clamp(0.0, max_scale.max(0.0))
+    } else {
+        0.0
+    };
+    surplus_kg_ha_yr.max(0.0) * 1000.0 / 365.0 * area_ha.max(0.0) * delivery.clamp(0.0, 1.0) * scale
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn domestic_scales_with_removal() {
+        let e = Emission::default();
+        let raw = domestic_load(1000.0, &e, &Removal::none());
+        assert!((raw.bod_g - 60_000.0).abs() < 1e-6);
+        let sec = domestic_load(1000.0, &e, &Removal::secondary());
+        assert!((sec.bod_g - 6_000.0).abs() < 1e-6);
+        assert!((sec.fc_cfu - raw.fc_cfu * 10f64.powf(-1.5)).abs() / raw.fc_cfu < 1e-12);
+        assert!(sec.is_valid());
+    }
+
+    #[test]
+    fn diffuse_mean_equals_surplus_times_delivery() {
+        // Constant runoff equal to the mean: yearly load = surplus * area * delivery.
+        let daily = diffuse_agri_load(40.0, 100.0, 0.2, 1.0, 1.0, 5.0);
+        assert!((daily * 365.0 - 40.0 * 1000.0 * 100.0 * 0.2).abs() < 1e-6);
+        // Twice the runoff gives twice the load, zero runoff none.
+        assert!((diffuse_agri_load(40.0, 100.0, 0.2, 2.0, 1.0, 5.0) - 2.0 * daily).abs() < 1e-9);
+        assert_eq!(diffuse_agri_load(40.0, 100.0, 0.2, 0.0, 1.0, 5.0), 0.0);
+    }
+}

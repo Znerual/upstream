@@ -16,6 +16,7 @@
 //! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
+//! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
 
@@ -30,6 +31,7 @@ pub mod lakes;
 pub mod land;
 pub mod metrics;
 pub mod pet;
+pub mod quality;
 pub mod river;
 pub mod terrain;
 pub mod water_use;
