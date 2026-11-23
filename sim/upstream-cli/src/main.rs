@@ -961,6 +961,15 @@ fn decode_snow(x: &[f64], base: &snow::SnowParams) -> snow::SnowParams {
             shortwave_factor: v[1],
             t_threshold: v[2],
         },
+        // The degree-day layer uses the land column's melt factor and threshold, so that it
+        // reproduces the land routine (plus liquid holding and refreezing).
+        snow::MeltModel::DegreeDay { .. } => {
+            let land = land::Params::from_vec(&x[..land::PARAM_BOUNDS.len()]);
+            snow::MeltModel::DegreeDay {
+                factor: land.degree_day_factor,
+                t_melt: land.t_melt,
+            }
+        }
         ref other => other.clone(),
     };
     snow::SnowParams {
@@ -994,6 +1003,7 @@ fn simulate_basin(
     days: usize,
 ) -> Vec<f64> {
     let (params, aquifer) = decode(x, groundwater);
+    let snow = snow.map(|sp| decode_snow(x, sp));
     let mut model = basin::Basin::new(
         data.reaches.clone(),
         params.clone(),
@@ -1014,7 +1024,7 @@ fn simulate_basin(
         Some(sp) => {
             let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
             model = model.with_snow(basin::SnowLayer::new(
-                sp.clone(),
+                sp,
                 data.unit_latitude.clone(),
                 elevation,
             ));
@@ -1034,14 +1044,21 @@ fn simulate_basin(
 fn snow_model(options: &Options) -> Result<Option<snow::SnowParams>, String> {
     let melt = match options.0.get("snow").map(String::as_str) {
         None | Some("degree-day") => return Ok(None),
+        Some("degree-day-layer") => snow::MeltModel::DegreeDay {
+            factor: 0.0,
+            t_melt: 0.0,
+        },
         Some("hock") => snow::MeltModel::hock_published_snow(),
         Some("pellicciotti") => snow::MeltModel::pellicciotti_published(),
         Some("energy") => snow::MeltModel::EnergyBalance,
         Some(other) => return Err(format!("unknown --snow {other:?}")),
     };
+    let defaults = snow::SnowParams::default();
     Ok(Some(snow::SnowParams {
         melt,
-        ..snow::SnowParams::default()
+        holding: options.get("snow-holding", defaults.holding)?,
+        refreeze_factor: options.get("snow-refreeze", defaults.refreeze_factor)?,
+        ..defaults
     }))
 }
 
@@ -1054,6 +1071,7 @@ fn spring_series(
     units: &[usize],
 ) -> Vec<Vec<f64>> {
     let (params, aquifer) = decode(x, true);
+    let snow = snow.map(|sp| decode_snow(x, sp));
     let aquifer = aquifer.expect("karst runs with an aquifer");
     let mut model = basin::Basin::new(
         data.reaches.clone(),
@@ -1070,7 +1088,7 @@ fn spring_series(
     if let Some(sp) = snow {
         let elevation = data.geometry.iter().map(|g| g.mean_elevation_m).collect();
         model = model.with_snow(basin::SnowLayer::new(
-            sp.clone(),
+            sp,
             data.unit_latitude.clone(),
             elevation,
         ));
@@ -1523,13 +1541,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
-        compare_springs(
-            &data,
-            &x,
-            share,
-            snow.as_ref().map(|sp| decode_snow(&x, sp)).as_ref(),
-            springs,
-        )?;
+        compare_springs(&data, &x, share, snow.as_ref(), springs)?;
     }
     Ok(())
 }
@@ -1581,7 +1593,97 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
-    use super::day_of_year;
+    use super::*;
+
+    /// One unit, three years of synthetic weather.
+    fn tiny_basin() -> BasinData {
+        let days = 3 * 365;
+        let mut forcing = Vec::new();
+        let mut weather = Vec::new();
+        for d in 0..days {
+            let season = (d as f64 / 365.0 * std::f64::consts::TAU).cos();
+            let t = 3.0 - 12.0 * season;
+            forcing.push(vec![land::Forcing {
+                precipitation: if d % 3 == 0 { 8.0 } else { 0.0 },
+                temperature: t,
+                pet: 1.5,
+            }]);
+            weather.push(vec![upstream_sim::climate::DailyWeather {
+                precipitation_mm: if d % 3 == 0 { 8.0 } else { 0.0 },
+                t_min_c: t - 4.0,
+                t_max_c: t + 4.0,
+                vapour_pressure_kpa: 0.6,
+                solar_radiation_mj: 14.0 - 8.0 * season,
+                wind_2m_ms: 2.0,
+                pressure_kpa: 85.0,
+            }]);
+        }
+        BasinData {
+            reaches: vec![river::Reach {
+                downstream: None,
+                area_km2: 20.0,
+                length_km: 5.0,
+            }],
+            labels: Vec::new(),
+            grid_cols: 0,
+            geometry: vec![basin::UnitGeometry {
+                mean_elevation_m: 1200.0,
+                outlet_elevation_m: 800.0,
+            }],
+            links: Vec::new(),
+            outlet: 0,
+            dates: Vec::new(),
+            forcing,
+            weather,
+            unit_latitude: vec![47.8],
+            observed_m3s: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn snow_melt_parameters_in_the_vector_reach_the_simulation() {
+        let data = tiny_basin();
+        let base = snow::SnowParams {
+            melt: snow::MeltModel::Pellicciotti {
+                temp_factor: 1.0,
+                shortwave_factor: 1.0,
+                t_threshold: 0.0,
+            },
+            ..snow::SnowParams::default()
+        };
+        let mut x = land::Params::default().to_vec();
+        x.push(1.0);
+        x.extend([1.0, 4.0, 1.0]);
+        let low = simulate_basin(&data, &x, false, None, Some(&base), data.forcing.len());
+        let n = x.len();
+        x[n - 3] = 5.0;
+        let high = simulate_basin(&data, &x, false, None, Some(&base), data.forcing.len());
+        assert!(
+            low.iter().zip(&high).any(|(a, b)| (a - b).abs() > 1e-6),
+            "the melt factors of the vector do not change the discharge"
+        );
+    }
+
+    #[test]
+    fn degree_day_layer_takes_melt_parameters_from_the_land_vector() {
+        let mut x = land::Params::default().to_vec();
+        x.push(1.0);
+        let land = land::Params::from_vec(&x[..land::PARAM_BOUNDS.len()]);
+        let base = snow::SnowParams {
+            melt: snow::MeltModel::DegreeDay {
+                factor: 0.0,
+                t_melt: 0.0,
+            },
+            ..snow::SnowParams::default()
+        };
+        match decode_snow(&x, &base).melt {
+            snow::MeltModel::DegreeDay { factor, t_melt } => {
+                assert_eq!(factor, land.degree_day_factor);
+                assert_eq!(t_melt, land.t_melt);
+            }
+            other => panic!("unexpected {other:?}"),
+        }
+    }
 
     #[test]
     fn day_of_year_handles_leap_years() {
