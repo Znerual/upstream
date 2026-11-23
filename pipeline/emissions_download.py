@@ -4,10 +4,10 @@ Downloads and checks only; the splice, units and scenario logic are Rust (`upstr
 emissions`, docs/modules/climate-game.md). Files are taken from Zenodo records pinned by record id and
 verified against the MD5 sums of the Zenodo API:
 
-- RCMIP v5.1.0 emissions and radiative forcing, annual means (Nicholls et al. 2021, GMD 14, 5203,
-  doi:10.5281/zenodo.4589756). The v5.1.0 record carries the licence field CC BY-SA 4.0; the v4.0.0
-  record (doi:10.5281/zenodo.4589727) holds the same files (same MD5 sums) under CC BY 4.0; see
-  docs/verification.md for the reading.
+- RCMIP v4.0.0 emissions and radiative forcing, annual means (Nicholls et al. 2021, GMD 14, 5203,
+  record doi:10.5281/zenodo.4589727), licence CC BY 4.0. The files are byte-identical (same MD5 sums, checked
+  here against the API of the v5.1.0 record 4589756) to those of v5.1.0, whose record states CC BY-SA 4.0;
+  the project takes the v4.0.0 record, which offers them under CC BY 4.0 (docs/verification.md 7.2).
 - PRIMAP-hist v2.6.1 (Gueschow et al. 2025, doi:10.5281/zenodo.15016289), CC BY 4.0. Versions from
   v2.7 on are CC BY-NC-SA 4.0 and must not be used.
 
@@ -25,8 +25,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = "https://zenodo.org/api/records/{record}"
 # (record id, folder, file name, allowed licence ids of the record)
 FILES = [
-    (4589756, "rcmip", "rcmip-emissions-annual-means-v5-1-0.csv", {"cc-by-sa-4.0"}),
-    (4589756, "rcmip", "rcmip-radiative-forcing-annual-means-v5-1-0.csv", {"cc-by-sa-4.0"}),
+    (4589727, "rcmip", "rcmip-emissions-annual-means-v4-0-0.csv", {"cc-by-4.0"}),
+    (4589727, "rcmip", "rcmip-radiative-forcing-annual-means-v4-0-0.csv", {"cc-by-4.0"}),
     (15016289, "primap-hist", "Guetschow_et_al_2025-PRIMAP-hist_v2.6.1_final_13-Mar-2025.csv", {"cc-by-4.0"}),
 ]
 
@@ -37,6 +37,10 @@ def md5(path: pathlib.Path) -> str:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
     return h.hexdigest()
+
+
+# The v4.0.0 files must be the same bytes as the v5.1.0 ones (record 4589756, file names with v5-1-0).
+IDENTICAL_TO = {4589727: (4589756, "v4-0-0", "v5-1-0")}
 
 
 def main() -> None:
@@ -56,6 +60,14 @@ def main() -> None:
         if entry is None:
             raise SystemExit(f"record {record} has no file {name}")
         want = entry["checksum"].removeprefix("md5:")
+        if record in IDENTICAL_TO:
+            other, old, new = IDENTICAL_TO[record]
+            if other not in records:
+                with urllib.request.urlopen(API.format(record=other), timeout=60) as response:
+                    records[other] = json.load(response)
+            twin = next((f for f in records[other]["files"] if f["key"] == name.replace(old, new)), None)
+            if twin is None or twin["checksum"].removeprefix("md5:") != want:
+                raise SystemExit(f"{name}: not identical to the file of record {other}")
         target = args.out / folder / name
         if target.exists() and md5(target) == want:
             print(f"{target}: present, checksum ok ({meta['metadata']['version']}, {licence})")

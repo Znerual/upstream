@@ -18,6 +18,7 @@
 use std::{fs, path::Path};
 
 use upstream_sim::climate_delta::{PatternTable, Undercatch, heavy_share_of_record};
+use upstream_sim::emissions_data::recent_share;
 
 use crate::{
     climate_game::{ClimateConfig, ClimateData, DIR, scenario_file},
@@ -153,24 +154,28 @@ pub fn export(o: &Options) -> Result<String, String> {
     let out = Path::new(&o.out).join(DIR);
     fs::create_dir_all(&out).map_err(|e| format!("cannot create {}: {e}", out.display()))?;
 
-    // Player share from region.toml [emissions] player_share.
+    // The player's share of the world emissions comes from the country table (`share_years` mean).
     let region_toml: toml::Table = read(&region.join("region.toml"))?
         .parse()
         .map_err(|e| format!("region.toml: {e}"))?;
     let emissions = region_toml.get("emissions");
-    let share = emissions
-        .and_then(|t| t.get("player_share"))
-        .and_then(toml::Value::as_float)
-        .ok_or("region.toml has no [emissions] player_share")?;
     let iso3 = emissions
         .and_then(|t| t.get("iso3"))
         .and_then(toml::Value::as_str)
         .ok_or("region.toml has no [emissions] iso3 (ISO 3166 alpha-3 code of the country)")?;
     let mut config = read(&common.join("climate_game.toml"))?;
+    let emissions_dir = Path::new(&o.emissions);
+    let country_table = read(&emissions_dir.join(format!("country_{iso3}.csv")))?;
+    let years = toml::from_str::<toml::Table>(&config)
+        .map_err(|e| format!("climate_game.toml: {e}"))?
+        .get("player")
+        .and_then(|t| t.get("share_years"))
+        .and_then(toml::Value::as_integer)
+        .ok_or("climate_game.toml has no [player] share_years")?;
+    let share = recent_share(&country_table, years as usize)?;
     config.push_str(&format!("\n[region]\nplayer_share = {share}\n"));
     let parsed: ClimateConfig =
         toml::from_str(&config).map_err(|e| format!("climate_game.toml: {e}"))?;
-    let emissions_dir = Path::new(&o.emissions);
 
     let write = |name: &str, text: &str| {
         fs::write(out.join(name), text)
@@ -185,10 +190,7 @@ pub fn export(o: &Options) -> Result<String, String> {
     }
     write("gmt_observed.csv", &read(&common.join("gmt_observed.csv"))?)?;
     write("co2_observed.csv", &read(&common.join("co2_observed.csv"))?)?;
-    write(
-        "player_emissions.csv",
-        &read(&emissions_dir.join(format!("country_{iso3}.csv")))?,
-    )?;
+    write("player_emissions.csv", &country_table)?;
     // The monthly ensemble (totals, temperatures, humidity, radiation and wind of many CMIP6 models)
     // replaces the daily-model patterns where the catchment has it; the file keeps the name.
     let monthly = catchment.join("climate/patterns-monthly.csv");

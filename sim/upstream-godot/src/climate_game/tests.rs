@@ -125,7 +125,7 @@ fn perturbation_tables() -> (String, String) {
 
 /// A country's greenhouse-gas history in MtCO2e (rounded values of a small European country; the
 /// real table is built by `upstream-cli climate emissions`), ending in 2023 like PRIMAP-hist.
-const PLAYER_HISTORY: &str = "year,mt_co2e\n1950,36\n1970,66\n1990,80\n2005,95\n2014,77\n2023,70\n";
+const PLAYER_HISTORY: &str = "year,mt_co2e,world_mt_co2e\n1950,36,10000\n1970,66,25000\n1990,80,38000\n2005,95,45000\n2014,77,50000\n2023,70,53000\n";
 
 fn data() -> ClimateData {
     let (heavy_share, land_params) = perturbation_tables();
@@ -833,4 +833,54 @@ fn the_baseline_scenarios_are_selectable_by_the_configuration() {
     for id in ["ssp126", "ssp245", "ssp370"] {
         assert!(c.available.iter().any(|a| a == id), "{id}");
     }
+}
+
+/// Measures the levers of the climate game on a real package (the numbers of
+/// `docs/modules/climate-game.md`, section "World emissions"):
+/// `UPSTREAM_DATA=data/export/ybbs-opponitz-emissions cargo test --release -p upstream-godot
+/// measure_the_levers -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs a package with climate files (UPSTREAM_DATA)"]
+fn measure_the_levers() {
+    let dir = std::env::var("UPSTREAM_DATA").expect("set UPSTREAM_DATA to the package");
+    let load = |weight: f64| {
+        let mut d = ClimateData::read(std::path::Path::new(&dir))
+            .unwrap()
+            .unwrap();
+        d.weather_params = None;
+        d.config.player.game_weight = weight;
+        ClimateGame::new(d, 23, 1990, Date::new(2023, 12, 31)).unwrap()
+    };
+    let last = |c: &ClimateGame| c.records().last().unwrap().clone();
+    for (weight, multiplier) in [(1.0, 0.0), (1.0, 0.2), (25.0, 0.2), (60.0, 0.2)] {
+        let mut c = load(weight);
+        c.set_multiplier(multiplier);
+        c.ensure_year(2100).unwrap();
+        let r = last(&c);
+        println!(
+            "weight {weight}, multiplier {multiplier}: player share {:.5}, effect {:.4} K, real size {:.4} K",
+            c.player_share(),
+            r.effect_k,
+            r.real_effect_k
+        );
+    }
+    let mut c = load(25.0);
+    c.set_multiplier(0.2);
+    let mut year = 1995;
+    while year <= 2095 {
+        c.ensure_year(year).unwrap();
+        c.after_turn(&[Event::Summit { year }], 70.0, None);
+        c.set_pledge(Some(0.3));
+        let pledge = c.take_pledge();
+        c.after_turn(&[], 70.0, pledge);
+        year += 5;
+    }
+    c.ensure_year(2100).unwrap();
+    let r = last(&c);
+    println!(
+        "weight 25, multiplier 0.2, pledge 30 % at every summit from 1995 (reputation 70): effect {:.3} K, world CO2 2100 {:.1} against {:.1} GtCO2",
+        r.effect_k, r.world_co2_gt, r.baseline_co2_gt
+    );
+    let base = load(1.0);
+    let _ = base;
 }

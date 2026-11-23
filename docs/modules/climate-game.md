@@ -41,12 +41,12 @@ generator (`Generator::generate_season`):
 
 ### World emissions
 
-`EmissionsLedger` with one source per emitter: the player's country (share from `region.toml [emissions] player_share`,
-0.12 %), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
+`EmissionsLedger` with one source per emitter: the player's country (share of the world's greenhouse-gas emissions derived from the data, see below,
+0.15 % for Austria), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
 year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
 - **Baseline** `B`: one table per scenario, `world_<id>.csv` (`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`, 1750 to 2100), built
-  by the pipeline step `emissions` (`pipeline/emissions_download.py` downloads RCMIP v5.1.0 and PRIMAP-hist v2.6.1 with checksums,
+  by the pipeline step `emissions` (`pipeline/emissions_download.py` downloads RCMIP v4.0.0 (CC BY 4.0, MD5-identical to v5.1.0) and PRIMAP-hist v2.6.1 (CC BY 4.0) with checksums,
   `upstream-cli climate emissions` = `upstream-sim/src/emissions_data.rs` splices; licences in `docs/verification.md` 7.2).
   Splice: RCMIP `historical` to 2014; 2015 to 2023 the PRIMAP-hist world totals (fossil CO2, CH4, N2O; `HISTCR`, category `M.0.EL`)
   scaled to the RCMIP level of 2012 to 2014 (factors 1.02 CO2, 1.35 CH4, 1.12 N2O, the inventories differ in scope), land use and the non-gas
@@ -57,27 +57,40 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   removed and no volcanic forcing is assumed after 2014.
   **Selectable** with `[scenario] baseline` in `climate_game.toml` (`ssp126`, `ssp245` default, `ssp370`; override
   `UPSTREAM_BASELINE`); `export_climate` puts every id of `available` into the package as `scenario_<id>.csv`.
-  The tables are derived data and stay out of git; the RCMIP licence reading is open (see the verification table).
-  **FaIR against the record** (`upstream-cli climate check`, central parameters, ssp245 table; the history is the same in all
-  three): 1850 to 2023 bias -0.13 K and RMSE 0.21 K against HadCRUT5 (decades: 1850 to 1920 within 0.07 K, 1930 to 1990 cold by
-  0.2 to 0.35 K, 2010 to 2023 -0.17 K), 2023 1.20 K (observed single year 1.48 K, El Nino), 422 ppm CO2 (observed 419), 1882 ppb CH4
-  (observed about 1920), 337 ppb N2O; 2011 to 2020 mean 0.94 K against 1.12 K (HadCRUT5) and the AR6 assessed 1.09 K (very likely
-  0.95 to 1.20). Warming in 2081 to 2100 (2100 alone): SSP1-2.6 1.76 K (1.73), SSP2-4.5 2.56 K (2.65), SSP3-7.0 3.46 K (3.85) against the
-  AR6 assessed 1.8, 2.7 and 3.6 K (very likely 1.3 to 2.4, 2.1 to 3.5, 2.8 to 4.6): all inside, 0.05 to 0.15 K low. Investigation
-  of the cold bias: FaIR's own gas forcing in 2014 matches RCMIP's (CO2 2.00 against 2.04, CH4 0.52 against 0.53, N2O 0.21 against
-  0.17 W m-2) and the concentrations are within 3 ppm, 40 ppb and 0.3 ppb of the observed ones, so the emissions are not the cause;
-  the cold years are the mid-century, where RCMIP's aerosol forcing is strong (-0.77 W m-2 in 1950, -1.31 in 2014) and the observed record
-  warm, and the response of the median parameter set (ECS 3.03 K, TCR 1.78 K). A warmer set helps the present but not the shape:
-  ECS 3.5 K gives bias -0.12 K, 2011 to 2020 1.01 K and 1.94, 2.81, 3.79 K in 2081 to 2100; ECS 4 K gives -0.11 K and 2.12, 3.05, 4.10 K.
-  The parameters were not changed (the game anchors on the observed record up to 2025 and uses FaIR only for the change after it;
-  an ECS around 3.3 K would sit nearest the AR6 numbers, a decision for the engine owner).
+  The tables are derived data under CC BY 4.0 (attribution: Nicholls et al. 2021, Gueschow et al. 2025; header of every file) and stay in `data/processed/`, not in git.
+  **Fitted FaIR response** (`[climate_response]` in `climate_game.toml`, `upstream_sim::fair_fit`, command `upstream-cli climate fit`):
+  the central parameter set of FaIR (median of the AR6-constrained ensemble, ECS 3.03 K, TCR 1.78 K) runs cool against HadCRUT5, so
+  four response numbers are fitted to the repository's observations with DDS (8000 evaluations, 10 seeds): ECS (`k_1`), the
+  exchange coefficient `k_2` (ocean heat uptake), a scale on the aerosol forcing of the table (`aerosol_erf_wm2`, the aerosol part of
+  `other_erf_wm2`) and a scale on the CO2 sinks (`iirf_0`). Objective: RMSE of the temperature 1850 to 2023 over 0.1 K plus RMSE of
+  the CO2 concentration (1950 to 2023) over 2 ppm, a TCR outside 1.4 to 2.2 K rejected, plus AR6 priors on TCR (1.8 K, sigma 0.24)
+  and ECS (3 K, sigma 0.6), because the record fixes the TCR but not the ECS (without the priors ECS and `k_2` drift together along a
+  ridge to the bounds with the same fit). Bounds: ECS 2.5 to 4 K, `k_2` factor 0.5 to 4, aerosol factor 0.5 to 1.5, CO2 sinks 0.85 to
+  1.15. Result: ECS 3.02 K, TCR 1.76 K, `k_2` x 1.10, aerosol x 0.58 (aerosol ERF 2014 -0.76 W m-2 against RCMIP's -1.31; AR6 likely
+  range -2.0 to -0.6, so it sits near the weak end), CO2 sinks x 1.00; **no parameter is at a bound** (aerosol, the nearest, is 0.08 above
+  it). Total anthropogenic ERF 2014 2.69 W m-2 (AR6 best estimate 2.72 for 2019); CO2 concentration in 2023 is 425 ppm against 419
+  observed (RMSE 1950 to 2023 2.4 ppm, central set 2.65 ppm).
+  Fit statistics against HadCRUT5 (`upstream-cli climate check --config regions/common/climate_game.toml`, `climate fit` for the
+  hold-out): 1850 to 2023 bias -0.006 K and RMSE 0.114 K (central set: -0.129 K, 0.206 K); **1930 to 1990 bias -0.06 K (central
+  set -0.24 K)**; 1951 to 1980 -0.03 K, 1981 to 2010 -0.03 K, 2011 to 2023 +0.09 K (the fit runs slightly warm in the last
+  decade; 2023 1.43 K against the observed El Nino year 1.48 K). Hold-out (fit to 1850 to 1989, test 1990 to 2023): test bias
+  +0.08 K and RMSE 0.138 K against -0.243 K and 0.268 K of the central set (train RMSE 0.114 K); the CO2 term is worse in the test
+  (5.8 ppm against 1.7 ppm of the central set: 40 years of concentrations constrain the sinks poorly, the full fit is
+  unaffected). Warming in 2081 to 2100 (2100 alone) against AR6 (1.8, 2.7, 3.6 K): SSP1-2.6 1.84 K (1.81), SSP2-4.5 2.71 K
+  (2.80), SSP3-7.0 3.71 K (4.09); concentrations in 2100 443, 598 and 866 ppm. The central set ran 0.05 to 0.15 K below AR6.
+  The fit uses the ssp245 table; the history to 2023 is the same in all tables.
+- **Player share** (`[region] player_share` of the package, computed by `export_climate`, not set by hand): the country's PRIMAP-hist total
+  over the world total of the same entity and category (`KYOTOGHG (AR6GWP100)`, `M.0.EL`; the table `country_<ISO3>.csv` carries both),
+  mean of the yearly ratios over the last `[player] share_years` = 3 years of the table (2021 to 2023): **0.1498 %** for Austria
+  (2023 alone 0.141 %; the earlier hand-set 0.12 % divided the Umweltbundesamt inventory by a world total with LULUCF and aviation). The
+  share multiplies the world baseline of every gas (CO2, CH4, N2O) in the ledger, a slightly different basis from the
+  PRIMAP-hist total (F-gases in, land-use CO2 out), accepted as the same order.
 - **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
   (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
   delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
   summit pledges refer to) is `bau(year) / bau(start) * multiplier`; `bau` is the country's PRIMAP-hist history (`country_<ISO3>.csv`, MtCO2e, `KYOTOGHG (AR6GWP100)`,
   category `M.0.EL` = national total without LULUCF, country-reported priority; ISO3 code from `region.toml [emissions] iso3`;
-  Austria 70.5 Mt in 2023, 36 Mt in 1950, share of the world total 0.141 % on this basis against `player_share` 0.12 % of the
-  inventory with LULUCF) up to 2023 and **the world path at a constant share afterwards**: `bau(y) = bau(2023) W(y) / W(2023)` with `W` the baseline
+  Austria 70.5 Mt in 2023, 36 Mt in 1950) up to 2023 and **the world path at a constant share afterwards**: `bau(y) = bau(2023) W(y) / W(2023)` with `W` the baseline
   in CO2 equivalents (`CO2 + 27.9 CH4 + 273 N2O`, `[scenario] gwp_*`; `extend_with_world`), so it follows the chosen SSP. An official projection
   (Umweltbundesamt WEM/WAM) was not used: the reports were not checked for a licence that allows redistribution, and a region that
   has one can end its history file later. The numbers of the lever calibration in the next bullets were measured with the earlier
@@ -87,11 +100,13 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   (`climate-layer.md`), so no decision could be seen. Weight 25 makes the country stand for a leading bloc of about 3 % of the
   world that follows its lead. The UI states the weight and prints the effect on the global temperature with the weight and for
   the player's emissions alone at real size (third engine `real`).
-- Size of the levers (a calibration run from 1990, full energy transition from the start, other values as in the table above;
-  temperature in 2100 against the baseline run): at weight 1 a complete phase-out is about 0.003 K (`climate-layer.md`); at weight 25 the player alone -0.05 K; at weight 60
-  -0.11 K; with a pledge of 30 % at every summit from 1995 (reputation 70) and weight 25 the AI reaction adds up to -0.41 K in
-  total (world CO2 in 2100 10.2 instead of 17.5 GtCO2). The summit diplomacy is therefore the larger lever, as intended: a small
-  country moves the world by leading.
+- Size of the levers (re-measured 2026-11-23 with the SSP2-4.5 baseline, the fitted response and the derived share 0.15 %; a run from 1990,
+  `measure_the_levers` in `climate_game/tests.rs`, temperature in 2100 against the baseline run): at weight 1 a complete phase-out
+  (multiplier 0) is -0.0031 K and the full energy transition (multiplier 0.2) -0.0024 K; at weight 25 the player alone
+  -0.061 K; at weight 60 -0.147 K; with a pledge of 30 % at every summit from 1995 (reputation 70) and weight 25 the AI reaction adds
+  up to -0.46 K in total (world CO2 in 2100 5.6 instead of 9.7 GtCO2, the baseline of SSP2-4.5 now ends lower than the placeholder
+  with 17.5). Earlier values (placeholder baseline, share 0.12 %, default FaIR): -0.003, -0.05, -0.11, -0.41 K. The summit
+  diplomacy is the larger lever, as intended: a small country moves the world by leading.
 - **AI countries** react at summits (`ClimateGame::after_turn`): at an open summit each group moves its target cut by
   `follow * pledge * reputation / 100` (capped at `max_cut`); a player who stays away lets them slip by `slip * follow`; a missed
   pledge (the society crate's `PledgeEvaluated`, share below 0.8) cuts every target by `credibility_loss * (0.8 - ratio) / 0.8`.
@@ -99,7 +114,7 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
 ### Engine, clock and anchoring
 
-`ClimateEngine` (FaIR, `Params::default()`) is advanced once per game year at the first season of the year
+`ClimateEngine` (FaIR with the fitted `[climate_response]`: `fair_fit::Response::params` on `Params::default()`) is advanced once per game year at the first season of the year
 (`ensure_year`, from `Game::advance_season`), with the multiplier and the AI indices in force then; a policy therefore acts
 from the next year. Three engines run in lockstep (microseconds per step): the game's (player and AI), `base` (no deviation)
 and `real` (the player alone, weight 1).
@@ -197,19 +212,14 @@ knowledge gates and the plume.
    `pipeline/build_region.py`, then `emissions` (shared tables, downloaded once) and `display` (which runs `export_climate` after
    `export_package`; it needs the package's `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land
    parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
-2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history) and `player_share`.
+2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history and gives the share).
    Nothing else: the baseline and the history come from the shared data.
 
 ## Open issues
 
-- The RCMIP licence reading is ambiguous (verification table): the baseline tables are not distributed; FaIR with the central
-  parameters runs 0.05 to 0.15 K below the AR6 assessed 2081 to 2100 warming and 0.13 K below HadCRUT5 on average.
-- `player_share` (0.12 %) and the AI group shares are inventory-based or rounded estimates and were not re-derived from PRIMAP-hist.
-- The land parameters are one set for the package today (`land_params.csv` has a row per unit for later per-unit calibration);
-  the heavy-day share is taken over the whole record of the package. A package exported before `heavy_share.csv` and
-  `land_params.csv` existed still loads, with a warning and without the closure and the conservation: re-export it.
-- Without the land-cover layer the record is replayed with the observed CO2 effect on ET (see above), which differs a little from
-  the model as calibrated without it.
+- The climate response is fitted to the global record and the priors fix the ECS; the fit runs 0.09 K warm in 2011 to 2023 and 6 ppm
+  high in CO2 in 2023, and the aerosol forcing sits near the weak end of its AR6 range. The AI group shares (3 %, 50 %, 46 %) are rounded estimates.
+- The test fixtures (`sim/upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv`) are an older extract of the same RCMIP files.
 - Patterns come from raw CMIP6 (licences); no change of the wet-day frequency; one pattern for all units.
 - The seasonal precipitation of the generated weather is a few percent below the record mean in the first decades
   (generator limit, `weather-generator.md`); the smoke test allows 40 %.

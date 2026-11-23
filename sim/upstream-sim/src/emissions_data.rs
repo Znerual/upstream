@@ -2,7 +2,7 @@
 //!
 //! Inputs (raw files, read as text):
 //!
-//! - RCMIP v5.1.0 emissions and radiative-forcing tables (Nicholls et al. 2021, GMD 14, 5203; wide
+//! - RCMIP v4.0.0 (identical to v5.1.0) emissions and radiative-forcing tables (Nicholls et al. 2021, GMD 14, 5203; wide
 //!   CSV, one column per year, `World` region): the scenarios `historical` (1750 to 2014) and the SSP
 //!   markers (`ssp126`, `ssp245`, `ssp370`, ... with a value every 5 to 10 years after 2015).
 //! - PRIMAP-hist v2.6.1 (Gueschow et al. 2025, CC BY 4.0), country-reported priority series, which
@@ -58,6 +58,7 @@ pub mod rcmip_var {
     pub const AFOLU: &str = "Emissions|CO2|MAGICC AFOLU";
     pub const CH4: &str = "Emissions|CH4";
     pub const N2O: &str = "Emissions|N2O";
+    pub const ERF_AEROSOL: &str = "Effective Radiative Forcing|Anthropogenic|Aerosols";
     pub const ERF_ANTH: &str = "Effective Radiative Forcing|Anthropogenic";
     pub const ERF_SOLAR: &str = "Effective Radiative Forcing|Natural|Solar";
     pub const ERF_VOLCANIC: &str = "Effective Radiative Forcing|Natural|Volcanic";
@@ -238,6 +239,8 @@ pub struct ScenarioSeries {
     pub n2o_mt: BTreeMap<i32, f64>,
     /// Anthropogenic forcing of everything but CO2, CH4 and N2O, W m-2, zero in 1750.
     pub other_erf: BTreeMap<i32, f64>,
+    /// Aerosol forcing (a part of `other_erf`), W m-2, zero in 1750.
+    pub aerosol_erf: BTreeMap<i32, f64>,
     /// Solar forcing relative to its mean over 1750 to 1850, W m-2.
     pub solar_erf: BTreeMap<i32, f64>,
     /// Volcanic forcing relative to its median over 1750 to 1850, W m-2.
@@ -296,7 +299,15 @@ impl ScenarioSeries {
         let f = read_rcmip(
             forcing_csv,
             scenario,
-            &[ERF_ANTH, ERF_CO2, ERF_CH4, ERF_N2O, ERF_SOLAR, ERF_VOLCANIC],
+            &[
+                ERF_ANTH,
+                ERF_CO2,
+                ERF_CH4,
+                ERF_N2O,
+                ERF_SOLAR,
+                ERF_VOLCANIC,
+                ERF_AEROSOL,
+            ],
         )?;
         let g = |m: &BTreeMap<String, Series>, v: &str, unit: &str, k: f64| {
             let s = &m[v];
@@ -316,6 +327,7 @@ impl ScenarioSeries {
             ch4_mt: g(&e, CH4, "Mt CH4/yr", 1.0)?,
             n2o_mt: g(&e, N2O, "kt N2O/yr", 1e-3)?,
             other_erf: other,
+            aerosol_erf: f[ERF_AEROSOL].values.clone(),
             solar_erf: anomaly(&f[ERF_SOLAR].values, false)?,
             volcanic_erf: anomaly(&f[ERF_VOLCANIC].values, true)?,
         })
@@ -379,6 +391,8 @@ pub struct WorldRow {
     pub ch4_mt: f64,
     pub n2o_mt: f64,
     pub other_erf_wm2: f64,
+    /// The aerosol part of `other_erf_wm2`.
+    pub aerosol_erf_wm2: f64,
     pub source: &'static str,
 }
 
@@ -517,6 +531,16 @@ pub fn build_world(
         opts,
         first,
     )?;
+    // Aerosol forcing: same splice as the other forcing (history, reference scenario, scenario).
+    let aerosol = component(
+        &(first..=hist_end)
+            .filter_map(|y| Some((y, at(&history.aerosol_erf, y)?)))
+            .collect(),
+        Some(&reference_part(&reference.aerosol_erf)),
+        &scenario.aerosol_erf,
+        opts,
+        first,
+    )?;
     let mut rows = Vec::new();
     for y in first..=opts.last_year {
         let get = |m: &BTreeMap<i32, f64>, name: &str| {
@@ -530,6 +554,7 @@ pub fn build_world(
             ch4_mt: get(&ch4, "CH4")?,
             n2o_mt: get(&n2o, "N2O")?,
             other_erf_wm2: get(&other, "forcing")?,
+            aerosol_erf_wm2: get(&aerosol, "aerosol forcing")?,
             source: if y <= hist_end {
                 "rcmip-historical"
             } else if y <= obs_end {
@@ -542,10 +567,38 @@ pub fn build_world(
     Ok(rows)
 }
 
-/// Annual emissions of a country in MtCO2e from a PRIMAP-hist series in gigagrams CO2e.
-pub fn country_history(series: &Series) -> Result<Vec<(i32, f64)>, String> {
+/// Annual emissions of a country and of the world on the same basis (same entity and category) in
+/// MtCO2e from two PRIMAP-hist series in gigagrams CO2e: `(year, country, world)` for the years
+/// both have.
+pub fn country_history(series: &Series, world: &Series) -> Result<Vec<(i32, f64, f64)>, String> {
     let k = factor(series, "CO2 * gigagram / yr", 1e-3)?;
-    Ok(series.values.iter().map(|(y, v)| (*y, v * k)).collect())
+    let kw = factor(world, "CO2 * gigagram / yr", 1e-3)?;
+    Ok(series
+        .values
+        .iter()
+        .filter_map(|(y, v)| Some((*y, v * k, world.values.get(y)? * kw)))
+        .collect())
+}
+
+/// Share of the country in the world total, the mean of the yearly shares over the last `years`
+/// years of a table written by [`country_csv`].
+pub fn recent_share(csv: &str, years: usize) -> Result<f64, String> {
+    let mut shares = Vec::new();
+    for line in csv.lines().filter(|l| !l.starts_with('#')).skip(1) {
+        let f: Vec<&str> = line.split(',').collect();
+        let (country, world) = match (
+            f.get(1).and_then(|v| v.trim().parse::<f64>().ok()),
+            f.get(2).and_then(|v| v.trim().parse::<f64>().ok()),
+        ) {
+            (Some(c), Some(w)) if w > 0.0 => (c, w),
+            _ => return Err(format!("bad country table line {line:?}")),
+        };
+        shares.push(country / world);
+    }
+    if years == 0 || shares.len() < years {
+        return Err("not enough years for the share".into());
+    }
+    Ok(shares[shares.len() - years..].iter().sum::<f64>() / years as f64)
 }
 
 /// The baseline table as CSV with a comment header (`header` lines are prefixed with `# `).
@@ -554,25 +607,25 @@ pub fn world_csv(rows: &[WorldRow], header: &[String]) -> String {
     for h in header {
         s.push_str(&format!("# {h}\n"));
     }
-    s.push_str("year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2,source\n");
+    s.push_str("year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2,aerosol_erf_wm2,source\n");
     for r in rows {
         s.push_str(&format!(
-            "{},{:.4},{:.3},{:.5},{:.4},{}\n",
-            r.year, r.co2_gtco2, r.ch4_mt, r.n2o_mt, r.other_erf_wm2, r.source
+            "{},{:.4},{:.3},{:.5},{:.4},{:.4},{}\n",
+            r.year, r.co2_gtco2, r.ch4_mt, r.n2o_mt, r.other_erf_wm2, r.aerosol_erf_wm2, r.source
         ));
     }
     s
 }
 
-/// The country history as CSV (`year,mt_co2e`).
-pub fn country_csv(rows: &[(i32, f64)], header: &[String]) -> String {
+/// The country history as CSV (`year,mt_co2e,world_mt_co2e`).
+pub fn country_csv(rows: &[(i32, f64, f64)], header: &[String]) -> String {
     let mut s = String::new();
     for h in header {
         s.push_str(&format!("# {h}\n"));
     }
-    s.push_str("year,mt_co2e\n");
-    for (y, v) in rows {
-        s.push_str(&format!("{y},{v:.3}\n"));
+    s.push_str("year,mt_co2e,world_mt_co2e\n");
+    for (y, v, w) in rows {
+        s.push_str(&format!("{y},{v:.3},{w:.1}\n"));
     }
     s
 }
@@ -592,6 +645,7 @@ mod tests {
             ch4_mt: map(&[(2000, 300.0), (2010, 340.0), (2030, 360.0)]),
             n2o_mt: map(&[(2000, 8.0), (2010, 9.0), (2030, 10.0)]),
             other_erf: map(&[(2000, -0.5), (2010, -0.4), (2020, -0.3), (2030, -0.2)]),
+            aerosol_erf: map(&[(2000, -0.4), (2010, -0.3), (2030, -0.1)]),
             solar_erf: map(&[(2000, 0.1), (2010, 0.0), (2030, 0.0)]),
             volcanic_erf: map(&[(2000, 0.0), (2010, -0.2), (2030, -0.3)]),
         }
@@ -616,6 +670,7 @@ mod tests {
             ch4_mt: map(&[(2000, 300.0), (2010, 340.0)]),
             n2o_mt: map(&[(2000, 8.0), (2010, 9.0)]),
             other_erf: map(&[(2000, -0.5), (2010, -0.4)]),
+            aerosol_erf: map(&[(2000, -0.4), (2010, -0.3), (2030, -0.1)]),
             solar_erf: map(&[(2000, 0.1), (2010, 0.0)]),
             volcanic_erf: map(&[(2000, 0.0), (2010, -0.2)]),
         };
@@ -670,6 +725,7 @@ mod tests {
             ch4_mt: map(&[(2000, 300.0), (2010, 340.0)]),
             n2o_mt: map(&[(2000, 8.0), (2010, 9.0)]),
             other_erf: map(&[(2000, -0.5), (2010, -0.4)]),
+            aerosol_erf: map(&[(2000, -0.4), (2010, -0.3), (2030, -0.1)]),
             solar_erf: map(&[(2000, 0.0), (2010, 0.0)]),
             volcanic_erf: map(&[(2000, 0.0), (2010, 0.0)]),
         };
@@ -726,13 +782,22 @@ mod tests {
             },
         )
         .unwrap();
-        let h = country_history(&s).unwrap();
-        assert_eq!(h, vec![(2000, 80.0), (2001, 81.0)]);
+        let world = Series {
+            unit: s.unit.clone(),
+            values: map(&[(2000, 80000.0 * 100.0), (2001, 81000.0 * 50.0)]),
+        };
+        let h = country_history(&s, &world).unwrap();
+        assert_eq!(h, vec![(2000, 80.0, 8000.0), (2001, 81.0, 4050.0)]);
+        let csv = country_csv(&h, &[]);
+        // Mean of 1 % and 2 %.
+        assert!((recent_share(&csv, 2).unwrap() - 0.015).abs() < 1e-12);
+        assert!((recent_share(&csv, 1).unwrap() - 0.02).abs() < 1e-12);
+        assert!(recent_share(&csv, 3).is_err());
         let bad = Series {
             unit: "CH4 * gigagram / yr".into(),
             values: BTreeMap::new(),
         };
-        assert!(country_history(&bad).is_err());
+        assert!(country_history(&bad, &bad).is_err());
     }
 
     #[test]
@@ -744,6 +809,7 @@ mod tests {
                 ch4_mt: 300.0,
                 n2o_mt: 8.0,
                 other_erf_wm2: 0.0,
+                aerosol_erf_wm2: -0.1,
                 source: "x",
             },
             WorldRow {
@@ -752,6 +818,7 @@ mod tests {
                 ch4_mt: 301.0,
                 n2o_mt: 8.1,
                 other_erf_wm2: 0.1,
+                aerosol_erf_wm2: -0.1,
                 source: "x",
             },
         ];

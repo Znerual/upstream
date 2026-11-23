@@ -179,7 +179,7 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
     }
     fs::write(
         emissions.join("country_AUT.csv"),
-        "year,mt_co2e\n1950,36\n1990,80\n2023,70\n",
+        "year,mt_co2e,world_mt_co2e\n1950,36,10000\n1990,80,38000\n2023,70,53000\n",
     )
     .unwrap();
     let line = export(&Options {
@@ -263,6 +263,8 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
                 .join("climate/scenario_ssp245.csv")
                 .to_str()
                 .unwrap(),
+            "--config",
+            package.join("climate/config.toml").to_str().unwrap(),
         ],
     );
     let mut from_game = values.clone();

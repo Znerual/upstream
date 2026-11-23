@@ -48,6 +48,7 @@ use upstream_game::turn::Event;
 use upstream_sim::{
     climate_delta::{GlobalWarming, HistoricalBasis, PatternTable, UnitPerturbation},
     fair::Params,
+    fair_fit::Response,
     land::Forcing,
     world_emissions::{ClimateEngine, EmissionsLedger, ScenarioTable, params_with_ecs},
 };
@@ -119,6 +120,26 @@ pub struct ScenarioConfig {
     pub gwp_n2o: f64,
 }
 
+/// Fitted FaIR response (`[climate_response]`, see `upstream_sim::fair_fit`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct ResponseConfig {
+    pub ecs_k: f64,
+    pub heat_exchange_scale: f64,
+    pub aerosol_scale: f64,
+    pub co2_uptake_scale: f64,
+}
+
+impl ResponseConfig {
+    pub fn response(&self) -> Response {
+        Response {
+            ecs_k: self.ecs_k,
+            heat_exchange_scale: self.heat_exchange_scale,
+            aerosol_scale: self.aerosol_scale,
+            co2_uptake_scale: self.co2_uptake_scale,
+        }
+    }
+}
+
 /// Region values the package export adds to the common table.
 #[derive(Clone, Debug, Deserialize)]
 pub struct RegionConfig {
@@ -133,6 +154,7 @@ pub struct ClimateConfig {
     pub engine: EngineConfig,
     pub summit: SummitConfig,
     pub scenario: ScenarioConfig,
+    pub climate_response: ResponseConfig,
     pub ai: Vec<AiConfig>,
     pub region: RegionConfig,
 }
@@ -398,7 +420,8 @@ impl ClimateGame {
             .and_then(|v| v.parse::<f64>().ok())
             .filter(|w| *w >= 0.0)
             .unwrap_or(cfg.player.game_weight);
-        let scenario = ScenarioTable::parse(&data.scenario)?;
+        let response = cfg.climate_response.response();
+        let scenario = response.table(&ScenarioTable::parse(&data.scenario)?);
         if scenario.last_year() < cfg.engine.horizon_year.min(HORIZON_YEAR) {
             return Err("the scenario ends before the horizon".into());
         }
@@ -408,7 +431,7 @@ impl ClimateGame {
             (cfg.scenario.gwp_ch4, cfg.scenario.gwp_n2o),
             cfg.engine.horizon_year.max(HORIZON_YEAR),
         )?;
-        let params = Params::default();
+        let params = response.params(&Params::default());
         let observed = GlobalWarming::parse_observed(&data.observed_temperature)?;
         let warming = GlobalWarming::new(observed.clone(), 20, HistoricalBasis::Observed);
 
