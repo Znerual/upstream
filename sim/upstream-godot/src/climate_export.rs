@@ -146,6 +146,40 @@ fn read(path: &Path) -> Result<String, String> {
     fs::read_to_string(path).map_err(|e| format!("cannot read {}: {e}", path.display()))
 }
 
+/// Pattern table of the catchment for the region's precipitation source: the regional-model copy
+/// (`patterns-monthly-cordex.csv`) for `"euro-cordex"`, else the monthly CMIP6 ensemble
+/// (`patterns-monthly.csv`), else the daily-model table (`patterns.csv`).
+pub fn pattern_file(
+    catchment: &Path,
+    precipitation_source: &str,
+) -> Result<std::path::PathBuf, String> {
+    let climate = catchment.join("climate");
+    match precipitation_source {
+        "euro-cordex" => {
+            let regional = climate.join("patterns-monthly-cordex.csv");
+            if regional.exists() {
+                Ok(regional)
+            } else {
+                Err(format!(
+                    "precipitation_source = \"euro-cordex\" but {} is missing (run the climate_patterns step)",
+                    regional.display()
+                ))
+            }
+        }
+        "cmip6" => {
+            let monthly = climate.join("patterns-monthly.csv");
+            Ok(if monthly.exists() {
+                monthly
+            } else {
+                climate.join("patterns.csv")
+            })
+        }
+        other => Err(format!(
+            "unknown [climate_patterns] precipitation_source {other:?} (cmip6 or euro-cordex)"
+        )),
+    }
+}
+
 /// Copies and assembles the climate files; returns a summary line.
 pub fn export(o: &Options) -> Result<String, String> {
     let catchment = Path::new(&o.catchment);
@@ -192,13 +226,15 @@ pub fn export(o: &Options) -> Result<String, String> {
     write("co2_observed.csv", &read(&common.join("co2_observed.csv"))?)?;
     write("player_emissions.csv", &country_table)?;
     // The monthly ensemble (totals, temperatures, humidity, radiation and wind of many CMIP6 models)
-    // replaces the daily-model patterns where the catchment has it; the file keeps the name.
-    let monthly = catchment.join("climate/patterns-monthly.csv");
-    let pattern_file = if monthly.exists() {
-        monthly
-    } else {
-        catchment.join("climate/patterns.csv")
-    };
+    // replaces the daily-model patterns where the catchment has it; the file keeps the name. With
+    // `[climate_patterns] precipitation_source = "euro-cordex"` the copy whose total precipitation
+    // comes from the regional models (`patterns-monthly-cordex.csv`) is taken instead.
+    let precipitation_source = region_toml
+        .get("climate_patterns")
+        .and_then(|t| t.get("precipitation_source"))
+        .and_then(toml::Value::as_str)
+        .unwrap_or("cmip6");
+    let pattern_file = pattern_file(catchment, precipitation_source)?;
     let patterns_text = read(&pattern_file)?;
     write("patterns.csv", &patterns_text)?;
     let tables = write_perturbation_tables(&patterns_text, Path::new(&o.out), &out)?;
@@ -268,4 +304,38 @@ fn write_perturbation_tables(
         "heavy-day shares and land parameters of {units} units over {} days",
         dates.len()
     ))
+}
+
+#[cfg(test)]
+mod pattern_file_tests {
+    use super::pattern_file;
+    use std::fs;
+
+    #[test]
+    fn the_precipitation_source_selects_the_pattern_table() {
+        let dir = std::env::temp_dir().join(format!("upstream-patterns-{}", std::process::id()));
+        let climate = dir.join("climate");
+        fs::create_dir_all(&climate).unwrap();
+        fs::write(climate.join("patterns.csv"), "daily").unwrap();
+        assert!(
+            pattern_file(&dir, "cmip6")
+                .unwrap()
+                .ends_with("patterns.csv")
+        );
+        assert!(pattern_file(&dir, "euro-cordex").is_err());
+        fs::write(climate.join("patterns-monthly.csv"), "monthly").unwrap();
+        fs::write(climate.join("patterns-monthly-cordex.csv"), "regional").unwrap();
+        assert!(
+            pattern_file(&dir, "cmip6")
+                .unwrap()
+                .ends_with("patterns-monthly.csv")
+        );
+        assert!(
+            pattern_file(&dir, "euro-cordex")
+                .unwrap()
+                .ends_with("patterns-monthly-cordex.csv")
+        );
+        assert!(pattern_file(&dir, "rcm").is_err());
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

@@ -769,11 +769,14 @@ class Catchment:
         m = cfg["margin_deg"]
         box = f"{s - m},{w - m},{n + m},{e + m}"
         out = self.dir / "climate"
+        donor = self.config.get("climate_patterns_from")
         if not self.missing("climate/patterns.csv"):
             if cfg.get("precipitation_source") == "euro-cordex":
-                self.climate_patterns_regional(cfg, out)
+                if donor:
+                    self.regional_patterns_from_donor(donor, out)
+                else:
+                    self.climate_patterns_regional(cfg, out)
             return
-        donor = self.config.get("climate_patterns_from")
         if donor:
             # A catchment inside the box of another one (for example the upper Ybbs inside the
             # box of Greimpersdorf) fits its patterns from the same model cut-outs.
@@ -785,6 +788,8 @@ class Catchment:
             monthly = ROOT / "data/processed" / donor / "climate/patterns-monthly.csv"
             if cfg.get("monthly_ensemble") and monthly.exists() and not (out / "patterns-monthly.csv").exists():
                 shutil.copyfile(monthly, out / "patterns-monthly.csv")  # same model cut-outs, same fit
+            if cfg.get("precipitation_source", "cmip6") == "euro-cordex":
+                self.regional_patterns_from_donor(donor, out)
             return
         gmt = ROOT / "regions/common/gmt_observed.csv"
         if not gmt.exists():
@@ -815,6 +820,16 @@ class Catchment:
                 "--out", out / "patterns-monthly.csv", "--base", cfg.get("baseline_years", "1985-2014"))
         if cfg.get("precipitation_source") == "euro-cordex":
             self.climate_patterns_regional(cfg, out)
+
+    def regional_patterns_from_donor(self, donor, out):
+        """Copies the donor catchment's regional-precipitation patterns (`climate_patterns_from`): the
+        catchment lies inside the donor's box, so the regional runs and the fit are the same."""
+        regional = ROOT / "data/processed" / donor / "climate/patterns-monthly-cordex.csv"
+        if not regional.exists():
+            raise SystemExit(f"climate_patterns_from = {donor!r}: run its climate_patterns step first "
+                             "(patterns-monthly-cordex.csv is missing)")
+        if not (out / "patterns-monthly-cordex.csv").exists():
+            shutil.copyfile(regional, out / "patterns-monthly-cordex.csv")
 
     def climate_patterns_regional(self, cfg, out):
         """Precipitation patterns from regional climate models (EURO-CORDEX, EUR-11), `precipitation_source =
@@ -915,7 +930,10 @@ def main() -> None:
     run("cargo", "build", "-q", "--release", "-p", "upstream-cli")
     catchment = Catchment(args.config, args.force)
     catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
-    for step in STEPS + OPTIONAL_STEPS:
+    # The optional steps feed the display step (patterns, weather generator, quality, wetlands), so
+    # they run before it when both are requested.
+    at = STEPS.index("display")
+    for step in STEPS[:at] + OPTIONAL_STEPS + STEPS[at:]:
         if step in steps:
             print(f"== {catchment.name}: {step}", flush=True)
             getattr(catchment, step)()

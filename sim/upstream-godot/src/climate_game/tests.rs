@@ -598,6 +598,12 @@ fn climate_files_round_trip_through_the_export() {
     std::fs::create_dir_all(catchment.join("climate")).unwrap();
     std::fs::create_dir_all(catchment.join("weather")).unwrap();
     std::fs::write(catchment.join("climate/patterns.csv"), pattern_text()).unwrap();
+    // The region may take its precipitation from the regional models (`precipitation_source`).
+    std::fs::write(
+        catchment.join("climate/patterns-monthly-cordex.csv"),
+        pattern_text(),
+    )
+    .unwrap();
     std::fs::write(catchment.join("weather/params.txt"), weather_text()).unwrap();
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../regions");
     // The tables of the `emissions` step: one baseline per scenario of the configuration and the

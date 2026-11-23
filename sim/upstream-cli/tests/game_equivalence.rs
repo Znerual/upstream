@@ -154,6 +154,13 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
     fs::write(package.join("params.txt"), PARAMS).unwrap();
     let patterns = catchment.join("climate/patterns-monthly.csv");
     fs::write(&patterns, patterns_text()).unwrap();
+    // The region may take its precipitation from the regional models (`precipitation_source`); the
+    // test gives that copy the same table, so either choice perturbs identically.
+    fs::write(
+        catchment.join("climate/patterns-monthly-cordex.csv"),
+        patterns_text(),
+    )
+    .unwrap();
     // The daily-model file must not be chosen over the ensemble.
     fs::write(
         catchment.join("climate/patterns.csv"),
@@ -190,7 +197,7 @@ fn game_and_offline_chain_give_the_same_perturbed_forcing() {
         out: package.display().to_string(),
     })
     .unwrap();
-    assert!(line.contains("patterns-monthly.csv"), "{line}");
+    assert!(line.contains("patterns-monthly"), "{line}");
     assert!(line.contains("heavy-day shares"), "{line}");
 
     // The offline forcing package of the CLI: the same record.
