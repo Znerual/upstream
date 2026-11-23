@@ -287,13 +287,14 @@ fn scores(sim: &[f64], obs: &[f64]) -> String {
     let k = metrics::kge(sim, obs);
     let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
     format!(
-        "KGE {:.3} (r {:.3}, alpha {:.3}, beta {:.3}), NSE {:.3}, NSE(log) {:.3}",
+        "KGE {:.3} (r {:.3}, alpha {:.3}, beta {:.3}), NSE {:.3}, NSE(log) {:.3}, KGE(log) {:.3}",
         k.kge,
         k.r,
         k.alpha,
         k.beta,
         metrics::nse(sim, obs),
-        metrics::nse(&log(sim), &log(obs))
+        metrics::nse(&log(sim), &log(obs)),
+        metrics::kge(&log(sim), &log(obs)).kge
     )
 }
 
@@ -1114,11 +1115,30 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let val = period_of(&data.dates, val0, val1);
 
     let evaluations: usize = options.get("calibrate", 0)?;
+    // Objective: daily KGE, or the mean of KGE on flows and on log flows, which weights
+    // low flows as much as floods (as in, e.g., Garcia et al. 2017, Hydrological Sciences
+    // Journal 62, 1149-1166, for low-flow-oriented calibration).
+    let objective_name = options
+        .0
+        .get("objective")
+        .map_or("kge", String::as_str)
+        .to_string();
+    if !matches!(objective_name.as_str(), "kge" | "kge-logkge") {
+        return Err(format!("unknown --objective {objective_name:?}"));
+    }
     if evaluations > 0 {
         let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
         let objective = |v: &[f64]| {
             let sim = simulate_basin(&data, v, groundwater, karst_share.as_deref(), cal.end);
-            let k = metrics::kge(&sim[cal.clone()], &data.observed_m3s[cal.clone()]).kge;
+            let (sim_c, obs_c) = (&sim[cal.clone()], &data.observed_m3s[cal.clone()]);
+            let k = match objective_name.as_str() {
+                "kge-logkge" => {
+                    let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
+                    0.5 * (metrics::kge(sim_c, obs_c).kge
+                        + metrics::kge(&log(sim_c), &log(obs_c)).kge)
+                }
+                _ => metrics::kge(sim_c, obs_c).kge,
+            };
             if k.is_finite() { k } else { f64::NEG_INFINITY }
         };
         let t = std::time::Instant::now();
