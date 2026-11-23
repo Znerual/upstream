@@ -100,6 +100,41 @@ def outlet_from_ehyd(hzb: int) -> tuple[float, float, int, float]:
     return num(s["xrkko08"]), num(s["yhkko09"]), 31287, num(s["egarea05"])
 
 
+# --- forcing coverage guard ------------------------------------------------------------------
+
+DEFAULT_MIN_COVERAGE = 0.5
+
+
+def forcing_coverage_problems(meta: dict, min_coverage: float) -> list[str]:
+    """Problems of a forcing package from its forcing.json: no coverage record (built before the
+    guard, so possibly with NaN or missing cells), or units below `min_coverage` of valid cells."""
+    problems = []
+    for key in ("gridded_coverage", "reanalysis_coverage"):
+        if key not in meta:
+            problems.append(f"no {key} in forcing.json: built before the coverage guard, may hold NaN units")
+            continue
+        low = {u: c for u, c in enumerate(meta[key]) if not c >= min_coverage}
+        if low:
+            worst = ", ".join(f"unit {u}: {100 * c:.1f} %" for u, c in sorted(low.items(), key=lambda kv: kv[1])[:10])
+            problems.append(f"{key}: {len(low)} units below {100 * min_coverage:.0f} % of valid cells ({worst})")
+    return problems
+
+
+def check_forcing_package(folder: pathlib.Path, min_coverage: float) -> None:
+    """Prints the coverage summary of an existing forcing package and stops on a unit below
+    the threshold; warns loudly about a package without coverage record."""
+    meta = json.loads((folder / "forcing.json").read_text())
+    for problem in forcing_coverage_problems(meta, min_coverage):
+        banner = "!" * 78
+        print(f"{banner}\nFORCING WARNING {folder}: {problem}\n{banner}", flush=True, file=sys.stderr)
+        if "below" in problem:
+            raise SystemExit(f"forcing coverage too low in {folder}")
+    if "gridded_coverage" in meta:
+        low = [c for c in meta["gridded_coverage"] if c < 1 - 1e-9]
+        print(f"forcing {folder}: gridded coverage minimum {100 * min(meta['gridded_coverage']):.1f} %, "
+              f"{len(low)} of {len(meta['gridded_coverage'])} units below 100 %", flush=True)
+
+
 # --- steps ---------------------------------------------------------------------------------
 
 
@@ -464,11 +499,16 @@ class Catchment:
         if self.missing("era5land-raw/era5land.json"):
             python("export_era5land.py", cache, labels, self.dir / "era5land-raw")
         o0, o1 = c["overlap_years"]
+        # Coverage guard: `upstream-cli forcing` fails if a unit is covered by valid gridded cells
+        # below this share and writes the coverage per unit to forcing.json (forcing.rs).
+        min_coverage = c.get("min_gridded_coverage", DEFAULT_MIN_COVERAGE)
         for f in self.config["grid"]["unit_blocks"]:
             if self.missing(f"units-{f}/forcing/forcing.json"):
                 run(CLI, "forcing", self.dir / f"units-{f}", "--gridded", self.dir / "spartacus-raw",
                     "--reanalysis", self.dir / "era5land-raw", "--out", self.dir / f"units-{f}/forcing",
-                    "--overlap", f"{o0}-{o1}")
+                    "--overlap", f"{o0}-{o1}", "--min-coverage", min_coverage)
+            # Also for packages kept from an earlier build: warn if they carry no coverage record.
+            check_forcing_package(self.dir / f"units-{f}/forcing", min_coverage)
 
     def springs(self):
         rows = []
