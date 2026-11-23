@@ -1,0 +1,281 @@
+# Irrigation parameters for Austria, read by `upstream-cli irrigation`.
+#
+# Soil, application methods, the mapping of INVEKOS crop-use classes (SNAR_BEZEICHNUNG, field
+# parcels of Agrarmarkt Austria, CC BY 4.0) to the crops of regions/common/crops.toml and the
+# share of each class that is irrigated. Status values as in water_use.toml:
+#   verified / derived / estimated (see that file). Crop parameters are in regions/common/crops.toml.
+#
+# Sources:
+#   [FAO56]   Allen et al. (1998), FAO Irrigation and Drainage Paper 56, tables 19 (soil) and 20 (fw).
+#   [AREAL]   Umweltbundesamt, "Projekt AREAL / FFG Digitalisierungsprojekt Bewaesserungsflaechen",
+#             Endbericht (bmluk.gv.at): Marchfeld about 60,000 ha developed for irrigation, about
+#             20,000 ha (30 %) irrigated per year, about 25 Mm3/year (Deissenberger 2021); Austria
+#             69 Mm3/year (BMLRT 2021b); crops considered irrigable in the INVEKOS data: cereals,
+#             grain maize, field vegetables, soybeans, potatoes, sugar beet, sunflower, lucerne,
+#             rape, peas, silage maize, millet; sprinkler irrigation most widespread.
+#   [NOE2019] Wasserzukunft Niederoesterreich 2050, Endbericht (noe.gv.at): irrigated depth
+#             100-120 mm/year on irrigated fields, 200 mm in dry years for field vegetables;
+#             40 mm/year averaged over 65,000 ha (Neudorfer 2018); BMLFUW (2011) typical values:
+#             sugar beet 150 mm, fruit and wine 100 mm, field vegetables 60-120 mm.
+
+[model]
+coefficient = "dual"
+# Share of farmland in irrigation districts, applied to every class share when a unit has no
+# entry in the --irrigable table. The class shares below describe a district (Marchfeld); about
+# 2.3 % of Austria's agricultural land is irrigated ([AREAL], BML study of INVEKOS data 2009,
+# see water_use.toml), against 33 % in the Marchfeld, so 0.07 is the national average.
+default_unit_scale = 0.07
+
+[rule]
+# Irrigate when the root-zone depletion reaches the allowable depletion p x TAW and refill to field
+# capacity (FAO-56 ch. 8); no irrigation in the late season.
+trigger_fraction_of_raw = 1.0
+stop_in_late_stage = true
+# Net irrigation per season and field, mm. Farmers irrigate far less than the agronomic
+# requirement (without the limit the Marchfeld model needs about 300 mm net, 3 times the reported
+# use): [NOE2019] gives 100-120 mm per irrigated field and year (200 mm in dry years for field
+# vegetables). Taken as the lower end, 100 mm; the cap is the model's practice parameter.
+# status: estimated (a calibrated cap, see docs/validation.md).
+season_limit_mm = 100.0
+
+[soil]
+# Loam, midpoints of FAO-56 table 19: FC 0.20-0.30, WP 0.07-0.17, REW 8-10 mm, Ze 0.10 m.
+# One soil for the region; a soil raster is the next refinement (open issue).
+theta_fc = 0.25
+theta_wp = 0.12
+evaporation_depth_m = 0.10
+rew_mm = 9.0
+
+[method.sprinkler]
+efficiency = 0.75       # estimated: application efficiency of sprinkler/reel-gun irrigation (FAO IWMTM 4, Brouwer et al. 1989), value not retrieved
+wetted_fraction = 1.0   # FAO-56 table 20
+[method.drip]
+efficiency = 0.90       # estimated: as above
+wetted_fraction = 0.35  # FAO-56 table 20: trickle 0.3-0.4
+[method.surface]
+efficiency = 0.60       # estimated: as above
+wetted_fraction = 1.0   # FAO-56 table 20: basin and border irrigation
+
+# Crop calendar for Austria: override of the stage lengths and planting day of the common table.
+[crop.winter_wheat]
+plant_doy = 65          # estimated: regrowth in early March, harvest mid July
+stages_days = [25, 40, 45, 30]
+[crop.maize_grain]
+plant_doy = 115         # estimated: sowing late April
+[crop.sugar_beet]
+plant_doy = 85          # estimated: sowing late March
+stages_days = [40, 50, 70, 40]
+[crop.potato]
+plant_doy = 110
+[crop.soybean]
+plant_doy = 122
+[crop.sunflower]
+plant_doy = 110
+
+# Class shares (irrigated share inside an irrigation district, estimated: tuned so that the
+# Marchfeld parcel areas of INVEKOS 2024 give about 18,000 ha irrigated against 20,000 ha in
+# [AREAL]; the depth per irrigated hectare is not tuned and is the validation, docs/validation.md).
+# Classes not listed (fallow, hedges, mixed crops, nurseries, greenhouse) are not simulated.
+
+# Field vegetables: nearly always irrigated in the Marchfeld ([AREAL]).
+[[class]]
+name = "FELDGEMÜSE EINKULTURIG"
+crop = "field_vegetables"
+method = "sprinkler"
+irrigated_share = 0.9
+[[class]]
+name = "FELDGEMÜSE VERARBEITUNG EINKULTURIG"
+crop = "field_vegetables"
+method = "sprinkler"
+irrigated_share = 0.9
+[[class]]
+name = "FELDGEMÜSE VERARBEITUNG MEHRKULTURIG"
+crop = "field_vegetables"
+method = "sprinkler"
+irrigated_share = 0.9
+[[class]]
+name = "FELDGEMÜSE MEHRKULTURIG"
+crop = "field_vegetables"
+method = "sprinkler"
+irrigated_share = 0.9
+[[class]]
+name = "FRÜHKARTOFFELN"
+crop = "potato"
+method = "sprinkler"
+irrigated_share = 0.8
+[[class]]
+name = "SPEISEKARTOFFELN"
+crop = "potato"
+method = "sprinkler"
+irrigated_share = 0.8
+[[class]]
+name = "SPEISEINDUSTRIEKARTOFFELN"
+crop = "potato"
+method = "sprinkler"
+irrigated_share = 0.8
+[[class]]
+name = "STÄRKEINDUSTRIEKARTOFFELN"
+crop = "potato"
+method = "sprinkler"
+irrigated_share = 0.5
+[[class]]
+name = "ZUCKERRÜBEN"
+crop = "sugar_beet"
+method = "sprinkler"
+irrigated_share = 0.4
+[[class]]
+name = "KÖRNERMAIS"
+crop = "maize_grain"
+method = "sprinkler"
+irrigated_share = 0.5
+[[class]]
+name = "SAATMAISVERMEHRUNG"
+crop = "maize_grain"
+method = "sprinkler"
+irrigated_share = 0.5
+[[class]]
+name = "ZUCKERMAIS"
+crop = "maize_grain"
+method = "sprinkler"
+irrigated_share = 0.5
+[[class]]
+name = "SILOMAIS"
+crop = "maize_grain"
+method = "sprinkler"
+irrigated_share = 0.2
+[[class]]
+name = "SOJABOHNEN"
+crop = "soybean"
+method = "sprinkler"
+irrigated_share = 0.4
+[[class]]
+name = "SONNENBLUMEN"
+crop = "sunflower"
+method = "sprinkler"
+irrigated_share = 0.1
+[[class]]
+name = "ÖLKÜRBISSE"
+crop = "sunflower"
+method = "sprinkler"
+irrigated_share = 0.2
+[[class]]
+name = "SPEISEKÜRBISSE"
+crop = "sunflower"
+method = "sprinkler"
+irrigated_share = 0.3
+[[class]]
+name = "WINTERWEICHWEIZEN"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.15
+[[class]]
+name = "WINTERHARTWEIZEN (DURUM)"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.15
+[[class]]
+name = "WINTERGERSTE"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "WINTERROGGEN"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "WINTERTRITICALE"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "WINTERDINKEL (SPELZ)"
+crop = "winter_wheat"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "SOMMERGERSTE"
+crop = "spring_cereal"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "SOMMERHARTWEIZEN (DURUM)"
+crop = "spring_cereal"
+method = "sprinkler"
+irrigated_share = 0.15
+[[class]]
+name = "SOMMERWEICHWEIZEN"
+crop = "spring_cereal"
+method = "sprinkler"
+irrigated_share = 0.15
+[[class]]
+name = "SOMMERHAFER"
+crop = "spring_cereal"
+method = "sprinkler"
+irrigated_share = 0.05
+[[class]]
+name = "LUZERNE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.2
+[[class]]
+name = "WEIN"
+crop = "grapevine"
+method = "drip"
+irrigated_share = 0.1
+[[class]]
+name = "MARILLEN"
+crop = "orchard"
+method = "drip"
+irrigated_share = 0.5
+[[class]]
+name = "TAFELÄPFEL"
+crop = "orchard"
+method = "drip"
+irrigated_share = 0.5
+# Grassland (rainfed in practice; simulated for the yield response to drought).
+[[class]]
+name = "MÄHWIESE/-WEIDE ZWEI NUTZUNGEN"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "MÄHWIESE/-WEIDE DREI UND MEHR NUTZUNGEN"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "EINMÄHDIGE WIESE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "DAUERWEIDE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "KULTURWEIDE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "HUTWEIDE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "WECHSELWIESE"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "FUTTERGRÄSER"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0
+[[class]]
+name = "KLEEGRAS"
+crop = "grassland"
+method = "sprinkler"
+irrigated_share = 0.0

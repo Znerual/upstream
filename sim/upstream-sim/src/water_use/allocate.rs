@@ -46,6 +46,8 @@
 //! Typical values of non-revenue water are in docs/research/quality.md (not yet checked against
 //! a primary source); the loss fraction is an input.
 
+use super::river_call::{CallState, RiverGraph};
+
 /// Water use sector. The order of the variants is the default priority order.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Sector {
@@ -426,6 +428,17 @@ struct Claim {
 /// `sources` and `nodes` are as described in the module documentation. Panics when a link
 /// names a missing source.
 pub fn allocate(sources: &[Source], nodes: &[Node], law: &Law) -> Allocation {
+    allocate_inner(sources, nodes, law, None).0
+}
+
+/// [`allocate`] with an optional reach graph that links the river sources (see
+/// [`super::river_call`]); returns the final state of the network sweep with it.
+pub(super) fn allocate_inner(
+    sources: &[Source],
+    nodes: &[Node],
+    law: &Law,
+    graph: Option<&RiverGraph>,
+) -> (Allocation, Option<CallState>) {
     // Usable water per source: available minus reserve (and environmental flow), capped by capacity.
     let env: Vec<f64> = sources
         .iter()
@@ -446,6 +459,11 @@ pub fn allocate(sources: &[Source], nodes: &[Node], law: &Law) -> Allocation {
                 .min(s.capacity_m3d.max(0.0))
         })
         .collect();
+    // River-aware sweep: river sources of one river limit each other (river_call.rs).
+    let mut net = graph.map(|g| CallState::new(sources, &env, g));
+    if let Some(n) = &net {
+        n.refresh(&mut src_left);
+    }
     let usable0 = src_left.clone();
     let mut link_left: Vec<Vec<f64>> = nodes
         .iter()
@@ -556,6 +574,7 @@ pub fn allocate(sources: &[Source], nodes: &[Node], law: &Law) -> Allocation {
             &mut src_left,
             &mut link_left,
             &mut treat_left,
+            &mut net,
         );
     }
 
@@ -629,14 +648,15 @@ pub fn allocate(sources: &[Source], nodes: &[Node], law: &Law) -> Allocation {
             reasons,
         });
     }
-    Allocation {
+    let allocation = Allocation {
         claims: results,
         source_withdrawal_m3d: source_withdrawal,
         source_kind: sources.iter().map(|s| s.kind).collect(),
         return_flows: returns,
         consumed_m3d: consumed,
         lost_m3d: lost,
-    }
+    };
+    (allocation, net)
 }
 
 struct Route<'a> {
@@ -694,6 +714,7 @@ fn fill_group(
     src_left: &mut [f64],
     link_left: &mut [Vec<f64>],
     treat_left: &mut [f64],
+    net: &mut Option<CallState>,
 ) {
     // Every round exhausts a constraint or satisfies a claim; the bound is a safety net.
     let max_rounds = 4 * (group.len() + src_left.len() + claims.len() + 4);
@@ -746,6 +767,10 @@ fn fill_group(
                 take
             };
             src_left[s] -= take;
+            if let Some(n) = net.as_mut() {
+                n.draw(s, take);
+                n.refresh(src_left);
+            }
             link_left[node_i][li] -= take;
             if public {
                 treat_left[node_i] -= take;

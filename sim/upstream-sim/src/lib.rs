@@ -23,6 +23,7 @@
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
+//! - [`weather`]: stochastic multi-site daily weather generator for the years after the record.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod basin;
