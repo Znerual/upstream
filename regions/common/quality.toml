@@ -34,6 +34,11 @@ value = 30.0
 status = "estimated"
 source = "Bulk heat exchange coefficient (Edinger et al. 1974: 15 to 60 typical); the default of quality::river."
 
+[roads.km_per_built_ha]
+value = 0.15
+status = "estimated"
+source = "Fallback without a road table: salted road length per hectare of built-up land (rural settlements have about 100 to 200 m of street per ha, typical urban-morphology values, not retrieved). Through roads outside settlements are missed; replace with the OSM table (pipeline/loads_roads_osm.py) where it can be built."
+
 [roads.weight_major]
 value = 1.0
 status = "estimated"

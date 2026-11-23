@@ -11,8 +11,8 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology network population loads climate springs
-calibrate display (game package in data/export/<catchment>/); the step `quality` (not in the
+Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
+irrigation calibrate display (game package in data/export/<catchment>/); the step `quality` (not in the
 default list) runs the water-quality chain and its validation after calibrate
 Existing outputs are kept unless --force is given.
 """
@@ -28,7 +28,7 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "network", "population", "loads", "climate", "springs", "calibrate", "display"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation", "calibrate", "display"]
 OPTIONAL_STEPS = ["quality"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 
@@ -146,6 +146,16 @@ class Catchment:
         if self.missing("grid/lithology.bin"):
             python("rasterize_lithology.py", gdb, self.dir / "grid/dem", self.dir / "grid/lithology")
 
+    def hydrogeology(self):
+        """Permeability and porosity rasters from GLHYMPS 2.0 (global; used when the country
+        selects aquifer = "glhymps", and kept for comparison otherwise)."""
+        archive = ROOT / "data/raw/glhymps/GLHYMPS.zip"
+        if not archive.exists():
+            archive.parent.mkdir(parents=True, exist_ok=True)
+            run("curl", "-sSL", "-m", "14400", "-o", archive, "https://borealisdata.ca/api/access/datafile/71909")
+        if self.missing("grid/glhymps_logk.bin"):
+            python("rasterize_glhymps.py", archive, self.dir / "grid/dem", self.dir / "grid/glhymps")
+
     def network(self):
         o = self.state["outlet"]
         for f in self.config["grid"]["unit_blocks"]:
@@ -245,6 +255,34 @@ class Catchment:
                 writer.writeheader()
                 writer.writerows(rows)
 
+    # --- irrigation step (water-use extensions; delimited block) ---------------------------------
+    def irrigation(self):
+        """Crop areas per unit from field-parcel data, then the irrigation demand run.
+
+        Needs `sources.crops` in the country's region.toml (only "invekos" is implemented) and an
+        `[irrigation_settings]` table (crop table, region table, parcel year, run years). Outputs
+        go to data/processed/<catchment>/irrigation/ (see sim upstream-cli `irrigation units`).
+        """
+        source = self.country["sources"].get("crops")
+        if source is None:
+            print("no crop source in region.toml: irrigation step skipped")
+            return
+        if source != "invekos":
+            raise SystemExit("only INVEKOS field parcels are implemented as crop source")
+        s = self.country["irrigation_settings"]
+        out = self.dir / "irrigation"
+        parcels = ROOT / f"data/raw/invekos/{self.name}-{s['parcel_year']}.geojson"
+        if not parcels.exists():
+            python("invekos_download.py", parcels, "--bbox", self.bbox(), "--year", s["parcel_year"])
+        if self.missing("irrigation/crops.bin"):
+            python("rasterize_crops.py", parcels, self.dir / "grid/dem", out / "crops")
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        y0, y1 = s["run_years"]
+        run(CLI, "irrigation", "units", units, units / "forcing", self.dir / "discharge.csv", "0",
+            "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
+            "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
+            "--out", out)
+
     def calibrate(self):
         k = self.config["calibration"]
         units = self.dir / f"units-{k['units']}"
@@ -256,7 +294,10 @@ class Catchment:
         if (self.dir / "grid/lithology.bin").exists():
             settings = self.country["lithology_settings"]
             args += ["--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"]]
-            if "aquifer_table" in settings:
+            aquifer = self.country["sources"].get("aquifer", "lithology-table")
+            if aquifer == "glhymps":
+                args += ["--aquifer-raster", self.dir / "grid/glhymps"]
+            elif "aquifer_table" in settings:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
@@ -272,9 +313,15 @@ class Catchment:
                self.dir / f"units-{units}/units.csv", catchment)
         out = ROOT / "data/export" / self.name
         python("terrain_export.py", self.dir / "dem.tif", catchment, out)
+        settings = self.country["lithology_settings"]
+        extra = ["--aquifer-table", settings["aquifer_table"]] if "aquifer_table" in settings else []
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
-            "--catchment", self.dir, "--karst-table", self.country["lithology_settings"]["karst_table"],
+            "--catchment", self.dir, "--karst-table", settings["karst_table"], *extra,
             "--units", units, "--out", out)
+        water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
+        if water_use.exists() and (self.dir / "population").exists():
+            run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
+                "--catchment", self.dir, "--water-use", water_use, "--units", units, "--out", out)
 
 
 def main() -> None:

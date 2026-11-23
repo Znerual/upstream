@@ -457,11 +457,19 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         table.need("roads.weight_minor")?,
         table.need("roads.weight_local")?,
     );
-    let roads = read_roads(&format!("{loads_dir}/roads-units.csv"), n, road_weights)
-        .unwrap_or_else(|e| {
-            eprintln!("warning: no road table ({e}); road salt is zero");
-            vec![0.0; n]
-        });
+    // Salted road length: from the OSM road table when the pipeline made one, otherwise a
+    // proxy from the built-up area (street length per hectare of built-up land).
+    let roads = match read_roads(&format!("{loads_dir}/roads-units.csv"), n, road_weights) {
+        Ok(r) => r,
+        Err(_) => {
+            let per_ha = table.need("roads.km_per_built_ha")?;
+            println!("road salt: no road table, using {per_ha} km of salted road per ha built-up");
+            read_csv(&format!("{loads_dir}/landuse-units.csv"))?
+                .iter()
+                .map(|r| per_ha * field(r, "built_ha").unwrap_or(0.0))
+                .collect()
+        }
+    };
     let demand_years = read_demand_years(&need("demand-dir")?, n)?;
     let surplus: Vec<(f64, f64, f64)> = read_csv(&format!("{loads_dir}/surplus.csv"))?
         .iter()

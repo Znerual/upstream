@@ -31,7 +31,8 @@ use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySyste
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
-use crate::water_use::allocate::{self, Allocation, Law, Node, Source, SourceKind};
+use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
+use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 
 /// Parameters of the basin model.
 #[derive(Clone, Debug, PartialEq)]
@@ -130,9 +131,18 @@ pub struct WaterSystem {
     pub law: Law,
     /// Share of the drawable aquifer storage that wells can lift per day.
     pub aquifer_daily_fraction: f64,
+    /// Under `Model::Seniority`, link the river sources along the reach graph so that
+    /// senior downstream rights call on junior upstream users
+    /// ([`crate::water_use::river_call`]); the `available_m3d` of a river source is then the
+    /// natural flow (routed outflow plus yesterday's withdrawals at and above the reach).
+    /// With `false`, or under another model, river sources are independent stocks fed by
+    /// yesterday's outflow.
+    pub river_aware: bool,
     pending_reach_m3: Vec<f64>,
     pending_cell_m3: Vec<f64>,
     last_outflow_m3d: Vec<f64>,
+    /// Water actually taken from each reach yesterday, m3/day.
+    last_withdrawn_m3d: Vec<f64>,
 }
 
 impl WaterSystem {
@@ -142,6 +152,8 @@ impl WaterSystem {
             nodes,
             law,
             aquifer_daily_fraction: 0.01,
+            river_aware: true,
+            last_withdrawn_m3d: Vec::new(),
             pending_reach_m3: Vec::new(),
             pending_cell_m3: Vec::new(),
             last_outflow_m3d: Vec::new(),
@@ -322,6 +334,9 @@ pub struct BasinDay {
     pub recharge: f64,
     /// Allocation of the day when a water system is attached.
     pub allocation: Option<Allocation>,
+    /// Calls of senior downstream rights that curtailed junior upstream river sources today
+    /// (empty unless the law is `Model::Seniority` and the water system is river-aware).
+    pub river_calls: Vec<RiverCall>,
     /// Water actually taken from rivers, reservoirs, springs and aquifers, m3.
     pub withdrawn_m3: f64,
     /// Water allocated from those sources but not physically available, m3.
@@ -656,7 +671,23 @@ impl Basin {
                 water.pending_reach_m3 = vec![0.0; n];
                 water.pending_cell_m3 = vec![0.0; n];
                 water.last_outflow_m3d = vec![0.0; n];
+                water.last_withdrawn_m3d = vec![0.0; n];
             }
+            let aware = water.river_aware && water.law.model == Model::Seniority;
+            let graph = aware.then(|| {
+                RiverGraph::new(self.river.reaches.iter().map(|r| r.downstream).collect())
+            });
+            // Natural flow at each reach: yesterday's outflow plus what was taken at and
+            // above it (river-aware mode only).
+            let natural_m3d: Vec<f64> = match &graph {
+                Some(g) => g
+                    .accumulate_upstream(&water.last_withdrawn_m3d)
+                    .iter()
+                    .zip(&water.last_outflow_m3d)
+                    .map(|(w, q)| w + q)
+                    .collect(),
+                None => water.last_outflow_m3d.clone(),
+            };
             // Yesterday's decided return flows arrive today.
             for (input, r) in inputs.iter_mut().zip(water.pending_reach_m3.iter_mut()) {
                 input.return_m3 = std::mem::take(r);
@@ -670,7 +701,7 @@ impl Basin {
             // Availability of hydrological sources.
             for source in &mut water.sources {
                 source.available_m3d = match source.kind {
-                    SourceKind::River { reach } => water.last_outflow_m3d[reach],
+                    SourceKind::River { reach } => natural_m3d[reach],
                     SourceKind::Reservoir(reach) => self.river.waterbodies[reach]
                         .as_ref()
                         .map_or(0.0, lakes::Waterbody::storage_m3),
@@ -691,7 +722,15 @@ impl Basin {
                     _ => source.available_m3d,
                 };
             }
-            let alloc = allocate::allocate(&water.sources, &water.nodes, &water.law);
+            let alloc = match &graph {
+                Some(g) => {
+                    let out =
+                        river_call::allocate_on_river(&water.sources, &water.nodes, &water.law, g);
+                    day.river_calls = out.calls;
+                    out.allocation
+                }
+                None => allocate::allocate(&water.sources, &water.nodes, &water.law),
+            };
             for (k, kind) in alloc.source_kind.iter().enumerate() {
                 let m3 = alloc.source_withdrawal_m3d[k];
                 match *kind {
@@ -898,6 +937,14 @@ impl Basin {
         day.waterbody_evaporation_m3 = river.evaporation_m3.iter().sum();
         if let (Some(water), Some(alloc)) = (&mut self.water, &day.allocation) {
             water.last_outflow_m3d = river.outflow.iter().map(|q| q * 86_400.0).collect();
+            // Only river intakes (not reservoir releases) are part of the natural-flow
+            // correction of tomorrow; never more than the reach actually supplied.
+            water.last_withdrawn_m3d = alloc
+                .river_withdrawal_m3d(n)
+                .iter()
+                .zip(&river.withdrawn_m3)
+                .map(|(asked, taken)| asked.min(*taken))
+                .collect();
             // Return flows follow the water actually delivered: scale them down where the
             // sources could not supply what was allocated.
             let allocated: f64 = alloc.source_withdrawal_m3d.iter().sum();
@@ -1115,6 +1162,93 @@ mod tests {
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-4, "balance error {error} mm");
         assert!(basin.columns.iter().all(|c| c.lower == 0.0));
+    }
+
+    #[test]
+    fn river_aware_seniority_conserves_water_and_reduces_undelivered_water() {
+        use crate::water_use::allocate::{EnvFlow, Model, NodeDemand, Sector};
+        let run = |river_aware: bool| {
+            let source = |reach| Source {
+                kind: SourceKind::River { reach },
+                available_m3d: 0.0,
+                capacity_m3d: f64::INFINITY,
+                reserved_m3d: 0.0,
+                mean_flow_m3d: 8_000.0,
+            };
+            let user = |reach: usize, m3d: f64, seniority: u32| {
+                Node::new(
+                    vec![NodeDemand {
+                        sector: Sector::Agriculture,
+                        demand_m3d: m3d,
+                        consumptive_fraction: 0.6,
+                        public: false,
+                        permit_m3d: None,
+                        seniority,
+                    }],
+                    vec![allocate::Link {
+                        source: reach,
+                        max_m3d: f64::INFINITY,
+                    }],
+                )
+            };
+            let mut senior = user(2, 9_000.0, 1850);
+            senior.return_reach = Some(2);
+            let mut junior = user(0, 9_000.0, 1950);
+            junior.return_reach = Some(0);
+            let law = Law {
+                model: Model::Seniority,
+                enforce_permits: false,
+                env_flow: EnvFlow::FractionOfMean(0.1),
+            };
+            let mut water = WaterSystem::new(
+                vec![source(0), source(1), source(2)],
+                vec![senior, junior],
+                law,
+            );
+            water.river_aware = river_aware;
+            let params = BasinParams {
+                land: Params::default(),
+                velocity_ms: 0.8,
+            };
+            let mut basin = Basin::new(
+                reaches(),
+                params,
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            )
+            .with_water(water);
+            let m3_per_mm = 25.0 * 1000.0;
+            let start = basin.storage_mm();
+            let (mut balance, mut deficit, mut calls) = (0.0, 0.0, 0);
+            for day in 0..1500 {
+                let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+                let forcing: Vec<Forcing> = (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 7) as f64 * 1.0,
+                        temperature: t - u as f64,
+                        pet: 2.0,
+                    })
+                    .collect();
+                let d = basin.step(&forcing);
+                balance += d.precipitation - d.evapotranspiration
+                    + (d.returns_decided_m3 - d.withdrawn_m3 - d.outflow[2] * 86_400.0) / m3_per_mm;
+                deficit += d.supply_deficit_m3;
+                calls += d.river_calls.len();
+            }
+            let error = start + balance - basin.storage_mm();
+            assert!(error.abs() < 1e-4, "balance error {error} mm");
+            (deficit, calls)
+        };
+        let (deficit_aware, calls) = run(true);
+        let (deficit_plain, calls_plain) = run(false);
+        assert_eq!(calls_plain, 0);
+        assert!(calls > 0, "the senior right at the outlet never called");
+        assert!(
+            deficit_aware < deficit_plain,
+            "river-aware allocation should leave less undelivered water: {deficit_aware} vs {deficit_plain}"
+        );
     }
 
     #[test]

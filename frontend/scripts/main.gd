@@ -6,12 +6,21 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
+##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station)
+##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
+##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
+##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
+##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget
+##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Views := preload("res://scripts/views.gd")
+const Actions := preload("res://scripts/actions.gd")
+const BuildMode := preload("res://scripts/build_mode.gd")
+const ActionPanels := preload("res://scripts/action_panels.gd")
 
 var sim
 var terrain
@@ -20,6 +29,9 @@ var camera: Camera3D
 var terrain_material: ShaderMaterial
 var river_material: ShaderMaterial
 var views
+var actions  # player actions (actions.gd) or null when the package has no demand tables
+var build_mode
+var action_panels
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -32,10 +44,12 @@ func _ready() -> void:
 		push_error("terrain: " + err)
 		return
 	sim = UpstreamSim.new()
-	err = sim.load(dir)
-	if err != "":
-		push_error("simulation: " + err)
-		return
+	actions = Actions.attach(sim, dir)
+	if actions == null:
+		err = sim.load(dir)
+		if err != "":
+			push_error("simulation: " + err)
+			return
 
 	_build_environment()
 	_build_map()
@@ -47,6 +61,8 @@ func _ready() -> void:
 	views = Views.new()
 	add_child(views)
 	views.setup(sim, terrain, camera, terrain_material, river_material)
+	if actions != null:
+		_build_actions()
 	hud.refresh()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
@@ -55,10 +71,24 @@ func _ready() -> void:
 
 
 func _advance() -> void:
-	if sim.advance_season():
+	var played: bool = actions.advance() if actions != null else sim.advance_season()
+	if played:
 		hud.record_season()
 	views.refresh()
 	hud.refresh()
+	if action_panels != null:
+		action_panels.show_messages()
+		action_panels.refresh()
+
+
+## Build mode, action bar and panels of the player actions.
+func _build_actions() -> void:
+	build_mode = BuildMode.new()
+	add_child(build_mode)
+	build_mode.setup(actions, terrain, camera, terrain_material)
+	action_panels = ActionPanels.new()
+	add_child(action_panels)
+	action_panels.setup(actions, build_mode)
 
 
 func _build_environment() -> void:
@@ -181,6 +211,8 @@ func _screenshot_run(path: String) -> void:
 	await get_tree().process_frame
 	for i in seasons:
 		_advance()
+	if action_panels != null:
+		_screenshot_actions()
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw
@@ -188,3 +220,29 @@ func _screenshot_run(path: String) -> void:
 	var result := image.save_png(path)
 	print("screenshot ", path, " ", image.get_size(), " result=", result)
 	get_tree().quit(0 if result == OK else 1)
+
+
+## Opens the build mode, a pick, the preview or a window for the screenshot, from the
+## environment variables listed at the top.
+func _screenshot_actions() -> void:
+	var tool_id := OS.get_environment("UPSTREAM_TOOL")
+	if tool_id != "":
+		actions.select_tool(tool_id)
+		var pick := OS.get_environment("UPSTREAM_PICK")
+		if pick != "":
+			actions.pick(int(pick))
+			build_mode.hover_unit = int(pick)
+			var pick2 := OS.get_environment("UPSTREAM_PICK2")
+			if pick2 != "":
+				actions.pick(int(pick2))
+				build_mode.hover_unit = int(pick2)
+			build_mode._update_highlight()
+			action_panels._on_hover(build_mode.hover_unit)
+		if OS.get_environment("UPSTREAM_PREVIEW") != "":
+			action_panels.show_preview()
+		if OS.get_environment("UPSTREAM_ORDER") != "":
+			actions.order()
+			action_panels.refresh()
+	var panel := OS.get_environment("UPSTREAM_PANEL")
+	if panel != "":
+		action_panels.open_window(panel)
