@@ -19,13 +19,17 @@
 //!   distributed model on unit catchments from `network --out`, forced by SPARTACUS
 //!   averaged per unit (Hargreaves PET); scores daily discharge at the network outlet
 //!   in m3/s. `--groundwater 1` replaces the lower zone by the aquifer model. With
-//!   `--objective kge|kge-logkge|kge-logkge-mam7` selects the calibration objective.
+//!   `--objective kge|kge-logkge|kge-logkge-mam7`, each optionally with the suffix `-balance` (glacier
+//!   mass balance term, see glacier_cmd.rs), selects the calibration objective.
 //!   With `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli glaciers <units_dir> --dem PREFIX --glacier-grid PREFIX --out DIR`: glacier
+//!   band table per unit; `basin --glaciers FILE` couples glaciers into the run (see
+//!   glacier_cmd.rs).
 //! - `upstream-cli modflow <catchment_dir> domain|calibrate|validate [options]`: MODFLOW 6 valley
 //!   aquifer next to the fast aquifer (see modflow_cmd.rs and docs/modules/modflow.md).
 //! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
@@ -39,6 +43,7 @@
 mod climate_cmd;
 mod demand_cmd;
 mod forcing_cmd;
+mod glacier_cmd;
 mod irrigation_cmd;
 mod modflow_cmd;
 mod quality_cmd;
@@ -707,6 +712,8 @@ struct BasinData {
     observed_m3s: Vec<f64>,
     /// Spatial aquifer properties per unit from a lithology table (`--aquifer-table`).
     aquifer_pattern: Option<basin::AquiferPattern>,
+    /// Glaciers coupled into the run (`--glaciers`, see glacier_cmd.rs).
+    glaciers: Option<glacier_cmd::GlacierSetup>,
     /// Water bodies and boundary inflows (`--waterbodies`, `--boundaries`).
     extras: waterbodies_cmd::Extras,
 }
@@ -927,6 +934,7 @@ fn load_basin(
         unit_latitude,
         observed_m3s,
         aquifer_pattern: None,
+        glaciers: None,
         extras: waterbodies_cmd::Extras::default(),
     })
 }
@@ -1083,6 +1091,7 @@ fn build_basin_driven(
 ) -> (basin::Basin, waterbodies_cmd::Driver) {
     let (params, aquifer) = decode(x, groundwater);
     let snow = snow.map(|sp| decode_snow(x, sp));
+    let glacier_snow = snow.clone();
     let mut model = basin::Basin::new(
         data.reaches.clone(),
         params.clone(),
@@ -1102,6 +1111,19 @@ fn build_basin_driven(
             elevation,
         ));
     }
+    if let Some(g) = &data.glaciers {
+        // Glacier parameters sit after the land, velocity, aquifer and karst parameters.
+        let start = land::PARAM_BOUNDS.len()
+            + 1
+            + if groundwater { AQUIFER_BOUNDS.len() } else { 0 }
+            + if karst_share.is_some() {
+                karst::KARST_BOUNDS.len()
+            } else {
+                0
+            };
+        let v = &x[start..start + g.bounds().len()];
+        model = g.attach(model, data, v, glacier_snow.as_ref());
+    }
     data.extras.attach(model)
 }
 
@@ -1117,7 +1139,11 @@ fn simulate_basin(
     (0..days)
         .map(|d| {
             driver.before_day(&mut model, d);
-            if snow.is_some() {
+            if model.glaciers.is_some() {
+                // Glacier year-end and radiation follow the calendar, leap days included.
+                model.day_of_year = glacier_cmd::calendar_day(&data.dates[d]);
+            }
+            if !data.weather.is_empty() {
                 model
                     .step_weather(&data.forcing[d], Some(&data.weather[d]))
                     .outflow[data.outlet]
@@ -1414,17 +1440,23 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let groundwater = options.get("groundwater", 0u8)? == 1;
     let started = std::time::Instant::now();
     let snow = snow_model(&options)?;
+    let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
     let mut data = load_basin(
         units_dir,
         spartacus,
         discharge,
         latitude,
         options.0.get("latitude-raster").map(String::as_str),
-        snow.is_some(),
+        snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation),
     )?;
-    if snow.is_some() && data.weather.is_empty() {
-        return Err("--snow needs a forcing package (upstream-cli forcing)".into());
+    if data.weather.is_empty() && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation))
+    {
+        return Err(
+            "--snow and the radiation glacier model need a forcing package (upstream-cli forcing)"
+                .into(),
+        );
     }
+    data.glaciers = glaciers;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
@@ -1575,6 +1607,12 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     {
         return Err("calibrating snow melt factors needs the karst block (--lithology)".into());
     }
+    if let Some(g) = &data.glaciers {
+        for (name, lo, hi, start) in g.bounds() {
+            names.push((name, lo, hi));
+            defaults.push(start);
+        }
+    }
     if let Some(sp) = &snow {
         for (name, lo, hi, start) in snow_bounds(&sp.melt) {
             names.push((name, lo, hi));
@@ -1593,6 +1631,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let val = period_of(&data.dates, val0, val1);
 
     let evaluations: usize = options.get("calibrate", 0)?;
+    let balance_target = glacier_cmd::BalanceTarget::from_options(&options)?;
     // Objective: daily KGE, or the mean of KGE on flows and on log flows, which weights
     // low flows as much as floods (as in, e.g., Garcia et al. 2017, Hydrological Sciences
     // Journal 62, 1149-1166, for low-flow-oriented calibration).
@@ -1601,25 +1640,46 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .get("objective")
         .map_or("kge", String::as_str)
         .to_string();
+    // A suffix `-balance` adds the glacier mass balance term (needs --glaciers and
+    // --glacier-balance); the base name selects the discharge terms.
+    let (objective_base, with_balance) = match objective_name.strip_suffix("-balance") {
+        Some(base) => (base.to_string(), true),
+        None => (objective_name.clone(), false),
+    };
     if !matches!(
-        objective_name.as_str(),
+        objective_base.as_str(),
         "kge" | "kge-logkge" | "kge-logkge-mam7"
     ) {
         return Err(format!("unknown --objective {objective_name:?}"));
     }
+    if with_balance && (balance_target.is_none() || data.glaciers.is_none()) {
+        return Err(format!(
+            "--objective {objective_name} needs --glaciers and --glacier-balance"
+        ));
+    }
     if evaluations > 0 {
         let bounds: Vec<(f64, f64)> = names.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
         let objective = |v: &[f64]| {
-            let sim = simulate_basin(
-                &data,
-                v,
-                groundwater,
-                karst_share.as_deref(),
-                snow.as_ref(),
-                cal.end,
-            );
+            let (sim, balance) = match &balance_target {
+                Some(t) if data.glaciers.is_some() => t.simulate(
+                    &data,
+                    build_basin(&data, v, groundwater, karst_share.as_deref(), snow.as_ref()),
+                    cal.end,
+                ),
+                _ => (
+                    simulate_basin(
+                        &data,
+                        v,
+                        groundwater,
+                        karst_share.as_deref(),
+                        snow.as_ref(),
+                        cal.end,
+                    ),
+                    Vec::new(),
+                ),
+            };
             let (sim_c, obs_c) = (&sim[cal.clone()], &data.observed_m3s[cal.clone()]);
-            let k = match objective_name.as_str() {
+            let k = match objective_base.as_str() {
                 "kge-logkge" => {
                     let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
                     0.5 * (metrics::kge(sim_c, obs_c).kge
@@ -1638,6 +1698,18 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 }
                 _ => metrics::kge(sim_c, obs_c).kge,
             };
+            // Optional glacier balance term, averaged in like one more objective term.
+            let k = match &balance_target {
+                Some(t) if with_balance && data.glaciers.is_some() => {
+                    let terms = match objective_base.as_str() {
+                        "kge-logkge" => 2.0,
+                        "kge-logkge-mam7" => 3.0,
+                        _ => 1.0,
+                    };
+                    (k * terms + t.score(&balance, cal0, cal1)) / (terms + 1.0)
+                }
+                _ => k,
+            };
             if k.is_finite() { k } else { f64::NEG_INFINITY }
         };
         let t = std::time::Instant::now();
@@ -1648,20 +1720,30 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .collect();
-        let path = format!(
-            "{units_dir}/params-basin{}.txt",
-            match (groundwater, karst_share.is_some()) {
-                (true, true) if snow.is_some() => "-karst-snow",
-                (true, true) => "-karst",
-                (true, false) => "-gw",
-                _ => "",
-            }
-        );
+        let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
+            format!(
+                "{units_dir}/params-basin{}.txt",
+                match (groundwater, karst_share.is_some()) {
+                    (true, true) if snow.is_some() => "-karst-snow",
+                    (true, true) => "-karst",
+                    (true, false) => "-gw",
+                    _ => "",
+                }
+            )
+        });
         fs::write(&path, &text).map_err(|e| e.to_string())?;
         println!(
             "{evaluations} DDS evaluations in {:.1} s; parameters in {path}:\n{text}",
             t.elapsed().as_secs_f64()
         );
+        // Parameters within 2 % of their range of a bound: the search is limited by the
+        // bound and the value is not identified by the data.
+        for ((name, lo, hi), v) in names.iter().zip(&x) {
+            let edge = 0.02 * (hi - lo);
+            if *v <= lo + edge || *v >= hi - edge {
+                println!("at bound: {name} = {v:.4} in [{lo}, {hi}]");
+            }
+        }
     }
 
     let t = std::time::Instant::now();
@@ -1686,6 +1768,41 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "validation  {val0}-{val1}: {}",
         scores(&sim[val.clone()], &data.observed_m3s[val.clone()])
     );
+    // July to September: the glacier melt season and the months the glacier terms act on.
+    let summer = |range: &std::ops::Range<usize>| -> (Vec<f64>, Vec<f64>) {
+        range
+            .clone()
+            .filter(|&k| matches!(data.dates[k].get(5..7), Some("07" | "08" | "09")))
+            .map(|k| (sim[k], data.observed_m3s[k]))
+            .unzip()
+    };
+    for (name, a, b, range) in [
+        ("calibration", cal0, cal1, &cal),
+        ("validation", val0, val1, &val),
+    ] {
+        let (s, o) = summer(range);
+        println!("July-September {name} {a}-{b}: {}", scores(&s, &o));
+    }
+    if let (Some(t), Some(_)) = (&balance_target, &data.glaciers) {
+        let (_, balance) = t.simulate(
+            &data,
+            build_basin(
+                &data,
+                &x,
+                groundwater,
+                karst_share.as_deref(),
+                snow.as_ref(),
+            ),
+            data.dates.len(),
+        );
+        for (name, a, b) in [("calibration", cal0, cal1), ("validation", val0, val1)] {
+            if let Some((m, o)) = t.means(&balance, a, b) {
+                println!(
+                    "glacier balance {name} {a}-{b}: modelled {m:.0}, observed {o:.0} mm w.e. per year"
+                );
+            }
+        }
+    }
     let (ms, mo) = mam7(&data.dates, &sim, &data.observed_m3s, val.clone());
     let (cs, co) = mam7(&data.dates, &sim, &data.observed_m3s, cal.clone());
     println!(
@@ -1783,10 +1900,24 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
+    if let (Some(path), Some(_)) = (options.0.get("glacier-series"), &data.glaciers) {
+        glacier_cmd::write_series(
+            &data,
+            build_basin(
+                &data,
+                &x,
+                groundwater,
+                karst_share.as_deref(),
+                snow.as_ref(),
+            ),
+            path,
+        )?;
+    }
     // `--sim-out FILE` redirects the simulated series (used by `weather validate`).
     let sim_path = options
         .0
         .get("sim-out")
+        .or(options.0.get("simulated"))
         .cloned()
         .unwrap_or_else(|| format!("{units_dir}/simulated.csv"));
     fs::write(sim_path, out).map_err(|e| e.to_string())?;
@@ -1829,6 +1960,7 @@ fn main() {
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("waterbodies"), Some(prefix)) => {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
@@ -1899,6 +2031,7 @@ mod tests {
             unit_latitude: vec![47.8],
             observed_m3s: Vec::new(),
             aquifer_pattern: None,
+            glaciers: None,
             extras: waterbodies_cmd::Extras::default(),
         }
     }

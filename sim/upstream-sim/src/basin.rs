@@ -17,6 +17,7 @@
 
 use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
+use crate::glacier_layer::{GlacierLayer, GlacierYearEnd};
 use crate::groundwater::{Aquifer, Cell, Link};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
@@ -361,6 +362,17 @@ pub struct BasinDay {
     pub waterbody_evaporation_m3: f64,
     /// River quality balances per reach (empty without a quality layer).
     pub quality: Vec<QualityDay>,
+    /// Glacier terms (zero without a glacier layer): area-weighted basin means in mm over the
+    /// whole basin. `glacier_melt` is ice melt, `glacier_snow_melt` melt of snow on glaciers,
+    /// `glacier_runoff` all water leaving glaciers (snow melt, rain, ice melt).
+    pub glacier_melt: f64,
+    pub glacier_snow_melt: f64,
+    pub glacier_runoff: f64,
+    /// Glacier ice volume (km3 of ice) and area (km2) at the end of the day.
+    pub ice_volume_km3: f64,
+    pub glacier_area_km2: f64,
+    /// Set on the day the year-end update ran (before that day's step).
+    pub glacier_year_end: Option<GlacierYearEnd>,
     /// Water that entered through boundary inflows today, m3 ([`crate::boundary`]).
     pub boundary_inflow_m3: f64,
     /// Lake quality balances per reach (None for reaches without a lake quality box).
@@ -386,6 +398,7 @@ pub struct Basin {
     pub karst: Option<Karst>,
     pub water: Option<WaterSystem>,
     pub snow: Option<SnowLayer>,
+    pub glaciers: Option<GlacierLayer>,
     pub quality: Option<QualityLayer>,
     /// Inflows from outside the modelled network ([`crate::boundary`]).
     pub boundary: Option<BoundaryInflows>,
@@ -413,6 +426,7 @@ impl Basin {
             karst: None,
             water: None,
             snow: None,
+            glaciers: None,
             quality: None,
             boundary: None,
             open_water_kc: 1.05,
@@ -523,6 +537,54 @@ impl Basin {
         self
     }
 
+    /// Attaches glaciers (one optional glacier per unit). The land column of a unit then
+    /// covers the non-glacier share of its area; the rain/snow limits and precipitation
+    /// corrections of the land parameters are copied into the glacier snow so that one
+    /// calibrated partition applies everywhere. Glacier runoff enters the unit's reach
+    /// directly; see [`crate::glacier_layer`].
+    pub fn with_glaciers(mut self, mut layer: GlacierLayer) -> Self {
+        assert_eq!(
+            layer.glaciers.len(),
+            self.columns.len(),
+            "one glacier slot per unit"
+        );
+        let land = &self.params.land;
+        for p in [&mut layer.params, &mut layer.index_params] {
+            p.snow.t_rain = land.t_rain;
+            p.snow.t_snow = land.t_snow;
+            p.snow.rain_correction = land.rain_correction;
+            p.snow.snow_correction = land.snow_correction;
+        }
+        self.glaciers = Some(layer);
+        self
+    }
+
+    /// Year-end update of the glaciers: surviving snow becomes ice, the retreat
+    /// parameterisation changes the geometry and the freed area returns to the land columns
+    /// (their stored water is spread over the larger land area, so volumes are conserved).
+    /// [`Basin::step_weather`] calls it before the first day of the hydrological year
+    /// ([`GlacierLayer::year_start_doy`]); drivers with their own calendar may call it
+    /// directly. Returns `None` without glaciers.
+    pub fn end_of_hydrological_year(&mut self) -> Option<GlacierYearEnd> {
+        let layer = self.glaciers.as_mut()?;
+        let (old, summary) = layer.end_of_year();
+        for (i, &old_share) in old.iter().enumerate() {
+            let (old_w, new_w) = (1.0 - old_share, 1.0 - layer.share[i]);
+            if (old_w - new_w).abs() < 1e-12 {
+                continue;
+            }
+            if new_w < 1e-6 {
+                // Land vanished under ice: its water joins the reach.
+                let mm = self.columns[i].total() * self.land_fraction[i] * old_w;
+                self.river.storage[i] += mm * self.river.reaches[i].area_km2 * 1000.0;
+                self.columns[i] = State::default();
+            } else if old_w >= 1e-6 {
+                scale_state(&mut self.columns[i], old_w / new_w);
+            }
+        }
+        Some(summary)
+    }
+
     /// Attaches river water quality.
     pub fn with_quality(mut self, layer: QualityLayer) -> Self {
         assert_eq!(layer.loads.len(), self.columns.len(), "one load per reach");
@@ -615,6 +677,13 @@ impl Basin {
     ) -> BasinDay {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
         let mut day = BasinDay::default();
+        if self
+            .glaciers
+            .as_ref()
+            .is_some_and(|g| g.year_start_doy == self.day_of_year)
+        {
+            day.glacier_year_end = self.end_of_hydrological_year();
+        }
         let mut runoff = Vec::with_capacity(forcing.len());
         let mut recharge = Vec::with_capacity(forcing.len());
         let lower_zone = self.aquifer.is_none();
@@ -640,6 +709,8 @@ impl Basin {
                 ),
                 _ => land::step_with(&self.params.land, state, *f, lower_zone),
             };
+            // Glacier-covered area is not land: the column covers the rest.
+            let land = land * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
             let w = land * reach.area_km2 / self.total_area_km2;
             day.precipitation += w * flux.input();
             day.evapotranspiration += w * flux.evapotranspiration;
@@ -680,6 +751,29 @@ impl Basin {
                 *r *= 1.0 - share;
                 day.spring_mm.push(spring);
             }
+        }
+        if let Some(layer) = &mut self.glaciers {
+            for (i, reach) in self.river.reaches.iter().enumerate() {
+                let Some(gf) = layer.step_unit(i, &forcing[i], weather.map(|w| &w[i]), day_of_year)
+                else {
+                    continue;
+                };
+                let share = gf.area_km2 / reach.area_km2;
+                let w = share * reach.area_km2 / self.total_area_km2;
+                day.precipitation += w * (gf.rain + gf.snowfall);
+                day.evapotranspiration -= w * gf.vapour;
+                day.rain += w * gf.rain;
+                day.snowfall += w * gf.snowfall;
+                day.runoff += w * gf.runoff;
+                day.snow += w * layer.mean_snow_mm(i);
+                day.glacier_melt += w * gf.ice_melt;
+                day.glacier_snow_melt += w * gf.snow_melt;
+                day.glacier_runoff += w * gf.runoff;
+                // Glacier runoff skips soil, karst and aquifer.
+                runoff[i] += share * gf.runoff;
+            }
+            day.ice_volume_km3 = layer.ice_volume_km3();
+            day.glacier_area_km2 = layer.area_km2();
         }
         let n = runoff.len();
         let mut inputs: Vec<ReachInput> = forcing
@@ -1017,7 +1111,11 @@ impl Basin {
             .iter()
             .zip(&self.river.reaches)
             .zip(&self.land_fraction)
-            .map(|((s, r), f)| s.total() * f * r.area_km2)
+            .enumerate()
+            .map(|(i, ((s, r), f))| {
+                let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
+                s.total() * f * open * r.area_km2
+            })
             .sum::<f64>()
             / self.total_area_km2;
         let aquifer = self.aquifer.as_ref().map_or(0.0, |a| a.storage_m3());
@@ -1031,7 +1129,14 @@ impl Basin {
                 / self.total_area_km2
         });
         let pending = self.water.as_ref().map_or(0.0, WaterSystem::pending_m3);
+        // Snow and ice on glaciers (ice net of this year's melt, so melt that already left as
+        // runoff is not counted twice).
+        let glacier = self
+            .glaciers
+            .as_ref()
+            .map_or(0.0, |g| g.water_storage_km2_mm() / self.total_area_km2);
         land + karst
+            + glacier
             + (self.river.total_storage() + aquifer + pending) / (self.total_area_km2 * 1000.0)
     }
 }

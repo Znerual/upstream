@@ -1,8 +1,10 @@
 # Snow and glaciers (roadmap module 5, part 1)
 
-Status: implemented as stand-alone modules `sim/upstream-sim/src/snow.rs` and
-`glacier.rs`; not yet wired into `land.rs`, `catchment.rs` or `basin.rs`. This page lists the
-equations, parameters, data needs and the exact integration points.
+Status: `snow.rs` and `glacier.rs` are the stand-alone physics; glaciers are coupled into the
+basin model (`glacier_layer.rs`, `basin.rs`, integration steps 6 to 8 below, section "Glacier
+coupling in the basin") and have a data pipeline (RGI 7.0, section "Glacier data and pipeline").
+The snow layer of steps 1 to 5 is wired into `basin.rs` as `SnowLayer` (see `docs/validation.md`).
+This page lists the equations, parameters, data needs and the integration points.
 
 ## Why
 
@@ -92,7 +94,137 @@ when the snow is gone; ice melt versus the published formula; Bahr volume-area r
 (10 km2 holds 0.81 km3); delta-h functions about 0 at the top and 1 at the terminus; delta-h removes
 exactly the mass change.
 
-## Integration proposal (no edit to `land.rs` or `basin.rs` was made)
+## Glacier coupling in the basin
+
+Implemented in `sim/upstream-sim/src/glacier_layer.rs` and a small, delimited set of edits in
+`basin.rs` (steps 6 to 8 of the integration proposal below).
+
+- `GlacierLayer { params, index_params, use_weather, glaciers: Vec<Option<Glacier>>, latitude,
+  elevation, year_start_doy }` attached with `Basin::with_glaciers`. One `Glacier` per unit (all
+  outlines inside the unit; bands of different outlines stay separate bands).
+- Land share. The unit's land column covers `1 - glacier area / unit area`; fluxes, storage and
+  the basin means are weighted by it. When the glacier retreats at a year end, the freed area
+  returns to the land column and the stored water volume is spread over the larger area
+  (volume conserved); if the land share vanishes the water moves into the reach.
+- Glacier runoff (rain through the pack, snow melt, ice melt; mm over the glacier) times the
+  glacier share enters the unit's reach runoff on the same day, after the karst step: it skips
+  soil, karst and aquifer. Open question 5 (partial aquifer recharge) is unchanged.
+- Year-end hook. `Basin::step_weather` calls `Basin::end_of_hydrological_year` before the step of
+  the day equal to `GlacierLayer::year_start_doy` (day of the 365-day calendar; 274 is
+  1 October). The start is configuration: `hydrological_year_start` in the `[glaciers]` table of
+  `regions/<country>/region.toml`, passed through `glaciers/<units>/glaciers.json` to
+  `upstream-cli basin --glaciers` (or `--hydro-year-start MM-DD`). The hook converts surviving
+  snow to ice, applies the retreat parameterisation (delta-h by default) and returns the summary in
+  `BasinDay::glacier_year_end`; per-unit balances stay in `GlacierLayer::last_year`.
+  The basin's clock is a 365-day cycle; the CLI sets it from the date for glacier runs (the leap
+  day repeats 28 February), so the year end falls on the same calendar day in every year. The
+  first year end of a run closes a partial year (the model starts without snow, on 1 January for
+  SPARTACUS): its balance is too negative by the missing autumn accumulation; skip it in
+  comparisons (the CLI score starts one year later).
+- Storage accounting. `Basin::storage_mm` includes `Glacier::water_storage_km2_mm` (snow plus ice
+  net of the year's ice melt), so the basin balance `P - ET - Q = dS` closes including ice and
+  retreat (test `basin_water_balance_closes_with_glaciers_including_ice_and_retreat`, both
+  retreat methods, with and without radiation forcing, bands melting out).
+- Outputs. `BasinDay` gains `glacier_melt` (ice melt), `glacier_snow_melt`, `glacier_runoff`
+  (mm over the basin), `ice_volume_km3`, `glacier_area_km2` and `glacier_year_end`. Glacier rain and
+  snowfall count in `precipitation`, `rain`, `snowfall`; sublimation counts as evapotranspiration.
+- Forcing. With daily weather (`Basin::step_weather(forcing, Some(weather))`, the forcing package's
+  ERA5-Land radiation, humidity and wind) the glacier runs `GlacierParams` (Pellicciotti ice melt,
+  any snow melt model); precipitation and temperature come from the unit's SPARTACUS-based `Forcing`,
+  as for `SnowLayer`. Without weather, or with `use_weather = false` (`--glacier-model degree-day`),
+  it runs `index_params`: degree-day snow and ice (`temperature_index_params`).
+- Ice thickness. `volume_area_thickness`: Bahr et al. 1997 volume-area scaling of the whole outline,
+  perfect-plastic shape over the bands (see the module documentation); an optional `thickness_m`
+  column of the band table (for example Farinotti et al. 2019, offline only, CC BY-NC-SA 4.0)
+  replaces it.
+- Known simplifications: one delta-h class per unit (`Medium` unless set), merged outlines share
+  one elevation range; no advance; the water-body code in `basin.rs` (`set_waterbody`) does not
+  know the glacier share (a unit with both is slightly inconsistent in the flooded-land volume).
+
+Tests (`cargo test -p upstream-sim glacier_layer`): Bahr volume reproduced by the band thickness,
+Bahr published reference (10 km2: 0.81 km3, 81 m), partly outside outlines, cell aggregation,
+band table parsing, basin balance with ice and retreat (four configurations), year-end on the
+configured day once a year, area share leaving and returning to the land, degree-day ice melt
+`M = DDF T` through the basin, more late-summer flow than without glaciers.
+
+## Calibration with glaciers
+
+Glacier parameters join the basin calibration vector (`GlacierSetup::bounds`): the ice melt factors
+(radiation model: temperature and shortwave factor; degree-day model: `ice_degree_day_factor`, 3 to 12
+mm K-1 day-1), `glacier_snow_degree_day_factor` (1.5 to 6) and `glacier_precip_gradient` (0 to
+0.001 per m above the unit mean elevation). Snow on the glacier has its own degree-day factor
+because the land column's factor is tuned for forest and soil and, when low, lets glacier snow pile up
+for ever (evidence below).
+
+Objective names. `--objective` takes `kge`, `kge-logkge` or `kge-logkge-mam7`, each optionally with
+the suffix `-balance` (for example `kge-logkge-mam7-balance`); the suffix needs `--glaciers` and
+`--glacier-balance FILE` (header `hydro_year_end,balance_mm`, mm w.e. per hydrological year; region
+data: `[[glacier_balance]]` in the catchment configuration, named in `[calibration] glacier_balance`).
+The glacier term is averaged in with the same weight as one discharge term. It is the mean of
+(a) `1 - |B_sim - B_obs| / s` for the mean annual balance over the calibration years where both series
+exist, with `s` the standard deviation of the observed annual balances in those years (at least 300 mm
+w.e.; the term is floored at -4) and (b) the correlation of the annual balances. The earlier form
+`1 - |B_sim / B_obs - 1|` saturated, and so gave no gradient, whenever the observed mean was small
+(Vernagtferner -149 mm w.e. against a simulated -1043 scored the floor). `basin` prints `at bound:`
+for every parameter within 2 % of its range of a bound, July to September discharge scores next to the
+yearly ones, and the modelled and observed mean balance for the calibration and validation periods.
+
+Caveat: the observed series is one glacier (Vernagtferner), the modelled balance is the area-weighted
+mean of all glaciers in the basin. Treat the balance as a constraint on the mean level and the
+interannual variability, not as validation of single glaciers.
+
+Result, Oetztaler Ache at Tumpen (degree-day glacier model, 3000 DDS runs, calibration 1963-1992,
+validation 1993-2023; `docs/validation.md`): the balance term brings the calibration-period balance
+to the observed value and keeps the discharge skill; the validation balance (-182 against -671 mm w.e.)
+is still too positive, so the 1990s to 2020s mass loss is not reproduced.
+
+## Glacier data and pipeline
+
+Source `rgi7` (`[sources] glaciers = "rgi7"` in `regions/<country>/region.toml`), step `glaciers` of
+`pipeline/build_region.py`:
+
+1. `pipeline/rgi_download.py`: RGI 7.0 vector outlines. The NSIDC original (NSIDC-0770) needs an
+   Earthdata login, so the pipeline uses the Copernicus Climate Data Store copy "Glaciers
+   distribution data from the Randolph Glacier Inventory for year 2000" (`insitu-glaciers-extent`,
+   version `rgi_7_0`, product `vector`, DOI 10.24381/cds.553f1387; same CDS account as ERA5-Land).
+   **Licence: CC BY 4.0** on the CDS catalogue entry (`license` field, 2026-11) and in the RGI user
+   guide section 1.3 (attribution: RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz). The outlines
+   may ship with attribution.
+2. `pipeline/rasterize_glaciers.py`: outlines to a uint32 index raster on the terrain grid
+   (`glaciers/glacier-grid.bin/json`; format conversion only).
+3. `upstream-cli glaciers <units_dir> --dem ... --glacier-grid ... --out ...`
+   (`glacier_cmd.rs`, `glacier_layer::aggregate_cells`): intersects the raster with the unit labels,
+   cuts every (unit, outline) into elevation bands of `band_m` (default 50 m, `[glaciers] band_m`)
+   from the terrain model and writes `glaciers/units-N/glacier-bands.csv`
+   (`unit,glacier,elevation_m,area_km2,outline_area_km2[,thickness_m]`) plus `glaciers.json` with
+   the hydrological year start. No table is written for a catchment without ice.
+4. Thickness is computed in Rust when the run starts (see above), never in Python.
+
+Observed mass balance for calibration and validation (`pipeline/pangaea_balance.py`, PANGAEA,
+CC BY 3.0, offline, not shipped): Reinwarth et al. 2015, Vernagtferner 1964-2014
+(doi:10.1594/PANGAEA.854639) and Fischer et al. 2013, Hintereisferner 1952/53-2010/11
+(doi:10.1594/PANGAEA.818898, one dataset per year).
+
+Not used: Farinotti et al. 2019 thickness (CC BY-NC-SA 4.0, ETH Research Collection
+10.3929/ethz-b-000315707) is only an optional offline input through the `thickness_m` column; the
+Austrian Glacier Inventory GI 4 (CC BY 3.0, newer outlines) could replace RGI as a second source
+name.
+
+### How to add a region
+
+1. In `regions/<country>/region.toml` set `[sources] glaciers = "<source name>"` and add a
+   `[glaciers]` table with `hydrological_year_start = "MM-DD"` (the local balance year start; 10-01 for the Alpine fixed-date system, other glacier regions use other dates, so take it from the regional monitoring programme) and `band_m`.
+2. RGI 7.0 is global: the existing `rgi7` source works for any region (the bounding box comes from
+   the terrain grid). A different outline source (national inventory) needs one function in
+   `pipeline/build_region.py` that writes the same uint32 raster and sidecar JSON
+   (`{index, id, area_km2}` per outline) and a new source name; nothing changes in Rust.
+3. Add a catchment configuration; `build_region.py` runs `glaciers` after `network`, and
+   `calibrate` adds `--glaciers` when a band table exists. Optionally list observed balance series
+   under `[[glacier_balance]]` and name the calibration series in `[calibration] glacier_balance`.
+4. Check the log line `N bands, M units with glaciers, A km2 of ice inside the catchment` against
+   the inventory area.
+
+## Integration proposal (steps 6 to 8 implemented as described above; 1 to 5 see `basin.rs` `SnowLayer`)
 
 1. `land.rs`, `Params` (line 18): add `pub snow_model: Option<crate::snow::SnowParams>`
    (None keeps today's degree-day routine bit for bit, so the existing tests and calibration stay

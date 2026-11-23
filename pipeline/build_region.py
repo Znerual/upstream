@@ -11,15 +11,13 @@ catchment data in data/processed/<catchment name>/.
 
 Usage: uv run --project pipeline python -I pipeline/build_region.py \\
          regions/<country>/catchments/<name>.toml [--steps gauges,terrain,...] [--force]
-Steps (default all, in this order): gauges terrain lithology network population climate springs
-calibrate display (game package in data/export/<catchment>/) wells modflow (valley aquifer of
-MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/, docs/modules/modflow.md)
-Steps (default all, in this order): gauges terrain lithology hydrogeology network population loads climate springs
-irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/); the steps `quality`
-(water-quality chain and its validation after calibrate) and `climate_patterns` (CMIP6 pattern scaling coefficients in
-<catchment>/climate/patterns.csv, see docs/modules/climate-layer.md) are not in the default list.
-`waterbodies` and `boundaries` act only if the catchment TOML has [waterbodies] enabled = true or [[boundary]]
-entries, see docs/modules/lakes.md and docs/modules/boundaries.md
+Steps (default all, in this order): gauges terrain lithology hydrogeology network glaciers population loads climate
+springs irrigation waterbodies boundaries calibrate display (game package in data/export/<catchment>/) wells modflow
+(valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
+docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
+`climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv, see
+docs/modules/climate-layer.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
+TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 Existing outputs are kept unless --force is given.
 """
 
@@ -34,8 +32,8 @@ import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "population", "loads", "climate", "springs", "irrigation",
-         "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
+STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "loads", "climate", "springs",
+         "irrigation", "waterbodies", "boundaries", "calibrate", "display", "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
@@ -255,6 +253,42 @@ class Catchment:
             writer.writerow(["name", "kind", "reach", "neighbour", "series"])
             writer.writerows(rows)
 
+    def glaciers(self):
+        """Glacier band tables per unit set: outlines rasterised on the terrain grid (Python), then
+        intersected with the unit labels and elevation bands (Rust, `upstream-cli glaciers`).
+        Skipped where the region names no glacier source or the catchment holds no ice."""
+        source = self.country["sources"].get("glaciers")
+        if source is None:
+            return
+        if source != "rgi7":
+            raise SystemExit("only RGI 7.0 glacier outlines are implemented")
+        settings = self.country.get("glaciers", {})
+        raw = ROOT / "data/raw/rgi7/cds-vector"
+        python("rgi_download.py", raw)
+        shapefile = next((raw / "shapefile").glob("*.shp"))
+        grid = self.dir / "glaciers/glacier-grid"
+        if self.missing("glaciers/glacier-grid.bin"):
+            python("rasterize_glaciers.py", shapefile, self.dir / "grid/dem", grid)
+        for f in self.config["grid"]["unit_blocks"]:
+            out = self.dir / f"glaciers/units-{f}"
+            if self.missing(f"glaciers/units-{f}/glacier-bands.csv"):
+                run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
+                    "--band-m", settings.get("band_m", 50), "--out", out)
+            if (out / "glacier-bands.csv").exists():
+                (out / "glaciers.json").write_text(json.dumps({
+                    "source": source,
+                    "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
+                }, indent=1))
+        # Observed glacier mass balance for calibration and validation (PANGAEA, CC BY 3.0, never shipped).
+        for series in self.config.get("glacier_balance", []):
+            target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
+            if self.missing(f"glaciers/validation/{series['name']}-balance.csv"):
+                if "table" in series:
+                    python("pangaea_balance.py", target, "--table", series["table"])
+                else:
+                    python("pangaea_balance.py", target, "--yearly", series["first"], series["last"],
+                           "--title", series["title"])
+
     def population(self):
         """Population rasters per epoch, municipality raster and yearly totals (see population.rs)."""
         if self.country["sources"].get("population") != "ghsl-statistik-austria":
@@ -393,6 +427,12 @@ class Catchment:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
+        bands = self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
+        if bands.exists() and k.get("glaciers", True):
+            args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
+                     "--simulated", units / "simulated-glacier.csv"]
+            if "glacier_balance" in k:
+                args += ["--glacier-balance", self.dir / f"glaciers/validation/{k['glacier_balance']}-balance.csv"]
         if (self.dir / "waterbodies/waterbodies.csv").exists():
             args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]
