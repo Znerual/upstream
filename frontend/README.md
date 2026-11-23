@@ -54,6 +54,9 @@ button or use the arrow keys to pan, wheel to zoom.
 ```sh
 cargo test && cargo clippy --all-targets && cargo fmt --check
 
+# First run in a fresh checkout: import the project once so Godot registers the
+# extension classes (the import may abort on exit; the cache is written anyway).
+godot --headless --path frontend --import
 # Headless smoke test: loads the extension and the package, advances 8 seasons, prints values.
 godot --headless --path frontend -s res://scripts/smoke.gd
 
