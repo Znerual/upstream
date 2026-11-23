@@ -714,6 +714,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             "supply.baseline_incidence",
             &mut sp.health.baseline_incidence,
         );
+        set("supply.case_fatality", &mut sp.health.case_fatality);
         let sewer_now = interp(&sewer, f64::from(year));
         let people: Vec<NodePeople> = read_csv(&path)?
             .iter()

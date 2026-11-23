@@ -560,6 +560,7 @@ impl SupplyQuality {
             "supply.baseline_incidence",
             &mut sp.health.baseline_incidence,
         );
+        set("supply.case_fatality", &mut sp.health.case_fatality);
         sp
     }
 
@@ -789,5 +790,103 @@ mod tests {
         assert_eq!(interp(&s, 1990.0), 1.0);
         assert_eq!(interp(&s, 2020.0), 3.0);
         assert!((interp(&s, 2005.0) - 2.0).abs() < 1e-12);
+    }
+}
+
+#[cfg(test)]
+mod health_plausibility_tests {
+    use super::*;
+    use upstream_sim::quality::aquifer::Guidelines;
+    use upstream_sim::quality::health::{Group, Sanitation, Service, season_outcome};
+    use upstream_sim::quality::treatment::Water;
+
+    const COMMON: &str = include_str!("../../../regions/common/quality.toml");
+    const AUSTRIA: &str = include_str!("../../../regions/austria/quality.toml");
+    const RULES: &str = include_str!("../../../regions/common/rules.toml");
+
+    /// Deaths per 100,000 people in one season of 91 days for the Austrian health inputs.
+    fn deaths_per_100k(
+        tap: &Water,
+        access: Service,
+        sanitation: Sanitation,
+        flood: f64,
+        filter: f64,
+    ) -> f64 {
+        let t = Tables::parse(COMMON, Some(AUSTRIA)).unwrap();
+        let mut sp = SupplyParams::default();
+        for (name, target) in [
+            (
+                "supply.baseline_incidence",
+                &mut sp.health.baseline_incidence,
+            ),
+            ("supply.case_fatality", &mut sp.health.case_fatality),
+            ("supply.handwashing", &mut sp.handwashing),
+        ] {
+            *target = t.need(name).unwrap();
+        }
+        let group = Group {
+            people: 1.0e5,
+            access,
+            sanitation,
+            handwashing: sp.handwashing,
+            filter,
+        };
+        season_outcome(&sp.health, &Guidelines::default(), &group, tap, flood, 91.0).deaths
+    }
+
+    fn outbreak_threshold() -> f64 {
+        let v: Value = toml::from_str(RULES).unwrap();
+        v["health"]["outbreak_deaths_per_100k"].as_float().unwrap()
+    }
+
+    /// Normal Austrian conditions, even in 1950 (public supply, on-site sanitation only, no
+    /// sewer, hand washing at the regional share): no outbreak event.
+    #[test]
+    fn normal_austrian_conditions_stay_below_the_outbreak_threshold() {
+        let clean = Water::default();
+        for sanitation in [Sanitation::Improved, Sanitation::Sewer] {
+            let d = deaths_per_100k(&clean, Service::SafelyManaged, sanitation, 0.0, 0.0);
+            assert!(d < 0.5 * outbreak_threshold(), "{sanitation:?}: {d}");
+        }
+        // The heaviest flood on treated, conforming water: a flood raises incidence by 1.4.
+        let flood = deaths_per_100k(
+            &clean,
+            Service::SafelyManaged,
+            Sanitation::Improved,
+            1.0,
+            0.0,
+        );
+        assert!(flood < outbreak_threshold(), "{flood}");
+    }
+
+    /// Failure of the water supply (flood, no treatment, faecal contamination above 100 per
+    /// 100 mL, drops the service to unimproved): the outbreak event fires.
+    #[test]
+    fn a_flood_without_treatment_causes_an_outbreak() {
+        let raw = Water {
+            bacteria: 500.0,
+            virus: 50.0,
+            protozoa: 5.0,
+            ..Water::default()
+        };
+        let d = deaths_per_100k(&raw, Service::SafelyManaged, Sanitation::Improved, 1.0, 0.0);
+        assert!(d >= outbreak_threshold(), "{d}");
+        let normal = deaths_per_100k(
+            &Water::default(),
+            Service::SafelyManaged,
+            Sanitation::Improved,
+            0.0,
+            0.0,
+        );
+        assert!(d > 2.5 * normal, "{d} against {normal}");
+    }
+
+    /// The Austrian case fatality is far below the low-income default that gave 4 to 8 deaths
+    /// per 100,000 and season in a normal campaign.
+    #[test]
+    fn the_regional_case_fatality_replaces_the_low_income_default() {
+        let t = Tables::parse(COMMON, Some(AUSTRIA)).unwrap();
+        let cfr = t.need("supply.case_fatality").unwrap();
+        assert!(cfr < SupplyParams::default().health.case_fatality / 5.0);
     }
 }

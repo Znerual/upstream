@@ -138,6 +138,10 @@ source = "Rise of the spring indicator at heavy rain (fast conduit flow carries 
 value = 1.5
 status = "estimated"
 source = "Episodes of infectious intestinal disease per person and year against unimproved water and no sanitation, chosen so that the best rung (RR 0.48 * 0.53 * 0.70 = 0.18) gives about 0.27, the community incidence of the UK IID2 study (Tam et al. 2012, Gut 61, 69-77; community incidence 274 per 1000 person-years, 95 % CI 254 to 296, from the abstract as quoted in the LSHTM and UEA repository records; the baseline 1.5 itself is a design choice)."
+[supply.case_fatality]
+value = 0.00005
+status = "estimated"
+source = "Deaths per episode of infectious intestinal disease in a high-income country with universal health care and oral rehydration, all ages. The code default of 0.0005 is a low-income value (children under five); with it the Austrian model gave 4 to 8 deaths per 100,000 and season, about 20 times a plausible rate. 0.00005 gives about 0.3 deaths per 100,000 and season (1.3 per year) at the best service rung, the order of magnitude of the age-standardised diarrhoeal death rate of high-income regions (IHME GBD; under 1 per 100,000 for children under five, docs/modules/quality.md section 6). A design choice, to be checked against the Austrian cause-of-death statistics."
 [supply.handwashing]
 value = 0.5
 status = "estimated"

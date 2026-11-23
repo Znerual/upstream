@@ -159,6 +159,48 @@ Non-negative states are asserted in the long runs.
 - N and P in rivers have no particulate fraction or resuspension.
 - Treatment: chemical removal fractions and bloom factors are typical values, not measured.
 
+### Plausibility of health events
+
+Finding (2025 audit of the campaign): the event "Disease outbreak" fired in all 296 seasons of a
+1950-2023 campaign, at 7.8 deaths per 100,000 and season in the 1950s and 4.3 in 2023. Cause: the
+case fatality of `health::HealthParams` (0.0005 deaths per episode) is a low-income value for
+children under five, while the incidence of the Austrian table (1.5 episodes per person and year
+against unimproved water, 0.27 at the best rung, anchored on the UK IID2 community incidence,
+Tam et al. 2012, Gut 61, 69-77) is an all-age value. Their product, applied to everybody, gave
+about 3 to 8 deaths per 100,000 per season (12 to 30 per year), 10 to 20 times the order of
+magnitude of a high-income country, and the outbreak threshold (2 per 100,000) lay below it.
+It was neither a per-year against per-season mix-up (days/365 is applied once) nor a dose-response
+error: the relative risks are the Wolf et al. 2022 values and are unchanged.
+
+Reference figures: the age-standardised diarrhoeal death rate of high-income regions is far below
+the global 16.4 per 100,000 of 2023 (GBD 2023 enteric infections; global 74.1 in 1990), and IHME
+reports under 1 death per 100,000 for children under five in high-income regions (IHME news
+release, December 2024). The Austrian all-age value was not read from the IHME tool in this audit
+(the Our World in Data chart and the EEA series for children under five list Austria but could
+not be fetched); the target of about 1 per 100,000 and year for all diarrhoeal causes, of which
+water is a part, is an assumption to be checked. Outbreak scale for failures of treated supply:
+Milwaukee 1993 (Cryptosporidium, about 400,000 cases, about 70 deaths among 1.6 million people,
+about 4 per 100,000) and Walkerton 2000 (7 deaths among about 5,000 people); these are recalled
+figures, not yet checked against the primary reports (MacKenzie et al. 1994, NEJM 331, 161-167;
+O'Connor 2002 inquiry report).
+
+Fix: `supply.case_fatality` is a regional input (`regions/austria/quality.toml`, 0.00005 per
+episode, a design choice about one tenth of the low-income default; the code default stays the
+low-income value for regions that do not set it). The model gives 0.8 deaths per 100,000 in the
+first 1950 seasons falling to 0.43 in 2023 (3.1 to 1.7 per year) as the sewer share rises. The
+outbreak threshold is 1.5 per 100,000 and season (`regions/common/rules.toml`), so the event fires
+for a flood on untreated, faecally contaminated supply (about 1.7) but not for a flood on treated
+water (about 0.8) or normal seasons. Outbreak frequency over 1950-2023: 296 of 296 seasons before,
+0 of 296 after (test `real_campaign_health_events_are_rare`, ignored, needs the package).
+Tests: `supply_quality::health_plausibility_tests` (normal Austrian conditions below the
+threshold, flood without treatment above it).
+
+Open: the epidemic loss condition (20 per 100,000 in two seasons) cannot be reached with
+high-income fatality; a cholera-class scenario with its own case fatality would be needed. The
+margin of the failure case over the threshold is small (1.7 against 1.5), because the model
+carries only the incidence multiplier of Wolf et al. and no outbreak-scale pathogen dose
+(QMRA dose-response, Haas et al.; not implemented).
+
 ## 7. Open questions
 
 1. OECD chlorophyll coefficients (0.91, -0.435) and the OECD P retention: the report is still not retrieved (open).
