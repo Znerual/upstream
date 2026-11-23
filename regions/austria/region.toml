@@ -13,5 +13,10 @@ terrain = "bev-als"
 # Geology (GeoSphere Austria geological base map 1:500,000, CC BY 4.0).
 lithology = "geosphere-500k"
 
+# Population: GHSL GHS-POP R2023A 100 m epochs 1975-2020 (JRC, CC BY 4.0) for the spatial
+# pattern, scaled to Statistik Austria municipal populations (censuses 1951-2001, annual
+# register from 2002, CC BY 4.0).
+population = "ghsl-statistik-austria"
+
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
