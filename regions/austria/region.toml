@@ -21,3 +21,18 @@ population = "ghsl-statistik-austria"
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
+
+# Climate layer: CMIP6 pattern scaling of the weather (docs/modules/climate-layer.md). `source` names
+# the function in pipeline/build_region.py: "isimip3b" (bias-adjusted ISIMIP3b, CC0, 0.5 degree) or
+# "cmip6-pangeo" (raw CMIP6 from the Pangeo archive, per-centre licences, some CC BY-SA: offline only).
+# `margin_deg` widens the catchment box to several model cells.
+[climate_patterns]
+source = "cmip6-pangeo"
+margin_deg = 1.5
+baseline_years = "1985-2014"
+
+# Share of the world's greenhouse-gas emissions of the playable country, for the emissions
+# bookkeeping (upstream_sim::world_emissions). Estimate: about 70 MtCO2e of about 53 GtCO2e (2022,
+# Umweltbundesamt, EDGAR); check before use.
+[emissions]
+player_share = 0.0013

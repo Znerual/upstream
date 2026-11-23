@@ -1,7 +1,12 @@
-# Climate layer (roadmap module 7), part 1
+# Climate layer (roadmap module 7)
 
-Modules: `sim/upstream-sim/src/fair.rs` (FaIR simple climate model) and `sim/upstream-sim/src/pgw.rs`
-(pseudo-global-warming deltas). Not yet done in module 7: land-use kernels, ENSO and AMOC.
+Modules in `sim/upstream-sim/src/`: `fair.rs` (FaIR simple climate model), `pgw.rs`
+(pseudo-global-warming deltas), `pattern_fit.rs` (CMIP6 pattern scaling coefficients),
+`climate_delta.rs` (the warming signal of the game: patterns, global temperature, the delta
+function), `world_emissions.rs` (world emissions bookkeeping and the yearly run). Command line:
+`upstream-cli climate patterns|gmt|perturb` (`sim/upstream-cli/src/climate_cmd.rs`). Pipeline step
+`climate_patterns`. Part 2 (integration) is described from "Integration of the layer" on. Not yet done in
+module 7: land-use kernels, ENSO and AMOC.
 
 ## Role
 
@@ -131,7 +136,9 @@ Known limits: the hydrological response over land varies in sign by region and s
 humidity over land falls slightly in GCMs; heavy-day weighting does not renormalise monthly totals;
 wet-day frequency is not changed.
 
-## Integration
+## Integration (design, part 1)
+
+Superseded in detail by "Integration of the layer" below; kept for the reasoning.
 
 ### Forcing pipeline (`forcing_cmd.rs`)
 
@@ -164,6 +171,58 @@ day, which `dates.txt` has. Pattern tables are region data in `regions/<region>/
 Inputs the game must supply: annual emissions per scenario (SSP-like background for others), the
 aggregated non-CO2/CH4/N2O forcing per year (a scenario input; later from aerosol and land-use
 modules), the per-unit patterns, the baseline of the emission inventory.
+
+## Integration of the layer
+
+Implemented in `climate_delta.rs`, `pattern_fit.rs`, `world_emissions.rs` and `climate_cmd.rs`.
+
+### Interface for the game, the replay and the weather generator
+
+```rust
+use upstream_sim::climate_delta::{climate_delta, warmed_day, ClimatePattern, GlobalWarming, HistoricalBasis, PatternTable};
+
+// Region data, once per catchment: patterns (data/processed/<catchment>/climate/patterns.csv) and the
+// observed global temperature (regions/common/gmt_observed.csv).
+let table = PatternTable::parse(&patterns_csv)?;
+let pattern: ClimatePattern = table.pattern(&unit.to_string(), false).unwrap();   // unit or the default "*"
+let mut warming = GlobalWarming::new(GlobalWarming::parse_observed(&gmt_csv)?, 20, HistoricalBasis::Observed);
+
+// Each game year, after ClimateEngine::advance(): the FaIR temperature enters the warming signal.
+engine.fill(&mut warming);
+
+// When the game reads a day (per unit and day, a few floating point operations, nothing stored):
+let day2 = warmed_day(&day, weather_year, month, game_year, &pattern, &warming);
+
+// The delta alone, for the observation and preview module (display, plumes):
+let d = climate_delta(&pattern, month, d_t);       // ClimateDelta { t_min_k, t_max_k, precipitation_light, ... }
+```
+
+Contract with the weather generator (branch `sim/weather-generator`): a generator produces days of the
+climate of the record years `a..=b` it was fitted on (the historical state); its days are turned into days of
+the game year with `warming.warming_vs_reference(game_year, (a, b))` and `ClimatePattern::apply`. A day
+resampled from record year `h` uses `warming.warming_for_day(h, game_year)`. Both are smoothed, positive
+for later warming, and zero when a record year is replayed in its own year. Nothing in the generator needs
+FaIR, patterns or emissions: it only has to hand over the calendar month (1-12) and, for resampling, the
+record year of each day. If the generator calibrates its precipitation or temperature on the record, the pattern
+applies on top of that (the delta is relative to the climate of the record years, not an absolute level).
+
+### Historical baseline: which global temperature defines `T_hist`
+
+Decision (answers open question 2): **the observed global mean temperature (HadCRUT5) defines `T_hist`
+of every historical day; FaIR defines only the change after the end of the record.** The game series is
+`S(y) = O(y)` up to the last observed year `a` and `S(y) = O(a) + F(y) - F(a)` after it (`O` observed, `F` FaIR),
+both smoothed with a trailing mean of 20 years (`GlobalWarming`; the window is a parameter).
+
+Why: (a) the record is replayed without any delta (`T_game(y) = T_hist(y)` exactly), while a FaIR-based
+`T_hist` would shift every day by the model error of the historical run; (b) FaIR's central run is too
+cool (table below), and retuning it to the record would hide the emission response in the fit; (c) future
+warming is a response to emissions, which is what the player changes, so only differences of FaIR matter
+and its constant offset cancels. Trailing windows let the game compute `T_game` in the year it simulates;
+the lag (about 0.1 K for 20 years at 0.01 K per year) cancels in `dT` for steady trends. The fallback
+`HistoricalBasis::Fair` uses FaIR for both, for scenarios without a record.
+
+HadCRUT5 (Morice et al. 2021): Met Office, Open Government Licence v3 (ship-safe with the acknowledgement in the header of
+`regions/common/gmt_observed.csv`; terms page checked 2026-11-23). Berkeley Earth (licence CC BY 4.0 per its data page; not re-checked here) would be an alternative source.
 
 ## Open questions
 
