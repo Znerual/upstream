@@ -13,6 +13,7 @@
 //! - [`forcing`]: area-weighted aggregation of gridded forcing to unit catchments.
 //! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
+//! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
@@ -24,6 +25,7 @@ pub mod climate;
 pub mod forcing;
 pub mod groundwater;
 pub mod karst;
+pub mod lakes;
 pub mod land;
 pub mod metrics;
 pub mod pet;
