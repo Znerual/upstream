@@ -178,8 +178,8 @@ impl SnowLayer {
 }
 
 /// Land column step with the snowpack of unit `i` instead of the degree-day routine.
-/// Precipitation is corrected for undercatch with the land parameters' rain and snow
-/// corrections, weighted by the snow model's rain fraction; sublimation counts as
+/// The pack applies the land parameters' rain and snow corrections (undercatch) after its
+/// rain/snow partition, as the land routine does; sublimation counts as
 /// evapotranspiration (condensation as negative evapotranspiration).
 #[allow(clippy::too_many_arguments)]
 fn land_step_with_snow(
@@ -193,15 +193,6 @@ fn land_step_with_snow(
     lower_zone: bool,
 ) -> land::Fluxes {
     let t = forcing.temperature;
-    let (t_snow, t_rain) = (layer.params.t_snow, layer.params.t_rain);
-    let rain_fraction = if t >= t_rain {
-        1.0
-    } else if t <= t_snow {
-        0.0
-    } else {
-        (t - t_snow) / (t_rain - t_snow)
-    };
-    let correction = rain_fraction * p.rain_correction + (1.0 - rain_fraction) * p.snow_correction;
     let mut input = SnowInput::from_weather(
         weather,
         layer.latitude_deg[i],
@@ -210,7 +201,7 @@ fn land_step_with_snow(
         1.0,
         layer.ground_albedo,
     );
-    input.precipitation_mm = forcing.precipitation.max(0.0) * correction;
+    input.precipitation_mm = forcing.precipitation.max(0.0);
     input.temperature_c = t;
     let sf = layer.packs[i].step(&layer.params, &input);
     let mut f = land::Fluxes {
@@ -428,11 +419,13 @@ impl Basin {
     }
 
     /// Attaches snowpacks; their initial water equivalent is taken from the land columns,
-    /// and the rain/snow thresholds from the land parameters, so that one calibrated
-    /// partition applies to both snow paths.
+    /// and the rain/snow thresholds and precipitation corrections from the land parameters,
+    /// so that one calibrated partition applies to both snow paths.
     pub fn with_snow(mut self, mut layer: SnowLayer) -> Self {
         layer.params.t_rain = self.params.land.t_rain;
         layer.params.t_snow = self.params.land.t_snow;
+        layer.params.rain_correction = self.params.land.rain_correction;
+        layer.params.snow_correction = self.params.land.snow_correction;
         assert_eq!(
             layer.packs.len(),
             self.columns.len(),
@@ -1128,6 +1121,86 @@ mod tests {
             }
             let error = start + p - et - q_out - basin.storage_mm();
             assert!(error.abs() < 1e-6, "balance error {error} mm");
+        }
+    }
+
+    /// The snow layer with a degree-day melt model, no liquid holding and no refreezing is
+    /// the land routine: same partition, corrections, melt and outflow.
+    #[test]
+    fn degree_day_snow_layer_reproduces_the_land_routine() {
+        use crate::snow::MeltModel;
+        let land = Params {
+            snow_correction: 1.35,
+            rain_correction: 1.1,
+            degree_day_factor: 3.1,
+            t_rain: 1.5,
+            t_snow: -2.5,
+            t_melt: 0.4,
+            ..Params::default()
+        };
+        let make = || {
+            Basin::new(
+                reaches(),
+                BasinParams {
+                    land: land.clone(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    snow: 20.0,
+                    ..State::default()
+                },
+            )
+        };
+        let layer = SnowLayer::new(
+            SnowParams {
+                melt: MeltModel::DegreeDay {
+                    factor: land.degree_day_factor,
+                    t_melt: land.t_melt,
+                },
+                holding: 0.0,
+                refreeze_factor: 0.0,
+                ..SnowParams::default()
+            },
+            vec![47.8; 3],
+            vec![900.0, 1400.0, 600.0],
+        );
+        let mut reference = make();
+        let mut layered = make().with_snow(layer);
+        for day in 0..1500 {
+            let season = (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+            let forcing: Vec<Forcing> = (0..3)
+                .map(|u| Forcing {
+                    precipitation: ((day + u) % 4) as f64 * 4.0,
+                    // Many days inside the rain/snow transition band.
+                    temperature: 1.0 - 9.0 * season + 3.0 * ((day * 7 + u) % 5) as f64 - 6.0,
+                    pet: 1.5,
+                })
+                .collect();
+            let weather: Vec<DailyWeather> = forcing
+                .iter()
+                .map(|f| DailyWeather {
+                    precipitation_mm: f.precipitation,
+                    t_min_c: f.temperature - 4.0,
+                    t_max_c: f.temperature + 4.0,
+                    vapour_pressure_kpa: 0.6,
+                    solar_radiation_mj: 12.0,
+                    wind_2m_ms: 2.0,
+                    pressure_kpa: 90.0,
+                })
+                .collect();
+            let a = reference.step(&forcing);
+            let b = layered.step_weather(&forcing, Some(&weather));
+            for (x, y) in [
+                (a.rain, b.rain),
+                (a.snowfall, b.snowfall),
+                (a.melt, b.melt),
+                (a.snow, b.snow),
+                (a.runoff, b.runoff),
+                (a.outflow[2], b.outflow[2]),
+            ] {
+                assert!((x - y).abs() < 1e-9, "day {day}: {x} versus {y}");
+            }
         }
     }
 
