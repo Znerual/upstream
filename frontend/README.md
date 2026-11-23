@@ -92,11 +92,12 @@ catchment directory written by `pipeline/build_region.py` (for example
 
    ```sh
    cargo run --release -p upstream-godot --bin export_climate -- \
-     --catchment $C --regions regions --region austria --out data/export/ybbs-opponitz
+     --catchment $C --regions regions --region austria --emissions data/processed/emissions \
+     --out data/export/ybbs-opponitz
    ```
 
-   It copies the configuration, the world emissions baseline (a placeholder, see the doc), the observed global temperature
-   and CO2, `$C/climate/patterns.csv`, the country's emissions path and `$C/weather/params.txt` into `climate/`. The
+   It copies the configuration, the world emissions baselines (`world_<scenario>.csv` of the pipeline step `emissions`), the observed global temperature
+   and CO2, `$C/climate/patterns.csv`, the country's emissions history (`country_<ISO3>.csv`) and `$C/weather/params.txt` into `climate/`. The
    pipeline steps `climate_patterns` and `weather` of `build_region.py` produce its inputs and `display` runs the export.
    A package without `climate/` ends with the forcing (2023), as before.
 
