@@ -46,3 +46,4 @@ pub mod river;
 pub mod snow;
 pub mod terrain;
 pub mod water_use;
+pub mod weather;

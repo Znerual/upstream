@@ -32,6 +32,8 @@
 
 mod demand_cmd;
 mod forcing_cmd;
+mod weather_cmd;
+mod weather_validate;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -1666,7 +1668,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     for ((d, s), o) in data.dates.iter().zip(&sim).zip(&data.observed_m3s) {
         out.push_str(&format!("{d},{s:.3},{o:.3}\n"));
     }
-    fs::write(format!("{units_dir}/simulated.csv"), out).map_err(|e| e.to_string())?;
+    // `--sim-out FILE` redirects the simulated series (used by `weather validate`).
+    let sim_path = options
+        .0
+        .get("sim-out")
+        .cloned()
+        .unwrap_or_else(|| format!("{units_dir}/simulated.csv"));
+    fs::write(sim_path, out).map_err(|e| e.to_string())?;
     if let (Some(springs), Some(share)) = (options.0.get("springs"), &karst_share) {
         compare_springs(&data, &x, share, snow.as_ref(), springs)?;
     }
@@ -1704,6 +1712,7 @@ fn main() {
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
         }
