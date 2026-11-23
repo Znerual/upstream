@@ -8,6 +8,7 @@
 //! |---|---|---|
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
+//! | `wetlands` | `wetlands.csv` (unit, share), `wetlands.toml` (store parameters) | `wetlands/units-<n>/` table and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json` | `glaciers/units-<n>/` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
 //! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
@@ -24,6 +25,7 @@ use upstream_sim::{
     landcover::{ClassTable, history::ShareHistory},
     water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     waterbodies::Record,
+    wetland::{WetlandParams, parse_shares},
 };
 
 use crate::package::Table;
@@ -37,6 +39,9 @@ pub struct Tables {
     pub quality_region: Option<PathBuf>,
     pub irrigation_crops: Option<PathBuf>,
     pub irrigation_region: Option<PathBuf>,
+    /// Wetland share table (`unit,share`) and parameter file of the wetland layer.
+    pub wetland_shares: Option<PathBuf>,
+    pub wetland_params: Option<PathBuf>,
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -104,6 +109,20 @@ pub fn export_landscape(
         if records.iter().any(|r| !r.dropped) {
             write(&root.join("waterbodies/waterbodies.csv"), &text)?;
             parts.push("waterbodies".into());
+        }
+    }
+
+    // Wetlands.
+    if let (Some(shares), Some(params)) = (&tables.wetland_shares, &tables.wetland_params) {
+        let text = read(shares)?;
+        let parsed = parse_shares(&text, units)?;
+        let params_text = read(params)?;
+        WetlandParams::from_toml(&params_text)?;
+        if parsed.iter().any(|s| *s > 0.0) {
+            let dir = root.join("wetlands");
+            write(&dir.join("wetlands.csv"), &text)?;
+            write(&dir.join("wetlands.toml"), &params_text)?;
+            parts.push("wetlands".into());
         }
     }
 

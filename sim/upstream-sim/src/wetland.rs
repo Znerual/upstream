@@ -451,7 +451,7 @@ mod basin_tests {
         (0..3)
             .map(|u| Forcing {
                 precipitation: ((day + u) % 4) as f64 * 3.0
-                    + if day % 40 == 0 { 40.0 } else { 0.0 },
+                    + if day.is_multiple_of(40) { 40.0 } else { 0.0 },
                 temperature: t - u as f64,
                 pet: 1.5,
             })
@@ -497,7 +497,7 @@ mod basin_tests {
     }
 
     #[test]
-    fn wetlands_delay_a_flood_and_raise_low_flow() {
+    fn wetlands_cut_the_flood_peak() {
         let run = |share: f64| {
             let mut b = basin().with_wetlands(WetlandLayer::new(
                 WetlandParams {

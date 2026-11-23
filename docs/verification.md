@@ -177,3 +177,17 @@ society modules. Status words as above. Items not listed here stay as flagged in
   salting parameters (10 g/m2 per day, 7 m width), crop and station defaults, knowledge tree and
   views: design defaults or fitted values, no retrievable primary source.
 - Chlorophyll, Vollenweider and Nuernberg constants: unchanged from section 3.
+
+## 8. Wetlands (2026-11-23)
+
+Module page: `docs/modules/wetlands.md`.
+
+| Item | Old | New or confirmed | Status | Source |
+|---|---|---|---|---|
+| SWAT wetland equations | not in code | water balance 8:1.2.1, surface area 8:1.2.2 to 8:1.2.6, precipitation 8:1.2.7, inflow 8:1.2.8 (`fr_imp`), evaporation 8:1.2.9 (alpha 0.6 for impoundments, here a table value), seepage 8:1.2.10 (left out), wetland outflow 8:1.2.14 to 8:1.2.16: 0 below `V_nor`, `(V - V_nor)/10` between `V_nor` and `V_mx`, `V - V_mx` above | verified against the text of the 2009 theory PDF (the SWAT+ web page gives only eq. 8:1.3.1 of the pothole). The depths and the draining ratio are estimates (SWAT has no defaults), evaporation coefficient 1.05 from FAO-56 table 12 (see section 1) | Neitsch et al. 2011, SWAT Theoretical Documentation 2009, chapter 8:1 (https://swat.tamu.edu/media/99192/swat2009-theory.pdf, pp. 521-525) |
+| GLWD v2.0 licence (Lehner et al. 2025, ESSD 17, 2277) | unknown | **CC BY 4.0** | verified 2026-11-23: figshare API record 28519994 (`license` field "CC BY 4.0", published 2025-05-23) and the hydrosheds.org product page; the GeoTIFF area-by-class zip (1.6 GB, sha256 d35407f3d7a904b25557f7759d6a92dbdc08451a94d9fd28cfd3db8f31bd6ad5) is under `data/raw/wetlands/glwd2/` and stays out of git, the processed percent rasters are derived data (attribution: Lehner et al. 2025) | https://doi.org/10.6084/m9.figshare.28519994 , https://www.hydrosheds.org/products/glwd |
+| GLWD v2 file units and classes | not checked | area layers are hectares times 10 per 15 arc-second cell (`GLWD_v2_0_class_NN_ha_x10`), classes 01 to 07 water bodies and rivers, 08 to 27 wetlands, 28 to 33 coastal and rice | verified in the technical documentation; classes 08 to 21, 24 and 25 are read (22, 23, 26, 27 have no area in the windows) | GLWD_TechDoc_v2_0.pdf, section 2 and 3b |
+| CORINE Land Cover (Austria) and ESA WorldCover 2021 licences | CC BY 4.0 | unchanged, not re-read for this module | as in `landcover.md` | see section 5 |
+| Copernicus HRL Water and Wetness | candidate | not used; licence not checked | not found | none |
+| Historic drained wetland extent | wanted | no open dataset of a drained extent per year found; GLWD v2 is read as the potential extent and CORINE as the remaining extent. National figures: about 90 % of the original peatland area drained or damaged (Umweltbundesamt, Moorinventar Oesterreich; the 1950 baseline was not confirmed), 47.8 % of open wetlands and raised bogs lost in two Salzburg municipalities 1953 to 2007 (Arming et al. 2008, search summary only) | documented assumption; the Moorinventar Oesterreich geodata licence was not checked | https://www.umweltbundesamt.at/naturschutz/projekte/moorinventar (not opened), search results of 2026-11-23 |
+

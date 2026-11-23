@@ -1,5 +1,7 @@
 # Lakes and reservoirs (roadmap module 3)
 
+Wetland storage has its own page: `docs/modules/wetlands.md`.
+
 Code: `sim/upstream-sim/src/lakes.rs` (water balance), `waterbodies.rs` (region table, parameter
 derivation, placement by year), `river.rs` and `basin.rs` (integration). Units: m3, m3/s, mm/day,
 m, days. Equations and sources are cited in the module documentation; this page gives the

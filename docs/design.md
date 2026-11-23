@@ -290,7 +290,8 @@ bands, fit metrics, DDS calibration.
 2. Groundwater and springs: aquifer stores, karst springs, wells, subsidence; MODFLOW 6 in
    the background slot.
 3. Lakes, reservoirs, wetlands: storage with bathymetry, operating rules, evaporation,
-   sedimentation.
+   sedimentation (wetland store after SWAT, optional per catchment, drain and restore action:
+   `docs/modules/wetlands.md`).
 4. Human water: sectoral demand, allocation by law, supply network, transfers. Irrigation demand
    comes from a daily FAO-56 crop water balance per unit and crop (yield loss under shortage feeds
    the society module); under prior appropriation a senior downstream right calls on junior
