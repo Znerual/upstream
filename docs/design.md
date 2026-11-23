@@ -296,7 +296,8 @@ bands, fit metrics, DDS calibration.
    the society module); under prior appropriation a senior downstream right calls on junior
    upstream users along the reach graph (`docs/modules/water-use.md`).
 5. Land surface upgrade: energy-balance snow, glaciers, layered soil, vegetation classes,
-   CO2 effect, interception.
+   CO2 effect, interception (vegetation classes, interception, CO2 effect and moisture
+   recycling: `docs/modules/landcover.md`).
 6. Water quality: rivers, lakes, aquifers, treatment, health.
 7. Climate layer: FaIR port, pseudo-global-warming deltas, land-use kernels, ENSO and AMOC.
 8. Observation model and forecast ensembles (fog of knowledge, preview bands).

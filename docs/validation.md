@@ -24,7 +24,8 @@ pattern, interception, imperviousness) without a discharge signal that the gauge
 and calibration finds no better optimum than the one-column model (it moves `lp_ratio` to
 0.12 and field capacity to 582 mm, near their bounds, with `landcover_kc_scale` 1.06 and
 `landcover_interception_scale` 0.31). NSE of log flow rises from 0.760 to 0.775 in validation;
-the dry-year minima (MAM7 9.17 against 9.05) move towards the observed 9.65. The purpose of the
+the dry-year minima (MAM7 9.17 against 9.05) move towards the observed 9.65. A second run (4000 runs, seed 2, started from the first result) ends at the same scores
+(0.845 / 0.881), so the plateau is not a search artefact. The purpose of the
 layer is the response to land-use change, not a better fit of the present record.
 
 Evapotranspiration against an independent product, 1991-2020, basin mean of 5 km box
