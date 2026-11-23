@@ -72,7 +72,9 @@ on demand and delete. The default training start is the year of `gridded_from` i
 ## Use in the game
 
 The game continues the campaign after the record with `generate_season`; see `climate-game.md` (state from the last 400
-observed days, seed per game, warming through `ClimateChange` per unit, previews from synthetic years).
+observed days, seed per game, previews from synthetic years). It generates without `ClimateChange` and perturbs the days
+afterwards with `climate_delta::perturb_day` (the chain of the offline experiments: closure, conservation of the gauge
+correction, humidity, radiation and wind); `ClimateChange` remains for experiments with a warming inside the generator.
 
 ## How to add a region
 

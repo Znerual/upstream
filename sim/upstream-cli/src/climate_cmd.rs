@@ -36,10 +36,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 
-use upstream_sim::climate::DailyWeather;
 use upstream_sim::climate_delta::{
-    ClimatePattern, Components, GlobalWarming, HistoricalBasis, HumidityMode, PatternTable,
-    Undercatch, heavy_share_of_record,
+    Components, GlobalWarming, HistoricalBasis, HumidityMode, PatternTable, Undercatch,
+    UnitPerturbation, heavy_share_of_record, perturb_day,
 };
 use upstream_sim::fair::Params;
 use upstream_sim::pattern_fit::{
@@ -454,13 +453,14 @@ fn perturb(options: &Options) -> Result<(), String> {
     let out = need(options, "out")?;
     let patterns = PatternTable::parse(&read(need(options, "pattern")?)?)?;
     let limit_cc = options.get("limit-cc", 0u8)? == 1;
-    let mut components = components_of(options)?;
+    let components = components_of(options)?;
+    let mut undercatch = None;
     if let Some(path) = options.0.get("params") {
         // Calibrated land parameters (named values): conserve the true precipitation across the
         // snow-rain transition (climate_delta::Undercatch).
         let named = crate::read_named_values(path)?;
         let get = |k: &str| named.get(k).copied().ok_or(format!("{path}: no {k}"));
-        components.undercatch = Some(Undercatch {
+        undercatch = Some(Undercatch {
             snow_correction: get("snow_correction")?,
             rain_correction: get("rain_correction")?,
             t_rain: get("t_rain")?,
@@ -524,7 +524,7 @@ fn perturb(options: &Options) -> Result<(), String> {
         .iter()
         .map(|d| d.get(5..7).and_then(|v| v.parse().ok()).ok_or("bad date"))
         .collect::<Result<_, _>>()?;
-    let unit_patterns: Vec<ClimatePattern> = (0..units)
+    let unit_patterns: Vec<UnitPerturbation> = (0..units)
         .map(|u| {
             let mut p = patterns
                 .pattern(&u.to_string(), limit_cc)
@@ -546,7 +546,10 @@ fn perturb(options: &Options) -> Result<(), String> {
             if wind_per_k != 0.0 {
                 p.wind_per_k = [wind_per_k; 12];
             }
-            Ok(p)
+            Ok(UnitPerturbation {
+                pattern: p,
+                undercatch,
+            })
         })
         .collect::<Result<_, String>>()?;
 
@@ -564,33 +567,8 @@ fn perturb(options: &Options) -> Result<(), String> {
                 v
             }
         };
-        for (u, pattern) in unit_patterns.iter().enumerate() {
-            let at = (d * units + u) * VARS;
-            let v = |k: usize| f64::from(values[at + k]);
-            let day = DailyWeather {
-                precipitation_mm: v(0),
-                t_min_c: v(1),
-                t_max_c: v(2),
-                vapour_pressure_kpa: v(3),
-                solar_radiation_mj: v(4),
-                wind_2m_ms: v(5),
-                pressure_kpa: 96.0,
-            };
-            let w = pattern.apply_with(&day, month, dt, &components);
-            for (k, x) in [
-                w.precipitation_mm,
-                w.t_min_c,
-                w.t_max_c,
-                w.vapour_pressure_kpa,
-                w.solar_radiation_mj,
-                w.wind_2m_ms,
-            ]
-            .into_iter()
-            .enumerate()
-            {
-                values[at + k] = x as f32;
-            }
-        }
+        let day = &mut values[d * units * VARS..(d + 1) * units * VARS];
+        perturb_day(day, month, dt, &unit_patterns, &components);
     }
 
     fs::create_dir_all(out).map_err(|e| e.to_string())?;
@@ -604,6 +582,7 @@ fn perturb(options: &Options) -> Result<(), String> {
         "pattern": need(options, "pattern")?,
         "limit_to_clausius_clapeyron": limit_cc,
         "components": format!("{components:?}"),
+        "undercatch": undercatch.map(|u| format!("{u:?}")),
         "flat_precipitation": flat_precipitation,
         "closure_on_record": closure_on_record,
         "dt_k_min": dts.iter().cloned().fold(f64::INFINITY, f64::min),

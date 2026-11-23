@@ -102,6 +102,7 @@ pub(super) fn package(years: i32) -> Package {
         latitude_deg: vec![47.6, 47.8, 47.7, 48.0],
         karst_share: vec![0.6, 0.3, 0.0, 0.0],
         observed_m3s: obs,
+        pet_co2: None,
     }
 }
 

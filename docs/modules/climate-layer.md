@@ -302,12 +302,18 @@ the global temperature record in `regions/common/gmt_observed.csv`.
 
 ### Applying the warming: perturbed forcing package (experiments)
 
-The game applies the delta when it reads a day (`warmed_day`), without copies. For experiments and checks:
+The game and the experiments perturb weather through one function, `climate_delta::perturb_day` (pattern per unit
+closed on the record, conservation of the true precipitation across the gauge corrections, humidity, radiation,
+wind), and the CO2 stomatal effect of `pet::co2_resistance_ratio`; the game applies the delta when it reads or
+generates a day (`docs/modules/climate-game.md`), the test `sim/upstream-cli/tests/game_equivalence.rs` checks
+that both give the same forcing. For experiments and checks (give `--params <calibrated params.txt>` for the
+conservation across the gauge corrections; the closure on the record is the default):
 
 ```text
-upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns.csv --delta-k 2
-upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns.csv \
-    --game-year 2050 --obs regions/common/gmt_observed.csv --scenario <emissions csv>
+upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns-monthly.csv \
+    --params <params.txt> --delta-k 2
+upstream-cli climate perturb --forcing <units>/forcing --out <new dir> --pattern patterns-monthly.csv \
+    --params <params.txt> --game-year 2050 --obs regions/common/gmt_observed.csv --scenario <emissions csv>
 upstream-cli climate gmt --obs regions/common/gmt_observed.csv --scenario <emissions csv> --until 2100
 ```
 

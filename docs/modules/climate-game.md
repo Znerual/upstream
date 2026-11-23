@@ -1,10 +1,13 @@
 # Time and climate in the game
 
 Code: `sim/upstream-godot/src/time.rs` (record and simulated weather), `climate_game.rs` (world emissions,
-climate engine, summits, warming), `climate_export.rs` and `bin/export_climate.rs` (package files),
+climate engine, summits, warming), `climate_export.rs` and `bin/export_climate.rs` (package files, heavy-day shares,
+land parameters),
 `climate_api.rs` (class `UpstreamClimate`); front end `frontend/scripts/climate_panel.gd`. Hooks in shared files:
 `game.rs` (field `climate`, `current_date`, `has_full_season`, the start of `advance_season`), `actions.rs`
 (five delimited blocks, see "Hooks"), `package.rs` (`forcing_from`, `append_days`), `lib.rs` (modules and `attach`).
+Package files (`<package>/climate/`): `config.toml`, `scenario.csv`, `gmt_observed.csv`, `co2_observed.csv`, `player_emissions.csv`,
+`patterns.csv`, `heavy_share.csv`, `land_params.csv`, `weather_params.txt`.
 Data: `regions/common/climate_game.toml`, `regions/common/scenario_placeholder.csv`, `regions/austria/emissions.csv`,
 the policy `energy_transition` in `regions/common/policies.toml`. Libraries used unchanged: `world_emissions.rs`,
 `fair.rs`, `climate_delta.rs`, `pgw.rs`, `weather/` (docs `climate-layer.md`, `weather-generator.md`).
@@ -84,16 +87,45 @@ emissions in 1990 would see no effect (test `a_cut_before_the_last_observed_year
 
 ### Warming of the weather
 
+The chain is the one of the offline experiments (`pipeline/climresp_experiments.py`, `upstream-cli climate perturb`,
+`docs/validation.md` entry "climate response"); both call `climate_delta::perturb_day` and the test
+`sim/upstream-cli/tests/game_equivalence.rs` shows that they give the same perturbed forcing bit for bit (constant warming
+and game year; the package is exported by `export_climate`, the CLI reads the pattern file and parameters of the package).
+
 - Record days of the campaign: `T_game(y) = T_hist(y)` exactly for every observed year, so `dT = 0` and the record replays
-  bit for bit (test `record_replays_unchanged...`).
-- Generated days: `ClimateChange` of the generator with the per-unit `PgwPattern` from `climate/patterns.csv` and the constant
-  warming of the season's year `dT = T_game(year) - T_hist(reference year of the generator)` (reference year = end of its training,
-  2023). The relative humidity change of the pattern, which `ClimateChange` does not carry, is applied to the vapour pressure in
-  `time::adjust_humidity`. Wet-day frequency change is not applied (the light-day change of the pattern contains it).
-- Patterns: `data/processed/<catchment>/climate/patterns.csv` (CMIP6, pattern scaling per month). For the upper Ybbs they are fitted
-  from the model cut-outs of `ybbs-greimpersdorf` (`climate_patterns_from` in the catchment TOML), whose box contains it.
-  **Licence flag**: they come from `cmip6-pangeo` (some models CC BY-SA); the package is for development, not for distribution,
-  until the ISIMIP3b (CC0) fit replaces them (`climate-layer.md`).
+  (the weather bit for bit, test `record_replays_unchanged...`).
+- Generated days: the generator runs **without** a climate (it reproduces the climate of its reference year, 2023); the days
+  are then perturbed by `perturb_day` (`time::perturb_values`) with the constant warming of the season's year
+  `dT = T_game(year) - T_hist(reference year)`. Preview years of the record use the same function (`time::warm_values`,
+  `dT = T_game(game year) - T_hist(record year)`). `perturb_day` applies per unit, in this order:
+  - the pattern of the unit from `climate/patterns.csv` (the 15-model monthly ensemble `patterns-monthly.csv` of the
+    catchment when it exists, else the daily-model patterns): t_min, t_max, relative humidity (vapour pressure), heavy and
+    light day precipitation, solar radiation and wind sensitivities per K;
+  - **closure on the record**: the light-day sensitivity is `(s_total - f s_heavy) / (1 - f)` with the heavy-day share `f` of
+    the record's precipitation per unit and month (`ClimatePattern::with_closure`), so that the pattern changes the monthly
+    totals of the record by the ensemble's total sensitivity. `f` is region data: `climate/heavy_share.csv` (`unit,month,share`),
+    computed by `export_climate` from the package's forcing with the unit's heavy-day threshold;
+  - **conservation of the true precipitation** across the snow and rain gauge corrections (1.47 and 1.14 for the Ybbs): a day
+    that turns from snow to rain keeps its true precipitation (`Undercatch`), with the four land parameters
+    `snow_correction`, `rain_correction`, `t_rain`, `t_snow` per unit in `climate/land_params.csv`
+    (`unit,...`, from the package's `params.txt`, one set for every unit today).
+  A package exported before these two files existed loads with a warning and the plain pattern (no closure, no conservation);
+  rerun `export_climate`.
+- **CO2 stomatal effect** (Yang et al. 2019, `pet::co2_resistance_ratio`): in a game without the land-cover layer
+  (which applies the effect per class from the same CO2 series) `Game::advance_season` hands the package the series of
+  the climate engine's records (`ClimateGame::co2_series`: observed CO2 in record years, FaIR after the anchor) and
+  `Package::forcing_from` multiplies the reference ET by the ratio with the day's mean temperature, the unit's pressure and
+  wind; previews use the CO2 of the current game year. The record is therefore replayed with the observed CO2 (a game
+  without land cover loses 1 to 2 % of ET in the recent record against the model as calibrated, `baseline_co2obs` of the
+  experiments). The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
+  lacked it and the radiation and wind sensitivities, is not used). Wet-day frequency change is not applied (the light-day
+  change of the pattern contains it).
+- Patterns: `data/processed/<catchment>/climate/patterns-monthly.csv` (monthly CMIP6 ensemble of 15 models, totals,
+  temperatures, humidity, radiation and wind; the heavy and light split comes from the daily models) or
+  `patterns.csv`; `export_climate` copies the first that exists to `<package>/climate/patterns.csv`. For the upper Ybbs
+  they are fitted from the model cut-outs of `ybbs-greimpersdorf` (`climate_patterns_from` in the catchment TOML).
+  **Licence flag**: they come from `cmip6-pangeo` (some models CC BY-SA); the package is for development, not for
+  distribution, until the ISIMIP3b (CC0) fit replaces them (`climate-layer.md`).
 
 ## 3. Front end
 
@@ -129,20 +161,26 @@ only in the record); the game runs to 2008 with a balanced water budget; determi
 generated temperatures by exactly the pattern times the warming; emissions bookkeeping (world CO2 equals baseline times the
 ledger factor each year, cut lowers the temperature, the real-size effect is far smaller); anchoring; one engine step per year;
 summit logic (pledge, free riding, credibility, glide); plume ordering; previews after the record use the generator and are
-deterministic; the export round trip. `cargo test -p upstream-game energy` tests the mapping of the law. Headless
+deterministic; the export round trip; the chain: generated days equal the unperturbed generator days through `perturb_day`, the closure keeps the record's totals, the CO2 factor equals the offline one, and `sim/upstream-cli/tests/game_equivalence.rs` (game against `upstream-cli climate perturb`, bit for bit). `cargo test -p upstream-game energy` tests the mapping of the law. Headless
 `frontend/scripts/smoke_climate.gd` plays 1950 to 2028 (`UPSTREAM_SMOKE_UNTIL=2100` the whole campaign: 603 seasons in about a
-second) and checks the first simulated season, balances, precipitation of the simulated weather against the record, temperature, CO2, the
+second; `UPSTREAM_SMOKE_DUMP=PREFIX` writes the seasons and the daily discharge to CSV for analysis, results in `validation.md`) and checks the first simulated season, balances, precipitation of the simulated weather against the record, temperature, CO2, the
 knowledge gates and the plume.
 
 ## How to add a region
 
-1. Steps `climate_patterns` (or `climate_patterns_from`) and `weather` of `pipeline/build_region.py`, then `display` (which runs
-   `export_climate`), or `export_climate --catchment C --out PKG --region <country>` by hand.
+1. Steps `climate_patterns` (or `climate_patterns_from`, which also takes the donor's `patterns-monthly.csv`) and `weather` of
+   `pipeline/build_region.py`, then `display` (which runs `export_climate` after `export_package`; it needs the package's
+   `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
 2. `regions/<country>/emissions.csv` (business-as-usual path of the country) and `[emissions] player_share` in `region.toml`.
 
 ## Open issues
 
 - The scenario baseline and the country's emissions path are placeholders or estimates (flagged above).
+- The land parameters are one set for the package today (`land_params.csv` has a row per unit for later per-unit calibration);
+  the heavy-day share is taken over the whole record of the package. A package exported before `heavy_share.csv` and
+  `land_params.csv` existed still loads, with a warning and without the closure and the conservation: re-export it.
+- Without the land-cover layer the record is replayed with the observed CO2 effect on ET (see above), which differs a little from
+  the model as calibrated without it.
 - Patterns come from raw CMIP6 (licences); no change of the wet-day frequency; one pattern for all units.
 - The seasonal precipitation of the generated weather is a few percent below the record mean in the first decades
   (generator limit, `weather-generator.md`); the smoke test allows 40 %.

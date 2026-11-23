@@ -147,6 +147,86 @@ pub fn heavy_share_of_record(
     out
 }
 
+/// What the perturbation of one unit's weather needs: the pattern (closed on the record it is applied
+/// to, see [`ClimatePattern::with_closure`]) and the gauge undercatch factors of the land column that
+/// conserve the true precipitation when snow turns to rain ([`Undercatch`]).
+///
+/// This is the single description of the corrected chain: the offline experiments
+/// (`upstream-cli climate perturb`) and the game (post-2023 weather, previews of warmed record years)
+/// both perturb weather through [`perturb_day`] with these.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UnitPerturbation {
+    pub pattern: ClimatePattern,
+    pub undercatch: Option<Undercatch>,
+}
+
+impl UnitPerturbation {
+    /// The perturbation of a unit: `pattern` closed with the heavy-day share `heavy_share` of the
+    /// record it is applied to (see [`heavy_share_of_record`]) when given, and the gauge factors.
+    pub fn new(
+        pattern: &ClimatePattern,
+        heavy_share: Option<&[f64; 12]>,
+        undercatch: Option<Undercatch>,
+    ) -> Self {
+        Self {
+            pattern: heavy_share.map_or_else(|| pattern.clone(), |s| pattern.with_closure(s)),
+            undercatch,
+        }
+    }
+}
+
+/// Pressure assumed for the daily weather of the perturbation, kPa (the pattern does not use it).
+const PERTURBATION_PRESSURE_KPA: f64 = 96.0;
+
+/// Perturbs the weather of one day in place: `values` holds `units x 6` numbers in forcing order
+/// (precipitation, t_min, t_max, vapour pressure, solar radiation, wind) of calendar `month` (1-12),
+/// `dt_k` is the global warming of the day against the climate it comes from. Every unit goes
+/// through [`ClimatePattern::apply_with`] with its own pattern and undercatch; `components` selects
+/// the parts of the pattern (its `undercatch` field is ignored, the units carry theirs). One
+/// perturbation entry serves all units, otherwise there is one per unit.
+pub fn perturb_day(
+    values: &mut [f32],
+    month: u8,
+    dt_k: f64,
+    units: &[UnitPerturbation],
+    components: &Components,
+) {
+    if units.is_empty() {
+        return;
+    }
+    for (u, w) in values.chunks_mut(6).enumerate() {
+        let unit = &units[u.min(units.len() - 1)];
+        let v = |k: usize| f64::from(w[k]);
+        let day = DailyWeather {
+            precipitation_mm: v(0),
+            t_min_c: v(1),
+            t_max_c: v(2),
+            vapour_pressure_kpa: v(3),
+            solar_radiation_mj: v(4),
+            wind_2m_ms: v(5),
+            pressure_kpa: PERTURBATION_PRESSURE_KPA,
+        };
+        let components = Components {
+            undercatch: unit.undercatch,
+            ..*components
+        };
+        let out = unit.pattern.apply_with(&day, month, dt_k, &components);
+        for (k, x) in [
+            out.precipitation_mm,
+            out.t_min_c,
+            out.t_max_c,
+            out.vapour_pressure_kpa,
+            out.solar_radiation_mj,
+            out.wind_2m_ms,
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            w[k] = x as f32;
+        }
+    }
+}
+
 /// Which parts of a pattern are applied. Used by experiments that attribute a response to
 /// temperature, precipitation, humidity, radiation and wind; the game uses [`Components::ALL`].
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -793,5 +873,53 @@ mod tests {
         let m = GlobalWarming::parse_observed("year,anomaly\n1850,-0.1\n1851,0.2\n").unwrap();
         assert_eq!(m[&1851], 0.2);
         assert!(GlobalWarming::parse_observed("year,a\nx,1\n").is_err());
+    }
+
+    #[test]
+    fn perturb_day_is_apply_with_per_unit() {
+        let pattern = ClimatePattern::from_ensemble_for_test();
+        let undercatch = Undercatch {
+            snow_correction: 1.4,
+            rain_correction: 1.1,
+            t_rain: 2.0,
+            t_snow: -2.0,
+        };
+        let units = [
+            UnitPerturbation::new(&pattern, None, None),
+            UnitPerturbation::new(&pattern, Some(&[0.3; 12]), Some(undercatch)),
+        ];
+        let d = day();
+        let mut values = Vec::new();
+        for _ in 0..2 {
+            values.extend(
+                [
+                    d.precipitation_mm,
+                    d.t_min_c,
+                    d.t_max_c,
+                    d.vapour_pressure_kpa,
+                ]
+                .map(|v| v as f32),
+            );
+            values.extend([d.solar_radiation_mj, d.wind_2m_ms].map(|v| v as f32));
+        }
+        perturb_day(&mut values, 4, 2.0, &units, &Components::ALL);
+        let plain = pattern.apply(&d, 4, 2.0);
+        assert_eq!(values[1], plain.t_min_c as f32);
+        // The second unit is closed and conserves the true precipitation: a different amount.
+        let closed = units[1].pattern.apply_with(
+            &d,
+            4,
+            2.0,
+            &Components {
+                undercatch: Some(undercatch),
+                ..Components::ALL
+            },
+        );
+        assert_eq!(values[6], closed.precipitation_mm as f32);
+        assert_ne!(values[0], values[6]);
+        // One entry serves every unit.
+        let mut one = values.clone();
+        perturb_day(&mut one, 4, 0.0, &units[..1], &Components::ALL);
+        assert_eq!(one, values);
     }
 }

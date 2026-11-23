@@ -43,14 +43,14 @@ impl UpstreamClimate {
     /// Mean regional warming per K of global warming over the year and the units (mean of the
     /// minimum and maximum temperature slopes of the patterns).
     fn regional_factor(climate: &ClimateGame) -> f64 {
-        let p = climate.patterns();
+        let p = climate.perturbation();
         if p.is_empty() {
             return 1.0;
         }
         let mut sum = 0.0;
-        for pattern in p {
+        for unit in p {
             for m in 0..12 {
-                sum += 0.5 * (pattern.pgw.t_min_per_k[m] + pattern.pgw.t_max_per_k[m]);
+                sum += 0.5 * (unit.pattern.pgw.t_min_per_k[m] + unit.pattern.pgw.t_max_per_k[m]);
             }
         }
         sum / (12.0 * p.len() as f64)
