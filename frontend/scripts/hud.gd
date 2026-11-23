@@ -167,18 +167,18 @@ func _build() -> void:
 	_flux_detail = _label(season, "", 12, DIM_TEXT)
 	var et := _stat(season, "Evapotranspiration", Color.WHITE)
 	_et_value = et[0]
-	_label(season, "Outlet discharge as depth over the basin", 13, DIM_TEXT)
-	var sim_row := _stat(season, "Simulated", SIM_COLOR, 1.0)
+	_label(season, "Outlet discharge" if not dev_truth else "Outlet discharge as depth over the basin", 13, DIM_TEXT)
+	var sim_row := _stat(season, "Your measurement" if not dev_truth else "Simulated (truth)", SIM_COLOR, 1.0)
 	_runoff_sim_value = sim_row[0]
 	_runoff_sim_bar = sim_row[1]
-	var obs_row := _stat(season, "Observed", OBS_COLOR, 1.0)
+	var obs_row := _stat(season, "Historic record" if dev_truth else "", OBS_COLOR, 1.0)
 	_runoff_obs_value = obs_row[0]
 	_runoff_obs_bar = obs_row[1]
 	_daily_chart = LineChart.new()
-	_daily_chart.heading = "Daily discharge, m3/s (blue simulated, orange observed)"
+	_daily_chart.heading = "Daily discharge, m3/s (blue simulated, orange observed)" if dev_truth else ""
 	season.add_child(_daily_chart)
 	_history_chart = LineChart.new()
-	_history_chart.heading = "Mean discharge per season, m3/s (blue sim., orange obs.)"
+	_history_chart.heading = "Mean discharge per season, m3/s (blue sim., orange obs.)" if dev_truth else "Your measured outlet discharge per season, m3/s"
 	season.add_child(_history_chart)
 	_balance_label = _label(season, "", 11, DIM_TEXT)
 
@@ -196,6 +196,37 @@ func record_season() -> void:
 	history.append(sim.last_season())
 
 
+## Developer mode (UPSTREAM_DEV_TRUTH=1) shows the true model state and the historic gauge
+## record next to each other. In normal play the panel shows only what the player's
+## monitoring network measures; the model truth stays hidden.
+var dev_truth := OS.get_environment("UPSTREAM_DEV_TRUTH") == "1"
+var measured_history := PackedFloat32Array()
+
+
+## Station types of the player's network that measure precipitation.
+const RAIN_STATIONS := ["rain_gauge", "weather_station", "weather_radar", "satellite_precipitation"]
+const KIND_MEASURED := 3
+const KIND_ESTIMATED := 2
+const KIND_MODEL := 4
+
+
+func _count_stations(types: Array) -> int:
+	var n := 0
+	for s in sim.stations():
+		if s["type"] in types and not s["failed"]:
+			n += 1
+	return n
+
+
+## The player's reading of the outlet discharge from the rivers view: [value m3/s, kind].
+func _outlet_reading() -> Array:
+	var frame: Dictionary = sim.view_frame("rivers")
+	var outlet: int = sim.outlet_unit()
+	if frame.is_empty() or outlet < 0 or outlet >= frame["unit_kind"].size():
+		return [NAN, 1]
+	return [frame["unit_value"][outlet], frame["unit_kind"][outlet]]
+
+
 func refresh() -> void:
 	_title.text = "%s %d" % [sim.current_season(), sim.current_year()]
 	if sim.can_advance():
@@ -209,6 +240,54 @@ func refresh() -> void:
 		_rain_detail.text = "Press Next season to simulate %s." % sim.current_season().to_lower()
 		_flux_detail.text = ""
 		return
+	if dev_truth:
+		_refresh_truth()
+	else:
+		_refresh_measured()
+
+
+## Normal play: only measured or estimated values, with their source.
+func _refresh_measured() -> void:
+	var info: Dictionary = sim.last_season()
+	var gauges := _count_stations(RAIN_STATIONS)
+	_rain_detail.text = "%s %d, %s to %s" % [info["season"], info["year"], info["start"], info["end"]]
+	if gauges > 0:
+		_rain_value.text = "%.0f mm" % info["precipitation"]
+		_flux_detail.text = "Measured by %d station%s. Rain %.0f mm, snowfall %.0f mm." % [
+			gauges, "" if gauges == 1 else "s", info["rain"], info["snowfall"]]
+	else:
+		_rain_value.text = "not measured"
+		_flux_detail.text = "Build rain gauges to measure precipitation."
+	if "hydrological_model" in sim.owned_nodes():
+		_et_value.text = "%.0f mm (model estimate)" % info["evapotranspiration"]
+	else:
+		_et_value.text = "not known"
+	var reading := _outlet_reading()
+	var q: float = reading[0]
+	var kind: int = reading[1]
+	# The historic gauge record belongs to developer mode only.
+	_runoff_obs_value.get_parent().visible = false
+	_runoff_obs_bar.visible = false
+	_daily_chart.visible = false
+	if kind == KIND_MEASURED and not is_nan(q):
+		_runoff_sim_value.text = "%.1f m3/s, measured at the outlet gauge" % q
+	elif (kind == KIND_ESTIMATED or kind == KIND_MODEL) and not is_nan(q):
+		_runoff_sim_value.text = "about %.1f m3/s (estimate)" % q
+	else:
+		_runoff_sim_value.text = "not measured (no stream gauge)"
+		q = NAN
+	measured_history.append(q if not is_nan(q) else 0.0)
+	_runoff_sim_bar.max_value = maxf(q if not is_nan(q) else 0.0, 1.0)
+	_runoff_sim_bar.value = q if not is_nan(q) else 0.0
+	_balance_label.text = ""
+	_daily_chart.series = []
+	_history_chart.series = [{"values": measured_history, "color": SIM_COLOR}]
+	_daily_chart.queue_redraw()
+	_history_chart.queue_redraw()
+
+
+## Developer mode: true model state against the historic record.
+func _refresh_truth() -> void:
 	var info: Dictionary = sim.last_season()
 	_rain_value.text = "%.0f mm" % info["precipitation"]
 	_rain_detail.text = "%s %d, %s to %s: storage %.0f to %.0f mm" % [

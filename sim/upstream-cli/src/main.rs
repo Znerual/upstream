@@ -1412,6 +1412,53 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             (None, None) => None,
             _ => return Err("--lithology and --karst-table go together".into()),
         };
+    // Aquifer properties from permeability and porosity rasters (e.g. GLHYMPS, written by
+    // pipeline/rasterize_glhymps.py as <prefix>_logk.bin and <prefix>_porosity.bin on the label
+    // grid): conductivity per cell from permeability at 10 degrees C, averaged per unit in log
+    // space; porosity averaged per unit and used as the specific-yield pattern.
+    if let Some(prefix) = options.0.get("aquifer-raster") {
+        if options.0.contains_key("aquifer-table") {
+            return Err("use either --aquifer-raster or --aquifer-table".into());
+        }
+        let log_k_perm = read_f32(&format!("{prefix}_logk.bin"))?;
+        let porosity = read_f32(&format!("{prefix}_porosity.bin"))?;
+        if log_k_perm.len() != data.labels.len() || porosity.len() != data.labels.len() {
+            return Err("aquifer rasters do not match the label grid".into());
+        }
+        let log_k: Vec<f32> = log_k_perm
+            .iter()
+            .map(|&l| {
+                if l.is_finite() {
+                    groundwater::conductivity_from_permeability(10f64.powf(f64::from(l)), 10.0)
+                        .log10() as f32
+                } else {
+                    f32::NAN
+                }
+            })
+            .collect();
+        let n = data.reaches.len();
+        let mut pattern = basin::AquiferPattern {
+            log10_conductivity_ms: forcing::unit_mean(&data.labels, &log_k, n),
+            porosity: forcing::unit_mean(&data.labels, &porosity, n),
+        };
+        // Units without coverage take the basin mean.
+        for v in [&mut pattern.log10_conductivity_ms, &mut pattern.porosity] {
+            let valid: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+            let mean = valid.iter().sum::<f64>() / valid.len().max(1) as f64;
+            for x in v.iter_mut().filter(|x| !x.is_finite()) {
+                *x = mean;
+            }
+        }
+        for p in &mut pattern.porosity {
+            *p = p.max(0.005);
+        }
+        let (lo, hi) = pattern
+            .log10_conductivity_ms
+            .iter()
+            .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
+        println!("aquifer pattern from rasters: log10 K {lo:.2} to {hi:.2} across units");
+        data.aquifer_pattern = Some(pattern);
+    }
     if let Some(table_path) = options.0.get("aquifer-table") {
         let prefix = options
             .0
