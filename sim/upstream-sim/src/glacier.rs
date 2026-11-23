@@ -1,0 +1,717 @@
+//! Glaciers: ice melt beneath the snowpack, annual mass balance and area change.
+//!
+//! A [`Glacier`] is a set of elevation bands, each with a glacierised area, an ice thickness,
+//! a surface elevation and a [`Snowpack`]. All inputs (areas, thickness, elevations) come
+//! from data; the code knows no glacier names or places. Typical data sources are the
+//! Randolph Glacier Inventory (outlines) and the ice thickness of Farinotti et al. (2019),
+//! processed offline into bands (see `docs/modules/snow-glacier.md` for licences).
+//!
+//! # Daily step ([`Glacier::step`])
+//!
+//! - Each band gets the reference weather shifted to its elevation: temperature by a
+//!   constant lapse rate, precipitation by a relative gradient, humidity at constant
+//!   relative humidity, pressure from the standard atmosphere.
+//! - The snowpack of the band runs first ([`Snowpack::step`]; any [`crate::snow::MeltModel`]).
+//! - Ice melts only once the snow is gone: the ice melt is the potential ice melt times the
+//!   share of the day's melt demand that found no snow left ([`SnowFluxes::unmet_fraction`]).
+//!   Potential ice melt is the enhanced temperature index of Pellicciotti et al. (2005,
+//!   Journal of Glaciology 51(175), 573-587, eq. 3) with the ice albedo:
+//!   `M = TF T + SRF (1 - alpha_ice) G` for `T > TT`.
+//! - Ice melt is limited by the ice left in the band that year.
+//! - Runoff of the glacier is rain that passed the pack, drained melt water and ice melt.
+//!
+//! # Annual step ([`Glacier::end_of_year`])
+//!
+//! At the end of the hydrological year the water left in the snowpacks (the accumulation
+//! that survived the summer) is added to the glacier, and the specific balance of each band
+//! is `b = surviving snow water - ice melt` (mm w.e.). The total mass change `dV` (in ice
+//! volume, density 900 kg m-3) is then distributed over the glacier and the area is updated:
+//!
+//! - [`Retreat::DeltaH`], the delta-h parameterisation of Huss et al. (2010, Hydrology and
+//!   Earth System Sciences 14, 815-829): the thickness change of a band is `fs * dh(hr)` with
+//!   the normalised function of eq. 1 `dh = (hr + a)^gamma + b (hr + a) + c` and `hr` the
+//!   normalised elevation range (0 at the top, 1 at the terminus). The scale `fs` follows from
+//!   mass conservation, `dV = fs * sum(A_i dh_i)` (eq. 2); surface elevations change by
+//!   `fs * dh_i` (eq. 3). Bands whose ice runs out disappear, and the remaining loss is
+//!   redistributed over the other bands (iteratively, so mass is conserved exactly). The
+//!   coefficients are those fitted by Huss et al. for large (> 20 km2), medium (5 to 20 km2) and
+//!   small (< 5 km2) valley glaciers of the Swiss Alps; other regions should be recalibrated.
+//!   The parameterisation describes retreat. Gains are spread uniformly over the glacierised
+//!   bands, and a glacier does not advance into bands that lost their ice.
+//! - [`Retreat::VolumeArea`], volume-area scaling after Bahr et al. (1997, Journal of
+//!   Geophysical Research 102(B9), 20355-20362): `V = c A^gamma` with `gamma` = 1.375. Used
+//!   relatively, `A_new = A_old (V_new / V_old)^(1 / gamma)`, so a glacier that is not in
+//!   equilibrium keeps its present size ratio. Area is taken from the lowest bands first,
+//!   the remaining ice is thinned or thickened uniformly to the new volume. Cheaper and less
+//!   spatially realistic than delta-h.
+//!
+//! # Units
+//!
+//! Water fluxes in mm w.e. over the glacier area, areas in km2, ice thickness and elevation
+//! in m, temperature in degrees C, radiation in MJ m-2 day-1. Ice density 900 kg m-3 and
+//! water 1000 kg m-3 (Huss et al. 2010).
+
+use crate::pet::pressure_from_elevation;
+use crate::pet::saturation_vapour_pressure;
+use crate::snow::{SnowFluxes, SnowInput, SnowParams, Snowpack};
+
+/// Density of glacier ice, kg m-3.
+pub const ICE_DENSITY: f64 = 900.0;
+/// Density of water, kg m-3.
+pub const WATER_DENSITY: f64 = 1000.0;
+/// Conversion of one metre of ice to mm of water equivalent.
+const ICE_M_TO_MM_WE: f64 = 1000.0 * ICE_DENSITY / WATER_DENSITY;
+
+/// Bahr et al. (1997) exponent for valley glaciers and ice caps.
+pub const BAHR_GAMMA: f64 = 1.375;
+/// Bahr et al. (1997) scaling constant for area in km2 and volume in km3.
+pub const BAHR_C_KM: f64 = 0.034;
+
+/// Ice volume in km3 from area in km2 by volume-area scaling `V = c A^gamma`.
+pub fn bahr_volume_km3(area_km2: f64) -> f64 {
+    BAHR_C_KM * area_km2.max(0.0).powf(BAHR_GAMMA)
+}
+
+/// Area in km2 from ice volume in km3, the inverse of [`bahr_volume_km3`].
+pub fn bahr_area_km2(volume_km3: f64) -> f64 {
+    (volume_km3.max(0.0) / BAHR_C_KM).powf(1.0 / BAHR_GAMMA)
+}
+
+/// Size class of the generalised delta-h functions of Huss et al. (2010), fig. 3b.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum DeltaHClass {
+    /// Large valley glaciers, area above 20 km2.
+    Large,
+    /// Medium valley glaciers, 5 to 20 km2.
+    Medium,
+    /// Small glaciers, below 5 km2.
+    Small,
+}
+
+impl DeltaHClass {
+    /// Class from the glacier area, km2.
+    pub fn from_area_km2(area_km2: f64) -> Self {
+        if area_km2 > 20.0 {
+            Self::Large
+        } else if area_km2 > 5.0 {
+            Self::Medium
+        } else {
+            Self::Small
+        }
+    }
+
+    /// Normalised surface elevation change `dh` at normalised elevation range `hr`
+    /// (0 at the glacier top, 1 at the terminus); eq. 1 of Huss et al. (2010) with
+    /// `(gamma, a, b, c)` = (6, -0.02, 0.12, 0), (4, -0.05, 0.19, 0.01) and
+    /// (2, -0.30, 0.60, 0.09). Clamped to 0 to 1.
+    pub fn dh(self, hr: f64) -> f64 {
+        let (gamma, a, b, c) = match self {
+            Self::Large => (6, -0.02, 0.12, 0.0),
+            Self::Medium => (4, -0.05, 0.19, 0.01),
+            Self::Small => (2, -0.30, 0.60, 0.09),
+        };
+        let x = hr.clamp(0.0, 1.0) + a;
+        (x.powi(gamma) + b * x + c).clamp(0.0, 1.0)
+    }
+}
+
+/// How glacier geometry follows the mass balance.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Retreat {
+    /// Delta-h parameterisation (Huss et al. 2010).
+    DeltaH(DeltaHClass),
+    /// Relative volume-area scaling with exponent `gamma` (Bahr et al. 1997).
+    VolumeArea { gamma: f64 },
+}
+
+/// Ice melt parameters: Pellicciotti et al. (2005) eq. 3 in daily units.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IceParams {
+    /// Temperature factor, mm K-1 day-1.
+    pub temp_factor: f64,
+    /// Shortwave radiation factor, mm per MJ m-2 of absorbed radiation.
+    pub shortwave_factor: f64,
+    /// Threshold temperature, degrees C.
+    pub t_threshold: f64,
+    /// Albedo of bare ice, dimensionless (Oerlemans and Knap 1998: 0.34 on an Alpine glacier).
+    pub albedo: f64,
+}
+
+impl Default for IceParams {
+    /// Published hourly constants of Pellicciotti et al. (2005) table 2, model D, converted
+    /// to daily units (see [`crate::snow::MeltModel::pellicciotti_published`]).
+    fn default() -> Self {
+        Self {
+            temp_factor: 0.05 * 24.0,
+            shortwave_factor: 0.0094 * 24.0 / 0.0864,
+            t_threshold: 1.0,
+            albedo: 0.34,
+        }
+    }
+}
+
+/// Parameters of a glacier.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GlacierParams {
+    pub ice: IceParams,
+    /// Snowpack on the glacier (any melt model).
+    pub snow: SnowParams,
+    /// Temperature lapse rate, K per m (positive: colder with elevation).
+    pub lapse_rate: f64,
+    /// Relative precipitation increase with elevation, per m (for example 0.0003).
+    pub precipitation_gradient: f64,
+    pub retreat: Retreat,
+}
+
+impl Default for GlacierParams {
+    fn default() -> Self {
+        Self {
+            ice: IceParams::default(),
+            snow: SnowParams::default(),
+            lapse_rate: 0.0065,
+            precipitation_gradient: 0.0,
+            retreat: Retreat::DeltaH(DeltaHClass::Medium),
+        }
+    }
+}
+
+/// One elevation band of a glacier.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GlacierBand {
+    /// Mean surface elevation, m. Changes with the ice thickness.
+    pub elevation_m: f64,
+    /// Glacierised area, km2. Zero once the band has lost its ice.
+    pub area_km2: f64,
+    /// Mean ice thickness, m of ice.
+    pub ice_thickness_m: f64,
+    /// Snow on the band.
+    pub snow: Snowpack,
+    /// Ice melted this hydrological year, mm w.e.
+    pub ice_melt_year_mm: f64,
+}
+
+impl GlacierBand {
+    /// A band with bare ice and no snow.
+    pub fn new(elevation_m: f64, area_km2: f64, ice_thickness_m: f64) -> Self {
+        let live = area_km2 > 0.0 && ice_thickness_m > 0.0;
+        Self {
+            elevation_m,
+            area_km2: if live { area_km2 } else { 0.0 },
+            ice_thickness_m: if live { ice_thickness_m } else { 0.0 },
+            snow: Snowpack::default(),
+            ice_melt_year_mm: 0.0,
+        }
+    }
+}
+
+/// Area-weighted fluxes of one day over the glacier, mm w.e. per day.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GlacierFluxes {
+    pub rain: f64,
+    pub snowfall: f64,
+    /// Condensation minus sublimation.
+    pub vapour: f64,
+    pub snow_melt: f64,
+    pub ice_melt: f64,
+    /// Water leaving the glacier towards the reach: pack outflow plus ice melt.
+    pub runoff: f64,
+    /// Glacierised area during the day, km2.
+    pub area_km2: f64,
+}
+
+/// Result of the annual update.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct YearBalance {
+    /// Glacier-wide specific mass balance, mm w.e. over the area before the update.
+    pub specific_balance_mm: f64,
+    pub area_before_km2: f64,
+    pub area_after_km2: f64,
+    /// Ice volume change, km3 of ice.
+    pub volume_change_km3: f64,
+}
+
+/// A glacier: elevation bands ordered from low to high.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Glacier {
+    pub bands: Vec<GlacierBand>,
+}
+
+impl Glacier {
+    /// Creates a glacier from bands (any order; they are sorted by elevation).
+    pub fn new(mut bands: Vec<GlacierBand>) -> Self {
+        bands.sort_by(|a, b| a.elevation_m.total_cmp(&b.elevation_m));
+        Self { bands }
+    }
+
+    /// Glacierised area, km2.
+    pub fn area_km2(&self) -> f64 {
+        self.bands.iter().map(|b| b.area_km2).sum()
+    }
+
+    /// Ice volume, km3 of ice.
+    pub fn ice_volume_km3(&self) -> f64 {
+        self.bands
+            .iter()
+            .map(|b| b.area_km2 * b.ice_thickness_m / 1000.0)
+            .sum()
+    }
+
+    /// Water stored in snow and ice (ice net of this year's melt), in km2 x mm w.e.
+    /// Multiply by 1e-6 for km3 w.e. Used for water balance checks.
+    pub fn water_storage_km2_mm(&self) -> f64 {
+        self.bands
+            .iter()
+            .map(|b| {
+                b.area_km2
+                    * (b.snow.water() + b.ice_thickness_m * ICE_M_TO_MM_WE - b.ice_melt_year_mm)
+            })
+            .sum()
+    }
+
+    /// Advances all bands by one day. `reference_elevation_m` is the elevation of `input`
+    /// (the cell or unit the weather belongs to). Returns fluxes averaged over the glacier area.
+    pub fn step(
+        &mut self,
+        params: &GlacierParams,
+        input: &SnowInput,
+        reference_elevation_m: f64,
+    ) -> GlacierFluxes {
+        let total_area = self.area_km2();
+        let mut out = GlacierFluxes {
+            area_km2: total_area,
+            ..GlacierFluxes::default()
+        };
+        if total_area <= 0.0 {
+            return out;
+        }
+        for band in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
+            let w = band.area_km2 / total_area;
+            let dz = band.elevation_m - reference_elevation_m;
+            let t = input.temperature_c - params.lapse_rate * dz;
+            let mut bi = *input;
+            bi.temperature_c = t;
+            bi.precipitation_mm =
+                input.precipitation_mm * (1.0 + params.precipitation_gradient * dz).max(0.0);
+            bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
+                / saturation_vapour_pressure(input.temperature_c);
+            bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
+                / pressure_from_elevation(reference_elevation_m);
+            bi.underlying_albedo = params.ice.albedo;
+
+            let sf: SnowFluxes = band.snow.step(&params.snow, &bi);
+            let ice = &params.ice;
+            let potential = if t > ice.t_threshold {
+                ice.temp_factor * t + ice.shortwave_factor * (1.0 - ice.albedo) * input.shortwave_mj
+            } else {
+                0.0
+            };
+            let available =
+                (band.ice_thickness_m * ICE_M_TO_MM_WE - band.ice_melt_year_mm).max(0.0);
+            let ice_melt = if band.snow.swe <= 0.0 {
+                (potential * sf.unmet_fraction).min(available)
+            } else {
+                0.0
+            };
+            band.ice_melt_year_mm += ice_melt;
+
+            out.rain += w * sf.rain;
+            out.snowfall += w * sf.snowfall;
+            out.vapour += w * sf.vapour;
+            out.snow_melt += w * sf.melt;
+            out.ice_melt += w * ice_melt;
+            out.runoff += w * (sf.outflow + ice_melt);
+        }
+        out
+    }
+
+    /// Closes the hydrological year: converts surviving snow to ice, computes the balance
+    /// and updates thickness, elevation and area with the chosen [`Retreat`].
+    pub fn end_of_year(&mut self, params: &GlacierParams) -> YearBalance {
+        let area_before = self.area_km2();
+        let mut balance_km2_mm = 0.0; // km2 x mm w.e.
+        for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
+            let gain = b.snow.water();
+            balance_km2_mm += b.area_km2 * (gain - b.ice_melt_year_mm);
+            b.snow = Snowpack::default();
+            b.ice_melt_year_mm = 0.0;
+        }
+        // km2 x mm w.e. -> km3 of ice: x 1e-6, divided by the density ratio.
+        let dv_km3 = balance_km2_mm * 1e-6 * WATER_DENSITY / ICE_DENSITY;
+        match params.retreat {
+            Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
+            Retreat::VolumeArea { gamma } => self.apply_volume_area(dv_km3, gamma),
+        }
+        YearBalance {
+            specific_balance_mm: if area_before > 0.0 {
+                balance_km2_mm / area_before
+            } else {
+                0.0
+            },
+            area_before_km2: area_before,
+            area_after_km2: self.area_km2(),
+            volume_change_km3: dv_km3,
+        }
+    }
+
+    /// Delta-h redistribution of a volume change `dv_km3` (ice).
+    fn apply_delta_h(&mut self, dv_km3: f64, class: DeltaHClass) {
+        if dv_km3 >= 0.0 {
+            let area = self.area_km2();
+            if area > 0.0 {
+                let dh_m = dv_km3 * 1000.0 / area; // km3/km2 = km -> m
+                for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
+                    b.ice_thickness_m += dh_m;
+                    b.elevation_m += dh_m;
+                }
+            }
+            return;
+        }
+        let mut deficit_km3 = -dv_km3;
+        for _ in 0..=self.bands.len() {
+            let active: Vec<usize> = (0..self.bands.len())
+                .filter(|&i| self.bands[i].area_km2 > 0.0)
+                .collect();
+            if active.is_empty() || deficit_km3 <= 0.0 {
+                break;
+            }
+            let zmin = self.bands[active[0]].elevation_m;
+            let zmax = self.bands[active[active.len() - 1]].elevation_m;
+            let weights: Vec<f64> = active
+                .iter()
+                .map(|&i| {
+                    let hr = if zmax > zmin {
+                        (zmax - self.bands[i].elevation_m) / (zmax - zmin)
+                    } else {
+                        1.0
+                    };
+                    class.dh(hr)
+                })
+                .collect();
+            let denom: f64 = active
+                .iter()
+                .zip(&weights)
+                .map(|(&i, w)| self.bands[i].area_km2 * w)
+                .sum();
+            if denom <= 0.0 {
+                // Degenerate shape: spread uniformly.
+                let area = self.area_km2();
+                let fs_m = deficit_km3 * 1000.0 / area;
+                for &i in &active {
+                    let take = fs_m.min(self.bands[i].ice_thickness_m);
+                    self.bands[i].ice_thickness_m -= take;
+                    self.bands[i].elevation_m -= take;
+                    deficit_km3 -= take * self.bands[i].area_km2 / 1000.0;
+                    if self.bands[i].ice_thickness_m <= 1e-9 {
+                        self.bands[i].ice_thickness_m = 0.0;
+                        self.bands[i].area_km2 = 0.0;
+                    }
+                }
+                continue;
+            }
+            let fs_m = deficit_km3 * 1000.0 / denom; // size of the lowering, m
+            let violators: Vec<usize> = active
+                .iter()
+                .zip(&weights)
+                .filter(|&(&i, &w)| fs_m * w > self.bands[i].ice_thickness_m)
+                .map(|(&i, _)| i)
+                .collect();
+            if violators.is_empty() {
+                for (&i, &w) in active.iter().zip(&weights) {
+                    let b = &mut self.bands[i];
+                    let d = fs_m * w;
+                    b.ice_thickness_m -= d;
+                    b.elevation_m -= d;
+                    if b.ice_thickness_m <= 1e-9 {
+                        b.ice_thickness_m = 0.0;
+                        b.area_km2 = 0.0;
+                    }
+                }
+                deficit_km3 = 0.0;
+            } else {
+                for i in violators {
+                    let b = &mut self.bands[i];
+                    deficit_km3 -= b.area_km2 * b.ice_thickness_m / 1000.0;
+                    b.ice_thickness_m = 0.0;
+                    b.area_km2 = 0.0;
+                }
+            }
+        }
+    }
+
+    /// Volume-area scaling of a volume change `dv_km3` (ice); see [`Retreat::VolumeArea`].
+    fn apply_volume_area(&mut self, dv_km3: f64, gamma: f64) {
+        let v_old = self.ice_volume_km3();
+        let a_old = self.area_km2();
+        if v_old <= 0.0 || a_old <= 0.0 {
+            return;
+        }
+        let v_new = v_old + dv_km3;
+        if v_new <= 1e-12 {
+            for b in &mut self.bands {
+                b.area_km2 = 0.0;
+                b.ice_thickness_m = 0.0;
+            }
+            return;
+        }
+        let a_new = (a_old * (v_new / v_old).powf(1.0 / gamma)).min(a_old);
+        let mut to_remove = a_old - a_new;
+        for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
+            if to_remove <= 0.0 {
+                break;
+            }
+            if b.area_km2 <= to_remove {
+                to_remove -= b.area_km2;
+                b.area_km2 = 0.0;
+                b.ice_thickness_m = 0.0;
+            } else {
+                b.area_km2 -= to_remove;
+                to_remove = 0.0;
+            }
+        }
+        let v_rest = self.ice_volume_km3();
+        if v_rest > 0.0 {
+            let s = v_new / v_rest;
+            for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
+                let new_th = b.ice_thickness_m * s;
+                b.elevation_m += new_th - b.ice_thickness_m;
+                b.ice_thickness_m = new_th;
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::snow::MeltModel;
+
+    fn bands() -> Vec<GlacierBand> {
+        // Eight bands of 100 m from 2600 to 3300 m; thicker in the middle.
+        (0..8)
+            .map(|i| {
+                let z = 2600.0 + 100.0 * i as f64;
+                let th = 120.0 - 10.0 * (i as f64 - 3.0).abs() * 2.0;
+                GlacierBand::new(z, 0.5 + 0.1 * i as f64, th)
+            })
+            .collect()
+    }
+
+    struct Lcg(u64);
+    impl Lcg {
+        fn next(&mut self) -> f64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            (self.0 >> 11) as f64 / (1u64 << 53) as f64
+        }
+    }
+
+    /// Reference weather at 2000 m with a seasonal cycle; `warming` shifts temperature, K.
+    fn weather(rng: &mut Lcg, day: usize, warming: f64) -> SnowInput {
+        let s = (day as f64 / 365.0 * std::f64::consts::TAU).cos();
+        SnowInput {
+            precipitation_mm: if rng.next() < 0.4 {
+                25.0 * rng.next().powi(2)
+            } else {
+                0.0
+            },
+            temperature_c: 4.0 - 11.0 * s + 5.0 * (rng.next() - 0.5) + warming,
+            shortwave_mj: ((15.0 - 11.0 * s) * (0.4 + 0.6 * rng.next())).max(1.0),
+            clear_sky_mj: (17.0 - 13.0 * s).max(1.0),
+            vapour_pressure_kpa: 0.6,
+            wind_ms: 1.0 + 4.0 * rng.next(),
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.3,
+        }
+    }
+
+    fn run_years(g: &mut Glacier, p: &GlacierParams, years: usize, warming: f64, seed: u64) -> f64 {
+        let mut rng = Lcg(seed);
+        let mut net_km2_mm = 0.0;
+        for _ in 0..years {
+            for day in 0..365 {
+                let w = weather(&mut rng, day, warming);
+                let f = g.step(p, &w, 2000.0);
+                net_km2_mm += f.area_km2 * (f.rain + f.snowfall + f.vapour - f.runoff);
+            }
+            g.end_of_year(p);
+        }
+        net_km2_mm
+    }
+
+    #[test]
+    fn water_balance_closes_over_years_delta_h_and_volume_area() {
+        for retreat in [
+            Retreat::DeltaH(DeltaHClass::Medium),
+            Retreat::VolumeArea { gamma: BAHR_GAMMA },
+        ] {
+            for (model, warming) in [
+                (MeltModel::pellicciotti_published(), 6.0),
+                (MeltModel::EnergyBalance, 14.0),
+            ] {
+                let p = GlacierParams {
+                    retreat,
+                    snow: SnowParams {
+                        melt: model,
+                        ..SnowParams::default()
+                    },
+                    ..GlacierParams::default()
+                };
+                let mut g = Glacier::new(bands());
+                let s0 = g.water_storage_km2_mm();
+                let v0 = g.ice_volume_km3();
+                let net = run_years(&mut g, &p, 15, warming, 3);
+                assert!(g.ice_volume_km3() < v0, "{retreat:?}: no ice loss");
+                let ds = g.water_storage_km2_mm() - s0;
+                assert!(
+                    (net - ds).abs() < 1e-6 * s0.max(1.0),
+                    "{retreat:?}: net {net} vs storage change {ds}"
+                );
+                for b in &g.bands {
+                    assert!(b.ice_thickness_m >= 0.0 && b.area_km2 >= 0.0);
+                    assert!(b.snow.swe >= 0.0 && b.snow.liquid >= 0.0);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn area_shrinks_under_sustained_negative_balance() {
+        for retreat in [
+            Retreat::DeltaH(DeltaHClass::Medium),
+            Retreat::VolumeArea { gamma: BAHR_GAMMA },
+        ] {
+            let p = GlacierParams {
+                retreat,
+                ..GlacierParams::default()
+            };
+            let mut g = Glacier::new(bands());
+            let mut rng = Lcg(9);
+            let (a0, v0) = (g.area_km2(), g.ice_volume_km3());
+            let mut last = a0;
+            for _ in 0..25 {
+                for day in 0..365 {
+                    g.step(&p, &weather(&mut rng, day, 5.0), 2000.0);
+                }
+                let y = g.end_of_year(&p);
+                assert!(y.specific_balance_mm < 0.0);
+                assert!(g.area_km2() <= last + 1e-12);
+                last = g.area_km2();
+            }
+            assert!(
+                g.area_km2() < 0.9 * a0,
+                "{retreat:?}: {} of {a0}",
+                g.area_km2()
+            );
+            assert!(g.ice_volume_km3() < v0);
+        }
+    }
+
+    #[test]
+    fn ice_melts_only_after_snow_is_gone() {
+        let p = GlacierParams::default();
+        let mut g = Glacier::new(bands());
+        // Snow on the glacier first, then a warm sunny spell.
+        let snow_day = SnowInput {
+            precipitation_mm: 40.0,
+            temperature_c: -12.0,
+            shortwave_mj: 5.0,
+            clear_sky_mj: 10.0,
+            vapour_pressure_kpa: 0.2,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.3,
+        };
+        g.step(&p, &snow_day, 2000.0);
+        let warm = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 12.0,
+            shortwave_mj: 25.0,
+            clear_sky_mj: 28.0,
+            ..snow_day
+        };
+        let mut saw_snow_phase = false;
+        let mut saw_ice_melt = false;
+        for _ in 0..40 {
+            let before: Vec<f64> = g.bands.iter().map(|b| b.ice_melt_year_mm).collect();
+            g.step(&p, &warm, 2000.0);
+            for (b, m0) in g.bands.iter().zip(before) {
+                let melted = b.ice_melt_year_mm - m0;
+                if melted > 0.0 {
+                    saw_ice_melt = true;
+                    assert!(b.snow.swe <= 0.0, "ice melt under {} mm snow", b.snow.swe);
+                }
+                if b.snow.swe > 0.0 {
+                    saw_snow_phase = true;
+                    assert!(melted == 0.0);
+                }
+            }
+        }
+        assert!(saw_snow_phase && saw_ice_melt);
+    }
+
+    #[test]
+    fn ice_melt_matches_published_formula() {
+        // Bare ice, T = 5 C, G = 500 W m-2 in every hour, albedo 0.34, published constants:
+        // 24 h x (0.05 * 5 + 0.0094 * (1 - 0.34) * 500) mm.
+        let p = GlacierParams::default();
+        let mut g = Glacier::new(vec![GlacierBand::new(2000.0, 1.0, 100.0)]);
+        let i = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 5.0,
+            shortwave_mj: 500.0 * 0.0864,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.5,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.34,
+        };
+        let f = g.step(&p, &i, 2000.0);
+        let expected = 24.0 * (0.05 * 5.0 + 0.0094 * 0.66 * 500.0);
+        assert!(
+            (f.ice_melt - expected).abs() < 1e-9,
+            "{} vs {expected}",
+            f.ice_melt
+        );
+        assert!((f.runoff - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn volume_area_scaling_reference_values() {
+        // Bahr et al. (1997): V = 0.034 A^1.375 (km3, km2), so 10 km2 hold about 0.81 km3.
+        assert!((bahr_volume_km3(10.0) - 0.806).abs() < 0.01);
+        assert!((bahr_area_km2(bahr_volume_km3(7.3)) - 7.3).abs() < 1e-9);
+    }
+
+    #[test]
+    fn delta_h_functions_reference_values() {
+        // The fitted functions of Huss et al. (2010) fig. 3b are ~0 at the top of the
+        // glacier and ~1 at the terminus for all three classes.
+        for c in [DeltaHClass::Large, DeltaHClass::Medium, DeltaHClass::Small] {
+            assert!(c.dh(0.0) < 0.01, "{c:?}");
+            assert!((c.dh(1.0) - 1.0).abs() < 0.01, "{c:?}");
+        }
+        assert_eq!(DeltaHClass::from_area_km2(30.0), DeltaHClass::Large);
+        assert_eq!(DeltaHClass::from_area_km2(10.0), DeltaHClass::Medium);
+        assert_eq!(DeltaHClass::from_area_km2(1.0), DeltaHClass::Small);
+        // Larger glaciers keep their upper part nearly unchanged: lowest thinning at mid-height.
+        assert!(DeltaHClass::Large.dh(0.5) < DeltaHClass::Small.dh(0.5));
+    }
+
+    #[test]
+    fn delta_h_removes_exactly_the_mass_change() {
+        let mut g = Glacier::new(bands());
+        let v0 = g.ice_volume_km3();
+        g.apply_delta_h(-0.05, DeltaHClass::Medium);
+        assert!((v0 - g.ice_volume_km3() - 0.05).abs() < 1e-12);
+        // Terminus thins more than the top.
+        let fresh = Glacier::new(bands());
+        let low = fresh.bands[0].ice_thickness_m - g.bands[0].ice_thickness_m;
+        let high = fresh.bands[7].ice_thickness_m - g.bands[7].ice_thickness_m;
+        assert!(low > high);
+        // More loss than ice: the glacier disappears and the volume does not go negative.
+        g.apply_delta_h(-100.0, DeltaHClass::Medium);
+        assert!(g.area_km2() == 0.0 && g.ice_volume_km3() == 0.0);
+    }
+}

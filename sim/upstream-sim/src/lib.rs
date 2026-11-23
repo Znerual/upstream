@@ -17,6 +17,8 @@
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
+//! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
+//! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
 //! - [`terrain`]: depression filling, flow directions, catchments, unit catchments.
 //! - [`water_use`]: sectoral demand and allocation by water law (withdrawals, shortages, return flows).
 
@@ -25,6 +27,7 @@ pub mod calibrate;
 pub mod catchment;
 pub mod climate;
 pub mod forcing;
+pub mod glacier;
 pub mod groundwater;
 pub mod karst;
 pub mod lakes;
@@ -33,5 +36,6 @@ pub mod metrics;
 pub mod pet;
 pub mod quality;
 pub mod river;
+pub mod snow;
 pub mod terrain;
 pub mod water_use;
