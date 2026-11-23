@@ -255,6 +255,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "upstream-game"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "toml",
+ "upstream-sim",
+]
+
+[[package]]
 name = "upstream-godot"
 version = "0.1.0"
 dependencies = [

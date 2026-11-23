@@ -1,0 +1,147 @@
+# Infrastructure projects, region-independent defaults.
+#
+# One build order buys `units` units of `unit_size` capacity each (capacity_unit says what).
+# capex_meur_per_unit is the central cost of one unit, million EUR (2020 prices); for
+# per_100km projects it is the cost of one unit over 100 km. capex_low and capex_high are the
+# range of the cost per capacity unit in EUR (per m3/day, per m3 of storage, or per station) so
+# tests can check the central value lies inside it; capex_meur_per_unit = unit_size *
+# capex_central_eur / 1e6.
+# build_seasons: construction time. opex_frac_year: operating cost per year as a share of capex.
+# upkeep_frac_year: maintenance cost per year at full maintenance, share of capex.
+# lifetime_years: after which condition is capped at 0.5 and the asset retires at 0.
+# decay_per_season: loss of condition per season with no maintenance (0 to 1 scale).
+# status: verified | derived | estimated. Costs are order-of-magnitude values from the cited
+# secondary sources; no primary engineering cost study has been checked (see docs/modules/society.md).
+
+[[project]]
+id = "reservoir"
+name = "Storage reservoir"
+kind = "reservoir"
+capacity_unit = "m3 storage"
+unit_size = 10000000.0
+capex_central_eur = 3.0
+capex_low = 1.0
+capex_high = 10.0
+capex_meur_per_unit = 30.0
+per_100km = false
+build_seasons = 16
+opex_frac_year = 0.01
+upkeep_frac_year = 0.01
+lifetime_years = 100
+decay_per_season = 0.004
+status = "estimated"
+source = "Order of magnitude 1 to 10 EUR per m3 of storage for dams in temperate regions (author estimate, not sourced; to replace with ICOLD or national dam cost data)."
+
+[[project]]
+id = "well"
+name = "Production wells"
+kind = "well"
+capacity_unit = "m3/day"
+unit_size = 5000.0
+capex_central_eur = 100.0
+capex_low = 50.0
+capex_high = 300.0
+capex_meur_per_unit = 0.5
+per_100km = false
+build_seasons = 2
+opex_frac_year = 0.04
+upkeep_frac_year = 0.03
+lifetime_years = 30
+decay_per_season = 0.012
+status = "estimated"
+source = "Author estimate for drilled wells plus pumps and headworks; no source retrieved."
+
+[[project]]
+id = "treatment_plant"
+name = "Drinking-water treatment plant"
+kind = "treatment_plant"
+capacity_unit = "m3/day"
+unit_size = 10000.0
+capex_central_eur = 400.0
+capex_low = 200.0
+capex_high = 800.0
+capex_meur_per_unit = 4.0
+per_100km = false
+build_seasons = 6
+opex_frac_year = 0.05
+upkeep_frac_year = 0.03
+lifetime_years = 40
+decay_per_season = 0.010
+status = "estimated"
+source = "Search found no usable capital cost benchmark for conventional drinking-water treatment (only desalination and wastewater); value is an author estimate."
+
+[[project]]
+id = "wastewater_plant"
+name = "Wastewater treatment plant"
+kind = "wastewater_plant"
+capacity_unit = "m3/day"
+unit_size = 10000.0
+capex_central_eur = 1200.0
+capex_low = 700.0
+capex_high = 2000.0
+capex_meur_per_unit = 12.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.05
+upkeep_frac_year = 0.03
+lifetime_years = 40
+decay_per_season = 0.010
+status = "estimated"
+source = "Vendor benchmark (waterandwastewater.com, 2024): conventional activated sludge 5.5 to 7.0 million USD per MGD, about 1450 to 1850 USD per m3/day by the author's conversion (1 MGD = 3785 m3/day); secondary source, not peer reviewed. Bardenpho-type nutrient removal is higher (8.5 to 10 million USD per MGD)."
+
+[[project]]
+id = "pipeline"
+name = "Pipeline or transfer"
+kind = "pipeline"
+capacity_unit = "m3/day over 100 km"
+unit_size = 20000.0
+capex_central_eur = 600.0
+capex_low = 300.0
+capex_high = 1200.0
+capex_meur_per_unit = 12.0
+per_100km = true
+build_seasons = 6
+opex_frac_year = 0.02
+upkeep_frac_year = 0.015
+lifetime_years = 60
+decay_per_season = 0.005
+status = "estimated"
+source = "Author estimate (EUR per m3/day of capacity per 100 km); no source retrieved."
+
+[[project]]
+id = "monitoring"
+name = "Monitoring station"
+kind = "monitoring"
+capacity_unit = "station"
+unit_size = 1.0
+capex_central_eur = 250000.0
+capex_low = 50000.0
+capex_high = 500000.0
+capex_meur_per_unit = 0.25
+per_100km = false
+build_seasons = 1
+opex_frac_year = 0.10
+upkeep_frac_year = 0.08
+lifetime_years = 25
+decay_per_season = 0.020
+status = "estimated"
+source = "Author estimate for a gauging or quality station with telemetry; no source retrieved."
+
+[[project]]
+id = "desalination"
+name = "Desalination plant"
+kind = "desalination"
+capacity_unit = "m3/day"
+unit_size = 10000.0
+capex_central_eur = 1500.0
+capex_low = 900.0
+capex_high = 2500.0
+capex_meur_per_unit = 15.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.08
+upkeep_frac_year = 0.04
+lifetime_years = 25
+decay_per_season = 0.012
+status = "derived"
+source = "Caldera and Breyer 2017 (learning curve for SWRO, 4,237 plants 1977 to 2015): global average capex 1,580 USD per m3/day projected for 2030 at 10 % capacity growth; industry-cited range 1,000 to 2,500 USD per m3/day (secondary, IDA via a blog); Carlsbad about 5,000 USD per m3/day is an outlier. EUR value treated as equal to USD (estimate)."

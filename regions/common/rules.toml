@@ -1,0 +1,129 @@
+# Game rules and balance parameters, region-independent defaults. Each section carries its own
+# status and source. Everything is game design unless a source names a published value.
+
+[elasticity]
+# Price elasticity of demand by sector, constant-elasticity form q = q0 * (p / p0)^e.
+household = -0.4
+industry = -0.3
+agriculture = -0.15
+energy = -0.05
+livestock = -0.1
+min = -0.75
+max = -0.05
+# Share of the gap between the current and the target demand multiplier closed per season.
+adjustment = 0.25
+status = "estimated"
+source = "Espey, Espey and Shaw 1997 report a mean residential price elasticity of -0.51 (quoted by Marzano et al. 2018; the primary paper was not read here). Dalhuisen et al. 2003 (Land Economics 79(2), 292-308) is a meta-analysis of price elasticities of residential demand; its pooled mean was not retrievable in this session, so the household value of -0.4 and the range are estimates in line with the order of magnitude. Non-household values are estimates."
+
+[capital]
+# Political capital per season = base_gain * clamp((mean approval - neutral) / span, 0, max_factor)
+# * (0.5 + credibility / 200); capped at `cap`.
+base_gain = 8.0
+neutral_approval = 35.0
+span = 30.0
+max_factor = 1.5
+cap = 100.0
+start = 30.0
+credibility_start = 70.0
+credibility_recovery = 0.5
+repeal_capital_factor = 0.5
+repeal_credibility_penalty = 8.0
+# Opposition surcharge: capital cost * (1 + sum_g size_g * max(0, -stance_g) / surcharge_scale * (1 + (100 - approval_g) / 100)).
+surcharge_scale = 20.0
+status = "estimated"
+source = "Game design: opinion must change what the player can do (docs/research/games.md, Democracy-style policies)."
+
+[approval]
+# Below `low_threshold` (mean approval) laws are delayed by delay_slope * shortfall share and
+# enforcement costs more by enforcement_slope * shortfall share.
+low_threshold = 40.0
+delay_slope = 1.0
+enforcement_slope = 1.5
+protest_threshold = 25.0
+protest_min_share = 0.12
+status = "estimated"
+source = "Game design."
+
+[election]
+# Win probability = logistic((weighted mean approval - centre) / spread).
+centre = 45.0
+spread = 8.0
+status = "estimated"
+source = "Game design: a legitimacy check with a result probability, docs/design.md 3.6."
+
+[economy]
+# Output gap = sum over sectors of gdp_share * sensitivity * unserved share; actual output =
+# potential * (1 - gap), smoothed.
+trend_growth_annual = 0.02
+gap_smoothing = 0.5
+sensitivity_household = 0.15
+sensitivity_livestock = 0.3
+sensitivity_industry = 0.5
+sensitivity_energy = 0.6
+sensitivity_agriculture = 0.7
+status = "estimated"
+source = "Game design: shortages cut output of the dependent sector; sensitivities are the output loss per unit unserved share (estimates). Trend growth 2 % is a round number, not a forecast."
+
+[budget]
+interest_rate_annual = 0.03
+# Construction stalls when debt exceeds this multiple of annual revenue.
+debt_limit_years_revenue = 6.0
+# Enforcement cost scale by population: cost * population / reference_population.
+reference_population = 8000000.0
+status = "estimated"
+source = "Game design. Interest rate is a round figure."
+
+[health]
+outbreak_deaths_per_100k = 2.0
+epidemic_deaths_per_100k = 20.0
+epidemic_seasons = 2
+status = "estimated"
+source = "Game design thresholds; deaths come from quality::health::season_outcome (docs/modules/quality.md)."
+
+[day_zero]
+warn_days = 180.0
+shortage_threshold = 0.5
+status = "estimated"
+source = "Game design after the Cape Town Day Zero countdown (docs/research/games.md)."
+
+[unrest]
+approval_below = 15.0
+seasons = 6
+status = "estimated"
+source = "Game design."
+
+[diplomacy]
+trust_rest = 40.0
+trust_decay = 0.03
+relation_drift = 0.03
+response_noise = 4.0
+w_relation = 20.0
+w_trust = 15.0
+side_payment_scale = 5.0
+w_reputation = 8.0
+complaint_upheld_trust = -5.0
+complaint_false_relation = -10.0
+sanction_relation = -25.0
+sanction_trust = -15.0
+sanction_gdp_factor = 0.3
+violation_trust = -8.0
+violation_relation = -4.0
+status = "estimated"
+source = "Game design: utility-based response, data sharing and side payments from docs/research/games.md."
+
+[summit]
+first_year = 1995
+interval_years = 5
+reputation_gain = 12.0
+reputation_free_rider = -2.0
+reputation_start = 50.0
+status = "estimated"
+source = "First UN climate conference of the parties 1995 (Berlin); the game uses a fixed interval rather than the annual real calendar."
+
+[score]
+safe_water_per_million_person_years = 1.0
+ecosystem_per_season = 5.0
+debt_penalty_per_gdp = 10.0
+standing_per_point = 0.5
+status = "estimated"
+source = "Game design: score components from docs/design.md 3.8."
