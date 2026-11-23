@@ -157,7 +157,11 @@ because the land column's factor is tuned for forest and soil and, when low, let
 for ever (evidence below).
 
 Objective names. `--objective` takes `kge`, `kge-logkge` or `kge-logkge-mam7`, each optionally with
-the suffix `-balance` (for example `kge-logkge-mam7-balance`); the suffix needs `--glaciers` and
+the suffix `-balance` or `-balance-var` (for example `kge-logkge-mam7-balance-var`; `balance` and `balance-var`
+alone fit the glacier term only). `-balance-var` adds the variability ratio `1 - |s_sim / s_obs - 1|` of the KGE
+(Gupta et al. 2009, J. Hydrol. 377, 80-91) to the two terms below, because the correlation does not see a model
+with half the observed climate sensitivity. `--glacier-balance` takes several comma-separated files (mean of the
+terms), `--balance-years Y0-Y1` sets the years of the term (default: calibration years). The suffix `-balance`; the suffix needs `--glaciers` and
 `--glacier-balance FILE` (header `hydro_year_end,balance_mm`, mm w.e. per hydrological year; region
 data: `[[glacier_balance]]` in the catchment configuration, named in `[calibration] glacier_balance`).
 The glacier term is averaged in with the same weight as one discharge term. It is the mean of
@@ -173,10 +177,23 @@ Caveat: the observed series is one glacier (Vernagtferner), the modelled balance
 mean of all glaciers in the basin. Treat the balance as a constraint on the mean level and the
 interannual variability, not as validation of single glaciers.
 
-Result, Oetztaler Ache at Tumpen (degree-day glacier model, 3000 DDS runs, calibration 1963-1992,
-validation 1993-2023; `docs/validation.md`): the balance term brings the calibration-period balance
-to the observed value and keeps the discharge skill; the validation balance (-182 against -671 mm w.e.)
-is still too positive, so the 1990s to 2020s mass loss is not reproduced.
+Result, Oetztaler Ache at Tumpen (`docs/validation.md`, "glacier fix"): the earlier validation balance of
+-182 against -671 mm w.e. came mainly from missing precipitation in nine border units (forcing aggregation
+turned a partly missing national grid into zero precipitation, fixed in `forcing::aggregate`), plus a start
+geometry of the wrong year. After both fixes the validation balance is -425 (Vernagtferner) and -443
+(Hintereisferner) against -671 and -980; MAM7 is 2.9 to 3.7 against 3.78 m3/s. The remaining deficit is open.
+
+### Start geometry
+
+The glacier state starts at the first simulated day, but outlines are of one date (RGI 7.0: about 2000). A run
+from 1961 on the 2000 outline begins about 26 % too small (Oetztaler Ache: 98.6 against 133.9 km2 in 1969) and
+loses its low, most negative bands too early. The pipeline (`pipeline/glacier_inventory_download.py`,
+`[sources] glacier_inventories`, `[glaciers] inventories` in the country file) builds band tables per dated
+inventory under `glaciers/inventory-<year>/units-N/`; `[calibration] glacier_start_inventory = <year>` picks the
+one for the calibration. Austrian Glacier Inventories GI 1 (1969), GI 2 (1998), GI 3 (2006), GI 4 (2015),
+PANGAEA 10.1594/PANGAEA.844983 / .844984 / .844985 / .887415, all CC BY 3.0 (license field checked 2026-11-23);
+Austria only. The inventory areas inside the catchment also check the modelled area in `--glacier-series` (final
+run: 117, 109 and 98 km2 in 1998, 2006 and 2015 against 114, 102 and 82).
 
 ## Glacier data and pipeline
 

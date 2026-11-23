@@ -23,12 +23,14 @@ units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]
 evaluations = 3000
-objective = "kge-logkge-mam7-balance"
-# Glacier mass balance series that joins the objective through the suffix `-balance` (bias and
-# year-to-year correlation over the calibration years; docs/modules/snow-glacier.md).
-# Vernagtferner is used for calibration, Hintereisferner and the later Vernagtferner years
-# only for validation.
-glacier_balance = "vernagtferner"
+objective = "kge-logkge-mam7-balance-var"
+# Glacier mass balance series that join the objective through the suffix `-balance-var` (bias,
+# year-to-year correlation and variability ratio over the calibration years, mean over the series;
+# docs/modules/snow-glacier.md). Later years only validate.
+glacier_balance = ["vernagtferner", "hintereisferner"]
+# Start the run from the glacier geometry of the 1969 inventory (the run starts in 1961), not from the
+# RGI outlines of about 2000 (docs/modules/snow-glacier.md, "Start geometry").
+glacier_start_inventory = 1969
 
 # Observed annual glacier mass balance (PANGAEA, CC BY 3.0; offline validation data, not shipped).
 [[glacier_balance]]

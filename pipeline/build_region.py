@@ -280,6 +280,30 @@ class Catchment:
                     "source": source,
                     "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
                 }, indent=1))
+        # Dated inventories (Austrian Glacier Inventories, PANGAEA, CC BY 3.0): band tables per inventory
+        # under glaciers/inventory-<year>/, to start a run from the geometry of its own period and to
+        # check the modelled area (docs/modules/snow-glacier.md, "Start geometry").
+        if self.country["sources"].get("glacier_inventories") == "austrian-gi":
+            raw_gi = ROOT / "data/raw/austrian-glacier-inventory"
+            python("glacier_inventory_download.py", raw_gi)
+            for inv in settings["inventories"]:
+                folder = raw_gi / inv["name"]
+                files = sorted(folder.rglob("*.shp"))
+                grid_gi = self.dir / f"glaciers/inventory-{inv['year']}/glacier-grid"
+                if self.missing(f"glaciers/inventory-{inv['year']}/glacier-grid.bin"):
+                    python("rasterize_glaciers.py", files[0], self.dir / "grid/dem", grid_gi, "--id-column", "nr",
+                           "--area-column", "", "--source", f"Austrian Glacier Inventory {inv['year']}, CC BY 3.0",
+                           *[a for f in files[1:] for a in ("--more", f)])
+                for f in self.config["grid"]["unit_blocks"]:
+                    out_gi = self.dir / f"glaciers/inventory-{inv['year']}/units-{f}"
+                    if self.missing(f"glaciers/inventory-{inv['year']}/units-{f}/glacier-bands.csv"):
+                        run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem",
+                            "--glacier-grid", grid_gi, "--band-m", settings.get("band_m", 50), "--out", out_gi)
+                    if (out_gi / "glacier-bands.csv").exists():
+                        (out_gi / "glaciers.json").write_text(json.dumps({
+                            "source": inv["name"], "year": inv["year"],
+                            "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
+                        }, indent=1))
         # Observed glacier mass balance for calibration and validation (PANGAEA, CC BY 3.0, never shipped).
         for series in self.config.get("glacier_balance", []):
             target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
@@ -495,11 +519,15 @@ class Catchment:
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
         bands = self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
+        if "glacier_start_inventory" in k:  # geometry of the inventory of that year (glaciers step)
+            bands = self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}/units-{k['units']}/glacier-bands.csv"
         if bands.exists() and k.get("glaciers", True):
             args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
                      "--simulated", units / "simulated-glacier.csv"]
             if "glacier_balance" in k:
-                args += ["--glacier-balance", self.dir / f"glaciers/validation/{k['glacier_balance']}-balance.csv"]
+                names = k["glacier_balance"] if isinstance(k["glacier_balance"], list) else [k["glacier_balance"]]
+                args += ["--glacier-balance",
+                         ",".join(str(self.dir / f"glaciers/validation/{n}-balance.csv") for n in names)]
         if (self.dir / "waterbodies/waterbodies.csv").exists():
             args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]

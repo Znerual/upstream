@@ -798,118 +798,126 @@ fn load_basin(
     };
     // A forcing package (`upstream-cli forcing`) gives Penman-Monteith inputs per unit;
     // otherwise the directory is a raw SPARTACUS export and PET is Hargreaves.
-    let (dates, forcing_days, pet_method) =
-        if fs::metadata(format!("{spartacus}/forcing.json")).is_ok() {
-            let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
-                .map_err(|e| e.to_string())?
-                .lines()
-                .map(str::to_string)
-                .collect();
-            let values = read_f32(&format!("{spartacus}/forcing.bin"))?;
-            let n = reaches.len();
-            let vars = forcing_cmd::VARIABLES.len();
-            if values.len() != dates.len() * n * vars {
-                return Err("forcing package size does not match dates and units".into());
-            }
-            let mut forcing_days = Vec::with_capacity(dates.len());
-            for (d, date) in dates.iter().enumerate() {
-                let doy = day_of_year(date)?;
-                if with_weather {
-                    weather_days.push(
-                        (0..n)
-                            .map(|u| {
-                                let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
-                                upstream_sim::climate::DailyWeather {
-                                    precipitation_mm: v(0),
-                                    t_min_c: v(1),
-                                    t_max_c: v(2),
-                                    vapour_pressure_kpa: v(3),
-                                    solar_radiation_mj: v(4),
-                                    wind_2m_ms: v(5),
-                                    pressure_kpa: pet::pressure_from_elevation(
-                                        geometry[u].mean_elevation_m,
-                                    ),
-                                }
-                            })
-                            .collect(),
-                    );
-                }
-                forcing_days.push(
+    let (dates, forcing_days, pet_method) = if fs::metadata(format!("{spartacus}/forcing.json"))
+        .is_ok()
+    {
+        let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
+            .map_err(|e| e.to_string())?
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let values = read_f32(&format!("{spartacus}/forcing.bin"))?;
+        let n = reaches.len();
+        let vars = forcing_cmd::VARIABLES.len();
+        if values.len() != dates.len() * n * vars {
+            return Err("forcing package size does not match dates and units".into());
+        }
+        let mut forcing_days = Vec::with_capacity(dates.len());
+        for (d, date) in dates.iter().enumerate() {
+            let doy = day_of_year(date)?;
+            if with_weather {
+                weather_days.push(
                     (0..n)
                         .map(|u| {
                             let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
-                            let weather = pet::DailyWeather {
+                            upstream_sim::climate::DailyWeather {
+                                precipitation_mm: v(0),
                                 t_min_c: v(1),
                                 t_max_c: v(2),
                                 vapour_pressure_kpa: v(3),
                                 solar_radiation_mj: v(4),
                                 wind_2m_ms: v(5),
-                                elevation_m: geometry[u].mean_elevation_m,
-                            };
-                            land::Forcing {
-                                precipitation: v(0),
-                                temperature: 0.5 * (v(1) + v(2)),
-                                pet: pet::penman_monteith(&weather, unit_latitude[u], doy),
+                                pressure_kpa: pet::pressure_from_elevation(
+                                    geometry[u].mean_elevation_m,
+                                ),
                             }
-                        })
-                        .collect::<Vec<_>>(),
-                );
-            }
-            (dates, forcing_days, "Penman-Monteith")
-        } else {
-            let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
-                .map_err(|e| e.to_string())?
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .map(|b| match u32::from_le_bytes(*b) {
-                    u32::MAX => None,
-                    i => Some(i as usize),
-                })
-                .collect();
-            let weights = forcing::unit_weights(&labels, &index, reaches.len());
-            if let Some(k) = weights.iter().position(Vec::is_empty) {
-                return Err(format!("unit {k} has no SPARTACUS cell"));
-            }
-            let header: serde_json::Value = serde_json::from_str(
-                &fs::read_to_string(format!("{spartacus}/spartacus.json"))
-                    .map_err(|e| e.to_string())?,
-            )
-            .map_err(|e| e.to_string())?;
-            let cells =
-                (header["ny"].as_u64().unwrap_or(0) * header["nx"].as_u64().unwrap_or(0)) as usize;
-            let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
-                .map_err(|e| e.to_string())?
-                .lines()
-                .map(str::to_string)
-                .collect();
-            let (rr, tn, tx) = (
-                read_f32(&format!("{spartacus}/RR.bin"))?,
-                read_f32(&format!("{spartacus}/TN.bin"))?,
-                read_f32(&format!("{spartacus}/TX.bin"))?,
-            );
-            if rr.len() != dates.len() * cells {
-                return Err("SPARTACUS cube size does not match dates and grid".into());
-            }
-            let mut forcing_days = Vec::with_capacity(dates.len());
-            for (d, date) in dates.iter().enumerate() {
-                let day = d * cells..(d + 1) * cells;
-                let p = forcing::aggregate(&weights, &rr[day.clone()]);
-                let lo = forcing::aggregate(&weights, &tn[day.clone()]);
-                let hi = forcing::aggregate(&weights, &tx[day]);
-                let doy = day_of_year(date)?;
-                forcing_days.push(
-                    (0..reaches.len())
-                        .map(|u| land::Forcing {
-                            precipitation: p[u],
-                            temperature: 0.5 * (lo[u] + hi[u]),
-                            pet: pet::hargreaves(lo[u], hi[u], unit_latitude[u], doy),
                         })
                         .collect(),
                 );
             }
-            (dates, forcing_days, "Hargreaves")
-        };
+            forcing_days.push(
+                (0..n)
+                    .map(|u| {
+                        let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
+                        let weather = pet::DailyWeather {
+                            t_min_c: v(1),
+                            t_max_c: v(2),
+                            vapour_pressure_kpa: v(3),
+                            solar_radiation_mj: v(4),
+                            wind_2m_ms: v(5),
+                            elevation_m: geometry[u].mean_elevation_m,
+                        };
+                        land::Forcing {
+                            precipitation: v(0),
+                            temperature: 0.5 * (v(1) + v(2)),
+                            pet: pet::penman_monteith(&weather, unit_latitude[u], doy),
+                        }
+                    })
+                    .collect::<Vec<_>>(),
+            );
+        }
+        (dates, forcing_days, "Penman-Monteith")
+    } else {
+        let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
+            .map_err(|e| e.to_string())?
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| match u32::from_le_bytes(*b) {
+                u32::MAX => None,
+                i => Some(i as usize),
+            })
+            .collect();
+        let weights = forcing::unit_weights(&labels, &index, reaches.len());
+        if let Some(k) = weights.iter().position(Vec::is_empty) {
+            return Err(format!("unit {k} has no SPARTACUS cell"));
+        }
+        let header: serde_json::Value = serde_json::from_str(
+            &fs::read_to_string(format!("{spartacus}/spartacus.json"))
+                .map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| e.to_string())?;
+        let cells =
+            (header["ny"].as_u64().unwrap_or(0) * header["nx"].as_u64().unwrap_or(0)) as usize;
+        let dates: Vec<String> = fs::read_to_string(format!("{spartacus}/dates.txt"))
+            .map_err(|e| e.to_string())?
+            .lines()
+            .map(str::to_string)
+            .collect();
+        let (rr, tn, tx) = (
+            read_f32(&format!("{spartacus}/RR.bin"))?,
+            read_f32(&format!("{spartacus}/TN.bin"))?,
+            read_f32(&format!("{spartacus}/TX.bin"))?,
+        );
+        if rr.len() != dates.len() * cells {
+            return Err("SPARTACUS cube size does not match dates and grid".into());
+        }
+        let mut forcing_days = Vec::with_capacity(dates.len());
+        for (d, date) in dates.iter().enumerate() {
+            let day = d * cells..(d + 1) * cells;
+            let p = forcing::aggregate(&weights, &rr[day.clone()]);
+            let lo = forcing::aggregate(&weights, &tn[day.clone()]);
+            let hi = forcing::aggregate(&weights, &tx[day]);
+            if let Some(u) = (0..reaches.len())
+                .find(|&u| !(p[u].is_finite() && lo[u].is_finite() && hi[u].is_finite()))
+            {
+                return Err(format!(
+                    "unit {u} has no valid SPARTACUS value on {date}: the models would read it as no precipitation"
+                ));
+            }
+            let doy = day_of_year(date)?;
+            forcing_days.push(
+                (0..reaches.len())
+                    .map(|u| land::Forcing {
+                        precipitation: p[u],
+                        temperature: 0.5 * (lo[u] + hi[u]),
+                        pet: pet::hargreaves(lo[u], hi[u], unit_latitude[u], doy),
+                    })
+                    .collect(),
+            );
+        }
+        (dates, forcing_days, "Hargreaves")
+    };
     println!(
         "forcing: {} days from {}, PET {pet_method}",
         dates.len(),
@@ -1665,7 +1673,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let val = period_of(&data.dates, val0, val1);
 
     let evaluations: usize = options.get("calibrate", 0)?;
-    let balance_target = glacier_cmd::BalanceTarget::from_options(&options)?;
+    let mut balance_target = glacier_cmd::BalanceTarget::from_options(&options)?;
     // Objective: daily KGE, or the mean of KGE on flows and on log flows, which weights
     // low flows as much as floods (as in, e.g., Garcia et al. 2017, Hydrological Sciences
     // Journal 62, 1149-1166, for low-flow-oriented calibration).
@@ -1676,13 +1684,28 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .to_string();
     // A suffix `-balance` adds the glacier mass balance term (needs --glaciers and
     // --glacier-balance); the base name selects the discharge terms.
-    let (objective_base, with_balance) = match objective_name.strip_suffix("-balance") {
-        Some(base) => (base.to_string(), true),
-        None => (objective_name.clone(), false),
-    };
+    // `-balance-var` adds the variability ratio of the balance series; `--balance-years Y0-Y1`
+    // sets the years of the balance term (default: the calibration years).
+    let (objective_base, with_balance, balance_variability) =
+        match objective_name.strip_suffix("-balance-var") {
+            Some(base) => (base.to_string(), true, true),
+            None => match objective_name.strip_suffix("-balance") {
+                Some(base) => (base.to_string(), true, false),
+                // `balance` and `balance-var` alone: the glacier term without discharge, to
+                // separate the glacier physics from the basin calibration.
+                None if objective_name == "balance" => ("balance".to_string(), true, false),
+                None if objective_name == "balance-var" => ("balance".to_string(), true, true),
+                None => (objective_name.clone(), false, false),
+            },
+        };
+    if let Some(t) = &mut balance_target {
+        t.variability = balance_variability;
+    }
+    let (bal0, bal1) = options.years("balance-years", (cal0, cal1))?;
+    let balance_end = period_of(&data.dates, bal0, bal1).end.max(cal.end);
     if !matches!(
         objective_base.as_str(),
-        "kge" | "kge-logkge" | "kge-logkge-mam7"
+        "kge" | "kge-logkge" | "kge-logkge-mam7" | "balance"
     ) {
         return Err(format!("unknown --objective {objective_name:?}"));
     }
@@ -1698,7 +1721,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 Some(t) if data.glaciers.is_some() => t.simulate(
                     &data,
                     build_basin(&data, v, groundwater, karst_share.as_deref(), snow.as_ref()),
-                    cal.end,
+                    balance_end,
                 ),
                 _ => (
                     simulate_basin(
@@ -1738,9 +1761,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                     let terms = match objective_base.as_str() {
                         "kge-logkge" => 2.0,
                         "kge-logkge-mam7" => 3.0,
+                        "balance" => 0.0,
                         _ => 1.0,
                     };
-                    (k * terms + t.score(&balance, cal0, cal1)) / (terms + 1.0)
+                    (k * terms + t.score(&balance, bal0, bal1)) / (terms + 1.0)
                 }
                 _ => k,
             };
@@ -1835,9 +1859,9 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             data.dates.len(),
         );
         for (name, a, b) in [("calibration", cal0, cal1), ("validation", val0, val1)] {
-            if let Some((m, o)) = t.means(&balance, a, b) {
+            for (series, m, o) in t.means(&balance, a, b) {
                 println!(
-                    "glacier balance {name} {a}-{b}: modelled {m:.0}, observed {o:.0} mm w.e. per year"
+                    "glacier balance {name} {a}-{b}: modelled {m:.0}, observed {o:.0} mm w.e. per year ({series})"
                 );
             }
         }

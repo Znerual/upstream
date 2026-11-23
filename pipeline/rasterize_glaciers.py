@@ -12,8 +12,13 @@ Source: RGI 7.0 Consortium (2023), Randolph Glacier Inventory 7.0, doi:10.5067/f
 CC BY 4.0 (attribution required), obtained through the Copernicus CDS repackaging
 (doi:10.24381/cds.553f1387, CC BY 4.0).
 
-Usage: uv run --project pipeline python -I pipeline/rasterize_glaciers.py SHAPEFILE TERRAIN_PREFIX OUT_PREFIX
-       [--id-column rgi_id] [--area-column area_km2]
+Other outline sources (for example the Austrian Glacier Inventories, PANGAEA, CC BY 3.0, one shapefile per
+mountain group): pass further shapefiles with `--more`, `--id-column nr`, and `--area-column ""` to take the area
+from the geometry (planar in the terrain CRS, which should be an equal-area one); `--source` names
+the dataset in the sidecar. The bounding-box filter is transformed to each file's CRS.
+
+Usage: uv run --project pipeline python -I pipeline/rasterize_glaciers.py SHAPEFILE TERRAIN_PREFIX OUT_PREFIX [--more SHAPEFILE ...]
+       [--id-column rgi_id] [--area-column area_km2] [--source TEXT]
 """
 
 import argparse
@@ -21,6 +26,7 @@ import json
 import pathlib
 
 import numpy as np
+import pandas as pd
 import pyogrio
 from pyproj import Transformer
 from rasterio.features import rasterize
@@ -32,8 +38,10 @@ def main() -> None:
     parser.add_argument("shapefile", type=pathlib.Path)
     parser.add_argument("terrain", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--more", type=pathlib.Path, action="append", default=[], help="further shapefiles")
     parser.add_argument("--id-column", default="rgi_id")
     parser.add_argument("--area-column", default="area_km2")
+    parser.add_argument("--source", default="RGI 7.0 (RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz), CC BY 4.0")
     args = parser.parse_args()
 
     header = json.loads(args.terrain.with_suffix(".json").read_text())
@@ -46,8 +54,18 @@ def main() -> None:
     lonlat = [to_wgs.transform(x, y) for x, y in xs]
     bbox = (min(p[0] for p in lonlat) - 0.01, min(p[1] for p in lonlat) - 0.01,
             max(p[0] for p in lonlat) + 0.01, max(p[1] for p in lonlat) + 0.01)
-    df = pyogrio.read_dataframe(args.shapefile, bbox=bbox, columns=[args.id_column, args.area_column])
-    df = df.to_crs(header["crs"]).reset_index(drop=True)
+    frames = []
+    for shapefile in [args.shapefile, *args.more]:
+        crs = pyogrio.read_info(shapefile)["crs"]
+        corners = Transformer.from_crs(4326, crs, always_xy=True).transform(
+            [bbox[0], bbox[0], bbox[2], bbox[2]], [bbox[1], bbox[3], bbox[1], bbox[3]])
+        file_bbox = (min(corners[0]), min(corners[1]), max(corners[0]), max(corners[1]))
+        columns = [c for c in (args.id_column, args.area_column) if c]
+        frames.append(pyogrio.read_dataframe(shapefile, bbox=file_bbox, columns=columns).to_crs(header["crs"]))
+    df = pd.concat(frames).reset_index(drop=True)
+    if not args.area_column:
+        df["area_km2"] = df.geometry.area / 1e6
+        args.area_column = "area_km2"
     index = np.arange(1, len(df) + 1, dtype="uint32")
     if len(df):
         grid = rasterize(zip(df.geometry, index.tolist()), out_shape=(rows, cols), transform=transform,
@@ -60,7 +78,7 @@ def main() -> None:
         header, dtype="<u4", nodata=0,
         glaciers=[{"index": int(i), "id": str(g), "area_km2": float(a)}
                   for i, g, a in zip(index, df[args.id_column], df[args.area_column])],
-        source="RGI 7.0 (RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz), CC BY 4.0",
+        source=args.source,
     )
     args.out.with_suffix(".json").write_text(json.dumps(out_header, indent=1))
     cell_km2 = abs(transform.a * transform.e) / 1e6
