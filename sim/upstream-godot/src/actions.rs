@@ -294,11 +294,12 @@ pub struct CapitalSupply {
 }
 
 impl CapitalSupply {
-    /// Days to show, if the countdown applies: the crate's countdown, else the trend while it
-    /// is below `show_below_days`.
+    /// Days to show, if the countdown applies: the crate's countdown, else the trend, while it
+    /// is below `show_below_days` (a store that lasts years is no countdown).
     pub fn countdown_days(&self, show_below_days: f64) -> Option<f64> {
         self.crate_days
-            .or(self.trend_days.filter(|d| *d <= show_below_days))
+            .or(self.trend_days)
+            .filter(|d| *d <= show_below_days)
     }
 }
 

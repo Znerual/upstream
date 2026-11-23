@@ -685,6 +685,8 @@ fn day_zero_countdown_uses_the_crate_value_or_a_declining_reserve() {
     assert_eq!(cap.countdown_days(540.0), None);
     cap.crate_days = Some(100.0);
     assert_eq!(cap.countdown_days(540.0), Some(100.0));
+    cap.crate_days = Some(690_428.0);
+    assert_eq!(cap.countdown_days(540.0), None);
 }
 
 #[test]

@@ -42,7 +42,7 @@ var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
 var _law_preview_box: VBoxContainer
-var _tool_scroll: ScrollContainer
+var _preview_col: VBoxContainer
 
 
 ## Band chart of one preview series: for every season the spread without the action (grey,
@@ -58,7 +58,7 @@ class BandChart:
 	var with_action: Array = []
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(300, 96)
+		custom_minimum_size = Vector2(310, 78)
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
@@ -134,8 +134,8 @@ func _panel(anchor_preset: int, offset: Vector2, min_size: Vector2) -> VBoxConta
 	add_child(panel)
 	panel.set_anchors_preset(anchor_preset)
 	var right := anchor_preset in [Control.PRESET_TOP_RIGHT, Control.PRESET_BOTTOM_RIGHT]
-	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT]
-	var middle := anchor_preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER]
+	var bottom := anchor_preset in [Control.PRESET_BOTTOM_LEFT, Control.PRESET_BOTTOM_RIGHT, Control.PRESET_CENTER_BOTTOM]
+	var middle := anchor_preset in [Control.PRESET_CENTER_TOP, Control.PRESET_CENTER, Control.PRESET_CENTER_BOTTOM]
 	if middle:
 		panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	else:
@@ -201,22 +201,27 @@ func _build_bar() -> void:
 
 
 func _build_tool_panel() -> void:
-	_tool_box = _panel(Control.PRESET_TOP_LEFT, Vector2(16, 352), Vector2(300, 0))
-	_tool_panel = _tool_box.get_parent()
+	# Bottom centre, above the footer: controls on the left, preview charts on the right. The
+	# map views are on the left and the inspector at the bottom right, so this is free space.
+	var outer := _panel(Control.PRESET_CENTER_BOTTOM, Vector2(0, -64), Vector2(0, 0))
+	_tool_panel = outer.get_parent()
 	_tool_panel.visible = false
-	# The panel scrolls: the preview charts make it taller than the space under the state panel.
-	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(318, 360)
-	_tool_scroll = scroll
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_tool_panel.remove_child(_tool_box)
-	_tool_panel.add_child(scroll)
-	scroll.add_child(_tool_box)
+	var cols := HBoxContainer.new()
+	cols.add_theme_constant_override("separation", 14)
+	outer.add_child(cols)
+	_tool_box = VBoxContainer.new()
 	_tool_box.custom_minimum_size = Vector2(300, 0)
+	_tool_box.add_theme_constant_override("separation", 5)
+	cols.add_child(_tool_box)
+	_preview_col = VBoxContainer.new()
+	_preview_col.custom_minimum_size = Vector2(310, 0)
+	_preview_col.add_theme_constant_override("separation", 3)
+	cols.add_child(_preview_col)
 
 
 func _build_queue() -> void:
-	_queue_box = _panel(Control.PRESET_BOTTOM_RIGHT, Vector2(-16, -16), Vector2(420, 0))
+	# Right column under the season panel; the inspector sits below.
+	_queue_box = _panel(Control.PRESET_TOP_RIGHT, Vector2(-16, 556), Vector2(420, 0))
 
 
 func _build_messages() -> void:
@@ -304,7 +309,7 @@ func _refresh_queue() -> void:
 		_label(_queue_box, "Nothing ordered. Pick a tool in the action bar and click a unit.", 12, DIM_TEXT)
 	var shown := 0
 	for p in list:
-		if shown >= 9:
+		if shown >= 4:
 			_label(_queue_box, "... %d more" % (list.size() - shown), 12, DIM_TEXT)
 			break
 		shown += 1
@@ -349,7 +354,8 @@ func _sync_bar() -> void:
 func _rebuild_tool() -> void:
 	_sync_bar()
 	_clear(_tool_box)
-	_preview_box = null
+	_clear(_preview_col)
+	_preview_box = _preview_col
 	if controller.tool == "":
 		_tool_panel.visible = false
 		return
@@ -391,8 +397,7 @@ func _rebuild_tool() -> void:
 	_tool_box.add_child(row)
 	_button(row, "Preview effect", _on_preview)
 	_order_button = _button(row, "Order", _on_order)
-	_preview_box = VBoxContainer.new()
-	_tool_box.add_child(_preview_box)
+	_label(_preview_col, "Press Preview effect to see the expected effect with and without the action.", 12, DIM_TEXT, true)
 	_update_quote()
 
 
@@ -466,10 +471,6 @@ func _on_preview() -> void:
 		_label(_preview_box, "Preview: " + result["error"], 12, BAD, true)
 		return
 	_draw_preview(_preview_box, result)
-	# Bring the charts into view once the layout has settled.
-	await get_tree().process_frame
-	await get_tree().process_frame
-	_tool_scroll.scroll_vertical = int(_preview_box.position.y) - 40
 
 
 func _draw_preview(box: VBoxContainer, result: Dictionary) -> void:
