@@ -117,7 +117,7 @@ pub fn check_coverage(coverage: &[f64], min: f64, what: &str) -> Result<(), Stri
         .iter()
         .copied()
         .enumerate()
-        .filter(|&(_, c)| !(c >= min))
+        .filter(|&(_, c)| c.is_nan() || c < min)
         .collect();
     if low.is_empty() {
         return Ok(());
