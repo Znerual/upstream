@@ -83,6 +83,11 @@ impl Table {
         Ok(Self { header, rows })
     }
 
+    /// Column names in file order.
+    pub fn header(&self) -> &[String] {
+        &self.header
+    }
+
     /// Index of the column `name`.
     pub fn column(&self, name: &str) -> Result<usize, String> {
         self.header

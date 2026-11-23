@@ -692,7 +692,9 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
         } else {
             format_value(value, unit_label)
         };
-        let label = if frame.source == Source::Static {
+        let label = if view.id == "water_use" {
+            "Public water use".to_string()
+        } else if frame.source == Source::Static {
             "Karst share".to_string()
         } else if view.transform == Transform::DepthBelowGround {
             "Depth to water table".to_string()

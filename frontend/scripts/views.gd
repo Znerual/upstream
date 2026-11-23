@@ -9,6 +9,7 @@ extends Node
 ##   UPSTREAM_VIEW=ID      view shown at start (terrain, rivers, snow, soil, geology,
 ##                         groundwater, lakes, springs, frost, quality)
 ##   UPSTREAM_INSPECT=N    unit shown in the inspector at start
+##   UPSTREAM_INSPECT_SITE=town:N or works:N   settlement or industrial site shown in the inspector
 ## The knowledge of the player is set up by the extension (UPSTREAM_DEV_PRESET, see
 ## sim/upstream-godot/src/views_godot.rs).
 
@@ -30,6 +31,8 @@ var terrain_material: ShaderMaterial
 var river_material: ShaderMaterial
 var current := "terrain"
 var selected_unit := -1
+var sites  # settlements and industry (sites.gd) or null
+var selected_site := {}  # {kind, index} of the clicked settlement or industrial site
 
 var _ids: PackedStringArray
 var _selector: VBoxContainer
@@ -146,7 +149,21 @@ func refresh() -> void:
 	_apply_frame()
 	_refresh_markers()
 	_refresh_lakes()
+	if sites != null:
+		sites.refresh()
 	_refresh_inspector()
+
+
+## Connects the settlement and industry layer (sites.gd); opens the inspector on the site named
+## by UPSTREAM_INSPECT_SITE.
+func attach_sites(p_sites) -> void:
+	sites = p_sites
+	var wanted := OS.get_environment("UPSTREAM_INSPECT_SITE")
+	if wanted != "" and ":" in wanted:
+		var parts := wanted.split(":")
+		select_site({"kind": parts[0], "index": int(parts[1])})
+	else:
+		sites.refresh()
 
 
 func select_view(id: String) -> void:
@@ -401,29 +418,74 @@ func _refresh_inspector() -> void:
 		_inspector_rows.remove_child(child)
 		child.queue_free()
 	terrain_material.set_shader_parameter("selected_unit", selected_unit)
+	if not selected_site.is_empty() and sites != null:
+		_refresh_site_inspector()
+		return
 	if selected_unit < 0:
 		_inspector_title.text = "Inspector"
-		_label(_inspector_rows, "Click a unit on the map.", 12, DIM_TEXT)
+		_label(_inspector_rows, "Click a unit, a town or a factory on the map.", 12, DIM_TEXT)
 		_inspector_source.text = ""
 		return
 	var info: Dictionary = sim.view_inspect(current, selected_unit)
 	if info.is_empty():
 		return
 	_inspector_title.text = "%s, unit %d" % [info["title"], selected_unit]
-	for pair in info["rows"]:
-		var row := HBoxContainer.new()
-		_inspector_rows.add_child(row)
-		var name_label := _label(row, pair[0], 12, DIM_TEXT)
-		name_label.custom_minimum_size = Vector2(110, 0)
-		name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		_label(row, pair[1], 12, TEXT, true)
+	_add_rows(info["rows"])
 	var source: String = info["source"]
 	_inspector_source.text = "Source: " + source
 	var tint: Color = KIND_COLORS.get(info["kind"], TEXT)
 	_inspector_source.add_theme_color_override("font_color", tint)
 
 
+func _add_rows(rows: Array) -> void:
+	for pair in rows:
+		var row := HBoxContainer.new()
+		_inspector_rows.add_child(row)
+		var name_label := _label(row, pair[0], 12, DIM_TEXT)
+		name_label.custom_minimum_size = Vector2(110, 0)
+		name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		_label(row, pair[1], 12, TEXT, true)
+
+
+## A settlement or an industrial site: its register data, then what the active view shows of
+## the unit it belongs to (the river at the discharge point for industry), with its source and
+## uncertainty, so the player sees only what the view allows.
+func _refresh_site_inspector() -> void:
+	var site: Dictionary = sites.describe(selected_site)
+	if site["title"] == "":
+		return
+	_inspector_title.text = site["title"]
+	_add_rows(site["rows"])
+	var source := "Source: " + str(site["source"])
+	var unit: int = site["unit"]
+	var view_info: Dictionary = sim.view_info(current)
+	if unit >= 0 and current != "terrain" and not view_info.is_empty() and not view_info["locked"]:
+		var unit_info: Dictionary = sim.view_inspect(current, unit)
+		if not unit_info.is_empty():
+			var heading := _label(_inspector_rows, "%s, unit %d" % [view_info["name"], unit], 13, TEXT)
+			heading.add_theme_constant_override("line_spacing", 4)
+			_add_rows(unit_info["rows"])
+			source += "\n%s: %s" % [view_info["name"], unit_info["source"]]
+	_inspector_source.text = source
+	_inspector_source.add_theme_color_override("font_color", TEXT)
+
+
+## Opens the inspector on a settlement or industrial site (`{kind, index}` from sites.gd).
+func select_site(hit: Dictionary) -> void:
+	selected_site = hit
+	if sites != null:
+		sites.select(hit)
+	if not hit.is_empty() and sites != null:
+		selected_unit = sites.describe(hit)["unit"]
+		layout.show_page("Inspector")
+	terrain_material.set_shader_parameter("selected_unit", selected_unit)
+	_refresh_inspector()
+
+
 func select_unit(unit: int) -> void:
+	selected_site = {}
+	if sites != null:
+		sites.select({})
 	selected_unit = unit
 	if unit >= 0:
 		layout.show_page("Inspector")
@@ -439,11 +501,17 @@ func _unhandled_input(event: InputEvent) -> void:
 	if button.pressed:
 		_press_position = button.position
 	elif button.position.distance_to(_press_position) < 5.0:
-		select_unit(_pick(button.position))
+		var ground := _ground_point(button.position)
+		var hit: Dictionary = sites.pick(ground) if sites != null and ground.is_finite() else {}
+		if not hit.is_empty():
+			select_site(hit)
+		else:
+			select_unit(_pick(button.position))
 
 
-## Unit under a screen position: marches the camera ray down to the terrain surface.
-func _pick(screen: Vector2) -> int:
+## Point of the terrain surface under a screen position (marches the camera ray down);
+## `Vector3(INF, INF, INF)` when the ray misses.
+func _ground_point(screen: Vector2) -> Vector3:
 	var origin := camera.project_ray_origin(screen)
 	var direction := camera.project_ray_normal(screen)
 	var t := 0.0
@@ -451,9 +519,17 @@ func _pick(screen: Vector2) -> int:
 	while t < 700.0:
 		var p := origin + direction * t
 		if p.y <= terrain_height(p.x, p.z):
-			return sim.unit_at_cell(int(floor(p.x)), int(floor(p.z)))
+			return p
 		t += step
-	return -1
+	return Vector3(INF, INF, INF)
+
+
+## Unit under a screen position.
+func _pick(screen: Vector2) -> int:
+	var p := _ground_point(screen)
+	if not p.is_finite():
+		return -1
+	return sim.unit_at_cell(int(floor(p.x)), int(floor(p.z)))
 
 
 func terrain_height(x: float, z: float) -> float:

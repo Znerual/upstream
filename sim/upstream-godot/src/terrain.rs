@@ -238,6 +238,29 @@ impl Terrain {
         top * (1.0 - fz) + bottom * fz
     }
 
+    /// A flat terrain of `width` x `height` cells for tests.
+    #[cfg(test)]
+    pub fn flat_for_tests(width: usize, height: usize) -> Self {
+        let mut t = Self {
+            width,
+            height,
+            cell_m: 250.0,
+            elevation_min_m: 500.0,
+            elevation_max_m: 500.0,
+            outlet_cell: [0.0, 0.0],
+            bands: Vec::new(),
+            rivers: Vec::new(),
+            elevation: vec![500.0; width * height],
+            mask: vec![1; width * height],
+            band: vec![0; width * height],
+            unit: vec![0; width * height],
+            exaggeration: DEFAULT_EXAGGERATION,
+            corner_height: Vec::new(),
+        };
+        t.rebuild_corners();
+        t
+    }
+
     /// Number of bands in the catchment table.
     pub fn band_count(&self) -> usize {
         self.bands

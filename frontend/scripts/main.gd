@@ -11,6 +11,8 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits)
+##   UPSTREAM_HIDE_MESSAGES=1  hide the event messages in the screenshot
+##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
@@ -25,6 +27,7 @@ const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
 const Native := preload("res://scripts/native.gd")
+const Sites := preload("res://scripts/sites.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out)
 
@@ -36,6 +39,7 @@ var camera: Camera3D
 var terrain_material: ShaderMaterial
 var river_material: ShaderMaterial
 var views
+var sites  # settlements and industry (sites.gd) or null when the package has none
 var actions  # player actions (actions.gd) or null when the package has no demand tables
 var build_mode
 var action_panels
@@ -87,6 +91,13 @@ func _ready() -> void:
 	views = Views.new()
 	add_child(views)
 	views.setup(sim, terrain, camera, terrain_material, river_material, layout)
+	sites = Sites.new()
+	add_child(sites)
+	if sites.setup(sim, terrain, camera, views, dir):
+		views.attach_sites(sites)
+	else:
+		sites.queue_free()
+		sites = null
 	if actions != null:
 		_build_actions()
 	climate_panel = ClimatePanel.new()
@@ -97,10 +108,34 @@ func _ready() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	_fit_camera()
+	if sites != null:
+		sites.set_reference_zoom(camera.size)
+	_dev_camera()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
 		_screenshot_run(shot)
+
+
+## Development: UPSTREAM_ZOOM=F multiplies the zoom (F below 1 zooms in) and UPSTREAM_FOCUS=x,z
+## (map cells) centres the view on a point, for close-up screenshots.
+func _dev_camera() -> void:
+	var focus := OS.get_environment("UPSTREAM_FOCUS")
+	var zoom := OS.get_environment("UPSTREAM_ZOOM")
+	if zoom != "":
+		camera.size = clampf(camera.size * float(zoom), 15.0, MAX_SIZE)
+	if focus != "" and "," in focus:
+		var parts := focus.split(",")
+		var x := float(parts[0])
+		var z := float(parts[1])
+		var target := Vector3(x, terrain_height_at(x, z), z)
+		camera.position = target + camera.transform.basis.z * 220.0
+		camera.h_offset = 0.0
+		camera.v_offset = 0.0
+
+
+func terrain_height_at(x: float, z: float) -> float:
+	return sim.ground_height(x, z)
 
 
 ## Full-screen notice about the game library; returns its label.
@@ -294,6 +329,8 @@ func _screenshot_run(path: String) -> void:
 		_advance(i == seasons - 1)
 	if action_panels != null:
 		_screenshot_actions()
+		if OS.get_environment("UPSTREAM_HIDE_MESSAGES") != "":
+			action_panels._messages_panel.visible = false
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

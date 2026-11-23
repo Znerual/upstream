@@ -694,6 +694,7 @@ class Catchment:
         else:
             print("display: no climate/patterns.csv, the package gets no climate (run the steps climate_patterns and weather)")
         self.display_landscape(units, out)
+        self.display_sites(out)
 
     def wetlands(self):
         """Wetland extent per unit for the wetland store (docs/modules/wetlands.md), optional.
@@ -730,6 +731,32 @@ class Catchment:
             if table.exists():
                 table.unlink()
             run(CLI, "wetlands", "extent", self.dir / f"units-{f}", "--pct", rasters, "--out", table)
+
+    def display_sites(self, out):
+        """Settlements and industrial sites of the map (docs/modules/sites.md): the candidate list
+        of CORINE class 121 polygons (survey years of `[landcover] change_years` when their
+        shapefiles are present) and HydroWASTE plants is converted by `industry_download.py`; the
+        clustering of the population into settlements and the selection and sizing of the sites is
+        `export_sites` (Rust), which writes `landscape/settlements.csv` and `industry.csv`."""
+        population = self.dir / "population/population.json"
+        if not population.exists():
+            print("display: no population/, the package gets no settlements")
+            return
+        candidates = self.dir / "sites/industry-candidates.csv"
+        if self.missing("sites/industry-candidates.csv"):
+            args = [population, candidates]
+            corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.country.get("landcover", {}).get("change_years", [])]
+            corine = [str(c) for c in corine if c.is_dir()]
+            if corine:
+                args += ["--corine", ",".join(corine)]
+            plants = ROOT / "data/raw/hydrowaste/v10/HydroWASTE_v10.csv"
+            q = self.country.get("quality", {})
+            if self.country["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
+                args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
+            python("industry_download.py", *args)
+        run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
+            "--catchment", self.dir, "--out", out, "--params", ROOT / "regions/common/sites.toml",
+            "--industry", candidates)
 
     def display_landscape(self, units, out):
         """Landscape and supply inputs of the package (land cover shares per unit and year, water

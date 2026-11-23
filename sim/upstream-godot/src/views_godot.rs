@@ -24,9 +24,13 @@ use crate::{
     game::Game,
     geology::Geology,
     knowledge_state::{self, DEFAULT_SEED},
+    sites::Sites,
     terrain::Terrain,
     views::{
-        self, DisplayGrid, Frame, FrameInput, ViewTable, frame::cells_flat, lakes, table::View,
+        self, DisplayGrid, Frame, FrameInput, ViewTable,
+        frame::cells_flat,
+        lakes,
+        table::{Scale, View},
     },
 };
 
@@ -36,6 +40,7 @@ pub(crate) struct Runtime {
     terrain: Terrain,
     grid: DisplayGrid,
     geology: Option<Geology>,
+    sites: Option<Sites>,
 }
 
 impl Runtime {
@@ -58,11 +63,13 @@ impl Runtime {
             .ok()
             .and_then(|s| s.parse().ok())
             .unwrap_or(DEFAULT_SEED);
+        let sites = Sites::load(dir)?;
         let runtime = Self {
             table,
             terrain,
             grid,
             geology,
+            sites: (!sites.settlements.is_empty()).then_some(sites),
         };
         runtime.dev_setup(game)?;
         Ok(runtime)
@@ -163,8 +170,14 @@ impl Runtime {
             season: k.season.saturating_sub(1),
             basin_area_km2: p.area_km2(),
         };
-        let frame = crate::landscape_views::build(view, status.level, game, &self.grid)
-            .unwrap_or_else(|| views::build_frame(&input));
+        let frame = crate::landscape_views::build(
+            view,
+            status.level,
+            game,
+            &self.grid,
+            self.sites.as_ref(),
+        )
+        .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
     }
 }
@@ -215,6 +228,11 @@ impl UpstreamSim {
         d.set("needs", s.needs.as_str());
         d.set("unit", view.unit.as_str());
         d.set("categorical", view.categorical);
+        if let Some(r) = view.range {
+            d.set("range_low", r[0]);
+            d.set("range_high", r[1]);
+            d.set("log_scale", view.scale == Scale::Log);
+        }
         if let Some(def) = view.level_def(s.level) {
             d.set("level_name", def.name.as_str());
             d.set("level_note", def.note.as_str());
@@ -286,6 +304,7 @@ impl UpstreamSim {
                 &id.to_string(),
                 frame.level,
                 unit.max(0) as usize,
+                rt.sites.as_ref(),
             );
             for (a, b) in ins.rows.iter().chain(&extra) {
                 let mut pair = VarArray::new();

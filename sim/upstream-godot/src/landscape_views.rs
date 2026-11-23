@@ -18,6 +18,7 @@ use crate::geology::class_color;
 use crate::{
     game::Game,
     package::NO_UNIT,
+    sites::Sites,
     views::{
         DisplayGrid, Frame,
         appearance::{Kind, normalise, texel},
@@ -28,7 +29,7 @@ use crate::{
 
 /// Ids of the views built here.
 pub fn builds(id: &str) -> bool {
-    matches!(id, "landcover" | "glaciers")
+    matches!(id, "landcover" | "glaciers" | "water_use")
 }
 
 /// Colour of a land-cover class.
@@ -71,7 +72,13 @@ fn jitter(cell: usize) -> f32 {
 }
 
 /// Builds the frame of a landscape view; `None` for other views.
-pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<Frame> {
+pub fn build(
+    view: &View,
+    level: u8,
+    game: &Game,
+    grid: &DisplayGrid,
+    sites: Option<&Sites>,
+) -> Option<Frame> {
     if !builds(&view.id) || level == 0 {
         return None;
     }
@@ -96,6 +103,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     };
     match view.id.as_str() {
         "landcover" => landcover(&mut frame, game, grid),
+        "water_use" => water_use(&mut frame, view, game, grid, sites),
         _ => glaciers(&mut frame, view, game, grid),
     }
     Some(frame)
@@ -257,9 +265,86 @@ fn glaciers(frame: &mut Frame, view: &View, game: &Game, grid: &DisplayGrid) {
     let _ = units;
 }
 
+/// Water use per unit: the public water use of the settlements of the unit in the current
+/// year (census population times the supply per head of the demand tables), a static view
+/// of region data. The towns themselves are drawn by the front end (`sites.gd`).
+fn water_use(
+    frame: &mut Frame,
+    view: &View,
+    game: &Game,
+    grid: &DisplayGrid,
+    sites: Option<&Sites>,
+) {
+    let (lo, hi) = view.range.map_or((1.0, 1000.0), |r| (r[0], r[1]));
+    let ramp: Vec<[f32; 3]> = view
+        .ramp
+        .iter()
+        .filter_map(|c| crate::views::appearance::parse_hex(c))
+        .collect();
+    if ramp.len() == 3 {
+        frame.legend.ramp = ramp;
+    }
+    frame.legend.title = format!("{} (m3/day, public supply)", view.name);
+    frame.legend.low = format!("{lo:.0}");
+    frame.legend.high = format!("{hi:.0}");
+    let year = game.current_date().map_or(2000, |d| d.year);
+    let mut total = 0.0;
+    let mut towns = 0;
+    if let Some(sites) = sites {
+        for s in &sites.settlements {
+            let (_, demand) = s.at_year(&sites.years, year);
+            if s.unit < frame.unit_value.len() {
+                let v = &mut frame.unit_value[s.unit];
+                *v = if v.is_nan() { demand } else { *v + demand };
+                frame.unit_kind[s.unit] = Kind::Static;
+                total += demand;
+                towns += 1;
+            }
+        }
+    }
+    for (c, &u) in frame.cells.iter_mut().zip(&grid.unit) {
+        *c = if u != NO_UNIT && frame.unit_kind[usize::from(u)] == Kind::Static {
+            texel(
+                normalise(frame.unit_value[usize::from(u)], lo, hi, Scale::Log),
+                0.0,
+                Kind::Static,
+            )
+        } else if u == NO_UNIT {
+            [0.0; 4]
+        } else {
+            texel(0.0, 0.0, Kind::NotApplicable)
+        };
+    }
+    frame.statement = if towns == 0 {
+        "The package has no settlement table.".into()
+    } else {
+        format!("{towns} settlements use {total:.0} m3/day of public water in {year}.")
+    };
+    frame.counts = [0, towns, 0];
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
-pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(String, String)> {
+pub fn extra_rows(
+    game: &Game,
+    view_id: &str,
+    level: u8,
+    unit: usize,
+    sites: Option<&Sites>,
+) -> Vec<(String, String)> {
     let mut rows = Vec::new();
+    if view_id == "water_use" {
+        let year = game.current_date().map_or(2000, |d| d.year);
+        if let Some(sites) = sites {
+            for s in sites.settlements.iter().filter(|s| s.unit == unit) {
+                let (pop, demand) = s.at_year(&sites.years, year);
+                rows.push((
+                    s.name.clone(),
+                    format!("{pop:.0} people, {demand:.0} m3/day public water use"),
+                ));
+            }
+        }
+        return rows;
+    }
     let Some(ls) = game.landscape.as_ref() else {
         return rows;
     };

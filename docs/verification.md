@@ -220,3 +220,22 @@ Module page: `docs/modules/soil-frost.md`. Checked 2026-11-23.
 | ISMN Austrian networks (HOAL Petzenkirchen: soil temperature in the network list) | not downloaded: the ISMN data download needs a registered account, and the network page https://ismn.earth/en/networks/?id=HOAL states no licence or citation rule (it links to the ISMN terms and conditions, which were not retrievable); the re3data entry lists the data licence as "other" | not used | https://ismn.earth/en/networks/?id=HOAL , https://www.re3data.org/repository/r3d100014740 |
 | WegenerNet Feldbach (soil temperature among the measured variables) | the portal states CC BY 4.0 for its data, but the download needs a registered login; not used (no credentials, region outside the catchments) | not used | https://wegenernet.org , https://essd.copernicus.org/articles/13/1307/2021/ |
 | Molnau and Bissell thresholds 56 / 83 and the constants of the index | unchanged; tested against data in `soil-frost.md`: the thresholds are too high for these data (cut-off about 30 fits best), the density 250 kg/m3 and decay 0.97 are not contradicted | tested; refit proposed, not applied | `docs/modules/soil-frost.md` |
+
+## 10. Settlements and industry on the map (2026-11-23)
+
+Module page: `docs/modules/sites.md`.
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| EEA Industrial Reporting database (IED and E-PRTR, v16, Feb 2026) licence | "License CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Copyright holder: European Environment Agency (EEA)." | verified 2026-11-23 in the licence text of the dataset page | https://www.eea.europa.eu/data-and-maps/data/industrial-reporting-under-the-industrial-4 |
+| EEA Industrial Reporting, the data files | the files sit on `sdi.eea.europa.eu/webdav/datastore/public/eea_t_ied-eprtr_p_2007-2024_v16_r00`; the host timed out (connect, 90 s, several tries) and the old E-PRTR v18 csv link of www.eea.europa.eu returns the web page, not the zip; discodata and industry.eea.europa.eu gave 502 or no connection | **not retrieved**: the game uses CORINE class 121 and the HydroWASTE plants instead; the facility table with releases to water is the missing source for factory loads | same page; checked 2026-11-23 |
+| CORINE Land Cover class 121 (industrial or commercial units), Austria 1990 to 2018 | CC BY 4.0 (Umweltbundesamt Austria on data.gv.at, EEA/Copernicus CLC); polygons of at least 25 ha, so small works are missing | unchanged from section 5 and `landcover.md`, not re-read on 2026-11-23 | https://docs.umweltbundesamt.at |
+| HydroWASTE v1.0 plant positions | CC BY 4.0; used for the position of wastewater plants (the estimated outfall of the list lay up to 6 km from the plant and is not used) | verified in section 6 | https://api.figshare.com/v2/articles/14847786 |
+| GHS-POP R2023A and Statistik Austria population | CC BY 4.0 | unchanged from `docs/modules/water-use.md` | as there |
+| Wikidata industrial sites | CC0, SPARQL service reachable; only two facilities in the display area (a former foundry and a brewery) | tried 2026-11-23, not used | https://query.wikidata.org |
+| OpenStreetMap landuse=industrial | ODbL share-alike | not used (see section 6) | https://www.openstreetmap.org/copyright |
+
+The test catchment (upper Ybbs above Opponitz) has no CORINE 121 polygon inside the display area
+(the nearest ones lie 600 m north of its edge), so its industry layer holds the four wastewater
+plants. The lower Ybbs catchment (Greimpersdorf) has 12 CORINE sites with their changes over the
+surveys.
