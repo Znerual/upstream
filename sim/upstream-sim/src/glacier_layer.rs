@@ -366,7 +366,10 @@ pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacie
     for (r, &h) in rows.iter().zip(&thickness) {
         if r.unit < n_units && r.area_km2 > 0.0 && h > 0.0 {
             let outline = ids.iter().position(|id| *id == r.glacier).unwrap_or(0) as u32;
-            bands[r.unit].push(GlacierBand::new(r.elevation_m, r.area_km2, h).with_outline(outline));
+            bands[r.unit].push(
+                GlacierBand::new(r.elevation_m, r.area_km2, h)
+                    .with_outline(outline, r.outline_area_km2),
+            );
         }
     }
     bands
@@ -559,7 +562,10 @@ mod tests {
             .iter()
             .map(|o| (o.id.as_str(), o.specific_balance_mm))
             .collect();
-        assert!((by["2133"] + 300.0).abs() < 1e-9 && by["2125"].abs() < 1e-9, "{by:?}");
+        assert!(
+            (by["2133"] + 300.0).abs() < 1e-9 && by["2125"].abs() < 1e-9,
+            "{by:?}"
+        );
         let mean = (-300.0 * 2.0) / 2.5;
         assert!((year.specific_balance_mm - mean).abs() < 1e-9);
     }

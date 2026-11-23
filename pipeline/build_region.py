@@ -534,6 +534,8 @@ class Catchment:
                 "--latitude-raster", self.dir / "grid/dem_lat.bin", "--groundwater", "1",
                 "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"],
                 "--objective", k.get("objective", "kge")]
+        if "seed" in k:
+            args += ["--seed", k["seed"]]
         if "pet" in k:  # reference evapotranspiration of the forcing package ("pm" default, or "hargreaves")
             args += ["--pet", k["pet"]]
         if "start_year" in k:  # first model year (the package starts earlier than the glacier start geometry)

@@ -59,7 +59,7 @@ catchment directory written by `pipeline/build_region.py` (for example
    |---|---|
    | `basin.json` | manifest: units, outlet unit, days, first and last date, source |
    | `units.csv`, `links.csv` | unit table (area, reach length, mean and outlet elevation, downstream) and aquifer links |
-   | `params.txt` | `params-basin-karst.txt`, else `params-basin-gw.txt`, else `params-basin.txt`: land, velocity, aquifer and karst parameters; a missing `rain_correction` is 1.0, no aquifer keys means the conceptual lower zone, no karst keys means no karst |
+   | `params.txt` | `params-basin-karst-glacier.txt` (a glacier calibration, with the glacier parameters and the structure flags `glacier_firn`, `glacier_radiation`), else `params-basin-karst.txt`, else `params-basin-gw.txt`, else `params-basin.txt`: land, velocity, aquifer and karst parameters; a missing `rain_correction` is 1.0, no aquifer keys means the conceptual lower zone, no karst keys means no karst |
    | `dates.txt` | forcing dates, consecutive days |
    | `forcing.f32` | float32, days x units x 6 variables (precipitation mm, t_min, t_max degrees C, vapour pressure kPa, solar radiation MJ m-2, wind at 2 m m/s), a copy of the forcing package `forcing.bin` |
    | `unit_attributes.csv` | per unit `elevation_m` and `latitude_deg` (`forcing::unit_mean` of the terrain and latitude rasters), `karst_share` (`forcing::unit_class_mean` of the lithology raster with the karst table) |

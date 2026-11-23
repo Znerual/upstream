@@ -128,7 +128,8 @@ pub enum Retreat {
     /// Delta-h parameterisation (Huss et al. 2010) with one size class for every outline.
     DeltaH(DeltaHClass),
     /// Delta-h parameterisation (Huss et al. 2010) with the size class of every outline taken
-    /// from its own area at the start of the year ([`DeltaHClass::from_area_km2`]).
+    /// from the area of the whole outline ([`DeltaHClass::from_area_km2`]; the area of the part
+    /// in the glacier object when the outline area is unknown).
     DeltaHBySize,
     /// Relative volume-area scaling with exponent `gamma` (Bahr et al. 1997).
     VolumeArea { gamma: f64 },
@@ -218,6 +219,9 @@ pub struct GlacierBand {
     pub history_len: usize,
     /// The surface below the snow is firn (mean balance of the last five years positive).
     pub firn: bool,
+    /// Area of the whole outline the band belongs to (also the part in other units), km2;
+    /// 0 when unknown. The delta-h size class follows it.
+    pub outline_area_km2: f64,
     /// Index of the outline the band belongs to (0 when the glacier is not split into outlines).
     /// Balance and retreat are computed per outline, because a unit can hold several glaciers
     /// that do not share one ice surface.
@@ -237,13 +241,15 @@ impl GlacierBand {
             balance_history_mm: [0.0; FIRN_YEARS],
             history_len: 0,
             firn: false,
+            outline_area_km2: 0.0,
             outline: 0,
         }
     }
 
-    /// The same band assigned to outline `outline`.
-    pub fn with_outline(mut self, outline: u32) -> Self {
+    /// The same band assigned to outline `outline` of total area `outline_area_km2`.
+    pub fn with_outline(mut self, outline: u32, outline_area_km2: f64) -> Self {
         self.outline = outline;
+        self.outline_area_km2 = outline_area_km2;
         self
     }
 }
@@ -469,7 +475,14 @@ impl Glacier {
         match params.retreat {
             Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
             Retreat::DeltaHBySize => {
-                self.apply_delta_h(dv_km3, DeltaHClass::from_area_km2(area_before))
+                // The class follows the whole outline (the part in this unit can be small).
+                let whole = self
+                    .bands
+                    .iter()
+                    .map(|b| b.outline_area_km2)
+                    .fold(0.0, f64::max);
+                let size = if whole > 0.0 { whole } else { area_before };
+                self.apply_delta_h(dv_km3, DeltaHClass::from_area_km2(size))
             }
             Retreat::VolumeArea { gamma } => self.apply_volume_area(dv_km3, gamma),
         }
@@ -869,8 +882,8 @@ mod tests {
         let mut bands = Vec::new();
         for i in 0..5 {
             let z = 2600.0 + 100.0 * f64::from(i);
-            bands.push(GlacierBand::new(z, 1.0, 80.0).with_outline(0));
-            bands.push(GlacierBand::new(z + 50.0, 0.4, 60.0).with_outline(1));
+            bands.push(GlacierBand::new(z, 1.0, 80.0).with_outline(0, 0.0));
+            bands.push(GlacierBand::new(z + 50.0, 0.4, 60.0).with_outline(1, 0.0));
         }
         let mut g = Glacier::new(bands);
         // Outline 0 melts 1000 mm, outline 1 gains 200 mm of surviving snow.
@@ -993,5 +1006,37 @@ mod tests {
         assert!((ice - (tf * 5.0 + srf * (1.0 - 0.34) * 25.0)).abs() < 1e-9);
         assert!((firn - (tf * 5.0 + srf * (1.0 - 0.53) * 25.0)).abs() < 1e-9);
         assert!(firn < ice);
+    }
+
+    /// The size class follows the area of the whole outline, not the part in the glacier object.
+    #[test]
+    fn delta_h_class_follows_the_whole_outline() {
+        let make = |outline_area: f64| {
+            Glacier::new(
+                (0..8)
+                    .map(|k| {
+                        GlacierBand::new(2600.0 + 100.0 * f64::from(k), 0.25, 80.0)
+                            .with_outline(0, outline_area)
+                    })
+                    .collect(),
+            )
+        };
+        let p = GlacierParams {
+            retreat: Retreat::DeltaHBySize,
+            ..GlacierParams::default()
+        };
+        let (mut small, mut large) = (make(1.0), make(30.0));
+        for g in [&mut small, &mut large] {
+            for b in g.bands.iter_mut() {
+                b.ice_melt_year_mm = 1500.0;
+            }
+            g.end_of_year(&p);
+        }
+        // Same mass loss; the large-glacier function concentrates it nearer the terminus,
+        // the small one spreads it higher up: the lowest band lowers differently.
+        let (zs, zl) = (small.bands[0].elevation_m, large.bands[0].elevation_m);
+        assert!((zs - zl).abs() > 1e-6, "{zs} {zl}");
+        let v = |g: &Glacier| g.ice_volume_km3();
+        assert!((v(&small) - v(&large)).abs() < 1e-9);
     }
 }

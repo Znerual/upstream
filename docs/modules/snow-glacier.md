@@ -77,12 +77,30 @@ The energy balance calibrates roughness length and the two albedos (`snow_bounds
   `Pellicciotti eq. 3` with ice albedo. Runoff = pack outflow + ice melt, in mm over the glacier area.
 - `Glacier::end_of_year(&GlacierParams) -> YearBalance` (once per hydrological year): surviving
   snow becomes ice, the glacier-wide balance gives `dV` (ice, 900 kg m-3), and geometry changes by
-  `Retreat::DeltaH(class)` (Huss et al. 2010, HESS 14, 815-829, eqs. 1 to 3; coefficients for large,
+  `Retreat::DeltaHBySize` (the delta-h class of every outline from its own area: below 5, 5 to 20,
+  above 20 km2, Huss et al. 2010; the default of the basin coupling), `Retreat::DeltaH(class)` (Huss et al. 2010, HESS 14, 815-829, eqs. 1 to 3; coefficients for large,
   medium and small Swiss glaciers) or `Retreat::VolumeArea { gamma }` (Bahr et al. 1997, JGR 102,
   20355-20362, `V = 0.034 A^1.375`, used relatively). Mass is conserved exactly; bands whose ice runs
   out disappear and the remaining loss moves to the other bands. No advance into lost bands; gains
   thicken uniformly.
-- Helpers: `bahr_volume_km3`, `bahr_area_km2`, `DeltaHClass::{from_area_km2, dh}`.
+- Outlines. A unit can hold several glaciers; every band carries the index of its outline
+  (`GlacierBand::outline`, names in `GlacierLayer::outline_ids`) and `end_of_year` closes every
+  outline on its own: own balance, own delta-h function over its own elevation range, own size class,
+  no mass moves between outlines. `YearBalance::by_outline` and `GlacierYearEnd::by_outline` return the
+  balance and areas per outline. This is what lets a modelled glacier be compared with the measured
+  glacier instead of with the mean of all glaciers of the basin (see "Calibration with glaciers").
+  Before, all outlines of a unit shared one elevation range, one delta-h class (medium) and one balance.
+- Surface type feedback, `IceParams::firn_melt_ratio` (off by default, `--glacier-firn on`). After
+  Huss and Hock 2015 (Front. Earth Sci. 3, 54, section 3.1.4 and eq. 3, verified in the paper): when the
+  snow has melted, a band shows firn if its mean annual balance over the preceding five years is
+  positive, else ice; the firn degree-day factor is the mean of the snow and ice factors, so firn melts
+  with `r = (f_snow + f_ice) / (2 f_ice)` times the ice melt (`GlacierBand::firn`, `balance_history_mm`).
+  The first surface type is firn above the area-weighted median elevation of the outline (as in their
+  initialisation). The first year-end of a run closes a partial year and is not used; the first full
+  year seeds the history. In the radiation model (Pellicciotti et al. 2005 use one temperature factor
+  for snow and ice and let the albedo carry the difference) the firn differs from ice by its albedo:
+  0.53 against 0.34 (Oerlemans and Knap 1998), also as the albedo beneath a thin snowpack.
+- Helpers: `bahr_volume_km3`, `bahr_area_km2`, `DeltaHClass::{from_area_km2, dh}`, `enable_firn`.
 
 Tests (`cargo test -p upstream-sim`, 72 pass in total): mass closure of the pack for all four
 melt models over 10 years; energy closure of the energy balance; non-negative stores; Pellicciotti
@@ -92,7 +110,9 @@ decay and reset; glacier water balance (snow + ice storage versus fluxes) over 1
 retreat methods and both snow models; area shrinks under sustained negative balance; ice melts only
 when the snow is gone; ice melt versus the published formula; Bahr volume-area reference
 (10 km2 holds 0.81 km3); delta-h functions about 0 at the top and 1 at the terminus; delta-h removes
-exactly the mass change.
+exactly the mass change; outlines close their years separately (balances, mass per outline); the delta-h class follows
+the whole outline; firn melts with the mean of the snow and ice factors until the five-year balance turns negative (published
+ratio) and differs from ice by its albedo in the radiation model (Oerlemans and Knap 1998 albedos).
 
 ## Glacier coupling in the basin
 
@@ -137,8 +157,9 @@ Implemented in `sim/upstream-sim/src/glacier_layer.rs` and a small, delimited se
   perfect-plastic shape over the bands (see the module documentation); an optional `thickness_m`
   column of the band table (for example Farinotti et al. 2019, offline only, CC BY-NC-SA 4.0)
   replaces it.
-- Known simplifications: one delta-h class per unit (`Medium` unless set), merged outlines share
-  one elevation range; no advance; the water-body code in `basin.rs` (`set_waterbody`) does not
+- Known simplifications: the delta-h size class follows every outline (`Retreat::DeltaHBySize`, the
+  basin coupling's default; set `Retreat::DeltaH(class)` for one class), bands of an outline that
+  spans several units are closed per unit, not as one glacier; no advance; the water-body code in `basin.rs` (`set_waterbody`) does not
   know the glacier share (a unit with both is slightly inconsistent in the flooded-land volume).
 
 Tests (`cargo test -p upstream-sim glacier_layer`): Bahr volume reproduced by the band thickness,
@@ -173,15 +194,27 @@ w.e.; the term is floored at -4) and (b) the correlation of the annual balances.
 for every parameter within 2 % of its range of a bound, July to September discharge scores next to the
 yearly ones, and the modelled and observed mean balance for the calibration and validation periods.
 
-Caveat: the observed series is one glacier (Vernagtferner), the modelled balance is the area-weighted
-mean of all glaciers in the basin. Treat the balance as a constraint on the mean level and the
-interannual variability, not as validation of single glaciers.
+Outlines and observed series. A balance series is compared with the modelled balance of its own glacier when the
+outline is named (`--balance-outlines NAME=ID,...` with `NAME` the file stem, for example
+`vernagtferner-balance=2133`; region data: `outline = "2133"` in `[[glacier_balance]]`, the identifier of the
+band table, here the Austrian Glacier Inventory number). Without an outline the counterpart is the area-weighted mean of all
+glaciers in the basin, which is only a constraint on the mean level and the variability: in the Oetztaler Ache that comparison
+made the precipitation gradient and the degree-day factor sit at their bounds (`docs/validation.md`, "glacier physics").
+Series sources: `pipeline/pangaea_balance.py` (PANGAEA, CC BY 3.0, ends 2011 and 2014) or `pipeline/wgms_balance.py` (`wgms_id`, WGMS
+Fluctuations of Glaciers database 2026-02-10, doi:10.5904/wgms-fog-2026-02-10, open access with citation, to 2025; used offline only);
+the two agree over the common years. Further options: `--glacier-firn on` (surface type feedback above),
+`--glacier-holding`, `--glacier-refreeze` (snowpack liquid holding and temperature-index refreezing of the glacier
+snow), `--glacier-gradient-max` (upper bound of the precipitation gradient on the calibration vector), `--pet hargreaves` and
+`--from-year` for a forcing package (the package starts in 1950; the glacier start geometry belongs to the 1960s). The parameter file
+stores `glacier_firn` and `glacier_radiation` (1 or 0), which a later `--params` run and the game take as defaults; the game layer
+(`sim/upstream-godot/src/landscape.rs`) rebuilds the temperature-index layer with `Retreat::DeltaHBySize` and the firn setting from it.
 
-Result, Oetztaler Ache at Tumpen (`docs/validation.md`, "glacier fix"): the earlier validation balance of
--182 against -671 mm w.e. came mainly from missing precipitation in nine border units (forcing aggregation
-turned a partly missing national grid into zero precipitation, fixed in `forcing::aggregate`), plus a start
-geometry of the wrong year. After both fixes the validation balance is -425 (Vernagtferner) and -443
-(Hintereisferner) against -671 and -980; MAM7 is 2.9 to 3.7 against 3.78 m3/s. The remaining deficit is open.
+Result, Oetztaler Ache at Tumpen (`docs/validation.md`, "glacier physics"): with the outline comparison, WGMS to 2023, an ice
+factor of 6.8 (calibrated, inside 5 to 10) and the firn surface type, the validation balance is -843 (Vernagtferner) and -940
+(Hintereisferner) against -875 and -1137 mm w.e., validation KGE 0.927, MAM7 4.24 against 3.78 m3/s. Which physics was
+tested and what each added: the surface type feedback and the radiation model both move the balance by far less than
+the calibration ridge of the ice factor does; refreezing is a small term; albedo decay and darkening were not
+implemented (no albedo data in the repository).
 
 ### Start geometry
 
@@ -193,7 +226,8 @@ inventory under `glaciers/inventory-<year>/units-N/`; `[calibration] glacier_sta
 one for the calibration. Austrian Glacier Inventories GI 1 (1969), GI 2 (1998), GI 3 (2006), GI 4 (2015),
 PANGAEA 10.1594/PANGAEA.844983 / .844984 / .844985 / .887415, all CC BY 3.0 (license field checked 2026-11-23);
 Austria only. The inventory areas inside the catchment also check the modelled area in `--glacier-series` (final
-run: 117, 109 and 98 km2 in 1998, 2006 and 2015 against 114, 102 and 82).
+run of the glacier fix: 117, 109 and 98 km2 in 1998, 2006 and 2015 against 114, 102 and 82; after the glacier physics 97, 86 and
+74: too fast before 1998, too slow after 2006).
 
 ## Glacier data and pipeline
 

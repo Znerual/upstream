@@ -116,8 +116,14 @@ impl GlacierSetup {
             radiation,
             year_start_doy: doy_of_month_day(&start)?,
             firn,
-            holding: options.0.get("glacier-holding").and_then(|v| v.parse().ok()),
-            refreeze: options.0.get("glacier-refreeze").and_then(|v| v.parse().ok()),
+            holding: options
+                .0
+                .get("glacier-holding")
+                .and_then(|v| v.parse().ok()),
+            refreeze: options
+                .0
+                .get("glacier-refreeze")
+                .and_then(|v| v.parse().ok()),
             gradient_max: options.get("glacier-gradient-max", 0.001)?,
         }))
     }
@@ -318,7 +324,8 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     let mut balance = String::from(
         "date,unit,specific_balance_mm,area_before_km2,area_after_km2,volume_change_km3\n",
     );
-    let mut outlines = String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
+    let mut outlines =
+        String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
     for (k, date) in data.dates.iter().enumerate() {
         model.day_of_year = calendar_day(date);
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));

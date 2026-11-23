@@ -23,6 +23,9 @@ units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]
 evaluations = 1500
+# Seed of the DDS search. Seeds 1 and 2 gave different optima (docs/validation.md, "glacier physics"); the one
+# with the better calibration-period objective is kept.
+seed = 2
 objective = "kge-logkge-mam7-balance-var"
 # Hargreaves reference evapotranspiration from the temperature range of the forcing package, which
 # also supplies the radiation the glacier layer can use. Penman-Monteith with the ERA5-Land
