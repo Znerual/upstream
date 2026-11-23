@@ -4,6 +4,8 @@ extends CanvasLayer
 ## research, law, supply (the "why" panel with the Day Zero countdown) and budget.
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
+const Native := preload("res://scripts/native.gd")
+
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
 const TEXT := Color(0.92, 0.94, 0.97)
 const DIM_TEXT := Color(0.66, 0.72, 0.80)
@@ -494,7 +496,7 @@ func _draw_preview(box: VBoxContainer, result: Dictionary) -> void:
 		box.add_child(chart)
 	_label(box, result["note"], 11, DIM_TEXT, true)
 	# Climate of the preview weather as far as the knowledge allows (climate_api.rs).
-	var climate := UpstreamClimate.new()
+	var climate = Native.make("UpstreamClimate")
 	climate.bind(controller.sim)
 	for line in climate.preview_lines():
 		_label(box, line, 11, DIM_TEXT, true)

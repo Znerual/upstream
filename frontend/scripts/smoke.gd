@@ -4,6 +4,7 @@ extends SceneTree
 ##   godot --headless --path frontend -s res://scripts/smoke.gd
 
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Native := preload("res://scripts/native.gd")
 const SEASONS := 8
 ## The campaign starts in spring of the first forcing year; the package has Penman-Monteith
 ## PET and karst.
@@ -21,7 +22,7 @@ func _init() -> void:
 func _run() -> int:
 	var dir := DataPaths.package_dir()
 	print("package: ", dir)
-	var terrain := UpstreamTerrain.new()
+	var terrain = Native.make("UpstreamTerrain")
 	var err: String = terrain.load(dir)
 	if err != "":
 		return _fail("terrain: " + err)
@@ -37,14 +38,14 @@ func _run() -> int:
 	var unit_ids: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2]
 	if unit_ids.size() != vertices.size():
 		return _fail("terrain mesh has no unit attribute (UV2)")
-	var river_arrays := terrain.river_mesh(0.3).surface_get_arrays(0)
+	var river_arrays: Array = terrain.river_mesh(0.3).surface_get_arrays(0)
 	print("river vertices: ", river_arrays[Mesh.ARRAY_VERTEX].size())
 	var river_units: PackedVector2Array = river_arrays[Mesh.ARRAY_TEX_UV2]
 	if river_units.size() != river_arrays[Mesh.ARRAY_VERTEX].size():
 		return _fail("river mesh has no unit attribute (UV2)")
 	print("outline vertices: ", terrain.outline_mesh(0.2, 0.1).surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size())
 
-	var sim := UpstreamSim.new()
+	var sim = Native.make("UpstreamSim")
 	err = sim.load(dir)
 	if err != "":
 		return _fail("simulation: " + err)
@@ -120,7 +121,7 @@ func _run() -> int:
 
 ## Map views: locked views with their requirement, unlocking through nodes and stations, and
 ## the frame of a view (texture of the display grid, uncertainty, source kinds).
-func _check_views(sim: UpstreamSim, terrain: UpstreamTerrain) -> String:
+func _check_views(sim, terrain) -> String:
 	var ids: PackedStringArray = sim.view_ids()
 	if not ("terrain" in ids and "groundwater" in ids and "geology" in ids):
 		return "view table lacks terrain, groundwater or geology"
@@ -169,8 +170,8 @@ func _check_views(sim: UpstreamSim, terrain: UpstreamTerrain) -> String:
 ## reservoir works, print the supply. The demand is stressed (sandbox factor) so that there is
 ## something to supply; see actions.gd.
 func _run_actions(dir: String) -> int:
-	var sim := UpstreamSim.new()
-	var actions := UpstreamActions.new()
+	var sim = Native.make("UpstreamSim")
+	var actions = Native.make("UpstreamActions")
 	var regions := ProjectSettings.globalize_path("res://../regions").simplify_path()
 	var err: String = actions.load(sim, dir, regions, "austria", 1, 3.0)
 	if err != "":

@@ -23,6 +23,7 @@ const Actions := preload("res://scripts/actions.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
+const Native := preload("res://scripts/native.gd")
 
 var sim
 var terrain
@@ -40,13 +41,28 @@ var _dragging := false
 
 
 func _ready() -> void:
+	# A library built from other sources (after a merge or checkout without frontend/build.sh)
+	# is rebuilt and the game restarted, before any script calls into it (native.gd).
+	var library := Native.problem()
+	if library != "":
+		var note := _library_note("Updating the game library, this takes a minute ...")
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var outcome := Native.rebuild(library)
+		if outcome == "restart" or OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+			if outcome != "restart":
+				printerr("upstream: " + outcome)
+			get_tree().quit(0 if outcome == "restart" else 1)
+			return
+		note.text = outcome
+		return
 	var dir := DataPaths.package_dir()
-	terrain = UpstreamTerrain.new()
+	terrain = Native.make("UpstreamTerrain")
 	var err: String = terrain.load(dir)
 	if err != "":
 		push_error("terrain: " + err)
 		return
-	sim = UpstreamSim.new()
+	sim = Native.make("UpstreamSim")
 	actions = Actions.attach(sim, dir)
 	if actions == null:
 		err = sim.load(dir)
@@ -74,6 +90,25 @@ func _ready() -> void:
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
 		_screenshot_run(shot)
+
+
+## Full-screen notice about the game library; returns its label.
+func _library_note(text: String) -> Label:
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var back := ColorRect.new()
+	back.color = Color(0.08, 0.1, 0.12)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	var label := Label.new()
+	label.text = text
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	label.add_theme_font_size_override("font_size", 18)
+	layer.add_child(label)
+	return label
 
 
 func _advance(refresh := true) -> void:

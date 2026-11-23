@@ -9,6 +9,8 @@ extends CanvasLayer
 ## the Rust extension (`UpstreamClimate`, `sim/upstream-godot/src/climate_api.rs`); the rules are
 ## in `climate_game.rs` and `docs/modules/climate-game.md`.
 
+const Native := preload("res://scripts/native.gd")
+
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
 const WINDOW_BG := Color(0.09, 0.115, 0.16, 0.985)
 const TEXT := Color(0.92, 0.94, 0.97)
@@ -141,7 +143,7 @@ func setup(p_sim, p_controller) -> void:
 	sim = p_sim
 	controller = p_controller
 	layer = 3
-	climate = UpstreamClimate.new()
+	climate = Native.make("UpstreamClimate")
 	climate.bind(sim)
 	if not climate.available():
 		return

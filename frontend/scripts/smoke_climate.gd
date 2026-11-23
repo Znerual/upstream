@@ -6,6 +6,7 @@ extends SceneTree
 ## UPSTREAM_SMOKE_UNTIL=YEAR sets the last year (default 2028; 2100 plays the whole campaign).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Native := preload("res://scripts/native.gd")
 
 
 func _fail(message: String) -> int:
@@ -21,11 +22,11 @@ func _run() -> int:
 	var until := 2028
 	if OS.get_environment("UPSTREAM_SMOKE_UNTIL") != "":
 		until = int(OS.get_environment("UPSTREAM_SMOKE_UNTIL"))
-	var sim := UpstreamSim.new()
+	var sim = Native.make("UpstreamSim")
 	var err: String = sim.load(DataPaths.package_dir())
 	if err != "":
 		return _fail("simulation: " + err)
-	var climate := UpstreamClimate.new()
+	var climate = Native.make("UpstreamClimate")
 	climate.bind(sim)
 	if not climate.available():
 		return _fail("the package has no climate files (run export_climate)")

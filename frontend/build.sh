@@ -9,5 +9,7 @@ flag=--release
 if [[ "${1:-}" == "--debug" ]]; then profile=debug; flag=; fi
 cargo build $flag -p upstream-godot --manifest-path "$root/Cargo.toml"
 mkdir -p "$here/bin"
-cp "$root/target/$profile/libupstream_godot.so" "$here/bin/libupstream_godot.so"
+# Copy, then rename: a running game keeps its mapped library intact (new inode).
+cp "$root/target/$profile/libupstream_godot.so" "$here/bin/libupstream_godot.so.new"
+mv -f "$here/bin/libupstream_godot.so.new" "$here/bin/libupstream_godot.so"
 echo "copied $profile library to $here/bin/"

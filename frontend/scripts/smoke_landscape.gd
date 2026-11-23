@@ -3,6 +3,8 @@ extends RefCounted
 ## a land-use order and a wastewater upgrade go through the budget and change the model.
 ## Called by smoke.gd; returns 0 on success.
 
+const Native := preload("res://scripts/native.gd")
+
 const SEASONS_BASE := 14
 
 
@@ -12,8 +14,8 @@ func _fail(message: String) -> int:
 
 
 func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Array:
-	var sim := UpstreamSim.new()
-	var actions := UpstreamActions.new()
+	var sim = Native.make("UpstreamSim")
+	var actions = Native.make("UpstreamActions")
 	var regions := ProjectSettings.globalize_path("res://../regions").simplify_path()
 	var err: String = actions.load(sim, dir, regions, "austria", 1, 1.0)
 	if err != "":

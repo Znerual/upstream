@@ -77,6 +77,13 @@ impl UpstreamSim {
 
 #[godot_api]
 impl UpstreamSim {
+    /// Fingerprint of the Rust sources this library was built from (see `build.rs`); the
+    /// front end compares it with the checkout to detect a stale `frontend/bin/` library.
+    #[func]
+    fn source_fingerprint(&self) -> GString {
+        env!("UPSTREAM_SOURCE_FINGERPRINT").into()
+    }
+
     /// Loads the package in `dir` and runs the spin-up. Returns an empty string on
     /// success, else the error.
     #[func]

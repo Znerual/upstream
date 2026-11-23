@@ -114,6 +114,19 @@ godot --path frontend --editor
 
 `frontend/build.sh --debug` builds an unoptimised library instead.
 
+The library in `frontend/bin/` must match the Rust sources. `sim/upstream-godot/build.rs` embeds
+a fingerprint of the sources (`UpstreamSim.source_fingerprint()`), and the game computes the
+same fingerprint from the checkout at start-up (`scripts/native.gd`). When the library is
+missing, lacks a class or was built from other sources (for example after a merge without
+`build.sh`), the game shows "Updating the game library", runs `build.sh` and starts again once.
+If the build fails, it shows the build output instead of a script error. Scripts create the
+extension classes through `Native.make("UpstreamSim")` and never name them directly, so an
+outdated library cannot cause a parse error. An exported game without `sim/` skips the check.
+
+`frontend/check.sh` builds the library, imports the project, parse-checks every script, runs
+the three smoke tests and starts the game under xvfb; it fails on any script error. Run it
+after every merge or change that touches `sim/` or `frontend/`.
+
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
 starts in spring of the first forcing year, 1950, from a spun-up state, see below). The map does
 not show the true model state: the **map view** selector (left) lists the views, greyed with the

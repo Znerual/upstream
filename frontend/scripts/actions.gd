@@ -26,6 +26,7 @@ const TOOLS := [
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
+const Native := preload("res://scripts/native.gd")
 
 var api  # UpstreamActions
 var landuse  # landuse.gd: controls of the landscape tools
@@ -49,7 +50,7 @@ static func attach(p_sim, dir: String) -> Object:
 
 func _setup(p_sim, dir: String) -> String:
 	sim = p_sim
-	api = UpstreamActions.new()
+	api = Native.make("UpstreamActions")
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
 		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
