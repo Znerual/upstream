@@ -36,11 +36,20 @@ checks every id against the knowledge tree, the station types and the measurands
 | Soil frost | locked until a soil-temperature station stands (unlocked by weather_stations) | probes measured, estimated elsewhere (soil_temperature_station) | frost index per unit from air temperature and snow (weather_stations + hydrological_model) | probes plus index (sigma x 0.6) |
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
-| Water use | public water use of the settlements per unit (census and supply statistics, always); the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
+| Water use | water use of the settlements per unit, public supply (census and supply statistics, solid) plus household wells (estimated, hatched by their uncertainty), always; the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
 
 The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
 emphasise the industry and colour it by the value of the view at its discharge point, so what the player
-knows decides the colour.
+knows decides the colour. Emphasised sites stand on a dark plate with a light rim (`site_mask` of
+`terrain_view.gdshader`).
+
+A view can bring its own legend key (`Legend::key`, label and hatching per swatch) when solid and
+hatched mean something else than measured and estimated; the water use view uses it.
+
+The inspector's "Tap water" row of the quality views follows the same rules: the season mean nitrate
+and the compliance are shown only with a laboratory (a station type that measures nitrogen) in the
+unit, as a measurement with that station type's error and counted over its samples; otherwise the
+row says "not measured".
 
 The Soil frost view and its data are described in `docs/modules/soil-frost.md`.
 

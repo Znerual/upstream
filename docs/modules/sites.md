@@ -23,11 +23,20 @@ Python only converts formats; the selection and sizing is Rust (`export_sites`).
   factor municipal census over grid total, `sim/upstream-sim/src/population.rs`), so the
   settlements follow the censuses 1951 to 2023 exactly as the demand tables do, and the years are
   those of `demand/demand-<year>.csv` of the package. The water use of a settlement is its
-  population times the public withdrawal per person of its unit from that table. The centre is
-  the population-weighted centroid of the newest epoch, the footprint an ellipse (semi-axes 2
-  sigma of the core blocks). The name is that of the municipality with most of the core, later
-  settlements of the same municipality get a number. Columns: `id, name, municipality, unit, x, z`
-  (display cells), `major_cells, minor_cells, angle_deg, pop_<year>..., demand_<year>...` (m3/day).
+  population times the public withdrawal per person of its unit from that table (households,
+  trade, public industry and network losses). The centre is the population-weighted centroid of
+  the newest epoch, the footprint an ellipse (semi-axes 2 sigma of the core blocks). The name is
+  that of the municipality with most of the core; several settlements of one municipality share
+  it (older tables numbered them, "Name (2)"; the loader drops the number). The largest one of a
+  municipality in the last table year is its main settlement (`sites::mark_main`), the others are
+  its hamlets. Columns: `id, name, municipality, unit, x, z` (display cells), `major_cells,
+  minor_cells, angle_deg, pop_<year>..., demand_<year>...` (m3/day).
+- **Household wells.** When the package loads, `Sites::load` reads the demand tables
+  (`demand/demand-<year>.csv`) and gives every settlement its self-supply: its population times the
+  `household_self_supply_m3d` per person of its unit, plus the connected share and the household
+  use per person. Wells are not metered, so this volume is an estimate with a 1-sigma uncertainty of
+  `SELF_SUPPLY_REL_SIGMA` (30 %, a display choice). `Settlement::water_at` gives public supply,
+  wells, total, connected share and litres per person for any year.
 - **Industry** (`landscape/industry.csv`), from the candidate list `sites/industry-candidates.csv`
   of the catchment (`industry_download.py`):
   - `factory`: CORINE class 121 polygons (industrial or commercial units, CC BY 4.0) of the survey
@@ -80,22 +89,45 @@ seeded by the id of the site, so the models are the same in every run.
 
 | View | Towns | Industry |
 |---|---|---|
-| any other view | models as they are, the three largest named | models as they are |
-| Water use (`water_use`) | larger, roofs coloured by their public water use on the view ramp (log scale 1 to 1000 m3/day), named with the value, the nine largest | dimmed |
-| Water quality, Nitrate, Faecal bacteria, River temperature | dimmed | larger, roofs, tank tops and chimney caps coloured by the value of the view at the discharge point, named, with a ring and pin marker on the river at the outflow |
+| any other view | models as they are, the larger towns named (see Labels) | models as they are, labelled when zoomed in or hovered |
+| Water use (`water_use`) | larger, on a plate, roofs coloured by their total water use (public supply and wells) on the view ramp (log scale 1 to 1000 m3/day), labelled with the total and the share of the wells | dimmed |
+| Water quality, Nitrate, Faecal bacteria, River temperature | smaller and dimmed | larger (1.8 times), on a plate, roofs, tank tops and chimney caps coloured by the value of the view at the discharge point, labelled, with a ring and pin marker on the river at the outflow |
+
+**Plates.** Emphasised sites stand on a dark plate with a light rim: `sites.gd` writes a mask with
+one texel per display cell (the footprint ellipse of a town plus a margin, a disc around the yard of
+a factory) and `terrain_view.gdshader` darkens the view colour under it (`site_plate`, 0.58) and
+draws the rim along its edge. Pale models and roofs in the view colour stay visible on any fill,
+and the fill colour still shows through the plate. The walls of emphasised models are lightened
+(`emphasis` of `sites.gdshader`).
+
+**Labels.** Only the main settlement of a municipality carries its name. A town is named when its
+population is at least 300 (water use view 40, quality views 1,200) times the square of the zoom
+ratio (camera size over the default), so zooming in names smaller towns; hamlets get a small grey
+label (in the water use view their use) only below a zoom ratio of 0.6. Active industrial sites of
+one name within 24 cells are one cluster with one label on its largest site ("... (3 sites)"); in
+the quality views these labels come first, elsewhere they show below a zoom ratio of 0.45. The site
+under the mouse always shows its own label. Every frame the labels are placed by priority
+(hovered site, then industry in the quality views, then population): a label is hidden when its
+screen rectangle overlaps a placed one, leaves the free map area or lies under a panel
+(`layout.covered_rects`). The outlet gauge label takes part as a label of priority 1,500.
 
 Fog of knowledge. The models and the census population are always visible: a town is known. The
 colour of a factory comes from the frame of the view (`view_frame`): the cell at the discharge
 point, with the uncertainty of the view (desaturated when estimated, grey when not known), so a
 river that no laboratory samples shows the grey of an unknown value. The terrain colouring of the
 view is as before. The view `water_use` is region data (source `static`, level 1, always
-available): per unit the public water use of its settlements in the current year.
+available): per unit the water use of its settlements in the current year, public supply plus
+household wells. Population, connection and public supply are census and supply statistics
+(solid); a unit with wells is drawn as estimated, hatched in proportion to the uncertainty of the
+wells, and the legend has its own key for the two. The statement splits the total.
 
 ## Inspector
 
 A click on a model (picked on the ground point, before the unit pick) opens the Inspector tab:
-for a town the population in the current year, the public water use, the use per person, the
-growth over the table years; for an industrial site the kind, size class, area or persons served,
+for a town the population in the current year (census), the connected share, the public supply
+with its litres per resident and day, the household wells as an estimate with its uncertainty,
+the total and the share of the wells, the household use per person and day, the growth over the
+table years (a hamlet is named as the outlying settlement of its municipality); for an industrial site the kind, size class, area or persons served,
 the unit it discharges into; then what the active view shows of the unit (the discharge unit for
 industry) with its source and uncertainty, through `view_inspect`, so only what the player knows.
 `UPSTREAM_INSPECT_SITE=town:N|works:N` opens it in a screenshot run.
@@ -105,10 +137,15 @@ industry) with its source and uncertainty, through `view_inspect`, so only what 
 `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`,
 `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`; the meshes
 are relative to the `x`, `z` of the info and carry vertex alpha 0.5 on recolourable parts.
+`settlement_info` has `main`, `demand_m3d` (public supply), `self_m3d`, `self_sigma_m3d`,
+`total_m3d`, `self_share`, `connected_share`, `household_l` and the footprint (`major`, `minor`,
+`angle_deg`); `industry_info` has the yard `radius`.
 
 ## Open points
 
-- No reported industrial loads (E-PRTR not reachable); CORINE needs 25 ha, so small works are
+- No reported industrial loads: the EEA hosts were unreachable again on 2026-11-23
+  (sdi.eea.europa.eu timed out, discomap.eea.europa.eu, air.discomap.eea.europa.eu and
+  discodata.eea.europa.eu answered 502 or timed out). CORINE needs 25 ha, so small works are
   missing, and the 1990 survey is taken for 1951.
 - Settlement growth before 1975 follows the municipal censuses on the 1975 pattern.
 - Player-built projects (wells, plants, treatment) are a separate system and unchanged; the plants

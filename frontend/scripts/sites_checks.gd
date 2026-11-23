@@ -1,6 +1,7 @@
 extends RefCounted
 ## Smoke test of the settlement and industry layers: the tables load, the models build and are
-## deterministic, the sizes follow the population, and the water use view shows the towns. A
+## deterministic, the sizes follow the population, one settlement per municipality carries the
+## name, public supply and wells add up, and the water use view shows the towns. A
 ## package without `landscape/settlements.csv` has no layer and passes. Part of smoke.gd (not
 ## runnable alone with -s); returns 0 on success.
 
@@ -55,6 +56,25 @@ func run(dir: String) -> int:
 			return _fail("settlement %d changes its layout with the building size" % i)
 	if people_first <= 0.0 or people_last <= 0.0:
 		return _fail("the settlements have no population")
+	# One main settlement per name, no numbered names, the water use adds up.
+	var mains := {}
+	var hamlets := 0
+	for i in towns:
+		var info: Dictionary = data.settlement_info(i, first_year)
+		var name: String = info["name"]
+		if name.ends_with(")") and name.contains(" ("):
+			var number := name.substr(name.rfind(" (") + 2).trim_suffix(")")
+			if number.is_valid_int():
+				return _fail("settlement %d keeps a numbered name: %s" % [i, name])
+		if info["main"]:
+			if mains.has(name):
+				return _fail("two main settlements named %s" % name)
+			mains[name] = i
+		else:
+			hamlets += 1
+		if info["total_m3d"] + 1e-6 < info["demand_m3d"] or info["self_m3d"] < 0.0 or info["self_sigma_m3d"] < 0.0:
+			return _fail("settlement %d: water use does not add up: %s" % [i, info])
+	print("sites: ", mains.size(), " named settlements, ", hamlets, " hamlets")
 	print("sites: population in the settlements ", snappedf(people_first, 1), " in ", first_year, ", ", snappedf(people_last, 1), " in ", last_year)
 	for i in works:
 		var info: Dictionary = data.industry_info(i, last_year)
