@@ -141,6 +141,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         let p = forcing::aggregate(&g_weights, &rr[span.clone()]);
         let lo = forcing::aggregate(&g_weights, &tn[span.clone()]);
         let hi = forcing::aggregate(&g_weights, &tx[span]);
+        if let Some(u) =
+            (0..units).find(|&u| !(p[u].is_finite() && lo[u].is_finite() && hi[u].is_finite()))
+        {
+            return Err(format!("unit {u} has no valid gridded value on day {day}"));
+        }
         station.insert(day, (0..units).map(|u| (p[u], lo[u], hi[u])).collect());
     }
 

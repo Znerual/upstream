@@ -10,6 +10,9 @@ gridded_climate = "spartacus"
 reanalysis = "era5land"
 # Glacier outlines (Randolph Glacier Inventory 7.0, CC BY 4.0).
 glaciers = "rgi7"
+# Dated glacier inventories for start geometry and area checks: Austrian Glacier Inventories GI 1 to GI 4
+# (PANGAEA, CC BY 3.0; Austria only).
+glacier_inventories = "austrian-gi"
 # Terrain (BEV airborne laser scanning terrain model, CC BY 4.0).
 terrain = "bev-als"
 # Groundwater monitoring wells (eHYD groundwater bundle, monthly mean levels).
@@ -41,6 +44,13 @@ population = "ghsl-statistik-austria"
 hydrological_year_start = "10-01"
 # Elevation band height of the glacier band table, m.
 band_m = 50
+# Inventories of `glacier_inventories` (folder name under data/raw/austrian-glacier-inventory, year).
+inventories = [
+    { name = "gi1", year = 1969 },
+    { name = "gi2", year = 1998 },
+    { name = "gi3", year = 2006 },
+    { name = "gi4", year = 2015 },
+]
 
 # Water-quality inputs (step `loads` of pipeline/build_region.py; sources and licences in
 # docs/modules/quality.md section 9).
