@@ -302,7 +302,9 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     let units = Table::parse(&units_text, "units.csv")?.len();
     let links_text = read_text(&format!("{units_dir}/links.csv"))?;
     package::parse_links(&links_text, units)?;
+    // A glacier calibration (`calibrate` with a band table) writes the glacier parameters too.
     let params_file = [
+        "params-basin-karst-glacier.txt",
         "params-basin-karst.txt",
         "params-basin-gw.txt",
         "params-basin.txt",

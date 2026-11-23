@@ -22,8 +22,19 @@ overlap_years = [1961, 1990]
 units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]
-evaluations = 3000
+evaluations = 1500
 objective = "kge-logkge-mam7-balance-var"
+# Hargreaves reference evapotranspiration from the temperature range of the forcing package, which
+# also supplies the radiation the glacier layer can use. Penman-Monteith with the ERA5-Land
+# radiation fitted worse here (docs/validation.md, "glacier fix" and "glacier physics").
+pet = "hargreaves"
+# The package starts in 1950 (scaled reanalysis); the gridded data and the start glacier geometry
+# (1969 inventory) belong to the 1960s.
+start_year = 1961
+# Glacier physics (docs/modules/snow-glacier.md): temperature-index ice and snow melt with the surface
+# type feedback (firn melts slower than ice while the five-year balance is positive).
+glacier_model = "degree-day"
+glacier_firn = true
 # Glacier mass balance series that join the objective through the suffix `-balance-var` (bias,
 # year-to-year correlation and variability ratio over the calibration years, mean over the series;
 # docs/modules/snow-glacier.md). Later years only validate.
@@ -32,12 +43,16 @@ glacier_balance = ["vernagtferner", "hintereisferner"]
 # RGI outlines of about 2000 (docs/modules/snow-glacier.md, "Start geometry").
 glacier_start_inventory = 1969
 
-# Observed annual glacier mass balance (PANGAEA, CC BY 3.0; offline validation data, not shipped).
+# Observed annual glacier mass balance, offline validation data, not shipped. `wgms_id`: WGMS Fluctuations
+# of Glaciers database 2026-02-10 (doi:10.5904/wgms-fog-2026-02-10, open access with citation), which
+# reaches 2025; the PANGAEA series (CC BY 3.0, `table` / `first`..`last`) end in 2014 (Vernagtferner)
+# and 2011 (Hintereisferner) and agree with WGMS over the common years (mean difference 0 and 13 mm w.e.).
 [[glacier_balance]]
 name = "vernagtferner"
-table = 854639            # Reinwarth et al. 2015, Vernagtferner 1964-2014
+outline = "2133"          # Austrian Glacier Inventory number (GI 1) of the glacier in the band table
+wgms_id = "489"           # WGMS glacier id; PANGAEA alternative: table = 854639 (Reinwarth et al. 2015)
 [[glacier_balance]]
 name = "hintereisferner"
-first = 818774            # Fischer et al. 2013, Hintereisferner 1952/53-2010/11 (one dataset per year)
-last = 818838
-title = "Glacier mass balance Hintereisferner, Ötztal Alps, Austria"
+outline = "2125"
+wgms_id = "491"           # PANGAEA alternative: Fischer et al. 2013, datasets 818774 to 818838, title
+                          # "Glacier mass balance Hintereisferner, Ötztal Alps, Austria"

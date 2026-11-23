@@ -30,7 +30,7 @@ use std::path::Path;
 use upstream_sim::{
     basin::{Basin, BasinDay},
     boundary::{self, BoundaryInflow, BoundaryInflows, Source},
-    glacier::{DeltaHClass, GlacierParams, Retreat},
+    glacier::{GlacierParams, Retreat},
     glacier_layer::{self, GlacierLayer},
     land::{Forcing, State},
     landcover::{ClassTable, LandCover, LandCoverParams, history::ShareHistory},
@@ -448,7 +448,7 @@ impl Landscape {
             let land = basin.params.land.clone();
             let get = |k: &str, d: f64| values.get(k).copied().unwrap_or(d);
             let mut params = GlacierParams {
-                retreat: Retreat::DeltaH(DeltaHClass::Medium),
+                retreat: Retreat::DeltaHBySize,
                 ..GlacierParams::default()
             };
             let snow_factor = get("glacier_snow_degree_day_factor", 3.5);
@@ -473,6 +473,11 @@ impl Landscape {
                 ice_factor,
             );
             layer.use_weather = false;
+            // Surface type feedback and outlines as in the calibration run that wrote the values.
+            if get("glacier_firn", 0.0) > 0.5 {
+                glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
+            }
+            layer.outline_ids = glacier_layer::outline_ids(rows);
             layer.year_start_doy = *start;
             basin = basin.with_glaciers(layer);
         }

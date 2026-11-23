@@ -60,6 +60,9 @@ pub struct GlacierLayer {
     pub(crate) share: Vec<f64>,
     /// Balance of every unit's glacier at the last year-end update (`None` without ice).
     pub last_year: Vec<Option<YearBalance>>,
+    /// Identifier of every outline, indexed by [`GlacierBand::outline`] (empty when the bands
+    /// are not split into outlines).
+    pub outline_ids: Vec<String>,
     unit_area_km2: Vec<f64>,
 }
 
@@ -72,6 +75,18 @@ pub struct GlacierYearEnd {
     pub area_after_km2: f64,
     /// Ice volume change, km3 of ice.
     pub volume_change_km3: f64,
+    /// Balance per outline over all units that hold a part of it (identifier, balance, areas).
+    pub by_outline: Vec<OutlineYear>,
+}
+
+/// Year-end figures of one outline, summed over the units it spans.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct OutlineYear {
+    pub id: String,
+    /// Specific balance, mm w.e. over the area before the update.
+    pub specific_balance_mm: f64,
+    pub area_before_km2: f64,
+    pub area_after_km2: f64,
 }
 
 impl GlacierLayer {
@@ -99,6 +114,7 @@ impl GlacierLayer {
             year_start_doy: 274,
             share: vec![0.0; n],
             last_year: vec![None; n],
+            outline_ids: Vec::new(),
             unit_area_km2,
         };
         layer.refresh_shares();
@@ -208,9 +224,16 @@ impl GlacierLayer {
     pub fn end_of_year(&mut self) -> (Vec<f64>, GlacierYearEnd) {
         let mut sum = GlacierYearEnd::default();
         let mut weighted = 0.0;
+        let mut outlines: std::collections::BTreeMap<u32, (f64, f64, f64)> = Default::default();
         for (g, last) in self.glaciers.iter_mut().zip(&mut self.last_year) {
             let Some(g) = g else { continue };
             let b: YearBalance = g.end_of_year(&self.params);
+            for (id, y) in &b.by_outline {
+                let e = outlines.entry(*id).or_default();
+                e.0 += y.specific_balance_mm * y.area_before_km2;
+                e.1 += y.area_before_km2;
+                e.2 += y.area_after_km2;
+            }
             *last = Some(b.clone());
             weighted += b.specific_balance_mm * b.area_before_km2;
             sum.area_before_km2 += b.area_before_km2;
@@ -220,6 +243,20 @@ impl GlacierLayer {
         if sum.area_before_km2 > 0.0 {
             sum.specific_balance_mm = weighted / sum.area_before_km2;
         }
+        sum.by_outline = outlines
+            .into_iter()
+            .filter(|(_, e)| e.1 > 0.0)
+            .map(|(id, e)| OutlineYear {
+                id: self
+                    .outline_ids
+                    .get(id as usize)
+                    .cloned()
+                    .unwrap_or_else(|| id.to_string()),
+                specific_balance_mm: e.0 / e.1,
+                area_before_km2: e.1,
+                area_after_km2: e.2,
+            })
+            .collect();
         (self.refresh_shares(), sum)
     }
 }
@@ -242,6 +279,16 @@ pub fn temperature_index_params(
     p.ice.shortwave_factor = 0.0;
     p.ice.t_threshold = t_melt;
     p
+}
+
+/// Switches the surface type feedback on in both parameter sets of `layer`: snow-free firn
+/// melts with the mean of the snow and ice degree-day factors (Huss and Hock 2015, section
+/// 3.1.4), so relative to the ice factor `(f_snow + f_ice) / (2 f_ice)`. The radiation-aware
+/// parameter set takes the same ratio, with the ice factor of the temperature-index set.
+pub fn enable_firn(layer: &mut GlacierLayer, snow_factor: f64, ice_factor: f64) {
+    let ratio = 0.5 * (1.0 + snow_factor / ice_factor);
+    layer.params.ice.firn_melt_ratio = Some(ratio);
+    layer.index_params.ice.firn_melt_ratio = Some(ratio);
 }
 
 /// One row of the glacier band table (one elevation band of one outline inside one unit).
@@ -288,9 +335,18 @@ pub fn volume_area_thickness(bands: &[(f64, f64)], outline_area_km2: f64) -> Vec
         .collect()
 }
 
+/// Outline identifiers of a band table in the order of [`GlacierBand::outline`] (sorted).
+pub fn outline_ids(rows: &[BandRow]) -> Vec<String> {
+    let mut ids: Vec<String> = rows.iter().map(|r| r.glacier.clone()).collect();
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
 /// Builds the per-unit glaciers from a band table. Thickness is taken from the row when given,
 /// else from [`volume_area_thickness`] over all rows of the same outline.
 pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacier>> {
+    let ids = outline_ids(rows);
     let mut by_outline: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
     for (k, r) in rows.iter().enumerate() {
         by_outline.entry(r.glacier.as_str()).or_default().push(k);
@@ -309,7 +365,8 @@ pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacie
     let mut bands: Vec<Vec<GlacierBand>> = vec![Vec::new(); n_units];
     for (r, &h) in rows.iter().zip(&thickness) {
         if r.unit < n_units && r.area_km2 > 0.0 && h > 0.0 {
-            bands[r.unit].push(GlacierBand::new(r.elevation_m, r.area_km2, h));
+            let outline = ids.iter().position(|id| *id == r.glacier).unwrap_or(0) as u32;
+            bands[r.unit].push(GlacierBand::new(r.elevation_m, r.area_km2, h).with_outline(outline));
         }
     }
     bands
@@ -474,6 +531,37 @@ mod tests {
         assert!((g[1].as_ref().unwrap().bands[0].ice_thickness_m - 40.0).abs() < 1e-12);
         let v = g[0].as_ref().unwrap().ice_volume_km3();
         assert!((v - 0.034 * 3f64.powf(1.375)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn outlines_of_one_unit_keep_their_own_balance_and_name() {
+        let text = "unit,glacier,elevation_m,area_km2,outline_area_km2\n\
+                    0,2133,3000,1.0,2.0\n0,2133,3100,1.0,2.0\n0,2125,2900,0.5,0.5\n";
+        let rows = parse_band_rows(text).unwrap();
+        assert_eq!(outline_ids(&rows), ["2125", "2133"]);
+        let mut layer = GlacierLayer::new(
+            GlacierParams::default(),
+            glaciers_from_rows(&rows, 1),
+            vec![47.0],
+            vec![2800.0],
+            vec![10.0],
+        );
+        layer.outline_ids = outline_ids(&rows);
+        // Melt 300 mm of ice in the 2133 bands and none in the 2125 band.
+        for b in &mut layer.glaciers[0].as_mut().unwrap().bands {
+            if b.elevation_m > 2950.0 {
+                b.ice_melt_year_mm = 300.0;
+            }
+        }
+        let (_, year) = layer.end_of_year();
+        let by: std::collections::BTreeMap<_, _> = year
+            .by_outline
+            .iter()
+            .map(|o| (o.id.as_str(), o.specific_balance_mm))
+            .collect();
+        assert!((by["2133"] + 300.0).abs() < 1e-9 && by["2125"].abs() < 1e-9, "{by:?}");
+        let mean = (-300.0 * 2.0) / 2.5;
+        assert!((year.specific_balance_mm - mean).abs() < 1e-9);
     }
 
     // --- coupling tests -------------------------------------------------------------------

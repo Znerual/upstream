@@ -120,6 +120,15 @@ class Catchment:
     def missing(self, *paths) -> bool:
         return self.force or not all((self.dir / p).exists() for p in paths)
 
+    def forcing_stale(self, path) -> bool:
+        """True for a forcing package built before the aggregation skipped missing grid cells: its
+        border units can hold NaN, which the models read as no precipitation (forcing.json has no
+        `aggregation` key, see docs/validation.md, "glacier fix")."""
+        stale = json.loads((self.dir / path).read_text()).get("aggregation") != "skip-missing-cells"
+        if stale:
+            print(f"{path} predates the missing-cell aggregation: rebuilding")
+        return stale
+
     def bbox(self) -> str:
         return ",".join(str(v) for v in self.config["bbox"])
 
@@ -319,7 +328,9 @@ class Catchment:
         for series in self.config.get("glacier_balance", []):
             target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
             if self.missing(f"glaciers/validation/{series['name']}-balance.csv"):
-                if "table" in series:
+                if "wgms_id" in series:  # WGMS FoG, open access with citation, runs to the present
+                    python("wgms_balance.py", target, "--glacier-id", series["wgms_id"])
+                elif "table" in series:
                     python("pangaea_balance.py", target, "--table", series["table"])
                 else:
                     python("pangaea_balance.py", target, "--yearly", series["first"], series["last"],
@@ -465,7 +476,7 @@ class Catchment:
             python("export_era5land.py", cache, labels, self.dir / "era5land-raw")
         o0, o1 = c["overlap_years"]
         for f in self.config["grid"]["unit_blocks"]:
-            if self.missing(f"units-{f}/forcing/forcing.json"):
+            if self.missing(f"units-{f}/forcing/forcing.json") or self.forcing_stale(f"units-{f}/forcing/forcing.json"):
                 run(CLI, "forcing", self.dir / f"units-{f}", "--gridded", self.dir / "spartacus-raw",
                     "--reanalysis", self.dir / "era5land-raw", "--out", self.dir / f"units-{f}/forcing",
                     "--overlap", f"{o0}-{o1}")
@@ -523,6 +534,10 @@ class Catchment:
                 "--latitude-raster", self.dir / "grid/dem_lat.bin", "--groundwater", "1",
                 "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}", "--calibrate", k["evaluations"],
                 "--objective", k.get("objective", "kge")]
+        if "pet" in k:  # reference evapotranspiration of the forcing package ("pm" default, or "hargreaves")
+            args += ["--pet", k["pet"]]
+        if "start_year" in k:  # first model year (the package starts earlier than the glacier start geometry)
+            args += ["--from-year", k["start_year"]]
         if (self.dir / "grid/lithology.bin").exists():
             settings = self.country["lithology_settings"]
             args += ["--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"]]
@@ -539,10 +554,19 @@ class Catchment:
         if bands.exists() and k.get("glaciers", True):
             args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
                      "--simulated", units / "simulated-glacier.csv"]
+            if "glacier_model" in k:  # "radiation" (default) or "degree-day"
+                args += ["--glacier-model", k["glacier_model"]]
+            if k.get("glacier_firn"):  # surface type feedback (docs/modules/snow-glacier.md)
+                args += ["--glacier-firn", "on"]
             if "glacier_balance" in k:
                 names = k["glacier_balance"] if isinstance(k["glacier_balance"], list) else [k["glacier_balance"]]
                 args += ["--glacier-balance",
                          ",".join(str(self.dir / f"glaciers/validation/{n}-balance.csv") for n in names)]
+                # Compare a series with the outline of its glacier, not with the mean of all glaciers.
+                outlines = [f"{s['name']}-balance={s['outline']}" for s in self.config.get("glacier_balance", [])
+                            if "outline" in s]
+                if outlines:
+                    args += ["--balance-outlines", ",".join(outlines)]
         if (self.dir / "waterbodies/waterbodies.csv").exists():
             args += ["--waterbodies", self.dir / "waterbodies/waterbodies.csv",
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]

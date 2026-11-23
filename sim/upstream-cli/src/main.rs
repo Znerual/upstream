@@ -743,6 +743,39 @@ fn load_basin(
     latitude_raster: Option<&str>,
     with_weather: bool,
 ) -> Result<BasinData, String> {
+    load_basin_with(
+        units_dir,
+        spartacus,
+        discharge,
+        latitude,
+        latitude_raster,
+        with_weather,
+        &LoadOptions::default(),
+    )
+}
+
+/// Choices of [`load_basin_with`] on top of the inputs (`--pet`, `--from-year`).
+#[derive(Default)]
+struct LoadOptions {
+    /// Reference evapotranspiration of a forcing package: Hargreaves (temperature range) instead
+    /// of Penman-Monteith. The package still supplies the radiation, humidity and wind that
+    /// the snow and glacier layers read.
+    hargreaves: bool,
+    /// First year of the run (0: the whole package). Glaciers start from the geometry of one
+    /// inventory, so the run should start close to its year.
+    from_year: i32,
+}
+
+#[allow(clippy::too_many_arguments)]
+fn load_basin_with(
+    units_dir: &str,
+    spartacus: &str,
+    discharge: &str,
+    latitude: f64,
+    latitude_raster: Option<&str>,
+    with_weather: bool,
+    load: &LoadOptions,
+) -> Result<BasinData, String> {
     let mut weather_days: Vec<Vec<upstream_sim::climate::DailyWeather>> = Vec::new();
     let rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let mut reaches = Vec::with_capacity(rows.len());
@@ -814,7 +847,13 @@ fn load_basin(
             return Err("forcing package size does not match dates and units".into());
         }
         let mut forcing_days = Vec::with_capacity(dates.len());
+        let first_day = dates
+            .iter()
+            .position(|d| year_of(d) >= load.from_year)
+            .unwrap_or(dates.len());
+        let dates: Vec<String> = dates[first_day..].to_vec();
         for (d, date) in dates.iter().enumerate() {
+            let d = d + first_day;
             let doy = day_of_year(date)?;
             if with_weather {
                 weather_days.push(
@@ -851,13 +890,25 @@ fn load_basin(
                         land::Forcing {
                             precipitation: v(0),
                             temperature: 0.5 * (v(1) + v(2)),
-                            pet: pet::penman_monteith(&weather, unit_latitude[u], doy),
+                            pet: if load.hargreaves {
+                                pet::hargreaves(v(1), v(2), unit_latitude[u], doy)
+                            } else {
+                                pet::penman_monteith(&weather, unit_latitude[u], doy)
+                            },
                         }
                     })
                     .collect::<Vec<_>>(),
             );
         }
-        (dates, forcing_days, "Penman-Monteith")
+        (
+            dates,
+            forcing_days,
+            if load.hargreaves {
+                "Hargreaves (forcing package)"
+            } else {
+                "Penman-Monteith"
+            },
+        )
     } else {
         let index: Vec<Option<usize>> = fs::read(format!("{spartacus}/index.bin"))
             .map_err(|e| e.to_string())?
@@ -1465,13 +1516,22 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let started = std::time::Instant::now();
     let snow = snow_model(&options)?;
     let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
-    let mut data = load_basin(
+    let load = LoadOptions {
+        hargreaves: match options.0.get("pet").map(String::as_str) {
+            None | Some("pm") => false,
+            Some("hargreaves") => true,
+            Some(other) => return Err(format!("unknown --pet {other:?}")),
+        },
+        from_year: options.get("from-year", 0)?,
+    };
+    let mut data = load_basin_with(
         units_dir,
         spartacus,
         discharge,
         latitude,
         options.0.get("latitude-raster").map(String::as_str),
         snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation),
+        &load,
     )?;
     if data.weather.is_empty() && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation))
     {
@@ -1740,7 +1800,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                         snow.as_ref(),
                         cal.end,
                     ),
-                    Vec::new(),
+                    glacier_cmd::Balances::default(),
                 ),
             };
             let (sim_c, obs_c) = (&sim[cal.clone()], &data.observed_m3s[cal.clone()]);
@@ -1781,11 +1841,20 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
         x = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng).best;
-        let text: String = names
+        let mut text: String = names
             .iter()
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .collect();
+        // Structure of the glacier model the values belong to (the game rebuilds the layer
+        // from this file): 1 or 0.
+        if let Some(g) = &data.glaciers {
+            text.push_str(&format!(
+                "glacier_firn = {}\nglacier_radiation = {}\n",
+                u8::from(g.firn),
+                u8::from(g.radiation)
+            ));
+        }
         let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
             format!(
                 "{out_dir}/params-basin{}{}.txt",
