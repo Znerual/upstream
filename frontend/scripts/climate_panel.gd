@@ -30,11 +30,12 @@ const PLEDGES := [-1.0, 0.1, 0.2, 0.3, 0.5]
 const ENERGY_LAW := "energy_transition"
 
 var sim
+var layout  # layout.gd
 var controller  # actions.gd or null
 var climate  # UpstreamClimate
 var _badge_label: Label
 var _badge_button: Button
-var _badge_panel: PanelContainer
+var _badge_panel: HBoxContainer
 var _window: PanelContainer
 var _body: VBoxContainer
 var _open := false
@@ -54,7 +55,8 @@ class TempChart:
 	var now := 2000.0
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(760, 170)
+		custom_minimum_size = Vector2(0, 170)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	func _x(year: float, area: Rect2) -> float:
 		return area.position.x + area.size.x * (year - 1950.0) / (horizon - 1950.0)
@@ -110,7 +112,8 @@ class EmissionsChart:
 	var bau := PackedFloat32Array()
 
 	func _init() -> void:
-		custom_minimum_size = Vector2(760, 110)
+		custom_minimum_size = Vector2(0, 110)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
@@ -139,7 +142,8 @@ class EmissionsChart:
 		draw_string(font, Vector2(area.end.x - 28, area.end.y + 12), "%d" % last, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
 
 
-func setup(p_sim, p_controller) -> void:
+func setup(p_sim, p_controller, p_layout) -> void:
+	layout = p_layout
 	sim = p_sim
 	controller = p_controller
 	layer = 3
@@ -167,7 +171,8 @@ func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap 
 	label.add_theme_color_override("font_color", color)
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(WINDOW_WIDTH - 40.0, 0)
+		label.custom_minimum_size = Vector2(100, 0)
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(label)
 	return label
 
@@ -197,42 +202,15 @@ func _stat(parent: Control, title: String, value: String, color := TEXT) -> void
 
 
 func _build_badge() -> void:
-	_badge_panel = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PANEL_BG
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(8)
-	_badge_panel.add_theme_stylebox_override("panel", style)
-	add_child(_badge_panel)
-	_badge_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	_badge_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_badge_panel.offset_left = 16
-	_badge_panel.offset_right = 16
-	_badge_panel.offset_top = -64
-	_badge_panel.offset_bottom = -64
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	_badge_panel.add_child(row)
-	_badge_label = _label(row, "", 14)
-	_badge_button = _button(row, "Climate", toggle, true)
+	# Top bar group: the era of the weather and the button of the climate window.
+	_badge_panel = layout.add_top_group(8)
+	_badge_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_badge_label = _label(_badge_panel, "", 13)
+	_badge_button = _button(_badge_panel, "Climate", toggle, true)
 
 
 func _build_window() -> void:
-	_window = PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = WINDOW_BG
-	style.set_corner_radius_all(8)
-	style.set_content_margin_all(10)
-	_window.add_theme_stylebox_override("panel", style)
-	_window.visible = false
-	add_child(_window)
-	_window.set_anchors_preset(Control.PRESET_CENTER_TOP)
-	_window.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_window.offset_left = 0
-	_window.offset_right = 0
-	_window.offset_top = 50
-	_window.offset_bottom = 50
-	_window.custom_minimum_size = Vector2(WINDOW_WIDTH, 0)
+	_window = layout.add_window(Vector2(WINDOW_WIDTH, 760), WINDOW_BG)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 5)
 	_window.add_child(outer)
@@ -242,7 +220,7 @@ func _build_window() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_button(header, "Close", toggle_off)
 	var scroll := ScrollContainer.new()
-	scroll.custom_minimum_size = Vector2(WINDOW_WIDTH - 10.0, 640)
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_scroll = scroll
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)

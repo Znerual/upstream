@@ -129,7 +129,7 @@ after every merge or change that touches `sim/` or `frontend/`.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
 starts in spring of the first forcing year, 1950, from a spun-up state, see below). The map does
-not show the true model state: the **map view** selector (left) lists the views, greyed with the
+not show the true model state: the **map view** selector (left dock, collapsible, locked views folded) lists the views, greyed with the
 requirement for locked ones ("needs: ...") and with a detail-level indicator; what a view shows
 depends on the owned knowledge nodes and the stations of the monitoring network (see
 `docs/modules/views.md`). Measured values are solid, estimates are desaturated and hatched in
@@ -192,9 +192,10 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 |---|---|
 | `project.godot`, `upstream.gdextension` | Project settings; extension manifest pointing at `bin/libupstream_godot.so` |
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
-| `scripts/main.gd` | Map, camera, season loop |
+| `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop |
+| `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
-| `scripts/hud.gd` | HUD panels and charts |
+| `scripts/hud.gd` | Season header, Next season button, season report tab and runoff charts (hidden until they have data) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
