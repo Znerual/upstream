@@ -96,6 +96,12 @@ baseline_years = "1985-2014"
 # Larger ensemble of monthly CMIP6 output (15 models, Pangeo table Amon) for totals, temperatures, humidity,
 # radiation and wind; the daily models above give the heavy/light precipitation split.
 monthly_ensemble = true
+# Precipitation from regional climate models: "cmip6" (default, nothing extra) or "euro-cordex": the step also
+# writes climate/patterns-monthly-cordex.csv (same format; total precipitation sensitivity of EURO-CORDEX EUR-11
+# runs, everything else from the CMIP6 patterns). The game and the experiments read that file when this is set.
+precipitation_source = "euro-cordex"
+# Cells of the 0.11 degree grid within this margin of the catchment box enter the regional mean.
+regional_margin_deg = 0.25
 
 # Share of the world's greenhouse-gas emissions of the playable country, for the emissions
 # bookkeeping (upstream_sim::world_emissions). Austria 68.7 MtCO2e in 2023 (Umweltbundesamt

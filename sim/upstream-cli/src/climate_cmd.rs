@@ -10,6 +10,16 @@
 //!   (`DIR/<model>/<scenario>.csv` from `pipeline/cmip6_pangeo_monthly.py`); temperatures, humidity,
 //!   total precipitation, radiation and wind come from it, the heavy/light split from the daily
 //!   pattern table `--daily` (`PatternEnsemble::with_monthly`).
+//! - `upstream-cli climate patterns-regional --data DIR --table FILE --out FILE [--regional-out FILE]
+//!   [--base 1985-2014] [--half-width 10] [--balance driver|none] [--unit *]`: the same fit for
+//!   regional climate model runs (`DIR/<driver>__<rcm>__<member>/<experiment>.csv`, experiments
+//!   `historical` and `rcp*`, columns `year,month,gmt_k,tas_k,pr_kgm2s` from
+//!   `pipeline/cordex_convert.py`, `gmt_k` the global mean temperature of the driving global model).
+//!   The total precipitation sensitivity of the table `--table` (a patterns table with the global
+//!   models) is replaced by the regional one (`PatternEnsemble::with_regional_precipitation`); all
+//!   other quantities stay. `--regional-out` also writes the regional ensemble itself (precipitation
+//!   and the mean temperature as `t_min` and `t_max`). With `--balance driver` (default) the
+//!   regional runs of one driving model are averaged first, so that each driver counts once.
 //! - `upstream-cli climate gmt --obs FILE --scenario FILE [--until YEAR] [--window N] [--first YEAR]`:
 //!   the global temperature of the game: observed, FaIR and the spliced series, per year.
 //! - `upstream-cli climate perturb --forcing DIR --out DIR --pattern FILE (--delta-k K | --game-year Y
@@ -54,6 +64,7 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
     match sub {
         "patterns" => patterns(&options),
         "patterns-monthly" => patterns_monthly(&options),
+        "patterns-regional" => patterns_regional(&options),
         "gmt" => gmt(&options),
         "perturb" => perturb(&options),
         "pet" => pet_table(&options),
@@ -353,6 +364,151 @@ fn patterns_monthly(options: &Options) -> Result<(), String> {
         "patterns written to {out} ({} monthly models)",
         monthly.models
     );
+    Ok(())
+}
+
+/// Reads `DIR/<run>/<experiment>.csv` regional monthly records: `year,month,gmt_k,tas_k,pr_kgm2s`.
+/// The temperature fills both `t_min` and `t_max`; humidity is a constant so that its sensitivity is zero.
+fn read_regional(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String> {
+    let text = read(&path.to_string_lossy())?;
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate().skip(1) {
+        let f: Vec<f64> = line
+            .split(',')
+            .map(|v| v.trim().parse::<f64>().unwrap_or(f64::NAN))
+            .collect();
+        if f.len() < 5 || f[0].is_nan() || f[1].is_nan() {
+            return Err(format!("{}: bad line {}", path.display(), i + 1));
+        }
+        if f[2..5].iter().any(|v| !v.is_finite()) || f[0] as i32 > 2100 {
+            continue;
+        }
+        out.push(pattern_fit::MonthlyRecord {
+            year: f[0] as i32,
+            month: f[1] as u8,
+            global_k: f[2],
+            t_min_c: f[3] - 273.15,
+            t_max_c: f[3] - 273.15,
+            precipitation_mm: f[4] * 86400.0,
+            relative_humidity_percent: 70.0,
+            solar_radiation: f64::NAN,
+            wind: f64::NAN,
+        });
+    }
+    Ok(out)
+}
+
+fn patterns_regional(options: &Options) -> Result<(), String> {
+    let data = Path::new(need(options, "data")?);
+    let out = need(options, "out")?;
+    let table = PatternTable::parse(&read(need(options, "table")?)?)?;
+    let unit = options.0.get("unit").map_or("*", String::as_str);
+    let base = options.years("base", (1985, 2014))?;
+    let half_width: i32 = options.get("half-width", 10)?;
+    let balance = options.0.get("balance").map_or("driver", String::as_str);
+    if !matches!(balance, "driver" | "none") {
+        return Err(format!("unknown --balance {balance:?}"));
+    }
+    for path in [Some(out), options.0.get("regional-out")]
+        .into_iter()
+        .flatten()
+    {
+        if Path::new(path).exists() {
+            return Err(format!("{path} exists; refusing to overwrite"));
+        }
+    }
+    let mut runs_dirs: Vec<String> = fs::read_dir(data)
+        .map_err(|e| format!("{}: {e}", data.display()))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().join("historical.csv").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    runs_dirs.sort();
+    let mut fitted: Vec<(String, ModelPattern)> = Vec::new();
+    for run in &runs_dirs {
+        let hist = read_regional(&data.join(run).join("historical.csv"))?;
+        let mut scenarios: Vec<String> = fs::read_dir(data.join(run))
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("rcp") && n.ends_with(".csv"))
+            .collect();
+        scenarios.sort();
+        let mut runs = Vec::new();
+        for (i, name) in scenarios.iter().enumerate() {
+            let mut records = hist.clone();
+            records.extend(read_regional(&data.join(run).join(name))?);
+            // The historical years count once, in the first scenario run; scenarios start in 2006.
+            runs.push(pattern_fit::monthly_run(
+                &records,
+                if i == 0 { 0 } else { 2006 },
+            ));
+        }
+        // A run without a complete baseline or without any scenario cannot be fitted.
+        let p = match pattern_fit::fit_model(&runs, base, half_width, 0.0) {
+            Ok(p) if !runs.is_empty() => p,
+            Ok(_) | Err(_) => {
+                println!("{run}: skipped (no scenario or incomplete baseline)");
+                continue;
+            }
+        };
+        let pt = q_index(Quantity::Precipitation);
+        let season = |ms: [usize; 3]| 100.0 * ms.iter().map(|&m| p.slope[pt][m]).sum::<f64>() / 3.0;
+        println!(
+            "{run}: {} scenarios, warming {:.2}..{:.2} K, annual mean tas {:.2} K/K, P {:+.2} %/K, DJF {:+.1} %/K, JJA {:+.1} %/K",
+            scenarios.len(),
+            p.warming_range_k.0,
+            p.warming_range_k.1,
+            p.slope[q_index(Quantity::TMax)].iter().sum::<f64>() / 12.0,
+            100.0 * p.slope[pt].iter().sum::<f64>() / 12.0,
+            season([11, 0, 1]),
+            season([5, 6, 7]),
+        );
+        let driver = run.split("__").next().unwrap_or(run).to_string();
+        fitted.push((driver, p));
+    }
+    if fitted.is_empty() {
+        return Err("no regional run could be fitted".into());
+    }
+    let members: Vec<ModelPattern> = if balance == "driver" {
+        let mut drivers: Vec<String> = fitted.iter().map(|(d, _)| d.clone()).collect();
+        drivers.dedup();
+        drivers
+            .iter()
+            .filter_map(|d| {
+                let group: Vec<ModelPattern> = fitted
+                    .iter()
+                    .filter(|(g, _)| g == d)
+                    .map(|(_, p)| p.clone())
+                    .collect();
+                println!("driver {d}: {} regional runs averaged", group.len());
+                ModelPattern::average(&group)
+            })
+            .collect()
+    } else {
+        fitted.iter().map(|(_, p)| p.clone()).collect()
+    };
+    let regional = PatternEnsemble::combine(&members).ok_or("no regional ensemble")?;
+    println!(
+        "regional ensemble: {} members ({} runs), balance {balance}",
+        regional.models,
+        fitted.len()
+    );
+    let base_entry = table
+        .ensemble(unit)
+        .ok_or("pattern table has no entry for the unit")?;
+    let merged = base_entry.with_regional_precipitation(&regional);
+    print_ensemble(&merged);
+    let mut tables = BTreeMap::new();
+    tables.insert(unit.to_string(), merged);
+    fs::write(out, pattern_fit::write_table(&tables)).map_err(|e| e.to_string())?;
+    if let Some(path) = options.0.get("regional-out") {
+        let mut raw = BTreeMap::new();
+        raw.insert(unit.to_string(), regional);
+        fs::write(path, pattern_fit::write_table(&raw)).map_err(|e| e.to_string())?;
+        println!("regional ensemble written to {path}");
+    }
+    println!("patterns written to {out}");
     Ok(())
 }
 
