@@ -809,6 +809,7 @@ mod tests {
             groundwater_head_m: vec![600.0, 590.0, 580.0, 570.0, 610.0],
             soil_saturation: vec![0.7; 5],
             snow_mm: vec![0.0, 10.0, 40.0, 120.0, 300.0],
+            frozen_fraction: vec![0.0, 0.1, 0.4, 0.8, 1.0],
             basin_storage_mm: 900.0,
             area_km2: vec![10.0; 5],
             upstream_area_km2: vec![10.0, 20.0, 30.0, 50.0, 10.0],
@@ -1123,6 +1124,39 @@ mod tests {
         assert_eq!(level, 2);
         assert!(f.unit_kind.iter().all(|k| *k == Kind::Model));
         assert!(f.unit_sigma.iter().all(|s| *s > 0.0));
+    }
+
+    #[test]
+    fn soil_frost_needs_a_probe_or_the_model_and_shows_uncertainty() {
+        let locked = setup(&[], &[]);
+        assert_eq!(frame_of(&locked, "frost", true).1, 0);
+        // A soil-temperature station is unlocked by the weather-station node.
+        let probe = setup(
+            &["weather_stations"],
+            &[("soil_temperature_station", Location::Unit(2))],
+        );
+        let (f, level) = frame_of(&probe, "frost", true);
+        assert_eq!(level, 1);
+        assert_eq!(f.unit_kind[2], Kind::Measured);
+        assert!(
+            (f.unit_value[2] - 0.4).abs() < 0.4,
+            "probe near 0.4: {}",
+            f.unit_value[2]
+        );
+        assert_eq!(f.unit_kind[0], Kind::Estimated);
+        let model = setup(&["weather_stations", "hydrological_model"], &[]);
+        let (m, level) = frame_of(&model, "frost", true);
+        assert_eq!(level, 2);
+        assert!(m.unit_kind.iter().all(|k| *k == Kind::Model));
+        assert!(m.unit_sigma.iter().all(|s| *s > 0.0));
+        let both = setup(
+            &["weather_stations", "hydrological_model"],
+            &[("soil_temperature_station", Location::Unit(2))],
+        );
+        let (b, level) = frame_of(&both, "frost", true);
+        assert_eq!(level, 3);
+        assert_eq!(b.unit_kind[2], Kind::Measured);
+        assert!(b.unit_sigma[0] < m.unit_sigma[0], "level 3 is more certain");
     }
 
     #[test]

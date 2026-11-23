@@ -31,6 +31,9 @@ pub struct SeasonTruth {
     pub soil_saturation: Vec<f64>,
     /// Snow water equivalent per unit at the end of the season, mm.
     pub snow_mm: Vec<f64>,
+    /// Mean frozen fraction of the ground per unit over the season, 0 to 1 (empty unless the
+    /// basin reports a frozen fraction, either from the routine or from the diagnostic index).
+    pub frozen_fraction: Vec<f64>,
     /// River concentrations at the end of the season (empty without a quality layer).
     pub concentration: Vec<ReachConcentration>,
     /// Water in land columns, rivers and aquifer at the end of the season, mm over the basin.
@@ -61,6 +64,7 @@ pub struct SeasonRecorder {
     temp: Vec<f64>,
     discharge: Vec<f64>,
     spring: Vec<f64>,
+    frozen: Vec<f64>,
     basin_precip: f64,
     basin_et: f64,
     shortage: f64,
@@ -75,6 +79,7 @@ impl SeasonRecorder {
             temp: vec![0.0; units],
             discharge: vec![0.0; units],
             spring: Vec::new(),
+            frozen: Vec::new(),
             basin_precip: 0.0,
             basin_et: 0.0,
             shortage: 0.0,
@@ -98,6 +103,14 @@ impl SeasonRecorder {
             }
             for (s, v) in self.spring.iter_mut().zip(&day.spring_mm) {
                 *s += v;
+            }
+        }
+        if !day.frozen_fraction.is_empty() {
+            if self.frozen.is_empty() {
+                self.frozen = vec![0.0; day.frozen_fraction.len()];
+            }
+            for (f, v) in self.frozen.iter_mut().zip(&day.frozen_fraction) {
+                *f += v;
             }
         }
         self.basin_precip += day.precipitation;
@@ -155,6 +168,7 @@ impl SeasonRecorder {
             spring_mm_day: self.spring.iter().map(|s| s / n).collect(),
             soil_saturation: basin.columns.iter().map(|c| c.soil / fc).collect(),
             snow_mm: basin.columns.iter().map(|c| c.snow).collect(),
+            frozen_fraction: self.frozen.iter().map(|f| f / n).collect(),
             concentration: basin.concentrations(),
             basin_storage_mm: basin.storage_mm(),
             basin_precipitation_mm: self.basin_precip,

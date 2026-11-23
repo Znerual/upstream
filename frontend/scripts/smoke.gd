@@ -162,6 +162,21 @@ func _check_views(sim, terrain) -> String:
 	var classes: Array = sim.view_frame("geology")["legend"]["classes"]
 	if classes.is_empty():
 		return "geology legend has no classes"
+	# Soil frost: locked, then the model index (level 2), then probes added (level 3).
+	if sim.view_info("frost")["level"] != 0:
+		return "the soil frost view should be locked without knowledge"
+	if sim.grant_node("weather_stations") != "" or sim.grant_node("hydrological_model") != "":
+		return "cannot grant the nodes of the soil frost view"
+	if sim.view_info("frost")["level"] != 2:
+		return "weather stations and the model should give soil frost level 2: " + str(sim.view_info("frost"))
+	var frost: Dictionary = sim.view_frame("frost")
+	for v in frost["unit_value"]:
+		if is_nan(v) or v < 0.0:
+			return "soil frost model level has a missing or negative value"
+	if sim.add_station("soil_temperature_station", 2) != "":
+		return "cannot place a soil-temperature station"
+	if sim.view_info("frost")["level"] != 3:
+		return "a probe should give soil frost level 3"
 	print("views: groundwater level ", gw["level"], ", ", frame["statement"], ", geology classes ", classes.size())
 	return ""
 

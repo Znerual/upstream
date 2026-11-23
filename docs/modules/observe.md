@@ -26,7 +26,7 @@ Basin clone + history --> ensemble::run ----> Ensemble (raw bands) --> briefing:
 `SeasonRecorder::new(units)`, then `record(&forcing, &BasinDay)` for every day, then
 `finish(&basin)`. The season truth holds: precipitation sum and mean temperature per unit,
 mean discharge per reach, end-of-season waterbody storage, aquifer heads, mean spring
-discharge, soil saturation (soil over `field_capacity`), snow, river concentrations, basin
+discharge, soil saturation (soil over `field_capacity`), snow, the mean frozen fraction of the ground (`frozen_fraction`, from the frozen-ground routine or its diagnostic index, see `soil-frost.md`), river concentrations, basin
 storage (the quantity a GRACE-class product sees), shortage and demand (from
 `BasinDay::allocation`), and the geometry (local and upstream area, downstream reach). Unit
 `i`, reach `i` and aquifer cell `i` coincide.

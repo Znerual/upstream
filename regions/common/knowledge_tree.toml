@@ -65,7 +65,7 @@ prereq = ["rain_gauges"]
 earliest_year = 1873
 cost_units = 2.0
 build_turns = 3
-unlocks = ["station:weather_station", "feature:current_conditions"]
+unlocks = ["station:weather_station", "station:soil_temperature_station", "feature:current_conditions"]
 status = "estimated"
 source = "docs/research/knowledge-tree.md node 2; WMO World Weather Watch 1963 [I]; year 1873 (International Meteorological Organization) from memory"
 [[node.band]]

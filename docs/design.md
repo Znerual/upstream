@@ -309,6 +309,8 @@ bands, fit metrics, DDS calibration.
 9. Weather after the record: stochastic multi-site generator in Rust (done, `modules/weather-generator.md`); emulator sidecar and downscaling stay optional (`research/weather-generator.md`).
 10. Society: budget, interest groups, laws, health, diplomacy, AI neighbours.
 
+Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
+
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
 and converts formats. Bias correction moves to Rust with module 9.
 

@@ -29,6 +29,9 @@ pub enum Measurand {
     SoilMoisture,
     /// Snow water equivalent, mm.
     SnowWaterEquivalent,
+    /// Share of the season's days the ground is frozen, 0 to 1 (unit mean of the frozen
+    /// fraction, a soil-temperature probe reads it at its site).
+    FrozenFraction,
     /// Total water storage of the basin, mm.
     TotalWaterStorage,
     /// River water temperature, degrees C.
@@ -67,6 +70,7 @@ impl Measurand {
             "spring_discharge" => Self::SpringDischarge,
             "soil_moisture" => Self::SoilMoisture,
             "snow_water_equivalent" => Self::SnowWaterEquivalent,
+            "frozen_fraction" => Self::FrozenFraction,
             "total_water_storage" => Self::TotalWaterStorage,
             "water_temperature" => Self::WaterTemperature,
             "tds" => Self::Tds,
@@ -85,6 +89,7 @@ impl Measurand {
             | Self::GroundwaterHead
             | Self::SpringDischarge
             | Self::SoilMoisture
+            | Self::FrozenFraction
             | Self::SnowWaterEquivalent => Scope::Unit,
             Self::Discharge
             | Self::WaterbodyStorage
@@ -107,7 +112,7 @@ impl Measurand {
             Self::WaterbodyStorage => "m3",
             Self::GroundwaterHead => "m a.s.l.",
             Self::SpringDischarge => "mm/day",
-            Self::SoilMoisture => "-",
+            Self::SoilMoisture | Self::FrozenFraction => "-",
             Self::Tds | Self::Bod => "mg/L",
             Self::Nitrogen => "mg N/L",
             Self::Phosphorus => "mg P/L",
@@ -128,7 +133,7 @@ impl Measurand {
         use super::Quantity as Q;
         match self {
             Self::Precipitation | Self::SnowWaterEquivalent => Q::Rain,
-            Self::Temperature => Q::Temperature,
+            Self::Temperature | Self::FrozenFraction => Q::Temperature,
             Self::Discharge | Self::SpringDischarge => Q::Flow,
             Self::WaterbodyStorage => Q::Storage,
             Self::GroundwaterHead | Self::TotalWaterStorage => Q::Groundwater,
@@ -170,6 +175,7 @@ impl Measurand {
             Self::SpringDischarge => at(&t.spring_mm_day),
             Self::SoilMoisture => at(&t.soil_saturation),
             Self::SnowWaterEquivalent => at(&t.snow_mm),
+            Self::FrozenFraction => at(&t.frozen_fraction),
             Self::TotalWaterStorage => Some(t.basin_storage_mm),
             Self::WaterTemperature => t.concentration.get(i).map(|c| c.temp_c),
             Self::Tds => t.concentration.get(i).map(|c| c.tds),
