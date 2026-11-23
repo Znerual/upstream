@@ -1,0 +1,13 @@
+[project]
+name = "upstream-pipeline"
+version = "0.1.0"
+description = "Offline data pipeline for the Upstream simulation"
+requires-python = ">=3.11"
+dependencies = [
+    "h5netcdf",
+    "numpy",
+    "pyflwdir",
+    "pyproj",
+    "rasterio",
+    "xarray",
+]
