@@ -50,6 +50,19 @@ pub struct LandUseRules {
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct WetlandRules {
+    /// Society project that carries cost and delay.
+    pub project: String,
+    pub unit_ha: f64,
+    /// Cost multiplier of restoring and of draining a hectare.
+    pub restore_factor: f64,
+    pub drain_factor: f64,
+    /// Largest change of a unit's wetland share per order, and the largest share it can reach.
+    pub max_change_share: f64,
+    pub max_share: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct WastewaterRules {
     /// Design flow per person served, m3 per day.
     pub m3_per_person_day: f64,
@@ -85,6 +98,7 @@ impl TrainDef {
 #[derive(Clone, Debug, Deserialize)]
 pub struct LandscapeRules {
     pub land_use: LandUseRules,
+    pub wetland: WetlandRules,
     pub wastewater: WastewaterRules,
     #[serde(rename = "treatment_train")]
     pub trains: Vec<TrainDef>,
@@ -133,6 +147,19 @@ pub struct LandUseOrder {
     pub units: f64,
     /// Share change per group, `(group, new - old)`.
     pub changes: Vec<(String, f64)>,
+    pub effect: String,
+}
+
+/// What a wetland order (draining or restoring) changes and costs.
+#[derive(Clone, Debug, PartialEq)]
+pub struct WetlandOrder {
+    /// Wetland share of the unit area after the order.
+    pub share: f64,
+    /// Area that changes, hectares.
+    pub hectares: f64,
+    /// True for restoring, false for draining.
+    pub restore: bool,
+    pub units: f64,
     pub effect: String,
 }
 
@@ -199,6 +226,15 @@ impl LandscapeActions {
             .filter(|l| l.has_landcover())
             .ok_or("this package has no land-cover data")?;
         let basin = game.basin();
+        if basin
+            .wetlands
+            .as_ref()
+            .is_some_and(|w| targets.iter().any(|t| t.0 == w.params.landcover_group))
+        {
+            return Err(
+                "wetlands have their own order: use the drain or restore wetland action".into(),
+            );
+        }
         let shares = landscape
             .shares_for_targets(basin, unit, targets)
             .ok_or("the shares are above 100 percent or name an unknown land class")?;
@@ -254,6 +290,62 @@ impl LandscapeActions {
             },
             shares,
         ))
+    }
+
+    /// Wetland order for `unit`: the wetland share of the unit area to reach (`share`; lower
+    /// than now drains, higher restores). Needs a package with a wetland layer.
+    pub fn wetland_order(
+        &self,
+        game: &Game,
+        unit: usize,
+        share: f64,
+    ) -> Result<WetlandOrder, String> {
+        let basin = game.basin();
+        if basin.wetlands.is_none() {
+            return Err("this package has no wetland data".into());
+        }
+        let r = &self.rules.wetland;
+        let now = basin.wetland_share(unit);
+        let share = share.clamp(0.0, r.max_share.max(now));
+        let delta = share - now;
+        if delta.abs() < 1e-4 {
+            return Err("nothing changes: set the wetland share to another value".into());
+        }
+        if delta.abs() > r.max_change_share + 1e-9 {
+            return Err(format!(
+                "an order may change the wetland area by at most {:.0} percent of the unit; this one {:.1} percent",
+                100.0 * r.max_change_share,
+                100.0 * delta.abs()
+            ));
+        }
+        let restore = delta > 0.0;
+        let area_ha = game.package().reaches[unit].area_km2 * 100.0;
+        let hectares = delta.abs() * area_ha;
+        let factor = if restore {
+            r.restore_factor
+        } else {
+            r.drain_factor
+        };
+        let effect = if restore {
+            format!(
+                "Restores {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): floods and dry spells are buffered, the land under the water leaves production",
+                100.0 * now,
+                100.0 * share
+            )
+        } else {
+            format!(
+                "Drains {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): the stored water runs off, floods get sharper and low flows fall, the land becomes farmland",
+                100.0 * now,
+                100.0 * share
+            )
+        };
+        Ok(WetlandOrder {
+            share,
+            hectares,
+            restore,
+            units: factor * hectares / r.unit_ha,
+            effect,
+        })
     }
 
     /// Wastewater upgrade of the plants of `unit` to `level`.

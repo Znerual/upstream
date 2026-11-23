@@ -24,6 +24,22 @@ shrub = 0.3
 built = 6.0
 bare = 0.3
 
+[wetland]
+# Drain / restore wetland action (sim/upstream-godot/src/landscape_actions.rs, store in
+# sim/upstream-sim/src/wetland.rs, docs/modules/wetlands.md). Money and delay run through the
+# same project as the land-use order. The cost weight of an order is the area whose wetland
+# status changes times the factor. Restoring (re-wetting, closing drains, planting) costs
+# more than draining for farmland; the land becomes grass-like farmland at the grass factor.
+# status: estimated (author estimate), like the land-use factors.
+project = "land_use"
+unit_ha = 100.0
+restore_factor = 1.5
+drain_factor = 0.4
+# Largest change of the wetland share of a unit in one order (share of the unit area).
+max_change_share = 0.1
+# Largest wetland share of a unit the action can create.
+max_share = 0.3
+
 [wastewater]
 # Design flow per person served: about 200 litres per person and day of wastewater (typical
 # 150 to 300 for central Europe; ATV-DVWK A 198 uses a similar order). status: estimated.

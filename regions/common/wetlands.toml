@@ -1,0 +1,28 @@
+# Wetland store parameters (sim/upstream-sim/src/wetland.rs; equations and sources in
+# docs/modules/wetlands.md). The structure is the wetland routine of SWAT (Neitsch et al. 2011,
+# SWAT Theoretical Documentation 2009, eqs. 8:1.2.1 to 8:1.2.16). None of these values is
+# calibrated; the depths and the contributing ratio are design estimates (SWAT gives no
+# defaults, they are inputs per wetland), marked "estimate". A region may copy this file and
+# point `basin --wetland-params` at it.
+
+[wetland]
+# Normal storage depth over the wetland area, mm: water above it is released (SWAT V_nor / SA).
+# estimate: seasonal surface and near-surface storage of a fen or floodplain marsh, 0.1-0.3 m.
+normal_depth_mm = 200.0
+# Maximum depth, mm (SWAT V_mx / SA); everything above leaves in one day. estimate: 0.6 m.
+max_depth_mm = 600.0
+# Time constant of the release between normal and maximum depth, days: SWAT eq. 8:1.2.15 (1/10).
+release_days = 10.0
+# Evaporation as a multiple of FAO-56 reference evapotranspiration. 1.05: Allen et al. 1998,
+# table 12, shallow open water; cattail and bulrush wetlands 1.20 mid-season. SWAT uses 0.6
+# for impoundments (eq. 8:1.2.9).
+evaporation_coefficient = 1.05
+# Contributing land area per wetland area: fr_imp = min(1, ratio x wetland share) of the unit's
+# runoff drains through the wetland (SWAT WET_FR, eq. 8:1.2.8). estimate: wetlands sit in
+# valley bottoms and hollows that collect runoff from a multiple of their own area.
+catchment_ratio = 10.0
+# Initial storage as a share of the normal depth.
+initial_fraction = 1.0
+# Land-cover group (regions/common/landcover.toml) whose tiles the wetland store replaces when
+# the land-cover layer is on.
+landcover_group = "wetland"

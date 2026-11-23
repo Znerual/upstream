@@ -116,6 +116,9 @@ pub enum Action {
         targets: Vec<(String, f64)>,
         units: f64,
     },
+    /// Drains or restores wetland in `unit`: the wetland share of the unit area after the
+    /// order (below the present share drains, above restores); `units` as above.
+    Wetland { unit: usize, share: f64, units: f64 },
     /// Raises the wastewater plants of `unit` to `level` (`primary`, `secondary`, `advanced`);
     /// `units` as above.
     Wastewater {
@@ -138,7 +141,7 @@ impl Action {
             Self::Wells { .. } => "well",
             Self::Pipeline { .. } => "pipeline",
             Self::Treatment { .. } => "treatment_plant",
-            Self::LandUse { .. } => "land_use",
+            Self::LandUse { .. } | Self::Wetland { .. } => "land_use",
             Self::Wastewater { .. } => "wastewater_plant",
             Self::Station { .. } => "monitoring",
         }
@@ -175,6 +178,12 @@ impl Action {
                     .collect();
                 format!("Land use of unit {unit}: {}", list.join(", "))
             }
+            Self::Wetland { unit, share, .. } => {
+                format!(
+                    "Wetland of unit {unit} set to {:.1} percent of the unit",
+                    100.0 * share
+                )
+            }
             Self::Wastewater { unit, level, .. } => {
                 format!("Wastewater plants of unit {unit} upgraded to {level}")
             }
@@ -192,6 +201,7 @@ impl Action {
             | Self::Wells { unit, .. }
             | Self::Treatment { unit, .. }
             | Self::LandUse { unit, .. }
+            | Self::Wetland { unit, .. }
             | Self::Wastewater { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
@@ -222,7 +232,9 @@ impl Action {
                     .cost_factor;
                 *capacity_m3d * factor
             }
-            Self::LandUse { units, .. } | Self::Wastewater { units, .. } => {
+            Self::LandUse { units, .. }
+            | Self::Wetland { units, .. }
+            | Self::Wastewater { units, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
                     units: *units,
@@ -705,7 +717,10 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: cap,
                 }),
-                Action::Station { .. } | Action::LandUse { .. } | Action::Wastewater { .. } => {}
+                Action::Station { .. }
+                | Action::LandUse { .. }
+                | Action::Wetland { .. }
+                | Action::Wastewater { .. } => {}
             }
         }
         infra
@@ -917,6 +932,18 @@ impl Campaign {
                 priced_units = Some(order.units);
                 order.effect
             }
+            Action::Wetland { unit, share, .. } => {
+                check_unit(*unit)?;
+                if committed
+                    .iter()
+                    .any(|a| matches!(a, Action::Wetland { unit: u, .. } if u == unit))
+                {
+                    return Err("this unit already has a wetland order".into());
+                }
+                let order = self.scape.wetland_order(game, *unit, *share)?;
+                priced_units = Some(order.units);
+                order.effect
+            }
             Action::Wastewater { unit, level, .. } => {
                 check_unit(*unit)?;
                 if committed
@@ -1010,6 +1037,9 @@ impl Campaign {
                 targets,
                 units,
             } => *units = self.scape.land_use_order(game, *unit, targets)?.0.units,
+            Action::Wetland { unit, share, units } => {
+                *units = self.scape.wetland_order(game, *unit, *share)?.units;
+            }
             Action::Wastewater { unit, level, units } => {
                 *units = self.scape.wastewater_order(game, *unit, level)?.units;
             }
@@ -1302,7 +1332,12 @@ impl Campaign {
             .iter()
             .filter(|p| p.phase == ProjectPhase::Operating)
             .filter_map(|p| Some((p.uid, self.meta.get(&p.uid)?.action.clone())))
-            .filter(|(_, a)| matches!(a, Action::LandUse { .. } | Action::Wastewater { .. }))
+            .filter(|(_, a)| {
+                matches!(
+                    a,
+                    Action::LandUse { .. } | Action::Wetland { .. } | Action::Wastewater { .. }
+                )
+            })
             .collect();
         for (uid, action) in finished {
             if !self.scape.mark_applied(uid) {
@@ -1314,6 +1349,14 @@ impl Campaign {
                         && let Some(mut ls) = game.landscape.take()
                     {
                         ls.change_land_use(game.basin_mut(), unit, &shares);
+                        game.landscape = Some(ls);
+                    }
+                }
+                Action::Wetland { unit, share, .. } => {
+                    if let Ok(order) = self.scape.wetland_order(game, unit, share)
+                        && let Some(mut ls) = game.landscape.take()
+                    {
+                        ls.set_wetland_share(game.basin_mut(), unit, order.share);
                         game.landscape = Some(ls);
                     }
                 }
@@ -1825,7 +1868,10 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: *capacity_m3,
                 }),
-                Action::Station { .. } | Action::LandUse { .. } | Action::Wastewater { .. } => {}
+                Action::Station { .. }
+                | Action::LandUse { .. }
+                | Action::Wetland { .. }
+                | Action::Wastewater { .. } => {}
             }
         }
         // The quality chain does not feed back into the water balance and costs time in an

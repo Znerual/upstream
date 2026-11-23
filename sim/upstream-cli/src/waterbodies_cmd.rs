@@ -258,6 +258,7 @@ pub struct Extras {
     boundaries: Option<BoundaryInflows>,
     years: Vec<i32>,
     day_of_year: Vec<u32>,
+    wetlands: Option<crate::wetland_cmd::Settings>,
 }
 
 /// Reads a `date,value` CSV (value is the second column) aligned to `dates`; missing days
@@ -293,6 +294,7 @@ impl Extras {
             day_of_year: doy.clone(),
             ..Default::default()
         };
+        extras.wetlands = crate::wetland_cmd::Settings::load(options)?;
         if let Some(path) = options.0.get("waterbodies") {
             let records = Record::parse_table(
                 &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
@@ -357,6 +359,9 @@ impl Extras {
     /// Attaches the boundary inflows to a freshly built basin and returns the driver that
     /// places water bodies day by day.
     pub fn attach(&self, mut basin: Basin) -> (Basin, Driver) {
+        if let Some(w) = &self.wetlands {
+            basin = w.attach(basin);
+        }
         if let Some(b) = &self.boundaries {
             basin = basin.with_boundary(b.clone());
         }

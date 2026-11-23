@@ -36,6 +36,7 @@ use crate::river::{ReachInput, RiverDay};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
+use crate::wetland::WetlandLayer;
 
 /// Parameters of the basin model.
 #[derive(Clone, Debug, PartialEq)]
@@ -415,6 +416,12 @@ pub struct BasinDay {
     /// Precipitation on and evaporation from lakes and reservoirs, m3.
     pub waterbody_precipitation_m3: f64,
     pub waterbody_evaporation_m3: f64,
+    /// Basin-mean precipitation on and evaporation from wetlands, mm (also included in
+    /// `precipitation` and `evapotranspiration`), and wetland storage at the end of the day,
+    /// mm over the basin (zero without wetlands).
+    pub wetland_precipitation: f64,
+    pub wetland_evaporation: f64,
+    pub wetland_storage: f64,
     /// River quality balances per reach (empty without a quality layer).
     pub quality: Vec<QualityDay>,
     /// Glacier terms (zero without a glacier layer): area-weighted basin means in mm over the
@@ -457,6 +464,9 @@ pub struct Basin {
     pub quality: Option<QualityLayer>,
     /// Land-cover tiles per unit (see [`crate::landcover`]); `None` keeps one land column per unit.
     pub landcover: Option<LandCover>,
+    /// Wetland stores per unit (see [`crate::wetland`]); `None` leaves the land and river
+    /// computations untouched.
+    pub wetlands: Option<WetlandLayer>,
     /// Inflows from outside the modelled network ([`crate::boundary`]).
     pub boundary: Option<BoundaryInflows>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
@@ -486,6 +496,7 @@ impl Basin {
             glaciers: None,
             quality: None,
             landcover: None,
+            wetlands: None,
             boundary: None,
             open_water_kc: 1.05,
             day_of_year: 1,
@@ -567,6 +578,78 @@ impl Basin {
         self.river.storage[reach] += water;
         scale_state(&mut self.columns[reach], self.land_fraction[reach]);
         self.land_fraction[reach] = 1.0;
+    }
+
+    /// Attaches the wetland layer. Where a land-cover layer is attached and the wetland
+    /// parameters name a land-cover group, that group's tiles are taken over by the wetland
+    /// store (their share is spread over the other classes with conservation of water), so
+    /// the wetland area is not simulated twice.
+    pub fn with_wetlands(mut self, layer: WetlandLayer) -> Self {
+        assert_eq!(
+            layer.share.len(),
+            self.columns.len(),
+            "one wetland share per unit"
+        );
+        if let Some(lc) = self.landcover.as_mut()
+            && !layer.params.landcover_group.is_empty()
+        {
+            for i in 0..self.columns.len() {
+                lc.sync_to_column(i, &self.columns[i]);
+                let group = layer.params.landcover_group.as_str();
+                let shares: Vec<f64> = lc
+                    .classes()
+                    .iter()
+                    .zip(lc.shares(i))
+                    .map(|(c, s)| if c.group == group { 0.0 } else { *s })
+                    .collect();
+                if shares.iter().sum::<f64>() > 0.0 {
+                    let released = lc.change_shares(i, &shares);
+                    self.columns[i] = lc.aggregate(i);
+                    self.river.storage[i] +=
+                        released * self.land_fraction[i] * self.river.reaches[i].area_km2 * 1000.0;
+                }
+            }
+        }
+        self.wetlands = Some(layer);
+        self
+    }
+
+    /// Wetland share of a unit (0 without a wetland layer).
+    pub fn wetland_share(&self, unit: usize) -> f64 {
+        self.wetlands.as_ref().map_or(0.0, |w| w.share[unit])
+    }
+
+    /// Changes the wetland share of a unit (draining or restoring; game action) with
+    /// conservation of water. Draining releases the water of the lost wetland area into the
+    /// unit's reach and gives the land back its area (its stores are diluted over it, the
+    /// reclaimed soil starts empty); restoring floods land, whose water enters the reach,
+    /// and the new wetland area starts empty (the stored depth is spread over the larger
+    /// area). Returns the water released into the reach, m3.
+    pub fn set_wetland_share(&mut self, unit: usize, new_share: f64) -> f64 {
+        let layer = self.wetlands.as_mut().expect("no wetland layer attached");
+        let old = layer.share[unit];
+        let new = new_share.clamp(0.0, 0.95);
+        let area_km2 = self.river.reaches[unit].area_km2;
+        let land =
+            self.land_fraction[unit] * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[unit]);
+        let mut to_reach_mm = 0.0;
+        if new < old {
+            // The water of the wetland area given up leaves; the depth over the rest stays.
+            // The returned land area starts dry, so the land stores are diluted over it.
+            to_reach_mm += layer.stores[unit].depth_mm * (old - new);
+            if new <= 0.0 {
+                layer.stores[unit].depth_mm = 0.0;
+            }
+            scale_state(&mut self.columns[unit], (1.0 - old) / (1.0 - new));
+        } else if new > old {
+            // Flooded land: its water enters the reach; the new wetland area starts empty.
+            to_reach_mm += self.columns[unit].total() * land * (new - old);
+            layer.stores[unit].depth_mm *= old / new;
+        }
+        layer.share[unit] = new;
+        let m3 = to_reach_mm * area_km2 * 1000.0;
+        self.river.storage[unit] += m3;
+        m3
     }
 
     /// Land share of a unit (1 without a water body).
@@ -812,6 +895,8 @@ impl Basin {
             };
             // Glacier-covered area is not land: the column covers the rest.
             let land = land * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
+            // Wetland area is not land: its store is stepped below.
+            let land = land * self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
             let w = land * reach.area_km2 / self.total_area_km2;
             day.precipitation += w * flux.input();
             day.evapotranspiration += w * flux.evapotranspiration;
@@ -1017,6 +1102,33 @@ impl Basin {
                 day.runoff += mm * reach.area_km2 / self.total_area_km2;
             }
         }
+        if let Some(wet) = &mut self.wetlands {
+            // Wetlands take their draining share of the unit's runoff (surface, lateral and
+            // groundwater flow), gain rain, lose evaporation and release what exceeds the
+            // normal depth (SWAT eqs. 8:1.2.1 to 8:1.2.16, docs/modules/wetlands.md).
+            for (i, reach) in self.river.reaches.iter().enumerate() {
+                if wet.share[i] <= 0.0 {
+                    continue;
+                }
+                let w = reach.area_km2 / self.total_area_km2;
+                let (q, rain, evap) =
+                    wet.step_unit(i, forcing[i].precipitation, forcing[i].pet, runoff[i]);
+                day.runoff += w * (q - runoff[i]);
+                day.precipitation += w * rain;
+                day.evapotranspiration += w * evap;
+                day.wetland_precipitation += w * rain;
+                day.wetland_evaporation += w * evap;
+                runoff[i] = q;
+            }
+            day.wetland_storage = wet
+                .share
+                .iter()
+                .zip(&wet.stores)
+                .zip(&self.river.reaches)
+                .map(|((s, st), r)| s * st.depth_mm * r.area_km2)
+                .sum::<f64>()
+                / self.total_area_km2;
+        }
         day.unit_runoff_mm = runoff.clone();
         let river: RiverDay =
             self.river
@@ -1215,10 +1327,17 @@ impl Basin {
             .enumerate()
             .map(|(i, ((s, r), f))| {
                 let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
-                s.total() * f * open * r.area_km2
+                let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
+                s.total() * f * open * dry * r.area_km2
             })
             .sum::<f64>()
-            / self.total_area_km2;
+            / self.total_area_km2
+            + self.wetlands.as_ref().map_or(0.0, |w| {
+                (0..w.share.len())
+                    .map(|i| w.storage_unit_mm(i) * self.river.reaches[i].area_km2)
+                    .sum::<f64>()
+                    / self.total_area_km2
+            });
         let aquifer = self.aquifer.as_ref().map_or(0.0, |a| a.storage_m3());
         let karst: f64 = self.karst.as_ref().map_or(0.0, |k| {
             k.states

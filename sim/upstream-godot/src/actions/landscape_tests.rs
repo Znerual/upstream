@@ -10,6 +10,7 @@ use crate::landscape::Landscape;
 use upstream_sim::lakes::Waterbody;
 
 const LANDCOVER_TABLE: &str = include_str!("../../../../regions/common/landcover.toml");
+const WETLANDS: &str = include_str!("../../../../regions/common/wetlands.toml");
 const QUALITY_COMMON: &str = include_str!("../../../../regions/common/quality.toml");
 const QUALITY_AUSTRIA: &str = include_str!("../../../../regions/austria/quality.toml");
 const CROPS: &str = include_str!("../../../../regions/common/crops.toml");
@@ -83,6 +84,13 @@ impl Fixture {
             write("landcover/shares.csv", &text);
             write("landcover/landcover.toml", LANDCOVER_TABLE);
             write("landcover/co2.csv", "year,ppm\n1995,360\n2010,390\n");
+        }
+        if components.contains(&"wetlands") {
+            write(
+                "wetlands/wetlands.csv",
+                "unit,share,wetland_km2,source\n1,0.06,0,x\n2,0.08,0,x\n",
+            );
+            write("wetlands/wetlands.toml", WETLANDS);
         }
         if components.contains(&"waterbodies") {
             let header = upstream_sim::waterbodies::Record::header();
@@ -649,4 +657,97 @@ fn the_land_cover_view_has_a_class_for_every_cell_and_the_glacier_view_names_the
     assert!(rows.iter().any(|r| r.0 == "forest" || r.0 == "grass"));
     let rows = crate::landscape_views::extra_rows(&g, "glaciers", 2, 0);
     assert!(rows.iter().any(|r| r.0 == "Ice volume"));
+}
+
+#[test]
+fn a_wetland_order_drains_after_its_delay_and_conserves_water() {
+    let f = Fixture::new("wetland-drain", &["landcover", "wetlands"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    assert!(g.landscape.as_ref().unwrap().has_wetlands());
+    let now = g.basin().wetland_share(2);
+    assert!((now - 0.08).abs() < 1e-12);
+    // The land-cover tiles do not carry the wetland group any more.
+    assert!(
+        g.basin()
+            .landcover
+            .as_ref()
+            .unwrap()
+            .group_share(2, "wetland")
+            < 1e-12
+    );
+    let action = Action::Wetland {
+        unit: 2,
+        share: 0.02,
+        units: 0.0,
+    };
+    let quote = c.quote(&g, &action).unwrap();
+    assert!(quote.capex_meur > 0.0, "{quote:?}");
+    assert!(quote.effect.contains("Drains"), "{}", quote.effect);
+    // Restoring costs more per hectare than draining.
+    let restore = c
+        .quote(
+            &g,
+            &Action::Wetland {
+                unit: 2,
+                share: 0.14,
+                units: 0.0,
+            },
+        )
+        .unwrap();
+    assert!(restore.effect.contains("Restores"));
+    assert!(restore.capex_meur > quote.capex_meur);
+    c.plan(&g, action).unwrap();
+    let mut worst: f64 = 0.0;
+    for _ in 0..4 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+    }
+    assert!((g.basin().wetland_share(2) - 0.02).abs() < 1e-12);
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    // The history of later years does not bring the wetland tiles back.
+    assert!(
+        g.basin()
+            .landcover
+            .as_ref()
+            .unwrap()
+            .group_share(2, "wetland")
+            < 1e-12
+    );
+}
+
+#[test]
+fn a_wetland_order_needs_a_wetland_layer_and_a_land_use_order_refuses_the_wetland_group() {
+    let f = Fixture::new("wetland-none", &["landcover"]);
+    let (c, g) = campaign_with_landscape(&f, 1.0);
+    let action = Action::Wetland {
+        unit: 2,
+        share: 0.05,
+        units: 0.0,
+    };
+    assert!(
+        c.quote(&g, &action)
+            .unwrap_err()
+            .contains("no wetland data")
+    );
+    let f = Fixture::new("wetland-landuse", &["landcover", "wetlands"]);
+    let (c, g) = campaign_with_landscape(&f, 1.0);
+    let order = Action::LandUse {
+        unit: 2,
+        targets: vec![("wetland".to_string(), 0.1)],
+        units: 0.0,
+    };
+    assert!(c.quote(&g, &order).unwrap_err().contains("own order"));
+    // Too large a change is refused with the reason.
+    let big = Action::Wetland {
+        unit: 2,
+        share: 0.0,
+        units: 0.0,
+    };
+    assert!(c.quote(&g, &big).is_ok());
+    let too_much = Action::Wetland {
+        unit: 1,
+        share: 0.25,
+        units: 0.0,
+    };
+    assert!(c.quote(&g, &too_much).unwrap_err().contains("at most"));
 }

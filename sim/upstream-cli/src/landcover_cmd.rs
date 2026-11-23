@@ -51,7 +51,7 @@ pub struct Prepared {
     experiments: Option<((i32, i32), String)>,
 }
 
-fn read_labels(units_dir: &str) -> Result<Vec<usize>, String> {
+pub(crate) fn read_labels(units_dir: &str) -> Result<Vec<usize>, String> {
     Ok(fs::read(format!("{units_dir}/labels.bin"))
         .map_err(|e| format!("{units_dir}/labels.bin: {e}"))?
         .as_chunks::<4>()
@@ -64,7 +64,7 @@ fn read_labels(units_dir: &str) -> Result<Vec<usize>, String> {
         .collect())
 }
 
-fn read_codes(path: &str) -> Result<Vec<u16>, String> {
+pub(crate) fn read_codes(path: &str) -> Result<Vec<u16>, String> {
     Ok(fs::read(path)
         .map_err(|e| format!("{path}: {e}"))?
         .as_chunks::<2>()

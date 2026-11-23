@@ -24,6 +24,9 @@
 //!   With `--calibrate N`, runs N DDS evaluations over land parameters, velocity and (with
 //!   groundwater) the aquifer parameters, and writes `<units_dir>/params-basin[-gw].txt`.
 //!
+//! - `upstream-cli wetlands extent <units_dir> ...` and `basin --wetlands CSV`: wetland storage
+//!   (see wetland_cmd.rs and docs/modules/wetlands.md).
+//!
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
@@ -52,6 +55,7 @@ mod quality_cmd;
 mod waterbodies_cmd;
 mod weather_cmd;
 mod weather_validate;
+mod wetland_cmd;
 
 use std::{collections::BTreeMap, env, fs, process};
 
@@ -1441,6 +1445,34 @@ fn mam7(dates: &[String], sim: &[f64], obs: &[f64], range: std::ops::Range<usize
     )
 }
 
+/// Mean annual maximum daily flow of simulated and observed series over `range`; years with
+/// a missing observation are skipped (flood-peak bias is `sim / obs - 1`).
+fn annual_maxima(
+    dates: &[String],
+    sim: &[f64],
+    obs: &[f64],
+    range: std::ops::Range<usize>,
+) -> (f64, f64) {
+    let mut by_year: BTreeMap<i32, (f64, f64, bool)> = BTreeMap::new();
+    for k in range {
+        let e = by_year
+            .entry(year_of(&dates[k]))
+            .or_insert((0.0, 0.0, true));
+        if !obs[k].is_finite() {
+            e.2 = false;
+        } else {
+            e.0 = e.0.max(sim[k]);
+            e.1 = e.1.max(obs[k]);
+        }
+    }
+    let years: Vec<_> = by_year.values().filter(|v| v.2).collect();
+    let n = years.len().max(1) as f64;
+    (
+        years.iter().map(|v| v.0).sum::<f64>() / n,
+        years.iter().map(|v| v.1).sum::<f64>() / n,
+    )
+}
+
 fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
     fs::read_to_string(path)
         .map_err(|e| format!("cannot read {path}: {e}"))?
@@ -1879,6 +1911,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     println!(
         "low flows MAM7 (sim/obs, m3/s): calibration {cs:.2}/{co:.2}, validation {ms:.2}/{mo:.2}"
     );
+    let (fs_, fo) = annual_maxima(&data.dates, &sim, &data.observed_m3s, val.clone());
+    let (gs, go) = annual_maxima(&data.dates, &sim, &data.observed_m3s, cal.clone());
+    println!(
+        "flood peaks, mean annual maximum (sim/obs, m3/s): calibration {gs:.1}/{go:.1} ({:+.1} %), validation {fs_:.1}/{fo:.1} ({:+.1} %)",
+        100.0 * (gs / go - 1.0),
+        100.0 * (fs_ / fo - 1.0)
+    );
     if let Some(demand) = options.0.get("demand") {
         let water_use = options
             .0
@@ -2052,6 +2091,7 @@ fn main() {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
         }
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("wetlands"), Some(_)) => wetland_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("landcover"), Some(_)) => landcover_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("modflow"), Some(dir)) => modflow_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),

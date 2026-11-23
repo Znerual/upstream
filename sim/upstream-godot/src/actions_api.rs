@@ -147,6 +147,11 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
                 .map(|s| s.to_string())
                 .unwrap_or_default(),
         },
+        "wetland" => Action::Wetland {
+            unit: unit_arg(d, "unit", units)?,
+            share: f(d, "share", 0.0).clamp(0.0, 1.0),
+            units: 0.0,
+        },
         "wastewater" => Action::Wastewater {
             unit: unit_arg(d, "unit", units)?,
             level: d
