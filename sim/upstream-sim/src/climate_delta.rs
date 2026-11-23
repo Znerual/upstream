@@ -58,6 +58,118 @@ pub struct ClimatePattern {
     /// Fractional change of relative humidity per K of global warming, 1 per K. Zero is the constant
     /// relative humidity assumption of [`PgwPattern`]; CMIP6 land values are slightly negative.
     pub relative_humidity_per_k: [f64; 12],
+    /// Fractional change of total precipitation per K of global warming, 1 per K: the monthly total
+    /// the light and heavy sensitivities of `pgw` must reproduce on the record they are applied to
+    /// (see [`ClimatePattern::with_closure`]).
+    pub precipitation_total_per_k: [f64; 12],
+    /// Fractional change of incoming solar radiation per K of global warming, 1 per K. Zero when
+    /// the pattern has no radiation signal (the default).
+    pub solar_radiation_per_k: [f64; 12],
+    /// Fractional change of wind speed per K of global warming, 1 per K. Zero by default.
+    pub wind_per_k: [f64; 12],
+}
+
+/// How the vapour pressure of a warmed day follows its temperature.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum HumidityMode {
+    /// Relative humidity follows the pattern (constant relative humidity plus the pattern's change).
+    #[default]
+    Pattern,
+    /// Relative humidity constant, whatever the pattern says.
+    ConstantRelativeHumidity,
+    /// Vapour pressure unchanged: relative humidity falls with the warming (an upper bound of the
+    /// evaporative demand, used to bracket the effect of the humidity assumption).
+    FixedVapourPressure,
+}
+
+/// Gauge undercatch factors of the land column (calibrated `snow_correction`, `rain_correction`, and
+/// the temperatures between which precipitation turns from snow to rain). The column multiplies the
+/// measured precipitation of a day by `rain_fraction * rain_correction + (1 - rain_fraction) *
+/// snow_correction`, so a day that turns from snow to rain through warming would lose
+/// `1 - rain_correction / snow_correction` of its water although the true precipitation of the
+/// weather system is unchanged. Conserving the true precipitation (the pattern scales the true
+/// precipitation, not the gauge value) scales the measured value of the warmed day by the inverse
+/// ratio of the factors ([`Undercatch::ratio`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Undercatch {
+    pub snow_correction: f64,
+    pub rain_correction: f64,
+    /// Mean temperature above which all precipitation is rain, degrees C.
+    pub t_rain: f64,
+    /// Mean temperature below which all precipitation is snow, degrees C.
+    pub t_snow: f64,
+}
+
+impl Undercatch {
+    /// Combined correction factor of a day of mean temperature `t_mean_c`.
+    pub fn factor(&self, t_mean_c: f64) -> f64 {
+        let rain = if t_mean_c >= self.t_rain {
+            1.0
+        } else if t_mean_c <= self.t_snow || self.t_rain <= self.t_snow {
+            0.0
+        } else {
+            (t_mean_c - self.t_snow) / (self.t_rain - self.t_snow)
+        };
+        rain * self.rain_correction + (1.0 - rain) * self.snow_correction
+    }
+
+    /// Factor that the measured precipitation of a day at `t_old_c` gets when its temperature
+    /// becomes `t_new_c`: `factor(t_old) / factor(t_new)`.
+    pub fn ratio(&self, t_old_c: f64, t_new_c: f64) -> f64 {
+        self.factor(t_old_c) / self.factor(t_new_c).max(f64::MIN_POSITIVE)
+    }
+}
+
+/// Baseline share of the heavy-day weighted precipitation `sum w P / sum P` per calendar month for
+/// the days `(month 1-12, precipitation mm)`, with the weight `w = min(P / heavy_day_mm, 1)` of
+/// [`PgwPattern`]. The share enters the closure of [`ClimatePattern::with_closure`].
+pub fn heavy_share_of_record(
+    days: impl Iterator<Item = (u8, f64)>,
+    heavy_day_mm: f64,
+) -> [f64; 12] {
+    let mut weighted = [0.0; 12];
+    let mut total = [0.0; 12];
+    for (month, p) in days {
+        let w = if heavy_day_mm > 0.0 {
+            (p / heavy_day_mm).clamp(0.0, 1.0)
+        } else {
+            1.0
+        };
+        weighted[usize::from(month - 1)] += w * p;
+        total[usize::from(month - 1)] += p;
+    }
+    let mut out = [0.0; 12];
+    for m in 0..12 {
+        if total[m] > 0.0 {
+            out[m] = weighted[m] / total[m];
+        }
+    }
+    out
+}
+
+/// Which parts of a pattern are applied. Used by experiments that attribute a response to
+/// temperature, precipitation, humidity, radiation and wind; the game uses [`Components::ALL`].
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Components {
+    pub temperature: bool,
+    pub precipitation: bool,
+    pub humidity: HumidityMode,
+    pub radiation: bool,
+    pub wind: bool,
+    /// Keep the true precipitation when warming turns snow into rain (see [`Undercatch`]).
+    pub undercatch: Option<Undercatch>,
+}
+
+impl Components {
+    /// Everything the pattern holds.
+    pub const ALL: Components = Components {
+        temperature: true,
+        precipitation: true,
+        humidity: HumidityMode::Pattern,
+        radiation: true,
+        wind: true,
+        undercatch: None,
+    };
 }
 
 /// Deltas of one calendar month for a warming `dT` (see [`climate_delta`]).
@@ -92,7 +204,39 @@ impl ClimatePattern {
         Self {
             pgw: PgwPattern::none(),
             relative_humidity_per_k: [0.0; 12],
+            precipitation_total_per_k: [0.0; 12],
+            solar_radiation_per_k: [0.0; 12],
+            wind_per_k: [0.0; 12],
         }
+    }
+
+    /// The pattern with the light-day sensitivity closed on a given record: with the baseline
+    /// heavy-day share `f` of the record's precipitation (see [`heavy_share_of_record`]) the light
+    /// sensitivity is `(s_total - f s_heavy) / (1 - f)`, so that applying the pattern to the days of
+    /// that record changes every month's total by `s_total` per K. The fitted light sensitivity of
+    /// the ensemble closes on the share of the climate models, whose wet-day statistics (many light
+    /// days, few heavy ones) differ from the record's; applying it to the record changed the
+    /// totals by about 2.5 times the fitted annual change (Ybbs record, `docs/validation.md`).
+    pub fn with_closure(&self, heavy_share: &[f64; 12]) -> Self {
+        let mut p = self.clone();
+        for m in 0..12 {
+            let f = heavy_share[m].clamp(0.0, 0.95);
+            p.pgw.precipitation_per_k[m] = (self.precipitation_total_per_k[m]
+                - f * self.pgw.heavy_precipitation_per_k[m])
+                / (1.0 - f);
+        }
+        p
+    }
+
+    /// The pattern with every month's precipitation sensitivity replaced by the mean over the
+    /// twelve months (light days, heavy days): the annual change without its seasonal shape. Used
+    /// to separate the effect of seasonal precipitation shifts from the annual change.
+    pub fn with_flat_precipitation(&self) -> Self {
+        let mut p = self.clone();
+        let mean = |a: &[f64; 12]| a.iter().sum::<f64>() / 12.0;
+        p.pgw.precipitation_per_k = [mean(&self.pgw.precipitation_per_k); 12];
+        p.pgw.heavy_precipitation_per_k = [mean(&self.pgw.heavy_precipitation_per_k); 12];
+        p
     }
 
     /// The multi-model mean of a fitted ensemble, with the heavy-day rate limited to the
@@ -115,16 +259,60 @@ impl ClimatePattern {
                 limit_to_clausius_clapeyron: limit_cc,
             },
             relative_humidity_per_k: month(Quantity::RelativeHumidity),
+            precipitation_total_per_k: month(Quantity::Precipitation),
+            solar_radiation_per_k: month(Quantity::SolarRadiation),
+            wind_per_k: month(Quantity::Wind),
         }
     }
 
     /// Applies the warming `warming_k` to a day of `month` (1-12): temperature and precipitation
     /// by [`PgwPattern::apply`] (relative humidity constant), then the relative humidity change
-    /// of the pattern scales the vapour pressure. Zero warming returns the day unchanged.
+    /// of the pattern scales the vapour pressure, and solar radiation and wind change by their
+    /// fractional sensitivities. Zero warming returns the day unchanged.
     pub fn apply(&self, day: &DailyWeather, month: u8, warming_k: f64) -> DailyWeather {
-        let mut out = self.pgw.apply(day, month, warming_k);
-        let rh = 1.0 + self.relative_humidity_per_k[usize::from(month - 1)] * warming_k;
-        out.vapour_pressure_kpa *= rh.max(0.0);
+        self.apply_with(day, month, warming_k, &Components::ALL)
+    }
+
+    /// Like [`ClimatePattern::apply`] with only the selected `components`. Without `temperature`
+    /// the temperatures stay (and a constant-relative-humidity vapour pressure then stays as well);
+    /// without `precipitation` precipitation stays.
+    pub fn apply_with(
+        &self,
+        day: &DailyWeather,
+        month: u8,
+        warming_k: f64,
+        components: &Components,
+    ) -> DailyWeather {
+        let k = usize::from(month - 1);
+        let mut pgw = self.pgw.clone();
+        if !components.temperature {
+            pgw.t_min_per_k = [0.0; 12];
+            pgw.t_max_per_k = [0.0; 12];
+        }
+        if !components.precipitation {
+            pgw.precipitation_per_k = [0.0; 12];
+            pgw.heavy_precipitation_per_k = [0.0; 12];
+        }
+        let mut out = pgw.apply(day, month, warming_k);
+        match components.humidity {
+            HumidityMode::Pattern => {
+                let rh = 1.0 + self.relative_humidity_per_k[k] * warming_k;
+                out.vapour_pressure_kpa *= rh.max(0.0);
+            }
+            HumidityMode::ConstantRelativeHumidity => {}
+            HumidityMode::FixedVapourPressure => out.vapour_pressure_kpa = day.vapour_pressure_kpa,
+        }
+        if let Some(u) = &components.undercatch {
+            let t_old = 0.5 * (day.t_min_c + day.t_max_c);
+            let t_new = 0.5 * (out.t_min_c + out.t_max_c);
+            out.precipitation_mm *= u.ratio(t_old, t_new);
+        }
+        if components.radiation {
+            out.solar_radiation_mj *= (1.0 + self.solar_radiation_per_k[k] * warming_k).max(0.0);
+        }
+        if components.wind {
+            out.wind_2m_ms *= (1.0 + self.wind_per_k[k] * warming_k).max(0.0);
+        }
         out
     }
 }
@@ -432,8 +620,172 @@ mod tests {
             Self {
                 pgw: p,
                 relative_humidity_per_k: [-0.005; 12],
+                precipitation_total_per_k: [0.02; 12],
+                solar_radiation_per_k: [0.0; 12],
+                wind_per_k: [0.0; 12],
             }
         }
+    }
+
+    /// A deterministic record of wet days: (month, precipitation) with light and heavy days.
+    fn record() -> Vec<(u8, f64)> {
+        let mut v = Vec::new();
+        for month in 1..=12u8 {
+            for k in 0..30 {
+                let p = match k % 6 {
+                    0 => 0.0,
+                    1 => 0.4,
+                    2 => 2.0,
+                    3 => 6.0,
+                    4 => 14.0,
+                    _ => 32.0 + f64::from(month),
+                };
+                v.push((month, p));
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn closure_on_the_record_reproduces_the_total_change() {
+        let base = ClimatePattern::from_ensemble_for_test();
+        let heavy_mm = 15.0;
+        let mut pattern = base.clone();
+        pattern.pgw.heavy_day_mm = heavy_mm;
+        pattern.precipitation_total_per_k = [0.03; 12];
+        pattern.pgw.heavy_precipitation_per_k = [0.07; 12];
+        let share = heavy_share_of_record(record().into_iter(), heavy_mm);
+        assert!(share.iter().all(|&f| f > 0.3 && f < 0.95));
+        let closed = pattern.with_closure(&share);
+        let (mut before, mut after) = (0.0, 0.0);
+        for &(month, p) in &record() {
+            let day = DailyWeather {
+                precipitation_mm: p,
+                ..day()
+            };
+            before += p;
+            after += closed.apply(&day, month, 1.0).precipitation_mm;
+        }
+        // Every month, hence the year, changes by the fitted total (3 % per K).
+        assert!(
+            (after / before - 1.03).abs() < 1e-9,
+            "{}",
+            after / before - 1.0
+        );
+        // The fitted light sensitivity (1 % per K) applied to this record is not consistent with
+        // the total of 3 % per K: it changes the total by another amount.
+        let (mut open_after, mut open_before) = (0.0, 0.0);
+        for &(month, p) in &record() {
+            let day = DailyWeather {
+                precipitation_mm: p,
+                ..day()
+            };
+            open_before += p;
+            open_after += pattern.apply(&day, month, 1.0).precipitation_mm;
+        }
+        assert!((open_after / open_before - 1.03).abs() > 0.005);
+    }
+
+    #[test]
+    fn undercatch_conserves_true_precipitation_when_snow_turns_to_rain() {
+        let u = Undercatch {
+            snow_correction: 1.5,
+            rain_correction: 1.1,
+            t_rain: 2.0,
+            t_snow: -1.0,
+        };
+        // Snow day, warmed to rain: the measured value shrinks by the factor ratio.
+        assert!((u.factor(-3.0) - 1.5).abs() < 1e-12);
+        assert!((u.factor(5.0) - 1.1).abs() < 1e-12);
+        assert!((u.ratio(-3.0, 5.0) - 1.5 / 1.1).abs() < 1e-12);
+        let mut p = PgwPattern::none();
+        p.t_min_per_k = [4.0; 12];
+        p.t_max_per_k = [4.0; 12];
+        let pattern = ClimatePattern {
+            pgw: p,
+            ..ClimatePattern::none()
+        };
+        let cold = DailyWeather {
+            t_min_c: -4.0,
+            t_max_c: -2.0,
+            precipitation_mm: 10.0,
+            ..day()
+        };
+        let comps = Components {
+            undercatch: Some(u),
+            ..Components::ALL
+        };
+        let warm = pattern.apply_with(&cold, 1, 2.0, &comps);
+        let true_before = 10.0 * u.factor(-3.0);
+        let true_after = warm.precipitation_mm * u.factor(0.5 * (warm.t_min_c + warm.t_max_c));
+        assert!((true_before - true_after).abs() < 1e-9);
+        // Without the option the column would lose water.
+        let plain = pattern.apply(&cold, 1, 2.0);
+        assert!(plain.precipitation_mm * u.factor(5.0) < true_before);
+        // No temperature change, no change.
+        let same = pattern.apply_with(&cold, 1, 0.0, &comps);
+        assert_eq!(same, cold);
+    }
+
+    #[test]
+    fn components_select_what_changes() {
+        let p = ClimatePattern::from_ensemble_for_test();
+        let d = day();
+        let t_only = Components {
+            precipitation: false,
+            humidity: HumidityMode::ConstantRelativeHumidity,
+            ..Components::ALL
+        };
+        let w = p.apply_with(&d, 7, 2.0, &t_only);
+        assert_eq!(w.precipitation_mm, d.precipitation_mm);
+        assert!(w.t_max_c > d.t_max_c);
+        let rh = |x: &DailyWeather| {
+            x.vapour_pressure_kpa
+                / (0.5
+                    * (crate::pet::saturation_vapour_pressure(x.t_min_c)
+                        + crate::pet::saturation_vapour_pressure(x.t_max_c)))
+        };
+        assert!((rh(&w) - rh(&d)).abs() < 1e-12);
+        let p_only = Components {
+            temperature: false,
+            humidity: HumidityMode::ConstantRelativeHumidity,
+            ..Components::ALL
+        };
+        let w = p.apply_with(&d, 7, 2.0, &p_only);
+        assert_eq!((w.t_min_c, w.t_max_c), (d.t_min_c, d.t_max_c));
+        assert_eq!(w.vapour_pressure_kpa, d.vapour_pressure_kpa);
+        assert_ne!(w.precipitation_mm, d.precipitation_mm);
+        let fixed = Components {
+            humidity: HumidityMode::FixedVapourPressure,
+            ..Components::ALL
+        };
+        assert_eq!(
+            p.apply_with(&d, 7, 2.0, &fixed).vapour_pressure_kpa,
+            d.vapour_pressure_kpa
+        );
+        // Radiation and wind follow their fractional sensitivities.
+        let mut q = p.clone();
+        q.solar_radiation_per_k = [0.02; 12];
+        q.wind_per_k = [-0.01; 12];
+        let w = q.apply(&d, 7, 2.0);
+        assert!((w.solar_radiation_mj / d.solar_radiation_mj - 1.04).abs() < 1e-12);
+        assert!((w.wind_2m_ms / d.wind_2m_ms - 0.98).abs() < 1e-12);
+    }
+
+    #[test]
+    fn flat_precipitation_removes_the_seasonal_shape() {
+        let mut p = ClimatePattern::from_ensemble_for_test();
+        p.pgw.precipitation_per_k[0] = 0.12;
+        p.pgw.precipitation_per_k[6] = -0.12;
+        let f = p.with_flat_precipitation();
+        assert!(
+            f.pgw
+                .precipitation_per_k
+                .iter()
+                .all(|&x| (x - f.pgw.precipitation_per_k[0]).abs() < 1e-15)
+        );
+        let mean = p.pgw.precipitation_per_k.iter().sum::<f64>() / 12.0;
+        assert!((f.pgw.precipitation_per_k[3] - mean).abs() < 1e-15);
     }
 
     #[test]

@@ -41,6 +41,7 @@
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod climate_cmd;
+mod co2_pet;
 mod demand_cmd;
 mod forcing_cmd;
 mod glacier_cmd;
@@ -1622,6 +1623,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     {
         return Err("calibrating snow melt factors needs the karst block (--lithology)".into());
     }
+    // CO2 effect on reference evapotranspiration without the land-cover layer (co2_pet.rs).
+    if options.0.contains_key("landcover-shares")
+        && options.0.keys().any(|k| k.starts_with("pet-co2"))
+    {
+        return Err("--pet-co2 is for runs without land cover; use --co2 and --co2-ppm".into());
+    }
+    co2_pet::apply(&mut data, spartacus, &options)?;
     // Land cover: the shares and the two calibrated levels (see landcover_cmd.rs).
     data.landcover = landcover_cmd::prepare(
         &options,

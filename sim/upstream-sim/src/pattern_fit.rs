@@ -68,10 +68,15 @@ pub enum Quantity {
     PrecipitationLight,
     /// Intensity of the heaviest days of the month, fractional change per K.
     PrecipitationHeavy,
+    /// Incoming solar radiation at the surface, fractional change per K (zero where the data has
+    /// no radiation).
+    SolarRadiation,
+    /// Near-surface wind speed, fractional change per K (zero where the data has no wind).
+    Wind,
 }
 
 impl Quantity {
-    pub const ALL: [Quantity; 7] = [
+    pub const ALL: [Quantity; 9] = [
         Quantity::TMin,
         Quantity::TMax,
         Quantity::RelativeHumidity,
@@ -79,6 +84,8 @@ impl Quantity {
         Quantity::Precipitation,
         Quantity::PrecipitationLight,
         Quantity::PrecipitationHeavy,
+        Quantity::SolarRadiation,
+        Quantity::Wind,
     ];
 
     pub fn name(self) -> &'static str {
@@ -90,6 +97,8 @@ impl Quantity {
             Quantity::Precipitation => "precipitation",
             Quantity::PrecipitationLight => "precipitation_light",
             Quantity::PrecipitationHeavy => "precipitation_heavy",
+            Quantity::SolarRadiation => "solar_radiation",
+            Quantity::Wind => "wind",
         }
     }
 
@@ -191,7 +200,10 @@ pub fn monthly_fields(days: &DailyBox, heavy_mm: f64) -> BTreeMap<i32, [MonthFie
         } else {
             1.0
         };
-        for (slot, v) in e.0.iter_mut().zip([tn, tx, rh, ea, p, w * p, 0.0]) {
+        for (slot, v) in
+            e.0.iter_mut()
+                .zip([tn, tx, rh, ea, p, w * p, 0.0, 0.0, 0.0])
+        {
             *slot += v;
         }
         e.1.push(p);
@@ -212,6 +224,61 @@ pub fn monthly_fields(days: &DailyBox, heavy_mm: f64) -> BTreeMap<i32, [MonthFie
     }
     out.retain(|y, _| count[y] == 12);
     out
+}
+
+/// One month of a model's box-mean monthly output (the larger ensemble of CMIP6 table Amon, which
+/// has no daily resolution): the fields [`monthly_fields`] gives from daily data, without the
+/// precipitation split.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MonthlyRecord {
+    pub year: i32,
+    /// Calendar month, 1-12.
+    pub month: u8,
+    /// Global mean near-surface temperature of the month, K.
+    pub global_k: f64,
+    pub t_min_c: f64,
+    pub t_max_c: f64,
+    pub relative_humidity_percent: f64,
+    /// Mean daily precipitation, mm per day.
+    pub precipitation_mm: f64,
+    /// Incoming solar radiation and wind speed (any unit); NaN where the model has none.
+    pub solar_radiation: f64,
+    pub wind: f64,
+}
+
+/// A [`ModelRun`] from monthly records: years with all twelve months only, the annual global mean
+/// temperature as the mean of its months. The precipitation split slots (weighted mass, heavy-day
+/// intensity) stay zero, so the closure of [`fit_model`] gives the light-day sensitivity the value of
+/// the total.
+pub fn monthly_run(records: &[MonthlyRecord], fit_from: i32) -> ModelRun {
+    let mut fields: BTreeMap<i32, [MonthFields; 12]> = BTreeMap::new();
+    let mut count: BTreeMap<i32, usize> = BTreeMap::new();
+    let mut global: BTreeMap<i32, f64> = BTreeMap::new();
+    for r in records {
+        let es =
+            0.5 * (saturation_vapour_pressure(r.t_min_c) + saturation_vapour_pressure(r.t_max_c));
+        let cell = &mut fields.entry(r.year).or_insert([[0.0; NQ]; 12])[usize::from(r.month - 1)];
+        cell[Quantity::TMin.index()] = r.t_min_c;
+        cell[Quantity::TMax.index()] = r.t_max_c;
+        cell[Quantity::RelativeHumidity.index()] = r.relative_humidity_percent;
+        cell[Quantity::VapourPressure.index()] = r.relative_humidity_percent / 100.0 * es;
+        cell[Quantity::Precipitation.index()] = r.precipitation_mm;
+        cell[Quantity::SolarRadiation.index()] = if r.solar_radiation.is_finite() {
+            r.solar_radiation
+        } else {
+            0.0
+        };
+        cell[Quantity::Wind.index()] = if r.wind.is_finite() { r.wind } else { 0.0 };
+        *count.entry(r.year).or_default() += 1;
+        *global.entry(r.year).or_default() += r.global_k / 12.0;
+    }
+    fields.retain(|y, _| count[y] == 12);
+    global.retain(|y, _| count[y] == 12);
+    ModelRun {
+        global_k: global,
+        fields,
+        fit_from,
+    }
 }
 
 /// One model run (history spliced to one scenario): global mean temperature and monthly fields by year.
@@ -393,6 +460,45 @@ impl PatternEnsemble {
             }
         }
         Some(out)
+    }
+
+    /// This (daily-resolution) ensemble with the quantities that the monthly ensemble `monthly` has
+    /// more models for: temperatures, humidity, vapour pressure, total precipitation, solar radiation
+    /// and wind are taken from `monthly` (mean and spread). The precipitation split keeps what the
+    /// daily models say about the difference between heavy and light days: the heavy and light
+    /// sensitivities are shifted by the same amount as the total, `s' = s + (s_tot_monthly - s_tot)`,
+    /// so `s_heavy - s_light` stays that of the daily models (the intensification is the more robust
+    /// signal, the total change the circulation-dependent one). The models count and the heavy-day
+    /// threshold stay with the daily ensemble.
+    pub fn with_monthly(&self, monthly: &PatternEnsemble) -> PatternEnsemble {
+        let mut out = self.clone();
+        for q in [
+            Quantity::TMin,
+            Quantity::TMax,
+            Quantity::RelativeHumidity,
+            Quantity::VapourPressure,
+            Quantity::Precipitation,
+            Quantity::SolarRadiation,
+            Quantity::Wind,
+        ] {
+            let i = q.index();
+            out.mean[i] = monthly.mean[i];
+            out.sd[i] = monthly.sd[i];
+            out.min[i] = monthly.min[i];
+            out.max[i] = monthly.max[i];
+        }
+        let pt = Quantity::Precipitation.index();
+        for m in 0..12 {
+            let shift = monthly.mean[pt][m] - self.mean[pt][m];
+            for q in [Quantity::PrecipitationLight, Quantity::PrecipitationHeavy] {
+                let i = q.index();
+                out.mean[i][m] += shift;
+                out.min[i][m] += shift;
+                out.max[i][m] += shift;
+            }
+        }
+        out.models = monthly.models;
+        out
     }
 
     /// Mean sensitivity of `q` in `month` (1-12).
@@ -675,5 +781,77 @@ mod tests {
         assert_eq!(back.models, 3);
         assert!((back.mean[0][7] - 2.0).abs() < 1e-5 && (back.heavy_day_mm - 12.0).abs() < 1e-3);
         assert!(parse_table("bad header\n").is_err());
+    }
+
+    fn records(trend_p: f64) -> Vec<MonthlyRecord> {
+        let mut v = Vec::new();
+        for year in 1950..=2100 {
+            let g = 0.03 * f64::from(year - 1950);
+            for month in 1..=12u8 {
+                v.push(MonthlyRecord {
+                    year,
+                    month,
+                    global_k: 14.0 + g,
+                    t_min_c: 2.0 + 1.2 * g,
+                    t_max_c: 10.0 + 1.5 * g,
+                    relative_humidity_percent: 80.0,
+                    precipitation_mm: 3.0 * (1.0 + trend_p * g),
+                    solar_radiation: 10.0 * (1.0 + 0.01 * g),
+                    wind: f64::NAN,
+                });
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn monthly_fit_recovers_known_sensitivities() {
+        let run = monthly_run(&records(0.04), 0);
+        let p = fit_model(&[run], (1985, 2014), 10, 0.0).unwrap();
+        for m in 0..12 {
+            assert!((p.slope[Quantity::TMax.index()][m] - 1.5).abs() < 1e-6);
+            assert!(
+                (p.slope[Quantity::Precipitation.index()][m] - 0.04 / (1.0 + 0.04 * 0.03 * 35.0))
+                    .abs()
+                    < 5e-3
+            );
+            assert!((p.slope[Quantity::SolarRadiation.index()][m] - 0.01).abs() < 2e-3);
+            assert_eq!(p.slope[Quantity::Wind.index()][m], 0.0);
+            // Without a precipitation split the light sensitivity is the total.
+            assert!(
+                (p.slope[Quantity::PrecipitationLight.index()][m]
+                    - p.slope[Quantity::Precipitation.index()][m])
+                    .abs()
+                    < 1e-12
+            );
+        }
+    }
+
+    #[test]
+    fn monthly_totals_shift_the_split_and_keep_its_difference() {
+        let daily_model =
+            fit_model(&[monthly_run(&records(0.01), 0)], (1985, 2014), 10, 15.0).unwrap();
+        let mut daily = PatternEnsemble::combine(&[daily_model]).unwrap();
+        for m in 0..12 {
+            daily.mean[Quantity::PrecipitationHeavy.index()][m] = 0.07;
+            daily.mean[Quantity::PrecipitationLight.index()][m] = 0.0;
+        }
+        let big = PatternEnsemble::combine(&[
+            fit_model(&[monthly_run(&records(0.03), 0)], (1985, 2014), 10, 0.0).unwrap(),
+            fit_model(&[monthly_run(&records(0.05), 0)], (1985, 2014), 10, 0.0).unwrap(),
+        ])
+        .unwrap();
+        let merged = daily.with_monthly(&big);
+        assert_eq!(merged.models, 2);
+        for m in 1..=12u8 {
+            let diff = merged.get(Quantity::PrecipitationHeavy, m)
+                - merged.get(Quantity::PrecipitationLight, m);
+            assert!((diff - 0.07).abs() < 1e-12);
+            assert_eq!(
+                merged.get(Quantity::Precipitation, m),
+                big.get(Quantity::Precipitation, m)
+            );
+            assert_eq!(merged.get(Quantity::TMax, m), big.get(Quantity::TMax, m));
+        }
     }
 }

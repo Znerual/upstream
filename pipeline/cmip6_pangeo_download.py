@@ -8,9 +8,13 @@ cut-outs in the layout of `isimip_download.py` (`<model>_<scenario>_<variable>_b
 `<model>_<scenario>_tas_global-mean/<...>.csv`; the global mean is the area-weighted
 monthly mean of `tas` (table Amon), which the export repeats for each day of the month), so `export_climate_patterns.py` reads both.
 
-Licences: CMIP6 output carries a licence per modelling centre (the `license` attribute of each store,
-recorded in `licences.json`); several are CC BY-SA 4.0 (for example NOAA-GFDL). Share-alike data is
-used offline only and is never shipped; see docs/modules/climate-layer.md.
+Licences: the `license` attribute of each archived store (recorded in `licences.json`) still carries the
+original text for some centres (CC BY-SA 4.0 for NOAA-GFDL, MRI, NCC and CSIRO, CC BY-NC-SA 4.0 for IPSL),
+but the WCRP-CMIP table of source licences (CMIP6_CVs, https://wcrp-cmip.github.io/CMIP6_CVs/docs/CMIP6_source_id_licenses.html,
+read 2026-11-23) lists CC BY 4.0 for GFDL-ESM4, IPSL-CM6A-LR, MRI-ESM2-0, NorESM2-MM, ACCESS-CM2, MPI-ESM1-2-HR and
+UKESM1-0-LL (relaxed in 2021-2022). The table governs: derived coefficients are shippable with attribution
+(data citation of each model). The raw output stays offline by the project's policy; see docs/verification.md
+section 7.2 and docs/modules/climate-layer.md.
 
 Usage: uv run --project pipeline --with zarr --with fsspec --with aiohttp --with requests --with dask
          --with cftime python -I pipeline/cmip6_pangeo_download.py OUT_DIR --bbox S,W,N,E
