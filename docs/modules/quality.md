@@ -195,11 +195,157 @@ water (about 0.8) or normal seasons. Outbreak frequency over 1950-2023: 296 of 2
 Tests: `supply_quality::health_plausibility_tests` (normal Austrian conditions below the
 threshold, flood without treatment above it).
 
-Open: the epidemic loss condition (20 per 100,000 in two seasons) cannot be reached with
-high-income fatality; a cholera-class scenario with its own case fatality would be needed. The
-margin of the failure case over the threshold is small (1.7 against 1.5), because the model
-carries only the incidence multiplier of Wolf et al. and no outbreak-scale pathogen dose
-(QMRA dose-response, Haas et al.; not implemented).
+Open (resolved by the next section): the epidemic loss condition (20 per 100,000 in two
+seasons) cannot be reached by the incidence model with high-income fatality; the margin of the
+failure case over the outbreak threshold is small (1.7 against 1.5), because that model carries
+no pathogen. The cholera scenario below supplies a pathogen with its own case fatality.
+
+### Severe epidemics: cholera (`epidemic.rs`, `supply.rs`)
+
+Purpose: real failure modes produce real epidemics, normal play stays as it was. Cholera needs
+introduction and spreads only while the supply or the hygiene fails; the diarrhoea model of the
+sections above is unchanged and runs next to it.
+
+**Model.** Per demand node, fractions of its people: susceptible `s`, infected `i` (shedding, with
+or without symptoms), recovered `r`, environmental load `w`. Tien and Earn (2010, Bull. Math. Biol.
+72, 1506-1533) SIWR model, eq. (1) of the paper in the non-dimensional form restated in
+arXiv:1605.06790, with loss of immunity (the exponential model of the same paper):
+
+```
+(1)  s' = omega r - lambda s
+(2)  i' = lambda s - gamma i
+(3)  r' = gamma i - omega r
+(4)  w' = xi (i - w)
+```
+
+The water route replaces the bilinear term `beta_W s w` of Tien and Earn by the saturating
+dose-response hazard that Codeco (2001, BMC Infect. Dis. 1, 1) uses for the aquatic reservoir,
+fed by the concentration in the drinking water of the node:
+
+```
+(5)  v = rho w c / 100                     Vibrio per mL; c = faecal indicator per 100 mL of the water
+(6)  d = V v a m                           dose per person and day, V = 2 L, a = acid barrier, m = public-health multiplier
+(7)  P = 1 - [1 + d (2^(1/alpha) - 1) / N50]^(-alpha)      beta-Poisson, per person and day
+(8)  lambda = -ln(1 - Pbar) + beta_I i,    new infections n = s (1 - exp(-lambda)),   cases = sigma n
+(9)  f(h) = f_treated + (f_untreated - f_treated) (1 - h)   deaths = f(h) cases
+(10) R0 = (beta_I + beta_W) / gamma         linearised threshold (Tien and Earn eq. 2 with mu = 0)
+```
+
+`c` is the tap water indicator after the treatment train, the heavy-rain loss of log removal
+(`treatment.rs`), the intermittent-supply ingress and a sewer cross-connection
+(`SupplyParams::cross_connection_share`), so treatment, flood, intermittent supply and a
+cross-connection all act through the existing chain; people on their own wells drink the raw
+groundwater (`private.bacteria`). `Pbar` averages (7) over the public and private people. `beta_I =
+gamma R_d m h` with `h` the relative risk of the node's sanitation (sewer 0.53, improved 0.76) and
+hand washing (0.70, Wolf et al. 2022), so in a sewered, treated setting `R_d h < 1`. `beta_W` of
+(10) is the slope of (7) at zero dose times `V rho c / 100`. The step is exact per day (`new = s(1 -
+e^(-lambda))`): compartments stay in [0, 1] and sum to one (test). Below `min_infectious` infected
+persons (country equivalents; the catchment is a sample scaled by the adapter) `i` is set to zero
+(stochastic fade-out); without it a deterministic tail would start an epidemic decades later at the
+next flood.
+
+| Symbol | Value | Source and status |
+|---|---|---|
+| alpha, N50 | 0.25, 243 cells | Beta-Poisson fit of the Hornick et al. 1971 volunteer data with buffer (Haas, Rose and Gerba 1999), as listed in the QMRA Wiki (experiment 249) and used in a 2024 river QMRA (Discover Water, doi 10.1007/s43832-024-00059-z); the Hornick paper was not read (partial) |
+| V | 2 L per day | WHO guidelines QMRA default (verified) |
+| rho | 100 | assumed ratio Vibrio to indicator organisms at full prevalence, patient 1e10 to 1e12 Vibrio per day against 1e8 to 1e10 indicator per person (estimated; calibrated with `a`, see Thresholds) |
+| a | 1e-3 | gastric-acid barrier: infectious dose about 1e4 times higher without bicarbonate (Cash et al. 1974, J. Infect. Dis. 129, 45; recalled; estimated) |
+| sigma | 0.05 | severe, treatment-seeking cases per infection: 75 % of infections asymptomatic, 80 % of the symptomatic mild (Nelson et al. 2009, Nat. Rev. Microbiol. 7, 693; recalled); WHO fact sheet: most infections without symptoms (partial) |
+| 1/gamma | 5 days | WHO fact sheet: shedding for 1 to 10 days (partial) |
+| xi | 0.2 per day | persistence of Vibrio in water, days to weeks (estimated) |
+| omega | 1 per 5 years | duration of natural immunity (estimated) |
+| R_d | 1.0 | direct reproduction number without sanitation or hygiene (estimated) |
+| f_treated | 0.01 | WHO: case fatality in treatment centres below 1 % (verified) |
+| f_untreated | 0.30 | 25 to 50 % without rehydration (Sack et al. 2004, Lancet 363, 223; recalled; the current WHO fact sheet gives no percentage), lower middle of the range (partial) |
+| h (care) | 0.5 without, 0.97 with the node `oral_rehydration` | `rules.toml [cholera]` (estimated); ORS: Cash and Nalin 1968 to 1970, WHO 1975 (recalled) |
+| sewage indicator | 1e7 per 100 mL | raw sewage 1e6 to 1e8 (Metcalf and Eddy); only for the cross-connection (estimated) |
+
+All of them are in `regions/common/quality.toml` (`[cholera.*]`, `[supply.cross_connection_share]`,
+`[supply.sewage_fc_per_100ml]`), read in `supply_quality.rs::supply_params`; the code defaults are the
+same numbers. Game rules (imports, thresholds, care levels) are in `regions/common/rules.toml
+[cholera]`.
+
+**Thresholds (R0 of eq. 10, hand washing 0.5, sewer share 0.9).** With the numbers above
+`beta_W / gamma = 0.154 c` (c in indicator organisms per 100 mL) and `R_d h` is 0.47 (0.61 in 1950
+with 20 % sewered), so the water route alone reaches R0 = 1 at about 6 per 100 mL, between the WHO
+low-risk (1 to 10) and intermediate-risk (10 to 100) classes. Spring or well water at 0.1 to 1:
+R0 about 0.5 to 0.8 (subcritical, with the direct route). Chlorinated river water (4 log) from a
+river with 300 per 100 mL: tap 0.03, R0 about 0.5. The same river water untreated: R0 about 47,
+final size close to all infected people. A tap with 1 per million sewage after chlorination
+(10 per 100 mL): R0 about 2. These are the failure modes of the task: no treatment or chlorination,
+a flood (indicator and log removal), a cross-connection, intermittent supply. Only the water route
+can make R0 exceed one in a sewered Austrian setting, so cholera does not spread through
+hygiene alone. `rho` and the gastric-acid barrier were calibrated on this anchor, because with the
+buffered-volunteer fit alone (`a = 1`, `rho = 1`) water of 1 indicator organism per 100 mL, the
+WHO "conforming" limit, would carry an epidemic (found in the first campaign run: private wells
+in a rainy 1952 spring).
+
+**Introduction and the game.** Cholera does nothing without infected people
+(`SupplySystem::introduce_cholera`, test `no_introduction_no_epidemic`). The game draws them each
+turn (`upstream-game/src/epidemic.rs`): imports from the world (0.05 infected persons per season,
++3 % per year), outbreaks in neighbour countries (`NeighbourDef::health_risk`, 4 % per season at
+risk 1, two seasons, two persons per season, reduced by a health-checks treaty with that
+neighbour), a Poisson draw with the state's generator. Levers: treatment plants and chlorination
+(`Action::Treatment`, train `disinfection`: the existing way to change `node_trains`), the
+public-health law `public_health` (boil-water notices and hygiene: `m = 1 - 0.8 q_eff`), the
+research node `oral_rehydration` (care 0.5 to 0.97), the treaty `health_checks` (border screening
+of imports), and the node `health_surveillance`. Fog of knowledge: with surveillance the case
+counts of the season are known and the epidemic is declared at 5 cases per 100,000 and season
+(`Event::EpidemicStart` with cases); without it only the deaths are seen, one season late (from 0.3
+deaths per 100,000, no case count; the per-node cholera figures of the adapter are hidden). The
+generic `Outbreak` event excludes cholera deaths. `EpidemicEnd` fires below 1 case per 100,000. The loss
+condition (20 deaths per 100,000 in two seasons) counts the true deaths of both models, so it is
+reachable only when a cholera epidemic really runs.
+
+**Plausibility tests.**
+
+1. `supply::tests::cholera_scenarios` (10,000 people on a polluted river, one infected person, 120
+   days with a ten-day flood, three infected arrivals two days before it): treated supply
+   (coagulation and chlorination): 0.08 cases, no epidemic; untreated supply and flood: about 500
+   cases and 78 deaths, 780 per 100,000 with care 0.5, between Haiti 2010 (about 100 per 100,000 in the first year; 820,000 cases, 9,800 deaths
+   among 10 million people, recalled) and Hamburg 1892 (8,605 deaths among 640,000, about 1,300;
+   recalled); chlorination alone: 0.08 cases (contained); a cross-connection of 10 per million
+   (100 indicator per 100 mL) defeats chlorination (61 cases), a boil-water multiplier of 0.02
+   contains it, full care cuts the deaths by more than ten; intermittent supply (all consumers,
+   ingress 1 log) lets the infection through.
+2. `epidemic::tests`: beta-Poisson median at N50, case fatality interpolation, conservation of
+   the compartments, no epidemic without introduction, threshold at R0 = 1, fade-out.
+3. `real_campaign_health_events_are_rare` (ignored, needs the package): the whole 1950-2023 Austrian campaign (296 seasons;
+   `UPSTREAM_DEV_KEEP_OFFICE=1`, otherwise an election is lost around 1990): 0 outbreak events,
+   deaths 0.57 per 100,000 and season on average (worst 1.30, below the threshold of 1.5);
+   cholera: 151 infected persons imported, 23 neighbour outbreaks, worst 0.0038 cases per
+   100,000 and season, 0 epidemics (declaration at 5). The first version of the calibration
+   (`rho` 1 to 100 with `a = 1`, or 100 with `a = 1e-3`) let private wells in a rainy season start an
+   epidemic (879 cases per 100,000 in 1972 to 1973, game lost); this test caught it.
+4. `real_campaign_cholera_failure_scenario` (ignored, needs the package
+   `data/export/ybbs-opponitz-cholera`: the Ybbs-Opponitz export with empty source trains): sources contaminated (`spring_fc_base` 300,
+   `aquifer_fc_base` 100 per 100 mL, as the failure of the task), cholera introduced with 3 infected
+   persons in each of eight seasons from season 8, 40 seasons played. Untreated: epidemic
+   declared in season 7 as "suspected" with deaths only (no surveillance), up to 1,500 cases per
+   100,000 and season, 442 deaths per 100,000 over the run, the epidemic loss condition reached
+   (in Hamburg 1892 about 1,300, Haiti 2010 about 100). Disinfection plants in all units (the
+   treatment-plant action, train `disinfection`): 367, only 17 % less, because 65 % of the people
+   in 1950 drink their own wells and the plants serve the public supply only. Plants and the
+   public-health law at full strictness (boil-water notices): 37 deaths per 100,000, no loss. A
+   fully public supply is contained by chlorination alone (test 1).
+5. Game: `turn::tests::cholera_events_lose_condition_and_levers` (events, the loss condition only
+   with real deaths, 296 seasons of imports alone without an epidemic, the fog) and
+   `epidemic::tests`.
+
+**Limits.** Households on their own wells drink the raw water of whatever source the allocation
+gave them; in the frontend smoke game (demand stress 3, the sandbox factor) they end up on a
+polluted small river (100 to 380 indicator per 100 mL in a unit of the package) and an imported
+case starts an epidemic there from 1952: a failure state, consistent with the model, but not a
+normal campaign. The model has no spatial spread: a node's infected people contaminate only that
+node's water (downstream towns and travel between units are not modelled). The infected share
+sheds into the node's own indicator load (`rho w c`), so the dose follows the pollution of the
+source rather than the actual sewage of the infected. Cases appear on the day of infection (no
+incubation of 12 hours to 5 days, WHO). No hyperinfectivity of freshly shed Vibrio, no seasonality of
+the pathogen in water, no age structure. `rho` and `R_d` are design values; the failure test fixes
+that chlorination alone contains a polluted river. Typhoid and the Cryptosporidium class (Milwaukee
+1993, QMRA dose-response of Haas et al. on treatment failure) are not implemented: the latter
+needs no introduction but a protozoa dose from `tap.protozoa`, and the existing incidence
+multiplier already carries a share of it, so adding it needs a recalibration of the baseline.
 
 ## 7. Open questions
 

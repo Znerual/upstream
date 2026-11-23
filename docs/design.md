@@ -235,7 +235,11 @@ From `research/quality.md`:
   arsenic and fluoride probability maps, cumulative subsidence.
 - City: treatment train, non-revenue water, intermittent-supply ingress risk, cost per m3.
 - Health: diarrhoeal incidence by JMP service level with WASH modifiers, flood-season
-  multiplier, cholera risk, chronic risk counters for arsenic, fluoride, nitrate.
+  multiplier, chronic risk counters for arsenic, fluoride, nitrate. Severe epidemics: cholera
+  with its own transmission model (SIWR after Tien and Earn 2010, beta-Poisson dose-response
+  on the tap water, case fatality by healthcare level), introduced by imports and
+  neighbour outbreaks, spreading only through failed supply; the player sees case counts only
+  with health surveillance (`modules/quality.md`, Severe epidemics).
 
 ### 5.5 Global and ocean layer
 
