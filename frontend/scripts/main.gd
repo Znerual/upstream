@@ -5,7 +5,7 @@ extends Node3D
 ##
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
-##   UPSTREAM_LAYER=ID      map layer of the screenshot: terrain, soil, snow, groundwater, flow
+##   UPSTREAM_LAYER=ID      map layer of the screenshot: terrain, soil, snow, groundwater, flow, spring
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 
 const DataPaths := preload("res://scripts/data_paths.gd")
@@ -18,6 +18,9 @@ const SNOW_LAYER_MAX_MM := 300.0
 ## River flow layer: outflow range of the logarithmic scale, m3/s.
 const FLOW_MIN_M3S := 0.1
 const FLOW_MAX_M3S := 100.0
+## Karst spring layer: discharge range of the logarithmic scale, m3/s.
+const SPRING_MIN_M3S := 0.01
+const SPRING_MAX_M3S := 10.0
 
 ## Map layers: colour ramps (low, middle, high) and legend titles.
 const LAYERS := [
@@ -37,6 +40,10 @@ const LAYERS := [
 	{
 		"id": "flow", "name": "River flow", "title": "River outflow of the unit (log scale)",
 		"ramp": [Color("d4e8f6"), Color("5498d2"), Color("08306b")],
+	},
+	{
+		"id": "spring", "name": "Karst springs", "title": "Karst spring discharge of the unit (log scale)",
+		"ramp": [Color("f3e9d2"), Color("e08a3c"), Color("7a1f1f")],
 	},
 ]
 
@@ -61,7 +68,7 @@ func _ready() -> void:
 		push_error("terrain: " + err)
 		return
 	sim = UpstreamSim.new()
-	err = sim.load(dir, DataPaths.LATITUDE_DEG)
+	err = sim.load(dir)
 	if err != "":
 		push_error("simulation: " + err)
 		return
@@ -135,6 +142,12 @@ func _layer_values(id: String) -> Dictionary:
 				out.append(clampf(log(maxf(v, FLOW_MIN_M3S) / FLOW_MIN_M3S) / span, 0.0, 1.0))
 			low = "%.1f m3/s" % FLOW_MIN_M3S
 			high = "%.0f m3/s" % FLOW_MAX_M3S
+		"spring":
+			var span := log(SPRING_MAX_M3S / SPRING_MIN_M3S)
+			for v in sim.unit_spring():
+				out.append(clampf(log(maxf(v, SPRING_MIN_M3S) / SPRING_MIN_M3S) / span, 0.0, 1.0))
+			low = "%.2f m3/s" % SPRING_MIN_M3S
+			high = "%.0f m3/s" % SPRING_MAX_M3S
 	return {"values": out, "low": low, "high": high}
 
 

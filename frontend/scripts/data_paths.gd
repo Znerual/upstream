@@ -2,9 +2,7 @@ extends RefCounted
 ## Where the exported package lives.
 
 const ENV_VAR := "UPSTREAM_DATA"
-const DEFAULT_RELATIVE := "res://../data/export/ybbs"
-## Latitude of the Ybbs catchment, degrees north (PET).
-const LATITUDE_DEG := 47.85
+const DEFAULT_RELATIVE := "res://../data/export/ybbs-opponitz"
 
 
 static func package_dir() -> String:
