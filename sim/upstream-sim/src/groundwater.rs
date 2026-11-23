@@ -247,6 +247,17 @@ impl Aquifer {
     }
 }
 
+/// Hydraulic conductivity in m/s from intrinsic permeability in m2: K = k rho g / mu, with
+/// water density 1000 kg/m3, gravity 9.81 m/s2 and dynamic viscosity at
+/// `temperature_c` (Vogel equation, mu = A 10^(B / (T - C)) with A = 2.414e-5 Pa s,
+/// B = 247.8 K, C = 140 K; e.g. Al-Shemmeri 2012, Engineering Fluid Mechanics, table 1.2
+/// form). GLHYMPS gives log10 permeability (Gleeson et al. 2014, Huscroft et al. 2018).
+pub fn conductivity_from_permeability(permeability_m2: f64, temperature_c: f64) -> f64 {
+    let t_k = temperature_c + 273.15;
+    let viscosity = 2.414e-5 * 10f64.powf(247.8 / (t_k - 140.0));
+    permeability_m2 * 1000.0 * 9.81 / viscosity
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -354,5 +365,17 @@ mod tests {
         }
         assert!(aq.head[4] <= aq.head[3] && aq.head[4] <= aq.head[5]);
         assert!(aq.head.iter().zip(&aq.cells).all(|(h, c)| *h >= c.bottom_m));
+    }
+
+    #[test]
+    fn conductivity_from_permeability_matches_textbook_conversion() {
+        // At 20 C, 1 m2 of permeability is about 9.8e6 m/s of conductivity (mu = 1.0 mPa s);
+        // a typical sand of 1e-11 m2 gives about 1e-4 m/s.
+        let k = conductivity_from_permeability(1e-11, 20.0);
+        assert!((k / 9.75e-5 - 1.0).abs() < 0.02, "K = {k}");
+        assert!(
+            conductivity_from_permeability(1e-11, 5.0) < k,
+            "colder water is more viscous"
+        );
     }
 }

@@ -237,6 +237,48 @@ pub struct QualityLayer {
     pub local_water_temp_c: Vec<f64>,
 }
 
+/// Spatial pattern of aquifer properties per unit, from a hydrogeological map: log10
+/// hydraulic conductivity (m/s) and porosity (0 to 1).
+#[derive(Clone, Debug, PartialEq)]
+pub struct AquiferPattern {
+    pub log10_conductivity_ms: Vec<f64>,
+    pub porosity: Vec<f64>,
+}
+
+/// Like [`build_aquifer`], but with per-unit properties: the map's spatial pattern is kept
+/// and its area-weighted mean is moved to the calibrated basin value, so calibration
+/// tunes one level while the map decides where the aquifer is more or less permeable.
+/// Conductivity scales geometrically (log10 offset), specific yield proportionally to
+/// porosity.
+pub fn build_aquifer_spatial(
+    reaches: &[Reach],
+    geometry: &[UnitGeometry],
+    links: Vec<Link>,
+    p: &AquiferParams,
+    pattern: &AquiferPattern,
+) -> Aquifer {
+    let total: f64 = reaches.iter().map(|r| r.area_km2).sum();
+    let weighted = |v: &[f64]| {
+        v.iter()
+            .zip(reaches)
+            .map(|(x, r)| x * r.area_km2)
+            .sum::<f64>()
+            / total
+    };
+    let mean_log_k = weighted(&pattern.log10_conductivity_ms);
+    let mean_porosity = weighted(&pattern.porosity).max(1e-6);
+    let mut aquifer = build_aquifer(reaches, geometry, links, p);
+    for (i, cell) in aquifer.cells.iter_mut().enumerate() {
+        cell.conductivity_ms =
+            p.conductivity_ms * 10f64.powf(pattern.log10_conductivity_ms[i] - mean_log_k);
+        cell.specific_yield =
+            (p.specific_yield * pattern.porosity[i] / mean_porosity).clamp(0.001, 0.5);
+        cell.drain_conductance_m2s =
+            cell.specific_yield * cell.area_m2 / (p.drain_time_days.max(0.01) * 86_400.0);
+    }
+    aquifer
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -1150,5 +1192,49 @@ mod tests {
             added - left - stored
         );
         assert_eq!(basin.concentrations().len(), 3);
+    }
+
+    #[test]
+    fn spatial_aquifer_keeps_the_calibrated_mean_and_the_map_pattern() {
+        let geometry = vec![
+            UnitGeometry {
+                mean_elevation_m: 800.0,
+                outlet_elevation_m: 600.0
+            };
+            3
+        ];
+        let p = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 30.0,
+            drain_time_days: 50.0,
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-3.0, -5.0, -4.0],
+            porosity: vec![0.3, 0.1, 0.2],
+        };
+        let aq = build_aquifer_spatial(&reaches(), &geometry, vec![], &p, &pattern);
+        let area: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
+        let total: f64 = area.iter().sum();
+        let mean_log: f64 = aq
+            .cells
+            .iter()
+            .zip(&area)
+            .map(|(c, a)| c.conductivity_ms.log10() * a)
+            .sum::<f64>()
+            / total;
+        assert!((mean_log - (-4.0)).abs() < 1e-9, "mean log10 K {mean_log}");
+        assert!(
+            aq.cells[0].conductivity_ms > aq.cells[2].conductivity_ms
+                && aq.cells[2].conductivity_ms > aq.cells[1].conductivity_ms
+        );
+        let mean_sy: f64 = aq
+            .cells
+            .iter()
+            .zip(&area)
+            .map(|(c, a)| c.specific_yield * a)
+            .sum::<f64>()
+            / total;
+        assert!((mean_sy - 0.05).abs() < 1e-9);
     }
 }
