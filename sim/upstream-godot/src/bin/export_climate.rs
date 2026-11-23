@@ -1,5 +1,7 @@
 //! Adds the climate files to a game package (after `export_package`). See `frontend/README.md`.
 //!
+//! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
+//!
 //! Usage: export_climate --catchment DIR --out DIR [--regions DIR] --region NAME
 //!      [--emissions DIR]
 //!
@@ -36,12 +38,18 @@ fn main() {
         eprintln!("{USAGE}");
         std::process::exit(2);
     };
+    let recording = upstream_godot::package_manifest::start("export_climate");
+    let package = std::path::PathBuf::from(&out);
     match export(&Options {
         catchment,
         regions,
         region,
         emissions,
         out,
+    })
+    .and_then(|line| {
+        recording.finish(&package)?;
+        Ok(line)
     }) {
         Ok(line) => println!("{line}"),
         Err(e) => {

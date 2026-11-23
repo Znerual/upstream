@@ -42,7 +42,8 @@ generator (`Generator::generate_season`):
 ### World emissions
 
 `EmissionsLedger` with one source per emitter: the player's country (share of the world's greenhouse-gas emissions derived from the data, see below,
-0.15 % for Austria), three AI groups (neighbouring countries 3 %, major economies 50 %, rest of the world 46 %). World emissions of a gas in
+0.15 % for Austria), three AI groups (neighbouring countries 2.86 %, major economies 55.93 %, rest of the world 41.06 % for
+Austria, derived from PRIMAP-hist, see below). World emissions of a gas in
 year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
 
 - **Baseline** `B`: one table per scenario, `world_<id>.csv` (`year,co2_gtco2,ch4_mt,n2o_mt,other_erf_wm2`, 1750 to 2100), built
@@ -85,6 +86,15 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   (2023 alone 0.141 %; the earlier hand-set 0.12 % divided the Umweltbundesamt inventory by a world total with LULUCF and aviation). The
   share multiplies the world baseline of every gas (CO2, CH4, N2O) in the ledger, a slightly different basis from the
   PRIMAP-hist total (F-gases in, land-use CO2 out), accepted as the same order.
+- **AI group shares** (`[region] ai_shares` of the package, computed by `export_climate`, not set by hand; `climate_export::ai_shares`):
+  each `[[ai]]` group of `climate_game.toml` names its countries by PRIMAP-hist code (`members`), or a list of the region
+  (`region_members = "neighbours"`, the key `[emissions] neighbours` of `region.toml`), or `members = "rest"`, the world minus the
+  player and the other groups. A country counts in the first group that lists it and never when it is the player's. The share of a
+  country is the one of the player (`KYOTOGHG (AR6GWP100)`, `M.0.EL`, mean of the yearly ratios over `share_years`), from
+  `countries.csv` of the `emissions` step (every PRIMAP-hist area from 1990). Austria: neighbours (DEU, ITA, CZE, SVK, HUN, SVN, CHE,
+  LIE) 2.86 % (estimate before: 3 %), major economies (CHN 29.8 %, USA 12.8 %, IND 7.2 %, JPN 2.3 % and the 20 EU members that are
+  not the player or a neighbour) 55.93 % (50 %), rest of the world 41.06 % (46 %). A package exported before carries the hand-set
+  `share` of the groups, which the game still reads.
 - **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
   (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
   delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
@@ -104,8 +114,9 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   `measure_the_levers` in `climate_game/tests.rs`, temperature in 2100 against the baseline run): at weight 1 a complete phase-out
   (multiplier 0) is -0.0031 K and the full energy transition (multiplier 0.2) -0.0024 K; at weight 25 the player alone
   -0.061 K; at weight 60 -0.147 K; with a pledge of 30 % at every summit from 1995 (reputation 70) and weight 25 the AI reaction adds
-  up to -0.46 K in total (world CO2 in 2100 5.6 instead of 9.7 GtCO2, the baseline of SSP2-4.5 now ends lower than the placeholder
-  with 17.5). Earlier values (placeholder baseline, share 0.12 %, default FaIR): -0.003, -0.05, -0.11, -0.41 K. The summit
+  up to -0.48 K in total (world CO2 in 2100 5.5 instead of 9.7 GtCO2, the baseline of SSP2-4.5 now ends lower than the placeholder
+  with 17.5). With the AI group shares derived from PRIMAP-hist (re-measured 2026-11-23) only the summit lever changed (-0.462 K and
+  5.6 GtCO2 with the rounded shares 3, 50 and 46 %): the major economies, which follow more than the rest, are larger. Earlier values (placeholder baseline, share 0.12 %, default FaIR): -0.003, -0.05, -0.11, -0.41 K. The summit
   diplomacy is the larger lever, as intended: a small country moves the world by leading.
 - **AI countries** react at summits (`ClimateGame::after_turn`): at an open summit each group moves its target cut by
   `follow * pledge * reputation / 100` (capped at `max_cut`); a player who stays away lets them slip by `slip * follow`; a missed
@@ -148,16 +159,36 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
   - **conservation of the true precipitation** across the snow and rain gauge corrections (1.47 and 1.14 for the Ybbs): a day
     that turns from snow to rain keeps its true precipitation (`Undercatch`), with the four land parameters
     `snow_correction`, `rain_correction`, `t_rain`, `t_snow` per unit in `climate/land_params.csv`
-    (`unit,...`, from the package's `params.txt`, one set for every unit today).
+    (`unit,...`, from the package's `params.txt`). One set for every unit is correct for now: every calibration of the
+    pipeline (`upstream-cli basin --calibrate`, also the GLHYMPS spatial variant, the glacier and the land-cover runs)
+    fits one value per catchment of these four parameters, and the basin model applies that value in every unit
+    (the spatial variant varies only the aquifer; the land-cover layer takes the basin's snow and rain parameters), so
+    the replayed model sees the same corrections in every unit. The file is per unit so that a calibration with
+    per-unit or per-zone corrections needs only `climate_export.rs` changed. The heavy-day share covers the whole
+    record of the package (1950 to 2023) on purpose: the closure has to hold for the weather the pattern is applied
+    to, which is any record year (warmed previews) and the generated weather trained on the record; a share of the
+    pattern's baseline period (1985 to 2014) would differ by the record's drift in heavy-day share, which is part of
+    the replayed weather.
   A package exported before these two files existed loads with a warning and the plain pattern (no closure, no conservation);
   rerun `export_climate`.
 - **CO2 stomatal effect** (Yang et al. 2019, `pet::co2_resistance_ratio`): in a game without the land-cover layer
-  (which applies the effect per class from the same CO2 series) `Game::advance_season` hands the package the series of
-  the climate engine's records (`ClimateGame::co2_series`: observed CO2 in record years, FaIR after the anchor) and
-  `Package::forcing_from` multiplies the reference ET by the ratio with the day's mean temperature, the unit's pressure and
-  wind; previews use the CO2 of the current game year. The record is therefore replayed with the observed CO2 (a game
-  without land cover loses 1 to 2 % of ET in the recent record against the model as calibrated, `baseline_co2obs` of the
-  experiments). The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
+  (which applies the effect per class from the same CO2 series) `Game::advance_season` hands the package the **rise of
+  CO2 against the conditions of the weather** (`ClimateGame::co2_rise_series`, `Package::pet_co2_rise`) and
+  `Package::forcing_from` multiplies the reference ET by the ratio for that rise with the day's mean temperature, the
+  unit's pressure and wind. The rule is the one of the warming (`T_game - T_hist`): the rise is the engine's CO2 of the
+  game year minus the CO2 under which the day's weather was observed (`ClimateGame::weather_co2_ppm`: the observed
+  concentration of a record year, for generated days that of the generator's reference year); warmed preview years of
+  the record use the CO2 of the game year against that of the record year, generated preview years against the
+  reference year. The calibrations of packages without land cover ran without a CO2 term, so the record days, replayed
+  in their own years, have a rise of exactly 0 and the record replays as the calibrated basin model bit for bit (test
+  `record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity`, which compares every season report of
+  a game with a climate with the run without one). Before (2026-11-23) the record was replayed with the observed CO2
+  against 300 ppm: ET0 lower by 0.1 % in the 1950s to 1.1 % in the 2020s (April to September, `ybbs-opponitz`) against
+  the model as calibrated. Rejected alternative: the effect against the mean observed CO2 of the calibration years
+  (336 ppm for 1963 to 1992) still changes the replayed ET0 by +0.2 % (1950s) to -0.75 % (2020s), not float noise;
+  calibrating with the CO2 term would need every such package recalibrated. Consequence: the future CO2 effect counts
+  from the CO2 of the replayed year (419 ppm for the generated weather of reference year 2023), not from 300 ppm or the
+  calibration period; the rise of the record itself is part of the calibrated model. The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
   lacked it and the radiation and wind sensitivities, is not used). Wet-day frequency change is not applied (the light-day
   change of the pattern contains it).
 - Patterns: `data/processed/<catchment>/climate/patterns-monthly.csv` (monthly CMIP6 ensemble of 15 models, totals,
@@ -212,13 +243,15 @@ knowledge gates and the plume.
    `pipeline/build_region.py`, then `emissions` (shared tables, downloaded once) and `display` (which runs `export_climate` after
    `export_package`; it needs the package's `forcing.f32`, `dates.txt` and `params.txt` for the heavy-day shares and land
    parameters), or `export_climate --catchment C --out PKG --region <country>` by hand.
-2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history and gives the share).
-   Nothing else: the baseline and the history come from the shared data.
+2. In `regions/<country>/region.toml`: `[emissions] iso3` (the PRIMAP-hist code, which selects the country history and gives the share)
+   and `[emissions] neighbours` (PRIMAP-hist codes of the AI group of the neighbouring countries). Nothing else: the baseline, the
+   history and the AI group shares come from the shared data (`countries.csv` of the `emissions` step).
 
 ## Open issues
 
 - The climate response is fitted to the global record and the priors fix the ECS; the fit runs 0.09 K warm in 2011 to 2023 and 6 ppm
-  high in CO2 in 2023, and the aerosol forcing sits near the weak end of its AR6 range. The AI group shares (3 %, 50 %, 46 %) are rounded estimates.
+  high in CO2 in 2023, and the aerosol forcing sits near the weak end of its AR6 range. The AI groups are fixed lists; their shares are those of 2021 to 2023
+  for the whole campaign (the world path of the baseline, not each group's own path).
 - The test fixtures (`sim/upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv`) are an older extract of the same RCMIP files.
 - Patterns come from raw CMIP6 (licences); no change of the wet-day frequency; one pattern for all units.
 - The seasonal precipitation of the generated weather is a few percent below the record mean in the first decades

@@ -25,6 +25,7 @@ use crate::{
     calendar::Date,
     geology,
     package::{self, Manifest, NO_UNIT, Table},
+    package_manifest,
 };
 
 /// Placement of a regular raster in a projected coordinate system (upper-left corner).
@@ -194,16 +195,17 @@ pub struct Summary {
 }
 
 fn read(path: &str) -> Result<Vec<u8>, String> {
-    fs::read(path).map_err(|e| format!("cannot read {path}: {e}"))
+    package_manifest::read(path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
 fn read_text(path: &str) -> Result<String, String> {
-    fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))
+    package_manifest::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))
 }
 
 fn write(dir: &str, name: &str, bytes: impl AsRef<[u8]>) -> Result<(), String> {
     let path = Path::new(dir).join(name);
-    fs::write(&path, bytes).map_err(|e| format!("cannot write {}: {e}", path.display()))
+    package_manifest::write(&path, bytes)
+        .map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 fn f32_raster(path: &str, cells: usize, what: &str) -> Result<Vec<f32>, String> {
@@ -255,6 +257,7 @@ fn write_geology(options: &Options, g: &GeologyInput) -> Result<bool, String> {
         format!("{grid}/lithology.json"),
     );
     if !Path::new(&bin).exists() || !Path::new(&json).exists() {
+        package_manifest::note_absent(Path::new(&bin));
         return Ok(false);
     }
     let header: serde_json::Value =
@@ -310,7 +313,12 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         "params-basin.txt",
     ]
     .into_iter()
-    .find(|f| Path::new(&format!("{units_dir}/{f}")).exists())
+    .find(|f| {
+        let path = format!("{units_dir}/{f}");
+        // A preferred file that is absent now makes the package stale when it appears.
+        package_manifest::note_absent(Path::new(&path));
+        Path::new(&path).exists()
+    })
     .ok_or("no parameter file params-basin-karst.txt, params-basin-gw.txt or params-basin.txt")?;
     let params_text = read_text(&format!("{units_dir}/{params_file}"))?;
     package::parse_params(&params_text)?;

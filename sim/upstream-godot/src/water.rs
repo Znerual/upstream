@@ -398,8 +398,10 @@ pub fn export_demand(
     water_use: &Path,
     out: &Path,
 ) -> Result<Vec<i32>, String> {
-    let units_text = std::fs::read_to_string(catchment.join(format!("units-{units_n}/units.csv")))
-        .map_err(|e| format!("cannot read units.csv: {e}"))?;
+    let units_text = crate::package_manifest::read_to_string(
+        catchment.join(format!("units-{units_n}/units.csv")),
+    )
+    .map_err(|e| format!("cannot read units.csv: {e}"))?;
     let units = Table::parse(&units_text, "units.csv")?.len();
     let dir = catchment.join(format!("population/units-{units_n}"));
     let target = out.join("demand");
@@ -417,18 +419,19 @@ pub fn export_demand(
         else {
             continue;
         };
-        let text = std::fs::read_to_string(entry.path()).map_err(|e| format!("{name}: {e}"))?;
+        let text = crate::package_manifest::read_to_string(entry.path())
+            .map_err(|e| format!("{name}: {e}"))?;
         DemandTable::parse_year(&text, units).map_err(|e| format!("{name}: {e}"))?;
-        std::fs::write(target.join(&name), text).map_err(|e| e.to_string())?;
+        crate::package_manifest::write(target.join(&name), text).map_err(|e| e.to_string())?;
         years.push(year);
     }
     if years.is_empty() {
         return Err(format!("no demand-<year>.csv in {}", dir.display()));
     }
-    let text = std::fs::read_to_string(water_use)
+    let text = crate::package_manifest::read_to_string(water_use)
         .map_err(|e| format!("cannot read {}: {e}", water_use.display()))?;
     consumptive_fractions(&text)?;
-    std::fs::write(out.join("water_use.toml"), text).map_err(|e| e.to_string())?;
+    crate::package_manifest::write(out.join("water_use.toml"), text).map_err(|e| e.to_string())?;
     years.sort_unstable();
     Ok(years)
 }

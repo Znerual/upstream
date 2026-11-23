@@ -1,5 +1,7 @@
 //! Adds the settlements and industrial sites of the map to a game package.
 //!
+//! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
+//!
 //! Usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV]
 //!
 //! `--catchment` is the catchment directory of `pipeline/build_region.py` (with `population/`),
@@ -36,12 +38,17 @@ fn main() {
         eprintln!("{USAGE}");
         std::process::exit(2);
     };
+    let recording = upstream_godot::package_manifest::start("export_sites");
     match upstream_godot::sites_export::export_sites(
         Path::new(&catchment),
         Path::new(&out),
         Path::new(&params),
         industry.as_deref(),
-    ) {
+    )
+    .and_then(|counts| {
+        recording.finish(&out)?;
+        Ok(counts)
+    }) {
         Ok((s, i)) => println!(
             "wrote {s} settlements and {i} industrial sites to {}/landscape",
             out.display()

@@ -24,6 +24,8 @@ mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
 pub mod package;
+mod package_api;
+pub mod package_manifest;
 pub mod sites;
 mod sites_api;
 pub mod sites_export;
