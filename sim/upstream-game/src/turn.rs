@@ -1,0 +1,1109 @@
+//! Turn resolution: the season's simulation summary and the player's decisions in, the new
+//! country state, events, the approval "why" decomposition and the inputs for the next
+//! simulated season out.
+//!
+//! Calling convention (see docs/modules/society.md). The state's `season` is the season that
+//! the summary describes. Decisions are made after seeing it and govern the next season: a law
+//! with delay `d` is in force for the simulation of season `season + 1 + d`; delay 0 from the
+//! next season. The returned state has `season + 1`.
+//!
+//! Order inside [`resolve_turn`]: pending laws advance; decisions apply (laws, builds, research,
+//! diplomacy, pledge) with rejections reported as events; projects advance; GDP; demand
+//! response; budget closes; treaties are checked, neighbours act; approval updates with its
+//! decomposition; political capital; then events and lose conditions (Day Zero, epidemic,
+//! unrest, election), score and the next summit.
+
+use crate::data::Config;
+use crate::diplomacy::{self, ComplaintResult, ComplianceReport, DiplomacyAction};
+use crate::economy::{self, BudgetReport, EconomyStep, Spending};
+use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
+use crate::policy::{self, SimInputs};
+use crate::projects::{self, BuildOrder};
+use crate::rng;
+use crate::state::{CountryState, GameStatus, LoseReason, Pledge, SEASONS_PER_YEAR};
+use crate::summary::SeasonSummary;
+use upstream_sim::water_use::allocate::Sector;
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum PolicyAction {
+    Enact {
+        id: String,
+        level: f64,
+        /// For choice policies (allocation).
+        choice: Option<String>,
+    },
+    Repeal {
+        id: String,
+    },
+    SetEnforcement {
+        id: String,
+        level: f64,
+    },
+}
+
+/// The player's decisions of one turn.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Decisions {
+    pub policies: Vec<PolicyAction>,
+    pub builds: Vec<BuildOrder>,
+    pub decommission: Vec<u32>,
+    /// Maintenance effort, 0 to 1 (None keeps the current level).
+    pub maintenance_level: Option<f64>,
+    /// Research spending this season, million EUR.
+    pub research_meur: f64,
+    pub diplomacy: Vec<DiplomacyAction>,
+    /// Emission cut pledged at an open summit (0 to 1); None at an open summit is free riding.
+    pub pledge: Option<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Event {
+    Rejected {
+        action: String,
+        reason: String,
+    },
+    PolicyInForce {
+        id: String,
+    },
+    PolicyRepealed {
+        id: String,
+        credibility_lost: f64,
+    },
+    ProjectCompleted {
+        project: String,
+    },
+    ProjectRetired {
+        project: String,
+    },
+    ConstructionStalled,
+    Protest {
+        group: String,
+        approval: f64,
+    },
+    Outbreak {
+        deaths_per_100k: f64,
+    },
+    DayZeroCountdown {
+        days: f64,
+    },
+    DayZero,
+    Election {
+        won: bool,
+        probability: f64,
+        approval: f64,
+    },
+    TreatySigned {
+        neighbour: String,
+        treaty: String,
+    },
+    TreatyRefused {
+        neighbour: String,
+        treaty: String,
+    },
+    TreatyExpired {
+        neighbour: String,
+        treaty: String,
+    },
+    ViolationByNeighbourSeen {
+        neighbour: String,
+        treaty: String,
+        severity: f64,
+    },
+    ViolationByPlayerNoticed {
+        neighbour: String,
+        treaty: String,
+    },
+    ComplaintResult {
+        neighbour: String,
+        upheld: bool,
+    },
+    SanctionByNeighbour {
+        neighbour: String,
+    },
+    ComplaintByNeighbour {
+        neighbour: String,
+    },
+    Summit {
+        year: i32,
+    },
+    PledgeEvaluated {
+        achieved_ratio: f64,
+        reputation_delta: f64,
+    },
+    FiscalStress {
+        debt_years_revenue: f64,
+    },
+    Unrest,
+    GameLost {
+        reason: LoseReason,
+    },
+}
+
+#[derive(Clone, Debug)]
+pub struct TurnResult {
+    pub state: CountryState,
+    pub events: Vec<Event>,
+    /// Why approval changed (per group and for the country).
+    pub why: ApprovalChange,
+    pub budget: BudgetReport,
+    pub economy: EconomyStep,
+    /// Inputs for the next simulated season.
+    pub sim_inputs: SimInputs,
+    /// Treaty compliance panel (neighbours' side is `Unknown` without monitoring).
+    pub compliance: Vec<ComplianceReport>,
+    /// Neighbour violations the player cannot see (for the debrief, never for the live UI).
+    pub hidden_violations: Vec<(String, String)>,
+    pub deaths_per_100k: f64,
+    /// Score gained this season and the running total.
+    pub score_delta: f64,
+    pub score_total: f64,
+}
+
+fn reject(events: &mut Vec<Event>, action: &str, reason: String) {
+    events.push(Event::Rejected {
+        action: action.to_string(),
+        reason,
+    });
+}
+
+/// Resolve one season. Pure apart from the seeded generator inside the state.
+pub fn resolve_turn(
+    cfg: &Config,
+    state: &CountryState,
+    summary: &SeasonSummary,
+    decisions: &Decisions,
+) -> TurnResult {
+    let mut st = state.clone();
+    let mut events: Vec<Event> = Vec::new();
+
+    if st.status != GameStatus::Running {
+        let mean = st.mean_approval(cfg);
+        let sim_inputs = policy::sim_inputs(cfg, &st);
+        return TurnResult {
+            why: ApprovalChange {
+                groups: vec![],
+                mean_before: mean,
+                mean_after: mean,
+                country: vec![],
+            },
+            budget: BudgetReport::default(),
+            economy: EconomyStep {
+                gdp_meur_year: st.gdp_meur_year,
+                potential_meur_year: st.potential_gdp_meur_year,
+                gap: 0.0,
+                sanction_hit: 0.0,
+                growth_annual: 0.0,
+            },
+            sim_inputs,
+            compliance: vec![],
+            hidden_violations: vec![],
+            deaths_per_100k: 0.0,
+            score_delta: 0.0,
+            score_total: st.score.last_total,
+            events: vec![Event::GameLost {
+                reason: match st.status {
+                    GameStatus::Lost(r) => r,
+                    GameStatus::Running => LoseReason::Unrest,
+                },
+            }],
+            state: st,
+        };
+    }
+
+    let year = st.year();
+    st.population = summary.population;
+    st.served_share = summary.served_share;
+    let shares = cfg.group_shares(f64::from(year));
+    for g in &mut st.groups {
+        if let Some((_, s)) = shares.iter().find(|(id, _)| *id == g.id) {
+            g.share = *s;
+        }
+    }
+    let mean_prev = st.mean_approval(cfg);
+    let approval_mult = groups::enforcement_cost_multiplier(cfg, mean_prev);
+    let monitored_prev = projects::capacity_totals(cfg, &st).monitored_sites;
+
+    // 1. Pending laws advance.
+    for id in policy::advance_pending(&mut st) {
+        events.push(Event::PolicyInForce { id });
+    }
+
+    // 2. Decisions.
+    let mut sp = Spending::default();
+    if let Some(m) = decisions.maintenance_level {
+        st.maintenance_level = m.clamp(0.0, 1.0);
+    }
+    for a in &decisions.policies {
+        match a {
+            PolicyAction::Enact { id, level, choice } => {
+                match policy::enact(cfg, &mut st, id, *level, choice.as_deref()) {
+                    Ok(e) => sp.admin_meur += e.money_meur,
+                    Err(r) => reject(&mut events, &format!("enact {id}"), r),
+                }
+            }
+            PolicyAction::Repeal { id } => match policy::repeal(cfg, &mut st, id) {
+                Ok(policy::Repealed::Law {
+                    credibility_lost, ..
+                }) => events.push(Event::PolicyRepealed {
+                    id: id.clone(),
+                    credibility_lost,
+                }),
+                Ok(policy::Repealed::Cancelled) => {}
+                Err(r) => reject(&mut events, &format!("repeal {id}"), r),
+            },
+            PolicyAction::SetEnforcement { id, level } => {
+                if let Err(r) = policy::set_enforcement(&mut st, id, *level) {
+                    reject(&mut events, &format!("enforcement {id}"), r);
+                }
+            }
+        }
+    }
+    for b in &decisions.builds {
+        if let Err(r) = projects::start(cfg, &mut st, b) {
+            reject(&mut events, &format!("build {}", b.project), r);
+        }
+    }
+    for uid in &decisions.decommission {
+        if let Err(r) = projects::decommission(&mut st, *uid) {
+            reject(&mut events, "decommission", r);
+        }
+    }
+    sp.research_meur = decisions.research_meur.max(0.0);
+    st.research_total_meur += sp.research_meur;
+    for d in &decisions.diplomacy {
+        match d {
+            DiplomacyAction::Propose {
+                neighbour,
+                treaty,
+                side_payment_meur,
+            } => match diplomacy::propose(cfg, &mut st, neighbour, treaty, *side_payment_meur) {
+                Ok(p) if p.accepted => {
+                    sp.side_payments_meur += side_payment_meur;
+                    events.push(Event::TreatySigned {
+                        neighbour: neighbour.clone(),
+                        treaty: treaty.clone(),
+                    });
+                }
+                Ok(_) => events.push(Event::TreatyRefused {
+                    neighbour: neighbour.clone(),
+                    treaty: treaty.clone(),
+                }),
+                Err(r) => reject(&mut events, &format!("propose {treaty} to {neighbour}"), r),
+            },
+            DiplomacyAction::SidePayment { neighbour, meur } => {
+                match diplomacy::side_payment(cfg, &mut st, neighbour, *meur) {
+                    Ok(()) => sp.side_payments_meur += meur,
+                    Err(r) => reject(&mut events, "side payment", r),
+                }
+            }
+            DiplomacyAction::Complaint { neighbour } => {
+                match diplomacy::complaint(cfg, &mut st, neighbour, &monitored_prev) {
+                    Ok(r) => events.push(Event::ComplaintResult {
+                        neighbour: neighbour.clone(),
+                        upheld: matches!(r, ComplaintResult::Upheld { .. }),
+                    }),
+                    Err(r) => reject(&mut events, "complaint", r),
+                }
+            }
+            DiplomacyAction::Sanction { neighbour, seasons } => {
+                if let Err(r) = diplomacy::sanction(cfg, &mut st, neighbour, *seasons) {
+                    reject(&mut events, "sanction", r);
+                }
+            }
+            DiplomacyAction::Withdraw { neighbour, treaty } => {
+                if let Err(r) = diplomacy::withdraw(cfg, &mut st, neighbour, treaty) {
+                    reject(&mut events, "withdraw", r);
+                }
+            }
+        }
+    }
+    if st.summit_open {
+        st.summit_open = false;
+        match decisions.pledge {
+            Some(cut) => {
+                let cut = cut.clamp(0.0, 1.0);
+                st.pledge = Some(Pledge {
+                    cut,
+                    emissions_at_pledge: summary.emissions_index,
+                    target_index: summary.emissions_index * (1.0 - cut),
+                    season: st.season,
+                });
+            }
+            None => {
+                st.reputation =
+                    (st.reputation + cfg.rules.summit.reputation_free_rider).clamp(0.0, 100.0);
+            }
+        }
+    } else if decisions.pledge.is_some() {
+        reject(&mut events, "pledge", "no summit is open".into());
+    }
+
+    // 3. Projects, with a fiscal stall when debt is far above revenue.
+    let pre = economy::close_budget(
+        cfg,
+        &st,
+        summary,
+        st.gdp_meur_year,
+        Spending::default(),
+        approval_mult,
+    );
+    let stalled =
+        economy::debt_in_years_of_revenue(&pre) > cfg.rules.budget.debt_limit_years_revenue;
+    let ps = projects::step(cfg, &mut st, stalled);
+    if stalled
+        && st
+            .projects
+            .iter()
+            .any(|p| matches!(p.phase, crate::state::ProjectPhase::Building { .. }))
+    {
+        events.push(Event::ConstructionStalled);
+    }
+    sp.construction_meur = ps.construction_meur;
+    sp.project_opex_meur = ps.opex_meur;
+    sp.maintenance_meur = ps.maintenance_meur;
+    for c in ps.completed {
+        events.push(Event::ProjectCompleted { project: c });
+    }
+    for c in ps.retired {
+        events.push(Event::ProjectRetired { project: c });
+    }
+
+    // 4. Economy and demand response.
+    let econ = economy::step_economy(cfg, &st, summary);
+    st.gdp_meur_year = econ.gdp_meur_year;
+    st.potential_gdp_meur_year = econ.potential_meur_year;
+    let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
+    let target = policy::target_demand_multiplier(cfg, policy::tariff_ratio(cfg, &st), strict);
+    let k = cfg.rules.elasticity.adjustment;
+    for (m, t) in st.demand_mult.iter_mut().zip(target) {
+        *m += k * (t - *m);
+    }
+
+    // 5. Budget.
+    let budget = economy::close_budget(cfg, &st, summary, st.gdp_meur_year, sp, approval_mult);
+    st.debt_meur = budget.debt_after;
+    let debt_years = economy::debt_in_years_of_revenue(&budget);
+    if debt_years > cfg.rules.budget.debt_limit_years_revenue * 0.8 {
+        events.push(Event::FiscalStress {
+            debt_years_revenue: debt_years,
+        });
+    }
+
+    // 6. Diplomacy.
+    let monitored = projects::capacity_totals(cfg, &st).monitored_sites;
+    let check = diplomacy::check_treaties(cfg, &mut st, summary, &monitored);
+    for r in &check.reports {
+        if r.party == diplomacy::Party::Neighbour
+            && r.status == diplomacy::ComplianceStatus::Violated
+        {
+            events.push(Event::ViolationByNeighbourSeen {
+                neighbour: r.neighbour.clone(),
+                treaty: r.treaty.clone(),
+                severity: r.severity,
+            });
+        }
+    }
+    for (n, t, _) in &check.player_violations_noticed {
+        events.push(Event::ViolationByPlayerNoticed {
+            neighbour: n.clone(),
+            treaty: t.clone(),
+        });
+    }
+    diplomacy::decay_and_drift(cfg, &mut st);
+    let ai = diplomacy::neighbour_ai_turn(cfg, &mut st);
+    for n in &ai.complaints_by {
+        events.push(Event::ComplaintByNeighbour {
+            neighbour: n.clone(),
+        });
+    }
+    for n in &ai.sanctioned_by {
+        events.push(Event::SanctionByNeighbour {
+            neighbour: n.clone(),
+        });
+    }
+    for (n, t) in diplomacy::expire(&mut st) {
+        events.push(Event::TreatyExpired {
+            neighbour: n,
+            treaty: t,
+        });
+    }
+
+    // 7. Approval.
+    let ctx = DriverCtx {
+        growth_dev: econ.growth_annual - cfg.rules.economy.trend_growth_annual,
+        debt_burden: (debt_years - 1.0).clamp(0.0, 5.0),
+        mean_condition: projects::mean_condition(cfg, &st),
+    };
+    let stances = policy::stances(cfg, &st);
+    let mut shocks: Vec<Shock> = Vec::new();
+    for s in st.sanctions.iter().filter(|s| s.on_player) {
+        shocks.push(Shock {
+            label: format!("sanction by {}", s.neighbour),
+            group: Some("industry".into()),
+            points: -600.0 * s.gdp_hit,
+        });
+    }
+    // Day Zero countdown (capital).
+    let cap = &summary.capital;
+    let deficit_per_day =
+        (cap.requested_m3 - cap.delivered_m3).max(0.0) / (365.0 / f64::from(SEASONS_PER_YEAR));
+    st.day_zero_days = (deficit_per_day > 0.0).then(|| cap.reserve_m3.max(0.0) / deficit_per_day);
+    if let Some(d) = st.day_zero_days
+        && d <= cfg.rules.day_zero.warn_days
+    {
+        events.push(Event::DayZeroCountdown { days: d });
+        shocks.push(Shock {
+            label: "Day Zero countdown".into(),
+            group: None,
+            points: -15.0,
+        });
+    }
+    let why = groups::update_approvals(cfg, &mut st.groups, summary, &ctx, &stances, &shocks);
+    let mean = why.mean_after;
+
+    // 8. Political capital and credibility.
+    st.political_capital = (st.political_capital + groups::capital_gain(cfg, mean, st.credibility))
+        .min(cfg.rules.capital.cap);
+    st.credibility = (st.credibility + cfg.rules.capital.credibility_recovery).min(100.0);
+
+    // 9. Events and lose conditions.
+    for g in &st.groups {
+        if g.approval < cfg.rules.approval.protest_threshold
+            && g.share >= cfg.rules.approval.protest_min_share
+        {
+            events.push(Event::Protest {
+                group: g.id.clone(),
+                approval: g.approval,
+            });
+        }
+    }
+    let dp100k = if summary.population > 0.0 {
+        summary.health.deaths / summary.population * 1.0e5
+    } else {
+        0.0
+    };
+    if dp100k >= cfg.rules.health.outbreak_deaths_per_100k {
+        events.push(Event::Outbreak {
+            deaths_per_100k: dp100k,
+        });
+    }
+    st.epidemic_streak = if dp100k >= cfg.rules.health.epidemic_deaths_per_100k {
+        st.epidemic_streak + 1
+    } else {
+        0
+    };
+    st.unrest_streak = if mean < cfg.rules.unrest.approval_below {
+        st.unrest_streak + 1
+    } else {
+        0
+    };
+    if st.unrest_streak > 0 {
+        events.push(Event::Unrest);
+    }
+    let mut lost: Option<LoseReason> = None;
+    if summary.capital_shortage_frac() >= cfg.rules.day_zero.shortage_threshold
+        && cap.reserve_m3 <= 0.0
+    {
+        events.push(Event::DayZero);
+        lost = Some(LoseReason::DayZero);
+    }
+    if st.epidemic_streak >= cfg.rules.health.epidemic_seasons {
+        lost.get_or_insert(LoseReason::Epidemic);
+    }
+    if st.unrest_streak >= cfg.rules.unrest.seasons {
+        lost.get_or_insert(LoseReason::Unrest);
+    }
+
+    // Advance the clock, then elections and summits at the new season.
+    st.season += 1;
+    if st.season >= st.next_election_season {
+        let e = &cfg.rules.election;
+        let p = 1.0 / (1.0 + (-(mean - e.centre) / e.spread).exp());
+        let won = rng::next_f64(&mut st.rng) < p;
+        events.push(Event::Election {
+            won,
+            probability: p,
+            approval: mean,
+        });
+        if !won {
+            lost.get_or_insert(LoseReason::Election);
+        }
+        st.next_election_season =
+            st.season + (cfg.election_interval(st.year()) as u32) * SEASONS_PER_YEAR;
+    }
+    if diplomacy::summit_due(cfg, &st) {
+        if let Some(p) = st.pledge.take() {
+            let span = p.emissions_at_pledge - p.target_index;
+            let ratio = if span > 1e-9 {
+                (p.emissions_at_pledge - summary.emissions_index) / span
+            } else {
+                1.0
+            };
+            let delta = diplomacy::pledge_reputation_delta(cfg, ratio);
+            st.reputation = (st.reputation + delta).clamp(0.0, 100.0);
+            events.push(Event::PledgeEvaluated {
+                achieved_ratio: ratio,
+                reputation_delta: delta,
+            });
+        }
+        st.summit_open = true;
+        events.push(Event::Summit { year: st.year() });
+    }
+    if let Some(r) = lost {
+        st.status = GameStatus::Lost(r);
+        events.push(Event::GameLost { reason: r });
+    }
+
+    // 10. Score.
+    let sc = &cfg.rules.score;
+    let safe_py = summary.population * summary.health.safe_share / f64::from(SEASONS_PER_YEAR);
+    st.score.safe_person_years += safe_py;
+    st.score.ecosystem_seasons += summary.ecology_index;
+    let debt_ratio = (st.debt_meur / st.gdp_meur_year.max(1.0)).max(0.0);
+    let delta = sc.safe_water_per_million_person_years * safe_py / 1.0e6
+        + sc.ecosystem_per_season * summary.ecology_index
+        - sc.debt_penalty_per_gdp * debt_ratio
+        + sc.standing_per_point * (st.reputation - 50.0) / 50.0;
+    st.score.last_total += delta;
+
+    let sim_inputs = policy::sim_inputs(cfg, &st);
+    // Sector order check keeps the arrays honest if the simulation adds sectors.
+    debug_assert_eq!(Sector::ALL.len(), 5);
+    TurnResult {
+        why,
+        budget,
+        economy: econ,
+        sim_inputs,
+        compliance: check.reports,
+        hidden_violations: check.hidden_neighbour_violations,
+        deaths_per_100k: dp100k,
+        score_delta: delta,
+        score_total: st.score.last_total,
+        events,
+        state: st,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::test_config;
+    use crate::diplomacy::{ComplianceStatus, Party};
+    use crate::state::{ProjectPhase, TreatyInstance};
+    use crate::summary::BorderObs;
+
+    fn calm() -> SeasonSummary {
+        SeasonSummary::calm(7.0e6)
+    }
+
+    fn run(cfg: &Config, st: &CountryState, s: &SeasonSummary, d: &Decisions) -> TurnResult {
+        resolve_turn(cfg, st, s, d)
+    }
+
+    #[test]
+    fn budget_closes_and_state_follows_the_report() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let d = Decisions {
+            research_meur: 5.0,
+            builds: vec![BuildOrder {
+                project: "wastewater_plant".into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: String::new(),
+            }],
+            ..Default::default()
+        };
+        let r = run(&cfg, &st, &calm(), &d);
+        let b = &r.budget;
+        assert!((b.debt_after - (b.debt_before - (b.revenue() - b.cost()))).abs() < 1e-9);
+        assert_eq!(r.state.debt_meur, b.debt_after);
+        assert_eq!(b.research, 5.0);
+        assert!(b.construction > 0.0);
+        assert_eq!(r.state.season, 1);
+    }
+
+    #[test]
+    fn why_decomposition_is_consistent_over_a_scenario() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 4);
+        st.political_capital = 100.0;
+        let mut s = calm();
+        s.delivered_m3[Sector::Agriculture as usize] = 4.0e7;
+        s.health.relative_risk = 1.6;
+        let mut d = Decisions::default();
+        d.policies.push(PolicyAction::Enact {
+            id: "pumping_quota".into(),
+            level: 1.0,
+            choice: None,
+        });
+        for i in 0..12 {
+            let r = run(&cfg, &st, &s, &d);
+            d = Decisions::default();
+            let w = &r.why;
+            assert!(
+                (w.mean_before + w.country_sum() - w.mean_after).abs() < 1e-9,
+                "season {i}"
+            );
+            for g in &w.groups {
+                let sum: f64 = g.contributions.iter().map(|c| c.points).sum();
+                assert!((g.before + sum - g.after).abs() < 1e-9);
+                assert!((0.0..=100.0).contains(&g.after));
+            }
+            st = r.state;
+        }
+        // After the quota entered into force a policy cause shows up for farmers.
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        let farm = r.why.groups.iter().find(|g| g.id == "farmers").unwrap();
+        assert!(farm.contributions.iter().any(
+            |c| matches!(&c.cause, groups::Cause::Policy(p) if p == "pumping_quota")
+                && c.points < 0.0
+        ));
+    }
+
+    #[test]
+    fn law_enters_sim_inputs_after_its_delay() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 2);
+        st.political_capital = 100.0;
+        let d = Decisions {
+            policies: vec![
+                PolicyAction::Enact {
+                    id: "env_flow".into(),
+                    level: 0.3,
+                    choice: None,
+                },
+                PolicyAction::SetEnforcement {
+                    id: "env_flow".into(),
+                    level: 1.0,
+                },
+            ],
+            ..Default::default()
+        };
+        let mut r = run(&cfg, &st, &calm(), &d);
+        let delay = cfg.policy("env_flow").unwrap().delay_seasons;
+        let mut seasons_off = 0;
+        while r.sim_inputs.law.env_flow == upstream_sim::water_use::allocate::EnvFlow::Off {
+            seasons_off += 1;
+            r = run(&cfg, &r.state, &calm(), &Decisions::default());
+            assert!(seasons_off < 20);
+        }
+        // Decision after season 0, delay d: first turn call = decision, the law enters the
+        // sim inputs returned by the call d turns later.
+        assert_eq!(seasons_off, delay);
+        assert!(r.events.contains(&Event::PolicyInForce {
+            id: "env_flow".into()
+        }));
+    }
+
+    #[test]
+    fn unaffordable_and_invalid_decisions_are_rejected_not_applied() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 2);
+        st.political_capital = 0.0;
+        let d = Decisions {
+            policies: vec![PolicyAction::Enact {
+                id: "env_flow".into(),
+                level: 0.3,
+                choice: None,
+            }],
+            builds: vec![BuildOrder {
+                project: "nope".into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: String::new(),
+            }],
+            diplomacy: vec![DiplomacyAction::Complaint {
+                neighbour: "mars".into(),
+            }],
+            pledge: Some(0.2),
+            ..Default::default()
+        };
+        let r = run(&cfg, &st, &calm(), &d);
+        let rej = r
+            .events
+            .iter()
+            .filter(|e| matches!(e, Event::Rejected { .. }))
+            .count();
+        assert_eq!(rej, 4);
+        assert!(r.state.policy("env_flow").unwrap().pending.is_none());
+    }
+
+    #[test]
+    fn day_zero_is_lost_when_the_capital_runs_dry() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut s = calm();
+        s.capital = crate::summary::CapitalSupply {
+            requested_m3: 1.0e7,
+            delivered_m3: 1.0e6,
+            reserve_m3: 0.0,
+        };
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        assert_eq!(r.state.status, GameStatus::Lost(LoseReason::DayZero));
+        assert!(r.events.contains(&Event::DayZero));
+        // Frozen afterwards.
+        let r2 = run(&cfg, &r.state, &calm(), &Decisions::default());
+        assert_eq!(r2.state, r.state);
+    }
+
+    #[test]
+    fn day_zero_countdown_warns_before_the_end() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut s = calm();
+        // Deficit 2e6 m3 per 91.25 days = 21,918 m3/day; reserve for 100 days.
+        s.capital = crate::summary::CapitalSupply {
+            requested_m3: 1.0e7,
+            delivered_m3: 8.0e6,
+            reserve_m3: 2.1918e6,
+        };
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        let days = r
+            .events
+            .iter()
+            .find_map(|e| match e {
+                Event::DayZeroCountdown { days } => Some(*days),
+                _ => None,
+            })
+            .unwrap();
+        assert!((days - 100.0).abs() < 0.1);
+        assert_eq!(r.state.status, GameStatus::Running);
+        assert!(r.why.country.iter().any(
+            |c| matches!(&c.cause, groups::Cause::Event(l) if l == "Day Zero countdown")
+                && c.points < 0.0
+        ));
+        // No deficit, no countdown.
+        assert!(
+            run(&cfg, &st, &calm(), &Decisions::default())
+                .state
+                .day_zero_days
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn epidemic_needs_consecutive_severe_seasons() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        let mut s = calm();
+        s.health.deaths = s.population * 30.0 / 1.0e5;
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        assert_eq!(r.state.status, GameStatus::Running);
+        assert!(r.events.iter().any(|e| matches!(e, Event::Outbreak { .. })));
+        // A calm season in between resets the streak.
+        st = run(&cfg, &r.state, &calm(), &Decisions::default()).state;
+        assert_eq!(st.epidemic_streak, 0);
+        let r1 = run(&cfg, &st, &s, &Decisions::default());
+        let r2 = run(&cfg, &r1.state, &s, &Decisions::default());
+        assert_eq!(r2.state.status, GameStatus::Lost(LoseReason::Epidemic));
+    }
+
+    #[test]
+    fn unrest_after_long_collapse_of_approval() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.next_election_season = u32::MAX;
+        for g in &mut st.groups {
+            g.approval = 1.0;
+        }
+        let mut s = calm();
+        s.delivered_m3 = [0.0; 5];
+        s.rural_delivered_m3 = 0.0;
+        s.ecology_index = 0.0;
+        s.health.relative_risk = 3.0;
+        s.capital.reserve_m3 = 1.0e12;
+        for _ in 0..cfg.rules.unrest.seasons {
+            assert_eq!(st.status, GameStatus::Running);
+            st = run(&cfg, &st, &s, &Decisions::default()).state;
+        }
+        assert_eq!(st.status, GameStatus::Lost(LoseReason::Unrest));
+    }
+
+    #[test]
+    fn election_is_held_on_schedule_and_follows_approval() {
+        let cfg = test_config();
+        let interval = cfg.election_interval(1950) as u32 * SEASONS_PER_YEAR;
+        let play = |approval: f64, seed: u64| {
+            let mut st = CountryState::new(&cfg, seed);
+            let mut elections = Vec::new();
+            for _ in 0..interval {
+                for g in &mut st.groups {
+                    g.approval = approval;
+                }
+                let r = run(&cfg, &st, &calm(), &Decisions::default());
+                for e in &r.events {
+                    if let Event::Election {
+                        won, probability, ..
+                    } = e
+                    {
+                        elections.push((r.state.season, *won, *probability));
+                    }
+                }
+                st = r.state;
+                if st.status != GameStatus::Running {
+                    break;
+                }
+            }
+            (elections, st)
+        };
+        let (hi, st_hi) = play(85.0, 3);
+        assert_eq!(hi.len(), 1);
+        assert_eq!(hi[0].0, interval);
+        assert!(hi[0].2 > 0.9);
+        let _ = st_hi;
+        let (lo, _) = play(10.0, 3);
+        assert!(lo[0].2 < 0.1);
+        // Over many seeds the win share tracks the probability for a middling approval.
+        let wins = (0..200u64).filter(|s| play(45.0, *s).0[0].1).count();
+        assert!((60..=140).contains(&wins), "wins {wins}");
+        // Same seed, same result.
+        assert_eq!(play(45.0, 9).0, play(45.0, 9).0);
+    }
+
+    #[test]
+    fn lost_election_ends_the_run() {
+        let cfg = test_config();
+        let mut found = false;
+        for seed in 0..50u64 {
+            let mut st = CountryState::new(&cfg, seed);
+            st.next_election_season = 1;
+            for g in &mut st.groups {
+                g.approval = 8.0;
+            }
+            let r = run(&cfg, &st, &calm(), &Decisions::default());
+            if r.state.status == GameStatus::Lost(LoseReason::Election) {
+                assert!(r.events.contains(&Event::GameLost {
+                    reason: LoseReason::Election
+                }));
+                found = true;
+                break;
+            }
+        }
+        assert!(found);
+    }
+
+    #[test]
+    fn treaty_compliance_requires_monitoring_end_to_end() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.treaties.push(TreatyInstance {
+            def: "min_flow".into(),
+            neighbour: "switzerland".into(),
+            signed_season: 0,
+            expires_season: 1000,
+            threshold: 0.8,
+            neighbour_violating: false,
+        });
+        let mut s = calm();
+        s.borders = vec![BorderObs {
+            neighbour: "switzerland".into(),
+            flow_in_m3s: 30.0,
+            natural_in_m3s: 100.0,
+            flow_out_m3s: 100.0,
+            natural_out_m3s: 100.0,
+            pollution_in: 0.1,
+            pollution_out: 0.1,
+            joint_release_share: 0.5,
+        }];
+        let blind = run(&cfg, &st, &s, &Decisions::default());
+        assert!(
+            blind
+                .compliance
+                .iter()
+                .any(|c| c.party == Party::Neighbour && c.status == ComplianceStatus::Unknown)
+        );
+        assert_eq!(blind.hidden_violations.len(), 1);
+        assert!(
+            !blind
+                .events
+                .iter()
+                .any(|e| matches!(e, Event::ViolationByNeighbourSeen { .. }))
+        );
+        // Build a border station; once operating the violation shows.
+        let d = Decisions {
+            builds: vec![BuildOrder {
+                project: "monitoring".into(),
+                units: 1.0,
+                length_km: 0.0,
+                site: "switzerland".into(),
+            }],
+            ..Default::default()
+        };
+        let mut r = run(&cfg, &blind.state, &s, &d);
+        for _ in 0..3 {
+            if r.state
+                .projects
+                .iter()
+                .all(|p| p.phase == ProjectPhase::Operating)
+            {
+                break;
+            }
+            r = run(&cfg, &r.state, &s, &Decisions::default());
+        }
+        let seen = run(&cfg, &r.state, &s, &Decisions::default());
+        assert!(
+            seen.events
+                .iter()
+                .any(|e| matches!(e, Event::ViolationByNeighbourSeen { .. }))
+        );
+        assert!(seen.hidden_violations.is_empty());
+    }
+
+    #[test]
+    fn same_inputs_give_identical_results() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 77);
+        let d = Decisions {
+            diplomacy: vec![DiplomacyAction::Propose {
+                neighbour: "hungary".into(),
+                treaty: "min_flow".into(),
+                side_payment_meur: 1.0,
+            }],
+            ..Default::default()
+        };
+        let a = run(&cfg, &st, &calm(), &d);
+        let b = run(&cfg, &st, &calm(), &d);
+        assert_eq!(a.state, b.state);
+        assert_eq!(a.events, b.events);
+        assert_eq!(a.why, b.why);
+    }
+
+    #[test]
+    fn summit_pledge_and_evaluation() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.season = (1995 - 1950) * 4 - 1;
+        st.next_election_season = u32::MAX;
+        let r = run(&cfg, &st, &calm(), &Decisions::default());
+        assert!(r.events.contains(&Event::Summit { year: 1995 }));
+        assert!(r.state.summit_open);
+        // Free riding costs reputation, pledging does not.
+        let rep0 = r.state.reputation;
+        let free = run(&cfg, &r.state, &calm(), &Decisions::default());
+        assert!(free.state.reputation < rep0);
+        let mut pledged = run(
+            &cfg,
+            &r.state,
+            &calm(),
+            &Decisions {
+                pledge: Some(0.3),
+                ..Default::default()
+            },
+        );
+        assert!(pledged.state.pledge.is_some());
+        // At the next summit, a fulfilled pledge raises reputation, an ignored one lowers it.
+        let mut good = calm();
+        good.emissions_index = 0.6;
+        let mut bad = calm();
+        bad.emissions_index = 1.0;
+        pledged.state.season = (2000 - 1950) * 4 - 1;
+        pledged.state.next_election_season = u32::MAX;
+        let a = run(&cfg, &pledged.state, &good, &Decisions::default());
+        let b = run(&cfg, &pledged.state, &bad, &Decisions::default());
+        let delta = |r: &TurnResult| {
+            r.events
+                .iter()
+                .find_map(|e| match e {
+                    Event::PledgeEvaluated {
+                        reputation_delta, ..
+                    } => Some(*reputation_delta),
+                    _ => None,
+                })
+                .unwrap()
+        };
+        assert!(delta(&a) > 0.0 && delta(&b) < 0.0);
+        // A pledge with no summit open is rejected.
+        let c = run(
+            &cfg,
+            &free.state,
+            &calm(),
+            &Decisions {
+                pledge: Some(0.1),
+                ..Default::default()
+            },
+        );
+        assert!(
+            c.events
+                .iter()
+                .any(|e| matches!(e, Event::Rejected { action, .. } if action == "pledge"))
+        );
+    }
+
+    #[test]
+    fn higher_tariff_lowers_demand_and_raises_revenue_over_time() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.political_capital = 100.0;
+        let d = Decisions {
+            policies: vec![PolicyAction::Enact {
+                id: "tariff".into(),
+                level: 2.0,
+                choice: None,
+            }],
+            ..Default::default()
+        };
+        let mut r = run(&cfg, &st, &calm(), &d);
+        let first_rev = r.budget.tariff_revenue;
+        for _ in 0..12 {
+            r = run(&cfg, &r.state, &calm(), &Decisions::default());
+        }
+        assert!(r.sim_inputs.tariff_ratio == 2.0);
+        let hh = r.sim_inputs.demand_multiplier[Sector::Household as usize];
+        assert!(hh < 0.85 && hh > 0.7, "{hh}");
+        assert!(r.budget.tariff_revenue > 1.8 * first_rev);
+    }
+
+    #[test]
+    fn long_run_keeps_invariants() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 123);
+        let mut seed = 5u64;
+        for i in 0..160 {
+            let mut s = calm();
+            let x = rng::next_f64(&mut seed);
+            s.delivered_m3[Sector::Household as usize] = 1.0e8 * (1.0 - 0.3 * x);
+            s.delivered_m3[Sector::Agriculture as usize] = 1.0e8 * (1.0 - 0.6 * x);
+            s.health.deaths = s.population * x * 3.0 / 1.0e5;
+            let mut d = Decisions::default();
+            if i % 7 == 0 {
+                d.policies.push(PolicyAction::Enact {
+                    id: "tariff".into(),
+                    level: 0.8 + 1.5 * x,
+                    choice: None,
+                });
+            }
+            if i % 11 == 0 {
+                d.builds.push(BuildOrder {
+                    project: "treatment_plant".into(),
+                    units: 1.0,
+                    length_km: 0.0,
+                    site: String::new(),
+                });
+            }
+            let r = run(&cfg, &st, &s, &d);
+            st = r.state;
+            for g in &st.groups {
+                assert!((0.0..=100.0).contains(&g.approval));
+            }
+            assert!(st.debt_meur.is_finite() && st.gdp_meur_year > 0.0);
+            assert!((0.0..=cfg.rules.capital.cap).contains(&st.political_capital));
+            if st.status != GameStatus::Running {
+                break;
+            }
+        }
+        assert!(st.score.last_total.is_finite());
+    }
+
+    #[test]
+    fn score_rises_in_calm_seasons() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let r = run(&cfg, &st, &calm(), &Decisions::default());
+        assert!(r.score_delta > 0.0 && r.score_total == r.score_delta);
+        let mut bad = calm();
+        bad.health.safe_share = 0.0;
+        bad.ecology_index = 0.0;
+        assert!(run(&cfg, &st, &bad, &Decisions::default()).score_delta < r.score_delta);
+    }
+}

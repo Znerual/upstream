@@ -1,0 +1,832 @@
+//! Data tables of the society module and their loading from TOML.
+//!
+//! Defaults for all countries are in `regions/common/` (`groups.toml`, `policies.toml`,
+//! `projects.toml`, `treaties.toml`, `rules.toml`); country values are in
+//! `regions/<region>/society.toml`. Every table row or section has a `status` (verified,
+//! derived or estimated) and a `source`; [`Config::validate`] rejects entries without them.
+//! Money is in million EUR at constant prices, population in persons, time in seasons.
+
+use serde::Deserialize;
+use std::path::Path;
+use upstream_sim::water_use::allocate::Sector;
+
+/// Verification status of a data entry.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Status {
+    Verified,
+    Derived,
+    Estimated,
+}
+
+/// Quantity per water-use sector, indexed by `Sector as usize` (default priority order).
+pub type PerSector = [f64; 5];
+
+/// Parse a sector name of the data files.
+pub fn parse_sector(name: &str) -> Option<Sector> {
+    Some(match name {
+        "household" => Sector::Household,
+        "livestock" => Sector::Livestock,
+        "industry" => Sector::Industry,
+        "energy" => Sector::Energy,
+        "agriculture" => Sector::Agriculture,
+        _ => return None,
+    })
+}
+
+/// What an interest group reacts to; each driver has a unit value, see `groups.rs`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Driver {
+    ShortageHousehold,
+    ShortageRural,
+    ShortageFarm,
+    ShortageIndustry,
+    Health,
+    Ecology,
+    Prosperity,
+    Debt,
+    Condition,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DriverWeight {
+    pub driver: Driver,
+    /// Target approval points per unit value of the driver.
+    pub weight: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupDef {
+    pub id: String,
+    pub name: String,
+    /// Target approval with no driver and no policy stance, 0 to 100.
+    pub baseline: f64,
+    /// Share of the gap to the target closed per season, 0 to 1.
+    pub inertia: f64,
+    /// Weight of the group in elections and in the mean approval, on top of its size.
+    pub influence: f64,
+    pub drivers: Vec<DriverWeight>,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stance {
+    pub group: String,
+    /// Target approval points at the maximum level (or when the choice is chosen).
+    pub weight: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PolicyKind {
+    Tariff,
+    Allocation,
+    EnvFlow,
+    PumpingQuota,
+    FertiliserLimit,
+    BuildingCode,
+    RoadSaltLimit,
+    Tax,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ChoiceDef {
+    pub id: String,
+    pub name: String,
+    /// `proportional`, `priority` or `seniority`.
+    pub model: String,
+    /// Sector names in decreasing priority (for `priority`).
+    pub priority: Vec<String>,
+    pub supporters: Vec<Stance>,
+    pub opponents: Vec<Stance>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyDef {
+    pub id: String,
+    pub name: String,
+    pub kind: PolicyKind,
+    pub unit: String,
+    #[serde(default)]
+    pub min: f64,
+    #[serde(default)]
+    pub max: f64,
+    #[serde(default)]
+    pub default: f64,
+    #[serde(default)]
+    pub default_choice: Option<String>,
+    #[serde(default)]
+    pub choices: Vec<ChoiceDef>,
+    pub capital_cost: f64,
+    pub money_cost_meur: f64,
+    pub enforcement_cost_meur: f64,
+    pub delay_seasons: u32,
+    pub compliance_floor: f64,
+    pub effect_scale: f64,
+    #[serde(default)]
+    pub supporters: Vec<Stance>,
+    #[serde(default)]
+    pub opponents: Vec<Stance>,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ProjectKind {
+    Reservoir,
+    Well,
+    TreatmentPlant,
+    WastewaterPlant,
+    Pipeline,
+    Monitoring,
+    Desalination,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ProjectDef {
+    pub id: String,
+    pub name: String,
+    pub kind: ProjectKind,
+    pub capacity_unit: String,
+    pub unit_size: f64,
+    pub capex_central_eur: f64,
+    pub capex_low: f64,
+    pub capex_high: f64,
+    pub capex_meur_per_unit: f64,
+    pub per_100km: bool,
+    pub build_seasons: u32,
+    pub opex_frac_year: f64,
+    pub upkeep_frac_year: f64,
+    pub lifetime_years: u32,
+    pub decay_per_season: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TreatyKind {
+    MinBorderFlow,
+    DataSharing,
+    JointDam,
+    PollutionLimit,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TreatyDef {
+    pub id: String,
+    pub name: String,
+    pub kind: TreatyKind,
+    pub threshold: f64,
+    pub tolerance: f64,
+    pub duration_seasons: u32,
+    pub obligor_cost: f64,
+    pub beneficiary_gain: f64,
+    pub trust_gain: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+// ---- rules.toml ----
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElasticityRules {
+    pub household: f64,
+    pub industry: f64,
+    pub agriculture: f64,
+    pub energy: f64,
+    pub livestock: f64,
+    pub min: f64,
+    pub max: f64,
+    pub adjustment: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CapitalRules {
+    pub base_gain: f64,
+    pub neutral_approval: f64,
+    pub span: f64,
+    pub max_factor: f64,
+    pub cap: f64,
+    pub start: f64,
+    pub credibility_start: f64,
+    pub credibility_recovery: f64,
+    pub repeal_capital_factor: f64,
+    pub repeal_credibility_penalty: f64,
+    pub surcharge_scale: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ApprovalRules {
+    pub low_threshold: f64,
+    pub delay_slope: f64,
+    pub enforcement_slope: f64,
+    pub protest_threshold: f64,
+    pub protest_min_share: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElectionRules {
+    pub centre: f64,
+    pub spread: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EconomyRules {
+    pub trend_growth_annual: f64,
+    pub gap_smoothing: f64,
+    pub sensitivity_household: f64,
+    pub sensitivity_livestock: f64,
+    pub sensitivity_industry: f64,
+    pub sensitivity_energy: f64,
+    pub sensitivity_agriculture: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BudgetRules {
+    pub interest_rate_annual: f64,
+    pub debt_limit_years_revenue: f64,
+    pub reference_population: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HealthRules {
+    pub outbreak_deaths_per_100k: f64,
+    pub epidemic_deaths_per_100k: f64,
+    pub epidemic_seasons: u32,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DayZeroRules {
+    pub warn_days: f64,
+    pub shortage_threshold: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UnrestRules {
+    pub approval_below: f64,
+    pub seasons: u32,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DiplomacyRules {
+    pub trust_rest: f64,
+    pub trust_decay: f64,
+    pub relation_drift: f64,
+    pub response_noise: f64,
+    pub w_relation: f64,
+    pub w_trust: f64,
+    pub side_payment_scale: f64,
+    pub w_reputation: f64,
+    pub complaint_upheld_trust: f64,
+    pub complaint_false_relation: f64,
+    pub sanction_relation: f64,
+    pub sanction_trust: f64,
+    pub sanction_gdp_factor: f64,
+    pub violation_trust: f64,
+    pub violation_relation: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SummitRules {
+    pub first_year: i32,
+    pub interval_years: i32,
+    pub reputation_gain: f64,
+    pub reputation_free_rider: f64,
+    pub reputation_start: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ScoreRules {
+    pub safe_water_per_million_person_years: f64,
+    pub ecosystem_per_season: f64,
+    pub debt_penalty_per_gdp: f64,
+    pub standing_per_point: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rules {
+    pub elasticity: ElasticityRules,
+    pub capital: CapitalRules,
+    pub approval: ApprovalRules,
+    pub election: ElectionRules,
+    pub economy: EconomyRules,
+    pub budget: BudgetRules,
+    pub health: HealthRules,
+    pub day_zero: DayZeroRules,
+    pub unrest: UnrestRules,
+    pub diplomacy: DiplomacyRules,
+    pub summit: SummitRules,
+    pub score: ScoreRules,
+}
+
+// ---- society.toml ----
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountryBase {
+    pub name: String,
+    pub start_year: i32,
+    pub population: f64,
+    pub gdp_meur_year: f64,
+    pub debt_meur: f64,
+    pub fixed_opex_meur_year: f64,
+    pub tariff_ref_eur_m3: f64,
+    pub corruption: f64,
+    pub capital_city: String,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ElectionInterval {
+    pub from_year: i32,
+    pub interval_years: i32,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct YearValue {
+    pub year: i32,
+    pub value: f64,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupSize {
+    pub id: String,
+    pub points: Vec<YearValue>,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SectorShare {
+    pub sector: String,
+    pub gdp_share: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Dependency {
+    Upstream,
+    Downstream,
+    Shared,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NeighbourDef {
+    pub id: String,
+    pub name: String,
+    pub dependency: Dependency,
+    pub rivers: Vec<String>,
+    /// Initial relation, -100 to 100.
+    pub relation: f64,
+    /// Initial trust, 0 to 100.
+    pub trust: f64,
+    pub trade_share_gdp: f64,
+    /// Chance per season that the neighbour notices a violation without shared data, 0 to 1.
+    pub monitoring_quality: f64,
+    pub aggression: f64,
+    pub water_stress: f64,
+    /// Largest cut of the border flow when the neighbour is hostile and bound by no treaty.
+    pub diversion_max: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct InitialProject {
+    pub id: String,
+    pub units: f64,
+    pub condition: f64,
+    pub site: String,
+    pub status: Status,
+    pub source: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CountryData {
+    pub country: CountryBase,
+    pub election: Vec<ElectionInterval>,
+    pub group: Vec<GroupSize>,
+    pub sector: Vec<SectorShare>,
+    pub neighbour: Vec<NeighbourDef>,
+    #[serde(default)]
+    pub initial_project: Vec<InitialProject>,
+}
+
+#[derive(Deserialize)]
+struct GroupsFile {
+    group: Vec<GroupDef>,
+}
+#[derive(Deserialize)]
+struct PoliciesFile {
+    policy: Vec<PolicyDef>,
+}
+#[derive(Deserialize)]
+struct ProjectsFile {
+    project: Vec<ProjectDef>,
+}
+#[derive(Deserialize)]
+struct TreatiesFile {
+    treaty: Vec<TreatyDef>,
+}
+
+/// All data of one game: common tables plus one country.
+#[derive(Clone, Debug)]
+pub struct Config {
+    pub groups: Vec<GroupDef>,
+    pub policies: Vec<PolicyDef>,
+    pub projects: Vec<ProjectDef>,
+    pub treaties: Vec<TreatyDef>,
+    pub rules: Rules,
+    pub country: CountryData,
+}
+
+impl Config {
+    /// Parse the six TOML documents and validate the result.
+    pub fn from_strs(
+        groups: &str,
+        policies: &str,
+        projects: &str,
+        treaties: &str,
+        rules: &str,
+        country: &str,
+    ) -> Result<Config, String> {
+        let e = |what: &str, err: toml::de::Error| format!("{what}: {err}");
+        let cfg = Config {
+            groups: toml::from_str::<GroupsFile>(groups)
+                .map_err(|x| e("groups.toml", x))?
+                .group,
+            policies: toml::from_str::<PoliciesFile>(policies)
+                .map_err(|x| e("policies.toml", x))?
+                .policy,
+            projects: toml::from_str::<ProjectsFile>(projects)
+                .map_err(|x| e("projects.toml", x))?
+                .project,
+            treaties: toml::from_str::<TreatiesFile>(treaties)
+                .map_err(|x| e("treaties.toml", x))?
+                .treaty,
+            rules: toml::from_str(rules).map_err(|x| e("rules.toml", x))?,
+            country: toml::from_str(country).map_err(|x| e("society.toml", x))?,
+        };
+        cfg.validate()?;
+        Ok(cfg)
+    }
+
+    /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
+    /// from `common` and `society.toml` from `region`.
+    pub fn load(common: &Path, region: &Path) -> Result<Config, String> {
+        let rd = |p: std::path::PathBuf| {
+            std::fs::read_to_string(&p).map_err(|x| format!("{}: {x}", p.display()))
+        };
+        Config::from_strs(
+            &rd(common.join("groups.toml"))?,
+            &rd(common.join("policies.toml"))?,
+            &rd(common.join("projects.toml"))?,
+            &rd(common.join("treaties.toml"))?,
+            &rd(common.join("rules.toml"))?,
+            &rd(region.join("society.toml"))?,
+        )
+    }
+
+    pub fn group(&self, id: &str) -> Option<&GroupDef> {
+        self.groups.iter().find(|g| g.id == id)
+    }
+    pub fn policy(&self, id: &str) -> Option<&PolicyDef> {
+        self.policies.iter().find(|p| p.id == id)
+    }
+    pub fn project(&self, id: &str) -> Option<&ProjectDef> {
+        self.projects.iter().find(|p| p.id == id)
+    }
+    pub fn treaty(&self, id: &str) -> Option<&TreatyDef> {
+        self.treaties.iter().find(|p| p.id == id)
+    }
+    pub fn neighbour(&self, id: &str) -> Option<&NeighbourDef> {
+        self.country.neighbour.iter().find(|n| n.id == id)
+    }
+
+    /// Election interval in years that applies in `year`.
+    pub fn election_interval(&self, year: i32) -> i32 {
+        self.country
+            .election
+            .iter()
+            .filter(|e| e.from_year <= year)
+            .max_by_key(|e| e.from_year)
+            .or_else(|| self.country.election.first())
+            .map_or(5, |e| e.interval_years)
+    }
+
+    /// Check provenance, references and value ranges.
+    pub fn validate(&self) -> Result<(), String> {
+        let mut errs: Vec<String> = Vec::new();
+        fn need(errs: &mut Vec<String>, what: &str, id: &str, source: &str) {
+            if source.trim().is_empty() {
+                errs.push(format!("{what} {id}: empty source"));
+            }
+        }
+        for g in &self.groups {
+            need(&mut errs, "group", &g.id, &g.source);
+        }
+        for p in &self.policies {
+            need(&mut errs, "policy", &p.id, &p.source);
+        }
+        for p in &self.projects {
+            need(&mut errs, "project", &p.id, &p.source);
+        }
+        for t in &self.treaties {
+            need(&mut errs, "treaty", &t.id, &t.source);
+        }
+        let r = &self.rules;
+        for (n, s) in [
+            ("elasticity", &r.elasticity.source),
+            ("capital", &r.capital.source),
+            ("approval", &r.approval.source),
+            ("election", &r.election.source),
+            ("economy", &r.economy.source),
+            ("budget", &r.budget.source),
+            ("health", &r.health.source),
+            ("day_zero", &r.day_zero.source),
+            ("unrest", &r.unrest.source),
+            ("diplomacy", &r.diplomacy.source),
+            ("summit", &r.summit.source),
+            ("score", &r.score.source),
+        ] {
+            need(&mut errs, "rules", n, s);
+        }
+        let c = &self.country;
+        need(&mut errs, "country", &c.country.name, &c.country.source);
+        for e in &c.election {
+            need(&mut errs, "election", &e.from_year.to_string(), &e.source);
+        }
+        for g in &c.group {
+            need(&mut errs, "group size", &g.id, &g.source);
+            if self.group(&g.id).is_none() {
+                errs.push(format!("group size for unknown group {}", g.id));
+            }
+            if g.points.is_empty() {
+                errs.push(format!("group size {} has no points", g.id));
+            }
+        }
+        for g in &self.groups {
+            if !c.group.iter().any(|s| s.id == g.id) {
+                errs.push(format!("group {} has no size in the country data", g.id));
+            }
+            if !(0.0..=100.0).contains(&g.baseline) || !(0.0..=1.0).contains(&g.inertia) {
+                errs.push(format!("group {}: baseline or inertia out of range", g.id));
+            }
+        }
+        for s in &c.sector {
+            need(&mut errs, "sector", &s.sector, &s.source);
+            if parse_sector(&s.sector).is_none() {
+                errs.push(format!("unknown sector {}", s.sector));
+            }
+        }
+        for n in &c.neighbour {
+            need(&mut errs, "neighbour", &n.id, &n.source);
+        }
+        for i in &c.initial_project {
+            need(&mut errs, "initial project", &i.id, &i.source);
+            if self.project(&i.id).is_none() {
+                errs.push(format!("initial project {} unknown", i.id));
+            }
+        }
+        for p in &self.policies {
+            let mut stances: Vec<&Stance> = p.supporters.iter().chain(&p.opponents).collect();
+            for ch in &p.choices {
+                stances.extend(ch.supporters.iter().chain(&ch.opponents));
+                for s in &ch.priority {
+                    if parse_sector(s).is_none() {
+                        errs.push(format!("policy {}: unknown sector {s}", p.id));
+                    }
+                }
+            }
+            for s in stances {
+                if self.group(&s.group).is_none() {
+                    errs.push(format!("policy {}: unknown group {}", p.id, s.group));
+                }
+                if s.weight < 0.0 {
+                    errs.push(format!("policy {}: negative stance weight", p.id));
+                }
+            }
+            if p.kind == PolicyKind::Allocation {
+                match &p.default_choice {
+                    Some(d) if p.choices.iter().any(|c| &c.id == d) => {}
+                    _ => errs.push(format!("policy {}: bad default_choice", p.id)),
+                }
+            } else if p.max <= p.min || p.default < p.min || p.default > p.max {
+                errs.push(format!("policy {}: bad numeric range", p.id));
+            }
+        }
+        for p in &self.projects {
+            if p.capex_central_eur < p.capex_low || p.capex_central_eur > p.capex_high {
+                errs.push(format!("project {}: central cost outside its range", p.id));
+            }
+            let implied = p.unit_size * p.capex_central_eur / 1.0e6;
+            if (implied - p.capex_meur_per_unit).abs() > 1e-6 * implied.max(1.0) {
+                errs.push(format!(
+                    "project {}: capex_meur_per_unit {} != unit_size * central / 1e6 = {implied}",
+                    p.id, p.capex_meur_per_unit
+                ));
+            }
+        }
+        if errs.is_empty() {
+            Ok(())
+        } else {
+            Err(errs.join("; "))
+        }
+    }
+
+    /// Share of each group at `year` (linear interpolation of the size points, normalised).
+    pub fn group_shares(&self, year: f64) -> Vec<(String, f64)> {
+        let raw: Vec<(String, f64)> = self
+            .groups
+            .iter()
+            .map(|g| {
+                let pts = self
+                    .country
+                    .group
+                    .iter()
+                    .find(|s| s.id == g.id)
+                    .map(|s| {
+                        s.points
+                            .iter()
+                            .map(|p| (f64::from(p.year), p.value))
+                            .collect::<Vec<_>>()
+                    })
+                    .unwrap_or_default();
+                (
+                    g.id.clone(),
+                    upstream_sim::population::interpolate(&pts, year).unwrap_or(0.0),
+                )
+            })
+            .collect();
+        let total: f64 = raw.iter().map(|(_, v)| v).sum();
+        raw.into_iter()
+            .map(|(id, v)| (id, if total > 0.0 { v / total } else { 0.0 }))
+            .collect()
+    }
+
+    /// GDP shares by sector (zero for sectors not listed).
+    pub fn sector_gdp_share(&self) -> PerSector {
+        let mut out = [0.0; 5];
+        for s in &self.country.sector {
+            if let Some(sec) = parse_sector(&s.sector) {
+                out[sec as usize] = s.gdp_share;
+            }
+        }
+        out
+    }
+
+    /// Output sensitivity by sector from the economy rules.
+    pub fn sector_sensitivity(&self) -> PerSector {
+        let e = &self.rules.economy;
+        let mut out = [0.0; 5];
+        out[Sector::Household as usize] = e.sensitivity_household;
+        out[Sector::Livestock as usize] = e.sensitivity_livestock;
+        out[Sector::Industry as usize] = e.sensitivity_industry;
+        out[Sector::Energy as usize] = e.sensitivity_energy;
+        out[Sector::Agriculture as usize] = e.sensitivity_agriculture;
+        out
+    }
+
+    /// Price elasticity by sector, clamped to the rules' range.
+    pub fn elasticity(&self) -> PerSector {
+        let e = &self.rules.elasticity;
+        let mut out = [0.0; 5];
+        out[Sector::Household as usize] = e.household;
+        out[Sector::Livestock as usize] = e.livestock;
+        out[Sector::Industry as usize] = e.industry;
+        out[Sector::Energy as usize] = e.energy;
+        out[Sector::Agriculture as usize] = e.agriculture;
+        out.map(|v| v.clamp(e.min, e.max))
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn test_config() -> Config {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+    Config::load(&root.join("common"), &root.join("austria")).expect("config loads")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn shipped_tables_load_and_validate() {
+        let c = test_config();
+        assert_eq!(c.groups.len(), 6);
+        assert_eq!(c.country.neighbour.len(), 8);
+        assert!(c.policies.len() >= 8);
+        assert_eq!(c.projects.len(), 7);
+    }
+
+    #[test]
+    fn election_interval_changes_in_2008() {
+        let c = test_config();
+        assert_eq!(c.election_interval(1950), 4);
+        assert_eq!(c.election_interval(2007), 4);
+        assert_eq!(c.election_interval(2008), 5);
+    }
+
+    #[test]
+    fn group_shares_normalised() {
+        let c = test_config();
+        for y in [1950.0, 1985.0, 2020.0, 2100.0] {
+            let s: f64 = c.group_shares(y).iter().map(|(_, v)| v).sum();
+            assert!((s - 1.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn missing_source_is_rejected() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../regions");
+        let rd = |f: &str| std::fs::read_to_string(root.join(f)).unwrap();
+        let groups = rd("common/groups.toml").replacen(
+            "status = \"estimated\"\nsource = \"Game design, see households.\"",
+            "status = \"estimated\"\nsource = \"\"",
+            1,
+        );
+        let r = Config::from_strs(
+            &groups,
+            &rd("common/policies.toml"),
+            &rd("common/projects.toml"),
+            &rd("common/treaties.toml"),
+            &rd("common/rules.toml"),
+            &rd("austria/society.toml"),
+        );
+        assert!(r.unwrap_err().contains("empty source"));
+    }
+
+    #[test]
+    fn elasticities_are_negative_and_in_range() {
+        let c = test_config();
+        for e in c.elasticity() {
+            assert!((-0.75..=-0.05).contains(&e));
+        }
+    }
+
+    #[test]
+    fn capex_central_inside_range_for_all_projects() {
+        for p in &test_config().projects {
+            assert!(p.capex_low <= p.capex_central_eur && p.capex_central_eur <= p.capex_high);
+        }
+    }
+}

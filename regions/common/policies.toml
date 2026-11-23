@@ -1,0 +1,172 @@
+# Policies and laws, region-independent defaults.
+#
+# kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
+#       road_salt_limit | tax
+# Numeric policies have min, max, default (the level when the policy is not in force) and a
+# unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
+# weights are supporters, negative weights opponents; weights are target approval points at
+# the maximum level. Choice policies (allocation) list choices; the default choice has no
+# stance, others carry weights as in numeric policies (full weight when chosen).
+# capital_cost: political capital to enact (before the opposition surcharge).
+# money_cost_meur: one-off administrative cost, million EUR (2020 prices).
+# enforcement_cost_meur: cost per season at full enforcement, million EUR, scaled by the
+# country's size factor and the low-approval surcharge.
+# delay_seasons: seasons between decision and entry into force at normal approval.
+# compliance_floor: compliance share with zero enforcement (voluntary compliance).
+# effect_scale: kind-specific coefficient, see policy.rs (explicit mapping functions).
+# All entries below are game-design values marked estimated unless a source is named.
+
+[[policy]]
+id = "tariff"
+name = "Water tariff"
+kind = "tariff"
+unit = "price ratio to the reference tariff"
+min = 0.5
+max = 3.0
+default = 1.0
+capital_cost = 12.0
+money_cost_meur = 0.2
+enforcement_cost_meur = 0.0
+delay_seasons = 2
+compliance_floor = 1.0
+effect_scale = 0.0
+supporters = [{ group = "utilities", weight = 35.0 }, { group = "environmentalists", weight = 10.0 }]
+opponents = [{ group = "households", weight = 30.0 }, { group = "farmers", weight = 15.0 }, { group = "industry", weight = 15.0 }, { group = "rural", weight = 15.0 }]
+status = "estimated"
+source = "Tariff level is a price ratio; demand response uses the elasticity table in rules.toml (Espey et al. 1997 mean -0.51 as quoted by Marzano et al. 2018; game range -0.1 to -0.75 estimated). Group stances: game design."
+
+[[policy]]
+id = "allocation"
+name = "Allocation rule in shortage"
+kind = "allocation"
+unit = "choice"
+default_choice = "proportional"
+capital_cost = 20.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 0.5
+delay_seasons = 4
+compliance_floor = 0.5
+effect_scale = 0.0
+status = "estimated"
+source = "Rule types from docs/modules/water-use.md (Proportional, SectorPriority, Seniority). Stances: game design."
+choices = [
+  { id = "proportional", name = "Proportional sharing", model = "proportional", priority = [], supporters = [], opponents = [] },
+  { id = "household_first", name = "Drinking water first", model = "priority", priority = ["household", "livestock", "industry", "energy", "agriculture"], supporters = [{ group = "households", weight = 15.0 }, { group = "rural", weight = 8.0 }, { group = "environmentalists", weight = 5.0 }], opponents = [{ group = "farmers", weight = 12.0 }, { group = "industry", weight = 8.0 }] },
+  { id = "economy_first", name = "Industry and energy first", model = "priority", priority = ["industry", "energy", "household", "livestock", "agriculture"], supporters = [{ group = "industry", weight = 15.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "environmentalists", weight = 8.0 }, { group = "rural", weight = 8.0 }] },
+  { id = "farm_first", name = "Agriculture first", model = "priority", priority = ["agriculture", "livestock", "household", "industry", "energy"], supporters = [{ group = "farmers", weight = 18.0 }, { group = "rural", weight = 10.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "industry", weight = 8.0 }, { group = "environmentalists", weight = 6.0 }] },
+  { id = "seniority", name = "Prior appropriation (seniority)", model = "seniority", priority = [], supporters = [{ group = "farmers", weight = 8.0 }, { group = "utilities", weight = 4.0 }], opponents = [{ group = "households", weight = 6.0 }, { group = "industry", weight = 6.0 }] },
+]
+
+[[policy]]
+id = "env_flow"
+name = "Environmental flow"
+kind = "env_flow"
+unit = "fraction of mean annual flow kept in rivers"
+min = 0.0
+max = 0.4
+default = 0.0
+capital_cost = 18.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 1.0
+delay_seasons = 4
+compliance_floor = 0.4
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 45.0 }]
+opponents = [{ group = "farmers", weight = 20.0 }, { group = "industry", weight = 20.0 }, { group = "utilities", weight = 10.0 }]
+status = "derived"
+source = "Level range from Tennant 1976 (Fisheries 1(4)): 10 % minimum, 30 % good survival habitat, via docs/modules/water-use.md; maps to EnvFlow::FractionOfMean. Stances: game design (estimated)."
+
+[[policy]]
+id = "pumping_quota"
+name = "Groundwater pumping quota"
+kind = "pumping_quota"
+unit = "strictness, 0 = no quota, 1 = permits cut by effect_scale"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 15.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 1.5
+delay_seasons = 4
+compliance_floor = 0.3
+effect_scale = 0.6
+supporters = [{ group = "environmentalists", weight = 25.0 }, { group = "utilities", weight = 10.0 }]
+opponents = [{ group = "farmers", weight = 35.0 }, { group = "rural", weight = 15.0 }, { group = "industry", weight = 10.0 }]
+status = "estimated"
+source = "Game design; the permit cut of 60 % at full strictness is an estimate. Maps to Law::enforce_permits and a permit scale."
+
+[[policy]]
+id = "fertiliser_limit"
+name = "Fertiliser limit"
+kind = "fertiliser_limit"
+unit = "strictness, 0 = none, 1 = nitrogen surplus cut by effect_scale"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 15.0
+money_cost_meur = 0.3
+enforcement_cost_meur = 1.2
+delay_seasons = 4
+compliance_floor = 0.35
+effect_scale = 0.5
+supporters = [{ group = "environmentalists", weight = 35.0 }, { group = "households", weight = 8.0 }]
+opponents = [{ group = "farmers", weight = 40.0 }, { group = "rural", weight = 15.0 }]
+status = "estimated"
+source = "Game design; the 50 % cut of the agricultural nitrogen surplus at full strictness is an estimate."
+
+[[policy]]
+id = "building_code"
+name = "Water-saving building code"
+kind = "building_code"
+unit = "strictness, 0 = none, 1 = household demand cut by effect_scale"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 10.0
+money_cost_meur = 0.3
+enforcement_cost_meur = 0.4
+delay_seasons = 8
+compliance_floor = 0.5
+effect_scale = 0.15
+supporters = [{ group = "environmentalists", weight = 15.0 }, { group = "utilities", weight = 10.0 }]
+opponents = [{ group = "industry", weight = 8.0 }, { group = "households", weight = 5.0 }]
+status = "estimated"
+source = "Game design; a household demand cut of 15 % at full strictness is an estimate (fixtures and appliances)."
+
+[[policy]]
+id = "road_salt_limit"
+name = "Road salt limit"
+kind = "road_salt_limit"
+unit = "strictness, 0 = none, 1 = salt application cut by effect_scale"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 6.0
+money_cost_meur = 0.1
+enforcement_cost_meur = 0.2
+delay_seasons = 2
+compliance_floor = 0.5
+effect_scale = 0.5
+supporters = [{ group = "environmentalists", weight = 15.0 }, { group = "utilities", weight = 5.0 }]
+opponents = [{ group = "households", weight = 8.0 }, { group = "rural", weight = 6.0 }]
+status = "estimated"
+source = "Game design."
+
+[[policy]]
+id = "water_tax"
+name = "Water fund levy"
+kind = "tax"
+unit = "share of annual GDP paid into the water fund"
+min = 0.0
+max = 0.002
+default = 0.0004
+capital_cost = 14.0
+money_cost_meur = 0.2
+enforcement_cost_meur = 0.0
+delay_seasons = 2
+compliance_floor = 1.0
+effect_scale = 0.0
+supporters = [{ group = "utilities", weight = 20.0 }, { group = "environmentalists", weight = 10.0 }]
+opponents = [{ group = "households", weight = 25.0 }, { group = "industry", weight = 25.0 }, { group = "farmers", weight = 10.0 }]
+status = "estimated"
+source = "Default 0.04 % of GDP is the order of magnitude of federal water grants in Austria (168 million EUR approved in 2025, bmluk.gv.at press release 2026 on the 2025 water investments, about 0.035 % of GDP). Stances: game design."

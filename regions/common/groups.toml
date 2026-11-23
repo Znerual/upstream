@@ -1,0 +1,95 @@
+# Interest groups: region-independent defaults. Group sizes and baselines per country are in
+# regions/<region>/society.toml.
+#
+# A group's approval (0 to 100) moves towards target = baseline + sum of drivers + sum of policy
+# stances, with `inertia` (share of the gap closed per season). Each driver has a unit value
+# (see docs/modules/society.md) and `weight` = target points per unit value.
+# status: verified | derived | estimated. All weights below are game-design calibration, not
+# empirical measurements, and are marked estimated; they are tuned so that a 10 % unserved
+# household demand costs the households about 9 points of target approval.
+
+[[group]]
+id = "households"
+name = "Households and cities"
+baseline = 55.0
+inertia = 0.35
+influence = 1.0
+drivers = [
+  { driver = "shortage_household", weight = -90.0 },
+  { driver = "health", weight = -40.0 },
+  { driver = "ecology", weight = 10.0 },
+  { driver = "prosperity", weight = 400.0 },
+  { driver = "debt", weight = -3.0 },
+]
+status = "estimated"
+source = "Game design: weights chosen so the documented directions hold (shortage and disease lower approval, growth raises it); see docs/modules/society.md section Calibration. Frostpunk-style hope/discontent gating from docs/research/games.md."
+
+[[group]]
+id = "farmers"
+name = "Farmers"
+baseline = 50.0
+inertia = 0.30
+influence = 1.0
+drivers = [
+  { driver = "shortage_farm", weight = -100.0 },
+  { driver = "prosperity", weight = 100.0 },
+  { driver = "debt", weight = -2.0 },
+]
+status = "estimated"
+source = "Game design, see households."
+
+[[group]]
+id = "industry"
+name = "Industry and energy producers"
+baseline = 50.0
+inertia = 0.30
+influence = 1.2
+drivers = [
+  { driver = "shortage_industry", weight = -100.0 },
+  { driver = "prosperity", weight = 300.0 },
+  { driver = "debt", weight = -4.0 },
+]
+status = "estimated"
+source = "Game design, see households. Influence above 1 reflects lobbying weight (estimated)."
+
+[[group]]
+id = "environmentalists"
+name = "Environmental groups"
+baseline = 50.0
+inertia = 0.25
+influence = 0.8
+drivers = [
+  { driver = "ecology", weight = 80.0 },
+  { driver = "health", weight = -15.0 },
+]
+status = "estimated"
+source = "Game design, see households."
+
+[[group]]
+id = "rural"
+name = "Rural communities"
+baseline = 50.0
+inertia = 0.30
+influence = 0.9
+drivers = [
+  { driver = "shortage_rural", weight = -90.0 },
+  { driver = "shortage_farm", weight = -30.0 },
+  { driver = "health", weight = -50.0 },
+  { driver = "prosperity", weight = 100.0 },
+]
+status = "estimated"
+source = "Game design, see households."
+
+[[group]]
+id = "utilities"
+name = "Water utilities"
+baseline = 50.0
+inertia = 0.30
+influence = 0.6
+drivers = [
+  { driver = "condition", weight = 60.0 },
+  { driver = "shortage_household", weight = -20.0 },
+  { driver = "debt", weight = -3.0 },
+]
+status = "estimated"
+source = "Game design, see households."
