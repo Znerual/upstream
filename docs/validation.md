@@ -285,7 +285,6 @@ training period to within 0.3 K, 0.02 kPa, 0.3 MJ m-2 and 0.05 m/s.
 
 | statistic | obs train | obs test | synthetic median (p5 - p95) |
 |---|---:|---:|---:|
-| wet days per month (>= 0.1 mm), unit mean, annual | 0.58 | 0.56 | 0.58 |
 | wet-day persistence P(wet / wet) | 0.738 | 0.729 | 0.736 (0.726 - 0.746) |
 | mean dry spell, days | 2.78 | 2.77 | 2.78 (2.68 - 2.88) |
 | mean wet spell, days | 3.82 | 3.68 | 3.78 (3.65 - 3.94) |
