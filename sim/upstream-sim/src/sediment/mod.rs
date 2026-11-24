@@ -17,11 +17,11 @@
 //!    through them; glacier runoff adds glacial flour at a fixed concentration.
 //! 3. **Transport** through the reach network (upstream first): every reach is a mixed box of
 //!    suspended mass with a transport capacity, the simplified Bagnold stream power form of SWAT
-//!    (Neitsch et al. 2011, SWAT Theoretical Documentation 2009, section 7:2.1): the concentration
+//!    (Neitsch et al. 2011, SWAT Theoretical Documentation 2009, section 7:2.2): the concentration
 //!    above `c_max = c_sp v^sp_exp` deposits on the bed, a concentration below it takes up the
 //!    deposited bed sediment first and then erodes the channel by the channel erodibility. The
-//!    velocity follows the discharge at the station, `v = v_reach (Q / Q_mean)^0.34`
-//!    (Leopold and Maddock 1953). Water going onto a floodplain or polder leaves its sediment there;
+//!    velocity is the mean velocity of the downstream hydraulic geometry at the reach's mean flow
+//!    (Moody and Troutman 2002) times `(Q / Q_mean)^0.34` at the station (Leopold and Maddock 1953). Water going onto a floodplain or polder leaves its sediment there;
 //!    intakes take it with the water.
 //! 4. **Lakes and reservoirs**: a mixed box whose settling rate gives the trap efficiency of the
 //!    Brune curve in the form of Voeroesmarty et al. (1997) for the residence time of the water body;
@@ -877,10 +877,13 @@ impl SedimentLayer {
             let q = passed / DAY_S;
             let mean = &mut self.mean_flow_m3d[i];
             *mean += (passed - *mean) / t.mean_flow_days.max(1.0);
-            let v_ref = network
-                .reach_velocity_ms
-                .as_ref()
-                .map_or(default_velocity_ms, |v| v[i]);
+            // Mean velocity at the mean flow from the downstream hydraulic geometry of Moody and
+            // Troutman (2002; `channel::hydraulic_geometry`), not the routing velocity of the
+            // hydrology (an effective parameter of the donor calibrations).
+            let q_bar = (*mean / DAY_S).max(1e-3);
+            let (w, d) = crate::channel::hydraulic_geometry(q_bar);
+            let v_ref = q_bar / (w * d).max(1e-9);
+            let _ = default_velocity_ms;
             let v = v_ref
                 * (q / (*mean / DAY_S).max(1e-9))
                     .max(0.0)
