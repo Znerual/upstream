@@ -322,6 +322,16 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`).
 11. Next: the whole-country model (Austria as one connected model assembled from catchments), after the
     open branches are merged.
+12. Layered soil (decided 2026-11-24): two or three soil layers per unit with infiltration capacity by
+    land use and compaction (fast runoff from dry, crusted or compacted topsoil; separate topsoil and
+    subsoil drought; root uptake by depth). Starts when the whole-country model reaches its
+    regionalisation stage, so that all catchments are recalibrated once, together.
+13. Land use and weather (decided 2026-11-24): moisture recycling (`upstream_sim::moisture`, built,
+    not yet in the game) connected at country scale, plus a local biophysical temperature effect of
+    forest, settlements and cleared land on evapotranspiration and snowmelt. Follows the country
+    package.
+14. Floodplains and storm water (decided 2026-11-24): retention areas, polders, river widening,
+    sewers and storm-water basins as build actions, after item 12.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
