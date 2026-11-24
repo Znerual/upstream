@@ -326,3 +326,35 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
     println!("{}", &log[printed..]);
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A zone vector written in the donor format reads back as the same parameter set, so the
+    /// country model, the game package and the calibration agree on the order of the values.
+    #[test]
+    fn zone_vector_round_trips_through_the_parameter_file() {
+        let bounds = vector_bounds();
+        let x: Vec<f64> = bounds
+            .iter()
+            .enumerate()
+            .map(|(k, (_, lo, hi))| lo + (hi - lo) * (0.1 + 0.8 * (k as f64 / bounds.len() as f64)))
+            .collect();
+        let mut text: String = bounds
+            .iter()
+            .zip(&x)
+            .map(|((n, _, _), v)| format!("{n} = {v}\n"))
+            .collect();
+        text.push_str(&format!("{} = 1\n", soil::SWITCH));
+        let path = std::env::temp_dir().join(format!("zone-{}.txt", std::process::id()));
+        fs::write(&path, text).unwrap();
+        let read = ParamSet::read(path.to_str().unwrap()).unwrap();
+        fs::remove_file(&path).ok();
+        let set = decode_set(&x);
+        assert_eq!(read.basin, set.basin);
+        assert_eq!(read.aquifer, set.aquifer);
+        assert_eq!(read.karst, set.karst);
+        assert!(read.basin.land.layers.is_some());
+    }
+}
