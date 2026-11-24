@@ -1510,6 +1510,10 @@ impl Basin {
                 day.boundary_inflow_m3 += m3;
             }
         }
+        if let Some(e) = erosion.as_mut() {
+            e.boundary_m3 = inputs.iter().map(|i| i.boundary_m3).collect();
+            e.spring_mm = day.spring_mm.clone();
+        }
         let mut pumping = vec![0.0; n];
         let mut pumped_actual = 0.0;
         if let Some(water) = &mut self.water {
@@ -1706,7 +1710,8 @@ impl Basin {
         let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
         day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
-        // Turbidity of every reach (its lake where there is one) from the suspended sediment.
+        // Turbidity of every reach (its lake where there is one) from the suspended sediment, and
+        // of the karst springs after storms.
         let turbidity: Vec<f64> = match (&day.sediment, &self.sediment) {
             (Some(d), Some(layer)) => d
                 .ssc_mg_l
@@ -1715,6 +1720,10 @@ impl Basin {
                 .collect(),
             _ => vec![0.0; n],
         };
+        let spring_turbidity: Vec<f64> = day
+            .sediment
+            .as_ref()
+            .map_or(vec![0.0; n], |d| d.spring_ntu.clone());
         if let Some(q) = &mut self.quality {
             let QualityLayer {
                 river: rq,
@@ -1882,6 +1891,7 @@ impl Basin {
                                 SourceWater {
                                     nitrate_n_mg_l: n,
                                     tds_mg_l: t,
+                                    turbidity_ntu: spring_turbidity.get(u).copied().unwrap_or(0.0),
                                     ..SourceWater::default()
                                 }
                             })

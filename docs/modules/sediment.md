@@ -55,15 +55,34 @@ Per unit and day, after the river step of the basin:
    velocity of the reach at the day's flow, `v = v_reach (Q / Q_mean)^0.34` (Leopold and Maddock 1953). Above the
    capacity the excess settles on the bed; below it the water takes up the bed deposits, and above a critical flow
    (twice the running mean) the channel itself erodes by the SWAT channel erodibility, scaled by the reach gradient
-   (the slope in the bed shear stress) and the excess shear stress `(Q / Q_c)^0.4 - 1`. Water going onto a floodplain
-   or polder leaves its sediment there; intakes take it with the water.
+   (the slope in the bed shear stress), the excess shear stress `(Q / Q_c)^0.4 - 1` and the **sediment supply of the
+   unit's rocks**: the lithology factor L of the BQART model (Syvitski and Milliman 2007, Journal of Geology 115, 1-19,
+   section "Lithology Factor": 0.5 hard acid plutonic or high-grade metamorphic, 0.75 mixed mostly hard, 1 carbonate,
+   volcanic or mixed, 1.5 softer lithologies predominate, 2 sedimentary rocks, unconsolidated cover or alluvium, 3
+   exceptionally weak), averaged over the unit's cells of the lithology map (`regions/austria/lithology_sediment.csv`
+   assigns the classes of the GeoSphere map; crystalline 0.5, flysch, molasse and Quaternary 2, phyllite and
+   metasediments of the greywacke zone 1.5; cells without a class count 1). Water going onto a floodplain or polder
+   leaves its sediment there; intakes take it with the water. **Boundary inflows** (the cut points of the country
+   model) carry a sediment rating `C = a (Q / Q_mean)^b` (`regions/austria/sediment_boundaries.csv`, fitted with
+   `upstream-cli sediment rating` by least squares in logarithms with Duan's smearing, Ferguson 1986): the Swiss
+   Rhine from the eHYD loads of Lustenau minus those of the Ill at Gisingen against the cut discharge, the Swiss Inn
+   with the rating of the Inn at Innsbruck at the cut's mean flow, the German and Czech cuts with the rating of the
+   Danube at Hainburg (the Bavarian GKD has public suspended-sediment stations under CC BY 4.0, not read yet). A lake
+   or reservoir that takes only its own catchment's share of the unit's water (`RiverNetwork::waterbody_share`) lets
+   the rest of the sediment bypass it.
 4. **Lakes and reservoirs**: a mixed box whose settling rate keeps the share `TE = 1 - 0.05 / sqrt(tau)` of the load
    at the mean flow (Voeroesmarty et al. 1997 after the Brune curve; `tau` in years from 0.67 of the reservoir
    capacity, or the lake volume at the sill, over the running mean inflow). The settled mass fills a reservoir at
    1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is set to zero while the layer is
    attached, also for reservoirs built later), so the capacity loss follows the catchment, and the trap efficiency
    falls as the reservoir fills.
-5. **Turbidity** of a surface source is its suspended sediment over 1.5 mg/L per NTU (van Hamel et al. 2025, Porte du
+5. **Karst springs** turn turbid after storms: water reaching the spring quickly through the conduits carries
+   sediment flushed from the sinks and resuspended in the conduits (Pronk, Goldscheider and Zopfi 2006, Hydrogeology
+   Journal 14, 473-484: base 0.3 NTU, a primary peak of 35 NTU with the step rise of discharge after a 21 to 48 mm
+   storm in a Jura karst system). The spring turbidity is `0.1 + 2 max(0, Q / Q_mean - 2)` NTU, at most 50 NTU, with
+   the running mean of the spring discharge (the form and the numbers are estimates around that event); it enters the
+   raw water of the spring sources.
+6. **Turbidity** of a surface source is its suspended sediment over 1.5 mg/L per NTU (van Hamel et al. 2025, Porte du
    Scex fit). It passes the treatment stages: filtration removes 98 % (coagulation and filtration), 90 % (slow sand)
    or 99 % (membranes); a disinfection stage loses log removal between 1 and 5 NTU of the water reaching it, half of
    it at 5 NTU and above (WHO criteria, the size an estimate); the coagulation cost follows the raw turbidity with the

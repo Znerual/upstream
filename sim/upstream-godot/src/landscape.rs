@@ -104,6 +104,15 @@ impl std::fmt::Debug for Irrigation {
     }
 }
 
+/// Static inputs of the sediment layer of a package: unit factors, parameters and the ratings of
+/// the boundary inflows.
+#[derive(Clone, Debug)]
+struct SedimentInputs {
+    factors: Vec<upstream_sim::sediment::UnitFactors>,
+    params: upstream_sim::sediment::SedimentParams,
+    boundary: Vec<Option<upstream_sim::sediment::BoundaryRating>>,
+}
+
 /// Sediment of one season per unit (t of soil eroded and delivered, mean and highest suspended
 /// sediment of the reach in mg/L) and the reservoir capacity left per unit (share of the original;
 /// `None` without a reservoir).
@@ -204,10 +213,7 @@ pub struct Landscape {
     pub quality: Option<SupplyQuality>,
     /// Static erosion factors and parameters of the sediment layer (`landscape/sediment/`), if the
     /// package has them; attached to the basin after the spin-up ([`Landscape::attach_sediment`]).
-    sediment: Option<(
-        Vec<upstream_sim::sediment::UnitFactors>,
-        upstream_sim::sediment::SedimentParams,
-    )>,
+    sediment: Option<SedimentInputs>,
     /// Sediment of every season played, per unit (`docs/modules/sediment.md`): the history of the
     /// inspector's chart and the season report.
     pub sediment_history: Vec<SedimentRecord>,
@@ -454,7 +460,19 @@ impl Landscape {
             let params = upstream_sim::sediment::SedimentParams::from_toml(&read(
                 &dir.join("sediment.toml"),
             )?)?;
-            landscape.sediment = Some((factors, params));
+            let boundary = if dir.join("boundaries.csv").exists() {
+                upstream_sim::sediment::parse_boundary_ratings(
+                    &read(&dir.join("boundaries.csv"))?,
+                    units,
+                )?
+            } else {
+                vec![None; units]
+            };
+            landscape.sediment = Some(SedimentInputs {
+                factors,
+                params,
+                boundary,
+            });
             landscape.components.push("sediment".into());
         }
 
@@ -755,12 +773,13 @@ impl Landscape {
     /// Attaches the sediment layer to the spun-up basin: the suspended sediment and the bed start
     /// empty, reservoirs fill with the sediment that settles in them from now on.
     pub fn attach_sediment(&self, basin: &mut Basin) {
-        if let Some((factors, params)) = &self.sediment {
-            let layer = upstream_sim::sediment::SedimentLayer::new(
-                params.clone(),
-                factors.clone(),
+        if let Some(s) = &self.sediment {
+            let mut layer = upstream_sim::sediment::SedimentLayer::new(
+                s.params.clone(),
+                s.factors.clone(),
                 &basin.river,
             );
+            layer.boundary = s.boundary.clone();
             basin.set_sediment(layer);
         }
     }

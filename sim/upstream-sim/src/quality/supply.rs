@@ -103,7 +103,8 @@ pub struct SourceWater {
     /// Chlorophyll-a (ug/L) and bloom risk (0..1) of a lake source.
     pub chl_ug_l: f64,
     pub bloom_risk: f64,
-    /// Turbidity of a surface source from its suspended sediment, NTU (0 without a sediment layer).
+    /// Turbidity of a surface source from its suspended sediment, or of a karst spring after storms,
+    /// NTU (0 without a sediment layer).
     pub turbidity_ntu: f64,
     /// Faecal indicator per 100 mL that comes from people infected with cholera, routed down
     /// the river network (`RiverQuality::route_tracer`); `None` for sources without the
@@ -429,7 +430,9 @@ impl SupplySystem {
                 0.0
             },
             turbidity_ntu: match class {
-                SourceClass::River | SourceClass::Reservoir => s.turbidity_ntu.max(0.0),
+                SourceClass::River | SourceClass::Reservoir | SourceClass::Spring => {
+                    s.turbidity_ntu.max(0.0)
+                }
                 _ => 0.0,
             },
             ..Water::default()

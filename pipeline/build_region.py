@@ -1116,20 +1116,33 @@ class Catchment:
         """Soil erosion factors (docs/modules/sediment.md): the SoilGrids 2.0 topsoil (CC BY 4.0) on the
         terrain grid (`soilgrids_rasters.py`, format conversion), then per unit block
         `upstream-cli sediment prepare` (K, LS, connectivity and delivery ratio per unit and land-cover
-        group, Rust) with the present land-cover raster of the landcover step."""
+        group, the reach gradient, the lithology supply factor and the boundary-inflow ratings; Rust)
+        with the present land-cover raster of the landcover step (converted into sediment/ if that step
+        has not run). The region's `[sediment]` table names the lithology factors and the ratings."""
         if not self.config.get("sediment", {}).get("enabled", True):
             print("sediment: disabled for this catchment ([sediment] enabled = false)")
             return
+        settings = self.country.get("sediment", {})
         source = self.country.get("sources", {}).get("landcover_present", "esa-worldcover")
         year = self.country.get("landcover", {}).get("present_year", 2021)
         raster = self.dir / f"landcover/{source}-{year}"
         if not raster.with_suffix(".bin").exists():
-            print(f"sediment: no land-cover raster {raster}.bin (run the landcover step), skipped")
-            return
+            raster = self.dir / f"sediment/landcover/{source}-{year}"
+            if not raster.with_suffix(".bin").exists():
+                if source != "esa-worldcover":
+                    print(f"sediment: no land-cover raster for {source} (run the landcover step), skipped")
+                    return
+                python("landcover_rasters.py", "worldcover", self.dir / "grid/dem", raster, "--year", year)
         soil = self.dir / "sediment/soilgrids"
         python("soilgrids_rasters.py", self.dir / "grid/dem", soil)
         classes = ROOT / self.country.get("landcover", {}).get("table", "regions/common/landcover.toml")
-        params = ROOT / self.country.get("sediment", {}).get("table", "regions/common/sediment.toml")
+        params = ROOT / settings.get("table", "regions/common/sediment.toml")
+        extra = []
+        if "lithology_table" in settings and (self.dir / "grid/lithology.bin").exists():
+            extra += ["--lithology", self.dir / "grid/lithology", "--lithology-table", ROOT / settings["lithology_table"]]
+        boundaries = self.dir / "boundaries/boundaries.csv"
+        if "boundary_ratings" in settings and boundaries.exists():
+            extra += ["--boundaries", boundaries, "--boundary-ratings", ROOT / settings["boundary_ratings"]]
         for f in self.config["grid"]["unit_blocks"]:
             out = self.dir / f"sediment/units-{f}"
             if (out / "units.csv").exists() and not self.force:
@@ -1137,7 +1150,7 @@ class Catchment:
                 continue
             run(CLI, "sediment", "prepare", "--dem", self.dir / "grid/dem", "--units", self.dir / f"units-{f}",
                 "--landcover", raster, "--map", ROOT / f"regions/common/landcover_map_{source}.csv",
-                "--classes", classes, "--soil", soil, "--params", params, "--out", out)
+                "--classes", classes, "--soil", soil, "--params", params, *extra, "--out", out)
 
     def wetland_present_raster(self, out):
         """Prefix of the land-cover raster of the present wetland extent (`present_raster` of the

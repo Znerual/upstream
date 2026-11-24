@@ -62,6 +62,7 @@ fn factors(crop_share: f64) -> UnitFactors {
         },
         k: 0.035,
         channel_slope: 0.02,
+        lithology_factor: 1.0,
     }
 }
 
@@ -94,6 +95,8 @@ fn input(n: usize, rain: f64) -> UnitInput {
         glacier_runoff_m3: vec![0.0; n],
         compaction: vec![0.0; n],
         compaction_reference: 0.0,
+        boundary_m3: vec![0.0; n],
+        spring_mm: Vec::new(),
     }
 }
 
@@ -157,6 +160,12 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
         ..SedimentParams::default()
     };
     let mut layer = SedimentLayer::new(p, vec![factors(0.5); 3], &net);
+    // A boundary inflow with its rating enters the first reach.
+    layer.boundary[0] = Some(BoundaryRating {
+        a_mg_l: 50.0,
+        b: 1.5,
+        q_mean_m3s: 2.0,
+    });
     let mut rng = Lcg(7);
     for day in 0..3000u32 {
         let wet = rng.next() < 0.3;
@@ -167,23 +176,36 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
         let mut inputs = [ReachInput::default(); 3];
         inputs[1].withdrawal_m3 = 2.0e4;
         inputs[2].withdrawal_m3 = 1.0e4 * rng.next();
+        let boundary = 86_400.0 * 4.0 * rng.next();
+        inputs[0].boundary_m3 = boundary;
         let river = net.step_with(&runoff, 1.0, &inputs, day % 365 + 1);
         let mut inp = input(3, rain);
         inp.glacier_runoff_m3 = vec![1.0e4 * rng.next(), 0.0, 0.0];
-        let before =
-            layer.stored_t() - layer.budget.delivered - layer.budget.glacier - layer.budget.channel
-                + layer.budget.exported
-                + layer.budget.withdrawn
-                + layer.budget.floodplain
-                + layer.budget.lake_deposit;
+        inp.boundary_m3 = vec![boundary, 0.0, 0.0];
+        let before = layer.stored_t()
+            - layer.budget.delivered
+            - layer.budget.glacier
+            - layer.budget.channel
+            - layer.budget.boundary
+            + layer.budget.exported
+            + layer.budget.withdrawn
+            + layer.budget.floodplain
+            + layer.budget.lake_deposit;
         layer.step(&inp, None, &river, &mut net, 1.0, day % 365 + 1);
-        let after =
-            layer.stored_t() - layer.budget.delivered - layer.budget.glacier - layer.budget.channel
-                + layer.budget.exported
-                + layer.budget.withdrawn
-                + layer.budget.floodplain
-                + layer.budget.lake_deposit;
-        let scale = 1.0 + layer.budget.delivered + layer.budget.glacier + layer.budget.channel;
+        let after = layer.stored_t()
+            - layer.budget.delivered
+            - layer.budget.glacier
+            - layer.budget.channel
+            - layer.budget.boundary
+            + layer.budget.exported
+            + layer.budget.withdrawn
+            + layer.budget.floodplain
+            + layer.budget.lake_deposit;
+        let scale = 1.0
+            + layer.budget.delivered
+            + layer.budget.glacier
+            + layer.budget.channel
+            + layer.budget.boundary;
         assert!(
             (after - before).abs() < 1e-9 * scale,
             "day {day}: {before} {after}"
@@ -199,7 +221,7 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
     }
     let b = layer.budget;
     assert!(b.eroded > b.hillslope_delivered && b.hillslope_delivered > 0.0);
-    assert!(b.lake_deposit > 0.0 && b.withdrawn > 0.0 && b.exported > 0.0);
+    assert!(b.lake_deposit > 0.0 && b.withdrawn > 0.0 && b.exported > 0.0 && b.boundary > 0.0);
     // The reservoir lost the deposited volume.
     let Some(Waterbody::Reservoir(r)) = &net.waterbodies[1] else {
         panic!()
@@ -435,4 +457,82 @@ fn basin_runs_the_layer_and_reservoirs_fill_from_the_catchment() {
     assert!(eroded > 0.0 && fill > 0.0);
     let (cared, _) = run(1.0);
     assert!(cared < eroded);
+}
+
+#[test]
+fn rating_fit_recovers_a_power_law_and_boundaries_parse() {
+    // Loads of C = 80 (Q / 5)^1.6 mg/L over a range of flows.
+    let q: Vec<f64> = (1..200).map(|k| 0.5 + 0.1 * f64::from(k)).collect();
+    let load: Vec<f64> = q
+        .iter()
+        .map(|q| 80.0 * (q / 5.0).powf(1.6) * q * 86_400.0 * 1e-6)
+        .collect();
+    let (r, n) = fit_rating(&load, &q).unwrap();
+    assert_eq!(n, q.len());
+    assert!((r.b - 1.6).abs() < 1e-9);
+    assert!((r.ssc_mg_l(5.0) - 80.0).abs() < 1e-6, "{}", r.ssc_mg_l(5.0));
+    let t = parse_boundary_ratings(
+        "name,reach,a_mg_l,b,q_mean_m3s,source\nrhine,2,40,1.8,150,fit\n",
+        3,
+    )
+    .unwrap();
+    assert!(t[0].is_none());
+    assert_eq!(t[2].unwrap().b, 1.8);
+    assert!(parse_boundary_ratings("name,reach,a_mg_l,b,q_mean_m3s\nx,9,1,1,1\n", 3).is_err());
+}
+
+#[test]
+fn karst_springs_turn_turbid_in_storms_only() {
+    let mut net = y_network();
+    let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let mut inp = input(3, 0.0);
+    inp.karst_share = vec![1.0, 0.0, 0.0];
+    let mut last = SedimentDay::default();
+    for day in 0..400 {
+        inp.spring_mm = vec![2.0, 0.0, 0.0];
+        let river = net.step_with(
+            &[1.0, 1.0, 1.0],
+            1.0,
+            &[ReachInput::default(); 3],
+            day % 365 + 1,
+        );
+        last = layer.step(&inp, None, &river, &mut net, 1.0, 200);
+    }
+    let k = SpringTurbidity::default();
+    assert!((last.spring_ntu[0] - k.base_ntu).abs() < 1e-9);
+    assert_eq!(last.spring_ntu[1], 0.0);
+    inp.spring_mm = vec![12.0, 0.0, 0.0];
+    let river = net.step_with(&[1.0, 1.0, 1.0], 1.0, &[ReachInput::default(); 3], 100);
+    let storm = layer.step(&inp, None, &river, &mut net, 1.0, 200);
+    assert!(storm.spring_ntu[0] > 5.0 * k.base_ntu);
+    assert!(storm.spring_ntu[0] <= k.max_ntu);
+}
+
+#[test]
+fn soft_rocks_supply_more_channel_sediment() {
+    let run = |rock: f64| {
+        let mut net = RiverNetwork::new(vec![Reach {
+            downstream: None,
+            area_km2: 100.0,
+            length_km: 5.0,
+        }]);
+        let p = SedimentParams {
+            transport: TransportParams {
+                channel_erodibility: 0.01,
+                ..TransportParams::default()
+            },
+            ..SedimentParams::default()
+        };
+        let mut f = factors(0.5);
+        f.lithology_factor = rock;
+        let mut layer = SedimentLayer::new(p, vec![f], &net);
+        for day in 0..400 {
+            let river = net.step_with(&[1.5], 1.0, &[ReachInput::default()], day % 365 + 1);
+            layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+        }
+        let river = net.step_with(&[30.0], 1.0, &[ReachInput::default()], 40);
+        layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+        layer.budget.channel
+    };
+    assert!((run(1.5) / run(0.5) - 3.0).abs() < 1e-6);
 }

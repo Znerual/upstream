@@ -119,6 +119,32 @@ pub struct SedimentParams {
     pub reservoir_volume_factor: f64,
     /// Suspended sediment per turbidity unit, mg/L per NTU.
     pub ssc_per_ntu: f64,
+    /// Turbidity of karst springs after storms ([`SpringTurbidity`]).
+    pub spring: SpringTurbidity,
+}
+
+/// Event turbidity of karst springs: water that reaches the spring quickly through the conduits
+/// after heavy rain carries sediment flushed from the sinks and resuspended in the conduits, so
+/// the spring turns turbid when its discharge rises well above its mean, and clears in the
+/// recession. `NTU = base + per_excess * max(0, Q / Q_mean - threshold)`, at most `max_ntu`
+/// (`Q_mean` a running mean of the spring discharge).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SpringTurbidity {
+    pub base_ntu: f64,
+    pub threshold: f64,
+    pub per_excess_ntu: f64,
+    pub max_ntu: f64,
+}
+
+impl Default for SpringTurbidity {
+    fn default() -> Self {
+        Self {
+            base_ntu: 0.1,
+            threshold: 2.0,
+            per_excess_ntu: 2.0,
+            max_ntu: 50.0,
+        }
+    }
 }
 
 impl Default for SedimentParams {
@@ -149,6 +175,7 @@ impl Default for SedimentParams {
             deposit_density_t_m3: 1.1,
             reservoir_volume_factor: 0.67,
             ssc_per_ntu: 1.5,
+            spring: SpringTurbidity::default(),
         }
     }
 }
@@ -218,6 +245,11 @@ impl SedimentParams {
             &mut p.reservoir_volume_factor,
         )?;
         num("deposits", "ssc_per_ntu", &mut p.ssc_per_ntu)?;
+        let k = &mut p.spring;
+        num("karst_springs", "base_ntu", &mut k.base_ntu)?;
+        num("karst_springs", "threshold", &mut k.threshold)?;
+        num("karst_springs", "per_excess_ntu", &mut k.per_excess_ntu)?;
+        num("karst_springs", "max_ntu", &mut k.max_ntu)?;
         if let Some(g) = root
             .get("soil")
             .and_then(|t| t.get("care_group"))
@@ -296,6 +328,9 @@ pub struct UnitFactors {
     pub k: f64,
     /// Gradient of the unit's reach, m/m (column `channel_slope`; 0 where absent).
     pub channel_slope: f64,
+    /// Sediment supply factor of the unit's rocks on the channel erosion (column
+    /// `lithology_factor`, the lithology factor L of the BQART model; 1 where absent).
+    pub lithology_factor: f64,
 }
 
 impl UnitFactors {
@@ -304,8 +339,8 @@ impl UnitFactors {
     }
 }
 
-/// Reads the unit table `unit,group,share,kls,klsd,k[,channel_slope]` (group `all` for the unit
-/// mean) for `units` units; units without rows get no erosion.
+/// Reads the unit table `unit,group,share,kls,klsd,k[,channel_slope][,lithology_factor]` (group
+/// `all` for the unit mean) for `units` units; units without rows get no erosion.
 pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String> {
     let mut out = vec![UnitFactors::default(); units];
     let mut lines = text.lines();
@@ -358,11 +393,118 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
             if let Some(c) = header.iter().position(|h| *h == "channel_slope") {
                 out[unit].channel_slope = num(c)?;
             }
+            out[unit].lithology_factor = match header.iter().position(|h| *h == "lithology_factor")
+            {
+                Some(c) => num(c)?,
+                None => 1.0,
+            };
         } else {
             out[unit].groups.insert(group, row);
         }
     }
     Ok(out)
+}
+
+/// Sediment rating of a boundary inflow: suspended sediment `a (Q / Q_mean)^b` mg/L of the water
+/// entering the reach from outside the model (a cut point of the country model).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoundaryRating {
+    pub a_mg_l: f64,
+    pub b: f64,
+    /// Mean discharge of the inflow, m3/s.
+    pub q_mean_m3s: f64,
+}
+
+impl BoundaryRating {
+    /// Suspended sediment of the inflow at `q_m3s`, mg/L.
+    pub fn ssc_mg_l(&self, q_m3s: f64) -> f64 {
+        if q_m3s <= 0.0 || self.q_mean_m3s <= 0.0 {
+            return 0.0;
+        }
+        self.a_mg_l * (q_m3s / self.q_mean_m3s).powf(self.b)
+    }
+}
+
+/// Reads `name,reach,a_mg_l,b,q_mean_m3s[,source]` into one optional rating per reach.
+pub fn parse_boundary_ratings(
+    text: &str,
+    reaches: usize,
+) -> Result<Vec<Option<BoundaryRating>>, String> {
+    let mut out = vec![None; reaches];
+    let mut lines = text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'));
+    let header: Vec<&str> = lines
+        .next()
+        .ok_or("sediment boundaries: empty")?
+        .split(',')
+        .map(str::trim)
+        .collect();
+    let col = |name: &str| {
+        header
+            .iter()
+            .position(|h| *h == name)
+            .ok_or(format!("sediment boundaries: no column {name}"))
+    };
+    let (cr, ca, cb, cq) = (col("reach")?, col("a_mg_l")?, col("b")?, col("q_mean_m3s")?);
+    for line in lines {
+        let f: Vec<&str> = line.split(',').map(str::trim).collect();
+        let num = |c: usize| -> Result<f64, String> {
+            f.get(c)
+                .and_then(|v| v.parse().ok())
+                .ok_or(format!("sediment boundaries: bad number in {line:?}"))
+        };
+        let reach = num(cr)? as usize;
+        if reach >= reaches {
+            return Err(format!(
+                "sediment boundaries: reach {reach} not in the basin"
+            ));
+        }
+        out[reach] = Some(BoundaryRating {
+            a_mg_l: num(ca)?,
+            b: num(cb)?,
+            q_mean_m3s: num(cq)?,
+        });
+    }
+    Ok(out)
+}
+
+/// Least-squares rating `ln C = ln a + b ln(Q / Q_mean)` of daily loads (t) and discharges (m3/s)
+/// with Duan's smearing correction of the back-transformed mean (Ferguson 1986, Water Resources
+/// Research 22, 74-76): returns the rating and the number of days used (days with both positive).
+pub fn fit_rating(load_t: &[f64], q_m3s: &[f64]) -> Option<(BoundaryRating, usize)> {
+    let pairs: Vec<(f64, f64)> = load_t
+        .iter()
+        .zip(q_m3s)
+        .filter(|(l, q)| l.is_finite() && q.is_finite() && **l > 0.0 && **q > 0.0)
+        .map(|(l, q)| (*q, l / (q * DAY_S) * 1e6))
+        .collect();
+    if pairs.len() < 30 {
+        return None;
+    }
+    let q_mean = pairs.iter().map(|p| p.0).sum::<f64>() / pairs.len() as f64;
+    let xs: Vec<f64> = pairs.iter().map(|p| (p.0 / q_mean).ln()).collect();
+    let ys: Vec<f64> = pairs.iter().map(|p| p.1.ln()).collect();
+    let n = xs.len() as f64;
+    let (mx, my) = (xs.iter().sum::<f64>() / n, ys.iter().sum::<f64>() / n);
+    let sxy: f64 = xs.iter().zip(&ys).map(|(x, y)| (x - mx) * (y - my)).sum();
+    let sxx: f64 = xs.iter().map(|x| (x - mx).powi(2)).sum();
+    let b = if sxx > 0.0 { sxy / sxx } else { 0.0 };
+    let ln_a = my - b * mx;
+    let smear = xs
+        .iter()
+        .zip(&ys)
+        .map(|(x, y)| (y - ln_a - b * x).exp())
+        .sum::<f64>()
+        / n;
+    Some((
+        BoundaryRating {
+            a_mg_l: ln_a.exp() * smear,
+            b,
+            q_mean_m3s: q_mean,
+        },
+        pairs.len(),
+    ))
 }
 
 /// Inputs of one day per unit, from the basin step.
@@ -383,6 +525,10 @@ pub struct UnitInput {
     /// Compaction of the fields of each unit (0..1) and the reference of the calibration.
     pub compaction: Vec<f64>,
     pub compaction_reference: f64,
+    /// Water entering each reach from outside the model (boundary inflows), m3.
+    pub boundary_m3: Vec<f64>,
+    /// Karst spring discharge of each unit, mm per day over its karst area (empty without karst).
+    pub spring_mm: Vec<f64>,
 }
 
 /// Results of one day.
@@ -400,6 +546,8 @@ pub struct SedimentDay {
     pub outflow_t: Vec<f64>,
     /// Sediment settled in the lake or reservoir of each reach, t.
     pub lake_deposit_t: Vec<f64>,
+    /// Turbidity of the karst springs of each unit, NTU (0 without karst).
+    pub spring_ntu: Vec<f64>,
 }
 
 /// Cumulative budget of the layer since it was built (or since [`SedimentLayer::reset_budget`]),
@@ -414,6 +562,8 @@ pub struct Budget {
     pub delivered: f64,
     pub glacier: f64,
     pub channel: f64,
+    /// Sediment of the boundary inflows.
+    pub boundary: f64,
     pub exported: f64,
     pub withdrawn: f64,
     pub floodplain: f64,
@@ -474,6 +624,10 @@ pub struct SedimentLayer {
     pub mean_body_inflow_m3d: Vec<f64>,
     /// Share of the care group's area of each unit under the soil-care programme (0..1).
     pub soil_care: Vec<f64>,
+    /// Sediment rating of the boundary inflow of each reach (`None`: clear water).
+    pub boundary: Vec<Option<BoundaryRating>>,
+    /// Running mean karst spring discharge of each unit, mm per day.
+    pub spring_mean_mm: Vec<f64>,
     pub budget: Budget,
     season: SedimentSeason,
 }
@@ -498,6 +652,8 @@ impl SedimentLayer {
             mean_body_inflow_m3d: mean_flow_m3d.clone(),
             mean_flow_m3d,
             soil_care: vec![0.0; n],
+            boundary: vec![None; n],
+            spring_mean_mm: vec![f64::NAN; n],
             budget: Budget::default(),
             season: SedimentSeason::new(n),
         }
@@ -633,6 +789,7 @@ impl SedimentLayer {
             ssc_mg_l: vec![0.0; n],
             outflow_t: vec![0.0; n],
             lake_deposit_t: vec![0.0; n],
+            spring_ntu: vec![0.0; n],
         };
         // 1-2. Hillslopes.
         for u in 0..n {
@@ -662,6 +819,26 @@ impl SedimentLayer {
             delivered -= wetland;
             let glacier =
                 at(&input.glacier_runoff_m3).max(0.0) * self.params.glacier_ssc_mg_l * 1e-6;
+            // Water from outside the model brings the sediment of its rating.
+            let inflow_m3 = at(&input.boundary_m3).max(0.0);
+            let boundary = match self.boundary.get(u).copied().flatten() {
+                Some(r) if inflow_m3 > 0.0 => r.ssc_mg_l(inflow_m3 / DAY_S) * inflow_m3 * 1e-6,
+                _ => 0.0,
+            };
+            self.budget.boundary += boundary;
+            // Karst springs turn turbid when their discharge rises well above its mean.
+            if let Some(&q) = input.spring_mm.get(u)
+                && at(&input.karst_share) > 0.0
+            {
+                let mean = &mut self.spring_mean_mm[u];
+                if !mean.is_finite() {
+                    *mean = q.max(1e-6);
+                }
+                *mean += (q - *mean) / self.params.transport.mean_flow_days.max(1.0);
+                let k = &self.params.spring;
+                let excess = (q / mean.max(1e-9) - k.threshold).max(0.0);
+                day.spring_ntu[u] = (k.base_ntu + k.per_excess_ntu * excess).min(k.max_ntu);
+            }
             let b = &mut self.budget;
             b.eroded += eroded;
             b.hillslope_delivered += net * land_ha;
@@ -671,7 +848,7 @@ impl SedimentLayer {
             b.glacier += glacier;
             day.erosivity[u] = r;
             day.eroded_t[u] = eroded;
-            day.delivered_t[u] = delivered + glacier;
+            day.delivered_t[u] = delivered + glacier + boundary;
         }
         // 3-4. Reaches, upstream first.
         let t = self.params.transport.clone();
@@ -722,8 +899,9 @@ impl SedimentLayer {
                     let gradient = self.units[i].channel_slope / t.reference_slope.max(1e-9);
                     let q_c = t.critical_flow_ratio * self.mean_flow_m3d[i] / DAY_S;
                     let excess = ((q / q_c.max(1e-9)).powf(0.4) - 1.0).max(0.0);
+                    let rock = self.units[i].lithology_factor;
                     let channel =
-                        (room - up) * (t.channel_erodibility * gradient * excess).min(1.0);
+                        (room - up) * (t.channel_erodibility * gradient * excess * rock).min(1.0);
                     self.budget.channel += channel;
                     mass += up + channel;
                 }

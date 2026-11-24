@@ -124,3 +124,13 @@ reservoir_volume_factor = 0.67
 # stations, a = 1.549, b = 1.027 at Porte du Scex (van Hamel et al. 2025, HESS 29, 2975-2995 and
 # supplement; verified). Station fits range from 0.43 to 9.07.
 ssc_per_ntu = 1.5
+
+[karst_springs]
+# Event turbidity of karst springs: NTU = base_ntu + per_excess_ntu * max(0, Q / Q_mean - threshold), at most
+# max_ntu, Q the spring discharge and Q_mean its running mean. Anchors: a Jura karst spring rose from 0.3 NTU to a
+# primary peak of 35 NTU with the step rise of discharge after a 21 to 48 mm storm (Pronk, Goldscheider and Zopfi
+# 2006, Hydrogeology Journal 14, 473-484; read). Form and values are estimates.
+base_ntu = 0.1
+threshold = 2.0
+per_excess_ntu = 2.0
+max_ntu = 50.0

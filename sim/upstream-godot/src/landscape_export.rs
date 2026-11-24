@@ -15,7 +15,7 @@
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
 //! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv` and `industry.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
 //! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
-//! | `sediment` | `units.csv` (unit, group, share, kls, klsd, k, channel_slope), `sediment.toml` | `sediment/units-<n>/units.csv` (`upstream-cli sediment prepare`) and the table passed as argument |
+//! | `sediment` | `units.csv` (unit, group, share, kls, klsd, k, channel_slope, lithology_factor), `sediment.toml`, optional `boundaries.csv` (sediment ratings of the boundary inflows) | `sediment/units-<n>/` (`upstream-cli sediment prepare`) and the table passed as argument |
 //!
 //! Every table is parsed with the loader the game uses before it is copied, so a bad file
 //! fails here and not in the game.
@@ -227,6 +227,13 @@ pub fn export_landscape(
         let dir = root.join("sediment");
         write(&dir.join("units.csv"), &text)?;
         write(&dir.join("sediment.toml"), &params_text)?;
+        // Sediment ratings of the boundary inflows (country packages).
+        let ratings = catchment.join(format!("sediment/units-{units_n}/boundaries.csv"));
+        if present(&ratings) {
+            let rtext = read(&ratings)?;
+            upstream_sim::sediment::parse_boundary_ratings(&rtext, units)?;
+            write(&dir.join("boundaries.csv"), &rtext)?;
+        }
         parts.push("sediment".into());
     }
 

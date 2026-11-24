@@ -17,7 +17,7 @@ use std::fs;
 use upstream_sim::basin::Basin;
 use upstream_sim::landcover::{ClassTable, CodeMap};
 use upstream_sim::sediment::{
-    SedimentLayer, SedimentParams, parse_units, rusle,
+    SedimentLayer, SedimentParams, fit_rating, parse_boundary_ratings, parse_units, rusle,
     terrain::{self as st, Flow, TerrainSettings},
 };
 use upstream_sim::terrain::Grid;
@@ -37,6 +37,7 @@ pub fn run(args: &[String]) -> Result<(), String> {
     match sub.as_str() {
         "prepare" => prepare(&options),
         "erosivity" => erosivity(&options),
+        "rating" => rating(&options),
         other => Err(format!("unknown sediment step {other:?}")),
     }
 }
@@ -281,9 +282,13 @@ fn prepare(options: &Options) -> Result<(), String> {
         }
     }
     let slope = channel_slopes(&units_dir, units)?;
+    let rock = lithology_factors(options, &labels, units)?;
     let out = need("out")?;
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let mut csv = String::from("unit,group,share,kls,klsd,k,channel_slope\n");
+    if let Some(text) = boundary_table(options, units)? {
+        fs::write(format!("{out}/boundaries.csv"), text).map_err(|e| e.to_string())?;
+    }
+    let mut csv = String::from("unit,group,share,kls,klsd,k,channel_slope,lithology_factor\n");
     let mut means = (0.0, 0.0, 0.0, 0.0);
     for u in 0..units {
         let cells: f64 = per[u].iter().map(|g| g.cells).sum();
@@ -294,8 +299,8 @@ fn prepare(options: &Options) -> Result<(), String> {
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
         csv.push_str(&format!(
-            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5}\n",
-            slope[u]
+            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3}\n",
+            slope[u], rock[u]
         ));
         means.0 += kls * cells;
         means.1 += klsd * cells;
@@ -304,11 +309,12 @@ fn prepare(options: &Options) -> Result<(), String> {
         for (g, f) in land_groups.iter().zip(&per[u]) {
             if f.cells > 0.0 {
                 csv.push_str(&format!(
-                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5}\n",
+                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3}\n",
                     f.cells / cells,
                     f.kls(),
                     f.klsd(),
-                    slope[u]
+                    slope[u],
+                    rock[u]
                 ));
             }
         }
@@ -482,10 +488,219 @@ fn channel_slopes(units_dir: &str, units: usize) -> Result<Vec<f64>, String> {
         .collect())
 }
 
+/// Reads a region table: `#` comment lines, a header, fields that may be quoted with commas inside.
+fn read_table(path: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let split = |line: &str| -> Vec<String> {
+        let (mut out, mut cur, mut quoted) = (Vec::new(), String::new(), false);
+        for ch in line.chars() {
+            match ch {
+                '"' => quoted = !quoted,
+                ',' if !quoted => out.push(std::mem::take(&mut cur).trim().to_string()),
+                c => cur.push(c),
+            }
+        }
+        out.push(cur.trim().to_string());
+        out
+    };
+    let mut lines = text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+    let header = split(lines.next().ok_or(format!("{path}: empty"))?);
+    Ok(lines
+        .map(|l| header.iter().cloned().zip(split(l)).collect())
+        .collect())
+}
+
+/// Sediment supply factor of every unit's rocks (`--lithology PREFIX --lithology-table CSV`): the
+/// mean over the unit's cells of the factor of their lithology class (`class,factor`, the class
+/// names of the raster header; classes not listed and cells without a class count 1, the global
+/// mean of the BQART lithology factor). Without the options every unit gets 1.
+fn lithology_factors(
+    options: &Options,
+    labels: &[usize],
+    units: usize,
+) -> Result<Vec<f64>, String> {
+    let (Some(prefix), Some(table)) =
+        (options.0.get("lithology"), options.0.get("lithology-table"))
+    else {
+        return Ok(vec![1.0; units]);
+    };
+    let header = read_header(prefix)?;
+    let classes = header["classes"]
+        .as_object()
+        .ok_or("lithology header: no classes")?;
+    let mut by_name: BTreeMap<String, f64> = BTreeMap::new();
+    for row in read_table(table)? {
+        let name = row.get("class").cloned().unwrap_or_default();
+        by_name.insert(name, crate::field(&row, "factor")?);
+    }
+    let mut factor = [1.0f64; 256];
+    for (code, name) in classes {
+        if let (Ok(c), Some(n)) = (code.parse::<usize>(), name.as_str())
+            && c < 256
+            && let Some(f) = by_name.get(n)
+        {
+            factor[c] = *f;
+        }
+    }
+    let bytes = fs::read(format!("{prefix}.bin")).map_err(|e| format!("{prefix}.bin: {e}"))?;
+    if bytes.len() != labels.len() {
+        return Err("lithology raster does not match the terrain grid".into());
+    }
+    let (mut sum, mut cells) = (vec![0.0; units], vec![0.0; units]);
+    for (l, b) in labels.iter().zip(&bytes) {
+        if *l < units {
+            sum[*l] += factor[*b as usize];
+            cells[*l] += 1.0;
+        }
+    }
+    Ok((0..units)
+        .map(|u| {
+            if cells[u] > 0.0 {
+                sum[u] / cells[u]
+            } else {
+                1.0
+            }
+        })
+        .collect())
+}
+
+/// Sediment ratings of the boundary inflows (`--boundaries TABLE --boundary-ratings CSV`): the
+/// region table `name,a_mg_l,b,q_mean_m3s,source` (an empty `q_mean_m3s` takes the mean of the
+/// inflow's discharge series named in the boundary table) joined by name to the reaches of the
+/// boundary table. Returns the `boundaries.csv` of the layer, `None` without the options.
+fn boundary_table(options: &Options, units: usize) -> Result<Option<String>, String> {
+    let (Some(table), Some(ratings)) = (
+        options.0.get("boundaries"),
+        options.0.get("boundary-ratings"),
+    ) else {
+        return Ok(None);
+    };
+    let base = std::path::Path::new(table)
+        .parent()
+        .map(std::path::Path::to_path_buf)
+        .unwrap_or_default();
+    let mut reach_of: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    for row in crate::read_csv(table)? {
+        let name = row.get("name").cloned().unwrap_or_default();
+        let reach = crate::field(&row, "reach")? as usize;
+        let series = row.get("series").cloned().unwrap_or_default();
+        reach_of.insert(name, (reach, series));
+    }
+    let mut text = String::from("name,reach,a_mg_l,b,q_mean_m3s,source\n");
+    for row in read_table(ratings)? {
+        let name = row.get("name").cloned().unwrap_or_default();
+        let Some((reach, series)) = reach_of.get(&name) else {
+            println!("sediment boundaries: {name} is not a boundary inflow of the model, skipped");
+            continue;
+        };
+        if *reach >= units {
+            return Err(format!(
+                "sediment boundaries: {name} reach {reach} not in the basin"
+            ));
+        }
+        let q_mean = match row.get("q_mean_m3s").filter(|v| !v.trim().is_empty()) {
+            Some(v) => v
+                .trim()
+                .parse::<f64>()
+                .map_err(|_| format!("{name}: bad q_mean_m3s"))?,
+            None => {
+                let path = base.join(series);
+                let rows = crate::read_csv(&path.to_string_lossy())?;
+                let q: Vec<f64> = rows
+                    .iter()
+                    .filter_map(|r| r.get("q_m3s").and_then(|v| v.parse::<f64>().ok()))
+                    .filter(|q| q.is_finite())
+                    .collect();
+                q.iter().sum::<f64>() / q.len().max(1) as f64
+            }
+        };
+        text.push_str(&format!(
+            "{name},{reach},{:.4},{:.4},{q_mean:.3},{}\n",
+            crate::field(&row, "a_mg_l")?,
+            crate::field(&row, "b")?,
+            row.get("source")
+                .cloned()
+                .unwrap_or_default()
+                .replace(',', ";")
+        ));
+    }
+    parse_boundary_ratings(&text, units)?;
+    Ok(Some(text))
+}
+
+/// `upstream-cli sediment rating --load CSV[,CSV] --discharge CSV[,CSV] [--years Y0-Y1]`: fits the
+/// rating `C = a (Q / Q_mean)^b` (mg/L) of daily suspended loads (t, `date,<value>`) against daily
+/// discharge (m3/s); a second file after a comma is subtracted (a cut point between two gauges:
+/// the load and discharge of the downstream gauge minus those of the tributary).
+fn rating(options: &Options) -> Result<(), String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("sediment rating needs --{k}"))
+    };
+    let (y0, y1) = options.years("years", (2008, 2023))?;
+    let series = |list: &str| -> Result<BTreeMap<String, f64>, String> {
+        let mut out: BTreeMap<String, f64> = BTreeMap::new();
+        for (k, path) in list.split(',').enumerate() {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            let sign = if k == 0 { 1.0 } else { -1.0 };
+            let mut seen: BTreeMap<String, f64> = BTreeMap::new();
+            for line in text.lines().skip(1) {
+                let mut f = line.split(',');
+                if let (Some(d), Some(v)) = (f.next(), f.next())
+                    && let Ok(v) = v.trim().parse::<f64>()
+                {
+                    seen.insert(d.trim().to_string(), v);
+                }
+            }
+            if k == 0 {
+                out = seen;
+            } else {
+                out = out
+                    .into_iter()
+                    .filter_map(|(d, v)| seen.get(&d).map(|w| (d, v + sign * w)))
+                    .collect();
+            }
+        }
+        Ok(out)
+    };
+    let load = series(&need("load")?)?;
+    let q = series(&need("discharge")?)?;
+    let (mut l, mut d) = (Vec::new(), Vec::new());
+    for (date, v) in &load {
+        let year: i32 = date.get(..4).and_then(|y| y.parse().ok()).unwrap_or(0);
+        if year < y0 || year > y1 {
+            continue;
+        }
+        if let Some(qv) = q.get(date) {
+            l.push(*v);
+            d.push(*qv);
+        }
+    }
+    let (r, n) = fit_rating(&l, &d).ok_or("too few days with load and discharge")?;
+    let obs: f64 = l.iter().filter(|x| x.is_finite() && **x > 0.0).sum::<f64>();
+    let fit: f64 = l
+        .iter()
+        .zip(&d)
+        .filter(|(x, q)| x.is_finite() && **x > 0.0 && **q > 0.0)
+        .map(|(_, q)| r.ssc_mg_l(*q) * q * 86_400.0 * 1e-6)
+        .sum();
+    println!(
+        "rating {y0}-{y1}: a {:.3} mg/L, b {:.4}, q_mean {:.2} m3/s on {n} days; load of the rating {:.0} t against {:.0} t observed",
+        r.a_mg_l, r.b, r.q_mean_m3s, fit, obs
+    );
+    Ok(())
+}
+
 /// Sediment layer settings of a basin run.
 #[derive(Clone)]
 pub struct Settings {
     units_text: String,
+    boundaries_text: Option<String>,
     pub params: SedimentParams,
 }
 
@@ -498,6 +713,7 @@ impl Settings {
         };
         let path = format!("{dir}/units.csv");
         let units_text = fs::read_to_string(&path).map_err(|e| format!("{path}: {e}"))?;
+        let boundaries_text = fs::read_to_string(format!("{dir}/boundaries.csv")).ok();
         let params_path = options
             .0
             .get("sediment-params")
@@ -507,7 +723,11 @@ impl Settings {
         )
         .map_err(|e| format!("{params_path}: {e}"))?;
         println!("sediment: factors from {path}, parameters from {params_path}");
-        Ok(Some(Self { units_text, params }))
+        Ok(Some(Self {
+            units_text,
+            boundaries_text,
+            params,
+        }))
     }
 
     /// Attaches the layer to a basin.
@@ -519,7 +739,10 @@ impl Settings {
     /// Attaches the layer to a basin in place.
     pub fn attach_to(&self, basin: &mut Basin) -> Result<(), String> {
         let units = parse_units(&self.units_text, basin.columns.len())?;
-        let layer = SedimentLayer::new(self.params.clone(), units, &basin.river);
+        let mut layer = SedimentLayer::new(self.params.clone(), units, &basin.river);
+        if let Some(text) = &self.boundaries_text {
+            layer.boundary = parse_boundary_ratings(text, basin.columns.len())?;
+        }
         basin.set_sediment(layer);
         Ok(())
     }
