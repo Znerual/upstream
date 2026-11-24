@@ -438,6 +438,22 @@ impl SupplyQuality {
         self.dirty = true;
     }
 
+    /// Multipliers of the fertiliser and road-salt laws in force (1 = no law).
+    pub fn law_multipliers(&self) -> (f64, f64) {
+        (self.fertiliser_multiplier, self.road_salt_multiplier)
+    }
+
+    /// Sources of a unit as last computed (land, roads after the road-salt law, people).
+    pub fn unit_sources(&self, unit: usize) -> Option<&UnitSources> {
+        self.unit_sources.get(unit)
+    }
+
+    /// Source coefficients in force (nitrogen surplus after the fertiliser law and the
+    /// national series; salt dose and road width).
+    pub fn source_params(&self) -> &SourceParams {
+        &self.params
+    }
+
     /// Factor on the combined-sewer overflow share of every unit (storm-water measures of the
     /// game; 1 = the regional share).
     pub fn set_overflow_factors(&mut self, factors: &[f64]) {
@@ -463,12 +479,6 @@ impl SupplyQuality {
         let p = self.plants.get(unit)?;
         let lowest = p.iter().map(|p| p.level).min_by_key(|l| level_rank(*l))?;
         Some((p.iter().map(|p| p.people).sum(), lowest))
-    }
-
-    /// Sources of unit `u` as last computed (people, sewer share, loads, land, roads, the
-    /// laws' factors).
-    pub fn unit_sources(&self, u: usize) -> Option<&UnitSources> {
-        self.unit_sources.get(u)
     }
 
     /// Mean flow of every reach found by the first pass, m3/s.

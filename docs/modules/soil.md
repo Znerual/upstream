@@ -115,7 +115,7 @@ recalibrated keep their bucket.
   - the compaction follows its target with a time constant of 2 years when it rises and 10 years when it falls
     (compacted soil "may persist for decades", Keller et al. 2021, Soil Science Society of America Journal 85,
     1002-1020, abstract read; estimates);
-  - **soil-protection law** (`soil_protection`, `PolicyKind::SoilProtection`, "Land and soil" in the law window): target
+  - **soil-protection law** (`soil_protection`, `PolicyKind::SoilProtection`, "Land, fields and roads" in the law window): target
     times `1 - 0.4 q` at strictness `q` (compliance-adjusted; axle-load and tyre-pressure limits, no traffic on wet soil;
     estimate); farmers and rural communities oppose it;
   - **soil-care programme** (`Action::SoilCare { unit }`, project `soil_care`): controlled traffic (fixed wheel lanes),

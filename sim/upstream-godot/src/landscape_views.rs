@@ -504,6 +504,75 @@ pub fn works_rows(basin: &upstream_sim::basin::Basin, unit: usize) -> Vec<(Strin
     rows
 }
 
+/// Inspector rows on the laws that act on a unit's loads: the fertiliser limit in the nitrate
+/// view (nitrogen surplus of the unit's fields), the road-salt limit in the water-quality view
+/// (salted roads and the salt of a winter day). Empty without the quality chain.
+pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)> {
+    let Some(q) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
+        return Vec::new();
+    };
+    let (Some(u), p) = (q.unit_sources(unit), q.source_params()) else {
+        return Vec::new();
+    };
+    // Laws are the player's rules and skip units abroad (`docs/modules/society.md`).
+    let neighbour = game
+        .package()
+        .owners
+        .as_ref()
+        .and_then(|o| o.neighbour.get(unit).cloned().flatten());
+    let (fert, salt) = if neighbour.is_some() {
+        (1.0, 1.0)
+    } else {
+        let (_, salt) = q.law_multipliers();
+        (u.n_surplus_multiplier, salt)
+    };
+    let cut = |m: f64| {
+        if neighbour.is_some() {
+            "not under Austrian law (unit abroad)".to_string()
+        } else if m < 1.0 - 1e-9 {
+            format!(
+                "cut by {:.0} % by the law in force (compliance included)",
+                100.0 * (1.0 - m)
+            )
+        } else {
+            "no law in force".to_string()
+        }
+    };
+    match view_id {
+        "bacteria" | "watertemp" => Vec::new(),
+        "nitrate" => {
+            let kg = p.crop_n_surplus.max(0.0) * u.cropland_ha
+                + p.grass_n_surplus.max(0.0) * u.grassland_ha;
+            vec![(
+                "Fertiliser limit".into(),
+                format!(
+                    "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years",
+                    kg / 1000.0,
+                    u.cropland_ha,
+                    p.crop_n_surplus,
+                    u.grassland_ha,
+                    p.grass_n_surplus,
+                    cut(fert),
+                    100.0 * p.n_leaching
+                ),
+            )]
+        }
+        _ => {
+            // Salt of one salting day: dose g/m2 times width times length.
+            let t_day = p.salt_dose_g_m2 * p.road_width_m * u.salted_road_km * 1000.0 / 1.0e6;
+            vec![(
+                "Road-salt limit".into(),
+                format!(
+                    "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the chloride raises the dissolved solids of the river in winter",
+                    u.salted_road_km,
+                    t_day,
+                    cut(salt)
+                ),
+            )]
+        }
+    }
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
 pub fn extra_rows(
     game: &Game,
@@ -616,6 +685,8 @@ pub fn extra_rows(
             if let Some(n) = ls.last_nodes.get(unit).filter(|n| n.days > 0) {
                 rows.push(("Tap water".into(), tap_water(game, unit, n)));
             }
+            // The laws on the unit's loads: fertiliser (nitrate), road salt (dissolved solids).
+            rows.extend(law_rows(game, view_id, unit));
         }
         _ => {}
     }

@@ -1082,8 +1082,17 @@ impl UpstreamActions {
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
-                // Rules for the land: the soil-protection law (section "Land and soil").
-                d.set("land", matches!(p.kind, PolicyKind::SoilProtection));
+                // Rules for fields and roads (section "Land, fields and roads"): soil protection,
+                // the fertiliser limit and the road-salt limit.
+                d.set(
+                    "land",
+                    matches!(
+                        p.kind,
+                        PolicyKind::SoilProtection
+                            | PolicyKind::FertiliserLimit
+                            | PolicyKind::RoadSaltLimit
+                    ),
+                );
                 d.set(
                     "water",
                     matches!(
@@ -1130,6 +1139,22 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(delay));
                 d.set("money_meur", money);
                 d.set("have_capital", c.state().political_capital);
+                let (approval, enforcement) = c.policy_effects(
+                    &id.to_string(),
+                    level,
+                    (!choice.is_empty()).then_some(choice.as_str()),
+                );
+                let list: VarArray = approval
+                    .iter()
+                    .map(|(name, points)| {
+                        let mut e = VarDictionary::new();
+                        e.set("group", &g(name));
+                        e.set("points", *points);
+                        e.to_variant()
+                    })
+                    .collect();
+                d.set("approval", &list);
+                d.set("enforcement_meur_year", enforcement);
                 d
             }
             Err(e) => error_dict(&e),

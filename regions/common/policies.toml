@@ -152,7 +152,7 @@ status = "estimated"
 source = "Game design; the 50 % cut of the agricultural nitrogen surplus at full strictness is an estimate."
 
 [policy.display]
-explain = "Limits the nitrogen that farms may spread beyond what the crops take up. Less nitrate reaches the groundwater and the rivers; farmers oppose it."
+explain = "Limits the nitrogen that farms may spread beyond what crops and meadows take up. Less nitrate washes into the rivers at once; the groundwater and the springs follow over years, as the water seeps down. Farmers and rural communities oppose it."
 format = "effect_percent"
 decimals = 0
 text = "Nitrogen surplus of farmland cut by {value}"
@@ -206,7 +206,7 @@ status = "estimated"
 source = "Game design."
 
 [policy.display]
-explain = "Limits the salt spread on winter roads. Less chloride reaches rivers and wells; households and rural communities object."
+explain = "Limits the salt spread on winter roads (more grit and ploughing instead). Less chloride reaches the rivers and wells on frost days; households and rural communities object to slippery roads."
 format = "effect_percent"
 decimals = 0
 text = "Road salt cut by {value}"

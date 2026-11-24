@@ -461,6 +461,10 @@ ramp = ["#fbefe3", "#ef8a4c", "#a3171b"]
 nodes = ["stream_gauges", "rating_curves", "lake_gauges"]
 stations = [{ type = "stream_gauge", at = "outlet" }, { type = "stream_gauge", at = "spread:2" }]
 
+[dev.preset.lab]
+nodes = ["water_quality_lab"]
+stations = [{ type = "water_quality_lab", at = "spread:4" }]
+
 [dev.preset.wells]
 nodes = ["groundwater_wells"]
 stations = [{ type = "groundwater_well", at = "spread:3" }]
