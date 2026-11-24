@@ -13,6 +13,11 @@ func _fail(message: String) -> int:
 	return 1
 
 
+## Unit of the wastewater order: unit 8 (the catchment packages) when its plants can be upgraded to
+## advanced treatment, else the first unit whose plants can (a country package; set by run()).
+var ww_unit := 8
+
+
 func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Array:
 	var sim = Native.make("UpstreamSim")
 	var actions = Native.make("UpstreamActions")
@@ -21,11 +26,19 @@ func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Arr
 	if err != "":
 		return [null, null, err]
 	if order_wastewater:
-		var e: String = actions.plan("wastewater", {"unit": 8, "level": "advanced"})
+		var e: String = actions.plan("wastewater", {"unit": ww_unit, "level": "advanced"})
 		if e != "":
 			return [null, null, "wastewater order: " + e]
 	if order_land_use:
-		var e: String = actions.plan("land_use", {"unit": 13, "forest": 0.4, "built": 0.2, "crop": 0.1})
+		# Ten points of the unit's forest (or, without forest, of its farmland) become town: a change
+		# the order rules allow in any package.
+		var now := {}
+		for g in actions.land_use_groups(13):
+			now[g["group"]] = g["share"]
+		var from := "forest" if now.get("forest", 0.0) >= 0.1 else "crop"
+		var order := {"unit": 13, "built": now.get("built", 0.0) + 0.1}
+		order[from] = maxf(now.get(from, 0.0) - 0.1, 0.0)
+		var e: String = actions.plan("land_use", order)
 		if e != "":
 			return [null, null, "land-use order: " + e]
 	return [sim, actions, ""]
@@ -45,6 +58,15 @@ func run(dir: String) -> int:
 	print("landscape: ", info)
 	if info.is_empty():
 		return _fail("the package has no landscape data")
+	if info["quality"]:
+		var candidates := [8]
+		candidates.append_array(range(sim.unit_count()))
+		for u in candidates:
+			var w: Dictionary = actions.wastewater_info(u)
+			if w.get("plants", 0) > 0 and "advanced" in w.get("upgrades", PackedStringArray()):
+				ww_unit = u
+				break
+		print("wastewater order at unit %d" % ww_unit)
 	# Public health: the Health view, its markers and the Health window data.
 	if not ("health" in sim.view_ids()):
 		return _fail("no health view")
@@ -108,7 +130,7 @@ func run(dir: String) -> int:
 	# Baseline for the comparison: the same seasons without orders.
 	for i in SEASONS_BASE - 4:
 		actions.advance_season()
-	var p_base := _mean_p(actions, 8)
+	var p_base := _mean_p(actions, ww_unit)
 	var groups_base: Array = actions.land_use_groups(13)
 
 	# Orders: wastewater plant upgrade and a land-use change; same weather, same seasons.
@@ -124,12 +146,12 @@ func run(dir: String) -> int:
 	print("construction paid: %.2f M EUR" % cost)
 	if cost <= 0.0:
 		return _fail("the orders were not paid for")
-	var p_new := _mean_p(a2, 8)
-	print("phosphorus at unit 8: %.2f ug/L without, %.2f ug/L with the upgrade" % [p_base, p_new])
+	var p_new := _mean_p(a2, ww_unit)
+	print("phosphorus at unit %d: %.2f ug/L without, %.2f ug/L with the upgrade" % [ww_unit, p_base, p_new])
 	if not (p_new < p_base):
 		return _fail("the wastewater upgrade did not lower phosphorus")
-	var ww: Dictionary = a2.wastewater_info(8)
-	print("plants of unit 8 now: ", ww)
+	var ww: Dictionary = a2.wastewater_info(ww_unit)
+	print("plants of unit %d now: " % ww_unit, ww)
 	if ww["level"] != "advanced":
 		return _fail("plants not upgraded")
 	var built_before := 0.0
