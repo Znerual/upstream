@@ -1393,9 +1393,17 @@ fn real_campaign_quality_validation() {
     // Observed monthly water temperature per unit: (unit, year, month) -> value.
     let mut wt_obs: BTreeMap<(usize, i32, u32), Vec<f64>> = BTreeMap::new();
     if let Some(d) = &wt_dir {
-        for s in read_csv(&d.join("stations.csv")) {
-            let unit: usize = s["unit"].parse().unwrap();
-            for r in read_csv(&d.join(&s["csv"])) {
+        // Station names may hold commas: unit and file are the last two fields.
+        let list = std::fs::read_to_string(d.join("stations.csv")).unwrap_or_default();
+        for line in list.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let (Some(csv), Some(Ok(unit))) = (
+                f.last(),
+                f.get(f.len().saturating_sub(2)).map(|u| u.parse::<usize>()),
+            ) else {
+                continue;
+            };
+            for r in read_csv(&d.join(csv)) {
                 let (Some(date), Some(v)) = (r.get("date"), r.get("value_c")) else {
                     continue;
                 };

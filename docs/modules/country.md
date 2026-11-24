@@ -209,15 +209,76 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
   (`[climate] patterns_from`), the heavy-day shares and land parameters per unit from the package, and the
   weather generator trained on the country forcing.
 
-Not yet in the country package (the catchment packages have them): land cover (needs ESA WorldCover and HILDA+
-over the country), water bodies (HydroLAKES and GDW candidates on the country units), the water-quality loads and
-the irrigation fields. The game runs without them (the landscape checks skip missing components).
+The landscape layers the catchment packages have came into the country package on 2026-11-24 (section 6).
 
 Game changes: parameter zones in `package.rs` and `game.rs` (land, velocity, aquifer, karst, initial soil, PET
 method per zone; a test checks that zones with the package's own parameters change nothing and that other zones
 keep the balance closed), several outlets (the package outlet is the largest river; the season balance counts the
 water leaving through the others, `SeasonReport::other_outlets_mm`), and a camera that zooms out to fit the
 country map (`main.gd`).
+
+## 6. Landscape layers and supply of the country package (2026-11-24)
+
+### 6.1 Audit: Ybbs package against the country package
+
+Every layer and view of the Ybbs package (`data/export/ybbs-opponitz`) against the country package as merged on
+2026-11-24, and what closes the gap. Views whose layer is missing show as unavailable (`Runtime::has_layer`) or
+draw nothing.
+
+| Layer or view | Ybbs | Country before | Now | How |
+|---|---|---|---|---|
+| Land cover (view, land-use tool, CO2 per class, tile hydrology) | yes | no | yes | step `landcover`: WorldCover 2021 sampled at the 200 m cell centres, CORINE 1990-2018 (Austria only; units abroad keep their present mix through the survey years), HILDA+ 1950-1990; shares per unit 1950-2023 |
+| Moisture recycling (item 13) | links only offline | no | yes | step `moisture` (UTrack, 26 one-degree cells); the package keeps the links between unit cells (`moisture` component) |
+| Lakes and reservoirs (Lakes view, storage, rule curves, lake quality boxes) | Lunzer See | no | 78 lakes, 29 reservoirs | step `waterbodies` (HydroLAKES, GDW, GLOBathy) with national volumes for five Upper Austrian lakes (`reservoirs.csv`) |
+| Water quality (Quality, Nitrate, Faecal bacteria, River temperature views; lab stations; tap water; sites coloured by quality) | yes | no | yes | step `loads`: HydroWASTE plants of Austria and the neighbours in the domain (764 plants), land use from the WorldCover raster, Eurostat surplus, OSM roads, 300 eHYD temperature gauges; E-PRTR industry still missing (data not retrievable) |
+| Health view (cholera, death registry, surveillance) | yes | unavailable | yes | needs the drinking-water chain of the quality layer (`has_layer`: `quality.supply`) |
+| Irrigation (FAO-56 fields, agricultural demand) | yes | no | yes | step `irrigation`: INVEKOS parcels of 2024 for the whole country (fiboa GeoParquet copy), rasterised, `irrigation units` run |
+| Wetlands | yes | yes | yes, potential without lakes | the potential was computed before the lakes existed; rerun with the lake mask (2,584 instead of 2,680 km2) |
+| Glaciers, boundary inflows | no (Ybbs) | yes | yes | unchanged |
+| Climate patterns | Ybbs CMIP6 + EURO-CORDEX | copied from the Ybbs | fitted over the country box when the downloads finish (step `climate_patterns`) | see 6.3 |
+| Weather generator | yes | fit running in main | as main | `weather` is symlinked once the fit exists |
+| Supply lines (Vienna's spring water mains) | none | none | yes | step `supply`, region table `supply.toml` (6.2) |
+| Groundwater, karst, springs, geology, soil-frost diagnostic, observation network and stations | yes | yes | yes | come from the basin and the knowledge tables; no package component |
+
+Not in either package: eHYD spring and groundwater-well series (calibration only), the MODFLOW valley aquifer
+(offline tool), E-PRTR industrial releases (the converter waits for the EEA data).
+
+### 6.2 Supply of the towns
+
+The passive player of the first country package ran into about 15 bn EUR of debt by 2020: only a third of the
+public demand was delivered (2001-2010: 221 of 655 Mm3 per year in the domain), because the existing intakes of a
+unit were sized once on the 1951 demand while the connection rate of the demand tables rises from 35 to 93 %.
+Two changes (`sim/upstream-godot/src/water.rs`):
+
+- **Municipal works follow the demand** (`[supply.municipal_works] follow_demand` of `regions/austria/water_use.toml`):
+  each season the existing wells, spring catchment and river intake of every unit are raised to the baseline factors
+  of `regions/common/actions.toml` times the demand of the year, never lowered; the player's projects add to them.
+  Public supply is a municipal duty in Austria and the fund pays the connection grants already (society module).
+- **Supply lines of the record** (`Transfer`): `regions/<country>/supply.toml` lists long-distance lines (source
+  point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
+  carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
+  to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs, unit 350) and II. (1910, 217,000 m3/day,
+  Hochschwab springs, unit 419) Wiener Hochquellenleitung to the Vienna units 151, 180 and 181.
+
+Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
+0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
+people abroad) puts Austria at about 0.63 bn m3 per year, inside the 0.6 to 0.7 bn of the statistics. Passive player
+1950-2020: a reserve of 2.0 bn EUR at the end of 2020 instead of 15.1 bn EUR debt (`docs/validation.md`).
+
+### 6.3 Climate patterns of the country
+
+`climate_patterns` without `patterns_from` fits the CMIP6 daily (6 models, box widened by 1.5 degrees), the monthly
+15-model ensemble and the EURO-CORDEX total precipitation over the country box (46.15-49.25 N, 9.3-17.4 E), as for a
+catchment; the regional cut-outs go to `data/raw/euro-cordex-<name>`. One pattern for the whole country (open: per-unit
+patterns for the Alpine west and the Pannonian east).
+
+### 6.4 Speed
+
+A campaign turn of the country package (season, 909 units, with water use, quality and health chain and society):
+151 ms before the layers, 1,255 ms with them before tuning, about 300 ms after (`real_campaign_season_time`): the
+drinking-water chain keeps the volumes per node sparse, the cholera mixing runs row by row, land tiles without area
+are skipped. Loading and spin-up take 25 to 30 s (lakes and tiles slow the convergence of the spin-up; 9 s without the
+layers).
 
 ## 5. Tests
 

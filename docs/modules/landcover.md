@@ -193,7 +193,9 @@ response 0.5 and the band 0 to 1 (`[moisture]` of the class table). The season s
 (`Landscape::last_land_weather`) holds the evapotranspiration and precipitation change in m3 with the band
 and the change per unit; the land-cover view shows it in the inspector ("Local climate", "Rain from land
 use"). The package carries the links as the component `moisture` (`landscape/moisture/links.csv`,
-`unit_cells.csv`, from `landcover/units-<n>/moisture/`).
+`unit_cells.csv`, from `landcover/units-<n>/moisture/`); it keeps only the links between the cells that hold units
+(Austria: 26 cells, 248 kB instead of 64 MB), since the game changes the rain of its units only. The game steps the
+land tiles without area only in the units the player changed (`LandCover::skip_empty_tiles`, `step_all`).
 
 Size. The footprints are 1 degree cells (about 8,300 km2 at 47 N): a 100 km2 unit that loses 1 mm per
 day of evapotranspiration changes the rain of its own cell by a few hundredths of a mm per month at the
