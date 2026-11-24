@@ -367,6 +367,7 @@ impl Recorder {
         // and the capacity-hours of the small listed run-of-river plants (the small-hydro index).
         let mut seasonal: BTreeMap<(i32, usize), [f64; 3]> = BTreeMap::new();
         let mut small_index: BTreeMap<(i32, usize), (f64, f64)> = BTreeMap::new();
+        let mut season_days: BTreeMap<(i32, usize), usize> = BTreeMap::new();
         let mut per_plant = vec![0.0; self.plants.len()];
         let mut stress_days = vec![0usize; self.plants.len()];
         let mut operating_days = vec![0usize; self.plants.len()];
@@ -382,6 +383,7 @@ impl Recorder {
                 (y, (month as usize) / 3)
             };
             let day = fleet.step(y, doy(d), &flows, &self.operation);
+            *season_days.entry(key).or_insert(0) += 1;
             let a = seasonal.entry(key).or_insert([0.0; 3]);
             let si = small_index.entry(key).or_insert((0.0, 0.0));
             for (i, (p, pd)) in self.plants.iter().zip(&day.plants).enumerate() {
@@ -431,6 +433,8 @@ impl Recorder {
             "year,season,run_of_river_gwh,storage_gwh,pumped_storage_gwh,small_hydro_gwh,total_gwh\n",
         );
         let mut annual: BTreeMap<i32, [f64; 4]> = BTreeMap::new();
+        // Seasons cut by the start or the end of the record are left out.
+        seasonal.retain(|k, _| season_days.get(k).copied().unwrap_or(0) >= 85);
         for (key, a) in &seasonal {
             let small = small_of(key);
             text.push_str(&format!(

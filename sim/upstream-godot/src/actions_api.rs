@@ -396,6 +396,10 @@ fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> 
             Driver::Prosperity => "economy",
             Driver::Debt => "debt",
             Driver::Condition => "state of the infrastructure",
+            Driver::EnergyPrice => "electricity price",
+            Driver::RiverStress => "rivers below hydropower plants",
+            Driver::HydroLoss => "hydropower lost to the laws",
+            Driver::ImportShare => "electricity imports",
         }
         .to_string(),
         Cause::Policy(id) => format!(
@@ -1178,8 +1182,19 @@ impl UpstreamActions {
                             | PolicyKind::EnvFlow
                             | PolicyKind::PumpingQuota
                             | PolicyKind::Tariff
-                            | PolicyKind::EnergyTransition
                             | PolicyKind::Grants
+                    ),
+                );
+                // Energy and hydropower (section "Energy and hydropower"): carbon price,
+                // residual flow, peaking limit, wind and solar programme.
+                d.set(
+                    "energy",
+                    matches!(
+                        p.kind,
+                        PolicyKind::CarbonPrice
+                            | PolicyKind::ResidualFlow
+                            | PolicyKind::PeakingLimit
+                            | PolicyKind::Renewables
                     ),
                 );
                 d.to_variant()

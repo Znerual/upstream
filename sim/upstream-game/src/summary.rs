@@ -205,6 +205,8 @@ pub struct SeasonSummary {
     pub borders: Vec<BorderObs>,
     /// Drivers of the recurring costs (connections, stations, research, floods).
     pub costs: CostDrivers,
+    /// Hydropower of the season for the energy system (`energy.rs`).
+    pub energy: crate::energy::EnergySummary,
 }
 
 impl SeasonSummary {
@@ -234,6 +236,7 @@ impl SeasonSummary {
             emissions_index: 1.0,
             borders: Vec::new(),
             costs: CostDrivers::default(),
+            energy: crate::energy::EnergySummary::default(),
         }
     }
 
@@ -433,6 +436,7 @@ impl SummaryBuilder {
             emissions_index,
             borders,
             costs: CostDrivers::default(),
+            energy: crate::energy::EnergySummary::default(),
         }
     }
 }

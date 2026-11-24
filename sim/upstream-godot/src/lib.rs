@@ -20,6 +20,7 @@ pub mod game;
 pub mod geology;
 mod health_api;
 pub mod health_view;
+pub mod hydro;
 pub mod knowledge_state;
 pub mod landscape;
 pub mod landscape_actions;

@@ -1631,3 +1631,64 @@ fn real_campaign_supply_of_the_largest_units() {
         );
     }
 }
+
+/// The energy system on the exported package: the national hydropower follows the series of the
+/// country run, the mix balances, a passive player keeps the emissions of the path, a carbon
+/// price and the residual-flow law move them and the rivers. Run with `cargo test --release -p
+/// upstream-godot real_campaign_energy -- --include-ignored --nocapture` (`UPSTREAM_DATA` as for
+/// the other real-package tests).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_energy_mix_and_levers() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    assert!(c.hydro.is_some(), "hydropower tables of the region");
+    c.state.political_capital = 100.0;
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+        c.state.status = GameStatus::Running;
+    }
+    let mix = c.state().energy.last().cloned().unwrap();
+    let supply = mix.hydro_gwh
+        + mix.wind_solar_gwh
+        + mix.biomass_gwh
+        + mix.thermal_gwh
+        + mix.net_imports_gwh;
+    assert!((supply - mix.demand_gwh - mix.pumped_loss_gwh).abs() < 1e-6);
+    assert!(
+        (mix.power_mt - mix.power_base_mt).abs() < 1e-9,
+        "no lever, no change"
+    );
+    let hs = c.hydro.as_ref().unwrap().last.clone().unwrap();
+    println!(
+        "{} season {}: hydro {:.0} GWh (rest {:.0}), demand {:.0}, thermal {:.0}, imports {:.0}, power {:.2} Mt",
+        mix.year,
+        mix.season_in_year,
+        mix.hydro_gwh,
+        hs.rest_gwh,
+        mix.demand_gwh,
+        mix.thermal_gwh,
+        mix.net_imports_gwh,
+        mix.power_mt
+    );
+    assert!(mix.hydro_gwh > 500.0, "national hydropower in the 1950s");
+    assert_eq!(c.inputs().energy_emissions.multiplier(10.0), 1.0);
+    // A carbon price and the strict residual-flow law.
+    c.plan_policy("carbon_price", 100.0, None).unwrap();
+    c.plan_policy("residual_flow", 1.0, None).unwrap();
+    for _ in 0..16 {
+        c.advance(&mut g).unwrap();
+        c.state.status = GameStatus::Running;
+    }
+    let em = c.inputs().energy_emissions;
+    println!("{em:?} multiplier at 40 Mt: {:.3}", em.multiplier(40.0));
+    assert!(em.nonpower_cut > 0.0 && em.multiplier(40.0) < 1.0);
+    let hs = c.hydro.as_ref().unwrap().last.clone().unwrap();
+    assert!(
+        hs.national_gwh < hs.national_ref_gwh,
+        "the residual flow costs generation"
+    );
+}

@@ -152,13 +152,19 @@ pub struct BudgetReport {
     pub admin: f64,
     pub side_payments: f64,
     pub interest: f64,
+    /// Sales of the electricity of the plants the player built, the fund's share (`energy.rs`).
+    pub electricity_sales: f64,
+    /// Market premiums of the renewables programme, the fund's share.
+    pub renewables_programme: f64,
+    /// Part of `network_opex` from the electricity price above the reference (carbon price).
+    pub network_energy: f64,
     pub debt_before: f64,
     pub debt_after: f64,
 }
 
 impl BudgetReport {
     pub fn revenue(&self) -> f64 {
-        self.tax_revenue + self.tariff_revenue
+        self.tax_revenue + self.tariff_revenue + self.electricity_sales
     }
     /// The mandatory recurring costs (`mandatory.rs`).
     pub fn mandatory(&self) -> f64 {
@@ -181,6 +187,7 @@ impl BudgetReport {
             + self.admin
             + self.side_payments
             + self.interest
+            + self.renewables_programme
     }
     /// Revenue minus cost; positive repays debt.
     pub fn balance(&self) -> f64 {
@@ -206,10 +213,16 @@ pub fn close_budget(
     let interest = st.debt_meur.max(0.0) * cfg.rules.budget.interest_rate_annual / q;
     // Energy and material prices of historic events (oil crises).
     let running = crate::world_events::running_cost_factor(cfg, st);
+    let network_energy = crate::energy::network_energy_meur(cfg, st, s);
+    let (sales, programme) = st
+        .energy
+        .last()
+        .filter(|m| m.year == st.year())
+        .map_or((0.0, 0.0), |m| (m.sales_meur, m.programme_meur));
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,
-        network_opex: mandatory::network_opex_meur(cfg, s) * running,
+        network_opex: mandatory::network_opex_meur(cfg, s) * running + network_energy,
         works_opex: mandatory::works_opex_meur(cfg, s) * running,
         grants: spending.grants_meur,
         outbreak_response: mandatory::outbreak_response_meur(cfg, s),
@@ -225,6 +238,9 @@ pub fn close_budget(
         admin: spending.admin_meur,
         side_payments: spending.side_payments_meur,
         interest,
+        electricity_sales: sales,
+        renewables_programme: programme,
+        network_energy,
         debt_before: st.debt_meur,
         debt_after: 0.0,
     };

@@ -224,6 +224,8 @@ pub struct CountryState {
     pub world_events: Vec<crate::world_events::Fired>,
     /// Grants to municipalities: programme lead and commitments.
     pub grants: GrantState,
+    /// Energy system: the renewables programme and the last four seasons' mix (`energy.rs`).
+    pub energy: crate::energy::EnergyState,
 }
 
 impl CountryState {
@@ -316,6 +318,7 @@ impl CountryState {
             status: GameStatus::Running,
             world_events: Vec::new(),
             grants: GrantState::default(),
+            energy: crate::energy::EnergyState::default(),
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;

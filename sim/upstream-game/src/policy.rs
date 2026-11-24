@@ -383,9 +383,14 @@ pub struct SimInputs {
     pub demand_multiplier: PerSector,
     pub fertiliser_surplus_multiplier: f64,
     pub road_salt_multiplier: f64,
-    /// Factor on the country's greenhouse-gas emissions against its business-as-usual path
-    /// (energy transition law), 1 = unchanged.
-    pub emissions_multiplier: f64,
+    /// Power-sector change of the country's emissions from the energy mix of the last four
+    /// seasons and the carbon price (`energy::emissions`); the adapter turns it into the factor
+    /// on the country's path of the climate layer.
+    pub energy_emissions: crate::energy::EnergyEmissions,
+    /// Hydropower laws for the plants: effective level (0 to 1) of the residual-flow law and of
+    /// the peaking limit.
+    pub residual_flow_level: f64,
+    pub peaking_limit_level: f64,
     /// Real price relative to the reference tariff.
     pub tariff_ratio: f64,
     /// Infrastructure capacities after condition (build, decay).
@@ -418,7 +423,9 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         demand_multiplier: st.demand_mult,
         fertiliser_surplus_multiplier: strict_mult(cfg, st, PolicyKind::FertiliserLimit),
         road_salt_multiplier: strict_mult(cfg, st, PolicyKind::RoadSaltLimit),
-        emissions_multiplier: strict_mult(cfg, st, PolicyKind::EnergyTransition),
+        energy_emissions: crate::energy::emissions(cfg, st),
+        residual_flow_level: effective_by_kind(cfg, st, PolicyKind::ResidualFlow).clamp(0.0, 1.0),
+        peaking_limit_level: effective_by_kind(cfg, st, PolicyKind::PeakingLimit).clamp(0.0, 1.0),
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
@@ -610,20 +617,21 @@ mod tests {
     }
 
     #[test]
-    fn energy_transition_maps_to_the_emissions_multiplier() {
+    fn hydropower_laws_map_to_their_levels() {
         let (cfg, mut s) = st();
-        assert_eq!(sim_inputs(&cfg, &s).emissions_multiplier, 1.0);
-        enact(&cfg, &mut s, "energy_transition", 1.0, None).unwrap();
-        for _ in 0..4 {
+        let si = sim_inputs(&cfg, &s);
+        assert_eq!((si.residual_flow_level, si.peaking_limit_level), (0.0, 0.0));
+        enact(&cfg, &mut s, "residual_flow", 1.0, None).unwrap();
+        enact(&cfg, &mut s, "peaking_limit", 0.5, None).unwrap();
+        for _ in 0..12 {
             advance_pending(&mut s);
         }
-        set_enforcement(&mut s, "energy_transition", 1.0).unwrap();
-        let q = effective_by_kind(&cfg, &s, PolicyKind::EnergyTransition);
-        let m = sim_inputs(&cfg, &s).emissions_multiplier;
-        assert!(
-            q > 0.0 && (m - (1.0 - 0.8 * q)).abs() < 1e-12 && m < 1.0,
-            "q {q}, m {m}"
-        );
+        set_enforcement(&mut s, "residual_flow", 1.0).unwrap();
+        set_enforcement(&mut s, "peaking_limit", 1.0).unwrap();
+        let si = sim_inputs(&cfg, &s);
+        let q = effective_by_kind(&cfg, &s, PolicyKind::ResidualFlow);
+        assert!(q > 0.5 && (si.residual_flow_level - q).abs() < 1e-12);
+        assert!(si.peaking_limit_level > 0.25 && si.peaking_limit_level <= 0.5);
     }
 
     #[test]

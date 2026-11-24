@@ -10,7 +10,8 @@
 //!
 //! - the player's country: share from the region (`[emissions] player_share`), **game weight**
 //!   from `regions/common/climate_game.toml` (default 25) and index = the emissions multiplier of
-//!   the law "energy transition" (`SimInputs::emissions_multiplier`, 1 = business as usual);
+//!   the energy system (`upstream_game::energy`: the power-sector change of the mix and the carbon
+//!   price on the rest of the economy, `SimInputs::energy_emissions`, 1 = business as usual);
 //! - the AI countries ("neighbours", "major economies", "rest of the world"): index glides towards
 //!   `1 - target cut`; the target cut moves at the summits with the player's pledge and reputation
 //!   (see [`ClimateGame::after_turn`]).
@@ -628,6 +629,12 @@ impl ClimateGame {
     /// it enters the ledger when the next game year is advanced.
     pub fn set_multiplier(&mut self, multiplier: f64) {
         self.multiplier = multiplier.clamp(0.0, 2.0);
+    }
+
+    /// The country's path without the player's deviation (`bau`) in `year`, MtCO2e: the
+    /// PRIMAP-hist record, then the world path at a constant share.
+    pub fn bau_mt(&self, year: i32) -> f64 {
+        self.bau.at(f64::from(year))
     }
 
     /// Emissions of the player's country in `year`, MtCO2e.

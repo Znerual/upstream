@@ -77,3 +77,30 @@ hours = 8.0
 # hydropower curve of regions/common/waterbodies.toml.
 [rule_curve]
 hydropower = [0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6]
+
+# ---- game rules (sim/upstream-godot/src/hydro.rs) ----
+
+# Residual-flow law at level 1 (strict): the mean annual low flow (MJNQ_T) plus a fifth of the flow above it. QZV
+# Oekologie OG 2010 section 13 (2) asks for at least the natural lowest daily flow and a third of MJNQ_T, with a
+# dynamic part (RIS, read); the dynamic 20 % is the RestStrom scenario S6 (BMLUK 2026, read). Level 0 is no residual
+# flow; the law blends linearly between them.
+[residual_flow]
+mean_fraction = 0.0
+low_fraction = 1.0
+dynamic_share = 0.2
+
+# Peaking law: level 0 is no limit (taken as this ratio, of the order of the 1:30 the NGP 2021 names for the Inn),
+# level 1 the ratio of good status (operation.ratio_good); geometric between.
+[peaking]
+ratio_none = 20.0
+
+[game]
+# Mean annual low flow over the mean flow of a unit where the plant table gives none (Alpine rivers about 0.2 to 0.35;
+# estimate).
+low_flow_ratio = 0.25
+# Share of the hydropower of the plants outside the package (and of small hydropower) that the strict residual-flow
+# law costs: the validation run of 2026-11-24 (docs/validation, hydropower national generation) lost 5.9 %.
+rest_loss_at_strict = 0.059
+# A unit of peak energy that the peaking limit moves to the base hours counts as this share of a lost unit in the
+# utilities' loss (the peak premium; estimate).
+peak_value_weight = 0.3
