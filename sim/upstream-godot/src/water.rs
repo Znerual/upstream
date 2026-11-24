@@ -477,8 +477,125 @@ pub fn export_demand(
         .map_err(|e| format!("cannot read {}: {e}", water_use.display()))?;
     consumptive_fractions(&text)?;
     crate::package_manifest::write(out.join("water_use.toml"), text).map_err(|e| e.to_string())?;
+    export_transfers(catchment, units, out)?;
     years.sort_unstable();
     Ok(years)
+}
+
+/// Source kind at the start of an existing supply line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TransferSource {
+    /// The karst springs of the source unit (the unit's aquifer where it has no karst).
+    Spring,
+    /// The wells of the source unit.
+    Aquifer,
+    /// The river intake of the source unit.
+    River,
+}
+
+/// A supply line that existed or was built in the historic record (`supply/transfers.csv` of a
+/// package, from the region table `regions/<region>/supply.toml` placed on the units by
+/// `pipeline/build_country.py`, step `supply`): from its year on, the source of `from` gets
+/// `capacity_m3d` more capacity and every unit of `to` a link to it of that size. The units of
+/// `to` share the line's capacity (the source capacity bounds their sum).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Transfer {
+    pub id: String,
+    pub name: String,
+    pub year: i32,
+    pub source: TransferSource,
+    pub from: usize,
+    pub to: Vec<usize>,
+    pub capacity_m3d: f64,
+}
+
+impl Transfer {
+    /// Parses `id,name,year,source,from_unit,to_units,capacity_m3d` (`to_units` separated by `;`).
+    pub fn parse_table(text: &str, units: usize) -> Result<Vec<Self>, String> {
+        let t = Table::parse(text, "transfers.csv")?;
+        let col = |k: &str| t.column(k);
+        let (ci, cn, cy, cs, cf, ct, cc) = (
+            col("id")?,
+            col("name")?,
+            col("year")?,
+            col("source")?,
+            col("from_unit")?,
+            col("to_units")?,
+            col("capacity_m3d")?,
+        );
+        let unit = |v: &str| -> Result<usize, String> {
+            let u: usize = v
+                .trim()
+                .parse()
+                .map_err(|_| format!("transfers.csv: bad unit {v:?}"))?;
+            if u >= units {
+                return Err(format!("transfers.csv: unit {u} does not exist"));
+            }
+            Ok(u)
+        };
+        (0..t.len())
+            .map(|k| {
+                let source = match t.cell(k, cs) {
+                    "spring" => TransferSource::Spring,
+                    "aquifer" => TransferSource::Aquifer,
+                    "river" => TransferSource::River,
+                    other => return Err(format!("transfers.csv: unknown source {other:?}")),
+                };
+                let capacity_m3d: f64 = t
+                    .cell(k, cc)
+                    .parse()
+                    .map_err(|_| "transfers.csv: bad capacity")?;
+                Ok(Self {
+                    id: t.cell(k, ci).to_string(),
+                    name: t.cell(k, cn).to_string(),
+                    year: t
+                        .cell(k, cy)
+                        .parse()
+                        .map_err(|_| "transfers.csv: bad year")?,
+                    source,
+                    from: unit(t.cell(k, cf))?,
+                    to: t
+                        .cell(k, ct)
+                        .split(';')
+                        .filter(|s| !s.trim().is_empty())
+                        .map(unit)
+                        .collect::<Result<_, _>>()?,
+                    capacity_m3d: capacity_m3d.max(0.0),
+                })
+            })
+            .collect()
+    }
+}
+
+/// Whether the municipal works follow the demand (`[supply.municipal_works] follow_demand` of the
+/// water-use table; default false).
+pub fn municipal_works_follow_demand(water_use_toml: &str) -> bool {
+    toml::from_str::<toml::Value>(water_use_toml)
+        .ok()
+        .and_then(|v| {
+            v.get("supply")?
+                .get("municipal_works")?
+                .get("follow_demand")?
+                .as_bool()
+        })
+        .unwrap_or(false)
+}
+
+/// Copies `<catchment>/supply/transfers.csv` into `<out>/supply/` when the catchment has it (parsed
+/// first); returns whether it did.
+pub fn export_transfers(catchment: &Path, units: usize, out: &Path) -> Result<bool, String> {
+    let path = catchment.join("supply/transfers.csv");
+    crate::package_manifest::note_absent(&path);
+    if !path.exists() {
+        return Ok(false);
+    }
+    let text = crate::package_manifest::read_to_string(&path)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    Transfer::parse_table(&text, units)?;
+    std::fs::create_dir_all(out.join("supply")).map_err(|e| e.to_string())?;
+    crate::package_manifest::write(out.join("supply/transfers.csv"), text)
+        .map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -602,6 +719,12 @@ pub struct WaterModel {
     pub built_reservoirs: Vec<usize>,
     /// Pipeline end points, to label sources.
     pub pipelines: Vec<PipelineAsset>,
+    /// Supply lines of the historic record (see [`Transfer`]) and the source each one draws on.
+    pub transfers: Vec<(Transfer, usize)>,
+    /// Calendar year of the coming season (decides which transfers exist).
+    pub year: i32,
+    /// Capacity of the spring and river sources that transfers draw on, without the transfers.
+    transfer_base: Vec<(usize, f64)>,
 }
 
 fn big_source(kind: SourceKind, capacity: f64) -> Source {
@@ -637,6 +760,9 @@ impl WaterModel {
             livestock_consumptive: consumptive.1,
             built_reservoirs: Vec::new(),
             pipelines: Vec::new(),
+            transfers: Vec::new(),
+            year: i32::MIN,
+            transfer_base: Vec::new(),
         };
         for (u, row) in start.iter().enumerate() {
             let demand =
@@ -810,6 +936,14 @@ impl WaterModel {
                     max_m3d: p.capacity_m3d.max(0.0),
                 });
             }
+            for (t, source) in &self.transfers {
+                if t.year <= self.year && t.to.contains(&u) && *source != self.river_source[u] {
+                    links.push(Link {
+                        source: *source,
+                        max_m3d: t.capacity_m3d,
+                    });
+                }
+            }
             water.nodes[u].links = links;
         }
         self.pipelines.clone_from(&infra.pipelines);
@@ -876,7 +1010,73 @@ impl WaterModel {
                 }
             }
         }
+        // Supply lines of the record add their capacity to the source they draw on from their year
+        // (the aquifer capacity was just reset; spring and river capacities are set from the base).
+        for (s, base) in &self.transfer_base {
+            water.sources[*s].capacity_m3d = *base;
+        }
+        for (t, s) in &self.transfers {
+            if t.year <= self.year {
+                water.sources[*s].capacity_m3d += t.capacity_m3d;
+            }
+        }
         self.relink(water, infra, &present);
+    }
+
+    /// Raises the existing intakes of every unit (wells, spring catchment, river intake) to the baseline
+    /// factors times the demand of `rows` where that is more than they have (municipal works that follow
+    /// the connections, `[supply.municipal_works]` of the region's water-use table). Never lowers them.
+    pub fn follow_demand(
+        &mut self,
+        water: &mut upstream_sim::basin::WaterSystem,
+        rows: &[DemandRow],
+        params: &ActionParams,
+    ) {
+        for (u, row) in rows.iter().enumerate().take(self.river_source.len()) {
+            let demand =
+                row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
+            let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
+            self.baseline_well_m3d[u] =
+                self.baseline_well_m3d[u].max(cap(params.water.baseline_well_factor));
+            let mut raise = |s: usize, want: f64| {
+                if let Some(b) = self.transfer_base.iter_mut().find(|b| b.0 == s) {
+                    b.1 = b.1.max(want);
+                } else {
+                    let c = &mut water.sources[s].capacity_m3d;
+                    *c = c.max(want);
+                }
+            };
+            if let Some(s) = self.spring_source[u] {
+                raise(s, cap(params.water.baseline_spring_factor));
+            }
+            raise(
+                self.river_source[u],
+                cap(params.water.baseline_river_factor),
+            );
+        }
+    }
+
+    /// Adds the supply lines of the record (see [`Transfer`]) to the model of `water`: each draws on
+    /// the spring, wells or river of its source unit. Call once after [`WaterModel::build`]; they act
+    /// from the next [`WaterModel::sync`] on, in the years from their `year`.
+    pub fn add_transfers(
+        &mut self,
+        water: &upstream_sim::basin::WaterSystem,
+        transfers: Vec<Transfer>,
+    ) {
+        for t in transfers {
+            let s = match t.source {
+                TransferSource::Spring => {
+                    self.spring_source[t.from].unwrap_or(self.aquifer_source[t.from])
+                }
+                TransferSource::Aquifer => self.aquifer_source[t.from],
+                TransferSource::River => self.river_source[t.from],
+            };
+            if s != self.aquifer_source[t.from] && !self.transfer_base.iter().any(|b| b.0 == s) {
+                self.transfer_base.push((s, water.sources[s].capacity_m3d));
+            }
+            self.transfers.push((t, s));
+        }
     }
 
     /// Human-readable name of a source, for the "why" panel.
@@ -1250,5 +1450,70 @@ mod tests {
         assert_eq!(w.nodes[1].links.len(), 2);
         assert!(w.nodes[1].network_loss_fraction > 0.0);
         assert_eq!(m.baseline_permit_m3d.len(), 2 * CLAIMS_PER_NODE);
+    }
+    /// A supply line of the record links its source to every town unit from its year on and adds its
+    /// capacity to the source; before its year it does nothing.
+    #[test]
+    fn transfers_link_the_source_to_the_town_from_their_year() {
+        let rows = vec![row(100.0), row(2000.0), row(50_000.0)];
+        let (mut m, mut w) = WaterModel::build(&rows, &[0.8, 0.0, 0.0], &params(), (0.1, 1.0));
+        let table = "id,name,year,source,from_unit,to_units,capacity_m3d\n\
+                     main,Spring main,1910,spring,0,1;2,30000\n";
+        let t = Transfer::parse_table(table, 3).unwrap();
+        assert_eq!(t[0].to, vec![1, 2]);
+        assert!(Transfer::parse_table(&table.replace("1;2", "1;7"), 3).is_err());
+        m.add_transfers(&w, t);
+        let spring = m.spring_source[0].unwrap();
+        let base = w.sources[spring].capacity_m3d;
+        let basin_free = |m: &mut WaterModel, w: &mut upstream_sim::basin::WaterSystem, year| {
+            m.year = year;
+            for (s, b) in &m.transfer_base {
+                w.sources[*s].capacity_m3d = *b;
+            }
+            for (t, s) in &m.transfers {
+                if t.year <= m.year {
+                    w.sources[*s].capacity_m3d += t.capacity_m3d;
+                }
+            }
+            m.relink(w, &Infrastructure::empty(3), &[]);
+        };
+        basin_free(&mut m, &mut w, 1900);
+        assert_eq!(w.sources[spring].capacity_m3d, base);
+        assert!(w.nodes[2].links.iter().all(|l| l.source != spring));
+        basin_free(&mut m, &mut w, 1950);
+        assert_eq!(w.sources[spring].capacity_m3d, base + 30_000.0);
+        for u in [1, 2] {
+            assert!(
+                w.nodes[u]
+                    .links
+                    .iter()
+                    .any(|l| l.source == spring && l.max_m3d == 30_000.0)
+            );
+        }
+        assert!(!w.nodes[0].links.iter().any(|l| l.max_m3d == 30_000.0));
+    }
+
+    /// The municipal works follow the demand: intakes grow to the baseline factors of the new demand
+    /// and never shrink when the demand falls.
+    #[test]
+    fn municipal_works_follow_the_demand_upwards_only() {
+        let rows = vec![row(1000.0)];
+        let (mut m, mut w) = WaterModel::build(&rows, &[0.0], &params(), (0.1, 1.0));
+        let river = m.river_source[0];
+        let (well0, river0) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
+        m.follow_demand(&mut w, &[row(10_000.0)], &params());
+        assert!(
+            m.baseline_well_m3d[0] > 5.0 * well0 && w.sources[river].capacity_m3d > 5.0 * river0
+        );
+        let (well1, river1) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
+        m.follow_demand(&mut w, &[row(500.0)], &params());
+        assert_eq!(
+            (m.baseline_well_m3d[0], w.sources[river].capacity_m3d),
+            (well1, river1)
+        );
+        assert!(municipal_works_follow_demand(
+            "[supply.municipal_works]\nfollow_demand = true\n"
+        ));
+        assert!(!municipal_works_follow_demand("[supply]\n"));
     }
 }

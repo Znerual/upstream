@@ -1,0 +1,39 @@
+# Existing supply lines of the public water supply (initial infrastructure of the country package): long-distance
+# lines that bring spring or groundwater from a source area to a town. pipeline/build_country.py (step `supply`)
+# places them on the units (`supply/transfers.csv`), the package carries them (export_demand), and the game links
+# the source to the town's units from the year the line went into service (sim/upstream-godot/src/water.rs,
+# `Transfer`). Region independent: another country lists its own lines here.
+#
+#   source        "spring" (karst springs of the source unit), "aquifer" (its wells) or "river" (its intake)
+#   from          lat, lon of the source area (the unit under the point)
+#   to            lat, lon and radius_km of the town: every unit with at least `min_share` of its area within the
+#                 radius receives a link; the units share the line's capacity
+#   capacity_m3d  greatest daily delivery, m3/day
+#
+# Sources:
+#   [WW]  Wiener Wasser (City of Vienna, MA 31), "Drinking Water for Vienna", brochure (wien.gv.at/pdf/ma31/
+#         drinking-water-vienna.pdf, read 2026-11-24): springs of the 1st Spring Water Main in the Rax, Schneeberg and
+#         Schneealpe, 150 km, in operation since 24 October 1873; springs of the 2nd main at the foot of the Hochschwab,
+#         180 km, inaugurated 2 December 1910; groundwater works (Lobau, Moosbrunn, Danube Island, Nussdorf) cover
+#         peaks.
+#   [AF]  Austria-Forum, AustriaWiki "I. Wiener Hochquellenleitung" (read 2026-11-24): greatest delivery 220,000 m3
+#         per day (I.) and 217,000 m3 per day (II.); at a mean consumption of about 390,000 m3 per day the I. line
+#         delivers about 180,000 and the II. about 210,000 m3. The City of Vienna's page gives the same capacities
+#         (search summary only). status: derived (capacities from a secondary source).
+[[transfer]]
+id = "wien-hql1"
+name = "I. Wiener Hochquellenleitung"
+year = 1873
+source = "spring"
+from = [47.7697, 15.8661]   # Kaiserbrunn, Hoellental (Rax and Schneeberg springs) [WW]
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.3 }   # Vienna
+capacity_m3d = 220000       # [AF]
+
+[[transfer]]
+id = "wien-hql2"
+name = "II. Wiener Hochquellenleitung"
+year = 1910
+source = "spring"
+from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.3 }
+capacity_m3d = 217000       # [AF]

@@ -1509,3 +1509,81 @@ fn real_campaign_quality_validation() {
         std::fs::write(std::path::Path::new(&out).join("nitrate.csv"), lines).unwrap();
     }
 }
+
+/// Supply of the largest towns of a real package without player action: per unit (the 15 units with
+/// the most people) the requested and delivered water over `UPSTREAM_SUPPLY_FROM`..`UPSTREAM_SUPPLY_TO`
+/// (default 2001-2010) with the main shortage cause of the last season, and the national volumes per
+/// year by sector (household and industry are the billed volume). Needs the exported package
+/// (`UPSTREAM_DATA`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p upstream-godot
+/// real_campaign_supply -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_supply_of_the_largest_units() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let year = |k: &str, d: i32| -> i32 {
+        std::env::var(k)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let (y0, y1) = (
+        year("UPSTREAM_SUPPLY_FROM", 2001),
+        year("UPSTREAM_SUPPLY_TO", 2010),
+    );
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = c.units();
+    let rows = c.demand_now(&g);
+    let mut order: Vec<usize> = (0..units).collect();
+    order.sort_by(|a, b| rows[*b].population.total_cmp(&rows[*a].population));
+    let mut req = vec![0.0; units];
+    let mut del = vec![0.0; units];
+    let mut why = vec![String::new(); units];
+    let mut sectors: std::collections::BTreeMap<String, (f64, f64)> = Default::default();
+    loop {
+        if c.state().status != GameStatus::Running {
+            println!("campaign ended: {:?}", c.state().status);
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        if out.year > y1 {
+            break;
+        }
+        if out.year < y0 {
+            continue;
+        }
+        for u in &out.supply.units {
+            req[u.unit] += u.requested_m3;
+            del[u.unit] += u.delivered_m3;
+            if !u.why.is_empty() {
+                why[u.unit].clone_from(&u.why);
+            }
+        }
+        for s in &out.supply.sectors {
+            let e = sectors.entry(format!("{:?}", s.sector)).or_default();
+            e.0 += s.requested_m3;
+            e.1 += s.delivered_m3;
+        }
+    }
+    let years = f64::from(y1 - y0 + 1);
+    println!("unit population requested_Mm3/yr delivered_Mm3/yr reliability cause");
+    for &u in order.iter().take(15) {
+        println!(
+            "{u:4} {:9.0} {:8.2} {:8.2} {:5.3} {}",
+            rows[u].population,
+            req[u] / years / 1e6,
+            del[u] / years / 1e6,
+            if req[u] > 0.0 { del[u] / req[u] } else { 1.0 },
+            why[u]
+        );
+    }
+    for (s, (r, d)) in &sectors {
+        println!(
+            "sector {s}: requested {:.0} Mm3/yr, delivered {:.0} Mm3/yr",
+            r / years / 1e6,
+            d / years / 1e6
+        );
+    }
+}

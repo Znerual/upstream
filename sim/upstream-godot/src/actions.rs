@@ -515,6 +515,8 @@ pub struct Campaign {
     /// Landscape and supply-quality actions (land use, wastewater, treatment trains).
     pub scape: LandscapeActions,
     /// Front pages of the seasons with historic world events (`news.rs`).
+    /// The existing intakes grow with the demand of the year (municipal works, water_use.toml).
+    follow_demand: bool,
     news: Vec<news::FrontPage>,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
@@ -645,6 +647,7 @@ impl Campaign {
             scape: LandscapeActions::new(),
             news: Vec::new(),
             flood_stats,
+            follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
         };
         Ok((campaign, game))
     }
@@ -671,9 +674,16 @@ impl Campaign {
                 .collect()
         });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
-        let (campaign, mut game) = Self::new_with_landscape(
+        let (mut campaign, mut game) = Self::new_with_landscape(
             package, cfg, params, demand, &water_use, centroids, seed, landscape,
         )?;
+        // Supply lines of the historic record (`supply/transfers.csv`, optional).
+        if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
+            let transfers = crate::water::Transfer::parse_table(&text, units)?;
+            if let Some(water) = game.basin().water.as_ref() {
+                campaign.model.add_transfers(water, transfers);
+            }
+        }
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
     }
@@ -1458,7 +1468,15 @@ impl Campaign {
             climate.set_multiplier(self.inputs.emissions_multiplier);
         }
         self.prepare_landscape(game, &rows);
+        if let Some(d) = date {
+            self.model.year = d.year;
+        }
         let basin = game.basin_mut();
+        if self.follow_demand
+            && let Some(water) = basin.water.as_mut()
+        {
+            self.model.follow_demand(water, &rows, &self.params);
+        }
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
         if let Some(water) = basin.water.as_mut() {
@@ -2076,6 +2094,7 @@ impl Campaign {
     ) -> (Basin, WaterModel) {
         let mut basin = game.basin().clone();
         let mut model = self.model.clone();
+        model.year = game.current_date().map_or(model.year, |d| d.year);
         let mut infra = self.infrastructure();
         if let Some(Action::Wetland { unit, share, .. }) = extra
             && let Ok(order) = self.scape.wetland_order(game, *unit, *share)

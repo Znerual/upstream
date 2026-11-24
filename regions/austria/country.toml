@@ -130,8 +130,9 @@ donor = "oetztaler-ache-tumpen"
 [layers]
 # Wastewater plants (HydroWASTE country codes) kept for the domain: Austria and the neighbours whose headwaters are in it.
 plant_countries = ["AUT", "DEU", "ITA", "CHE", "LIE", "SVN", "HUN", "CZE", "SVK"]
-# INVEKOS field parcels are downloaded in tiles of this size (degrees) with this many parallel requests.
-parcel_tile_deg = 0.5
+# INVEKOS field parcels are downloaded in tiles of this size (degrees) with this many parallel requests; small tiles
+# keep the pages of the service shallow (a deep page takes seconds).
+parcel_tile_deg = 0.1
 parcel_workers = 10
 
 [regionalisation]

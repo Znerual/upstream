@@ -86,6 +86,17 @@ value = 0.93
 status = "verified"
 source = "[BMLUK]: about 93 % of the population served by central water supply, about 600,000 people by house wells and springs."
 
+# Municipal works follow the connections: public water supply is a duty of the municipalities and their
+# associations; as the connection rate above rose from 35 to 93 %, they built the wells, spring catchments and
+# intakes for the new connections, with the federal grants of the water fund (paid in the game budget, society.md
+# "Mandatory costs"). With `true` the game raises the existing intake capacities of every unit each season to the
+# baseline factors of regions/common/actions.toml times the demand of the year (never lowers them); the player's
+# projects add to them. With `false` the intakes stay at the start year's size, so the demand of the record
+# outgrows them (country package 2001-2010: one third of the public demand delivered). status: estimated (game
+# design; the delivered public volume then matches the statistics, docs/validation.md "Country supply").
+[supply.municipal_works]
+follow_demand = true
+
 # Real (physical) network loss as a share of the water entering the network.
 [[supply.network_loss_fraction]]
 year = 1951

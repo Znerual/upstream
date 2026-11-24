@@ -19,7 +19,8 @@ The landscape layers of the catchment packages run the catchment steps of build_
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
 (UTrack moisture-recycling links of the units), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
 loads (inputs of the water-quality sources: plants of the domain, land use, nutrient surplus, roads, river-temperature
-gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units). They read the
+gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units), supply (the existing
+long-distance supply lines of regions/<country>/supply.toml on the units). They read the
 unit network files only, so they rerun unchanged on another network.
 Outputs in data/processed/<name>/.
 """
@@ -37,7 +38,7 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "validate", "population",
-         "landcover", "moisture", "waterbodies", "loads", "irrigation",
+         "landcover", "moisture", "waterbodies", "loads", "irrigation", "supply",
          "wetlands", "climate_patterns", "weather", "display"]
 
 
@@ -449,7 +450,9 @@ class Country:
     def parcel_tiles(self, year: str) -> list[pathlib.Path]:
         """INVEKOS field parcels of the country in tiles of `[layers] parcel_tile_deg` degrees (only tiles that hold
         country cells), downloaded in parallel; the service pages through a box, and one box for the whole country would
-        hold millions of features in memory. A parcel on a tile edge is in both tiles (same class, drawn twice)."""
+        hold millions of features in memory, and the service slows down with the depth of the page (about 0.2 s for the
+        first page, 10 s at 20,000 parcels): small tiles keep every page shallow. A parcel on a tile edge is in both
+        tiles (same class, drawn twice)."""
         import concurrent.futures
         import numpy as np
         from pyproj import Transformer
@@ -461,7 +464,7 @@ class Country:
         lon, lat = Transformer.from_crs(grid["crs"], 4326, always_xy=True).transform(
             x0 + (cols * 10 + 0.5) * dx, y0 + (rows * 10 + 0.5) * dy)
         tiles = sorted({(int(np.floor(a / size)), int(np.floor(b / size))) for a, b in zip(lat, lon)})
-        folder = ROOT / "data/raw/invekos" / f"{self.name}-{year}"
+        folder = ROOT / "data/raw/invekos" / f"{self.name}-{year}-{size:g}deg"
         jobs = []
         for i, j in tiles:
             target = folder / f"{i * size:.2f}_{j * size:.2f}.geojson"
@@ -497,6 +500,16 @@ class Country:
                    "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
                    "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
                    "--out", out)
+
+    def supply(self):
+        """Existing supply lines of the region (`regions/<country>/supply.toml`, for example the Vienna spring water
+        mains) placed on the units (`supply/transfers.csv`); export_demand puts them into the package and the game
+        links them from their year (docs/modules/country.md, section 6)."""
+        table = ROOT / "regions" / self.config["country"] / "supply.toml"
+        if not table.exists():
+            print("supply: the region has no supply.toml, no supply lines")
+            return
+        br.python("supply_transfers.py", table, self.units(), self.dir / "supply/transfers.csv")
 
     def climate_patterns_fit(self):
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the
