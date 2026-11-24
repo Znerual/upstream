@@ -37,3 +37,54 @@ source = "spring"
 from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
 to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
 capacity_m3d = 217000       # [AF]
+
+# Transfer tunnels of storage hydropower (`[[diversion]]`): collector tunnels that carry water from neighbouring valleys
+# into an Alpine storage reservoir. pipeline/supply_transfers.py places every intake on the units (snapped to the cell
+# whose upstream area matches the published intake catchment, or to the stream within 1 km) and writes
+# `supply/diversions.csv`; the country runs and the game take, every day, at most the capacity from the intake unit's
+# outflow (at most the intake catchment's share of it) and deliver it into the reservoir on the next day
+# (sim/upstream-sim/src/diversion.rs). `to` is the id of the reservoir in the water body table of the `waterbodies` step.
+#
+#   intakes       tables of lat, lon (the intake point) and catchment_km2 (published intake catchment, optional)
+#   capacity_m3s  design flow of the tunnel or intake, m3/s
+#   year          first year the tunnel delivers into the reservoir
+#
+# Sources (read 2026-11-24):
+#   [TS]  Amt der Tiroler Landesregierung, "Wirksamkeit alpiner Speicher" (report for the Inn, tirol.gv.at): "Wasserfassung
+#         Taschach zum Speicher Gepatsch, bei der eine Ausbauwassermenge von 12,1 m3/s bis zu einem Durchfluss von 42,0
+#         m3/s genutzt werden"; intake catchment 60.6 km2 at about 1,800 m.
+#   [GW]  de.wikipedia, "Gepatschspeicher": water from the neighbouring Pitztal (Pitze, Taschachbach) and the Radurschltal
+#         is led to the reservoir through tunnels; built 1961-1964.
+#   [MU]  Salzburgwiki (Salzburger Nachrichten), "Moellueberleitungsstollen" and de.wikipedia "Kraftwerksgruppe Kaprun":
+#         the 11.6 km Moell transfer tunnel leads or pumps the Moell from the Margaritze reservoir into the Mooserboden,
+#         capacity ("Durchlass") 20 m3/s, in operation from 1953 (the Mooserboden impounded from 1955).
+#   [MK]  de.wikipedia, "Maltakraftwerke": the Obere Lieser and streams of the Malta and Goess valleys are taken at about
+#         1,700 m into the Galgenbichl head pond and pumped into the Koelnbrein (Goessbach 58.2 km2 intake catchment);
+#         the Galgenbichl pump-turbines are rated 70 m3/s (no capacity is published for the intakes).
+# Not modelled: the Pitzbach intake (5.4 m3/s), the Radurschl transfer (about 7 m3/s) and the Kaunertal-East intakes
+# (about 9 m3/s) have only a secondary (NGO) source and no intake catchment; the Zemmbach tunnel into the Schlegeis and
+# the Salzach headwaters into the Durlassboden have no published capacity; the planned Oetztal diversion of the Kaunertal
+# extension is not built.
+[[diversion]]
+id = "kaunertal-taschach"
+name = "Beileitung Taschachbach (Kaunertal)"
+year = 1964                 # [GW] completion of the plant
+to = "hl169182"             # Gepatsch
+intakes = [{ lat = 46.938, lon = 10.878, catchment_km2 = 60.6 }]   # Taschachbach near Mittelberg, Pitztal [TS]
+capacity_m3s = 12.1         # [TS]
+
+[[diversion]]
+id = "kaprun-moell"
+name = "Moellueberleitung Margaritze - Mooserboden (Kaprun)"
+year = 1955                 # [MU] tunnel from 1953, reservoir impounded from 1955
+to = "hl1351150"            # Mooserboden (with the Wasserfallboden, regions/austria/reservoirs.csv)
+intakes = [{ lat = 47.066, lon = 12.763 }]   # Margaritze reservoir on the Moell [MU]
+capacity_m3s = 20.0         # [MU]
+
+[[diversion]]
+id = "malta-goess"
+name = "Beileitung Goessbach (Malta)"
+year = 1977                 # Koelnbrein impounded 1977 [MK]
+to = "hl169108"             # Koelnbrein
+intakes = [{ lat = 47.00, lon = 13.45, catchment_km2 = 58.2 }]   # Goessbach intake, Goess valley [MK]
+capacity_m3s = 70.0         # [MK] Galgenbichl pump-turbines, the published limit of the collector system

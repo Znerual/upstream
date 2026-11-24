@@ -20,6 +20,7 @@
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
+//! - [`diversion`]: transfer tunnels from one unit into the water body of another.
 //! - [`stormwater`]: storm-water basins of the towns (throttled release, infiltration).
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
@@ -49,6 +50,7 @@ pub mod channel;
 pub mod climate;
 pub mod climate_delta;
 pub mod country;
+pub mod diversion;
 pub mod emissions_data;
 pub mod fair;
 pub mod fair_fit;

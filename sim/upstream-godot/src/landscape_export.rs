@@ -8,7 +8,7 @@
 //! |---|---|---|
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
 //! | `moisture` | `links.csv` (the UTrack links between the cells that hold units), `unit_cells.csv` (only with `landcover`) | `landcover/units-<n>/moisture/` |
-//! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
+//! | `waterbodies` | `waterbodies.csv` (region table with construction years), optional `diversions.csv` (transfer tunnels into the bodies) | `waterbodies/waterbodies.csv`, `supply/diversions.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
@@ -157,6 +157,13 @@ pub fn export_landscape(
         if records.iter().any(|r| !r.dropped) {
             write(&root.join("waterbodies/waterbodies.csv"), &text)?;
             parts.push("waterbodies".into());
+            // Transfer tunnels into the water bodies (`supply/diversions.csv`, optional).
+            let tunnels = catchment.join("supply/diversions.csv");
+            if present(&tunnels) {
+                let text = read(&tunnels)?;
+                upstream_sim::diversion::Diversion::parse_table(&text, units)?;
+                write(&root.join("waterbodies/diversions.csv"), &text)?;
+            }
         }
     }
 

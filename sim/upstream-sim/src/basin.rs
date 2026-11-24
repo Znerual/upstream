@@ -1661,6 +1661,8 @@ impl Basin {
                     if has_lake(i) {
                         // The reach box holds only the reach's own water; the lake takes
                         // its outflow, releases and intakes.
+                        // Water of transfer tunnels: taken from the reach after its lake (part
+                        // of the lake's release), delivered into the lake (clean, not counted here).
                         ReachWater {
                             storage_start: river.storage_start_m3[i]
                                 - river.body_storage_start_m3[i],
@@ -1670,12 +1672,16 @@ impl Basin {
                             abstraction: plain_in(i),
                         }
                     } else {
+                        // The local inflow includes the water a transfer tunnel delivered; the
+                        // water it took leaves like an intake.
                         ReachWater {
                             storage_start: river.storage_start_m3[i],
                             storage_end: river.storage_end_m3[i],
                             outflow: river.outflow[i] * 86_400.0,
                             local_inflow: river.local_inflow_m3[i] + plain_back(i),
-                            abstraction: river.withdrawn_m3[i] + plain_in(i),
+                            abstraction: river.withdrawn_m3[i]
+                                + plain_in(i)
+                                + river.diverted_out_m3[i],
                         }
                     }
                 })
