@@ -244,6 +244,11 @@ balance and the observed area of 1998, but in every variant and seed its validat
 the observed one and its balance follows the warming at a quarter to three fifths of the observed change; carried to the rest of
 Austria its glaciers gain ice until the 1990s. It is not adopted and stays selectable; the temperature-index model stays the
 default.
+A turbulent heat flux of the melting surface (section "Turbulent heat flux of the melting surface"; `docs/validation.md`,
+"turbulent heat flux in the radiation glacier model", 2026-11-24) keeps the discharge gain (validation KGE 0.90 to 0.94) but closes
+only a quarter to a third of the validation balance gap (VF -691 to -767, HEF -806 to -878 against -875 and -1137) and raises the
+sensitivity of the HEF balance to summer temperature from -235 to -250 to -245 to -301 mm w.e. per K (observed -506); not adopted, off by
+default.
 
 ### Glacier albedo from satellite imagery
 
@@ -451,6 +456,11 @@ parameter file; radiation model only, off by default). On days with a daily mean
   (Greuell and Böhm 1998, fig. 1). The band wind is the unit's package wind times `glacier_wind_factor` (default 1, the package as is;
   the Oetztal runs use 5.1); the factor is a property of the reanalysis over steep terrain, set per region. The script
   `data/processed/glacier-flux/stationwind.py` (not in git) computed the ratios.
+
+Result on the Oetztal (`docs/validation.md`, "turbulent heat flux in the radiation glacier model"): with the glacier wind the term
+supplies about 400 mm w.e. per year of the HEF melt, but its share does not grow with the warming (the stability factor flattens `H`
+above about 6 K, the faster retreat removes the tongues), so the recalibrated model stays well short of the observed warming
+response; not adopted, off by default.
 
 Checks (tests in `turbulent.rs`, `glacier.rs`, `glacier_config.rs`): the neutral coefficient and the sensible heat of Braithwaite (1995)
 fig. 1 (z0 = 0.17 mm, 90 kPa, 9 m s-1, 10 K: 189 W m-2; here 182 W m-2 with the ideal-gas density at 10 C, within 5 %); the stability
