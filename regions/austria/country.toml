@@ -42,6 +42,11 @@ reanalysis_cache = "data/raw/era5land/nodes-country-domain"
 # Units with less than this share of their area covered by the gridded data (abroad, some border units) use
 # the reanalysis throughout, scaled like the nearest unit with gridded data.
 min_gridded_coverage = 0.5
+# Gridded observations of the neighbour for the units abroad: DWD HYRAS-DE (Germany and the catchments of its rivers,
+# CC BY 4.0; precipitation and temperature from 1951, relative humidity, global radiation to 2020). A unit that the
+# national data cover less than `min_gridded_coverage` takes it when it covers at least that share; the Czech, Slovak,
+# Hungarian and other foreign units keep the scaled reanalysis.
+second_gridded = "dwd-hyras"
 # Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
 # monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
 patterns_from = "ybbs-greimpersdorf"
@@ -338,6 +343,9 @@ pet = "pm"
 name = "bavarian-molasse"
 params = "data/processed/austria/zone-calibration/bavarian-molasse/params.txt"
 pet = "pm"
+# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
+# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
+velocity_reference_km2 = 100
 owners = ["DEU"]
 upstream_of = { gkd = 10088003, area_km2 = 45132 }
 max_elevation_m = 800
@@ -356,6 +364,9 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
 name = "north-east"
 params = "data/processed/austria/zone-calibration/north-east/params.txt"
 pet = "pm"
+# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
+# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
+velocity_reference_km2 = 100
 owners = ["CZE", "SVK"]
 upstream_of = { hzb = 207324 }
 [zone.calibration]

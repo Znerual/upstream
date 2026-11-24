@@ -375,18 +375,62 @@ impl QualityLayer {
 }
 
 /// Spatial pattern of aquifer properties per unit, from a hydrogeological map: log10
-/// hydraulic conductivity (m/s) and porosity (0 to 1).
+/// hydraulic conductivity (m/s) and porosity (0 to 1). NaN for a unit the map does not cover
+/// (abroad): such a unit takes its parameter set's calibrated values.
 #[derive(Clone, Debug, PartialEq)]
 pub struct AquiferPattern {
     pub log10_conductivity_ms: Vec<f64>,
     pub porosity: Vec<f64>,
 }
 
+/// The level of the map pattern at which a parameter set's calibrated aquifer values hold: the
+/// area-weighted mean of the pattern over the catchment the set was calibrated on (log10 m/s and
+/// porosity).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PatternLevel {
+    pub log10_conductivity_ms: f64,
+    pub porosity: f64,
+}
+
+impl AquiferPattern {
+    /// Area-weighted mean of the pattern over the units with `take(unit)` that the map covers;
+    /// `None` when it covers none of them.
+    pub fn level(&self, area_km2: &[f64], take: impl Fn(usize) -> bool) -> Option<PatternLevel> {
+        let (mut a, mut k, mut n) = (0.0, 0.0, 0.0);
+        for (i, &w) in area_km2.iter().enumerate() {
+            let (lk, por) = (self.log10_conductivity_ms[i], self.porosity[i]);
+            if take(i) && lk.is_finite() && por.is_finite() {
+                a += w;
+                k += lk * w;
+                n += por * w;
+            }
+        }
+        (a > 0.0).then(|| PatternLevel {
+            log10_conductivity_ms: k / a,
+            porosity: n / a,
+        })
+    }
+
+    /// Conductivity (m/s) and specific yield of unit `i` for the calibrated values of `p` at the
+    /// pattern level `level`: conductivity scales geometrically (log10 offset), specific yield in
+    /// proportion to porosity. A unit outside the map, or without a level, takes `p` unchanged.
+    fn unit_values(&self, i: usize, p: &AquiferParams, level: Option<PatternLevel>) -> (f64, f64) {
+        let (lk, por) = (self.log10_conductivity_ms[i], self.porosity[i]);
+        match level {
+            Some(l) if lk.is_finite() && por.is_finite() => (
+                p.conductivity_ms * 10f64.powf(lk - l.log10_conductivity_ms),
+                (p.specific_yield * por / l.porosity.max(1e-6)).clamp(0.001, 0.5),
+            ),
+            _ => (p.conductivity_ms, p.specific_yield),
+        }
+    }
+}
+
 /// Like [`build_aquifer`], but with per-unit properties: the map's spatial pattern is kept
 /// and its area-weighted mean is moved to the calibrated basin value, so calibration
 /// tunes one level while the map decides where the aquifer is more or less permeable.
 /// Conductivity scales geometrically (log10 offset), specific yield proportionally to
-/// porosity.
+/// porosity. Units outside the map take the calibrated values.
 pub fn build_aquifer_spatial(
     reaches: &[Reach],
     geometry: &[UnitGeometry],
@@ -394,22 +438,11 @@ pub fn build_aquifer_spatial(
     p: &AquiferParams,
     pattern: &AquiferPattern,
 ) -> Aquifer {
-    let total: f64 = reaches.iter().map(|r| r.area_km2).sum();
-    let weighted = |v: &[f64]| {
-        v.iter()
-            .zip(reaches)
-            .map(|(x, r)| x * r.area_km2)
-            .sum::<f64>()
-            / total
-    };
-    let mean_log_k = weighted(&pattern.log10_conductivity_ms);
-    let mean_porosity = weighted(&pattern.porosity).max(1e-6);
+    let area: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+    let level = pattern.level(&area, |_| true);
     let mut aquifer = build_aquifer(reaches, geometry, links, p);
     for (i, cell) in aquifer.cells.iter_mut().enumerate() {
-        cell.conductivity_ms =
-            p.conductivity_ms * 10f64.powf(pattern.log10_conductivity_ms[i] - mean_log_k);
-        cell.specific_yield =
-            (p.specific_yield * pattern.porosity[i] / mean_porosity).clamp(0.001, 0.5);
+        (cell.conductivity_ms, cell.specific_yield) = pattern.unit_values(i, p, level);
         cell.drain_conductance_m2s =
             cell.specific_yield * cell.area_m2 / (p.drain_time_days.max(0.01) * 86_400.0);
     }
@@ -417,9 +450,12 @@ pub fn build_aquifer_spatial(
 }
 
 /// Like [`build_aquifer_spatial`] for a model whose units carry different parameter sets
-/// (`docs/modules/country.md`): unit `i` takes `params[zone[i]]`, and the map's pattern is moved to
-/// each zone's level by the area-weighted mean over that zone's units. With one zone it equals
-/// [`build_aquifer_spatial`] (without a pattern, [`build_aquifer`]).
+/// (`docs/modules/country.md`): unit `i` takes `params[zone[i]]`, with the map's pattern moved to
+/// the set's level. `levels[z]` is that level: for a donor, the pattern mean over its own
+/// calibration catchment (so a donor's units do not change when other units take or leave the
+/// set); `None` takes the area-weighted mean over the set's units in this model (a parameter
+/// zone, calibrated on its units). With one set and no level it equals [`build_aquifer_spatial`]
+/// (without a pattern, [`build_aquifer`]).
 pub fn build_aquifer_zoned(
     reaches: &[Reach],
     geometry: &[UnitGeometry],
@@ -427,34 +463,24 @@ pub fn build_aquifer_zoned(
     params: &[AquiferParams],
     zone: &[usize],
     pattern: Option<&AquiferPattern>,
+    levels: &[Option<PatternLevel>],
 ) -> Aquifer {
     assert_eq!(zone.len(), reaches.len(), "one zone per unit");
     let mut aquifer = build_aquifer(reaches, geometry, links, &params[0]);
-    let zones = params.len();
-    let mut area = vec![0.0; zones];
-    let mut log_k = vec![0.0; zones];
-    let mut porosity = vec![0.0; zones];
-    for (i, r) in reaches.iter().enumerate() {
-        let z = zone[i];
-        area[z] += r.area_km2;
-        if let Some(p) = pattern {
-            log_k[z] += p.log10_conductivity_ms[i] * r.area_km2;
-            porosity[z] += p.porosity[i] * r.area_km2;
-        }
-    }
+    let area: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+    let level: Vec<Option<PatternLevel>> = (0..params.len())
+        .map(|z| {
+            let given = levels.get(z).copied().flatten();
+            pattern.and_then(|p| given.or_else(|| p.level(&area, |i| zone[i] == z)))
+        })
+        .collect();
     for (i, cell) in aquifer.cells.iter_mut().enumerate() {
         let (z, p) = (zone[i], &params[zone[i]]);
         cell.bottom_m = cell.drain_m - p.thickness_m;
-        cell.conductivity_ms = p.conductivity_ms;
-        cell.specific_yield = p.specific_yield;
-        if let Some(pattern) = pattern {
-            let mean_log_k = log_k[z] / area[z];
-            let mean_porosity = (porosity[z] / area[z]).max(1e-6);
-            cell.conductivity_ms =
-                p.conductivity_ms * 10f64.powf(pattern.log10_conductivity_ms[i] - mean_log_k);
-            cell.specific_yield =
-                (p.specific_yield * pattern.porosity[i] / mean_porosity).clamp(0.001, 0.5);
-        }
+        (cell.conductivity_ms, cell.specific_yield) = match pattern {
+            Some(pattern) => pattern.unit_values(i, p, level[z]),
+            None => (p.conductivity_ms, p.specific_yield),
+        };
         cell.drain_conductance_m2s =
             cell.specific_yield * cell.area_m2 / (p.drain_time_days.max(0.01) * 86_400.0);
     }
@@ -1933,6 +1959,7 @@ mod tests {
             std::slice::from_ref(&p),
             &[0, 0, 0],
             Some(&pattern),
+            &[],
         );
         for (x, y) in a.cells.iter().zip(&b.cells) {
             assert!((x.conductivity_ms - y.conductivity_ms).abs() <= 1e-12 * x.conductivity_ms);
@@ -1944,9 +1971,97 @@ mod tests {
             thickness_m: 10.0,
             ..p.clone()
         };
-        let c = build_aquifer_zoned(&r, &geometry, Vec::new(), &[p, q], &[0, 0, 1], None);
+        let c = build_aquifer_zoned(&r, &geometry, Vec::new(), &[p, q], &[0, 0, 1], None, &[]);
         assert_eq!(c.cells[2].bottom_m, c.cells[2].drain_m - 10.0);
         assert_eq!(c.cells[0].bottom_m, c.cells[0].drain_m - 40.0);
+    }
+
+    /// With the level of its calibration catchment, a donor's unit keeps its aquifer whatever
+    /// other units take or leave the set (the coupling of `docs/validation.md`, Krems at Imbach);
+    /// without a level the mean over the units served moves it.
+    #[test]
+    fn zoned_aquifer_level_decouples_a_donor_from_the_units_it_serves() {
+        let r = reaches();
+        let geometry: Vec<UnitGeometry> = (0..3)
+            .map(|i| UnitGeometry {
+                mean_elevation_m: 700.0 - 50.0 * i as f64,
+                outlet_elevation_m: 500.0 - 40.0 * i as f64,
+            })
+            .collect();
+        let p = AquiferParams {
+            conductivity_ms: 2e-5,
+            specific_yield: 0.12,
+            thickness_m: 40.0,
+            drain_time_days: 90.0,
+        };
+        let q = AquiferParams {
+            conductivity_ms: 1e-6,
+            ..p.clone()
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-4.0, -5.5, -6.0],
+            porosity: vec![0.2, 0.05, 0.1],
+        };
+        let level = PatternLevel {
+            log10_conductivity_ms: -5.0,
+            porosity: 0.1,
+        };
+        let build = |zone: &[usize], levels: &[Option<PatternLevel>]| {
+            build_aquifer_zoned(
+                &r,
+                &geometry,
+                Vec::new(),
+                &[p.clone(), q.clone()],
+                zone,
+                Some(&pattern),
+                levels,
+            )
+        };
+        let (a, b) = (
+            build(&[0, 0, 1], &[Some(level), None]),
+            build(&[0, 1, 1], &[Some(level), None]),
+        );
+        assert_eq!(a.cells[0].conductivity_ms, b.cells[0].conductivity_ms);
+        assert_eq!(a.cells[0].specific_yield, b.cells[0].specific_yield);
+        assert!((a.cells[0].conductivity_ms - 2e-5 * 10.0).abs() < 1e-15);
+        assert!((a.cells[0].specific_yield - 0.24).abs() < 1e-12);
+        let (c, d) = (build(&[0, 0, 1], &[]), build(&[0, 1, 1], &[]));
+        assert_ne!(c.cells[0].conductivity_ms, d.cells[0].conductivity_ms);
+    }
+
+    /// A unit the map does not cover (abroad) takes the calibrated values of its set, and the
+    /// level of the others is the mean over the covered units only.
+    #[test]
+    fn units_outside_the_map_take_the_calibrated_values() {
+        let r = reaches();
+        let geometry: Vec<UnitGeometry> = (0..3)
+            .map(|i| UnitGeometry {
+                mean_elevation_m: 700.0 - 50.0 * i as f64,
+                outlet_elevation_m: 500.0 - 40.0 * i as f64,
+            })
+            .collect();
+        let p = AquiferParams {
+            conductivity_ms: 2e-5,
+            specific_yield: 0.12,
+            thickness_m: 40.0,
+            drain_time_days: 90.0,
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-4.0, -6.0, f64::NAN],
+            porosity: vec![0.2, 0.1, f64::NAN],
+        };
+        let a = build_aquifer_spatial(&r, &geometry, Vec::new(), &p, &pattern);
+        assert_eq!(a.cells[2].conductivity_ms, 2e-5);
+        assert_eq!(a.cells[2].specific_yield, 0.12);
+        // Units 0 and 1 (12 and 8 km2): level log10 K -4.8, porosity 0.16.
+        let expect = 2e-5 * 10f64.powf(-4.0 + 4.8);
+        assert!((a.cells[0].conductivity_ms - expect).abs() < 1e-12 * expect);
+        assert!((a.cells[1].specific_yield - 0.12 * 0.1 / 0.16).abs() < 1e-12);
+        assert!(
+            a.cells
+                .iter()
+                .all(|c| c.conductivity_ms.is_finite() && c.specific_yield.is_finite())
+        );
     }
 
     #[test]
