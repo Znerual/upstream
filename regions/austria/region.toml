@@ -96,6 +96,12 @@ baseline_years = "1985-2014"
 # Larger ensemble of monthly CMIP6 output (15 models, Pangeo table Amon) for totals, temperatures, humidity,
 # radiation and wind; the daily models above give the heavy/light precipitation split.
 monthly_ensemble = true
+# Precipitation from regional climate models: "cmip6" (default, nothing extra) or "euro-cordex": the step also
+# writes climate/patterns-monthly-cordex.csv (same format; total precipitation sensitivity of EURO-CORDEX EUR-11
+# runs, everything else from the CMIP6 patterns). The game and the experiments read that file when this is set.
+precipitation_source = "euro-cordex"
+# Cells of the 0.11 degree grid within this margin of the catchment box enter the regional mean.
+regional_margin_deg = 0.25
 
 # `iso3` is the country's code in PRIMAP-hist (ISO 3166 alpha-3): the `emissions` step of
 # pipeline/build_region.py writes the country's history (data/processed/emissions/country_<iso3>.csv) from
@@ -103,6 +109,8 @@ monthly_ensemble = true
 # The country's share of world emissions (the ledger's `player_share`) is derived at export from the same table, not set here.
 [emissions]
 iso3 = "AUT"
+# Neighbouring countries (PRIMAP-hist codes): the AI group `neighbours` of regions/common/climate_game.toml.
+neighbours = ["DEU", "ITA", "CZE", "SVK", "HUN", "SVN", "CHE", "LIE"]
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.

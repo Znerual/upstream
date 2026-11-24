@@ -222,7 +222,7 @@ Observed surface albedo as model input and as a check of the mass-balance gradie
 "glacier albedo"). Python only downloads and converts; every value is computed in Rust
 (`upstream_sim::glacier_albedo`, `upstream-cli glacier albedo`).
 
-Data (licences in `docs/verification.md`, section 9):
+Data (licences in `docs/verification.md`, section 11):
 
 1. `pipeline/satellite_albedo_download.py`: Landsat 4/5/7/8/9 Collection 2 Level-2 surface reflectance
    (`landsat-c2-l2`, 30 m, 1984 on, USGS public domain) and Sentinel-2 Level-2A (`sentinel-2-l2a`, 10 to 20 m,

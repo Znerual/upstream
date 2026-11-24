@@ -9,7 +9,13 @@ extends RefCounted
 const GROUPS := ["forest", "wetland", "crop", "built"]
 const LEVEL_TEXT := {"primary": "Primary (mechanical)", "secondary": "Secondary (biological)", "advanced": "Advanced (nutrient removal)"}
 
-var controller
+## The controller (actions.gd) owns this object; it is held weakly, because a strong reference
+## back would form a cycle of two RefCounted objects that is never freed ("resources still in use
+## at exit").
+var controller:
+	get:
+		return _controller.get_ref() if _controller != null else null
+var _controller: WeakRef
 var api
 var targets := {}  # group -> share 0..1 of the unit's land
 var level := ""
@@ -22,8 +28,8 @@ var _tool_box: VBoxContainer
 
 
 func setup(p_controller) -> void:
-	controller = p_controller
-	api = controller.api
+	_controller = weakref(p_controller)
+	api = p_controller.api
 
 
 ## Whether the landscape layers of the package are available.

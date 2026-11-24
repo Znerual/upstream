@@ -141,6 +141,39 @@ prior_rel_sigma = 0.3
   stations_any = ["soil_moisture_satellite"]
 
 [[view]]
+id = "frost"
+name = "Soil frost"
+description = "Share of the season's days with frozen ground."
+measurand = "frozen_fraction"
+quantity = "temperature"
+unit = "-"
+range = [0.0, 1.0]
+scale = "linear"
+ramp = ["#f1ecd9", "#8fb3d9", "#2b2f8f"]
+prior_abs_sigma = 0.3
+interpolate = "idw"
+  [[view.level]]
+  level = 1
+  name = "Soil probes, interpolated"
+  note = "Soil-temperature probes give the frozen share where they stand; other units are estimated from them, with the uncertainty shown."
+  source = "stations"
+  stations_any = ["soil_temperature_station"]
+  [[view.level]]
+  level = 2
+  name = "Frost index from weather and snow"
+  note = "The hydrological model computes a frozen-ground index from air temperature and snow cover for every unit (Molnau and Bissell 1983); it is checked against soil temperature only for Bavarian stations, so the uncertainty is large."
+  source = "model"
+  nodes = ["weather_stations", "hydrological_model"]
+  [[view.level]]
+  level = 3
+  name = "Probes and index"
+  note = "Probe readings where they stand; the frost index elsewhere, with a smaller uncertainty."
+  source = "model"
+  nodes = ["weather_stations", "hydrological_model"]
+  stations_any = ["soil_temperature_station"]
+  sigma_factor = 0.6
+
+[[view]]
 id = "geology"
 name = "Geology"
 description = "Lithology classes of the 1:500,000 geological map."
@@ -335,6 +368,20 @@ unit = ""
   resolution = "display"
 
 [[view]]
+id = "water_use"
+name = "Water use"
+description = "Public water use of the settlements: population times the supply per head, from the census and the supply statistics."
+unit = "m3/day"
+range = [1.0, 1000.0]
+scale = "log"
+ramp = ["#e3eef7", "#5b9bd5", "#1b3f7a"]
+  [[view.level]]
+  level = 1
+  name = "Census and supply statistics"
+  note = "Population of every settlement (census) and its public water use (population times the supply per head of the year); the towns are marked on the map."
+  source = "static"
+
+[[view]]
 id = "glaciers"
 name = "Glaciers"
 description = "Glacier area of the units; ice volume with an inventory; bare-ice albedo from satellite images."
@@ -391,6 +438,10 @@ stations = [{ type = "rain_gauge", at = "spread:2" }, { type = "weather_station"
 [dev.preset.satellites]
 nodes = ["soil_moisture_satellite", "surface_water_mapping"]
 stations = [{ type = "soil_moisture_satellite", at = "basin" }]
+
+[dev.preset.frost]
+nodes = ["weather_stations", "hydrological_model"]
+stations = [{ type = "soil_temperature_station", at = "spread:3" }]
 
 [dev.preset.springs]
 nodes = ["nmhs", "stream_gauges"]

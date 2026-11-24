@@ -57,6 +57,19 @@ bias_rel = -0.06
 systematic_rel_sigma = 0.10
 
 [[station_type]]
+id = "soil_temperature_station"
+name = "Soil-temperature station"
+interval_days = 1.0
+failure_prob = 0.03
+decay_sigma_growth = 0.05
+status = "estimated"
+source = "Probe in the top 10 cm read daily, as at the DWD stations (daily soil temperature at 5, 10 and 20 cm, https://opendata.dwd.de/climate_environment/CDC/observations_germany/climate/daily/soil_temperature/). Error sizes are game values: 0.03 random on the share of frozen days (a day is frozen or not), 0.10 persistent for a single site standing for a 25 km2 unit (soil, aspect and snow cover differ between sites)."
+[[station_type.channel]]
+measurand = "frozen_fraction"
+abs_sigma = 0.03
+systematic_abs_sigma = 0.10
+
+[[station_type]]
 id = "stream_gauge_uncalibrated"
 name = "Stream gauge without rating campaigns"
 interval_days = 1.0

@@ -130,7 +130,9 @@ const PLAYER_HISTORY: &str = "year,mt_co2e,world_mt_co2e\n1950,36,10000\n1970,66
 fn data() -> ClimateData {
     let (heavy_share, land_params) = perturbation_tables();
     let mut config = include_str!("../../../../regions/common/climate_game.toml").to_string();
-    config.push_str("\n[region]\nplayer_share = 0.0013\n");
+    config.push_str(
+        "\n[region]\nplayer_share = 0.0013\nai_shares = { neighbours = 0.0286, major_economies = 0.5593, rest_of_world = 0.4106 }\n",
+    );
     ClimateData {
         config: toml::from_str(&config).unwrap(),
         scenario: include_str!("../../../upstream-sim/tests/data/rcmip_v5_1_0_world_1750_2100.csv")
@@ -193,7 +195,7 @@ fn package() -> Package {
         latitude_deg: vec![47.6, 47.8, 48.0],
         karst_share: vec![0.0; 3],
         observed_m3s: vec![1.0; n],
-        pet_co2: None,
+        pet_co2_rise: None,
     }
 }
 
@@ -235,15 +237,21 @@ fn record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity()
     let a = play_until(&mut with, Date::new(2001, 12, 1));
     let b = play_until(&mut without, Date::new(2001, 12, 1));
     assert_eq!(a.len(), b.len());
-    // The weather is the record bit for bit; the only difference of a game with a climate in the record
-    // is the stomatal effect of the observed CO2 on the reference evapotranspiration (the package
-    // has no land-cover layer), a reduction of a few percent that never raises ET.
+    // The weather is the record bit for bit, and so is the run: the package has no land-cover layer,
+    // so the game applies the stomatal effect of CO2 itself, but only for the rise against the
+    // conditions of the weather, which is zero for every record day in its own year. The record
+    // replays as the calibrated basin model (the run without a climate), bit for bit.
     let n = without.package().forcing.len();
     assert_eq!(with.package().forcing[..n], without.package().forcing[..n]);
+    assert!(with.package().pet_co2_rise.is_some());
     for (x, y) in a.iter().zip(&b) {
-        assert_eq!(x.precipitation_mm.to_bits(), y.precipitation_mm.to_bits());
-        assert!(x.evapotranspiration_mm <= y.evapotranspiration_mm + 1e-9);
-        assert!(x.evapotranspiration_mm > 0.9 * y.evapotranspiration_mm);
+        assert_eq!(
+            format!("{x:?}"),
+            format!("{y:?}"),
+            "season {} {:?}",
+            x.year,
+            x.season
+        );
         assert!(x.balance_error_mm().abs() < 1e-6);
     }
     let c = with.climate.as_ref().unwrap();
@@ -598,6 +606,12 @@ fn climate_files_round_trip_through_the_export() {
     std::fs::create_dir_all(catchment.join("climate")).unwrap();
     std::fs::create_dir_all(catchment.join("weather")).unwrap();
     std::fs::write(catchment.join("climate/patterns.csv"), pattern_text()).unwrap();
+    // The region may take its precipitation from the regional models (`precipitation_source`).
+    std::fs::write(
+        catchment.join("climate/patterns-monthly-cordex.csv"),
+        pattern_text(),
+    )
+    .unwrap();
     std::fs::write(catchment.join("weather/params.txt"), weather_text()).unwrap();
     let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../regions");
     // The tables of the `emissions` step: one baseline per scenario of the configuration and the
@@ -608,6 +622,31 @@ fn climate_files_round_trip_through_the_export() {
         std::fs::write(emissions.join(format!("world_{id}.csv")), data().scenario).unwrap();
     }
     std::fs::write(emissions.join("country_AUT.csv"), PLAYER_HISTORY).unwrap();
+    // Every country of the AI groups emits 1 % of the world in 2021 to 2023.
+    let mut countries = String::from("# test\narea,year,mt_co2e,world_mt_co2e\n");
+    let common: toml::Table =
+        toml::from_str(include_str!("../../../../regions/common/climate_game.toml")).unwrap();
+    let region: toml::Table =
+        toml::from_str(include_str!("../../../../regions/austria/region.toml")).unwrap();
+    let mut codes: Vec<&str> = region["emissions"]["neighbours"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(toml::Value::as_str)
+        .collect();
+    for g in common["ai"].as_array().unwrap() {
+        if let Some(list) = g.get("members").and_then(toml::Value::as_array) {
+            codes.extend(list.iter().filter_map(toml::Value::as_str));
+        }
+    }
+    codes.sort_unstable();
+    codes.dedup();
+    for code in &codes {
+        for year in 2021..=2023 {
+            countries.push_str(&format!("{code},{year},530,53000\n"));
+        }
+    }
+    std::fs::write(emissions.join("countries.csv"), countries).unwrap();
     let line = crate::climate_export::export(&crate::climate_export::Options {
         catchment: catchment.display().to_string(),
         regions: root.to_string(),
@@ -622,6 +661,19 @@ fn climate_files_round_trip_through_the_export() {
         .unwrap();
     assert!(c.has_generator());
     assert!(c.player_share() > 0.0 && c.player_share() < 0.01);
+    // The AI group shares come from the members: 8 neighbours, the major economies without the
+    // player and the neighbours that are EU members, and the rest of the world total.
+    let shares = &ClimateData::read(&dir)
+        .unwrap()
+        .unwrap()
+        .config
+        .region
+        .ai_shares;
+    assert!((shares["neighbours"] - 0.08).abs() < 1e-12, "{shares:?}");
+    let major = 4 + 27 - 1 - 6;
+    assert!((shares["major_economies"] - 0.01 * f64::from(major)).abs() < 1e-12);
+    let total = c.player_share() + shares.values().sum::<f64>();
+    assert!((total - 1.0).abs() < 1e-12);
     // Every available baseline is in the package; the default one is read.
     for id in &data().config.scenario.available {
         assert!(dir.join("climate").join(scenario_file(id)).is_file());
@@ -732,7 +784,8 @@ fn co2_lowers_the_reference_evapotranspiration_like_the_offline_factor() {
     let day = &p.forcing[100 * UNITS * VARIABLES..101 * UNITS * VARIABLES].to_vec();
     let doy = p.dates[100].day_of_year();
     let plain = p.forcing_from(day, doy, None);
-    let high = p.forcing_from(day, doy, Some(600.0));
+    // A rise of 300 ppm: 600 ppm against the 300 ppm of the reference.
+    let high = p.forcing_from(day, doy, Some(300.0));
     for u in 0..UNITS {
         let v = |k: usize| f64::from(day[u * VARIABLES + k]);
         let ratio = upstream_sim::pet::co2_resistance_ratio(
@@ -747,25 +800,40 @@ fn co2_lowers_the_reference_evapotranspiration_like_the_offline_factor() {
         assert!((high[u].pet - plain[u].pet * ratio).abs() < 1e-12);
         assert_eq!(high[u].precipitation, plain[u].precipitation);
     }
-    // The series is read by year, linear between years and constant outside.
-    p.pet_co2 = Some(vec![(2000, 370.0), (2002, 380.0)]);
-    assert_eq!(p.pet_co2_ppm(1990), Some(370.0));
-    assert_eq!(p.pet_co2_ppm(2001), Some(375.0));
-    assert_eq!(p.pet_co2_ppm(2050), Some(380.0));
+    // A rise of zero changes nothing.
+    assert_eq!(p.forcing_from(day, doy, Some(0.0)), plain);
+    // The series is read by year (exactly), linear between years and constant outside.
+    p.pet_co2_rise = Some(vec![(2000, 0.0), (2002, 10.0), (2003, 0.1 + 0.2)]);
+    assert_eq!(p.pet_co2_rise(1990), Some(0.0));
+    assert_eq!(p.pet_co2_rise(2001), Some(5.0));
+    assert_eq!(p.pet_co2_rise(2003), Some(0.1 + 0.2));
+    assert_eq!(p.pet_co2_rise(2050), Some(0.1 + 0.2));
 }
 
 #[test]
-fn a_game_with_a_climate_takes_co2_from_the_engine() {
+fn a_game_with_a_climate_takes_the_rise_of_co2_from_the_engine() {
     let mut g = game(true);
     play_until(&mut g, Date::new(2004, 1, 1));
     let c = g.climate.as_ref().unwrap();
-    let series = g.package().pet_co2.as_ref().expect("CO2 series set");
-    // Record years carry the observed concentration, later years the engine's (FaIR).
+    let series = g.package().pet_co2_rise.as_ref().expect("CO2 series set");
     assert_eq!(series.first().unwrap().0, 1990);
-    for &(year, ppm) in series {
-        assert_eq!(Some(ppm), c.co2_ppm(year));
+    let reference = c.weather_co2_ppm(record_end().year + 1);
+    // The generated weather reproduces the climate of the generator's reference year.
+    assert_eq!(reference, c.weather_co2_ppm(2001));
+    for &(year, rise) in series {
+        if year <= record_end().year {
+            // Record years: the engine carries the observed CO2, the weather was observed under it.
+            assert_eq!(rise, 0.0, "year {year}");
+        } else {
+            // Later years: the engine's (FaIR) CO2 against the reference year of the generated days.
+            assert_eq!(Some(rise), c.co2_ppm(year).map(|ppm| ppm - reference));
+            assert!(rise > 0.0);
+        }
     }
-    assert!(series.last().unwrap().1 > series.first().unwrap().1);
+    // A record year read in a later game year rises by the CO2 between the two.
+    let later = c.co2_rise(1995, 2003).unwrap();
+    assert_eq!(later, c.co2_ppm(2003).unwrap() - c.weather_co2_ppm(1995));
+    assert!(later > 10.0);
 }
 
 #[test]

@@ -4,11 +4,18 @@ SPARTACUS (GeoSphere Austria) covers Austria from 1961. Data hub:
 https://data.hub.geosphere.at/dataset/spartacus-v2-1d-1km
 
 Usage: uv run --project pipeline python -I pipeline/spartacus_download.py OUT_DIR
-       --bbox LAT_MIN,LON_MIN,LAT_MAX,LON_MAX --years 1961-2023
+       --bbox LAT_MIN,LON_MIN,LAT_MAX,LON_MAX --years 1961-2023 [--margin-deg M]
 Existing files are skipped, so the script can be rerun after an interruption.
+
+`--margin-deg` widens the box by M degrees on every side before the request. The catchment box
+touches the catchment boundary, so without a margin the 1 km cells whose centres lie just outside
+it are cut off and the border units of a fine unit set lose cells (or all of them). The requested
+window is recorded in OUT_DIR/request.json; a folder downloaded with another window is refused,
+because its years would not fit together (use a new folder).
 """
 
 import argparse
+import json
 import pathlib
 import time
 import urllib.parse
@@ -44,16 +51,40 @@ def download_year(out_dir: pathlib.Path, bbox: str, year: int) -> None:
     raise SystemExit(f"{year}: giving up")
 
 
+def widen(bbox: str, margin_deg: float) -> str:
+    """The box LAT_MIN,LON_MIN,LAT_MAX,LON_MAX widened by `margin_deg` on every side."""
+    s, w, n, e = (float(v) for v in bbox.split(","))
+    m = margin_deg
+    return ",".join(f"{v:.6g}" for v in (s - m, w - m, n + m, e + m))
+
+
+def check_request(out_dir: pathlib.Path, bbox: str) -> None:
+    """Records the window of the download; stops if the folder holds a download of another window
+    (a folder from before the record is accepted only when it is empty)."""
+    record = out_dir / "request.json"
+    if record.exists():
+        earlier = json.loads(record.read_text())["bbox"]
+        if earlier != bbox:
+            raise SystemExit(f"{out_dir} holds a download of the window {earlier}, not {bbox}: use a new folder")
+    elif any(out_dir.glob("spartacus-*.nc")):
+        raise SystemExit(f"{out_dir} holds files of an unknown window (no request.json): use a new folder")
+    else:
+        record.write_text(json.dumps({"bbox": bbox}) + "\n")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out_dir", type=pathlib.Path)
     parser.add_argument("--bbox", required=True)
     parser.add_argument("--years", required=True)
+    parser.add_argument("--margin-deg", type=float, default=0.0)
     args = parser.parse_args()
     first, last = (int(y) for y in args.years.split("-"))
+    bbox = widen(args.bbox, args.margin_deg) if args.margin_deg else args.bbox
     args.out_dir.mkdir(parents=True, exist_ok=True)
+    check_request(args.out_dir, bbox)
     for year in range(first, last + 1):
-        download_year(args.out_dir, args.bbox, year)
+        download_year(args.out_dir, bbox, year)
 
 
 if __name__ == "__main__":

@@ -216,6 +216,123 @@ pub fn read_primap(text: &str, q: &PrimapQuery) -> Result<Series, String> {
     ))
 }
 
+/// Every area's series of one PRIMAP-hist scenario, entity and category in one pass over the
+/// table, keyed by the area code (ISO3 countries, `EARTH` and the aggregates such as `EU27BX`).
+pub fn read_primap_areas(
+    text: &str,
+    scenario: &str,
+    entity: &str,
+    category: &str,
+) -> Result<BTreeMap<String, Series>, String> {
+    let mut lines = text.lines();
+    let header = split_csv(lines.next().ok_or("empty PRIMAP-hist table")?);
+    let (c_scn, c_area, c_ent, c_unit, c_cat) = (
+        column(&header, "scenario (PRIMAP-hist)")?,
+        column(&header, "area (ISO3)")?,
+        column(&header, "entity")?,
+        column(&header, "unit")?,
+        column(&header, "category (IPCC2006_PRIMAP)")?,
+    );
+    let years = year_columns(&header);
+    let mut out = BTreeMap::new();
+    for line in lines {
+        if !(line.contains(scenario) && line.contains(entity) && line.contains(category)) {
+            continue;
+        }
+        let f = split_csv(line);
+        if f.len() <= c_cat || f[c_scn] != scenario || f[c_ent] != entity || f[c_cat] != category {
+            continue;
+        }
+        let mut series = Series {
+            unit: f[c_unit].clone(),
+            values: BTreeMap::new(),
+        };
+        for &(i, y) in &years {
+            if let Some(cell) = f.get(i)
+                && let Ok(v) = cell.trim().parse::<f64>()
+                && v.is_finite()
+            {
+                series.values.insert(y, v);
+            }
+        }
+        out.insert(f[c_area].clone(), series);
+    }
+    if out.is_empty() {
+        return Err(format!(
+            "PRIMAP-hist: no rows for {scenario} {entity} {category}"
+        ));
+    }
+    Ok(out)
+}
+
+/// Header line of the table of [`countries_csv`].
+pub const COUNTRIES_HEADER: &str = "area,year,mt_co2e,world_mt_co2e";
+
+/// The emissions of every area and the world total of the same entity and category in MtCO2e from
+/// `first_year` on (`area,year,mt_co2e,world_mt_co2e`, rows of [`country_history`]); the world is
+/// the area `EARTH` of `areas`. `header` lines are prefixed with `# `.
+pub fn countries_csv(
+    areas: &BTreeMap<String, Series>,
+    first_year: i32,
+    header: &[String],
+) -> Result<String, String> {
+    let world = areas.get("EARTH").ok_or("PRIMAP-hist: no EARTH row")?;
+    let mut s = String::new();
+    for h in header {
+        s.push_str(&format!("# {h}\n"));
+    }
+    s.push_str(COUNTRIES_HEADER);
+    s.push('\n');
+    for (area, series) in areas {
+        for (y, v, w) in country_history(series, world)? {
+            if y >= first_year {
+                s.push_str(&format!("{area},{y},{v:.4},{w:.1}\n"));
+            }
+        }
+    }
+    Ok(s)
+}
+
+/// Share of every area of a [`countries_csv`] table in the world total: the mean of the yearly
+/// shares over the last `years` years of the area, as [`recent_share`] does for one country.
+pub fn recent_shares(csv: &str, years: usize) -> Result<BTreeMap<String, f64>, String> {
+    let mut lines = csv.lines().filter(|l| !l.starts_with('#'));
+    if lines.next().map(str::trim) != Some(COUNTRIES_HEADER) {
+        return Err(format!(
+            "country table without the header {COUNTRIES_HEADER}"
+        ));
+    }
+    let mut per_area: BTreeMap<String, Vec<(i32, f64)>> = BTreeMap::new();
+    for line in lines.filter(|l| !l.trim().is_empty()) {
+        let f: Vec<&str> = line.split(',').collect();
+        let parsed = (
+            f.get(1).and_then(|v| v.trim().parse::<i32>().ok()),
+            f.get(2).and_then(|v| v.trim().parse::<f64>().ok()),
+            f.get(3).and_then(|v| v.trim().parse::<f64>().ok()),
+        );
+        let (Some(year), Some(value), Some(world)) = parsed else {
+            return Err(format!("bad country table line {line:?}"));
+        };
+        if world <= 0.0 {
+            return Err(format!("bad world total in {line:?}"));
+        }
+        per_area
+            .entry(f[0].to_string())
+            .or_default()
+            .push((year, value / world));
+    }
+    let mut out = BTreeMap::new();
+    for (area, mut shares) in per_area {
+        shares.sort_by_key(|s| s.0);
+        if years == 0 || shares.len() < years {
+            return Err(format!("not enough years for the share of {area}"));
+        }
+        let recent = &shares[shares.len() - years..];
+        out.insert(area, recent.iter().map(|s| s.1).sum::<f64>() / years as f64);
+    }
+    Ok(out)
+}
+
 /// Linear interpolation of a sparse series to every year of its range; outside the range there
 /// is no value.
 fn at(series: &BTreeMap<i32, f64>, year: i32) -> Option<f64> {
@@ -798,6 +915,24 @@ mod tests {
             values: BTreeMap::new(),
         };
         assert!(country_history(&bad, &bad).is_err());
+        // All areas in one pass; the table of every area gives the same share as the country table.
+        let world_row = "\"s\",\"HISTCR\",\"derived\",\"EARTH\",\"KYOTOGHG (AR6GWP100)\",\"CO2 * gigagram / yr\",\"M.0.EL\",\"8000000\",\"4050000\"\n";
+        let areas = read_primap_areas(
+            &format!("{text}{world_row}"),
+            "HISTCR",
+            "KYOTOGHG (AR6GWP100)",
+            "M.0.EL",
+        )
+        .unwrap();
+        assert_eq!(areas.keys().collect::<Vec<_>>(), ["AUT", "EARTH"]);
+        let table = countries_csv(&areas, 2001, &["test".to_string()]).unwrap();
+        assert!(
+            table.starts_with("# test\narea,year,mt_co2e,world_mt_co2e\nAUT,2001,81.0000,4050.0\n")
+        );
+        let shares = recent_shares(&table, 1).unwrap();
+        assert!((shares["AUT"] - 0.02).abs() < 1e-12);
+        assert!((shares["EARTH"] - 1.0).abs() < 1e-12);
+        assert!(recent_shares(&table, 2).is_err());
     }
 
     #[test]

@@ -6,11 +6,19 @@ extends RefCounted
 ## first at start-up: in a checkout with the Rust sources it compares the fingerprint the
 ## library was built from (`sim/upstream-godot/build.rs`) with the sources on disk, and when
 ## they differ `rebuild()` runs `frontend/build.sh` and restarts the game once.
+##
+## `package_problem()` does the same for the game package: it compares the package's manifest
+## (`sim/upstream-godot/src/package_manifest.rs`: hashes of the region tables, processed inputs and
+## exporter code the package was made from) with the checkout, and `reexport()` reruns the display
+## step of `pipeline/build_region.py` for the package and restarts the game once.
 
-const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate"]
+const CLASSES := ["UpstreamSim", "UpstreamTerrain", "UpstreamActions", "UpstreamClimate", "UpstreamSites", "UpstreamPackage"]
 const CRATES := ["upstream-godot", "upstream-sim", "upstream-game"]
 ## Set for the restarted process, so a failed rebuild does not loop.
 const REBUILT_ENV := "UPSTREAM_LIBRARY_REBUILT"
+## Set for the process restarted after a re-export of the package, so a failed one does not loop.
+const REEXPORTED_ENV := "UPSTREAM_PACKAGE_REEXPORTED"
+const STALE_MESSAGE := "The game data is older than the region tables."
 
 
 ## A new object of the extension class `name`, or null when the library lacks it.
@@ -76,5 +84,75 @@ static func rebuild(reason: String) -> String:
 		var text := "".join(output).strip_edges()
 		return "%s\nfrontend/build.sh failed (exit %d):\n%s" % [reason, code, text.right(1500)]
 	OS.set_environment(REBUILT_ENV, "1")
+	OS.set_restart_on_exit(true, OS.get_cmdline_args())
+	return "restart"
+
+
+## Repository root of the checkout, or "" when the sources are not next to the project (an
+## exported game), in which case the package is not checked.
+static func checkout_root() -> String:
+	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	if not DirAccess.dir_exists_absolute(root.path_join("regions")) or not DirAccess.dir_exists_absolute(root.path_join("pipeline")):
+		return ""
+	return root
+
+
+## Empty when the package in `dir` matches the checkout (or there is no checkout); otherwise
+## `message`, `problems` (what changed) and `catchment_toml` (the configuration to re-export from,
+## relative to the root; empty when unknown).
+static func package_problem(dir: String) -> Dictionary:
+	var root := checkout_root()
+	if root == "":
+		return {}
+	var checker = make("UpstreamPackage")
+	var result: Dictionary = checker.check(dir, root)
+	if not result["stale"]:
+		return {}
+	var toml: String = result["catchment_toml"]
+	if toml == "":
+		toml = _catchment_toml_for(root, dir)
+	return {"message": STALE_MESSAGE, "problems": result["problems"], "catchment_toml": toml}
+
+
+## A package without manifest: the catchment configuration whose file name is the package's folder
+## name (`data/export/<catchment name>`), or "".
+static func _catchment_toml_for(root: String, dir: String) -> String:
+	var name := dir.simplify_path().get_file()
+	var regions := root.path_join("regions")
+	for region in DirAccess.get_directories_at(regions):
+		var candidate := "regions".path_join(region).path_join("catchments").path_join(name + ".toml")
+		if FileAccess.file_exists(root.path_join(candidate)):
+			return candidate
+	return ""
+
+
+## The command that re-exports the package in `dir`: the display step of `build_region.py`.
+static func reexport_command(dir: String, catchment_toml: String) -> PackedStringArray:
+	var root := checkout_root()
+	return PackedStringArray([
+		"run", "--project", root.path_join("pipeline"), "python", "-I",
+		root.path_join("pipeline/build_region.py"), root.path_join(catchment_toml),
+		"--steps", "display", "--out", dir,
+	])
+
+
+## Re-exports the package after `package_problem()` returned `problem`. Returns "restart" when it
+## re-exported and the caller should quit (the game starts again with the new package), or a
+## message for the player when it cannot.
+static func reexport(dir: String, problem: Dictionary) -> String:
+	var reason: String = problem["message"]
+	var toml: String = problem["catchment_toml"]
+	if OS.get_environment(REEXPORTED_ENV) == "1":
+		return reason + "\nThe re-export did not make it current:\n" + "\n".join(problem["problems"])
+	if toml == "":
+		return reason + "\nThe catchment configuration of the package is unknown; run pipeline/build_region.py <catchment toml> --steps display."
+	var args := reexport_command(dir, toml)
+	print("upstream: %s Re-exporting: uv %s" % [reason, " ".join(args)])
+	var output := []
+	var code := OS.execute("uv", args, output, true)
+	if code != 0:
+		var text := "".join(output).strip_edges()
+		return "%s\nThe re-export failed (exit %d):\n%s" % [reason, code, text.right(1500)]
+	OS.set_environment(REEXPORTED_ENV, "1")
 	OS.set_restart_on_exit(true, OS.get_cmdline_args())
 	return "restart"

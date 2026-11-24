@@ -10,12 +10,23 @@
 //!   (`DIR/<model>/<scenario>.csv` from `pipeline/cmip6_pangeo_monthly.py`); temperatures, humidity,
 //!   total precipitation, radiation and wind come from it, the heavy/light split from the daily
 //!   pattern table `--daily` (`PatternEnsemble::with_monthly`).
+//! - `upstream-cli climate patterns-regional --data DIR --table FILE --out FILE [--regional-out FILE]
+//!   [--base 1985-2014] [--half-width 10] [--balance driver|none] [--unit *]`: the same fit for
+//!   regional climate model runs (`DIR/<driver>__<rcm>__<member>/<experiment>.csv`, experiments
+//!   `historical` and `rcp*`, columns `year,month,gmt_k,tas_k,pr_kgm2s` from
+//!   `pipeline/cordex_convert.py`, `gmt_k` the global mean temperature of the driving global model).
+//!   The total precipitation sensitivity of the table `--table` (a patterns table with the global
+//!   models) is replaced by the regional one (`PatternEnsemble::with_regional_precipitation`); all
+//!   other quantities stay. `--regional-out` also writes the regional ensemble itself (precipitation
+//!   and the mean temperature as `t_min` and `t_max`). With `--balance driver` (default) the
+//!   regional runs of one driving model are averaged first, so that each driver counts once.
 //! - `upstream-cli climate gmt --obs FILE --scenario FILE [--until YEAR] [--window N] [--first YEAR]`:
 //!   the global temperature of the game: observed, FaIR and the spliced series, per year.
 //! - `upstream-cli climate emissions --rcmip-emissions FILE --rcmip-forcing FILE --primap FILE --out DIR
 //!   [--scenarios ssp126,ssp245,ssp370] [--country ISO3] [--fade-years 20] [--scale-years 3]
 //!   [--primap-scenario HISTCR] [--category M.0.EL] [--reference-scenario ssp245]`: writes the baseline tables
-//!   `DIR/world_<scenario>.csv` and, with `--country`, `DIR/country_<ISO3>.csv` from the raw
+//!   `DIR/world_<scenario>.csv`, `DIR/countries.csv` (every area from 1990, for the AI group shares) and,
+//!   with `--country`, `DIR/country_<ISO3>.csv` from the raw
 //!   downloads of `pipeline/emissions_download.py` (`upstream_sim::emissions_data`, splice rules in
 //!   its module documentation).
 //! - `upstream-cli climate check --obs FILE --scenarios a.csv,b.csv [--first 1850] [--last 2023] [--ecs K] [--config FILE]`: runs FaIR on the
@@ -72,6 +83,7 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
     match sub {
         "patterns" => patterns(&options),
         "patterns-monthly" => patterns_monthly(&options),
+        "patterns-regional" => patterns_regional(&options),
         "gmt" => gmt(&options),
         "emissions" => emissions(&options),
         "check" => check(&options),
@@ -377,6 +389,199 @@ fn patterns_monthly(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
+/// Reads `DIR/<run>/<experiment>.csv` regional monthly records: `year,month,gmt_k,tas_k,pr_kgm2s` (`tas_k` may be empty).
+/// The temperature fills both `t_min` and `t_max`; humidity is a constant so that its sensitivity is zero.
+fn read_regional(path: &Path) -> Result<Vec<pattern_fit::MonthlyRecord>, String> {
+    let text = read(&path.to_string_lossy())?;
+    let mut out = Vec::new();
+    for (i, line) in text.lines().enumerate().skip(1) {
+        let f: Vec<f64> = line
+            .split(',')
+            .map(|v| v.trim().parse::<f64>().unwrap_or(f64::NAN))
+            .collect();
+        if f.len() < 5 || f[0].is_nan() || f[1].is_nan() {
+            return Err(format!("{}: bad line {}", path.display(), i + 1));
+        }
+        // Runs without a temperature (empty column) get a constant one: their temperature slope is zero
+        // and `patterns_regional` leaves them out of the temperature ensemble.
+        let tas = if f[3].is_finite() { f[3] } else { 288.15 };
+        if !f[2].is_finite() || !f[4].is_finite() || f[0] as i32 > 2100 {
+            continue;
+        }
+        out.push(pattern_fit::MonthlyRecord {
+            year: f[0] as i32,
+            month: f[1] as u8,
+            global_k: f[2],
+            t_min_c: tas - 273.15,
+            t_max_c: tas - 273.15,
+            precipitation_mm: f[4] * 86400.0,
+            relative_humidity_percent: 70.0,
+            solar_radiation: f64::NAN,
+            wind: f64::NAN,
+        });
+    }
+    Ok(out)
+}
+
+fn patterns_regional(options: &Options) -> Result<(), String> {
+    let data = Path::new(need(options, "data")?);
+    let out = need(options, "out")?;
+    let table = PatternTable::parse(&read(need(options, "table")?)?)?;
+    let unit = options.0.get("unit").map_or("*", String::as_str);
+    let base = options.years("base", (1985, 2014))?;
+    let half_width: i32 = options.get("half-width", 10)?;
+    let balance = options.0.get("balance").map_or("driver", String::as_str);
+    if !matches!(balance, "driver" | "none") {
+        return Err(format!("unknown --balance {balance:?}"));
+    }
+    for path in [Some(out), options.0.get("regional-out")]
+        .into_iter()
+        .flatten()
+    {
+        if Path::new(path).exists() {
+            return Err(format!("{path} exists; refusing to overwrite"));
+        }
+    }
+    let mut runs_dirs: Vec<String> = fs::read_dir(data)
+        .map_err(|e| format!("{}: {e}", data.display()))?
+        .filter_map(|e| e.ok())
+        .filter(|e| e.path().join("historical.csv").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    runs_dirs.sort();
+    let mut fitted: Vec<(String, ModelPattern, bool)> = Vec::new();
+    for run in &runs_dirs {
+        let hist = read_regional(&data.join(run).join("historical.csv"))?;
+        let mut scenarios: Vec<String> = fs::read_dir(data.join(run))
+            .map_err(|e| e.to_string())?
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|n| n.starts_with("rcp") && n.ends_with(".csv"))
+            .collect();
+        scenarios.sort();
+        let mut runs = Vec::new();
+        let mut has_tas = false;
+        for (i, name) in scenarios.iter().enumerate() {
+            let mut records = hist.clone();
+            records.extend(read_regional(&data.join(run).join(name))?);
+            has_tas |= records.iter().any(|r| r.t_max_c != 288.15 - 273.15);
+            // The historical years count once, in the first scenario run; scenarios start in 2006.
+            runs.push(pattern_fit::monthly_run(
+                &records,
+                if i == 0 { 0 } else { 2006 },
+            ));
+        }
+        // A run without a complete baseline or without any scenario cannot be fitted.
+        let p = match pattern_fit::fit_model(&runs, base, half_width, 0.0) {
+            Ok(p) if !runs.is_empty() => p,
+            Ok(_) | Err(_) => {
+                println!("{run}: skipped (no scenario or incomplete baseline)");
+                continue;
+            }
+        };
+        let pt = q_index(Quantity::Precipitation);
+        let season = |ms: [usize; 3]| 100.0 * ms.iter().map(|&m| p.slope[pt][m]).sum::<f64>() / 3.0;
+        let tas_text = if has_tas {
+            format!(
+                "{:.2}",
+                p.slope[q_index(Quantity::TMax)].iter().sum::<f64>() / 12.0
+            )
+        } else {
+            "n/a".to_string()
+        };
+        println!(
+            "{run}: {} scenarios, warming {:.2}..{:.2} K, annual mean tas {tas_text} K/K, P {:+.2} %/K, DJF {:+.1} %/K, JJA {:+.1} %/K",
+            scenarios.len(),
+            p.warming_range_k.0,
+            p.warming_range_k.1,
+            100.0 * p.slope[pt].iter().sum::<f64>() / 12.0,
+            season([11, 0, 1]),
+            season([5, 6, 7]),
+        );
+        let driver = run.split("__").next().unwrap_or(run).to_string();
+        fitted.push((driver, p, has_tas));
+    }
+    if fitted.is_empty() {
+        return Err("no regional run could be fitted".into());
+    }
+    let regional = regional_ensemble(
+        &fitted
+            .iter()
+            .map(|(d, p, _)| (d.clone(), p.clone()))
+            .collect::<Vec<_>>(),
+        balance == "driver",
+    )?;
+    // Temperature only from the runs that have it (the others carry a constant and a zero slope).
+    let with_tas: Vec<(String, ModelPattern)> = fitted
+        .iter()
+        .filter(|(_, _, t)| *t)
+        .map(|(d, p, _)| (d.clone(), p.clone()))
+        .collect();
+    let regional_t = if with_tas.is_empty() {
+        None
+    } else {
+        Some(regional_ensemble(&with_tas, balance == "driver")?)
+    };
+    println!(
+        "regional ensemble: {} members ({} runs), temperature from {} runs, balance {balance}",
+        regional.models,
+        fitted.len(),
+        with_tas.len()
+    );
+    let base_entry = table
+        .ensemble(unit)
+        .ok_or("pattern table has no entry for the unit")?;
+    let merged = base_entry.with_regional_precipitation(&regional);
+    print_ensemble(&merged);
+    let mut tables = BTreeMap::new();
+    tables.insert(unit.to_string(), merged);
+    fs::write(out, pattern_fit::write_table(&tables)).map_err(|e| e.to_string())?;
+    if let Some(path) = options.0.get("regional-out") {
+        let mut raw = regional.clone();
+        if let Some(t) = &regional_t {
+            for q in [Quantity::TMin, Quantity::TMax] {
+                let i = q_index(q);
+                raw.mean[i] = t.mean[i];
+                raw.sd[i] = t.sd[i];
+                raw.min[i] = t.min[i];
+                raw.max[i] = t.max[i];
+            }
+        }
+        let mut table_out = BTreeMap::new();
+        table_out.insert(unit.to_string(), raw);
+        fs::write(path, pattern_fit::write_table(&table_out)).map_err(|e| e.to_string())?;
+        println!("regional ensemble written to {path}");
+    }
+    println!("patterns written to {out}");
+    Ok(())
+}
+
+/// Ensemble of fits `(driver, fit)`: with `balance` the fits of one driver (consecutive entries) are averaged first.
+fn regional_ensemble(
+    fitted: &[(String, ModelPattern)],
+    balance: bool,
+) -> Result<PatternEnsemble, String> {
+    let members: Vec<ModelPattern> = if balance {
+        let mut drivers: Vec<&String> = fitted.iter().map(|(d, _)| d).collect();
+        drivers.dedup();
+        drivers
+            .iter()
+            .filter_map(|d| {
+                let group: Vec<ModelPattern> = fitted
+                    .iter()
+                    .filter(|(g, _)| g == *d)
+                    .map(|(_, p)| p.clone())
+                    .collect();
+                println!("driver {d}: {} regional runs averaged", group.len());
+                ModelPattern::average(&group)
+            })
+            .collect()
+    } else {
+        fitted.iter().map(|(_, p)| p.clone()).collect()
+    };
+    PatternEnsemble::combine(&members).ok_or_else(|| "no regional ensemble".to_string())
+}
+
 fn q_index(q: Quantity) -> usize {
     Quantity::ALL.iter().position(|&x| x == q).unwrap()
 }
@@ -476,8 +681,8 @@ fn gmt(options: &Options) -> Result<(), String> {
 
 fn emissions(options: &Options) -> Result<(), String> {
     use upstream_sim::emissions_data::{
-        BuildOptions, ObservedWorld, PrimapQuery, ScenarioSeries, build_world, country_csv,
-        country_history, read_primap, world_csv,
+        BuildOptions, ObservedWorld, PrimapQuery, ScenarioSeries, build_world, countries_csv,
+        country_csv, country_history, read_primap, read_primap_areas, world_csv,
     };
     let rcmip_e = read(need(options, "rcmip-emissions")?)?;
     let rcmip_f = read(need(options, "rcmip-forcing")?)?;
@@ -547,6 +752,26 @@ fn emissions(options: &Options) -> Result<(), String> {
             last.ch4_mt,
             last.n2o_mt
         );
+    }
+    // Every area's greenhouse-gas total (the basis of the AI group shares that `export_climate` derives,
+    // docs/modules/climate-game.md).
+    {
+        let entity = options
+            .0
+            .get("country-entity")
+            .map_or("KYOTOGHG (AR6GWP100)", String::as_str);
+        let areas = read_primap_areas(&primap, primap_scenario, entity, category)?;
+        let header = vec![
+            format!(
+                "Greenhouse-gas emissions of every PRIMAP-hist area (PRIMAP-hist v2.6.1 {primap_scenario}, {entity}, category {category}: national total without LULUCF), MtCO2e per year, from 1990."
+            ),
+            "Guetschow et al. 2025, CC BY 4.0, doi:10.5281/zenodo.15016289; built by `upstream-cli climate emissions`.".to_string(),
+            "area: ISO3 code, EARTH for the world, or a PRIMAP-hist aggregate (EU27BX, ANNEXI, ...); world_mt_co2e: the world total of the same entity and category.".to_string(),
+        ];
+        let path = out.join("countries.csv");
+        fs::write(&path, countries_csv(&areas, 1990, &header)?)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        println!("{}: {} areas", path.display(), areas.len());
     }
     if let Some(iso3) = options.0.get("country") {
         let entity = options

@@ -87,6 +87,17 @@ catchment directory written by `pipeline/build_region.py` (for example
    It writes `landscape/` (a component the catchment lacks is skipped). Without that folder the game
    runs as before.
 
+   The settlements and industrial sites of the map (`landscape/settlements.csv`, `industry.csv`;
+   `docs/modules/sites.md`) are added by `export_sites` after `export_demand` (the `display` step calls it):
+
+   ```sh
+   cargo run --release -p upstream-godot --bin export_sites -- --catchment $C \
+     --params regions/common/sites.toml --industry $C/sites/industry-candidates.csv --out data/export/ybbs-opponitz
+   ```
+
+   (`$C/sites/industry-candidates.csv` is written by `pipeline/industry_download.py`.) Without the
+   tables the map has no towns or factories.
+
 4. The climate of the game (campaign after the record, climate engine; `docs/modules/climate-game.md`), written into
    the same package directory after `export_package`:
 
@@ -100,6 +111,20 @@ catchment directory written by `pipeline/build_region.py` (for example
    and CO2, `$C/climate/patterns.csv`, the country's emissions history (`country_<ISO3>.csv`) and `$C/weather/params.txt` into `climate/`. The
    pipeline steps `climate_patterns` and `weather` of `build_region.py` produce its inputs and `display` runs the export.
    A package without `climate/` ends with the forcing (2023), as before.
+
+5. The manifest (`manifest.json`, `sim/upstream-godot/src/package_manifest.rs`): every exporter records the
+   SHA-256 of the files it read (region tables, `regions/common` tables, processed inputs; an optional file that
+   was absent is recorded as `null`), of the files it wrote into the package and of its own source files (list in
+   `sim/upstream-godot/build.rs`); the `display` step adds the section `display` (the Python display terrain) and
+   `catchment_toml`. At start-up the game compares the manifest with the checkout (`scripts/native.gd`,
+   `package_problem`), like the library fingerprint. When a table, input, exporter or package file differs, or the
+   package has no manifest, it shows "The game data is older than the region tables" with what changed and offers
+   to re-export: `uv run --project pipeline python -I pipeline/build_region.py <catchment toml> --steps display
+   --out <package>` (about 10 s with built exporters), then it restarts once. `UPSTREAM_REEXPORT=1` re-exports
+   without asking; screenshot runs only print the warning. An exported game without `regions/` and `pipeline/`
+   next to the project skips the check. `frontend/check.sh` fails on a stale or incomplete default package
+   (`scripts/check_package.gd`). Not covered: library functions of `upstream-sim` that the exporters call, and
+   `build_region.py` itself (which tables it passes); after such a change re-export by hand.
 
 PET is the FAO-56 Penman-Monteith equation per unit from the six forcing variables, the
 unit mean elevation and the unit mean latitude (from the latitude raster); there is no
@@ -124,8 +149,10 @@ If the build fails, it shows the build output instead of a script error. Scripts
 extension classes through `Native.make("UpstreamSim")` and never name them directly, so an
 outdated library cannot cause a parse error. An exported game without `sim/` skips the check.
 
-`frontend/check.sh` builds the library, imports the project, parse-checks every script, runs
-the three smoke tests and starts the game under xvfb; it fails on any script error. Run it
+`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the
+package (`check_package.gd`: manifest current, every exporter of the display step recorded, the climate,
+landscape and site tables present), runs the smoke tests and starts the game under xvfb; it fails on any
+script error and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
 after every merge or change that touches `sim/` or `frontend/`.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
@@ -177,11 +204,13 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
 # terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
-# watertemp, landcover, glaciers; knowledge nodes and
+# watertemp, landcover, water_use, glaciers; knowledge nodes and
 # stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
 # satellites, springs, quality, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
-# UPSTREAM_INSPECT=N opens the inspector on unit N.
+# UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
+# settlement or industrial site; UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
+# UPSTREAM_HIDE_MESSAGES=1 hides the event messages.
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
@@ -199,6 +228,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/hud.gd` | Season header, Next season button, season report tab and runoff charts (hidden until they have data) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
+| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised and coloured in the water use and quality views, picked by a click; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
@@ -220,6 +250,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   palette, legend, statement, per-unit values), `view_inspect(id, unit)`, `unit_at_cell(x, z)`,
   `ground_height(x, z)`, `lake_surfaces()`, `stations()`, `owned_nodes()`, `grant_node(id)`,
   `add_station(type, unit)`.
+- `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`, `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`.
 - `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
   `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,

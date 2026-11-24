@@ -110,6 +110,9 @@ def main() -> None:
     parser.add_argument("--set", default="decomposition")
     parser.add_argument("--patterns", type=pathlib.Path)
     parser.add_argument("--params", type=pathlib.Path)
+    parser.add_argument("--precipitation-source", choices=["cmip6", "euro-cordex"], default="cmip6",
+                        help="euro-cordex: patterns-monthly-cordex.csv (regional-model precipitation, "
+                             "`upstream-cli climate patterns-regional`); the label defaults to `cordex`")
     parser.add_argument("--label", default="", help="suffix of the output folder (for example a pattern variant)")
     parser.add_argument("--landcover", action="store_true", help="run with the land-cover layer (its own CO2 factor)")
     parser.add_argument("--years", default="1951-2023")
@@ -118,8 +121,11 @@ def main() -> None:
     country = tomllib.loads((ROOT / "regions" / config["country"] / "region.toml").read_text())
     base = ROOT / "data/processed" / config["name"]
     units = base / f"units-{config['calibration']['units']}"
+    if args.precipitation_source == "euro-cordex" and not args.patterns:
+        args.patterns = base / "climate/patterns-monthly-cordex.csv"
+        args.label = args.label or "cordex"
     patterns = args.patterns or base / "climate/patterns-monthly.csv"
-    if not patterns.exists():
+    if not patterns.exists() and not args.patterns:
         patterns = base / "climate/patterns.csv"
     params = args.params or units / "mam7/params.txt"
     root = base / "climresp" / (args.set + (f"-{args.label}" if args.label else ""))

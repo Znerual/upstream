@@ -373,6 +373,34 @@ pub fn build_aquifer_spatial(
     aquifer
 }
 
+/// Continuous frozen-ground index per unit, computed from the unit's air temperature and snow
+/// water equivalent but never fed back: the hydrology is unchanged. It gives the game a frozen
+/// fraction for catchments whose frozen-ground routine (`land::Params::frost`) is off.
+/// See `docs/modules/soil-frost.md`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FrostDiagnostic {
+    pub params: land::FrostParams,
+    /// Index of every unit, degrees C days.
+    pub index: Vec<f64>,
+}
+
+impl FrostDiagnostic {
+    pub fn new(params: land::FrostParams, units: usize) -> Self {
+        Self {
+            params,
+            index: vec![0.0; units],
+        }
+    }
+
+    /// Advances unit `unit` by one day (air temperature `t` in degrees C, snow water
+    /// equivalent `swe_mm`); returns the index and the frozen fraction.
+    pub fn advance(&mut self, unit: usize, t: f64, swe_mm: f64) -> (f64, f64) {
+        let index = self.params.advance(self.index[unit], t, swe_mm);
+        self.index[unit] = index;
+        (index, self.params.frozen_fraction(index))
+    }
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -386,6 +414,8 @@ pub struct BasinDay {
     /// Frozen share of the ground of every unit, 0 to 1 (empty unless the frozen-ground
     /// routine is on, `land::Params::frost`); for views and reports.
     pub frozen_fraction: Vec<f64>,
+    /// Frost index (CFGI) of every unit, degrees C days; filled with `frozen_fraction`.
+    pub frost_index: Vec<f64>,
     /// Karst spring discharge of every unit, mm over its karst area (empty without karst).
     pub spring_mm: Vec<f64>,
     /// Aquifer inputs and outputs of every unit on this day (empty without an aquifer), for
@@ -473,6 +503,9 @@ pub struct Basin {
     pub wetlands: Option<WetlandLayer>,
     /// Inflows from outside the modelled network ([`crate::boundary`]).
     pub boundary: Option<BoundaryInflows>,
+    /// Frost index computed beside the hydrology for display (see [`FrostDiagnostic`]); only
+    /// used while `params.land.frost` is `None`.
+    pub frost_diagnostic: Option<FrostDiagnostic>,
     /// Open-water evaporation coefficient on reference evapotranspiration for lakes and
     /// reservoirs ([`lakes::open_water_evaporation_mm`]).
     pub open_water_kc: f64,
@@ -502,11 +535,19 @@ impl Basin {
             landcover: None,
             wetlands: None,
             boundary: None,
+            frost_diagnostic: None,
             open_water_kc: 1.05,
             day_of_year: 1,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
+    }
+
+    /// Computes the frost index beside the hydrology (see [`FrostDiagnostic`]); the results of
+    /// the simulation do not change. Has no effect while the frozen-ground routine is on.
+    pub fn with_frost_diagnostic(mut self, params: land::FrostParams) -> Self {
+        self.frost_diagnostic = Some(FrostDiagnostic::new(params, self.columns.len()));
+        self
     }
 
     /// Attaches an aquifer with one cell per unit (same order as the reaches).
@@ -909,6 +950,11 @@ impl Basin {
             if self.params.land.frost.is_some() {
                 day.frozen_fraction
                     .push(land::frozen_fraction(&self.params.land, state));
+                day.frost_index.push(state.frost);
+            } else if let Some(diagnostic) = self.frost_diagnostic.as_mut() {
+                let (index, fraction) = diagnostic.advance(i, f.temperature, state.snow);
+                day.frozen_fraction.push(fraction);
+                day.frost_index.push(index);
             }
             day.rain += w * flux.rain;
             day.snowfall += w * flux.snowfall;
@@ -1518,6 +1564,56 @@ mod tests {
         assert_eq!(off, never, "routine never triggered must not change a bit");
         assert!(frozen > 0.5, "the ground must freeze: {frozen}");
         assert_ne!(off, on);
+    }
+
+    /// The diagnostic index leaves the hydrology bit-identical and, while the routine is off,
+    /// reports the same index and fraction that the routine reports when it is on (the snow
+    /// store does not depend on frost).
+    #[test]
+    fn frost_diagnostic_is_read_only_and_matches_the_routine() {
+        let make = |frost: Option<land::FrostParams>, diagnostic: bool| {
+            let params = BasinParams {
+                land: Params {
+                    frost,
+                    ..Params::default()
+                },
+                velocity_ms: 0.8,
+            };
+            let basin = Basin::new(reaches(), params, State::default());
+            if diagnostic {
+                basin.with_frost_diagnostic(land::FrostParams::default())
+            } else {
+                basin
+            }
+        };
+        let forcing = |day: usize| -> Vec<Forcing> {
+            let t = -2.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+            (0..3)
+                .map(|u| Forcing {
+                    precipitation: ((day + u) % 4) as f64 * 3.0,
+                    temperature: t - u as f64,
+                    pet: 1.5,
+                })
+                .collect()
+        };
+        let (mut plain, mut diag) = (make(None, false), make(None, true));
+        let mut routine = make(Some(land::FrostParams::default()), false);
+        let mut frozen_days = 0;
+        for day in 0..1000 {
+            let f = forcing(day);
+            let (a, b, c) = (plain.step(&f), diag.step(&f), routine.step(&f));
+            assert!(a.frozen_fraction.is_empty());
+            assert_eq!(a.outflow, b.outflow, "diagnostic must not change a bit");
+            // Frozen ground changes the soil, not the snow store that drives the index.
+            assert_eq!(b.frost_index, c.frost_index);
+            assert_eq!(b.frozen_fraction, c.frozen_fraction);
+            if b.frozen_fraction.iter().any(|&v| v > 0.5) {
+                frozen_days += 1;
+            }
+            assert_eq!(b.frozen_fraction.len(), 3);
+            assert_eq!(b.frost_index.len(), 3);
+        }
+        assert!(frozen_days > 20, "the diagnostic must report frozen ground");
     }
 
     #[test]

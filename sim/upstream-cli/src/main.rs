@@ -51,6 +51,7 @@ mod climate_cmd;
 mod co2_pet;
 mod demand_cmd;
 mod forcing_cmd;
+mod frost_cmd;
 mod glacier_cmd;
 mod irrigation_cmd;
 mod landcover_cmd;
@@ -730,6 +731,9 @@ struct BasinData {
     extras: waterbodies_cmd::Extras,
     /// Frozen-ground routine on (`--soil-frost 1`, see `docs/modules/soil-frost.md`).
     soil_frost: bool,
+    /// Constants of the frozen-ground index when the routine or the diagnostic runs; the
+    /// literature values unless `--frost-thresholds LO,HI` (experiments, see frost_cmd.rs).
+    frost_params: land::FrostParams,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1011,6 +1015,7 @@ fn load_basin_with(
         landcover: None,
         extras: waterbodies_cmd::Extras::default(),
         soil_frost: false,
+        frost_params: land::FrostParams::default(),
     })
 }
 
@@ -1166,7 +1171,7 @@ fn build_basin_driven(
 ) -> (basin::Basin, waterbodies_cmd::Driver) {
     let (mut params, aquifer) = decode(x, groundwater);
     if data.soil_frost {
-        params.land.frost = Some(land::FrostParams::default());
+        params.land.frost = Some(data.frost_params.clone());
     }
     let snow = snow.map(|sp| decode_snow(x, sp));
     let glacier_snow = snow.clone();
@@ -1271,6 +1276,46 @@ fn write_water_series(
         ));
     }
     fs::write(path, out).map_err(|e| e.to_string())
+}
+
+/// Writes the daily frost state of every unit for `upstream-cli frost validate era5`: the file
+/// `PREFIX.json` (dates, number of units) and `PREFIX.bin` (float32, day-major, then the variables
+/// air temperature in degrees C, snow water equivalent in mm, frost index in degrees C days and
+/// frozen fraction, then the unit). With the frozen-ground routine off the index is computed
+/// diagnostically and the hydrology is the one without the routine.
+fn write_frost_units(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst_share: Option<&[f64]>,
+    snow: Option<&snow::SnowParams>,
+    prefix: &str,
+) -> Result<(), String> {
+    let (mut model, mut driver) = build_basin_driven(data, x, groundwater, karst_share, snow);
+    if model.params.land.frost.is_none() {
+        model = model.with_frost_diagnostic(data.frost_params.clone());
+    }
+    let units = model.columns.len();
+    let mut bytes: Vec<u8> = Vec::with_capacity(data.dates.len() * 4 * units * 4);
+    for k in 0..data.dates.len() {
+        driver.before_day(&mut model, k);
+        landcover_cmd::apply_year(&mut model, data, k);
+        let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
+        let temperature = data.forcing[k].iter().map(|f| f.temperature as f32);
+        let swe = model.columns.iter().map(|c| c.snow as f32);
+        let index = d.frost_index.iter().map(|&v| v as f32);
+        let fraction = d.frozen_fraction.iter().map(|&v| v as f32);
+        for value in temperature.chain(swe).chain(index).chain(fraction) {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    fs::write(format!("{prefix}.bin"), bytes).map_err(|e| e.to_string())?;
+    let header = serde_json::json!({
+        "units": units,
+        "variables": ["temperature_c", "swe_mm", "frost_index_cdays", "frozen_fraction"],
+        "dates": data.dates,
+    });
+    fs::write(format!("{prefix}.json"), header.to_string()).map_err(|e| e.to_string())
 }
 
 /// Snow model selected with `--snow` (default: the land column's degree-day routine).
@@ -1728,6 +1773,23 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         "soil-frost",
         u8::from(given.get("soil_frost").is_some_and(|&v| v > 0.5)),
     )? != 0;
+    // Frozen band (degrees C days): `--frost-thresholds LO,HI` or `soil_frost_band_lo` and
+    // `soil_frost_band_hi` in the parameter file; default 56 / 83.
+    if let (Some(&lo), Some(&hi)) = (
+        given.get("soil_frost_band_lo"),
+        given.get("soil_frost_band_hi"),
+    ) {
+        data.frost_params.thawed_below = lo;
+        data.frost_params.frozen_above = hi;
+    }
+    if let Some(text) = options.0.get("frost-thresholds") {
+        let (lo, hi) = text
+            .split_once(',')
+            .and_then(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+            .ok_or("--frost-thresholds expects LO,HI")?;
+        data.frost_params.thawed_below = lo;
+        data.frost_params.frozen_above = hi;
+    }
     let mut defaults = land::Params::default().to_vec();
     let mut names: Vec<(&str, f64, f64)> = land::PARAM_BOUNDS.to_vec();
     names.push(("velocity_ms", 0.1, 3.0));
@@ -1900,6 +1962,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .chain(data.soil_frost.then(|| "soil_frost = 1\n".to_string()))
+            .chain(
+                (data.soil_frost && data.frost_params != land::FrostParams::default()).then(|| {
+                    format!(
+                        "soil_frost_band_lo = {}\nsoil_frost_band_hi = {}\n",
+                        data.frost_params.thawed_below, data.frost_params.frozen_above
+                    )
+                }),
+            )
             .collect();
         // Structure of the glacier model the values belong to (the game rebuilds the layer
         // from this file): 1 or 0.
@@ -2034,7 +2104,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         )?;
         let (mut params, aquifer) = decode(&x, groundwater);
         if data.soil_frost {
-            params.land.frost = Some(land::FrostParams::default());
+            params.land.frost = Some(data.frost_params.clone());
         }
         let mut model = basin::Basin::new(
             data.reaches.clone(),
@@ -2092,6 +2162,16 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             karst_share.as_deref(),
             snow.as_ref(),
             path,
+        )?;
+    }
+    if let Some(prefix) = options.0.get("frost-units") {
+        write_frost_units(
+            &data,
+            &x,
+            groundwater,
+            karst_share.as_deref(),
+            snow.as_ref(),
+            prefix,
         )?;
     }
     if let Some(path) = options.0.get("waterbody-series") {
@@ -2191,6 +2271,7 @@ fn main() {
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("glacier"), Some(sub)) if sub == "albedo" => {
             albedo_cmd::run(args.get(3..).unwrap_or(&[]))
@@ -2274,6 +2355,7 @@ mod tests {
             landcover: None,
             extras: waterbodies_cmd::Extras::default(),
             soil_frost: false,
+            frost_params: land::FrostParams::default(),
         }
     }
 

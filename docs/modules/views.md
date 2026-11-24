@@ -33,8 +33,16 @@ checks every id against the knowledge tree, the station types and the measurands
 | Springs | karst share per unit (nmhs) | spring discharge with spring gauges, estimated for other karst units | | |
 | Water quality | locked until a laboratory stands | TDS where sampled, estimated along the network | | |
 | Nitrate, Faecal bacteria, River temperature | locked until a laboratory stands | nitrogen (shown as mg NO3/L), faecal coliforms, water temperature where sampled, estimated along the network | | |
+| Soil frost | locked until a soil-temperature station stands (unlocked by weather_stations) | probes measured, estimated elsewhere (soil_temperature_station) | frost index per unit from air temperature and snow (weather_stations + hydrological_model) | probes plus index (sigma x 0.6) |
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | glacier darkening: late-summer bare-ice albedo from Landsat and Sentinel-2 (nmhs + surface_water_mapping; package file `glaciers/ice-albedo.csv`, display only) | |
+| Water use | public water use of the settlements per unit (census and supply statistics, always); the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
+
+The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
+emphasise the industry and colour it by the value of the view at its discharge point, so what the player
+knows decides the colour.
+
+The Soil frost view and its data are described in `docs/modules/soil-frost.md`.
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the
@@ -81,7 +89,7 @@ state of the season stays in `Game` (`last_truth()`, not for display).
 ## Development setup
 
 Environment variables read when the package loads: `UPSTREAM_SEED`, `UPSTREAM_DEV_PRESET=a,b`
-(`[dev.preset.*]` of `views.toml`: `none`, `gauges`, `wells`, `survey`, `groundwater_model`,
+(`[dev.preset.*]` of `views.toml`: `none`, `frost`, `gauges`, `wells`, `survey`, `groundwater_model`,
 `groundwater_full`, `geology_survey`, `weather`, `satellites`, `springs`, `all`),
 `UPSTREAM_DEV_NODES=id,id`, `UPSTREAM_DEV_STATIONS=type@unit|outlet|basin|spread:N`. Screen:
 `UPSTREAM_VIEW=id`, `UPSTREAM_INSPECT=unit`.

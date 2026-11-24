@@ -178,6 +178,22 @@ society modules. Status words as above. Items not listed here stay as flagged in
   views: design defaults or fitted values, no retrievable primary source.
 - Chlorophyll, Vollenweider and Nuernberg constants: unchanged from section 3.
 
+### 7.4 EURO-CORDEX and CMIP5 runs of the regional precipitation patterns (2026-11-23)
+
+Used only in the offline pipeline (`pipeline/cordex_download.py`, `cordex_convert.py`); the game ships the fitted
+pattern table (`climate/patterns-monthly-cordex.csv`, a statistical summary), never the model output. The runs are
+listed with the table of `docs/validation.md` (section "Regional-model precipitation").
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| CORDEX licence (general) | WCRP encourages unrestricted use, but a modelling centre may restrict its data to "non-commercial research and educational purposes"; users accept one of the two term sets, both require acknowledgement (CORDEX and ESGF text, a table of the groups) and a citation of the data DOIs where assigned | verified | CORDEX terms of use (2 May 2013), the licence PDF linked from the Copernicus Climate Data Store (CDS) entry |
+| CORDEX runs hosted by the CDS | "The data can be used for commercial purposes (unrestricted use) with the exception of the simulations from the following RCMs: BOUN-RegCM4-3 (Central Asia and Middle East and North Africa domains) and RU-CORE-RegCM4-3 (South-East Asia domain)"; none of the two is in EUR-11 | verified (catalogue description of `projections-cordex-domains-single-levels`, read 2026-11-23; DOI 10.24381/cds.bc91edc3) | https://cds.climate.copernicus.eu/datasets/projections-cordex-domains-single-levels |
+| Per-run terms of the runs used | no licence field in the ESGF index or in the OPeNDAP file attributes. Every GCM-RCM pair of the table is in the constraints file of the CDS EUR-11 monthly catalogue (82 runs, same ids), hence covered by the statement above. The RCMs: HIRHAM5 (DMI), RACMO22E (KNMI), CCLM4-8-17 (CLMcom), HadREM3-GA7-05 (MOHC), REMO2015 (GERICS). Per-run terms are therefore "unrestricted" on the evidence of the CDS only; the centres' own statements were not retrieved | partial | CDS constraints file of the dataset; ESGF index (esgf-data.dkrz.de, searched 2026-11-23) |
+| Non-commercial runs | none used. No run was excluded for its terms; runs with other RCMs (COSMO-crCLIM, ALADIN, ALARO, RegCM4, WRF, ICON) were not fetched for volume, not for licence | n/a | |
+| CMIP5 driving models (global mean temperature) | "May 2020 update: ... All model output in the CMIP5 archive is now available for 'unrestricted' use", conditional on acknowledgement and no liability; the earlier split (about three quarters unrestricted) is superseded. CNRM-CM5, HadGEM2-ES, MPI-ESM-LR, NorESM1-M and IPSL-CM5A-MR are therefore covered. Only an area-weighted global mean series is read | verified | https://pcmdi.llnl.gov/mips/cmip5/terms-of-use.html (read 2026-11-23); the CDS "CMIP5 data access terms of use" PDF still has the older text |
+| Acknowledgement | the CORDEX acknowledgement sentence (WCRP-WGRC/WGCM, the modelling groups, ESGF) and the CMIP5 one go into the credits of any release that ships a table derived from them | open | CORDEX terms (c), CMIP5 terms (3) |
+| CDS licence acceptance | the CDS download of the same data needs the licence "CORDEX licence" accepted once in the account (web page); the API answered 403 "required licences not accepted". Not accepted by the agent (legal act of the user); the ESGF, which needs no account, was used instead | open | CDS API response, 2026-11-23 |
+
 ## 8. Wetlands (2026-11-23)
 
 Module page: `docs/modules/wetlands.md`.
@@ -192,7 +208,39 @@ Module page: `docs/modules/wetlands.md`.
 | Historic drained wetland extent | wanted | no open dataset of a drained extent per year found; GLWD v2 is read as the potential extent and CORINE as the remaining extent. National figures: about 90 % of the original peatland area drained or damaged (Umweltbundesamt, Moorinventar Oesterreich; the 1950 baseline was not confirmed), 47.8 % of open wetlands and raised bogs lost in two Salzburg municipalities 1953 to 2007 (Arming et al. 2008, search summary only) | documented assumption; the Moorinventar Oesterreich geodata licence was not checked | https://www.umweltbundesamt.at/naturschutz/projekte/moorinventar (not opened), search results of 2026-11-23 |
 
 
-## 9. Glacier albedo from satellite imagery (2026-11-23)
+## 9. Soil temperature data (2026-11-23)
+
+Module page: `docs/modules/soil-frost.md`. Checked 2026-11-23.
+
+| Item | Result | Status | Source |
+|---|---|---|---|
+| ERA5-Land soil temperature levels 1-4 and snow depth (CDS `reanalysis-era5-land-timeseries`) | licence shown on the dataset page: "CC-BY licence" (version not stated there; Copernicus attribution "Contains modified Copernicus Climate Change Service information"); layers 0-7, 7-28, 28-100, 100-289 cm, snow depth in m; raw and processed files stay out of git | verified (page text); version of CC-BY not stated | https://cds.climate.copernicus.eu/datasets/reanalysis-era5-land-timeseries |
+| DWD CDC open data, daily soil temperature `EB` (2, 5, 10, 20, 50 cm) and `kl` (air temperature, snow depth) | **CC BY 4.0**: "The Creative Commons BY 4.0 - Licence "CC BY 4.0" apply" (Terms_of_use.txt, status May 2024); the DWD copyright page states that freely accessible geodata are reused under CC BY 4.0 with a source note (it does not mention the GeoNutzV by name, which the CC BY 4.0 supersedes); source note "Quelle: Deutscher Wetterdienst" | verified | https://opendata.dwd.de/climate_environment/CDC/Terms_of_use.txt , https://www.dwd.de/copyright |
+| DWD soil temperature definition | daily mean of the three climate-terminal readings (07, 14, 21 local time) or of hourly SYNOP BOT values from 2001 | verified (parameter metadata of the product files) | `Metadaten_Parameter_erdbo_tag_*.txt` in the downloaded archives |
+| ISMN Austrian networks (HOAL Petzenkirchen: soil temperature in the network list) | not downloaded: the ISMN data download needs a registered account, and the network page https://ismn.earth/en/networks/?id=HOAL states no licence or citation rule (it links to the ISMN terms and conditions, which were not retrievable); the re3data entry lists the data licence as "other" | not used | https://ismn.earth/en/networks/?id=HOAL , https://www.re3data.org/repository/r3d100014740 |
+| WegenerNet Feldbach (soil temperature among the measured variables) | the portal states CC BY 4.0 for its data, but the download needs a registered login; not used (no credentials, region outside the catchments) | not used | https://wegenernet.org , https://essd.copernicus.org/articles/13/1307/2021/ |
+| Molnau and Bissell thresholds 56 / 83 and the constants of the index | unchanged; tested against data in `soil-frost.md`: the thresholds are too high for these data (cut-off about 30 fits best), the density 250 kg/m3 and decay 0.97 are not contradicted | tested; refit proposed, not applied | `docs/modules/soil-frost.md` |
+
+## 10. Settlements and industry on the map (2026-11-23)
+
+Module page: `docs/modules/sites.md`.
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| EEA Industrial Reporting database (IED and E-PRTR, v16, Feb 2026) licence | "License CC-BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Copyright holder: European Environment Agency (EEA)." | verified 2026-11-23 in the licence text of the dataset page | https://www.eea.europa.eu/data-and-maps/data/industrial-reporting-under-the-industrial-4 |
+| EEA Industrial Reporting, the data files | the files sit on `sdi.eea.europa.eu/webdav/datastore/public/eea_t_ied-eprtr_p_2007-2024_v16_r00`; the host timed out (connect, 90 s, several tries) and the old E-PRTR v18 csv link of www.eea.europa.eu returns the web page, not the zip; discodata and industry.eea.europa.eu gave 502 or no connection | **not retrieved**: the game uses CORINE class 121 and the HydroWASTE plants instead; the facility table with releases to water is the missing source for factory loads | same page; checked 2026-11-23 |
+| CORINE Land Cover class 121 (industrial or commercial units), Austria 1990 to 2018 | CC BY 4.0 (Umweltbundesamt Austria on data.gv.at, EEA/Copernicus CLC); polygons of at least 25 ha, so small works are missing | unchanged from section 5 and `landcover.md`, not re-read on 2026-11-23 | https://docs.umweltbundesamt.at |
+| HydroWASTE v1.0 plant positions | CC BY 4.0; used for the position of wastewater plants (the estimated outfall of the list lay up to 6 km from the plant and is not used) | verified in section 6 | https://api.figshare.com/v2/articles/14847786 |
+| GHS-POP R2023A and Statistik Austria population | CC BY 4.0 | unchanged from `docs/modules/water-use.md` | as there |
+| Wikidata industrial sites | CC0, SPARQL service reachable; only two facilities in the display area (a former foundry and a brewery) | tried 2026-11-23, not used | https://query.wikidata.org |
+| OpenStreetMap landuse=industrial | ODbL share-alike | not used (see section 6) | https://www.openstreetmap.org/copyright |
+
+The test catchment (upper Ybbs above Opponitz) has no CORINE 121 polygon inside the display area
+(the nearest ones lie 600 m north of its edge), so its industry layer holds the four wastewater
+plants. The lower Ybbs catchment (Greimpersdorf) has 12 CORINE sites with their changes over the
+surveys.
+
+## 11. Glacier albedo from satellite imagery (2026-11-23)
 
 Module page: `docs/modules/snow-glacier.md`, section "Glacier albedo from satellite imagery". All data are used
 offline; only the derived late-summer albedo table (`albedo/ice-albedo.csv`) enters the model or the game package.
