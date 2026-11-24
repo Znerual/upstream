@@ -356,7 +356,7 @@ Added 2026-11-24 (user decision; not yet ordered among each other, suggested ord
 then 19-22):
 
 15. Hydropower and the energy system (done 2026-11-24, `docs/modules/hydropower.md`; national generation 1951-2023 within
-    +0.5 % of E-Control, r 0.87 of the year-to-year changes): power output of run-of-river plants and storage reservoirs from the
+    -2.8 % of E-Control on the calibrated country model with its reservoirs, r 0.91 of the year-to-year changes): power output of run-of-river plants and storage reservoirs from the
     simulated flow and head, hydropeaking below storage plants, residual flow at diversions as a lever and a
     conflict with ecology and fishing, and the player's energy levers of section 3.5 (generation mix and a
     carbon price) replacing the single energy-transition multiplier; hydropower makes about 60 percent of

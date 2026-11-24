@@ -216,8 +216,13 @@ pub struct Plant {
     pub efficiency: Option<f64>,
     /// Diversion plant (a reach between weir and powerhouse that keeps only the residual flow).
     pub diversion: bool,
-    /// Operated by a reservoir of the water-body table on the same unit.
+    /// Operated by a reservoir of the water-body table: the plant turbines the reservoir's
+    /// outflow (release and spill) at `intake_unit`; the reservoir's own operating rule decides the
+    /// release.
     pub waterbody: bool,
+    /// Unit whose outflow reaches the intake when it is not the plant's own unit (the reservoir of
+    /// an Alpine storage scheme lies upstream of the powerhouse); `None` = the plant's unit.
+    pub intake_unit: Option<usize>,
     /// Live storage of the plant's own store, m3 (storage plants without a water body); 0 = none.
     pub storage_m3: f64,
     /// Pumping capacity, MW (pumped storage).
@@ -236,7 +241,7 @@ pub struct Plant {
 }
 
 const COLUMNS: &str = "id,name,kind,river,source,unit,inflow_share,year,capacity_mw,head_m,design_flow_m3s,\
-efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours,national_share";
+efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours,national_share,intake_unit";
 
 fn opt_text(v: Option<f64>, decimals: usize) -> String {
     v.map_or(String::new(), |x| format!("{x:.decimals$}"))
@@ -251,7 +256,7 @@ impl Plant {
     /// One CSV line (commas in texts are replaced).
     pub fn to_csv(&self) -> String {
         format!(
-            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{},{:.2}",
+            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{},{:.2},{}",
             self.id,
             self.name.replace(',', " "),
             self.kind.name(),
@@ -272,6 +277,7 @@ impl Plant {
             opt_text(self.reported_gwh, 1),
             opt_text(self.full_load_hours, 0),
             self.national_share,
+            self.intake_unit.map_or(String::new(), |u| u.to_string()),
         )
     }
 
@@ -301,6 +307,7 @@ impl Plant {
                     reported_gwh: opt(r, "reported_gwh"),
                     full_load_hours: opt(r, "full_load_hours").filter(|h| *h > 0.0),
                     national_share: opt(r, "national_share").unwrap_or(1.0).clamp(0.0, 1.0),
+                    intake_unit: opt(r, "intake_unit").map(|u| u as usize),
                 };
                 if p.capacity_mw.is_nan() || p.capacity_mw <= 0.0 {
                     return Err(format!("{}: capacity must be positive", p.id));
@@ -314,6 +321,11 @@ impl Plant {
                 Ok(p)
             })
             .collect()
+    }
+
+    /// Unit whose outflow reaches the intake.
+    pub fn intake(&self) -> usize {
+        self.intake_unit.unwrap_or(self.unit)
     }
 
     /// Operating in `year`.
@@ -353,8 +365,14 @@ impl Plant {
         // A store whose catchment the network does not resolve (the powerhouse lies in the
         // valley, the water comes through tunnels from high side valleys) takes the mean inflow
         // that the full-load hours give, `Q = P T / (8760 rho g H eta)`, with the flow pattern
-        // of its unit.
-        let share = if own_store {
+        // of its unit (or of the reservoir's outflow).
+        // A plant on a reservoir of the water-body table takes the same volume from the outflow of
+        // the reservoir's unit (the reservoir regulates the whole unit; its own catchment and the
+        // tunnels of the scheme are not resolved): the regulated pattern, the volume of the
+        // full-load hours. A share of zero (a pump-turbine beside a larger plant) stays zero.
+        let by_hours =
+            own_store || (self.waterbody && self.kind.stores() && self.inflow_share > 0.0);
+        let share = if by_hours {
             let hours = self.full_load_hours.unwrap_or(match self.kind {
                 PlantKind::PumpedStorage => d.full_load_hours_pumped,
                 _ => d.full_load_hours_storage,
@@ -853,8 +871,8 @@ impl Fleet {
         let resolved: Vec<ResolvedPlant> = plants
             .iter()
             .map(|p| {
-                let mean = unit_mean_m3s.get(p.unit).copied().unwrap_or(0.0);
-                let low = unit_low_m3s.get(p.unit).copied().unwrap_or(0.0);
+                let mean = unit_mean_m3s.get(p.intake()).copied().unwrap_or(0.0);
+                let low = unit_low_m3s.get(p.intake()).copied().unwrap_or(0.0);
                 p.resolve(mean, low, d)
             })
             .collect();
@@ -908,7 +926,7 @@ impl Fleet {
                 continue;
             }
             let q = unit_outflow_m3s
-                .get(p.plant.unit)
+                .get(p.plant.intake())
                 .copied()
                 .unwrap_or(0.0)
                 .max(0.0)
@@ -993,6 +1011,7 @@ mod tests {
             reported_gwh: None,
             full_load_hours: None,
             national_share: 1.0,
+            intake_unit: None,
         }
     }
 
@@ -1211,6 +1230,33 @@ mod tests {
         // Winter (November to March, 151 days) holds a larger share of the energy than its
         // share of the natural inflow (about 13 %).
         assert!(winter / (winter + summer) > 0.3, "{winter} {summer}");
+    }
+
+    #[test]
+    fn a_plant_on_a_reservoir_takes_its_outflow_with_the_volume_of_its_full_load_hours() {
+        let d = defaults();
+        let mut pl = plant(PlantKind::Storage);
+        pl.capacity_mw = 100.0;
+        pl.head_m = Some(800.0);
+        pl.waterbody = true;
+        pl.intake_unit = Some(1);
+        pl.unit = 0;
+        let mut fleet = Fleet::new(&[pl.clone()], &[200.0, 20.0], &[50.0, 5.0], &d);
+        let r = &fleet.plants[0];
+        // Mean intake of 1,800 full-load hours, read from the reservoir unit (unit 1).
+        let q = flow_for_power_m3s(100.0, 800.0, r.efficiency) * 1800.0 / 8760.0;
+        assert!((r.mean_flow_m3s - q).abs() < 1e-9 && (r.inflow_share - q / 20.0).abs() < 1e-12);
+        assert_eq!(r.storage_m3, 0.0);
+        // The plant follows the reservoir unit's outflow, not its own unit's.
+        let op = Operation::default();
+        let dry = fleet.step(2000, 10, &[200.0, 0.0], &op).total_mwh();
+        let wet = fleet.step(2000, 11, &[0.0, 40.0], &op).total_mwh();
+        assert_eq!(dry, 0.0);
+        assert!(wet > 0.0);
+        // A pump-turbine with no share of the natural inflow stays dry.
+        pl.inflow_share = 0.0;
+        let mut f2 = Fleet::new(&[pl], &[200.0, 20.0], &[50.0, 5.0], &d);
+        assert_eq!(f2.step(2000, 11, &[0.0, 40.0], &op).total_mwh(), 0.0);
     }
 
     #[test]

@@ -302,6 +302,24 @@ func add_top_group(spacing := 6) -> HBoxContainer:
 	return row
 
 
+## A tray at the top of the free region, under the top bar (the build tools when they are
+## unfolded), so that the top bar keeps one row. Returns [panel, HFlowContainer content].
+func add_top_tray() -> Array:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", Style.panel_box(Style.PAPER_PANEL, Style.SPACE_2))
+	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	panel.offset_left = 0.0
+	panel.offset_right = 0.0
+	panel.offset_top = 0.0
+	panel.z_index = 1
+	region.add_child(panel)
+	var flow := HFlowContainer.new()
+	flow.add_theme_constant_override("h_separation", 4)
+	flow.add_theme_constant_override("v_separation", 4)
+	panel.add_child(flow)
+	return [panel, flow]
+
+
 ## A panel in the free region (messages at the top, legend or build panel at the bottom),
 ## centred in its slot; it scrolls beyond `max_share` of the region height. Returns
 ## [panel, VBox content].

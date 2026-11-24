@@ -15,7 +15,8 @@ Sources (named in the country's region.toml, [hydropower] sources):
         CC BY 4.0: commissioning year by name where neither JRC nor WRI has one.
 An optional regions/<country>/hydropower.csv (national fact table keyed by jrc_id: name, river,
 kind, diversion, year, head_m, design_flow_m3s, capacity_mw, pump_mw, storage_mm3, lat, lon,
-austrian_share, reported_gwh, status, source_url) overrides single values; a status
+austrian_share, reported_gwh, status, source_url, optional reservoir: the water-body id of the plant's reservoir or
+"none") overrides single values; a status
 `duplicate_of:<id>` or `not_austrian` drops the row.
 
 Among the rows the national table does not cover, two JRC rows within `[snapping]
@@ -24,7 +25,7 @@ duplicate_distance_m` with the same capacity are one plant (the source lists sev
 plants share one point in the middle of a province) are dropped.
 
 Output columns: id,name,kind,river,source,year,capacity_mw,head_m,design_flow_m3s,diversion,
-pump_mw,storage_m3,storage_mwh,share,reported_gwh,lon,lat,row,col. Row and column are on the
+pump_mw,storage_m3,storage_mwh,share,reported_gwh,reservoir,lon,lat,row,col. Row and column are on the
 terrain grid (PREFIX.json from export_grid.py).
 
 Usage: uv run --project pipeline python -I pipeline/hydropower_candidates.py OUT.csv --grid PREFIX
@@ -111,7 +112,7 @@ def main() -> None:
                 "river": "", "source": "jrc", "year": float("nan"), "capacity_mw": cap, "head_m": float("nan"),
                 "design_flow_m3s": float("nan"), "diversion": "", "pump_mw": number(r["pumping_MW"], 0.0),
                 "storage_m3": number(r["volume_Mm3"], 0.0) * 1e6, "storage_mwh": number(r["storage_capacity_MWh"], 0.0),
-                "share": 1.0, "reported_gwh": number(r["avg_annual_generation_GWh"]),
+                "share": 1.0, "reported_gwh": number(r["avg_annual_generation_GWh"]), "reservoir": "",
                 "lat": number(r["lat"]), "lon": number(r["lon"]), "wri": r["WRI"].strip(),
             }
     # Commissioning year: WRI through the JRC link, then OPSD by name.
@@ -155,7 +156,7 @@ def main() -> None:
                 dropped.append(f"{cid} {r['name']}: {status}")
                 del rows[cid]
                 continue
-            for k in ("name", "river", "kind", "diversion"):
+            for k in ("name", "river", "kind", "diversion", "reservoir"):
                 if o.get(k, "").strip():
                     r[k] = o[k].strip()
             for k in ("year", "head_m", "design_flow_m3s", "capacity_mw", "pump_mw", "lat", "lon", "reported_gwh"):
@@ -190,7 +191,8 @@ def main() -> None:
     with open(args.out, "w", newline="") as handle:
         w = csv.writer(handle)
         w.writerow(["id", "name", "kind", "river", "source", "year", "capacity_mw", "head_m", "design_flow_m3s",
-                    "diversion", "pump_mw", "storage_m3", "storage_mwh", "share", "reported_gwh", "lon", "lat", "row", "col"])
+                    "diversion", "pump_mw", "storage_m3", "storage_mwh", "share", "reported_gwh", "reservoir", "lon", "lat", "row",
+                    "col"])
         for cid, c in sorted(rows.items()):
             gx, gy = to_grid.transform(c["lon"], c["lat"])
             row, col = int((gy - y0) / dy), int((gx - x0) / dx)
@@ -199,6 +201,7 @@ def main() -> None:
             w.writerow([cid, c["name"], c["kind"], c["river"], c["source"], fmt(c["year"], 0), fmt(c["capacity_mw"], 3),
                         fmt(c["head_m"], 2), fmt(c["design_flow_m3s"], 3), c["diversion"], fmt(c["pump_mw"], 3),
                         f"{c['storage_m3']:.0f}", f"{c['storage_mwh']:.0f}", f"{c['share']:.2f}", fmt(c["reported_gwh"], 1),
+                        c["reservoir"],
                         f"{c['lon']:.5f}", f"{c['lat']:.5f}", row, col])
             kept += 1
     for line in dropped:
