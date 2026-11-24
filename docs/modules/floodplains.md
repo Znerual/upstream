@@ -137,3 +137,7 @@ at level 2 (flooding classes, the indicator called a game indicator, the inspect
 - The share `a` and the seepage are game values; the habitat gain is an approval effect and a map indicator (area times
   flooded days), not a simulated ecology.
 - Polders open at a fixed return period; no forecast-based operation.
+
+Since 2026-11-25 the habitat indicator is replaced by the floodplain element of the ecological status
+(`docs/modules/ecology.md`): the Floodplains view points to the Ecology view, and its inspector shows the element's class;
+the indicator remains only for a game without the ecology model.

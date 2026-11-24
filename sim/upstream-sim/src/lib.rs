@@ -17,6 +17,7 @@
 //! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
 //! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
+//! - [`ecology`]: ecological status of river reaches after the WFD (pressure-based elements, one-out-all-out).
 //! - [`hydropower`]: hydropower plants (run of river, storage, pumped storage), residual flow, hydropeaking.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
@@ -50,6 +51,7 @@ pub mod channel;
 pub mod climate;
 pub mod climate_delta;
 pub mod country;
+pub mod ecology;
 pub mod emissions_data;
 pub mod fair;
 pub mod fair_fit;

@@ -361,12 +361,15 @@ func _floodplain_view(sim, river: int) -> int:
 	print("floodplains view level %d: %s; %s" % [frame["level"], ", ".join(classes), frame["statement"]])
 	if frame["level"] < 2 or not ", ".join(classes).contains("Reconnected, flooded"):
 		return _fail("the Floodplains view shows no flooding of the reconnected floodplain")
-	if not frame["statement"].contains("not a habitat model"):
-		return _fail("the Floodplains legend does not call the indicator a game indicator")
+	# With the ecology model the floodplain element of the Ecology view replaces the indicator.
+	var ecology: bool = sim.view_info("ecology").get("available", false)
+	var habitat := "Ecology view" if ecology else "not a habitat model"
+	if not frame["statement"].contains(habitat):
+		return _fail("the Floodplains legend does not point to the habitat measure (%s)" % habitat)
 	var rows: Array = sim.view_inspect("floodplains", river)["rows"]
 	print("floodplains inspector of unit %d: %s" % [river, rows])
 	var labels := rows.map(func(r): return r[0])
-	for l in ["Reconnected", "Restorable", "Flooded", "Habitat indicator"]:
+	for l in ["Reconnected", "Restorable", "Flooded", "Ecological status" if ecology else "Habitat indicator"]:
 		if not l in labels:
 			return _fail("the Floodplains inspector lacks the row %s" % l)
 	return 0

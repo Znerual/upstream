@@ -365,7 +365,9 @@ then 19-22):
     erosivity and soil-loss approach), sediment delivery and transport along the reaches, turbidity at
     drinking-water intakes and in the quality chain, and reservoir sedimentation driven by the catchment instead
     of the fixed input rate of `lakes.rs`; gives land-use levers a visible effect on water quality.
-17. River ecology and habitat: a habitat model for the reaches (flow, temperature, sediment and connectivity
+17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
+    class per reach, one out all out; against the NGP 2021 classification 30 % of the length in the same class, 75 % within
+    one, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only

@@ -364,3 +364,22 @@ lifetime_years = 80
 decay_per_season = 0.002
 status = "estimated"
 source = "Order of 1,000 EUR/kW of Alpine pumped storage in existing reservoir systems (Reisseck II 430 MW, Limberg III 480 MW; costs from press reports, search summary, not read). Build time and running costs: estimates."
+
+[[project]]
+id = "fish_pass"
+name = "Fish pass"
+kind = "landscape"
+capacity_unit = "barrier"
+unit_size = 1.0
+capex_central_eur = 1500000.0
+capex_low = 300000.0
+capex_high = 5000000.0
+capex_meur_per_unit = 1.5
+per_100km = false
+build_seasons = 6
+opex_frac_year = 0.01
+upkeep_frac_year = 0.01
+lifetime_years = 50
+decay_per_season = 0.003
+status = "estimated"
+source = "Fish pass at a dam or weir: the Annabruecke pass on the Drau cost about 3 MEUR for about 26 m of height (BMLUK, search summary), typical Austrian weirs are a few metres high; 1.5 MEUR a barrier is an estimate of that order. Build time and running costs: estimates."

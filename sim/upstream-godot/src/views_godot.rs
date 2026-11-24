@@ -86,6 +86,7 @@ impl Runtime {
             "wetlands" => landscape.is_some_and(|l| l.has_wetlands()),
             crate::floodplain_views::VIEW_ID => crate::floodplain_views::available(game),
             crate::hydro_views::VIEW_ID => crate::hydro_views::available(game),
+            crate::ecology_views::VIEW_ID => crate::ecology_views::available(game),
             "glaciers" => landscape.is_some_and(|l| !l.glacier_units(game.basin()).is_empty()),
             crate::health_view::VIEW => game
                 .basin()
@@ -201,6 +202,7 @@ impl Runtime {
         .or_else(|| crate::wetland_views::build(view, status.level, game, &self.grid))
         .or_else(|| crate::floodplain_views::build(view, status.level, game, &self.grid))
         .or_else(|| crate::hydro_views::build(view, status.level, game, &self.grid))
+        .or_else(|| crate::ecology_views::build(view, status.level, game, &self.grid))
         .or_else(|| crate::health_view::build(view, status.level, game, &self.grid))
         .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
@@ -355,6 +357,8 @@ impl UpstreamSim {
                 unit.max(0) as usize,
             );
             let hydro = crate::hydro_views::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            let ecology =
+                crate::ecology_views::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let health = crate::health_view::extra_rows(
                 game,
                 &id.to_string(),
@@ -374,6 +378,7 @@ impl UpstreamSim {
                 .chain(&wetland)
                 .chain(&floodplain)
                 .chain(&hydro)
+                .chain(&ecology)
                 .chain(&health)
             {
                 let mut pair = VarArray::new();

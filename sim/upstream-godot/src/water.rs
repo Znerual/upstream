@@ -145,6 +145,15 @@ pub struct ActionParams {
     pub day_zero: DayZeroRules,
     pub flood: FloodStatRules,
     pub hydropower: HydropowerRules,
+    pub ecology: EcologyRules,
+}
+
+/// Approval response to the ecological status (`[ecology]` of `actions.toml`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct EcologyRules {
+    /// Target approval points per percentage point of the river length in good or better
+    /// status gained since the first scored year (group, points).
+    pub approval_per_point: Vec<(String, f64)>,
 }
 
 /// Placement limits of hydropower orders (`[hydropower]` of `actions.toml`).

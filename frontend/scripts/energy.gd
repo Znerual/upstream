@@ -156,6 +156,47 @@ static func briefs(e: Dictionary) -> Array:
 	return out
 
 
+## Briefs of the season report on the ecological status: one when reaches improved and one
+## when reaches declined in the last season (nothing otherwise): [kicker, headline, deck, worse,
+## units].
+static func river_briefs(eco: Dictionary) -> Array:
+	var out := []
+	if not eco.get("available", false):
+		return out
+	var up: PackedInt64Array = eco.get("improved", PackedInt64Array())
+	var down: PackedInt64Array = eco.get("declined", PackedInt64Array())
+	var good := "%.0f %% of your river length is now in good or better ecological status." % (100.0 * eco.get("good_share", 0.0))
+	if not down.is_empty():
+		out.append(["RIVERS", "The status of %d reach%s fell" % [down.size(), "" if down.size() == 1 else "es"], good + " The Ecology view names what limits each reach.", true, down])
+	if not up.is_empty():
+		out.append(["RIVERS", "The status of %d reach%s rose" % [up.size(), "" if up.size() == 1 else "es"], good, false, up])
+	return out
+
+
+## Rivers section of the Energy window: the ecological status of the player's rivers over the
+## seasons (share of the river length in good or better, moderate, poor or bad status).
+func _rivers(body: VBoxContainer) -> void:
+	var eco: Dictionary = api.ecology_status()
+	if not eco.get("available", false):
+		return
+	body.add_child(HSeparator.new())
+	_label(body, "Rivers", 15)
+	if not eco.has("good_share"):
+		_label(body, "The ecological status is scored once a season has passed.", 12, DIM_TEXT)
+		return
+	var start: float = eco["start_good_share"]
+	var since := "" if start < 0.0 else " (%+.0f points since the first year)" % (100.0 * (eco["good_share"] - start))
+	_label(body, "%.0f %% of your river length is in good or better ecological status%s; the Ecology view shows each reach and what limits it. Residual flow, the peaking limit, fish passes and reconnected floodplains raise it, water use, new plants and warming lower it." % [100.0 * eco["good_share"], since], 12, TEXT)
+	var h: Dictionary = eco["history"]
+	if h["t"].size() >= 2:
+		var chart := Chart.new("Year", "River length by ecological status", "% of the length", 140.0)
+		chart.add_line(h["t"], h["good"], Style.SERIES_MODEL, "Good or better", 2.0)
+		chart.add_line(h["t"], h["moderate"], Style.SERIES_COMPARE, "Moderate", 1.5)
+		chart.add_line(h["t"], h["poor"], Style.SERIES_WARM, "Poor or bad", 2.0)
+		chart.end_labels = true
+		body.add_child(chart)
+
+
 ## Fills the Energy window. `panels` is action_panels.gd.
 func fill(panels, body: VBoxContainer) -> void:
 	if api == null:
@@ -207,3 +248,4 @@ func fill(panels, body: VBoxContainer) -> void:
 		em.end_labels = true
 		body.add_child(em)
 	_label(body, "The energy laws (carbon price, residual flow, peaking limit, wind and solar programme) are in the Law window, section Energy and hydropower; new plants, upgrades and pumped storage are build tools.", 11, DIM_TEXT)
+	_rivers(body)

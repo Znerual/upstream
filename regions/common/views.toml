@@ -456,6 +456,19 @@ unit = "ha"
   nodes_any = ["surface_water_mapping", "hydrological_model"]
 
 [[view]]
+id = "ecology"
+name = "Ecology"
+description = "Ecological status of every reach after the EU Water Framework Directive, estimated from the pressures the model computes: flow against the natural flow, residual flow, peaking, temperature, nutrients, barriers and floodplains (sim/upstream-godot/src/ecology_views.rs, docs/modules/ecology.md)."
+categorical = true
+unit = "class"
+  [[view.level]]
+  level = 1
+  name = "Status estimate"
+  note = "The status class of every reach, the worst of its elements over the last year; a model estimate of the WFD class, not a biological survey."
+  source = "static"
+  resolution = "display"
+
+[[view]]
 id = "hydropower"
 name = "Hydropower"
 description = "Hydropower plants and the state of their rivers: run-of-river and storage plants, diversions whose residual flow fell below a tenth of the mean flow, peaking below storage plants (sim/upstream-godot/src/hydro_views.rs)."

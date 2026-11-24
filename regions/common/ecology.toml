@@ -1,0 +1,73 @@
+# Ecological status of river reaches (sim/upstream-sim/src/ecology.rs; docs/modules/ecology.md). Thresholds of the
+# elements; a region may add regions/<country>/ecology.toml to override single keys. Sources and status below.
+
+[classes]
+# Lower EQR boundaries of high, good, moderate and poor: the equidistant convention of the WFD intercalibration
+# (CIS Guidance No. 13, 2005), also used by IAHRIS for its hydrologic alteration indices.
+eqr_bounds = [0.8, 0.6, 0.4, 0.2]
+
+[status]
+# Seasons averaged for the status of a reach (a year).
+seasons = 4
+
+[hydropeaking]
+# Upper peak-to-base ratios of high, good, moderate and poor. 1:3 is the good-status limit of QZV Oekologie OG 2010
+# section 13 (3) (RIS, read); worse than 1:5 fails good status in small and medium rivers (Moreira et al. 2019, search
+# summary); 1:1.5 is the Swiss limit for no effect (search summary); 1:10 for bad is an estimate.
+ratio_limits = [1.5, 3.0, 5.0, 10.0]
+
+[temperature]
+# Season maximum of the daily water temperature against the limits of the fish region. High and good limits: the 98th
+# percentiles of QZV Oekologie OG 2010 Anlage H1 (RIS, read; epipotamal: the medium-river values); the season maximum
+# stands for the 98th percentile (slightly stricter). Above the good limit: moderate up to 1 K, poor up to 3 K, bad
+# above (estimates; the first two values are not used).
+excess_limits_k = [0.0, 0.0, 1.0, 3.0]
+# The fish region of a unit from its mean elevation: an estimate of the zonation (the NGP 2021 typology layer has the
+# region per segment, see docs/modules/ecology.md).
+fish_regions = [
+  { name = "epirhithral", min_elevation_m = 1200.0, high_c = 15.0, good_c = 20.0 },
+  { name = "metarhithral", min_elevation_m = 800.0, high_c = 17.0, good_c = 20.0 },
+  { name = "hyporhithral", min_elevation_m = 450.0, high_c = 19.0, good_c = 21.5 },
+  { name = "epipotamal", min_elevation_m = 250.0, high_c = 22.0, good_c = 26.0 },
+  { name = "metapotamal", min_elevation_m = -1000.0, high_c = 25.0, good_c = 28.0 },
+]
+
+[residual_flow]
+# QZV Oekologie OG 2010 (RIS, read): high status takes at most 20 % of the water yield (section 12 (2) 1); good status
+# keeps at least the natural lowest daily flow NQ_T (section 13 (2); the season minimum of the natural reference stands
+# for it). Below it the share of the natural minimum kept: at least a third moderate (the QZV floor of 1/3 MJNQ_T as
+# the analogue), at least a tenth poor, less bad (estimates).
+high_abstraction = 0.2
+low_moderate = 0.333
+low_poor = 0.1
+
+[nutrients]
+# Good/moderate boundaries of the season means.
+nitrate_n_mg_l = 5.5
+phosphorus_mg_l = 0.10
+# Upper multiples of the boundary for high, good, moderate and poor (estimate).
+factors = [0.5, 1.0, 2.0, 4.0]
+
+[continuity]
+# QZV Oekologie OG 2010 (RIS, read): good status needs every barrier in fish habitat passable all year (section 13 (5)),
+# high status undisturbed migration (section 12 (2) 4). A reach with all barriers passable is good, with one impassable
+# barrier moderate, with barriers_poor poor and barriers_bad bad (estimates). Share of upstream migrants passing a fish
+# pass: 41.7 %, pooled over 65 studies (Noonan, Grant and Jackson 2012, Fish and Fisheries 13, 450; search summary),
+# shown as the passability.
+fish_pass_passability = 0.417
+barriers_poor = 2
+barriers_bad = 4
+# With a survey of the transverse structures (NGP 2021 barrier layer): impassable barriers per km of river (all streams of
+# the water bodies, also small ones outside the fish habitat the QZV means) up to which a reach is good (a fragment of at
+# least 3.3 km on average), moderate (1 km) and poor (0.33 km), bad above. Estimates, set after a first comparison with
+# the NGP 2021 status: the strict rule (any impassable barrier fails good) left 1.5 % of the river length good against
+# 41.8 % reported (docs/validation, ecological status).
+density_good_per_km = 0.3
+density_moderate_per_km = 1.0
+density_poor_per_km = 3.0
+
+[floodplain]
+# EQR of a reach with restorable floodplain still diked; full reconnection gives 1. The hydromorphological elements
+# decide only between high and good status (WFD Annex V 1.2, normative definitions; CIS Guidance No. 13), so a diked
+# floodplain alone keeps the reach at good (0.6, the good boundary).
+base_eqr = 0.6

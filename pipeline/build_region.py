@@ -46,7 +46,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "boundaries", "calibrate", "emissions", "wetlands", "display",
+         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology", "boundaries", "calibrate", "emissions", "wetlands", "display",
          "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
@@ -532,6 +532,19 @@ class Catchment:
         link = ["--waterbodies", bodies] if bodies.exists() else []
         run(CLI, "hydropower", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
             "--defaults", defaults, *link, "--out", out / "plants.csv")
+
+    def ecology(self):
+        """Barrier survey per unit for the ecology model (`[ecology]` of region.toml: the transverse structures and the
+        river water bodies, pipeline/barriers_units.py; docs/modules/ecology.md). Skipped without `[ecology]`."""
+        eco = self.country.get("ecology")
+        if not eco:
+            return
+        barriers, rivers = ROOT / eco["barriers"], ROOT / eco["rivers"]
+        if not (barriers.exists() and rivers.exists()):
+            print("ecology: barrier survey or river layer missing, skipped")
+            return
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        python("barriers_units.py", barriers, rivers, units, self.dir / "ecology/barriers.csv")
 
     def boundaries(self):
         """Boundary table for the calibration units: reach, kind and the inflow series."""

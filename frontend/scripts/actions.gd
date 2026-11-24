@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
-## hydropower, hydropower_upgrade, pumped_storage.
+## hydropower, hydropower_upgrade, pumped_storage, fish_pass.
 
 signal tool_changed
 signal selection_changed
@@ -38,6 +38,8 @@ const TOOLS := [
 	{"id": "hydropower", "name": "Hydropower", "param": "capacity_mw", "min": 5.0, "max": 400.0, "step": 5.0, "default": 30.0, "unit": "MW", "needs": "hydropower"},
 	{"id": "hydropower_upgrade", "name": "Upgrade", "param": "capacity_mw", "min": 5.0, "max": 200.0, "step": 5.0, "default": 20.0, "unit": "MW", "needs": "hydropower"},
 	{"id": "pumped_storage", "name": "Pumped storage", "param": "capacity_mw", "min": 50.0, "max": 1000.0, "step": 50.0, "default": 300.0, "unit": "MW", "needs": "hydropower"},
+	# Fish passes at the dams and weirs of a unit (docs/modules/ecology.md): continuity of the status.
+	{"id": "fish_pass", "name": "Fish pass", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "ecology"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -125,6 +127,8 @@ func tool_available(id: String) -> bool:
 			return not info.is_empty() and "landcover" in info.get("components", PackedStringArray())
 		"hydropower":
 			return api.energy_status().get("available", false)
+		"ecology":
+			return api.ecology_status().get("available", false)
 	return true
 
 
@@ -181,7 +185,7 @@ func params(hover_unit := -1) -> Dictionary:
 		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
-		"flood_protection":
+		"flood_protection", "fish_pass":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit
