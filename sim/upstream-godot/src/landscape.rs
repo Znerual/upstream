@@ -602,6 +602,9 @@ impl Landscape {
                 initial,
             );
             layer.wind_2m_ms = d.wind_2m_ms;
+            // Tiles without area are not stepped (exact for the hydrology); the units the player changes
+            // step all of theirs (the moisture feedback needs every class's evapotranspiration).
+            layer.skip_empty_tiles = true;
             layer.co2_ppm = self
                 .co2_ppm(self.first_year)
                 .unwrap_or(d.table.co2_reference_ppm);
@@ -1044,6 +1047,11 @@ impl Landscape {
     /// into the river, m3.
     pub fn change_land_use(&mut self, basin: &mut Basin, unit: usize, shares: &[f64]) -> f64 {
         self.player_changed[unit] = true;
+        if let Some(lc) = basin.landcover.as_mut()
+            && let Some(s) = lc.step_all.get_mut(unit)
+        {
+            *s = true;
+        }
         let m3 = basin.change_land_use(unit, shares);
         if let (Some(q), Some(lc)) = (self.quality.as_mut(), basin.landcover.as_ref()) {
             q.set_land_shares(land_shares(lc, self.units));

@@ -395,9 +395,10 @@ impl SupplySystem {
     ) -> Vec<NodeSupplyDay> {
         let rain = self.heavy_rain(runoff_mm);
         let n = nodes.len().min(self.people.len());
-        // Volumes per node and source, public and private.
-        let mut public = vec![vec![0.0; sources.len()]; n];
-        let mut private = vec![vec![0.0; sources.len()]; n];
+        // Volumes per node and source, public and private: the sources a node drew on, in ascending
+        // source order (a node uses a handful of the country's thousands of sources).
+        let mut public: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+        let mut private: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
         let mut seen = vec![0usize; n];
         for c in &alloc.claims {
             if c.node >= n {
@@ -415,10 +416,16 @@ impl SupplySystem {
                 continue;
             };
             for &(s, m3) in &c.withdrawals {
-                if s < target.len() {
-                    target[s] += m3.max(0.0);
+                if s < sources.len() {
+                    match target.iter_mut().find(|e| e.0 == s) {
+                        Some(e) => e.1 += m3.max(0.0),
+                        None => target.push((s, m3.max(0.0))),
+                    }
                 }
             }
+        }
+        for row in public.iter_mut().chain(private.iter_mut()) {
+            row.sort_by_key(|e| e.0);
         }
         let mut out = Vec::with_capacity(n);
         let mut exposures = Vec::with_capacity(n);
@@ -479,8 +486,8 @@ impl SupplySystem {
         &mut self,
         k: usize,
         node: &Node,
-        public: &[f64],
-        private: &[f64],
+        public: &[(usize, f64)],
+        private: &[(usize, f64)],
         alloc: &Allocation,
         sources: &[SourceWater],
         rain: f64,
@@ -500,12 +507,9 @@ impl SupplySystem {
             heavy_rain: rain,
             bloom,
         };
-        let mut weights: Vec<(usize, f64)> = public
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| **v > 0.0)
-            .map(|(s, v)| (s, *v))
-            .collect();
+        let mut weights: Vec<(usize, f64)> =
+            public.iter().copied().filter(|(_, v)| *v > 0.0).collect();
+        let public_m3: f64 = public.iter().map(|e| e.1).sum();
         if weights.is_empty() {
             // No supply today: assume the node's first link would deliver.
             if let Some(l) = node.links.first() {
@@ -541,7 +545,7 @@ impl SupplySystem {
             raw_inf += w * raw.bacteria * phi;
             mix(&mut day.raw, w, &raw);
             mix(&mut day.treated, w, &treated);
-            day.cost_usd += w * train.cost_per_m3() * public.iter().sum::<f64>();
+            day.cost_usd += w * train.cost_per_m3() * public_m3;
             day.shares.push((s, w));
         }
         day.tap = tap_water(&day.treated, &day.raw, p.intermittent_share, p.ingress_log);
@@ -557,11 +561,11 @@ impl SupplySystem {
             day.tap.protozoa += fc * p.protozoa_per_fc;
             tap_inf += fc * w_local;
         }
-        day.volume_m3 = public.iter().sum();
-        let ptotal: f64 = private.iter().sum();
+        day.volume_m3 = public_m3;
+        let ptotal: f64 = private.iter().map(|e| e.1).sum();
         let mut private_inf = 0.0;
         if ptotal > 0.0 {
-            for (s, v) in private.iter().enumerate().filter(|(_, v)| **v > 0.0) {
+            for &(s, v) in private.iter().filter(|(_, v)| *v > 0.0) {
                 let sw = sources.get(s).copied().unwrap_or_default();
                 let raw = self.raw_water(class_of(s), &sw, rain);
                 private_inf += v / ptotal * raw.bacteria * infected_share(&sw, raw.bacteria);

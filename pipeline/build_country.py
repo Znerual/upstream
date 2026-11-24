@@ -477,6 +477,20 @@ class Country:
             list(pool.map(lambda tb: br.python("invekos_download.py", tb[0], "--bbox", tb[1], "--year", year), todo))
         return [t for t, _ in jobs]
 
+    def parcel_parquet(self, url: str) -> pathlib.Path:
+        """The field parcels of the whole country from one GeoParquet file (`[layers] parcels_parquet`, the fiboa
+        copy of the INVEKOS layer), converted to a GeoPackage with the crop-use column (`invekos_fiboa.py`)."""
+        raw = ROOT / "data/raw/invekos/fiboa"
+        source = raw / pathlib.Path(url).name
+        if not source.exists():
+            raw.mkdir(parents=True, exist_ok=True)
+            br.run("curl", "-sSL", "-m", "7200", "-o", source, url)
+        target = source.with_suffix(".gpkg")
+        if not target.exists():
+            br.run("uv", "run", "-q", "--project", "pipeline", "--with", "pyarrow", "python", "-I",
+                   "pipeline/invekos_fiboa.py", source, target)
+        return target
+
     def irrigation(self):
         """Crop classes of the field parcels on the country grid and the FAO-56 irrigation demand of the units
         (build_region.py irrigation): parcels from `parcel_tiles`, rasterised together, then `upstream-cli irrigation
@@ -491,7 +505,11 @@ class Country:
         s = self.region["irrigation_settings"]
         out = self.dir / "irrigation"
         if self.missing("irrigation/crops.bin"):
-            files = self.parcel_tiles(s["parcel_year"])
+            layers = self.config.get("layers", {})
+            if "parcels_parquet" in layers:
+                files = [self.parcel_parquet(layers["parcels_parquet"])]
+            else:
+                files = self.parcel_tiles(s["parcel_year"])
             br.python("rasterize_crops.py", files[0], self.dir / "grid/dem", out / "crops",
                       *[a for f in files[1:] for a in ("--more", f)])
         units = self.units()
