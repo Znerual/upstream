@@ -528,8 +528,10 @@ class Catchment:
             args += ["--overrides", overrides]
         python("hydropower_candidates.py", out / "candidates.csv", *args)
         units = self.dir / f"units-{self.config['calibration']['units']}"
+        bodies = self.dir / "waterbodies/waterbodies.csv"
+        link = ["--waterbodies", bodies] if bodies.exists() else []
         run(CLI, "hydropower", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
-            "--defaults", defaults, "--out", out / "plants.csv")
+            "--defaults", defaults, *link, "--out", out / "plants.csv")
 
     def boundaries(self):
         """Boundary table for the calibration units: reach, kind and the inflow series."""

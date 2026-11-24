@@ -16,9 +16,17 @@ Units: m3/s, m, MW, MWh and GWh, Mt CO2, EUR at 2020 prices, days and seasons.
 A plant sits on one unit and reads the unit's simulated daily outflow, scaled by `inflow_share` (upstream area at the
 plant over the area at the unit outlet; a plant on a tributary near its mouth inside a larger unit reads the
 tributary's unit, scaled up by the area between). Plants do not change the routed flow: run-of-river and diversion
-plants return the water within the unit. A storage plant either takes the release of a reservoir of the water-body
-table (`waterbody = 1`: the unit's outflow then is the release, so the operating rule stays the reservoir's own rule
-curve and is not changed here) or keeps its own store (below).
+plants return the water within the unit. A storage plant either turbines the outflow of a reservoir of the water-body
+table (`waterbody = 1`, `intake_unit` the reservoir's unit: the reservoir's own operating rule of the water-body table
+decides the release, nothing here changes it) or keeps its own store (below).
+
+**Linking** (`upstream-cli hydropower --waterbodies`, `[link]` of `hydropower.toml`): the reservoir the national table
+names (`reservoir` column: a water-body id or `none`), else the largest seasonal reservoir (purposes hydropower or
+unknown, at least 5 Mm3, not held full all year as a run-of-river pond) on the plant's unit or at most three reaches
+upstream. A linked plant takes the volume of its full-load hours from that unit's regulated outflow (a 10 km unit holds
+more than the reservoir's own catchment, the tunnels are not resolved). A pumped-storage plant beside a larger plant on
+the same reservoir gets no natural inflow (parallel pump-turbines work the same water). A game package without the
+reservoir gives the plant its own store back (`hydro.rs`).
 
 | Quantity | Relation | Source |
 |---|---|---|
@@ -50,7 +58,7 @@ the cell within 7 km whose upstream area carries their design flow at 0.02 m3/s 
 on the largest river within 1 km) and writes `plants.csv`. Austria: 169 plants, 12.97 GW, 12.2 GW with a year; 13 plants
 (0.75 GW) have no year and run from the start. OSM and Wikipedia were used for nothing that is shipped.
 
-The country run (`upstream-cli country run --hydropower`) writes the national annual and seasonal generation, the
+The country run (`upstream-cli country run --hydropower`, with `--waterbodies` the reservoirs of round 5) writes the national annual and seasonal generation, the
 comparison with E-Control and `plants_resolved.csv` (the plant table with the design values of the run), which the
 country game package takes; `regions/austria/hydropower_national.csv` is its seasonal series.
 
@@ -61,7 +69,7 @@ force) and the reference (the package's plants without the laws). National hydro
 Austrian share of the border plants) + small hydropower and, in a catchment package that stands for the country, the
 rest of the country from the national series less the package's own plants (after the record the mean of its last 20
 years for the season). The residual-flow law cuts the rest by the share the strict law cost in the validation run
-(5.9 %). The difference of the fleets gives the generation the laws cost, the peak energy the limit moved and the output
+(7.4 % on the calibrated model with its reservoirs). The difference of the fleets gives the generation the laws cost, the peak energy the limit moved and the output
 of the player's plants. Diversion reaches enter the ecology index of the season (a day counts as good with at least a
 tenth of the mean flow left).
 
@@ -134,8 +142,9 @@ price and the residual-flow law move the emissions and the output.
 
 ## 7. Open points
 
-- The validation hydrology is the four-donor data set of the 1,216-unit domain (Danube volume +24 to 36 %); rerun on the
-  calibrated country set.
+- Validated on the calibrated country set with its reservoirs (1951-2023 bias -2.8 %, r 0.91; second validation
+  entry). The schemes (stages, parallel plants, diversions of one reservoir system) are linked by rule; a scheme table
+  would replace it. Full-load hours per plant belong in the national table.
 - Storage plants: inflow from published full-load hours, not from resolved catchments; heads of the smaller storage plants
   are a default; the own store shifts energy, not water (the routed flow is unchanged).
 - Plant positions and the snapping of plants without a head; 13 plants without a year.
@@ -143,5 +152,5 @@ price and the residual-flow law move the emissions and the output.
   estimates; the 1950s mix rests on a GDP elasticity derived from E-Control (offline only).
 - The country package resolves the plants with the flows of the validation run; the game's own mean flows of a country
   package are area-scaled from the outlet record.
-- With the reservoirs of the water-body table in the country runs (main, round 5), storage plants on a reservoir unit
-  should be linked (`waterbody = 1`) so that they turbine its release; the reservoir's operating rule stays its own.
+- The country game package of the 1,216 units has no water bodies yet; its linked plants run with their own stores
+  until it is re-exported with them.

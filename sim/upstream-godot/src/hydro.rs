@@ -176,11 +176,24 @@ impl Hydro {
             read_optional(&regions_dir.join(region).join("hydropower_defaults.toml"))?;
         let layers = [common.as_str(), region_layer.as_str()];
         let plants_text = read_optional(&package_dir.join("landscape/hydropower/plants.csv"))?;
-        let plants = if plants_text.trim().is_empty() {
+        let mut plants = if plants_text.trim().is_empty() {
             Vec::new()
         } else {
             Plant::parse_table(&plants_text)?
         };
+        // A plant linked to a reservoir turbines its outflow; where the package has no such
+        // reservoir (a package exported without the water bodies) it keeps its own store.
+        let bodies = read_optional(&package_dir.join("landscape/waterbodies/waterbodies.csv"))?;
+        let reservoirs: Vec<usize> = if bodies.trim().is_empty() {
+            Vec::new()
+        } else {
+            upstream_sim::waterbodies::Record::parse_table(&bodies)?
+                .iter()
+                .filter(|r| r.kind == upstream_sim::waterbodies::Kind::Reservoir && !r.dropped)
+                .map(|r| r.unit)
+                .collect()
+        };
+        unlink_missing(&mut plants, &reservoirs);
         let national = parse_national(&read_optional(
             &regions_dir.join(region).join("hydropower_national.csv"),
         )?)?;
@@ -283,6 +296,7 @@ impl Hydro {
             reported_gwh: None,
             full_load_hours: None,
             national_share: 1.0,
+            intake_unit: None,
         };
         let r = plant.resolve(
             mean_m3s,
@@ -443,6 +457,18 @@ impl Hydro {
     }
 }
 
+/// Plants linked to a reservoir that the package lacks get their own store back (full-load
+/// hours of the defaults, `Plant::resolve`).
+fn unlink_missing(plants: &mut [Plant], reservoir_units: &[usize]) {
+    for p in plants.iter_mut().filter(|p| p.waterbody) {
+        if !reservoir_units.contains(&p.intake()) {
+            p.waterbody = false;
+            p.intake_unit = None;
+            p.inflow_share = p.inflow_share.max(1e-6).min(1.0);
+        }
+    }
+}
+
 fn parse_national(text: &str) -> Result<Vec<NationalRow>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let Some(header) = lines.next() else {
@@ -512,6 +538,7 @@ mod tests {
             reported_gwh: None,
             full_load_hours: None,
             national_share: 1.0,
+            intake_unit: None,
         }
     }
 
@@ -569,6 +596,18 @@ mod tests {
         assert_eq!(after.national_ref_gwh, 0.0);
         // At the mean flow, below the design flow, the plant runs below its capacity.
         assert!(after.player_gwh < 30.0 * 24.0 * 92.0 / 1000.0);
+    }
+
+    #[test]
+    fn plants_without_their_reservoir_keep_an_own_store() {
+        let mut p = plant(PlantKind::Storage, 2);
+        p.waterbody = true;
+        p.intake_unit = Some(5);
+        let mut list = vec![p.clone(), p];
+        list[1].intake_unit = Some(7);
+        unlink_missing(&mut list, &[5]);
+        assert!(list[0].waterbody && list[0].intake_unit == Some(5));
+        assert!(!list[1].waterbody && list[1].intake_unit.is_none());
     }
 
     #[test]

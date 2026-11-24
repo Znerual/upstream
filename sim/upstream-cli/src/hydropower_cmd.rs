@@ -7,7 +7,9 @@
 //!   (upstream area at the plant over the upstream area at the unit outlet) and the design values
 //!   of the sources. A run-of-river plant with a head or design flow is put on the cell whose
 //!   upstream area best matches the area that carries its design flow; the others on the cell
-//!   with the largest upstream area within the radius (the river they stand on).
+//!   with the largest upstream area within the radius (the river they stand on). With
+//!   `--waterbodies TABLE` storage and pumped-storage plants are linked to the largest reservoir
+//!   on their unit or a few reaches upstream ([`link_reservoirs`], `[link]` of the defaults).
 //! - [`Recorder`]: the daily outflow of the plants' units in a country run (`upstream-cli country
 //!   run --hydropower TABLE`), and after the run the plants stepped over the record with the
 //!   mean and low flows of the run (`upstream_sim::hydropower::Fleet`): national generation per
@@ -124,6 +126,7 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
     let cands =
         csv_rows(&fs::read_to_string(&candidates).map_err(|e| format!("{candidates}: {e}"))?)?;
     let mut plants = Vec::new();
+    let mut named_reservoirs: Vec<Option<String>> = Vec::new();
     let mut outside = 0;
     for c in &cands {
         let (Some(row), Some(col)) = (num(c, "row"), num(c, "col")) else {
@@ -236,6 +239,7 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             reported_gwh: num(c, "reported_gwh"),
             full_load_hours: None,
             national_share: num(c, "share").unwrap_or(1.0),
+            intake_unit: None,
         };
         let (r, k) = acc.row_col(cell);
         let snap_m = (r as f64 - row as f64).hypot(k as f64 - col as f64) * raw.cell_size();
@@ -248,6 +252,19 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             100.0 * share
         );
         plants.push(p);
+        named_reservoirs.push(c.get("reservoir").filter(|v| !v.is_empty()).cloned());
+    }
+    if let Some(table) = options.0.get("waterbodies") {
+        let records = upstream_sim::waterbodies::Record::parse_table(
+            &fs::read_to_string(table).map_err(|e| format!("{table}: {e}"))?,
+        )?;
+        link_reservoirs(
+            &mut plants,
+            named_reservoirs,
+            &records,
+            &downstream,
+            &table_defaults(&layers)?,
+        );
     }
     let mut text = format!("{}\n", Plant::header());
     for p in &plants {
@@ -264,6 +281,160 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
         plants.len()
     );
     Ok(())
+}
+
+/// Rules of linking storage plants to reservoirs (`[link]` of `hydropower.toml`).
+struct LinkRules {
+    max_steps: usize,
+    min_volume_m3: f64,
+    purposes: Vec<String>,
+}
+
+fn table_defaults(layers: &[String]) -> Result<LinkRules, String> {
+    let d = upstream_sim::waterbodies::Defaults::from_layers(
+        &layers.iter().map(String::as_str).collect::<Vec<_>>(),
+    )?;
+    let purposes = match d.value("link.purposes")? {
+        toml::Value::Array(a) => a
+            .iter()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect(),
+        _ => return Err("link.purposes must be a list of purposes".into()),
+    };
+    Ok(LinkRules {
+        max_steps: d.number("link.max_steps")? as usize,
+        min_volume_m3: d.number("link.min_volume_m3")?,
+        purposes,
+    })
+}
+
+/// Links every storage and pumped-storage plant to the reservoir the national table names (`named`,
+/// a water-body id or `none`), else to the largest seasonal reservoir (of the purposes and size of
+/// the rules) on its own unit or on a unit at most `max_steps` reaches upstream: the plant then
+/// turbines that reservoir's outflow (`Plant::waterbody`, `Plant::intake_unit`; the volume of the
+/// full-load hours), and the
+/// reservoir's operating rule of the water-body table decides the release. Plants without such a
+/// reservoir keep their own store.
+fn link_reservoirs(
+    plants: &mut [Plant],
+    named: Vec<Option<String>>,
+    records: &[upstream_sim::waterbodies::Record],
+    downstream: &[Option<usize>],
+
+    rules: &LinkRules,
+) {
+    // Reach steps from every unit down to each of its downstream units.
+    let steps_down = |from: usize, to: usize| -> Option<usize> {
+        let (mut u, mut k) = (from, 0);
+        loop {
+            if u == to {
+                return Some(k);
+            }
+            if k >= rules.max_steps {
+                return None;
+            }
+            u = downstream.get(u).copied().flatten()?;
+            k += 1;
+        }
+    };
+    // The plant turbines the regulated outflow of the reservoir's unit; the volume follows the
+    // full-load hours (`Plant::resolve`), because a 10 km unit holds more than the reservoir's own
+    // catchment and the tunnels of the scheme are not resolved.
+    let link = |p: &mut Plant, r: &upstream_sim::waterbodies::Record| {
+        p.waterbody = true;
+        p.intake_unit = (r.unit != p.unit).then_some(r.unit);
+        p.inflow_share = 1.0;
+        p.storage_m3 = 0.0;
+    };
+    // A reservoir run as run of river (its rule curve holds the level all year) stores no
+    // season: it is the head pond of a barrage, not the store of a storage plant.
+    let seasonal = |r: &upstream_sim::waterbodies::Record| {
+        let lo = r.rule_curve.iter().copied().fold(f64::INFINITY, f64::min);
+        let hi = r
+            .rule_curve
+            .iter()
+            .copied()
+            .fold(f64::NEG_INFINITY, f64::max);
+        hi - lo > 1e-6 || hi < 0.95
+    };
+    for (p, named) in plants.iter_mut().zip(named) {
+        if !p.kind.stores() {
+            continue;
+        }
+        // The national table names the reservoir (its id) or "none".
+        if let Some(id) = named.as_deref() {
+            if let Some(r) = records.iter().find(|r| r.id == id && !r.dropped) {
+                println!(
+                    "  linked {} {} to the reservoir {} {} (unit {}, {:.0} Mm3; national table)",
+                    p.id,
+                    p.name,
+                    r.id,
+                    r.name,
+                    r.unit,
+                    r.volume_m3 / 1e6
+                );
+                link(p, r);
+            } else if id != "none" {
+                println!(
+                    "  {} {}: reservoir {id} of the national table is not in the network",
+                    p.id, p.name
+                );
+            }
+            continue;
+        }
+        let best = records
+            .iter()
+            .filter(|r| {
+                r.kind == upstream_sim::waterbodies::Kind::Reservoir
+                    && !r.dropped
+                    && seasonal(r)
+                    && r.volume_m3 >= rules.min_volume_m3
+                    && rules.purposes.iter().any(|x| *x == r.purpose)
+                    && steps_down(r.unit, p.unit).is_some()
+            })
+            .max_by(|a, b| a.volume_m3.total_cmp(&b.volume_m3));
+        if let Some(r) = best {
+            println!(
+                "  linked {} {} to the reservoir {} {} (unit {}, {:.0} Mm3)",
+                p.id,
+                p.name,
+                r.id,
+                r.name,
+                r.unit,
+                r.volume_m3 / 1e6
+            );
+            link(p, r);
+        }
+    }
+    // Pump-turbines beside a larger plant on the same reservoir work the same water in parallel:
+    // the natural inflow is turbined once, by the largest plant (and by storage stages in a
+    // cascade); a smaller pumped-storage plant on the reservoir counts only its pumping, which the
+    // energy system handles.
+    let linked: Vec<(usize, usize, f64, bool)> = plants
+        .iter()
+        .enumerate()
+        .filter(|(_, p)| p.waterbody)
+        .map(|(i, p)| {
+            (
+                i,
+                p.intake(),
+                p.capacity_mw,
+                p.kind == PlantKind::PumpedStorage,
+            )
+        })
+        .collect();
+    for &(i, intake, cap, pumped) in &linked {
+        let larger = linked
+            .iter()
+            .any(|&(j, u, c, _)| j != i && u == intake && (c > cap || (c == cap && j < i)));
+        if pumped && larger {
+            println!(
+                "  {} {}: pump-turbine beside a larger plant on its reservoir, no natural inflow",
+                plants[i].id, plants[i].name
+            );
+            plants[i].inflow_share = 0.0;
+        }
+    }
 }
 
 /// Daily outflow of the plants' units during a run and the plants stepped over it afterwards.
@@ -289,7 +460,10 @@ impl Recorder {
         };
         let plants =
             Plant::parse_table(&fs::read_to_string(table).map_err(|e| format!("{table}: {e}"))?)?;
-        if let Some(p) = plants.iter().find(|p| p.unit >= units) {
+        if let Some(p) = plants
+            .iter()
+            .find(|p| p.unit >= units || p.intake() >= units)
+        {
             return Err(format!("plant {} lies on unit {} of {units}", p.id, p.unit));
         }
         let defaults_path = options
@@ -333,7 +507,7 @@ impl Recorder {
                     .map_err(|_| format!("bad --peaking-limit {v:?}"))
             })
             .transpose()?;
-        let mut units: Vec<usize> = plants.iter().map(|p| p.unit).collect();
+        let mut units: Vec<usize> = plants.iter().flat_map(|p| [p.unit, p.intake()]).collect();
         units.sort_unstable();
         units.dedup();
         Ok(Some(Self {

@@ -34,7 +34,7 @@ var layout  # layout.gd
 
 var _bar_buttons := {}
 var _build_toggle: Button  # folds the build tools of the top bar
-var _tools_row: HBoxContainer
+var _tools_row: PanelContainer  # tray of the unfolded build tools (layout.add_top_tray)
 var _window_buttons := {}
 var _readout: Label
 var _tool_panel: PanelContainer
@@ -139,14 +139,15 @@ func _build_bar() -> void:
 	_build_toggle.tooltip_text = "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
 	_build_toggle.pressed.connect(func(): _set_tools_open(not _tools_row.visible))
 	tools.add_child(_build_toggle)
-	_tools_row = HBoxContainer.new()
-	_tools_row.add_theme_constant_override("separation", 4)
-	tools.add_child(_tools_row)
+	# The unfolded tools lie in a tray under the top bar (layout.gd), so the bar keeps one row.
+	var tray: Array = layout.add_top_tray()
+	_tools_row = tray[0]
+	var tool_flow: HFlowContainer = tray[1]
 	for t in controller.TOOLS:
 		var id: String = t["id"]
 		if not controller.tool_available(id):
 			continue
-		var b := _button(_tools_row, t["name"], func(): _on_tool_pressed(id), true)
+		var b := _button(tool_flow, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
 	_set_tools_open(false)
