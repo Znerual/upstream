@@ -10,7 +10,7 @@ Sources (named in the country's region.toml, [waterbodies] sources):
               GRanD: capacity, year, main use, lake-control flag, link to HydroLAKES.
   globathy    GLOBathy basic parameters (Khazaei et al. 2022), CC0: maximum depth per
               HydroLAKES id.
-An optional regions/<country>/reservoirs.csv (id,name,year,purpose,volume_mm3,area_km2)
+An optional regions/<country>/reservoirs.csv (id,name,year,purpose,volume_mm3,area_km2[,max_depth_m])
 overrides single values by candidate id (national data).
 
 Output columns: id,name,kind,purpose,source,year,area_km2,volume_mm3,max_depth_m,
@@ -151,7 +151,7 @@ def main() -> None:
     if args.overrides and args.overrides.exists():
         for o in csv.DictReader(args.overrides.read_text().splitlines()):
             if o["id"] in rows:
-                for key in ("name", "year", "purpose", "volume_mm3", "area_km2"):
+                for key in ("name", "year", "purpose", "volume_mm3", "area_km2", "max_depth_m"):
                     if o.get(key, "").strip():
                         rows[o["id"]][key] = o[key].strip()
                 rows[o["id"]]["source"] += "+national"

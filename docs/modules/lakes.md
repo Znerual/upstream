@@ -116,7 +116,7 @@ in the catchment TOML) builds `data/processed/<catchment>/waterbodies/`:
    | HydroLAKES v1.0 points (Messager et al. 2016) | lake area, volume, mean depth, mean outflow, outlet (pour point), catchment area, type (lake, reservoir, lake with control structure) | CC BY 4.0 |
    | Global Dam Watch v1.0 reservoirs (Lehner et al. 2024; includes GRanD) | capacity, year, main use, lake-control flag, link to the HydroLAKES id | CC BY 4.0 (figshare record 25988293); asks not to redistribute the data in whole in the original format; GRanD alone states no licence and is not read separately |
    | GLOBathy basic parameters (Khazaei et al. 2022) | maximum depth per HydroLAKES id | CC0 |
-   | `regions/<country>/reservoirs.csv` | national override of name, year, purpose, volume, area by candidate id | per country |
+   | `regions/<country>/reservoirs.csv` | national override of name, year, purpose, volume, area and greatest depth by candidate id (Austria: Attersee, Traunsee, Mondsee, Wolfgangsee and Irrsee from the lake data of the Land Oberoesterreich, "Basisdaten der groessten Seen von Oberoesterreich", land-oberoesterreich.gv.at/139552.htm, read 2026-11-24; see `docs/validation.md`, country layers) | per country |
 
    GLOBathy's head-area-volume relations (`GLOBathy_hAV_relationships.nc`, 525 MB, CC0) were not
    downloaded: the power-law shape fitted to volume, area and maximum depth is used
