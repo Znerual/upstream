@@ -204,10 +204,11 @@ def check_forcing_package(folder: pathlib.Path, min_coverage: float) -> None:
 
 # Provenance of a game package (format of sim/upstream-godot/src/package_manifest.rs): the Rust
 # exporters add their sections, the display step adds the section `display` (the Python display
-# terrain: labels_to_catchment.py and terrain_export.py) and the catchment configuration that the
-# game re-exports the package from when the manifest no longer matches the checkout.
+# terrain: labels_to_catchment.py and terrain_export.py, and the national borders: border_lines.py)
+# and the catchment configuration that the game re-exports the package from when the manifest no
+# longer matches the checkout.
 MANIFEST = "manifest.json"
-DISPLAY_CODE = ["pipeline/labels_to_catchment.py", "pipeline/terrain_export.py"]
+DISPLAY_CODE = ["pipeline/labels_to_catchment.py", "pipeline/terrain_export.py", "pipeline/border_lines.py"]
 
 
 def sha256(path: pathlib.Path) -> str:
@@ -233,6 +234,32 @@ def files_written_since(folder: pathlib.Path, started: float) -> list[pathlib.Pa
     file system clock), the manifest excepted."""
     return sorted(p for p in folder.rglob("*")
                   if p.is_file() and p.name != MANIFEST and p.stat().st_mtime >= started - 1.0)
+
+
+def shapefile_parts(shp: pathlib.Path) -> list[pathlib.Path]:
+    """The files of a shapefile that decide its geometry, attributes and projection."""
+    return [shp.with_suffix(s) for s in (".shp", ".shx", ".dbf", ".prj")]
+
+
+def display_borders(out: pathlib.Path, region: dict) -> list[pathlib.Path]:
+    """National borders of the map (docs/modules/views.md, "National borders"): `<out>/borders.json` from
+    Natural Earth and the finer territory of `[border]` in the region table (pipeline/border_lines.py), written
+    after the display terrain, whose grid it follows. A region without `[border]` gets a file without lines.
+    Returns the files read, for the manifest."""
+    border = region.get("border")
+    if not border:
+        print("display: the region table has no [border], the map gets no national border")
+        (out / "borders.json").write_text(json.dumps({"format": 1, "player": "", "sources": [], "lines": []}) + "\n")
+        return []
+    raw = ROOT / "data/raw/naturalearth"
+    args = [out, "--natural-earth", raw, "--iso3", border["iso3"]]
+    inputs = shapefile_parts(raw / "ne_10m_admin_0_countries" / "ne_10m_admin_0_countries.shp")
+    if "territory" in border:
+        territory = ROOT / border["territory"]
+        args += ["--territory", territory, "--territory-source", border.get("territory_source", "")]
+        inputs += shapefile_parts(territory)
+    python("border_lines.py", *args)
+    return inputs
 
 
 def record_display(out: pathlib.Path, config: pathlib.Path, inputs: list[pathlib.Path],
@@ -906,10 +933,12 @@ class Catchment:
         (out / MANIFEST).unlink(missing_ok=True)
         started = time.time()
         python("terrain_export.py", self.dir / "dem.tif", catchment, out)
+        border_inputs = display_borders(out, self.country)
         terrain_outputs = files_written_since(out, started)
         display_inputs = [self.config_path, ROOT / "regions" / self.config["country"] / "region.toml",
                           self.dir / "dem.tif", self.dir / f"units-{finest}/labels.bin",
-                          self.dir / f"units-{finest}/labels.json", self.dir / f"units-{units}/units.csv"]
+                          self.dir / f"units-{finest}/labels.json", self.dir / f"units-{units}/units.csv",
+                          *border_inputs]
         settings = self.country["lithology_settings"]
         extra = ["--aquifer-table", settings["aquifer_table"]] if "aquifer_table" in settings else []
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",

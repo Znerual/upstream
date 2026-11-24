@@ -51,6 +51,9 @@ const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
 
+## Largest distance of the border field, display cells: more than the halo of a border at the
+## widest zoom of a country map (about 1.1 cells per pixel there).
+const BORDER_CAP_CELLS := 8.0
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
 var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
 
@@ -344,6 +347,8 @@ func _build_map() -> void:
 	rivers.material_override = river_material
 	add_child(rivers)
 
+	_apply_borders()
+
 	var marker := MeshInstance3D.new()
 	marker.name = "Gauge"
 	var cone := CylinderMesh.new()
@@ -369,6 +374,35 @@ func _build_map() -> void:
 	label.no_depth_test = true
 	label.position = marker.position + Vector3(0, 2.6, 0)
 	add_child(label)
+
+
+## Texels of the border distance field per display cell: finer for a small map, at most about
+## four million texels (2 to 8 per cell).
+static func border_texels(grid: Vector2i) -> int:
+	return clampi(int(floor(sqrt(4.0e6 / maxf(float(grid.x * grid.y), 1.0)))), 2, 8)
+
+
+## National borders (borders.json of the package, sim borders.rs): the distance field for the terrain
+## shader, which draws them over the land colouring of every view. Returns the number of lines drawn.
+static func apply_borders(p_terrain, material: ShaderMaterial) -> int:
+	var lines: Array = p_terrain.border_lines()
+	var grid: Vector2i = p_terrain.grid_size()
+	var field: Dictionary = p_terrain.border_field(border_texels(grid), BORDER_CAP_CELLS)
+	if lines.is_empty() or field.is_empty():
+		material.set_shader_parameter("has_borders", false)
+		return 0
+	var image := Image.create_from_data(field["width"], field["height"], false, Image.FORMAT_RGF, field["data"])
+	material.set_shader_parameter("border_field", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("border_grid", Vector2(grid))
+	material.set_shader_parameter("border_cap", BORDER_CAP_CELLS)
+	material.set_shader_parameter("has_borders", true)
+	return lines.size()
+
+
+func _apply_borders() -> void:
+	var drawn := apply_borders(terrain, terrain_material)
+	if drawn > 0:
+		print("upstream: borders: %d lines on the map" % drawn)
 
 
 func _build_camera() -> void:

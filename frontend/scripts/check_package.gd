@@ -17,7 +17,7 @@ const EXPORTERS := ["display", "export_package", "export_demand", "export_climat
 ## skip the sites without the tables, and the climate perturbation runs without the closure and the
 ## conservation without the two climate tables (a warning only).
 const FILES := [
-	"terrain.json", "basin.json", "forcing.f32", "params.txt", "water_use.toml",
+	"terrain.json", "borders.json", "basin.json", "forcing.f32", "params.txt", "water_use.toml",
 	"climate/config.toml", "climate/patterns.csv", "climate/heavy_share.csv", "climate/land_params.csv",
 	"climate/weather_params.txt", "climate/player_emissions.csv",
 	"landscape/landscape.json", "landscape/settlements.csv", "landscape/industry.csv",

@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Native := preload("res://scripts/native.gd")
+const Chart := preload("res://scripts/chart.gd")
 
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
 const TEXT := Color(0.92, 0.94, 0.97)
@@ -63,66 +64,18 @@ var _tool_hint := ""
 var _research_filter := "all"
 
 
-## Band chart of one preview series: for every season the spread without the action (grey,
-## left) and with it (blue, right); thin line 5 to 95 percent, bar 25 to 75 percent, dot the
-## median.
-class BandChart:
-	extends Control
-
-	var heading := ""
-	var unit := ""
-	var seasons: Array = []
-	var without: Array = []
-	var with_action: Array = []
-	var show_seasons := true
-
-	func _init(height := 78.0) -> void:
-		custom_minimum_size = Vector2(240, height)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func _draw() -> void:
-		var font := ThemeDB.fallback_font
-		var low := INF
-		var high := -INF
-		for b in without + with_action:
-			low = minf(low, b["p05"])
-			high = maxf(high, b["p95"])
-		if low > high:
-			return
-		if high - low < 1e-9:
-			high = low + 1.0
-		var pad := 0.05 * (high - low)
-		low = maxf(low - pad, 0.0) if low >= 0.0 else low - pad
-		high += pad
-		draw_string(font, Vector2(2, 12), "%s (%s)" % [heading, unit], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.80, 0.85, 0.92))
-		var area := Rect2(Vector2(46, 18), size - Vector2(52, 36 if show_seasons else 22))
-		draw_rect(area, Color(1, 1, 1, 0.05))
-		draw_string(font, Vector2(2, area.position.y + 10), _fmt(high), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
-		draw_string(font, Vector2(2, area.end.y), _fmt(low), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
-		var n := without.size()
-		for i in n:
-			var cx := area.position.x + area.size.x * (i + 0.5) / n
-			_draw_band(without[i], cx - 7.0, area, low, high, Color(0.70, 0.72, 0.76))
-			_draw_band(with_action[i], cx + 7.0, area, low, high, Color(0.36, 0.67, 1.0))
-			if show_seasons and i < seasons.size():
-				draw_string(font, Vector2(cx - 22, size.y - 3), seasons[i], HORIZONTAL_ALIGNMENT_LEFT, 60, 10, Color(0.66, 0.72, 0.80))
-
-	func _fmt(v: float) -> String:
-		if absf(v) >= 100.0:
-			return "%.0f" % v
-		if absf(v) >= 10.0:
-			return "%.1f" % v
-		return "%.2f" % v
-
-	func _y(v: float, area: Rect2, low: float, high: float) -> float:
-		return area.end.y - area.size.y * (v - low) / (high - low)
-
-	func _draw_band(b: Dictionary, x: float, area: Rect2, low: float, high: float, color: Color) -> void:
-		draw_line(Vector2(x, _y(b["p05"], area, low, high)), Vector2(x, _y(b["p95"], area, low, high)), Color(color, 0.7), 1.5)
-		var top := _y(b["p75"], area, low, high)
-		var bottom := _y(b["p25"], area, low, high)
-		draw_rect(Rect2(x - 4.0, top, 8.0, maxf(bottom - top, 1.0)), Color(color, 0.55))
-		draw_circle(Vector2(x, _y(b["p50"], area, low, high)), 2.5, color)
+## Chart of one preview series (the shared chart, chart.gd): for every season ahead the spread
+## without the action (grey, left) and with it (blue, right); thin line 5 to 95 percent, bar 25 to
+## 75 percent, dot the median. `shared`: a chart in a stack whose seasons are named under the last.
+static func preview_chart(s: Dictionary, seasons: Array, height: float, shared: bool) -> Control:
+	var chart := Chart.new("Season ahead", s["label"], s["unit"], height)
+	chart.x_categories = PackedStringArray(seasons)
+	chart.x_axis_shared = shared
+	chart.max_y_ticks = 3
+	chart.show_legend = false  # the heading of the preview names grey and blue once
+	chart.add_boxes(s["without"], WITHOUT_COLOR, "Without", -7.0)
+	chart.add_boxes(s["with"], WITH_COLOR, "With the action", 7.0)
+	return chart
 
 
 func setup(p_controller, p_build_mode, p_layout) -> void:
@@ -507,7 +460,7 @@ func _on_preview() -> void:
 func _draw_preview(box: VBoxContainer, result: Dictionary, compact := false) -> void:
 	var head := HBoxContainer.new()
 	box.add_child(head)
-	var title := _label(head, "Expected effect (grey: without, blue: with)", 13)
+	var title := _label(head, "Expected effect (grey: without the action, blue: with it)", 13)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var notes := VBoxContainer.new()
 	notes.add_theme_constant_override("separation", 1)
@@ -528,14 +481,8 @@ func _draw_preview(box: VBoxContainer, result: Dictionary, compact := false) -> 
 		var s: Dictionary = series[k]
 		# Compact charts name the seasons only under the last one.
 		var last := k == series.size() - 1
-		var chart := BandChart.new((60.0 if last else 46.0) if compact else 78.0)
-		chart.show_seasons = last or not compact
-		chart.heading = s["label"]
-		chart.unit = s["unit"]
-		chart.seasons = result["seasons"]
-		chart.without = s["without"]
-		chart.with_action = s["with"]
-		box.add_child(chart)
+		var height := (112.0 if last else 84.0) if compact else 132.0
+		box.add_child(preview_chart(s, result["seasons"], height, compact and not last))
 	box.add_child(notes)
 	_label(notes, result["note"], 11, DIM_TEXT, true)
 	# Climate of the preview weather as far as the knowledge allows (climate_api.rs).

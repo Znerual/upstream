@@ -8,6 +8,7 @@
 
 pub mod actions;
 pub mod actions_api;
+pub mod borders;
 pub mod calendar;
 pub mod climate_api;
 pub mod climate_export;
@@ -647,6 +648,80 @@ impl UpstreamTerrain {
         self.terrain
             .as_ref()
             .map(|t| mesh_of(&t.river_mesh(lift as f32)))
+    }
+
+    /// National borders of the package (`borders.json`, `borders.rs`): one dictionary per line
+    /// with `kind` ("national" for the player's border, "foreign" between two neighbours),
+    /// `countries` (ISO 3166 alpha-3) and `points` (display-grid cells, x east, y south). Empty
+    /// for a package without borders or a catchment map that no border crosses.
+    #[func]
+    fn border_lines(&self) -> VarArray {
+        let Some(t) = &self.terrain else {
+            return VarArray::new();
+        };
+        t.borders
+            .lines
+            .iter()
+            .map(|line| {
+                let mut d = VarDictionary::new();
+                let kind = match line.kind {
+                    borders::BorderKind::National => "national",
+                    borders::BorderKind::Foreign => "foreign",
+                };
+                d.set("kind", kind);
+                let countries: PackedStringArray =
+                    line.countries.iter().map(GString::from).collect();
+                d.set("countries", &countries);
+                let points: PackedVector2Array = line
+                    .points
+                    .iter()
+                    .map(|p| Vector2::new(p[0], p[1]))
+                    .collect();
+                d.set("points", &points);
+                d.to_variant()
+            })
+            .collect()
+    }
+
+    /// Sources and licences of the borders (for the About window).
+    #[func]
+    fn border_sources(&self) -> PackedStringArray {
+        self.terrain
+            .as_ref()
+            .map_or_else(PackedStringArray::new, |t| {
+                t.borders.sources.iter().map(GString::from).collect()
+            })
+    }
+
+    /// Distance field of the borders for the terrain shader (`Borders::distance_field`):
+    /// `width` and `height` in texels (`texels_per_cell` per display cell along each axis) and
+    /// `data`, little-endian float32 pairs per texel, row by row from the north (the layout of
+    /// `Image.FORMAT_RGF`): distance in cells to the nearest national and foreign border, at
+    /// most `max_cells`. Empty for a package without borders.
+    #[func]
+    fn border_field(&self, texels_per_cell: i64, max_cells: f64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some(t) = &self.terrain else {
+            return d;
+        };
+        if t.borders.lines.is_empty() {
+            return d;
+        }
+        let k = texels_per_cell.clamp(1, 16) as usize;
+        let field = t
+            .borders
+            .distance_field(t.width, t.height, k, max_cells as f32);
+        let bytes: PackedByteArray = field
+            .iter()
+            .flat_map(|texel| {
+                let [a, b] = texel.map(f32::to_le_bytes);
+                a.into_iter().chain(b)
+            })
+            .collect();
+        d.set("width", (t.width * k) as i64);
+        d.set("height", (t.height * k) as i64);
+        d.set("data", &bytes);
+        d
     }
 
     /// Grid size in cells.

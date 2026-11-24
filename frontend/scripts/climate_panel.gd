@@ -10,6 +10,7 @@ extends CanvasLayer
 ## in `climate_game.rs` and `docs/modules/climate-game.md`.
 
 const Native := preload("res://scripts/native.gd")
+const Chart := preload("res://scripts/chart.gd")
 
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
 const WINDOW_BG := Color(0.09, 0.115, 0.16, 0.985)
@@ -43,104 +44,31 @@ var _open := false
 var _scroll: ScrollContainer
 
 
-## Line chart of the global temperature: history, the plume of the climate sensitivity range and
-## an optional second path (a deeper cut), over the years 1950 to the horizon.
-class TempChart:
-	extends Control
-
-	var years := PackedFloat32Array()
-	var temperature := PackedFloat32Array()
-	var plume := {}
-	var alt := {}
-	var horizon := 2100.0
-	var now := 2000.0
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 170)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func _x(year: float, area: Rect2) -> float:
-		return area.position.x + area.size.x * (year - 1950.0) / (horizon - 1950.0)
-
-	func _y(value: float, area: Rect2) -> float:
-		return area.end.y - area.size.y * clampf(value / 4.0, 0.0, 1.0)
-
-	func _draw() -> void:
-		var font := ThemeDB.fallback_font
-		var dim := Color(0.66, 0.72, 0.80)
-		draw_string(font, Vector2(4, 13), "Global mean temperature, K above 1850-1900", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, dim)
-		var area := Rect2(Vector2(34, 22), size - Vector2(44, 40))
-		draw_rect(area, Color(1, 1, 1, 0.05))
-		for v in [0, 1, 2, 3, 4]:
-			var y := _y(float(v), area)
-			draw_line(Vector2(area.position.x, y), Vector2(area.end.x, y), Color(1, 1, 1, 0.08))
-			draw_string(font, Vector2(8, y + 4), "%d" % v, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-		for yr in [1950, 2000, 2023, 2050, 2100]:
-			var x := _x(float(yr), area)
-			draw_string(font, Vector2(x - 14, area.end.y + 14), "%d" % yr, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-		# End of the record: the weather is simulated to the right of the line.
-		var x_record := _x(2024.0, area)
-		draw_line(Vector2(x_record, area.position.y), Vector2(x_record, area.end.y), Color(1, 1, 1, 0.25))
-		draw_string(font, Vector2(x_record + 4, area.position.y + 11), "simulated weather", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(0.98, 0.70, 0.35))
-		if plume.get("ok", false):
-			var py: PackedFloat32Array = plume["years"]
-			var poly := PackedVector2Array()
-			for i in py.size():
-				poly.append(Vector2(_x(py[i], area), _y(plume["high"][i], area)))
-			for i in range(py.size() - 1, -1, -1):
-				poly.append(Vector2(_x(py[i], area), _y(plume["low"][i], area)))
-			if poly.size() >= 3:
-				draw_colored_polygon(poly, Color(0.95, 0.45, 0.35, 0.22))
-			_line(plume["years"], plume["central"], area, Color(0.95, 0.45, 0.35, 0.9), 1.5)
-		if alt.get("ok", false):
-			_line(alt["years"], alt["central"], area, Color(0.45, 0.85, 0.55), 2.0)
-		_line(years, temperature, area, Color(0.95, 0.45, 0.35), 2.0)
-
-	func _line(ys: PackedFloat32Array, vs: PackedFloat32Array, area: Rect2, color: Color, width: float) -> void:
-		var pts := PackedVector2Array()
-		for i in ys.size():
-			pts.append(Vector2(_x(ys[i], area), _y(vs[i], area)))
-		if pts.size() >= 2:
-			draw_polyline(pts, color, width, true)
+## Global mean temperature (the shared chart, chart.gd): the record and the simulated years, the
+## plume of the climate sensitivity range and an optional second path (a deeper cut), over the years
+## 1950 to the horizon, with the end of the weather record marked.
+static func temperature_chart(years, temperature, plume: Dictionary, alt: Dictionary, horizon: float, record_end: float) -> Control:
+	var chart := Chart.new("Year", "Global mean temperature", "K above 1850-1900", 190.0)
+	chart.x_min = 1950.0
+	chart.x_max = horizon
+	if plume.get("ok", false):
+		chart.add_band(plume["years"], plume["low"], plume["high"], TEMP_COLOR, "Range, sensitivity 2.5 to 4 K")
+		chart.add_line(plume["years"], plume["central"], Color(TEMP_COLOR, 0.9), "Central path", 1.5)
+	if alt.get("ok", false):
+		chart.add_line(alt["years"], alt["central"], CUT_COLOR, "Full energy transition", 2.0)
+	chart.add_line(years, temperature, TEMP_COLOR, "So far" if plume.get("ok", false) else "", 2.0)
+	chart.add_marker(record_end, "simulated weather", SIM_COLOR)
+	return chart
 
 
-## Line chart of the player's country: emissions with the law (solid) and without (grey).
-class EmissionsChart:
-	extends Control
-
-	var years := PackedFloat32Array()
-	var actual := PackedFloat32Array()
-	var bau := PackedFloat32Array()
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 110)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func _draw() -> void:
-		var font := ThemeDB.fallback_font
-		var dim := Color(0.66, 0.72, 0.80)
-		draw_string(font, Vector2(4, 13), "Emissions of your country, MtCO2e per year (grey: without the energy transition law)", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, dim)
-		var area := Rect2(Vector2(34, 22), size - Vector2(44, 30))
-		draw_rect(area, Color(1, 1, 1, 0.05))
-		if years.size() < 2:
-			return
-		var top := 10.0
-		for v in bau:
-			top = maxf(top, v)
-		top = ceilf(top / 10.0) * 10.0
-		draw_string(font, Vector2(4, area.position.y + 10), "%d" % top, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-		draw_string(font, Vector2(4, area.end.y), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-		var first := years[0]
-		var last := maxf(years[years.size() - 1], first + 1.0)
-		for pair in [[bau, Color(0.7, 0.72, 0.76, 0.8)], [actual, Color(0.45, 0.85, 0.55)]]:
-			var pts := PackedVector2Array()
-			for i in years.size():
-				var x: float = area.position.x + area.size.x * (years[i] - first) / (last - first)
-				var y: float = area.end.y - area.size.y * pair[0][i] / top
-				pts.append(Vector2(x, y))
-			draw_polyline(pts, pair[1], 2.0, true)
-		draw_string(font, Vector2(area.position.x, area.end.y + 12), "%d" % first, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
-		draw_string(font, Vector2(area.end.x - 28, area.end.y + 12), "%d" % last, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, dim)
+## Emissions of the player's country with the energy transition law and without it.
+static func emissions_chart(years, actual, bau) -> Control:
+	var chart := Chart.new("Year", "Emissions of your country", "MtCO2e per year", 150.0)
+	chart.min_x_span = 10.0
+	chart.add_line(years, bau, Chart.SERIES_GREY, "Without the energy transition law")
+	chart.add_line(years, actual, Chart.SERIES_GREEN, "With your laws")
+	chart.end_labels = true
+	return chart
 
 
 func setup(p_sim, p_controller, p_layout) -> void:
@@ -304,15 +232,10 @@ func _fill() -> void:
 	_label(_body, "Weather now: %s.%s Up to the record's end the temperature and CO2 are observed values; after it they follow the climate model with the emissions of all countries." % [kind, warm], 12, DIM_TEXT, true)
 
 	# Temperature chart with the plume that knowledge allows.
-	var chart := TempChart.new()
-	chart.years = hist["years"]
-	chart.temperature = hist["temperature"]
-	chart.horizon = float(era.get("horizon", 2100))
-	if level >= 1:
-		chart.plume = climate.plume(-1.0)
-	if level >= 2:
-		chart.alt = climate.plume(0.2)
-	_body.add_child(chart)
+	var plume: Dictionary = climate.plume(-1.0) if level >= 1 else {}
+	var alt: Dictionary = climate.plume(0.2) if level >= 2 else {}
+	var record_end := float(String(era.get("record_end", "2023")).substr(0, 4)) + 1.0
+	_body.add_child(temperature_chart(hist["years"], hist["temperature"], plume, alt, float(era.get("horizon", 2100)), record_end))
 	if level == 0:
 		_label(_body, "Research \"Regional climate downscaling and CMIP6 ensembles\" to see the temperature to 2100 and its range.", 12, WARN, true)
 	elif level == 1:
@@ -329,11 +252,7 @@ func _fill() -> void:
 func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, "Your country", 15)
-	var chart := EmissionsChart.new()
-	chart.years = hist["years"]
-	chart.actual = hist["player_mt"]
-	chart.bau = hist["player_bau_mt"]
-	_body.add_child(chart)
+	_body.add_child(emissions_chart(hist["years"], hist["player_mt"], hist["player_bau_mt"]))
 	_label(_body, "%.0f MtCO2e in %d (%.0f without the energy transition law), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
 	if controller == null:
 		return

@@ -116,6 +116,17 @@ regional_margin_deg = 0.25
 iso3 = "AUT"
 # Neighbouring countries (PRIMAP-hist codes): the AI group `neighbours` of regions/common/climate_game.toml.
 neighbours = ["DEU", "ITA", "CZE", "SVK", "HUN", "SVN", "CHE", "LIE"]
+# National border on the map (pipeline/border_lines.py, display step of build_region.py and build_country.py;
+# docs/modules/views.md, "National borders"). `iso3` is the country in Natural Earth admin-0 (ADM0_A3, public domain),
+# which also gives the neighbours and the borders between them. `territory` is a polygon layer whose union is the
+# country, finer than Natural Earth (1:10 million): the municipality boundaries of Statistik Austria on 1 January 2026
+# (WFS GEODATA:STATISTIK_AUSTRIA_GEM_20260101, downloaded by pipeline/population_download.py; they follow the BEV
+# cadastre). Licence CC BY 4.0 (metadata OGDEXT_REG_SRV_1, docs/research/population.md), commercial use allowed with
+# the attribution below. Without the file the border follows Natural Earth.
+[border]
+iso3 = "AUT"
+territory = "data/raw/population/statistik-austria/gemeinden-20260101/STATISTIK_AUSTRIA_GEM_20260101.shp"
+territory_source = "Statistik Austria, municipality boundaries 1 January 2026 (data.statistik.gv.at, CC BY 4.0)"
 # Irrigation step (pipeline/build_region.py, sim water_use::irrigation): crop table with FAO-56
 # parameters, this country's table (soil, methods, class-to-crop mapping), INVEKOS collection
 # suffix and the years of the demand run.
