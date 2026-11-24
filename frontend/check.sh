@@ -34,6 +34,12 @@ step() {
 
 "$here/build.sh" > "$logs/build.log" 2>&1 || { echo "FAIL build"; tail -20 "$logs/build.log"; exit 1; }
 echo "ok   build"
+# The validation index (docs/validation.md) is generated from docs/validation/*.md.
+if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_index.py --check) > "$logs/validation.log" 2>&1; then
+    echo "ok   validation_index"
+else
+    echo "FAIL validation_index"; cat "$logs/validation.log"; status=1
+fi
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
