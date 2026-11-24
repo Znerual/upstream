@@ -213,7 +213,10 @@ Series sources: `pipeline/pangaea_balance.py` (PANGAEA, CC BY 3.0, ends 2011 and
 Fluctuations of Glaciers database 2026-02-10, doi:10.5904/wgms-fog-2026-02-10, open access with citation, to 2025; used offline only);
 the two agree over the common years. Further options: `--glacier-firn on` (surface type feedback above),
 `--glacier-snow-model radiation|degree-day`, `--glacier-terrain on`, `--glacier-thickness slope|plastic`,
-`--glacier-ice-albedo A` (radiation model options, section "One glacier model in every driver"; pipeline keys
+`--glacier-ice-albedo A` (radiation model options, section "One glacier model in every driver"),
+`--glacier-temp-factor-min F` (lower bound of the radiation model's temperature factor on the calibration vector; an experiment),
+the objective suffix `-balance-trend` (the `-balance-var` terms plus `1 - |dB_sim - dB_obs| / s` for the change of the mean balance
+from the first to the second half of the balance years; it did not help, `docs/validation.md`) (pipeline keys
 `glacier_snow_model`, `glacier_terrain`, `glacier_thickness`, `glacier_ice_albedo`, and `glacier_bands` for a band table built
 elsewhere),
 `--glacier-holding`, `--glacier-refreeze` (snowpack liquid holding and temperature-index refreezing of the glacier
