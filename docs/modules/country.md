@@ -249,8 +249,10 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
   neighbour ids), the glaciers of the 1969 inventory, the wetlands (present CORINE 1990 extent, GLWD v2 potential);
 - the demand tables of 1951, 1971, 1991, 2011 and 2023 from the population rasters (GHS-POP tiles R4_C19 and
   R4_C20, scaled to the municipal censuses; 9.3 million people in Austrian units, 6.6 million in German and 1.4
-  million in Czech units in 2023), and the settlements and industry (`export_sites`: 356 settlements and 911
-  industrial sites, all from Austrian municipal data, so the foreign units have demand but no named towns yet);
+  million in Czech units in 2023), and the settlements and industry (`export_sites`: 782 settlements and 1,071
+  industrial sites; 356 towns from the Austrian municipal data, 426 named after GeoNames places, 411 of them in
+  units abroad, and 160 industrial estates abroad from the GHSL non-residential built-up surface,
+  `docs/modules/sites.md`, Sites abroad);
 - the climate files (`export_climate`): the patterns of the Ybbs at Greimpersdorf as a stand-in
   (`[climate] patterns_from`), the heavy-day shares and land parameters per unit from the package, and the
   weather generator trained on the country forcing (for the extended package of 2026-11-24 the fit was still running

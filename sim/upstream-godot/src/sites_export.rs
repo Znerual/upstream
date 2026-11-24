@@ -88,7 +88,35 @@ pub struct SiteParams {
     /// Wastewater plants serving fewer persons are not drawn (`[industry] min_plant_persons`,
     /// default 0: all).
     pub min_plant_persons: f64,
+    /// GeoNames feature codes of places that never name a settlement abroad
+    /// (`settlements.places_skip`, default: sections, historical, abandoned and destroyed places).
+    pub places_skip: Vec<String>,
+    /// A settlement abroad without a place inside its blocks takes the most populous place within
+    /// this distance of its centre, m (`settlements.place_radius_m`, default 3000).
+    pub place_radius_m: f64,
+    /// Industrial sites abroad from the non-residential built-up surface (`[industry_abroad]`);
+    /// `None` without the section.
+    pub abroad: Option<AbroadIndustry>,
 }
+
+/// Selection of the industrial sites abroad (`[industry_abroad]` of the sites table): blocks
+/// outside every municipality of the population tables whose non-residential built-up surface
+/// (`population/nres-<epoch>.bin`) covers at least `min_share` of the block and that hold at most
+/// `max_persons_per_m2` residents per m2 of it (industrial and commercial estates, not town
+/// centres); 8-neighbour components of at least `min_area_ha` in an epoch are sites.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AbroadIndustry {
+    pub min_share: f64,
+    pub max_persons_per_m2: f64,
+    pub min_area_ha: f64,
+    /// The site is named after the most populous place within this distance, m (else the
+    /// nearest place).
+    pub name_radius_m: f64,
+}
+
+/// Feature codes of `settlements.places_skip` when the table does not set them (GeoNames:
+/// section of a place, historical, abandoned, destroyed, religious centre).
+const PLACES_SKIP: [&str; 5] = ["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"];
 
 impl SiteParams {
     pub fn parse(text: &str) -> Result<Self, String> {
@@ -132,8 +160,95 @@ impl SiteParams {
             history_min_ratio: num("settlements", "history_min_ratio").unwrap_or(0.1),
             history_match_m: num("industry", "history_match_m").unwrap_or(1500.0),
             min_plant_persons: num("industry", "min_plant_persons").unwrap_or(0.0),
+            places_skip: t
+                .get("settlements")
+                .and_then(|s| s.get("places_skip"))
+                .and_then(|v| v.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_else(|| PLACES_SKIP.iter().map(|s| s.to_string()).collect()),
+            place_radius_m: num("settlements", "place_radius_m").unwrap_or(3000.0),
+            abroad: match t.get("industry_abroad") {
+                None => None,
+                Some(_) => Some(AbroadIndustry {
+                    min_share: num("industry_abroad", "min_share")?,
+                    max_persons_per_m2: num("industry_abroad", "max_persons_per_m2")?,
+                    min_area_ha: num("industry_abroad", "min_area_ha")?,
+                    name_radius_m: num("industry_abroad", "name_radius_m")?,
+                }),
+            },
         })
     }
+}
+
+/// A populated place of `population/places.csv` (GeoNames, `pipeline/sites_abroad.py`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Place {
+    pub id: u32,
+    pub name: String,
+    /// ISO 3166 alpha-2 code.
+    pub country: String,
+    pub population: f64,
+    /// Position in the metric CRS of the population grid.
+    pub x: f64,
+    pub y: f64,
+}
+
+/// The places of `<pop_dir>/places.csv` without the feature codes of `skip`; none without the
+/// file.
+fn read_places(pop_dir: &Path, skip: &[String]) -> Result<Vec<Place>, String> {
+    let path = pop_dir.join("places.csv");
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let text = read_text(&path)?;
+    let t = Table::parse(&text, "places.csv")?;
+    let (c_name, c_country, c_feature) = (
+        t.column("name")?,
+        t.column("country")?,
+        t.column("feature")?,
+    );
+    let mut out = Vec::new();
+    for r in 0..t.len() {
+        if skip.iter().any(|s| s == t.cell(r, c_feature)) {
+            continue;
+        }
+        out.push(Place {
+            id: t.number(r, "id")? as u32,
+            name: t.cell(r, c_name).to_string(),
+            country: t.cell(r, c_country).to_string(),
+            population: t.number(r, "population")?,
+            x: t.number(r, "x")?,
+            y: t.number(r, "y")?,
+        });
+    }
+    Ok(out)
+}
+
+/// The most populous of `places` within `radius` m of `p` (ties: the nearer one).
+fn largest_place_near(places: &[Place], p: [f64; 2], radius: f64) -> Option<&Place> {
+    places
+        .iter()
+        .map(|q| (q, (q.x - p[0]).hypot(q.y - p[1])))
+        .filter(|(_, d)| *d <= radius)
+        .max_by(|a, b| {
+            a.0.population
+                .total_cmp(&b.0.population)
+                .then(b.1.total_cmp(&a.1))
+        })
+        .map(|(q, _)| q)
+}
+
+/// The nearest of `places` to `p`.
+fn nearest_place(places: &[Place], p: [f64; 2]) -> Option<&Place> {
+    places.iter().min_by(|a, b| {
+        (a.x - p[0])
+            .hypot(a.y - p[1])
+            .total_cmp(&(b.x - p[0]).hypot(b.y - p[1]))
+    })
 }
 
 fn read_text(path: &Path) -> Result<String, String> {
@@ -544,12 +659,32 @@ pub fn settlements_with_history(
                 }
             })
             .collect();
-        let raw = |k: usize| blend.apply(grids[blend.lower][k], grids[blend.upper][k]) * kept(k);
-        year_blocks.push(
-            (0..bw * bh)
-                .map(|k| raw(k) * factor.get(block_zone[k]).copied().unwrap_or(1.0))
-                .collect(),
-        );
+        let full = |k: usize| blend.apply(grids[blend.lower][k], grids[blend.upper][k]);
+        let raw = |k: usize| full(k) * kept(k);
+        let mut blocks: Vec<f64> = (0..bw * bh)
+            .map(|k| raw(k) * factor.get(block_zone[k]).copied().unwrap_or(1.0))
+            .collect();
+        // Blocks outside every municipality (abroad) have no census to spread: the settlement
+        // keeps the persons of its part abroad and concentrates them in the kept blocks, as the
+        // demand tables keep the pattern of the first epoch.
+        if !keep.is_empty() {
+            for c in &clusters {
+                let abroad = || {
+                    c.blocks
+                        .iter()
+                        .copied()
+                        .filter(|&k| block_zone[k] >= codes.len())
+                };
+                let (all, kept_sum): (f64, f64) =
+                    abroad().fold((0.0, 0.0), |a, k| (a.0 + full(k), a.1 + raw(k)));
+                if kept_sum > 0.0 {
+                    for k in abroad() {
+                        blocks[k] *= all / kept_sum;
+                    }
+                }
+            }
+        }
+        year_blocks.push(blocks);
         year_built.push(
             clusters
                 .iter()
@@ -565,6 +700,39 @@ pub fn settlements_with_history(
                 })
                 .collect(),
         );
+    }
+
+    // Places that name the settlements abroad: the most populous place inside the blocks of a
+    // settlement, else the most populous within `place_radius_m` of its centre.
+    let places = read_places(&pop_dir, &params.places_skip)?;
+    let mut place_in: Vec<Option<usize>> = vec![None; clusters.len()];
+    if !places.is_empty() {
+        let mut cluster_of = vec![usize::MAX; bw * bh];
+        for (ci, c) in clusters.iter().enumerate() {
+            for &k in &c.blocks {
+                cluster_of[k] = ci;
+            }
+        }
+        for (pi, q) in places.iter().enumerate() {
+            let (col, row) = (
+                ((q.x - tf[0]) / block_m).floor(),
+                ((q.y - tf[3]) / (tf[5] * f as f64)).floor(),
+            );
+            if col < 0.0 || row < 0.0 || col as usize >= bw || row as usize >= bh {
+                continue;
+            }
+            let ci = cluster_of[row as usize * bw + col as usize];
+            if ci == usize::MAX {
+                continue;
+            }
+            let better = place_in[ci].is_none_or(|b: usize| {
+                q.population > places[b].population
+                    || (q.population == places[b].population && q.id < places[b].id)
+            });
+            if better {
+                place_in[ci] = Some(pi);
+            }
+        }
     }
 
     let newest = grids.last().ok_or("no population epochs")?;
@@ -637,8 +805,14 @@ pub fn settlements_with_history(
             .max_by(|a, b| a.1.total_cmp(&b.1))
             .map(|a| a.0)
             .unwrap_or(usize::MAX);
+        let place = place_in[ci]
+            .map(|pi| &places[pi])
+            .or_else(|| largest_place_near(&places, centre, params.place_radius_m));
         let (name, code) = if zone < names.len() {
             (names[zone].clone(), codes[zone])
+        } else if let Some(q) = place {
+            // Abroad: named after the place; its GeoNames id groups the settlements of one name.
+            (q.name.clone(), q.id)
         } else if params.only_named {
             continue;
         } else {
@@ -1178,6 +1352,212 @@ pub fn industry_with_history(
     Ok(rows)
 }
 
+/// Industrial sites abroad (`[industry_abroad]`, docs/modules/sites.md, "Sites abroad"): the
+/// non-residential built-up surface of the GHSL epochs (`population/nres-<epoch>.bin`, m2 per
+/// grid cell, with `nres.json`) summed to blocks of `block_m`; blocks outside every municipality
+/// of the population tables with at least `min_share` of their area non-residential and at most
+/// `max_persons_per_m2` residents per m2 of it are cores; the 8-neighbour components of the cores
+/// of all epochs are candidate sites. A site stands in the epochs whose cores in it cover at
+/// least `min_area_ha`: from the middle between the epoch before and its first epoch (from the
+/// start when that is the first epoch) to the middle after its last one (to the end when that is
+/// the last). Position: the surface-weighted centre of its cores in its last epoch; area: theirs;
+/// name: "Industrial area near" the most populous place within `name_radius_m` (else the nearest
+/// place). Empty without the files.
+pub fn industry_abroad(
+    catchment: &Path,
+    display: &Path,
+    terrain: &Terrain,
+    params: &SiteParams,
+) -> Result<Vec<IndustryRow>, String> {
+    let Some(ab) = &params.abroad else {
+        return Ok(Vec::new());
+    };
+    let pop_dir = catchment.join("population");
+    if !pop_dir.join("nres.json").exists() {
+        return Ok(Vec::new());
+    }
+    let disp = Display::read(display)?;
+    let header: serde_json::Value =
+        serde_json::from_str(&read_text(&pop_dir.join("population.json"))?)
+            .map_err(|e| format!("population.json: {e}"))?;
+    let nres: serde_json::Value = serde_json::from_str(&read_text(&pop_dir.join("nres.json"))?)
+        .map_err(|e| format!("nres.json: {e}"))?;
+    let rows = header["rows"].as_u64().ok_or("population.json: rows")? as usize;
+    let cols = header["cols"].as_u64().ok_or("population.json: cols")? as usize;
+    let tf: Vec<f64> = header["transform"]
+        .as_array()
+        .ok_or("population.json: transform")?
+        .iter()
+        .filter_map(|v| v.as_f64())
+        .collect();
+    if tf.len() != 6
+        || nres["rows"].as_u64() != Some(rows as u64)
+        || nres["cols"].as_u64() != Some(cols as u64)
+    {
+        return Err("nres.json and the population grid differ".into());
+    }
+    let pop_epochs: Vec<u32> = header["epochs"]
+        .as_array()
+        .ok_or("population.json: epochs")?
+        .iter()
+        .filter_map(|e| e.as_u64().map(|v| v as u32))
+        .collect();
+    let epochs: Vec<u32> = nres["epochs"]
+        .as_array()
+        .ok_or("nres.json: epochs")?
+        .iter()
+        .filter_map(|e| e.as_u64().map(|v| v as u32))
+        .collect();
+    if epochs.is_empty() || pop_epochs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let f = (params.block_m / tf[1]).round().max(1.0) as usize;
+    let block_m = tf[1] * f as f64;
+    let block_m2 = block_m * block_m;
+    let block_ha = block_m2 / 1e4;
+
+    // Blocks abroad: the cell at the centre of the block lies in no municipality of the tables.
+    let zones_text = read_text(&pop_dir.join("zones.csv"))?;
+    let zt = Table::parse(&zones_text, "zones.csv")?;
+    let known: std::collections::HashSet<u32> = (0..zt.len())
+        .filter_map(|r| zt.number(r, "code").ok().map(|c| c as u32))
+        .collect();
+    let zone_raw =
+        package_manifest::read(pop_dir.join("zones.bin")).map_err(|e| format!("zones.bin: {e}"))?;
+    let zone_cells: Vec<u32> = zone_raw
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_le_bytes(*b))
+        .collect();
+    if zone_cells.len() != rows * cols {
+        return Err("zones.bin and the population grid differ in size".into());
+    }
+    let (bw, bh) = (cols / f, rows / f);
+    let abroad: Vec<bool> = (0..bw * bh)
+        .map(|k| {
+            let (x, y) = ((k % bw) * f + f / 2, (k / bw) * f + f / 2);
+            !known.contains(&zone_cells[y * cols + x])
+        })
+        .collect();
+
+    // Cores per epoch; the residents of the population epoch nearest to it.
+    let mut cores: Vec<Vec<bool>> = Vec::new();
+    let mut surfaces: Vec<Vec<f64>> = Vec::new();
+    for &e in &epochs {
+        let (surface, _, _) = block_sum(
+            &read_f32(&pop_dir.join(format!("nres-{e}.bin")))?,
+            rows,
+            cols,
+            f,
+        );
+        let pe = *pop_epochs
+            .iter()
+            .min_by_key(|&&p| (i64::from(p) - i64::from(e)).abs())
+            .unwrap_or(&e);
+        let (people, _, _) = block_sum(
+            &read_f32(&pop_dir.join(format!("ghsl-{pe}.bin")))?,
+            rows,
+            cols,
+            f,
+        );
+        cores.push(
+            (0..bw * bh)
+                .map(|k| {
+                    abroad[k]
+                        && surface[k] >= ab.min_share * block_m2
+                        && people[k] <= ab.max_persons_per_m2 * surface[k]
+                })
+                .collect(),
+        );
+        surfaces.push(surface);
+    }
+    let union: Vec<bool> = (0..bw * bh).map(|k| cores.iter().any(|c| c[k])).collect();
+    let places = read_places(&pop_dir, &params.places_skip)?;
+    let pos = |k: usize| {
+        [
+            tf[0] + ((k % bw) as f64 + 0.5) * block_m,
+            tf[3] + ((k / bw) as f64 + 0.5) * tf[5] * f as f64,
+        ]
+    };
+    let reach = params.river_reach_cells;
+    let mut out = Vec::new();
+    for c in components(&union, bw, bh, 0) {
+        let area: Vec<f64> = cores
+            .iter()
+            .map(|core| c.blocks.iter().filter(|&&k| core[k]).count() as f64 * block_ha)
+            .collect();
+        let present: Vec<usize> = (0..epochs.len())
+            .filter(|&e| area[e] >= ab.min_area_ha)
+            .collect();
+        let (Some(&first), Some(&last)) = (present.first(), present.last()) else {
+            continue;
+        };
+        let (mut w, mut sx, mut sy) = (0.0, 0.0, 0.0);
+        for &k in c.blocks.iter().filter(|&&k| cores[last][k]) {
+            let (p, v) = (pos(k), surfaces[last][k]);
+            w += v;
+            sx += v * p[0];
+            sy += v * p[1];
+        }
+        if w <= 0.0 {
+            continue;
+        }
+        let centre = [sx / w, sy / w];
+        let site = disp.cell(centre[0], centre[1]);
+        let Some(unit) = unit_at(terrain, site) else {
+            continue;
+        };
+        let outflow = nearest_river_point(terrain, site)
+            .filter(|b| b.1 <= reach)
+            .and_then(|b| unit_at(terrain, b.0).map(|u| (b.0, u)));
+        let ha = area[last];
+        let size = 1
+            + u8::from(ha >= params.factory_size_area_ha[0])
+            + u8::from(ha >= params.factory_size_area_ha[1]);
+        let year_from = if first == 0 {
+            0
+        } else {
+            ((epochs[first - 1] + epochs[first]) / 2) as i32
+        };
+        let year_to = if last + 1 == epochs.len() {
+            0
+        } else {
+            ((epochs[last] + epochs[last + 1]) / 2) as i32
+        };
+        let place = largest_place_near(&places, centre, ab.name_radius_m)
+            .or_else(|| nearest_place(&places, centre));
+        out.push(IndustryRow {
+            id: format!("nres-{}", out.len()),
+            kind: "factory".into(),
+            source: "ghsl-nres".into(),
+            name: place.map_or_else(
+                || "Industrial area".to_string(),
+                |q| format!("Industrial area near {}", q.name),
+            ),
+            unit,
+            x: site[0],
+            z: site[1],
+            size,
+            area_ha: ha,
+            load: 0.0,
+            year_from,
+            year_to,
+            outflow,
+            reported: None,
+            sector: String::new(),
+            sizes: Vec::new(),
+            reference: String::new(),
+            dates: if year_from != 0 || year_to != 0 {
+                "built".into()
+            } else {
+                String::new()
+            },
+        });
+    }
+    Ok(out)
+}
+
 fn settlements_csv(rows: &[SettlementRow], years: &[i32]) -> String {
     let mut s = String::from("id,name,municipality,unit,x,z,major_cells,minor_cells,angle_deg");
     for y in years {
@@ -1376,7 +1756,7 @@ pub fn export_sites_with_history(
             Some(path) => releases::parse_csv(&read_text(path)?)?,
             None => Vec::new(),
         };
-        let sites = industry_with_history(
+        let mut sites = industry_with_history(
             candidates,
             out,
             &terrain,
@@ -1385,6 +1765,7 @@ pub fn export_sites_with_history(
             &reported,
             curve.as_ref(),
         )?;
+        sites.extend(industry_abroad(catchment, out, &terrain, &params)?);
         industrial = sites.len();
         package_manifest::write(dir.join("industry.csv"), industry_csv(&sites))
             .map_err(|e| e.to_string())?;
@@ -1437,6 +1818,136 @@ mod tests {
             SiteParams::parse(include_str!("../../../regions/common/sites-country.toml")).unwrap();
         assert!(country.only_named);
         assert_eq!(country.block_m, 200.0);
+        // The country table draws industry abroad; the catchment table does not.
+        assert!(country.abroad.is_some() && params().abroad.is_none());
+        assert!(country.places_skip.contains(&"PPLX".to_string()));
+    }
+
+    /// The town fixture moved abroad: every cell outside the municipalities of the tables, a
+    /// place list with the town's name inside its core, a larger section of a place (skipped)
+    /// and a far town.
+    fn abroad_fixture(name: &str, places: bool) -> (std::path::PathBuf, Terrain) {
+        let (dir, t) = town_fixture(name);
+        let pop = dir.join("population");
+        fs::write(
+            pop.join("zones.bin"),
+            (0..400)
+                .flat_map(|_| 0u32.to_le_bytes())
+                .collect::<Vec<u8>>(),
+        )
+        .unwrap();
+        if places {
+            fs::write(
+                pop.join("places.csv"),
+                "id,name,country,feature,population,x,y\n\
+                 4242,Grenzstadt,XX,PPL,900,1850.0,49150.0\n\
+                 4243,Big section,XX,PPLX,5000,1900.0,49100.0\n\
+                 4244,Faraway,XX,PPLA,90000,30000.0,20000.0\n",
+            )
+            .unwrap();
+        }
+        (dir, t)
+    }
+
+    #[test]
+    fn a_town_abroad_is_named_by_its_place_and_keeps_the_grid_population() {
+        let (dir, t) = abroad_fixture("abroad-town", true);
+        let mut p = params();
+        p.only_named = true;
+        p.history_prior_km2 = 0.0;
+        p.history_min_ratio = 0.05;
+        let years = [1951, 1975, 2020];
+        let history = BuiltHistory::load(&dir.join("history/history.json"), 1975).unwrap();
+        for h in [None, Some(&history)] {
+            let towns = settlements_with_history(&dir, &dir, &t, &years, &p, h).unwrap();
+            assert_eq!(towns.len(), 1);
+            let town = &towns[0];
+            assert_eq!((town.name.as_str(), town.code), ("Grenzstadt", 4242));
+            // No census abroad: the grid of the epochs at mid-year (1951 takes the 1975
+            // pattern), as in the demand tables; the back-cast moves people into the core and
+            // keeps the total.
+            let mid_1975 = 1220.0 + 1260.0 * 0.5 / 45.0;
+            for (got, want) in town.population.iter().zip([1220.0, mid_1975, 2480.0]) {
+                assert!((got - want).abs() < 1e-6, "{:?}", town.population);
+            }
+            if h.is_some() {
+                assert!(town.extent[0] < 0.6 * town.extent[1], "{:?}", town.extent);
+            }
+        }
+        // Without a place name, a town abroad is not drawn by the country table.
+        let (dir, t) = abroad_fixture("abroad-unnamed", false);
+        assert!(settlements(&dir, &dir, &t, &years, &p).unwrap().is_empty());
+        p.only_named = false;
+        let towns = settlements(&dir, &dir, &t, &years, &p).unwrap();
+        assert_eq!(towns[0].name, "Settlement");
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn industrial_estates_abroad_come_from_the_non_residential_surface() {
+        let (dir, t) = abroad_fixture("abroad-works", true);
+        let pop = dir.join("population");
+        // An estate of 6 x 6 cells of 100 m (36 ha) with 30 % non-residential surface from the
+        // second epoch, east of the town, where nobody lives; one built cell in the town centre.
+        let surface = |estate: bool| -> Vec<u8> {
+            let mut v = vec![0.0f32; 400];
+            if estate {
+                for r in 0..6 {
+                    for c in 14..20 {
+                        v[r * 20 + c] = 3000.0;
+                    }
+                }
+            }
+            v[8 * 20 + 8] = 9000.0;
+            v.iter().flat_map(|x| x.to_le_bytes()).collect()
+        };
+        fs::write(pop.join("nres-1975.bin"), surface(false)).unwrap();
+        fs::write(pop.join("nres-2020.bin"), surface(true)).unwrap();
+        fs::write(
+            pop.join("nres.json"),
+            r#"{"rows": 20, "cols": 20, "transform": [1000.0, 100.0, 0.0, 50000.0, 0.0, -100.0], "epochs": [1975, 2020]}"#,
+        )
+        .unwrap();
+        let mut p = params();
+        p.abroad = Some(AbroadIndustry {
+            min_share: 0.15,
+            max_persons_per_m2: 0.02,
+            min_area_ha: 30.0,
+            name_radius_m: 5000.0,
+        });
+        let sites = industry_abroad(&dir, &dir, &t, &p).unwrap();
+        assert_eq!(sites.len(), 1, "{sites:?}");
+        let s = &sites[0];
+        assert_eq!(s.name, "Industrial area near Grenzstadt");
+        assert_eq!(
+            (s.source.as_str(), s.kind.as_str()),
+            ("ghsl-nres", "factory")
+        );
+        assert!((s.area_ha - 36.0).abs() < 1e-9);
+        assert_eq!(s.size, 2);
+        // First seen in the second epoch: from the middle between the epochs, to the end.
+        assert_eq!(
+            (s.year_from, s.year_to, s.dates.as_str()),
+            (1997, 0, "built")
+        );
+        // Centre of the estate: cells 14..20 east, 0..6 south of the grid origin.
+        let want = Display::read(&dir)
+            .unwrap()
+            .cell(1000.0 + 1700.0, 50000.0 - 300.0);
+        assert!((s.x - want[0]).abs() < 1e-9 && (s.z - want[1]).abs() < 1e-9);
+        // Inside a municipality of the tables (the country's own CORINE sites cover it): none.
+        fs::write(
+            pop.join("zones.bin"),
+            (0..400)
+                .flat_map(|_| 7u32.to_le_bytes())
+                .collect::<Vec<u8>>(),
+        )
+        .unwrap();
+        assert!(industry_abroad(&dir, &dir, &t, &p).unwrap().is_empty());
+        // Without the section: none.
+        p.abroad = None;
+        assert!(industry_abroad(&dir, &dir, &t, &p).unwrap().is_empty());
+        fs::remove_dir_all(&dir).ok();
     }
 
     /// A 40 x 40 terrain with one river along z = 10 and a package header for it.

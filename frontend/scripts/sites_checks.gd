@@ -56,7 +56,9 @@ func run(dir: String) -> int:
 			return _fail("settlement %d changes its layout with the building size" % i)
 	if people_first <= 0.0 or people_last <= 0.0:
 		return _fail("the settlements have no population")
-	# One main settlement per name, no numbered names, the water use adds up.
+	# One main settlement per name and municipality (a town abroad may share the name of a
+	# municipality of the country: Amstetten in Austria and in Germany), no numbered names, the
+	# water use adds up.
 	var mains := {}
 	var hamlets := 0
 	for i in towns:
@@ -67,9 +69,10 @@ func run(dir: String) -> int:
 			if number.is_valid_int():
 				return _fail("settlement %d keeps a numbered name: %s" % [i, name])
 		if info["main"]:
-			if mains.has(name):
+			var key := "%s|%s" % [name, info["municipality"]]
+			if mains.has(key):
 				return _fail("two main settlements named %s" % name)
-			mains[name] = i
+			mains[key] = i
 		else:
 			hamlets += 1
 		if info["total_m3d"] + 1e-6 < info["demand_m3d"] or info["self_m3d"] < 0.0 or info["self_sigma_m3d"] < 0.0:

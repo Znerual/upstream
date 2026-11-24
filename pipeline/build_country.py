@@ -361,10 +361,15 @@ class Country:
             br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather")
 
     def display_sites(self, out: pathlib.Path, params: pathlib.Path):
-        """Settlements and industry of the map, as build_region.py's display_sites with the region's display table."""
+        """Settlements and industry of the map, as build_region.py's display_sites with the region's display table.
+        With `[display] sites_abroad`, the place names (GeoNames) and the non-residential built-up surface (GHSL) that
+        name the towns and place the industrial estates abroad (pipeline/sites_abroad.py, docs/modules/sites.md)."""
         population = self.dir / "population/population.json"
         if not population.exists():
             return
+        if self.config.get("display", {}).get("sites_abroad") and (
+                self.force or self.missing("population/places.csv", "population/nres.json")):
+            br.python("sites_abroad.py", ROOT / "data/raw", population)
         candidates = self.dir / "sites/industry-candidates.csv"
         history_args, history_export = br.site_history(self.config["country"], self.dir)
         if self.force or not br.candidates_current(candidates, history_args):

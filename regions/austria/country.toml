@@ -359,3 +359,6 @@ band_width_m = 300
 outlet_hzb = 207407
 # Display table of the settlements and industry (towns of 2,000 persons and more on the 200 m population grid).
 sites_params = "regions/common/sites-country.toml"
+# Towns and industrial estates abroad: GeoNames place names and the GHSL non-residential built-up surface on the
+# population grid (pipeline/sites_abroad.py, docs/modules/sites.md, Sites abroad).
+sites_abroad = true
