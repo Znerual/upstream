@@ -146,3 +146,96 @@ debt_penalty_per_gdp = 10.0
 standing_per_point = 0.5
 status = "estimated"
 source = "Game design: score components from docs/design.md 3.8."
+
+# ---- Mandatory recurring costs of the water fund (sim/upstream-game/src/mandatory.rs) -------
+# Million EUR at 2020 prices unless a key says EUR; persons, volumes and stations at country
+# scale. Health care is not paid by the water fund (another ministry) and is not here.
+
+[network]
+# Running cost of the public supply network: mains length times a cost per km (staff,
+# maintenance, leak repair) plus a cost per m3 billed (energy, chemicals, metering).
+mains_m_per_person = 9.4
+eur_per_km_year = 1300.0
+eur_per_m3 = 0.21
+status = "estimated"
+source = "Mains length per connected person derived: 81,240 km of public water mains at the end of 2025 (BMLUK, Oeffentlicher Kanal- und Wasserleitungsbestand, read) for about 8.6 million people on the public supply (93 to 94 %, BMLUK and OeVGW Benchmarking 2025, read) gives 9.4 m per person. The two cost rates are estimates set so that the network of 1950 (about 2.4 million people connected, about 143 million m3 billed in the game) costs the 60 million EUR a year of the earlier flat value, split half by length and half by volume; no Austrian operating-cost benchmark per km or per m3 was found (the OeVGW benchmarking report was not read)."
+
+[grants]
+# Grants to municipal water supply and sewer schemes. Eligible investment of a season: new
+# connections times the investment per person, plus the renewal of the existing networks;
+# the fund commits rate * eligible and pays it over payout_years. The rate (statutory rate of
+# the country plus the grants law) sets the pace of the connection programme.
+supply_eur_per_person = 1600.0
+sewer_eur_per_person = 4600.0
+renewal_share_year = 0.013
+payout_years = 25.0
+pace_per_rate = 4.0
+pace_min = 0.5
+pace_max = 2.0
+status = "derived"
+source = "Investment in Austrian water supply and sewerage 1959 to 2025: 71.2 bn EUR at constant prices (civil-engineering price index), 17.3 bn for drinking water and 53.9 bn for wastewater (BMLUK Anlagenbestand page, read). Split into new connections and renewal with a renewal rate of 1.3 % of the network value a year (estimated, so that the present renewal plus growth gives the current investment of about 1.15 to 1.2 bn EUR a year, docs/modules/society.md): water supply from about 3 to 8.6 million people connected gives 1,600 EUR per newly connected person, sewers from about 1.4 to 8.9 million (96 % connection, OeWAV Branchenbild Abwasser 2024, read) give 4,600 EUR (sewer plus its share of treatment). Payout over 25 years: Austrian grants are mainly financing grants spread over about 28 years (KPC annual report 2017/18, search summary only). Pace: +10 points of grant rate make the programme 40 % faster (game design)."
+
+[administration]
+# Water-rights authorities, planning and supervision (per inhabitant), the staff of every law
+# in force, and the hydrographic service: staffing, maintenance and data processing of every
+# station of the monitoring network by type. Point stations of a catchment package stand for
+# the country's network (scaled by country area / package area); wide-area stations (radar,
+# satellites) are national services and not scaled.
+eur_per_person_year = 1.0
+per_law_meur_year = 0.3
+station_eur_year = { rain_gauge = 1500.0, weather_station = 8000.0, soil_temperature_station = 3000.0, stream_gauge_uncalibrated = 6000.0, stream_gauge = 15000.0, lake_level_gauge = 4000.0, groundwater_well = 2500.0, spring_gauge = 6000.0, water_quality_lab = 40000.0, grace_satellite = 50000.0, swot_satellite = 50000.0, soil_moisture_satellite = 50000.0, weather_radar = 500000.0, satellite_precipitation = 50000.0 }
+default_station_eur_year = 5000.0
+status = "estimated"
+source = "Order of magnitude: Austria runs about 6,500 hydrographic measuring points (Hydrographisches Jahrbuch 2018 text, search summary; Upper Austria alone 135 precipitation, 179 water-level, 779 groundwater and 11 spring stations, land-oberoesterreich.gv.at, read); at the per-station costs here (1,500 EUR for a rain gauge to 15,000 EUR for a gauged river station with rating campaigns, a few thousand for a groundwater well) the national network costs some tens of million EUR a year. No staff numbers or budget of the hydrographic service or of the water-rights authorities were found; all values are estimates. A water-quality laboratory station is one sampling site with its share of the laboratory."
+
+[research_staff]
+# Running cost of every owned knowledge node, million EUR per year: national services and
+# laboratories need staff, model operation needs a team, satellite products are mostly cheap
+# data after the fact. Health care (oral rehydration) is paid by the health ministry.
+tier_meur_year = [0.0, 0.3, 1.0, 0.3, 0.8, 0.5]
+node_meur_year = { anecdote = 0.0, rain_gauges = 0.2, weather_stations = 0.5, lake_gauges = 0.1, stream_gauges = 0.3, rating_curves = 0.5, groundwater_wells = 0.3, evaporation_pans = 0.1, nmhs = 4.0, wmo_exchange = 0.2, radiosonde = 0.8, radar = 1.5, water_quality_lab = 2.0, hydrological_model = 1.0, surface_water_mapping = 0.2, satellite_precipitation = 0.2, soil_moisture_satellite = 0.2, grace = 0.2, swot = 0.2, isotopes = 0.3, pumping_tests = 0.3, geophysics = 0.4, nwp_ensemble = 1.0, flood_forecasting = 1.5, enso_outlook = 0.3, seasonal_streamflow = 0.5, drought_warning = 0.6, ai_weather = 0.3, climate_downscaling = 0.6, ghg_scenarios = 0.4, data_treaty = 0.3, health_surveillance = 0.8, oral_rehydration = 0.0 }
+status = "estimated"
+source = "Scaled from Austrian institutions, order of magnitude only: GeoSphere Austria (former ZAMG and Geological Survey) has more than 500 staff (job advert, search summary), so a national hydromet service with its water share costs some million EUR a year; a water laboratory with sampling staff about 2 million; model operation and forecasting teams about 1 million; satellite products a few hundred thousand EUR for processing. No budgets were read; all values are estimates."
+
+[outbreak_response]
+# Outbreak response paid by the water fund (not health care): per diarrhoea case of people
+# whose tap water failed the microbial check (sampling, boil-water notices, emergency
+# chlorination, flushing) and per cholera case (tanker supply, well closures, disinfection,
+# tracing the source). Owned laboratory and surveillance nodes detect earlier: factor on the
+# cost.
+eur_per_excess_case = 60.0
+eur_per_cholera_case = 5000.0
+detection = [{ node = "water_quality_lab", factor = 0.7 }, { node = "health_surveillance", factor = 0.8 }]
+status = "estimated"
+source = "No published utility or authority cost per case was found. Walkerton 2000 (about 2,300 cases) had tangible public costs of more than 64.5 million CAD (Livernois, Walkerton Inquiry commissioned paper 14, search summary; split between utility and authorities not seen), mostly system repairs; Milwaukee 1993 reports only illness costs (Corso et al. 2003, Emerg. Infect. Dis. 9(4), search summary), which this game does not charge to the water fund. The per-case values are estimates for the response share alone; the detection factors are game design."
+
+[flood]
+# Flood damage of a unit: no damage below the protection flow; above it the depth over the
+# protection is depth_scale_m * ((peak / protection)^depth_exponent - 1), the damage factor
+# comes from depth_damage, and the people flooded are those of the flood zone of the peak's
+# return period (exposure). The water fund repairs fund_share of the damage.
+depth_scale_m = 2.0
+depth_exponent = 0.6
+depth_damage = [[0.5, 0.22], [1.0, 0.38], [1.5, 0.53], [2.0, 0.64], [3.0, 0.82], [4.0, 0.90], [5.0, 0.96], [6.0, 1.0]]
+exposure = [[1.0, 0.0], [30.0, 0.030], [100.0, 0.106], [300.0, 0.158]]
+value_eur_per_person = 80000.0
+fund_share = 0.15
+regional_share = 0.2
+design_return_years = 100.0
+approval_points_per_gdp_percent = 4.0
+approval_cap = 12.0
+output_loss_per_damage = 0.3
+status = "derived"
+source = "Depth-damage: JRC global flood depth-damage functions (Huizinga, de Moel and Szewczyk 2017, JRC105688, read): the European residential curve is printed only as a figure, the report states that the African curve is nearly identical to it (at most 10 % apart at 3 m), so the African residential table is used (0.5 m 0.22 ... 6 m 1.0). Depth over the protection from the normal depth of a wide channel (Manning, depth ~ Q^0.6); depth_scale_m is an estimate (2 m: a peak of 1.5 times the protection flow stands about 0.55 m deep behind the levee). Exposure: people in the flood zones of Austria 270,996 (HQ30), 957,258 (HQ100) and 1,419,473 (HQ300) (Rechnungshof 2025/35, from BMLRT data, read), divided by about 9.0 million inhabitants. Value per person flooded: JRC maximum residential damage 750 EUR/m2 (Europe, 2007 prices) times about 45 m2 of living space per person, about 40,000 EUR at 2020 prices, doubled for businesses and infrastructure (estimated). Fund share: the federal water engineering administration spent more than 134 MEUR on emergency and follow-up works after the 2013 flood of 866 MEUR direct damage (Austrian application to the EU Solidarity Fund, bmi.gv.at, read), 15 %; private damage is compensated by the Laender with 60 % federal refunds from the Katastrophenfonds (Rechnungshof 2025/35). Design return period HQ100: Austrian design basis for flood protection (Rechnungshof 2025/35). Regional share 0.2 (a flood in a catchment package stands for a flood in a fifth of the country; 2002, 2005 and 2013 hit parts of three to five Laender), approval and output effects: game design (estimated)."
+
+[drought_response]
+# Emergency supply and repairs of a drought: tankers bring a share of the household water lost
+# to a drought (a dry source, the low-flow rule, a source run out among its users); emergency
+# wells, deepened wells and intake repairs per m3 of public supply lost to it. Shortages from
+# missing capacity (intakes, links, plants) are not charged. Agricultural losses are in the
+# economy (output gap) and are not charged here.
+tanker_share = 0.1
+tanker_eur_m3 = 15.0
+works_eur_m3 = 1.0
+status = "estimated"
+source = "Tanker water in Austria: 24.60 EUR per 4,000 L (about 6 EUR/m3) delivered to a farm in Bad Vigaun, Salzburg (search summary, price to the customer, full cost unclear); the game uses 15 EUR/m3 for emergency delivery to households including organisation (estimate). Tanker share: drinking and cooking water (about 10 to 20 L of a household use of about 130 L per person and day, BMLUK); works cost: estimate."

@@ -11,6 +11,7 @@ pub mod diplomacy;
 pub mod economy;
 pub mod epidemic;
 pub mod groups;
+pub mod mandatory;
 pub mod policy;
 pub mod policy_text;
 pub mod projects;

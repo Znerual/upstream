@@ -7,6 +7,7 @@
 //! Money is in million EUR at constant prices, population in persons, time in seasons.
 
 use serde::Deserialize;
+use std::collections::BTreeMap;
 use std::path::Path;
 use upstream_sim::water_use::allocate::Sector;
 
@@ -99,6 +100,11 @@ pub enum PolicyKind {
     /// orders): strictness `q` multiplies the exposure to waterborne pathogens by
     /// `1 - effect_scale q` (see `policy::SimInputs::public_health_multiplier`).
     PublicHealth,
+    /// Grants to municipal supply and sewer schemes: the level is the change of the grant rate
+    /// (share of the eligible investment the fund pays) against the statutory rate of the
+    /// country; a higher rate speeds up connection to the public supply and sewers
+    /// (`mandatory.rs`).
+    Grants,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -209,6 +215,9 @@ pub enum ProjectKind {
     Pipeline,
     Monitoring,
     Desalination,
+    /// Levees, dykes and walls of one unit: raise the return period the settlements of the
+    /// unit are protected against (`mandatory::flood_damage`); capacity is protected persons.
+    FloodProtection,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -435,6 +444,138 @@ pub struct SummitRules {
     pub source: String,
 }
 
+/// Running cost of the public supply network (`mandatory::network_opex`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetworkRules {
+    /// Mains length per person connected to the public supply, m.
+    pub mains_m_per_person: f64,
+    /// Operation and maintenance of the mains, EUR per km and year.
+    pub eur_per_km_year: f64,
+    /// Operation per m3 delivered through the network (energy, chemicals, metering), EUR.
+    pub eur_per_m3: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Grants to municipal supply and sewer schemes (`mandatory::step_grants`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GrantRules {
+    /// Investment per newly connected person, EUR: public water supply and public sewer
+    /// (with its share of treatment plants).
+    pub supply_eur_per_person: f64,
+    pub sewer_eur_per_person: f64,
+    /// Renewal of the existing networks per year, share of their value (eligible investment).
+    pub renewal_share_year: f64,
+    /// A commitment is paid out in equal parts over this many years.
+    pub payout_years: f64,
+    /// Pace of the connection programme: `1 + pace_per_rate * (rate - statutory rate)`,
+    /// clamped to `pace_min..pace_max` (years of the historic connection series per year).
+    pub pace_per_rate: f64,
+    pub pace_min: f64,
+    pub pace_max: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Water administration and the hydrographic service (`mandatory::administration`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AdministrationRules {
+    /// Water-rights authorities, planning and supervision, EUR per inhabitant and year.
+    pub eur_per_person_year: f64,
+    /// Staff of every law in force (permits, registers, appeals), million EUR per year at the
+    /// reference population (`budget.reference_population`).
+    pub per_law_meur_year: f64,
+    /// Staffing, maintenance and data processing of one station of a type, EUR per year.
+    pub station_eur_year: BTreeMap<String, f64>,
+    /// For station types not in the table.
+    pub default_station_eur_year: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Staff and operation of the owned research capabilities (`mandatory::research_staff`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResearchStaffRules {
+    /// Million EUR per year of a node by tier (index = tier), for nodes not listed.
+    pub tier_meur_year: Vec<f64>,
+    /// Million EUR per year of named nodes.
+    pub node_meur_year: BTreeMap<String, f64>,
+    pub status: Status,
+    pub source: String,
+}
+
+/// An owned knowledge node that detects outbreaks earlier.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DetectionFactor {
+    pub node: String,
+    /// Factor on the response cost (below 1: earlier, smaller response).
+    pub factor: f64,
+}
+
+/// Outbreak response paid by the water fund (`mandatory::outbreak_response`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutbreakRules {
+    /// EUR per diarrhoea case above the baseline risk (sampling, boil-water notices,
+    /// emergency chlorination, flushing).
+    pub eur_per_excess_case: f64,
+    /// EUR per cholera case (tanker supply, well closures, disinfection, tracing the source).
+    pub eur_per_cholera_case: f64,
+    pub detection: Vec<DetectionFactor>,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Flood damage and repair (`mandatory::flood_damage`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FloodRules {
+    /// Water depth over the protection at a peak of `e` times the protection discharge:
+    /// `depth_scale_m * (e^depth_exponent - 1)` (Manning, wide channel: depth ~ Q^0.6).
+    pub depth_scale_m: f64,
+    pub depth_exponent: f64,
+    /// Damage factor (0..1) by water depth (m), increasing depths.
+    pub depth_damage: Vec<[f64; 2]>,
+    /// Share of the people in the flood zone of a return period: (years, share), increasing
+    /// years; log-linear in the years between points, constant beyond the last.
+    pub exposure: Vec<[f64; 2]>,
+    /// Damage at factor 1 per person in the flooded zone (buildings, contents, businesses,
+    /// infrastructure), EUR.
+    pub value_eur_per_person: f64,
+    /// Share of the damage the water fund repairs (the rest: disaster fund, insurance, owners).
+    pub fund_share: f64,
+    /// Share of the country a flood in a catchment package stands for (`flood_scale`).
+    pub regional_share: f64,
+    /// Return period of a finished flood-protection project, years.
+    pub design_return_years: f64,
+    /// Approval target points per percent of annual GDP of damage (all groups), and the cap.
+    pub approval_points_per_gdp_percent: f64,
+    pub approval_cap: f64,
+    /// Output lost in the season per unit of damage relative to annual GDP.
+    pub output_loss_per_damage: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// Emergency supply and repairs in droughts (`mandatory::drought_response`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DroughtRules {
+    /// Share of the unserved household water brought by tankers (drinking and cooking).
+    pub tanker_share: f64,
+    pub tanker_eur_m3: f64,
+    /// Emergency wells, deepened wells and intake repairs per m3 of public supply lost to dry
+    /// or failing sources, EUR.
+    pub works_eur_m3: f64,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ScoreRules {
@@ -462,6 +603,13 @@ pub struct Rules {
     pub diplomacy: DiplomacyRules,
     pub summit: SummitRules,
     pub score: ScoreRules,
+    pub network: NetworkRules,
+    pub grants: GrantRules,
+    pub administration: AdministrationRules,
+    pub research_staff: ResearchStaffRules,
+    pub outbreak_response: OutbreakRules,
+    pub flood: FloodRules,
+    pub drought_response: DroughtRules,
 }
 
 // ---- society.toml ----
@@ -474,7 +622,11 @@ pub struct CountryBase {
     pub population: f64,
     pub gdp_meur_year: f64,
     pub debt_meur: f64,
-    pub fixed_opex_meur_year: f64,
+    /// Land area of the country, km2 (scales the station network of a catchment package).
+    pub area_km2: f64,
+    /// Return period the settlements are protected against without the player's projects,
+    /// years.
+    pub flood_protection_years: f64,
     pub tariff_ref_eur_m3: f64,
     pub corruption: f64,
     pub capital_city: String,
@@ -560,10 +712,24 @@ pub struct InitialProject {
     pub source: String,
 }
 
+/// Point of the statutory grant rate of the country (share of the eligible investment).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GrantRatePoint {
+    pub year: i32,
+    pub value: f64,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CountryData {
     pub country: CountryBase,
+    /// Statutory grant rate by year, a step function (the value of the last point at or
+    /// before the year; 0 before the first).
+    #[serde(default)]
+    pub grant_rate: Vec<GrantRatePoint>,
     pub election: Vec<ElectionInterval>,
     pub group: Vec<GroupSize>,
     pub sector: Vec<SectorShare>,
@@ -732,6 +898,13 @@ impl Config {
             ("diplomacy", &r.diplomacy.source),
             ("summit", &r.summit.source),
             ("score", &r.score.source),
+            ("network", &r.network.source),
+            ("grants", &r.grants.source),
+            ("administration", &r.administration.source),
+            ("research_staff", &r.research_staff.source),
+            ("outbreak_response", &r.outbreak_response.source),
+            ("flood", &r.flood.source),
+            ("drought_response", &r.drought_response.source),
         ] {
             need(&mut errs, "rules", n, s);
         }
@@ -739,6 +912,30 @@ impl Config {
         need(&mut errs, "country", &c.country.name, &c.country.source);
         for e in &c.election {
             need(&mut errs, "election", &e.from_year.to_string(), &e.source);
+        }
+        for g in &c.grant_rate {
+            need(&mut errs, "grant rate", &g.year.to_string(), &g.source);
+            if !(0.0..=1.0).contains(&g.value) {
+                errs.push(format!("grant rate {}: outside 0..1", g.year));
+            }
+        }
+        if c.grant_rate.windows(2).any(|w| w[1].year <= w[0].year) {
+            errs.push("grant rate points not in increasing years".into());
+        }
+        let f = &r.flood;
+        for (what, t) in [("depth_damage", &f.depth_damage), ("exposure", &f.exposure)] {
+            if t.is_empty()
+                || t.windows(2)
+                    .any(|w| w[1][0] <= w[0][0] || w[1][1] < w[0][1])
+            {
+                errs.push(format!("flood.{what}: needs increasing points"));
+            }
+        }
+        if f.exposure.first().is_some_and(|p| p[0] < 1.0) {
+            errs.push("flood.exposure: return periods start at 1 year".into());
+        }
+        if r.grants.payout_years < 0.25 || r.grants.pace_min > r.grants.pace_max {
+            errs.push("grants: bad payout or pace range".into());
         }
         for g in &c.group {
             need(&mut errs, "group size", &g.id, &g.source);
@@ -918,7 +1115,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 8);
+        assert_eq!(c.projects.len(), 9);
     }
 
     #[test]

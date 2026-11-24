@@ -146,6 +146,25 @@ decay_per_season = 0.012
 status = "derived"
 source = "Caldera and Breyer 2017 (learning curve for SWRO, 4,237 plants 1977 to 2015): global average capex 1,580 USD per m3/day projected for 2030 at 10 % capacity growth; industry-cited range 1,000 to 2,500 USD per m3/day (secondary, IDA via a blog); Carlsbad about 5,000 USD per m3/day is an outlier. EUR value treated as equal to USD (estimate)."
 
+[[project]]
+id = "flood_protection"
+name = "Flood protection (levees and walls)"
+kind = "flood_protection"
+capacity_unit = "protected person"
+unit_size = 1000.0
+capex_central_eur = 25000.0
+capex_low = 10000.0
+capex_high = 60000.0
+capex_meur_per_unit = 25.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.005
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.003
+status = "derived"
+source = "Levees, dykes and walls that protect the people of one unit to the design return period of rules.toml [flood] (HQ100, the Austrian design basis, Rechnungshof 2025/35). Cost per protected person derived (crude): the federal flood-protection programme of about 230 MEUR a year (Bundeswasserbau plus torrent control, 1 bn EUR over 2024 to 2027) protects about 16,000 more people and 3,500 more buildings a year (BMLUK press release 2024), and every federal euro since 2002 came with about one euro of Laender and municipal money (2.2 bn federal, about 4.4 bn total), so about 2 x 230 MEUR / 16,000 = 29,000 EUR per protected person; 25,000 central with a wide range because torrent and avalanche works are included. Running and upkeep shares, lifetime and decay are estimates."
+
 # Land-use change programme (zoning, afforestation, wetland restoration, conversion to
 # farmland or town). The society crate has no land-use project kind yet; `kind = "monitoring"`
 # is its only kind without a capacity effect, so the project only carries cost and delay. One

@@ -3,8 +3,8 @@ extends RefCounted
 ## the current build tool and its parameters. It holds no rules; costs, validity, effects and
 ## the season loop are in Rust (`sim/upstream-godot/src/actions.rs`).
 ##
-## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station, land_use,
-## wastewater, wetland.
+## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
+## flood_protection, land_use, wastewater, wetland.
 
 signal tool_changed
 signal selection_changed
@@ -21,6 +21,8 @@ const TOOLS := [
 	{"id": "pipeline", "name": "Pipeline", "param": "capacity_m3d", "min": 100.0, "max": 5000.0, "step": 100.0, "default": 500.0, "unit": "m3/day"},
 	{"id": "treatment", "name": "Plant", "param": "capacity_m3d", "min": 250.0, "max": 10000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
 	{"id": "station", "name": "Station", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
+	# Levees and walls of one unit: protect its flood-zone people to the design return period.
+	{"id": "flood_protection", "name": "Levees", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
 	# Landscape tools (landuse.gd): the controls and the rules are in landuse.gd and Rust.
 	{"id": "landuse", "name": "Land use", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "land_use", "landscape": true},
 	{"id": "wastewater", "name": "Sewage", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wastewater", "landscape": true},
@@ -129,6 +131,8 @@ func params(hover_unit := -1) -> Dictionary:
 		"landuse", "wastewater", "wetland":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
+		"flood_protection":
+			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit
 			p["to"] = picked["to"] if picked["to"] >= 0 else (hover_unit if picked["from"] >= 0 else -1)

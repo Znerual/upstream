@@ -898,9 +898,9 @@ mod tests {
     fn oil_crisis_raises_running_cost_for_its_duration() {
         let cfg = test_config();
         let st = CountryState::new(&cfg, 1);
-        let base = run_with(&cfg, &st, &[]).budget.fixed_opex;
+        let base = run_with(&cfg, &st, &[]).budget.network_opex;
         let r = run_with(&cfg, &st, &["oil_crisis_1973"]);
-        assert!((r.budget.fixed_opex / base - 1.15).abs() < 1e-9);
+        assert!((r.budget.network_opex / base - 1.15).abs() < 1e-9);
         let mut s = r.state;
         for _ in 0..7 {
             s = run_with(&cfg, &s, &[]).state;

@@ -18,6 +18,7 @@ use crate::diplomacy::{self, ComplaintResult, ComplianceReport, DiplomacyAction}
 use crate::economy::{self, BudgetReport, EconomyStep, Spending};
 use crate::epidemic;
 use crate::groups::{self, ApprovalChange, DriverCtx, Shock};
+use crate::mandatory::{self, FloodDamage, GrantStep};
 use crate::policy::{self, SimInputs};
 use crate::projects::{self, BuildOrder};
 use crate::rng;
@@ -114,6 +115,14 @@ pub enum Event {
     DayZeroCountdown {
         days: f64,
     },
+    /// A flood above the protection of a unit: return period of the peak, direct damage and the
+    /// water fund's repair share, million EUR.
+    Flood {
+        unit: usize,
+        return_years: f64,
+        damage_meur: f64,
+        fund_meur: f64,
+    },
     DayZero,
     Election {
         won: bool,
@@ -182,6 +191,10 @@ pub struct TurnResult {
     /// Neighbour violations the player cannot see (for the debrief, never for the live UI).
     pub hidden_violations: Vec<(String, String)>,
     pub deaths_per_100k: f64,
+    /// Grants to municipalities of the season (payout, commitment, rate, pace).
+    pub grants: GrantStep,
+    /// Units with flood damage in the season.
+    pub floods: Vec<FloodDamage>,
     /// Score gained this season and the running total.
     pub score_delta: f64,
     pub score_total: f64,
@@ -226,6 +239,8 @@ pub fn resolve_turn(
             compliance: vec![],
             hidden_violations: vec![],
             deaths_per_100k: 0.0,
+            grants: GrantStep::default(),
+            floods: Vec::new(),
             score_delta: 0.0,
             score_total: st.score.last_total,
             events: vec![Event::GameLost {
@@ -370,13 +385,34 @@ pub fn resolve_turn(
         reject(&mut events, "pledge", "no summit is open".into());
     }
 
+    // Mandatory costs decided by the season itself: grants to municipalities (commitments of
+    // the season's connections, payouts of earlier ones) and the repair of flood damage.
+    let grants = mandatory::step_grants(cfg, &mut st, summary);
+    sp.grants_meur = grants.payout_meur;
+    let floods = mandatory::floods(cfg, summary);
+    let flood_damage: f64 = floods.iter().map(|f| f.damage_meur).sum();
+    sp.flood_repair_meur = floods.iter().map(|f| f.fund_meur).sum();
+    for f in &floods {
+        events.push(Event::Flood {
+            unit: f.unit,
+            return_years: f.return_years,
+            damage_meur: f.damage_meur,
+            fund_meur: f.fund_meur,
+        });
+    }
+    let (flood_points, flood_gap) = mandatory::flood_effects(cfg, flood_damage, st.gdp_meur_year);
+
     // 3. Projects, with a fiscal stall when debt is far above revenue.
     let pre = economy::close_budget(
         cfg,
         &st,
         summary,
         st.gdp_meur_year,
-        Spending::default(),
+        Spending {
+            grants_meur: sp.grants_meur,
+            flood_repair_meur: sp.flood_repair_meur,
+            ..Spending::default()
+        },
         approval_mult,
     );
     let stalled =
@@ -401,7 +437,7 @@ pub fn resolve_turn(
     }
 
     // 4. Economy and demand response.
-    let econ = economy::step_economy(cfg, &st, summary);
+    let econ = economy::step_economy(cfg, &st, summary, flood_gap);
     st.gdp_meur_year = econ.gdp_meur_year;
     st.potential_gdp_meur_year = econ.potential_meur_year;
     let strict = policy::effective_by_kind(cfg, &st, crate::data::PolicyKind::BuildingCode);
@@ -488,6 +524,13 @@ pub fn resolve_turn(
             label: "Day Zero countdown".into(),
             group: None,
             points: -15.0,
+        });
+    }
+    if flood_points < 0.0 {
+        shocks.push(Shock {
+            label: "flood damage".into(),
+            group: None,
+            points: flood_points,
         });
     }
     shocks.extend(decisions.shocks.iter().cloned());
@@ -636,6 +679,8 @@ pub fn resolve_turn(
         compliance: check.reports,
         hidden_violations: check.hidden_neighbour_violations,
         deaths_per_100k: dp100k,
+        grants,
+        floods,
         score_delta: delta,
         score_total: st.score.last_total,
         events,
@@ -680,6 +725,47 @@ mod tests {
         assert_eq!(b.research, 5.0);
         assert!(b.construction > 0.0);
         assert_eq!(r.state.season, 1);
+    }
+
+    /// A flood above the protection: the fund pays its share as a budget line, the event is
+    /// reported, approval takes a labelled shock and output dips.
+    #[test]
+    fn flood_damage_enters_budget_events_approval_and_output() {
+        use crate::summary::{FloodSite, Gumbel};
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let g = Gumbel {
+            loc: 100.0,
+            scale: 40.0,
+        };
+        let mut s = calm();
+        s.costs.floods = vec![FloodSite {
+            unit: 2,
+            peak_m3s: g.quantile(200.0),
+            annual_max: g,
+            protection_m3s: g.quantile(30.0),
+            people: 1.5e6,
+        }];
+        let calm_run = run(&cfg, &st, &calm(), &Decisions::default());
+        let r = run(&cfg, &st, &s, &Decisions::default());
+        assert_eq!(calm_run.budget.flood_repair, 0.0);
+        assert!(r.budget.flood_repair > 0.0);
+        assert_eq!(r.floods.len(), 1);
+        assert!((r.floods[0].fund_meur - r.budget.flood_repair).abs() < 1e-9);
+        assert!(
+            r.events
+                .iter()
+                .any(|e| matches!(e, Event::Flood { unit: 2, .. }))
+        );
+        assert!(
+            r.why
+                .country
+                .iter()
+                .any(|c| format!("{:?}", c.cause).contains("flood"))
+        );
+        assert!(r.economy.gdp_meur_year < calm_run.economy.gdp_meur_year);
+        let b = &r.budget;
+        assert!((b.debt_after - (b.debt_before - (b.revenue() - b.cost()))).abs() < 1e-9);
     }
 
     #[test]
