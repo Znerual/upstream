@@ -5,6 +5,7 @@ pub mod change;
 pub mod fit;
 pub mod generator;
 pub mod numeric;
+pub mod pairs;
 pub mod params;
 pub mod stats;
 #[cfg(test)]

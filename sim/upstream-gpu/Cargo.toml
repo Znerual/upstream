@@ -1,0 +1,19 @@
+[package]
+name = "upstream-gpu"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+# GPU kernels (wgpu compute shaders in WGSL, run on Vulkan, Metal or DX12) for the dominant
+# stages of the weather-generator fit. Kept out of `upstream-sim` so that the simulation crate
+# carries no GPU dependency. See docs/research/gpu-compute.md.
+
+[dependencies]
+upstream-sim = { path = "../upstream-sim" }
+wgpu = { version = "30.0.2", default-features = false, features = ["std", "parking_lot", "vulkan", "metal", "dx12", "wgsl"] }
+pollster = "1.0.3"
+bytemuck = "1"
+
+[dev-dependencies]
+rayon = "1.12"
