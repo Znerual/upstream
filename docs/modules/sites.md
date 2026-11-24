@@ -145,6 +145,129 @@ The source of an industrial site is named from `regions/common/site_sources.toml
 column of `industry.csv` mapped to the name of the register; a source missing there shows its id).
 `UPSTREAM_INSPECT_SITE=town:N|works:N` opens it in a screenshot run.
 
+## History
+
+Code: `sites_history.rs` (built-up history, plant dating, size steps), `sites_export.rs`
+(`settlements_with_history`, `industry_with_history`), `population.rs` (`extent_ratio`,
+`core_weights`), `sites.rs` (`settlement_mesh_at`, `Industry::state`, `industry_mesh_at`), front end
+`sites.gd`, `views.gd` (legend, sparkline), `sites.gdshader` (grow-in). Region tables:
+`regions/austria/industry_history.csv`, `wastewater_plant_history.csv`, `site_history.toml`.
+
+### Settlements before 1975 (back-cast)
+
+GHS-POP starts in 1975. Before, the census population of a municipality would be spread over the
+1975 pattern, suburbs included. The back-cast shrinks every settlement to its historic core:
+
+1. **Built-up extent ratio.** A land-use reconstruction gives the built-up area per year: HILDA+
+   GLOB-1.0-f (Winkler et al. 2021, Nature Communications 12, 2501; 1 km, yearly from 1899, class 11
+   urban; CC BY 4.0), the years 1950 to 1975 in steps of 5. For every settlement the built-up area is
+   counted in the box of its blocks plus `history_margin_m` (1,000 m); its ratio is the area of the
+   year over that of 1975, shrunk towards the ratio of the whole raster with a pseudo-area of
+   `history_prior_km2` (4 km2), since a village holds few 1 km cells:
+   `ratio = (A_year + k ratio_region) / (A_1975 + k)`, clamped to [`history_min_ratio` (0.1), 1]
+   (`population::extent_ratio`). Between the history years the ratio is linear and reaches 1 at the
+   first epoch (`sites_history::ratio_at`).
+2. **Core blocks.** The blocks of a settlement are ranked by their 1975 density; the densest are kept
+   whole until `ratio` times the number of populated blocks is reached, the marginal block partly,
+   the densest always (`population::core_weights`). Historic centres are the densest parts of
+   European towns, the peripheral low-density blocks are the post-war suburbs.
+3. **Census.** The persons of the dropped blocks leave the zone total of the pattern, so the census
+   population of the municipality is spread over the kept blocks: the municipal totals stay exact,
+   the population moves into the cores. Blocks outside every settlement (scattered farms) keep
+   their value. The demand tables of the units keep the 1975 pattern (simulation unchanged), so the
+   unit split of a municipality that spans two units can differ slightly before 1975 between the map
+   and the demand.
+4. **Drawn extent.** Per table year the settlement's built blocks (blocks with at least
+   `min_block_persons` in the pattern of the year, weighted by the kept share; after 1975 the epoch
+   blend, so the growth from 1975 to 2020 shows too) give `ext_<year> = sqrt(built / most built of
+   any year)`, at least 0.15, the factor of the footprint semi-axes. The model admits the building
+   candidates up to that radius (`sites::settlement_mesh_at`); the candidates keep their order, so
+   the town of an earlier year is the first buildings of a later one. When the population wants more
+   buildings than the extent holds, the houses get taller (up to 1.6 times): a compact old town.
+
+Data: the catchment's land-cover manifest (`landcover/landcover.json`, its `history` list, step
+`landcover`) when it has one, else HILDA+ converted onto the population grid by the `display` step
+into `sites/built/` (`landcover_rasters.py hilda`) once the states file is in `data/raw/hilda/`;
+without either the settlements keep the 1975 pattern (as before). Tests: `extent_ratio`,
+`core_weights` (`population.rs`), `built_up_ratios_per_box_and_region`,
+`back_cast_shrinks_the_town_to_its_core_and_keeps_the_census` (the census is kept, the extent
+shrinks, the table round-trips), `a_smaller_extent_draws_a_compact_town_nested_in_the_larger`.
+
+### Industry before 1990 and closures
+
+CORINE starts in 1990. The region table `regions/<region>/industry_history.csv` lists major works
+with water relevance (steel, metal, aluminium, magnesite, mines, salt, power stations with cooling,
+refinery, paper and pulp, chemicals, textiles, food): `id, name, sector, lat, lon, opened, closed,
+size, sizes, match_m, river, water, source, confidence`. `opened` and `closed` are years of
+industrial operation at the site (`closed` empty: working in 2023), `size` the class 1 to 3 at its
+peak (employees under 500, 500 to 2,000, over 2,000; power stations under 100, 100 to 400, over 400 MW),
+`sizes` steps `year:class;...` when it changed, `source` the pages the years were read on and
+`confidence` how firmly (high: both years read; medium and low with the reason).
+`industry_download.py --history` converts the positions; `export_sites` merges:
+
+- A works joins a CORINE polygon site within `match_m`, closest record-polygon pairs first (one
+  works per polygon and one polygon per works, so two neighbouring works such as VOEST and Chemie
+  Linz do not reach for the same polygon) (the record's column, else
+  `history_match_m` = 1,500 m; positions in the table are often the town, large premises reach
+  farther; 0 for mines and salt works, which are not class 121). The site keeps the polygon's position
+  and area and takes the name, sector, years and size steps of the record: the record wins over the
+  survey years (a polygon can be mapped before a works opened or after it closed, when other firms
+  use the premises). Unmatched works stand alone.
+- Polygons without a record keep their survey dates (`dates = survey`).
+- A closed site stands **derelict** for `DERELICT_YEARS` (8): grey walls, the hall roofs with a gap
+  in the middle, no smoke, no outflow pipe, no recolourable parts; then a **brownfield** for
+  `BROWNFIELD_YEARS` (12): a weedy yard with rubble heaps and a chimney stump; then it is gone
+  (`Industry::state`). Active factories smoke; mines have a headframe and a spoil heap, power
+  stations a second chimney and cooling towers from size 2 (`sector`).
+
+Wastewater plants (HydroWASTE has no dates): `wastewater_plant_history.csv` holds the first operation
+years read for 19 plants (Vienna 1980, Linz-Asten 1982, Innsbruck 1969, Salzburg-Siggerwiesen 1986,
+Klagenfurt 1967, Villach 1972, Steyr 1986, the four Muerzverband plants 1975 to 1977, Moedling 1904,
+Waidhofen an der Ybbs 1989, Woerthersee West 1967, Zell am See 1975, the Attersee, Traunsee-Nord,
+Ebensee and Mondsee plants 1969 to 1976), positioned on their HydroWASTE plant. The others are dated
+along the national share of the population connected to municipal treatment (`site_history.toml`:
+Lagebericht 2018, table 7: 47.9 % in 1971, 57.9 % 1981, 71 % 1991, 86 % 2001, 95 % 2014, 96.5 % in
+2024; 5 % in 1955 assumed): the plants of the whole national list (those outside the package as
+`plant-ref` rows of the candidates, so a plant gets the same year in every package) are ranked by
+persons served, largest first, and the plant of rank `k` of `n` takes the year in which the share
+reached `(k + 0.5) / n` of its 2024 value (`PlantCurve::date`, `dates = estimated`, the inspector
+says so). The ranks count plants, not persons: weighted by persons, the plants above 2,500 persons
+would take 98 % of the share and the hundreds of small plants would all fall into the last years of
+the series. The water-quality model reads its
+plants without years (constant list with `plant_scale`, sewer series of `regions/austria/quality.toml`);
+its inputs do not support years, so it is unchanged and the dated plants are display only (open point).
+
+The country map draws plants of at least `min_plant_persons` (10,000; `sites-country.toml`).
+
+Result (2026-11-24): the country package has 911 sites: 595 CORINE sites, 204 plants and the 112
+works of the table (61 joined a polygon, 51 stand alone, 54 closed since 1950); in 1951 212 sites
+stand, in 2023 798 stand, 10 are derelict and 33 brownfields. The lower Ybbs (Greimpersdorf) has
+Boehlerwerk (from 1872, alone: no polygon of 25 ha), the Hausmening (1869) and Kematen (1870) paper
+mills on their polygons, eight dated plants (Waidhofen 1989 recorded) and 118 towns, Amstetten at
+extent 0.63 in 1951. Screenshots: `screenshots/sites-history/`.
+
+### Front end
+
+- Towns are rebuilt when the year changes; the houses with an index at or above the previous count
+  rise out of the ground in 1.6 s (`grow_from`, `grow_t` of `sites.gdshader`: every vertex carries its
+  building index and ground height in UV). A works that opens grows the same way. Screenshot runs
+  skip the animation.
+- **History control**: in the legend of the water use view, "Settlements and industry in <year>"
+  with a slider from the first table year to the game year (or 2023) and "Back to now". It previews
+  the towns, suburbs, works, derelict sites and plants of that year (labels, roof colours and the
+  inspector follow); the game, the terrain colours and the budget are unchanged. The map follows the
+  slider after 0.15 s. `UPSTREAM_SITES_YEAR=Y` sets it for screenshots.
+- **Inspector**: a works shows its sector, opened and closed years with the kind of source (record,
+  land-cover survey), the size class with its steps, its state (derelict or brownfield since) and the
+  pages of the dates; a plant its first year (recorded or estimated); a town its population
+  sparkline over the table years with the year of the map marked, and the share of its largest
+  built-up area in a compact year.
+- Performance: town meshes are rebuilt only when the year or the zoom changes (as before), works
+  meshes only when their state, size class or zoom changes. Measured on the country package (356
+  towns, 911 sites; release library, info and mesh of every site): 57 to 82 ms for all towns of a
+  year, 29 to 112 ms for all works; a season step within a year rebuilds nothing, a new year the
+  towns and the few works that change state, a preview jump at most both (about 0.2 s).
+
 ## API (`UpstreamSites`)
 
 `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`,
@@ -159,7 +282,20 @@ are relative to the `x`, `z` of the info and carry vertex alpha 0.5 on recoloura
 - No reported industrial loads: the EEA hosts were unreachable again on 2026-11-23
   (sdi.eea.europa.eu timed out, discomap.eea.europa.eu, air.discomap.eea.europa.eu and
   discodata.eea.europa.eu answered 502 or timed out). CORINE needs 25 ha, so small works are
-  missing, and the 1990 survey is taken for 1951.
-- Settlement growth before 1975 follows the municipal censuses on the 1975 pattern.
+  missing; a polygon of the first survey (1990) without a works of the history table stands from
+  the start of the campaign.
+- The back-cast of the settlements rests on the HILDA+ urban class (1 km, itself a reconstruction).
+  Its urban area changes little in Austria between 1950 and 1975 (over the country grid 6.1 % of the
+  cells in 1950, 7.5 % in 1975, ratio 0.81; over the upper Ybbs 0.31), so the big towns of the
+  country map are only about 10 % smaller in radius in 1950 (median extent 0.86, smallest 0.47);
+  most of the visible growth comes from the population and the GHS epochs after 1975. A national
+  series of settlement area (for example the Austrian land-use statistics) could replace it.
+  municipal industrial employment of the Arbeitsstaettenzaehlung 1964, 1973 and 1981 is not online as
+  open data (printed volumes only), so pre-1990 CORINE sites are not scaled by it.
+- The industrial history table covers major works only; smaller works before 1990 are missing, and
+  many positions are those of the town (merged with the nearest large polygon).
+- Plants without a recorded year are dated by an estimate; the quality model keeps its undated plant
+  list (its inputs have no years; dating them there would change its physics: untreated discharge
+  before a plant opened).
 - Player-built projects (wells, plants, treatment) are a separate system and unchanged; the plants
   drawn here are the existing ones of the data.

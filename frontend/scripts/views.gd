@@ -62,6 +62,61 @@ var _hover_dirty := false
 var hover_unit := -1
 
 
+## Population of a town over the table years: a small line with the year of the map marked.
+class Sparkline:
+	extends Control
+
+	var years: PackedInt32Array
+	var values: PackedFloat64Array
+	var year := 0
+
+	func _init(p_years: PackedInt32Array, p_values: PackedFloat64Array, p_year: int) -> void:
+		years = p_years
+		values = p_values
+		year = p_year
+		custom_minimum_size = Vector2(0, 54)
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	func _draw() -> void:
+		if years.size() < 2 or values.size() != years.size():
+			return
+		var font := ThemeDB.fallback_font
+		var left := 110.0
+		var box := Rect2(left, 4.0, maxf(size.x - left - 8.0, 20.0), size.y - 20.0)
+		var low := values[0]
+		var high := values[0]
+		for v in values:
+			low = minf(low, v)
+			high = maxf(high, v)
+		low = minf(low, 0.0)
+		var span := maxf(high - low, 1.0)
+		var t0 := float(years[0])
+		var t1 := float(years[years.size() - 1])
+		var at := func(t: float, v: float) -> Vector2:
+			return Vector2(box.position.x + (t - t0) / (t1 - t0) * box.size.x, box.end.y - (v - low) / span * box.size.y)
+		draw_string(font, Vector2(0, 14), "Population", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.66, 0.72, 0.80))
+		draw_line(Vector2(box.position.x, box.end.y), box.end, Color(0.4, 0.45, 0.52), 1.0)
+		var points := PackedVector2Array()
+		for i in years.size():
+			points.append(at.call(float(years[i]), values[i]))
+		draw_polyline(points, Color(0.55, 0.8, 0.95), 2.0, true)
+		for p in points:
+			draw_circle(p, 2.5, Color(0.55, 0.8, 0.95))
+		var t := clampf(float(year), t0, t1)
+		var x: float = box.position.x + (t - t0) / (t1 - t0) * box.size.x
+		draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y), Color(1.0, 0.85, 0.45), 1.5)
+		var ends := [[0, HORIZONTAL_ALIGNMENT_LEFT], [years.size() - 1, HORIZONTAL_ALIGNMENT_RIGHT]]
+		for e in ends:
+			var i: int = e[0]
+			var label := "%d: %s" % [years[i], _short(values[i])]
+			var w := 120.0
+			var px: float = box.position.x if i == 0 else box.end.x - w
+			draw_string(font, Vector2(px, size.y - 2.0), label, e[1], w, 11, Color(0.92, 0.94, 0.97))
+
+	func _short(v: float) -> String:
+		return "%.1fk" % (v / 1000.0) if v >= 10000.0 else "%.0f" % v
+
+
 ## Hatched swatch of the legend key.
 class Swatch:
 	extends Control
@@ -349,9 +404,11 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 	if info["needs"] != "":
 		statement += ("  " if statement != "" else "") + "Next level " + info["needs"] + "."
 	_legend_statement.text = statement
+	var history: Control = sites.history_control() if sites != null else null
 	for child in _legend_body.get_children():
 		_legend_body.remove_child(child)
-		child.queue_free()
+		if child != history:
+			child.queue_free()
 	var ramp: PackedColorArray = legend["ramp"]
 	if mode == 1 and ramp.size() == 3 and info["source"] in ["stations", "model", "static"]:
 		var gradient := Gradient.new()
@@ -404,6 +461,9 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		_label(key, "estimated (hatching grows with the uncertainty)", 12)
 		key.add_child(Swatch.new(Color(0.62, 0.64, 0.68), 1.0))
 		_label(key, "unknown", 12)
+	# The history control of the settlements and industry (sites.gd) in the water use view.
+	if history != null and current == "water_use":
+		_legend_body.add_child(history)
 	_legend_wanted = info["level"] > 0 and current != "terrain"
 	_legend_panel.visible = _legend_wanted and not _legend_hidden
 
@@ -491,6 +551,9 @@ func _refresh_site_inspector() -> void:
 		return
 	_inspector_title.text = site["title"]
 	_add_rows(site["rows"])
+	if site.has("sparkline"):
+		var line: Dictionary = site["sparkline"]
+		_inspector_rows.add_child(Sparkline.new(line["years"], line["values"], line["year"]))
 	var source := "Source: " + str(site["source"])
 	var unit: int = site["unit"]
 	var view_info: Dictionary = sim.view_info(current)
