@@ -44,7 +44,7 @@ CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "regionalise", "zones", "seeds",
          "validate", "population",
-         "landcover", "moisture", "loads", "irrigation", "supply",
+         "landcover", "moisture", "hydropower", "loads", "irrigation", "supply",
          "wetlands", "climate_patterns", "weather", "display"]
 
 
@@ -706,6 +706,10 @@ class Country:
     def waterbodies(self):
         """Lakes and reservoirs of the country's box snapped to the units (build_region.py waterbodies)."""
         br.Catchment.waterbodies(self.layers())
+
+    def hydropower(self):
+        """Hydropower plants of the country's plant databases snapped to the units (build_region.py hydropower)."""
+        br.Catchment.hydropower(self.layers())
 
     def loads(self):
         """Inputs of the water-quality sources as for a catchment (build_region.py loads), with two country specifics:

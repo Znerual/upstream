@@ -30,6 +30,7 @@ signal intro_requested
 signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 
 const Style := preload("res://scripts/style.gd")
+const Energy := preload("res://scripts/energy.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Chart := preload("res://scripts/chart.gd")
@@ -714,6 +715,12 @@ func season_stories() -> Array:
 			out.append(_story(Style.Level.CAUTION if delta < 0.0 else Style.Level.NOTICE, absf(delta) / 100.0, "Politics",
 				"Approval %s from %.0f to %.0f" % ["falls" if delta < 0.0 else "rises", why["before"], why["after"]],
 				"Mainly: " + _approval_causes(why, 3) + ".", PackedInt32Array(), ""))
+	# Energy, only when it matters (energy.gd): the mix the player moved, rivers under strain
+	# below the plants, the hydropower the laws cost.
+	for b in Energy.briefs(api.energy_status()):
+		var stressed: bool = b[0] == "RIVERS"
+		out.append(_story(Style.Level.CAUTION if stressed else Style.Level.NOTICE, 0.05 if stressed else 0.001,
+			String(b[0]).capitalize(), b[1], b[2], PackedInt32Array(), ""))
 	# Messages of the season: shortages are told above, the rest as briefs.
 	for m in outcome.get("messages", []):
 		var kind: String = m["kind"]

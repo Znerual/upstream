@@ -61,7 +61,7 @@ func _run() -> void:
 		await _walk(main, "season summary")
 	var panels = main.action_panels
 	if panels != null:
-		for id in ["research", "law", "supply", "budget", "health"]:
+		for id in ["research", "law", "supply", "budget", "energy", "health"]:
 			panels.open_window(id)
 			await _walk(main, "window " + id)
 		panels._close_window()

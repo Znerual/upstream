@@ -1554,6 +1554,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     spin_up(&mut model, options)?;
+    let mut hydro = crate::hydropower_cmd::Recorder::from_options(options, net.reaches.len())?;
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
@@ -1578,6 +1579,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             s.push(d.outflow[u]);
         }
         outlet.push(d.outflow[main_outlet]);
+        if let Some(h) = hydro.as_mut() {
+            h.record(&d.outflow);
+        }
     }
     let elapsed = started.elapsed().as_secs_f64();
     println!(
@@ -1662,5 +1666,8 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     }
     fs::write(format!("{out}/main_outlet.csv"), csv).map_err(|e| e.to_string())?;
     println!("wrote {out}/validation.csv");
+    if let Some(h) = &hydro {
+        h.finish(&model.dates, net.reaches.len())?;
+    }
     Ok(())
 }

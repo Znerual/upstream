@@ -1,0 +1,9 @@
+# Austrian layer of regions/common/hydropower.toml (docs/modules/hydropower.md).
+
+# Generation of the hydropower plants that the plant table does not list one by one (most of the about
+# 4,100 small plants below 10 MW), mean annual GWh by year. 2024: about 7 TWh of small hydropower
+# (Kleinwasserkraft Oesterreich, presentation 2025, bz.camcom.it, search summary), less the about 0.5 TWh of
+# the plants below 10 MW that the table lists (estimate). The earlier points are estimates (no series found):
+# the small plants of the 1950s were many but smaller; their output is assumed to have doubled to 1990.
+[small_hydro]
+points = [[1950, 2500.0], [1990, 5000.0], [2024, 6500.0]]

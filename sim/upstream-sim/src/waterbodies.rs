@@ -91,7 +91,7 @@ pub struct Candidate {
     pub col: usize,
 }
 
-fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
+pub(crate) fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<String> = lines
         .next()
@@ -118,14 +118,14 @@ fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
         .collect()
 }
 
-fn num(row: &BTreeMap<String, String>, key: &str) -> Result<f64, String> {
+pub(crate) fn num(row: &BTreeMap<String, String>, key: &str) -> Result<f64, String> {
     row.get(key)
         .ok_or(format!("missing column {key}"))?
         .parse()
         .map_err(|_| format!("bad number in column {key}: {:?}", row[key]))
 }
 
-fn opt(row: &BTreeMap<String, String>, key: &str) -> Option<f64> {
+pub(crate) fn opt(row: &BTreeMap<String, String>, key: &str) -> Option<f64> {
     row.get(key)
         .and_then(|v| v.parse().ok())
         .filter(|v: &f64| v.is_finite())
@@ -188,19 +188,17 @@ impl Defaults {
         Ok(Self { table })
     }
 
-    fn value(&self, path: &str) -> Result<&toml::Value, String> {
+    pub fn value(&self, path: &str) -> Result<&toml::Value, String> {
         let mut v: Option<&toml::Value> = None;
         let mut table = &self.table;
         for key in path.split('.') {
-            let next = table
-                .get(key)
-                .ok_or(format!("waterbodies defaults: missing {path}"))?;
+            let next = table.get(key).ok_or(format!("defaults: missing {path}"))?;
             v = Some(next);
             if let toml::Value::Table(t) = next {
                 table = t;
             }
         }
-        v.ok_or(format!("waterbodies defaults: missing {path}"))
+        v.ok_or(format!("defaults: missing {path}"))
     }
 
     /// Number at `path` (for example `lake.mean_head_m`).
@@ -208,7 +206,7 @@ impl Defaults {
         match self.value(path)? {
             toml::Value::Float(f) => Ok(*f),
             toml::Value::Integer(i) => Ok(*i as f64),
-            _ => Err(format!("waterbodies defaults: {path} is not a number")),
+            _ => Err(format!("defaults: {path} is not a number")),
         }
     }
 

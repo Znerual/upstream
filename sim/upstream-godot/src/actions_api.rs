@@ -192,6 +192,15 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             units: 0.0,
         },
+        "hydropower" | "hydropower_upgrade" => Action::Hydropower {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_mw: f(d, "capacity_mw", 20.0),
+            upgrade: kind == "hydropower_upgrade",
+        },
+        "pumped_storage" => Action::PumpedStorage {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_mw: f(d, "capacity_mw", 200.0),
+        },
         "station" => {
             let unit = u(d, "unit", -1);
             Action::Station {
@@ -358,6 +367,9 @@ impl UpstreamActions {
         bd.set("research", b.research);
         bd.set("admin", b.admin);
         bd.set("interest", b.interest);
+        bd.set("electricity_sales", b.electricity_sales);
+        bd.set("renewables_programme", b.renewables_programme);
+        bd.set("network_energy", b.network_energy);
         bd.set("debt_before", b.debt_before);
         bd.set("debt_after", b.debt_after);
         d.set("budget", &bd);
@@ -396,6 +408,10 @@ fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> 
             Driver::Prosperity => "economy",
             Driver::Debt => "debt",
             Driver::Condition => "state of the infrastructure",
+            Driver::EnergyPrice => "electricity price",
+            Driver::RiverStress => "rivers below hydropower plants",
+            Driver::HydroLoss => "hydropower lost to the laws",
+            Driver::ImportShare => "electricity imports",
         }
         .to_string(),
         Cause::Policy(id) => format!(
@@ -1178,8 +1194,19 @@ impl UpstreamActions {
                             | PolicyKind::EnvFlow
                             | PolicyKind::PumpingQuota
                             | PolicyKind::Tariff
-                            | PolicyKind::EnergyTransition
                             | PolicyKind::Grants
+                    ),
+                );
+                // Energy and hydropower (section "Energy and hydropower"): carbon price,
+                // residual flow, peaking limit, wind and solar programme.
+                d.set(
+                    "energy",
+                    matches!(
+                        p.kind,
+                        PolicyKind::CarbonPrice
+                            | PolicyKind::ResidualFlow
+                            | PolicyKind::PeakingLimit
+                            | PolicyKind::Renewables
                     ),
                 );
                 d.to_variant()

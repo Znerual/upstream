@@ -163,7 +163,8 @@ in the catchment TOML) builds `data/processed/<catchment>/waterbodies/`:
    (`place_due` returns it); the balance test is `schedule_places_bodies_in_their_year_and_conserves_water`.
 
 Not modelled: removal of dams (GDW `REM_YEAR`), several bodies in one unit, cascades inside a unit,
-hydropower operation, flood storage above full supply level.
+flood storage above full supply level. Hydropower plants on a reservoir unit turbine its release without changing its
+rule curve (`docs/modules/hydropower.md`).
 
 ## How to add a region
 

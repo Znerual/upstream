@@ -97,9 +97,13 @@ year `y` are `B(y) (1 + sum share_s weight_s (index_s(y) - 1))`.
   LIE) 2.86 % (estimate before: 3 %), major economies (CHN 29.8 %, USA 12.8 %, IND 7.2 %, JPN 2.3 % and the 20 EU members that are
   not the player or a neighbour) 55.93 % (50 %), rest of the world 41.06 % (46 %). A package exported before carries the hand-set
   `share` of the groups, which the game still reads.
-- **Player**: index = `SimInputs::emissions_multiplier`, the effect of the new law **energy transition**
-  (`PolicyKind::EnergyTransition`, level 0 to 1, `effect_scale` 0.8: emissions cut by 80 % at full strictness, with compliance,
-  delay, capital cost and group stances like the other laws). The society crate's `emissions_index` (relative to 1950, which
+- **Player**: index = the multiplier of the energy system (`upstream_game::energy`, `docs/modules/hydropower.md`; since
+  2026-11-24 it replaces the law "energy transition"): `(bau + (P - P_b) - e(c) (bau - P_b)) / bau` with the power-sector
+  emissions of the season's mix `P` against its baseline `P_b` over the last four seasons and the cut of the carbon price
+  `e(c)` on the rest of the economy (`SimInputs::energy_emissions`, `ClimateGame::bau_mt`). The lever sizes below were
+  measured with the old multiplier (0.2 = full transition); a carbon price of 100 EUR/t gives about 0.8 (measured on the
+  Ybbs package in the 1950s, test `real_campaign_energy_mix_and_levers`), 200 EUR/t about 0.65 (computed from the same
+  responses). The society crate's `emissions_index` (relative to 1950, which
   summit pledges refer to) is `bau(year) / bau(start) * multiplier`; `bau` is the country's PRIMAP-hist history (`country_<ISO3>.csv`, MtCO2e, `KYOTOGHG (AR6GWP100)`,
   category `M.0.EL` = national total without LULUCF, country-reported priority; ISO3 code from `region.toml [emissions] iso3`;
   Austria 70.5 Mt in 2023, 36 Mt in 1950) up to 2023 and **the world path at a constant share afterwards**: `bau(y) = bau(2023) W(y) / W(2023)` with `W` the baseline

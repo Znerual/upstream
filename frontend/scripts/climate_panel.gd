@@ -3,7 +3,7 @@ extends CanvasLayer
 ##
 ## A badge at the bottom left says which kind of weather the game is on (the observed record up
 ## to 2023, simulated weather after it) and opens the climate window: global temperature and CO2,
-## the player's country (emissions, the energy transition law), the other countries and the
+## the player's country (emissions, the carbon price; the electricity mix is in the Energy window), the other countries and the
 ## summit with its pledge, and, with the research nodes "Regional climate downscaling" and
 ## "Greenhouse-gas attribution and scenario module", the temperature to 2100. Everything comes from
 ## the Rust extension (`UpstreamClimate`, `sim/upstream-godot/src/climate_api.rs`); the rules are
@@ -28,9 +28,10 @@ const CUT_COLOR := Style.INK
 const WINDOW_WIDTH := 800.0
 const PLEDGES := [-1.0, 0.1, 0.2, 0.3, 0.5]
 
-## Kind of the law of the player's emissions (regions/common/policies.toml, kind
-## energy_transition, as `UpstreamActions.policies` names it).
-const ENERGY_KIND := "EnergyTransition"
+## Kind of the climate law of the player (regions/common/policies.toml, kind carbon_price, as
+## `UpstreamActions.policies` names it). The electricity mix, the hydropower laws and the wind and
+## solar programme are in the Energy window (energy.gd).
+const ENERGY_KIND := "CarbonPrice"
 
 var sim
 var layout  # layout.gd
@@ -56,17 +57,17 @@ static func temperature_chart(years, temperature, plume: Dictionary, alt: Dictio
 		chart.add_band(plume["years"], plume["low"], plume["high"], TEMP_COLOR, "Range, sensitivity 2.5 to 4 K")
 		chart.add_line(plume["years"], plume["central"], Color(TEMP_COLOR, 0.9), "Central path", 1.5)
 	if alt.get("ok", false):
-		chart.add_line(alt["years"], alt["central"], CUT_COLOR, "Full energy transition", 2.0)
+		chart.add_line(alt["years"], alt["central"], CUT_COLOR, "Your country 80 % lower", 2.0)
 	chart.add_line(years, temperature, TEMP_COLOR, "So far" if plume.get("ok", false) else "", 2.0)
 	chart.add_marker(record_end, "simulated weather", SIM_COLOR)
 	return chart
 
 
-## Emissions of the player's country with the energy transition law and without it.
+## Emissions of the player's country with its energy policy (mix and carbon price) and without it.
 static func emissions_chart(years, actual, bau) -> Control:
 	var chart := Chart.new("Year", "Emissions of your country", "MtCO2e per year", 150.0)
 	chart.min_x_span = 10.0
-	chart.add_line(years, bau, Chart.SERIES_GREY, "Without the energy transition law")
+	chart.add_line(years, bau, Chart.SERIES_GREY, "Without your energy policy")
 	chart.add_line(years, actual, Chart.SERIES_GREEN, "With your laws")
 	chart.end_labels = true
 	return chart
@@ -234,7 +235,7 @@ func _fill() -> void:
 	elif level == 1:
 		_label(_body, "Red band: climate sensitivity 2.5 to 4 K at the emissions of today. Research \"Greenhouse-gas attribution and scenario module\" to see other emission paths.", 12, DIM_TEXT, true)
 	else:
-		_label(_body, "Red band: climate sensitivity 2.5 to 4 K at the emissions of today; green line: your country at the full energy transition (the other countries as they are now).", 12, DIM_TEXT, true)
+		_label(_body, "Red band: climate sensitivity 2.5 to 4 K at the emissions of today; ink line: your country with its emissions 80 % lower (the other countries as they are now).", 12, DIM_TEXT, true)
 
 	_fill_country(st, hist)
 	_fill_others(st)
@@ -246,7 +247,7 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, "Your country", 15)
 	_body.add_child(emissions_chart(hist["years"], hist["player_mt"], hist["player_bau_mt"]))
-	_label(_body, "%.0f MtCO2e in %d (%.0f without the energy transition law), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
+	_label(_body, "%.0f MtCO2e in %d (%.0f without your energy policy), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
 	if controller == null:
 		return
 	var api = controller.api

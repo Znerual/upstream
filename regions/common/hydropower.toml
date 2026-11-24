@@ -1,0 +1,109 @@
+# Defaults of the hydropower plants (sim/upstream-sim/src/hydropower.rs; equations and sources in
+# docs/modules/hydropower.md). A region may add regions/<country>/hydropower.toml, which overrides
+# single keys. Values are textbook or design values, not calibrated constants.
+
+[selection]
+# Plants below this capacity are not placed one by one (they belong to the small-hydro aggregate
+# of the region, docs/modules/hydropower.md).
+min_capacity_mw = 1.0
+
+[snapping]
+# Radius (m) searched around the plant position for the river cell with the largest upstream area
+# (the river the plant stands on).
+radius_m = 1000.0
+# A run-of-river plant with a head or design flow from the sources is put on the cell within this
+# radius (m) whose upstream area best matches the area that carries its mean flow (design flow over the
+# design factor) at the specific runoff below (Austria: about 0.02 m3/s per km2, the Danube at
+# Vienna carries 1,900 m3/s from 101,700 km2).
+target_radius_m = 7000.0
+specific_runoff_m3s_km2 = 0.02
+# The plant is skipped when the best cell's upstream area is off by more than this factor (its river is not in
+# the network, as for a catchment that holds only part of the rivers).
+max_area_ratio = 3.0
+# Two entries of the sources within this distance (m) with the same capacity are one plant.
+duplicate_distance_m = 3000.0
+
+[plant]
+# Overall efficiency (turbine, generator, transformer). Turbine peak efficiencies are above 0.92
+# (Kaplan, Francis, Pelton; manufacturer statements, search summary); with generator, transformer
+# and conveyance losses 0.85 to 0.9 overall is an estimate, not a sourced value.
+efficiency_run_of_river = 0.88
+efficiency_storage = 0.85
+# Design flow over the mean flow at the intake when the sources give neither head nor flow
+# (run-of-river plants are designed for the flow exceeded on about 80 to 100 days a year).
+design_factor_run_of_river = 1.4
+# Head of a storage plant when the sources give none, m (affects only the design flow, that is
+# the peaking flows, not the energy, which follows the full-load hours).
+default_head_storage_m = 500.0
+# Full-load hours per year of the natural inflow of storage and pumped-storage plants whose
+# catchment the network does not resolve.
+full_load_hours_storage = 1800.0
+full_load_hours_pumped = 600.0
+# Minimum part load of the turbines, share of the design flow.
+min_load = 0.15
+# Tailwater depth at the design flow, d = c Q^f (downstream hydraulic geometry; at-a-station
+# depth exponent f = 0.40, Leopold and Maddock 1953).
+tailwater_coefficient = 0.27
+depth_exponent = 0.40
+# Run-of-river plants with at least this head are diversions (a reach between weir and
+# powerhouse that keeps only the residual flow) when the sources do not say.
+diversion_head_m = 25.0
+
+[operation]
+# Peak hours per day in which storage plants run at full flow. No published value was found;
+# Alpine peaking rivers see about three peaks a day (search summary of a KIT study), so 6 hours is
+# an assumption (docs/modules/hydropower.md).
+peak_hours = 6.0
+# Austrian threshold of the peak-to-base (Schwall-Sunk) ratio: good status needs at most 1:3, worse
+# than 1:5 fails it in small and medium rivers (QZV Oekologie OG 2010, BGBl. II 99/2010, section 13
+# (3), read in RIS; the 1:5 failure threshold via Moreira et al. 2019, search summary).
+ratio_good = 3.0
+ratio_poor = 5.0
+
+[store]
+# Own store of a storage plant without a reservoir in the water-body table.
+share_of_annual_inflow = 0.3
+flood_release_days = 10.0
+hedging_exponent = 1.0
+initial_fraction = 0.6
+
+[pumped]
+# Pumping and generating efficiency (round trip 0.70 to 0.87 in the literature, central about 0.80,
+# search summary).
+pumping_efficiency = 0.87
+generating_efficiency = 0.90
+# Hours of full turbine power that the upper reservoir holds when the sources give no MWh.
+hours = 8.0
+
+# Rule curve of the plants' own stores: target share of the live storage by month (January
+# first): drawn down in winter, filled with the snowmelt from May to September. Same shape as the
+# hydropower curve of regions/common/waterbodies.toml.
+[rule_curve]
+hydropower = [0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6]
+
+# ---- game rules (sim/upstream-godot/src/hydro.rs) ----
+
+# Residual-flow law at level 1 (strict): the mean annual low flow (MJNQ_T) plus a fifth of the flow above it. QZV
+# Oekologie OG 2010 section 13 (2) asks for at least the natural lowest daily flow and a third of MJNQ_T, with a
+# dynamic part (RIS, read); the dynamic 20 % is the RestStrom scenario S6 (BMLUK 2026, read). Level 0 is no residual
+# flow; the law blends linearly between them.
+[residual_flow]
+mean_fraction = 0.0
+low_fraction = 1.0
+dynamic_share = 0.2
+
+# Peaking law: level 0 is no limit (taken as this ratio, of the order of the 1:30 the NGP 2021 names for the Inn),
+# level 1 the ratio of good status (operation.ratio_good); geometric between.
+[peaking]
+ratio_none = 20.0
+
+[game]
+# Mean annual low flow over the mean flow of a unit where the plant table gives none (Alpine rivers about 0.2 to 0.35;
+# estimate).
+low_flow_ratio = 0.25
+# Share of the hydropower of the plants outside the package (and of small hydropower) that the strict residual-flow
+# law costs: the validation run of 2026-11-24 (docs/validation, hydropower national generation) lost 5.9 %.
+rest_loss_at_strict = 0.059
+# A unit of peak energy that the peaking limit moves to the base hours counts as this share of a lost unit in the
+# utilities' loss (the peak premium; estimate).
+peak_value_weight = 0.3

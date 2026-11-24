@@ -190,6 +190,39 @@ pub struct CampaignFacts {
     pub governed: Vec<bool>,
     /// The water-saving building code.
     pub building_code: Option<BuildingCodeFacts>,
+    /// Hydropower plants of the game with their last season (Hydropower view, `hydro_views.rs`).
+    pub hydro: Vec<PlantFact>,
+    /// The campaign has hydropower tables (the player can build plants).
+    pub hydro_tables: bool,
+}
+
+/// A hydropower plant as the map shows it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PlantFact {
+    pub name: String,
+    pub river: String,
+    /// `run_of_river`, `storage` or `pumped_storage`.
+    pub kind: String,
+    pub unit: usize,
+    pub year: Option<i32>,
+    /// Operating in the coming season (built and past its commissioning year).
+    pub operating: bool,
+    /// Built by the player (or upgraded).
+    pub player: bool,
+    pub capacity_mw: f64,
+    pub head_m: f64,
+    pub design_flow_m3s: f64,
+    pub mean_flow_m3s: f64,
+    pub diversion: bool,
+    /// Last season: energy, GWh; mean turbine flow and mean flow left in the river, m3/s; mean
+    /// peak-to-base ratio; share of the days in poor state.
+    pub season_gwh: f64,
+    pub turbine_m3s: f64,
+    pub residual_m3s: f64,
+    pub peak_ratio: f64,
+    pub poor_share: f64,
+    /// Whether a season was played since the plant runs.
+    pub has_season: bool,
 }
 
 /// State of the water-saving building code (policy kind `building_code`).

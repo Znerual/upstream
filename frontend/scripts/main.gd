@@ -10,14 +10,15 @@ extends Node3D
 ##                          (built after 8 seasons; screenshots of the Floodplains view)
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
-##                          wetland, floodplain, storm_water, soil_care; UPSTREAM_WETLAND_SHARE=P sets the wetland
+##                          wetland, floodplain, storm_water, soil_care, hydropower, hydropower_upgrade, pumped_storage; UPSTREAM_WETLAND_SHARE=P sets the wetland
 ##                          target, see wetland_tool.gd; the floodplain and storm-water settings are in flood_tool.gd)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health, law_land and law_buildings: the law window at its Public health, Land, fields
-##                          and roads or Towns and buildings section)
+##                          law_health, law_land, law_buildings and law_energy: the law window at its Public health,
+##                          Land, fields and roads, Towns and buildings or Energy and hydropower section; energy: the
+##                          Energy window)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -45,6 +46,7 @@ const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
+const Energy := preload("res://scripts/energy.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
@@ -308,6 +310,11 @@ func _build_actions() -> void:
 	add_child(health)
 	health.setup(sim, actions.api, views)
 	action_panels.health_panel = health
+	# Energy: plant symbols of the Hydropower view and the Energy window.
+	var energy = Energy.new()
+	add_child(energy)
+	energy.setup(sim, actions.api, views)
+	action_panels.energy_panel = energy
 
 
 func _build_environment() -> void:
@@ -609,5 +616,7 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_land()
 	elif panel == "law_buildings":
 		action_panels.show_law_buildings()
+	elif panel == "law_energy":
+		action_panels.show_law_energy()
 	elif panel != "":
 		action_panels.open_window(panel)
