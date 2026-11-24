@@ -1016,7 +1016,9 @@ mod tests {
             .is_ok()
         );
         assert!(parse_params("velocity_ms = 1.0\nglacier_unknown = 1\n").is_err());
-        assert!(parse_params("velocity_ms = 1.0\nglacier_albedo_weight = 0.5\n").is_err());
+        // A file fitted with an observed albedo series parses; the landscape refuses it when the
+        // package lacks glaciers/ice-albedo.csv (landscape.rs).
+        assert!(parse_params("velocity_ms = 1.0\nglacier_albedo_weight = 0.5\n").is_ok());
     }
 
     #[test]

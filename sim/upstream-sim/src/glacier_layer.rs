@@ -250,6 +250,11 @@ impl GlacierLayer {
         }
     }
 
+    /// Whether weather of the current day was handed over and not yet used.
+    pub fn has_day_weather(&self) -> bool {
+        self.day_weather.iter().any(Option::is_some)
+    }
+
     /// Clears weather handed over by [`GlacierLayer::set_day_weather`] and not used.
     pub(crate) fn clear_day_weather(&mut self) {
         self.day_weather.iter_mut().for_each(|w| *w = None);
