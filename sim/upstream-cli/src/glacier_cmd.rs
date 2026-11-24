@@ -1,12 +1,16 @@
 //! `upstream-cli glaciers`: glacier band table from a glacier raster, and the glacier options
 //! of `upstream-cli basin`.
 //!
-//! `upstream-cli glaciers <units_dir> --dem PREFIX --glacier-grid PREFIX --out DIR [--band-m 50]`
+//! `upstream-cli glaciers <units_dir> --dem PREFIX --glacier-grid PREFIX --out DIR [--band-m 50] [--latitude RASTER]`
 //! intersects the rasterised outlines (`pipeline/rasterize_glaciers.py`: a uint32 raster of
 //! outline indices, 0 for none, with a JSON sidecar listing `{index, id, area_km2}` per
 //! outline) with the unit labels of `network --out`, cuts every outline in every unit into
 //! elevation bands of the terrain model and writes `DIR/glacier-bands.csv`
-//! (`unit,glacier,elevation_m,area_km2,outline_area_km2`). The initial ice thickness is not
+//! (`unit,glacier,elevation_m,area_km2,outline_area_km2`). With `--latitude RASTER` (latitude of
+//! the terrain grid, `grid/dem_lat.bin`) it adds `slope_deg` (mean slope of the band, Horn 1981,
+//! for the slope thickness shape) and `radiation_01` to `radiation_12` (monthly terrain factor of
+//! the radiation with slope, aspect and horizon, [`upstream_sim::glacier_terrain`]; empty where no
+//! cell of the band has a gradient). The initial ice thickness is not
 //! in the table: `basin --glaciers` derives it by volume-area scaling
 //! ([`upstream_sim::glacier_layer`]), or reads an optional `thickness_m` column.
 //!
@@ -18,26 +22,18 @@
 use std::fs;
 
 use upstream_sim::basin::Basin;
-use upstream_sim::glacier::{GlacierParams, Retreat};
+use upstream_sim::glacier_config::GlacierConfig;
 use upstream_sim::glacier_layer::{self, GlacierLayer};
-use upstream_sim::snow::{MeltModel, SnowParams};
+use upstream_sim::snow::SnowParams;
 
 use crate::{Options, RawGrid};
 
-/// Glacier settings of a basin run.
+/// Glacier settings of a basin run: the band table, the layer configuration (structure and,
+/// after a fit, values; [`GlacierConfig`]) and the observed ice albedo series.
 pub struct GlacierSetup {
     rows: Vec<glacier_layer::BandRow>,
-    /// Use daily radiation (needs a forcing package) or the temperature-index path.
-    pub radiation: bool,
-    /// Day of the 365-day calendar on which the hydrological year starts.
-    pub year_start_doy: u32,
-    /// Surface type feedback: snow-free firn melts with the mean of the snow and ice factors
-    /// (`--glacier-firn on`, Huss and Hock 2015 section 3.1.4).
-    pub firn: bool,
-    /// Liquid water holding capacity and refreezing factor of the glacier snowpack
-    /// (`--glacier-holding`, `--glacier-refreeze`); `None` keeps the snow layer defaults (0.05).
-    pub holding: Option<f64>,
-    pub refreeze: Option<f64>,
+    /// Model structure and start values; the fitted values come with the calibration vector.
+    pub config: GlacierConfig,
     /// Upper bound of the relative precipitation gradient on the calibration vector, per m
     /// (`--glacier-gradient-max`).
     pub gradient_max: f64,
@@ -46,18 +42,8 @@ pub struct GlacierSetup {
     /// for outlines without their own series). Before the first year: `--glacier-albedo-before
     /// first|trend`. See `docs/modules/snow-glacier.md`.
     pub ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
-    /// Share of the ice degree-day factor that follows the observed albedo
-    /// (`--glacier-albedo-weight`, default 1; [`upstream_sim::glacier::IceParams::albedo_weight`]).
-    pub albedo_weight: f64,
-    /// Reference albedo of the albedo-dependent snow degree-day factor on the glacier
-    /// (`--glacier-snow-albedo REF`; [`upstream_sim::snow::AlbedoParams::degree_day_reference`]).
-    pub snow_albedo_reference: Option<f64>,
-    /// E-folding time of the snow albedo decay on the glacier, days (`--glacier-snow-albedo-days`;
-    /// default the Oerlemans and Knap 1998 value of [`upstream_sim::snow::AlbedoParams`]).
-    pub snow_albedo_days: Option<f64>,
-    /// Snow albedo aging by accumulated temperature (`--glacier-snow-albedo-aging brock`,
-    /// Brock et al. 2000 eq. 2, coefficients 0.713 and 0.112) instead of time (`time`, default).
-    pub snow_albedo_brock: bool,
+    /// Glaciers of the band table (thickness and terrain factors), built once.
+    glaciers: std::sync::OnceLock<Result<Vec<Option<upstream_sim::glacier::Glacier>>, String>>,
 }
 
 /// Day of the 365-day calendar (no leap day) of an `MM-DD` string.
@@ -97,7 +83,8 @@ impl GlacierSetup {
     /// Reads the glacier options; `None` without `--glaciers`. The hydrological year start
     /// comes from `--hydro-year-start`, else from `hydrological_year_start` in the
     /// `glaciers.json` next to the band table (written by the pipeline from the region
-    /// configuration), else 1 October.
+    /// configuration), else 1 October. The structure and values stored with a parameter file
+    /// (`--params`) apply unless an option overrides them.
     pub fn from_options(options: &Options) -> Result<Option<Self>, String> {
         let Some(path) = options.0.get("glaciers") else {
             return Ok(None);
@@ -116,108 +103,131 @@ impl GlacierSetup {
             .cloned()
             .or(from_file)
             .unwrap_or_else(|| "10-01".to_string());
-        // Structure stored with a parameter file (`--params`) applies unless an option overrides it.
-        let stored = |key: &str| -> Option<bool> {
-            let text = fs::read_to_string(options.0.get("params")?).ok()?;
-            text.lines()
-                .filter_map(|l| l.split_once('='))
-                .find(|(k, _)| k.trim() == key)
-                .and_then(|(_, v)| v.trim().parse::<f64>().ok())
-                .map(|v| v > 0.5)
+        let stored: std::collections::BTreeMap<String, f64> = match options.0.get("params") {
+            Some(p) => fs::read_to_string(p)
+                .ok()
+                .map(|text| {
+                    text.lines()
+                        .filter_map(|l| l.split_once('='))
+                        .filter_map(|(k, v)| Some((k.trim().to_string(), v.trim().parse().ok()?)))
+                        .collect()
+                })
+                .unwrap_or_default(),
+            None => Default::default(),
         };
-        let radiation = match options.0.get("glacier-model").map(String::as_str) {
-            None if stored("glacier_radiation") == Some(false) => false,
-            None | Some("radiation") => true,
+        let mut config = GlacierConfig::from_named(|k| stored.get(k).copied());
+        // Without a stored flag the radiation model is the default of `--glaciers`.
+        config.radiation = match options.0.get("glacier-model").map(String::as_str) {
+            None => stored.get("glacier_radiation").is_none_or(|v| *v > 0.5),
+            Some("radiation") => true,
             Some("degree-day") => false,
             Some(other) => return Err(format!("unknown --glacier-model {other:?}")),
         };
-        let firn = match options.0.get("glacier-firn").map(String::as_str) {
-            None => stored("glacier_firn").unwrap_or(false),
-            Some("off") => false,
-            Some("on") => true,
-            Some(other) => return Err(format!("unknown --glacier-firn {other:?}")),
+        let on_off = |key: &str, current: bool| -> Result<bool, String> {
+            match options.0.get(key).map(String::as_str) {
+                None => Ok(current),
+                Some("off" | "0") => Ok(false),
+                Some("on" | "1") => Ok(true),
+                Some(other) => Err(format!("unknown --{key} {other:?}")),
+            }
+        };
+        config.firn = on_off("glacier-firn", config.firn)?;
+        config.snow_radiation = match options.0.get("glacier-snow-model").map(String::as_str) {
+            None => config.snow_radiation,
+            Some("degree-day") => false,
+            Some("radiation") => true,
+            Some(other) => return Err(format!("unknown --glacier-snow-model {other:?}")),
+        };
+        config.terrain = on_off("glacier-terrain", config.terrain)?;
+        config.thickness = match options.0.get("glacier-thickness").map(String::as_str) {
+            None => config.thickness,
+            Some("plastic") => glacier_layer::ThicknessShape::Plastic,
+            Some("slope") => glacier_layer::ThicknessShape::Slope,
+            Some(other) => return Err(format!("unknown --glacier-thickness {other:?}")),
+        };
+        let number = |key: &str| -> Result<Option<f64>, String> {
+            options
+                .0
+                .get(key)
+                .map(|v| v.parse().map_err(|_| format!("bad --{key} {v:?}")))
+                .transpose()
+        };
+        if let Some(a) = number("glacier-ice-albedo")? {
+            config.ice_albedo = Some(a);
+        }
+        if let Some(h) = number("glacier-holding")? {
+            config.holding = Some(h);
+        }
+        if let Some(r) = number("glacier-refreeze")? {
+            config.refreeze = Some(r);
+        }
+        config.year_start_doy = doy_of_month_day(&start)?;
+        let ice_albedo = match options.0.get("glacier-albedo") {
+            None => None,
+            Some(file) => {
+                let before = match options.0.get("glacier-albedo-before").map(String::as_str) {
+                    None | Some("first") => upstream_sim::glacier_albedo::Before::First,
+                    Some("trend") => upstream_sim::glacier_albedo::Before::Trend,
+                    Some(other) => {
+                        return Err(format!("unknown --glacier-albedo-before {other:?}"));
+                    }
+                };
+                Some(upstream_sim::glacier_albedo::IceAlbedoSeries::parse(
+                    &fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?,
+                    "all",
+                    before,
+                )?)
+            }
+        };
+        config.albedo_weight = match (&ice_albedo, number("glacier-albedo-weight")?) {
+            (Some(_), w) => Some(w.or(config.albedo_weight).unwrap_or(1.0)),
+            (None, _) => None,
+        };
+        if let Some(r) = number("glacier-snow-albedo")? {
+            config.snow_albedo_reference = Some(r);
+        }
+        if let Some(d) = number("glacier-snow-albedo-days")? {
+            config.snow_albedo_days = Some(d);
+        }
+        config.snow_albedo_brock = match options
+            .0
+            .get("glacier-snow-albedo-aging")
+            .map(String::as_str)
+        {
+            None => config.snow_albedo_brock,
+            Some("time") => false,
+            Some("brock") => true,
+            Some(other) => {
+                return Err(format!("unknown --glacier-snow-albedo-aging {other:?}"));
+            }
         };
         Ok(Some(Self {
             rows,
-            radiation,
-            year_start_doy: doy_of_month_day(&start)?,
-            firn,
-            holding: options
-                .0
-                .get("glacier-holding")
-                .and_then(|v| v.parse().ok()),
-            refreeze: options
-                .0
-                .get("glacier-refreeze")
-                .and_then(|v| v.parse().ok()),
+            config,
             gradient_max: options.get("glacier-gradient-max", 0.001)?,
-            ice_albedo: match options.0.get("glacier-albedo") {
-                None => None,
-                Some(file) => {
-                    let before = match options.0.get("glacier-albedo-before").map(String::as_str) {
-                        None | Some("first") => upstream_sim::glacier_albedo::Before::First,
-                        Some("trend") => upstream_sim::glacier_albedo::Before::Trend,
-                        Some(other) => {
-                            return Err(format!("unknown --glacier-albedo-before {other:?}"));
-                        }
-                    };
-                    Some(upstream_sim::glacier_albedo::IceAlbedoSeries::parse(
-                        &fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?,
-                        "all",
-                        before,
-                    )?)
-                }
-            },
-            albedo_weight: options.get("glacier-albedo-weight", 1.0)?,
-            snow_albedo_reference: options
-                .0
-                .get("glacier-snow-albedo")
-                .map(|v| {
-                    v.parse()
-                        .map_err(|_| format!("bad --glacier-snow-albedo {v:?}"))
-                })
-                .transpose()?,
-            snow_albedo_days: options
-                .0
-                .get("glacier-snow-albedo-days")
-                .map(|v| {
-                    v.parse()
-                        .map_err(|_| format!("bad --glacier-snow-albedo-days {v:?}"))
-                })
-                .transpose()?,
-            snow_albedo_brock: match options
-                .0
-                .get("glacier-snow-albedo-aging")
-                .map(String::as_str)
-            {
-                None | Some("time") => false,
-                Some("brock") => true,
-                Some(other) => {
-                    return Err(format!("unknown --glacier-snow-albedo-aging {other:?}"));
-                }
-            },
+            ice_albedo,
+            glaciers: std::sync::OnceLock::new(),
         }))
     }
 
-    /// Glacier parameters on the calibration vector: (name, lower, upper, start). Ice melt
-    /// factors of the radiation-aware model (Pellicciotti et al. 2005 eq. 3, daily units) or a
-    /// degree-day factor, and the relative precipitation gradient above the unit mean
-    /// elevation (glaciers lie far above it).
+    /// Whether the radiation model runs (it needs daily weather).
+    pub fn radiation(&self) -> bool {
+        self.config.radiation
+    }
+
+    /// Glacier parameters on the calibration vector: (name, lower, upper, start); see
+    /// [`GlacierConfig::bounds`].
     pub fn bounds(&self) -> Vec<(&'static str, f64, f64, f64)> {
-        if self.radiation {
-            vec![
-                ("ice_temp_factor", 0.0, 6.0, 1.2),
-                ("ice_shortwave_factor", 0.0, 4.0, 2.6),
-                ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
-                ("glacier_precip_gradient", 0.0, self.gradient_max, 0.0002),
-            ]
-        } else {
-            vec![
-                ("ice_degree_day_factor", 3.0, 12.0, 7.0),
-                ("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5),
-                ("glacier_precip_gradient", 0.0, self.gradient_max, 0.0002),
-            ]
+        self.config.bounds(self.gradient_max)
+    }
+
+    /// The configuration with the values `v` of the calibration vector (as in [`Self::bounds`]).
+    pub fn config_with(&self, v: &[f64]) -> GlacierConfig {
+        let mut c = self.config.clone();
+        for ((name, ..), &x) in self.bounds().iter().zip(v) {
+            c.set_value(name, x);
         }
+        c
     }
 
     /// Glacier layer for the basin of `data` with the parameters `v` (as in [`Self::bounds`])
@@ -229,7 +239,7 @@ impl GlacierSetup {
         v: &[f64],
         land: &upstream_sim::land::Params,
         snow: Option<&SnowParams>,
-    ) -> GlacierLayer {
+    ) -> Result<GlacierLayer, String> {
         self.layer_for(
             data.unit_latitude.clone(),
             data.geometry.iter().map(|g| g.mean_elevation_m).collect(),
@@ -250,80 +260,22 @@ impl GlacierSetup {
         v: &[f64],
         land: &upstream_sim::land::Params,
         snow: Option<&SnowParams>,
-    ) -> GlacierLayer {
-        let n = area_km2.len();
-        let mut params = GlacierParams {
-            retreat: Retreat::DeltaHBySize,
-            ..GlacierParams::default()
-        };
-        // Snow on the glacier melts with its own degree-day factor (parameter, 1.5 to 6 mm K-1
-        // day-1): the land column's factor is tuned for forest and soil surfaces and, when it is
-        // low, would let glacier snow accumulate for ever.
-        let snow_factor = v[v.len() - 2];
-        let degree_day = MeltModel::DegreeDay {
-            factor: snow_factor,
-            t_melt: land.t_melt,
-        };
-        params.snow = snow.cloned().unwrap_or(SnowParams {
-            melt: degree_day.clone(),
-            ..SnowParams::default()
-        });
-        if let Some(h) = self.holding {
-            params.snow.holding = h;
-        }
-        if let Some(r) = self.refreeze {
-            params.snow.refreeze_factor = r;
-        }
-        let gradient = v[v.len() - 1];
-        params.precipitation_gradient = gradient;
-        let mut index = params.clone();
-        // Degree-day ice factor of the temperature-index path: the calibrated one, or a typical
-        // value (5 to 10 mm K-1 day-1, Hock 2003, J. Hydrol. 282, 104-115) when the radiation
-        // set is calibrated and the index path is only a fallback.
-        let mut ice_factor = 7.0;
-        if self.radiation {
-            params.ice.temp_factor = v[0];
-            params.ice.shortwave_factor = v[1];
-        } else {
-            ice_factor = v[0];
-        }
-        index.snow.melt = degree_day;
-        let mut layer = GlacierLayer::new(
-            params,
-            glacier_layer::glaciers_from_rows(&self.rows, n),
+    ) -> Result<GlacierLayer, String> {
+        let config = self.config_with(v);
+        let glaciers = self
+            .glaciers
+            .get_or_init(|| config.glaciers(&self.rows, latitude.len()))
+            .clone()?;
+        Ok(config.layer_from(
+            glaciers,
+            glacier_layer::outline_ids(&self.rows),
             latitude,
             elevation,
             area_km2,
-        );
-        // Temperature-index path: degree-day snow as the land column, ice factor from the
-        // degree-day parameter (or a typical ice value when the radiation set is calibrated).
-        layer.index_params =
-            glacier_layer::temperature_index_params(&index, snow_factor, land.t_melt, ice_factor);
-        if self.firn {
-            // The radiation model has no single ice factor; the ratio then uses the ice factor
-            // of the temperature-index fallback (7).
-            glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
-        }
-        layer.outline_ids = glacier_layer::outline_ids(&self.rows);
-        if let Some(series) = &self.ice_albedo {
-            layer.ice_albedo = Some(series.clone());
-            layer.params.ice.albedo_weight = self.albedo_weight;
-            layer.index_params.ice.albedo_weight = self.albedo_weight;
-        }
-        for p in [&mut layer.params, &mut layer.index_params] {
-            if let Some(r) = self.snow_albedo_reference {
-                p.snow.albedo.degree_day_reference = Some(r);
-            }
-            if let Some(d) = self.snow_albedo_days {
-                p.snow.albedo.decay_days = d;
-            }
-            if self.snow_albedo_brock {
-                p.snow.albedo.brock = Some((0.713, 0.112));
-            }
-        }
-        layer.use_weather = self.radiation;
-        layer.year_start_doy = self.year_start_doy;
-        layer
+            land.t_melt,
+            snow,
+            self.ice_albedo.as_ref(),
+        ))
     }
 
     /// Attaches the glaciers to `model`.
@@ -335,7 +287,9 @@ impl GlacierSetup {
         snow: Option<&SnowParams>,
     ) -> Basin {
         let land = model.params.land.clone();
-        let layer = self.layer(data, v, &land, snow);
+        let layer = self
+            .layer(data, v, &land, snow)
+            .unwrap_or_else(|e| panic!("glacier layer: {e}"));
         model.with_glaciers(layer)
     }
 }
@@ -357,7 +311,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     if grid.rows != dem.rows || grid.cols != dem.cols {
         return Err("glacier raster and terrain model differ in size".into());
     }
-    let elevation: Vec<f64> = dem.f32_grid()?.data.clone();
+    let dem_grid = dem.f32_grid()?;
+    let elevation: Vec<f64> = dem_grid.data.clone();
+    // Surface gradient of every glacier cell (Horn 1981), for the band's mean slope (thickness
+    // shape) and mean gradient (terrain factor of the radiation).
+    let cell_m = dem.cell_size();
     if grid.bytes.len() != grid.rows * grid.cols * 4 {
         return Err("glacier raster is not uint32 of the stated size".into());
     }
@@ -390,18 +348,67 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .iter()
             .find(|o| o["index"].as_u64() == Some(u64::from(index)))
     };
-    let bands = glacier_layer::aggregate_cells(&labels, &glacier, &elevation, cell_km2, band_m);
+    // Terrain of every glacier cell with `--latitude` (latitude raster of the terrain grid): Horn
+    // gradient and horizon, for the band's mean slope and the monthly terrain factors of the
+    // radiation (upstream_sim::glacier_terrain).
+    let latitude: Option<Vec<f64>> = match options.0.get("latitude") {
+        Some(path) => {
+            let lat = crate::read_f32(path)?;
+            if lat.len() != elevation.len() {
+                return Err("latitude raster does not match the terrain model".into());
+            }
+            Some(lat.into_iter().map(f64::from).collect())
+        }
+        None => None,
+    };
+    let terrain = |k: usize| {
+        let lat = latitude.as_ref()?[k];
+        let gradient = upstream_sim::glacier_albedo::gradient(&dem_grid, cell_m, k)?;
+        Some(glacier_layer::CellTerrain {
+            gradient,
+            latitude_deg: lat,
+            horizon: upstream_sim::glacier_terrain::horizon(&dem_grid, cell_m, k),
+        })
+    };
+    let bands = glacier_layer::aggregate_cells_terrain(
+        &labels,
+        &glacier,
+        &elevation,
+        latitude
+            .is_some()
+            .then_some(&terrain as glacier_layer::TerrainOf),
+        cell_km2,
+        band_m,
+    );
     if bands.is_empty() {
         println!("no glaciers inside the catchment; no band table written");
         return Ok(());
     }
-    let mut text = String::from("unit,glacier,elevation_m,area_km2,outline_area_km2\n");
+    let mut text = String::from("unit,glacier,elevation_m,area_km2,outline_area_km2");
+    if latitude.is_some() {
+        text.push_str(",slope_deg");
+        for m in 1..=12 {
+            text.push_str(&format!(",radiation_{m:02}"));
+        }
+    }
+    text.push('\n');
     let mut total = 0.0;
     for b in &bands {
         let o = outline_of(b.glacier).ok_or(format!("outline {} not listed", b.glacier))?;
         total += b.area_km2;
+        let terrain = match (&latitude, b.terrain) {
+            (None, _) => String::new(),
+            (Some(_), None) => ",".repeat(13),
+            (Some(_), Some((slope, f))) => {
+                let mut t = format!(",{slope:.2}");
+                for x in f {
+                    t.push_str(&format!(",{x:.4}"));
+                }
+                t
+            }
+        };
         text.push_str(&format!(
-            "{},{},{:.1},{:.6},{:.6}\n",
+            "{},{},{:.1},{:.6},{:.6}{terrain}\n",
             b.unit,
             o["id"].as_str().unwrap_or("?"),
             b.elevation_m,

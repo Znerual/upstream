@@ -877,17 +877,11 @@ fn load_basin_with(
                     (0..n)
                         .map(|u| {
                             let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
-                            upstream_sim::climate::DailyWeather {
-                                precipitation_mm: v(0),
-                                t_min_c: v(1),
-                                t_max_c: v(2),
-                                vapour_pressure_kpa: v(3),
-                                solar_radiation_mj: v(4),
-                                wind_2m_ms: v(5),
-                                pressure_kpa: pet::pressure_from_elevation(
-                                    geometry[u].mean_elevation_m,
-                                ),
-                            }
+                            // The weather every driver of the radiation glacier model uses.
+                            upstream_sim::glacier_layer::unit_weather(
+                                [v(0), v(1), v(2), v(3), v(4), v(5)],
+                                geometry[u].mean_elevation_m,
+                            )
                         })
                         .collect(),
                 );
@@ -1832,10 +1826,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         discharge,
         latitude,
         options.0.get("latitude-raster").map(String::as_str),
-        snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation),
+        snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation()),
         &load,
     )?;
-    if data.weather.is_empty() && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation))
+    if data.weather.is_empty()
+        && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation()))
     {
         return Err(
             "--snow and the radiation glacier model need a forcing package (upstream-cli forcing)"
@@ -2085,22 +2080,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         // Structure of the glacier model the values belong to (the game rebuilds the layer
         // from this file): 1 or 0.
         if let Some(g) = &data.glaciers {
-            text.push_str(&format!(
-                "glacier_firn = {}\nglacier_radiation = {}\n",
-                u8::from(g.firn),
-                u8::from(g.radiation)
-            ));
-            // Observed ice albedo and albedo-dependent snow melt (recorded only when used; the
-            // albedo table itself is passed again with --glacier-albedo).
-            if g.ice_albedo.is_some() {
-                text.push_str(&format!("glacier_albedo_weight = {}\n", g.albedo_weight));
-            }
-            if let Some(r) = g.snow_albedo_reference {
-                text.push_str(&format!("glacier_snow_albedo = {r}\n"));
-            }
-            if g.snow_albedo_brock {
-                text.push_str("glacier_snow_albedo_brock = 1\n");
-            }
+            text.push_str(&g.config.structure_lines(g.ice_albedo.is_some()));
         }
         let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
             format!(

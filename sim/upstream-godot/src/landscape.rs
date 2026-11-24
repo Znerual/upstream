@@ -30,11 +30,11 @@ use std::path::Path;
 use upstream_sim::{
     basin::{Basin, BasinDay},
     boundary::{self, BoundaryInflow, BoundaryInflows, Source},
-    glacier::{GlacierParams, Retreat},
-    glacier_layer::{self, GlacierLayer},
+    glacier::Glacier,
+    glacier_config::GlacierConfig,
+    glacier_layer,
     land::{Forcing, State},
     landcover::{ClassTable, LandCover, LandCoverParams, history::ShareHistory},
-    snow::MeltModel,
     water_use::irrigation::{IrrigationSystem, RegionIrrigation},
     waterbodies::{Record, WaterbodySchedule},
     wetland::{WetlandLayer, WetlandParams, parse_shares},
@@ -129,9 +129,17 @@ pub struct Landscape {
     /// Restoration potential per unit (`landscape/wetlands/potential.csv`): the wetland share
     /// a restore order may reach at most, at least the present share.
     wetland_potential: Option<Vec<f64>>,
-    glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
+    /// Glacier band table, the layer configuration of the parameter file (`docs/modules/
+    /// snow-glacier.md`, the same [`GlacierConfig`] as the calibration) and the glaciers built
+    /// from the table (thickness, terrain factors).
+    glaciers: Option<(
+        Vec<glacier_layer::BandRow>,
+        GlacierConfig,
+        Vec<Option<Glacier>>,
+    )>,
     /// Observed late-summer bare-ice albedo per outline and year (`glaciers/ice-albedo.csv`),
-    /// shown by the glacier view; it does not change the simulation.
+    /// shown by the glacier view; the simulation uses it only when the parameters were fitted
+    /// with it (`glacier_albedo_weight`).
     ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
@@ -352,11 +360,18 @@ impl Landscape {
                     )
                 })
                 .transpose()?;
-            landscape.glaciers = Some((
-                rows,
-                doy_of_month_day(&start).ok_or("bad hydrological year start")?,
-                values,
-            ));
+            let mut config = GlacierConfig::from_named(|k| values.get(k).copied());
+            config.year_start_doy =
+                doy_of_month_day(&start).ok_or("bad hydrological year start")?;
+            if config.albedo_weight.is_some() && landscape.ice_albedo.is_none() {
+                return Err(
+                    "params.txt: the glacier parameters were fitted with an observed ice albedo \
+                     series, but the package has no glaciers/ice-albedo.csv"
+                        .into(),
+                );
+            }
+            let glaciers = config.glaciers(&rows, package.units())?;
+            landscape.glaciers = Some((rows, config, glaciers));
             landscape.components.push("glaciers".into());
         }
 
@@ -531,41 +546,30 @@ impl Landscape {
         if let Some((shares, params)) = &self.wetlands {
             basin = basin.with_wetlands(WetlandLayer::new(params.clone(), shares.clone()));
         }
-        if let Some((rows, start, values)) = &self.glaciers {
-            let land = basin.params.land.clone();
-            let get = |k: &str, d: f64| values.get(k).copied().unwrap_or(d);
-            let mut params = GlacierParams {
-                retreat: Retreat::DeltaHBySize,
-                ..GlacierParams::default()
-            };
-            let snow_factor = get("glacier_snow_degree_day_factor", 3.5);
-            let degree_day = MeltModel::DegreeDay {
-                factor: snow_factor,
-                t_melt: land.t_melt,
-            };
-            params.snow.melt = degree_day;
-            params.precipitation_gradient = get("glacier_precip_gradient", 0.0002);
-            let ice_factor = get("ice_degree_day_factor", 7.0);
-            let mut layer = GlacierLayer::new(
-                params.clone(),
-                glacier_layer::glaciers_from_rows(rows, package.units()),
+        if let Some((rows, config, glaciers)) = &self.glaciers {
+            let series = config.albedo_weight.and(self.ice_albedo.as_ref());
+            let mut layer = config.layer_from(
+                glaciers.clone(),
+                glacier_layer::outline_ids(rows),
                 package.latitude_deg.clone(),
                 package.elevation_m.clone(),
                 area.clone(),
+                basin.params.land.t_melt,
+                None,
+                series,
             );
-            layer.index_params = glacier_layer::temperature_index_params(
-                &params,
-                snow_factor,
-                land.t_melt,
-                ice_factor,
-            );
-            layer.use_weather = false;
-            // Surface type feedback and outlines as in the calibration run that wrote the values.
-            if get("glacier_firn", 0.0) > 0.5 {
-                glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
+            if config.radiation {
+                // The radiation model takes the day's weather of the package in `before_day`; the
+                // spin-up, the previews and the ensembles step without it and use the mean weather
+                // of the calendar day.
+                let n = package.units();
+                let per_day = n * crate::package::VARIABLES;
+                layer.fit_climatology(
+                    package.dates.len(),
+                    |d| calendar_day(package.dates[d]),
+                    |d, u| unit_weather_of(package, d * per_day, u),
+                );
             }
-            layer.outline_ids = glacier_layer::outline_ids(rows);
-            layer.year_start_doy = *start;
             basin = basin.with_glaciers(layer);
         }
         if let Some(b) = &self.boundary {
@@ -620,6 +624,15 @@ impl Landscape {
         }
         if self.schedule.is_some() || basin.glaciers.is_some() {
             basin.day_of_year = calendar_day(date);
+        }
+        if let Some(layer) = basin.glaciers.as_mut() {
+            // Observed ice albedo of the year (when fitted with it) and the day's weather of the
+            // radiation model, from the package as in the calibration run.
+            layer.set_year(date.year);
+            if layer.use_weather {
+                let start = day * package.units() * crate::package::VARIABLES;
+                layer.set_day_weather(|u| unit_weather_of(package, start, u));
+            }
         }
         if let Some(s) = self.schedule.as_mut() {
             self.added_m3 += s.place_due(basin, date.year, self.first_year);
@@ -901,6 +914,18 @@ pub fn land_shares(lc: &LandCover, units: usize) -> Vec<[f64; 3]> {
 }
 
 /// `name = value` lines of a parameter file.
+/// Glacier weather of unit `u` from the package values of the day starting at index `start` of
+/// `Package::forcing` ([`glacier_layer::unit_weather`]).
+fn unit_weather_of(
+    package: &Package,
+    start: usize,
+    u: usize,
+) -> upstream_sim::climate::DailyWeather {
+    let k = start + u * crate::package::VARIABLES;
+    let v = |i: usize| f64::from(package.forcing[k + i]);
+    glacier_layer::unit_weather([v(0), v(1), v(2), v(3), v(4), v(5)], package.elevation_m[u])
+}
+
 fn params_map(text: &str) -> BTreeMap<String, f64> {
     text.lines()
         .filter_map(|l| {

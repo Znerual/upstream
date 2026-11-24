@@ -3,18 +3,20 @@
 //!
 //! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
 //!
-//! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40]
+//! Usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40] [--params FILE]
 //!
 //! `DIR` of `--catchment` is a catchment directory of `pipeline/build_region.py`; the
-//! karst table is the region's lithology-to-karst table. The units default to 200.
+//! karst table is the region's lithology-to-karst table. The units default to 200. `--params`
+//! takes the parameter file from elsewhere than the catchment's `units-<n>/`.
 
 use upstream_godot::export::{Options, export};
 
-const USAGE: &str = "usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40]";
+const USAGE: &str = "usage: export_package --catchment DIR --out DIR [--karst-table CSV] [--aquifer-table CSV] [--units 200|40] [--params FILE]";
 
 fn main() {
     let (mut catchment, mut out, mut karst_table, mut aquifer_table, mut units) =
         (None, None, None, None, 200);
+    let mut params = None;
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let value = args.next();
@@ -23,6 +25,7 @@ fn main() {
             ("--out", Some(v)) => out = Some(v),
             ("--karst-table", Some(v)) => karst_table = Some(v),
             ("--aquifer-table", Some(v)) => aquifer_table = Some(v),
+            ("--params", Some(v)) => params = Some(v),
             ("--units", Some(v)) if v.parse::<u32>().is_ok() => units = v.parse().unwrap(),
             _ => {
                 eprintln!("{USAGE}");
@@ -40,6 +43,7 @@ fn main() {
         aquifer_table,
         units,
         out,
+        params,
     };
     let recording = upstream_godot::package_manifest::start("export_package");
     match export(&options).and_then(|s| {

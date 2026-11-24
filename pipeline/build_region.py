@@ -745,6 +745,21 @@ class Catchment:
             "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
             "--out", out)
 
+    def glacier_bands(self, k: dict) -> pathlib.Path:
+        """Band table of the calibration and the package: `glacier_bands` (path from the repository root, for
+        a table built elsewhere), else the start inventory's table (`glacier_start_inventory`), else the RGI one."""
+        if "glacier_bands" in k:
+            return ROOT / k["glacier_bands"]
+        if "glacier_start_inventory" in k:  # geometry of the inventory of that year (glaciers step)
+            return self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}/units-{k['units']}/glacier-bands.csv"
+        return self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
+
+    def package_params(self) -> list:
+        """`--params` of export_package: `[calibration] package_params` (path from the repository root) names a
+        calibration kept in its own folder; default the calibration output in units-<n>/."""
+        path = self.config.get("calibration", {}).get("package_params")
+        return ["--params", ROOT / path] if path else []
+
     def calibrate(self):
         k = {**self.config["calibration"], **self.overrides}
         units = self.dir / f"units-{k['units']}"
@@ -789,9 +804,7 @@ class Catchment:
                 args += ["--aquifer-table", settings["aquifer_table"]]
         if (self.dir / "springs/springs.csv").exists():
             args += ["--springs", self.dir / "springs/springs.csv"]
-        bands = self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
-        if "glacier_start_inventory" in k:  # geometry of the inventory of that year (glaciers step)
-            bands = self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}/units-{k['units']}/glacier-bands.csv"
+        bands = self.glacier_bands(k)
         if bands.exists() and k.get("glaciers", True):
             args += ["--glaciers", bands, "--params-out", units / "params-basin-karst-glacier.txt",
                      "--simulated", units / "simulated-glacier.csv"]
@@ -799,6 +812,17 @@ class Catchment:
                 args += ["--glacier-model", k["glacier_model"]]
             if k.get("glacier_firn"):  # surface type feedback (docs/modules/snow-glacier.md)
                 args += ["--glacier-firn", "on"]
+            # Radiation model options (docs/modules/snow-glacier.md): snow on the glacier melts by the
+            # radiation model ("radiation") or a degree-day factor, terrain factor of the radiation per
+            # band, initial thickness by slope ("slope") or the plastic profile, constant bare-ice albedo.
+            if "glacier_snow_model" in k:
+                args += ["--glacier-snow-model", k["glacier_snow_model"]]
+            if k.get("glacier_terrain"):
+                args += ["--glacier-terrain", "on"]
+            if "glacier_thickness" in k:
+                args += ["--glacier-thickness", k["glacier_thickness"]]
+            if "glacier_ice_albedo" in k:
+                args += ["--glacier-ice-albedo", k["glacier_ice_albedo"]]
             # Observed bare-ice albedo per outline and year (`upstream-cli glacier albedo`, path
             # relative to the catchment folder) and the albedo-dependent snow melt.
             if k.get("glacier_albedo"):
@@ -887,7 +911,7 @@ class Catchment:
         extra = ["--aquifer-table", settings["aquifer_table"]] if "aquifer_table" in settings else []
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
             "--catchment", self.dir, "--karst-table", settings["karst_table"], *extra,
-            "--units", units, "--out", out)
+            "--units", units, "--out", out, *self.package_params())
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
         if water_use.exists() and (self.dir / "population").exists():
             run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
@@ -1024,9 +1048,10 @@ class Catchment:
         irrigation fields): `export_landscape` copies what the catchment has into `<out>/landscape/`
         and skips the rest. The tables of the region are passed in, nothing is region specific."""
         args = ["--catchment", self.dir, "--units", units, "--out", out]
-        start = self.config.get("calibration", {}).get("glacier_start_inventory")
-        if start:  # the game starts from the geometry the glacier parameters were calibrated on
-            bands = self.dir / f"glaciers/inventory-{start}/units-{units}/glacier-bands.csv"
+        k = self.config.get("calibration", {})
+        if "glacier_start_inventory" in k or "glacier_bands" in k:
+            # the game starts from the geometry the glacier parameters were calibrated on
+            bands = self.glacier_bands({**k, "units": units})
             if bands.exists():
                 args += ["--glacier-bands", bands]
         landcover = self.country.get("landcover", {})

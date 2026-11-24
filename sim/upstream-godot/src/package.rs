@@ -346,19 +346,6 @@ pub struct Parameters {
     pub karst: Option<KarstParams>,
 }
 
-/// Glacier names of a parameter file: the fitted values the game's glacier layer reads
-/// (`landscape.rs`) and the structure flags of the calibration run that wrote them.
-const GLACIER_NAMES: [&str; 8] = [
-    "ice_degree_day_factor",
-    "glacier_snow_degree_day_factor",
-    "glacier_precip_gradient",
-    "glacier_firn",
-    "glacier_radiation",
-    "glacier_albedo_weight",
-    "glacier_snow_albedo",
-    "glacier_snow_albedo_brock",
-];
-
 /// Parses `name = value` lines into the model parameters. Land parameters follow
 /// [`land::PARAM_BOUNDS`]; missing ones (such as `rain_correction` in older files) take
 /// the library default. The aquifer is present when `log10_conductivity_ms` is given;
@@ -392,7 +379,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
-            || GLACIER_NAMES.contains(&name)
+            || upstream_sim::glacier_config::NAMES.contains(&name)
             || [
                 "log10_conductivity_ms",
                 "specific_yield",
@@ -410,21 +397,8 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
         return Err(format!("params: unknown name {unknown}"));
     }
-    // The game's glacier layer is the temperature-index model (with the optional firn surface,
-    // `landscape.rs`); parameters fitted with the radiation model or observed albedo do not apply.
-    for name in [
-        "glacier_radiation",
-        "glacier_albedo_weight",
-        "glacier_snow_albedo",
-        "glacier_snow_albedo_brock",
-    ] {
-        if given.get(name).is_some_and(|v| *v != 0.0) {
-            return Err(format!(
-                "params: {name} is set, but the game runs the temperature-index glacier model; \
-                 export parameters calibrated without it"
-            ));
-        }
-    }
+    // Glacier names (`upstream_sim::glacier_config`): the game builds the same glacier layer as
+    // the calibration from them (`landscape.rs`), temperature-index or radiation model.
     let mut land = land::Params::from_vec(&vector);
     // Layered soil (`soil_layers = 1` and its calibrated values, docs/modules/soil.md); without
     // the switch the package keeps the single soil store it was calibrated with.
@@ -1032,8 +1006,16 @@ mod tests {
         let text = "velocity_ms = 1.0\nice_degree_day_factor = 6.8\nglacier_snow_degree_day_factor = 3.7\n\
                     glacier_precip_gradient = 0.0003\nglacier_firn = 1\nglacier_radiation = 0\n";
         assert!(parse_params(text).is_ok());
-        // A file fitted with the radiation model or observed albedo does not fit the game's layer.
-        assert!(parse_params("velocity_ms = 1.0\nglacier_radiation = 1\n").is_err());
+        // The radiation model and its options are read by the game's glacier layer.
+        assert!(
+            parse_params(
+                "velocity_ms = 1.0\nglacier_radiation = 1\nice_temp_factor = 1.1\n\
+                 ice_shortwave_factor = 2.2\nglacier_snow_radiation = 1\nglacier_terrain = 1\n\
+                 glacier_thickness_slope = 1\nglacier_ice_albedo = 0.23\n"
+            )
+            .is_ok()
+        );
+        assert!(parse_params("velocity_ms = 1.0\nglacier_unknown = 1\n").is_err());
         assert!(parse_params("velocity_ms = 1.0\nglacier_albedo_weight = 0.5\n").is_err());
     }
 

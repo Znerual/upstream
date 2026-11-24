@@ -20,6 +20,7 @@ use std::fs;
 
 use upstream_sim::basin::{self, AquiferParams, Basin, BasinParams, Karst, UnitGeometry};
 use upstream_sim::boundary::{self, BoundaryInflow, BoundaryInflows};
+use upstream_sim::glacier_layer;
 use upstream_sim::groundwater::Link;
 use upstream_sim::land::Forcing;
 use upstream_sim::river::Reach;
@@ -541,6 +542,8 @@ struct Model {
     basin: Basin,
     dates: Vec<String>,
     forcing: Vec<Vec<Forcing>>,
+    /// Weather of the units with ice for the radiation glacier model.
+    glacier_weather: Option<GlacierWeather>,
     donor_of_unit: Vec<usize>,
     donor_names: Vec<String>,
 }
@@ -641,6 +644,7 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
 
     // Glaciers (`--glaciers` band table on the units, `--glacier-donor`: the donor whose glacier
     // parameters and land parameters the basin-wide glacier layer takes).
+    let mut glacier_weather = None;
     if let Some(bands) = options.0.get("glaciers") {
         let donor = need("glacier-donor")?;
         let k = names
@@ -650,12 +654,19 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
         let mut map = BTreeMap::new();
         map.insert("glaciers".to_string(), bands.clone());
         map.insert("params".to_string(), donors[k].params.clone());
+        // Observed ice albedo series of a donor fitted with one (`--glacier-albedo`).
+        if let Some(series) = options.0.get("glacier-albedo") {
+            map.insert("glacier-albedo".to_string(), series.clone());
+        }
         let setup = crate::glacier_cmd::GlacierSetup::from_options(&Options(map))?
             .ok_or("no glacier setup")?;
-        if setup.radiation {
-            return Err("the country model runs the temperature-index glacier model".into());
-        }
         let given = crate::read_named_values(&donors[k].params)?;
+        if given.contains_key("glacier_albedo_weight") && setup.ice_albedo.is_none() {
+            return Err(format!(
+                "the glacier donor {donor} was fitted with an observed ice albedo series; pass it \
+                 with --glacier-albedo"
+            ));
+        }
         let v: Vec<f64> = setup
             .bounds()
             .iter()
@@ -668,7 +679,7 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
             &v,
             &land_sets[k].land,
             None,
-        );
+        )?;
         // The layer's rain/snow partition follows the basin-wide land parameters.
         model.params = land_sets[k].clone();
         model = model.with_glaciers(layer);
@@ -677,7 +688,33 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
                 .map(|u| g.share(u) * net.reaches[u].area_km2)
                 .sum()
         });
-        println!("glaciers: {ice:.0} km2 of ice, parameters of {donor}");
+        println!(
+            "glaciers: {ice:.0} km2 of ice, parameters of {donor}, {} model",
+            if setup.radiation() {
+                "radiation"
+            } else {
+                "temperature-index"
+            }
+        );
+        if setup.radiation() {
+            // Daily weather of the units with ice for the radiation model (the forcing package
+            // values, as in the calibration run of the donor).
+            let units: Vec<usize> = model
+                .glaciers
+                .as_ref()
+                .map(|g| {
+                    (0..net.reaches.len())
+                        .filter(|&u| g.glaciers[u].is_some())
+                        .collect()
+                })
+                .unwrap_or_default();
+            glacier_weather = Some(load_glacier_weather(
+                &need("forcing")?,
+                net,
+                &units,
+                dates.len(),
+            )?);
+        }
     }
 
     // Boundary inflows of the cuts (standard table of `docs/modules/boundaries.md`, written by
@@ -714,8 +751,64 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
         basin: model,
         dates,
         forcing,
+        glacier_weather,
         donor_of_unit,
         donor_names: names,
+    })
+}
+
+/// Daily weather of the units with ice for the radiation glacier model: `(units, values)` with
+/// `values[(day * units.len() + k) * 6 + variable]` the six forcing-package variables of unit
+/// `units[k]`.
+struct GlacierWeather {
+    /// Position of every unit in `values` (`usize::MAX` without ice).
+    slot: Vec<usize>,
+    units: usize,
+    values: Vec<f32>,
+}
+
+impl GlacierWeather {
+    /// Hands the weather of day `day` to the glacier layer of `basin`.
+    fn hand_over(&self, basin: &mut Basin, elevation: &[f64], day: usize) {
+        let Some(layer) = basin.glaciers.as_mut() else {
+            return;
+        };
+        let k = self.units;
+        let day_values = &self.values[day * k * 6..(day + 1) * k * 6];
+        layer.set_day_weather(|u| {
+            let j = self.slot[u];
+            let v = |i: usize| f64::from(day_values[j * 6 + i]);
+            glacier_layer::unit_weather([v(0), v(1), v(2), v(3), v(4), v(5)], elevation[u])
+        });
+    }
+}
+
+fn load_glacier_weather(
+    package: &str,
+    net: &Network,
+    units: &[usize],
+    days: usize,
+) -> Result<GlacierWeather, String> {
+    let all = read_f32(&format!("{package}/forcing.bin"))?;
+    let n = net.reaches.len();
+    let vars = forcing_cmd::VARIABLES.len();
+    if vars != 6 || all.len() != days * n * vars {
+        return Err("forcing package size does not match dates and units".into());
+    }
+    let mut values = Vec::with_capacity(days * units.len() * 6);
+    for d in 0..days {
+        for &u in units {
+            values.extend_from_slice(&all[(d * n + u) * vars..(d * n + u + 1) * vars]);
+        }
+    }
+    let mut slot = vec![usize::MAX; n];
+    for (j, &u) in units.iter().enumerate() {
+        slot[u] = j;
+    }
+    Ok(GlacierWeather {
+        slot,
+        units: units.len(),
+        values,
     })
 }
 
@@ -866,9 +959,13 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         .max_by(|&a, &b| net.upstream_km2[a].total_cmp(&net.upstream_km2[b]))
         .ok_or("no outlet")?;
     let mut outlet = Vec::with_capacity(model.dates.len());
-    for (date, day) in model.dates.iter().zip(&model.forcing) {
+    let elevation: Vec<f64> = net.geometry.iter().map(|g| g.mean_elevation_m).collect();
+    for (k, (date, day)) in model.dates.iter().zip(&model.forcing).enumerate() {
         // Calendar day and year (glacier year end and geometry follow the dates).
         crate::glacier_cmd::set_date(&mut model.basin, date);
+        if let Some(w) = &model.glacier_weather {
+            w.hand_over(&mut model.basin, &elevation, k);
+        }
         let d = model.basin.step(day);
         for (s, &u) in sim.iter_mut().zip(&watched) {
             s.push(d.outflow[u]);
