@@ -118,6 +118,51 @@ pub struct AbroadIndustry {
 /// section of a place, historical, abandoned, destroyed, religious centre).
 const PLACES_SKIP: [&str; 5] = ["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"];
 
+/// The municipalities of the population tables (`population/zones.csv`): code, name and whether
+/// the municipality lies abroad (column `country`, the ISO 3166 alpha-3 code of a neighbour's
+/// municipality; empty or missing for the region's own). Municipalities abroad scale the
+/// population to their census like the own ones, but they name no settlement or factory (the
+/// towns abroad take the names of `places.csv`) and their blocks count as abroad for the
+/// industrial estates.
+struct Zones {
+    codes: Vec<u32>,
+    names: Vec<String>,
+    abroad: Vec<bool>,
+}
+
+impl Zones {
+    fn read(pop_dir: &Path) -> Result<Self, String> {
+        let text = read_text(&pop_dir.join("zones.csv"))?;
+        let t = Table::parse(&text, "zones.csv")?;
+        let (code_col, name_col) = (t.column("code")?, t.column("name")?);
+        let country = t.column("country").ok();
+        Ok(Self {
+            codes: (0..t.len())
+                .map(|r| t.cell(r, code_col).parse().unwrap_or(0))
+                .collect(),
+            names: (0..t.len())
+                .map(|r| t.cell(r, name_col).to_string())
+                .collect(),
+            abroad: (0..t.len())
+                .map(|r| country.is_some_and(|c| !t.cell(r, c).is_empty()))
+                .collect(),
+        })
+    }
+
+    fn index_of(&self) -> HashMap<u32, usize> {
+        self.codes
+            .iter()
+            .enumerate()
+            .map(|(i, &c)| (c, i))
+            .collect()
+    }
+
+    /// True for a zone index of a municipality abroad and for blocks in no municipality.
+    fn is_abroad(&self, zone: usize) -> bool {
+        self.abroad.get(zone).copied().unwrap_or(true)
+    }
+}
+
 impl SiteParams {
     pub fn parse(text: &str) -> Result<Self, String> {
         let t: Toml = text.parse().map_err(|e| format!("sites.toml: {e}"))?;
@@ -467,16 +512,9 @@ pub fn settlements_with_history(
     let block_m = tf[1] * f as f64;
 
     // Municipalities.
-    let zones_text = read_text(&pop_dir.join("zones.csv"))?;
-    let zone_table = Table::parse(&zones_text, "zones.csv")?;
-    let (code_col, name_col) = (zone_table.column("code")?, zone_table.column("name")?);
-    let codes: Vec<u32> = (0..zone_table.len())
-        .map(|r| zone_table.cell(r, code_col).parse().unwrap_or(0))
-        .collect();
-    let names: Vec<String> = (0..zone_table.len())
-        .map(|r| zone_table.cell(r, name_col).to_string())
-        .collect();
-    let index_of: HashMap<u32, usize> = codes.iter().enumerate().map(|(i, &c)| (c, i)).collect();
+    let zones = Zones::read(&pop_dir)?;
+    let (codes, names) = (&zones.codes, &zones.names);
+    let index_of = zones.index_of();
     let zone_cells: Vec<usize> = package_manifest::read(pop_dir.join("zones.bin"))
         .map_err(|e| format!("zones.bin: {e}"))?
         .as_chunks::<4>()
@@ -618,10 +656,11 @@ pub fn settlements_with_history(
     for &y in years {
         let t = f64::from(y) + 0.5;
         let blend = population::epoch_blend(&epoch_years, t);
-        let mut raw_total: Vec<f64> = epoch_total
+        let full_total: Vec<f64> = epoch_total
             .iter()
             .map(|e| blend.apply(e[blend.lower], e[blend.upper]))
             .collect();
+        let mut raw_total = full_total.clone();
         let mut keep: Vec<f64> = Vec::new();
         if t < first_epoch && !history_years.is_empty() {
             keep = vec![1.0; bw * bh];
@@ -648,10 +687,12 @@ pub fn settlements_with_history(
             .iter()
             .enumerate()
             .map(|(z, c)| {
+                // Without observations the municipality keeps its grid total, spread over the
+                // kept blocks.
                 let target = series
                     .get(c)
                     .and_then(|s| population::interpolate(s, t))
-                    .unwrap_or(raw_total[z]);
+                    .unwrap_or(full_total[z]);
                 if raw_total[z] > 0.0 {
                     target / raw_total[z]
                 } else {
@@ -664,7 +705,7 @@ pub fn settlements_with_history(
         let mut blocks: Vec<f64> = (0..bw * bh)
             .map(|k| raw(k) * factor.get(block_zone[k]).copied().unwrap_or(1.0))
             .collect();
-        // Blocks outside every municipality (abroad) have no census to spread: the settlement
+        // Blocks outside every municipality of the tables have no census to spread: the settlement
         // keeps the persons of its part abroad and concentrates them in the kept blocks, as the
         // demand tables keep the pattern of the first epoch.
         if !keep.is_empty() {
@@ -795,10 +836,13 @@ pub fn settlements_with_history(
         let Some(unit) = unit_at(terrain, at) else {
             continue;
         };
-        // Municipality with the largest share of the core.
+        // Municipality with the largest share of the core; the part abroad (in no municipality or
+        // in municipalities abroad) counts as one competitor.
         let mut share: HashMap<usize, f64> = HashMap::new();
         for &k in &c.core {
-            *share.entry(block_zone[k]).or_default() += newest[k] + 1e-6;
+            let z = block_zone[k];
+            let key = if zones.is_abroad(z) { usize::MAX } else { z };
+            *share.entry(key).or_default() += newest[k] + 1e-6;
         }
         let zone = share
             .into_iter()
@@ -1416,12 +1460,10 @@ pub fn industry_abroad(
     let block_m2 = block_m * block_m;
     let block_ha = block_m2 / 1e4;
 
-    // Blocks abroad: the cell at the centre of the block lies in no municipality of the tables.
-    let zones_text = read_text(&pop_dir.join("zones.csv"))?;
-    let zt = Table::parse(&zones_text, "zones.csv")?;
-    let known: std::collections::HashSet<u32> = (0..zt.len())
-        .filter_map(|r| zt.number(r, "code").ok().map(|c| c as u32))
-        .collect();
+    // Blocks abroad: the cell at the centre of the block lies in no municipality of the tables or in
+    // a municipality abroad.
+    let zones = Zones::read(&pop_dir)?;
+    let index_of = zones.index_of();
     let zone_raw =
         package_manifest::read(pop_dir.join("zones.bin")).map_err(|e| format!("zones.bin: {e}"))?;
     let zone_cells: Vec<u32> = zone_raw
@@ -1437,7 +1479,9 @@ pub fn industry_abroad(
     let abroad: Vec<bool> = (0..bw * bh)
         .map(|k| {
             let (x, y) = ((k % bw) * f + f / 2, (k / bw) * f + f / 2);
-            !known.contains(&zone_cells[y * cols + x])
+            index_of
+                .get(&zone_cells[y * cols + x])
+                .is_none_or(|&z| zones.is_abroad(z))
         })
         .collect();
 
@@ -1725,15 +1769,11 @@ pub fn export_sites_with_history(
             .as_array()
             .map(|a| a.iter().filter_map(|v| v.as_f64()).collect())
             .unwrap_or_default();
-        let zones_text = read_text(&pop_dir.join("zones.csv"))?;
-        let zt = Table::parse(&zones_text, "zones.csv")?;
-        let by_code: HashMap<u32, String> = (0..zt.len())
-            .filter_map(|r| {
-                Some((
-                    zt.cell(r, zt.column("code").ok()?).parse().ok()?,
-                    zt.cell(r, zt.column("name").ok()?).to_string(),
-                ))
-            })
+        // Only the region's own municipalities name factories.
+        let zones = Zones::read(&pop_dir)?;
+        let by_code: HashMap<u32, String> = (0..zones.codes.len())
+            .filter(|&z| !zones.is_abroad(z))
+            .map(|z| (zones.codes[z], zones.names[z].clone()))
             .collect();
         let zone_raw = package_manifest::read(pop_dir.join("zones.bin"))
             .map_err(|e| format!("zones.bin: {e}"))?;
@@ -1884,6 +1924,53 @@ mod tests {
     }
 
     #[test]
+    fn a_town_in_a_municipality_abroad_follows_its_census_and_is_named_by_its_place() {
+        // The town fixture with its municipality marked as a neighbour's (column `country`).
+        let (dir, t) = town_fixture("abroad-census");
+        let pop = dir.join("population");
+        fs::write(pop.join("zones.csv"), "code,name,country\n7,Testtown,XXX\n").unwrap();
+        fs::write(
+            pop.join("places.csv"),
+            "id,name,country,feature,population,x,y\n4242,Grenzstadt,XX,PPL,900,1850.0,49150.0\n",
+        )
+        .unwrap();
+        let mut p = params();
+        p.only_named = true;
+        p.history_prior_km2 = 0.0;
+        p.history_min_ratio = 0.05;
+        let years = [1951, 1975, 2020];
+        let history = BuiltHistory::load(&dir.join("history/history.json"), 1975).unwrap();
+        // The census at mid-year: 1,000 (1951) to 1,220 (1975) to 2,720 (2020, held after).
+        let census = [
+            1000.0 + 220.0 * 0.5 / 24.0,
+            1220.0 + 1500.0 * 0.5 / 45.0,
+            2720.0,
+        ];
+        for h in [None, Some(&history)] {
+            let towns = settlements_with_history(&dir, &dir, &t, &years, &p, h).unwrap();
+            assert_eq!(towns.len(), 1);
+            assert_eq!(
+                (towns[0].name.as_str(), towns[0].code),
+                ("Grenzstadt", 4242)
+            );
+            for (got, want) in towns[0].population.iter().zip(census) {
+                assert!((got - want).abs() < 1e-6, "{:?}", towns[0].population);
+            }
+        }
+        // Its blocks count as abroad for the estates (none here: no surface file), and it names
+        // no factory; a municipality abroad without observations keeps its grid total, also
+        // with the back-cast (the dropped persons are spread over the kept blocks).
+        fs::write(pop.join("zone_population.csv"), "code,year,population\n").unwrap();
+        let towns = settlements_with_history(&dir, &dir, &t, &years, &p, Some(&history)).unwrap();
+        assert!(
+            (towns[0].population[0] - 1220.0).abs() < 1e-6,
+            "{:?}",
+            towns[0].population
+        );
+        fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
     fn industrial_estates_abroad_come_from_the_non_residential_surface() {
         let (dir, t) = abroad_fixture("abroad-works", true);
         let pop = dir.join("population");
@@ -1935,7 +2022,7 @@ mod tests {
             .unwrap()
             .cell(1000.0 + 1700.0, 50000.0 - 300.0);
         assert!((s.x - want[0]).abs() < 1e-9 && (s.z - want[1]).abs() < 1e-9);
-        // Inside a municipality of the tables (the country's own CORINE sites cover it): none.
+        // Inside a municipality abroad of the tables (census scaling only): the same estate.
         fs::write(
             pop.join("zones.bin"),
             (0..400)
@@ -1943,6 +2030,10 @@ mod tests {
                 .collect::<Vec<u8>>(),
         )
         .unwrap();
+        fs::write(pop.join("zones.csv"), "code,name,country\n7,Testtown,XXX\n").unwrap();
+        assert_eq!(industry_abroad(&dir, &dir, &t, &p).unwrap().len(), 1);
+        // Inside a municipality of the region (the country's own CORINE sites cover it): none.
+        fs::write(pop.join("zones.csv"), "code,name,country\n7,Testtown,\n").unwrap();
         assert!(industry_abroad(&dir, &dir, &t, &p).unwrap().is_empty());
         // Without the section: none.
         p.abroad = None;

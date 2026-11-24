@@ -809,17 +809,18 @@ func describe(hit: Dictionary) -> Dictionary:
 		var population: float = info["population"]
 		if country != "":
 			# A town abroad: shown for orientation, no player data; its people come from the
-			# population grid without a census (as the demand of its unit).
+			# population grid scaled to the neighbour's municipal censuses (national population
+			# index for the small foreign parts), as the demand of its unit.
 			out["rows"] = [
 				["Kind", "town abroad" if info["main"] else "outlying settlement of %s" % info["name"]],
 				["Country", country],
-				["Population", "about %s people in %d (estimate from the population grid)" % [_thousands(population), year]],
+				["Population", "about %s people in %d (population grid scaled to the municipal censuses)" % [_thousands(population), year]],
 				["Water use", "about %s m3/day (model estimate)" % _fmt_use(info["total_m3d"])],
 				["Growth", _growth(hit["index"])],
 				["Unit", str(info["unit"])],
 			]
 			out["sparkline"] = {"years": data.years(), "values": data.settlement_history(hit["index"]), "year": year}
-			out["source"] = "GHS-POP population grid (European Commission JRC, CC BY 4.0) without census scaling; name from GeoNames (CC BY 4.0); water use per head of the unit's demand table"
+			out["source"] = "GHS-POP population grid (European Commission JRC, CC BY 4.0) scaled to the municipal censuses of the neighbour (Bavaria: Landesamt fuer Statistik; Czechia: CZSO; both CC BY 4.0) or, in the small foreign parts, to a national population index (UN WPP 2024, CC BY 3.0 IGO); name from GeoNames (CC BY 4.0); water use per head of the unit's demand table"
 			return out
 		var rows := [
 			["Kind", "settlement" if info["main"] else "outlying settlement of %s" % info["name"]],
