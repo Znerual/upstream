@@ -186,6 +186,9 @@ pub struct SupplyQuality {
     n_ref: f64,
     p_ref: f64,
     sewer: Vec<(f64, f64)>,
+    /// Lead of the connection programme over the calendar, years (grants to municipalities,
+    /// `upstream_game::mandatory`): the sewer share is that of the series at year + lead.
+    sewer_lead_years: f64,
     /// Year of the plant list; persons served are scaled by population year / this year.
     pub plant_reference_year: f64,
     pop: Vec<f64>,
@@ -348,6 +351,7 @@ impl SupplyQuality {
             p_ref: mean(|s| s.2),
             surplus,
             sewer: table.series("sewer.connection_rate"),
+            sewer_lead_years: 0.0,
             plant_reference_year: table.need("plants.reference_year")?,
             pop: vec![0.0; units],
             connected: vec![0.0; units],
@@ -440,7 +444,7 @@ impl SupplyQuality {
     /// Recomputes the per-unit sources after a change of year, population, laws, plants or land.
     fn refresh(&mut self, year: i32) {
         let t = f64::from(year) + 0.5;
-        let rate = interp(&self.sewer, t).clamp(0.0, 1.0);
+        let rate = interp(&self.sewer, t + self.sewer_lead_years).clamp(0.0, 1.0);
         let n_scale = self.scale_at(t, |s| s.1, self.n_ref) * self.fertiliser_multiplier;
         let p_scale = self.scale_at(t, |s| s.2, self.p_ref);
         self.params.crop_n_surplus = self.base.crop_n_surplus * n_scale;
@@ -480,9 +484,22 @@ impl SupplyQuality {
         self.dirty = false;
     }
 
-    /// Public sewer share of the year (the series of the region).
+    /// Public sewer share of the year (the series of the region, at the programme lead).
     pub fn sewer_share(&self, year: i32) -> f64 {
-        interp(&self.sewer, f64::from(year) + 0.5).clamp(0.0, 1.0)
+        interp(&self.sewer, f64::from(year) + 0.5 + self.sewer_lead_years).clamp(0.0, 1.0)
+    }
+
+    /// Public sewer share of the year last simulated.
+    pub fn sewer_share_now(&self) -> f64 {
+        self.sewer_share(self.year)
+    }
+
+    /// Sets the lead of the connection programme over the calendar, years.
+    pub fn set_sewer_lead(&mut self, lead_years: f64) {
+        if (lead_years - self.sewer_lead_years).abs() > 1e-12 {
+            self.sewer_lead_years = lead_years;
+            self.dirty = true;
+        }
     }
 
     fn river_params(&self) -> RiverParams {

@@ -10,8 +10,11 @@ population = 6900000.0
 gdp_meur_year = 45000.0
 # Net debt of the water economy, million EUR.
 debt_meur = 0.0
-# Annual running cost of the existing network (not modelled as projects), million EUR.
-fixed_opex_meur_year = 60.0
+# Land area, km2 (a catchment package's point stations stand for area_km2 / package area
+# stations of the country).
+area_km2 = 83879.0
+# Return period the settlements are protected against without the player's projects, years.
+flood_protection_years = 30.0
 # Reference tariff, EUR per m3 delivered (water supply only).
 tariff_ref_eur_m3 = 0.45
 # Corruption, 0 to 1 (reduces effective compliance).
@@ -19,7 +22,23 @@ corruption = 0.08
 # Initial budget of political capital is in rules.toml.
 capital_city = "Vienna"
 status = "estimated"
-source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Fixed opex and tariff: estimates scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection)."
+source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Tariff: estimate scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection). Area 83,879 km2 (Statistik Austria, recalled). Flood protection of 1950: no national figure; most river regulation then protected against frequent floods only, so HQ30 is an estimate (the present design basis is HQ100, Rechnungshof 2025/35). The running cost of the network is no longer a flat value: regions/common/rules.toml [network]."
+
+# Statutory grant rate: share of the eligible municipal investment in water mains and sewers that
+# the water fund pays (a step function; 0 before the first point). The player changes it with
+# the law municipal_grants.
+[[grant_rate]]
+year = 1950
+value = 0.02
+status = "estimated"
+source = "Wasserbautenfoerderungsgesetz, BGBl. 34/1948 (enacted 18 December 1947; RIS, found by search, text not read): federal funding of water works, with water supply and wastewater disposal in its section 10 (as amended by the 1973 government bill, parlament.gv.at, search summary). The share before the fund of 1959 is not known; 2 % (two fifths of the game's 1959 rate) is an estimate."
+
+[[grant_rate]]
+year = 1959
+value = 0.05
+status = "estimated"
+source = "The Wasserwirtschaftsfonds was founded in 1959 (BMLUK; OeWAV Branchenbild Abwasser 2024 counts investment 'since 1959', read). The real federal share was about 20 % of the investment (commitment ceiling above 200 MEUR a year until 2009 against about 1 bn EUR of investment, OeWAV Branchenbild 2024 and BMLUK, read; 2024 rates 10 to 35 % for sewerage and 10 to 20 % for supply, search summary), about 40 % with the Laender grants. The game's fund collects less than the real federal water budget (levy 0.04 % of a GDP that grows at the 2 % trend, tariff at the 1950 price), so its statutory share is a balance value: 5 % keeps a passive player near balance (docs/modules/society.md, Mandatory costs)."
+
 
 [[election]]
 from_year = 1950
@@ -236,8 +255,8 @@ health_risk = 0.05
 status = "estimated"
 source = "River geography from general knowledge; numbers estimated."
 
-# Infrastructure existing at the start (small; the existing network's running cost is in
-# country.fixed_opex_meur_year).
+# Infrastructure existing at the start (small; the existing network's running cost is
+# rules.toml [network] on the connected people).
 [[initial_project]]
 id = "monitoring"
 units = 3.0

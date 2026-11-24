@@ -9,12 +9,15 @@
 //! Budget (million EUR per season). The running cost of the network and of projects is scaled by
 //! the price effects of historic world events (oil crises). Revenue: the water fund levy (`tax level * GDP / 4`) plus
 //! tariff receipts (`price ratio * reference tariff * delivered household and industry volume`),
-//! both reduced by corruption through the effective level. Costs: running cost of the existing
-//! network, project operation, maintenance and construction, enforcement, research, one-off
+//! both reduced by corruption through the effective level. Costs: the mandatory recurring costs
+//! of `mandatory.rs` (running cost of the network, grants to municipalities, outbreak response,
+//! water administration and hydrographic service, research staff, flood repair, drought
+//! response), project operation, maintenance and construction, enforcement, research, one-off
 //! administration of new laws, side payments to neighbours, and interest on debt
 //! (`max(debt, 0) * rate / 4`). `debt_after = debt_before - balance`, so the budget always closes.
 
 use crate::data::{Config, PolicyKind};
+use crate::mandatory;
 use crate::policy;
 use crate::state::{CountryState, SEASONS_PER_YEAR};
 use crate::summary::SeasonSummary;
@@ -44,7 +47,14 @@ pub struct EconomyStep {
     pub growth_annual: f64,
 }
 
-pub fn step_economy(cfg: &Config, st: &CountryState, s: &SeasonSummary) -> EconomyStep {
+/// GDP step of the season; `extra_gap` is a further share of output lost in the season (flood
+/// damage, `mandatory::flood_effects`).
+pub fn step_economy(
+    cfg: &Config,
+    st: &CountryState,
+    s: &SeasonSummary,
+    extra_gap: f64,
+) -> EconomyStep {
     let e = &cfg.rules.economy;
     let potential = st.potential_gdp_meur_year
         * (1.0 + e.trend_growth_annual).powf(1.0 / f64::from(SEASONS_PER_YEAR));
@@ -59,7 +69,7 @@ pub fn step_economy(cfg: &Config, st: &CountryState, s: &SeasonSummary) -> Econo
     let old_gap = (1.0 - st.gdp_meur_year / st.potential_gdp_meur_year).clamp(-0.1, 1.0);
     // Historic events (recessions, booms) shift the target gap while they last.
     let events = crate::world_events::output_loss(cfg, st);
-    let target_gap = (gap + hit + events).clamp(-0.1, 1.0);
+    let target_gap = (gap + hit + events + extra_gap.max(0.0)).clamp(-0.1, 1.0);
     let new_gap = old_gap + e.gap_smoothing * (target_gap - old_gap);
     let gdp = potential * (1.0 - new_gap);
     EconomyStep {
@@ -80,13 +90,30 @@ pub struct Spending {
     pub research_meur: f64,
     pub admin_meur: f64,
     pub side_payments_meur: f64,
+    /// Grants paid to municipalities this season (`mandatory::step_grants`).
+    pub grants_meur: f64,
+    /// The water fund's share of the season's flood damage (`mandatory::floods`).
+    pub flood_repair_meur: f64,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct BudgetReport {
     pub tax_revenue: f64,
     pub tariff_revenue: f64,
-    pub fixed_opex: f64,
+    /// Running cost of the public supply network.
+    pub network_opex: f64,
+    /// Grants to municipal supply and sewer schemes.
+    pub grants: f64,
+    /// Outbreak response (not health care).
+    pub outbreak_response: f64,
+    /// Water administration and hydrographic service.
+    pub administration: f64,
+    /// Staff and operation of the owned research nodes.
+    pub research_staff: f64,
+    /// Repair of flood damage (the water fund's share).
+    pub flood_repair: f64,
+    /// Emergency supply and repairs in droughts.
+    pub drought_response: f64,
     pub project_opex: f64,
     pub maintenance: f64,
     pub construction: f64,
@@ -103,8 +130,18 @@ impl BudgetReport {
     pub fn revenue(&self) -> f64 {
         self.tax_revenue + self.tariff_revenue
     }
+    /// The mandatory recurring costs (`mandatory.rs`).
+    pub fn mandatory(&self) -> f64 {
+        self.network_opex
+            + self.grants
+            + self.outbreak_response
+            + self.administration
+            + self.research_staff
+            + self.flood_repair
+            + self.drought_response
+    }
     pub fn cost(&self) -> f64 {
-        self.fixed_opex
+        self.mandatory()
             + self.project_opex
             + self.maintenance
             + self.construction
@@ -133,17 +170,21 @@ pub fn close_budget(
     let q = f64::from(SEASONS_PER_YEAR);
     let tax_level = policy::effective_by_kind(cfg, st, PolicyKind::Tax);
     let ratio = policy::tariff_ratio(cfg, st);
-    let billed: f64 =
-        s.delivered_m3[Sector::Household as usize] + s.delivered_m3[Sector::Industry as usize];
     let tariff =
-        ratio * cfg.country.country.tariff_ref_eur_m3 * billed / 1.0e6 * (1.0 - corruption);
+        ratio * cfg.country.country.tariff_ref_eur_m3 * s.billed_m3() / 1.0e6 * (1.0 - corruption);
     let interest = st.debt_meur.max(0.0) * cfg.rules.budget.interest_rate_annual / q;
     // Energy and material prices of historic events (oil crises).
     let running = crate::world_events::running_cost_factor(cfg, st);
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,
-        fixed_opex: cfg.country.country.fixed_opex_meur_year / q * running,
+        network_opex: mandatory::network_opex_meur(cfg, s) * running,
+        grants: spending.grants_meur,
+        outbreak_response: mandatory::outbreak_response_meur(cfg, s),
+        administration: mandatory::administration(cfg, st, s).total(),
+        research_staff: mandatory::research_staff_meur(cfg, s),
+        flood_repair: spending.flood_repair_meur,
+        drought_response: mandatory::drought_response_meur(cfg, s),
         project_opex: spending.project_opex_meur * running,
         maintenance: spending.maintenance_meur,
         construction: spending.construction_meur,
@@ -175,7 +216,7 @@ mod tests {
         let cfg = test_config();
         let st = CountryState::new(&cfg, 1);
         let s = SeasonSummary::calm(7e6);
-        let e = step_economy(&cfg, &st, &s);
+        let e = step_economy(&cfg, &st, &s, 0.0);
         assert_eq!(e.gap, 0.0);
         assert!((e.growth_annual - cfg.rules.economy.trend_growth_annual).abs() < 0.005);
     }
@@ -194,7 +235,7 @@ mod tests {
         assert!((gi - 0.075).abs() < 1e-12 && (ga - 0.035).abs() < 1e-12);
         let base = st.gdp_meur_year;
         for _ in 0..4 {
-            let e = step_economy(&cfg, &st, &s);
+            let e = step_economy(&cfg, &st, &s, 0.0);
             st.gdp_meur_year = e.gdp_meur_year;
             st.potential_gdp_meur_year = e.potential_meur_year;
         }
@@ -202,7 +243,7 @@ mod tests {
         assert!(st.gdp_meur_year < base * 1.02);
         let calm = SeasonSummary::calm(7e6);
         for _ in 0..40 {
-            let e = step_economy(&cfg, &st, &calm);
+            let e = step_economy(&cfg, &st, &calm, 0.0);
             st.gdp_meur_year = e.gdp_meur_year;
             st.potential_gdp_meur_year = e.potential_meur_year;
         }
@@ -222,6 +263,7 @@ mod tests {
             research_meur: 4.0,
             admin_meur: 0.7,
             side_payments_meur: 3.0,
+            ..Spending::default()
         };
         let r = close_budget(&cfg, &st, &s, st.gdp_meur_year, sp, 1.3);
         assert!((r.debt_after - (r.debt_before - (r.revenue() - r.cost()))).abs() < 1e-9);

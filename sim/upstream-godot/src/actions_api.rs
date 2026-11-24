@@ -170,6 +170,10 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
                 .collect(),
             units: 0.0,
         },
+        "flood_protection" => Action::FloodProtection {
+            unit: unit_arg(d, "unit", units)?,
+            persons: 0.0,
+        },
         "station" => {
             let unit = u(d, "unit", -1);
             Action::Station {
@@ -270,7 +274,14 @@ impl UpstreamActions {
         let mut bd = VarDictionary::new();
         bd.set("tax", b.tax_revenue);
         bd.set("tariff", b.tariff_revenue);
-        bd.set("fixed_opex", b.fixed_opex);
+        bd.set("network_opex", b.network_opex);
+        bd.set("grants", b.grants);
+        bd.set("outbreak_response", b.outbreak_response);
+        bd.set("administration", b.administration);
+        bd.set("research_staff", b.research_staff);
+        bd.set("flood_repair", b.flood_repair);
+        bd.set("drought_response", b.drought_response);
+        bd.set("mandatory", b.mandatory());
         bd.set("project_opex", b.project_opex);
         bd.set("maintenance", b.maintenance);
         bd.set("construction", b.construction);
@@ -486,6 +497,22 @@ impl UpstreamActions {
         d.set("stress", c.demand_stress());
         d.set("scale", c.scale(c.start_demand()));
         d.set("capital_unit", c.capital_unit() as i64);
+        // Grants to municipalities: rate in force, statutory rate, pace of the connection
+        // programme and the commitments still to pay.
+        d.set(
+            "grant_rate",
+            upstream_game::mandatory::grant_rate(c.config(), s),
+        );
+        d.set(
+            "grant_statutory",
+            upstream_game::mandatory::statutory_rate(c.config(), s.year()),
+        );
+        d.set(
+            "grant_pace",
+            upstream_game::mandatory::connection_pace(c.config(), s),
+        );
+        d.set("grant_lead_years", s.grants.lead_years);
+        d.set("grants_outstanding_meur", s.grants.outstanding_meur());
         let groups: VarArray = s
             .groups
             .iter()
@@ -882,6 +909,7 @@ impl UpstreamActions {
                 d.set("seasons_left", i64::from(e.seasons_left));
                 d.set("planned", e.planned);
                 d.set("blocked", &g(&e.blocked));
+                d.set("running_meur_year", e.running_meur_year);
                 d.to_variant()
             })
             .collect()
@@ -968,6 +996,7 @@ impl UpstreamActions {
                             | PolicyKind::PumpingQuota
                             | PolicyKind::Tariff
                             | PolicyKind::EnergyTransition
+                            | PolicyKind::Grants
                     ),
                 );
                 d.to_variant()

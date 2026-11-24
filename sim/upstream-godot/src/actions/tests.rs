@@ -132,7 +132,7 @@ pub(super) fn demand(growth: f64) -> DemandTable {
     DemandTable::from_years(vec![(2000, a), (2004, b)]).unwrap()
 }
 
-fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
+pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
     let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
     if fast_projects {
         for p in &mut cfg.projects {
@@ -1111,4 +1111,159 @@ fn historic_news_fire_by_season_and_gate_and_discount_research() {
             .iter()
             .all(|m| !m.text.contains("GRACE"))
     );
+}
+
+/// Passive player: plays the campaign without decisions and prints the budget lines per year
+/// (revenue and every cost line in million EUR, the debt at the end of the year, the largest
+/// flood of the year). Needs the exported package (`UPSTREAM_DATA`, default
+/// `data/export/ybbs-opponitz`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_BUDGET_YEARS=71
+/// cargo test --release -p upstream-godot real_campaign_budget -- --include-ignored --nocapture`
+/// (years default 20). The numbers are in docs/validation.md (Budget of a passive player).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_budget_of_a_passive_player() {
+    use upstream_game::economy::BudgetReport;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let years: usize = std::env::var("UPSTREAM_BUDGET_YEARS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20);
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let add = |a: &mut BudgetReport, b: &BudgetReport| {
+        a.tax_revenue += b.tax_revenue;
+        a.tariff_revenue += b.tariff_revenue;
+        a.network_opex += b.network_opex;
+        a.grants += b.grants;
+        a.outbreak_response += b.outbreak_response;
+        a.administration += b.administration;
+        a.research_staff += b.research_staff;
+        a.flood_repair += b.flood_repair;
+        a.drought_response += b.drought_response;
+        a.project_opex += b.project_opex + b.maintenance + b.construction;
+        a.enforcement += b.enforcement + b.admin + b.research + b.side_payments;
+        a.interest += b.interest;
+        a.debt_after = b.debt_after;
+    };
+    println!(
+        "year revenue (levy tariff) | network grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
+    );
+    let mut acc: Option<(i32, BudgetReport, f64)> = None;
+    let print = |y: i32, b: &BudgetReport, worst: f64, outstanding: f64| {
+        println!(
+            "{y} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
+            b.revenue(),
+            b.tax_revenue,
+            b.tariff_revenue,
+            b.network_opex,
+            b.grants,
+            b.outbreak_response,
+            b.administration,
+            b.research_staff,
+            b.flood_repair,
+            b.drought_response,
+            b.project_opex + b.enforcement,
+            b.interest,
+            b.revenue()
+                - b.cost()
+                - b.maintenance
+                - b.construction
+                - b.admin
+                - b.research
+                - b.side_payments,
+            b.debt_after,
+        );
+    };
+    let mut first = true;
+    for _ in 0..years * 4 {
+        if c.state().status != GameStatus::Running {
+            println!("game over: {:?}", c.state().status);
+            break;
+        }
+        let Ok(out) = c.advance(&mut g).cloned() else {
+            break;
+        };
+        let (y, b) = (out.year, out.turn.budget);
+        let worst = out
+            .turn
+            .floods
+            .iter()
+            .map(|f| f.return_years)
+            .fold(0.0, f64::max);
+        let ratio = {
+            let rows = c.demand_now(&g);
+            let prot = c.protection_m3s(&rows);
+            let mut r: f64 = 0.0;
+            for day in &out.report.daily_unit_outflow_m3s {
+                for (u, q) in day.iter().enumerate() {
+                    if prot[u] > 0.0 {
+                        r = r.max(q / prot[u]);
+                    }
+                }
+            }
+            r
+        };
+        if std::env::var_os("UPSTREAM_BUDGET_DEBUG").is_some() {
+            let short: Vec<String> = out
+                .supply
+                .units
+                .iter()
+                .filter(|u| u.reliability() < 0.999)
+                .map(|u| format!("u{} {:.3} {}", u.unit, u.reliability(), u.why))
+                .take(3)
+                .collect();
+            let sim_max = out
+                .report
+                .daily_discharge_m3s
+                .iter()
+                .copied()
+                .fold(0.0, f64::max);
+            let obs_max = out
+                .report
+                .daily_observed_m3s
+                .iter()
+                .copied()
+                .filter(|v| v.is_finite())
+                .fold(0.0, f64::max);
+            println!(
+                "  {} peak/protection {ratio:.2} outlet sim {sim_max:.0} obs {obs_max:.0} drought {:.2} {:?}",
+                out.year, b.drought_response, short
+            );
+        }
+        if first {
+            let rows = c.demand_now(&g);
+            for u in 0..c.units() {
+                if let Some(gm) = c.flood_statistics(u) {
+                    print!("u{u} Q30 {:.1} ", gm.quantile(30.0));
+                }
+            }
+            println!();
+            println!(
+                "scale {:.0}, flood scale {:.1}, units {}",
+                c.scale(&rows),
+                upstream_game::mandatory::flood_scale(c.config(), c.scale(&rows)),
+                c.units()
+            );
+            first = false;
+        }
+        match &mut acc {
+            Some((yy, a, w)) if *yy == y => {
+                add(a, &b);
+                *w = w.max(worst);
+            }
+            _ => {
+                if let Some((yy, a, w)) = &acc {
+                    print(*yy, a, *w, c.state().grants.outstanding_meur());
+                }
+                let mut a = BudgetReport::default();
+                add(&mut a, &b);
+                acc = Some((y, a, worst));
+            }
+        }
+    }
+    if let Some((yy, a, w)) = &acc {
+        print(*yy, a, *w, c.state().grants.outstanding_meur());
+    }
 }
