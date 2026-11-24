@@ -53,6 +53,9 @@ class Country:
         self.dir = ROOT / "data/processed" / self.name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.force = force
+        # Zone calibration on several cores (docs/modules/calibration.md): thread budget of the step and DDS batch.
+        self.threads = 1
+        self.batch = None
 
     def missing(self, *paths) -> bool:
         return self.force or not all((self.dir / p).exists() for p in paths)
@@ -330,30 +333,41 @@ class Country:
         """Calibration of the parameter zones (`[[zone]]` with `[zone.calibration]`) inside the country model
         (`upstream-cli country calibrate`), one run per seed in `zone-calibration/<zone>/seed-<n>/`, against the units'
         donors of the current regionalisation; the seed with the best calibration objective becomes the zone's
-        `params` (with `params-source.txt`). `--zone` and `--seed` select single runs (for running seeds in parallel);
-        `--select` only picks the best of the finished seeds."""
+        `params` (with `params-source.txt`). `--zone` and `--seed` select single runs; `--threads N` runs the seeds of
+        all zones at once within N threads (`build_region.thread_plan`: the threads are dealt out over the runs, every
+        run gets the same DDS batch, `--batch`; one run holds about 1.7 GB); `--select` only picks the best of the
+        finished seeds."""
         settings = self.region["lithology_settings"]
         v = self.config.get("validation", {})
         donors = {d["name"]: d for d in self.config["donor"]}
-        for z in self.config.get("zone", []):
-            k = z.get("calibration")
-            if not k or (self.only_zone and z["name"] != self.only_zone):
-                continue
+        zones = [z for z in self.config.get("zone", [])
+                 if z.get("calibration") and not (self.only_zone and z["name"] != self.only_zone)]
+        runs = []
+        for z in zones if not self.select_only else []:
+            k = z["calibration"]
             base = ROOT / pathlib.Path(z["params"]).parent
-            seeds = [self.only_seed] if self.only_seed else k.get("seeds", [1])
-            for seed in seeds if not self.select_only else []:
+            for seed in [self.only_seed] if self.only_seed else k.get("seeds", [1]):
                 out = base / f"seed-{seed}"
                 if not self.force and (out / "params.txt").exists():
                     continue
                 bounds = ",".join(f"{n}={lo}:{hi}" for n, (lo, hi) in k.get("bounds", {}).items())
-                br.run(CLI, "country", "calibrate", self.units(), *self.common_args(), "--zone", z["name"],
-                       "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
-                       "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
-                       "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(),
-                       "--cal-gauges", ",".join(k["gauges"]), "--params", ROOT / donors[k["start"]]["params"],
-                       "--calibrate", k.get("evaluations", 3000), "--seed", seed,
-                       "--objective", k.get("objective", "kge-logkge-mam7"),
-                       *(["--bounds", bounds] if bounds else []), "--out", out)
+                runs.append([CLI, "country", "calibrate", self.units(), *self.common_args(), "--zone", z["name"],
+                             "--aquifer-table", settings["aquifer_table"], "--unit-donors",
+                             self.units() / "unit_donors.csv", "--boundaries", self.dir / "boundaries/boundaries.csv",
+                             "--gauges", self.dir / "gauges.csv", "--area-tolerance", v.get("area_tolerance", 0.2),
+                             *self.glacier_args(), "--cal-gauges", ",".join(k["gauges"]),
+                             "--params", ROOT / donors[k["start"]]["params"],
+                             "--calibrate", k.get("evaluations", 3000), "--seed", seed,
+                             "--objective", k.get("objective", "kge-logkge-mam7"),
+                             *(["--bounds", bounds] if bounds else []), "--out", out])
+        plan = br.thread_plan(self.threads, len(runs), self.batch)
+        for cmd, threads in zip(runs, plan.threads):
+            if threads > 1 or plan.batch > 1:
+                cmd += ["--threads", threads, "--batch", plan.batch]
+        br.run_parallel(runs, plan.concurrent)
+        for z in zones:
+            k = z["calibration"]
+            base = ROOT / pathlib.Path(z["params"]).parent
             if self.only_seed:
                 continue
             done = {}
@@ -720,9 +734,14 @@ def main() -> None:
     parser.add_argument("--zone", help="step zones: calibrate only this zone")
     parser.add_argument("--seed", type=int, help="step zones: run only this seed (no selection)")
     parser.add_argument("--select", action="store_true", help="step zones: only select the best finished seed")
+    parser.add_argument("--threads", type=int, default=1,
+                        help="step zones: threads of the step, shared by the zone runs (default 1: sequential DDS)")
+    parser.add_argument("--batch", type=int,
+                        help="step zones: DDS candidates in flight per run (default: the threads per run)")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
+    country.threads, country.batch = args.threads, args.batch
     steps = args.steps.split(",")
     unknown = [s for s in steps if s not in STEPS]
     if unknown:
