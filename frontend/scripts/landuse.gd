@@ -6,6 +6,7 @@ extends RefCounted
 ## fills the controls from `UpstreamActions.land_use_groups`, `wastewater_info` and
 ## `treatment_trains` and adds the chosen values to the parameters of the order.
 
+const Style := preload("res://scripts/style.gd")
 const GROUPS := ["forest", "wetland", "crop", "built"]
 const WetlandTool := preload("res://scripts/wetland_tool.gd")
 const FloodTool := preload("res://scripts/flood_tool.gd")
@@ -129,7 +130,7 @@ func _build_land_use(box: VBoxContainer) -> void:
 		_labels[g] = [label, e[1]]
 	_rest_label = Label.new()
 	_rest_label.add_theme_font_size_override("font_size", 12)
-	_rest_label.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
+	_rest_label.add_theme_color_override("font_color", Style.INK_2)
 	box.add_child(_rest_label)
 	_refresh_sliders()
 
@@ -194,7 +195,7 @@ func _build_trains(box: VBoxContainer) -> void:
 	var trains: Array = api.treatment_trains()
 	var note := Label.new()
 	note.add_theme_font_size_override("font_size", 11)
-	note.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
+	note.add_theme_color_override("font_color", Style.INK_2)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(300, 0)
 	var options := OptionButton.new()

@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# Screenshots of the main screens and states for the visual design review (docs/ui-design.md).
+# Usage: frontend/tools/design_shots.sh OUT_DIR [NAME ...]
+#   OUT_DIR  folder for the PNG files (created); NAME limits the run to these shots.
+# Runs the game under xvfb with the opengl3 driver, at most JOBS (default 3) at a time; never
+# opens a window on the user's display. Packages: data/export/ybbs-opponitz (default) and
+# data/export/austria-1216 for the country map.
+set -uo pipefail
+here="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(dirname "$here")"
+godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
+out="${1:?usage: design_shots.sh OUT_DIR [NAME ...]}"
+shift
+mkdir -p "$out"
+out="$(cd "$out" && pwd)"
+jobs_max="${JOBS:-3}"
+wanted=" $* "
+
+# name | environment (space separated KEY=VALUE)
+shots=(
+  "01-start|UPSTREAM_SEASONS=0 UPSTREAM_INTRO=0"
+  "02-intro|UPSTREAM_SEASONS=0 UPSTREAM_INTRO=1"
+  "03-summary|UPSTREAM_SEASONS=4 UPSTREAM_SUMMARY=1 UPSTREAM_DEV_PRESET=gauges"
+  "04-view-rivers|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=rivers UPSTREAM_DEV_PRESET=all"
+  "05-view-water-use|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=water_use UPSTREAM_DEV_PRESET=all"
+  "06-view-quality|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=quality UPSTREAM_DEV_PRESET=all"
+  "07-view-nitrate|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=nitrate UPSTREAM_DEV_PRESET=quality"
+  "08-view-health|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=health UPSTREAM_DEV_PRESET=health"
+  "09-view-floodplains|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=floodplains UPSTREAM_DEV_PRESET=all"
+  "10-view-landcover|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=landcover"
+  "11-view-groundwater-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3"
+  "12-inspector-town|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=water_use UPSTREAM_INSPECT_SITE=town:0"
+  "13-build-preview|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=wells UPSTREAM_PICK=5 UPSTREAM_PREVIEW=1"
+  "14-law|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law"
+  "15-budget|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=budget"
+  "16-research|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=research"
+  "17-supply|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=supply"
+  "18-health-window|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=health"
+  "19-climate|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=climate"
+  "20-news-page|UPSTREAM_SEASONS=2 UPSTREAM_NEWS=1"
+  "21-news-folded|UPSTREAM_SEASONS=2 UPSTREAM_NEWS=paper"
+  "22-country|UPSTREAM_SEASONS=1 UPSTREAM_DATA=$root/data/export/austria-1216"
+  "24-lead-shortage|UPSTREAM_SEASONS=2 UPSTREAM_SUMMARY=1"
+  "25-focus-nitrate|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=nitrate UPSTREAM_DEV_PRESET=quality UPSTREAM_INSPECT=10"
+  "23-loading|UPSTREAM_SEASONS=0 UPSTREAM_LOADING_SHOTS=$out/loading"
+)
+
+run_one() {
+  local name="$1" envs="$2"
+  local -a env_args
+  read -r -a env_args <<< "$envs"
+  timeout 180 env "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+    xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --rendering-driver opengl3 \
+    > "$out/$name.log" 2>&1
+  if [[ -f "$out/$name.png" ]]; then echo "ok   $name"; else echo "FAIL $name (see $out/$name.log)"; fi
+}
+
+for entry in "${shots[@]}"; do
+  name="${entry%%|*}"
+  envs="${entry#*|}"
+  if [[ "$wanted" != "  " && "$wanted" != *" $name "* ]]; then
+    continue
+  fi
+  [[ "$name" == "23-loading" ]] && mkdir -p "$out/loading"
+  while (( $(jobs -rp | wc -l) >= jobs_max )); do wait -n; done
+  run_one "$name" "$envs" &
+done
+wait

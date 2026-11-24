@@ -5,24 +5,25 @@ extends CanvasLayer
 ## report of hud.gd.
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
+const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 
-const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const GOOD := Color(0.45, 0.85, 0.55)
-const BAD := Color(0.95, 0.42, 0.38)
-const WARN := Color(0.98, 0.76, 0.35)
-const WITH_COLOR := Color(0.36, 0.67, 1.0)
-const WITHOUT_COLOR := Color(0.70, 0.72, 0.76)
+const PANEL_BG := Style.PAPER_PANEL
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const GOOD := Style.INK
+const BAD := Style.ALERT
+const WARN := Style.CAUTION
+const WITH_COLOR := Style.SERIES_MODEL
+const WITHOUT_COLOR := Style.SERIES_COMPARE
 const KIND_COLORS := {
-	"shortage": Color(0.98, 0.62, 0.35), "day_zero": Color(1.0, 0.40, 0.38),
-	"finished": Color(0.45, 0.85, 0.55), "research": Color(0.55, 0.75, 1.0),
-	"law": Color(0.78, 0.62, 0.98), "politics": Color(0.98, 0.85, 0.40),
-	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
-	"wetland": Color(0.40, 0.80, 0.78),
-	"health": Color(1.0, 0.56, 0.60),
-	"flood": Color(0.45, 0.70, 1.0),
+	"shortage": Style.CAUTION, "day_zero": Style.ALERT,
+	"finished": Style.INK, "research": Style.INK,
+	"law": Style.INK, "politics": Style.INK,
+	"rejected": Style.INK_3, "info": Style.INK_2,
+	"wetland": Style.INK,
+	"health": Style.ALERT,
+	"flood": Style.CAUTION,
 }
 
 var controller
@@ -94,18 +95,18 @@ class BandChart:
 		var pad := 0.05 * (high - low)
 		low = maxf(low - pad, 0.0) if low >= 0.0 else low - pad
 		high += pad
-		draw_string(font, Vector2(2, 12), "%s (%s)" % [heading, unit], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.80, 0.85, 0.92))
+		draw_string(font, Vector2(2, 12), "%s (%s)" % [heading, unit], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
 		var area := Rect2(Vector2(46, 18), size - Vector2(52, 36 if show_seasons else 22))
 		draw_rect(area, Color(1, 1, 1, 0.05))
-		draw_string(font, Vector2(2, area.position.y + 10), _fmt(high), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
-		draw_string(font, Vector2(2, area.end.y), _fmt(low), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
+		draw_string(font, Vector2(2, area.position.y + 10), _fmt(high), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Style.INK_2)
+		draw_string(font, Vector2(2, area.end.y), _fmt(low), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Style.INK_2)
 		var n := without.size()
 		for i in n:
 			var cx := area.position.x + area.size.x * (i + 0.5) / n
-			_draw_band(without[i], cx - 7.0, area, low, high, Color(0.70, 0.72, 0.76))
+			_draw_band(without[i], cx - 7.0, area, low, high, WITHOUT_COLOR)
 			_draw_band(with_action[i], cx + 7.0, area, low, high, Color(0.36, 0.67, 1.0))
 			if show_seasons and i < seasons.size():
-				draw_string(font, Vector2(cx - 22, size.y - 3), seasons[i], HORIZONTAL_ALIGNMENT_LEFT, 60, 10, Color(0.66, 0.72, 0.80))
+				draw_string(font, Vector2(cx - 22, size.y - 3), seasons[i], HORIZONTAL_ALIGNMENT_LEFT, 60, 10, Style.INK_2)
 
 	func _fmt(v: float) -> String:
 		if absf(v) >= 100.0:
@@ -146,6 +147,9 @@ func setup(p_controller, p_build_mode, p_layout) -> void:
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
 	var label := Label.new()
+	# Headings (16 px and up) are set in the headline serif (style.gd type scale).
+	if font_size >= 16:
+		label.add_theme_font_override("font", Style.font("serif_bold"))
 	label.text = text
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
@@ -767,7 +771,7 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
 	var top := _row(box)
-	var title := _label(top, e["name"], 14, TEXT if (available or e["owned"]) else Color(0.80, 0.83, 0.88))
+	var title := _label(top, e["name"], 14, TEXT if (available or e["owned"]) else Style.INK_2)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(160, 0)
@@ -865,7 +869,7 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 		var k := _label(grid, line[0], 12, DIM_TEXT)
 		k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		k.mouse_filter = Control.MOUSE_FILTER_PASS
-		var v := _label(grid, line[1], 12, Color(0.80, 0.85, 0.92), true)
+		var v := _label(grid, line[1], 12, Style.INK, true)
 		v.mouse_filter = Control.MOUSE_FILTER_PASS
 
 

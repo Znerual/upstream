@@ -22,6 +22,15 @@
 //
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
+//
+// Print look (docs/ui-design.md, tokens in scripts/style.gd): the band colours are muted towards
+// the map paper (`relief_mute`), the terrain outside the catchment fades into the paper
+// (`outside_fade`), and uncertainty is drawn as thin pencil hatching.
+//
+// Focus (views.gd `set_focus`): `focus_units` has one texel per unit, R = 1 for a unit in focus.
+// With `has_focus` everything outside the focus is faded and desaturated by `focus_dim`, and the
+// focus units and the selected unit get an ink outline along their border, found with
+// `unit_cells` (the unit of every display cell, `unit.u16` of the package as RG8: low, high byte).
 shader_type spatial;
 
 uniform sampler2D view_cells : filter_nearest, repeat_disable;
@@ -31,7 +40,16 @@ uniform vec3 ramp_low : source_color = vec3(0.9, 0.83, 0.64);
 uniform vec3 ramp_mid : source_color = vec3(0.44, 0.69, 0.54);
 uniform vec3 ramp_high : source_color = vec3(0.12, 0.35, 0.54);
 uniform vec3 snow_color : source_color = vec3(0.96, 0.97, 1.0);
-uniform vec3 unknown_color : source_color = vec3(0.62, 0.64, 0.68);
+uniform vec3 unknown_color : source_color = vec3(0.81, 0.78, 0.71);
+uniform vec3 paper_color : source_color = vec3(0.90, 0.87, 0.79);
+uniform vec3 outline_color : source_color = vec3(0.12, 0.11, 0.09);
+uniform float relief_mute = 0.0;
+uniform float outside_fade = 0.0;
+uniform sampler2D unit_cells : filter_nearest, repeat_disable;
+uniform bool has_unit_cells = false;
+uniform sampler2D focus_units : filter_nearest, repeat_disable;
+uniform bool has_focus = false;
+uniform float focus_dim = 0.0;
 uniform sampler2D ice_cells : filter_nearest, repeat_disable;
 uniform bool has_ice = false;
 uniform vec3 ice_color : source_color = vec3(0.86, 0.93, 0.98);
@@ -59,6 +77,29 @@ uniform vec3 rim_color : source_color = vec3(0.96, 0.97, 0.99);
 varying vec2 v_cell;
 varying float v_unit;
 
+// Unit of a display cell from `unit_cells` (-1 outside or without the texture).
+int unit_of(ivec2 cell) {
+	ivec2 sz = textureSize(unit_cells, 0);
+	if (cell.x < 0 || cell.y < 0 || cell.x >= sz.x || cell.y >= sz.y) {
+		return -1;
+	}
+	vec2 rg = texelFetch(unit_cells, cell, 0).rg;
+	int u = int(rg.r * 255.0 + 0.5) + 256 * int(rg.g * 255.0 + 0.5);
+	return u == 65535 ? -1 : u;
+}
+
+bool in_focus(int u) {
+	if (u < 0) {
+		return false;
+	}
+	ivec2 sz = textureSize(focus_units, 0);
+	return u < sz.x && texelFetch(focus_units, ivec2(u, 0), 0).r > 0.5;
+}
+
+float luma(vec3 c) {
+	return dot(c, vec3(0.299, 0.587, 0.114));
+}
+
 void vertex() {
 	v_cell = VERTEX.xz;
 	v_unit = UV2.x;
@@ -66,6 +107,9 @@ void vertex() {
 
 void fragment() {
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
+	// Relief print: the band colour becomes a paper-toned grey of the same lightness, a little lighter.
+	vec3 tint = paper_color * (luma(base) / max(luma(paper_color), 0.01));
+	base = mix(base, mix(tint, paper_color, 0.2), relief_mute);
 	ivec2 size = textureSize(view_cells, 0);
 	ivec2 c = clamp(ivec2(floor(v_cell)), ivec2(0), size - ivec2(1));
 	if (has_ice) {
@@ -102,8 +146,9 @@ void fragment() {
 		} else if (kind == 1) {
 			hatch = 0.9;
 		}
-		float stripe = step(0.5, fract((v_cell.x + v_cell.y) * hatch_scale));
-		col = mix(vc, vc * 0.55, stripe * hatch);
+		// Pencil hatching: thin lines whose darkness grows with the uncertainty.
+		float stripe = step(0.72, fract((v_cell.x + v_cell.y) * hatch_scale));
+		col = mix(vc, vc * 0.6, stripe * hatch);
 		if (site_plate > 0.0) {
 			float m = texture(site_mask, v_cell / vec2(textureSize(site_mask, 0))).r;
 			float rim = smoothstep(0.04, 0.16, m) * (1.0 - smoothstep(0.32, 0.46, m));
@@ -115,14 +160,32 @@ void fragment() {
 		ivec2 fsz = textureSize(foreign_units, 0);
 		int u = int(v_unit + 0.5);
 		if (u < fsz.x && texelFetch(foreign_units, ivec2(u, 0), 0).r > 0.5) {
-			float grey = dot(col, vec3(0.299, 0.587, 0.114));
-			col = mix(vec3(grey), foreign_color, 0.55);
-			float stripe = step(0.62, fract((v_cell.x - v_cell.y) * 0.7));
-			col = mix(col, col * 0.62, stripe);
+			// Abroad: a paper wash with a fine counter-hatching, quieter than the player's land.
+			col = mix(mix(vec3(luma(col)), paper_color, 0.45), foreign_color, 0.35);
+			float stripe = step(0.82, fract((v_cell.x - v_cell.y) * 0.7));
+			col = mix(col, col * 0.8, stripe);
 		}
 	}
-	if (selected_unit >= 0 && int(v_unit + 0.5) == selected_unit) {
-		col = mix(col, vec3(1.0, 0.95, 0.6), 0.22);
+	if (t.a < 0.5) {
+		col = mix(col, paper_color, outside_fade);
+	}
+	int me = v_unit > -0.5 ? int(v_unit + 0.5) : -1;
+	bool focused = has_focus && in_focus(me);
+	if (has_focus && !focused) {
+		col = mix(col, mix(vec3(luma(col)), paper_color, 0.55), focus_dim);
+	}
+	// Ink outline on the inside of the focus units and the selected unit, about 2 px wide.
+	if (has_unit_cells && me >= 0 && (focused || me == selected_unit)) {
+		vec2 f = fract(v_cell);
+		ivec2 cell = ivec2(floor(v_cell));
+		vec2 w = vec2(fwidth(v_cell.x), fwidth(v_cell.y)) * 2.2;
+		bool edge = (f.x < w.x && unit_of(cell + ivec2(-1, 0)) != me)
+			|| (f.x > 1.0 - w.x && unit_of(cell + ivec2(1, 0)) != me)
+			|| (f.y < w.y && unit_of(cell + ivec2(0, -1)) != me)
+			|| (f.y > 1.0 - w.y && unit_of(cell + ivec2(0, 1)) != me);
+		if (edge) {
+			col = outline_color;
+		}
 	}
 	if (pick_unit > -0.5 && abs(v_unit - pick_unit) < 0.5) {
 		col = mix(col, pick_color, 0.55);

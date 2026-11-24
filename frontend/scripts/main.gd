@@ -50,6 +50,7 @@ const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
+const Style := preload("res://scripts/style.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
 var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
@@ -150,6 +151,9 @@ func _ready() -> void:
 	if actions != null:
 		_build_actions()
 	hud.attach_actions(actions)
+	# The lead story of a season puts its place in focus on the map (attention, docs/ui-design.md).
+	hud.sites = sites
+	hud.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
 	climate_panel = ClimatePanel.new()
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
@@ -303,9 +307,9 @@ func _build_actions() -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.86, 0.90, 0.93)
+	env.background_color = Style.MAP_PAPER
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.82, 0.86, 0.92)
+	env.ambient_light_color = Color(0.88, 0.86, 0.80)
 	env.ambient_light_energy = 0.75
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -322,6 +326,13 @@ func _build_map() -> void:
 
 	terrain_material = ShaderMaterial.new()
 	terrain_material.shader = load("res://shaders/terrain_view.gdshader")
+	# Print look of the map (style.gd): muted relief, the land outside the catchment in the paper.
+	terrain_material.set_shader_parameter("paper_color", Style.MAP_PAPER)
+	terrain_material.set_shader_parameter("outline_color", Style.INK)
+	terrain_material.set_shader_parameter("relief_mute", Style.RELIEF_MUTE)
+	terrain_material.set_shader_parameter("outside_fade", Style.OUTSIDE_FADE)
+	terrain_material.set_shader_parameter("foreign_color", Style.MAP_PAPER)
+	terrain_material.set_shader_parameter("unknown_color", Color("#cfc7b5"))
 	var terrain_node := MeshInstance3D.new()
 	terrain_node.name = "Terrain"
 	terrain_node.mesh = terrain.terrain_mesh()
@@ -338,6 +349,9 @@ func _build_map() -> void:
 
 	river_material = ShaderMaterial.new()
 	river_material.shader = load("res://shaders/river.gdshader")
+	river_material.set_shader_parameter("low_color", Style.RIVER_LOW)
+	river_material.set_shader_parameter("high_color", Style.RIVER_HIGH)
+	river_material.set_shader_parameter("paper_color", Style.MAP_PAPER)
 	var rivers := MeshInstance3D.new()
 	rivers.name = "Rivers"
 	rivers.mesh = terrain.river_mesh(0.3)
@@ -352,7 +366,7 @@ func _build_map() -> void:
 	cone.height = 2.2
 	marker.mesh = cone
 	var marker_material := StandardMaterial3D.new()
-	marker_material.albedo_color = Color(0.85, 0.25, 0.2)
+	marker_material.albedo_color = Style.INK
 	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker.material_override = marker_material
 	marker.position = terrain.outlet_position() + Vector3(0, 1.3, 0)
@@ -363,9 +377,9 @@ func _build_map() -> void:
 	label.font_size = 48
 	label.pixel_size = 0.03
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(0.15, 0.18, 0.24)
+	label.modulate = Style.INK
 	label.outline_size = 8
-	label.outline_modulate = Color(1, 1, 1, 0.85)
+	label.outline_modulate = Color(Style.PAPER, 0.9)
 	label.no_depth_test = true
 	label.position = marker.position + Vector3(0, 2.6, 0)
 	add_child(label)

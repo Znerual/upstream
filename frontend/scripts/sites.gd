@@ -41,15 +41,16 @@ extends Node3D
 ## saves the plate mask as a PNG to P; UPSTREAM_SITES_YEAR=Y previews the settlements and industry
 ## of year Y (the history control).
 
+const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 
 const QUALITY_VIEWS := ["quality", "nitrate", "bacteria", "watertemp"]
 const WATER_VIEWS := ["water_use"]
 const UNKNOWN_COLOR := Color(0.62, 0.64, 0.68)
-const LABEL_COLOR := Color(0.12, 0.15, 0.22)
-const HAMLET_COLOR := Color(0.26, 0.30, 0.38)
-const FOREIGN_LABEL_COLOR := Color(0.42, 0.43, 0.46)
+const LABEL_COLOR := Style.INK
+const HAMLET_COLOR := Style.INK_2
+const FOREIGN_LABEL_COLOR := Style.INK_3
 ## Greying of the models of foreign towns and works (0 to 1).
 const FOREIGN_DIM := 0.7
 const PLATE_COLOR := Color(0.13, 0.16, 0.21)
@@ -69,8 +70,8 @@ const CLUSTER_CELLS := 24.0
 const GROW_SECONDS := 1.6
 ## The preview of the history control follows the slider after this pause, seconds.
 const PREVIEW_DELAY := 0.15
-const HISTORY_TEXT := Color(0.92, 0.94, 0.97)
-const HISTORY_DIM := Color(0.66, 0.72, 0.80)
+const HISTORY_TEXT := Style.INK
+const HISTORY_DIM := Style.INK_2
 
 var sim
 var terrain
@@ -100,6 +101,8 @@ var _history_slider: HSlider
 var _history_label: Label
 var _history_note: Label
 var _history_now: Button
+var _places := {}  # unit -> name of its largest main settlement (place_of)
+var _places_year := -1
 var _preview_wanted := -1
 var _preview_wait := 0.0
 
@@ -175,8 +178,10 @@ func _make_label(text: String, size_px := 26) -> Label3D:
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = LABEL_COLOR
+	# Atlas lettering: place names in the serif of the headlines, on a paper halo.
+	label.font = Style.font("serif_bold")
 	label.outline_size = 8
-	label.outline_modulate = Color(1, 1, 1, 0.9)
+	label.outline_modulate = Color(Style.PAPER, 0.92)
 	label.no_depth_test = true
 	# Labels lie above the markers and models that skip the depth test.
 	label.render_priority = 20
@@ -215,6 +220,28 @@ func _build() -> void:
 		var marker := _make_marker()
 		add_child(marker)
 		_works.append({"node": node, "label": label, "material": material, "marker": marker, "tag": _tag("", 0.0, 0.0)})
+
+
+## Name of the largest main settlement of `unit` in the year of the map; for a unit with only
+## outlying settlements "near <name of their municipality's main settlement>"; "" when it has none.
+## The inspector and the focus callout of the map name a unit by it.
+func place_of(unit: int) -> String:
+	var year := current_year()
+	if _places_year != year:
+		_places.clear()
+		var most := {}
+		for i in data.settlement_count():
+			var info: Dictionary = data.settlement_info(i, year)
+			if info.is_empty():
+				continue
+			var u: int = info["unit"]
+			# Main settlements outrank outlying ones whatever their size.
+			var weight := float(info["population"]) + (1e9 if info.get("main", false) else 0.0)
+			if weight > float(most.get(u, -1.0)):
+				most[u] = weight
+				_places[u] = info["name"] if info.get("main", false) else "near " + str(info["name"])
+		_places_year = year
+	return _places.get(unit, "")
 
 
 ## Marker of the discharge point: a flat disc on the river and a pin above it, each with a dark

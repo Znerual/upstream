@@ -17,22 +17,30 @@ extends CanvasLayer
 ## extension (`UpstreamSim`, `UpstreamTerrain`, `UpstreamActions` through actions.gd); it holds no
 ## hydrology. Developer mode (UPSTREAM_DEV_TRUTH=1) shows the true model state and the historic
 ## gauge record in the Season tab instead of the player's measurements.
+##
+## Attention (docs/ui-design.md): the Season tab is a front page. The outcome of the season is
+## ranked into stories (`season_stories`) by alert level and size; the first is the lead story with
+## a headline, a deck and its place on the map (`focus_requested`, views.gd `set_focus`), then the
+## key figures, the other stories, and the accounts and measurements folded below.
 
 signal next_season_pressed
 ## The player asked for the introduction again (About window); main.gd opens it.
 signal intro_requested
+## The map should show these units in focus with a callout (empty units: clear the focus).
+signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 
+const Style := preload("res://scripts/style.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const GOOD := Color(0.45, 0.85, 0.55)
-const BAD := Color(0.95, 0.42, 0.38)
-const WARN := Color(0.98, 0.76, 0.35)
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const GOOD := Style.INK
+const BAD := Style.ALERT
+const WARN := Style.CAUTION
 const SIM_COLOR := Color(0.36, 0.67, 1.0)
 const OBS_COLOR := Color(1.0, 0.66, 0.25)
-const NOTE_COLOR := Color(0.62, 0.80, 0.98)
+const NOTE_COLOR := Style.INK_2
 
 ## Station types of the player's network that measure precipitation.
 const RAIN_STATIONS := ["rain_gauge", "weather_station", "weather_radar", "satellite_precipitation"]
@@ -62,6 +70,11 @@ var _summary_box: VBoxContainer
 var _about: PanelContainer
 var _about_body: VBoxContainer
 var _hover_text := ""
+var _safe_history := PackedFloat32Array()  # safe share of every season played (story ranking)
+var _open_sections := {}  # folded sections of the front page that the player opened
+var _lead := {}  # lead story of the last season
+## Place names of units (sites.gd `place_of`); set by main.gd, null without settlements.
+var sites
 
 
 ## Line chart of one or more series; NaN values break the line.
@@ -78,7 +91,7 @@ class LineChart:
 	func _draw() -> void:
 		var font := ThemeDB.fallback_font
 		var head_height := font.get_multiline_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12).y
-		font.draw_multiline_string(get_canvas_item(), Vector2(4, 12), heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12, -1, Color(0.66, 0.72, 0.80))
+		font.draw_multiline_string(get_canvas_item(), Vector2(4, 12), heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12, -1, Style.INK_2)
 		var area := Rect2(Vector2(34, head_height + 8.0), Vector2(size.x - 42.0, size.y - head_height - 16.0))
 		draw_rect(area, Color(1, 1, 1, 0.05))
 		var top := 0.5
@@ -89,8 +102,8 @@ class LineChart:
 					top = maxf(top, v)
 			count = maxi(count, s["values"].size())
 		top = ceilf(top)
-		draw_string(font, Vector2(4, area.position.y + 10), "%d" % top, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.66, 0.72, 0.80))
-		draw_string(font, Vector2(4, area.end.y), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.66, 0.72, 0.80))
+		draw_string(font, Vector2(4, area.position.y + 10), "%d" % top, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.INK_2)
+		draw_string(font, Vector2(4, area.end.y), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.INK_2)
 		if count < 2:
 			return
 		for s in series:
@@ -134,6 +147,8 @@ func attach_actions(p_controller) -> void:
 
 func _label(parent: Control, text: String, font_size := 14, color := TEXT, wrap := false) -> Label:
 	var label := Label.new()
+	if font_size >= 16:
+		label.add_theme_font_override("font", Style.font("serif_bold"))
 	if wrap:
 		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.custom_minimum_size = Vector2(100, 0)
@@ -159,17 +174,16 @@ func _row(parent: Control, title: String, value: String, color := TEXT) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
-	var name_label := _label(row, title, 13, DIM_TEXT)
+	var name_label := Style.text(row, title, "label")
 	name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	var v := _label(row, value, 13, color, true)
+	var v := Style.text(row, value, "data", true, color)
 	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 
 
 func _section(parent: Control, title: String) -> void:
-	var gap := Control.new()
-	gap.custom_minimum_size = Vector2(0, 2)
-	parent.add_child(gap)
-	_label(parent, title, 14, TEXT)
+	Style.gap(parent, Style.SPACE_2)
+	Style.text(parent, title, "kicker")
+	Style.rule(parent, Style.HAIRLINE, Style.INK)
 
 
 func _clear(node: Node) -> void:
@@ -184,13 +198,13 @@ func _build() -> void:
 	var names := VBoxContainer.new()
 	names.add_theme_constant_override("separation", 0)
 	group.add_child(names)
-	_title = _label(names, "", 22)
-	_subtitle = _label(names, "", 12, DIM_TEXT)
+	_title = Style.text(names, "", "headline")
+	_subtitle = Style.text(names, "", "small")
 	_next_button = Button.new()
+	_next_button.theme_type_variation = "PrimaryButton"
 	_next_button.text = "Next season"
 	_next_button.tooltip_text = "Play the season: the simulation runs its days, your orders take effect, and a summary follows."
 	_next_button.custom_minimum_size = Vector2(0, 36)
-	_next_button.add_theme_font_size_override("font_size", 15)
 	_next_button.pressed.connect(func(): next_season_pressed.emit())
 	group.add_child(_next_button)
 
@@ -209,7 +223,7 @@ func _build() -> void:
 	season.add_child(_history_chart)
 
 	# Summary of the season that just ended: top of the map area.
-	var made: Array = layout.add_region_panel(false, 460, 0.6)
+	var made: Array = layout.add_region_panel(false, 520, 0.6)
 	_summary_panel = made[0]
 	_summary_box = made[1]
 	_summary_panel.visible = false
@@ -315,6 +329,8 @@ func _fill_about() -> void:
 ## Stores the last season in the history charts.
 func record_season() -> void:
 	history.append(sim.last_season())
+	if api != null:
+		_safe_history.append(float(api.outcome().get("safe_share", 1.0)))
 	# The player's own reading of the outlet discharge (NaN: not measured), for the chart.
 	var reading := _outlet_reading()
 	measured_history.append(reading[0] if reading[1] >= KIND_ESTIMATED else NAN)
@@ -435,59 +451,319 @@ func _money(debt: float) -> String:
 
 func _refresh_report() -> void:
 	var info: Dictionary = sim.last_season()
-	_label(_report, layout.season_name(info["season"], info["year"], info["start"]), 16)
-	_label(_report, "%s to %s, %d days" % [info["start"], info["end"], info["days"]], 12, DIM_TEXT)
 	var outcome: Dictionary = api.outcome() if api != null else {}
-	if not outcome.is_empty():
-		_section(_report, "Water supply")
-		var rel: float = outcome["reliability"]
-		_row(_report, "Demand delivered", "%.1f %%" % (100.0 * rel), GOOD if rel > 0.99 else (WARN if rel > 0.9 else BAD))
-		_row(_report, "Safe drinking water", "%.0f %% of the people" % (100.0 * outcome["safe_share"]), GOOD if outcome["safe_share"] > 0.99 else WARN)
-		_section(_report, "Money and approval")
-		var bal := _balance(outcome)
-		if not is_nan(bal[0]):
-			_row(_report, "Season balance", "%s%s" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))], GOOD if bal[0] >= 0.0 else WARN)
-			_row(_report, "Treasury", _money(bal[1]))
-			# Mandatory costs of the season, one line each (Budget window for the details).
-			var b: Dictionary = outcome.get("budget", {})
-			_row(_report, "Revenue", "+" + controller.meur(b["tax"] + b["tariff"]), GOOD)
-			for line in ActionPanels.mandatory_lines(b, api.treasury()):
-				if absf(line[1]) >= 0.005:
-					_row(_report, line[0], "-" + controller.meur(absf(line[1])), TEXT)
-		var why: Dictionary = outcome.get("why", {})
-		if not why.is_empty():
-			var delta: float = why["after"] - why["before"]
-			_row(_report, "Approval", "%.0f to %.0f" % [why["before"], why["after"]], GOOD if delta >= 0.0 else WARN)
-			var causes := _approval_causes(why, 3)
-			if causes != "":
-				_label(_report, "Main causes: " + causes, 12, DIM_TEXT, true)
 	if api == null:
+		_label(_report, layout.season_name(info["season"], info["year"], info["start"]), 16)
+		_label(_report, "%s to %s, %d days" % [info["start"], info["end"], info["days"]], 12, DIM_TEXT)
 		_refresh_simulated(info)
 		return
-	_section(_report, "Your measurements")
-	var hints := PackedStringArray()
-	for m in _measurements():
-		_row(_report, m[0], m[1], m[2])
-		if m[3] != "":
-			hints.append(m[3])
-	if not hints.is_empty():
-		var text := "; ".join(hints) + "."
-		_label(_report, text.substr(0, 1).to_upper() + text.substr(1), 12, DIM_TEXT, true)
+	var stories := season_stories()
+	_lead = stories[0] if not stories.is_empty() else {}
+	_front_masthead(info)
+	if not _lead.is_empty():
+		_lead_story(_report, _lead)
+	_figures(outcome)
+	if stories.size() > 1:
+		_section(_report, "Also this season")
+		for story in stories.slice(1, 7):
+			_brief(_report, story)
+		if stories.size() > 7:
+			Style.text(_report, "%d more in the Supply and Budget windows." % (stories.size() - 7), "caption", true)
+	# Progressive disclosure: the accounts and the measurements are folded.
+	var accounts := _fold(_report, "accounts", "The accounts")
+	if accounts != null:
+		_accounts(accounts, outcome)
+	var measured := _fold(_report, "measurements", "Your measurements")
+	if measured != null:
+		var hints := PackedStringArray()
+		for m in _measurements():
+			_row(measured, m[0], m[1], m[2])
+			if m[3] != "":
+				hints.append(m[3])
+		if not hints.is_empty():
+			var text := "; ".join(hints) + "."
+			Style.text(measured, text.substr(0, 1).to_upper() + text.substr(1), "small", true)
 	var seen := _visible_lines()
 	if not seen.is_empty():
 		_section(_report, "Seen from the ground")
 		for line in seen:
-			_label(_report, line, 12, TEXT, true)
-	var messages: Array = outcome.get("messages", [])
-	if not messages.is_empty():
-		_section(_report, "Events")
-		for m in messages.slice(0, 8):
-			_label(_report, m["text"], 12, ActionPanels.KIND_COLORS.get(m["kind"], TEXT), true)
-		if messages.size() > 8:
-			_label(_report, "... %d more (see Supply and Budget)" % (messages.size() - 8), 12, DIM_TEXT)
+			Style.text(_report, line, "body", true)
 	_history_chart.series = [{"values": measured_history, "color": SIM_COLOR}]
 	_history_chart.visible = _valid_count(measured_history) >= 2
 	_history_chart.queue_redraw()
+
+
+## Masthead of the front page: the paper's name, the season and its dates between rules.
+func _front_masthead(info: Dictionary) -> void:
+	var name := Style.text(_report, "The Upstream Chronicle", "masthead")
+	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	Style.rule(_report, Style.RULE_HEAVY, Style.INK, true)
+	var line := HBoxContainer.new()
+	_report.add_child(line)
+	var season := Style.text(line, layout.season_name(info["season"], info["year"], info["start"]), "kicker", false, Style.INK)
+	season.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	Style.text(line, "%s to %s · season report no. %d" % [_short_date(info["start"]), _short_date(info["end"]), history.size()], "kicker")
+	Style.rule(_report, Style.HAIRLINE, Style.INK)
+	Style.gap(_report, Style.SPACE_1)
+
+
+## "1 Dec" from "1950-12-01".
+static func _short_date(date: String) -> String:
+	var months := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+	var parts := date.split("-")
+	if parts.size() != 3:
+		return date
+	return "%d %s" % [int(parts[2]), months[clampi(int(parts[1]) - 1, 0, 11)]]
+
+
+## The lead story: level kicker, headline, deck and the link to its place on the map.
+func _lead_story(parent: Control, story: Dictionary) -> void:
+	var level: int = story["level"]
+	var kicker: String = Style.level_word(level)
+	kicker = (kicker + " · " if kicker != "" else "") + str(story["kicker"])
+	Style.text(parent, kicker, "kicker", false, Style.level_color(level) if level >= Style.Level.CAUTION else Style.INK_2)
+	Style.text(parent, story["headline"], "headline", true)
+	if story["deck"] != "":
+		Style.text(parent, story["deck"], "deck", true)
+	var units: PackedInt32Array = story["units"]
+	if not units.is_empty():
+		var link := Button.new()
+		link.theme_type_variation = "LinkLikeButton"
+		link.text = "Show on the map: %s" % story["place"] if story["place"] != "" else "Show on the map"
+		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		link.pressed.connect(func(): focus_requested.emit(units, story["kicker"], story["callout"]))
+		parent.add_child(link)
+
+
+## Key figures in a 2 x 2 grid: serif numerals, coloured only past an alert threshold, with the
+## change against the season before.
+func _figures(outcome: Dictionary) -> void:
+	if outcome.is_empty():
+		return
+	_section(_report, "The figures")
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
+	grid.add_theme_constant_override("v_separation", Style.SPACE_2)
+	_report.add_child(grid)
+	var rel: float = outcome["reliability"]
+	var safe: float = outcome["safe_share"]
+	_figure(grid, "Water delivered", "%.1f %%" % (100.0 * rel), "of the demand", _share_level(rel))
+	var before := _safe_history[_safe_history.size() - 2] if _safe_history.size() >= 2 else NAN
+	var safe_note := "of the people" if is_nan(before) or absf(safe - before) < 0.0005 else "%+.1f points" % (100.0 * (safe - before))
+	_figure(grid, "Safe drinking water", "%.0f %%" % (100.0 * safe), safe_note, _share_level(safe))
+	var bal := _balance(outcome)
+	if not is_nan(bal[0]):
+		var debt: float = bal[1]
+		_figure(grid, "Debt" if debt > 0.0 else "Reserve", controller.meur(absf(debt)), "%s%s this season" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))], Style.Level.NOTICE)
+	var why: Dictionary = outcome.get("why", {})
+	if not why.is_empty():
+		var after: float = why["after"]
+		_figure(grid, "Approval", "%.0f" % after, "%+.0f since last season" % (after - float(why["before"])), Style.Level.CAUTION if after < 40.0 else Style.Level.NOTICE)
+
+
+func _figure(grid: GridContainer, name: String, value: String, note: String, level: int) -> void:
+	var cell := VBoxContainer.new()
+	cell.add_theme_constant_override("separation", 0)
+	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_child(cell)
+	Style.text(cell, name, "kicker")
+	Style.text(cell, value, "figure", false, Style.level_color(level) if level >= Style.Level.CAUTION else Style.INK)
+	Style.text(cell, note, "small")
+
+
+## Alert level of a share that should be 100 %: caution below 99 %, critical below 90 %.
+static func _share_level(share: float) -> int:
+	if share < 0.9:
+		return Style.Level.CRITICAL
+	if share < 0.99:
+		return Style.Level.CAUTION
+	return Style.Level.NOTICE
+
+
+## A story in brief: a marker of its level, the headline in bold sans and the deck.
+func _brief(parent: Control, story: Dictionary) -> void:
+	var level: int = story["level"]
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Style.SPACE_2)
+	parent.add_child(row)
+	var mark := ColorRect.new()
+	mark.custom_minimum_size = Vector2(3, 0)
+	mark.color = Style.level_color(level) if level >= Style.Level.CAUTION else (Style.INK if level == Style.Level.NOTICE else Style.RULE)
+	row.add_child(mark)
+	var text := VBoxContainer.new()
+	text.add_theme_constant_override("separation", 0)
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(text)
+	Style.text(text, story["headline"], "data", true, Style.INK if level >= Style.Level.NOTICE else Style.INK_2)
+	if story["deck"] != "":
+		Style.text(text, story["deck"], "small", true)
+	Style.gap(parent, Style.SPACE_1)
+
+
+## A folded section: a quiet toggle button; returns the box to fill when open, else null.
+func _fold(parent: Control, key: String, title: String) -> VBoxContainer:
+	var open: bool = _open_sections.get(key, false)
+	Style.gap(parent, Style.SPACE_1)
+	var toggle := Button.new()
+	toggle.theme_type_variation = "QuietButton"
+	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	toggle.text = "%s  %s" % ["▾" if open else "▸", title]
+	toggle.pressed.connect(func():
+		_open_sections[key] = not open
+		refresh())
+	parent.add_child(toggle)
+	Style.rule(parent)
+	if not open:
+		return null
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	parent.add_child(box)
+	return box
+
+
+## Revenue and the mandatory costs of the season (the Budget window has all lines).
+func _accounts(box: VBoxContainer, outcome: Dictionary) -> void:
+	var b: Dictionary = outcome.get("budget", {})
+	if b.is_empty():
+		return
+	_row(box, "Revenue", "+" + controller.meur(b["tax"] + b["tariff"]))
+	for line in ActionPanels.mandatory_lines(b, api.treasury()):
+		if absf(line[1]) >= 0.005:
+			_row(box, line[0], "-" + controller.meur(absf(line[1])))
+	var bal := _balance(outcome)
+	if not is_nan(bal[0]):
+		_row(box, "Balance of the season", "%s%s" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))])
+		_row(box, "Treasury", _money(bal[1]))
+	var why: Dictionary = outcome.get("why", {})
+	var causes := _approval_causes(why, 3) if not why.is_empty() else ""
+	if causes != "":
+		Style.text(box, "Approval moved by: " + causes, "small", true)
+
+
+# ---------------------------------------------------------------------------------------------
+# Stories of the season (attention ranking)
+# ---------------------------------------------------------------------------------------------
+
+## The outcome of the last season as stories, most important first: {level (Style.Level), score,
+## kicker, headline, deck, units (PackedInt32Array, the place on the map), place, callout}. Ranked
+## by level, then by size; a problem that persists unchanged counts half, so news leads.
+func season_stories() -> Array:
+	var out := []
+	if api == null or not sim.has_report():
+		return out
+	var outcome: Dictionary = api.outcome()
+	if outcome.is_empty():
+		return out
+	var units: Array = outcome.get("units", [])
+	# Day Zero of the capital.
+	var cap: Dictionary = outcome.get("capital", {})
+	var countdown: float = cap.get("countdown_days", -1.0)
+	if countdown >= 0.0:
+		var u := int(cap["unit"])
+		out.append(_story(Style.Level.CRITICAL, 10.0, "Water supply", "Day Zero in %d days" % roundi(countdown),
+			"The stored water of the largest town runs out at this rate; it holds %.1f million m3." % (float(cap["reserve_m3"]) / 1e6),
+			PackedInt32Array([u]), "Day Zero in %d days" % roundi(countdown)))
+	# Shortfalls of a sector.
+	var short_units := []
+	for e in units:
+		if float(e["requested_m3"]) > 0.0 and float(e["reliability"]) < 0.99:
+			short_units.append(e)
+	short_units.sort_custom(func(a, b): return float(a["reliability"]) < float(b["reliability"]))
+	var worst := PackedInt32Array()
+	for e in short_units.slice(0, 3):
+		worst.append(int(e["unit"]))
+	for sector in outcome.get("sectors", []):
+		var rel: float = sector["reliability"]
+		if float(sector["requested_m3"]) <= 0.0 or rel >= 0.99:
+			continue
+		var reasons: Array = sector.get("reasons", [])
+		var why_text: String = str(reasons[0]["text"]) if not reasons.is_empty() else ""
+		var place := _place(worst[0]) if not worst.is_empty() else ""
+		out.append(_story(_share_level(rel), 1.0 - rel, "Water supply",
+			"%s received %.0f %% of their water" % [_sector_subject(sector["name"]), 100.0 * rel],
+			why_text if why_text != "" else "%.0f of %.0f thousand m3 delivered." % [float(sector["delivered_m3"]) / 1000.0, float(sector["requested_m3"]) / 1000.0],
+			worst, "%s: %.0f %% of its demand delivered" % [place if place != "" else "Worst unit", 100.0 * float(short_units[0]["reliability"])] if not short_units.is_empty() else ""))
+	# Unsafe drinking water.
+	var safe: float = outcome.get("safe_share", 1.0)
+	if safe < 0.995:
+		# The largest untreated supplies first: they are where the most people drink.
+		var raw := []
+		for e in units:
+			if e.get("treatment", "") == "none" and float(e["requested_m3"]) > 0.0:
+				raw.append(e)
+		raw.sort_custom(func(a, b): return float(a["requested_m3"]) > float(b["requested_m3"]))
+		var untreated := PackedInt32Array()
+		for e in raw:
+			untreated.append(int(e["unit"]))
+		var before := _safe_history[_safe_history.size() - 2] if _safe_history.size() >= 2 else NAN
+		var persisting := not is_nan(before) and absf(safe - before) < 0.005
+		var deck := "Safe drinking water for %.0f %% of the people." % (100.0 * safe)
+		if not untreated.is_empty():
+			deck += " The public supply of %d unit%s is not treated; a drinking-water plant (Plant tool) disinfects it." % [untreated.size(), "" if untreated.size() == 1 else "s"]
+		var unsafe := roundi(100.0 * (1.0 - safe))
+		out.append(_story(_share_level(safe), (1.0 - safe) * (0.5 if persisting else 1.0), "Drinking water",
+			"%d in 100 people drink unsafe water" % unsafe, deck, untreated.slice(0, 6),
+			"untreated public supply" if not untreated.is_empty() else ""))
+	# Approval.
+	var why: Dictionary = outcome.get("why", {})
+	if not why.is_empty():
+		var delta: float = float(why["after"]) - float(why["before"])
+		if absf(delta) >= 3.0:
+			out.append(_story(Style.Level.CAUTION if delta < 0.0 else Style.Level.NOTICE, absf(delta) / 100.0, "Politics",
+				"Approval %s from %.0f to %.0f" % ["falls" if delta < 0.0 else "rises", why["before"], why["after"]],
+				"Mainly: " + _approval_causes(why, 3) + ".", PackedInt32Array(), ""))
+	# Messages of the season: shortages are told above, the rest as briefs.
+	for m in outcome.get("messages", []):
+		var kind: String = m["kind"]
+		if kind == "shortage":
+			continue
+		var level := Style.Level.NOTE
+		if kind in ["day_zero", "health"]:
+			level = Style.Level.CRITICAL
+		elif kind == "flood":
+			level = Style.Level.CAUTION
+		elif kind in ["finished", "research", "law", "politics"]:
+			level = Style.Level.NOTICE
+		out.append(_story(level, 0.0, kind.capitalize(), str(m["text"]), "", PackedInt32Array(), ""))
+	out.sort_custom(func(a, b): return a["level"] > b["level"] or (a["level"] == b["level"] and a["score"] > b["score"]))
+	if out.is_empty() or out[0]["level"] < Style.Level.NOTICE:
+		var rel: float = outcome["reliability"]
+		out.push_front(_story(Style.Level.NOTICE, 0.0, "The season", "A quiet season",
+			"%.1f %% of the water demand delivered; safe drinking water for %.0f %% of the people." % [100.0 * rel, 100.0 * safe],
+			PackedInt32Array(), ""))
+	return out
+
+
+func _story(level: int, score: float, kicker: String, headline: String, deck: String, units: PackedInt32Array, callout: String) -> Dictionary:
+	var place := _place(units[0]) if not units.is_empty() else ""
+	var where := place
+	if units.size() > 1:
+		where += " and %d more unit%s" % [units.size() - 1, "" if units.size() == 2 else "s"]
+	if deck != "":
+		deck = deck.substr(0, 1).to_upper() + deck.substr(1)
+	return {"level": level, "score": score, "kicker": kicker, "headline": headline, "deck": deck,
+		"units": units, "place": place, "callout": (where + ": " + callout) if place != "" and callout != "" and not callout.begins_with(place) else callout}
+
+
+## A unit as the player knows it: its town, else "Unit N near <town>", else "Unit N".
+func _place(unit: int) -> String:
+	var name: String = sites.place_of(unit) if sites != null else ""
+	if name.begins_with("near "):
+		return "Unit %d %s" % [unit, name]
+	return name if name != "" else "Unit %d" % unit
+
+
+## Subject of a sector in a headline ("Farms", "Households").
+static func _sector_subject(name: String) -> String:
+	match name:
+		"Agriculture":
+			return "Farms"
+		"Industry and services":
+			return "Industry and services"
+		"Livestock":
+			return "Livestock farms"
+	return name
 
 
 ## A landscape-only package has no monitoring network to build: its report shows the season as the
@@ -570,43 +846,53 @@ func show_summary() -> void:
 		_summary_panel.visible = false
 		return
 	var info: Dictionary = sim.last_season()
-	var outcome: Dictionary = api.outcome() if api != null else {}
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 6)
-	_summary_box.add_child(head)
-	var title := _label(head, "%s: season summary" % layout.season_name(info["season"], info["year"], info["start"]), 15)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_button(head, "Full report", func():
+	var season: String = layout.season_name(info["season"], info["year"], info["start"])
+	if api == null:
+		Style.text(_summary_box, season + " · the season in the model", "kicker")
+		Style.text(_summary_box, "Precipitation %.0f mm (snow %.0f), melt %.0f mm, outlet discharge %.1f m3/s." % [
+			info["precipitation"], info["snowfall"], info["melt"], info["mean_discharge"]], "body", true)
+		for line in _visible_lines():
+			Style.text(_summary_box, line, "small", true)
+		_summary_buttons()
+		_summary_panel.visible = true
+		return
+	# The front-page teaser: the lead story of the season and its place on the map.
+	var stories := season_stories()
+	var lead: Dictionary = stories[0]
+	var level: int = lead["level"]
+	var word := Style.level_word(level)
+	Style.text(_summary_box, "%s%s · %s" % [word + " · " if word != "" else "", season, lead["kicker"]], "kicker", false,
+		Style.level_color(level) if level >= Style.Level.CAUTION else Style.INK_2)
+	Style.text(_summary_box, lead["headline"], "title", true)
+	if lead["deck"] != "":
+		Style.text(_summary_box, lead["deck"], "small", true)
+	var more := stories.size() - 1
+	if more > 0:
+		Style.text(_summary_box, "%d more stor%s in the season report." % [more, "y" if more == 1 else "ies"], "caption")
+	_summary_buttons()
+	_summary_panel.visible = true
+	focus_requested.emit(lead["units"], lead["kicker"], lead["callout"])
+
+
+func _summary_buttons() -> void:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", Style.SPACE_2)
+	_summary_box.add_child(row)
+	var read := Button.new()
+	read.theme_type_variation = "LinkLikeButton"
+	read.text = "Read the season report"
+	read.pressed.connect(func():
 		layout.show_page("Season")
 		layout.set_collapsed(false, false)
 		hide_summary())
-	_button(head, "Dismiss", hide_summary)
-	if not outcome.is_empty():
-		var rel: float = outcome["reliability"]
-		var bal := _balance(outcome)
-		var why: Dictionary = outcome.get("why", {})
-		var parts := PackedStringArray()
-		parts.append("Supply %.1f %%" % (100.0 * rel))
-		if not is_nan(bal[0]):
-			parts.append("balance %s%s" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))])
-		if not why.is_empty():
-			parts.append("approval %.0f to %.0f" % [why["before"], why["after"]])
-		_label(_summary_box, ", ".join(parts), 13, GOOD if rel > 0.99 else WARN, true)
-		if not why.is_empty():
-			var causes := _approval_causes(why, 2)
-			if causes != "":
-				_label(_summary_box, "Approval moved mainly by: " + causes, 12, DIM_TEXT, true)
-	else:
-		_label(_summary_box, "Precipitation %.0f mm (snow %.0f), melt %.0f mm, outlet discharge %.1f m3/s (model)." % [
-			info["precipitation"], info["snowfall"], info["melt"], info["mean_discharge"]], 13, TEXT, true)
-		for line in _visible_lines():
-			_label(_summary_box, line, 12, TEXT, true)
-	var messages: Array = outcome.get("messages", [])
-	for m in messages.slice(0, 4):
-		_label(_summary_box, m["text"], 12, ActionPanels.KIND_COLORS.get(m["kind"], TEXT), true)
-	if messages.size() > 4:
-		_label(_summary_box, "%d more events in the season report." % (messages.size() - 4), 12, DIM_TEXT)
-	_summary_panel.visible = true
+	row.add_child(read)
+	var dismiss := Button.new()
+	dismiss.theme_type_variation = "LinkLikeButton"
+	dismiss.text = "Dismiss"
+	dismiss.pressed.connect(func():
+		hide_summary()
+		focus_requested.emit(PackedInt32Array(), "", ""))
+	row.add_child(dismiss)
 
 
 func hide_summary() -> void:
