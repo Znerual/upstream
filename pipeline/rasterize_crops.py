@@ -28,6 +28,8 @@ import pyogrio
 from rasterio.features import rasterize
 from rasterio.transform import Affine
 
+CHUNK = 200_000  # parcels per read: about 1 GB of geometries
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -39,18 +41,30 @@ def main() -> None:
 
     header = json.loads(args.terrain.with_suffix(".json").read_text())
     transform = Affine.from_gdal(*header["transform"])
-    frames = [pyogrio.read_dataframe(f, columns=["snar_bezeichnung"]) for f in [args.parcels, *args.more]]
-    frames = [f.to_crs(header["crs"]) for f in frames if len(f)]
-    df = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
-    df = df[df.snar_bezeichnung.notna() & ~df.geometry.is_empty]
-    classes = sorted(df.snar_bezeichnung.astype(str).str.strip().unique())
+    files = [args.parcels, *args.more]
+    # Classes first, from the attribute column alone: the country file holds millions of parcels,
+    # and reading all geometries at once took more than 27 GB of memory.
+    names = pd.concat(
+        [pyogrio.read_dataframe(f, columns=["snar_bezeichnung"], read_geometry=False).snar_bezeichnung for f in files]
+    )
+    classes = sorted(names.dropna().astype(str).str.strip().unique())
+    del names
     if len(classes) > 254:
         raise SystemExit("more than 254 classes")
     index = {name: i for i, name in enumerate(classes)}
-    shapes = ((g, index[str(c).strip()]) for g, c in zip(df.geometry, df.snar_bezeichnung))
-    grid = rasterize(
-        shapes, out_shape=(header["rows"], header["cols"]), transform=transform, fill=255, dtype="uint8"
-    )
+    grid = np.full((header["rows"], header["cols"]), 255, dtype="uint8")
+    for f in files:
+        total = pyogrio.read_info(f)["features"]
+        for start in range(0, total, CHUNK):
+            df = pyogrio.read_dataframe(f, columns=["snar_bezeichnung"], skip_features=start, max_features=CHUNK)
+            df = df[df.snar_bezeichnung.notna() & df.geometry.notna() & ~df.geometry.is_empty]
+            if not len(df):
+                continue
+            df = df.to_crs(header["crs"])
+            shapes = ((g, index[str(c).strip()]) for g, c in zip(df.geometry, df.snar_bezeichnung))
+            # Drawn into the same grid chunk after chunk; a later parcel over the same cell wins, as
+            # in a single rasterize call over the whole list.
+            rasterize(shapes, out=grid, transform=transform)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     grid.astype("u1").tofile(args.out.with_suffix(".bin"))
     out_header = dict(header, dtype="|u1", nodata=255, classes={str(i): n for n, i in index.items()},
