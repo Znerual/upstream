@@ -454,12 +454,32 @@ aquifer (`leaching_n_g`).
 |---|---|---|
 | Wastewater plants (point sources) | `domestic_load(persons served x plant_scale, emission, removal of the level)`; removal presets none, primary, secondary, advanced (= tertiary) from `loads.rs` | plant list per unit (persons, level), `plant_scale` = unit population in the year / in the list's reference year |
 | Unsewered population | persons x (1 - sewer connection) x emission x (1 - on-site removal) | unit population, sewer connection series, on-site removal (BOD 60 %, FC 1 log, N 20 %, P 30 %, assumed) |
+| Industrial facilities (point sources) | constant daily load per unit from the reported direct releases to water of the EEA Industrial Reporting database (`industry.rs`, below); added to `to_river`, not to `domestic` | table `loads/industry.csv` (unit, facility, pollutant, year, kg_yr, accidental_kg) |
 | Combined-sewer bypass | share of the plant load untreated when runoff > ratio x mean runoff (heuristic) | `sewer_overflow.*` |
 | Diffuse N and P | surplus (kg/ha/yr) per cropland and grassland x area x delivery, scaled with runoff / mean runoff, clamped (`diffuse_agri_load`; SPARROW, Smith et al. 1997; Global NEWS, Seitzinger et al. 2005) | land use, surplus per class, scaled by year with the Eurostat national series |
 | N leaching | (surplus x leaching share + deposition x land x deposition leaching) / 365 to the vadose zone and aquifer or karst | `nutrients.*` |
 | Natural P export | `p_background` kg/ha/yr on all land | assumed |
 | Atmospheric deposition (optional) | `deposition_n` kg N/ha/yr on all land, surface and leaching parts; 0 switches it off (`--deposition`) | assumed 12 |
 | Road salt | on days below `salt_below_c`: salted km (class weights x km) x width x dose, as dissolved solids | road length per class from OSM, `roads.*` |
+
+**Industrial point sources (`quality::industry`).** Source: EEA Industrial Reporting database
+(IED and E-PRTR, CC BY 4.0), converted by `pipeline/eprtr_convert.py` and assigned to units by
+`pipeline/loads_industry_eprtr.py` (the unit that contains the facility, standing in for the
+unit of its outfall). Kept: releases to water only (the E-PRTR transfers of waste water to an
+off-site plant are another table and never read, so water that is treated by a municipal plant
+is not counted twice) and no facility whose main activity is urban waste-water treatment (5(f):
+the plants of HydroWASTE). Mapping to the model constituents: total nitrogen to `n_g`, total
+phosphorus to `p_g`, chloride to `tds_g`; BOD5 = 0.4 x COD (or 1.2 x TOC where only TOC is
+reported, COD wins if both are) with the ratios assumed generic ranges, not calibrated; faecal
+coliforms are not reported; heavy metals and other pollutants are kept in the table but not
+modelled. The accidental part of a row is removed (one-off events, not the standing load).
+Years before 2007 and gaps have no report: values between two reports are interpolated, earlier
+years hold the first report constant, later years the last (no sector output history is used;
+this under-estimates the past of a declining industry); every such value is marked estimated
+(`FacilityLoad::estimated`). The load is constant through the year (no seasonality).
+`upstream-cli quality` reads `<loads>/industry.csv` if present and adds columns
+`industrial_bod_kg, industrial_n_kg, industrial_p_kg` to `quality-loads.csv`; the game package
+carries the table as `landscape/quality/industry.csv`. Without the table nothing changes.
 
 The sewage returned by the water-use module (`ReturnKind::Wastewater`) is a water flow only; its
 constituent mass is carried here, so nothing is counted twice.
@@ -540,6 +560,7 @@ temperature comparison and the published reference values, and writes `quality-d
 | Data | Used for | Licence (checked) | Shipped |
 |---|---|---|---|
 | HydroWASTE v1.0, Ehalt Macedo et al. 2022, ESSD 14, 559, doi 10.6084/m9.figshare.14847786 | wastewater plants: location, persons served, treatment level | CC BY 4.0 (figshare record, 2026-11) | processed table yes, with attribution |
+| EEA Industrial Reporting database (IED and E-PRTR), European Environment Agency | industrial point sources: facilities, direct releases to water by pollutant and year | CC BY 4.0 (dataset page, 2026-11-23); **data not retrieved yet** (`docs/verification.md`, section 10) | processed table with attribution, once retrieved |
 | EEA UWWTD plant data | alternative plant source | public GIS layers with INSPIRE access limits; downloads need Eionet login; not used | no |
 | ESA WorldCover 2021 v200, Zanaga et al. 2022 | land use (cropland, grassland, forest, built-up) | CC BY 4.0 | per-unit areas yes |
 | Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |

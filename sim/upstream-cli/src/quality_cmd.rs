@@ -42,6 +42,7 @@ use upstream_sim::lakes::{Bathymetry, Lake, LakeParams as WaterLakeParams, Water
 use upstream_sim::quality::aquifer::{nitrate_n_to_no3, vadose_travel_time_years};
 use upstream_sim::quality::coupling::LakeReach;
 use upstream_sim::quality::coupling::{GroundwaterParams, GroundwaterQuality, UnitGroundwater};
+use upstream_sim::quality::industry;
 use upstream_sim::quality::loads::Loads;
 use upstream_sim::quality::river::{RiverParams, RiverQuality};
 use upstream_sim::quality::sources::{Plant, SourceParams, TreatmentLevel, UnitSources, unit_day};
@@ -452,6 +453,22 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     // Inputs per unit.
     let landuse = read_landuse(&format!("{loads_dir}/landuse-units.csv"), n)?;
     let plants = read_plants(&format!("{loads_dir}/plants.csv"), n)?;
+    // Industrial point sources (pipeline step `loads`, optional): direct releases to water.
+    let releases = match fs::read_to_string(format!("{loads_dir}/industry.csv")) {
+        Ok(text) => industry::parse_csv(&text)?,
+        Err(_) => Vec::new(),
+    };
+    if !releases.is_empty() {
+        println!(
+            "industry: {} release rows of {} facilities",
+            releases.len(),
+            releases
+                .iter()
+                .map(|r| r.facility.as_str())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+        );
+    }
     let road_weights = (
         table.need("roads.weight_major")?,
         table.need("roads.weight_minor")?,
@@ -733,7 +750,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     model = model.with_quality(layer);
 
-    let mut annual: BTreeMap<i32, [f64; 12]> = BTreeMap::new();
+    let mut annual: BTreeMap<i32, [f64; 15]> = BTreeMap::new();
     let mut daily =
         String::from("date,q_m3s,temp_c,bod_mg_l,fc_per_100ml,tds_mg_l,n_mg_l,no3_mg_l,p_ug_l\n");
     let mut month_temp: Vec<BTreeMap<(i32, u32), (f64, u32)>> = vec![BTreeMap::new(); n];
@@ -775,11 +792,13 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             params.grass_n_surplus = base.grass_n_surplus * n_scale;
             params.crop_p_surplus = base.crop_p_surplus * p_scale;
             params.grass_p_surplus = base.grass_p_surplus * p_scale;
+            let industrial = industry::unit_loads(&releases, year, n);
             for u in 0..n {
                 unit_sources[u] = UnitSources {
                     people: pop[u],
                     sewer_connection: rate,
                     plants: plants[u].clone(),
+                    industry: industrial[u],
                     plant_scale: if pop_ref[u] > 0.0 {
                         pop[u] / pop_ref[u]
                     } else {
@@ -800,6 +819,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         }
         let mut domestic_day = Loads::default();
         let mut diffuse_day = Loads::default();
+        let mut industry_day = Loads::default();
         for u in 0..n {
             let day = unit_day(
                 &unit_sources[u],
@@ -810,7 +830,8 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             );
             q.loads[u] = day.to_river;
             domestic_day += day.domestic;
-            diffuse_day += day.to_river + day.domestic * -1.0;
+            diffuse_day += day.to_river + day.domestic * -1.0 + day.industry * -1.0;
+            industry_day += day.industry;
             if let Some(g) = q.groundwater.as_mut() {
                 g.leaching_n_g_day[u] = day.leaching_n_g;
             }
@@ -888,7 +909,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             let e = sum_no3_period.entry(year).or_insert((0.0, 0));
             e.0 += no3;
             e.1 += 1;
-            let a = annual.entry(year).or_insert([0.0; 12]);
+            let a = annual.entry(year).or_insert([0.0; 15]);
             let o = &out.quality[data.outlet];
             let kg = 1e-3;
             a[0] += domestic_day.bod_g * kg;
@@ -897,6 +918,9 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             a[3] += diffuse_day.n_g * kg;
             a[4] += diffuse_day.p_g * kg;
             a[5] += diffuse_day.tds_g * kg;
+            a[12] += industry_day.bod_g * kg;
+            a[13] += industry_day.n_g * kg;
+            a[14] += industry_day.p_g * kg;
             a[6] += out.groundwater.iter().map(|g| g.to_river.n_g).sum::<f64>() * kg;
             a[7] += (o.n.outflow + o.n.abstracted) * kg;
             a[8] += (o.p.outflow + o.p.abstracted) * kg;
@@ -971,10 +995,12 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
 
     // Annual budget.
     let mut csv = String::from(
-        "year,domestic_bod_kg,domestic_n_kg,domestic_p_kg,diffuse_n_surface_kg,diffuse_p_kg,road_salt_tds_kg,groundwater_n_to_river_kg,outlet_n_kg,outlet_p_kg,outlet_tds_kg,denitrified_kg\n",
+        "year,domestic_bod_kg,domestic_n_kg,domestic_p_kg,diffuse_n_surface_kg,diffuse_p_kg,road_salt_tds_kg,groundwater_n_to_river_kg,outlet_n_kg,outlet_p_kg,outlet_tds_kg,denitrified_kg,industrial_bod_kg,industrial_n_kg,industrial_p_kg\n",
     );
     println!("annual budget over the network (kg per year):");
-    println!("  year  domestic N  domestic P  surface N  groundwater N  outlet N  outlet P  salt");
+    println!(
+        "  year  domestic N  domestic P  surface N  groundwater N  outlet N  outlet P  salt  industry N"
+    );
     for (y, a) in &annual {
         if a[11] < 300.0 {
             continue;
@@ -984,20 +1010,22 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             "{y},{}\n",
             a[..11]
                 .iter()
+                .chain(&a[12..15])
                 .map(|v| format!("{:.0}", v * f))
                 .collect::<Vec<_>>()
                 .join(",")
         ));
         if (*y - eval0) % 5 == 0 || *y == eval1 {
             println!(
-                "  {y}  {:>10.0}  {:>10.0}  {:>9.0}  {:>13.0}  {:>8.0}  {:>8.0}  {:>8.0}",
+                "  {y}  {:>10.0}  {:>10.0}  {:>9.0}  {:>13.0}  {:>8.0}  {:>8.0}  {:>8.0}  {:>11.0}",
                 a[1] * f,
                 a[2] * f,
                 a[3] * f,
                 a[6] * f,
                 a[7] * f,
                 a[8] * f,
-                a[5] * f
+                a[5] * f,
+                a[13] * f
             );
         }
     }

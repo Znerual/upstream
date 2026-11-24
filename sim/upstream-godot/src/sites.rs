@@ -204,8 +204,16 @@ pub struct Industry {
     /// Size class 1 to 3.
     pub size: u8,
     pub area_ha: f64,
-    /// Persons served (plants), 0 for factories.
+    /// Persons served (plants); population equivalent of the reported releases (factories of
+    /// the industrial register), 0 for other factories.
     pub load: f64,
+    /// Reported direct releases to water of a register facility in `reported_year`, kg per
+    /// year: BOD (from COD or TOC), nitrogen, phosphorus, chloride. `None` without a report.
+    pub reported_kg: Option<[f64; 4]>,
+    pub reported_year: i32,
+    /// The reported value is carried over from other years (back-cast rules of
+    /// `quality::industry`).
+    pub reported_estimated: bool,
     /// Years the site stands (0: no limit).
     pub year_from: i32,
     pub year_to: i32,
@@ -307,6 +315,17 @@ impl Sites {
                     )),
                     _ => None,
                 };
+                // Optional columns of the reported releases (absent in older packages).
+                let reported = ["bod_kg", "n_kg", "p_kg", "cl_kg"]
+                    .iter()
+                    .map(|n| {
+                        t.column(n)
+                            .ok()
+                            .and_then(|c| t.cell(r, c).parse::<f64>().ok())
+                    })
+                    .collect::<Option<Vec<f64>>>()
+                    .map(|v| [v[0], v[1], v[2], v[3]]);
+                let opt = |n: &str| t.column(n).ok().map(|c| t.cell(r, c)).unwrap_or("");
                 sites.industry.push(Industry {
                     id: t.cell(r, t.column("id")?).to_string(),
                     kind: match t.cell(r, t.column("kind")?) {
@@ -321,6 +340,9 @@ impl Sites {
                     size: field(&t, r, "size")? as u8,
                     area_ha: field(&t, r, "area_ha")?,
                     load: field(&t, r, "load")?,
+                    reported_kg: reported,
+                    reported_year: opt("load_year").parse().unwrap_or(0),
+                    reported_estimated: opt("estimated") == "1",
                     year_from: field(&t, r, "year_from")? as i32,
                     year_to: field(&t, r, "year_to")? as i32,
                     outflow,
@@ -1133,6 +1155,9 @@ mod tests {
             size,
             area_ha: 40.0,
             load: 0.0,
+            reported_kg: None,
+            reported_year: 0,
+            reported_estimated: false,
             year_from: 0,
             year_to: 0,
             outflow: out,

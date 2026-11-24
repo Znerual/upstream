@@ -120,7 +120,7 @@ impl UpstreamSites {
     }
 
     /// Industrial site `i` in `year`: `index, id, kind (factory|plant), name, source, unit, x, y,
-    /// z (model anchor), size (1 to 3), area_ha, load (persons served), active, radius (of the
+    /// z (model anchor), size (1 to 3), area_ha, load (persons served; population equivalent of the reported releases of a factory), has_report, report_bod_kg, report_n_kg, report_p_kg, report_cl_kg (kg per year of report_year), report_year, report_estimated, active, radius (of the
     /// yard at scale 1, cells), has_outflow, out_x, out_y, out_z, out_unit`.
     #[func]
     fn industry_info(&self, i: i64, year: i64) -> VarDictionary {
@@ -148,6 +148,14 @@ impl UpstreamSites {
         d.set("size", i64::from(s.size));
         d.set("area_ha", s.area_ha);
         d.set("load", s.load);
+        d.set("has_report", s.reported_kg.is_some());
+        let kg = s.reported_kg.unwrap_or_default();
+        d.set("report_bod_kg", kg[0]);
+        d.set("report_n_kg", kg[1]);
+        d.set("report_p_kg", kg[2]);
+        d.set("report_cl_kg", kg[3]);
+        d.set("report_year", i64::from(s.reported_year));
+        d.set("report_estimated", s.reported_estimated);
         d.set("active", s.active(year as i32));
         d.set("radius", f64::from(sites::yard_radius(s)));
         d.set("has_outflow", s.outflow.is_some());

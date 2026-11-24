@@ -646,7 +646,15 @@ func describe(hit: Dictionary) -> Dictionary:
 			rows.append(["People served", "%.0f" % info["load"]])
 		else:
 			rows.append(["Kind", "industrial site"])
-			rows.append(["Site area", "%.0f ha" % info["area_ha"]])
+			if info["area_ha"] > 0.0:
+				rows.append(["Site area", "%.0f ha" % info["area_ha"]])
+			if info["has_report"]:
+				var note := " (carried over from earlier reports)" if info["report_estimated"] else ""
+				rows.append(["Reported releases to water", "%d%s" % [info["report_year"], note]])
+				rows.append(["Nitrogen", "%s kg per year" % _thousands(info["report_n_kg"])])
+				rows.append(["Phosphorus", "%s kg per year" % _thousands(info["report_p_kg"])])
+				rows.append(["Oxygen demand (BOD)", "%s kg per year" % _thousands(info["report_bod_kg"])])
+				rows.append(["Equal to the wastewater of", "%s people" % _thousands(info["load"])])
 		rows.append(["Size class", "%d of 3" % info["size"]])
 		if not info["active"]:
 			rows.append(["Status", "not standing in %d" % year])
@@ -660,6 +668,18 @@ func describe(hit: Dictionary) -> Dictionary:
 		var register: String = DataPaths.common_text("site_sources.toml", info["source"])
 		out["source"] = register if register != "" else "site register (%s)" % info["source"]
 	return out
+
+
+## Rounded thousands-separated number for the inspector.
+func _thousands(value: float) -> String:
+	var n := int(round(value))
+	var text := str(absi(n))
+	var out := ""
+	for i in text.length():
+		if i > 0 and (text.length() - i) % 3 == 0:
+			out += " "
+		out += text[i]
+	return ("-" if n < 0 else "") + out
 
 
 func _growth(index: int) -> String:
