@@ -222,6 +222,26 @@ the failure case of the model (1.7) lies inside that spread and the threshold (1
 a flood on treated water (0.8). No change; the margin stays thin by construction, and the cholera
 model, not the incidence model, carries the severe outcomes.
 
+Own wells and the river (2026-11). The smoke test on the Ybbs at Greimpersdorf package failed with
+"Disease outbreak: 1.6 deaths per 100,000" in the first season, while Ybbs-Opponitz stayed at 1.3
+(the check of the fix of 73744f6 ran on Opponitz only, so the fault is older than the merges
+since; at 73744f6 itself the Greimpersdorf package gives the same 1.6). Cause: the allocation gives
+a household claim on its own wells every source linked to the node in order, and where the
+groundwater source of a unit cannot cover the claim (the smoke game runs at demand stress 3) the
+rest comes from the river. The health chain mixed that river water into the raw water the
+private households drink: the river carries 2,000 to 3,000 faecal coliforms per 100 mL in the
+1950s (little treatment, 20 % sewer connection), the service of those people dropped from basic
+to unimproved (relative risk 0.79 to 1.0) and the units of Waidhofen and its valley reached 1.8
+deaths per 100,000, the catchment 1.56, above the threshold. Opponitz has few such units. Fix
+(`supply::node_day`): the drinking water of households on their own wells is the groundwater
+share of the claim (spring and aquifer sources); a node without groundwater link keeps all its
+sources. The river top-up is garden, washing and stock water. Result over the first 56 seasons of
+the smoke game: Greimpersdorf 1.56 (season 0) to a median of 0.84 and a maximum of 1.38;
+Opponitz 0.79 median and 1.32 maximum before, 0.78 and 1.30 after. Test
+`own_wells_topped_up_from_the_river_drink_groundwater`. The margin to the threshold (1.5) stays
+thin in the worst season by construction (see above); `frontend/check.sh` runs the smoke test on
+both packages.
+
 The epidemic loss condition (20 per 100,000 in two seasons) cannot be reached by the incidence
 model with high-income fatality; the cholera scenario below supplies a pathogen with its own case
 fatality.
@@ -423,11 +443,14 @@ persons in the given seasons.
    strictness: contained, no declaration.
 5. Game: `turn::tests::cholera_events_lose_condition_and_levers` and `epidemic::tests`.
 
-**Limits.** Households on their own wells drink the raw water of whatever source the allocation
-gave them; in the frontend smoke game (demand stress 3) they end up on a polluted small river and
-imported cases keep a smouldering epidemic going from 1952 that the mobility spreads over the units
-and that reaches the loss condition in 1953 (the smoke test keeps office): a failure state of the
-sandbox, not of a normal campaign. Mobility leaves the catchment only through the imports. The
+**Limits.** Households on their own wells drink the groundwater (spring and aquifer sources) the
+allocation gave them; the part of their claim that the allocation tops up from the river when the
+wells cannot cover it (demand stress, low-yield aquifers) is not drunk raw (see Plausibility of
+health events, "Own wells and the river"). Before that rule, households in the frontend smoke game
+(demand stress 3) ended up drinking a polluted small river and imported cases kept a smouldering
+epidemic going from 1952 that the mobility spreads over the units and that reaches the loss
+condition in 1953 (the smoke test keeps office): a failure state of the sandbox, not of a normal
+campaign. Mobility leaves the catchment only through the imports. The
 tracer has no lake box, no hyperinfectivity of fresh Vibrio and no growth in warm water; no
 seasonality of the pathogen, no age structure. The tap water of Hamburg in 1892 is an estimate, so
 `rho a` is known to a factor of about 5. Typhoid and the Cryptosporidium class (Milwaukee 1993) are

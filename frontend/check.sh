@@ -4,7 +4,8 @@
 # and exporter code of the checkout), the smoke tests pass and the game starts and exits cleanly.
 # Run it after any merge or change that touches sim/ or frontend/.
 # Usage: frontend/check.sh   (the package is UPSTREAM_DATA or data/export/ybbs-opponitz; the game
-# start needs xvfb-run and is skipped without it)
+# start needs xvfb-run and is skipped without it; the Greimpersdorf smoke test runs when
+# data/export/ybbs-greimpersdorf exists)
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
@@ -37,6 +38,15 @@ step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
 step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
+# The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
+# Opponitz one hides; skipped when it has not been exported.
+greim="$root/data/export/ybbs-greimpersdorf"
+if [[ -f "$greim/manifest.json" ]]; then
+    step smoke_greimpersdorf "SMOKE OK" env UPSTREAM_DATA="$greim" UPSTREAM_SMOKE_NO_LAKE=1 \
+        "$godot" --headless --path "$here" -s res://scripts/smoke.gd
+else
+    echo "skip smoke_greimpersdorf (no package at $greim)"
+fi
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
     step game "" env UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
