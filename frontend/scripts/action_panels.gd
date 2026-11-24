@@ -51,7 +51,7 @@ var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
-var _law_land_anchor: Control  # heading of the Land and soil section of the law window
+var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
 var _tool_header: HBoxContainer
@@ -882,12 +882,13 @@ func _fill_law() -> void:
 		_law_health_anchor = _label(_window_body, "Public health", 15)
 		for p in health_laws:
 			_law_row(p)
-	# Land and soil: rules for field traffic against compaction (docs/modules/soil.md).
+	# Land, fields and roads: soil protection against compaction (docs/modules/soil.md), the
+	# fertiliser limit (nitrate) and the road-salt limit (chloride; docs/modules/landscape.md).
 	var land_laws: Array = api.policies().filter(func(p): return p.get("land", false))
 	_law_land_anchor = null
 	if not land_laws.is_empty():
 		_window_body.add_child(HSeparator.new())
-		_law_land_anchor = _label(_window_body, "Land and soil", 15)
+		_law_land_anchor = _label(_window_body, "Land, fields and roads", 15)
 		for p in land_laws:
 			_law_row(p)
 	_window_body.add_child(_law_preview_box)
@@ -941,6 +942,10 @@ func _law_row(p: Dictionary) -> void:
 		slider.max_value = p["max"]
 		slider.step = (p["max"] - p["min"]) / 40.0
 		slider.value = p["level"]
+		# Screenshots: UPSTREAM_LAW_SLIDER=id=level moves the slider of one law (the quote shows).
+		var wanted := OS.get_environment("UPSTREAM_LAW_SLIDER").split("=")
+		if wanted.size() == 2 and wanted[0] == id:
+			slider.value = float(wanted[1])
 		slider.custom_minimum_size = Vector2(220, 20)
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(slider)
@@ -965,6 +970,13 @@ func _law_row(p: Dictionary) -> void:
 		var q: Dictionary = api.quote_policy(id, v[0], v[1])
 		if q["ok"]:
 			info.text = "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])]
+			if q["enforcement_meur_year"] > 0.0:
+				info.text += " Enforcement up to %s a year." % controller.meur(q["enforcement_meur_year"])
+			var groups := PackedStringArray()
+			for a in q["approval"]:
+				groups.append("%s %+.0f" % [a["group"], a["points"]])
+			if not groups.is_empty():
+				info.text += " Target approval: " + ", ".join(groups) + "."
 			info.add_theme_color_override("font_color", DIM_TEXT)
 		else:
 			var err: String = q["error"]
@@ -1141,7 +1153,7 @@ func show_law_health() -> void:
 	await _show_law_section("health")
 
 
-## Opens the law window scrolled to its Land and soil section (screenshots: UPSTREAM_PANEL=law_land).
+## Opens the law window scrolled to its Land, fields and roads section (screenshots: UPSTREAM_PANEL=law_land).
 func show_law_land() -> void:
 	await _show_law_section("land")
 

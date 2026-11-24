@@ -1140,3 +1140,47 @@ fn the_water_use_view_adds_the_wells_as_an_estimate() {
     let rows = crate::landscape_views::extra_rows(&g, "water_use", 1, 0, Some(&sites));
     assert!(rows[0].1.contains("wells about 10"), "{rows:?}");
 }
+
+/// The fertiliser and road-salt laws through the game: the quote names the approval shifts and
+/// the enforcement cost, the laws come into force after their delay, the quality chain gets the
+/// multipliers and the inspector rows of the nitrate and water-quality views say so.
+#[test]
+fn fertiliser_and_road_salt_laws_reach_the_loads_and_the_inspector() {
+    let f = Fixture::new("land-laws", &["quality", "landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let rows = |g: &Game, view: &str| crate::landscape_views::law_rows(g, view, 2);
+    assert!(rows(&g, "nitrate")[0].1.contains("no law in force"));
+    assert!(rows(&g, "quality")[0].1.contains("no law in force"));
+    let (approval, enforcement) = c.policy_effects("fertiliser_limit", 1.0, None);
+    let points = |name: &str| approval.iter().find(|a| a.0 == name).map(|a| a.1);
+    assert!(points("Farmers").is_some_and(|p| p < -30.0), "{approval:?}");
+    assert!(points("Environmental groups").is_some_and(|p| p > 30.0));
+    assert!(enforcement > 0.0);
+    // Repealing towards the level in force changes nothing.
+    assert!(c.policy_effects("fertiliser_limit", 0.0, None).0.is_empty());
+    // Enough political capital for both laws in one turn.
+    c.state.political_capital = 100.0;
+    c.plan_policy("fertiliser_limit", 1.0, None).unwrap();
+    c.plan_policy("road_salt_limit", 1.0, None).unwrap();
+    let views = c.policy_views();
+    assert!(views.iter().filter(|p| p.planned).count() == 2);
+    for _ in 0..6 {
+        c.advance(&mut g).unwrap();
+    }
+    let (fert, salt) = g
+        .landscape
+        .as_ref()
+        .unwrap()
+        .quality
+        .as_ref()
+        .unwrap()
+        .law_multipliers();
+    assert!(fert < 0.9 && salt < 0.9, "{fert} {salt}");
+    let n = rows(&g, "nitrate");
+    assert!(
+        n[0].0 == "Fertiliser limit" && n[0].1.contains("cut by"),
+        "{n:?}"
+    );
+    assert!(rows(&g, "quality")[0].1.contains("cut by"));
+    assert!(rows(&g, "bacteria").is_empty());
+}

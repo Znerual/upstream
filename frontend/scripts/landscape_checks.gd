@@ -90,8 +90,7 @@ func run(dir: String) -> int:
 	# docs/modules/country.md) skips their checks; its wetlands are still checked.
 	if not info["land_cover"] or not info["quality"]:
 		print("landscape: no land cover or quality data, their checks skipped")
-		var w0 := _wetlands(dir)
-		return w0 if w0 != 0 else _flood_land(dir)
+		return _later_checks(dir, false)
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")
@@ -177,8 +176,7 @@ func run(dir: String) -> int:
 	print("built share of unit %d: %.3f -> %.3f" % [_land_unit, built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
-	var w := _wetlands(dir)
-	return w if w != 0 else _flood_land(dir)
+	return _later_checks(dir, true)
 
 
 ## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
@@ -337,4 +335,66 @@ func _flood_land(dir: String) -> int:
 	for u in [river, town]:
 		if u >= 0:
 			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
+	return 0
+
+
+## Wetlands, floodplain and storm-water works, and (with the quality chain) the land laws.
+func _later_checks(dir: String, quality: bool) -> int:
+	var w := _wetlands(dir)
+	if w != 0:
+		return w
+	var f := _flood_land(dir)
+	if f != 0 or not quality:
+		return f
+	return _land_laws(dir)
+
+
+## Fertiliser and road-salt laws (and soil protection) in the Land, fields and roads section of
+## the law window: quotes with approval and enforcement, the order, the law in force after its
+## delay, and the inspector rows of the nitrate and water-quality views.
+func _land_laws(dir: String) -> int:
+	var c := _campaign(dir, false, false)
+	if c[2] != "":
+		return _fail(c[2])
+	var sim = c[0]
+	var actions = c[1]
+	var land := {}
+	for p in actions.policies():
+		if p.get("land", false):
+			land[p["id"]] = p
+	for id in ["soil_protection", "fertiliser_limit", "road_salt_limit"]:
+		if not land.has(id):
+			return _fail("law %s is not in the Land, fields and roads section" % id)
+		var q: Dictionary = actions.quote_policy(id, 0.67, "")
+		if not q["ok"]:
+			return _fail("%s quote: %s" % [id, q["error"]])
+		if q["approval"].is_empty() or q["enforcement_meur_year"] <= 0.0:
+			return _fail("%s quote without approval or enforcement: %s" % [id, q])
+		print("%s at 0.67: %s; capital %.1f, enforcement %.2f M EUR/yr, approval %s" % [id, actions.policy_level_text(id, 0.67), q["capital"], q["enforcement_meur_year"], q["approval"]])
+	var e: String = actions.plan_policy("fertiliser_limit", 0.67, "")
+	if e != "":
+		return _fail("fertiliser law: " + e)
+	var salt: String = actions.plan_policy("road_salt_limit", 0.67, "")
+	print("road-salt law ordered: ", "yes" if salt == "" else salt)
+	var unit := _land_unit
+	for i in 7:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	for p in actions.policies():
+		if p["id"] == "fertiliser_limit":
+			print("fertiliser law: level %.2f, in force: %s" % [p["level"], p["level_text"]])
+			if p["level"] < 0.6:
+				return _fail("the fertiliser law is not in force after its delay")
+	sim.grant_node("water_quality_lab")
+	var rows: Array = sim.view_inspect("nitrate", unit)["rows"]
+	var found := false
+	for r in rows:
+		if r[0] == "Fertiliser limit":
+			print("nitrate inspector of unit %d: %s" % [unit, r[1]])
+			found = r[1].contains("cut by")
+	if not found:
+		return _fail("the nitrate inspector shows no fertiliser cut: %s" % [rows])
+	for r in sim.view_inspect("quality", unit)["rows"]:
+		if r[0] == "Road-salt limit":
+			print("water-quality inspector of unit %d: %s" % [unit, r[1]])
 	return 0

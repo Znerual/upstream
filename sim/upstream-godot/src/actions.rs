@@ -1524,6 +1524,56 @@ impl Campaign {
         policy_text::TextContext::new(&self.cfg, self.state.gdp_meur_year)
     }
 
+    /// Effects of enacting `level`/`choice` of policy `id` against the law in force: the change of
+    /// every group's target approval (display name, points; groups without a change left out)
+    /// and the enforcement cost at full enforcement, million EUR per year at the present
+    /// population (`upstream_game::policy::enforcement_cost_meur`, without the low-approval
+    /// surcharge).
+    pub fn policy_effects(
+        &self,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> (Vec<(String, f64)>, f64) {
+        let (Some(def), Some(ps)) = (self.cfg.policy(id), self.state.policy(id)) else {
+            return (Vec::new(), 0.0);
+        };
+        let now = policy::stance_points(def, ps.level, ps.choice.as_deref());
+        let next = policy::stance_points(def, level, choice);
+        let mut groups: Vec<String> = now.iter().chain(&next).map(|s| s.0.clone()).collect();
+        groups.dedup();
+        let mut out: Vec<(String, f64)> = Vec::new();
+        for g in groups {
+            if out.iter().any(|o| o.0 == g) {
+                continue;
+            }
+            let get = |v: &[(String, f64)]| v.iter().filter(|s| s.0 == g).map(|s| s.1).sum::<f64>();
+            let delta = get(&next) - get(&now);
+            if delta.abs() > 0.05 {
+                out.push((g, delta));
+            }
+        }
+        let named = out
+            .into_iter()
+            .map(|(g, p)| {
+                (
+                    self.cfg
+                        .group(&g)
+                        .map_or_else(|| g.clone(), |d| d.name.clone()),
+                    p,
+                )
+            })
+            .collect();
+        let in_force = (level - def.default).abs() > 1e-9 || choice.is_some();
+        let scale = self.state.population / self.cfg.rules.budget.reference_population;
+        let enforcement = if in_force {
+            def.enforcement_cost_meur * scale * 4.0
+        } else {
+            0.0
+        };
+        (named, enforcement)
+    }
+
     /// Sentence for the player of `level` of the numeric policy `id` (`[policy.display]`).
     pub fn policy_level_text(&self, id: &str, level: f64) -> Option<String> {
         let d = self.cfg.policy(id)?;
