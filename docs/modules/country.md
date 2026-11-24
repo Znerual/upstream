@@ -150,9 +150,12 @@ the regionalisation and shows in the water balance of the validation gauges.
    "Ybbs at Greimpersdorf assembled from two catchment models"): the join reproduces the monolithic model
    to NSE 0.999 with one parameter set; the donor parameter sets move the series more than the partition.
 3. **Austria-wide network and units**, forcing for all units, regionalised parameters, boundary inflows;
-   KGE per eHYD gauge in `docs/validation.md`.
-4. **Country game package** and loading in the game, `frontend/check.sh` with the default package
-   unchanged, smoke run of the country package.
+   KGE per eHYD gauge in `docs/validation.md` ("Austria as one model"). Done: median KGE 0.25 (1963-1992) and
+   0.22 (1993-2023) over 167 and 219 gauges; good where a donor fits (Inn, Danube, the Ybbs and Traun regions),
+   poor on the crystalline south and east and the northern molasse, for which no donor exists.
+4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
+   laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
+   `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged.
 
 ## 3. Implementation (stage 3)
 
