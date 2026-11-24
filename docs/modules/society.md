@@ -22,6 +22,7 @@ sourced facts are listed under "Sources and status".
 | `policy.rs` | enact, repeal, enforcement, delay, stances, mapping to `SimInputs` |
 | `projects.rs` | build, operate, maintain, decay, retire; capacity totals |
 | `economy.rs` | output gap from shortages, GDP, budget closure |
+| `mandatory.rs` | mandatory recurring costs of the water fund: network, grants to municipalities, outbreak response, administration and hydrographic service, research staff, flood repair, drought emergency supply |
 | `diplomacy.rs` | neighbours, treaties, compliance with observation rules, proposals, complaints, sanctions, AI, summits |
 | `turn.rs` | `resolve_turn`, `Decisions`, `Event`, `TurnResult` |
 | `world_events.rs` | historic world events: tables, firing by date, effects on approval, output, running cost, laws, research, diplomacy and cholera imports (`docs/modules/events.md`) |
@@ -67,7 +68,7 @@ generator. A lost election ends the run.
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax, energy_transition, public_health. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, energy_transition, public_health, grants. Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -102,11 +103,13 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
 | public_health q | `public_health_multiplier = 1 - 0.8 q_eff` on the dose and direct route of waterborne pathogens (boil-water notices, hygiene), `quality::supply::PublicHealth::exposure_multiplier` |
+| grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 
 ## Projects
 
 Reservoir, well, treatment plant, wastewater plant, pipeline (cost per 100 km), monitoring
-station, desalination (`regions/common/projects.toml`). Capex is paid over the build time; the
+station, desalination, flood protection (levees and walls of one unit, capacity in protected
+persons; `regions/common/projects.toml`). Capex is paid over the build time; the
 asset works at `units * unit_size * condition`; condition falls by `decay_per_season * (1 -
 maintenance_level)`; past its lifetime it is capped at 0.5, decays at twice the rate regardless of
 maintenance and retires at 0. Operation costs `capex * opex_frac / 4` per season, maintenance
@@ -117,11 +120,97 @@ capacities after condition and the sites of operating border stations.
 ## Economy and budget
 
 Potential GDP grows at the trend; the output gap is `sum_s gdp_share * sensitivity * unserved
-share` plus sanction hits, approached with `gap_smoothing` per season, so output recovers after a
-drought. Budget per season: revenue = water levy + tariff receipts (`ratio * reference tariff *
-delivered household and industry volume * (1 - corruption)`); costs = running cost of the existing
-network, project opex, maintenance, construction, enforcement, research, admin of new laws, side
-payments, interest. `debt_after = debt_before - (revenue - costs)` (tested).
+share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
+season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
+receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
+corruption)`); costs = the mandatory recurring costs (next section), project opex, maintenance,
+construction, enforcement, research, admin of new laws, side payments, interest. `debt_after =
+debt_before - (revenue - costs)` (tested). The budget is the national water fund's: health care is
+paid by another ministry and is not in it.
+
+## Mandatory costs (`mandatory.rs`)
+
+What the water fund pays every season whether or not the player builds anything. Each is its own
+line of `BudgetReport`, of the Budget window and of the season report. Money in million EUR at
+2020 prices; persons, volumes and stations at country scale (in a catchment package the catchment
+stands for the country, `k = country people / catchment people`, Ybbs at Opponitz: k = 772). The
+adapter fills the drivers (`summary::CostDrivers`, `sim/upstream-godot/src/actions/costs.rs`).
+Parameters: `regions/common/rules.toml` sections `[network]`, `[grants]`, `[administration]`,
+`[research_staff]`, `[outbreak_response]`, `[flood]`, `[drought_response]`; country values in
+`regions/<region>/society.toml` (`area_km2`, `flood_protection_years`, `[[grant_rate]]`); flood
+statistics in `regions/common/actions.toml [flood]`.
+
+| Line | Formula per season | Size (passive player, Ybbs package) |
+|---|---|---|
+| Running cost of the network | `(km * 1,300 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 48 (1950, three seasons) and 64 MEUR/yr (1951), 115 (1970), 153 (1990), 161 (2020) |
+| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,600 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value) / 1e6`, paid in equal parts over 25 years | 2 (1955), 22 (1970), 48 (1990), 37 MEUR/yr (2020); 470 to 650 MEUR committed and unpaid from the 1980s |
+| Water administration and gauges | `1.0 EUR * people / 4 + 0.3 MEUR/4 * laws in force * people / 8 M + sum stations * EUR per station type / 4` | 6.9 MEUR/yr without stations and laws; a stream gauge costs 15,000 EUR a year, and one in the Ybbs package stands for 165 in the country (2.5 MEUR/yr) |
+| Research staff | sum over owned nodes of `node_meur_year / 4` (0.1 to 4 MEUR/yr per node; oral rehydration 0: health care) | 0 (the passive player owns only the start node); about 20 MEUR/yr with the whole tree |
+| Outbreak response | `(waterborne cases * 60 EUR + cholera cases * 5,000 EUR) * detection / 1e6`, waterborne = diarrhoea cases of the nodes times their share of days failing the microbial check; detection 0.7 with the water-quality laboratory, 0.8 with health surveillance | below 0.5 MEUR/yr (the Ybbs supply rarely fails) |
+| Flood repairs | sum over units of `fund_share * damage`, see below | 0 in most years; 10 (2002), 377 (autumn 2007, a 280-year peak), 194 MEUR (2009); 8 MEUR/yr on average 1951 to 2020 |
+| Drought emergency supply | `(0.1 * household m3 lost to a drought * 15 EUR + public m3 lost to it * 1 EUR) / 1e6`; drought = source dry, low-flow rule, source run out among its users | 0 (Ybbs shortages of the passive player come from full intakes, which are missing capacity, not drought) |
+
+**Grants and connection.** The statutory rate is a step function of the country (Austria: 2 % from
+1950, Wasserbautenfoerderungsgesetz 1948; 5 % from 1959, Wasserwirtschaftsfonds); the law
+`municipal_grants` changes it by -10 to +30 points. The real federal share was about 20 % (40 % with
+the Laender); the game's fund collects less than the real federal water budget (levy 0.04 % of a
+GDP growing at the 2 % trend, reaching 174 bn EUR in 2020 against 380 bn real; tariff at the 1950
+price), so its statutory share is the balance value. The rate sets the pace of the connection
+programme: the society crate keeps the lead over the calendar (`GrantState::lead_years`, advanced
+by `(pace - 1) / 4` per season), and the adapter takes the connected share of the demand rows at
+`year + lead` (household water moves between the network and self-supply, the household demand
+stays) and the sewer share of the quality chain at `year + lead`. Faster connection brings more
+people onto treated supply and sewers (health, river quality) and more tariff revenue, and costs
+more grants for 25 years.
+
+**Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
+(after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
+run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
+observed gauge record transferred with `Q ~ A^0.75` as fallback). The model's daily peaks at the
+Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
+never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
+`Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:
+30, estimated) and `cover` = condition-weighted share of the unit's HQ100-zone people protected by
+levee projects. No damage when `Q <= Q_p`. Above: depth over the protection `h = 2 m * ((Q /
+Q_p)^0.6 - 1)` (Manning, wide channel), damage factor `D(h)` from the JRC depth-damage curve,
+people flooded `P * E(T)` with `T` the return period of `Q` and `E` the share of people in the flood
+zone of that return period (Austria: 3.0 % HQ30, 10.6 % HQ100, 15.8 % HQ300; log-linear, constant
+beyond 300 years), damage `= P * E(T) * 80,000 EUR * D(h)`, fund share 15 %. `P` is the unit's
+people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fifth of the country;
+1 for a whole-country package). A large flood shifts all groups' approval by `-4` points per
+percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
+Retention areas, polders and storm-water basins (roadmap item 14) plug in as a lower `Q` (peak
+reduction per unit) or a higher `Q_p` (protection per unit) without changing the damage function.
+
+**How prevention lowers the costs (through the simulation, not by discounts).**
+
+| Cost | Lever | Test |
+|---|---|---|
+| Flood repair | levees raise `Q_p` to the HQ100 of the unit (same hydrology, lower damage) | `actions::costs::tests::flood_protection_lowers_flood_repair_with_the_same_hydrology`, `mandatory::tests::protection_and_lower_peaks_reduce_flood_damage` |
+| Flood repair | a reservoir lowers the simulated peak of its reach | `actions::costs::tests::reservoir_lowers_peaks_and_flood_repair` |
+| Flood repair | none below the protection, rising above | `mandatory::tests::no_damage_below_the_protection_and_rising_above_it`, `turn::tests::flood_damage_enters_budget_events_approval_and_output` |
+| Outbreak response | treatment and disinfection lower the days failing the microbial check, the public-health law the cases; laboratory and surveillance detect earlier | `mandatory::tests::outbreak_response_scales_with_cases_and_detection_lowers_it` |
+| Drought emergency supply | wells, pipelines and storage keep sources from running dry; capacity shortages are not charged | `mandatory::tests::drought_response_counts_water_lost_to_dry_sources_only` |
+| Grants | the grants law: faster connection costs more | `mandatory::tests::higher_grants_speed_up_connection_and_cost_more`, `mandatory::tests::grants_follow_new_connections_and_are_paid_over_the_payout_years`, `water::tests::connection_share_moves_household_water_and_keeps_the_total` |
+| Network, administration, research | tariffs and building codes lower the billed volume; fewer laws and stations cost less | `mandatory::tests::network_cost_grows_with_connections_and_volume`, `mandatory::tests::administration_grows_with_stations_and_laws`, `mandatory::tests::research_staff_is_paid_per_owned_node` |
+
+**Balance of a passive player** (Ybbs at Opponitz, seed 1, no decisions,
+`UPSTREAM_DEV_KEEP_OFFICE=1`, test `real_campaign_budget_of_a_passive_player`; full table in
+`docs/validation.md`): reserve 83 MEUR at the end of 1957 and 199 MEUR at the end of 1970 (before:
+208 and 1,063), back near zero (20 MEUR) by 2000, debt of 311 MEUR after the autumn-2007 flood and 369
+MEUR at the end of 2020, 1.6 years of revenue (before: a reserve of 8,115 MEUR). Revenue rises from
+78 MEUR (1951) to 234 MEUR (2020); outside flood years the mandatory costs take 85 to 110 % of it (above 100 % in the oil-price years 1974 to 1990, when the network costs more).
+
+**Scale and open points.** National revenue against national costs: the network, grants,
+administration base, outbreak and drought lines scale with people and volumes, so a whole-country
+package (k near 1) gets the same per-person sizes; point stations count once each there
+(`country area / package area` = 1) and floods use `regional_share` only through `k - 1`. In the
+single-catchment package one region stands for a fifth of the country, so the size of a flood is
+plausible but its frequency is that of one region: the mean flood repair (8 MEUR/yr, 55 MEUR/yr of
+damage) is below the Austrian mean (several hundred MEUR of damage a year; 2002: about 3 bn, 2005:
+680 MEUR, 2013: 866 MEUR); the country package resolves this. The statutory grant rate, the network
+cost rates and the per-station and per-node costs are balance values or estimates (see the sources
+in `rules.toml`).
 
 ## Diplomacy
 
@@ -195,7 +284,15 @@ shown as health messages). The public-health law is in the Law window (section P
 | Desalination capex 1,000 to 2,500 USD per m3/day, Caldera and Breyer 2017 learning curve (1,580 USD per m3/day projected for 2030) | search summary of the paper's record plus a secondary blog for the range | derived, secondary |
 | Wastewater plant 1,450 to 1,850 USD per m3/day (conventional activated sludge) | vendor page waterandwastewater.com 2024, converted by the author (1 MGD = 3,785 m3/day) | estimated, not peer reviewed |
 | Drinking-water treatment, reservoir, well, pipeline, monitoring cost | none found | estimated |
-| Austria 1950 GDP (45,000 million EUR2020), population 6.9 million, group sizes, sector shares, tariff 0.45 EUR/m3, fixed opex | order-of-magnitude recollection, no primary source read | estimated |
+| Austria 1950 GDP (45,000 million EUR2020), population 6.9 million, group sizes, sector shares, tariff 0.45 EUR/m3 | order-of-magnitude recollection, no primary source read | estimated |
+| Mains 81,240 km (2025), sewers 94,400 km, 93 to 94 % on the public supply, 96 % on sewers | BMLUK Anlagenbestand page; OeWAV Branchenbild Abwasser 2024; OeVGW Benchmarking 2025 | verified (read) |
+| Investment in supply and sewerage 1959 to 2025: 71.2 bn EUR (17.3 supply, 53.9 wastewater), constant prices | BMLUK Anlagenbestand page | verified (read); per-person split and renewal rate derived |
+| Federal commitment ceiling above 200 MEUR/yr until 2009, 80 in 2019, 100 from 2024; grants paid over about 28 years | OeWAV Branchenbild 2024, BMLUK (read); KPC 2017/18 (search summary) | verified / search summary |
+| People in flood zones 270,996 (HQ30), 957,258 (HQ100), 1,419,473 (HQ300); HQ100 design basis; Katastrophenfonds rules | Rechnungshof 2025/35 (read) | verified |
+| Flood 2013: 866 MEUR direct damage, more than 134 MEUR federal water-engineering works | Austrian EU Solidarity Fund application, bmi.gv.at (read) | verified |
+| Depth-damage curve, maximum damage 750 EUR/m2 | Huizinga, de Moel, Szewczyk 2017, JRC105688 (read; European curve only as a figure, African table used) | derived |
+| Flood protection about 230 MEUR/yr federal, 16,000 people protected a year | BMLUK press release 2024 (read) | derived (cost per protected person) |
+| Network cost per km and m3, statutory grant rate, station and node running costs, outbreak and tanker costs | none found | estimated (balance values) |
 | Neighbour dependency (upstream, downstream, shared) | river geography from general knowledge | estimated; numbers (relation, trust, trade share) are game design |
 | Tennant fractions (10 % minimum, 30 % good) used as the env_flow range | Tennant 1975/1976 via docs/modules/water-use.md | verified there |
 | All group weights, stances, thresholds, probabilities | game design | estimated |
