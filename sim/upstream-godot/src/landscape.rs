@@ -567,6 +567,13 @@ impl Landscape {
         self.glaciers.is_some()
     }
 
+    /// Irrigated area of every unit, ha (empty without irrigation).
+    pub fn irrigated_ha_by_unit(&self) -> Vec<f64> {
+        self.irrigation
+            .as_ref()
+            .map_or(Vec::new(), |i| i.system.irrigated_area_ha())
+    }
+
     /// Irrigated area of the fields, ha (0 without irrigation).
     pub fn irrigated_ha(&self) -> f64 {
         self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)

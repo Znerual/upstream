@@ -96,6 +96,12 @@ source = "[BMLUK]: about 93 % of the population served by central water supply, 
 # design; the delivered public volume then matches the statistics, docs/validation.md "Country supply").
 [supply.municipal_works]
 follow_demand = true
+# Wells of the irrigated farms, mm per day over the irrigated area of a unit (with `follow_demand`): the existing
+# wells of a unit get this capacity on top, so the irrigation fields of the package (FAO-56, at most
+# `season_limit_mm` per season, regions/austria/irrigation.toml) can draw their water. A field asks for its whole
+# refill (40 to 60 mm) on the day it reaches the trigger; 10 mm per day spreads that over about a week, the pace of
+# a sprinkler rotation. status: estimated (game design).
+farm_wells_mm_day = 10.0
 
 # Real (physical) network loss as a share of the water entering the network.
 [[supply.network_loss_fraction]]

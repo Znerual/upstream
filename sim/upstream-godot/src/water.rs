@@ -567,6 +567,22 @@ impl Transfer {
     }
 }
 
+/// Capacity of the farms' own wells, mm per day over the irrigated area (`[supply.municipal_works]
+/// farm_wells_mm_day` of the water-use table; default 0).
+pub fn farm_wells_mm_day(water_use_toml: &str) -> f64 {
+    toml::from_str::<toml::Value>(water_use_toml)
+        .ok()
+        .and_then(|v| {
+            let w = v
+                .get("supply")?
+                .get("municipal_works")?
+                .get("farm_wells_mm_day")?;
+            w.as_float().or_else(|| w.as_integer().map(|i| i as f64))
+        })
+        .unwrap_or(0.0)
+        .max(0.0)
+}
+
 /// Whether the municipal works follow the demand (`[supply.municipal_works] follow_demand` of the
 /// water-use table; default false).
 pub fn municipal_works_follow_demand(water_use_toml: &str) -> bool {
@@ -1032,18 +1048,22 @@ impl WaterModel {
     /// Raises the existing intakes of every unit (wells, spring catchment, river intake) to the baseline
     /// factors times the demand of `rows` where that is more than they have (municipal works that follow
     /// the connections, `[supply.municipal_works]` of the region's water-use table). Never lowers them.
+    /// `farm_m3d[u]` is the capacity of the farms' own wells of unit `u` (irrigation), added to the
+    /// wells (empty: none).
     pub fn follow_demand(
         &mut self,
         water: &mut upstream_sim::basin::WaterSystem,
         rows: &[DemandRow],
         params: &ActionParams,
+        farm_m3d: &[f64],
     ) {
         for (u, row) in rows.iter().enumerate().take(self.river_source.len()) {
             let demand =
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
+            let farm = farm_m3d.get(u).copied().unwrap_or(0.0);
             self.baseline_well_m3d[u] =
-                self.baseline_well_m3d[u].max(cap(params.water.baseline_well_factor));
+                self.baseline_well_m3d[u].max(cap(params.water.baseline_well_factor) + farm);
             let mut raise = |s: usize, want: f64| {
                 if let Some(b) = self.transfer_base.iter_mut().find(|b| b.0 == s) {
                     b.1 = b.1.max(want);
@@ -1507,19 +1527,26 @@ mod tests {
         let (mut m, mut w) = WaterModel::build(&rows, &[0.0], &params(), (0.1, 1.0));
         let river = m.river_source[0];
         let (well0, river0) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
-        m.follow_demand(&mut w, &[row(10_000.0)], &params());
+        m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[]);
         assert!(
             m.baseline_well_m3d[0] > 5.0 * well0 && w.sources[river].capacity_m3d > 5.0 * river0
         );
         let (well1, river1) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
-        m.follow_demand(&mut w, &[row(500.0)], &params());
+        m.follow_demand(&mut w, &[row(500.0)], &params(), &[]);
         assert_eq!(
             (m.baseline_well_m3d[0], w.sources[river].capacity_m3d),
             (well1, river1)
         );
+        // The farms' wells come on top of the town's.
+        m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[5000.0]);
+        assert!((m.baseline_well_m3d[0] - well1 - 5000.0).abs() < 1e-9);
         assert!(municipal_works_follow_demand(
             "[supply.municipal_works]\nfollow_demand = true\n"
         ));
         assert!(!municipal_works_follow_demand("[supply]\n"));
+        assert_eq!(
+            farm_wells_mm_day("[supply.municipal_works]\nfarm_wells_mm_day = 3\n"),
+            3.0
+        );
     }
 }

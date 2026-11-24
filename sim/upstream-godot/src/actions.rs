@@ -517,6 +517,8 @@ pub struct Campaign {
     /// Front pages of the seasons with historic world events (`news.rs`).
     /// The existing intakes grow with the demand of the year (municipal works, water_use.toml).
     follow_demand: bool,
+    /// Capacity of the farms' wells over the irrigated area, mm/day (water_use.toml).
+    farm_wells_mm_day: f64,
     news: Vec<news::FrontPage>,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
@@ -648,6 +650,7 @@ impl Campaign {
             news: Vec::new(),
             flood_stats,
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
+            farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
         };
         Ok((campaign, game))
     }
@@ -1471,12 +1474,21 @@ impl Campaign {
         if let Some(d) = date {
             self.model.year = d.year;
         }
-        let basin = game.basin_mut();
-        if self.follow_demand
-            && let Some(water) = basin.water.as_mut()
-        {
-            self.model.follow_demand(water, &rows, &self.params);
+        if self.follow_demand {
+            // Farm wells for the irrigated area (m3/day = mm/day x ha x 10).
+            let farm: Vec<f64> = game
+                .landscape
+                .as_ref()
+                .map(|l| l.irrigated_ha_by_unit())
+                .unwrap_or_default()
+                .iter()
+                .map(|ha| ha * 10.0 * self.farm_wells_mm_day)
+                .collect();
+            if let Some(water) = game.basin_mut().water.as_mut() {
+                self.model.follow_demand(water, &rows, &self.params, &farm);
+            }
         }
+        let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
         if let Some(water) = basin.water.as_mut() {
