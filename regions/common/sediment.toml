@@ -86,7 +86,7 @@ compaction_classes = 2.0
 karst_retention = 1.0
 # Share of the sediment in water draining through a wetland that settles there (estimate).
 wetland_trap = 0.7
-# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 4000, with the transport
+# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 1500, with the transport
 # below against the eHYD suspended loads 2008-2023 (docs/validation/, sediment entry); the Rofenache
 # at Vent (48 percent glacier) carries 3058 t/km2/yr.
 glacier_ssc_mg_l = 1500.0
@@ -95,7 +95,8 @@ glacier_ssc_mg_l = 1500.0
 # c_max = c_sp v^sp_exp, t/m3 at the peak velocity (SWAT2009 Theoretical Documentation, eqs. 7:2.2.1
 # to 7:2.2.5; SPCON 0.0001 to 0.01, default 0.0001; SPEXP 1 to 2, 1.5 in the original Bagnold;
 # verified).
-# Calibrated: 0.002 (with glacier_ssc_mg_l and channel_erodibility; scan of docs/validation/).
+# Calibrated: 0.004 (with glacier_ssc_mg_l and channel_erodibility on half of the eHYD gauges, validated on
+# the other half; docs/validation/, entry 2026-11-25-02).
 c_sp = 0.004
 sp_exp = 1.5
 # At-a-station exponent of velocity on discharge, Leopold and Maddock 1953 (USGS PP 252; mean of the
@@ -105,7 +106,8 @@ velocity_exponent = 0.34
 # in a reach of the reference gradient, scaled by the reach gradient (the slope in the bed shear
 # stress; estimate) and by the excess shear stress (Q / Q_c)^0.4 - 1 above the critical flow
 # Q_c = critical_flow_ratio times the mean flow (estimate: the bed moves in floods, low flow is
-# clear). Calibrated: 0.02 at 1 percent (scan 0.01 to 0.3, docs/validation/).
+# clear). Calibrated: 0.04 at 1 percent, times the lithology factor of the unit (split-sample scan,
+# docs/validation/, entry 2026-11-25-02).
 channel_erodibility = 0.04
 reference_slope = 0.01
 critical_flow_ratio = 2.0

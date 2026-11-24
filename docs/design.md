@@ -366,10 +366,12 @@ then 19-22):
     delivery (Borselli IC, Vigiak SDR), reach transport with the SWAT simplified Bagnold capacity, excess-shear channel
     erosion and glacial flour, Brune trap efficiency in lakes and reservoirs whose settled sediment fills the reservoirs
     instead of the fixed rate of `lakes.rs`, turbidity through the treatment stages (disinfection shielding, cost
-    elasticity), the Sediment and turbidity view, inspector rows and charts, season messages. Validated against the
-    eHYD suspended loads of 30 gauges (2008-2023: median ratio 1.05, 11 within a factor 2, daily log correlation 0.63)
-    and the national soil loss of farmland (`docs/validation.md`). Open: lithology-dependent supply of Alpine
-    channels and torrents, sediment of boundary inflows, crop-specific cover.
+    elasticity), karst spring turbidity after storms, channel supply by the BQART lithology factor, sediment ratings of
+    the boundary inflows, the Sediment and turbidity view, inspector rows and charts, season messages, a `sediment` step
+    in both pipelines. Split-sample calibration against the eHYD suspended loads of 30 gauges on the calibrated country
+    set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
+    loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
+    ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat: a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so

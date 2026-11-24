@@ -49,7 +49,8 @@ Per unit and day, after the river step of the basin:
    connectivity index (Borselli, Cassi and Torri 2008: `IC = log10(D_up / D_dn)`, weighted by C, slope 0.005 to 1)
    through `SDR = 0.8 / (1 + exp((0.5 - IC) / 2))` (Vigiak et al. 2012; InVEST defaults). The karst share of the unit
    keeps its sediment underground; the share of the runoff that drains through a wetland leaves 70 % of its sediment
-   there; glacier runoff carries glacial flour at 4000 mg/L (calibrated).
+   there; glacier runoff carries glacial flour at 1500 mg/L (calibrated; the Rofenache at Vent carries 0.54 g/L on
+   average over all its water with 28 % glacier cover, Schmidt et al. 2022, Earth Surface Dynamics 10, 653-669).
 3. **Transport** through the reaches, upstream first: each reach is a mixed box of suspended mass. The transport
    capacity is the simplified Bagnold form of SWAT, `c_max = c_sp v^1.5` (SWAT 2009, eqs. 7:2.2.1 to 7:2.2.5) with the
    velocity at the day's flow `v = v_mean (Q / Q_mean)^0.34` (Leopold and Maddock 1953), `v_mean = Q_mean / (W d)` from
@@ -161,14 +162,15 @@ disinfection unless filtered first; the cost elasticity.
 
 ## 7. Limits and open points
 
-- **Sources of Alpine sediment.** Sheet and rill erosion of RUSLE supplies little in the Alps; the loads come from
-  channels, torrents, mass movements and glaciers. The channel term (gradient and excess shear) and the glacial flour
-  concentration are calibrated, not physically resolved: flysch and greywacke catchments (Bregenzerach, Brixentaler
-  Ache, Grosse Ache) are underestimated about threefold, crystalline and karst catchments with reservoir chains (Steyr,
-  Mur, Lavant, Enns) overestimated three- to ninefold. Lithology-dependent channel and hillslope supply is the next
-  step.
-- **Boundary inflows carry no sediment** (the Swiss Inn and Rhine, the Bavarian Danube cuts), so the Inn and the
-  Rhine are low.
+Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment" and "Sediment on the calibrated country
+set" (split-sample calibration on the calibrated country set: 22 of 30 gauges within a factor 2, median ratio 1.07).
+
+- **Karst against dolomite.** The BQART class of carbonate rock (1) does not separate the low sediment supply of karst
+  limestone (the Steyr is nine times too high) from the dolomite screes of the Lech (half too low); flysch and greywacke
+  catchments of the Kitzbühel Alps are a third to a quarter of the observed loads.
+- **Run-of-river chains** trap more fine sediment than the Brune curve gives for their residence time (Drau at Lavamünd
+  six times too high); flushing is not modelled.
+- **German and Czech cuts** use the rating of the Danube at Hainburg until the Bavarian GKD stations are read.
 - **Resolution.** LS on the 200 m country grid and the 25 m catchment grids differ; the erosivity is calibrated on the
   10 km units of the country. EPIC K of humus-rich Alpine soils is low (mean 0.015) against the nomograph-based values
   of European maps (about 0.03).
@@ -176,9 +178,9 @@ disinfection unless filtered first; the cost elasticity.
   not separated (the irrigation crop fields could give a crop-specific C).
 - **Bare land.** WorldCover's bare and sparse group in the Alps is rock and scree; its soil loss (about 40 to 60 t/ha a
   year at C = 0.1) is gross erosion on scree slopes, not sheet erosion of soil.
-- **Karst springs** carry no turbidity in the model (Vienna's mountain springs are known for turbidity after storms).
-- **Reservoir sedimentation** of the Austrian table is about 0.07 % of capacity a year (2008-2023, mostly Alpine
-  storage reservoirs with small catchments), below the 0.5 to 1 % of global reservoirs (Wisser et al. 2013); flushing
-  of run-of-river impoundments is not modelled.
+- **Karst spring turbidity** is an event form with estimated constants around one Jura spring event (Pronk et al. 2006);
+  no Austrian spring series was found to check it.
+- **Reservoir sedimentation** of the Austrian table is about 0.05 % of capacity a year (2008-2023, mostly Alpine storage
+  reservoirs with small catchments), below the 0.5 to 1 % of global reservoirs (Wisser et al. 2013).
 - The disinfection loss in turbid water and the turbidity removal of the stages are estimates around the WHO and EU
   limits; the cost elasticity holds for 6 to 89 NTU.
