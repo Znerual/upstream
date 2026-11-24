@@ -6,7 +6,13 @@
 //! [--units DIR --discharge FILE --basin-args "..." [--hydro-members 100]]`
 //!
 //! `--threads`, `--gpu` and `--gpu-adapter` as for `weather fit`; the threads apply to the whole
-//! validation.
+//! validation. `--residual-ranks K1,K2,...` and `--residual-neighbours M1,M2,...` also generate the
+//! realisations with the residual field in low-rank form (`K` leading components plus a nugget)
+//! or in nearest-neighbour form (`M` neighbours per element) and compare every statistic with
+//! the full generator ("Storage forms of the generator" in the report, tolerance
+//! [`FORM_TOLERANCE`]). The realisations are reduced to their statistics as they are generated.
+//!
+//! Writes `DIR/validation.md` and the trained generator `DIR/generator.bin`.
 //!
 //! Procedure: train on the training years; generate `members` independent realisations of the test
 //! years, each continuing from the observed state at the end of the training period (the way the game
@@ -21,7 +27,6 @@
 
 use std::fmt::Write as _;
 use std::fs;
-use std::sync::atomic::{AtomicUsize, Ordering};
 
 use upstream_sim::pgw::PgwPattern;
 use upstream_sim::weather::calendar::{days_from_civil, year_of};
@@ -47,6 +52,8 @@ struct Series<'a> {
     first_day: i64,
     values: &'a [f32],
     units: usize,
+    /// Pairs of neighbouring units (see [`near_pairs`]).
+    near: &'a [(usize, usize)],
 }
 
 impl Series<'_> {
@@ -191,26 +198,135 @@ fn metrics(s: &Series<'_>, weights: Option<&[f64]>, reference_annual_p: f64) -> 
         mean(&annual_maxima(s.first_day, &p3)),
     );
 
-    // Inter-site correlation of daily values (mean over all unit pairs, subsample of pairs).
-    let step = (u / 12).max(1);
-    for (v, label) in [(0usize, "P"), (1, "Tmin"), (2, "Tmax"), (4, "Rs")] {
-        let (mut sum, mut n, mut lo) = (0.0, 0usize, 1.0f64);
-        let cols: Vec<Vec<f64>> = (0..u).step_by(step).map(|k| s.unit_series(k, v)).collect();
+    // Inter-site correlation of daily values (mean, 10th percentile and minimum over the pairs
+    // of a subsample of about 24 units), of wet-day occurrence (precipitation >= 0.1 mm) and of
+    // the amounts on days wet at both units.
+    let step = (u / 24).max(1);
+    let sites: Vec<usize> = (0..u).step_by(step).collect();
+    let pair_stats = |m: &mut Metrics, label: &str, cs: Vec<f64>| {
+        let mut cs: Vec<f64> = cs.into_iter().filter(|c| c.is_finite()).collect();
+        cs.sort_by(f64::total_cmp);
+        push(m, &format!("corr_sites_{label}_mean"), mean(&cs));
+        push(m, &format!("corr_sites_{label}_p10"), quantile(&cs, 0.1));
+        push(
+            m,
+            &format!("corr_sites_{label}_min"),
+            cs.first().copied().unwrap_or(f64::NAN),
+        );
+    };
+    let pairs = |cols: &[Vec<f64>], f: &dyn Fn(&[f64], &[f64]) -> f64| -> Vec<f64> {
+        let mut cs = Vec::new();
         for i in 0..cols.len() {
             for j in i + 1..cols.len() {
-                let c = correlation(&cols[i], &cols[j]);
-                sum += c;
-                n += 1;
-                lo = lo.min(c);
+                cs.push(f(&cols[i], &cols[j]));
             }
         }
-        push(
-            &mut m,
-            &format!("corr_sites_{label}_mean"),
-            sum / n.max(1) as f64,
-        );
-        push(&mut m, &format!("corr_sites_{label}_min"), lo);
+        cs
+    };
+    for (v, label) in [
+        (0usize, "P"),
+        (1, "Tmin"),
+        (2, "Tmax"),
+        (3, "ea"),
+        (4, "Rs"),
+        (5, "wind"),
+    ] {
+        let cols: Vec<Vec<f64>> = sites.iter().map(|&k| s.unit_series(k, v)).collect();
+        let cs = pairs(&cols, &|a, b| correlation(a, b));
+        pair_stats(&mut m, label, cs);
+        if v == 0 {
+            let wet: Vec<Vec<f64>> = cols
+                .iter()
+                .map(|c| c.iter().map(|&x| f64::from(u8::from(x >= 0.1))).collect())
+                .collect();
+            let cs = pairs(&wet, &|a, b| correlation(a, b));
+            pair_stats(&mut m, "wet", cs);
+            let cs = pairs(&cols, &|a, b| {
+                let (x, y): (Vec<f64>, Vec<f64>) = a
+                    .iter()
+                    .zip(b)
+                    .filter(|(x, y)| **x >= 0.1 && **y >= 0.1)
+                    .map(|(x, y)| (*x, *y))
+                    .unzip();
+                if x.len() < 30 {
+                    f64::NAN
+                } else {
+                    correlation(&x, &y)
+                }
+            });
+            pair_stats(&mut m, "amount", cs);
+        }
     }
+    // Neighbouring units: correlation of daily values, of wet-day occurrence and of the amounts
+    // on days wet at both (the factor forms of the fields act first on these).
+    if !s.near.is_empty() {
+        for (v, label) in [
+            (0usize, "P"),
+            (1, "Tmin"),
+            (2, "Tmax"),
+            (3, "ea"),
+            (4, "Rs"),
+            (5, "wind"),
+        ] {
+            let cs: Vec<f64> = s
+                .near
+                .iter()
+                .map(|&(a, b)| {
+                    let (x, y) = (s.unit_series(a, v), s.unit_series(b, v));
+                    if v == 0 {
+                        correlation(&x, &y)
+                    } else {
+                        // Day-to-day anomalies (first differences), so the shared seasonal
+                        // cycle does not hide the local part.
+                        let dx: Vec<f64> = x.windows(2).map(|w| w[1] - w[0]).collect();
+                        let dy: Vec<f64> = y.windows(2).map(|w| w[1] - w[0]).collect();
+                        correlation(&dx, &dy)
+                    }
+                })
+                .collect();
+            push(&mut m, &format!("corr_near_{label}_mean"), mean(&cs));
+            push(
+                &mut m,
+                &format!("corr_near_{label}_min"),
+                cs.iter().copied().fold(f64::INFINITY, f64::min),
+            );
+        }
+        let wet: Vec<f64> = s
+            .near
+            .iter()
+            .map(|&(a, b)| {
+                let x: Vec<f64> = s
+                    .unit_series(a, 0)
+                    .iter()
+                    .map(|&p| f64::from(u8::from(p >= 0.1)))
+                    .collect();
+                let y: Vec<f64> = s
+                    .unit_series(b, 0)
+                    .iter()
+                    .map(|&p| f64::from(u8::from(p >= 0.1)))
+                    .collect();
+                correlation(&x, &y)
+            })
+            .collect();
+        push(&mut m, "corr_near_wet_mean", mean(&wet));
+    }
+    // Spatial coherence of wet days: share of units wet on a day, its spread, and the shares of
+    // days on which nearly all units are wet or only a few.
+    let wet_share: Vec<f64> = (0..days)
+        .map(|d| (0..u).filter(|&k| s.at(d, k, 0) >= 0.1).count() as f64 / u as f64)
+        .collect();
+    push(&mut m, "wet_area_mean", mean(&wet_share));
+    push(&mut m, "wet_area_sd", sd(&wet_share));
+    push(
+        &mut m,
+        "wet_area_ge90_share",
+        wet_share.iter().filter(|&&x| x >= 0.9).count() as f64 / days.max(1) as f64,
+    );
+    push(
+        &mut m,
+        "wet_area_scattered_share",
+        wet_share.iter().filter(|&&x| x > 0.0 && x < 0.1).count() as f64 / days.max(1) as f64,
+    );
 
     // Cross-variable consistency (basin means).
     push(&mut m, "corr_P_Tmax", correlation(&bm[0], &bm[2]));
@@ -330,34 +446,10 @@ fn flow_metrics(dates: &[String], q: &[f64], y0: i64, y1: i64) -> Metrics {
 }
 
 /// Applies `f` to `0..n` on all cores and returns the results in order.
-fn parallel_map<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync) -> Vec<T> {
-    let next = AtomicUsize::new(0);
-    let workers = std::thread::available_parallelism()
-        .map_or(4, |c| c.get())
-        .min(n.max(1));
-    let mut out: Vec<(usize, T)> = Vec::new();
-    std::thread::scope(|scope| {
-        let handles: Vec<_> = (0..workers)
-            .map(|_| {
-                scope.spawn(|| {
-                    let mut local = Vec::new();
-                    loop {
-                        let i = next.fetch_add(1, Ordering::SeqCst);
-                        if i >= n {
-                            break;
-                        }
-                        local.push((i, f(i)));
-                    }
-                    local
-                })
-            })
-            .collect();
-        for h in handles {
-            out.extend(h.join().expect("worker panicked"));
-        }
-    });
-    out.sort_by_key(|(i, _)| *i);
-    out.into_iter().map(|(_, t)| t).collect()
+/// `f(0..n)` in parallel on the current rayon pool (`--threads`), results in index order.
+fn parallel_map<T: Send>(n: usize, f: impl Fn(usize) -> T + Sync + Send) -> Vec<T> {
+    use rayon::prelude::*;
+    (0..n).into_par_iter().map(f).collect()
 }
 
 fn detrended(values: &[f32], units: usize, first_day: i64, params: &WeatherParams) -> Vec<f32> {
@@ -432,7 +524,6 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         },
         pair_stats.as_ref(),
     )?;
-    fs::write(format!("{out}/params.txt"), params.to_text()).map_err(|e| e.to_string())?;
     println!(
         "trained on {t0}-{t1} in {:.1} s",
         started.elapsed().as_secs_f64()
@@ -454,11 +545,13 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         .annual_values(),
     );
     let w = weights.as_deref();
+    let near = near_pairs(&train_det, u);
     let m_train = metrics(
         &Series {
             first_day: train_first,
             values: &train_det,
             units: u,
+            near: &near,
         },
         w,
         ref_p,
@@ -468,53 +561,122 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
             first_day: test_first,
             values: &test_det,
             units: u,
+            near: &near,
         },
         w,
         ref_p,
     );
 
-    // Synthetic realisations of the test years, continuing from the end of the training years.
-    let generator = Generator::new(params.clone());
+    // Synthetic realisations of the test years, continuing from the end of the training years,
+    // with the full generator and with the residual field in reduced forms (`--residual-ranks`,
+    // `--residual-neighbours`).
+    let mut generator = Generator::new(params);
+    generator.drop_matrices();
+    let params = generator.params.clone();
+    // The trained generator, in the compact form of `weather fit`.
+    crate::weather_cmd::write_generator_file(
+        &format!("{out}/{}", crate::weather_cmd::GENERATOR_FILE),
+        &generator,
+    )?;
+    let list = |key: &str| -> Result<Vec<usize>, String> {
+        options.0.get(key).map_or(Ok(Vec::new()), |list| {
+            list.split(',')
+                .map(|r| {
+                    r.trim()
+                        .parse::<usize>()
+                        .map_err(|_| format!("bad value {r:?} in --{key}"))
+                })
+                .collect()
+        })
+    };
+    let ranks = list("residual-ranks")?;
+    let neighbours = list("residual-neighbours")?;
     let hist_days = 400usize;
     let hist_first = train_to + 1 - hist_days as i64;
     let (hist, _) = slice_days(&package.values, package.first_day, u, hist_first, train_to);
-    let base =
-        generator.from_history(train_to + 1, &detrended(hist, u, hist_first, &params), 0.7)?;
+    let hist = detrended(hist, u, hist_first, &params);
     let test_days = (test_to - train_to) as usize; // generate from the day after training to the end of test
-    let gen_member = |k: usize, climate: Option<&ClimateChange>| -> Vec<f32> {
-        let mut state = base.clone();
-        let g = generator.generate_until(
-            &mut state,
-            test_to + 1,
-            seed.wrapping_add(k as u64 * 7919),
-            k as u64,
-            &GenerateOptions {
-                climate,
-                conditioning: &[],
-            },
-        );
-        debug_assert_eq!(g.days, test_days);
-        g.values
-    };
-    let started = std::time::Instant::now();
-    let syn: Vec<Vec<f32>> = parallel_map(members, |k| gen_member(k, None));
-    println!(
-        "generated {members} realisations in {:.1} s",
-        started.elapsed().as_secs_f64()
-    );
     let skip = (test_from - (train_to + 1)) as usize; // gap between training end and test start, days
-    let syn_metrics: Vec<Metrics> = parallel_map(members, |k| {
-        let vals = &syn[k][skip * u * VARS..];
-        metrics(
-            &Series {
-                first_day: test_from,
-                values: vals,
-                units: u,
-            },
-            w,
-            ref_p,
-        )
-    });
+    // Metrics of every realisation, computed as each is generated (the realisations of a large
+    // region are not kept).
+    let realisations = |g: &Generator| -> Result<(Vec<Metrics>, f64, f64), String> {
+        let base = g.from_history(train_to + 1, &hist, 0.7)?;
+        let gen_member = |k: usize| -> Vec<f32> {
+            let mut state = base.clone();
+            let out = g.generate_until(
+                &mut state,
+                test_to + 1,
+                seed.wrapping_add(k as u64 * 7919),
+                k as u64,
+                &GenerateOptions::default(),
+            );
+            debug_assert_eq!(out.days, test_days);
+            out.values
+        };
+        // Speed of one realisation using all threads.
+        let t = std::time::Instant::now();
+        let first = gen_member(0);
+        let per_year = t.elapsed().as_secs_f64() / (test_days as f64 / 365.25);
+        drop(first);
+        let started = std::time::Instant::now();
+        let m = parallel_map(members, |k| {
+            let vals = gen_member(k);
+            metrics(
+                &Series {
+                    first_day: test_from,
+                    values: &vals[skip * u * VARS..],
+                    units: u,
+                    near: &near,
+                },
+                w,
+                ref_p,
+            )
+        });
+        Ok((m, per_year, started.elapsed().as_secs_f64()))
+    };
+    let (syn_metrics, per_year, seconds) = realisations(&generator)?;
+    println!(
+        "generated {members} realisations in {seconds:.1} s (one realisation: {per_year:.3} s per year)"
+    );
+    let mut forms: Vec<(String, Vec<Metrics>, f64, u64)> = vec![(
+        "full".into(),
+        syn_metrics.clone(),
+        per_year,
+        generator_bytes(&generator)?,
+    )];
+    for &rank in &ranks {
+        let mut g = generator.clone();
+        let shares = g.compact_residual(rank, seed);
+        let (m, per_year, seconds) = realisations(&g)?;
+        let share = shares.iter().sum::<f64>() / shares.len() as f64;
+        println!(
+            "residual rank {rank} ({:.1} % of the residual variance in the components): {members} realisations in {seconds:.1} s ({per_year:.3} s per year)",
+            100.0 * share
+        );
+        forms.push((
+            format!("rank {rank} ({:.0} %)", 100.0 * share),
+            m,
+            per_year,
+            generator_bytes(&g)?,
+        ));
+    }
+    for &m in &neighbours {
+        let mut g = generator.clone();
+        let t = std::time::Instant::now();
+        g.compact_residual_sparse(m);
+        let built = t.elapsed().as_secs_f64();
+        let (metrics_m, per_year, seconds) = realisations(&g)?;
+        println!(
+            "residual field with {m} neighbours (built in {built:.1} s): {members} realisations in {seconds:.1} s ({per_year:.3} s per year)"
+        );
+        forms.push((
+            format!("{m} neighbours"),
+            metrics_m,
+            per_year,
+            generator_bytes(&g)?,
+        ));
+    }
+    let base = generator.from_history(train_to + 1, &hist, 0.7)?;
 
     let mut report = String::new();
     write_report(
@@ -551,10 +713,223 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         )?;
         report.push_str(&hydro);
     }
+    if forms.len() > 1 {
+        report.push_str(&compare_forms(&forms, &m_test, members));
+    }
     fs::write(format!("{out}/validation.md"), &report).map_err(|e| e.to_string())?;
     println!("{report}");
     let _ = write_package;
     Ok(())
+}
+
+/// Pairs of neighbouring units: for about 48 units spread over the index range, the unit whose
+/// daily precipitation correlates most with it in `values` (the observed training years); the
+/// forcing has no coordinates, and precipitation correlation falls off with distance.
+fn near_pairs(values: &[f32], units: usize) -> Vec<(usize, usize)> {
+    use rayon::prelude::*;
+    if units < 2 {
+        return Vec::new();
+    }
+    let days = values.len() / (units * VARS);
+    let series = |k: usize| -> Vec<f64> {
+        (0..days)
+            .map(|d| f64::from(values[(d * units + k) * VARS]))
+            .collect()
+    };
+    let all: Vec<Vec<f64>> = (0..units).into_par_iter().map(series).collect();
+    (0..units)
+        .step_by((units / 48).max(1))
+        .map(|a| {
+            let best = (0..units)
+                .into_par_iter()
+                .filter(|&b| b != a)
+                .map(|b| (correlation(&all[a], &all[b]), b))
+                .reduce(
+                    || (f64::NEG_INFINITY, a),
+                    |x, y| if y.0 > x.0 { y } else { x },
+                );
+            (a, best.1)
+        })
+        .collect()
+}
+
+/// Size of the compact generator file (`weather::binary`) of `g`, bytes.
+fn generator_bytes(g: &Generator) -> Result<u64, String> {
+    struct Count(u64);
+    impl std::io::Write for Count {
+        fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+            self.0 += b.len() as u64;
+            Ok(b.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    upstream_sim::weather::binary::write_generator(g, Count(0)).map_err(|e| e.to_string())
+}
+
+/// Tolerance of a storage form: the mean over the realisations of every statistic may differ from
+/// that of the full generator by at most this share of the larger of the full generator's 5-95 %
+/// range (the spread of the statistic between realisations) and its error against the held-out
+/// observations (the median minus the observed value).
+pub const FORM_TOLERANCE: f64 = 0.1;
+
+/// Comparison of the generator's storage forms. Realisation `k` of every form uses the same random
+/// numbers except the extra deviates of the low-rank field (common random numbers), so the
+/// difference of a statistic is taken realisation by realisation and averaged, in units of the
+/// full form's 5-95 % range.
+fn compare_forms(
+    forms: &[(String, Vec<Metrics>, f64, u64)],
+    test: &Metrics,
+    members: usize,
+) -> String {
+    let mut out = String::new();
+    let col = |syn: &[Metrics], i: usize| -> Vec<f64> {
+        let mut v: Vec<f64> = syn
+            .iter()
+            .map(|m| m[i].1)
+            .filter(|x| x.is_finite())
+            .collect();
+        v.sort_by(f64::total_cmp);
+        v
+    };
+    let _ = writeln!(
+        out,
+        "### Storage forms of the generator\n\nResidual field of the other variables stored in full (Cholesky factor), as its leading components plus a nugget (percentage: share of the residual variance in the components, mean over the months) or in nearest-neighbour form (each element drawn given its most correlated earlier elements). For every statistic: `d` = mean over {members} realisations of (value of the form - value of the full form, same random numbers except those of the residual field) / scale, with scale the larger of the full form's 5-95 % range over the realisations and its error against the held-out observations (|median - observed|): a storage form may move a statistic by a tenth of what separates the full generator from the observations or of the scatter between realisations. A form passes when no statistic has |d| > {FORM_TOLERANCE} with a significant mean difference (|t| >= 2 over the realisations); values in parentheses are not significant, `=` marks statistics identical in every realisation (monthly statistics: the largest |d| of the 12 months, significant ones first).\n"
+    );
+    let _ = writeln!(
+        out,
+        "| form | file size MB | s per simulated year | significant statistics with \\|d\\| > {FORM_TOLERANCE} | largest \\|d\\| (statistic) | within tolerance |"
+    );
+    let _ = writeln!(out, "|---|---:|---:|---:|---|---|");
+    // Per statistic name (monthly ones grouped): the largest |d| of each form.
+    let full = &forms[0].1;
+    let mut table: Vec<(String, Vec<f64>)> = Vec::new();
+    for (i, (name, _)) in test.iter().enumerate() {
+        let group = name.split_once('|').map_or(name.as_str(), |(g, _)| g);
+        let f = col(full, i);
+        // Scale: the larger of the spread between realisations and the full generator's own
+        // error against the held-out observations.
+        let error = (quantile(&f, 0.5) - test[i].1).abs();
+        let range = (quantile(&f, 0.95) - quantile(&f, 0.05))
+            .abs()
+            .max(if error.is_finite() { error } else { 0.0 })
+            .max(1e-12);
+        // |d|, set to zero when the mean difference is not significant (|t| < 2): then the
+        // difference is the scatter of the realisations, not a property of the form.
+        let ds: Vec<f64> = forms
+            .iter()
+            .map(|(_, syn, _, _)| {
+                let diffs: Vec<f64> = syn
+                    .iter()
+                    .zip(full)
+                    .map(|(a, b)| a[i].1 - b[i].1)
+                    .filter(|x| x.is_finite())
+                    .collect();
+                let d = (mean(&diffs) / range).abs();
+                let se = sd(&diffs) / (diffs.len().max(1) as f64).sqrt();
+                if d == 0.0 || mean(&diffs).abs() < 2.0 * se {
+                    -d
+                } else {
+                    d
+                }
+            })
+            .collect();
+        match table.iter_mut().find(|(g, _)| g == group) {
+            Some((_, worst)) => {
+                for (w, d) in worst.iter_mut().zip(&ds) {
+                    // Significant differences first, then the largest.
+                    let key = |x: f64| (x >= 0.0, x.abs());
+                    if key(*d) > key(*w) {
+                        *w = *d;
+                    }
+                }
+            }
+            None => table.push((group.to_string(), ds)),
+        }
+    }
+    for (k, (label, _, per_year, bytes)) in forms.iter().enumerate() {
+        let over = table.iter().filter(|(_, d)| d[k] > FORM_TOLERANCE).count();
+        let (worst_name, worst) = table
+            .iter()
+            .map(|(g, d)| (g.as_str(), d[k].abs()))
+            .fold(("", 0.0f64), |a, b| if b.1 > a.1 { b } else { a });
+        let _ = writeln!(
+            out,
+            "| {label} | {:.1} | {per_year:.3} | {over} of {} | {worst:.2} ({worst_name}) | {} |",
+            *bytes as f64 / 1e6,
+            table.len(),
+            if over == 0 { "yes" } else { "no" }
+        );
+    }
+    let _ = writeln!(
+        out,
+        "\n| statistic | {} |",
+        forms[1..]
+            .iter()
+            .map(|f| f.0.as_str())
+            .collect::<Vec<_>>()
+            .join(" | ")
+    );
+    let _ = writeln!(out, "|---|{}|", vec!["---:"; forms.len() - 1].join("|"));
+    for (g, d) in &table {
+        let _ = writeln!(
+            out,
+            "| {g} | {} |",
+            d[1..]
+                .iter()
+                .map(|x| if *x == 0.0 {
+                    "=".to_string()
+                } else if *x < 0.0 {
+                    format!("({:.2})", -x)
+                } else {
+                    format!("{x:.2}")
+                })
+                .collect::<Vec<_>>()
+                .join(" | ")
+        );
+    }
+    // Values of the statistics that some form moves significantly by more than the tolerance:
+    // observed (test years) and the median over the realisations of every form.
+    let flagged: Vec<usize> = test
+        .iter()
+        .enumerate()
+        .filter(|(_, (name, _))| {
+            let group = name.split_once('|').map_or(name.as_str(), |(g, _)| g);
+            !name.contains('|')
+                && table
+                    .iter()
+                    .any(|(g, d)| g == group && d.iter().any(|&x| x > FORM_TOLERANCE))
+        })
+        .map(|(i, _)| i)
+        .collect();
+    if !flagged.is_empty() {
+        let _ = writeln!(
+            out,
+            "\nValues of the statistics outside the tolerance in some form (median over the realisations):\n\n| statistic | observed | {} |\n|---|---:|{}|",
+            forms
+                .iter()
+                .map(|f| f.0.as_str())
+                .collect::<Vec<_>>()
+                .join(" | "),
+            vec!["---:"; forms.len()].join("|")
+        );
+        for i in flagged {
+            let _ = writeln!(
+                out,
+                "| {} | {:.4} | {} |",
+                test[i].0,
+                test[i].1,
+                forms
+                    .iter()
+                    .map(|(_, syn, _, _)| format!("{:.4}", quantile(&col(syn, i), 0.5)))
+                    .collect::<Vec<_>>()
+                    .join(" | ")
+            );
+        }
+    }
+    out.push('\n');
+    out
 }
 
 fn percentile_of(sorted: &[f64], x: f64) -> f64 {

@@ -30,7 +30,7 @@ use upstream_sim::{
     weather::{
         calendar::{Season as WSeason, civil_from_days, days_from_civil},
         generator::{GenerateOptions, Generator, WeatherState},
-        params::{VARS, WeatherParams},
+        params::VARS,
     },
 };
 
@@ -97,15 +97,16 @@ pub struct Continuation {
 }
 
 impl Continuation {
-    /// Parses the trained parameters (`weather/params.txt` of the pipeline) and derives the
-    /// generator constants.
-    pub fn new(params_text: &str) -> Result<Self, String> {
-        let params = WeatherParams::from_text(params_text)?;
+    /// Reads the trained generator: the compact binary form (`weather/generator.bin` of the
+    /// pipeline, `upstream_sim::weather::binary`) or, from older packages, the text parameters
+    /// (`params.txt`), from which the generator constants are derived.
+    pub fn new(weather: &[u8]) -> Result<Self, String> {
+        let generator = upstream_sim::weather::binary::load_generator(weather)?;
         // The last day of the training period belongs to the year before `reference_year` when it
         // is a whole number minus a hair.
-        let reference_year = (params.reference_year - 1e-3).floor() as i32;
+        let reference_year = (generator.params.reference_year - 1e-3).floor() as i32;
         Ok(Self {
-            generator: Generator::new(params),
+            generator,
             state: None,
             reference_year,
         })

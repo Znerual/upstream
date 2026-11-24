@@ -62,6 +62,10 @@ use crate::{
 
 /// Directory of the climate files in the package.
 pub const DIR: &str = "climate";
+/// Trained weather generator in the package's climate directory (compact binary form).
+pub const WEATHER_FILE: &str = "weather_generator.bin";
+/// The text form that packages exported before [`WEATHER_FILE`] carry.
+pub const WEATHER_TEXT_FILE: &str = "weather_params.txt";
 
 /// Environment variable that overrides the game weight of the player's emissions.
 pub const WEIGHT_ENV: &str = "UPSTREAM_CLIMATE_WEIGHT";
@@ -223,8 +227,9 @@ pub struct ClimateData {
     /// Emissions of the player's country up to its last year of data (`year,mt_co2e`); the
     /// business-as-usual path beyond it follows the baseline (see [`extend_with_world`]).
     pub player_emissions: String,
-    /// Trained weather generator; without it the game ends with the record.
-    pub weather_params: Option<String>,
+    /// Trained weather generator, [`WEATHER_FILE`] (compact binary) or, in packages exported
+    /// before it, [`WEATHER_TEXT_FILE`]; without it the game ends with the record.
+    pub weather_params: Option<Vec<u8>>,
 }
 
 impl ClimateData {
@@ -257,7 +262,9 @@ impl ClimateData {
             heavy_share: fs::read_to_string(dir.join("heavy_share.csv")).ok(),
             land_params: fs::read_to_string(dir.join("land_params.csv")).ok(),
             player_emissions: text("player_emissions.csv")?,
-            weather_params: fs::read_to_string(dir.join("weather_params.txt")).ok(),
+            weather_params: fs::read(dir.join(WEATHER_FILE))
+                .or_else(|_| fs::read(dir.join(WEATHER_TEXT_FILE)))
+                .ok(),
         }))
     }
 }

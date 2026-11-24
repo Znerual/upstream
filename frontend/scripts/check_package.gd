@@ -19,7 +19,7 @@ const EXPORTERS := ["display", "export_package", "export_demand", "export_climat
 const FILES := [
 	"terrain.json", "borders.json", "basin.json", "forcing.f32", "params.txt", "water_use.toml",
 	"climate/config.toml", "climate/patterns.csv", "climate/heavy_share.csv", "climate/land_params.csv",
-	"climate/weather_params.txt", "climate/player_emissions.csv",
+	"climate/weather_generator.bin", "climate/player_emissions.csv",
 	"landscape/landscape.json", "landscape/settlements.csv", "landscape/industry.csv",
 ]
 

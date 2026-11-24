@@ -399,3 +399,60 @@ fn batched_parallel_generation_equals_single_steps() {
         assert_eq!(s.fast_resid, s_step.fast_resid);
     }
 }
+
+/// Hand-made parameters of `units` units with correlated fields (a shared component within each
+/// variable of the residual field), for tests of the generator's storage forms.
+pub(crate) fn small_params(units: usize) -> WeatherParams {
+    let mut p = WeatherParams::zeros(units);
+    let n = 5 * units;
+    let mut rng = Rng::new(11);
+    for m in 0..12 {
+        for i in 0..units {
+            for j in 0..units {
+                let c = if i == j { 1.0 } else { 0.5 };
+                p.p_corr[(m * units + i) * units + j] = c;
+                p.amount_corr[(m * units + i) * units + j] = c;
+            }
+        }
+        for i in 0..n {
+            for j in 0..n {
+                let c = if i == j {
+                    1.0
+                } else if i / units == j / units {
+                    0.4 + 0.2 * ((i + j) % 3) as f64 / 3.0
+                } else {
+                    0.05
+                };
+                p.other_ceps[(m * n + i) * n + j] = c;
+            }
+        }
+        p.p_phi[m] = 0.3;
+        p.amount_phi[m] = 0.2;
+        for k in 0..5 {
+            p.other_phi_eps[m * 5 + k] = 0.4;
+        }
+    }
+    for v in p.p_dry.iter_mut() {
+        *v = 0.3 + 0.4 * rng.uniform();
+    }
+    for (i, v) in p.p_amount.iter_mut().enumerate() {
+        *v = 0.1 + (i % 39) as f64 * 0.5;
+    }
+    for t in p.p_tail.as_chunks_mut::<2>().0 {
+        t[0] = 5.0;
+        t[1] = 0.1;
+    }
+    for (i, v) in p.other_table.iter_mut().enumerate() {
+        *v = (i % 17) as f64 - 8.0;
+    }
+    p.alpha = [0.3; VARS];
+    p.beta = [0.2; VARS];
+    p.tau_short_days = 20.0;
+    p.tau_long_days = 730.0;
+    p.mean_std_30 = [0.2; VARS];
+    p.mean_std_365 = [0.1; VARS];
+    p.slow_corr = (0..VARS * VARS)
+        .map(|i| if i % (VARS + 1) == 0 { 1.0 } else { 0.0 })
+        .collect();
+    p
+}

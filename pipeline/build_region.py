@@ -19,7 +19,7 @@ docs/modules/modflow.md); `wetlands` (before display: present wetland extent per
 raster and the restoration potential from GLWD v2 without modelled lakes, docs/modules/wetlands.md); the steps
 `quality` (water-quality chain and its validation after calibrate), `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
 patterns-monthly.csv that the game package takes in place of it, see
-docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
+docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/generator.bin, see
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
 TOML has [waterbodies] enabled = true or [[boundary]] entries, see docs/modules/lakes.md and docs/modules/boundaries.md
 landcover and moisture: docs/modules/landcover.md
@@ -1274,12 +1274,14 @@ class Catchment:
     def weather(self):
         """Trains the weather generator on the unit forcing (module 9, docs/modules/weather-generator.md).
 
-        `data/processed/<catchment>/weather/params.txt` carries every region-specific number of the
-        generator; the game package takes it (`export_climate`) to continue the campaign after the
-        end of the record. Training starts in the year of `gridded_from` of the forcing package.
+        `data/processed/<catchment>/weather/generator.bin` (compact binary form) carries every
+        region-specific number of the generator; the game package takes it (`export_climate`) to
+        continue the campaign after the end of the record. An older fit's `weather/params.txt`
+        (text) is accepted too and converted at export. Training starts in the year of
+        `gridded_from` of the forcing package.
         """
         units = self.config["calibration"]["units"]
-        if not self.missing("weather/params.txt"):
+        if not (self.missing("weather/generator.bin") and self.missing("weather/params.txt")):
             return
         run(CLI, "weather", "fit", self.dir / f"units-{units}/forcing", "--out", self.dir / "weather")
 

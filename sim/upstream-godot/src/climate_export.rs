@@ -21,7 +21,9 @@ use upstream_sim::climate_delta::{PatternTable, Undercatch, heavy_share_of_recor
 use upstream_sim::emissions_data::{recent_share, recent_shares};
 
 use crate::{
-    climate_game::{ClimateConfig, ClimateData, DIR, scenario_file},
+    climate_game::{
+        ClimateConfig, ClimateData, DIR, WEATHER_FILE, WEATHER_TEXT_FILE, scenario_file,
+    },
     package::{VARIABLES, f32s_from_bytes, parse_dates, parse_params},
     package_manifest,
 };
@@ -341,11 +343,37 @@ pub fn export(o: &Options) -> Result<String, String> {
     let patterns_text = read(&pattern_file)?;
     write("patterns.csv", &patterns_text)?;
     let tables = write_perturbation_tables(&patterns_text, Path::new(&o.out), &out)?;
-    let weather = catchment.join("weather/params.txt");
-    let with_generator = weather.exists();
-    package_manifest::note_absent(&weather);
-    if with_generator {
-        write("weather_params.txt", &read(&weather)?)?;
+    // Weather generator: the compact form of the fit (`weather/generator.bin`), or one converted
+    // from the text parameters of an older fit; the package carries only the compact form.
+    let generator_file = catchment.join("weather/generator.bin");
+    let text_file = catchment.join("weather/params.txt");
+    package_manifest::note_absent(&generator_file);
+    let generator_bytes = if generator_file.exists() {
+        Some(
+            package_manifest::read(&generator_file)
+                .map_err(|e| format!("cannot read {}: {e}", generator_file.display()))?,
+        )
+    } else {
+        package_manifest::note_absent(&text_file);
+        if text_file.exists() {
+            let g = upstream_sim::weather::binary::load_generator(read(&text_file)?.as_bytes())?;
+            let mut bytes = Vec::new();
+            upstream_sim::weather::binary::write_generator(&g, &mut bytes)
+                .map_err(|e| e.to_string())?;
+            Some(bytes)
+        } else {
+            None
+        }
+    };
+    let with_generator = generator_bytes.is_some();
+    let _ = fs::remove_file(out.join(WEATHER_TEXT_FILE));
+    if let Some(bytes) = generator_bytes {
+        // The file must load as a generator before it goes into the package.
+        upstream_sim::weather::binary::read_generator(&bytes)?;
+        package_manifest::write(out.join(WEATHER_FILE), &bytes)
+            .map_err(|e| format!("cannot write {}: {e}", out.join(WEATHER_FILE).display()))?;
+    } else {
+        let _ = fs::remove_file(out.join(WEATHER_FILE));
     }
     // The files must read back.
     ClimateData::read(Path::new(&o.out))?.ok_or("climate directory missing after export")?;

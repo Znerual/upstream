@@ -68,9 +68,10 @@ use super::calendar::{
     Season, civil_from_days, decimal_year, month_blend, month_of, year_fraction,
 };
 use super::change::{ClimateChange, MonthConditioning};
+use super::factor::FieldFactor;
 use super::numeric::{
-    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, lower_mul_many_t,
-    norm_cdf, norm_inv, norm_pdf,
+    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, norm_cdf, norm_inv,
+    norm_pdf,
 };
 use super::params::{
     CLASSES, HARMONICS, OTHER, P_LEVELS, P_STEP, VARS, WeatherParams, Z_LEVELS, Z_N,
@@ -194,7 +195,7 @@ pub struct Generated {
 #[derive(Clone, Debug)]
 pub struct ResidualFactor {
     phi_eps: Vec<[f64; OTHER]>,
-    l_eps: Arc<Vec<Vec<f64>>>,
+    l_eps: Arc<Vec<FieldFactor>>,
 }
 
 impl ResidualFactor {
@@ -210,10 +211,10 @@ impl ResidualFactor {
             let pe: [f64; OTHER] =
                 std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
             let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
-            l_eps.push(cholesky_jittered(
-                &innovation_matrix(ce, n, |i| pe[i / u]),
+            l_eps.push(FieldFactor::Cholesky {
                 n,
-            ));
+                l: cholesky_jittered(&innovation_matrix(ce, n, |i| pe[i / u]), n),
+            });
             phi_eps.push(pe);
         }
         Self {
@@ -232,13 +233,13 @@ pub struct Generator {
     phi_long: f64,
     g: [f64; VARS],
     phi_p: [f64; 12],
-    l_p: Vec<Vec<f64>>,
+    l_p: Vec<FieldFactor>,
     phi_a: [f64; 12],
-    l_a: Arc<Vec<Vec<f64>>>,
+    l_a: Arc<Vec<FieldFactor>>,
     phi_bf: Vec<[f64; OTHER]>,
     l_b: Vec<Vec<f64>>,
     phi_eps: Vec<[f64; OTHER]>,
-    l_eps: Arc<Vec<Vec<f64>>>,
+    l_eps: Arc<Vec<FieldFactor>>,
     zl: [f64; Z_N],
 }
 
@@ -285,10 +286,10 @@ impl Generator {
         let mut l_a = Vec::with_capacity(12);
         for m in 0..12 {
             phi_a[m] = params.amount_phi[m].clamp(0.0, 0.98);
-            l_a.push(cholesky_jittered(
-                &params.amount_corr[m * u * u..(m + 1) * u * u],
-                u,
-            ));
+            l_a.push(FieldFactor::Cholesky {
+                n: u,
+                l: cholesky_jittered(&params.amount_corr[m * u * u..(m + 1) * u * u], u),
+            });
         }
         let ResidualFactor { phi_eps, l_eps } = residual;
         let mut generator = Self {
@@ -311,11 +312,106 @@ impl Generator {
         generator
     }
 
+    /// A generator from its stored factors (the compact form, `weather::binary`): `params`
+    /// without the correlation matrices, and the occurrence, amount and residual factors of the
+    /// twelve months. The occurrence factors already contain the removal of the slow part, so
+    /// [`Self::set_slow`] is not available for such a generator.
+    pub fn from_factors(
+        params: WeatherParams,
+        l_p: Vec<FieldFactor>,
+        l_a: Vec<FieldFactor>,
+        l_eps: Vec<FieldFactor>,
+    ) -> Result<Self, String> {
+        let u = params.units;
+        for (name, f, n) in [
+            ("occurrence", &l_p, u),
+            ("amount", &l_a, u),
+            ("residual", &l_eps, OTHER * u),
+        ] {
+            if f.len() != 12 {
+                return Err(format!("{name} field: {} months, expected 12", f.len()));
+            }
+            if f.iter()
+                .any(|x| x.n() != n || x.extra_deviates() != f[0].extra_deviates())
+            {
+                return Err(format!(
+                    "{name} field: every month needs {n} elements and the same form"
+                ));
+            }
+        }
+        if !params.p_corr.is_empty() {
+            return Err("from_factors expects parameters without the correlation matrices".into());
+        }
+        let phi_a: [f64; 12] = std::array::from_fn(|m| params.amount_phi[m].clamp(0.0, 0.98));
+        let phi_eps: Vec<[f64; OTHER]> = (0..12)
+            .map(|m| std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98)))
+            .collect();
+        let mut generator = Self {
+            phi_short: (-1.0 / params.tau_short_days).exp(),
+            phi_long: (-1.0 / params.tau_long_days).exp(),
+            params,
+            l_slow: Vec::new(),
+            g: [1.0; VARS],
+            phi_p: [0.0; 12],
+            l_p,
+            phi_a,
+            l_a: Arc::new(l_a),
+            phi_bf: Vec::new(),
+            l_b: Vec::new(),
+            phi_eps,
+            l_eps: Arc::new(l_eps),
+            zl: z_levels(),
+        };
+        generator.derive_slow_parts();
+        Ok(generator)
+    }
+
+    /// The occurrence, amount and residual factors of the twelve months.
+    pub fn factors(&self) -> (&[FieldFactor], &[FieldFactor], &[FieldFactor]) {
+        (&self.l_p, &self.l_a, &self.l_eps)
+    }
+
+    /// Replaces the residual factors by their low-rank form with `rank` components and a nugget
+    /// ([`FieldFactor::low_rank`]). Returns the share of the residual variance carried by the
+    /// components, per month.
+    pub fn compact_residual(&mut self, rank: usize, seed: u64) -> Vec<f64> {
+        let (factors, shares): (Vec<FieldFactor>, Vec<f64>) = self
+            .l_eps
+            .iter()
+            .enumerate()
+            .map(|(m, f)| f.low_rank(rank, mix_seed(seed, m as u64)))
+            .unzip();
+        self.l_eps = Arc::new(factors);
+        shares
+    }
+
+    /// Replaces the residual factors by their nearest-neighbour form with at most `m`
+    /// neighbours per element ([`FieldFactor::sparse`]).
+    pub fn compact_residual_sparse(&mut self, m: usize) {
+        let factors: Vec<FieldFactor> = self.l_eps.iter().map(|f| f.sparse(m)).collect();
+        self.l_eps = Arc::new(factors);
+    }
+
+    /// Drops the correlation matrices from the parameters (after the factors are built they
+    /// are not needed for generating, and they are the largest part of a large region).
+    pub fn drop_matrices(&mut self) {
+        if self.params.p_corr.is_empty() {
+            return;
+        }
+        self.params.p_corr = Vec::new();
+        self.params.amount_corr = Vec::new();
+        self.params.other_ceps = Vec::new();
+    }
+
     /// Sets the slow amplitudes `alpha` and long shares `beta` and re-derives the parts of the
     /// generator that depend on them. The result equals `Generator::new` of the changed
     /// parameters, but the factor of the residual field (the expensive part, independent of
     /// the slow components) is kept; the fit tries many amplitudes with one generator.
     pub fn set_slow(&mut self, alpha: [f64; VARS], beta: [f64; VARS]) {
+        assert!(
+            !self.params.p_corr.is_empty(),
+            "set_slow needs the occurrence correlations (not kept by the compact form)"
+        );
         self.params.alpha = alpha;
         self.params.beta = beta;
         self.derive_slow_parts();
@@ -347,7 +443,10 @@ impl Generator {
                 * (((1.0 - params.beta[a]) * (1.0 - params.beta[b])).sqrt()
                     + (params.beta[a] * params.beta[b]).sqrt())
         };
-        type Month = (f64, Vec<f64>, [f64; OTHER], Vec<f64>);
+        // A generator read from its compact form keeps its stored occurrence factors (the
+        // correlations they came from are not stored).
+        let keep_l_p = params.p_corr.is_empty() && self.l_p.len() == 12;
+        type Month = (f64, Option<FieldFactor>, [f64; OTHER], Vec<f64>);
         let months: Vec<Month> = (0..12)
             .map(|m| {
                 // Precipitation occurrence field.
@@ -355,12 +454,17 @@ impl Generator {
                 let phi_p = ((params.p_phi[m] - params.alpha[0].powi(2) * slow_lag(0))
                     / g[0].powi(2))
                 .clamp(0.0, 0.98);
-                let src = &params.p_corr[m * u * u..(m + 1) * u * u];
-                let mut r: Vec<f64> = src.iter().map(|c| (c - a2) / g[0].powi(2)).collect();
-                for i in 0..u {
-                    r[i * u + i] = 1.0;
-                }
-                let l_p = cholesky_jittered(&r, u);
+                let l_p = (!keep_l_p).then(|| {
+                    let src = &params.p_corr[m * u * u..(m + 1) * u * u];
+                    let mut r: Vec<f64> = src.iter().map(|c| (c - a2) / g[0].powi(2)).collect();
+                    for i in 0..u {
+                        r[i * u + i] = 1.0;
+                    }
+                    FieldFactor::Cholesky {
+                        n: u,
+                        l: cholesky_jittered(&r, u),
+                    }
+                });
                 // Basin factors of the other variables.
                 let phi_tot = &params.other_phi_b[m * OTHER..(m + 1) * OTHER];
                 let ph: [f64; OTHER] = std::array::from_fn(|k| {
@@ -390,12 +494,16 @@ impl Generator {
             .collect();
         self.l_slow = l_slow;
         self.g = g;
-        self.l_p.clear();
+        if !keep_l_p {
+            self.l_p.clear();
+        }
         self.phi_bf.clear();
         self.l_b.clear();
         for (m, (phi_p, l_p, ph, l_b)) in months.into_iter().enumerate() {
             self.phi_p[m] = phi_p;
-            self.l_p.push(l_p);
+            if let Some(l_p) = l_p {
+                self.l_p.push(l_p);
+            }
             self.phi_bf.push(ph);
             self.l_b.push(l_b);
         }
@@ -403,6 +511,16 @@ impl Generator {
 
     pub fn units(&self) -> usize {
         self.params.units
+    }
+
+    /// Extra deviates per day of the occurrence, amount and residual fields (the same in every
+    /// month; zero for the Cholesky form).
+    fn field_extra_deviates(&self) -> [usize; 3] {
+        [
+            self.l_p[0].extra_deviates(),
+            self.l_a[0].extra_deviates(),
+            self.l_eps[0].extra_deviates(),
+        ]
     }
 
     /// Converts a monthly anomaly of the basin mean into a conditioning score: kelvin or
@@ -496,19 +614,28 @@ impl Generator {
         };
         let slow_short = slow(rng);
         let slow_long = slow(rng);
-        let mut draw = |l: &[f64], n: usize, phi: &dyn Fn(usize) -> f64| {
-            let eps: Vec<f64> = (0..n).map(|_| rng.normal()).collect();
-            let mut y = vec![0.0; n];
-            lower_mul(l, n, &eps, &mut y);
+        let mut field = 0u64;
+        let mut draw = |f: &FieldFactor, phi: &dyn Fn(usize) -> f64| {
+            let eps: Vec<f64> = (0..f.n()).map(|_| rng.normal()).collect();
+            field += 1;
+            let mut extra = rng.skipped(field << EXTRA_STREAM_SHIFT);
+            let x: Vec<f64> = (0..f.extra_deviates()).map(|_| extra.normal()).collect();
+            let mut y = vec![0.0; f.n()];
+            f.apply(&eps, &x, &mut y);
             for (i, v) in y.iter_mut().enumerate() {
                 *v /= (1.0 - phi(i).powi(2)).sqrt();
             }
             y
         };
-        let fast_precip = draw(&self.l_p[m], u, &|_| 0.0);
-        let fast_amount = draw(&self.l_a[m], u, &|_| 0.0);
-        let fb = draw(&self.l_b[m], OTHER, &|i| self.phi_bf[m][i]);
-        let fast_resid = draw(&self.l_eps[m], n, &|i| self.phi_eps[m][i / u]);
+        let fast_precip = draw(&self.l_p[m], &|_| 0.0);
+        let fast_amount = draw(&self.l_a[m], &|_| 0.0);
+        let basin = FieldFactor::Cholesky {
+            n: OTHER,
+            l: self.l_b[m].clone(),
+        };
+        let fb = draw(&basin, &|i| self.phi_bf[m][i]);
+        let fast_resid = draw(&self.l_eps[m], &|i| self.phi_eps[m][i / u]);
+        debug_assert_eq!(fast_resid.len(), n);
         WeatherState {
             next_day,
             slow_short,
@@ -671,7 +798,7 @@ impl Generator {
         opts: &GenerateOptions<'_>,
         out: &mut [f32],
     ) {
-        let mut noise = DayNoise::new(self.units());
+        let mut noise = DayNoise::new(self);
         noise.draw(rng, 1);
         noise.innovations(self, month_index(state.next_day));
         self.apply_block(state, &mut noise, opts, out);
@@ -969,7 +1096,7 @@ impl Generator {
     ) {
         let days = (end_day - state.next_day).max(0) as usize;
         let u = self.units();
-        let mut noise = DayNoise::new(u);
+        let mut noise = DayNoise::new(self);
         let mut block = Vec::new();
         let mut d = 0;
         while d < days {
@@ -1029,6 +1156,10 @@ const UNIT_CHUNK: usize = 32;
 /// Largest number of days whose deviates are drawn together in `generate_until`.
 const NOISE_BLOCK_DAYS: usize = 32;
 
+/// The extra deviates of low-rank fields start `(field + 1) << EXTRA_STREAM_SHIFT` draws after
+/// the main stream's position (far beyond any simulation's own draws).
+const EXTRA_STREAM_SHIFT: u32 = 58;
+
 /// Calendar month (0-11) of a day, which selects the monthly factors.
 fn month_index(day: i64) -> usize {
     let (_, month1, _) = civil_from_days(day);
@@ -1040,11 +1171,15 @@ fn month_index(day: i64) -> usize {
 /// innovations of the three large fields computed from them.
 struct DayNoise {
     units: usize,
+    /// Extra deviates per day of the occurrence, amount and residual fields (low-rank forms).
+    extra: [usize; 3],
     days: usize,
     slow: Vec<[[f64; VARS]; 2]>,
     eps_p: Vec<f64>,
     eps_a: Vec<f64>,
     eps_r: Vec<f64>,
+    /// Extra deviates of the three fields, each from its own stream.
+    extra_eps: [Vec<f64>; 3],
     basin: Vec<[f64; OTHER]>,
     inn_p: Vec<f64>,
     inn_a: Vec<f64>,
@@ -1052,14 +1187,16 @@ struct DayNoise {
 }
 
 impl DayNoise {
-    fn new(units: usize) -> Self {
+    fn new(generator: &Generator) -> Self {
         Self {
-            units,
+            units: generator.units(),
+            extra: generator.field_extra_deviates(),
             days: 0,
             slow: Vec::new(),
             eps_p: Vec::new(),
             eps_a: Vec::new(),
             eps_r: Vec::new(),
+            extra_eps: [Vec::new(), Vec::new(), Vec::new()],
             basin: Vec::new(),
             inn_p: Vec::new(),
             inn_a: Vec::new(),
@@ -1069,18 +1206,36 @@ impl DayNoise {
 
     /// Draws the deviates of `days` days. Each day's deviates come from its own position in the
     /// stream ([`Rng::skipped`]), so days can be drawn in parallel; the numbers are those of one
-    /// sequential stream, and `rng` ends after the last of them.
+    /// sequential stream, and `rng` ends after the last of them. The extra deviates of low-rank
+    /// fields come from positions far beyond (field `f` at `(f + 1) << EXTRA_STREAM_SHIFT` draws
+    /// after the block start), so the main stream is the same for every storage form.
     fn draw(&mut self, rng: &mut Rng, days: usize) {
         let u = self.units;
-        let n = OTHER * u;
+        let (dp, da, dr) = (u, u, OTHER * u);
         // Calls of `next_u64` per day: two per normal deviate.
-        let per_day = 2 * (2 * VARS + 2 * u + n + OTHER);
+        let per_day = 2 * (2 * VARS + dp + da + dr + OTHER);
+        for (f, (buf, &k)) in self.extra_eps.iter_mut().zip(&self.extra).enumerate() {
+            buf.resize(days * k, 0.0);
+            if k == 0 {
+                continue;
+            }
+            let start = rng.skipped(((f + 1) as u64) << EXTRA_STREAM_SHIFT);
+            let fill = |(b, out): (usize, &mut [f64])| {
+                let mut g = start.skipped((b * 2 * k) as u64);
+                out.iter_mut().for_each(|v| *v = g.normal());
+            };
+            if u >= PARALLEL_UNITS {
+                buf.par_chunks_mut(k).enumerate().for_each(fill);
+            } else {
+                buf.chunks_mut(k).enumerate().for_each(fill);
+            }
+        }
         self.days = days;
         self.slow.resize(days, [[0.0; VARS]; 2]);
         self.basin.resize(days, [0.0; OTHER]);
-        self.eps_p.resize(days * u, 0.0);
-        self.eps_a.resize(days * u, 0.0);
-        self.eps_r.resize(days * n, 0.0);
+        self.eps_p.resize(days * dp, 0.0);
+        self.eps_a.resize(days * da, 0.0);
+        self.eps_r.resize(days * dr, 0.0);
         let base = rng.clone();
         let fill = |b: usize,
                     slow: &mut [[f64; VARS]; 2],
@@ -1108,9 +1263,9 @@ impl DayNoise {
         if u >= PARALLEL_UNITS {
             slow.par_iter_mut()
                 .zip(basin.par_iter_mut())
-                .zip(eps_p.par_chunks_mut(u))
-                .zip(eps_a.par_chunks_mut(u))
-                .zip(eps_r.par_chunks_mut(n))
+                .zip(eps_p.par_chunks_mut(dp))
+                .zip(eps_a.par_chunks_mut(da))
+                .zip(eps_r.par_chunks_mut(dr))
                 .enumerate()
                 .for_each(|(b, ((((sl, bs), p), a), r))| fill(b, sl, p, a, r, bs));
         } else {
@@ -1118,9 +1273,9 @@ impl DayNoise {
                 fill(
                     b,
                     &mut slow[b],
-                    &mut eps_p[b * u..(b + 1) * u],
-                    &mut eps_a[b * u..(b + 1) * u],
-                    &mut eps_r[b * n..(b + 1) * n],
+                    &mut eps_p[b * dp..(b + 1) * dp],
+                    &mut eps_a[b * da..(b + 1) * da],
+                    &mut eps_r[b * dr..(b + 1) * dr],
                     &mut basin[b],
                 );
             }
@@ -1136,9 +1291,10 @@ impl DayNoise {
         self.inn_p.resize(self.days * u, 0.0);
         self.inn_a.resize(self.days * u, 0.0);
         self.inn_r.resize(self.days * n, 0.0);
-        lower_mul_many_t(&generator.l_p[m], u, &self.eps_p, &mut self.inn_p);
-        lower_mul_many_t(&generator.l_a[m], u, &self.eps_a, &mut self.inn_a);
-        lower_mul_many_t(&generator.l_eps[m], n, &self.eps_r, &mut self.inn_r);
+        let [xp, xa, xr] = &self.extra_eps;
+        generator.l_p[m].apply_many_t(&self.eps_p, xp, &mut self.inn_p);
+        generator.l_a[m].apply_many_t(&self.eps_a, xa, &mut self.inn_a);
+        generator.l_eps[m].apply_many_t(&self.eps_r, xr, &mut self.inn_r);
     }
 }
 

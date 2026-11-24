@@ -30,6 +30,13 @@ source = "copernicus-glo90"
 resolution_m = 200
 unit_blocks = 50
 
+[weather]
+# Storage of the trained weather generator (docs/modules/weather-generator.md, "Storage"): the residual field of the
+# other variables as its 200 leading components plus a nugget, the smallest form within the tolerance of the form
+# validation on this network (docs/validation/2026-11-24-17-compact-storage-of-the-weather-generator-binary-format-low-r.md):
+# 165 MB instead of 994 MB, 2.3 times faster to generate.
+residual_rank = 200
+
 [climate]
 gridded_years = [1961, 2023]
 reanalysis_dates = "1950-01-01/2023-12-31"
