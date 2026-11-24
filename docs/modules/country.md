@@ -256,7 +256,9 @@ the regionalisation and shows in the water balance of the validation gauges.
    the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90. With HYRAS-DE for the German units, the donor
    catchment's aquifer level, the downstream velocity and the recalibrated zones (round 2, 2026-11-24): 0.63 and 0.60;
    the Austrian Danube 0.70 to 0.81 with r 0.84 (0.77 before), the Bavarian Danube 0.84 to 0.90; Burgenland lower under
-   the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors").
+   the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors"). Round 3
+   (served-units aquifer rule, donors recalibrated with the velocity rule, HYRAS matched to SPARTACUS, zones without the
+   snow sink): 0.644 and 0.608; Burgenland 0.57 / 0.47, the Austrian Danube 0.67 to 0.79, the Bavarian Danube 0.82 to 0.87.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
