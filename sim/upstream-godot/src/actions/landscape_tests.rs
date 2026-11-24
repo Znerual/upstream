@@ -1253,3 +1253,93 @@ fn fertiliser_and_road_salt_laws_reach_the_loads_and_the_inspector() {
     assert!(rows(&g, "quality")[0].1.contains("cut by"));
     assert!(rows(&g, "bacteria").is_empty());
 }
+
+/// Moisture links of the synthetic package: units 0 and 2 lie in cell A, units 1 and 3 in cell B downwind;
+/// in every month 10 % of A's evaporation rains out in A, 30 % in B and 20 % beyond the units.
+fn write_moisture(f: &Fixture) {
+    let dir = f.path().join("landscape/moisture");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut links = String::from("month,src_lat,src_lon,tgt_lat,tgt_lon,fraction\n");
+    for m in 1..=12 {
+        links.push_str(&format!(
+            "{m},47.5,14.5,47.5,14.5,0.1\n{m},47.5,14.5,47.5,15.5,0.3\n"
+        ));
+        links.push_str(&format!(
+            "{m},47.5,14.5,47.5,16.5,0.2\n{m},47.5,15.5,47.5,16.5,0.4\n"
+        ));
+    }
+    std::fs::write(dir.join("links.csv"), links).unwrap();
+    std::fs::write(
+        dir.join("unit_cells.csv"),
+        "unit,lat,lon,weight\n0,47.5,14.5,1\n1,47.5,15.5,1\n2,47.5,14.5,1\n3,47.5,15.5,1\n",
+    )
+    .unwrap();
+}
+
+/// Roadmap item 13: paving over most of a farming unit lowers its evapotranspiration, so less moisture
+/// rains out downwind (the downwind unit gets less precipitation, within the budget of the tracked
+/// evaporation change times the response 0.5), and warms the unit (urban heat island, night more than
+/// day). Without a change the forcing is the package's and the season is the same as without the links.
+#[test]
+fn land_use_changes_the_weather_locally_and_downwind() {
+    let f = Fixture::new("landweather", &["landcover", "moisture"]);
+    write_moisture(&f);
+    let plain = Fixture::new("landweather-plain", &["landcover"]);
+    let (mut c0, mut g0) = campaign_with_landscape(&plain, 1.0);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    assert!(
+        g.landscape
+            .as_ref()
+            .unwrap()
+            .components()
+            .contains(&"moisture".to_string())
+    );
+    // No change yet: identical seasons with and without the moisture links.
+    let a = c0.advance(&mut g0).unwrap().report.precipitation_mm;
+    let b = c.advance(&mut g).unwrap().report.precipitation_mm;
+    assert_eq!(a, b);
+    assert_eq!(
+        g.landscape
+            .as_ref()
+            .unwrap()
+            .last_land_weather()
+            .d_precip_m3,
+        0.0
+    );
+    // Town over 80 % of unit 2.
+    let mut ls = g.landscape.take().unwrap();
+    let targets = vec![("built".to_string(), 0.8)];
+    let shares = ls.shares_for_targets(g.basin(), 2, &targets).unwrap();
+    ls.change_land_use(g.basin_mut(), 2, &shares);
+    g.landscape = Some(ls);
+    let mut worst: f64 = 0.0;
+    let mut summer = None;
+    for _ in 0..8 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        if out.season.code() == "JJA" {
+            summer = Some(g.landscape.as_ref().unwrap().last_land_weather().clone());
+        }
+    }
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    let w = summer.expect("a summer was played");
+    assert!(w.d_et_m3 < 0.0, "less evapotranspiration: {}", w.d_et_m3);
+    assert!(w.d_precip_m3 < 0.0, "less rain: {}", w.d_precip_m3);
+    assert!(
+        w.unit_precip_mm[1] < 0.0 && w.unit_precip_mm[3] < 0.0,
+        "downwind units"
+    );
+    // Band: no response at the low end, twice the central change at the high end.
+    assert_eq!(w.d_precip_low_m3, 0.0);
+    assert!((w.d_precip_high_m3 - 2.0 * w.d_precip_m3).abs() < 1e-6 * w.d_precip_m3.abs());
+    // Budget: the rain change of the units is at most the response (0.5) times the evaporation change
+    // tracked to them (60 % of cell A's evaporation is tracked, 40 % of it to the units' cells).
+    assert!(w.d_precip_m3.abs() <= 0.5 * w.d_et_m3.abs() + 1e-6);
+    // Local climate: the town is warmer (0.65 K for a whole unit; here 80 % minus the old town share).
+    let t = w.unit_temp_k[2] / w.days as f64;
+    assert!(t > 0.3 && t < 0.65, "unit 2 warmer by {t} K");
+    assert!(
+        w.unit_temp_k[0].abs() < 1e-12,
+        "unchanged units keep their temperature"
+    );
+}

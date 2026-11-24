@@ -315,6 +315,19 @@ pet = "pm"
 start_inventory = 1969
 donor = "oetztaler-ache-tumpen"
 
+# Landscape layers of the package (pipeline/build_country.py, steps landcover to irrigation; docs/modules/country.md 5).
+[layers]
+# Wastewater plants (HydroWASTE country codes) kept for the domain: Austria and the neighbours whose headwaters are in it.
+plant_countries = ["AUT", "DEU", "ITA", "CHE", "LIE", "SVN", "HUN", "CZE", "SVK"]
+# INVEKOS field parcels of the whole country: the fiboa GeoParquet copy of the layer (Source Cooperative, CC BY 4.0,
+# licensor Agrarmarkt Austria; year 2024 as the region's parcel_year 2024_2). Without it the parcels are paged from the
+# feature service in tiles (slow: hours for the country).
+parcels_parquet = "https://data.source.coop/fiboa/at-crop/at_crop_2024.parquet"
+# INVEKOS field parcels are downloaded in tiles of this size (degrees) with this many parallel requests; small tiles
+# keep the pages of the service shallow (a deep page takes seconds).
+parcel_tile_deg = 0.1
+parcel_workers = 10
+
 [regionalisation]
 # Length scale L of the proximity term, km.
 length_km = 100

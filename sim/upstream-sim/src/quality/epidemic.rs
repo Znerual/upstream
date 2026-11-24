@@ -471,16 +471,21 @@ impl Mixing {
         if self.share.len() != n {
             return (0..n).map(|k| water[k] + beta[k] * infected[k]).collect();
         }
-        let present: Vec<f64> = (0..n)
-            .map(|j| {
-                let (mut num, mut den) = (0.0, 0.0);
-                for l in 0..n {
-                    let m = self.share[l][j] * people[l];
-                    num += m * infected[l];
-                    den += m;
-                }
-                if den > 0.0 { num / den } else { 0.0 }
-            })
+        // Row by row (the matrix is stored by origin): the same sums in the same order per destination
+        // as a loop over the origins of each destination, without striding through the matrix.
+        let (mut num, mut den) = (vec![0.0; n], vec![0.0; n]);
+        for l in 0..n {
+            let row = &self.share[l];
+            for j in 0..n {
+                let m = row[j] * people[l];
+                num[j] += m * infected[l];
+                den[j] += m;
+            }
+        }
+        let present: Vec<f64> = num
+            .iter()
+            .zip(&den)
+            .map(|(a, d)| if *d > 0.0 { a / d } else { 0.0 })
             .collect();
         (0..n)
             .map(|k| {

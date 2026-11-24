@@ -1,8 +1,10 @@
 """Fetch the HILDA+ states file (1899-2019, 1 km) from PANGAEA without unpacking the whole archive.
 
 The 7.9 GB zip holds two deflate-compressed members; only `*_states.nc` (2.7 GB) is needed.
-The script reads the zip's central directory by HTTP range requests, then streams that one
-member through zlib to data/raw/hilda/ (needs about 2.8 GB of disk). Format handling only.
+The script reads the zip's central directory by HTTP range requests, fetches that one member's
+compressed bytes in ranges into a local file (a rerun continues a dropped transfer), then inflates it
+to data/raw/hilda/ and deletes the compressed copy (needs about twice the member size on disk while it
+runs). Format handling only.
 
 Source: Winkler, K., Fuchs, R., Rounsevell, M., Herold, M. (2020): HILDA+ Global Land Use
 Change between 1960 and 2019 (vGLOB-1.0-f netCDF with the 1899-2019 extension), PANGAEA,
@@ -48,7 +50,7 @@ class HttpFile(io.RawIOBase):
             return 0
         end = min(self.pos + len(buffer), self.size) - 1
         data = urllib.request.urlopen(
-            urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{end}"})
+            urllib.request.Request(self.url, headers={"Range": f"bytes={self.pos}-{end}"}), timeout=120
         ).read()
         buffer[: len(data)] = data
         self.pos += len(data)
@@ -69,19 +71,37 @@ def main() -> None:
     name_len, extra_len = struct.unpack("<HH", header[26:30])
     start = info.header_offset + 30 + name_len + extra_len
     end = start + info.compress_size - 1
-    print(f"streaming {info.compress_size / 1e9:.2f} GB to {target}", flush=True)
-    request = urllib.request.Request(URL, headers={"Range": f"bytes={start}-{end}"})
+    print(f"fetching {info.compress_size / 1e9:.2f} GB (compressed) for {target}", flush=True)
+    # The compressed member is fetched in ranges into a local file that a rerun continues (the server
+    # drops long transfers now and then), then inflated locally.
+    packed = target.with_suffix(".deflate")
+    have = packed.stat().st_size if packed.exists() else 0
+    step = 64 << 20
+    with open(packed, "ab") as handle:
+        while have < info.compress_size:
+            stop = min(have + step, info.compress_size) - 1
+            for attempt in range(10):
+                try:
+                    request = urllib.request.Request(URL, headers={"Range": f"bytes={start + have}-{start + stop}"})
+                    with urllib.request.urlopen(request, timeout=120) as response:
+                        data = response.read()
+                    break
+                except OSError as error:
+                    print(f"  retry after {error}", flush=True)
+            else:
+                raise SystemExit("download failed; rerun to continue")
+            handle.write(data)
+            handle.flush()
+            have += len(data)
+            print(f"  {have / 1e9:.2f} GB", flush=True)
     inflater = zlib.decompressobj(-15)
     partial = target.with_suffix(".part")
-    written = 0
-    with urllib.request.urlopen(request) as response, open(partial, "wb") as handle:
-        while chunk := response.read(1 << 20):
-            handle.write(inflater.decompress(chunk))
-            written += len(chunk)
-        handle.write(inflater.flush())
-    if written != info.compress_size:
-        raise SystemExit("incomplete download")
+    with open(packed, "rb") as source, open(partial, "wb") as out:
+        while chunk := source.read(1 << 24):
+            out.write(inflater.decompress(chunk))
+        out.write(inflater.flush())
     partial.rename(target)
+    packed.unlink()
     print("done")
 
 

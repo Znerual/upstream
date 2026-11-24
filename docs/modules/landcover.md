@@ -155,6 +155,67 @@ sum); shares below 5e-5 are dropped (about 5 % of the mass).
 The tests check the budget (`sum dP <= response * sum dE`, exactly the tracked share), the
 sign, the band, and the conversion between unit and cell volumes.
 
+## Land use and weather in the game (roadmap item 13)
+
+The game couples the player's land-use changes to the weather of the units in two ways. Both act
+only on the departure of the land cover from the historical land cover of the year (the share
+history of the package, with the wetland group removed where the wetland layer owns it): the
+recorded weather already contains the effect of the land cover of its time (history plus
+divergence, `docs/design.md` 5.1). While the player has changed nothing, the forcing is the
+package's, bit for bit (test `land_use_changes_the_weather_locally_and_downwind`).
+
+**Local temperature** (`landcover/local_climate.rs`). Offsets of the daily minimum and maximum air
+temperature per land-cover group relative to open land (crop and grass), in January and July with a
+cosine between them, from `[local_climate]` of `regions/common/landcover.toml`. A unit's offset is
+`dT = sum_c (s_now[c] - s_ref[c]) dT_group(c)`. The forcing of the unit is shifted before the
+reference evapotranspiration is computed (`Package::forcing_adjusted`; the vapour pressure is kept),
+so the offset changes evapotranspiration and degree-day snowmelt; the shading of snow under forest is
+the class's `melt_scale` as before.
+
+| Group | t_min | t_max | Source |
+|---|---|---|---|
+| forest | +1.7 K | 0 | Lee et al. 2011, Nature 479, 384-387, doi:10.1038/nature10588 (read in full): north of 45 N open land is 0.85 +- 0.44 K cooler than forest in the annual mean (abstract, Fig. 2a), independent of the season there, and the daily maximum is almost identical (Fig. 2c), so the difference is in the nights. Zhang et al. 2014, ERL 9, 034002 (same group, paired stations): -0.95 K above 45 N with a night minimum about 2 K lower over open land (secondary summary). Verified (forest). |
+| built | +1.0 K | +0.3 K | Urban heat island, larger at night: Mahdavi et al. 2014, Geographia Polonica 87, 505-516 (read) show several K at night and about 1 K by day on a summer reference day in Vienna (Fig. 3, no annual value). No primary annual air-temperature value for an Austrian city was accessible (Boehm 1998, Climatic Change 38, 113-128). Estimated, conservative. |
+
+At this latitude deforestation therefore cools the nights (the opposite of the tropics); the
+moisture effect below has the sign of the evapotranspiration change. Kuusisto (1980, Nordic Hydrology
+11, 235-242; abstract only) gives a forest to open degree-day factor ratio of about 0.69 in Finland, in
+the range of the table's `melt_scale` (0.60 conifer, 0.75 broadleaf).
+
+**Moisture recycling** (`moisture::Feedback`). The evapotranspiration change of the changed units is
+`dE[u] = f_land[u] sum_c (s_now[c] - s_ref[c]) E_c[u]` with the day's evapotranspiration of every class
+tile of the unit (`LandCover::last_class_et`: the tiles of all classes are stepped, so the change is the
+one a different mix would have had on the same day). Its running mean over `memory_days` (30) gives the
+monthly evaporation change of every unit; the UTrack footprints of the calendar month turn it into the
+precipitation change of every unit (`region_effect`), applied as a multiplier of the daily precipitation
+against the unit's climatological precipitation of the month (from the package forcing), with the central
+response 0.5 and the band 0 to 1 (`[moisture]` of the class table). The season summary
+(`Landscape::last_land_weather`) holds the evapotranspiration and precipitation change in m3 with the band
+and the change per unit; the land-cover view shows it in the inspector ("Local climate", "Rain from land
+use"). The package carries the links as the component `moisture` (`landscape/moisture/links.csv`,
+`unit_cells.csv`, from `landcover/units-<n>/moisture/`); it keeps only the links between the cells that hold units
+(Austria: 26 cells, 248 kB instead of 64 MB), since the game changes the rain of its units only. The game steps the
+land tiles without area only in the units the player changed (`LandCover::skip_empty_tiles`, `step_all`).
+
+Size. The footprints are 1 degree cells (about 8,300 km2 at 47 N): a 100 km2 unit that loses 1 mm per
+day of evapotranspiration changes the rain of its own cell by a few hundredths of a mm per month at the
+central response (test `feedback_moves_rain_downwind_with_the_sign_of_the_change`). Only changes over
+large areas, a thousand km2 and more, give rain changes of a few mm per month, in line with the regional
+studies that find mid-latitude land-use rain effects small. The local temperature effect is larger: a
+unit turned from farmland into forest warms its nights by up to 1.7 K.
+
+Tests: `landcover::local_climate` (no change no offset, open land is the reference, forest and town sizes
+and signs, linear in the shares, reversal), `moisture` (budget, sign, band, multiplier against the
+climatology) and the game test `land_use_changes_the_weather_locally_and_downwind` (a town over 80 % of a
+farming unit: less evapotranspiration, less rain in the downwind units, band 0 to twice the central value,
+the rain change within the response times the tracked evaporation change, the unit warmer by 0.3 to
+0.65 K, unchanged units untouched, the water balance closed to 1e-3 mm).
+
+Limits: the effect of the player's wetland drainage and restoration on evapotranspiration is not part of
+the feedback (the wetland store is not a land tile); the neighbours' land use does not enter
+(`region_effect` takes outside cells, the game passes none); the preview ensembles run without the
+adjustment.
+
 ## How to add a region
 
 1. Choose the sources in `regions/<country>/region.toml` under `[sources]`:

@@ -248,3 +248,44 @@ kind = "other"
 name = "ice"
 group = "ice"
 kind = "other"
+
+# Land use and weather (roadmap item 13, sim/upstream-sim/src/landcover/local_climate.rs and moisture.rs;
+# docs/modules/landcover.md, "Land use and weather"). The game applies both only to the departure of the
+# player's land cover from the historical one of the year.
+#
+# Local temperature offsets per group relative to open land (crop and grass, which have no entry), K, of the
+# daily minimum and maximum air temperature in January and July (cosine between them):
+#   forest  Lee et al. 2011, Nature 479, 384-387, doi:10.1038/nature10588 (FLUXNET forest and open-land pairs,
+#           read in full): north of 45 N the annual mean air temperature of open land is 0.85 +- 0.44 K lower
+#           than that of the forest (abstract, Fig. 2a), the difference does not depend on the season there and
+#           the daily maximum is almost identical (main text, Fig. 2c), so the whole difference is in the
+#           nights: t_min +1.7 K, t_max 0. Zhang et al. 2014, Environmental Research Letters 9, 034002
+#           (paired weather stations, the same group) give -0.95 K above 45 N with a night-time minimum about
+#           2 K lower over open land (secondary summary, not read). status: verified (forest, Lee 2011).
+#   built   urban heat island of the air temperature: larger at night than by day; Mahdavi et al. 2014,
+#           Geographia Polonica 87, 505-516, doi:10.7163/GPol.2014.34 (read) show for Vienna a summer reference
+#           day with an urban-rural difference of several K at night and about 1 K by day (Fig. 3, no annual
+#           number given). No primary annual value for an Austrian city was found (Boehm 1998, Climatic Change
+#           38, 113-128, not accessible): t_min +1.0 K, t_max +0.3 K (all months) are a conservative estimate for
+#           a whole unit turned into town. status: estimated, to be checked before it is treated as verified.
+[local_climate.forest]
+t_min_jan = 1.7
+t_min_jul = 1.7
+t_max_jan = 0.0
+t_max_jul = 0.0
+
+[local_climate.built]
+t_min_jan = 1.0
+t_min_jul = 1.0
+t_max_jan = 0.3
+t_max_jul = 0.3
+
+# Moisture recycling of the game (moisture::Feedback): response band of the net rain change per tracked
+# evaporation change (low, central, high; moisture.rs explains the band) and the memory of the running mean of
+# the evapotranspiration change, days (atmospheric moisture rains out within about a week to ten days; the
+# running mean over a month also smooths the daily noise). status: estimated (game design within the band).
+[moisture]
+response_low = 0.0
+response_central = 0.5
+response_high = 1.0
+memory_days = 30.0

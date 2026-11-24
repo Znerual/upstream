@@ -7,6 +7,7 @@
 //! | Component | Files | Source in the catchment folder |
 //! |---|---|---|
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
+//! | `moisture` | `links.csv` (the UTrack links between the cells that hold units), `unit_cells.csv` (only with `landcover`) | `landcover/units-<n>/moisture/` |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
@@ -23,6 +24,7 @@ use std::path::{Path, PathBuf};
 use upstream_sim::{
     boundary, glacier_layer,
     landcover::{ClassTable, history::ShareHistory},
+    moisture::{MoistureLinks, UnitCells},
     water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     waterbodies::Record,
     wetland::{WetlandParams, parse_shares},
@@ -108,6 +110,40 @@ pub fn export_landscape(
             write(&dir.join("co2.csv"), &read(co2)?)?;
         }
         parts.push("landcover".into());
+        // Moisture-recycling links of the units (pipeline step `moisture`), for the land-use
+        // feedback on precipitation (roadmap item 13); parsed as the game does.
+        let moisture = catchment.join(format!("landcover/units-{units_n}/moisture"));
+        if present(&moisture.join("links.csv")) && present(&moisture.join("unit_cells.csv")) {
+            let links_text = read(&moisture.join("links.csv"))?;
+            let cells_text = read(&moisture.join("unit_cells.csv"))?;
+            // The game changes the rain of its units only: the package keeps the links between the
+            // cells that hold units (a country's links to every target cell are tens of MB).
+            let cells: std::collections::BTreeSet<(String, String)> = cells_text
+                .lines()
+                .skip(1)
+                .filter_map(|l| {
+                    let f: Vec<&str> = l.split(',').map(str::trim).collect();
+                    (f.len() == 4).then(|| (f[1].to_string(), f[2].to_string()))
+                })
+                .collect();
+            let mut kept = String::from("month,src_lat,src_lon,tgt_lat,tgt_lon,fraction\n");
+            for line in links_text.lines().skip(1) {
+                let f: Vec<&str> = line.split(',').map(str::trim).collect();
+                if f.len() == 6
+                    && cells.contains(&(f[1].to_string(), f[2].to_string()))
+                    && cells.contains(&(f[3].to_string(), f[4].to_string()))
+                {
+                    kept.push_str(line);
+                    kept.push('\n');
+                }
+            }
+            let links = MoistureLinks::parse(&kept, 1.0)?;
+            UnitCells::parse(&cells_text, &links, units)?;
+            let dir = root.join("moisture");
+            write(&dir.join("links.csv"), &kept)?;
+            write(&dir.join("unit_cells.csv"), &cells_text)?;
+            parts.push("moisture".into());
+        }
     }
 
     // Water bodies.

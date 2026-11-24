@@ -208,6 +208,31 @@ fn land_cover_with_the_snow_layer_conserves_water() {
     assert!(error.abs() < 1e-5, "balance error {error} mm");
 }
 
+/// Land-use change in a unit that is partly wetland: the water released from the land tiles covers only
+/// the land without the wetland (the column's area in `storage_mm`), so the storage stays the same.
+#[test]
+fn land_use_change_next_to_a_wetland_conserves_storage() {
+    let params = crate::wetland::WetlandParams::from_toml(include_str!(
+        "../../../../regions/common/wetlands.toml"
+    ))
+    .unwrap();
+    let mut basin = basin_with(COMMON, shares(0.5)).with_wetlands(
+        crate::wetland::WetlandLayer::new(params, vec![0.3, 0.0, 0.0]),
+    );
+    for day in 0..200 {
+        basin.step(&forcing(day));
+    }
+    let before = basin.storage_mm();
+    let mut s = basin.landcover.as_ref().unwrap().shares(0).to_vec();
+    // Fields to town: the pervious area shrinks and water is released into the reach.
+    s[4] -= 0.25;
+    s[6] += 0.25;
+    let released = basin.change_land_use(0, &s);
+    assert!(released > 0.0);
+    let after = basin.storage_mm();
+    assert!((after - before).abs() < 1e-9, "storage {before} -> {after}");
+}
+
 /// Basin with the layered soil ([`crate::soil`]) and the common class table.
 fn layered_basin(shares: Vec<Vec<f64>>) -> Basin {
     let table = ClassTable::parse(COMMON).unwrap();

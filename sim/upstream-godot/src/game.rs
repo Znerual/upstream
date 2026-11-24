@@ -535,13 +535,25 @@ impl Game {
 
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
-        let forcing = self.package.forcing(day);
+        // Land-use effects on the weather (local temperature, moisture recycling): only after the
+        // player changed the land use, else the package forcing as it is.
+        let adjust = self
+            .landscape
+            .as_mut()
+            .and_then(|l| l.forcing_adjustment(&self.model, &self.package, day));
+        let forcing = match &adjust {
+            Some(a) => self.package.forcing_adjusted(day, a),
+            None => self.package.forcing(day),
+        };
         if let Some(l) = self.landscape.as_mut() {
             l.before_day(&mut self.model, &self.package, day, &forcing);
         }
         let result = self.model.step(&forcing);
         if let Some(l) = self.landscape.as_mut() {
             l.after_day(&self.package, day, &forcing, &result);
+            if l.has_land_weather() {
+                l.after_basin_day(&self.model, &self.package, &forcing, adjust.as_deref());
+            }
         }
         if let Some(recorder) = self.recorder.as_mut() {
             recorder.record(&forcing, &result);
@@ -744,6 +756,7 @@ impl Game {
         if let Some(l) = self.landscape.as_mut() {
             // Water that data dams placed during the season brought as their initial storage.
             report.water_use_net_mm -= l.take_added_m3() / m3_per_mm;
+            l.finish_land_weather_season();
         }
         report.storage_end_mm = self.model.storage_mm();
         if let Some(recorder) = self.recorder.take() {

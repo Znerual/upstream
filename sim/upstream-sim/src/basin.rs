@@ -989,8 +989,15 @@ impl Basin {
         lc.sync_to_column(unit, &self.columns[unit]);
         let released_mm = lc.change_shares(unit, shares);
         self.columns[unit] = lc.aggregate(unit);
-        let m3 =
-            released_mm * self.land_fraction[unit] * self.river.reaches[unit].area_km2 * 1000.0;
+        // The column covers the land without glaciers and wetlands (as in `storage_mm`).
+        let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[unit]);
+        let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[unit]);
+        let m3 = released_mm
+            * self.land_fraction[unit]
+            * open
+            * dry
+            * self.river.reaches[unit].area_km2
+            * 1000.0;
         self.river.storage[unit] += m3;
         m3
     }

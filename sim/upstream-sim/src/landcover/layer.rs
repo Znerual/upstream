@@ -96,6 +96,15 @@ pub struct LandCover {
     /// Runoff of the connected impervious surfaces of every unit on the last step, mm over its
     /// land (the inflow of a storm-water basin).
     last_sealed: Vec<f64>,
+    /// Evapotranspiration of every tile on the last step, `[unit][class]`, mm over the tile.
+    last_class_et: Vec<Vec<f64>>,
+    /// Skip the tiles without area (their fluxes have weight zero and their stores do not count:
+    /// a tile that grows from zero takes the stores of the area it receives, `change_shares`), except in
+    /// the units of `step_all`. Off by default: then every tile is stepped, as before.
+    pub skip_empty_tiles: bool,
+    /// Units whose tiles are all stepped even with `skip_empty_tiles` (the evapotranspiration of every
+    /// class is needed there, for example for the land-use change of the moisture feedback).
+    pub step_all: Vec<bool>,
 }
 
 /// Normalises a share vector to sum 1 (equal shares if it is all zero).
@@ -168,6 +177,9 @@ impl LandCover {
             last_et: vec![0.0; area_km2.len()],
             disconnected: vec![0.0; area_km2.len()],
             last_sealed: vec![0.0; area_km2.len()],
+            last_class_et: vec![vec![0.0; n]; area_km2.len()],
+            skip_empty_tiles: false,
+            step_all: vec![false; area_km2.len()],
         }
     }
 
@@ -328,8 +340,13 @@ impl LandCover {
     ) -> Fluxes {
         let mut total = Fluxes::default();
         let mut sealed = 0.0;
+        let skip = self.skip_empty_tiles && !self.step_all.get(unit).copied().unwrap_or(false);
         for k in 0..self.classes.len() {
             let share = self.shares[unit][k];
+            if skip && share == 0.0 {
+                self.last_class_et[unit][k] = 0.0;
+                continue;
+            }
             let class = &self.classes[k];
             let params = self.tile_params(base, class);
             let day = TileDay {
@@ -354,6 +371,7 @@ impl LandCover {
             let (f, sealed_mm) =
                 tile::step_with_sealed(&params, class, &mut self.tiles[unit][k], &day, external);
             sealed += share * sealed_mm;
+            self.last_class_et[unit][k] = f.evapotranspiration;
             total.rain += share * f.rain;
             total.snowfall += share * f.snowfall;
             total.melt += share * f.melt;
@@ -372,6 +390,14 @@ impl LandCover {
     /// Evapotranspiration of every unit on the last step, mm over its land.
     pub fn last_et(&self) -> &[f64] {
         &self.last_et
+    }
+
+    /// Evapotranspiration of every tile of a unit on the last step, mm over the tile (one value per
+    /// land class, also for classes without area unless `skip_empty_tiles` skips them: then 0). The unit's value is the
+    /// share-weighted sum, so `sum_c (s_new[c] - s_old[c]) * et[c]` is the change a different mix
+    /// would have had on the same day.
+    pub fn last_class_et(&self, unit: usize) -> &[f64] {
+        &self.last_class_et[unit]
     }
 
     /// Effective albedo of a unit: share-weighted, snow-covered tiles with the class's snow

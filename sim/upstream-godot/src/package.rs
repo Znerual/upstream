@@ -508,6 +508,25 @@ pub fn f32s_to_bytes(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
+/// Local change of a unit's weather on one day (land-use effects, `crate::landscape`): offsets of the
+/// daily minimum and maximum temperature, K, and a precipitation multiplier.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LocalAdjust {
+    pub dt_min: f64,
+    pub dt_max: f64,
+    pub p_scale: f64,
+}
+
+impl Default for LocalAdjust {
+    fn default() -> Self {
+        Self {
+            dt_min: 0.0,
+            dt_max: 0.0,
+            p_scale: 1.0,
+        }
+    }
+}
+
 /// Everything the season loop needs, read from a package directory.
 pub struct Package {
     pub reaches: Vec<Reach>,
@@ -666,6 +685,25 @@ impl Package {
         let n = self.units();
         self.forcing_from(
             &self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES],
+            self.dates[day].day_of_year(),
+            self.pet_co2_rise(self.dates[day].year),
+        )
+    }
+
+    /// [`Package::forcing`] with a local adjustment of every unit (`adjust[u]`, the land-use effects of
+    /// `crate::landscape`): the minimum and maximum temperature are shifted before the reference
+    /// evapotranspiration is computed (the vapour pressure is kept), the precipitation is multiplied.
+    pub fn forcing_adjusted(&self, day: usize, adjust: &[LocalAdjust]) -> Vec<Forcing> {
+        let n = self.units();
+        let mut values = self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES].to_vec();
+        for (u, a) in adjust.iter().enumerate().take(n) {
+            let v = &mut values[u * VARIABLES..(u + 1) * VARIABLES];
+            v[0] = (f64::from(v[0]) * a.p_scale).max(0.0) as f32;
+            v[1] = (f64::from(v[1]) + a.dt_min) as f32;
+            v[2] = (f64::from(v[2]) + a.dt_max) as f32;
+        }
+        self.forcing_from(
+            &values,
             self.dates[day].day_of_year(),
             self.pet_co2_rise(self.dates[day].year),
         )

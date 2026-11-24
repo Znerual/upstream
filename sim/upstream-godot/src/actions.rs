@@ -591,6 +591,10 @@ pub struct Campaign {
     /// Landscape and supply-quality actions (land use, wastewater, treatment trains).
     pub scape: LandscapeActions,
     /// Front pages of the seasons with historic world events (`news.rs`).
+    /// The existing intakes grow with the demand of the year (municipal works, water_use.toml).
+    follow_demand: bool,
+    /// Capacity of the farms' wells over the irrigated area, mm/day (water_use.toml).
+    farm_wells_mm_day: f64,
     news: Vec<news::FrontPage>,
     /// Owner of every unit: the player's or a neighbour's (simulated, not governed).
     owners: Ownership,
@@ -733,6 +737,8 @@ impl Campaign {
             owners,
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
+            follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
+            farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
         };
         let mut campaign = campaign;
         campaign.init_flood_land(&mut game);
@@ -761,9 +767,16 @@ impl Campaign {
                 .collect()
         });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
-        let (campaign, mut game) = Self::new_with_landscape(
+        let (mut campaign, mut game) = Self::new_with_landscape(
             package, cfg, params, demand, &water_use, centroids, seed, landscape,
         )?;
+        // Supply lines of the historic record (`supply/transfers.csv`, optional).
+        if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
+            let transfers = crate::water::Transfer::parse_table(&text, units)?;
+            if let Some(water) = game.basin().water.as_ref() {
+                campaign.model.add_transfers(water, transfers);
+            }
+        }
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
     }
@@ -1667,6 +1680,23 @@ impl Campaign {
             climate.set_multiplier(self.inputs.emissions_multiplier);
         }
         self.prepare_landscape(game, &rows);
+        if let Some(d) = date {
+            self.model.year = d.year;
+        }
+        if self.follow_demand {
+            // Farm wells for the irrigated area (m3/day = mm/day x ha x 10).
+            let farm: Vec<f64> = game
+                .landscape
+                .as_ref()
+                .map(|l| l.irrigated_ha_by_unit())
+                .unwrap_or_default()
+                .iter()
+                .map(|ha| ha * 10.0 * self.farm_wells_mm_day)
+                .collect();
+            if let Some(water) = game.basin_mut().water.as_mut() {
+                self.model.follow_demand(water, &rows, &self.params, &farm);
+            }
+        }
         // Floodplains, polders, storm water and the compaction of the fields.
         self.apply_flood_land(game);
         let basin = game.basin_mut();
@@ -2359,6 +2389,7 @@ impl Campaign {
     ) -> (Basin, WaterModel) {
         let mut basin = game.basin().clone();
         let mut model = self.model.clone();
+        model.year = game.current_date().map_or(model.year, |d| d.year);
         let mut infra = self.infrastructure();
         if let Some(Action::Wetland { unit, share, .. }) = extra
             && let Ok(order) = self.scape.wetland_order(game, *unit, *share)

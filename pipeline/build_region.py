@@ -1144,7 +1144,9 @@ class Catchment:
             return
         s, w, n, e = self.config["bbox"]
         box = f"{s},{w},{n},{e}"
-        raw = ROOT / "data/raw/euro-cordex"
+        # A country model sets its own folder (`cordex_raw`): the cut-outs hold only the cells of the box they were
+        # made for.
+        raw = getattr(self, "cordex_raw", ROOT / "data/raw/euro-cordex")
         converted = self.dir / "cordex"
         with_libs = ["uv", "run", "-q", "--project", "pipeline", "--with", "netcdf4", "--with", "cftime", "python", "-I"]
         run(*with_libs, "pipeline/cordex_download.py", raw, "--bbox", box)
