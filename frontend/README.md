@@ -249,6 +249,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); history: towns grow in extent and houses rise out of the ground when a town grows, works open with a grow-in, stand derelict and then as brownfields after closing; the history control (year slider) in the legend of the water use view previews another year; the inspector shows opening and closing years with their source and a population sparkline; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/wetland_tool.gd` | Controls of the wetland tool (drain or restore with a share slider; limits from `wetland_info`) |
+| `scripts/flood_tool.gd` | Controls of the Floodplain (reconnection or polder, hectares), Storm water (measure, share of the sealed area) and Soil care tools; facts from `unit_info` |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
@@ -311,9 +312,11 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health` and `law_health` (the Law window scrolled to Public health). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force). `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health`, `law_health` and `law_land` (the Law window scrolled to Public health or to Land and soil). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force). `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
 farmland and town of a unit), `wastewater` (upgrade of the plants of a unit) and `wetland` (drain or restore the
 wetland of a unit; `UPSTREAM_WETLAND_SHARE=P` sets the target to P percent of the unit; the tool is shown only for
-packages with a wetland layer, `docs/modules/wetlands.md`); the plant tool has a
+packages with a wetland layer, `docs/modules/wetlands.md`), `floodplain` (`UPSTREAM_FLOOD_MODE=polder`,
+`UPSTREAM_FLOOD_HA=H`), `storm_water` (`UPSTREAM_STORM_MEASURE=retention|unsealing|separation`, `UPSTREAM_STORM_SHARE=P`) and
+`soil_care` (`docs/modules/floodplains.md`, `stormwater.md`, `soil.md`); the plant tool has a
 treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`). `UpstreamActions.wetland_info(unit)`
 gives the wetland state and the limits of one order.

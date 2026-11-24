@@ -68,7 +68,7 @@ generator. A lost election ends the run.
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax, energy_transition, public_health, grants. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, energy_transition, public_health, grants, soil_protection. Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -103,13 +103,16 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
 | public_health q | `public_health_multiplier = 1 - 0.8 q_eff` on the dose and direct route of waterborne pathogens (boil-water notices, hygiene), `quality::supply::PublicHealth::exposure_multiplier` |
+| soil_protection q | `compaction_multiplier = 1 - 0.4 q_eff` on the target compaction of the fields of the player's units (`docs/modules/soil.md`, Game levers) |
 | grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 
 ## Projects
 
 Reservoir, well, treatment plant, wastewater plant, pipeline (cost per 100 km), monitoring
 station, desalination, flood protection (levees and walls of one unit, capacity in protected
-persons; `regions/common/projects.toml`). Capex is paid over the build time; the
+persons), and works of kind `landscape` without a capacity total, whose effect the game applies to the basin
+(floodplain reconnection, retention polder, storm-water retention, unsealing, sewer separation, soil-care programme;
+`regions/common/projects.toml`, `docs/modules/floodplains.md`, `docs/modules/stormwater.md`). Capex is paid over the build time; the
 asset works at `units * unit_size * condition`; condition falls by `decay_per_season * (1 -
 maintenance_level)`; past its lifetime it is capped at 0.5, decays at twice the rate regardless of
 maintenance and retires at 0. Operation costs `capex * opex_frac / 4` per season, maintenance
@@ -210,8 +213,8 @@ beyond 300 years), damage `= P * E(T) * 60,000 EUR * D(h)`, fund share 15 %. `P`
 people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fifth of the country;
 1 for a whole-country package). A large flood shifts all groups' approval by `-4` points per
 percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
-Retention areas, polders and storm-water basins (roadmap item 14) plug in as a lower `Q` (peak
-reduction per unit) or a higher `Q_p` (protection per unit) without changing the damage function.
+Reconnected floodplains, polders and storm-water basins (roadmap item 14) act as a lower `Q`: they lower the simulated
+peak of their reach and the reaches below, without changing the damage function.
 
 **How prevention lowers the costs (through the simulation, not by discounts).**
 
@@ -219,6 +222,7 @@ reduction per unit) or a higher `Q_p` (protection per unit) without changing the
 |---|---|---|
 | Flood repair | levees raise `Q_p` to the HQ100 of the unit (same hydrology, lower damage) | `actions::costs::tests::flood_protection_lowers_flood_repair_with_the_same_hydrology`, `mandatory::tests::protection_and_lower_peaks_reduce_flood_damage` |
 | Flood repair | a reservoir lowers the simulated peak of its reach | `actions::costs::tests::reservoir_lowers_peaks_and_flood_repair` |
+| Flood repair | a reconnected floodplain and a polder lower the peaks of their unit; Greimpersdorf 1954-2023: repair -42 % (all floodplain reconnected), -91 % (polders), `docs/validation.md` | `actions::flood_land_tests::floodplain_and_polder_lower_peaks_and_flood_repair` |
 | Flood repair | none below the protection, rising above | `mandatory::tests::no_damage_below_the_protection_and_rising_above_it`, `turn::tests::flood_damage_enters_budget_events_approval_and_output` |
 | Outbreak response | treatment and disinfection lower the days failing the microbial check, the public-health law the cases; laboratory and surveillance detect earlier | `mandatory::tests::outbreak_response_scales_with_cases_and_detection_lowers_it` |
 | Drought emergency supply | wells, pipelines and storage keep sources from running dry; capacity shortages are not charged | `mandatory::tests::drought_response_counts_water_lost_to_dry_sources_only` |

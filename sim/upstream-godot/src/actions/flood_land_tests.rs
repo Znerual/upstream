@@ -442,9 +442,64 @@ fn measure_flood_land_on_the_package() {
     );
     println!("sealed (unit, ha) {:?}", &towns[..towns.len().min(5)]);
     println!("farmland (unit, ha) {:?}", &fields[..fields.len().min(5)]);
+    let total =
+        |v: &[(usize, f64)], min: f64| v.iter().filter(|x| x.1 >= min).map(|x| x.1).sum::<f64>();
+    let area_km2: f64 = own.iter().map(|&u| pg.package().reaches[u].area_km2).sum();
+    println!(
+        "own area {area_km2:.0} km2; restorable floodplain {:.0} ha ({:.2} % of the area), polder volume at 3 m {:.1} Mm3; sealed {:.0} ha (a quarter treated per measure); farmland {:.0} ha",
+        total(&plains, 5.0),
+        total(&plains, 5.0) / area_km2,
+        total(&plains, 10.0) * 3.0e4 / 1e6,
+        total(&towns, 1.0),
+        total(&fields, 10.0)
+    );
     drop((probe, pg));
 
     let base = measure_run(&dir, seasons, from, watch, |_, _| {});
+    // Price of the orders of each scenario (sum of the quotes at the start).
+    let price = |orders: &dyn Fn(&Campaign, &Game) -> Vec<Action>| {
+        let (c, g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+        let (mut capex, mut running) = (0.0, 0.0);
+        for a in orders(&c, &g) {
+            if let Ok(q) = c.quote(&g, &a) {
+                capex += q.capex_meur;
+                running += q.running_meur_year;
+            }
+        }
+        (capex, running)
+    };
+    let p_plain = price(&|_, _| {
+        plains
+            .iter()
+            .filter(|x| x.1 >= 5.0)
+            .map(|&(unit, hectares)| Action::Floodplain {
+                unit,
+                hectares,
+                polder: false,
+            })
+            .collect()
+    });
+    let p_polder = price(&|_, _| {
+        plains
+            .iter()
+            .filter(|x| x.1 >= 10.0)
+            .map(|&(unit, hectares)| Action::Floodplain {
+                unit,
+                hectares,
+                polder: true,
+            })
+            .collect()
+    });
+    let p_soil = price(&|_, _| {
+        fields
+            .iter()
+            .filter(|x| x.1 >= 10.0)
+            .map(|&(unit, _)| Action::SoilCare { unit, units: 0.0 })
+            .collect()
+    });
+    println!(
+        "prices (capex, running per year, M EUR): floodplain {p_plain:.1?}, polder {p_polder:.1?}, soil care {p_soil:.2?}"
+    );
     // Floodplains: every own unit's whole restorable floodplain reconnected.
     let plain = measure_run(&dir, seasons, from, watch, |c, g| {
         for (u, ha) in &plains {
