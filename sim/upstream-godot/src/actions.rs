@@ -593,6 +593,9 @@ pub struct Campaign {
     /// Front pages of the seasons with historic world events (`news.rs`).
     /// The existing intakes grow with the demand of the year (municipal works, water_use.toml).
     follow_demand: bool,
+    /// Capacity that the municipal works added in the coming season, per unit, m3/day (the
+    /// cost drivers of the season take it, `costs.rs`).
+    works_added_m3d: Vec<f64>,
     /// Capacity of the farms' wells over the irrigated area, mm/day (water_use.toml).
     farm_wells_mm_day: f64,
     news: Vec<news::FrontPage>,
@@ -738,6 +741,7 @@ impl Campaign {
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
+            works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
         };
         let mut campaign = campaign;
@@ -1683,6 +1687,7 @@ impl Campaign {
         if let Some(d) = date {
             self.model.year = d.year;
         }
+        self.works_added_m3d = vec![0.0; self.units];
         if self.follow_demand {
             // Farm wells for the irrigated area (m3/day = mm/day x ha x 10).
             let farm: Vec<f64> = game
@@ -1694,7 +1699,7 @@ impl Campaign {
                 .map(|ha| ha * 10.0 * self.farm_wells_mm_day)
                 .collect();
             if let Some(water) = game.basin_mut().water.as_mut() {
-                self.model.follow_demand(water, &rows, &self.params, &farm);
+                self.works_added_m3d = self.model.follow_demand(water, &rows, &self.params, &farm);
             }
         }
         // Floodplains, polders, storm water and the compaction of the fields.

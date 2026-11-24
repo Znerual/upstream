@@ -603,10 +603,14 @@ func _fill_window() -> void:
 ## (upstream_game::mandatory; `t` is api.treasury() for the grant figures). Shared with the
 ## season report (hud.gd).
 static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
-	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains and sewers (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
+	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains, sewers and the growth of their waterworks (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
 		100.0 * t.get("grant_rate", 0.0), 100.0 * t.get("grant_statutory", 0.0), t.get("grant_pace", 1.0), t.get("grants_outstanding_meur", 0.0)]
+	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities." % [
+		t.get("works_added_total_m3d", 0.0) / 1.0e6, t.get("works_opex_eur_per_m3d_year", 0.0),
+		t.get("works_eur_per_m3d", 0.0), 100.0 * t.get("grant_rate", 0.0)]
 	return [
 		["Running cost of the network", -b.get("network_opex", 0.0), "Grows with the people connected (length of the mains) and the water delivered."],
+		["Municipal waterworks", -b.get("works_opex", 0.0), works_tip],
 		["Grants to municipalities", -b.get("grants", 0.0), grants_tip],
 		["Water administration and gauges", -b.get("administration", 0.0), "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."],
 		["Research staff", -b.get("research_staff", 0.0), "Staff and operation of the researched nodes (see the research window)."],
@@ -1114,7 +1118,7 @@ func _fill_budget() -> void:
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)
 	_cell(total_row, _signed(total), 80, GOOD if total >= 0.0 else WARN)
-	_label(_window_body, "Grants to municipalities: the fund pays %.0f %% of their investment in mains and sewers (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years." % [
+	_label(_window_body, "Grants to municipalities: the fund pays %.0f %% of their investment in mains, sewers and the growth of their waterworks (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years." % [
 		100.0 * t["grant_rate"], 100.0 * t["grant_statutory"], controller.meur(t["grants_outstanding_meur"])], 11, DIM_TEXT, true)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]

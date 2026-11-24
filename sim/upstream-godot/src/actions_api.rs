@@ -296,6 +296,7 @@ impl UpstreamActions {
         bd.set("tax", b.tax_revenue);
         bd.set("tariff", b.tariff_revenue);
         bd.set("network_opex", b.network_opex);
+        bd.set("works_opex", b.works_opex);
         bd.set("grants", b.grants);
         bd.set("outbreak_response", b.outbreak_response);
         bd.set("administration", b.administration);
@@ -534,6 +535,17 @@ impl UpstreamActions {
         );
         d.set("grant_lead_years", s.grants.lead_years);
         d.set("grants_outstanding_meur", s.grants.outstanding_meur());
+        // Municipal waterworks: capacity added since the start, m3/day at country
+        // scale, and the investment per m3/day that the grants refer to.
+        d.set("works_added_total_m3d", s.grants.works_added_total_m3d);
+        d.set(
+            "works_opex_eur_per_m3d_year",
+            c.config().rules.network.works_eur_per_m3d_year,
+        );
+        d.set(
+            "works_eur_per_m3d",
+            c.config().rules.grants.works_eur_per_m3d,
+        );
         let groups: VarArray = s
             .groups
             .iter()

@@ -6,9 +6,14 @@
 //! - **Network**: `(km * eur_per_km_year / 4 + m3 * eur_per_m3) / 1e6` with the mains length
 //!   `km = connected persons * mains_m_per_person / 1000` and the billed volume `m3` (delivered
 //!   household and industry water). Scaled by the price factor of historic events.
+//! - **Municipal waterworks** ([`works_opex_meur`]): `capacity added since the start (m3/day) *
+//!   works_eur_per_m3d_year / 4` (the stock of the start year is inside the network line), scaled by the price factor of historic events. The works grow
+//!   with the demand (`follow_demand` of the adapter); the capacity added in a season is also
+//!   investment of the municipalities, see the grants.
 //! - **Grants to municipalities** ([`step_grants`]): every season the fund commits
 //!   `rate * eligible` with `eligible = new supply connections * supply_eur_per_person + new sewer
-//!   connections * sewer_eur_per_person + renewal_share_year / 4 * value of the networks`, and
+//!   connections * sewer_eur_per_person + renewal_share_year / 4 * value of the networks + capacity
+//!   added by the municipal waterworks * works_eur_per_m3d`, and
 //!   pays each commitment in equal parts over `payout_years`. `rate` is the country's statutory
 //!   rate of the year plus the effective level of the grants law. The rate sets the pace of the
 //!   connection programme: the connection shares of the historic series advance by
@@ -72,6 +77,13 @@ pub fn network_opex_meur(cfg: &Config, s: &SeasonSummary) -> f64 {
     (mains_km(cfg, s) * n.eur_per_km_year / Q + s.billed_m3().max(0.0) * n.eur_per_m3) / 1.0e6
 }
 
+/// Operation of the municipal waterworks in the season, million EUR (before the price factor of
+/// historic events): `capacity added since the start * works_eur_per_m3d_year / 4`. No growth, no
+/// cost: the works of the start year are inside the calibrated network line.
+pub fn works_opex_meur(cfg: &Config, s: &SeasonSummary) -> f64 {
+    s.costs.works_grown_m3d.max(0.0) * cfg.rules.network.works_eur_per_m3d_year / Q / 1.0e6
+}
+
 // ---- grants ------------------------------------------------------------------------------
 
 /// Statutory grant rate of the country in `year` (step function of `society.toml`).
@@ -106,6 +118,8 @@ pub struct GrantStep {
     pub committed_meur: f64,
     /// Investment of the municipalities that the commitment refers to, million EUR.
     pub eligible_meur: f64,
+    /// Part of it that is capacity added by the municipal waterworks, million EUR.
+    pub works_eligible_meur: f64,
     pub rate: f64,
     pub pace: f64,
 }
@@ -133,10 +147,12 @@ pub fn step_grants(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Gr
         )
     };
     let value = sup * g.supply_eur_per_person + sew * g.sewer_eur_per_person;
+    let works_eligible = s.costs.works_added_m3d.max(0.0) * g.works_eur_per_m3d / 1.0e6;
     let eligible = (new_sup * g.supply_eur_per_person
         + new_sew * g.sewer_eur_per_person
         + g.renewal_share_year / Q * value)
-        / 1.0e6;
+        / 1.0e6
+        + works_eligible;
     let rate = grant_rate(cfg, st);
     let committed = rate * eligible;
     let n = (g.payout_years * Q).round().max(1.0) as usize;
@@ -148,12 +164,14 @@ pub fn step_grants(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Gr
     }
     st.grants.supply_connected = sup;
     st.grants.sewer_connected = sew;
+    st.grants.works_added_total_m3d += s.costs.works_added_m3d.max(0.0);
     let pace = connection_pace(cfg, st);
     st.grants.lead_years = (st.grants.lead_years + (pace - 1.0) / Q).clamp(-100.0, 100.0);
     GrantStep {
         payout_meur: payout,
         committed_meur: committed,
         eligible_meur: eligible,
+        works_eligible_meur: works_eligible,
         rate,
         pace,
     }
@@ -459,6 +477,59 @@ mod tests {
             paid += step_grants(&cfg, &mut st, &idle).payout_meur;
         }
         assert!((paid - committed).abs() < 1e-9, "{paid} vs {committed}");
+    }
+
+    /// Capacity added by the municipal works is eligible investment: the commitment grows by
+    /// rate x unit cost x added capacity, and nothing added costs nothing.
+    #[test]
+    fn works_growth_raises_the_grants_commitment() {
+        let cfg = test_config();
+        let mut st = CountryState::new(&cfg, 1);
+        st.season = 40;
+        let rate = grant_rate(&cfg, &st);
+        assert!(rate > 0.0);
+        let mut s = summary();
+        s.costs.works_grown_m3d = 4.0e6;
+        let still = step_grants(&cfg, &mut st, &s);
+        assert_eq!(still.works_eligible_meur, 0.0);
+        let mut st2 = st.clone();
+        let rest = step_grants(&cfg, &mut st2, &s);
+        assert_eq!(rest.works_eligible_meur, 0.0);
+        s.costs.works_added_m3d = 2.0e5;
+        let grown = step_grants(&cfg, &mut st, &s);
+        let unit = cfg.rules.grants.works_eur_per_m3d;
+        assert!(unit > 0.0);
+        let extra = 2.0e5 * unit / 1.0e6;
+        assert!((grown.works_eligible_meur - extra).abs() < 1e-9);
+        assert!((grown.eligible_meur - rest.eligible_meur - extra).abs() < 1e-9);
+        assert!((grown.committed_meur - rest.committed_meur - rate * extra).abs() < 1e-9);
+        assert!((st.grants.works_added_total_m3d - 2.0e5).abs() < 1e-9);
+        // The extra commitment is paid out over the payout years, like the connections.
+        let n = (cfg.rules.grants.payout_years * 4.0).round();
+        assert!(
+            (st.grants.outstanding_meur() - st2.grants.outstanding_meur() - rate * extra).abs()
+                < 1e-9
+        );
+        assert!((st.grants.schedule[0] - st2.grants.schedule[0] - rate * extra / n).abs() < 1e-9);
+    }
+
+    /// The operating cost follows the capacity added since the start; without growth it is zero.
+    #[test]
+    fn works_operation_scales_with_the_grown_capacity() {
+        let cfg = test_config();
+        let mut s = summary();
+        assert_eq!(works_opex_meur(&cfg, &s), 0.0);
+        s.costs.works_grown_m3d = 1.0e6;
+        let one = works_opex_meur(&cfg, &s);
+        let n = &cfg.rules.network;
+        assert!(n.works_eur_per_m3d_year > 0.0);
+        assert!((one - 1.0e6 * n.works_eur_per_m3d_year / 4.0 / 1.0e6).abs() < 1e-9);
+        s.costs.works_grown_m3d = 3.0e6;
+        assert!((works_opex_meur(&cfg, &s) - 3.0 * one).abs() < 1e-9);
+        // Growth alone (the capacity added) does not enter the operating cost line.
+        s.costs.works_grown_m3d = 0.0;
+        s.costs.works_added_m3d = 1.0e6;
+        assert_eq!(works_opex_meur(&cfg, &s), 0.0);
     }
 
     #[test]

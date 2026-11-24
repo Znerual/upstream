@@ -171,6 +171,9 @@ pub struct GrantState {
     /// Persons connected to the supply and to sewers at the last turn (0 before the first).
     pub supply_connected: f64,
     pub sewer_connected: f64,
+    /// Capacity added by the municipal waterworks since the start, m3/day at country scale: the
+    /// investment that the grants refer to and the capacity whose operation the fund pays.
+    pub works_added_total_m3d: f64,
 }
 
 impl GrantState {

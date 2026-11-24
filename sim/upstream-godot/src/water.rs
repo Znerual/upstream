@@ -727,6 +727,11 @@ pub struct WaterModel {
     pub reservoir_source: Vec<Option<usize>>,
     /// Capacity of the existing wells of each unit at the start, m3/day.
     pub baseline_well_m3d: Vec<f64>,
+    /// Capacity that [`WaterModel::follow_demand`] has added to the town's wells, spring catchment and river
+    /// intake of every unit since the start, m3/day (the stock of the start year is not in it).
+    pub works_grown_m3d: Vec<f64>,
+    /// Town part of the wells of every unit, m3/day (`baseline_well_m3d` without the farm wells).
+    town_well_m3d: Vec<f64>,
     /// Permit of each claim, m3/day (node-major, [`CLAIMS_PER_NODE`] per node).
     pub baseline_permit_m3d: Vec<f64>,
     pub commercial_consumptive: f64,
@@ -771,6 +776,8 @@ impl WaterModel {
             river_source: vec![0; units],
             reservoir_source: vec![None; units],
             baseline_well_m3d: vec![0.0; units],
+            works_grown_m3d: vec![0.0; units],
+            town_well_m3d: vec![0.0; units],
             baseline_permit_m3d: Vec::new(),
             commercial_consumptive: consumptive.0,
             livestock_consumptive: consumptive.1,
@@ -785,6 +792,7 @@ impl WaterModel {
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
             m.baseline_well_m3d[u] = cap(params.water.baseline_well_factor);
+            m.town_well_m3d[u] = m.baseline_well_m3d[u];
             if karst_share.get(u).is_some_and(|k| *k > 0.0) {
                 sources.push(big_source(
                     SourceKind::Spring(u),
@@ -1049,37 +1057,48 @@ impl WaterModel {
     /// factors times the demand of `rows` where that is more than they have (municipal works that follow
     /// the connections, `[supply.municipal_works]` of the region's water-use table). Never lowers them.
     /// `farm_m3d[u]` is the capacity of the farms' own wells of unit `u` (irrigation), added to the
-    /// wells (empty: none).
+    /// wells (empty: none). Returns the capacity the municipal works added in every unit, m3/day (the
+    /// town's wells, spring catchment and river intake; the farms' wells are the farms' own); it is
+    /// also added to [`WaterModel::works_grown_m3d`].
     pub fn follow_demand(
         &mut self,
         water: &mut upstream_sim::basin::WaterSystem,
         rows: &[DemandRow],
         params: &ActionParams,
         farm_m3d: &[f64],
-    ) {
+    ) -> Vec<f64> {
+        let mut added = vec![0.0; self.river_source.len()];
         for (u, row) in rows.iter().enumerate().take(self.river_source.len()) {
             let demand =
                 row.public_withdrawal() + row.household_self + row.industry_self + row.livestock;
             let cap = |factor: f64| (factor * demand).max(params.water.baseline_intake_min_m3d);
             let farm = farm_m3d.get(u).copied().unwrap_or(0.0);
-            self.baseline_well_m3d[u] =
-                self.baseline_well_m3d[u].max(cap(params.water.baseline_well_factor) + farm);
-            let mut raise = |s: usize, want: f64| {
+            let town_well = cap(params.water.baseline_well_factor);
+            self.baseline_well_m3d[u] = self.baseline_well_m3d[u].max(town_well + farm);
+            added[u] += (town_well - self.town_well_m3d[u]).max(0.0);
+            self.town_well_m3d[u] = self.town_well_m3d[u].max(town_well);
+            let mut raise = |s: usize, want: f64| -> f64 {
                 if let Some(b) = self.transfer_base.iter_mut().find(|b| b.0 == s) {
+                    let grown = (want - b.1).max(0.0);
                     b.1 = b.1.max(want);
+                    grown
                 } else {
                     let c = &mut water.sources[s].capacity_m3d;
+                    let grown = (want - *c).max(0.0);
                     *c = c.max(want);
+                    grown
                 }
             };
             if let Some(s) = self.spring_source[u] {
-                raise(s, cap(params.water.baseline_spring_factor));
+                added[u] += raise(s, cap(params.water.baseline_spring_factor));
             }
-            raise(
+            added[u] += raise(
                 self.river_source[u],
                 cap(params.water.baseline_river_factor),
             );
+            self.works_grown_m3d[u] += added[u];
         }
+        added
     }
 
     /// Adds the supply lines of the record (see [`Transfer`]) to the model of `water`: each draws on
@@ -1527,19 +1546,28 @@ mod tests {
         let (mut m, mut w) = WaterModel::build(&rows, &[0.0], &params(), (0.1, 1.0));
         let river = m.river_source[0];
         let (well0, river0) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
-        m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[]);
+        let installed0 = m.works_grown_m3d[0];
+        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[]);
+        assert!(added[0] > 0.0);
+        assert!((m.works_grown_m3d[0] - installed0 - added[0]).abs() < 1e-9);
         assert!(
             m.baseline_well_m3d[0] > 5.0 * well0 && w.sources[river].capacity_m3d > 5.0 * river0
         );
         let (well1, river1) = (m.baseline_well_m3d[0], w.sources[river].capacity_m3d);
-        m.follow_demand(&mut w, &[row(500.0)], &params(), &[]);
+        let installed1 = m.works_grown_m3d[0];
+        // No growth, nothing added.
+        let added = m.follow_demand(&mut w, &[row(500.0)], &params(), &[]);
+        assert_eq!(added, vec![0.0]);
+        assert_eq!(m.works_grown_m3d[0], installed1);
         assert_eq!(
             (m.baseline_well_m3d[0], w.sources[river].capacity_m3d),
             (well1, river1)
         );
         // The farms' wells come on top of the town's.
-        m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[5000.0]);
+        let added = m.follow_demand(&mut w, &[row(10_000.0)], &params(), &[5000.0]);
         assert!((m.baseline_well_m3d[0] - well1 - 5000.0).abs() < 1e-9);
+        // The farms' wells are not municipal works.
+        assert_eq!(added, vec![0.0]);
         assert!(municipal_works_follow_demand(
             "[supply.municipal_works]\nfollow_demand = true\n"
         ));
