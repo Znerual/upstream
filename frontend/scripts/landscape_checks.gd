@@ -343,6 +343,32 @@ func _flood_land(dir: String) -> int:
 	for u in [river, town]:
 		if u >= 0:
 			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
+	if river >= 0 and best[0] >= 20.0:
+		return _floodplain_view(sim, river)
+	return 0
+
+
+## The Floodplains view after the reconnection: available, the reconnected class on the map, the
+## habitat indicator with flood mapping (level 2) in the legend statement and the inspector.
+func _floodplain_view(sim, river: int) -> int:
+	if not sim.view_info("floodplains").get("available", false):
+		return _fail("the Floodplains view is not available with player actions")
+	sim.grant_node("surface_water_mapping")
+	var frame: Dictionary = sim.view_frame("floodplains")
+	var classes := PackedStringArray()
+	for c in frame["legend"]["classes"]:
+		classes.append(c["name"])
+	print("floodplains view level %d: %s; %s" % [frame["level"], ", ".join(classes), frame["statement"]])
+	if frame["level"] < 2 or not ", ".join(classes).contains("Reconnected, flooded"):
+		return _fail("the Floodplains view shows no flooding of the reconnected floodplain")
+	if not frame["statement"].contains("not a habitat model"):
+		return _fail("the Floodplains legend does not call the indicator a game indicator")
+	var rows: Array = sim.view_inspect("floodplains", river)["rows"]
+	print("floodplains inspector of unit %d: %s" % [river, rows])
+	var labels := rows.map(func(r): return r[0])
+	for l in ["Reconnected", "Restorable", "Flooded", "Habitat indicator"]:
+		if not l in labels:
+			return _fail("the Floodplains inspector lacks the row %s" % l)
 	return 0
 
 

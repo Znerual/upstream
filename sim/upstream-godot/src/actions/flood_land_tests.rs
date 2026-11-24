@@ -677,3 +677,96 @@ fn measure_compaction_storm_on_the_package() {
         );
     }
 }
+
+/// The Floodplains view: the restorable strip of every unit from the start; once the
+/// reconnection works, the reconnected area, its flooded days a year and the habitat indicator
+/// (reconnected hectares times flooded days a year) in the frame and the inspector, the
+/// flooding and the indicator only at level 2.
+#[test]
+fn the_floodplains_view_shows_reconnection_flooding_and_the_habitat_indicator() {
+    use crate::floodplain_views::{build, extra_rows, unit_floodplain};
+    use crate::views::{DisplayGrid, ViewTable};
+    let f = Fixture::new("plain-view", &["landcover", "quality"]);
+    let (mut c, mut g) = flood_campaign(&f, false);
+    // The test replaced the flood statistics after the first season; the game publishes its
+    // facts after every season.
+    c.publish_facts(&mut g);
+    let potential = c.floodplain_potential_ha(&g, 0).unwrap();
+    let start = unit_floodplain(&g, 0).unwrap();
+    assert_eq!(start.reconnected_ha, 0.0);
+    assert!((start.potential_ha - potential).abs() < 1e-9);
+    assert!(crate::floodplain_views::available(&g));
+    let hectares = 0.6 * potential;
+    c.plan(
+        &g,
+        Action::Floodplain {
+            unit: 0,
+            hectares,
+            polder: false,
+        },
+    )
+    .unwrap();
+    for _ in 0..14 {
+        c.advance(&mut g).unwrap();
+    }
+    let now = unit_floodplain(&g, 0).unwrap();
+    assert!(
+        now.reconnected_ha > 0.9 * hectares && now.reconnected_ha <= hectares + 1e-6,
+        "{now:?}"
+    );
+    assert!((now.restorable_ha() - (potential - now.reconnected_ha)).abs() < 1e-6);
+    let per_year = now
+        .flooded_per_year
+        .expect("several seasons of flooding counted");
+    assert!(per_year > 0.0 && per_year < 365.25, "{per_year}");
+    let habitat = now.habitat_ha_days().unwrap();
+    assert!((habitat - per_year * now.reconnected_ha).abs() < 1e-9);
+
+    let unit: Vec<u16> = (0..64)
+        .map(|i| 2 * (i / 32) as u16 + ((i % 8) / 4) as u16)
+        .collect();
+    let elevation: Vec<f32> = (0..64).map(|i| i as f32 * 10.0).collect();
+    let grid = DisplayGrid::new(8, 8, unit, elevation, 4);
+    let table = ViewTable::default_table();
+    let view = table.view("floodplains").expect("the floodplains view");
+    let one = build(view, 1, &g, &grid).unwrap();
+    let names = |fr: &crate::views::Frame| {
+        fr.legend
+            .classes
+            .iter()
+            .map(|c| c.0.clone())
+            .collect::<Vec<_>>()
+    };
+    assert!(names(&one).contains(&"Reconnected floodplain".to_string()));
+    assert!((one.unit_value[0] - now.reconnected_ha).abs() < 1e-9);
+    assert!(!one.statement.contains("Habitat indicator"));
+    let two = build(view, 2, &g, &grid).unwrap();
+    assert!(
+        names(&two)
+            .iter()
+            .any(|n| n.starts_with("Reconnected, flooded")),
+        "{:?}",
+        names(&two)
+    );
+    assert!((two.unit_value[0] - habitat).abs() < 1e-9);
+    assert!(
+        two.statement.contains("not a habitat model"),
+        "{}",
+        two.statement
+    );
+    let label = |rows: &[(String, String)], l: &str| rows.iter().any(|r| r.0 == l);
+    let rows1 = extra_rows(&g, "floodplains", 1, 0);
+    assert!(label(&rows1, "Reconnected") && label(&rows1, "Restorable"));
+    assert!(!label(&rows1, "Habitat indicator"));
+    let rows2 = extra_rows(&g, "floodplains", 2, 0);
+    let text = rows2
+        .iter()
+        .find(|r| r.0 == "Habitat indicator")
+        .map(|r| r.1.clone())
+        .unwrap();
+    assert!(
+        text.contains("ha-days") && text.contains("not a habitat model"),
+        "{text}"
+    );
+    assert!(extra_rows(&g, "wetlands", 2, 0).is_empty());
+}

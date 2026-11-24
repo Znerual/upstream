@@ -13,6 +13,7 @@ pub mod climate_api;
 pub mod climate_export;
 pub mod climate_game;
 pub mod export;
+pub mod floodplain_views;
 pub mod game;
 pub mod geology;
 mod health_api;

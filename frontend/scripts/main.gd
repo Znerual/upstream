@@ -6,6 +6,8 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
+##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
+##                          (built after 8 seasons; screenshots of the Floodplains view)
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
 ##                          wetland, floodplain, storm_water, soil_care; UPSTREAM_WETLAND_SHARE=P sets the wetland
@@ -483,6 +485,12 @@ func _screenshot_run(path: String) -> void:
 			var err: String = actions.api.plan_policy(parts[0], float(parts[1]), "") if parts.size() == 2 else "expected id=level"
 			if err != "":
 				push_warning("UPSTREAM_PLAN_LAW %s: %s" % [entry, err])
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_FLOODPLAIN") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_FLOODPLAIN").split(",", false):
+			var parts := entry.split("=")
+			var err: String = actions.api.plan("floodplain", {"unit": int(parts[0]), "hectares": float(parts[1])}) if parts.size() == 2 else "expected unit=hectares"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_FLOODPLAIN %s: %s" % [entry, err])
 	for i in seasons:
 		_advance(i == seasons - 1)
 	if action_panels != null:

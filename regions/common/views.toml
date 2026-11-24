@@ -436,6 +436,26 @@ unit = "% of unit"
   nodes_any = ["nmhs", "surface_water_mapping"]
 
 [[view]]
+id = "floodplains"
+name = "Floodplains"
+description = "Floodplain beside the rivers: what you reconnected, the polders, what could still be reconnected, how often it floods and a habitat indicator (sim/upstream-godot/src/floodplain_views.rs)."
+categorical = true
+unit = "ha"
+  [[view.level]]
+  level = 1
+  name = "Works and river survey"
+  note = "Your reconnected floodplain and polders, and the floodplain along each river that is still diked."
+  source = "static"
+  resolution = "display"
+  [[view.level]]
+  level = 2
+  name = "Flood mapping"
+  note = "How often the reconnected floodplain floods (satellite flood mapping or the hydrological model) and the habitat indicator: reconnected hectares times flooded days a year, a game indicator, not a habitat model."
+  source = "static"
+  resolution = "display"
+  nodes_any = ["surface_water_mapping", "hydrological_model"]
+
+[[view]]
 id = "health"
 name = "Health"
 description = "Cholera per unit: deaths from the registry, one season late; cases with health surveillance. Units above the declaration threshold are marked."

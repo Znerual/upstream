@@ -88,8 +88,10 @@ pub struct Floodplain {
     pub storage_m3: f64,
     /// Seepage of the last day not yet handed to the groundwater, m3.
     pub pending_seepage_m3: f64,
-    /// Days with water on the floodplain since the counter was last reset (habitat indicator).
+    /// Days with water on the floodplain since the store was made (habitat indicator).
     pub flooded_days: u32,
+    /// Days stepped since the store was made (the period of `flooded_days`).
+    pub days: u32,
 }
 
 /// Exchanges of one floodplain on one day, m3.
@@ -112,7 +114,14 @@ impl Floodplain {
             storage_m3: 0.0,
             pending_seepage_m3: 0.0,
             flooded_days: 0,
+            days: 0,
         }
+    }
+
+    /// Mean flooded days per year since the store was made (365.25 days a year); `None` before
+    /// a whole season (90 days) has passed, when the mean says nothing yet.
+    pub fn flooded_days_per_year(&self) -> Option<f64> {
+        (self.days >= 90).then(|| f64::from(self.flooded_days) * 365.25 / f64::from(self.days))
     }
 
     /// Water held: the store plus the pending seepage, m3.
@@ -183,6 +192,7 @@ impl Floodplain {
         if self.storage_m3 > 0.0 {
             self.flooded_days += 1;
         }
+        self.days += 1;
         (out, day)
     }
 }
@@ -276,6 +286,37 @@ mod tests {
         assert!((day.evaporation_m3 - 0.004 * 5.0e5).abs() < 1e-6);
         assert!((f.take_seepage() - day.seepage_m3).abs() < 1e-9);
         assert_eq!(f.pending_seepage_m3, 0.0);
+    }
+
+    /// The flooded days count the days that end with water on the store; their yearly mean is
+    /// given only after a season, and new parameters keep the counters.
+    #[test]
+    fn flooded_days_per_year_count_the_days_with_water() {
+        let mut f = Floodplain::new(params());
+        // 100 days: a flood on day 0 and day 50, low flow otherwise; the store empties in between.
+        for d in 0..100 {
+            let q = if d % 50 == 0 { 40.0 } else { 2.0 };
+            f.step(q * DAY_S, 0.0);
+            if d == 50 {
+                assert!(f.flooded_days_per_year().is_none());
+            }
+        }
+        assert_eq!(f.days, 100);
+        assert!(
+            f.flooded_days >= 10 && f.flooded_days < 80,
+            "{}",
+            f.flooded_days
+        );
+        let per_year = f.flooded_days_per_year().unwrap();
+        assert!((per_year - f64::from(f.flooded_days) * 3.6525).abs() < 1e-9);
+        f.set_params(params());
+        assert_eq!(f.days, 100);
+        // Below the threshold all year: never flooded.
+        let mut dry = Floodplain::new(params());
+        for _ in 0..365 {
+            dry.step(1.0 * DAY_S, 0.0);
+        }
+        assert_eq!(dry.flooded_days_per_year(), Some(0.0));
     }
 
     #[test]
