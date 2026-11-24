@@ -130,8 +130,10 @@ recalibrated keep their bucket.
 
 ## 5. Calibration
 
-All eleven donors of the country model carry the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new
-donors"): three DDS seeds per catchment, the seed with the best calibration objective kept. Selected values:
+All twelve donors of the country model carry the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new
+donors" and "steady-state spin-up, twelve donors and parameter zones"): three DDS seeds per catchment, the seed with the
+best calibration objective kept; the parameter zones of the country model are calibrated the same way inside it
+(`docs/modules/country.md`, 1.3). Selected values:
 
 | Donor | topsoil_share | infiltration_capacity_mm | uptake_critical | field_capacity mm |
 |---|---|---|---|---|
@@ -146,6 +148,7 @@ donors"): three DDS seeds per catchment, the seed with the best calibration obje
 | Grosse Rodl at Rottenegg | 0.51 | 319 | 0.49 | 130 |
 | Kamp at Zwettl | 0.46 | 500 | 0.30 | 128 |
 | Goellersbach at Obermallebarn | 0.18 | 202 | 0.83 | 385 |
+| Bregenzerach at Au (2026-11-24, western flysch) | 0.32 | 499 | 0.98 | 543 |
 
 Discharge fits as well as with the bucket (best calibration objective higher in 10 of 11 catchments by 0.001 to 0.027,
 validation equal within the seed noise). The infiltration capacity is not identified by daily discharge: six donors end

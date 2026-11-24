@@ -225,6 +225,11 @@ impl BoundaryInflows {
         self.day
     }
 
+    /// Sets the index of the next simulated day (a spin-up repeats days and rewinds).
+    pub fn set_day(&mut self, day: usize) {
+        self.day = day;
+    }
+
     /// Water entering today per reach, m3 (volume of the day's mean discharge); advances
     /// the day counter. `reaches` is the number of reaches of the network.
     pub fn volumes_m3(&mut self, reaches: usize) -> Vec<f64> {

@@ -24,10 +24,16 @@
 //! (equilibrium of the storage terms under cyclic forcing); the state is that of a
 //! typical year and not of the actual antecedent conditions, which are unknown.
 //!
-//! Active storage is [`Basin::storage_mm`] minus the water that sits below the drain level
-//! of every aquifer cell, which is part of the constant initial state and would otherwise
-//! hide changes of a few millimetres in a total of several hundred; the library applies
-//! the same rule.
+//! With an aquifer, the groundwater heads start from a steady state: after the first cycle
+//! (and after any later cycle whose mean recharge still changed by more than the tolerance)
+//! the heads are set to the steady state of that cycle's mean recharge, so thick, permeable
+//! aquifers need not drain or fill over decades of repeated cycles (`Basin::spin_up`,
+//! `docs/modules/groundwater.md`).
+//!
+//! Active storage is [`Basin::storage_mm`] minus the aquifer water below the steady heads
+//! (below the drain levels without an aquifer start), which is part of the constant initial
+//! state and would otherwise hide changes of a few millimetres in a total of several hundred;
+//! the library applies the same rule.
 
 use upstream_sim::basin::{Basin, build_aquifer};
 
@@ -59,6 +65,10 @@ pub struct SpinupReport {
     pub converged: bool,
     /// Active storage at the campaign start, mm.
     pub storage_mm: f64,
+    /// Change of the active storage over the last compared cycle, mm.
+    pub last_change_mm: f64,
+    /// Times the aquifer heads were set to a steady state during the spin-up.
+    pub steady_starts: usize,
 }
 
 /// Totals and daily series of one simulated season. Water depths are basin means in mm.
@@ -469,7 +479,7 @@ impl Game {
         let cycle_forcing = package.forcing_days(0..cycle_days);
         progress.stage(Stage::SpinUp, "cycle 1");
         let mut changes: Vec<f64> = Vec::new();
-        let cycles = model.spin_up_observed(&cycle_forcing, tolerance, max_cycles, &mut |s| {
+        let spun = model.spin_up_observed(&cycle_forcing, tolerance, max_cycles, &mut |s| {
             if let Some(c) = s.change {
                 changes.push(c);
             } else if s.day % 8 != 0 {
@@ -497,15 +507,22 @@ impl Game {
             "water quality and the days to the campaign start",
         );
         model.glaciers = glaciers;
+        if package.aquifer.is_some() {
+            // The aquifer started from a steady state: the water below those heads is the
+            // constant part of the state (see `Basin::spin_up`).
+            dead_storage_mm = spun.reference_storage_mm;
+        }
         let mut game = Self {
             model,
             package,
             cursor: 0,
             dead_storage_mm,
             spinup: SpinupReport {
-                cycles,
-                converged: cycles < max_cycles,
+                cycles: spun.cycles,
+                converged: spun.converged,
                 storage_mm: 0.0,
+                last_change_mm: spun.last_change_mm,
+                steady_starts: spun.steady_starts,
             },
             start_outflow_m3s: Vec::new(),
             start_spring_m3s: Vec::new(),

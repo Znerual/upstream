@@ -33,19 +33,19 @@ use crate::{
 };
 
 /// The unit network of a units folder.
-struct Network {
-    reaches: Vec<Reach>,
-    geometry: Vec<UnitGeometry>,
-    links: Vec<Link>,
-    labels: Vec<usize>,
-    rows: usize,
-    cols: usize,
-    cell_m: f64,
-    outlet_cell: Vec<(usize, usize)>,
-    upstream_km2: Vec<f64>,
+pub(crate) struct Network {
+    pub(crate) reaches: Vec<Reach>,
+    pub(crate) geometry: Vec<UnitGeometry>,
+    pub(crate) links: Vec<Link>,
+    pub(crate) labels: Vec<usize>,
+    pub(crate) rows: usize,
+    pub(crate) cols: usize,
+    pub(crate) cell_m: f64,
+    pub(crate) outlet_cell: Vec<(usize, usize)>,
+    pub(crate) upstream_km2: Vec<f64>,
 }
 
-fn load_network(units_dir: &str) -> Result<Network, String> {
+pub(crate) fn load_network(units_dir: &str) -> Result<Network, String> {
     let rows = read_csv(&format!("{units_dir}/units.csv"))?;
     let mut net = Network {
         reaches: Vec::with_capacity(rows.len()),
@@ -160,27 +160,77 @@ fn unit_latitude(net: &Network, raster: &str) -> Result<Vec<f64>, String> {
     ))
 }
 
-/// One donor of `donors.csv`.
-struct DonorSpec {
-    name: String,
+/// One donor or zone of `donors.csv`.
+#[derive(Clone, Debug)]
+pub(crate) struct DonorSpec {
+    pub(crate) name: String,
     row: usize,
     col: usize,
     area_km2: f64,
     minus: Option<String>,
-    params: String,
-    hargreaves: bool,
+    pub(crate) params: String,
+    pub(crate) hargreaves: bool,
+    /// For a parameter zone (`kind = zone`): the units it takes, instead of a catchment.
+    pub(crate) zone: Option<ZoneSelect>,
 }
 
-fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
+/// The units of a parameter zone (`docs/modules/country.md`, 1.3): those owned by one of
+/// `owners` (ISO 3166 alpha-3 codes of `owners.csv`, any owner when empty), upstream of the point
+/// (`row`, `col` and `area_km2` of the row, snapped by area like a donor gauge; the whole domain
+/// when empty) and with a mean elevation within the bounds.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct ZoneSelect {
+    owners: Vec<String>,
+    upstream_of: bool,
+    min_elevation_m: Option<f64>,
+    max_elevation_m: Option<f64>,
+}
+
+pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
     read_csv(path)?
         .iter()
         .map(|r| {
             let text = |k: &str| r.get(k).cloned().ok_or(format!("{path}: missing {k}"));
+            let optional = |k: &str| -> Result<Option<f64>, String> {
+                match r.get(k).map(|v| v.trim()).filter(|v| !v.is_empty()) {
+                    Some(v) => v
+                        .parse()
+                        .map(Some)
+                        .map_err(|_| format!("{path}: bad {k} {v:?}")),
+                    None => Ok(None),
+                }
+            };
+            let zone = match r.get("kind").map(String::as_str) {
+                None | Some("" | "donor") => None,
+                Some("zone") => Some(ZoneSelect {
+                    owners: r
+                        .get("owners")
+                        .map(|o| {
+                            o.split(';')
+                                .map(str::trim)
+                                .filter(|v| !v.is_empty())
+                                .map(str::to_string)
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    upstream_of: optional("area_km2")?.is_some(),
+                    min_elevation_m: optional("min_elevation_m")?,
+                    max_elevation_m: optional("max_elevation_m")?,
+                }),
+                Some(other) => return Err(format!("{path}: unknown kind {other:?}")),
+            };
+            let position = |k: &str| -> Result<f64, String> {
+                match (optional(k)?, &zone) {
+                    (Some(v), _) => Ok(v),
+                    (None, Some(_)) => Ok(0.0),
+                    (None, None) => Err(format!("{path}: donor without {k}")),
+                }
+            };
             Ok(DonorSpec {
                 name: text("name")?,
-                row: field(r, "row")? as usize,
-                col: field(r, "col")? as usize,
-                area_km2: field(r, "area_km2")?,
+                row: position("row")? as usize,
+                col: position("col")? as usize,
+                area_km2: position("area_km2")?,
                 minus: Some(text("minus")?).filter(|m| !m.is_empty()),
                 params: text("params")?,
                 hargreaves: match text("pet")?.as_str() {
@@ -188,9 +238,63 @@ fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                     "hargreaves" => true,
                     other => return Err(format!("{path}: unknown pet {other:?}")),
                 },
+                zone,
             })
         })
         .collect()
+}
+
+/// Units of a parameter zone (see [`ZoneSelect`]).
+pub(crate) fn zone_units(
+    units_dir: &str,
+    net: &Network,
+    zone: &DonorSpec,
+) -> Result<Vec<bool>, String> {
+    let select = zone
+        .zone
+        .as_ref()
+        .ok_or(format!("{} is not a zone", zone.name))?;
+    let n = net.reaches.len();
+    let mut take = vec![true; n];
+    if !select.owners.is_empty() {
+        let mut owned = vec![false; n];
+        for row in read_csv(&format!("{units_dir}/owners.csv"))? {
+            let u = field(&row, "unit")? as usize;
+            if row.get("owner").is_some_and(|o| select.owners.contains(o)) && u < n {
+                owned[u] = true;
+            }
+        }
+        take = owned;
+    }
+    if select.upstream_of {
+        let point = DonorSpec {
+            name: zone.name.clone(),
+            row: zone.row,
+            col: zone.col,
+            area_km2: zone.area_km2,
+            minus: None,
+            params: String::new(),
+            hargreaves: false,
+            zone: None,
+        };
+        let inside = donor_footprints(units_dir, net, &[point])?.remove(0);
+        let mut upstream = vec![false; n];
+        for u in inside {
+            upstream[u] = true;
+        }
+        for (t, up) in take.iter_mut().zip(upstream) {
+            *t &= up;
+        }
+    }
+    for (u, t) in take.iter_mut().enumerate() {
+        let e = net.geometry[u].mean_elevation_m;
+        if select.min_elevation_m.is_some_and(|m| e < m)
+            || select.max_elevation_m.is_some_and(|m| e > m)
+        {
+            *t = false;
+        }
+    }
+    Ok(take)
 }
 
 /// Units of every donor's own catchment on the country grid: the gauge snapped by area, every
@@ -298,7 +402,11 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     };
     let net = load_network(units_dir)?;
     let n = net.reaches.len();
-    let donors = read_donors(&need("donors")?)?;
+    // Catchment donors take part in the similarity; parameter zones take their units after it.
+    let all = read_donors(&need("donors")?)?;
+    let catchment: Vec<usize> = (0..all.len()).filter(|&k| all[k].zone.is_none()).collect();
+    let (donors, zones): (Vec<&DonorSpec>, Vec<&DonorSpec>) =
+        all.iter().partition(|d| d.zone.is_none());
     let latitude = unit_latitude(&net, &need("latitude-raster")?)?;
     let (dates, forcing) = load_forcing(&need("forcing")?, &net, &latitude, &vec![false; n])?;
     let karst = karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
@@ -309,7 +417,11 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         &karst,
         options.years("years", (1961, 2023))?,
     );
-    let own = donor_footprints(units_dir, &net, &donors)?;
+    let own = donor_footprints(
+        units_dir,
+        &net,
+        &donors.iter().map(|d| (*d).clone()).collect::<Vec<_>>(),
+    )?;
     let km = net.cell_m / 1000.0;
     let centres: Vec<(f64, f64)> = terrain::unit_centroids(&net.labels, net.cols, n)
         .into_iter()
@@ -357,12 +469,37 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         }
         other => return Err(format!("unknown --method {other:?}")),
     };
+    // Indices into the whole list; then the zones (in the order of the table, none may overlap).
+    let mut assigned: Vec<usize> = assigned.iter().map(|&k| catchment[k]).collect();
+    let mut zoned = vec![false; n];
+    for z in &zones {
+        let k = all.iter().position(|d| d.name == z.name).expect("listed");
+        let units = zone_units(units_dir, &net, z)?;
+        if let Some(u) = (0..n).find(|&u| units[u] && zoned[u]) {
+            return Err(format!("unit {u} lies in two zones"));
+        }
+        if !std::path::Path::new(&z.params).exists() {
+            println!(
+                "zone {}: no parameter file {} yet (step zones): its {} units keep their donors",
+                z.name,
+                z.params,
+                units.iter().filter(|&&t| t).count()
+            );
+            continue;
+        }
+        for u in (0..n).filter(|&u| units[u]) {
+            assigned[u] = k;
+            zoned[u] = true;
+        }
+    }
+    let donors = &all;
     let total: f64 = net.reaches.iter().map(|r| r.area_km2).sum();
     for (k, d) in donors.iter().enumerate() {
+        // Folded from +0 (an empty float sum is -0).
         let area: f64 = (0..n)
             .filter(|&u| assigned[u] == k)
             .map(|u| net.reaches[u].area_km2)
-            .sum();
+            .fold(0.0, |a, b| a + b);
         println!(
             "{}: {:.1} % of the area ({:.0} km2)",
             d.name,
@@ -385,7 +522,10 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     // params-basin-karst.txt.
     fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
     let mut zones = String::from("zone,params,pet\n");
-    for d in &donors {
+    for d in donors {
+        if d.zone.is_some() && !std::path::Path::new(&d.params).exists() {
+            continue;
+        }
         let file = format!("zones/{}.txt", d.name);
         fs::copy(&d.params, format!("{units_dir}/{file}"))
             .map_err(|e| format!("{}: {e}", d.params))?;
@@ -538,17 +678,68 @@ pub fn boundaries(options: &Options) -> Result<(), String> {
 }
 
 /// The country model with every unit's donor parameters, boundary inflows attached.
-struct Model {
-    basin: Basin,
-    dates: Vec<String>,
-    forcing: Vec<Vec<Forcing>>,
+pub(crate) struct Model {
+    pub(crate) basin: Basin,
+    pub(crate) dates: Vec<String>,
+    pub(crate) forcing: Vec<Vec<Forcing>>,
     /// Weather of the units with ice for the radiation glacier model.
     glacier_weather: Option<GlacierWeather>,
     donor_of_unit: Vec<usize>,
     donor_names: Vec<String>,
 }
 
-fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
+/// Parameters of one donor or zone: land (with the layered soil when the file has it), flow
+/// velocity, aquifer and karst.
+#[derive(Clone, Debug)]
+pub(crate) struct ParamSet {
+    pub(crate) basin: BasinParams,
+    pub(crate) aquifer: AquiferParams,
+    pub(crate) karst: upstream_sim::karst::KarstParams,
+}
+
+impl ParamSet {
+    /// Reads a calibrated parameter file (the order of `basin`).
+    pub(crate) fn read(path: &str) -> Result<Self, String> {
+        let x = parameter_vector(path, true, true)?;
+        let (mut basin, aquifer) = decode(&x, true);
+        // The layered soil of a set calibrated with it (`soil_layers = 1`, docs/modules/soil.md).
+        basin.land.layers = crate::soil_layers_of(path)?;
+        Ok(Self {
+            basin,
+            aquifer: aquifer.ok_or("donor without aquifer parameters")?,
+            karst: decode_karst(&x),
+        })
+    }
+}
+
+/// The inputs of the country model, loaded once: the network, the forcing, the parameter sets of
+/// the donors and zones with every unit's set, karst shares, the aquifer pattern, the glacier
+/// layer and the boundary inflows. [`Inputs::basin`] assembles a model from them, for the whole
+/// domain or a part, optionally with one set replaced (the zone calibration, `country_zone.rs`).
+pub(crate) struct Inputs {
+    pub(crate) net: Network,
+    pub(crate) dates: Vec<String>,
+    pub(crate) forcing: Vec<Vec<Forcing>>,
+    pub(crate) names: Vec<String>,
+    /// Parameter set of every donor and zone (`None`: a zone whose file does not exist yet).
+    sets: Vec<Option<ParamSet>>,
+    pub(crate) unit_set: Vec<usize>,
+    karst_share: Vec<f64>,
+    pattern: Option<basin::AquiferPattern>,
+    /// The basin-wide glacier layer and the land parameters of its donor.
+    glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
+    /// Weather of the units with ice when the glacier donor selects the radiation model.
+    glacier_weather: Option<GlacierWeather>,
+    boundaries: Vec<BoundaryInflow>,
+}
+
+/// Loads the country model's inputs. `zone`: the units of a zone being calibrated and whether its
+/// set takes Hargreaves PET; those units take that PET whatever donor `--unit-donors` names.
+pub(crate) fn load_inputs(
+    options: &Options,
+    net: Network,
+    zone: Option<(&[bool], bool)>,
+) -> Result<Inputs, String> {
     let need = |k: &str| {
         options
             .0
@@ -559,24 +750,26 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
     let n = net.reaches.len();
     let donors = read_donors(&need("donors")?)?;
     let names: Vec<String> = donors.iter().map(|d| d.name.clone()).collect();
-    let mut donor_of_unit = vec![usize::MAX; n];
+    let mut unit_set = vec![usize::MAX; n];
     for row in read_csv(&need("unit-donors")?)? {
         let u = field(&row, "unit")? as usize;
         let name = row.get("donor").ok_or("unit-donors: missing donor")?;
-        donor_of_unit[u] = names
+        unit_set[u] = names
             .iter()
             .position(|d| d == name)
             .ok_or(format!("unit {u}: unknown donor {name}"))?;
     }
-    if donor_of_unit.contains(&usize::MAX) {
+    if unit_set.contains(&usize::MAX) {
         return Err("unit-donors does not cover every unit".into());
     }
-    let latitude = unit_latitude(net, &need("latitude-raster")?)?;
-    let hargreaves: Vec<bool> = donor_of_unit
-        .iter()
-        .map(|&d| donors[d].hargreaves)
+    let latitude = unit_latitude(&net, &need("latitude-raster")?)?;
+    let hargreaves: Vec<bool> = (0..n)
+        .map(|u| match zone {
+            Some((in_zone, h)) if in_zone[u] => h,
+            _ => donors[unit_set[u]].hargreaves,
+        })
         .collect();
-    let (dates, forcing) = load_forcing(&need("forcing")?, net, &latitude, &hargreaves)?;
+    let (dates, forcing) = load_forcing(&need("forcing")?, &net, &latitude, &hargreaves)?;
     let karst_share =
         karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
     let pattern = match options.0.get("aquifer-table") {
@@ -588,137 +781,91 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
         )?),
         None => None,
     };
-
-    // Donor parameter sets: land, velocity, aquifer, karst (the order of `basin`).
-    let mut land_sets = Vec::new();
-    let mut aquifer_sets = Vec::new();
-    let mut karst_sets = Vec::new();
-    for d in &donors {
-        let x = parameter_vector(&d.params, true, true)?;
-        let (mut p, a): (BasinParams, Option<AquiferParams>) = decode(&x, true);
-        // The layered soil of a donor calibrated with it (`soil_layers = 1`, docs/modules/soil.md).
-        p.land.layers = crate::soil_layers_of(&d.params)?;
-        land_sets.push(p);
-        aquifer_sets.push(a.ok_or("donor without aquifer parameters")?);
-        karst_sets.push(decode_karst(&x));
-    }
-    let first = &land_sets[donor_of_unit[0]];
-    let mut model = Basin::new(
-        net.reaches.clone(),
-        first.clone(),
-        initial_state(&first.land),
-    );
-    model.columns = donor_of_unit
+    // A zone's file may not exist before its calibration; it is needed once a unit takes it.
+    let sets: Vec<Option<ParamSet>> = donors
         .iter()
-        .map(|&d| initial_state(&land_sets[d].land))
-        .collect();
-    model.unit_land = Some(
-        donor_of_unit
-            .iter()
-            .map(|&d| land_sets[d].land.clone())
-            .collect(),
-    );
-    model.river.reach_velocity_ms = Some(
-        donor_of_unit
-            .iter()
-            .map(|&d| land_sets[d].velocity_ms)
-            .collect(),
-    );
-    let aquifer = basin::build_aquifer_zoned(
-        &net.reaches,
-        &net.geometry,
-        net.links.clone(),
-        &aquifer_sets,
-        &donor_of_unit,
-        pattern.as_ref(),
-    );
-    model = model.with_aquifer(aquifer);
-    let mut k = Karst::new(karst_sets[0].clone(), karst_share);
-    k.unit_params = Some(
-        donor_of_unit
-            .iter()
-            .map(|&d| karst_sets[d].clone())
-            .collect(),
-    );
-    model = model.with_karst(k);
+        .map(
+            |d| match (&d.zone, std::path::Path::new(&d.params).exists()) {
+                (Some(_), false) => Ok(None),
+                _ => ParamSet::read(&d.params).map(Some),
+            },
+        )
+        .collect::<Result<_, String>>()?;
 
     // Glaciers (`--glaciers` band table on the units, `--glacier-donor`: the donor whose glacier
     // parameters and land parameters the basin-wide glacier layer takes).
     let mut glacier_weather = None;
-    if let Some(bands) = options.0.get("glaciers") {
-        let donor = need("glacier-donor")?;
-        let k = names
-            .iter()
-            .position(|n| *n == donor)
-            .ok_or(format!("no donor {donor}"))?;
-        let mut map = BTreeMap::new();
-        map.insert("glaciers".to_string(), bands.clone());
-        map.insert("params".to_string(), donors[k].params.clone());
-        // Observed ice albedo series of a donor fitted with one (`--glacier-albedo`).
-        if let Some(series) = options.0.get("glacier-albedo") {
-            map.insert("glacier-albedo".to_string(), series.clone());
-        }
-        let setup = crate::glacier_cmd::GlacierSetup::from_options(&Options(map))?
-            .ok_or("no glacier setup")?;
-        let given = crate::read_named_values(&donors[k].params)?;
-        if given.contains_key("glacier_albedo_weight") && setup.ice_albedo.is_none() {
-            return Err(format!(
-                "the glacier donor {donor} was fitted with an observed ice albedo series; pass it \
-                 with --glacier-albedo"
-            ));
-        }
-        let v: Vec<f64> = setup
-            .bounds()
-            .iter()
-            .map(|(name, _, _, start)| given.get(*name).copied().unwrap_or(*start))
-            .collect();
-        let layer = setup.layer_for(
-            latitude.clone(),
-            net.geometry.iter().map(|g| g.mean_elevation_m).collect(),
-            net.reaches.iter().map(|r| r.area_km2).collect(),
-            &v,
-            &land_sets[k].land,
-            None,
-        )?;
-        // The layer's rain/snow partition follows the basin-wide land parameters.
-        model.params = land_sets[k].clone();
-        model = model.with_glaciers(layer);
-        let ice: f64 = model.glaciers.as_ref().map_or(0.0, |g| {
-            (0..net.reaches.len())
-                .map(|u| g.share(u) * net.reaches[u].area_km2)
-                .sum()
-        });
-        println!(
-            "glaciers: {ice:.0} km2 of ice, parameters of {donor}, {} model",
-            if setup.radiation() {
-                "radiation"
-            } else {
-                "temperature-index"
-            }
-        );
-        if setup.radiation() {
-            // Daily weather of the units with ice for the radiation model (the forcing package
-            // values, as in the calibration run of the donor).
-            let units: Vec<usize> = model
-                .glaciers
+    let glaciers = match options.0.get("glaciers") {
+        Some(bands) => {
+            let donor = need("glacier-donor")?;
+            let k = names
+                .iter()
+                .position(|n| *n == donor)
+                .ok_or(format!("no donor {donor}"))?;
+            let land = sets[k]
                 .as_ref()
-                .map(|g| {
-                    (0..net.reaches.len())
-                        .filter(|&u| g.glaciers[u].is_some())
-                        .collect()
-                })
-                .unwrap_or_default();
-            glacier_weather = Some(load_glacier_weather(
-                &need("forcing")?,
-                net,
-                &units,
-                dates.len(),
-            )?);
+                .ok_or(format!("glacier donor {donor} has no parameter file"))?
+                .basin
+                .clone();
+            let mut map = BTreeMap::new();
+            map.insert("glaciers".to_string(), bands.clone());
+            map.insert("params".to_string(), donors[k].params.clone());
+            // Observed ice albedo series of a donor fitted with one (`--glacier-albedo`).
+            if let Some(series) = options.0.get("glacier-albedo") {
+                map.insert("glacier-albedo".to_string(), series.clone());
+            }
+            let setup = crate::glacier_cmd::GlacierSetup::from_options(&Options(map))?
+                .ok_or("no glacier setup")?;
+            let given = crate::read_named_values(&donors[k].params)?;
+            if given.contains_key("glacier_albedo_weight") && setup.ice_albedo.is_none() {
+                return Err(format!(
+                    "the glacier donor {donor} was fitted with an observed ice albedo series; pass it \
+                     with --glacier-albedo"
+                ));
+            }
+            let v: Vec<f64> = setup
+                .bounds()
+                .iter()
+                .map(|(name, _, _, start)| given.get(*name).copied().unwrap_or(*start))
+                .collect();
+            let layer = setup.layer_for(
+                latitude.clone(),
+                net.geometry.iter().map(|g| g.mean_elevation_m).collect(),
+                net.reaches.iter().map(|r| r.area_km2).collect(),
+                &v,
+                &land.land,
+                None,
+            )?;
+            let ice: f64 = (0..n)
+                .map(|u| layer.share(u) * net.reaches[u].area_km2)
+                .sum();
+            println!(
+                "glaciers: {ice:.0} km2 of ice, parameters of {donor}, {} model",
+                if setup.radiation() {
+                    "radiation"
+                } else {
+                    "temperature-index"
+                }
+            );
+            if setup.radiation() {
+                // Daily weather of the units with ice for the radiation model (the forcing
+                // package values, as in the calibration run of the donor).
+                let units: Vec<usize> = (0..n).filter(|&u| layer.glaciers[u].is_some()).collect();
+                glacier_weather = Some(load_glacier_weather(
+                    &need("forcing")?,
+                    &net,
+                    &units,
+                    dates.len(),
+                )?);
+            }
+            Some((layer, land))
         }
-    }
+        None => None,
+    };
 
     // Boundary inflows of the cuts (standard table of `docs/modules/boundaries.md`, written by
     // `country boundaries`).
+    let mut boundaries = Vec::new();
     if let Some(path) = options.0.get("boundaries") {
         let doy: Vec<u32> = dates
             .iter()
@@ -727,7 +874,6 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
         let base = std::path::Path::new(path)
             .parent()
             .map_or(String::new(), |p| p.display().to_string());
-        let mut inflows = Vec::new();
         for row in boundary::parse_table(&fs::read_to_string(path).map_err(|e| e.to_string())?)? {
             let series = aligned(&format!("{base}/{}", row.series), &dates)?;
             let mut inflow =
@@ -743,18 +889,208 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
                 valid.iter().sum::<f64>() / valid.len().max(1) as f64,
                 inflow.filled_days
             );
-            inflows.push(inflow);
+            boundaries.push(inflow);
         }
-        model = model.with_boundary(BoundaryInflows::new(inflows));
     }
-    Ok(Model {
-        basin: model,
+    Ok(Inputs {
+        net,
         dates,
         forcing,
+        names,
+        sets,
+        unit_set,
+        karst_share,
+        pattern,
+        glaciers,
         glacier_weather,
-        donor_of_unit,
-        donor_names: names,
+        boundaries,
     })
+}
+
+impl Inputs {
+    /// The model of the units `subset` (all units with `None`; a subset must hold every unit
+    /// upstream of its units, and its rivers end where they leave it), every unit with its set,
+    /// the units `in_zone` with `zone` instead when given. The aquifer is built for the whole
+    /// domain and then cut to the subset, so each set's aquifer level and the map pattern are the
+    /// same as in the whole model; lateral groundwater flow across the subset's edge is left out.
+    /// A subset model has no glaciers (it refuses units with ice).
+    pub(crate) fn basin(
+        &self,
+        zone: Option<&ParamSet>,
+        in_zone: &[bool],
+        subset: Option<&[usize]>,
+    ) -> Result<Basin, String> {
+        let net = &self.net;
+        let n = net.reaches.len();
+        let extra = self.sets.len();
+        let sel: Vec<usize> = (0..n)
+            .map(|u| match zone {
+                Some(_) if in_zone[u] => extra,
+                _ => self.unit_set[u],
+            })
+            .collect();
+        let fallback = self
+            .sets
+            .iter()
+            .flatten()
+            .next()
+            .or(zone)
+            .ok_or("no parameter set")?;
+        let mut list: Vec<&ParamSet> = self
+            .sets
+            .iter()
+            .map(|s| s.as_ref().unwrap_or(fallback))
+            .collect();
+        list.push(zone.unwrap_or(fallback));
+        if let Some(u) = (0..n).find(|&u| sel[u] < extra && self.sets[sel[u]].is_none()) {
+            return Err(format!(
+                "unit {u}: zone {} has no parameter file yet",
+                self.names[sel[u]]
+            ));
+        }
+        let aquifers: Vec<AquiferParams> = list.iter().map(|s| s.aquifer.clone()).collect();
+        let full = basin::build_aquifer_zoned(
+            &net.reaches,
+            &net.geometry,
+            net.links.clone(),
+            &aquifers,
+            &sel,
+            self.pattern.as_ref(),
+        );
+        let all: Vec<usize> = (0..n).collect();
+        let units = subset.unwrap_or(&all);
+        let mut new_index = vec![usize::MAX; n];
+        for (k, &u) in units.iter().enumerate() {
+            new_index[u] = k;
+        }
+        let reaches: Vec<Reach> = units
+            .iter()
+            .map(|&u| {
+                let mut r = net.reaches[u].clone();
+                r.downstream = r
+                    .downstream
+                    .filter(|&d| new_index[d] != usize::MAX)
+                    .map(|d| new_index[d]);
+                r
+            })
+            .collect();
+        let set = |k: usize| list[sel[units[k]]];
+        let mut model = Basin::new(
+            reaches,
+            set(0).basin.clone(),
+            initial_state(&set(0).basin.land),
+        );
+        model.columns = (0..units.len())
+            .map(|k| initial_state(&set(k).basin.land))
+            .collect();
+        model.unit_land = Some(
+            (0..units.len())
+                .map(|k| set(k).basin.land.clone())
+                .collect(),
+        );
+        model.river.reach_velocity_ms =
+            Some((0..units.len()).map(|k| set(k).basin.velocity_ms).collect());
+        let cells: Vec<_> = units.iter().map(|&u| full.cells[u].clone()).collect();
+        let links: Vec<Link> = full
+            .links
+            .iter()
+            .filter(|l| new_index[l.a] != usize::MAX && new_index[l.b] != usize::MAX)
+            .map(|l| Link {
+                a: new_index[l.a],
+                b: new_index[l.b],
+                ..l.clone()
+            })
+            .collect();
+        let heads = units.iter().map(|&u| full.head[u]).collect();
+        model = model.with_aquifer(upstream_sim::groundwater::Aquifer::new(cells, links, heads));
+        let mut k = Karst::new(
+            set(0).karst.clone(),
+            units.iter().map(|&u| self.karst_share[u]).collect(),
+        );
+        k.unit_params = Some((0..units.len()).map(|j| set(j).karst.clone()).collect());
+        model = model.with_karst(k);
+        if let Some((layer, land)) = &self.glaciers {
+            if subset.is_none() {
+                // The layer's rain/snow partition follows the basin-wide land parameters.
+                model.params = land.clone();
+                model = model.with_glaciers(layer.clone());
+            } else if let Some(&u) = units.iter().find(|&&u| layer.share(u) > 0.0) {
+                return Err(format!("unit {u} of the part has glaciers"));
+            }
+        }
+        let inflows: Vec<BoundaryInflow> = self
+            .boundaries
+            .iter()
+            .filter(|b| new_index[b.reach] != usize::MAX)
+            .map(|b| {
+                let mut b = b.clone();
+                b.reach = new_index[b.reach];
+                b
+            })
+            .collect();
+        if !inflows.is_empty() {
+            model = model.with_boundary(BoundaryInflows::new(inflows));
+        }
+        Ok(model)
+    }
+}
+
+fn build_model(options: &Options, net: Network) -> Result<(Model, Network), String> {
+    let mut inputs = load_inputs(options, net, None)?;
+    let n = inputs.net.reaches.len();
+    let basin = inputs.basin(None, &vec![false; n], None)?;
+    let model = Model {
+        basin,
+        dates: std::mem::take(&mut inputs.dates),
+        forcing: std::mem::take(&mut inputs.forcing),
+        glacier_weather: inputs.glacier_weather.take(),
+        donor_of_unit: inputs.unit_set.clone(),
+        donor_names: inputs.names.clone(),
+    };
+    Ok((model, inputs.net))
+}
+
+/// Relative change of the active storage between two cycles at which the spin-up stops, and the
+/// cycle cap: the values of the game (`upstream_godot::game`), so the country runs and the game
+/// package start from the same kind of state.
+pub(crate) const SPINUP_TOLERANCE: f64 = 0.01;
+pub(crate) const MAX_SPINUP_CYCLES: usize = 40;
+
+/// Spins the model up before its first day (`--spinup-years N`, default 1, 0 for none): cycles of
+/// the first N calendar years of forcing until the active storage settles, with the aquifer heads
+/// started from the steady state of a cycle's mean recharge (`Basin::spin_up`). The glaciers keep
+/// their inventory geometry through the spin-up, as in the game.
+fn spin_up(model: &mut Model, options: &Options) -> Result<(), String> {
+    let years: i32 = options.get("spinup-years", 1)?;
+    if years <= 0 {
+        return Ok(());
+    }
+    let first = year_of(model.dates.first().ok_or("no forcing days")?);
+    let days = model
+        .dates
+        .iter()
+        .take_while(|d| year_of(d) < first + years)
+        .count();
+    let started = std::time::Instant::now();
+    crate::glacier_cmd::set_date(&mut model.basin, &model.dates[0]);
+    let glaciers = model.basin.glaciers.take();
+    let s = model
+        .basin
+        .spin_up(&model.forcing[..days], SPINUP_TOLERANCE, MAX_SPINUP_CYCLES);
+    model.basin.glaciers = glaciers;
+    println!(
+        "spin-up over {years} year(s): {} cycles, converged {}, last change {:.2} mm, {} steady starts{}; {:.1} s",
+        s.cycles,
+        s.converged,
+        s.last_change_mm,
+        s.steady_starts,
+        s.steady.map_or(String::new(), |st| format!(
+            " (last: {} steps, storage error {:.3} mm, flux imbalance {:.1e})",
+            st.steps, st.error_mm, st.imbalance
+        )),
+        started.elapsed().as_secs_f64()
+    );
+    Ok(())
 }
 
 /// Daily weather of the units with ice for the radiation glacier model: `(units, values)` with
@@ -813,20 +1149,20 @@ fn load_glacier_weather(
 }
 
 /// A validation gauge placed on a unit outlet.
-struct Gauge {
-    hzb: String,
-    name: String,
-    river: String,
-    area_km2: f64,
-    unit: usize,
-    observed: Vec<f64>,
+pub(crate) struct Gauge {
+    pub(crate) hzb: String,
+    pub(crate) name: String,
+    pub(crate) river: String,
+    pub(crate) area_km2: f64,
+    pub(crate) unit: usize,
+    pub(crate) observed: Vec<f64>,
 }
 
 /// Places the gauges of `gauges.csv` on unit outlets: the gauge is snapped to the river cell whose
 /// upstream area matches its published area; of the unit holding that cell and the units draining
 /// into it whose outflow passes the gauge cell, the one whose outlet area is closest to the gauge's
 /// is taken, if within `tolerance` (relative) of it.
-fn place_gauges(
+pub(crate) fn place_gauges(
     units_dir: &str,
     net: &Network,
     path: &str,
@@ -935,8 +1271,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             .ok_or(format!("country run needs --{k}"))
     };
     let started = std::time::Instant::now();
-    let net = load_network(units_dir)?;
-    let mut model = build_model(options, &net)?;
+    let (mut model, net) = build_model(options, load_network(units_dir)?)?;
     let (gauges, rejected) = place_gauges(
         units_dir,
         &net,
@@ -951,6 +1286,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         gauges.len(),
         started.elapsed().as_secs_f64()
     );
+    spin_up(&mut model, options)?;
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];

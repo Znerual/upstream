@@ -1,0 +1,35 @@
+# Bregenzerach above Au: Rhenodanubian flysch of the Bregenzerwald (Damuels, Au, Schoppernau) with the Helvetic
+# limestones of Schroecken and Warth, Vorarlberg.
+# Donor of the country regionalisation (docs/modules/country.md, 1.3) for the western flysch zone, which had none.
+# Gauge: 147.1 km2, daily discharge from 1951; on the country grid 45 % Rhenodanubian flysch (the largest class),
+# 28 % carbonate rock, 19 % Helvetic margin sediments. The purer flysch gauge, the Frutz at Laterns (83 % flysch),
+# drains 33 km2, less than half a 10 km unit of the country model, so it could give the regionalisation no attributes.
+name = "bregenzerach-au"
+country = "austria"
+# Search box for data downloads: lat_min, lon_min, lat_max, lon_max (degrees), from the gauge's upstream area on
+# the country grid plus 0.02 degrees.
+bbox = [47.21, 9.83, 47.37, 10.17]
+
+[outlet]
+hzb = 200253
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+# Cut from the national SPARTACUS files of the country model (the dataset API limits box requests).
+spartacus_national = "data/raw/spartacus/austria-full"
+# ERA5-Land (humidity, radiation, wind, and the years before 1961) from the nodes of the country model's lattice:
+# the forcing of the donor is then built like that of the country units it is transferred to.
+reanalysis_lattice = [0.2, 0.3]
+
+[calibration]
+units = 200
+calibration_years = [1963, 1992]
+validation_years = [1993, 2023]
+evaluations = 3000
+objective = "kge-logkge-mam7"

@@ -304,7 +304,9 @@ impl UpstreamSim {
     }
 
     /// Result of the spin-up: `cycles`, `converged`, `storage` (active storage at the
-    /// campaign start, mm).
+    /// campaign start, mm), `last_change` (change of the active storage over the last
+    /// compared cycle, mm), `steady_starts` (times the aquifer heads were set to a steady
+    /// state).
     #[func]
     fn spinup(&self) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -313,6 +315,8 @@ impl UpstreamSim {
             d.set("cycles", s.cycles as i64);
             d.set("converged", s.converged);
             d.set("storage", s.storage_mm);
+            d.set("last_change", s.last_change_mm);
+            d.set("steady_starts", s.steady_starts as i64);
         }
         d
     }

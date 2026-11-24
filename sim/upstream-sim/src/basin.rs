@@ -19,7 +19,7 @@ use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
 use crate::floodplain::FloodplainParams;
 use crate::glacier_layer::{GlacierLayer, GlacierYearEnd};
-use crate::groundwater::{Aquifer, Cell, Link};
+use crate::groundwater::{Aquifer, Cell, Link, SteadyState};
 use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
@@ -40,10 +40,10 @@ use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, Sou
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::wetland::WetlandLayer;
 
-/// Parameters of the basin model.
 /// One step of [`Basin::spin_up_observed`]: `day` of `days` of cycle `cycle` (1-based) done;
 /// at the end of a cycle `change` is the relative change of the active storage against the
-/// previous cycle (the spin-up stops when it falls to the tolerance).
+/// previous cycle (the spin-up stops when it falls to the tolerance); `None` at the end of a
+/// cycle after which the aquifer heads were set to a steady state, which is not compared.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SpinUpStep {
     pub cycle: usize,
@@ -51,6 +51,8 @@ pub struct SpinUpStep {
     pub days: usize,
     pub change: Option<f64>,
 }
+
+/// Parameters of the basin model.
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct BasinParams {
@@ -485,6 +487,32 @@ impl FrostDiagnostic {
         self.index[unit] = index;
         (index, self.params.frozen_fraction(index))
     }
+}
+
+/// Storage error (mm over the aquifer) at which the steady state of the spin-up's aquifer heads
+/// is accepted ([`crate::groundwater::Aquifer::steady_state`]), and the cap on its pseudo-time
+/// steps. 0.5 mm is two orders of magnitude below what the spin-up criterion of the game (1 % of
+/// an active storage of several hundred mm) resolves; the country aquifer with its very
+/// permeable map cells reaches 0.2 to 2 mm before its kinks make the steps oscillate.
+pub const STEADY_TOLERANCE_MM: f64 = 0.5;
+pub const STEADY_MAX_STEPS: usize = 400;
+
+/// Outcome of [`Basin::spin_up`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SpinUp {
+    /// Cycles run.
+    pub cycles: usize,
+    /// Whether the tolerance was reached within the cycle cap.
+    pub converged: bool,
+    /// Change of the active storage over the last compared cycle, mm.
+    pub last_change_mm: f64,
+    /// Times the aquifer heads were set to a steady state, and the last solve (`None` without an
+    /// aquifer).
+    pub steady_starts: usize,
+    pub steady: Option<SteadyState>,
+    /// Aquifer water below the reference heads, mm over the basin: excluded from the active
+    /// storage (see [`Basin::spin_up`]).
+    pub reference_storage_mm: f64,
 }
 
 /// Result of one day for the whole basin.
@@ -1047,44 +1075,75 @@ impl Basin {
         self.total_area_km2
     }
 
-    /// Runs `forcing` repeatedly until the total storage changes by less than
-    /// `tolerance` (relative) between two cycles, at most `max_cycles` times; returns the
-    /// number of cycles run. Water below the aquifer drain levels is excluded from the
-    /// comparison, because that constant part would hide small changes.
+    /// Runs `forcing` repeatedly until the active storage changes by less than `tolerance`
+    /// (relative) between two cycles, at most `max_cycles` times (the calendar day and the
+    /// boundary-inflow series are rewound to their start before every cycle).
+    ///
+    /// With an aquifer, its heads start from a steady state (`docs/modules/groundwater.md`,
+    /// "Spin-up"): after a cycle whose mean aquifer recharge differs from the one the heads were
+    /// last set for by more than `tolerance` (relative, summed over the cells), the heads are set
+    /// to the steady state of that cycle's mean recharge and pumping
+    /// ([`crate::groundwater::Aquifer::steady_state`]), and that cycle does not count as converged.
+    /// The first cycle always ends so, and the second usually, while the soil leaves its initial
+    /// state. The cycles that follow only have to settle the seasonal state around the steady
+    /// heads instead of draining or filling thick aquifers over decades to centuries.
+    ///
+    /// The active storage is [`Basin::storage_mm`] minus the aquifer water below the reference
+    /// heads: the steady heads once set, before that the drain levels. That water is a constant
+    /// part of the state that would hide changes of a few millimetres.
     pub fn spin_up(
         &mut self,
         forcing: &[Vec<Forcing>],
         tolerance: f64,
         max_cycles: usize,
-    ) -> usize {
+    ) -> SpinUp {
         self.spin_up_observed(forcing, tolerance, max_cycles, &mut |_| {})
     }
 
     /// [`Basin::spin_up`] that reports every simulated day and the relative storage change at
-    /// the end of every cycle to `observer` (a loading screen); the results are the same.
+    /// the end of every cycle to `observer` (a loading screen); the results are the same. A cycle
+    /// after which the aquifer heads were set to a steady state reports no change (`None`): it
+    /// is not compared.
     pub fn spin_up_observed(
         &mut self,
         forcing: &[Vec<Forcing>],
         tolerance: f64,
         max_cycles: usize,
         observer: &mut dyn FnMut(SpinUpStep),
-    ) -> usize {
+    ) -> SpinUp {
         let start_day = self.day_of_year;
-        let active = |b: &Basin| {
-            let fixed = b.aquifer.as_ref().map_or(0.0, |a| {
+        let start_boundary = self.boundary.as_ref().map(BoundaryInflows::day);
+        let area_m3_per_mm = self.total_area_km2 * 1000.0;
+        let mut report = SpinUp {
+            reference_storage_mm: self.aquifer.as_ref().map_or(0.0, |a| {
                 a.cells
                     .iter()
                     .map(|c| c.specific_yield * c.area_m2 * (c.drain_m - c.bottom_m).max(0.0))
                     .sum::<f64>()
-            }) / (b.total_area_km2 * 1000.0);
-            b.storage_mm() - fixed
+            }) / area_m3_per_mm,
+            ..SpinUp::default()
         };
-        let mut previous = active(self);
+        let units = self.columns.len();
+        let area: Vec<f64> = self.river.reaches.iter().map(|r| r.area_km2).collect();
+        // Mean recharge (mm per day) the heads were last set for.
+        let mut steady_for: Option<Vec<f64>> = None;
+        let mut previous = self.storage_mm() - report.reference_storage_mm;
         let days = forcing.len();
         for cycle in 1..=max_cycles {
+            report.cycles = cycle;
             self.day_of_year = start_day;
+            if let (Some(b), Some(d)) = (self.boundary.as_mut(), start_boundary) {
+                b.set_day(d);
+            }
+            let (mut recharge, mut pumping) = (vec![0.0; units], vec![0.0; units]);
             for (i, day) in forcing.iter().enumerate() {
-                self.step(day);
+                let d = self.step(day);
+                for (sum, r) in recharge.iter_mut().zip(&d.aquifer_recharge_mm) {
+                    *sum += r;
+                }
+                for (sum, p) in pumping.iter_mut().zip(&d.aquifer_pumping_m3s) {
+                    *sum += p;
+                }
                 observer(SpinUpStep {
                     cycle,
                     day: i + 1,
@@ -1092,22 +1151,57 @@ impl Basin {
                     change: None,
                 });
             }
-            let now = active(self);
-            let change = (now - previous).abs() / now.abs().max(1e-9);
+            let count = days.max(1) as f64;
+            recharge.iter_mut().for_each(|r| *r /= count);
+            pumping.iter_mut().for_each(|p| *p /= count);
+            if let Some(aquifer) = self.aquifer.as_mut() {
+                let change = steady_for.as_ref().map_or(f64::INFINITY, |old| {
+                    let volume = |v: &[f64], i: usize| v[i] * area[i];
+                    let diff: f64 = (0..units)
+                        .map(|i| (volume(&recharge, i) - volume(old, i)).abs())
+                        .sum();
+                    let total: f64 = (0..units).map(|i| volume(old, i)).sum();
+                    diff / total.max(1e-12)
+                });
+                if change > tolerance {
+                    report.steady = Some(aquifer.steady_state(
+                        &recharge,
+                        &pumping,
+                        STEADY_TOLERANCE_MM,
+                        STEADY_MAX_STEPS,
+                    ));
+                    report.steady_starts += 1;
+                    report.reference_storage_mm = aquifer.storage_m3() / area_m3_per_mm;
+                    steady_for = Some(recharge);
+                    previous = self.storage_mm() - report.reference_storage_mm;
+                    observer(SpinUpStep {
+                        cycle,
+                        day: days,
+                        days,
+                        change: None,
+                    });
+                    continue;
+                }
+            }
+            let now = self.storage_mm() - report.reference_storage_mm;
+            report.last_change_mm = now - previous;
             observer(SpinUpStep {
                 cycle,
                 day: days,
                 days,
-                change: Some(change),
+                change: Some((now - previous).abs() / now.abs().max(1e-9)),
             });
             if (now - previous).abs() <= tolerance * now.abs().max(1e-9) {
-                self.day_of_year = start_day;
-                return cycle;
+                report.converged = true;
+                break;
             }
             previous = now;
         }
         self.day_of_year = start_day;
-        max_cycles
+        if let (Some(b), Some(d)) = (self.boundary.as_mut(), start_boundary) {
+            b.set_day(d);
+        }
+        report
     }
 
     /// Advances one day; `forcing[i]` belongs to unit `i`.
@@ -1923,6 +2017,7 @@ mod tests {
         let mut steps = Vec::new();
         let m = observed.spin_up_observed(&cycle, 0.01, 40, &mut |s| steps.push(s));
         assert_eq!(n, m);
+        let n = n.cycles;
         assert!(n > 1, "the test needs several cycles, got {n}");
         assert_eq!(plain.storage_mm(), observed.storage_mm());
         assert_eq!(steps.len(), n * (cycle.len() + 1));
@@ -2040,6 +2135,125 @@ mod tests {
             assert_eq!(b.frost_index.len(), 3);
         }
         assert!(frozen_days > 20, "the diagnostic must report frozen ground");
+    }
+
+    /// A basin whose upland units sit on thick, permeable aquifers hundreds of metres above the
+    /// valley unit (the country model's 10 km units with the Traun and Opponitz sets).
+    fn thick_upland_basin() -> Basin {
+        let params = BasinParams {
+            land: Params::default(),
+            velocity_ms: 0.8,
+        };
+        let geometry = [(1500.0, 1300.0), (1400.0, 1150.0), (700.0, 500.0)]
+            .map(|(mean, outlet)| UnitGeometry {
+                mean_elevation_m: mean,
+                outlet_elevation_m: outlet,
+            })
+            .to_vec();
+        let links = vec![
+            Link {
+                a: 0,
+                b: 2,
+                width_m: 4000.0,
+                distance_m: 4000.0,
+            },
+            Link {
+                a: 1,
+                b: 2,
+                width_m: 3000.0,
+                distance_m: 3500.0,
+            },
+        ];
+        let aq = AquiferParams {
+            conductivity_ms: 3e-6,
+            specific_yield: 0.2,
+            thickness_m: 170.0,
+            drain_time_days: 30.0,
+        };
+        Basin::new(
+            reaches(),
+            params,
+            State {
+                soil: 60.0,
+                ..State::default()
+            },
+        )
+        .with_aquifer(build_aquifer(&reaches(), &geometry, links, &aq))
+    }
+
+    fn year_of_forcing() -> Vec<Vec<Forcing>> {
+        (0..365)
+            .map(|day| {
+                let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+                (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 4) as f64 * 3.0,
+                        temperature: t - u as f64,
+                        pet: 1.5,
+                    })
+                    .collect()
+            })
+            .collect()
+    }
+
+    /// The spin-up starts the aquifer from a steady state and converges in a few cycles; the
+    /// next cycle closes its water balance and keeps the active storage within the tolerance.
+    /// Started from the drain levels without the steady state, the same aquifer drains for
+    /// decades.
+    #[test]
+    fn spin_up_starts_thick_aquifers_from_a_steady_state() {
+        let forcing = year_of_forcing();
+        let mut cold = thick_upland_basin();
+        for _ in 0..20 {
+            for day in &forcing {
+                cold.step(day);
+            }
+        }
+        let before = cold.storage_mm();
+        for day in &forcing {
+            cold.step(day);
+        }
+        assert!(
+            before - cold.storage_mm() > 20.0,
+            "the cold start should still drain after 20 years: {} mm",
+            before - cold.storage_mm()
+        );
+
+        let mut basin = thick_upland_basin();
+        let s = basin.spin_up(&forcing, 0.01, 40);
+        assert!(s.converged && s.cycles <= 6, "{s:?}");
+        assert!(s.steady_starts >= 1);
+        assert!(s.steady.is_some_and(|st| st.converged), "{s:?}");
+        let active = |b: &Basin| b.storage_mm() - s.reference_storage_mm;
+        let start = basin.storage_mm();
+        let start_active = active(&basin);
+        let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+        for day in &forcing {
+            let d = basin.step(day);
+            p += d.precipitation;
+            et += d.evapotranspiration;
+            q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+        }
+        let error = start + p - et - q_out - basin.storage_mm();
+        assert!(error.abs() < 1e-4, "balance error {error} mm");
+        let drift = active(&basin) - start_active;
+        assert!(
+            drift.abs() < 0.01 * start_active.abs(),
+            "drift {drift} mm of {start_active} mm"
+        );
+    }
+
+    /// The spin-up rewinds the boundary-inflow series with the calendar: the first day after it
+    /// takes the series' first value again.
+    #[test]
+    fn spin_up_rewinds_boundary_inflows() {
+        use crate::boundary::{BoundaryInflow, BoundaryKind};
+        let series: Vec<f64> = (0..800).map(|d| d as f64).collect();
+        let doy: Vec<u32> = (0..800).map(|d| (d % 365 + 1) as u32).collect();
+        let inflow = BoundaryInflow::from_series("in", BoundaryKind::Observed, 0, &series, &doy);
+        let mut basin = thick_upland_basin().with_boundary(BoundaryInflows::new(vec![inflow]));
+        basin.spin_up(&year_of_forcing(), 0.01, 5);
+        assert_eq!(basin.boundary.as_ref().map(BoundaryInflows::day), Some(0));
     }
 
     #[test]

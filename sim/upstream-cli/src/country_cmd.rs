@@ -21,6 +21,9 @@
 //!   [--aquifer-table <csv>] --donors <donors.csv> --unit-donors <csv> [--boundaries <csv>]
 //!   --gauges <csv> [--periods 1963-1992,1993-2023] [--area-tolerance 0.2] --out <dir>`: the
 //!   country model against the gauges (`validation.csv`).
+//! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
+//!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
+//!   zone calibrated inside the country model (`country_zone.rs`).
 
 use std::fs;
 
@@ -37,6 +40,12 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
             network(prefix, &Options::parse(options)?)
         }
         "boundaries" => crate::country_model::boundaries(&Options::parse(rest)?),
+        "calibrate" => {
+            let (units, options) = rest
+                .split_first()
+                .ok_or("country calibrate needs <units_dir>")?;
+            crate::country_zone::calibrate(units, &Options::parse(options)?)
+        }
         "regionalise" | "run" => {
             let (units, options) = rest
                 .split_first()

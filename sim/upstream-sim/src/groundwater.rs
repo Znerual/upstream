@@ -60,6 +60,36 @@ pub struct StepBalance {
 /// Minimum saturated thickness used for transmissivity, m, so dry cells stay connected.
 const MIN_THICKNESS_M: f64 = 0.01;
 
+/// Outcome of [`Aquifer::steady_state`].
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SteadyState {
+    /// Pseudo-time steps taken (accepted and rejected).
+    pub steps: usize,
+    /// Storage error at the end, mm over the aquifer ([`Aquifer::storage_error_mm`]).
+    pub error_mm: f64,
+    /// Relative flux imbalance at the end ([`Aquifer::imbalance`]).
+    pub imbalance: f64,
+    /// Whether the storage error fell below the tolerance.
+    pub converged: bool,
+}
+
+/// First and largest pseudo-time step of [`Aquifer::steady_state`], days. The largest step is far
+/// beyond the slowest drainage time of a basin-scale aquifer (centuries), so the last steps are
+/// steady solves.
+const STEADY_FIRST_DT_DAYS: f64 = 1.0;
+const STEADY_MAX_DT_DAYS: f64 = 1e9;
+/// Distance from the drain level at which a Newton update that crosses it stops, m.
+const KINK_M: f64 = 1e-6;
+/// Shortest pseudo-time step after rejected steps, days.
+const STEADY_MIN_DT_DAYS: f64 = 1e-3;
+
+/// Jacobian of the net cell inflows: the diagonal and, per link, the entries (row a, column b)
+/// and (row b, column a), m2/s.
+struct Jacobian {
+    diag: Vec<f64>,
+    off: Vec<(f64, f64)>,
+}
+
 #[derive(Clone, Debug)]
 pub struct Aquifer {
     pub cells: Vec<Cell>,
@@ -275,6 +305,299 @@ impl Aquifer {
             storage_change: self.storage_m3() - storage_before,
             drain_per_cell,
         }
+    }
+
+    /// Sets the heads to the steady state under constant recharge (mm per day, per cell) and
+    /// pumping (m3/s, per cell): the heads at which drains, lateral flow and pumping carry away
+    /// the recharge, so that a run whose mean input is this one does not drift. Stops when the
+    /// storage error ([`Aquifer::storage_error_mm`]) is below `tolerance_mm` or after `max_steps`
+    /// pseudo-time steps.
+    ///
+    /// Method: pseudo-transient continuation (Kelley and Keyes 1998, SIAM Journal on Numerical
+    /// Analysis 35, 508-523, equation 1.3): with `F(h)` the net inflow of every cell (recharge -
+    /// pumping - drain + lateral inflow, m3/s) and `J` its Jacobian, each step solves
+    /// `(Sy A / dt - J) dh = F(h)` and moves the heads by `dh` (not below the base; a cell whose
+    /// update crosses its drain level stops at it, so that the next Jacobian is taken on the side
+    /// of that kink it moves to). Short steps behave like implicit time steps, long ones like
+    /// Newton steps on `F(h) = 0`. The step length follows switched evolution relaxation (Mulder
+    /// and van Leer 1985, AIAA paper 85-1519), `dt_k+1 = dt_k e_k-1 / e_k` with `e` the storage
+    /// error, but at least doubled after a step that lowered the error (the slow drainage of thick
+    /// aquifers lowers it only a little per step) and at most ten times; a step that raised the
+    /// error is followed by one of half its length, and one whose error grows more than tenfold
+    /// is undone and retried with a tenth of its length. Each update is tried in full, else at a
+    /// half or a quarter, whichever first lowers the error (backtracking line search). The heads
+    /// end at the lowest error reached. The Jacobian is exact for the
+    /// Darcy links with the harmonic mean of the transmissivities and for the drains: the
+    /// fixed-point (Picard) iteration on the transmissivity that the time step uses diverges for a
+    /// cell perched above a much lower neighbour, whose outflow grows with its own saturated
+    /// thickness. A cell at its base that loses more than it receives stays there (it is dry; the
+    /// time step keeps it at its base too).
+    pub fn steady_state(
+        &mut self,
+        recharge_mm_day: &[f64],
+        pumping_m3s: &[f64],
+        tolerance_mm: f64,
+        max_steps: usize,
+    ) -> SteadyState {
+        let n = self.cells.len();
+        assert!(
+            recharge_mm_day.len() == n && pumping_m3s.len() == n,
+            "one value per cell"
+        );
+        let source = self.source_m3s(recharge_mm_day, pumping_m3s);
+        let mut dt_s = STEADY_FIRST_DT_DAYS * 86_400.0;
+        let mut out = SteadyState {
+            error_mm: self.storage_error_mm(&source),
+            ..SteadyState::default()
+        };
+        // The heads with the lowest error so far: kinks (drain levels, dry cells) can keep the
+        // last steps oscillating around the steady state.
+        let mut best = (out.error_mm, self.head.clone());
+        while out.error_mm > tolerance_mm && out.steps < max_steps {
+            out.steps += 1;
+            let before = self.head.clone();
+            let (f, jacobian) = self.newton_system(&source);
+            // (Sy A / dt - J) dh = F, with the rows of dry cells held at their base.
+            let held: Vec<bool> = (0..n).map(|i| self.is_dry_loser(i, f[i])).collect();
+            let diag: Vec<f64> = (0..n)
+                .map(|i| {
+                    if held[i] {
+                        1.0
+                    } else {
+                        self.cells[i].specific_yield * self.cells[i].area_m2 / dt_s
+                            - jacobian.diag[i]
+                    }
+                })
+                .collect();
+            let rhs: Vec<f64> = (0..n).map(|i| if held[i] { 0.0 } else { f[i] }).collect();
+            let off: Vec<(f64, f64)> = jacobian
+                .off
+                .iter()
+                .zip(&self.links)
+                .map(|(&(ab, ba), l)| {
+                    (
+                        if held[l.a] { 0.0 } else { -ab },
+                        if held[l.b] { 0.0 } else { -ba },
+                    )
+                })
+                .collect();
+            let dh = self.bicgstab(&diag, &off, &rhs);
+            // Backtracking line search: the full update, else a half or a quarter of it, whichever
+            // first lowers the storage error.
+            let mut error = f64::INFINITY;
+            for fraction in [1.0, 0.5, 0.25] {
+                for i in 0..n {
+                    let (h, z) = (before[i], self.cells[i].drain_m);
+                    let next = h + fraction * dh[i];
+                    let next = if (h - z) * (next - z) < 0.0 && (h - z).abs() > KINK_M {
+                        z + KINK_M * (next - z).signum()
+                    } else {
+                        next
+                    };
+                    self.head[i] = next.max(self.cells[i].bottom_m);
+                }
+                error = self.storage_error_mm(&source);
+                if error < out.error_mm {
+                    break;
+                }
+            }
+            if !error.is_finite() || error > 10.0 * out.error_mm {
+                self.head = before;
+                dt_s = (dt_s / 10.0).max(STEADY_MIN_DT_DAYS * 86_400.0);
+                continue;
+            }
+            let ratio = out.error_mm / error.max(f64::MIN_POSITIVE);
+            let growth = if ratio >= 1.0 {
+                ratio.clamp(2.0, 10.0)
+            } else {
+                0.5
+            };
+            dt_s =
+                (dt_s * growth).clamp(STEADY_MIN_DT_DAYS * 86_400.0, STEADY_MAX_DT_DAYS * 86_400.0);
+            out.error_mm = error;
+            if error < best.0 {
+                best = (error, self.head.clone());
+            }
+        }
+        if best.0 < out.error_mm {
+            out.error_mm = best.0;
+            self.head = best.1;
+        }
+        out.converged = out.error_mm <= tolerance_mm;
+        out.imbalance = self.imbalance(recharge_mm_day, pumping_m3s);
+        out
+    }
+
+    /// Recharge minus pumping of every cell, m3/s.
+    fn source_m3s(&self, recharge_mm_day: &[f64], pumping_m3s: &[f64]) -> Vec<f64> {
+        self.cells
+            .iter()
+            .zip(recharge_mm_day.iter().zip(pumping_m3s))
+            .map(|(c, (r, p))| r.max(0.0) / 1000.0 / 86_400.0 * c.area_m2 - p.max(0.0))
+            .collect()
+    }
+
+    /// Storage error of the current heads against the steady state, mm over the aquifer: the
+    /// Newton estimate of every cell's head error, `|F_i / (dF_i/dh_i)|`, times its specific yield
+    /// and area, summed and divided by the aquifer area (`source`: recharge minus pumping, m3/s).
+    /// Unlike the flux imbalance it weighs a cell by how far it is from its steady head, so the
+    /// small head errors of very permeable cells, which carry large fluxes, do not dominate; it is
+    /// the amount of water the aquifer would still gain or lose. A dry cell counts as steady (see
+    /// [`Aquifer::steady_state`]); a cell without any dependence on its head counts with a time
+    /// constant of 1e4 days.
+    pub fn storage_error_mm(&self, source: &[f64]) -> f64 {
+        let (f, jacobian) = self.newton_system(source);
+        let mut volume = 0.0;
+        let mut area = 0.0;
+        for (i, c) in self.cells.iter().enumerate() {
+            area += c.area_m2;
+            if self.is_dry_loser(i, f[i]) {
+                continue;
+            }
+            let storage = c.specific_yield * c.area_m2;
+            let slope = jacobian.diag[i].abs().max(storage / (1e4 * 86_400.0));
+            volume += storage * (f[i] / slope).abs();
+        }
+        volume / area.max(1e-9) * 1000.0
+    }
+
+    /// Whether cell `i` sits at its base and loses more than it receives (`net` inflow, m3/s).
+    fn is_dry_loser(&self, i: usize, net: f64) -> bool {
+        self.head[i] <= self.cells[i].bottom_m + MIN_THICKNESS_M && net < 0.0
+    }
+
+    /// Net inflow `F` of every cell at the current heads (m3/s; `source` is recharge minus
+    /// pumping) and its Jacobian `dF/dh` (m2/s).
+    fn newton_system(&self, source: &[f64]) -> (Vec<f64>, Jacobian) {
+        let n = self.cells.len();
+        let mut f = source.to_vec();
+        let mut jac = Jacobian {
+            diag: vec![0.0; n],
+            off: Vec::with_capacity(self.links.len()),
+        };
+        for (i, c) in self.cells.iter().enumerate() {
+            if self.head[i] > c.drain_m {
+                f[i] -= c.drain_conductance_m2s * (self.head[i] - c.drain_m);
+                jac.diag[i] -= c.drain_conductance_m2s;
+            }
+        }
+        // Transmissivity and its derivative by the head, m2/s and m/s.
+        let t = |i: usize| {
+            let c = &self.cells[i];
+            let s = self.head[i] - c.bottom_m;
+            if s > MIN_THICKNESS_M {
+                (c.conductivity_ms * s, c.conductivity_ms)
+            } else {
+                (c.conductivity_ms * MIN_THICKNESS_M, 0.0)
+            }
+        };
+        for l in &self.links {
+            let g = l.width_m / l.distance_m;
+            let ((ta, da), (tb, db)) = (t(l.a), t(l.b));
+            let sum = ta + tb;
+            let c = 2.0 * ta * tb / sum * g;
+            let dc_a = 2.0 * tb * tb / (sum * sum) * g * da;
+            let dc_b = 2.0 * ta * ta / (sum * sum) * g * db;
+            let dh = self.head[l.b] - self.head[l.a];
+            // Inflow of a through the link: q = c (h_b - h_a); b receives -q.
+            let q = c * dh;
+            f[l.a] += q;
+            f[l.b] -= q;
+            let dq_da = -c + dh * dc_a;
+            let dq_db = c + dh * dc_b;
+            jac.diag[l.a] += dq_da;
+            jac.diag[l.b] -= dq_db;
+            // Row a, column b: dq/dh_b; row b, column a: -dq/dh_a.
+            jac.off.push((dq_db, -dq_da));
+        }
+        (f, jac)
+    }
+
+    /// Solves `M x = rhs` for the matrix with diagonal `diag` and, per link, the entries
+    /// (row a, column b) and (row b, column a) in `off`, by BiCGSTAB (van der Vorst 1992, SIAM
+    /// Journal on Scientific and Statistical Computing 13, 631-644) with a Jacobi preconditioner.
+    fn bicgstab(&self, diag: &[f64], off: &[(f64, f64)], rhs: &[f64]) -> Vec<f64> {
+        let n = diag.len();
+        let apply = |x: &[f64]| {
+            let mut y: Vec<f64> = diag.iter().zip(x).map(|(d, v)| d * v).collect();
+            for (l, &(ab, ba)) in self.links.iter().zip(off) {
+                y[l.a] += ab * x[l.b];
+                y[l.b] += ba * x[l.a];
+            }
+            y
+        };
+        let precondition = |v: &[f64]| -> Vec<f64> {
+            v.iter()
+                .zip(diag)
+                .map(|(x, d)| if *d != 0.0 { x / d } else { *x })
+                .collect()
+        };
+        let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
+        let mut x = vec![0.0; n];
+        let mut r = rhs.to_vec();
+        let r0 = r.clone();
+        let tolerance = 1e-24 * dot(rhs, rhs).max(1e-300);
+        let (mut rho, mut alpha, mut omega) = (1.0, 1.0, 1.0);
+        let (mut v, mut p) = (vec![0.0; n], vec![0.0; n]);
+        for _ in 0..(10 * n).max(100) {
+            if dot(&r, &r) <= tolerance {
+                break;
+            }
+            let rho_next = dot(&r0, &r);
+            if rho_next == 0.0 || omega == 0.0 {
+                break;
+            }
+            let beta = rho_next / rho * alpha / omega;
+            rho = rho_next;
+            for i in 0..n {
+                p[i] = r[i] + beta * (p[i] - omega * v[i]);
+            }
+            let y = precondition(&p);
+            v = apply(&y);
+            alpha = rho / dot(&r0, &v);
+            let s: Vec<f64> = r.iter().zip(&v).map(|(ri, vi)| ri - alpha * vi).collect();
+            let z = precondition(&s);
+            let t = apply(&z);
+            let tt = dot(&t, &t);
+            omega = if tt > 0.0 { dot(&t, &s) / tt } else { 0.0 };
+            for i in 0..n {
+                x[i] += alpha * y[i] + omega * z[i];
+                r[i] = s[i] - omega * t[i];
+            }
+            if !x.iter().all(|v| v.is_finite()) {
+                break;
+            }
+        }
+        x
+    }
+
+    /// Flux imbalance of the steady-state equations at the current heads under constant recharge
+    /// (mm per day, per cell) and pumping (m3/s, per cell): the sum over the cells of |recharge -
+    /// pumping - drain + lateral inflow|, over the total recharge and pumping (at least 0.001 mm
+    /// per day over the aquifer). 0 at the steady state. A cell at its base that loses more than
+    /// it gains counts as steady: it is dry, and the time step keeps it at its base.
+    pub fn imbalance(&self, recharge_mm_day: &[f64], pumping_m3s: &[f64]) -> f64 {
+        let conductance = self.link_conductance();
+        let mut lateral = vec![0.0; self.cells.len()];
+        for (l, c) in self.links.iter().zip(&conductance) {
+            let q = c * (self.head[l.b] - self.head[l.a]);
+            lateral[l.a] += q;
+            lateral[l.b] -= q;
+        }
+        let (mut total, mut error, mut area) = (0.0, 0.0, 0.0);
+        for (i, c) in self.cells.iter().enumerate() {
+            let recharge = recharge_mm_day[i].max(0.0) / 1000.0 / 86_400.0 * c.area_m2;
+            let pumping = pumping_m3s[i].max(0.0);
+            let drain = c.drain_conductance_m2s * (self.head[i] - c.drain_m).max(0.0);
+            let net = recharge - pumping - drain + lateral[i];
+            total += recharge + pumping;
+            area += c.area_m2;
+            let dry = self.head[i] <= c.bottom_m + MIN_THICKNESS_M;
+            if !(dry && net < 0.0) {
+                error += net.abs();
+            }
+        }
+        error / total.max(1e-6 / 86_400.0 * area)
     }
 
     /// (diag + L) x, where L is the link Laplacian.
@@ -533,6 +856,123 @@ mod tests {
         let expected = r / (2.0 * t) * x * (length - x);
         let rel = (aq.head[mid] - expected).abs() / expected;
         assert!(rel < 0.03, "head {} vs analytical {expected}", aq.head[mid]);
+    }
+
+    /// The steady solve reproduces the analytical mound between two fixed heads (same set-up as
+    /// the transient test above, which needs 3000 steps of 30 days for it).
+    #[test]
+    fn steady_state_matches_the_analytical_mound() {
+        let (n, dx, k) = (41usize, 100.0, 1e-5);
+        let mut aq = strip(n, dx, k, true);
+        for c in [0, n - 1] {
+            aq.cells[c].drain_conductance_m2s = 1e6;
+        }
+        let recharge_mm_day = 1.0;
+        let s = aq.steady_state(&vec![recharge_mm_day; n], &vec![0.0; n], 1e-9, 400);
+        assert!(s.converged, "{s:?}");
+        assert!(s.imbalance < 1e-6, "{s:?}");
+        let r = recharge_mm_day / 1000.0 / DAY;
+        let t = k * 1000.0;
+        let length = (n - 1) as f64 * dx;
+        let x = (n / 2) as f64 * dx;
+        let expected = r / (2.0 * t) * x * (length - x);
+        let rel = (aq.head[n / 2] - expected).abs() / expected;
+        assert!(
+            rel < 0.03,
+            "head {} vs analytical {expected}",
+            aq.head[n / 2]
+        );
+    }
+
+    /// Thick, permeable upland cells above a deep valley (the country model's Traun and Opponitz
+    /// zones on 10 km units): started at their drain levels they drain into the valley for
+    /// centuries; started from the steady state, a run with the same mean recharge does not drift,
+    /// the drains carry away the recharge, and the balance of the run closes. The upland cells sit
+    /// above the valley's water table, where the fixed-point iteration on the transmissivity
+    /// diverges.
+    #[test]
+    fn steady_state_of_thick_upland_aquifers_does_not_drift() {
+        let cell = |drain: f64| Cell {
+            area_m2: 1e8,
+            top_m: drain + 200.0,
+            bottom_m: drain - 170.0,
+            conductivity_ms: 3e-5,
+            specific_yield: 0.2,
+            drain_m: drain,
+            drain_conductance_m2s: 0.2 * 1e8 / (30.0 * DAY),
+        };
+        let link = |a: usize, b: usize| Link {
+            a,
+            b,
+            width_m: 1e4,
+            distance_m: 1e4,
+        };
+        let build = || {
+            Aquifer::new(
+                vec![cell(1400.0), cell(1100.0), cell(500.0), cell(1000.0)],
+                vec![link(0, 1), link(1, 2), link(3, 2)],
+                vec![1400.0, 1100.0, 500.0, 1000.0],
+            )
+        };
+        let recharge = [1.2, 1.0, 0.6, 0.9];
+        let run = |aq: &mut Aquifer, years: usize| {
+            let (mut inflow, mut drained, before) = (0.0, 0.0, aq.storage_m3());
+            for _ in 0..years * 365 {
+                let b = aq.step(&recharge, &[0.0; 4], DAY);
+                inflow += b.recharge;
+                drained += b.drained;
+            }
+            (aq.storage_m3() - before, inflow, drained)
+        };
+        // From the drain levels: the uplands drain into the valley, decades after the start.
+        let mut cold = build();
+        run(&mut cold, 50);
+        let (change, inflow, _) = run(&mut cold, 10);
+        assert!(
+            change < -0.05 * inflow,
+            "cold start still drifts: {change} of {inflow} m3"
+        );
+
+        let mut aq = build();
+        let s = aq.steady_state(&recharge, &[0.0; 4], 1e-6, 400);
+        assert!(s.converged && s.imbalance < 1e-6, "{s:?}");
+        assert!(aq.head[0] < 1400.0 - 10.0, "upland head {}", aq.head[0]);
+        let (change, inflow, drained) = run(&mut aq, 10);
+        assert!(
+            change.abs() < 1e-4 * inflow,
+            "drift {change} of {inflow} m3"
+        );
+        assert!((inflow - drained - change).abs() < 1e-6 * inflow);
+    }
+
+    /// A dry cell perched on a high base next to a deep neighbour stays at its base, and a cell
+    /// without recharge in a closed aquifer levels out with its neighbours.
+    #[test]
+    fn steady_state_keeps_dry_cells_dry_and_stores_non_negative() {
+        let cell = |bottom: f64, drain: f64, k: f64| Cell {
+            area_m2: 1e6,
+            top_m: 600.0,
+            bottom_m: bottom,
+            conductivity_ms: k,
+            specific_yield: 0.2,
+            drain_m: drain,
+            drain_conductance_m2s: 0.2 * 1e6 / (20.0 * DAY),
+        };
+        let link = Link {
+            a: 0,
+            b: 1,
+            width_m: 1000.0,
+            distance_m: 1000.0,
+        };
+        let mut aq = Aquifer::new(
+            vec![cell(500.0, 520.0, 1e-1), cell(300.0, 320.0, 1e-3)],
+            vec![link],
+            vec![510.0, 320.0],
+        );
+        let s = aq.steady_state(&[0.0, 1.0], &[0.0; 2], 1e-6, 400);
+        assert!(s.converged, "{s:?}");
+        assert!((aq.head[0] - 500.0).abs() < 0.02, "head {}", aq.head[0]);
+        assert!(aq.head.iter().zip(&aq.cells).all(|(h, c)| *h >= c.bottom_m));
     }
 
     #[test]

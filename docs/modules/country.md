@@ -113,8 +113,22 @@ Greimpersdorf (flysch, molasse, valley gravels; the Greimpersdorf set), Traun ab
 karst, lakes), Oetztaler Ache above Tumpen (high Alpine, glaciers; Hargreaves PET in calibration), and since
 2026-11-24 seven donors for the regions that had none: Lafnitz at Rohrbach (Wechsel crystalline), Gurk at
 Maitratten-Gnesau (Gurktal Alps), Liesing at Kammern and Kainach at Voitsberg (Mur tributaries), Grosse Rodl at
-Rottenegg (Muehlviertel), Kamp at Zwettl (Waldviertel) and Goellersbach at Obermallebarn (Weinviertel). All carry the
-layered soil (`docs/modules/soil.md`); validation in `docs/validation.md`, "layered soil and new donors".
+Rottenegg (Muehlviertel), Kamp at Zwettl (Waldviertel) and Goellersbach at Obermallebarn (Weinviertel), and the
+Bregenzerach at Au for the western flysch (Bregenzerwald). All carry the layered soil (`docs/modules/soil.md`); validation
+in `docs/validation.md`, "layered soil and new donors" and "steady-state spin-up, twelve donors and parameter zones".
+
+**Parameter zones** cover regions without a calibrated catchment: abroad, the catchment pipeline has neither the national
+terrain model nor the gridded climate. A zone (`[[zone]]` of the region table) takes the units owned by given countries,
+optionally only those upstream of a gauge and within an elevation range, and overrides the similarity for them. It is
+calibrated where it is used: inside the country model (`upstream-cli country calibrate`, `country_zone.rs`), on the part of
+the domain upstream of its calibration gauges, every other unit with its donor, the zone's units with the calibrated vector
+(the donor vector with the layered soil), the country forcing and the steady-state spin-up; the objective is the mean over
+the gauges of the donors' objective, with the donors' years, DDS runs and seeds. Two zones (2026-11-24): the Bavarian
+molasse (German units of the Danube above Hofkirchen below 800 m mean elevation, 182 units) and the north-east (Czech and
+Slovak units above the March at Angern, 114 units). The part leaves out the aquifer links across its edge, which matters
+for a very permeable zone aquifer (`docs/validation.md`, open point of the zones).
+Their units run on scaled ERA5-Land, which overestimates the precipitation of the Alpine foreland, so their precipitation
+corrections may go down to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch).
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
@@ -191,10 +205,14 @@ the regionalisation and shows in the water balance of the validation gauges.
    KGE per eHYD gauge in `docs/validation.md` ("Austria as one model"). Done: median KGE 0.25 (1963-1992) and
    0.22 (1993-2023) over 167 and 219 gauges; good where a donor fits (Inn, Danube, the Ybbs and Traun regions),
    poor on the crystalline south and east and the northern molasse, for which no donor existed. With seven new
-   donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5.
+   donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5. On the extended domain
+   of 1,216 units with twelve donors and the two parameter zones (2026-11-24): 0.65 and 0.62, 72 % and 68 % above 0.5;
+   the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
-   `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged.
+   `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
+   spin-up starts the aquifer from a steady state (`docs/modules/groundwater.md`); the package with the twelve donors and
+   the zones converges in 4 cycles.
 
 ## 3. Implementation (stage 3)
 
@@ -228,10 +246,16 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    pairs (`boundary::combine_series`) and the standard boundary table, so the catchment tools and the game package
    read the cuts like any other boundary inflow.
 7. **regionalise** (`upstream-cli country regionalise`): attributes per unit, donor footprints on the grid (the
-   gauge snapped by area, units with at least half their cells upstream of it), the assignment, and the parameter
-   zones of the units folder (`zones.csv`, `unit_zones.csv`, `zones/<donor>.txt`) that the game package copies.
-8. **validate** (`upstream-cli country run`): the model with every unit's donor land, velocity, aquifer and karst
-   parameters (`build_aquifer_zoned`: each zone's aquifer level with the lithology pattern of the zone), the
+   gauge snapped by area, units with at least half their cells upstream of it), the assignment, the units of the
+   parameter zones (1.3), and the parameter zones of the units folder (`zones.csv`, `unit_zones.csv`,
+   `zones/<donor>.txt`) that the game package copies.
+   **zones** (`upstream-cli country calibrate`, one run per zone and seed, `--zone` and `--seed` to run them in
+   parallel): the calibration of the parameter zones against the current regionalisation, in
+   `zone-calibration/<zone>/seed-<n>/`; the best calibration objective becomes the zone's `params`. Then regionalise and
+   validate again. About 0.6 s (north-east, 141 units) and 1.4 s (Bavaria, 226 units) per evaluation.
+8. **validate** (`upstream-cli country run`): the model spun up like the game package (cycles of the first year, the
+   aquifer heads started from a steady state, `docs/modules/groundwater.md`), with every unit's donor land, velocity,
+   aquifer and karst parameters (`build_aquifer_zoned`: each zone's aquifer level with the lithology pattern of the zone), the
    reference evapotranspiration each donor was calibrated with, the glaciers with the Oetztal melt parameters, and
    the cut inflows; gauges are placed on the unit outlet whose upstream area is closest to the published one
    (within 20 %, and on the gauge's own flow path); KGE per gauge for 1963-1992 and 1993-2023.

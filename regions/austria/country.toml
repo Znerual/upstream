@@ -309,6 +309,63 @@ hzb = 208058
 params = "data/processed/goellersbach-obermallebarn/units-200/params-basin-karst.txt"
 pet = "pm"
 
+# Donor for the western flysch zone (2026-11-24): the Bregenzerach above Au, Rhenodanubian flysch of the Bregenzerwald
+# with Helvetic limestones (regions/austria/catchments/bregenzerach-au.toml). Before, Vorarlberg took the Oetztal and Traun
+# sets.
+[[donor]]
+name = "bregenzerach-au"
+hzb = 200253
+params = "data/processed/bregenzerach-au/units-200/params-basin-karst.txt"
+pet = "pm"
+
+# Parameter zones (docs/modules/country.md, 1.3): regions abroad without a calibrated catchment, calibrated inside the
+# country model against the gauges of `[zone.calibration]` (pipeline/build_country.py, step zones; `upstream-cli country
+# calibrate`). A zone takes the units owned by one of `owners` (ISO 3166 alpha-3), upstream of `upstream_of` when given
+# (a gauge: `hzb`, or `gkd` with its `area_km2` on the grid), with a mean elevation within `min_elevation_m` and
+# `max_elevation_m`; it overrides the similarity for them. `params` is the selected calibration (written by the step).
+# Calibration: the same objective, years and DDS runs as the donor catchments, several seeds, the best objective kept;
+# `start` is the donor whose file gives the start values. The zones run on scaled ERA5-Land, which overestimates the
+# precipitation of the Alpine foreland, so the precipitation corrections may go below 1 (`bounds`; the donors' bounds of
+# 0.9 to 1.5 and 1.0 to 1.3 stand for gauge undercatch).
+#
+# Bavarian molasse: the German units of the Danube above Hofkirchen (below the Isar) below 800 m mean elevation (180
+# units), the part the zone is calibrated on; the Alpine rim above keeps its donors (Bregenzerach, Traun, Gurk), and so
+# do the German units below Hofkirchen (the Bavarian Forest granite near Passau, which drains to the Grosse Muehl, and the
+# Inn and Lake Constance foreland). Before: the Grosse Rodl set, and the Danube at Kelheim was 34 % too wet. The Isar at
+# Munich is left out of the objective: its error is the Alpine units and the diversions of the Isar water (Walchensee,
+# the Munich canals), which the zone does not reach.
+[[zone]]
+name = "bavarian-molasse"
+params = "data/processed/austria/zone-calibration/bavarian-molasse/params.txt"
+pet = "pm"
+owners = ["DEU"]
+upstream_of = { gkd = 10088003, area_km2 = 45132 }
+max_elevation_m = 800
+[zone.calibration]
+gauges = ["gkd:10039802", "gkd:10053009", "gkd:10062000", "gkd:10088003", "gkd:16008506"]
+start = "grosse-rodl-rottenegg"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
+
+# North-east: the Czech and Slovak units of the Thaya (Dyje), Svratka, Jihlava and the March down to Angern (113 units).
+# Before: the Goellersbach and Kamp sets; the Thaya at Raabs and Hardegg too dry, the March at Hohenau too wet. The
+# Austrian units of the Thaya keep their donors (Kamp, Goellersbach: calibrated on Austrian gauges of the region).
+[[zone]]
+name = "north-east"
+params = "data/processed/austria/zone-calibration/north-east/params.txt"
+pet = "pm"
+owners = ["CZE", "SVK"]
+upstream_of = { hzb = 207324 }
+[zone.calibration]
+gauges = ["208629", "209601", "209171", "207308"]
+start = "goellersbach-obermallebarn"
+seeds = [1, 2, 3]
+evaluations = 3000
+objective = "kge-logkge-mam7"
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
+
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
 [glaciers]

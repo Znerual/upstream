@@ -8,9 +8,11 @@ Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<co
        [--steps terrain,network,...] [--force]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
-ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit),
-validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population (population rasters
-on the grid, the municipalities abroad with their census series, and the demand tables per unit of the package years), wetlands (present extent and restoration potential
+ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit;
+parameter zones take their units), zones (calibration of the parameter zones in the country model; rerun regionalise and
+validate after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
+(population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
+package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
 a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
 forcing), display (the game package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing,
@@ -38,7 +40,7 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "validate", "population",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "zones", "validate", "population",
          "landcover", "moisture", "waterbodies", "loads", "irrigation", "supply",
          "wetlands", "climate_patterns", "weather", "display"]
 
@@ -282,16 +284,32 @@ class Country:
                "--out", self.dir / "boundaries")
 
     def donors(self) -> pathlib.Path:
-        """donors.csv for the Rust steps: gauge cell, published area and parameter file of every donor."""
+        """donors.csv for the Rust steps: gauge cell, published area and parameter file of every donor, and the
+        parameter zones (`kind = zone`: owners, the point their units drain to, elevation bounds)."""
         rows = []
         for d in self.config["donor"]:
             x, y, epsg, area = br.outlet_from_ehyd(d["hzb"])
             row, col = self.grid_cell(x, y, epsg)
             rows.append({"name": d["name"], "row": row, "col": col, "area_km2": area, "minus": d.get("minus", ""),
-                         "params": d["params"], "pet": d.get("pet", "pm")})
+                         "params": d["params"], "pet": d.get("pet", "pm"), "kind": "donor"})
+        for z in self.config.get("zone", []):
+            point = {"row": "", "col": "", "area_km2": ""}
+            up = z.get("upstream_of")
+            if up:
+                if "hzb" in up:
+                    x, y, epsg, area = br.outlet_from_ehyd(up["hzb"])
+                else:
+                    meta = self.gkd_station(up["gkd"])
+                    x, y, epsg, area = meta["x"], meta["y"], meta["epsg"], None
+                row, col = self.grid_cell(x, y, epsg)
+                point = {"row": row, "col": col, "area_km2": up.get("area_km2", area)}
+            rows.append({"name": z["name"], **point, "minus": "", "params": z["params"], "pet": z.get("pet", "pm"),
+                         "kind": "zone", "owners": ";".join(z.get("owners", [])),
+                         "min_elevation_m": z.get("min_elevation_m", ""), "max_elevation_m": z.get("max_elevation_m", "")})
         path = self.dir / "donors.csv"
         with open(path, "w", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+            writer = csv.DictWriter(handle, fieldnames=["name", "row", "col", "area_km2", "minus", "params", "pet",
+                                                        "kind", "owners", "min_elevation_m", "max_elevation_m"])
             writer.writeheader()
             writer.writerows(rows)
         return path
@@ -307,6 +325,53 @@ class Country:
         basin = ["--basin-params", self.config["glaciers"]["donor"]] if self.config.get("glaciers") else []
         br.run(CLI, "country", "regionalise", self.units(), *self.common_args(), "--length-km", length, *basin,
                "--out", self.units() / "unit_donors.csv")
+
+    def zones(self):
+        """Calibration of the parameter zones (`[[zone]]` with `[zone.calibration]`) inside the country model
+        (`upstream-cli country calibrate`), one run per seed in `zone-calibration/<zone>/seed-<n>/`, against the units'
+        donors of the current regionalisation; the seed with the best calibration objective becomes the zone's
+        `params` (with `params-source.txt`). `--zone` and `--seed` select single runs (for running seeds in parallel);
+        `--select` only picks the best of the finished seeds."""
+        settings = self.region["lithology_settings"]
+        v = self.config.get("validation", {})
+        donors = {d["name"]: d for d in self.config["donor"]}
+        for z in self.config.get("zone", []):
+            k = z.get("calibration")
+            if not k or (self.only_zone and z["name"] != self.only_zone):
+                continue
+            base = ROOT / pathlib.Path(z["params"]).parent
+            seeds = [self.only_seed] if self.only_seed else k.get("seeds", [1])
+            for seed in seeds if not self.select_only else []:
+                out = base / f"seed-{seed}"
+                if not self.force and (out / "params.txt").exists():
+                    continue
+                bounds = ",".join(f"{n}={lo}:{hi}" for n, (lo, hi) in k.get("bounds", {}).items())
+                br.run(CLI, "country", "calibrate", self.units(), *self.common_args(), "--zone", z["name"],
+                       "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
+                       "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
+                       "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(),
+                       "--cal-gauges", ",".join(k["gauges"]), "--params", ROOT / donors[k["start"]]["params"],
+                       "--calibrate", k.get("evaluations", 3000), "--seed", seed,
+                       "--objective", k.get("objective", "kge-logkge-mam7"),
+                       *(["--bounds", bounds] if bounds else []), "--out", out)
+            if self.only_seed:
+                continue
+            done = {}
+            for seed in k.get("seeds", [1]):
+                log = base / f"seed-{seed}/log.txt"
+                if log.exists():
+                    import re
+                    m = re.search(r"objective \S+: ([-\d.]+) after", log.read_text())
+                    if m:
+                        done[seed] = float(m.group(1))
+            if not done:
+                continue
+            best = max(done, key=done.get)
+            br.shutil.copyfile(base / f"seed-{best}/params.txt", ROOT / z["params"])
+            (base / "params-source.txt").write_text(
+                f"params.txt = seed-{best}/params.txt (best objective {done[best]:.4f} of "
+                f"{', '.join(f'seed-{s} {o:.4f}' for s, o in sorted(done.items()))})\n")
+            print(f"zone {z['name']}: seed {best} ({done[best]:.4f})")
 
     def validate(self):
         v = self.config.get("validation", {})
@@ -652,8 +717,12 @@ def main() -> None:
     parser.add_argument("config", type=pathlib.Path)
     parser.add_argument("--steps", default=",".join(STEPS))
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--zone", help="step zones: calibrate only this zone")
+    parser.add_argument("--seed", type=int, help="step zones: run only this seed (no selection)")
+    parser.add_argument("--select", action="store_true", help="step zones: only select the best finished seed")
     args = parser.parse_args()
     country = Country(args.config, args.force)
+    country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     steps = args.steps.split(",")
     unknown = [s for s in steps if s not in STEPS]
     if unknown:
