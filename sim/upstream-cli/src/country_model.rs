@@ -719,6 +719,49 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
     })
 }
 
+/// Relative change of the active storage between two cycles at which the spin-up stops, and the
+/// cycle cap: the values of the game (`upstream_godot::game`), so the country runs and the game
+/// package start from the same kind of state.
+const SPINUP_TOLERANCE: f64 = 0.01;
+const MAX_SPINUP_CYCLES: usize = 40;
+
+/// Spins the model up before its first day (`--spinup-years N`, default 1, 0 for none): cycles of
+/// the first N calendar years of forcing until the active storage settles, with the aquifer heads
+/// started from the steady state of a cycle's mean recharge (`Basin::spin_up`). The glaciers keep
+/// their inventory geometry through the spin-up, as in the game.
+fn spin_up(model: &mut Model, options: &Options) -> Result<(), String> {
+    let years: i32 = options.get("spinup-years", 1)?;
+    if years <= 0 {
+        return Ok(());
+    }
+    let first = year_of(model.dates.first().ok_or("no forcing days")?);
+    let days = model
+        .dates
+        .iter()
+        .take_while(|d| year_of(d) < first + years)
+        .count();
+    let started = std::time::Instant::now();
+    crate::glacier_cmd::set_date(&mut model.basin, &model.dates[0]);
+    let glaciers = model.basin.glaciers.take();
+    let s = model
+        .basin
+        .spin_up(&model.forcing[..days], SPINUP_TOLERANCE, MAX_SPINUP_CYCLES);
+    model.basin.glaciers = glaciers;
+    println!(
+        "spin-up over {years} year(s): {} cycles, converged {}, last change {:.2} mm, {} steady starts{}; {:.1} s",
+        s.cycles,
+        s.converged,
+        s.last_change_mm,
+        s.steady_starts,
+        s.steady.map_or(String::new(), |st| format!(
+            " (last: {} steps, storage error {:.3} mm, flux imbalance {:.1e})",
+            st.steps, st.error_mm, st.imbalance
+        )),
+        started.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
 /// A validation gauge placed on a unit outlet.
 struct Gauge {
     hzb: String,
@@ -858,6 +901,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         gauges.len(),
         started.elapsed().as_secs_f64()
     );
+    spin_up(&mut model, options)?;
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
