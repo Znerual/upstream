@@ -285,14 +285,16 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 `scripts/actions.gd` (controller), `build_mode.gd` (unit picking, hover highlight, markers, lakes) and
 `action_panels.gd` (action bar, build panel with the preview ghost: a header with Preview, Order and a fold button, the
 controls and compact preview charts with folded notes below it; project queue, windows for
-research (nodes by tier with their prerequisites and unlocks, `UpstreamSim.research_info`), law, supply with the
+research (nodes by tier with their prerequisites and unlocks, `UpstreamSim.research_info`), law (every law with its
+explanation and the setting of the slider or the choice in words, from `[policy.display]` of
+`regions/common/policies.toml` through `UpstreamActions.policy_level_text`), supply with the
 "why" panel and Day Zero, budget) use the class `UpstreamActions`
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health` and `law_health` (the Law window scrolled to Public health). `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health` and `law_health` (the Law window scrolled to Public health). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force). `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
 farmland and town of a unit), `wastewater` (upgrade of the plants of a unit) and `wetland` (drain or restore the
 wetland of a unit; `UPSTREAM_WETLAND_SHARE=P` sets the target to P percent of the unit; the tool is shown only for
 packages with a wetland layer, `docs/modules/wetlands.md`); the plant tool has a

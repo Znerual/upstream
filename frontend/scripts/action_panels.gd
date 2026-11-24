@@ -420,9 +420,14 @@ func _unit_text(unit: int) -> String:
 	var u: Dictionary = api.unit_info(unit)
 	if u.is_empty():
 		return ""
-	return "Unit %d%s: %.0f people, demand %.0f m3/d, flow %.2f m3/s, wells +%.0f m3/d, treatment %s, supplied %.0f %%" % [
+	return "Unit %d%s: %.0f people, demand %.0f m3/d, flow %.2f m3/s, wells +%.0f m3/d, %s, supplied %.0f %%" % [
 		unit, " (largest town)" if u["capital"] else "", u["population"], u["demand_m3d"],
-		u["mean_flow_m3s"], u["wells_m3d"], u["treatment"], 100.0 * u["reliability"]]
+		u["mean_flow_m3s"], u["wells_m3d"], _treatment_text(u["treatment"]), 100.0 * u["reliability"]]
+
+
+## Treatment level of a unit's supply ("none", "basic", "advanced") for a sentence.
+func _treatment_text(level: String) -> String:
+	return "untreated water" if level == "none" else "%s treatment" % level
 
 
 func _update_quote() -> void:
@@ -820,48 +825,56 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 func _fill_law() -> void:
 	var t: Dictionary = api.treasury()
 	_label(_window_body, "In force: " + t["law"], 13, GOOD, true)
-	_label(_window_body, "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Political capital: %.0f." % t["political_capital"], 12, DIM_TEXT, true)
+	_label(_window_body, "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Figures are at full compliance; enforcement raises compliance. Political capital: %.0f." % t["political_capital"], 12, DIM_TEXT, true)
 	_law_preview_box = VBoxContainer.new()
 	for p in api.policies():
 		if not p["water"]:
 			continue
 		_law_row(p)
-	# Public health: boil-water notices and hygiene against waterborne epidemics.
+	# Public health: boil-water notices and hygiene against waterborne epidemics; each law
+	# explains itself (policies.toml, [policy.display]).
 	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
 	_law_health_anchor = null
 	if not health_laws.is_empty():
 		_window_body.add_child(HSeparator.new())
 		_law_health_anchor = _label(_window_body, "Public health", 15)
-		_label(_window_body, "Boil-water notices and hygiene promotion cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Strictness 1 cuts it by 80 % at full compliance.", 12, DIM_TEXT, true)
 		for p in health_laws:
 			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
+## One law: name and state, what it does, the setting in force, the slider or the choice with
+## the text of the chosen setting, the cost of a change and the buttons. All texts come from
+## `[policy.display]` of the policy table.
 func _law_row(p: Dictionary) -> void:
 	_window_body.add_child(HSeparator.new())
 	var id: String = p["id"]
+	var allocation: bool = p["kind"] == "Allocation"
 	var head := _row(_window_body)
-	_cell(head, p["name"], 260, TEXT, 14)
-	var state := ""
-	if p["kind"] == "Allocation":
-		var chosen: String = p["choice"]
+	var title := _label(head, p["name"], 14)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var state := PackedStringArray()
+	if p["pending"]:
+		state.append("changes in %d season%s" % [p["pending_seasons"], "" if p["pending_seasons"] == 1 else "s"])
+	if p["planned"]:
+		state.append("change queued")
+	if not state.is_empty():
+		_label(head, ", ".join(state), 12, WARN if p["planned"] else DIM_TEXT)
+	_label(_window_body, p["explain"], 12, DIM_TEXT, true)
+	var now: String = p["level_text"]
+	if allocation:
 		for c in p["choices"]:
 			if c["id"] == p["choice"]:
-				chosen = c["name"]
-		state = "in force: " + chosen
-	else:
-		state = "in force: %.2f" % p["level"]
-	if p["pending"]:
-		state += ", changes in %d seasons" % p["pending_seasons"]
-	if p["planned"]:
-		state += ", change queued"
-	_cell(head, state, 400, WARN if p["planned"] else DIM_TEXT)
+				now = "%s. %s" % [c["name"], c["explain"]]
+	# What is in force; shown while the slider or the choice differs from it (the label next to
+	# the slider says it otherwise).
+	var in_force := _label(_window_body, "In force: " + now, 12, TEXT, true)
+	if p["pending"] and p["pending_text"] != "":
+		_label(_window_body, "Coming: " + p["pending_text"], 12, WARN, true)
 	var row := _row(_window_body)
 	var choice_box: OptionButton = null
 	var slider: HSlider = null
-	var level_label: Label = null
-	if p["kind"] == "Allocation":
+	if allocation:
 		choice_box = OptionButton.new()
 		var selected := 0
 		var i := 0
@@ -878,25 +891,35 @@ func _law_row(p: Dictionary) -> void:
 		slider.max_value = p["max"]
 		slider.step = (p["max"] - p["min"]) / 40.0
 		slider.value = p["level"]
-		slider.custom_minimum_size = Vector2(240, 20)
+		slider.custom_minimum_size = Vector2(220, 20)
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(slider)
-		level_label = _label(row, "%.2f" % p["level"], 13)
-		slider.value_changed.connect(func(v: float): level_label.text = "%.2f" % v)
+	var setting := _label(row, "", 13, WITH_COLOR, true)
 	var read := func() -> Array:
 		if choice_box != null:
 			var picked: Dictionary = p["choices"][choice_box.selected]
 			return [0.0, picked["id"]]
-		return [slider.value, ""]
+		# The slider snaps to its steps; within half a step of the level in force it means that level.
+		return [p["level"] if absf(slider.value - p["level"]) < 0.5 * slider.step else slider.value, ""]
 	var info := _label(_window_body, "", 12, DIM_TEXT, true)
 	var update_info := func():
 		var v: Array = read.call()
+		var same: bool = v[1] == p["choice"] if choice_box != null else v[0] == p["level"]
+		if choice_box != null:
+			setting.text = p["choices"][choice_box.selected]["explain"]
+		else:
+			setting.text = api.policy_level_text(id, v[0])
+		if same:
+			setting.text += " (in force)"
+		in_force.visible = not same
 		var q: Dictionary = api.quote_policy(id, v[0], v[1])
 		if q["ok"]:
 			info.text = "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])]
 			info.add_theme_color_override("font_color", DIM_TEXT)
 		else:
-			info.text = q["error"] if q["error"] != "no change" else "This is the law in force; choose another setting."
-			info.add_theme_color_override("font_color", BAD if q["error"] != "no change" else DIM_TEXT)
+			var err: String = q["error"]
+			info.text = "This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + "."
+			info.add_theme_color_override("font_color", BAD if err != "no change" else DIM_TEXT)
 	if choice_box != null:
 		choice_box.item_selected.connect(func(_i: int): update_info.call())
 	else:
@@ -923,7 +946,7 @@ func _law_row(p: Dictionary) -> void:
 		_button(buttons, "Cancel queued change", func():
 			api.unplan_policy(id)
 			refresh())
-	if p["kind"] != "Allocation" and absf(p["level"] - p["min"]) > 1e-9 and id != "tariff":
+	if not allocation and absf(p["level"] - p["default"]) > 1e-9:
 		_button(buttons, "Repeal", func():
 			api.plan_repeal(id)
 			refresh())
@@ -980,7 +1003,7 @@ func _fill_supply() -> void:
 		var row := _row(_window_body)
 		_cell(row, "Unit %d" % u["unit"], 60)
 		_cell(row, "%.1f %%" % (100.0 * u["reliability"]), 60, GOOD if u["reliability"] > 0.99 else WARN)
-		_cell(row, "treatment %s" % u["treatment"], 120, DIM_TEXT)
+		_cell(row, _treatment_text(u["treatment"]), 130, DIM_TEXT)
 		if u["why"] != "":
 			_cell(row, u["why"], 480, DIM_TEXT, 11)
 
@@ -1029,7 +1052,7 @@ func _fill_budget() -> void:
 	_label(_window_body, "Approval by group", 14)
 	for g in t["groups"]:
 		var row := _row(_window_body)
-		_cell(row, String(g["id"]).substr(0, 1).to_upper() + String(g["id"]).substr(1), 180)
+		_cell(row, g["name"], 220)
 		row.add_child(_meter(g["approval"], 100.0, GOOD if g["approval"] >= 50.0 else WARN, 240))
 		_cell(row, "%.0f" % g["approval"], 50, DIM_TEXT)
 	_window_body.add_child(HSeparator.new())

@@ -550,6 +550,25 @@ fn a_law_takes_effect_after_its_delay_and_only_then() {
 }
 
 #[test]
+fn law_window_texts_come_from_the_policy_table() {
+    let (c, _) = campaign();
+    for p in c.policy_views() {
+        assert!(!p.explain.is_empty(), "{} has no explanation", p.id);
+        assert!(
+            !p.level_text.is_empty() && !p.level_text.contains('{'),
+            "{}: {}",
+            p.id,
+            p.level_text
+        );
+        assert!(p.choices.iter().all(|(_, _, explain)| !explain.is_empty()));
+    }
+    // A slider level reads in words, with the number of its format.
+    let text = c.policy_level_text("env_flow", 0.2).unwrap();
+    assert!(text.contains("20 %"), "{text}");
+    assert!(c.policy_level_text("no_such_law", 0.2).is_none());
+}
+
+#[test]
 fn environmental_flow_and_permits_reach_the_water_law() {
     let (mut c, mut g) = campaign();
     c.plan_policy("env_flow", 0.3, None).unwrap();

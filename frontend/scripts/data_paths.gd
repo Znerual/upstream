@@ -33,3 +33,23 @@ static func catchment_title(dir: String) -> String:
 			if found != null:
 				return found.get_string(1)
 	return name.replace("-", " ").capitalize()
+
+
+## Text of `key` in the flat table `regions/common/<file>` of the checkout (lines `key = "text"`
+## or `"key" = "text"`), "" when the table or the key is missing (an exported game without
+## `regions/`).
+static func common_text(file: String, key: String) -> String:
+	var path := ProjectSettings.globalize_path("res://").path_join("../regions/common").path_join(file).simplify_path()
+	if not FileAccess.file_exists(path):
+		return ""
+	var entry := RegEx.create_from_string("(?m)^\\s*\"?" + _escape(key) + "\"?\\s*=\\s*\"([^\"]+)\"")
+	var found := entry.search(FileAccess.get_file_as_string(path))
+	return found.get_string(1) if found != null else ""
+
+
+## `text` with the regular-expression characters escaped.
+static func _escape(text: String) -> String:
+	var out := ""
+	for c in text:
+		out += ("\\" + c) if c in ".^$*+?()[]{}|\\-" else c
+	return out

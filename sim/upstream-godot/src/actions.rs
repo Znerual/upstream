@@ -56,6 +56,7 @@ use upstream_game::{
     data::PolicyKind,
     groups::ApprovalChange,
     policy::{self, SimInputs},
+    policy_text,
     projects::{self, BuildOrder},
     resolve_turn,
     state::{GameStatus, LoseReason, ProjectPhase},
@@ -337,9 +338,17 @@ pub struct PolicyView {
     pub kind: PolicyKind,
     pub min: f64,
     pub max: f64,
+    /// Level when the law is not in force.
+    pub default: f64,
     pub level: f64,
     pub choice: String,
-    pub choices: Vec<(String, String)>,
+    /// Choices of an allocation policy: id, name and the player's explanation.
+    pub choices: Vec<(String, String, String)>,
+    /// What the law does, for the player (`[policy.display]`).
+    pub explain: String,
+    /// The level in force as a sentence for the player (the choice's explanation for
+    /// allocation policies).
+    pub level_text: String,
     pub pending_level: Option<f64>,
     pub pending_choice: Option<String>,
     pub pending_seasons: u32,
@@ -1213,19 +1222,30 @@ impl Campaign {
             .iter()
             .filter_map(|d| {
                 let ps = self.state.policy(&d.id)?;
+                let level_text = if d.kind == PolicyKind::Allocation {
+                    d.choices
+                        .iter()
+                        .find(|c| Some(&c.id) == ps.choice.as_ref())
+                        .map_or_else(String::new, |c| c.explain.clone())
+                } else {
+                    policy_text::level_text(d, ps.level, &self.text_context())
+                };
                 Some(PolicyView {
                     id: d.id.clone(),
                     name: d.name.clone(),
                     kind: d.kind,
                     min: d.min,
                     max: d.max,
+                    default: d.default,
                     level: ps.level,
                     choice: ps.choice.clone().unwrap_or_default(),
                     choices: d
                         .choices
                         .iter()
-                        .map(|c| (c.id.clone(), c.name.clone()))
+                        .map(|c| (c.id.clone(), c.name.clone(), c.explain.clone()))
                         .collect(),
+                    explain: d.display.explain.clone(),
+                    level_text,
                     pending_level: ps.pending.as_ref().map(|p| p.level),
                     pending_choice: ps.pending.as_ref().and_then(|p| p.choice.clone()),
                     pending_seasons: ps.pending.as_ref().map_or(0, |p| p.seasons_left),
@@ -1240,6 +1260,17 @@ impl Campaign {
                 })
             })
             .collect()
+    }
+
+    /// Country values the level texts need (reference tariff, current GDP).
+    fn text_context(&self) -> policy_text::TextContext {
+        policy_text::TextContext::new(&self.cfg, self.state.gdp_meur_year)
+    }
+
+    /// Sentence for the player of `level` of the numeric policy `id` (`[policy.display]`).
+    pub fn policy_level_text(&self, id: &str, level: f64) -> Option<String> {
+        let d = self.cfg.policy(id)?;
+        Some(policy_text::level_text(d, level, &self.text_context()))
     }
 
     /// State with the queued policy actions applied, for validation and costs.
