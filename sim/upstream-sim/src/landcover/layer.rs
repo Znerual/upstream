@@ -90,6 +90,8 @@ pub struct LandCover {
     pub co2_ppm: f64,
     /// Evapotranspiration of every unit on the last step, mm over its land (interception included).
     last_et: Vec<f64>,
+    /// Evapotranspiration of every tile on the last step, `[unit][class]`, mm over the tile.
+    last_class_et: Vec<Vec<f64>>,
 }
 
 /// Normalises a share vector to sum 1 (equal shares if it is all zero).
@@ -160,6 +162,7 @@ impl LandCover {
             wind_2m_ms: 2.0,
             co2_ppm: table.co2_reference_ppm,
             last_et: vec![0.0; area_km2.len()],
+            last_class_et: vec![vec![0.0; n]; area_km2.len()],
         }
     }
 
@@ -285,6 +288,7 @@ impl LandCover {
                 lower_zone,
             };
             let f = tile::step(&params, class, &mut self.tiles[unit][k], &day, external);
+            self.last_class_et[unit][k] = f.evapotranspiration;
             total.rain += share * f.rain;
             total.snowfall += share * f.snowfall;
             total.melt += share * f.melt;
@@ -302,6 +306,14 @@ impl LandCover {
     /// Evapotranspiration of every unit on the last step, mm over its land.
     pub fn last_et(&self) -> &[f64] {
         &self.last_et
+    }
+
+    /// Evapotranspiration of every tile of a unit on the last step, mm over the tile (one value per
+    /// land class, also for classes without area: every tile is stepped). The unit's value is the
+    /// share-weighted sum, so `sum_c (s_new[c] - s_old[c]) * et[c]` is the change a different mix
+    /// would have had on the same day.
+    pub fn last_class_et(&self, unit: usize) -> &[f64] {
+        &self.last_class_et[unit]
     }
 
     /// Effective albedo of a unit: share-weighted, snow-covered tiles with the class's snow

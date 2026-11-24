@@ -477,6 +477,36 @@ pub fn extra_rows(
             if ls.player_changed(unit) {
                 rows.push(("Land use".into(), "changed by your orders".into()));
             }
+            // Weather effects of the player's land use in the last season (roadmap item 13).
+            let w = ls.last_land_weather();
+            if w.days > 0 {
+                if let Some(t) = w.unit_temp_k.get(unit).filter(|t| t.abs() > 1e-6) {
+                    rows.push((
+                        "Local climate".into(),
+                        format!(
+                            "{:+.2} K mean temperature from your land use (night and day)",
+                            t / w.days as f64
+                        ),
+                    ));
+                }
+                if let Some(p) = w.unit_precip_mm.get(unit).filter(|p| p.abs() > 1e-4) {
+                    let ratio = |x: f64| {
+                        if w.d_precip_m3.abs() > 0.0 {
+                            x / w.d_precip_m3
+                        } else {
+                            0.0
+                        }
+                    };
+                    rows.push((
+                        "Rain from land use".into(),
+                        format!(
+                            "{p:+.2} mm last season (band {:+.2} to {:+.2} mm; moisture recycling)",
+                            p * ratio(w.d_precip_low_m3),
+                            p * ratio(w.d_precip_high_m3)
+                        ),
+                    ));
+                }
+            }
             if let Some(ppm) = ls.co2_ppm(game.current_date().map_or(2000, |d| d.year)) {
                 rows.push(("CO2".into(), format!("{ppm:.0} ppm (vegetation response)")));
             }

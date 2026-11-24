@@ -1113,3 +1113,214 @@ fn historic_news_fire_by_season_and_gate_and_discount_research() {
             .all(|m| !m.text.contains("GRACE"))
     );
 }
+
+/// Time per season of a real package: the campaign turn (`Campaign::advance`: hydrology, water
+/// use, quality and health chain, society) after loading and spin-up. Needs the exported package
+/// (`UPSTREAM_DATA`); run with `UPSTREAM_DATA=data/export/austria cargo test --release -p
+/// upstream-godot real_campaign_season_time -- --include-ignored --nocapture`. Prints the load
+/// time and the mean, minimum and maximum milliseconds of `UPSTREAM_BENCH_SEASONS` seasons (default 8).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_season_time() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let seasons: usize = std::env::var("UPSTREAM_BENCH_SEASONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
+    let started = std::time::Instant::now();
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    println!(
+        "{}: {} units, load and spin-up {:.1} s",
+        dir.display(),
+        c.units(),
+        started.elapsed().as_secs_f64()
+    );
+    let mut ms = Vec::new();
+    for _ in 0..seasons {
+        if c.state().status != GameStatus::Running {
+            break;
+        }
+        let t = std::time::Instant::now();
+        c.advance(&mut g).unwrap();
+        ms.push(t.elapsed().as_secs_f64() * 1e3);
+    }
+    let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+    let min = ms.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = ms.iter().copied().fold(0.0, f64::max);
+    println!(
+        "season time over {} seasons: mean {mean:.1} ms, min {min:.1} ms, max {max:.1} ms",
+        ms.len()
+    );
+}
+
+/// Validation of the quality chain and the water bodies of a real package against observations: plays the
+/// campaign from its start to the end of 2019 without player action and samples the true state at the end of
+/// every season. Prints, and writes to `UPSTREAM_VALIDATION_OUT` (folder, optional):
+/// - river nitrate 2015-2019 against the mean of the monitoring stations of the Nitrate Directive report
+///   (`UPSTREAM_NITRATE_OBS`: CSV of `pipeline/quality_obs_nitrate_at.py` with `unit` and `no3_mean_mg_l`):
+///   per station the simulated mean of the season-end samples (mg NO3/L, nitrogen times 4.43);
+/// - river temperature 2000-2019 against the monthly means of the eHYD gauges (`UPSTREAM_WT_OBS`: folder
+///   of `pipeline/quality_obs_ehyd_wt.py`, `stations.csv` with `unit` and `csv`): the season-end value
+///   against the observed mean of its month;
+/// - the filling of the reservoirs by season (stored volume over the full volume of every placed
+///   reservoir, 1990-2019).
+///
+/// Needs the exported package (`UPSTREAM_DATA`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release
+/// -p upstream-godot real_campaign_quality_validation -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_quality_validation() {
+    use std::collections::BTreeMap;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = c.units();
+    let read_csv = |path: &std::path::Path| -> Vec<BTreeMap<String, String>> {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let mut lines = text.lines();
+        let header: Vec<String> = lines
+            .next()
+            .unwrap_or("")
+            .split(',')
+            .map(str::to_string)
+            .collect();
+        lines
+            .map(|l| {
+                header
+                    .iter()
+                    .cloned()
+                    .zip(l.split(',').map(str::to_string))
+                    .collect()
+            })
+            .collect()
+    };
+    let nitrate_obs = std::env::var("UPSTREAM_NITRATE_OBS")
+        .map(|p| read_csv(std::path::Path::new(&p)))
+        .unwrap_or_default();
+    let wt_dir = std::env::var("UPSTREAM_WT_OBS")
+        .ok()
+        .map(std::path::PathBuf::from);
+    // Observed monthly water temperature per unit: (unit, year, month) -> value.
+    let mut wt_obs: BTreeMap<(usize, i32, u32), Vec<f64>> = BTreeMap::new();
+    if let Some(d) = &wt_dir {
+        for s in read_csv(&d.join("stations.csv")) {
+            let unit: usize = s["unit"].parse().unwrap();
+            for r in read_csv(&d.join(&s["csv"])) {
+                let (Some(date), Some(v)) = (r.get("date"), r.get("value_c")) else {
+                    continue;
+                };
+                let (Ok(y), Ok(m), Ok(v)) = (date[0..4].parse(), date[5..7].parse(), v.parse())
+                else {
+                    continue;
+                };
+                wt_obs.entry((unit, y, m)).or_default().push(v);
+            }
+        }
+    }
+    let mut n_sum = vec![0.0; units];
+    let mut n_count = vec![0usize; units];
+    let mut wt_pairs: Vec<(f64, f64)> = Vec::new();
+    let mut fill: BTreeMap<&'static str, (f64, f64)> = BTreeMap::new();
+    let capacity: Vec<Option<f64>> = (0..units)
+        .map(|u| {
+            g.landscape
+                .as_ref()
+                .and_then(|l| l.water_body_record(u))
+                .filter(|r| r.kind.name() == "reservoir")
+                .map(|r| r.volume_m3)
+        })
+        .collect();
+    loop {
+        if c.state().status != GameStatus::Running {
+            println!("campaign ended: {:?}", c.state().status);
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        let (year, season) = (out.year, out.season);
+        let Some(end) = g.current_date() else { break };
+        let Some(t) = g.last_truth() else { continue };
+        if (2015..=2019).contains(&year) {
+            for (u, conc) in t.concentration.iter().enumerate() {
+                n_sum[u] += conc.n;
+                n_count[u] += 1;
+            }
+        }
+        if (2000..=2019).contains(&year) {
+            let last = if end.month == 1 {
+                (end.year - 1, 12)
+            } else {
+                (end.year, end.month - 1)
+            };
+            for (u, conc) in t.concentration.iter().enumerate() {
+                if let Some(v) = wt_obs.get(&(u, last.0, last.1)) {
+                    wt_pairs.push((conc.temp_c, v.iter().sum::<f64>() / v.len() as f64));
+                }
+            }
+        }
+        if (1990..=2019).contains(&year) {
+            let e = fill.entry(season.name()).or_insert((0.0, 0.0));
+            for (u, cap) in capacity.iter().enumerate() {
+                if let (Some(cap), Some(Some(v))) = (cap, t.waterbody_storage_m3.get(u)) {
+                    e.0 += v;
+                    e.1 += cap;
+                }
+            }
+        }
+        if end.year > 2019 && end.month >= 3 {
+            break;
+        }
+    }
+    let mut lines = String::from("code,unit,obs_no3_mg_l,sim_no3_mg_l\n");
+    let mut pairs = Vec::new();
+    for s in &nitrate_obs {
+        let u: usize = s["unit"].parse().unwrap();
+        if n_count[u] == 0 {
+            continue;
+        }
+        let sim = upstream_sim::quality::aquifer::nitrate_n_to_no3(n_sum[u] / n_count[u] as f64);
+        let obs: f64 = s["no3_mean_mg_l"].parse().unwrap();
+        lines.push_str(&format!("{},{u},{obs:.2},{sim:.2}\n", s["code"]));
+        pairs.push((sim, obs));
+    }
+    let stats = |p: &[(f64, f64)]| {
+        let n = p.len() as f64;
+        let (ms, mo) = (
+            p.iter().map(|x| x.0).sum::<f64>() / n,
+            p.iter().map(|x| x.1).sum::<f64>() / n,
+        );
+        let cov = p.iter().map(|x| (x.0 - ms) * (x.1 - mo)).sum::<f64>();
+        let vs = p.iter().map(|x| (x.0 - ms).powi(2)).sum::<f64>();
+        let vo = p.iter().map(|x| (x.1 - mo).powi(2)).sum::<f64>();
+        let rmse = (p.iter().map(|x| (x.0 - x.1).powi(2)).sum::<f64>() / n).sqrt();
+        let mut ratio: Vec<f64> = p.iter().filter(|x| x.1 > 0.0).map(|x| x.0 / x.1).collect();
+        ratio.sort_by(f64::total_cmp);
+        let median = ratio.get(ratio.len() / 2).copied().unwrap_or(f64::NAN);
+        (p.len(), ms, mo, cov / (vs * vo).sqrt(), rmse, median)
+    };
+    if !pairs.is_empty() {
+        let (n, ms, mo, r, rmse, med) = stats(&pairs);
+        println!(
+            "nitrate 2015-2019, {n} stations: mean sim {ms:.2} obs {mo:.2} mg NO3/L, r {r:.2}, RMSE {rmse:.2}, median sim/obs {med:.2}"
+        );
+    }
+    if !wt_pairs.is_empty() {
+        let (n, ms, mo, r, rmse, _) = stats(&wt_pairs);
+        println!(
+            "river temperature 2000-2019, {n} station-seasons: mean sim {ms:.2} obs {mo:.2} degC, r {r:.2}, RMSE {rmse:.2} K"
+        );
+    }
+    for (s, (v, cap)) in &fill {
+        if *cap > 0.0 {
+            println!("reservoir filling {s} 1990-2019: {:.0} %", 100.0 * v / cap);
+        }
+    }
+    if let Ok(out) = std::env::var("UPSTREAM_VALIDATION_OUT") {
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(std::path::Path::new(&out).join("nitrate.csv"), lines).unwrap();
+    }
+}

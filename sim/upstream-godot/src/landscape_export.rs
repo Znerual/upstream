@@ -7,6 +7,7 @@
 //! | Component | Files | Source in the catchment folder |
 //! |---|---|---|
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
+//! | `moisture` | `links.csv`, `unit_cells.csv` (UTrack moisture-recycling links of the units; only with `landcover`) | `landcover/units-<n>/moisture/` |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
@@ -23,6 +24,7 @@ use std::path::{Path, PathBuf};
 use upstream_sim::{
     boundary, glacier_layer,
     landcover::{ClassTable, history::ShareHistory},
+    moisture::{MoistureLinks, UnitCells},
     water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     waterbodies::Record,
     wetland::{WetlandParams, parse_shares},
@@ -108,6 +110,19 @@ pub fn export_landscape(
             write(&dir.join("co2.csv"), &read(co2)?)?;
         }
         parts.push("landcover".into());
+        // Moisture-recycling links of the units (pipeline step `moisture`), for the land-use
+        // feedback on precipitation (roadmap item 13); parsed as the game does.
+        let moisture = catchment.join(format!("landcover/units-{units_n}/moisture"));
+        if present(&moisture.join("links.csv")) && present(&moisture.join("unit_cells.csv")) {
+            let links_text = read(&moisture.join("links.csv"))?;
+            let cells_text = read(&moisture.join("unit_cells.csv"))?;
+            let links = MoistureLinks::parse(&links_text, 1.0)?;
+            UnitCells::parse(&cells_text, &links, units)?;
+            let dir = root.join("moisture");
+            write(&dir.join("links.csv"), &links_text)?;
+            write(&dir.join("unit_cells.csv"), &cells_text)?;
+            parts.push("moisture".into());
+        }
     }
 
     // Water bodies.
