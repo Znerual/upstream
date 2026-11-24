@@ -389,7 +389,7 @@ fn link_reservoirs(
                     && !r.dropped
                     && seasonal(r)
                     && r.volume_m3 >= rules.min_volume_m3
-                    && rules.purposes.iter().any(|x| *x == r.purpose)
+                    && rules.purposes.contains(&r.purpose)
                     && steps_down(r.unit, p.unit).is_some()
             })
             .max_by(|a, b| a.volume_m3.total_cmp(&b.volume_m3));

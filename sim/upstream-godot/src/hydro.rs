@@ -464,7 +464,7 @@ fn unlink_missing(plants: &mut [Plant], reservoir_units: &[usize]) {
         if !reservoir_units.contains(&p.intake()) {
             p.waterbody = false;
             p.intake_unit = None;
-            p.inflow_share = p.inflow_share.max(1e-6).min(1.0);
+            p.inflow_share = p.inflow_share.clamp(1e-6, 1.0);
         }
     }
 }
