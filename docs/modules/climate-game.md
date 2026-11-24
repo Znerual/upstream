@@ -7,7 +7,7 @@ land parameters),
 `game.rs` (field `climate`, `current_date`, `has_full_season`, the start of `advance_season`), `actions.rs`
 (five delimited blocks, see "Hooks"), `package.rs` (`forcing_from`, `append_days`), `lib.rs` (modules and `attach`).
 Package files (`<package>/climate/`): `config.toml`, `scenario_<id>.csv` (one per `[scenario] available`), `gmt_observed.csv`, `co2_observed.csv`, `player_emissions.csv`,
-`patterns.csv`, `heavy_share.csv`, `land_params.csv`, `weather_params.txt`.
+`patterns.csv`, `heavy_share.csv`, `land_params.csv`, `weather_generator.bin` (packages exported before it: `weather_params.txt`).
 Data: `regions/common/climate_game.toml` (with `[scenario]`), the tables of the pipeline step `emissions` (`data/processed/emissions/world_<scenario>.csv`, `country_<ISO3>.csv`; not in git),
 the policy `energy_transition` in `regions/common/policies.toml`. Libraries used unchanged: `world_emissions.rs`,
 `fair.rs`, `climate_delta.rs`, `pgw.rs`, `weather/` (docs `climate-layer.md`, `weather-generator.md`).
@@ -27,7 +27,9 @@ generator (`Generator::generate_season`):
 - `Game::current_date` and `has_full_season` know the next season before its days exist; the days are generated when the
   season is played, after the player's decisions (a shown season is never recomputed).
 - Trained parameters: pipeline step `weather` (`upstream-cli weather fit`, 7 s for 23 units, 3.6 MB text) writes
-  `data/processed/<catchment>/weather/params.txt`; `export_climate` copies it to `<package>/climate/weather_params.txt`.
+  `data/processed/<catchment>/weather/generator.bin` (compact binary form, `weather::binary`; an older fit's text
+  `params.txt` is converted); `export_climate` writes it to `<package>/climate/weather_generator.bin` and records it in the
+  manifest. The game still reads `weather_params.txt` from packages exported before.
   Without it the campaign ends with the record as before.
 - `time::era(date, record_end)` is `Record` or `Simulated`; the HUD badge and `UpstreamClimate.era()` use it.
 - Preview ensembles (`Campaign::preview_history` -> `ClimateGame::preview_history`): previews whose seasons stay in the

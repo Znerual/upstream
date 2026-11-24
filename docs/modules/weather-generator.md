@@ -58,7 +58,7 @@ from the climate-layer integration: per-unit patterns and the warming series; no
 
 ```sh
 upstream-cli weather fit <forcing_dir> --out data/processed/<c>/weather [--train 1961-2023] [--threads N] [--gpu]
-upstream-cli weather generate <forcing_dir> --params <c>/weather/params.txt --years 2024-2060 \
+upstream-cli weather generate <forcing_dir> --params <c>/weather/generator.bin --years 2024-2060 \
     --out DIR [--seed N] [--members N] [--warming-k K | --warming-per-decade K]
 upstream-cli weather validate <forcing_dir> --out DIR --members 100 --units <units_dir> \
     --discharge <discharge.csv> --basin-args "<args of upstream-cli basin after the latitude>"
@@ -80,13 +80,53 @@ correction, humidity, radiation and wind); `ClimateChange` remains for experimen
 
 1. Build the region's forcing package with `upstream-cli forcing` (same format for every region).
 2. `upstream-cli weather fit <forcing_dir> --out data/processed/<catchment>/weather`. Writes
-   `params.txt` (all region-specific numbers) and `fit.json`. Nothing in Rust names a region.
+   `generator.bin` (all region-specific numbers, compact binary form; `--text 1` also writes the text `params.txt`)
+   and `fit.json`. Nothing in Rust names a region.
 3. Run `weather validate` on a split (train first part, test the rest) and read the report; check
    inter-unit correlation, wet-day spells, extremes and the flow statistics.
 4. Provide per-unit `PgwPattern`s from the climate layer for warming.
-5. Limits: the parameters grow with `(5 x units)^2` per month (38 units: 8 MB of `params.txt`; 1,216 units:
-   5.6 GB) and so does the generator in memory; fit cost and threads in "Fit cost" below. Training needs at least
-   three years and, for good tails, 30.
+5. Limits: the full parameters grow with `(5 x units)^2` per month (38 units: 8 MB of `params.txt`; 1,216 units:
+   5.6 GB of text, 994 MB as `generator.bin` with full factors); large regions store the residual field in low-rank
+   form ("Storage" below; the country: `--residual-rank 200`, 165 MB). Fit cost and threads in "Fit cost" below.
+   Training needs at least three years and, for good tails, 30.
+
+## Storage
+
+`weather fit` writes `generator.bin` (`weather::binary`): little-endian sections after a versioned header
+(`UPWTHGEN`, format 1) and an FNV-1a 64 checksum at the end, holding only what the generator uses. The small parameter
+fields are f64 (fields of more than 4 million values, the quantile tables of a large region, f32: the text form keeps
+single precision anyway). The correlation matrices are not stored; per month the factors of the three Gaussian fields
+are (`weather::factor::FieldFactor`): the occurrence and amount fields (`units` elements) and the residual field of the
+other variables (`5 x units`). A factor is either the lower Cholesky factor as its packed triangle, or for the residual
+field one of two reduced forms:
+
+- low rank: `Sigma ~ W W^T + diag(d^2)`, `W` the `K` leading eigen-components (randomised subspace iteration on products
+  with the Cholesky factor, Halko, Martinsson and Tropp 2011) and the nugget `d` keeping every variance; innovations
+  `W x + d z` (`--residual-rank K`);
+- nearest neighbours (Vecchia 1988): element `i` drawn given its `M` most correlated earlier elements, with weights from
+  the form's own covariance so that variances and neighbour covariances are exact (`--residual-neighbours M`).
+
+Factors are f64 when all of them have at most 4 million values (small regions keep the exact factors and the weather of
+`params.txt`), else f32. The `n` deviates of a field are the same in every form; the `K` extra deviates of the low-rank
+form come from a separate position of the random stream, so forms can be compared realisation by realisation (common
+random numbers) and a full-form generator gives the weather of before. `weather compact` converts a file or a
+`params.txt` into another form; `weather generate` and the game read either form or the text.
+
+Validation on the country network (2026-11-24, `weather validate --residual-ranks ... --residual-neighbours ...`,
+validation entry 2026-11-24-17): rank 200 is the smallest form whose 86 statistics stay within the tolerance (a
+significant shift of at most a tenth of the larger of the realisation spread and the full generator's error against the
+held-out observations); it moves only the correlation of neighbouring units' day-to-day changes (by at most 0.004 in the mean over the pairs and
+0.023 in the lowest pair, against a gap of 0.07 to 0.21 between the full generator and the observations). Ranks
+50 and 100 and the neighbour form with 20 neighbours fail on these neighbour correlations.
+
+| Country (1,216 units) | File | Load (game and CLI) | s per simulated year |
+|---|---:|---:|---:|
+| `params.txt` (before) | 5.6 GB | parsing plus 12 Cholesky factorisations of 6,080 x 6,080, above 7 GB of memory | 0.143 |
+| `generator.bin`, full factors | 994 MB | 3.0 s, 3.5 GB in memory | 0.143 |
+| `generator.bin`, rank 200 (recommended) | 165 MB | 0.44 s, 0.64 GB peak | 0.062 |
+
+Of the 165 MB, 71 MB are the occurrence and amount factors (full, f32) and 30 MB the quantile tables; reducing the two
+precipitation fields as well is the next step if the package must shrink further (not validated yet).
 
 ## Fit cost
 
@@ -154,7 +194,11 @@ The serial extrapolation to 1,216 units uses the 600-unit profile: statistics 31
 against Sheppard's closed form, tetrachoric round trip, GPD fit recovery, Gumbel return level, calendar;
 end to end on a synthetic region: non-negative precipitation, t_max above t_min, humidity at most 100 %,
 wet-day frequency and monthly means reproduced, determinism, season independence of previews, continuity
-with the observed state, text round trip, zero warming is the identity, warming and conditioning act.
+with the observed state, text round trip, zero warming is the identity, warming and conditioning act;
+storage: the binary form reproduces the generator (bit for bit for small regions) and every form round-trips,
+damage and truncation are detected, the low-rank form keeps the variances and the leading covariance, the
+neighbour form keeps the variances and neighbour covariances and is exact with all earlier elements, batched and
+single products agree.
 
 ## Known limits
 

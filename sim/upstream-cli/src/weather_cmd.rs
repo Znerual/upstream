@@ -3,7 +3,10 @@
 //! - `weather fit <forcing_dir> --out DIR [--train Y0-Y1] [--calibrate-years N] [--seed N]
 //!   [--tau-long DAYS] [--threads N] [--gpu [--gpu-adapter nvidia|intel|amd|INDEX]] [--quiet 1]`:
 //!   trains on a forcing package (`forcing.bin`, `dates.txt`, `forcing.json` from
-//!   `upstream-cli forcing`) and writes `DIR/params.txt` and `DIR/fit.json`. `--threads` defaults
+//!   `upstream-cli forcing`) and writes `DIR/generator.bin` (the compact generator,
+//!   `weather::binary`; `--residual-neighbours M` stores the residual field in its
+//!   nearest-neighbour form with `M` neighbours per element, `--residual-rank K` as `K` leading
+//!   components plus a nugget), `DIR/fit.json` and, with `--text 1`, `DIR/params.txt`. `--threads` defaults
 //!   to `RAYON_NUM_THREADS` if set, else all cores but one; the parameters do not depend on it.
 //!   `--gpu` computes the pair statistics (co-occurrence, tetrachoric and amount correlations,
 //!   residual cross products) on a GPU through `wgpu` (Vulkan, Metal, DX12; crate `upstream-gpu`),
@@ -13,17 +16,21 @@
 //!   within a stated tolerance: correlation matrices 1e-5, `alpha`, `beta` and `amount_coupling`
 //!   1e-3, every other parameter identical (`upstream_gpu::compare`); they are identical run to
 //!   run on the same GPU and driver.
-//! - `weather gpus`: lists the GPU adapters with their indices.
 //!   The default training period starts in the year of `gridded_from` in `forcing.json` (the
 //!   first year with observed precipitation and temperature) and ends with the package.
 //! - `weather generate <forcing_dir> --params FILE --years Y0-Y1 --out DIR [--seed N]
 //!   [--members N] [--warming-k K | --warming-per-decade K]`: continues the weather after the last
 //!   day of the package, season by season as the game does, and writes a forcing package per
 //!   member in `DIR` (`member-000/` ...) that `upstream-cli basin` reads like any other.
+//!   `--params` takes `generator.bin` or a text `params.txt`.
+//! - `weather compact <generator.bin | params.txt> --out FILE [--residual-neighbours M |
+//!   --residual-rank K] [--seed N] [--threads N]`: writes the compact generator, optionally with
+//!   the residual field in a reduced form.
 //! - `weather validate <forcing_dir> --out DIR [...]`: see `weather_validate.rs`.
+//! - `weather gpus`: lists the GPU adapters with their indices.
 //!
-//! The generator never names a region: everything region specific is in `params.txt`
-//! (see `docs/modules/weather-generator.md`, "How to add a region").
+//! The generator never names a region: everything region specific is in `generator.bin` (or
+//! `params.txt`; see `docs/modules/weather-generator.md`, "How to add a region").
 
 use std::fs;
 
@@ -127,6 +134,14 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             pool.install(|| crate::weather_validate::run(&dir, &opts))
         }
+        "compact" => {
+            let (input, opts) = split_dir(rest)?;
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(fit_threads(&opts)?)
+                .build()
+                .map_err(|e| e.to_string())?;
+            pool.install(|| run_compact(&input, &opts))
+        }
         "gpus" => {
             let list = upstream_gpu::list_adapters();
             if list.is_empty() {
@@ -138,7 +153,7 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
             Ok(())
         }
         other => Err(format!(
-            "unknown weather subcommand {other:?} (fit, generate, validate, gpus)"
+            "unknown weather subcommand {other:?} (fit, generate, validate, compact, gpus)"
         )),
     }
 }
@@ -242,20 +257,40 @@ fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> R
     )?;
     let fit_seconds = started.elapsed().as_secs_f64();
     fs::create_dir_all(out).map_err(|e| e.to_string())?;
-    write_params(&format!("{out}/params.txt"), &params)?;
+    if options.get::<u8>("text", 0)? == 1 {
+        write_params(&format!("{out}/params.txt"), &params)?;
+    }
+    let digest = params.digest();
+    let summary = (
+        params.units,
+        params.reference_year,
+        params.trend_per_year,
+        params.alpha,
+        params.beta,
+    );
+    let (tau_short, tau_long) = (params.tau_short_days, params.tau_long_days);
+    let started_write = std::time::Instant::now();
+    let generator = compact_generator(Generator::new(params), options, opt.seed)?;
+    let bytes = write_generator_file(&format!("{out}/{GENERATOR_FILE}"), &generator)?;
+    let generator_seconds = started_write.elapsed().as_secs_f64();
+    let (units, reference_year, trend, alpha, beta) = summary;
     let info = serde_json::json!({
         "training_years": [y0, y1],
         "forcing_package": dir,
-        "units": params.units,
-        "reference_year": params.reference_year,
-        "trend_per_decade": params.trend_per_year.iter().map(|t| t * 10.0).collect::<Vec<_>>(),
-        "alpha": params.alpha,
-        "beta": params.beta,
-        "tau_short_days": params.tau_short_days,
-        "tau_long_days": params.tau_long_days,
+        "units": units,
+        "reference_year": reference_year,
+        "trend_per_decade": trend.iter().map(|t| t * 10.0).collect::<Vec<_>>(),
+        "alpha": alpha,
+        "beta": beta,
+        "tau_short_days": tau_short,
+        "tau_long_days": tau_long,
         "variables": VARIABLES,
-        "params_digest": format!("{:016x}", params.digest()),
+        "params_digest": format!("{digest:016x}"),
         "fit_seconds": fit_seconds,
+        "generator_file": GENERATOR_FILE,
+        "generator_bytes": bytes,
+        "generator_form": describe_form(&generator),
+        "generator_seconds": generator_seconds,
         "threads": threads,
         "pair_statistics": pair_stats.describe(),
     });
@@ -265,8 +300,80 @@ fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> R
     )
     .map_err(|e| e.to_string())?;
     println!(
-        "trained on {y0}-{y1}, {} units, in {fit_seconds:.1} s with {threads} threads; parameters in {out}/params.txt",
-        params.units,
+        "trained on {y0}-{y1}, {units} units, in {fit_seconds:.1} s with {threads} threads; generator in {out}/{GENERATOR_FILE} ({:.1} MB, {})",
+        bytes as f64 / 1e6,
+        describe_form(&generator)
+    );
+    Ok(())
+}
+
+/// File name of the compact generator written by `weather fit` (`weather::binary`).
+pub const GENERATOR_FILE: &str = "generator.bin";
+
+/// Drops the correlation matrices and stores the residual field in the form the options ask for:
+/// `--residual-neighbours M` the nearest-neighbour form with `M` neighbours, `--residual-rank K`
+/// the `K` leading components plus a nugget, else the full Cholesky factor.
+fn compact_generator(mut g: Generator, options: &Options, seed: u64) -> Result<Generator, String> {
+    g.drop_matrices();
+    let rank: usize = options.get("residual-rank", 0)?;
+    let neighbours: usize = options.get("residual-neighbours", 0)?;
+    if rank > 0 && neighbours > 0 {
+        return Err("--residual-rank and --residual-neighbours exclude each other".into());
+    }
+    if neighbours > 0 {
+        g.compact_residual_sparse(neighbours);
+    }
+    if rank > 0 {
+        let shares = g.compact_residual(rank, seed);
+        eprintln!(
+            "residual field: rank {rank}, {:.1} % of the variance in the components (months {:.1} to {:.1} %)",
+            100.0 * shares.iter().sum::<f64>() / shares.len() as f64,
+            100.0 * shares.iter().copied().fold(f64::INFINITY, f64::min),
+            100.0 * shares.iter().copied().fold(0.0, f64::max)
+        );
+    }
+    Ok(g)
+}
+
+fn describe_form(g: &Generator) -> String {
+    let (p, a, e) = g.factors();
+    format!(
+        "occurrence {}, amount {}, residual {}",
+        p[0].describe(),
+        a[0].describe(),
+        e[0].describe()
+    )
+}
+
+/// Writes the compact generator file and returns its size in bytes.
+pub fn write_generator_file(path: &str, g: &Generator) -> Result<u64, String> {
+    let file = fs::File::create(path).map_err(|e| format!("{path}: {e}"))?;
+    upstream_sim::weather::binary::write_generator(
+        g,
+        std::io::BufWriter::with_capacity(1 << 20, file),
+    )
+    .map_err(|e| format!("{path}: {e}"))
+}
+
+/// A generator from a compact file or from text parameters.
+pub fn load_generator(path: &str) -> Result<Generator, String> {
+    let bytes = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    upstream_sim::weather::binary::load_generator(&bytes).map_err(|e| format!("{path}: {e}"))
+}
+
+/// `weather compact <generator.bin | params.txt> --out FILE [--residual-rank K] [--seed N]`.
+fn run_compact(input: &str, options: &Options) -> Result<(), String> {
+    let out = options.0.get("out").ok_or("compact needs --out FILE")?;
+    let started = std::time::Instant::now();
+    let g = load_generator(input)?;
+    let loaded = started.elapsed().as_secs_f64();
+    let g = compact_generator(g, options, options.get("seed", 1)?)?;
+    let bytes = write_generator_file(out, &g)?;
+    println!(
+        "{out}: {:.1} MB ({}); read in {loaded:.1} s, done in {:.1} s",
+        bytes as f64 / 1e6,
+        describe_form(&g),
+        started.elapsed().as_secs_f64()
     );
     Ok(())
 }
@@ -299,10 +406,6 @@ pub fn write_params(path: &str, params: &WeatherParams) -> Result<(), String> {
     w.inner.flush().map_err(|e| format!("{path}: {e}"))
 }
 
-pub fn load_params(path: &str) -> Result<WeatherParams, String> {
-    WeatherParams::from_text(&fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?)
-}
-
 /// Climate change of the command line: a constant warming or one that grows per decade after the
 /// reference year, with the placeholder pattern of `pgw` (patterns are region data of the
 /// climate layer).
@@ -327,16 +430,23 @@ pub fn climate_from_options(
 
 fn run_generate(dir: &str, options: &Options) -> Result<(), String> {
     let package = read_package(dir)?;
-    let params = load_params(
+    let loading = std::time::Instant::now();
+    let generator = load_generator(
         options
             .0
             .get("params")
             .ok_or("generate needs --params FILE")?,
     )?;
-    if params.units != package.units {
+    println!(
+        "generator loaded in {:.2} s ({})",
+        loading.elapsed().as_secs_f64(),
+        describe_form(&generator)
+    );
+    if generator.units() != package.units {
         return Err(format!(
             "parameters are for {} units, package has {}",
-            params.units, package.units
+            generator.units(),
+            package.units
         ));
     }
     let out = options.0.get("out").ok_or("generate needs --out DIR")?;
@@ -349,8 +459,7 @@ fn run_generate(dir: &str, options: &Options) -> Result<(), String> {
     )?;
     let seed: u64 = options.get("seed", 1)?;
     let members: usize = options.get("members", 1)?;
-    let climate = climate_from_options(options, params.reference_year)?;
-    let generator = Generator::new(params);
+    let climate = climate_from_options(options, generator.params.reference_year)?;
     let u = package.units;
     let history = (400.min(package.days())) * u * VARS;
     let tail = &package.values[package.values.len() - history..];

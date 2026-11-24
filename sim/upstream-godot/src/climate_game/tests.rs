@@ -144,7 +144,7 @@ fn data() -> ClimateData {
         heavy_share: Some(heavy_share),
         land_params: Some(land_params),
         player_emissions: PLAYER_HISTORY.to_string(),
-        weather_params: Some(weather_text().to_string()),
+        weather_params: Some(weather_text().as_bytes().to_vec()),
     }
 }
 
@@ -383,8 +383,8 @@ fn warming_shifts_generated_weather_by_the_pattern() {
     // the same, so the temperatures differ by the pattern times the warming.
     let mut p0 = package();
     let mut p1 = package();
-    let mut a = Continuation::new(weather_text()).unwrap();
-    let mut b = Continuation::new(weather_text()).unwrap();
+    let mut a = Continuation::new(weather_text().as_bytes()).unwrap();
+    let mut b = Continuation::new(weather_text().as_bytes()).unwrap();
     let patterns = ClimateGame::new(data(), UNITS, 1990, record_end())
         .unwrap()
         .perturbation()
@@ -735,8 +735,8 @@ fn generated_days_are_the_generator_days_through_the_perturbation_chain() {
     let mut p0 = package();
     let mut p1 = package();
     let n0 = p0.dates.len();
-    let mut a = Continuation::new(weather_text()).unwrap();
-    let mut b = Continuation::new(weather_text()).unwrap();
+    let mut a = Continuation::new(weather_text().as_bytes()).unwrap();
+    let mut b = Continuation::new(weather_text().as_bytes()).unwrap();
     a.extend_one_season(&mut p0, c.perturbation(), 0.0, 11)
         .unwrap();
     b.extend_one_season(&mut p1, c.perturbation(), 2.0, 11)

@@ -37,6 +37,9 @@ pub const Z_LEVELS: [f64; 17] = [
     0.001, 0.01, 0.025, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 0.975, 0.99, 0.999,
 ];
 pub const Z_N: usize = Z_LEVELS.len();
+/// The correlation matrices (`units^2` or `(5 units)^2` per month): the generator needs only
+/// their factors, so the compact form leaves them out.
+pub const MATRIX_FIELDS: [&str; 3] = ["p_corr", "other_ceps", "amount_corr"];
 /// Variables whose linear trend is removed in training (t_min, t_max, vapour pressure).
 pub const DETREND: [bool; VARS] = [false, true, true, true, false, false];
 
@@ -181,9 +184,8 @@ impl WeatherParams {
         (((unit * OTHER + other) * 12 + month) * CLASSES + class) * Z_N
     }
 
-    /// Every field in text-file order, vectors borrowed (no copy of the large correlation
-    /// matrices).
-    /// Every parameter field with its name, in the order of the text form.
+    /// Every field with its name, in text-file order, vectors borrowed (no copy of the large
+    /// correlation matrices).
     pub fn fields(&self) -> Vec<(&'static str, Cow<'_, [f64]>)> {
         vec![
             ("units", Cow::Owned(vec![self.units as f64])),
@@ -304,10 +306,20 @@ impl WeatherParams {
             }
             map.insert(name.to_string(), values);
         }
-        let get = |name: &str| {
-            map.get(name)
-                .cloned()
-                .ok_or(format!("missing field {name}"))
+        Self::from_fields(&map, false)
+    }
+
+    /// Parameters from named fields (as [`Self::fields`] lists them). With `matrices_optional`,
+    /// the correlation matrices [`MATRIX_FIELDS`] may be missing and stay empty: the compact
+    /// generator form stores their factors instead (`weather::binary`).
+    pub fn from_fields(
+        map: &BTreeMap<String, Vec<f64>>,
+        matrices_optional: bool,
+    ) -> Result<Self, String> {
+        let get = |name: &str| match map.get(name) {
+            Some(v) => Ok(v.clone()),
+            None if matrices_optional && MATRIX_FIELDS.contains(&name) => Ok(Vec::new()),
+            None => Err(format!("missing field {name}")),
         };
         let arr = |name: &str| -> Result<[f64; VARS], String> {
             get(name)?
@@ -316,7 +328,8 @@ impl WeatherParams {
         };
         let scalar = |name: &str| get(name).map(|v| v[0]);
         let units = scalar("units")? as usize;
-        let mut p = Self::zeros(units);
+        let mut p = Self::zeros(0);
+        p.units = units;
         p.reference_year = scalar("reference_year")?;
         p.wet_threshold_mm = scalar("wet_threshold_mm")?;
         p.trend_per_year = arr("trend_per_year")?;
@@ -358,8 +371,12 @@ impl WeatherParams {
 
     /// Verifies the vector lengths against `units`.
     pub fn check_sizes(&self) -> Result<(), String> {
+        // `zeros` of a large region allocates the matrices only lazily (zeroed pages).
         let reference = Self::zeros(self.units);
         for ((name, a), (_, b)) in self.fields().iter().zip(reference.fields().iter()) {
+            if a.is_empty() && MATRIX_FIELDS.contains(name) {
+                continue;
+            }
             if a.len() != b.len() {
                 return Err(format!(
                     "field {name}: {} values, expected {}",

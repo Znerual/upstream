@@ -506,8 +506,10 @@ class Country:
 
     def weather(self):
         """Weather generator trained on the country forcing (docs/modules/weather-generator.md)."""
-        if self.missing("weather/params.txt"):
-            br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather")
+        if self.missing("weather/generator.bin") and self.missing("weather/params.txt"):
+            rank = self.config.get("weather", {}).get("residual_rank", 0)
+            br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather",
+                   "--residual-rank", str(rank))
 
     def display_sites(self, out: pathlib.Path, params: pathlib.Path):
         """Settlements and industry of the map, as build_region.py's display_sites with the region's display table.
