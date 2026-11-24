@@ -119,7 +119,12 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         .filter(|&u| in_zone[u])
         .map(|u| net.reaches[u].area_km2)
         .sum();
-    let inputs = load_inputs(options, net, Some((&in_zone, spec.hargreaves)))?;
+    let inputs = load_inputs(
+        units_dir,
+        options,
+        net,
+        Some((&in_zone, spec.hargreaves, spec.velocity_reference_km2)),
+    )?;
     let (gauges, _) = place_gauges(
         units_dir,
         &inputs.net,

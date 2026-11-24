@@ -260,11 +260,32 @@ class Country:
             br.python("export_era5land.py", cache, labels, self.dir / "era5land-raw", "--lattice", lattice)
         o0, o1 = c["overlap_years"]
         coverage = c.get("min_gridded_coverage", 0.5)
+        second = self.second_gridded()
         forcing = self.units() / "forcing"
         if self.missing(f"{self.units().name}/forcing/forcing.json"):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
-                   "--reanalysis-below", coverage)
+                   "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []))
+
+    def second_gridded(self) -> pathlib.Path | None:
+        """Gridded observations of a neighbour for the units abroad (`[climate] second_gridded`): DWD HYRAS-DE for
+        Germany (CC BY 4.0; precipitation, temperature, humidity, radiation), downloaded as cut-outs of the box
+        (hyras_download.py into data/raw/dwd-hyras/ with SOURCE.txt) and exported on the units (export_hyras.py). A unit
+        outside the national data takes it when it covers at least `min_gridded_coverage` of the unit; the other foreign
+        units keep the scaled reanalysis (docs/modules/country.md, 1.4)."""
+        c = self.config["climate"]
+        name = c.get("second_gridded")
+        if not name:
+            return None
+        if name != "dwd-hyras":
+            raise SystemExit(f"unknown second_gridded {name!r} (implemented: dwd-hyras)")
+        raw = ROOT / "data/raw/dwd-hyras"
+        years = c["reanalysis_dates"].split("/")
+        br.python("hyras_download.py", raw, "--bbox", self.bbox(), "--years", f"{years[0][:4]}-{years[1][:4]}")
+        out = self.dir / "hyras-raw"
+        if self.missing("hyras-raw/hyras.json"):
+            br.python("export_hyras.py", raw, self.dir / "grid/dem", self.units() / "labels", out)
+        return out
 
     def boundaries(self):
         """Boundary table of the cuts: the unit receiving each cut's water and its gauge series (the primary gauge pair,
@@ -309,12 +330,14 @@ class Country:
                 row, col = self.grid_cell(x, y, epsg)
                 point = {"row": row, "col": col, "area_km2": up.get("area_km2", area)}
             rows.append({"name": z["name"], **point, "minus": "", "params": z["params"], "pet": z.get("pet", "pm"),
+                         "velocity_reference_km2": z["velocity_reference_km2"],
                          "kind": "zone", "owners": ";".join(z.get("owners", [])),
                          "min_elevation_m": z.get("min_elevation_m", ""), "max_elevation_m": z.get("max_elevation_m", "")})
         path = self.dir / "donors.csv"
         with open(path, "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=["name", "row", "col", "area_km2", "minus", "params", "pet",
-                                                        "kind", "owners", "min_elevation_m", "max_elevation_m"])
+                                                        "velocity_reference_km2", "kind", "owners", "min_elevation_m",
+                                                        "max_elevation_m"])
             writer.writeheader()
             writer.writerows(rows)
         return path
@@ -328,7 +351,9 @@ class Country:
     def regionalise(self):
         length = self.config.get("regionalisation", {}).get("length_km", 100)
         basin = ["--basin-params", self.config["glaciers"]["donor"]] if self.config.get("glaciers") else []
+        settings = self.region["lithology_settings"]
         br.run(CLI, "country", "regionalise", self.units(), *self.common_args(), "--length-km", length, *basin,
+               "--aquifer-table", settings["aquifer_table"],
                "--out", self.units() / "unit_donors.csv")
 
     def zones(self):

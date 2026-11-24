@@ -197,6 +197,7 @@ fn package() -> Package {
         observed_m3s: vec![1.0; n],
         zones: None,
         owners: None,
+        aquifer_pattern: None,
         pet_co2_rise: None,
     }
 }

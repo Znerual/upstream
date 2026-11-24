@@ -192,6 +192,47 @@ pub struct Zones {
     pub hargreaves: Vec<bool>,
     /// Zone of every unit.
     pub unit_zone: Vec<usize>,
+    /// Level of the aquifer map pattern at which each zone's calibrated values hold (the donor's
+    /// calibration catchment, `aquifer_level_log10_k` and `aquifer_level_porosity`); `None`: the
+    /// mean over the zone's units (`upstream_sim::basin::build_aquifer_zoned`).
+    pub aquifer_levels: Vec<Option<upstream_sim::basin::PatternLevel>>,
+    /// Upstream area at which each zone's velocity holds, km2 (`velocity_reference_km2`); larger
+    /// reaches take the downstream hydraulic geometry. `None`: the zone's velocity everywhere.
+    pub velocity_reference_km2: Vec<Option<f64>>,
+}
+
+/// The aquifer map pattern of `unit_geology.csv` (see [`Package::aquifer_pattern`]): units whose
+/// dominant class is the empty class (no mapped cell) get NaN; `None` when no unit has values (no
+/// aquifer table at the export).
+pub fn parse_aquifer_pattern(
+    text: &str,
+    units: usize,
+) -> Result<Option<upstream_sim::basin::AquiferPattern>, String> {
+    let table = Table::parse(text, "unit_geology.csv")?;
+    if table.len() != units {
+        return Err("unit_geology.csv does not match units.csv".into());
+    }
+    let mut pattern = upstream_sim::basin::AquiferPattern {
+        log10_conductivity_ms: vec![f64::NAN; units],
+        porosity: vec![f64::NAN; units],
+    };
+    for k in 0..units {
+        let unit = table.number(k, "unit")? as usize;
+        if unit >= units {
+            return Err(format!("unit_geology.csv: unit {unit} out of range"));
+        }
+        if table.number(k, "dominant_class")? as u16 == u16::from(crate::geology::NO_CLASS) {
+            continue;
+        }
+        pattern.log10_conductivity_ms[unit] = table.number(k, "log10_conductivity_ms")?;
+        pattern.porosity[unit] = table.number(k, "specific_yield")?;
+    }
+    let any = pattern
+        .log10_conductivity_ms
+        .iter()
+        .zip(&pattern.porosity)
+        .any(|(k, p)| k.is_finite() && p.is_finite());
+    Ok(any.then_some(pattern))
 }
 
 /// Reads `zones.csv` and `unit_zones.csv` with the zone parameter files through `text`; `None`
@@ -215,8 +256,42 @@ pub fn parse_zones(
         params: Vec::new(),
         hargreaves: Vec::new(),
         unit_zone: vec![usize::MAX; units],
+        aquifer_levels: Vec::new(),
+        velocity_reference_km2: Vec::new(),
+    };
+    // Optional columns (written since 2026-11-24): empty cells or no column give `None`.
+    let optional = |k: usize, name: &str| -> Result<Option<f64>, String> {
+        match table.column(name).ok().map(|c| table.cell(k, c).trim()) {
+            None | Some("") => Ok(None),
+            Some(v) => v
+                .parse()
+                .map(Some)
+                .map_err(|_| format!("zones.csv row {}: bad {name} {v:?}", k + 2)),
+        }
     };
     for k in 0..table.len() {
+        zones.aquifer_levels.push(
+            match (
+                optional(k, "aquifer_level_log10_k")?,
+                optional(k, "aquifer_level_porosity")?,
+            ) {
+                (Some(l), Some(p)) => {
+                    let range = |a: &str, b: &str| -> Result<Option<(f64, f64)>, String> {
+                        Ok(optional(k, a)?.zip(optional(k, b)?))
+                    };
+                    Some(upstream_sim::basin::PatternLevel {
+                        log10_conductivity_ms: l,
+                        porosity: p,
+                        log10_range: range("aquifer_log10_k_min", "aquifer_log10_k_max")?,
+                        porosity_range: range("aquifer_porosity_min", "aquifer_porosity_max")?,
+                    })
+                }
+                _ => None,
+            },
+        );
+        zones
+            .velocity_reference_km2
+            .push(optional(k, "velocity_reference_km2")?);
         zones.names.push(table.cell(k, cz).to_string());
         zones.params.push(
             parse_params(&text(table.cell(k, cp))?)
@@ -529,6 +604,10 @@ pub struct Package {
     pub latitude_deg: Vec<f64>,
     /// Karst share of every unit, 0 to 1.
     pub karst_share: Vec<f64>,
+    /// Map pattern of the aquifer per unit (`unit_geology.csv`: the mean log10 conductivity and
+    /// specific yield of the lithology classes, NaN for a unit without mapped cells); `None` without
+    /// the file or an aquifer table. The calibrations move it to their aquifer values.
+    pub aquifer_pattern: Option<upstream_sim::basin::AquiferPattern>,
     /// Observed discharge at the outlet, m3/s per day; NaN where missing.
     pub observed_m3s: Vec<f64>,
     /// Rise of CO2 by calendar year of the weather days, `(year, ppm)`, for the stomatal effect on
@@ -613,6 +692,11 @@ impl Package {
         if karst_share.iter().any(|s| !(0.0..=1.0).contains(s)) {
             return Err("unit_attributes.csv: karst_share outside 0..1".into());
         }
+        let aquifer_pattern = if dir.join("unit_geology.csv").exists() {
+            parse_aquifer_pattern(&text("unit_geology.csv")?, units)?
+        } else {
+            None
+        };
         let observed = f32s_from_bytes(&read("discharge_m3s.f32")?)?;
         if observed.len() != dates.len() {
             return Err("discharge_m3s.f32 does not match dates.txt".into());
@@ -636,6 +720,7 @@ impl Package {
             elevation_m,
             latitude_deg,
             karst_share,
+            aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
         })
@@ -844,6 +929,53 @@ mod tests {
         assert_eq!(outlet, 2);
     }
 
+    /// The optional columns of `zones.csv`: the aquifer level of a donor's catchment and the
+    /// velocity reference area; empty cells and older files give `None`.
+    #[test]
+    fn zones_read_the_aquifer_level_and_the_velocity_reference() {
+        let files: BTreeMap<&str, String> = [
+            (
+                "zones.csv",
+                "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,velocity_reference_km2\n\
+                 donor,zones/a.txt,pm,-5.5,0.08,506.9\nzone,zones/a.txt,pm,,,100\n"
+                    .to_string(),
+            ),
+            ("unit_zones.csv", "unit,zone\n0,donor\n1,zone\n".to_string()),
+            ("zones/a.txt", "velocity_ms = 1.0\n".to_string()),
+        ]
+        .into_iter()
+        .collect();
+        let text = |name: &str| files.get(name).cloned().ok_or(format!("no {name}"));
+        let has = |name: &str| files.contains_key(name);
+        let z = parse_zones(&text, &has, 2).unwrap().unwrap();
+        assert_eq!(
+            z.aquifer_levels,
+            vec![
+                Some(upstream_sim::basin::PatternLevel {
+                    log10_conductivity_ms: -5.5,
+                    porosity: 0.08,
+                    log10_range: None,
+                    porosity_range: None,
+                }),
+                None
+            ]
+        );
+        assert_eq!(z.velocity_reference_km2, vec![Some(506.9), Some(100.0)]);
+    }
+
+    /// Units without a mapped lithology cell get no pattern value (their set's calibrated values).
+    #[test]
+    fn aquifer_pattern_leaves_unmapped_units_open() {
+        let text = "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield\n\
+                    0,4,0.8,-4.2,0.12\n1,255,0.0,0.0,0.0\n";
+        let p = parse_aquifer_pattern(text, 2).unwrap().unwrap();
+        assert_eq!(p.log10_conductivity_ms[0], -4.2);
+        assert!(p.log10_conductivity_ms[1].is_nan() && p.porosity[1].is_nan());
+        let none = "unit,dominant_class,dominant_fraction,log10_conductivity_ms,specific_yield\n\
+                    0,255,0.0,0.0,0.0\n1,255,0.0,0.0,0.0\n";
+        assert!(parse_aquifer_pattern(none, 2).unwrap().is_none());
+    }
+
     #[test]
     fn zones_give_every_unit_its_parameters() {
         let files: BTreeMap<&str, String> = [
@@ -928,6 +1060,7 @@ mod tests {
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,
+            aquifer_pattern: None,
             pet_co2_rise: None,
         }
     }

@@ -410,8 +410,24 @@ impl Game {
                     })
                     .collect(),
             );
-            model.river.reach_velocity_ms =
-                Some((0..package.units()).map(|u| unit(u).velocity_ms).collect());
+            // The zone's velocity holds up to its reference area; larger reaches take the
+            // downstream hydraulic geometry, as in the country runs (`docs/modules/country.md`).
+            let upstream = package.upstream_km2();
+            model.river.reach_velocity_ms = Some(
+                (0..package.units())
+                    .map(|u| {
+                        let k = z.unit_zone[u];
+                        let v = unit(u).velocity_ms;
+                        z.velocity_reference_km2
+                            .get(k)
+                            .copied()
+                            .flatten()
+                            .map_or(v, |r| {
+                                upstream_sim::river::downstream_velocity(v, upstream[u], r)
+                            })
+                    })
+                    .collect(),
+            );
             model.columns = (0..package.units())
                 .map(|u| unit(u).land.initial_state(0.5, initial.lower))
                 .collect();
@@ -433,14 +449,26 @@ impl Game {
                         .map(|p| p.aquifer.clone().unwrap_or_else(|| aq.clone()))
                         .collect::<Vec<_>>(),
                     &z.unit_zone,
-                    None,
+                    package.aquifer_pattern.as_ref(),
+                    &z.aquifer_levels,
                 ),
-                None => build_aquifer(
-                    &package.reaches,
-                    &package.geometry,
-                    package.links.clone(),
-                    aq,
-                ),
+                // The calibrations moved the map pattern to their aquifer values (`upstream-cli
+                // basin --aquifer-table`); the game keeps it where the package has it.
+                None => match &package.aquifer_pattern {
+                    Some(pattern) => upstream_sim::basin::build_aquifer_spatial(
+                        &package.reaches,
+                        &package.geometry,
+                        package.links.clone(),
+                        aq,
+                        pattern,
+                    ),
+                    None => build_aquifer(
+                        &package.reaches,
+                        &package.geometry,
+                        package.links.clone(),
+                        aq,
+                    ),
+                },
             };
             let area_m2 = package.area_km2() * 1e6;
             dead_storage_mm = aquifer
@@ -1036,6 +1064,7 @@ mod tests {
             observed_m3s: obs,
             zones: None,
             owners: None,
+            aquifer_pattern: None,
             pet_co2_rise: None,
         }
     }
@@ -1156,6 +1185,8 @@ mod tests {
                 params: vec![same.clone(), other],
                 hargreaves: vec![false, false],
                 unit_zone: vec![0, 1, 0],
+                aquifer_levels: vec![None, None],
+                velocity_reference_km2: vec![None, None],
             });
             Game::new(p, DEFAULT_WARMUP_YEARS).unwrap()
         };

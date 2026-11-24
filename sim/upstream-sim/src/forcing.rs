@@ -177,9 +177,32 @@ pub fn unit_mean(labels: &[usize], values: &[f32], units: usize) -> Vec<f64> {
         .collect()
 }
 
+/// Actual vapour pressure, kPa, from the daily mean relative humidity (%) and the daily minimum and
+/// maximum temperature (C): `e_a = RH_mean / 100 * (e(T_max) + e(T_min)) / 2` (Allen et al. 1998,
+/// FAO Irrigation and Drainage Paper 56, equation 19, with the saturation vapour pressure of
+/// equation 11). For gridded data that give relative humidity (HYRAS-DE).
+pub fn vapour_pressure_from_relative_humidity(rh_pct: f64, t_min_c: f64, t_max_c: f64) -> f64 {
+    use crate::pet::saturation_vapour_pressure as es;
+    (rh_pct.clamp(0.0, 100.0) / 100.0) * 0.5 * (es(t_max_c) + es(t_min_c))
+}
+
+/// Daily global radiation, MJ m-2, from its daily mean flux, W m-2 (86,400 s a day).
+pub fn radiation_mj_from_mean_flux(w_m2: f64) -> f64 {
+    w_m2.max(0.0) * 0.0864
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn relative_humidity_gives_the_fao56_vapour_pressure() {
+        // FAO-56 example 5: T_min 18 C, T_max 25 C, RH_mean 68 %, e_a about 1.78 kPa (eq. 19).
+        let ea = vapour_pressure_from_relative_humidity(68.0, 18.0, 25.0);
+        assert!((ea - 1.78).abs() < 0.01, "e_a = {ea}");
+        assert_eq!(vapour_pressure_from_relative_humidity(0.0, 5.0, 10.0), 0.0);
+        assert!((radiation_mj_from_mean_flux(100.0) - 8.64).abs() < 1e-12);
+    }
 
     #[test]
     fn weights_follow_cell_counts_and_sum_to_one() {

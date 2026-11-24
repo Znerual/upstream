@@ -29,6 +29,25 @@ pub struct Reach {
     pub length_km: f64,
 }
 
+/// Exponent of the mean flow velocity on the mean discharge in the downstream direction of a river
+/// system: `v ~ Q^m`, `m = 0.1` (Leopold and Maddock 1953, The hydraulic geometry of stream channels
+/// and some physiographic implications, USGS Professional Paper 252, downstream relations, with
+/// width `b = 0.5` and depth `f = 0.4`).
+pub const DOWNSTREAM_VELOCITY_EXPONENT: f64 = 0.1;
+
+/// Flow velocity of a reach with `upstream_km2` of upstream area, m/s, from a velocity `v_ms`
+/// that holds at `reference_km2` (a donor's calibrated velocity at its gauge catchment), by the
+/// downstream hydraulic geometry with mean discharge in proportion to the upstream area:
+/// `v (A / A_ref)^0.1` for larger reaches ([`DOWNSTREAM_VELOCITY_EXPONENT`]); reaches up to
+/// `reference_km2` keep `v_ms`, so a donor's own catchment runs as calibrated.
+pub fn downstream_velocity(v_ms: f64, upstream_km2: f64, reference_km2: f64) -> f64 {
+    if reference_km2 > 0.0 && upstream_km2 > reference_km2 {
+        v_ms * (upstream_km2 / reference_km2).powf(DOWNSTREAM_VELOCITY_EXPONENT)
+    } else {
+        v_ms
+    }
+}
+
 /// Network state: reaches in upstream-first order and their storage.
 #[derive(Clone, Debug)]
 pub struct RiverNetwork {
@@ -349,6 +368,15 @@ impl RiverNetwork {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn velocity_grows_with_upstream_area_by_the_downstream_hydraulic_geometry() {
+        assert_eq!(downstream_velocity(0.5, 100.0, 300.0), 0.5);
+        assert_eq!(downstream_velocity(0.5, 300.0, 300.0), 0.5);
+        // Ten times the area: 10^0.1 = 1.259 times the velocity.
+        assert!((downstream_velocity(0.5, 3000.0, 300.0) - 0.5 * 1.258_925).abs() < 1e-6);
+        assert_eq!(downstream_velocity(0.5, 3000.0, 0.0), 0.5);
+    }
 
     /// Two headwater reaches joining into one outlet reach.
     fn y_network() -> RiverNetwork {
