@@ -331,7 +331,10 @@ pet = "pm"
 # Calibration: the same objective, years and DDS runs as the donor catchments, several seeds, the best objective kept;
 # `start` is the donor whose file gives the start values. The zones run on scaled ERA5-Land, which overestimates the
 # precipitation of the Alpine foreland, so the precipitation corrections may go below 1 (`bounds`; the donors' bounds of
-# 0.9 to 1.5 and 1.0 to 1.3 stand for gauge undercatch).
+# 0.9 to 1.5 and 1.0 to 1.3 stand for gauge undercatch). The calibration runs on the part of the domain upstream of its
+# gauges, without the aquifer links across the part's edge, so the zone's conductivity is bounded at 1e-4 m/s: with 200 m
+# of aquifer a 10 km edge at a head gradient of 1 % then carries at most about 0.002 m3/s, against a unit's recharge of
+# about 1 m3/s (a first Bavarian calibration up to 1e-2 m/s passed groundwater into the Inn foreland in the whole model).
 #
 # Bavarian molasse: the German units of the Danube above Hofkirchen (below the Isar) below 800 m mean elevation (180
 # units), the part the zone is calibrated on; the Alpine rim above keeps its donors (Bregenzerach, Traun, Gurk), and so
@@ -355,7 +358,13 @@ start = "grosse-rodl-rottenegg"
 seeds = [1, 2, 3]
 evaluations = 3000
 objective = "kge-logkge-mam7"
-bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
+
+# A zone for the Bavarian Alpine rim (German units above Hofkirchen at 800 m and higher, 24 units) was calibrated on the
+# Isar at Munich on 2026-11-24 and not adopted: both precipitation corrections ended at their lower bound of 0.6 and the
+# gauge stayed 37 to 45 % too wet, while the Danube at Donauwoerth, which collects the Alpine Iller and Lech, is unbiased
+# with HYRAS-DE. The excess is the gauge's (it measures the Isar channel in Munich, not the city's canals), not the rim's
+# (docs/validation/, runs in data/processed/austria/zone-calibration-trials/bavarian-alps/).
 
 # North-east: the Czech and Slovak units of the Thaya (Dyje), Svratka, Jihlava and the March down to Angern (113 units).
 # Before: the Goellersbach and Kamp sets; the Thaya at Raabs and Hardegg too dry, the March at Hohenau too wet. The
@@ -375,7 +384,7 @@ start = "goellersbach-obermallebarn"
 seeds = [1, 2, 3]
 evaluations = 3000
 objective = "kge-logkge-mam7"
-bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
+bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_conductivity_ms = [-7.0, -4.0] }
 
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).

@@ -21,8 +21,10 @@ import pathlib
 import numpy as np
 import xarray as xr
 
-FILES = {"RR": ("pr", "mm"), "TN": ("tasmin", "degC"), "TX": ("tasmax", "degC"), "HURS": ("hurs", "%"),
-         "RSDS": ("rsds", "W m-2")}
+# Variable and the unit spellings of the files (the values are taken as they are).
+FILES = {"RR": ("pr", ("mm",)), "TN": ("tasmin", ("degree_Celsius", "degC")),
+         "TX": ("tasmax", ("degree_Celsius", "degC")), "HURS": ("hurs", ("Percent", "%")),
+         "RSDS": ("rsds", ("W m-2",))}
 
 
 def open_var(raw: pathlib.Path, var: str, year: int):
@@ -90,7 +92,7 @@ def main() -> None:
                 values = np.full((len(dates), len(kept)), np.nan, dtype="<f4")
             else:
                 with ds:
-                    if ds[var].attrs.get("units") not in (unit, None):
+                    if ds[var].attrs.get("units") not in unit:
                         raise SystemExit(f"{var} {year}: units {ds[var].attrs.get('units')}, expected {unit}")
                     cube = ds[var].values
                     if name == "RSDS":
