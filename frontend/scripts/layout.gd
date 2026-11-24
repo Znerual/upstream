@@ -307,6 +307,17 @@ func free_rect() -> Rect2:
 	return region.get_global_rect()
 
 
+## Screen rectangles of the visible panels inside the free map area (legend, build panel,
+## messages): map labels keep clear of them.
+func covered_rects() -> Array:
+	var out := []
+	for slot in [top_slot, bottom_slot]:
+		for child in slot.get_children():
+			if child is Control and child.visible:
+				out.append(child.get_global_rect())
+	return out
+
+
 func set_status(text: String) -> void:
 	status_label.text = text
 	status_label.tooltip_text = text

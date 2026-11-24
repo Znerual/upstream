@@ -370,7 +370,7 @@ unit = ""
 [[view]]
 id = "water_use"
 name = "Water use"
-description = "Public water use of the settlements: population times the supply per head, from the census and the supply statistics."
+description = "Water use of the settlements: public supply (census and supply statistics) plus the household wells of the people not connected (estimated; wells are not metered)."
 unit = "m3/day"
 range = [1.0, 1000.0]
 scale = "log"
@@ -378,7 +378,7 @@ ramp = ["#e3eef7", "#5b9bd5", "#1b3f7a"]
   [[view.level]]
   level = 1
   name = "Census and supply statistics"
-  note = "Population of every settlement (census) and its public water use (population times the supply per head of the year); the towns are marked on the map."
+  note = "Population of every settlement (census), its public supply (population times the supply per head of the year) and the household wells of the unconnected population (an estimate); the towns are marked on the map."
   source = "static"
 
 [[view]]

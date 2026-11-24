@@ -50,6 +50,12 @@ var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _preview_col: VBoxContainer
+var _tool_title: Label
+var _tool_header: HBoxContainer
+var _tool_body: HBoxContainer
+var _collapse_button: Button
+var _tool_collapsed := false
+var _tool_hint := ""
 
 
 ## Band chart of one preview series: for every season the spread without the action (grey,
@@ -63,9 +69,10 @@ class BandChart:
 	var seasons: Array = []
 	var without: Array = []
 	var with_action: Array = []
+	var show_seasons := true
 
-	func _init() -> void:
-		custom_minimum_size = Vector2(270, 78)
+	func _init(height := 78.0) -> void:
+		custom_minimum_size = Vector2(240, height)
 		size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 	func _draw() -> void:
@@ -83,7 +90,7 @@ class BandChart:
 		low = maxf(low - pad, 0.0) if low >= 0.0 else low - pad
 		high += pad
 		draw_string(font, Vector2(2, 12), "%s (%s)" % [heading, unit], HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(0.80, 0.85, 0.92))
-		var area := Rect2(Vector2(46, 18), size - Vector2(52, 36))
+		var area := Rect2(Vector2(46, 18), size - Vector2(52, 36 if show_seasons else 22))
 		draw_rect(area, Color(1, 1, 1, 0.05))
 		draw_string(font, Vector2(2, area.position.y + 10), _fmt(high), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
 		draw_string(font, Vector2(2, area.end.y), _fmt(low), HORIZONTAL_ALIGNMENT_LEFT, 42, 10, Color(0.66, 0.72, 0.80))
@@ -92,7 +99,7 @@ class BandChart:
 			var cx := area.position.x + area.size.x * (i + 0.5) / n
 			_draw_band(without[i], cx - 7.0, area, low, high, Color(0.70, 0.72, 0.76))
 			_draw_band(with_action[i], cx + 7.0, area, low, high, Color(0.36, 0.67, 1.0))
-			if i < seasons.size():
+			if show_seasons and i < seasons.size():
 				draw_string(font, Vector2(cx - 22, size.y - 3), seasons[i], HORIZONTAL_ALIGNMENT_LEFT, 60, 10, Color(0.66, 0.72, 0.80))
 
 	func _fmt(v: float) -> String:
@@ -185,22 +192,38 @@ func _build_bar() -> void:
 
 
 func _build_tool_panel() -> void:
-	# Bottom centre of the map area, in the place of the view legend: controls on the left,
-	# preview charts on the right; it scrolls when the area is too low.
-	var made: Array = layout.add_region_panel(true, 0, 0.9)
+	# Bottom centre of the map area, in the place of the view legend: a header with the tool,
+	# Preview, Order and a collapse button; below it the controls on the left and the compact
+	# preview charts on the right. It scrolls beyond half the height of the map area, and the
+	# collapsed panel is the header alone, so the map stays free.
+	var made: Array = layout.add_region_panel(true, 0, 0.55)
 	_tool_panel = made[0]
 	_tool_panel.visible = false
-	var cols := HBoxContainer.new()
-	cols.add_theme_constant_override("separation", 14)
-	made[1].add_child(cols)
+	_tool_header = HBoxContainer.new()
+	_tool_header.add_theme_constant_override("separation", 6)
+	made[1].add_child(_tool_header)
+	_tool_title = _label(_tool_header, "", 15)
+	_tool_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tool_body = HBoxContainer.new()
+	_tool_body.add_theme_constant_override("separation", 12)
+	made[1].add_child(_tool_body)
 	_tool_box = VBoxContainer.new()
-	_tool_box.custom_minimum_size = Vector2(270, 0)
-	_tool_box.add_theme_constant_override("separation", 5)
-	cols.add_child(_tool_box)
+	_tool_box.custom_minimum_size = Vector2(250, 0)
+	_tool_box.add_theme_constant_override("separation", 4)
+	_tool_body.add_child(_tool_box)
 	_preview_col = VBoxContainer.new()
-	_preview_col.custom_minimum_size = Vector2(270, 0)
-	_preview_col.add_theme_constant_override("separation", 3)
-	cols.add_child(_preview_col)
+	_preview_col.custom_minimum_size = Vector2(250, 0)
+	_preview_col.add_theme_constant_override("separation", 2)
+	_tool_body.add_child(_preview_col)
+
+
+## Folds the build panel to its header (tool name, Preview, Order) or opens it again.
+func _set_tool_collapsed(collapsed: bool) -> void:
+	_tool_collapsed = collapsed
+	_tool_body.visible = not collapsed
+	if _collapse_button != null and is_instance_valid(_collapse_button):
+		_collapse_button.text = "▸ Show" if collapsed else "▾ Hide"
+		_collapse_button.tooltip_text = "Show the controls and the preview." if collapsed else "Fold the panel to keep the map free."
 
 
 func _build_queue() -> void:
@@ -339,13 +362,22 @@ func _rebuild_tool() -> void:
 	_sync_bar()
 	_clear(_tool_box)
 	_clear(_preview_col)
+	for child in _tool_header.get_children():
+		if child != _tool_title:
+			_tool_header.remove_child(child)
+			child.queue_free()
 	_preview_box = _preview_col
 	if controller.tool == "":
 		_tool_panel.visible = false
 		return
 	_tool_panel.visible = true
 	var def: Dictionary = controller.tool_def(controller.tool)
-	_label(_tool_box, "Build: %s" % def["name"], 16)
+	_tool_title.text = "Build: %s" % def["name"]
+	_button(_tool_header, "Preview effect", _on_preview)
+	_order_button = _button(_tool_header, "Order", _on_order)
+	_collapse_button = _button(_tool_header, "", func(): _set_tool_collapsed(not _tool_collapsed))
+	_collapse_button.flat = true
+	_set_tool_collapsed(_tool_collapsed)
 	var hint := {
 		"reservoir": "Click the unit whose reach gets the dam. Choose the capacity.",
 		"wells": "Click a unit. Wells raise its pumping capacity.",
@@ -356,20 +388,32 @@ func _rebuild_tool() -> void:
 		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
 		"wetland": "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years.",
 	}
-	_label(_tool_box, hint[controller.tool], 12, DIM_TEXT, true)
+	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
+	# stays on the title as a tooltip.
+	_tool_hint = hint[controller.tool]
+	_tool_title.tooltip_text = _tool_hint
+	_tool_title.mouse_filter = Control.MOUSE_FILTER_STOP
 	_capacity_label = null
 	if def.get("landscape", false):
+		_label(_tool_box, _tool_hint, 12, DIM_TEXT, true)
 		controller.landuse.build_controls(_tool_box, controller.tool)
 	elif def["param"] != "":
-		_capacity_label = _label(_tool_box, "", 13)
+		# Capacity and its slider in one row.
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		_tool_box.add_child(line)
+		_capacity_label = _label(line, "", 13)
+		_capacity_label.custom_minimum_size = Vector2(120, 0)
 		var slider := HSlider.new()
 		slider.min_value = def["min"]
 		slider.max_value = def["max"]
 		slider.step = def["step"]
 		slider.value = controller.capacity
 		slider.custom_minimum_size = Vector2(0, 20)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.value_changed.connect(func(v: float): controller.set_capacity(v))
-		_tool_box.add_child(slider)
+		line.add_child(slider)
 		if controller.tool == "treatment":
 			controller.landuse.build_controls(_tool_box, "treatment")
 	else:
@@ -385,11 +429,7 @@ func _rebuild_tool() -> void:
 			controller.station_type = stations[0]["id"]
 	_hover_label = _label(_tool_box, "", 12, DIM_TEXT, true)
 	_quote_label = _label(_tool_box, "", 12, TEXT, true)
-	var row := HBoxContainer.new()
-	_tool_box.add_child(row)
-	_button(row, "Preview effect", _on_preview)
-	_order_button = _button(row, "Order", _on_order)
-	_label(_preview_col, "Press Preview effect to see the expected effect with and without the action.", 12, DIM_TEXT, true)
+	_label(_preview_col, "Preview effect shows the expected effect with and without the action.", 12, DIM_TEXT, true)
 	_update_quote()
 
 
@@ -404,7 +444,7 @@ func _unit_text(unit: int) -> String:
 	var u: Dictionary = api.unit_info(unit)
 	if u.is_empty():
 		return ""
-	return "Unit %d%s: %.0f people, demand %.0f m3/day, mean flow %.2f m3/s, wells +%.0f m3/day, treatment %s, supplied %.0f %%" % [
+	return "Unit %d%s: %.0f people, demand %.0f m3/d, flow %.2f m3/s, wells +%.0f m3/d, treatment %s, supplied %.0f %%" % [
 		unit, " (largest town)" if u["capital"] else "", u["population"], u["demand_m3d"],
 		u["mean_flow_m3s"], u["wells_m3d"], u["treatment"], 100.0 * u["reliability"]]
 
@@ -415,7 +455,7 @@ func _update_quote() -> void:
 	if _capacity_label != null and is_instance_valid(_capacity_label):
 		var def: Dictionary = controller.tool_def(controller.tool)
 		_capacity_label.text = "Capacity: %s %s" % [_fmt_capacity(controller.capacity), def["unit"]]
-	_hover_label.text = _unit_text(_hover_unit) if _hover_unit >= 0 else "Move the mouse over a unit."
+	_hover_label.text = _unit_text(_hover_unit) if _hover_unit >= 0 else _tool_hint
 	var q: Dictionary = controller.quote(_hover_unit)
 	var complete: Dictionary = api.quote(controller.kind(), controller.params())
 	if q["ok"]:
@@ -459,34 +499,61 @@ func open_window(id: String) -> void:
 
 
 func _on_preview() -> void:
+	if _tool_collapsed:
+		_set_tool_collapsed(false)
 	_clear(_preview_box)
 	var result: Dictionary = controller.preview()
 	if not result["ok"]:
 		_label(_preview_box, "Preview: " + result["error"], 12, BAD, true)
 		return
-	_draw_preview(_preview_box, result)
+	_draw_preview(_preview_box, result, true)
 
 
-func _draw_preview(box: VBoxContainer, result: Dictionary) -> void:
-	_label(box, "Expected effect (grey: without, blue: with)", 13)
-	for s in result["series"]:
-		var chart := BandChart.new()
+## Charts of a preview with the notes on the bands. `compact` (build panel): shorter charts and
+## the notes folded behind a button.
+func _draw_preview(box: VBoxContainer, result: Dictionary, compact := false) -> void:
+	var head := HBoxContainer.new()
+	box.add_child(head)
+	var title := _label(head, "Expected effect (grey: without, blue: with)", 13)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var notes := VBoxContainer.new()
+	notes.add_theme_constant_override("separation", 1)
+	if compact:
+		notes.visible = false
+		var toggle := Button.new()
+		toggle.flat = true
+		toggle.text = "▸ Notes"
+		toggle.add_theme_font_size_override("font_size", 12)
+		toggle.add_theme_color_override("font_color", DIM_TEXT)
+		toggle.focus_mode = Control.FOCUS_NONE
+		toggle.pressed.connect(func():
+			notes.visible = not notes.visible
+			toggle.text = "▾ Notes" if notes.visible else "▸ Notes")
+		head.add_child(toggle)
+	var series: Array = result["series"]
+	for k in series.size():
+		var s: Dictionary = series[k]
+		# Compact charts name the seasons only under the last one.
+		var last := k == series.size() - 1
+		var chart := BandChart.new((60.0 if last else 46.0) if compact else 78.0)
+		chart.show_seasons = last or not compact
 		chart.heading = s["label"]
 		chart.unit = s["unit"]
 		chart.seasons = result["seasons"]
 		chart.without = s["without"]
 		chart.with_action = s["with"]
 		box.add_child(chart)
-	_label(box, result["note"], 11, DIM_TEXT, true)
+	box.add_child(notes)
+	_label(notes, result["note"], 11, DIM_TEXT, true)
 	# Climate of the preview weather as far as the knowledge allows (climate_api.rs).
 	var climate = Native.make("UpstreamClimate")
 	climate.bind(controller.sim)
 	for line in climate.preview_lines():
-		_label(box, line, 11, DIM_TEXT, true)
+		_label(notes, line, 11, DIM_TEXT, true)
 	if result["width_factor"] < 0.999:
-		_label(box, "Bands are narrowed to %.0f %% by your monitoring and research." % (100.0 * result["width_factor"]), 11, DIM_TEXT, true)
+		_label(notes, "Bands are narrowed to %.0f %% by your monitoring and research." % (100.0 * result["width_factor"]), 11, DIM_TEXT, true)
 	else:
-		_label(box, "Without research the bands are the full model spread.", 11, DIM_TEXT, true)
+		_label(notes, "Without research the bands are the full model spread.", 11, DIM_TEXT, true)
 
 
 # ---------------------------------------------------------------------------------------------

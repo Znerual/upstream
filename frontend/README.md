@@ -211,7 +211,8 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
 # satellites, wetlands, springs, quality, health, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
-# settlement or industrial site; UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
+# settlement or industrial site, UPSTREAM_HOVER_SITE=town:N or works:N shows the hover label of a site;
+# UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
 # UPSTREAM_HIDE_MESSAGES=1 hides the event messages.
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
@@ -231,7 +232,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
-| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised and coloured in the water use and quality views, picked by a click; `sites_checks.gd` is their smoke test |
+| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/wetland_tool.gd` | Controls of the wetland tool (drain or restore with a share slider; limits from `wetland_info`) |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
@@ -275,7 +276,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 ## Player actions
 
 `scripts/actions.gd` (controller), `build_mode.gd` (unit picking, hover highlight, markers, lakes) and
-`action_panels.gd` (action bar, build panel with the preview ghost, project queue, event messages, windows for
+`action_panels.gd` (action bar, build panel with the preview ghost: a header with Preview, Order and a fold button, the
+controls and compact preview charts with folded notes below it; project queue, event messages, windows for
 research, law, supply with the "why" panel and Day Zero, budget) use the class `UpstreamActions`
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C

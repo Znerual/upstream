@@ -11,6 +11,8 @@
 // estimated and model cells hatch with their amount, unknown cells are flat grey with full
 // hatching, measured cells are solid.
 //
+// Emphasised sites stand on a dark plate (`site_mask`, `site_plate`).
+//
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
 shader_type spatial;
@@ -31,6 +33,15 @@ uniform float hover_unit = -1.0;
 uniform vec3 hover_color : source_color = vec3(0.25, 0.85, 0.40);
 uniform float pick_unit = -1.0;
 uniform vec3 pick_color : source_color = vec3(1.0, 0.95, 0.45);
+// Plate under the emphasised settlements and industrial sites (sites.gd): `site_mask` has one
+// texel per display cell (0 none, 1 under a site, soft edges); the view colour is mixed
+// towards `plate_color` by `site_plate` inside the mask and to `rim_color` along its edge, so
+// pale models stand out on any view colour.
+uniform sampler2D site_mask : filter_linear, repeat_disable;
+uniform float site_plate = 0.0;
+uniform vec3 plate_color : source_color = vec3(0.13, 0.16, 0.21);
+// Light rim along the edge of the plate (where the mask passes 0.1 to 0.45).
+uniform vec3 rim_color : source_color = vec3(0.96, 0.97, 0.99);
 
 varying vec2 v_cell;
 varying float v_unit;
@@ -75,6 +86,12 @@ void fragment() {
 		}
 		float stripe = step(0.5, fract((v_cell.x + v_cell.y) * hatch_scale));
 		col = mix(vc, vc * 0.55, stripe * hatch);
+		if (site_plate > 0.0) {
+			float m = texture(site_mask, v_cell / vec2(textureSize(site_mask, 0))).r;
+			float rim = smoothstep(0.04, 0.16, m) * (1.0 - smoothstep(0.32, 0.46, m));
+			col = mix(col, plate_color, site_plate * smoothstep(0.3, 0.6, m));
+			col = mix(col, rim_color, 0.9 * rim * step(0.001, site_plate));
+		}
 	}
 	if (selected_unit >= 0 && int(v_unit + 0.5) == selected_unit) {
 		col = mix(col, vec3(1.0, 0.95, 0.6), 0.22);

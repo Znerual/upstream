@@ -131,6 +131,9 @@ pub struct Legend {
     pub ramp: Vec<[f32; 3]>,
     /// Classes of a categorical view that occur on the map.
     pub classes: Vec<(String, [f32; 3])>,
+    /// Key of a view with its own meaning of solid and hatched cells: label and hatching
+    /// amount of the swatch (empty: the standard measured, estimated, unknown key).
+    pub key: Vec<(String, f32)>,
 }
 
 /// One view for one season.
@@ -159,7 +162,7 @@ pub struct Frame {
 }
 
 /// Deterministic standard normal draw for (seed, season, view, unit).
-fn draw(seed: u64, season: u64, view: &str, unit: usize) -> f64 {
+pub(crate) fn draw(seed: u64, season: u64, view: &str, unit: usize) -> f64 {
     let mut h = seed ^ 0x05EE_D0F7_13A5;
     for b in view.bytes() {
         h = h.wrapping_mul(0x100_0000_01B3) ^ u64::from(b);
@@ -670,6 +673,9 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
                 None => "measured".to_string(),
             }
         }
+        Kind::Estimated if view.id == "water_use" => {
+            "census and supply statistics; household wells estimated (not metered)".to_string()
+        }
         Kind::Estimated => "estimated from neighbouring measurements".to_string(),
         Kind::Model => {
             let band = view.quantity_parsed().map_or(1.0, |q| {
@@ -678,6 +684,7 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
             format!("model estimate; uncertainty set by the owned knowledge (band width {band:.2})")
         }
         Kind::Unknown => "not known".to_string(),
+        Kind::Static if view.id == "water_use" => "census and supply statistics".to_string(),
         Kind::Static => "map data".to_string(),
         Kind::Visible => "visible from the ground, not measured".to_string(),
         Kind::NotApplicable => "no such feature in this unit".to_string(),
@@ -693,7 +700,7 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
             format_value(value, unit_label)
         };
         let label = if view.id == "water_use" {
-            "Public water use".to_string()
+            "Water use".to_string()
         } else if frame.source == Source::Static {
             "Karst share".to_string()
         } else if view.transform == Transform::DepthBelowGround {

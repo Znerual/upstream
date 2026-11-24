@@ -104,6 +104,8 @@ func _ready() -> void:
 	add_child(sites)
 	if sites.setup(sim, terrain, camera, views, dir):
 		views.attach_sites(sites)
+		# The gauge label gives way to the town labels like any map label.
+		sites.add_map_label($GaugeLabel, 1500.0)
 	else:
 		sites.queue_free()
 		sites = null
@@ -299,7 +301,8 @@ func _build_map() -> void:
 	marker.position = terrain.outlet_position() + Vector3(0, 1.3, 0)
 	add_child(marker)
 	var label := Label3D.new()
-	label.text = "Opponitz"
+	label.name = "GaugeLabel"
+	label.text = "Outlet gauge"
 	label.font_size = 48
 	label.pixel_size = 0.03
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED

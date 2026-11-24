@@ -24,7 +24,7 @@ use crate::{
     sites::Sites,
     views::{
         DisplayGrid, Frame,
-        appearance::{Kind, normalise, texel},
+        appearance::{Kind, normalise, normalised_sigma, texel, uncertainty_amount},
         frame::Legend,
         table::{Resolution, Scale, Source, View},
     },
@@ -276,9 +276,12 @@ fn glaciers(frame: &mut Frame, view: &View, game: &Game, grid: &DisplayGrid) {
     let _ = units;
 }
 
-/// Water use per unit: the public water use of the settlements of the unit in the current
-/// year (census population times the supply per head of the demand tables), a static view
-/// of region data. The towns themselves are drawn by the front end (`sites.gd`).
+/// Water use per unit: what the settlements of the unit use in the current year, public
+/// supply plus household wells (`Settlement::water_at`). Population, connection and public
+/// supply are census and supply statistics, which the player knows; the wells are not metered,
+/// so their volume is an estimate with `SELF_SUPPLY_REL_SIGMA`. A unit without wells is region
+/// data (solid); a unit with wells is drawn as estimated, hatched in proportion to the
+/// uncertainty the wells add. The towns themselves are drawn by the front end (`sites.gd`).
 fn water_use(
     frame: &mut Frame,
     view: &View,
@@ -295,43 +298,86 @@ fn water_use(
     if ramp.len() == 3 {
         frame.legend.ramp = ramp;
     }
-    frame.legend.title = format!("{} (m3/day, public supply)", view.name);
+    frame.legend.title = format!("{} (m3/day): public supply and household wells", view.name);
     frame.legend.low = format!("{lo:.0}");
     frame.legend.high = format!("{hi:.0}");
+    frame.legend.key = vec![
+        ("public supply only (supply statistics)".into(), 0.0),
+        (
+            "with household wells, estimated (hatching grows with their share)".into(),
+            0.6,
+        ),
+    ];
     let year = game.current_date().map_or(2000, |d| d.year);
-    let mut total = 0.0;
+    let (mut public, mut own) = (0.0, 0.0);
     let mut towns = 0;
+    let units = frame.unit_value.len();
+    let mut unit_own = vec![0.0; units];
     if let Some(sites) = sites {
         for s in &sites.settlements {
-            let (_, demand) = s.at_year(&sites.years, year);
-            if s.unit < frame.unit_value.len() {
+            let w = s.water_at(&sites.years, year);
+            if s.unit < units {
                 let v = &mut frame.unit_value[s.unit];
-                *v = if v.is_nan() { demand } else { *v + demand };
+                *v = if v.is_nan() {
+                    w.total_m3d()
+                } else {
+                    *v + w.total_m3d()
+                };
+                unit_own[s.unit] += w.self_m3d;
                 frame.unit_kind[s.unit] = Kind::Static;
-                total += demand;
+                public += w.public_m3d;
+                own += w.self_m3d;
                 towns += 1;
             }
         }
     }
+    let mut amount = vec![0.0f32; units];
+    for u in 0..units {
+        if frame.unit_kind[u] != Kind::Static {
+            continue;
+        }
+        frame.unit_sigma[u] = crate::sites::SELF_SUPPLY_REL_SIGMA * unit_own[u];
+        if unit_own[u] > 0.0 {
+            frame.unit_kind[u] = Kind::Estimated;
+            amount[u] = uncertainty_amount(normalised_sigma(
+                frame.unit_value[u],
+                frame.unit_sigma[u],
+                lo,
+                hi,
+                Scale::Log,
+            ));
+        }
+    }
     for (c, &u) in frame.cells.iter_mut().zip(&grid.unit) {
-        *c = if u != NO_UNIT && frame.unit_kind[usize::from(u)] == Kind::Static {
-            texel(
-                normalise(frame.unit_value[usize::from(u)], lo, hi, Scale::Log),
-                0.0,
-                Kind::Static,
-            )
-        } else if u == NO_UNIT {
+        let k = usize::from(u);
+        *c = if u == NO_UNIT {
             [0.0; 4]
+        } else if matches!(frame.unit_kind[k], Kind::Static | Kind::Estimated) {
+            texel(
+                normalise(frame.unit_value[k], lo, hi, Scale::Log),
+                amount[k],
+                frame.unit_kind[k],
+            )
         } else {
             texel(0.0, 0.0, Kind::NotApplicable)
         };
     }
     frame.statement = if towns == 0 {
         "The package has no settlement table.".into()
+    } else if own > 0.0 {
+        format!(
+            "{towns} settlements use about {:.0} m3/day in {year}: {public:.0} from the public supply (supply statistics), about {own:.0} from household wells (estimate).",
+            public + own
+        )
     } else {
-        format!("{towns} settlements use {total:.0} m3/day of public water in {year}.")
+        format!("{towns} settlements use {public:.0} m3/day of public water in {year}.")
     };
-    frame.counts = [0, towns, 0];
+    let estimated = frame
+        .unit_kind
+        .iter()
+        .filter(|k| **k == Kind::Estimated)
+        .count();
+    frame.counts = [0, estimated, 0];
 }
 
 /// Bare-ice albedo of the glacier units (level 3 of the glacier view): dark ice melts faster.
@@ -393,10 +439,25 @@ pub fn extra_rows(
         let year = game.current_date().map_or(2000, |d| d.year);
         if let Some(sites) = sites {
             for s in sites.settlements.iter().filter(|s| s.unit == unit) {
-                let (pop, demand) = s.at_year(&sites.years, year);
+                let w = s.water_at(&sites.years, year);
+                let wells = if w.self_m3d > 0.0 {
+                    format!(
+                        ", wells about {:.0} +- {:.0} m3/day (estimate)",
+                        w.self_m3d, w.self_sigma_m3d
+                    )
+                } else {
+                    String::new()
+                };
                 rows.push((
-                    s.name.clone(),
-                    format!("{pop:.0} people, {demand:.0} m3/day public water use"),
+                    if s.main {
+                        s.name.clone()
+                    } else {
+                        format!("{} (hamlet)", s.name)
+                    },
+                    format!(
+                        "{:.0} people; public supply {:.0} m3/day{wells}",
+                        w.population, w.public_m3d
+                    ),
                 ));
             }
         }
@@ -474,16 +535,55 @@ pub fn extra_rows(
                 ));
             }
             if let Some(n) = ls.last_nodes.get(unit).filter(|n| n.days > 0) {
-                rows.push((
-                    "Tap water".into(),
-                    format!(
-                        "nitrate {:.1} mg/L (limit 50), {} of {} days within the guidelines",
-                        n.nitrate_mean, n.days_compliant, n.days
-                    ),
-                ));
+                rows.push(("Tap water".into(), tap_water(game, unit, n)));
             }
         }
         _ => {}
     }
     rows
+}
+
+/// What the player knows of the tap water of `unit` in the last season. The supply model
+/// knows the true nitrate and the days within the guidelines, but the player sees them only
+/// through a laboratory that samples in the unit (a station whose type measures nitrogen): then
+/// the season mean is a measurement with the error model of that station type (the same
+/// deterministic draw as the views, keyed by seed, season and unit) and the compliance is
+/// counted over its samples (one per sampling interval). Without such a station, or with a
+/// failed one, the tap water is not measured.
+fn tap_water(game: &Game, unit: usize, n: &upstream_sim::quality::supply::NodeSeason) -> String {
+    use upstream_sim::observe::stations::{Location, Measurand};
+    let k = &game.knowledge;
+    let lab = k.network.stations.iter().find_map(|s| {
+        let t = k.network.types.get(&s.type_id)?;
+        let c = t
+            .channels
+            .iter()
+            .find(|c| c.measurand == Measurand::Nitrogen)?;
+        (s.location == Location::Unit(unit)).then_some((s, t, c))
+    });
+    let Some((station, kind, channel)) = lab else {
+        return "not measured: no laboratory samples the supply of this unit".into();
+    };
+    if station.failed {
+        return format!(
+            "not measured: the laboratory (station {}) is out of service",
+            station.id
+        );
+    }
+    let samples = (f64::from(n.days) / kind.interval_days.max(1.0))
+        .round()
+        .max(1.0);
+    let decay = 1.0 + kind.decay_sigma_growth * f64::from(station.seasons_since_maintenance);
+    let sigma = channel
+        .error
+        .total_sigma(n.nitrate_mean, samples, decay, None);
+    let season = k.season.saturating_sub(1);
+    let nitrate = (n.nitrate_mean
+        + sigma * crate::views::frame::draw(k.seed, season, "tap_water", unit))
+    .max(0.0);
+    let within = (samples * f64::from(n.days_compliant) / f64::from(n.days.max(1))).round() as u32;
+    format!(
+        "nitrate {nitrate:.1} +- {sigma:.1} mg/L (limit 50), {within} of {} samples within the guidelines; measured by station {}",
+        samples as u32, station.id
+    )
 }

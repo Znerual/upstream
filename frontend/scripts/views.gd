@@ -357,8 +357,18 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 			flow.add_child(row)
 			row.add_child(Swatch.new(entry["color"], 0.0))
 			_label(row, entry["name"], 11)
-	# Key: measured, estimated, unknown.
-	if info["source"] in ["stations", "model", "qualitative"]:
+	# Key: the view's own key, else measured, estimated, unknown.
+	var own_key: Array = legend.get("key", [])
+	if not own_key.is_empty():
+		var key := HFlowContainer.new()
+		key.add_theme_constant_override("h_separation", 6)
+		_legend_body.add_child(key)
+		var mid: Color = ramp[1] if ramp.size() == 3 else Color(0.6, 0.65, 0.7)
+		for entry in own_key:
+			var hatch := float(entry["hatch"])
+			key.add_child(Swatch.new(mid.lerp(Color(0.6, 0.6, 0.6), 0.6 * hatch), hatch))
+			_label(key, entry["label"], 12)
+	elif info["source"] in ["stations", "model", "qualitative"]:
 		var key := HFlowContainer.new()
 		key.add_theme_constant_override("h_separation", 6)
 		_legend_body.add_child(key)
