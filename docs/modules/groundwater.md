@@ -72,8 +72,10 @@ real one differ slightly, which the cycles after the steady start remove. The ca
 are rewound to their start before every cycle (until now the boundary series ran on through the spin-up, so the cut inflows
 of a package were shifted by the spin-up length; fixed with the steady start).
 
-Result: the country package converges in 3 cycles (2 steady starts, last change 2.3 mm of 591 mm active storage); before,
-it failed after 40 cycles. The country run of 1,216 units converges in 3 cycles in 7 s.
+Result: the country package converges in 3 to 4 cycles (2 to 3 steady starts; with the parameter zones of 2026-11-24 the last
+change is 1.1 mm of 594 mm active storage); before, it failed after 40 cycles. The country run of 1,216 units converges in 3
+to 5 cycles in a few seconds. The start barely moves the scores of the country validation (median KGE unchanged, single
+gauges by at most 0.03 in 1963-1992), whose periods begin 13 years after the start (`docs/validation.md`).
 
 ## 5. Tests
 

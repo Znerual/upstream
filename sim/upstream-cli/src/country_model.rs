@@ -494,10 +494,11 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     let donors = &all;
     let total: f64 = net.reaches.iter().map(|r| r.area_km2).sum();
     for (k, d) in donors.iter().enumerate() {
+        // Folded from +0 (an empty float sum is -0).
         let area: f64 = (0..n)
             .filter(|&u| assigned[u] == k)
             .map(|u| net.reaches[u].area_km2)
-            .sum();
+            .fold(0.0, |a, b| a + b);
         println!(
             "{}: {:.1} % of the area ({:.0} km2)",
             d.name,

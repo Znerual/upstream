@@ -124,7 +124,9 @@ calibrated where it is used: inside the country model (`upstream-cli country cal
 the domain upstream of its calibration gauges, every other unit with its donor, the zone's units with the calibrated vector
 (the donor vector with the layered soil), the country forcing and the steady-state spin-up; the objective is the mean over
 the gauges of the donors' objective, with the donors' years, DDS runs and seeds. Two zones (2026-11-24): the Bavarian
-molasse (German units below 800 m mean elevation) and the north-east (Czech and Slovak units above the March at Angern).
+molasse (German units of the Danube above Hofkirchen below 800 m mean elevation, 182 units) and the north-east (Czech and
+Slovak units above the March at Angern, 114 units). The part leaves out the aquifer links across its edge, which matters
+for a very permeable zone aquifer (`docs/validation.md`, open point of the zones).
 Their units run on scaled ERA5-Land, which overestimates the precipitation of the Alpine foreland, so their precipitation
 corrections may go down to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch).
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
@@ -202,10 +204,14 @@ the regionalisation and shows in the water balance of the validation gauges.
    KGE per eHYD gauge in `docs/validation.md` ("Austria as one model"). Done: median KGE 0.25 (1963-1992) and
    0.22 (1993-2023) over 167 and 219 gauges; good where a donor fits (Inn, Danube, the Ybbs and Traun regions),
    poor on the crystalline south and east and the northern molasse, for which no donor existed. With seven new
-   donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5.
+   donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5. On the extended domain
+   of 1,216 units with twelve donors and the two parameter zones (2026-11-24): 0.65 and 0.62, 72 % and 68 % above 0.5;
+   the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
-   `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged.
+   `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
+   spin-up starts the aquifer from a steady state (`docs/modules/groundwater.md`); the package with the twelve donors and
+   the zones converges in 4 cycles.
 
 ## 3. Implementation (stage 3)
 
