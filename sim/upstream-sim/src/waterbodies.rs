@@ -188,7 +188,7 @@ impl Defaults {
         Ok(Self { table })
     }
 
-    fn value(&self, path: &str) -> Result<&toml::Value, String> {
+    pub fn value(&self, path: &str) -> Result<&toml::Value, String> {
         let mut v: Option<&toml::Value> = None;
         let mut table = &self.table;
         for key in path.split('.') {

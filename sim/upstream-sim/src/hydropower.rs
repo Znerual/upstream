@@ -65,6 +65,9 @@ pub const RHO_WATER: f64 = 1000.0;
 /// Gravitational acceleration, m/s2.
 pub const G: f64 = 9.81;
 const DAY_S: f64 = 86_400.0;
+/// Largest share of a unit's outflow a plant may read (a plant on a tributary below the outlet of
+/// the tributary's unit reads its outflow scaled by the area between, at most twice).
+pub const MAX_INFLOW_SHARE: f64 = 2.0;
 const HOURS: f64 = 24.0;
 
 /// Hydraulic power in MW of the flow `flow_m3s` over the net head `head_m` with the overall
@@ -186,7 +189,6 @@ pub struct Operation {
     pub peaking_limit: Option<f64>,
 }
 
-
 /// One row of the region table of plants (`hydropower/plants.csv`). Values that the sources
 /// do not give are `None` and are derived by [`Plant::resolve`].
 #[derive(Clone, Debug, PartialEq)]
@@ -199,7 +201,8 @@ pub struct Plant {
     /// Unit of the river network the plant sits on.
     pub unit: usize,
     /// Share of the unit's outflow that reaches the intake (upstream area at the plant over the
-    /// upstream area at the unit outlet), 0 to 1.
+    /// upstream area at the unit outlet), 0 to [`MAX_INFLOW_SHARE`]; above 1 for a plant below the
+    /// outlet of the unit it reads (on a tributary near its mouth, inside the next unit).
     pub inflow_share: f64,
     /// First year of operation; `None` = operating at the start of every run.
     pub year: Option<i32>,
@@ -227,10 +230,13 @@ pub struct Plant {
     /// of a store whose catchment the network does not resolve (`None` = the default of the
     /// kind).
     pub full_load_hours: Option<f64>,
+    /// Share of the output that counts for the country (border plants split their output with
+    /// the neighbour), 0 to 1.
+    pub national_share: f64,
 }
 
 const COLUMNS: &str = "id,name,kind,river,source,unit,inflow_share,year,capacity_mw,head_m,design_flow_m3s,\
-efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours";
+efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours,national_share";
 
 fn opt_text(v: Option<f64>, decimals: usize) -> String {
     v.map_or(String::new(), |x| format!("{x:.decimals$}"))
@@ -245,7 +251,7 @@ impl Plant {
     /// One CSV line (commas in texts are replaced).
     pub fn to_csv(&self) -> String {
         format!(
-            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{}",
+            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{},{:.2}",
             self.id,
             self.name.replace(',', " "),
             self.kind.name(),
@@ -265,6 +271,7 @@ impl Plant {
             self.storage_mwh,
             opt_text(self.reported_gwh, 1),
             opt_text(self.full_load_hours, 0),
+            self.national_share,
         )
     }
 
@@ -293,12 +300,16 @@ impl Plant {
                     storage_mwh: num(r, "storage_mwh")?,
                     reported_gwh: opt(r, "reported_gwh"),
                     full_load_hours: opt(r, "full_load_hours").filter(|h| *h > 0.0),
+                    national_share: opt(r, "national_share").unwrap_or(1.0).clamp(0.0, 1.0),
                 };
                 if p.capacity_mw.is_nan() || p.capacity_mw <= 0.0 {
                     return Err(format!("{}: capacity must be positive", p.id));
                 }
-                if !(0.0..=1.0).contains(&p.inflow_share) {
-                    return Err(format!("{}: inflow share outside 0..1", p.id));
+                if !(0.0..=MAX_INFLOW_SHARE).contains(&p.inflow_share) {
+                    return Err(format!(
+                        "{}: inflow share outside 0..{MAX_INFLOW_SHARE}",
+                        p.id
+                    ));
                 }
                 Ok(p)
             })
@@ -349,8 +360,10 @@ impl Plant {
                 _ => d.full_load_hours_storage,
             });
             let q_mean = flow_for_power_m3s(self.capacity_mw, head, eta) * hours / 8760.0;
+            // The tunnels collect from side valleys, so the share is not bounded by the area at
+            // the powerhouse, only by the unit's whole outflow.
             if unit_mean_m3s > 0.0 {
-                (q_mean / unit_mean_m3s).min(self.inflow_share.max(1e-9))
+                (q_mean / unit_mean_m3s).min(1.0)
             } else {
                 0.0
             }
@@ -409,6 +422,9 @@ pub struct PlantDefaults {
     pub depth_exponent: f64,
     /// Peak hours per day of storage plants.
     pub peak_hours: f64,
+    /// Peak-to-base ratios of good status and of failed status (stress index thresholds).
+    pub ratio_good: f64,
+    pub ratio_poor: f64,
     /// Rule curve of the plants' own stores (target share of the live storage by month).
     pub rule_curve: [f64; 12],
     pub flood_release_days: f64,
@@ -441,6 +457,8 @@ impl PlantDefaults {
             tailwater_coefficient: d.number("plant.tailwater_coefficient")?,
             depth_exponent: d.number("plant.depth_exponent")?,
             peak_hours: d.number("operation.peak_hours")?,
+            ratio_good: d.number("operation.ratio_good")?,
+            ratio_poor: d.number("operation.ratio_poor")?,
             rule_curve: d.rule_curve("hydropower")?,
             flood_release_days: d.number("store.flood_release_days")?,
             hedging_exponent: d.number("store.hedging_exponent")?,
@@ -751,6 +769,57 @@ impl EnergyStore {
     }
 }
 
+/// Generation of the plants the region table does not list one by one (small hydropower), by
+/// year: mean annual GWh at points `(year, GWh)`, linear between them and constant outside. The
+/// generation of a season follows the simulated capacity factor of the listed small run-of-river
+/// plants relative to its mean (the caller supplies that anomaly).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SmallHydro {
+    pub points: Vec<(i32, f64)>,
+}
+
+impl SmallHydro {
+    /// From the optional `[small_hydro] points = [[year, gwh], ...]` of the defaults layers.
+    pub fn from_layers(layers: &[&str]) -> Result<Self, String> {
+        let d = Defaults::from_layers(layers)?;
+        let Ok(v) = d.value("small_hydro.points") else {
+            return Ok(Self::default());
+        };
+        let toml::Value::Array(a) = v else {
+            return Err("small_hydro.points must be an array of [year, gwh]".into());
+        };
+        let mut points = Vec::new();
+        for p in a {
+            let pair = p
+                .as_array()
+                .ok_or("small_hydro.points: [year, gwh] pairs")?;
+            let n = |x: &toml::Value| x.as_float().or(x.as_integer().map(|i| i as f64));
+            match pair.as_slice() {
+                [y, g] => points.push((
+                    n(y).ok_or("small_hydro year")? as i32,
+                    n(g).ok_or("small_hydro gwh")?,
+                )),
+                _ => return Err("small_hydro.points: [year, gwh] pairs".into()),
+            }
+        }
+        points.sort_by_key(|p| p.0);
+        Ok(Self { points })
+    }
+
+    /// Mean annual generation in `year`, GWh.
+    pub fn gwh(&self, year: i32) -> f64 {
+        let p = &self.points;
+        match p.iter().position(|q| q.0 >= year) {
+            None => p.last().map_or(0.0, |q| q.1),
+            Some(0) => p[0].1,
+            Some(i) => {
+                let (a, b) = (p[i - 1], p[i]);
+                a.1 + (b.1 - a.1) * f64::from(year - a.0) / f64::from(b.0 - a.0)
+            }
+        }
+    }
+}
+
 /// Totals of one day of a fleet.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FleetDay {
@@ -887,6 +956,8 @@ mod tests {
             tailwater_coefficient: 0.27,
             depth_exponent: 0.4,
             peak_hours: 6.0,
+            ratio_good: 3.0,
+            ratio_poor: 5.0,
             rule_curve: [
                 0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6,
             ],
@@ -921,6 +992,7 @@ mod tests {
             storage_mwh: 0.0,
             reported_gwh: None,
             full_load_hours: None,
+            national_share: 1.0,
         }
     }
 
@@ -1196,6 +1268,24 @@ mod tests {
         let d2 = PlantDefaults::from_layers(&[text, "[operation]\npeak_hours = 6.0\n"]).unwrap();
         assert_eq!(d2.peak_hours, 6.0);
         assert_eq!(d2.min_load, d.min_load);
+    }
+
+    #[test]
+    fn small_hydro_interpolates_between_points() {
+        let s = SmallHydro::from_layers(&[
+            "[small_hydro]\npoints = [[1990, 4000.0], [1950, 2000], [2020, 7000.0]]\n",
+        ])
+        .unwrap();
+        assert_eq!(s.gwh(1900), 2000.0);
+        assert_eq!(s.gwh(1970), 3000.0);
+        assert_eq!(s.gwh(2005), 5500.0);
+        assert_eq!(s.gwh(2100), 7000.0);
+        assert_eq!(
+            SmallHydro::from_layers(&["[plant]\nmin_load = 0.1\n"])
+                .unwrap()
+                .gwh(2000),
+            0.0
+        );
     }
 
     #[test]

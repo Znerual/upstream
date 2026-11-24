@@ -57,6 +57,7 @@ mod demand_cmd;
 mod forcing_cmd;
 mod frost_cmd;
 mod glacier_cmd;
+mod hydropower_cmd;
 mod irrigation_cmd;
 mod landcover_cmd;
 mod modflow_cmd;
@@ -2367,7 +2368,8 @@ fn usage() -> ! {
         "       upstream-cli network <grid_prefix> --row R --col C --area-km2 A [--factor N] [--snap-cells N] [--compare PREFIX] [--out DIR]"
     );
     eprintln!(
-        "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
+        "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]\n\
+       upstream-cli hydropower <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
     );
     eprintln!("       upstream-cli assemble <spec.toml>   (one model from catchment models)");
     eprintln!(
@@ -2405,6 +2407,9 @@ fn main() {
         (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("waterbodies"), Some(prefix)) => {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
+        }
+        (Some("hydropower"), Some(prefix)) => {
+            hydropower_cmd::run(prefix, args.get(3..).unwrap_or(&[]))
         }
         (Some("demand"), Some(dir)) => demand_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("wetlands"), Some(_)) => wetland_cmd::run(args.get(2..).unwrap_or(&[])),

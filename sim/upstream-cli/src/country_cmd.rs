@@ -20,7 +20,10 @@
 //! - `run <units_dir> --forcing <pkg> --latitude-raster ... --lithology ... --karst-table ...
 //!   [--aquifer-table <csv>] --donors <donors.csv> --unit-donors <csv> [--boundaries <csv>]
 //!   --gauges <csv> [--periods 1963-1992,1993-2023] [--area-tolerance 0.2] --out <dir>`: the
-//!   country model against the gauges (`validation.csv`).
+//!   country model against the gauges (`validation.csv`). With `--hydropower <plants.csv>
+//!   --hydropower-defaults <toml,...> --hydropower-out <dir> [--residual mean,low,dynamic]
+//!   [--peaking-limit R]` the plants run on the daily outflow of their units after the run
+//!   (`hydropower_cmd::Recorder`: national generation per year and per plant).
 //! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
 //!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
 //!   zone calibrated inside the country model (`country_zone.rs`).
