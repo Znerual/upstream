@@ -30,7 +30,15 @@ func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Arr
 		if e != "":
 			return [null, null, "wastewater order: " + e]
 	if order_land_use:
-		var e: String = actions.plan("land_use", {"unit": _land_unit, "forest": 0.4, "built": 0.2, "crop": 0.1})
+		# Ten points of the unit's forest (or, without forest, of its farmland) become town: a change
+		# the order rules (at most half the unit) allow in any package.
+		var now := {}
+		for g in actions.land_use_groups(_land_unit):
+			now[g["group"]] = g["share"]
+		var from := "forest" if now.get("forest", 0.0) >= 0.1 else "crop"
+		var order := {"unit": _land_unit, "built": now.get("built", 0.0) + 0.1}
+		order[from] = maxf(now.get(from, 0.0) - 0.1, 0.0)
+		var e: String = actions.plan("land_use", order)
 		if e != "":
 			return [null, null, "land-use order: " + e]
 	return [sim, actions, ""]
