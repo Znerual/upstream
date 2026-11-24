@@ -1,0 +1,45 @@
+# Variant of ybbs-greimpersdorf.toml: both members carry the parameters of the full Greimpersdorf model.
+# Stage 2 of the country model (docs/modules/country.md): the Ybbs at Greimpersdorf assembled from two
+# catchment models, Ybbs above Opponitz (its own calibrated parameters) and Ybbs between Opponitz and
+# Greimpersdorf (the parameters of the full Greimpersdorf model), joined at the Opponitz gauge.
+# Run: target/release/upstream-cli assemble regions/austria/assembly/ybbs-greimpersdorf.toml
+# Variants in this folder: -same-params (both members with the Greimpersdorf parameters, isolates the
+# partition from the parameter change) and -monolithic (the full model through the same code path).
+cal = [1979, 2000]
+val = [2001, 2023]
+discharge = "data/processed/ybbs-greimpersdorf/discharge.csv"
+out = "data/processed/austria/assembly/ybbs-greimpersdorf-same-params/simulated.csv"
+
+[gauge]
+member = "below-opponitz"
+unit = "outlet"
+
+[[member]]
+name = "opponitz"
+units = "data/processed/ybbs-opponitz/units-200"
+forcing = "data/processed/ybbs-opponitz/units-200/forcing"
+params = "data/processed/ybbs-greimpersdorf/units-200/params-basin-karst.txt"
+latitude_raster = "data/processed/ybbs-opponitz/grid/dem_lat.bin"
+lithology = "data/processed/ybbs-opponitz/grid/lithology"
+karst_table = "regions/austria/lithology_karst.csv"
+aquifer_table = "regions/austria/lithology_aquifer.csv"
+
+[[member]]
+name = "below-opponitz"
+units = "data/processed/ybbs-greimpersdorf-below-opponitz/units-200"
+forcing = "data/processed/ybbs-greimpersdorf-below-opponitz/units-200/forcing"
+params = "data/processed/ybbs-greimpersdorf/units-200/params-basin-karst.txt"
+latitude_raster = "data/processed/ybbs-greimpersdorf-below-opponitz/grid/dem_lat.bin"
+lithology = "data/processed/ybbs-greimpersdorf-below-opponitz/grid/lithology"
+karst_table = "regions/austria/lithology_karst.csv"
+aquifer_table = "regions/austria/lithology_aquifer.csv"
+boundaries = "data/processed/ybbs-greimpersdorf-below-opponitz/boundaries/boundaries.csv"
+
+[[connection]]
+from = "opponitz"
+to = "below-opponitz"
+boundary = "opponitz"
+
+[[reference]]
+name = "monolithic"
+series = "data/processed/austria/assembly/ybbs-greimpersdorf-monolithic/simulated.csv"

@@ -87,6 +87,10 @@ pub struct SeasonReport {
     pub generated_runoff_mm: f64,
     /// Simulated discharge at the outlet expressed as depth over the basin, mm.
     pub discharge_mm: f64,
+    /// Water that left through the other outlets of a network with several (a country drains
+    /// through several rivers; the outlet of `discharge_mm` is the package's gauge), mm over the
+    /// basin; zero for a single catchment.
+    pub other_outlets_mm: f64,
     /// Observed discharge as depth over the basin, mm; sum over the days with observations.
     pub observed_mm: f64,
     /// Number of days with an observation.
@@ -136,6 +140,7 @@ impl SeasonReport {
             - (self.precipitation_mm
                 - self.evapotranspiration_mm
                 - self.discharge_mm
+                - self.other_outlets_mm
                 - self.water_use_net_mm)
     }
 
@@ -310,6 +315,28 @@ impl Game {
             package.params.clone(),
             initial.clone(),
         );
+        // Parameter zones of a country package: every unit runs its zone's land parameters and
+        // flow velocity and starts from its zone's soil level (`docs/modules/country.md`).
+        if let Some(z) = &package.zones {
+            let unit = |u: usize| &z.params[z.unit_zone[u]].basin;
+            model.unit_land = Some(
+                (0..package.units())
+                    .map(|u| {
+                        let mut land = unit(u).land.clone();
+                        land.frost = package.params.land.frost.clone();
+                        land
+                    })
+                    .collect(),
+            );
+            model.river.reach_velocity_ms =
+                Some((0..package.units()).map(|u| unit(u).velocity_ms).collect());
+            model.columns = (0..package.units())
+                .map(|u| State {
+                    soil: 0.5 * unit(u).land.field_capacity,
+                    ..initial.clone()
+                })
+                .collect();
+        }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
         if package.params.land.frost.is_none() {
@@ -317,12 +344,25 @@ impl Game {
         }
         let mut dead_storage_mm = 0.0;
         if let Some(aq) = &package.aquifer {
-            let aquifer = build_aquifer(
-                &package.reaches,
-                &package.geometry,
-                package.links.clone(),
-                aq,
-            );
+            let aquifer = match &package.zones {
+                Some(z) => upstream_sim::basin::build_aquifer_zoned(
+                    &package.reaches,
+                    &package.geometry,
+                    package.links.clone(),
+                    &z.params
+                        .iter()
+                        .map(|p| p.aquifer.clone().unwrap_or_else(|| aq.clone()))
+                        .collect::<Vec<_>>(),
+                    &z.unit_zone,
+                    None,
+                ),
+                None => build_aquifer(
+                    &package.reaches,
+                    &package.geometry,
+                    package.links.clone(),
+                    aq,
+                ),
+            };
             let area_m2 = package.area_km2() * 1e6;
             dead_storage_mm = aquifer
                 .cells
@@ -337,10 +377,17 @@ impl Game {
             if package.aquifer.is_none() {
                 return Err("karst parameters need an aquifer".into());
             }
-            model = model.with_karst(upstream_sim::basin::Karst::new(
-                params.clone(),
-                package.karst_share.clone(),
-            ));
+            let mut karst =
+                upstream_sim::basin::Karst::new(params.clone(), package.karst_share.clone());
+            if let Some(z) = &package.zones {
+                karst.unit_params = Some(
+                    z.unit_zone
+                        .iter()
+                        .map(|&k| z.params[k].karst.clone().unwrap_or_else(|| params.clone()))
+                        .collect(),
+                );
+            }
+            model = model.with_karst(karst);
         }
 
         if let Some(l) = landscape.as_mut() {
@@ -556,6 +603,9 @@ impl Game {
         }
         let units = self.package.units();
         let outlet = self.package.outlet;
+        let other_outlets: Vec<usize> = (0..units)
+            .filter(|&u| u != outlet && self.package.reaches[u].downstream.is_none())
+            .collect();
         let to_mm = 86_400.0 / (self.package.area_km2() * 1000.0);
         let mut report = SeasonReport {
             season: start.season(),
@@ -571,6 +621,7 @@ impl Game {
             evapotranspiration_mm: 0.0,
             generated_runoff_mm: 0.0,
             discharge_mm: 0.0,
+            other_outlets_mm: 0.0,
             observed_mm: 0.0,
             observed_days: 0,
             storage_start_mm: self.model.storage_mm(),
@@ -607,6 +658,10 @@ impl Game {
             report.generated_runoff_mm += d.runoff;
             let q = d.outflow[outlet];
             report.discharge_mm += q * to_mm;
+            report.other_outlets_mm += other_outlets
+                .iter()
+                .map(|&u| d.outflow[u] * to_mm)
+                .sum::<f64>();
             report.daily_discharge_m3s.push(q);
             report.daily_unit_outflow_m3s.push(d.outflow.clone());
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
@@ -768,6 +823,7 @@ mod tests {
                 vec![0.0; 3]
             },
             observed_m3s: obs,
+            zones: None,
             pet_co2_rise: None,
         }
     }
@@ -868,6 +924,46 @@ mod tests {
             );
             assert!(input > 0.0 && output > 0.0);
         }
+    }
+
+    /// Parameter zones (a country package): zones with the package's own parameters give the
+    /// game without zones exactly; a zone with other parameters changes the discharge and keeps
+    /// the water balance closed.
+    #[test]
+    fn zones_with_the_same_parameters_change_nothing_and_others_close_the_balance() {
+        let base = package_with_karst(6, 4.0, true, true);
+        let same = crate::package::Parameters {
+            basin: base.params.clone(),
+            aquifer: base.aquifer.clone(),
+            karst: base.karst.clone(),
+        };
+        let zoned = |other: crate::package::Parameters| {
+            let mut p = package_with_karst(6, 4.0, true, true);
+            p.zones = Some(crate::package::Zones {
+                names: vec!["a".into(), "b".into()],
+                params: vec![same.clone(), other],
+                hargreaves: vec![false, false],
+                unit_zone: vec![0, 1, 0],
+            });
+            Game::new(p, DEFAULT_WARMUP_YEARS).unwrap()
+        };
+        let mut plain = Game::new(base, DEFAULT_WARMUP_YEARS).unwrap();
+        let mut twin = zoned(same.clone());
+        while let (Some(a), Some(b)) = (plain.advance_season(), twin.advance_season()) {
+            assert_eq!(a.discharge_mm, b.discharge_mm);
+        }
+        let mut other = same.clone();
+        other.basin.land.field_capacity *= 0.3;
+        other.basin.velocity_ms *= 3.0;
+        let mut g = zoned(other);
+        let start = g.storage_mm();
+        let (mut input, mut output) = (0.0, 0.0);
+        while let Some(r) = g.advance_season() {
+            assert!(r.balance_error_mm().abs() < 1e-6);
+            input += r.precipitation_mm;
+            output += r.evapotranspiration_mm + r.discharge_mm;
+        }
+        assert!((start + input - output - g.storage_mm()).abs() < 1e-6);
     }
 
     #[test]

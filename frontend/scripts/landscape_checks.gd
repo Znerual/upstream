@@ -43,8 +43,8 @@ func run(dir: String) -> int:
 	var actions = base[1]
 	var info: Dictionary = actions.landscape_info()
 	print("landscape: ", info)
-	if info.is_empty() or not info["land_cover"] or not info["quality"]:
-		return _fail("the package has no land cover or quality data")
+	if info.is_empty():
+		return _fail("the package has no landscape data")
 	# Public health: the Health view, its markers and the Health window data.
 	if not ("health" in sim.view_ids()):
 		return _fail("no health view")
@@ -54,6 +54,11 @@ func run(dir: String) -> int:
 	if h.is_empty() or h["neighbours"].is_empty() or h["treaty"] == "":
 		return _fail("health status incomplete: %s" % h)
 	print("health: law ", h["law_id"], ", nodes ", h["nodes"], ", care ", h["care_level"])
+	# A package without land cover and quality loads (the country package so far,
+	# docs/modules/country.md) skips their checks; its wetlands are still checked.
+	if not info["land_cover"] or not info["quality"]:
+		print("landscape: no land cover or quality data, their checks skipped")
+		return _wetlands(dir)
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")

@@ -107,6 +107,9 @@ pub struct Karst {
     pub fraction: Vec<f64>,
     /// Store of every unit, mm over the unit's karst area.
     pub states: Vec<KarstState>,
+    /// Parameters of every unit when the units carry different sets (a model assembled from
+    /// catchments, [`crate::assembly`]); `None` uses `params` everywhere.
+    pub unit_params: Option<Vec<KarstParams>>,
 }
 
 impl Karst {
@@ -116,6 +119,7 @@ impl Karst {
             params,
             fraction,
             states,
+            unit_params: None,
         }
     }
 }
@@ -397,6 +401,51 @@ pub fn build_aquifer_spatial(
     aquifer
 }
 
+/// Like [`build_aquifer_spatial`] for a model whose units carry different parameter sets
+/// (`docs/modules/country.md`): unit `i` takes `params[zone[i]]`, and the map's pattern is moved to
+/// each zone's level by the area-weighted mean over that zone's units. With one zone it equals
+/// [`build_aquifer_spatial`] (without a pattern, [`build_aquifer`]).
+pub fn build_aquifer_zoned(
+    reaches: &[Reach],
+    geometry: &[UnitGeometry],
+    links: Vec<Link>,
+    params: &[AquiferParams],
+    zone: &[usize],
+    pattern: Option<&AquiferPattern>,
+) -> Aquifer {
+    assert_eq!(zone.len(), reaches.len(), "one zone per unit");
+    let mut aquifer = build_aquifer(reaches, geometry, links, &params[0]);
+    let zones = params.len();
+    let mut area = vec![0.0; zones];
+    let mut log_k = vec![0.0; zones];
+    let mut porosity = vec![0.0; zones];
+    for (i, r) in reaches.iter().enumerate() {
+        let z = zone[i];
+        area[z] += r.area_km2;
+        if let Some(p) = pattern {
+            log_k[z] += p.log10_conductivity_ms[i] * r.area_km2;
+            porosity[z] += p.porosity[i] * r.area_km2;
+        }
+    }
+    for (i, cell) in aquifer.cells.iter_mut().enumerate() {
+        let (z, p) = (zone[i], &params[zone[i]]);
+        cell.bottom_m = cell.drain_m - p.thickness_m;
+        cell.conductivity_ms = p.conductivity_ms;
+        cell.specific_yield = p.specific_yield;
+        if let Some(pattern) = pattern {
+            let mean_log_k = log_k[z] / area[z];
+            let mean_porosity = (porosity[z] / area[z]).max(1e-6);
+            cell.conductivity_ms =
+                p.conductivity_ms * 10f64.powf(pattern.log10_conductivity_ms[i] - mean_log_k);
+            cell.specific_yield =
+                (p.specific_yield * pattern.porosity[i] / mean_porosity).clamp(0.001, 0.5);
+        }
+        cell.drain_conductance_m2s =
+            cell.specific_yield * cell.area_m2 / (p.drain_time_days.max(0.01) * 86_400.0);
+    }
+    aquifer
+}
+
 /// Continuous frozen-ground index per unit, computed from the unit's air temperature and snow
 /// water equivalent but never fed back: the hydrology is unchanged. It gives the game a frozen
 /// fraction for catchments whose frozen-ground routine (`land::Params::frost`) is off.
@@ -512,6 +561,12 @@ pub struct BasinDay {
 #[derive(Clone, Debug)]
 pub struct Basin {
     pub params: BasinParams,
+    /// Land parameters of every unit when the units carry different sets: a model assembled
+    /// from catchments with their own calibrated or regionalised parameters
+    /// ([`crate::assembly`], `docs/modules/country.md`). `None` uses `params.land` for every
+    /// unit. The frozen-ground switch (`params.land.frost`) and the snow and land-cover layers'
+    /// own parameters stay basin-wide.
+    pub unit_land: Option<Vec<Params>>,
     pub columns: Vec<State>,
     pub river: RiverNetwork,
     pub aquifer: Option<Aquifer>,
@@ -548,6 +603,7 @@ impl Basin {
         let columns = vec![initial; reaches.len()];
         Self {
             params,
+            unit_land: None,
             columns,
             river: RiverNetwork::new(reaches),
             aquifer: None,
@@ -719,6 +775,13 @@ impl Basin {
         let m3 = to_reach_mm * area_km2 * 1000.0;
         self.river.storage[unit] += m3;
         m3
+    }
+
+    /// Sets the land share of every unit (a model assembled from members keeps the members'
+    /// shares, see [`crate::assembly`]).
+    pub(crate) fn set_land_fractions(&mut self, fractions: Vec<f64>) {
+        assert_eq!(fractions.len(), self.columns.len(), "one share per unit");
+        self.land_fraction = fractions;
     }
 
     /// Land share of a unit (1 without a water body).
@@ -939,10 +1002,11 @@ impl Basin {
             .zip(&self.land_fraction)
             .enumerate()
         {
+            let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
             let flux = match (&mut self.landcover, &mut self.snow, weather) {
                 (Some(cover), layer, w) => land_step_with_cover(
                     cover,
-                    &self.params.land,
+                    p,
                     layer.as_mut().zip(w),
                     i,
                     state,
@@ -950,17 +1014,10 @@ impl Basin {
                     day_of_year,
                     lower_zone,
                 ),
-                (None, Some(layer), Some(w)) => land_step_with_snow(
-                    &self.params.land,
-                    layer,
-                    i,
-                    state,
-                    f,
-                    &w[i],
-                    day_of_year,
-                    lower_zone,
-                ),
-                _ => land::step_with(&self.params.land, state, *f, lower_zone),
+                (None, Some(layer), Some(w)) => {
+                    land_step_with_snow(p, layer, i, state, f, &w[i], day_of_year, lower_zone)
+                }
+                _ => land::step_with(p, state, *f, lower_zone),
             };
             // Glacier-covered area is not land: the column covers the rest.
             let land = land * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
@@ -972,8 +1029,7 @@ impl Basin {
             day.runoff += w * flux.runoff();
             day.snow += w * state.snow;
             if self.params.land.frost.is_some() {
-                day.frozen_fraction
-                    .push(land::frozen_fraction(&self.params.land, state));
+                day.frozen_fraction.push(land::frozen_fraction(p, state));
                 day.frost_index.push(state.frost);
             } else if let Some(diagnostic) = self.frost_diagnostic.as_mut() {
                 let (index, fraction) = diagnostic.advance(i, f.temperature, state.snow);
@@ -1001,7 +1057,8 @@ impl Basin {
                 // of running off: fast runoff, interflow and percolation all feed the karst.
                 let input = runoff[i] + *r;
                 let spring = if share > 0.0 {
-                    karst::step(&k.params, &mut k.states[i], input)
+                    let p = k.unit_params.as_ref().map_or(&k.params, |v| &v[i]);
+                    karst::step(p, &mut k.states[i], input)
                 } else {
                     0.0
                 };
@@ -1543,6 +1600,49 @@ mod tests {
                 length_km: 2.0,
             },
         ]
+    }
+
+    #[test]
+    fn zoned_aquifer_with_one_zone_equals_the_spatial_one() {
+        let r = reaches();
+        let geometry: Vec<UnitGeometry> = (0..3)
+            .map(|i| UnitGeometry {
+                mean_elevation_m: 700.0 - 50.0 * i as f64,
+                outlet_elevation_m: 500.0 - 40.0 * i as f64,
+            })
+            .collect();
+        let p = AquiferParams {
+            conductivity_ms: 2e-5,
+            specific_yield: 0.12,
+            thickness_m: 40.0,
+            drain_time_days: 90.0,
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-4.0, -5.5, -6.0],
+            porosity: vec![0.2, 0.05, 0.1],
+        };
+        let a = build_aquifer_spatial(&r, &geometry, Vec::new(), &p, &pattern);
+        let b = build_aquifer_zoned(
+            &r,
+            &geometry,
+            Vec::new(),
+            std::slice::from_ref(&p),
+            &[0, 0, 0],
+            Some(&pattern),
+        );
+        for (x, y) in a.cells.iter().zip(&b.cells) {
+            assert!((x.conductivity_ms - y.conductivity_ms).abs() <= 1e-12 * x.conductivity_ms);
+            assert!((x.specific_yield - y.specific_yield).abs() < 1e-12);
+            assert_eq!(x.bottom_m, y.bottom_m);
+        }
+        // Two zones: each zone's cells keep their own thickness and level.
+        let q = AquiferParams {
+            thickness_m: 10.0,
+            ..p.clone()
+        };
+        let c = build_aquifer_zoned(&r, &geometry, Vec::new(), &[p, q], &[0, 0, 1], None);
+        assert_eq!(c.cells[2].bottom_m, c.cells[2].drain_m - 10.0);
+        assert_eq!(c.cells[0].bottom_m, c.cells[0].drain_m - 40.0);
     }
 
     #[test]

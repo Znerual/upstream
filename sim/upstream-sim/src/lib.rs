@@ -36,12 +36,14 @@
 //! - [`weather`]: stochastic multi-site daily weather generator for the years after the record.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
+pub mod assembly;
 pub mod basin;
 pub mod boundary;
 pub mod calibrate;
 pub mod catchment;
 pub mod climate;
 pub mod climate_delta;
+pub mod country;
 pub mod emissions_data;
 pub mod fair;
 pub mod fair_fit;

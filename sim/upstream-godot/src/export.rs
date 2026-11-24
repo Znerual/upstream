@@ -322,6 +322,14 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     .ok_or("no parameter file params-basin-karst.txt, params-basin-gw.txt or params-basin.txt")?;
     let params_text = read_text(&format!("{units_dir}/{params_file}"))?;
     package::parse_params(&params_text)?;
+    // Parameter zones of a country model (`zones.csv`, `unit_zones.csv`, the zone files they name),
+    // checked and copied unchanged.
+    let zone_text = |name: &str| read_text(&format!("{units_dir}/{name}"));
+    let zones = package::parse_zones(
+        &zone_text,
+        &|name| Path::new(&format!("{units_dir}/{name}")).exists(),
+        units,
+    )?;
 
     // Forcing package, copied unchanged.
     let dates_text = read_text(&format!("{forcing_dir}/dates.txt"))?;
@@ -470,6 +478,21 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     write(out, "units.csv", &units_text)?;
     write(out, "links.csv", &links_text)?;
     write(out, "params.txt", &params_text)?;
+    let mut zone_files = Vec::new();
+    if zones.is_some() {
+        let table = Table::parse(&zone_text("zones.csv")?, "zones.csv")?;
+        let column = table.column("params")?;
+        for k in 0..table.len() {
+            let name = table.cell(k, column).to_string();
+            if let Some(parent) = Path::new(out).join(&name).parent() {
+                fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+            }
+            write(out, &name, zone_text(&name)?)?;
+            zone_files.push(name);
+        }
+        write(out, "zones.csv", zone_text("zones.csv")?)?;
+        write(out, "unit_zones.csv", zone_text("unit_zones.csv")?)?;
+    }
     write(out, "dates.txt", &dates_text)?;
     write(out, "forcing.f32", &forcing_bytes)?;
     write(out, "unit_attributes.csv", &attributes)?;
@@ -499,6 +522,10 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     ];
     if geology_written {
         files.extend(["geology.json", "lithology.u8", "unit_geology.csv"]);
+    }
+    if zones.is_some() {
+        files.extend(["zones.csv", "unit_zones.csv"]);
+        files.extend(zone_files.iter().map(String::as_str));
     }
     let bytes = files
         .iter()

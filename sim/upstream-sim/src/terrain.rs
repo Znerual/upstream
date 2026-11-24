@@ -301,6 +301,23 @@ pub fn unit_catchments(
         }
     }
     let mut outlets: Vec<usize> = block_outlet.into_iter().flatten().collect();
+    // A mask with several exits (a country model, `crate::country`): every cell where at least
+    // `min_cells` leave the mask is an outlet too, otherwise a river leaving the mask inside a
+    // block whose largest river is another one would belong to no unit. A single catchment has
+    // one exit, its outlet, which is its block's outlet already.
+    {
+        let known: std::collections::HashSet<usize> = outlets.iter().copied().collect();
+        for (i, &inside) in mask.iter().enumerate() {
+            if inside
+                && dirs.data[i] != NO_DATA
+                && acc.data[i] >= min_cells as f64
+                && downstream(dirs, i).is_none_or(|j| !mask[j])
+                && !known.contains(&i)
+            {
+                outlets.push(i);
+            }
+        }
+    }
     let downstream_first: Vec<usize> = upstream_first_order(dirs).into_iter().rev().collect();
 
     // Label cells with the first outlet downstream; drop outlets whose own area is below
@@ -338,6 +355,30 @@ pub fn unit_catchments(
         }
         outlets = keep;
     };
+
+    // Cells that drain out of the mask through no outlet (slivers along the edge of a mask with
+    // several exits, smaller than a unit) join the unit of a neighbouring cell; their runoff then
+    // enters that unit's reach. A single catchment has none.
+    let mut label = label;
+    loop {
+        let mut changed = false;
+        for i in 0..label.len() {
+            if label[i] != usize::MAX || !mask[i] || dirs.data[i] == NO_DATA {
+                continue;
+            }
+            if let Some(l) = (0..8)
+                .filter_map(|d| dirs.neighbour(i, d))
+                .map(|n| label[n])
+                .find(|&l| l != usize::MAX)
+            {
+                label[i] = l;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
 
     let mut units: Vec<Unit> = outlets
         .iter()
@@ -547,6 +588,37 @@ mod tests {
         let target = acc.data[dem.index(7, 4)];
         let snapped = snap_outlet(&acc, 7, 6, 3, target);
         assert_eq!(acc.data[snapped], target);
+    }
+
+    /// A mask with two exits in one block (a country draining through two rivers): the second
+    /// river gets its own outlet unit, and every masked cell belongs to a unit.
+    #[test]
+    fn several_exits_in_one_block_each_get_a_unit() {
+        // West half drains south along column 2, east half drains north along column 7.
+        let (rows, cols) = (10usize, 10usize);
+        let data = (0..rows * cols)
+            .map(|i| {
+                let (r, c) = (i / cols, i % cols);
+                if c < 5 {
+                    5.0 * (c as f64 - 2.0).abs() + (rows - r) as f64
+                } else {
+                    5.0 * (c as f64 - 7.0).abs() + r as f64
+                }
+            })
+            .collect();
+        let dem = Grid::new(rows, cols, data);
+        let dirs = flow_directions(&fill_depressions(&dem));
+        let acc = accumulation(&dirs);
+        let mask = vec![true; rows * cols];
+        let net = unit_catchments(&dirs, &acc, 10, 5, &mask);
+        assert!(net.units.len() >= 2, "one unit per exit: {:?}", net.units);
+        assert!(net.units.iter().all(|u| u.downstream.is_none()));
+        assert!(
+            net.label.iter().all(|&l| l < net.units.len()),
+            "unlabelled cells"
+        );
+        let cells: usize = net.units.iter().map(|u| u.cells).sum();
+        assert_eq!(cells, rows * cols);
     }
 
     #[test]

@@ -57,7 +57,9 @@ def main() -> None:
                 "fraction": float(inside.sum() / mask.sum()),
             })
 
-    outlet = next(r for r in csv.DictReader(args.units.read_text().splitlines()) if int(r["downstream"]) < 0)
+    # The outlet unit; of several (a country model drains through several rivers), the largest river.
+    outlet = max((r for r in csv.DictReader(args.units.read_text().splitlines()) if int(r["downstream"]) < 0),
+                 key=lambda r: float(r["upstream_km2"]))
     ox, oy = transform * (int(outlet["outlet_col"]) + 0.5, int(outlet["outlet_row"]) + 0.5)
 
     args.out.mkdir(parents=True, exist_ok=True)

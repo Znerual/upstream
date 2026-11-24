@@ -1,0 +1,21 @@
+# Variant of ybbs-greimpersdorf.toml: the lower member alone with the observed Opponitz gauge as boundary
+# inflow (the cut model of docs/validation.md, "boundary inflow"), through the same code path.
+cal = [1979, 2000]
+val = [2001, 2023]
+discharge = "data/processed/ybbs-greimpersdorf/discharge.csv"
+out = "data/processed/austria/assembly/ybbs-greimpersdorf-observed-inflow/simulated.csv"
+
+[gauge]
+member = "below-opponitz"
+unit = "outlet"
+[[member]]
+name = "below-opponitz"
+units = "data/processed/ybbs-greimpersdorf-below-opponitz/units-200"
+forcing = "data/processed/ybbs-greimpersdorf-below-opponitz/units-200/forcing"
+params = "data/processed/ybbs-greimpersdorf/units-200/params-basin-karst.txt"
+latitude_raster = "data/processed/ybbs-greimpersdorf-below-opponitz/grid/dem_lat.bin"
+lithology = "data/processed/ybbs-greimpersdorf-below-opponitz/grid/lithology"
+karst_table = "regions/austria/lithology_karst.csv"
+aquifer_table = "regions/austria/lithology_aquifer.csv"
+boundaries = "data/processed/ybbs-greimpersdorf-below-opponitz/boundaries/boundaries.csv"
+

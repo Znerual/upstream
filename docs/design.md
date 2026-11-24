@@ -320,8 +320,10 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    perturbed by the same chain as the offline experiments; emulator sidecar and downscaling stay optional
    (`docs/research/weather-generator.md`).
 10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`).
-11. Next: the whole-country model (Austria as one connected model assembled from catchments), after the
-    open branches are merged.
+11. Whole-country model (done, merged 2026-11-24; weather generator fit, land cover, lakes, quality loads and irrigation of the country package still open): Austria as one connected model on a 200 m
+    country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
+    Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
+    and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`).
 12. Layered soil (decided 2026-11-24): two or three soil layers per unit with infiltration capacity by
     land use and compaction (fast runoff from dry, crusted or compacted topsoil; separate topsoil and
     subsoil drought; root uptake by depth). Starts when the whole-country model reaches its

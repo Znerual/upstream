@@ -230,7 +230,28 @@ impl GlacierSetup {
         land: &upstream_sim::land::Params,
         snow: Option<&SnowParams>,
     ) -> GlacierLayer {
-        let n = data.reaches.len();
+        self.layer_for(
+            data.unit_latitude.clone(),
+            data.geometry.iter().map(|g| g.mean_elevation_m).collect(),
+            data.reaches.iter().map(|r| r.area_km2).collect(),
+            v,
+            land,
+            snow,
+        )
+    }
+
+    /// [`Self::layer`] for units given by their latitude (degrees), mean elevation (m) and area
+    /// (km2), for models not loaded as `BasinData` (the country model).
+    pub fn layer_for(
+        &self,
+        latitude: Vec<f64>,
+        elevation: Vec<f64>,
+        area_km2: Vec<f64>,
+        v: &[f64],
+        land: &upstream_sim::land::Params,
+        snow: Option<&SnowParams>,
+    ) -> GlacierLayer {
+        let n = area_km2.len();
         let mut params = GlacierParams {
             retreat: Retreat::DeltaHBySize,
             ..GlacierParams::default()
@@ -270,9 +291,9 @@ impl GlacierSetup {
         let mut layer = GlacierLayer::new(
             params,
             glacier_layer::glaciers_from_rows(&self.rows, n),
-            data.unit_latitude.clone(),
-            data.geometry.iter().map(|g| g.mean_elevation_m).collect(),
-            data.reaches.iter().map(|r| r.area_km2).collect(),
+            latitude,
+            elevation,
+            area_km2,
         );
         // Temperature-index path: degree-day snow as the land column, ice factor from the
         // degree-day parameter (or a typical ice value when the radiation set is calibrated).

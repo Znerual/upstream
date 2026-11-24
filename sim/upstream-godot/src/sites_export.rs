@@ -63,6 +63,10 @@ pub struct SiteParams {
     pub min_block_persons: f64,
     pub gap_blocks: i64,
     pub min_population: f64,
+    /// Leave out settlements outside every municipality of the population tables (abroad, in a
+    /// country package whose domain reaches over the border); `settlements.only_named`, default
+    /// false.
+    pub only_named: bool,
     pub merge_m: f64,
     pub eprtr_match_m: f64,
     pub factory_size_area_ha: [f64; 2],
@@ -97,6 +101,11 @@ impl SiteParams {
             min_block_persons: num("settlements", "min_block_persons")?,
             gap_blocks: num("settlements", "gap_blocks")? as i64,
             min_population: num("settlements", "min_population")?,
+            only_named: t
+                .get("settlements")
+                .and_then(|s| s.get("only_named"))
+                .and_then(|v| v.as_bool())
+                .unwrap_or(false),
             merge_m: num("industry", "merge_m")?,
             eprtr_match_m: num("industry", "eprtr_match_m")?,
             factory_size_area_ha: pair("industry", "factory_size_area_ha")?,
@@ -502,6 +511,8 @@ pub fn settlements(
             .unwrap_or(usize::MAX);
         let (name, code) = if zone < names.len() {
             (names[zone].clone(), codes[zone])
+        } else if params.only_named {
+            continue;
         } else {
             (String::from("Settlement"), 0)
         };
@@ -1009,6 +1020,15 @@ mod tests {
 
     fn params() -> SiteParams {
         SiteParams::parse(include_str!("../../../regions/common/sites.toml")).unwrap()
+    }
+
+    #[test]
+    fn country_table_draws_only_named_towns() {
+        assert!(!params().only_named);
+        let country =
+            SiteParams::parse(include_str!("../../../regions/common/sites-country.toml")).unwrap();
+        assert!(country.only_named);
+        assert_eq!(country.block_m, 200.0);
     }
 
     /// A 40 x 40 terrain with one river along z = 10 and a package header for it.

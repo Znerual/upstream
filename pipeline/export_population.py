@@ -128,46 +128,57 @@ def main() -> None:
     print(f"{len(near)} municipalities touch the grid")
 
     # GHS-POP epochs on the terrain grid, and whole-municipality totals on the source grid.
-    tiles = {int(EPOCH_PATTERN.search(p).group(1)): p for p in sorted(glob.glob(str(args.raw / "ghsl" / "ghs-pop-*.zip")))}
+    # One or more 1000 km tiles per epoch (a country can span two); the tiles do not overlap, so the values
+    # read from each (zero outside it) are added.
+    tiles: dict[int, list[str]] = {}
+    for p in sorted(glob.glob(str(args.raw / "ghsl" / "ghs-pop-*.zip"))):
+        tiles.setdefault(int(EPOCH_PATTERN.search(p).group(1)), []).append(p)
     to_src = Transformer.from_crs(terrain["crs"], MOLLWEIDE, always_xy=True)
     sx, sy = to_src.transform(gx, gy)
     zone_rows, written = [], []
-    plan = None
-    for epoch, archive in tiles.items():
-        with zipfile.ZipFile(archive) as zf:
-            tif = next(n for n in zf.namelist() if n.lower().endswith(".tif"))
-        with rasterio.open(f"zip://{archive}!/{tif}") as src:
-            if plan is None:
-                inv = ~src.transform
-                col_f, row_f = inv * (sx, sy)
-                ci, ri = np.floor(col_f).astype(np.int64), np.floor(row_f).astype(np.int64)
-                src_area = abs(src.transform.a * src.transform.e)
-                share = cell_area / src_area
-                pad = 2
-                win = Window(ci.min() - pad, ri.min() - pad, ci.max() - ci.min() + 1 + 2 * pad, ri.max() - ri.min() + 1 + 2 * pad)
-                # Whole municipalities: widen the window to their bounding box in the source grid.
-                geoms = near.to_crs(MOLLWEIDE)
-                minx, miny, maxx, maxy = geoms.total_bounds
-                t = src.transform
-                r0, r1 = sorted(((maxy - t.f) / t.e, (miny - t.f) / t.e))
-                c0, c1 = sorted(((minx - t.c) / t.a, (maxx - t.c) / t.a))
-                zwin = Window(int(c0) - 1, int(r0) - 1, int(c1 - c0) + 3, int(r1 - r0) + 3)
-                zlabels = features.rasterize(
-                    ((geom, i + 1) for i, geom in enumerate(geoms.geometry)),
-                    out_shape=(int(zwin.height), int(zwin.width)),
-                    transform=src.window_transform(zwin), fill=0, dtype="int32")
-                plan = (src_area, share)
-            values = src.read(1, window=win, boundless=True, fill_value=0).astype("float64")
-            zvalues = src.read(1, window=zwin, boundless=True, fill_value=0).astype("float64")
-        values[values < 0] = 0
-        zvalues[zvalues < 0] = 0
-        grid = values[ri - win.row_off, ci - win.col_off] * share
+    plans = {}
+    geoms = near.to_crs(MOLLWEIDE)
+    for epoch, archives in tiles.items():
+        grid = np.zeros(np.shape(sx), dtype="float64")
+        totals = np.zeros(len(near), dtype="float64")
+        for archive in archives:
+            with zipfile.ZipFile(archive) as zf:
+                tif = next(n for n in zf.namelist() if n.lower().endswith(".tif"))
+            tile = EPOCH_PATTERN.sub("", pathlib.Path(archive).stem)
+            with rasterio.open(f"zip://{archive}!/{tif}") as src:
+                if tile not in plans:
+                    inv = ~src.transform
+                    col_f, row_f = inv * (sx, sy)
+                    ci, ri = np.floor(col_f).astype(np.int64), np.floor(row_f).astype(np.int64)
+                    src_area = abs(src.transform.a * src.transform.e)
+                    share = cell_area / src_area
+                    pad = 2
+                    win = Window(ci.min() - pad, ri.min() - pad, ci.max() - ci.min() + 1 + 2 * pad,
+                                 ri.max() - ri.min() + 1 + 2 * pad)
+                    # Whole municipalities: widen the window to their bounding box in the source grid.
+                    minx, miny, maxx, maxy = geoms.total_bounds
+                    t = src.transform
+                    r0, r1 = sorted(((maxy - t.f) / t.e, (miny - t.f) / t.e))
+                    c0, c1 = sorted(((minx - t.c) / t.a, (maxx - t.c) / t.a))
+                    zwin = Window(int(c0) - 1, int(r0) - 1, int(c1 - c0) + 3, int(r1 - r0) + 3)
+                    zlabels = features.rasterize(
+                        ((geom, i + 1) for i, geom in enumerate(geoms.geometry)),
+                        out_shape=(int(zwin.height), int(zwin.width)),
+                        transform=src.window_transform(zwin), fill=0, dtype="int32")
+                    plans[tile] = (ci, ri, share, win, zwin, zlabels)
+                ci, ri, share, win, zwin, zlabels = plans[tile]
+                values = src.read(1, window=win, boundless=True, fill_value=0).astype("float64")
+                zvalues = src.read(1, window=zwin, boundless=True, fill_value=0).astype("float64")
+            values[values < 0] = 0
+            zvalues[zvalues < 0] = 0
+            grid += values[ri - win.row_off, ci - win.col_off] * share
+            totals += np.bincount(zlabels.ravel(), weights=zvalues.ravel(), minlength=len(near) + 1)[1:]
         grid.astype("<f4").tofile(args.out / f"ghsl-{epoch}.bin")
         written.append(epoch)
-        totals = np.bincount(zlabels.ravel(), weights=zvalues.ravel(), minlength=len(near) + 1)[1:]
         for code, total in zip(near["code"], totals):
             zone_rows.append((int(code), epoch, round(float(total), 3)))
-        print(f"{epoch}: {grid.sum():.0f} persons on the terrain grid, {totals.sum():.0f} in the touching municipalities")
+        print(f"{epoch}: {grid.sum():.0f} persons on the terrain grid, {totals.sum():.0f} in the touching municipalities"
+              f" ({len(archives)} tiles)")
     pd.DataFrame(zone_rows, columns=["code", "epoch", "ghsl_persons"]).to_csv(args.out / "zone_epoch_totals.csv", index=False)
 
     table = population_table(args.raw, set(int(c) for c in near["code"]))

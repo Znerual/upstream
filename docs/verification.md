@@ -274,3 +274,15 @@ offline; only the derived late-summer albedo table (`albedo/ice-albedo.csv`) ent
 | PANGAEA Hintereis station 2010 to 2012 (SWD, SWU) | not used | **CC BY 3.0**; 3026 m on rock near the glacier | verified 2026-11-23 | Stocker-Waldhuber, Emprechtinger and Fischer 2013, doi:10.1594/PANGAEA.809091, .809094, .809095 |
 | On-glacier radiation (University of Innsbruck HEF stations 2014 to 2018 and 2021 on, CC BY 4.0 on the station pages; Vernagtferner AWS of the Bavarian Academy of Sciences, 2017 on) | wanted as ground truth | not used: the Innsbruck data are sent by e-mail after a request form (not submitted: it would send personal contact data), the Vernagtferner AWS page shows plots only | not obtained | https://acinn-data.uibk.ac.at/pages/hintereisferner-hef30.html , https://acinn-data.uibk.ac.at/pages/hintereisferner.html , https://geo.badw.de/en/vernagtferner-digital/weather-data-aws-a.html |
 | WGMS ELA | not used | `ela` column of `mass_balance.csv`, same database and terms as the balance series ("Open access under the requirement of correct citation") | verified (as for the balance series) | WGMS 2026, doi:10.5904/wgms-fog-2026-02-10 |
+
+## 12. Country model data (2026-11-24)
+
+Module page: `docs/modules/country.md`. New sources of the country grid; the game package of the country carries
+the terrain at 1 km derived from GLO-90 and the unit tables derived from the others.
+
+| Item | Status | Source |
+|---|---|---|
+| Copernicus DEM GLO-90 (public instance) | **partial**: "The GLO-30 and GLO-90 datasets are available worldwide with a free license"; attribution for adapted data "produced using Copernicus WorldDEM-90 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved". Commercial use is not stated on the pages read; the ESA licence and mission annex must be read before a release ships the derived terrain | https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM ; https://registry.opendata.aws/copernicus-dem/ (read 2026-11-24) |
+| Natural Earth admin-0 countries 1:10m | public domain (Natural Earth terms of use, not re-read here); only the country mask on the grid is used | https://www.naturalearthdata.com/about/terms-of-use/ |
+| SPARTACUS v2 daily, national yearly files | same dataset and licence as the box requests (CC BY 4.0, GeoSphere Austria) | https://data.hub.geosphere.at/dataset/spartacus-v2-1d-1km |
+| GHS-POP R2023A tile R4_C19 | same product and licence as tile R4_C20 (CC BY 4.0), needed for Vorarlberg and western Tyrol | docs/research/population.md |

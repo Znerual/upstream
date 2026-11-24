@@ -41,7 +41,8 @@ const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 
-const MAX_SIZE := 260.0  # largest orthographic size (zoomed out)
+const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
+var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
 
 var sim
 var terrain
@@ -159,7 +160,7 @@ func _dev_camera() -> void:
 	var focus := OS.get_environment("UPSTREAM_FOCUS")
 	var zoom := OS.get_environment("UPSTREAM_ZOOM")
 	if zoom != "":
-		camera.size = clampf(camera.size * float(zoom), 15.0, MAX_SIZE)
+		camera.size = clampf(camera.size * float(zoom), 15.0, max_size)
 	if focus != "" and "," in focus:
 		var parts := focus.split(",")
 		var x := float(parts[0])
@@ -362,9 +363,9 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		match event.button_index:
 			MOUSE_BUTTON_WHEEL_UP:
-				camera.size = clampf(camera.size * 0.9, 15.0, MAX_SIZE)
+				camera.size = clampf(camera.size * 0.9, 15.0, max_size)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				camera.size = clampf(camera.size / 0.9, 15.0, MAX_SIZE)
+				camera.size = clampf(camera.size / 0.9, 15.0, max_size)
 			MOUSE_BUTTON_LEFT, MOUSE_BUTTON_MIDDLE, MOUSE_BUTTON_RIGHT:
 				_dragging = event.pressed
 	elif event is InputEventMouseMotion and _dragging:
@@ -406,7 +407,10 @@ func _fit_camera(dir: String) -> void:
 	var map_height: float = rect.size.y * sin(tilt) + (fit["top"] - fit["bottom"]) * cos(tilt)
 	# 6 % of air around the catchment.
 	var wanted := maxf(rect.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 1.06
-	camera.size = clampf(wanted, 15.0, MAX_SIZE)
+	# A map larger than a catchment (the country) may zoom out until it fits, with some room.
+	max_size = maxf(MAX_SIZE, wanted * 1.25)
+	camera.far = maxf(600.0, max_size * 2.5)
+	camera.size = clampf(wanted, 15.0, max_size)
 	# The projected middle of the catchment: the ground at mid height of its cells.
 	var centre := Vector3(rect.get_center().x, (fit["top"] + fit["bottom"]) / 2.0, rect.get_center().y)
 	camera.position = centre + camera.transform.basis.z * 220.0

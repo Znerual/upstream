@@ -195,6 +195,7 @@ fn package() -> Package {
         latitude_deg: vec![47.6, 47.8, 48.0],
         karst_share: vec![0.0; 3],
         observed_m3s: vec![1.0; n],
+        zones: None,
         pet_co2_rise: None,
     }
 }

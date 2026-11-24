@@ -748,6 +748,11 @@ fn candidate_sites(
             }
         }
     }
+    // Industrial sites can cover a whole small town on a coarse display grid (a country package,
+    // 1 km cells): it keeps one building at its centre.
+    if out.is_empty() {
+        out.push((s.x, s.z, 0.0));
+    }
     out.sort_by(|p, q| p.2.total_cmp(&q.2));
     // Candidate 0 is the one closest to the centre: move it to the centre unless an industrial
     // site stands there.

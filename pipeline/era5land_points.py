@@ -11,7 +11,11 @@ reads that file itself.
 
 Usage: uv run --project pipeline python -I pipeline/era5land_points.py CATCHMENT OUT_DIR
        (CATCHMENT: a directory with mask.tif, or a label grid prefix such as units-40/labels)
-       [--dates 1950-01-01/2023-12-31] [--list]
+       [--dates 1950-01-01/2023-12-31] [--list] [--lattice LAT_STEP,LON_STEP] [--workers N]
+`--lattice 0.2,0.3` takes the nodes of a coarser lattice (multiples of the steps, still nodes of the 0.1 degree
+grid) nearest to the cells, for a country model with a few hundred nodes instead of more than a thousand
+(docs/modules/country.md); export_era5land.py maps the cells with the same lattice. `--workers N` sends N
+requests at a time.
 Each node lands in OUT_DIR/<lat>_<lon>/ as the unzipped NetCDF files. Existing nodes are
 skipped, so the script can be rerun after an interruption.
 """
@@ -48,14 +52,20 @@ def read_catchment(catchment: pathlib.Path):
     return labels != 2**32 - 1, Affine.from_gdal(*header["transform"]), header["crs"]
 
 
-def catchment_nodes(catchment: pathlib.Path) -> list[tuple[float, float]]:
-    """Return (lat, lon) of the ERA5-Land nodes nearest to the catchment cells."""
+def node_name(lat: float, lon: float, lattice: tuple[float, float] = (STEP, STEP)) -> str:
+    """Name `<lat>_<lon>` of the lattice node nearest to a point (the node directory name)."""
+    a, o = lattice
+    return f"{round(round(lat / a) * a, 1):.1f}_{round(round(lon / o) * o, 1):.1f}"
+
+
+def catchment_nodes(catchment: pathlib.Path, lattice: tuple[float, float] = (STEP, STEP)) -> list[tuple[float, float]]:
+    """Return (lat, lon) of the ERA5-Land nodes (of `lattice`) nearest to the catchment cells."""
     mask, transform, crs = read_catchment(catchment)
     rows, cols = np.nonzero(mask)
     xs, ys = rasterio.transform.xy(transform, rows, cols)
     lon, lat = Transformer.from_crs(crs, 4326, always_xy=True).transform(np.asarray(xs), np.asarray(ys))
-    nodes = {(round(round(a / STEP) * STEP, 1), round(round(o / STEP) * STEP, 1)) for a, o in zip(lat, lon)}
-    return sorted(nodes)
+    names = {node_name(a, o, lattice) for a, o in zip(lat, lon)}
+    return sorted(tuple(float(v) for v in n.split("_")) for n in names)
 
 
 def main() -> None:
@@ -64,8 +74,11 @@ def main() -> None:
     parser.add_argument("out", type=pathlib.Path)
     parser.add_argument("--dates", default="1950-01-01/2023-12-31")
     parser.add_argument("--list", action="store_true", help="only list the nodes")
+    parser.add_argument("--lattice", default=f"{STEP},{STEP}", help="node spacing LAT,LON in degrees")
+    parser.add_argument("--workers", type=int, default=1)
     args = parser.parse_args()
-    nodes = catchment_nodes(args.catchment)
+    lattice = tuple(float(v) for v in args.lattice.split(","))
+    nodes = catchment_nodes(args.catchment, lattice)
     print(f"{len(nodes)} nodes", flush=True)
     if args.list:
         for node in nodes:
@@ -73,15 +86,16 @@ def main() -> None:
         return
 
     import cdsapi
+    from concurrent.futures import ThreadPoolExecutor
 
-    client = cdsapi.Client(quiet=True)
-    for lat, lon in nodes:
+    def fetch(node: tuple[float, float]) -> None:
+        lat, lon = node
         target = args.out / f"{lat:.1f}_{lon:.1f}"
         if target.exists():
-            continue
+            return
         archive = args.out / f"{lat:.1f}_{lon:.1f}.zip"
         args.out.mkdir(parents=True, exist_ok=True)
-        client.retrieve(
+        cdsapi.Client(quiet=True, progress=False).retrieve(
             "reanalysis-era5-land-timeseries",
             {
                 "variable": VARIABLES,
@@ -91,13 +105,17 @@ def main() -> None:
             },
             str(archive),
         )
-        partial = target.with_suffix(".part")
+        # Not `with_suffix`: "47.4_13.5" and "47.4_13.8" would share "47.4_13.part" between workers.
+        partial = target.parent / f"{target.name}.part"
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(partial)
         partial.rename(target)
         archive.unlink()
         print(f"{lat:.1f} {lon:.1f} done", flush=True)
 
+    with ThreadPoolExecutor(max_workers=max(1, args.workers)) as pool:
+        for result in [pool.submit(fetch, n) for n in nodes]:
+            result.result()
 
 if __name__ == "__main__":
     main()

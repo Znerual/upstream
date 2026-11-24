@@ -9,3 +9,5 @@ ybbs-greimpersdorf = "Ybbs at Greimpersdorf"
 ybbs-greimpersdorf-below-opponitz = "Ybbs between Opponitz and Greimpersdorf"
 oetztaler-ache-tumpen = "Ötztaler Ache at Tumpen"
 traun-steeg = "Traun at Steeg"
+# The country model (regions/austria/country.toml, docs/modules/country.md): the package manifest names that file.
+country = "Austria"

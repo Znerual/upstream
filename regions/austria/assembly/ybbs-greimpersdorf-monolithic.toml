@@ -1,0 +1,20 @@
+# Variant of ybbs-greimpersdorf.toml: the full Greimpersdorf model as one member (the monolithic reference,
+# run through the same code path as the assembled models).
+cal = [1979, 2000]
+val = [2001, 2023]
+discharge = "data/processed/ybbs-greimpersdorf/discharge.csv"
+out = "data/processed/austria/assembly/ybbs-greimpersdorf-monolithic/simulated.csv"
+
+[gauge]
+member = "greimpersdorf"
+unit = "outlet"
+
+[[member]]
+name = "greimpersdorf"
+units = "data/processed/ybbs-greimpersdorf/units-200"
+forcing = "data/processed/ybbs-greimpersdorf/units-200/forcing"
+params = "data/processed/ybbs-greimpersdorf/units-200/params-basin-karst.txt"
+latitude_raster = "data/processed/ybbs-greimpersdorf/grid/dem_lat.bin"
+lithology = "data/processed/ybbs-greimpersdorf/grid/lithology"
+karst_table = "regions/austria/lithology_karst.csv"
+aquifer_table = "regions/austria/lithology_aquifer.csv"

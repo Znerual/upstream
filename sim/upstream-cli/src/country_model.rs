@@ -1,0 +1,925 @@
+//! Country model: regionalised parameters and the run against the gauges
+//! (`upstream-cli country regionalise|run`, `docs/modules/country.md`, stage 3).
+//!
+//! Inputs written by `pipeline/build_country.py`:
+//!
+//! - `donors.csv`: `name,row,col,area_km2,minus,params,pet`: a calibrated catchment, its gauge on
+//!   the country grid and published area, the donor whose catchment is subtracted from it (for a
+//!   catchment between two gauges, empty otherwise), its parameter file and its reference
+//!   evapotranspiration (`pm` or `hargreaves`, as calibrated);
+//! - `cuts.csv` for `country boundaries`: `name,reach,neighbour,plus,minus,fallback_plus,
+//!   fallback_minus`: the cut inflows, sum of the `plus` series minus the `minus` series
+//!   (`;`-separated `date,q_m3s` files, `upstream_sim::boundary::combine_series`), on days without
+//!   them the fallback pair; `country run` reads the standard table that step writes;
+//! - `gauges.csv`: `hzb,name,river,row,col,area_km2,series`: the validation gauges.
+
+use std::collections::BTreeMap;
+use std::fs;
+
+use upstream_sim::basin::{self, AquiferParams, Basin, BasinParams, Karst, UnitGeometry};
+use upstream_sim::boundary::{self, BoundaryInflow, BoundaryInflows};
+use upstream_sim::groundwater::Link;
+use upstream_sim::land::Forcing;
+use upstream_sim::river::Reach;
+use upstream_sim::{country, metrics, pet, terrain};
+
+use crate::{
+    Options, RawGrid, aquifer_pattern_per_unit, assemble_cmd::parameter_vector, day_of_year,
+    decode, decode_karst, field, forcing_cmd, initial_state, karst_share_per_unit, read_csv,
+    read_f32, year_of,
+};
+
+/// The unit network of a units folder.
+struct Network {
+    reaches: Vec<Reach>,
+    geometry: Vec<UnitGeometry>,
+    links: Vec<Link>,
+    labels: Vec<usize>,
+    rows: usize,
+    cols: usize,
+    cell_m: f64,
+    outlet_cell: Vec<(usize, usize)>,
+    upstream_km2: Vec<f64>,
+}
+
+fn load_network(units_dir: &str) -> Result<Network, String> {
+    let rows = read_csv(&format!("{units_dir}/units.csv"))?;
+    let mut net = Network {
+        reaches: Vec::with_capacity(rows.len()),
+        geometry: Vec::with_capacity(rows.len()),
+        links: Vec::new(),
+        labels: Vec::new(),
+        rows: 0,
+        cols: 0,
+        cell_m: 0.0,
+        outlet_cell: Vec::new(),
+        upstream_km2: Vec::new(),
+    };
+    for row in &rows {
+        let down = field(row, "downstream")?;
+        net.reaches.push(Reach {
+            downstream: (down >= 0.0).then_some(down as usize),
+            area_km2: field(row, "area_km2")?,
+            length_km: field(row, "reach_length_km")?,
+        });
+        net.geometry.push(UnitGeometry {
+            mean_elevation_m: field(row, "mean_elevation_m")?,
+            outlet_elevation_m: field(row, "outlet_elevation_m")?,
+        });
+        net.outlet_cell.push((
+            field(row, "outlet_row")? as usize,
+            field(row, "outlet_col")? as usize,
+        ));
+        net.upstream_km2.push(field(row, "upstream_km2")?);
+    }
+    for row in read_csv(&format!("{units_dir}/links.csv"))? {
+        net.links.push(Link {
+            a: field(&row, "a")? as usize,
+            b: field(&row, "b")? as usize,
+            width_m: field(&row, "width_m")?,
+            distance_m: field(&row, "distance_m")?,
+        });
+    }
+    let grid = RawGrid::read(&format!("{units_dir}/labels"))?;
+    net.rows = grid.rows;
+    net.cols = grid.cols;
+    net.cell_m = grid.cell_size();
+    net.labels = forcing_cmd::read_u32_index(&format!("{units_dir}/labels.bin"))?
+        .into_iter()
+        .map(|l| l.unwrap_or(usize::MAX))
+        .collect();
+    Ok(net)
+}
+
+/// Daily forcing per unit from a forcing package; reference evapotranspiration by Hargreaves for
+/// the units in `hargreaves`, Penman-Monteith for the others.
+fn load_forcing(
+    package: &str,
+    net: &Network,
+    latitude: &[f64],
+    hargreaves: &[bool],
+) -> Result<(Vec<String>, Vec<Vec<Forcing>>), String> {
+    let dates: Vec<String> = fs::read_to_string(format!("{package}/dates.txt"))
+        .map_err(|e| format!("{package}/dates.txt: {e}"))?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let values = read_f32(&format!("{package}/forcing.bin"))?;
+    let n = net.reaches.len();
+    let vars = forcing_cmd::VARIABLES.len();
+    if values.len() != dates.len() * n * vars {
+        return Err("forcing package size does not match dates and units".into());
+    }
+    let mut days = Vec::with_capacity(dates.len());
+    for (d, date) in dates.iter().enumerate() {
+        let doy = day_of_year(date)?;
+        days.push(
+            (0..n)
+                .map(|u| {
+                    let v = |k: usize| f64::from(values[(d * n + u) * vars + k]);
+                    let pet = if hargreaves[u] {
+                        pet::hargreaves(v(1), v(2), latitude[u], doy)
+                    } else {
+                        pet::penman_monteith(
+                            &pet::DailyWeather {
+                                t_min_c: v(1),
+                                t_max_c: v(2),
+                                vapour_pressure_kpa: v(3),
+                                solar_radiation_mj: v(4),
+                                wind_2m_ms: v(5),
+                                elevation_m: net.geometry[u].mean_elevation_m,
+                            },
+                            latitude[u],
+                            doy,
+                        )
+                    };
+                    Forcing {
+                        precipitation: v(0),
+                        temperature: 0.5 * (v(1) + v(2)),
+                        pet,
+                    }
+                })
+                .collect(),
+        );
+    }
+    Ok((dates, days))
+}
+
+fn unit_latitude(net: &Network, raster: &str) -> Result<Vec<f64>, String> {
+    let values = read_f32(raster)?;
+    if values.len() != net.labels.len() {
+        return Err(format!("{raster} does not match the label grid"));
+    }
+    Ok(upstream_sim::forcing::unit_mean(
+        &net.labels,
+        &values,
+        net.reaches.len(),
+    ))
+}
+
+/// One donor of `donors.csv`.
+struct DonorSpec {
+    name: String,
+    row: usize,
+    col: usize,
+    area_km2: f64,
+    minus: Option<String>,
+    params: String,
+    hargreaves: bool,
+}
+
+fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
+    read_csv(path)?
+        .iter()
+        .map(|r| {
+            let text = |k: &str| r.get(k).cloned().ok_or(format!("{path}: missing {k}"));
+            Ok(DonorSpec {
+                name: text("name")?,
+                row: field(r, "row")? as usize,
+                col: field(r, "col")? as usize,
+                area_km2: field(r, "area_km2")?,
+                minus: Some(text("minus")?).filter(|m| !m.is_empty()),
+                params: text("params")?,
+                hargreaves: match text("pet")?.as_str() {
+                    "pm" => false,
+                    "hargreaves" => true,
+                    other => return Err(format!("{path}: unknown pet {other:?}")),
+                },
+            })
+        })
+        .collect()
+}
+
+/// Units of every donor's own catchment on the country grid: the gauge snapped by area, every
+/// unit with at least half its cells upstream of it, minus the units of the `minus` donor.
+fn donor_footprints(
+    units_dir: &str,
+    net: &Network,
+    donors: &[DonorSpec],
+) -> Result<Vec<Vec<usize>>, String> {
+    let dirs = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        fs::read(format!("{units_dir}/d8.bin")).map_err(|e| format!("{units_dir}/d8.bin: {e}"))?,
+    );
+    let area = read_f32(&format!("{units_dir}/upstream_km2.bin"))?;
+    let cell_km2 = (net.cell_m / 1000.0).powi(2);
+    let acc = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        area.iter().map(|&a| f64::from(a) / cell_km2).collect(),
+    );
+    let n = net.reaches.len();
+    let mut own: Vec<Vec<usize>> = Vec::new();
+    for d in donors {
+        let cell = terrain::snap_outlet(&acc, d.row, d.col, 10, d.area_km2 / cell_km2);
+        let mask = terrain::catchment_mask(&dirs, cell);
+        let mut inside = vec![(0usize, 0usize); n];
+        for (&l, &m) in net.labels.iter().zip(&mask) {
+            if l < n {
+                inside[l].1 += 1;
+                if m {
+                    inside[l].0 += 1;
+                }
+            }
+        }
+        own.push(
+            (0..n)
+                .filter(|&u| 2 * inside[u].0 >= inside[u].1.max(1))
+                .collect(),
+        );
+        println!(
+            "donor {}: gauge snapped to {:.0} km2 (published {:.0}), {} units",
+            d.name,
+            acc.data[cell] * cell_km2,
+            d.area_km2,
+            own.last().map_or(0, Vec::len)
+        );
+    }
+    let snapshot = own.clone();
+    for (k, d) in donors.iter().enumerate() {
+        if let Some(m) = &d.minus {
+            let j = donors
+                .iter()
+                .position(|x| &x.name == m)
+                .ok_or(format!("donor {}: no donor {m} to subtract", d.name))?;
+            own[k].retain(|u| !snapshot[j].contains(u));
+        }
+    }
+    Ok(own)
+}
+
+/// Attributes of every unit for the similarity: mean elevation (m), karst share, mean annual
+/// precipitation (mm) and aridity (Penman-Monteith reference evapotranspiration over
+/// precipitation), the latter two over `years`.
+fn unit_attributes(
+    net: &Network,
+    dates: &[String],
+    forcing: &[Vec<Forcing>],
+    karst: &[f64],
+    years: (i32, i32),
+) -> Vec<Vec<f64>> {
+    let n = net.reaches.len();
+    let (mut p, mut e, mut count) = (vec![0.0; n], vec![0.0; n], 0usize);
+    for (d, day) in dates.iter().zip(forcing) {
+        let y = year_of(d);
+        if y < years.0 || y > years.1 {
+            continue;
+        }
+        count += 1;
+        for (u, f) in day.iter().enumerate() {
+            p[u] += f.precipitation;
+            e[u] += f.pet;
+        }
+    }
+    let per_year = 365.25 / count.max(1) as f64;
+    (0..n)
+        .map(|u| {
+            vec![
+                net.geometry[u].mean_elevation_m,
+                karst[u],
+                p[u] * per_year,
+                e[u] / p[u].max(1e-9),
+            ]
+        })
+        .collect()
+}
+
+pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("country regionalise needs --{k}"))
+    };
+    let net = load_network(units_dir)?;
+    let n = net.reaches.len();
+    let donors = read_donors(&need("donors")?)?;
+    let latitude = unit_latitude(&net, &need("latitude-raster")?)?;
+    let (dates, forcing) = load_forcing(&need("forcing")?, &net, &latitude, &vec![false; n])?;
+    let karst = karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
+    let attributes = unit_attributes(
+        &net,
+        &dates,
+        &forcing,
+        &karst,
+        options.years("years", (1961, 2023))?,
+    );
+    let own = donor_footprints(units_dir, &net, &donors)?;
+    let km = net.cell_m / 1000.0;
+    let centres: Vec<(f64, f64)> = terrain::unit_centroids(&net.labels, net.cols, n)
+        .into_iter()
+        .map(|(r, c)| (c * km, r * km))
+        .collect();
+    let mut list = Vec::new();
+    for (d, units) in donors.iter().zip(&own) {
+        if units.is_empty() {
+            return Err(format!("donor {} has no unit on the grid", d.name));
+        }
+        let total: f64 = units.iter().map(|&u| net.reaches[u].area_km2).sum();
+        let mean = |f: &dyn Fn(usize) -> f64| {
+            units
+                .iter()
+                .map(|&u| f(u) * net.reaches[u].area_km2)
+                .sum::<f64>()
+                / total
+        };
+        let attrs: Vec<f64> = (0..4).map(|k| mean(&|u| attributes[u][k])).collect();
+        let centre = (mean(&|u| centres[u].0), mean(&|u| centres[u].1));
+        println!(
+            "donor {}: {:.0} km2, elevation {:.0} m, karst {:.2}, precipitation {:.0} mm, aridity {:.2}",
+            d.name, total, attrs[0], attrs[1], attrs[2], attrs[3]
+        );
+        list.push(country::Donor {
+            attributes: attrs,
+            centre,
+            units: units.clone(),
+        });
+    }
+    let length_km: f64 = options.get("length-km", 100.0)?;
+    // `--method proximity`: the nearest donor catchment only (the attributes left out), for
+    // comparison with the similarity method.
+    let assigned = match options.0.get("method").map_or("similarity", String::as_str) {
+        "similarity" => country::assign_donors(&attributes, &centres, &list, length_km),
+        "proximity" => {
+            let blank: Vec<country::Donor> = list
+                .iter()
+                .map(|d| country::Donor {
+                    attributes: Vec::new(),
+                    ..d.clone()
+                })
+                .collect();
+            country::assign_donors(&vec![Vec::new(); n], &centres, &blank, length_km)
+        }
+        other => return Err(format!("unknown --method {other:?}")),
+    };
+    let total: f64 = net.reaches.iter().map(|r| r.area_km2).sum();
+    for (k, d) in donors.iter().enumerate() {
+        let area: f64 = (0..n)
+            .filter(|&u| assigned[u] == k)
+            .map(|u| net.reaches[u].area_km2)
+            .sum();
+        println!(
+            "{}: {:.1} % of the area ({:.0} km2)",
+            d.name,
+            100.0 * area / total,
+            area
+        );
+    }
+    let out = need("out")?;
+    let mut text = String::from("unit,donor,elevation_m,karst_share,precipitation_mm,aridity\n");
+    for u in 0..n {
+        let a = &attributes[u];
+        text.push_str(&format!(
+            "{u},{},{:.1},{:.4},{:.1},{:.4}\n",
+            donors[assigned[u]].name, a[0], a[1], a[2], a[3]
+        ));
+    }
+    fs::write(&out, text).map_err(|e| format!("{out}: {e}"))?;
+    // The same assignment as parameter zones of the units folder, the form the game package takes
+    // (`upstream_godot::package`): zones.csv, unit_zones.csv, zones/<donor>.txt, and the basin-wide
+    // params-basin-karst.txt.
+    fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
+    let mut zones = String::from("zone,params,pet\n");
+    for d in &donors {
+        let file = format!("zones/{}.txt", d.name);
+        fs::copy(&d.params, format!("{units_dir}/{file}"))
+            .map_err(|e| format!("{}: {e}", d.params))?;
+        zones.push_str(&format!(
+            "{},{file},{}\n",
+            d.name,
+            if d.hargreaves { "hargreaves" } else { "pm" }
+        ));
+    }
+    fs::write(format!("{units_dir}/zones.csv"), zones).map_err(|e| e.to_string())?;
+    let mut map = String::from("unit,zone\n");
+    for (u, &k) in assigned.iter().enumerate() {
+        map.push_str(&format!("{u},{}\n", donors[k].name));
+    }
+    fs::write(format!("{units_dir}/unit_zones.csv"), map).map_err(|e| e.to_string())?;
+    // Basin-wide parameters (frozen ground, the glacier layer's melt and rain/snow partition): the
+    // donor named by `--basin-params` (the glacier donor), else the zone of most units.
+    let most = match options.0.get("basin-params") {
+        Some(name) => donors
+            .iter()
+            .position(|d| &d.name == name)
+            .ok_or(format!("--basin-params: no donor {name}"))?,
+        None => (0..donors.len())
+            .max_by_key(|&k| assigned.iter().filter(|&&a| a == k).count())
+            .expect("donors"),
+    };
+    fs::copy(
+        &donors[most].params,
+        format!("{units_dir}/params-basin-karst.txt"),
+    )
+    .map_err(|e| e.to_string())?;
+    println!("wrote {out} and the parameter zones in {units_dir}");
+    Ok(())
+}
+
+/// Reads a `date,value` CSV aligned to `dates` (NaN where missing).
+fn aligned(path: &str, dates: &[String]) -> Result<Vec<f64>, String> {
+    let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut by_date: BTreeMap<&str, f64> = BTreeMap::new();
+    for line in text.lines().skip(1) {
+        let mut f = line.split(',');
+        if let (Some(d), Some(v)) = (f.next(), f.next())
+            && let Ok(v) = v.trim().parse::<f64>()
+        {
+            by_date.insert(d.trim(), v);
+        }
+    }
+    Ok(dates
+        .iter()
+        .map(|d| by_date.get(d.as_str()).copied().unwrap_or(f64::NAN))
+        .collect())
+}
+
+/// `country boundaries --cuts <csv> --dates <dates.txt> --out <dir>`: the inflow series of every cut
+/// (`name,reach,neighbour,plus,minus,fallback_plus,fallback_minus`, gauge files `;`-separated) as
+/// `<dir>/<name>.csv` (`date,q_m3s` on the given dates, empty where no gauge pair has a value) and the
+/// standard boundary table `<dir>/boundaries.csv` (`docs/modules/boundaries.md`), so the catchment
+/// tools and the game package read the cuts like any other boundary inflow.
+pub fn boundaries(options: &Options) -> Result<(), String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("country boundaries needs --{k}"))
+    };
+    let dates: Vec<String> = fs::read_to_string(need("dates")?)
+        .map_err(|e| e.to_string())?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let out = need("out")?;
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let mut table = String::from("name,kind,reach,neighbour,series\n");
+    for row in read_csv(&need("cuts")?)? {
+        let text = |k: &str| row.get(k).cloned().unwrap_or_default();
+        let files = |k: &str| -> Result<Vec<Vec<f64>>, String> {
+            text(k)
+                .split(';')
+                .filter(|s| !s.is_empty())
+                .map(|f| aligned(f, &dates))
+                .collect()
+        };
+        let plus = files("plus")?;
+        if plus.is_empty() {
+            continue;
+        }
+        let mut series = boundary::combine_series(&plus, &files("minus")?);
+        let fallback_plus = files("fallback_plus")?;
+        let from_fallback = if fallback_plus.is_empty() {
+            0
+        } else {
+            let fallback = boundary::combine_series(&fallback_plus, &files("fallback_minus")?);
+            boundary::fill_from(&mut series, &fallback)
+        };
+        let name = text("name");
+        let mut csv = String::from("date,q_m3s\n");
+        for (d, v) in dates.iter().zip(&series) {
+            if v.is_finite() {
+                csv.push_str(&format!("{d},{v:.3}\n"));
+            }
+        }
+        fs::write(format!("{out}/{name}.csv"), csv).map_err(|e| e.to_string())?;
+        let valid = series.iter().filter(|v| v.is_finite()).count();
+        println!(
+            "cut {name}: {valid} of {} days with data ({from_fallback} from the fallback pair)",
+            dates.len()
+        );
+        table.push_str(&format!(
+            "{name},observed,{},{},{name}.csv\n",
+            text("reach"),
+            text("neighbour")
+        ));
+    }
+    fs::write(format!("{out}/boundaries.csv"), table).map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// The country model with every unit's donor parameters, boundary inflows attached.
+struct Model {
+    basin: Basin,
+    dates: Vec<String>,
+    forcing: Vec<Vec<Forcing>>,
+    donor_of_unit: Vec<usize>,
+    donor_names: Vec<String>,
+}
+
+fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("country run needs --{k}"))
+    };
+    let n = net.reaches.len();
+    let donors = read_donors(&need("donors")?)?;
+    let names: Vec<String> = donors.iter().map(|d| d.name.clone()).collect();
+    let mut donor_of_unit = vec![usize::MAX; n];
+    for row in read_csv(&need("unit-donors")?)? {
+        let u = field(&row, "unit")? as usize;
+        let name = row.get("donor").ok_or("unit-donors: missing donor")?;
+        donor_of_unit[u] = names
+            .iter()
+            .position(|d| d == name)
+            .ok_or(format!("unit {u}: unknown donor {name}"))?;
+    }
+    if donor_of_unit.contains(&usize::MAX) {
+        return Err("unit-donors does not cover every unit".into());
+    }
+    let latitude = unit_latitude(net, &need("latitude-raster")?)?;
+    let hargreaves: Vec<bool> = donor_of_unit
+        .iter()
+        .map(|&d| donors[d].hargreaves)
+        .collect();
+    let (dates, forcing) = load_forcing(&need("forcing")?, net, &latitude, &hargreaves)?;
+    let karst_share =
+        karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
+    let pattern = match options.0.get("aquifer-table") {
+        Some(t) => Some(aquifer_pattern_per_unit(
+            &net.labels,
+            n,
+            &need("lithology")?,
+            t,
+        )?),
+        None => None,
+    };
+
+    // Donor parameter sets: land, velocity, aquifer, karst (the order of `basin`).
+    let mut land_sets = Vec::new();
+    let mut aquifer_sets = Vec::new();
+    let mut karst_sets = Vec::new();
+    for d in &donors {
+        let x = parameter_vector(&d.params, true, true)?;
+        let (p, a): (BasinParams, Option<AquiferParams>) = decode(&x, true);
+        land_sets.push(p);
+        aquifer_sets.push(a.ok_or("donor without aquifer parameters")?);
+        karst_sets.push(decode_karst(&x));
+    }
+    let first = &land_sets[donor_of_unit[0]];
+    let mut model = Basin::new(
+        net.reaches.clone(),
+        first.clone(),
+        initial_state(&first.land),
+    );
+    model.columns = donor_of_unit
+        .iter()
+        .map(|&d| initial_state(&land_sets[d].land))
+        .collect();
+    model.unit_land = Some(
+        donor_of_unit
+            .iter()
+            .map(|&d| land_sets[d].land.clone())
+            .collect(),
+    );
+    model.river.reach_velocity_ms = Some(
+        donor_of_unit
+            .iter()
+            .map(|&d| land_sets[d].velocity_ms)
+            .collect(),
+    );
+    let aquifer = basin::build_aquifer_zoned(
+        &net.reaches,
+        &net.geometry,
+        net.links.clone(),
+        &aquifer_sets,
+        &donor_of_unit,
+        pattern.as_ref(),
+    );
+    model = model.with_aquifer(aquifer);
+    let mut k = Karst::new(karst_sets[0].clone(), karst_share);
+    k.unit_params = Some(
+        donor_of_unit
+            .iter()
+            .map(|&d| karst_sets[d].clone())
+            .collect(),
+    );
+    model = model.with_karst(k);
+
+    // Glaciers (`--glaciers` band table on the units, `--glacier-donor`: the donor whose glacier
+    // parameters and land parameters the basin-wide glacier layer takes).
+    if let Some(bands) = options.0.get("glaciers") {
+        let donor = need("glacier-donor")?;
+        let k = names
+            .iter()
+            .position(|n| *n == donor)
+            .ok_or(format!("no donor {donor}"))?;
+        let mut map = BTreeMap::new();
+        map.insert("glaciers".to_string(), bands.clone());
+        map.insert("params".to_string(), donors[k].params.clone());
+        let setup = crate::glacier_cmd::GlacierSetup::from_options(&Options(map))?
+            .ok_or("no glacier setup")?;
+        if setup.radiation {
+            return Err("the country model runs the temperature-index glacier model".into());
+        }
+        let given = crate::read_named_values(&donors[k].params)?;
+        let v: Vec<f64> = setup
+            .bounds()
+            .iter()
+            .map(|(name, _, _, start)| given.get(*name).copied().unwrap_or(*start))
+            .collect();
+        let layer = setup.layer_for(
+            latitude.clone(),
+            net.geometry.iter().map(|g| g.mean_elevation_m).collect(),
+            net.reaches.iter().map(|r| r.area_km2).collect(),
+            &v,
+            &land_sets[k].land,
+            None,
+        );
+        // The layer's rain/snow partition follows the basin-wide land parameters.
+        model.params = land_sets[k].clone();
+        model = model.with_glaciers(layer);
+        let ice: f64 = model.glaciers.as_ref().map_or(0.0, |g| {
+            (0..net.reaches.len())
+                .map(|u| g.share(u) * net.reaches[u].area_km2)
+                .sum()
+        });
+        println!("glaciers: {ice:.0} km2 of ice, parameters of {donor}");
+    }
+
+    // Boundary inflows of the cuts (standard table of `docs/modules/boundaries.md`, written by
+    // `country boundaries`).
+    if let Some(path) = options.0.get("boundaries") {
+        let doy: Vec<u32> = dates
+            .iter()
+            .map(|d| day_of_year(d))
+            .collect::<Result<_, _>>()?;
+        let base = std::path::Path::new(path)
+            .parent()
+            .map_or(String::new(), |p| p.display().to_string());
+        let mut inflows = Vec::new();
+        for row in boundary::parse_table(&fs::read_to_string(path).map_err(|e| e.to_string())?)? {
+            let series = aligned(&format!("{base}/{}", row.series), &dates)?;
+            let mut inflow =
+                BoundaryInflow::from_series(&row.name, row.kind, row.reach, &series, &doy);
+            if let Some(n) = &row.neighbour {
+                inflow = inflow.from_neighbour(n);
+            }
+            let valid: Vec<f64> = series.iter().copied().filter(|v| v.is_finite()).collect();
+            println!(
+                "boundary {} into unit {}: mean {:.1} m3/s, {} gap days filled",
+                row.name,
+                row.reach,
+                valid.iter().sum::<f64>() / valid.len().max(1) as f64,
+                inflow.filled_days
+            );
+            inflows.push(inflow);
+        }
+        model = model.with_boundary(BoundaryInflows::new(inflows));
+    }
+    Ok(Model {
+        basin: model,
+        dates,
+        forcing,
+        donor_of_unit,
+        donor_names: names,
+    })
+}
+
+/// A validation gauge placed on a unit outlet.
+struct Gauge {
+    hzb: String,
+    name: String,
+    river: String,
+    area_km2: f64,
+    unit: usize,
+    observed: Vec<f64>,
+}
+
+/// Places the gauges of `gauges.csv` on unit outlets: the gauge is snapped to the river cell whose
+/// upstream area matches its published area; of the unit holding that cell and the units draining
+/// into it whose outflow passes the gauge cell, the one whose outlet area is closest to the gauge's
+/// is taken, if within `tolerance` (relative) of it.
+fn place_gauges(
+    units_dir: &str,
+    net: &Network,
+    path: &str,
+    dates: &[String],
+    tolerance: f64,
+) -> Result<(Vec<Gauge>, usize), String> {
+    let area = read_f32(&format!("{units_dir}/upstream_km2.bin"))?;
+    let cell_km2 = (net.cell_m / 1000.0).powi(2);
+    let acc = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        area.iter().map(|&a| f64::from(a) / cell_km2).collect(),
+    );
+    let dirs = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        fs::read(format!("{units_dir}/d8.bin")).map_err(|e| format!("{units_dir}/d8.bin: {e}"))?,
+    );
+    let mut upstream_of: Vec<Vec<usize>> = vec![Vec::new(); net.reaches.len()];
+    for (u, r) in net.reaches.iter().enumerate() {
+        if let Some(d) = r.downstream {
+            upstream_of[d].push(u);
+        }
+    }
+    let (mut gauges, mut rejected) = (Vec::new(), 0);
+    for row in read_csv(path)? {
+        let text = |k: &str| row.get(k).cloned().unwrap_or_default();
+        let (r, c) = (field(&row, "row")?, field(&row, "col")?);
+        let a = field(&row, "area_km2")?;
+        if r < 0.0 || c < 0.0 || r as usize >= net.rows || c as usize >= net.cols {
+            rejected += 1;
+            continue;
+        }
+        let cell = terrain::snap_outlet(&acc, r as usize, c as usize, 10, a / cell_km2);
+        let unit = net.labels[cell];
+        if unit == usize::MAX {
+            rejected += 1;
+            continue;
+        }
+        // A unit upstream of the gauge's unit counts only if the gauge lies on its outflow path
+        // (another tributary of the same unit would be another river).
+        let on_path = |u: usize| {
+            let (r, c) = net.outlet_cell[u];
+            let mut i = r * net.cols + c;
+            while let Some(j) = terrain::downstream(&dirs, i) {
+                if j == cell {
+                    return true;
+                }
+                if net.labels[j] != u && net.labels[j] != unit {
+                    return false;
+                }
+                i = j;
+            }
+            false
+        };
+        let best = std::iter::once(unit)
+            .chain(upstream_of[unit].iter().copied().filter(|&u| on_path(u)))
+            .min_by(|&x, &y| {
+                let miss = |u: usize| (net.upstream_km2[u] / a).ln().abs();
+                miss(x).total_cmp(&miss(y))
+            })
+            .expect("one candidate");
+        if (net.upstream_km2[best] / a).ln().abs() > (1.0 + tolerance).ln() {
+            rejected += 1;
+            continue;
+        }
+        gauges.push(Gauge {
+            hzb: text("hzb"),
+            name: text("name"),
+            river: text("river"),
+            area_km2: a,
+            unit: best,
+            observed: aligned(&text("series"), dates)?,
+        });
+    }
+    Ok((gauges, rejected))
+}
+
+struct Scores {
+    days: usize,
+    kge: metrics::Kge,
+    nse: f64,
+    log_kge: f64,
+}
+
+fn scores(sim: &[f64], obs: &[f64], range: std::ops::Range<usize>) -> Scores {
+    let (s, o): (Vec<f64>, Vec<f64>) = range
+        .filter(|&k| obs[k].is_finite())
+        .map(|k| (sim[k], obs[k]))
+        .unzip();
+    let log = |v: &[f64]| v.iter().map(|x| (x + 0.01).ln()).collect::<Vec<_>>();
+    Scores {
+        days: s.len(),
+        kge: metrics::kge(&s, &o),
+        nse: metrics::nse(&s, &o),
+        log_kge: metrics::kge(&log(&s), &log(&o)).kge,
+    }
+}
+
+pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("country run needs --{k}"))
+    };
+    let started = std::time::Instant::now();
+    let net = load_network(units_dir)?;
+    let mut model = build_model(options, &net)?;
+    let (gauges, rejected) = place_gauges(
+        units_dir,
+        &net,
+        &need("gauges")?,
+        &model.dates,
+        options.get("area-tolerance", 0.2)?,
+    )?;
+    println!(
+        "{} units, {} days; {} gauges placed, {rejected} not placed (outside the domain or area off by more than the tolerance); inputs in {:.1} s",
+        net.reaches.len(),
+        model.dates.len(),
+        gauges.len(),
+        started.elapsed().as_secs_f64()
+    );
+    let started = std::time::Instant::now();
+    let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
+    let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
+    let main_outlet = (0..net.reaches.len())
+        .filter(|&u| net.reaches[u].downstream.is_none())
+        .max_by(|&a, &b| net.upstream_km2[a].total_cmp(&net.upstream_km2[b]))
+        .ok_or("no outlet")?;
+    let mut outlet = Vec::with_capacity(model.dates.len());
+    for (date, day) in model.dates.iter().zip(&model.forcing) {
+        // Calendar day and year (glacier year end and geometry follow the dates).
+        crate::glacier_cmd::set_date(&mut model.basin, date);
+        let d = model.basin.step(day);
+        for (s, &u) in sim.iter_mut().zip(&watched) {
+            s.push(d.outflow[u]);
+        }
+        outlet.push(d.outflow[main_outlet]);
+    }
+    let elapsed = started.elapsed().as_secs_f64();
+    println!(
+        "simulated {} days in {elapsed:.1} s ({:.2} ms per season of 91 days)",
+        model.dates.len(),
+        elapsed / model.dates.len() as f64 * 91.0 * 1000.0
+    );
+
+    let periods: Vec<(i32, i32)> = need("periods")
+        .unwrap_or_else(|_| "1963-1992,1993-2023".into())
+        .split(',')
+        .map(|p| {
+            let (a, b) = p.split_once('-').ok_or("periods: Y0-Y1,Y0-Y1")?;
+            Ok((
+                a.parse().map_err(|_| "bad year")?,
+                b.parse().map_err(|_| "bad year")?,
+            ))
+        })
+        .collect::<Result<_, String>>()?;
+    let out = need("out")?;
+    fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+    let mut header = String::from("hzb,name,river,unit,donor,area_km2,unit_area_km2");
+    for (a, b) in &periods {
+        header.push_str(&format!(
+            ",days_{a}_{b},kge_{a}_{b},r_{a}_{b},alpha_{a}_{b},beta_{a}_{b},nse_{a}_{b},logkge_{a}_{b}"
+        ));
+    }
+    header.push('\n');
+    let mut text = header;
+    let mut all: Vec<Vec<f64>> = vec![Vec::new(); periods.len()];
+    for (g, s) in gauges.iter().zip(&sim) {
+        text.push_str(&format!(
+            "{},{},{},{},{},{:.1},{:.1}",
+            g.hzb,
+            g.name.replace(',', " "),
+            g.river.replace(',', " "),
+            g.unit,
+            model.donor_names[model.donor_of_unit[g.unit]],
+            g.area_km2,
+            net.upstream_km2[g.unit]
+        ));
+        for (k, (a, b)) in periods.iter().enumerate() {
+            let range = crate::period_of(&model.dates, *a, *b);
+            let sc = scores(s, &g.observed, range);
+            text.push_str(&format!(
+                ",{},{:.4},{:.4},{:.4},{:.4},{:.4},{:.4}",
+                sc.days, sc.kge.kge, sc.kge.r, sc.kge.alpha, sc.kge.beta, sc.nse, sc.log_kge
+            ));
+            if sc.days >= 3650 {
+                all[k].push(sc.kge.kge);
+            }
+        }
+        text.push('\n');
+    }
+    fs::write(format!("{out}/validation.csv"), text).map_err(|e| e.to_string())?;
+    for (k, (a, b)) in periods.iter().enumerate() {
+        let mut v = all[k].clone();
+        v.sort_by(f64::total_cmp);
+        let q = |p: f64| {
+            v.get(((v.len() as f64 - 1.0) * p).round() as usize)
+                .copied()
+                .unwrap_or(f64::NAN)
+        };
+        println!(
+            "{a}-{b}: {} gauges with 10 years or more; KGE median {:.3}, quartiles {:.3} / {:.3}, share above 0.5 {:.0} %",
+            v.len(),
+            q(0.5),
+            q(0.25),
+            q(0.75),
+            100.0 * v.iter().filter(|&&x| x > 0.5).count() as f64 / v.len().max(1) as f64
+        );
+    }
+    // Daily series of the gauges' units (float32, days x gauges) for plots.
+    let bytes: Vec<u8> = (0..model.dates.len())
+        .flat_map(|d| sim.iter().map(move |s| s[d] as f32))
+        .flat_map(f32::to_le_bytes)
+        .collect();
+    fs::write(format!("{out}/gauges_sim.f32"), bytes).map_err(|e| e.to_string())?;
+    let mut csv = String::from("date,q_main_outlet_m3s\n");
+    for (d, q) in model.dates.iter().zip(&outlet) {
+        csv.push_str(&format!("{d},{q:.2}\n"));
+    }
+    fs::write(format!("{out}/main_outlet.csv"), csv).map_err(|e| e.to_string())?;
+    println!("wrote {out}/validation.csv");
+    Ok(())
+}

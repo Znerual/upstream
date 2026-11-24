@@ -33,6 +33,10 @@ pub struct RiverNetwork {
     pub storage: Vec<f64>,
     /// Lake or reservoir at the outlet of each reach, if any ([`crate::lakes`]).
     pub waterbodies: Vec<Option<Waterbody>>,
+    /// Flow velocity of every reach, m/s; `None` uses the velocity passed to
+    /// [`RiverNetwork::step_with`] for all reaches. A model assembled from catchments with
+    /// different calibrated velocities sets it ([`crate::assembly`]).
+    pub reach_velocity_ms: Option<Vec<f64>>,
     order: Vec<usize>,
 }
 
@@ -104,6 +108,7 @@ impl RiverNetwork {
         Self {
             waterbodies: vec![None; n],
             storage: vec![0.0; n],
+            reach_velocity_ms: None,
             reaches,
             order,
         }
@@ -186,6 +191,10 @@ impl RiverNetwork {
                     .as_ref()
                     .map_or(0.0, Waterbody::storage_m3);
             let inflow_rate = inflow_volume / DAY_S;
+            let velocity_ms = self
+                .reach_velocity_ms
+                .as_ref()
+                .map_or(velocity_ms, |v| v[i]);
             let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
             let decay = (-DAY_S / k).exp();
             let s0 = self.storage[i];
