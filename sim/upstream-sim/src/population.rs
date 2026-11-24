@@ -20,7 +20,10 @@
 //!    the spatial pattern follows the grids. Cells outside every zone keep their blended value.
 //!
 //! The pattern of the earliest epoch is used for earlier years: settlement growth before then
-//! shows up only as a change of the zone totals, not of the distribution inside a zone.
+//! shows up only as a change of the zone totals, not of the distribution inside a zone. The map
+//! of settlements back-casts that pattern ([`extent_ratio`], [`core_weights`]: settlements shrink
+//! to their densest blocks with a historical built-up extent); the demand tables of the units
+//! keep the earliest pattern.
 //!
 //! Units: persons for counts, years (decimal) for times.
 
@@ -157,6 +160,57 @@ pub fn unit_sum(labels: &[usize], values: &[f32], units: usize) -> Vec<f64> {
     sum
 }
 
+// ---------------------------------------------------------------------------------------------
+// Back-cast of the settlement pattern before the first epoch (map display, docs/modules/sites.md).
+//
+// The gridded epochs start in 1975; earlier years would otherwise spread a municipality's census
+// population over the 1975 pattern, suburbs included. The back-cast shrinks every settlement to
+// its densest blocks in proportion to a historical built-up extent ratio (built-up area in the
+// year over the built-up area at the first epoch, from a land-use reconstruction such as the
+// urban class of HILDA+), so the census population of the earlier year lives in the historic
+// cores and the suburbs appear as the ratio approaches one. Density ranking follows the
+// urban-morphology observation that historic centres are the densest parts of European towns.
+
+/// Built-up extent ratio of an area: built-up area `area` in a year over `area_ref` at the
+/// reference epoch. A small area holds few cells of a 1 km reconstruction, so the local ratio is
+/// shrunk towards the regional ratio `prior` with the pseudo-area `prior_area` (same unit as the
+/// areas): `(area + prior_area * prior) / (area_ref + prior_area)`, clamped to `[min, 1]`. An
+/// area without built-up cells takes the regional ratio.
+pub fn extent_ratio(area: f64, area_ref: f64, prior: f64, prior_area: f64, min: f64) -> f64 {
+    let (area, area_ref, k) = (area.max(0.0), area_ref.max(0.0), prior_area.max(0.0));
+    let ratio = if area_ref + k > 0.0 {
+        (area + k * prior) / (area_ref + k)
+    } else {
+        prior
+    };
+    ratio.clamp(min.clamp(0.0, 1.0), 1.0)
+}
+
+/// Kept share of each block of a settlement whose built-up extent is `ratio` times that of the
+/// reference pattern: the blocks with persons are ranked by `density` (descending, ties by
+/// index), the densest are kept whole until `ratio` times their number is reached, the marginal
+/// block partly; at least one block (the densest) is kept. Returns weights in `[0, 1]` in the
+/// order of `density`; blocks without persons get 0. The weights sum to
+/// `max(ratio * n, 1)` (n populated blocks) for `ratio` in `[0, 1]`.
+pub fn core_weights(density: &[f64], ratio: f64) -> Vec<f64> {
+    let mut order: Vec<usize> = (0..density.len())
+        .filter(|&k| density[k].is_finite() && density[k] > 0.0)
+        .collect();
+    order.sort_by(|&a, &b| density[b].total_cmp(&density[a]).then(a.cmp(&b)));
+    let n = order.len() as f64;
+    let mut keep = (ratio.clamp(0.0, 1.0) * n).max(n.min(1.0));
+    let mut out = vec![0.0; density.len()];
+    for k in order {
+        let w = keep.min(1.0);
+        if w <= 0.0 {
+            break;
+        }
+        out[k] = w;
+        keep -= w;
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +317,47 @@ mod tests {
             &[2.0],
         );
         assert_eq!(cells, vec![0.0, 4.0]);
+    }
+
+    #[test]
+    fn extent_ratio_shrinks_small_areas_towards_the_region() {
+        // A large town keeps its own ratio, an area without built-up cells takes the region's.
+        close(
+            extent_ratio(40.0, 100.0, 0.3, 4.0, 0.1),
+            41.2 / 104.0,
+            1e-12,
+        );
+        close(extent_ratio(0.0, 0.0, 0.3, 4.0, 0.1), 0.3, 1e-12);
+        close(extent_ratio(0.0, 0.0, 0.3, 0.0, 0.1), 0.3, 1e-12);
+        // Clamped to [min, 1]: a shrinking reconstruction does not enlarge the 1975 town.
+        close(extent_ratio(150.0, 100.0, 1.2, 4.0, 0.1), 1.0, 1e-12);
+        close(extent_ratio(1.0, 100.0, 0.0, 0.0, 0.15), 0.15, 1e-12);
+    }
+
+    #[test]
+    fn core_weights_keep_the_densest_blocks() {
+        let density = [5.0, 40.0, 0.0, 12.0, 3.0, 25.0];
+        // Five populated blocks; ratio 0.5 keeps 2.5 blocks: 40 and 25 whole, half of 12.
+        let w = core_weights(&density, 0.5);
+        assert_eq!(w, vec![0.0, 1.0, 0.0, 0.5, 0.0, 1.0]);
+        close(w.iter().sum(), 2.5, 1e-12);
+        // Ratio 1 keeps every populated block, ratio 0 the densest one only.
+        assert_eq!(
+            core_weights(&density, 1.0),
+            vec![1.0, 1.0, 0.0, 1.0, 1.0, 1.0]
+        );
+        assert_eq!(
+            core_weights(&density, 0.0),
+            vec![0.0, 1.0, 0.0, 0.0, 0.0, 0.0]
+        );
+        assert!(
+            core_weights(&[0.0, f64::NAN], 0.5)
+                .iter()
+                .all(|&v| v == 0.0)
+        );
+        // Nested: a larger ratio keeps at least what a smaller one kept.
+        let (a, b) = (core_weights(&density, 0.3), core_weights(&density, 0.7));
+        assert!(a.iter().zip(&b).all(|(x, y)| x <= y));
     }
 
     #[test]

@@ -53,6 +53,7 @@ use upstream_sim::{
 use crate::{
     package::{NO_UNIT, Table},
     package_manifest,
+    sites_history::{self, BuiltHistory},
     terrain::Terrain,
 };
 
@@ -72,6 +73,21 @@ pub struct SiteParams {
     pub factory_size_area_ha: [f64; 2],
     pub plant_size_persons: [f64; 2],
     pub river_reach_cells: f64,
+    /// Back-cast of the settlement pattern before the first population epoch (optional keys of
+    /// `[settlements]`, `sites_history`): pseudo-area (km2) of the regional built-up ratio in the
+    /// ratio of a settlement (`history_prior_km2`, default 4), margin around the blocks of a
+    /// settlement in which its built-up area is counted (`history_margin_m`, default 1000) and the
+    /// smallest extent ratio (`history_min_ratio`, default 0.1).
+    pub history_prior_km2: f64,
+    pub history_margin_m: f64,
+    pub history_min_ratio: f64,
+    /// A site of the region's industrial history table belongs to the nearest land-cover polygon
+    /// site within this distance, m (`[industry] history_match_m`, default 1500: the position of a
+    /// works in the table is its gate or main building, large premises reach farther).
+    pub history_match_m: f64,
+    /// Wastewater plants serving fewer persons are not drawn (`[industry] min_plant_persons`,
+    /// default 0: all).
+    pub min_plant_persons: f64,
 }
 
 impl SiteParams {
@@ -111,6 +127,11 @@ impl SiteParams {
             factory_size_area_ha: pair("industry", "factory_size_area_ha")?,
             plant_size_persons: pair("industry", "plant_size_persons")?,
             river_reach_cells: num("industry", "river_reach_cells")?,
+            history_prior_km2: num("settlements", "history_prior_km2").unwrap_or(4.0),
+            history_margin_m: num("settlements", "history_margin_m").unwrap_or(1000.0),
+            history_min_ratio: num("settlements", "history_min_ratio").unwrap_or(0.1),
+            history_match_m: num("industry", "history_match_m").unwrap_or(1500.0),
+            min_plant_persons: num("industry", "min_plant_persons").unwrap_or(0.0),
         })
     }
 }
@@ -270,6 +291,10 @@ pub struct SettlementRow {
     pub angle_deg: f64,
     pub population: Vec<f64>,
     pub demand_m3d: Vec<f64>,
+    /// Drawn extent at the campaign years: the footprint semi-axes are scaled by this factor
+    /// (square root of the built blocks of the year over the most of any year), 1 when the
+    /// settlement is largest.
+    pub extent: Vec<f64>,
 }
 
 /// Settlements of a catchment: see the module documentation. `terrain` is the display
@@ -280,6 +305,26 @@ pub fn settlements(
     terrain: &Terrain,
     years: &[i32],
     params: &SiteParams,
+) -> Result<Vec<SettlementRow>, String> {
+    settlements_with_history(catchment, display, terrain, years, params, None)
+}
+
+/// Smallest drawn extent of a settlement (factor of its footprint semi-axes).
+const MIN_EXTENT: f64 = 0.15;
+
+/// [`settlements`] with the back-cast of the pattern before the first population epoch from a
+/// historical built-up extent (module documentation of [`crate::sites_history`]): in a year
+/// before the first epoch every settlement keeps its densest blocks of the first epoch in
+/// proportion to its extent ratio (`population::core_weights`), the persons of the dropped blocks
+/// leave the zone total of the pattern, so the census population of the municipality is spread
+/// over the kept blocks. Blocks outside every settlement keep their value.
+pub fn settlements_with_history(
+    catchment: &Path,
+    display: &Path,
+    terrain: &Terrain,
+    years: &[i32],
+    params: &SiteParams,
+    history: Option<&BuiltHistory>,
 ) -> Result<Vec<SettlementRow>, String> {
     let disp = Display::read(display)?;
     let pop_dir = catchment.join("population");
@@ -409,44 +454,122 @@ pub fn settlements(
         per_head.push(v);
     }
 
-    // Block populations per year (the demand method).
-    let epoch_years: Vec<f64> = epochs.iter().map(|&e| f64::from(e)).collect();
-    let year_blocks: Vec<Vec<f64>> = years
-        .iter()
-        .map(|&y| {
-            let t = f64::from(y) + 0.5;
-            let blend = population::epoch_blend(&epoch_years, t);
-            let raw_total: Vec<f64> = epoch_total
+    // Centre of a block, metric.
+    let pos = |k: usize| {
+        [
+            tf[0] + ((k % bw) as f64 + 0.5) * block_m,
+            tf[3] + ((k / bw) as f64 + 0.5) * tf[5] * block_m / tf[1],
+        ]
+    };
+
+    // Extent ratios of the settlements before the first epoch (back-cast), at the history years.
+    let first_epoch = f64::from(*epochs.first().ok_or("no population epochs")?);
+    let (history_years, history_ratios) = match history {
+        Some(h) => {
+            let margin = params.history_margin_m + block_m / 2.0;
+            let boxes: Vec<[f64; 4]> = clusters
                 .iter()
-                .map(|e| blend.apply(e[blend.lower], e[blend.upper]))
-                .collect();
-            let factor: Vec<f64> = codes
-                .iter()
-                .enumerate()
-                .map(|(z, c)| {
-                    let target = series
-                        .get(c)
-                        .and_then(|s| population::interpolate(s, t))
-                        .unwrap_or(raw_total[z]);
-                    if raw_total[z] > 0.0 {
-                        target / raw_total[z]
-                    } else {
-                        0.0
+                .map(|c| {
+                    let mut b = [f64::MAX, f64::MIN, f64::MAX, f64::MIN];
+                    for &k in &c.blocks {
+                        let p = pos(k);
+                        b = [
+                            b[0].min(p[0]),
+                            b[1].max(p[0]),
+                            b[2].min(p[1]),
+                            b[3].max(p[1]),
+                        ];
                     }
+                    [b[0] - margin, b[1] + margin, b[2] - margin, b[3] + margin]
                 })
                 .collect();
+            let (y, _, per) = h.ratios(
+                &boxes,
+                epochs[0] as i32,
+                params.history_prior_km2 * 1e6,
+                params.history_min_ratio,
+            );
+            (y, per)
+        }
+        None => (Vec::new(), vec![Vec::new(); clusters.len()]),
+    };
+
+    // Block populations per year (the demand method, with the back-cast before the first epoch)
+    // and the built blocks of every settlement (blocks of at least `min_block_persons` in the
+    // pattern of the year, weighted by the kept share).
+    let epoch_years: Vec<f64> = epochs.iter().map(|&e| f64::from(e)).collect();
+    let mut year_blocks: Vec<Vec<f64>> = Vec::with_capacity(years.len());
+    let mut year_built: Vec<Vec<f64>> = Vec::with_capacity(years.len());
+    for &y in years {
+        let t = f64::from(y) + 0.5;
+        let blend = population::epoch_blend(&epoch_years, t);
+        let mut raw_total: Vec<f64> = epoch_total
+            .iter()
+            .map(|e| blend.apply(e[blend.lower], e[blend.upper]))
+            .collect();
+        let mut keep: Vec<f64> = Vec::new();
+        if t < first_epoch && !history_years.is_empty() {
+            keep = vec![1.0; bw * bh];
+            for (c, ratios) in clusters.iter().zip(&history_ratios) {
+                let ratio = sites_history::ratio_at(&history_years, ratios, first_epoch, t);
+                let density: Vec<f64> = c.blocks.iter().map(|&k| grids[0][k]).collect();
+                for (&k, w) in c
+                    .blocks
+                    .iter()
+                    .zip(population::core_weights(&density, ratio))
+                {
+                    keep[k] = w;
+                }
+            }
+            // The persons of the dropped blocks leave the zone total of the pattern.
+            for k in 0..bw * bh {
+                if let Some(total) = raw_total.get_mut(block_zone[k]) {
+                    *total -= grids[0][k] * (1.0 - keep[k]);
+                }
+            }
+        }
+        let kept = |k: usize| keep.get(k).copied().unwrap_or(1.0);
+        let factor: Vec<f64> = codes
+            .iter()
+            .enumerate()
+            .map(|(z, c)| {
+                let target = series
+                    .get(c)
+                    .and_then(|s| population::interpolate(s, t))
+                    .unwrap_or(raw_total[z]);
+                if raw_total[z] > 0.0 {
+                    target / raw_total[z]
+                } else {
+                    0.0
+                }
+            })
+            .collect();
+        let raw = |k: usize| blend.apply(grids[blend.lower][k], grids[blend.upper][k]) * kept(k);
+        year_blocks.push(
             (0..bw * bh)
-                .map(|k| {
-                    let v = blend.apply(grids[blend.lower][k], grids[blend.upper][k]);
-                    v * factor.get(block_zone[k]).copied().unwrap_or(1.0)
+                .map(|k| raw(k) * factor.get(block_zone[k]).copied().unwrap_or(1.0))
+                .collect(),
+        );
+        year_built.push(
+            clusters
+                .iter()
+                .map(|c| {
+                    c.blocks
+                        .iter()
+                        .filter(|&&k| {
+                            blend.apply(grids[blend.lower][k], grids[blend.upper][k])
+                                >= params.min_block_persons
+                        })
+                        .map(|&k| kept(k))
+                        .sum()
                 })
-                .collect()
-        })
-        .collect();
+                .collect(),
+        );
+    }
 
     let newest = grids.last().ok_or("no population epochs")?;
     let mut out = Vec::new();
-    for c in &clusters {
+    for (ci, c) in clusters.iter().enumerate() {
         let population: Vec<f64> = year_blocks
             .iter()
             .map(|b| c.blocks.iter().map(|&k| b[k]).sum())
@@ -454,13 +577,18 @@ pub fn settlements(
         if population.iter().all(|&p| p < params.min_population) {
             continue;
         }
-        // Centre: population-weighted centroid of the newest epoch; shape: block positions.
-        let pos = |k: usize| {
-            [
-                tf[0] + ((k % bw) as f64 + 0.5) * block_m,
-                tf[3] + ((k / bw) as f64 + 0.5) * tf[5] * block_m / tf[1],
-            ]
-        };
+        let built: Vec<f64> = year_built.iter().map(|b| b[ci]).collect();
+        let most = built.iter().copied().fold(0.0, f64::max);
+        let extent = built
+            .iter()
+            .map(|&b| {
+                if most > 0.0 {
+                    (b / most).sqrt().clamp(MIN_EXTENT, 1.0)
+                } else {
+                    1.0
+                }
+            })
+            .collect();
         let weight: f64 = c.blocks.iter().map(|&k| newest[k]).sum();
         let centre = if weight > 0.0 {
             let mut s = [0.0, 0.0];
@@ -532,6 +660,7 @@ pub fn settlements(
             angle_deg: angle.to_degrees(),
             population,
             demand_m3d,
+            extent,
         });
     }
     out.sort_by(|a, b| {
@@ -561,6 +690,35 @@ pub struct IndustryRow {
     pub outflow: Option<([f64; 2], u16)>,
     /// Reported direct releases to water (factories of the industrial reporting register).
     pub reported: Option<Reported>,
+    /// Sector of a dated works of the region's history table (steel, paper, mine, power, ...);
+    /// empty otherwise.
+    pub sector: String,
+    /// Size class steps `(from year, class)` of a dated works; empty: `size` in every year.
+    pub sizes: Vec<(i32, u8)>,
+    /// Reference of the dates (URLs of the history table, separated by " | ").
+    pub reference: String,
+    /// Kind of the dates `year_from`, `year_to`: "record" (history table), "survey" (between
+    /// land-cover surveys), "estimated" (plants dated by the national treatment share), empty
+    /// when the site has no dates.
+    pub dates: String,
+}
+
+/// A works of the region's industrial history table (candidate rows with an `opened` year).
+#[derive(Clone, Debug)]
+struct HistoryRecord {
+    id: String,
+    name: String,
+    sector: String,
+    opened: i32,
+    closed: Option<i32>,
+    size: u8,
+    sizes: Vec<(i32, u8)>,
+    reference: String,
+    /// Matching distance of this record, m (the table's `match_m`; default `history_match_m`;
+    /// 0: never joins a polygon, for mines and other works outside the polygon class).
+    match_m: Option<f64>,
+    x: f64,
+    y: f64,
 }
 
 /// Reported direct releases to water of a site in the latest reporting year of the register
@@ -611,14 +769,48 @@ pub fn industry(
     params: &SiteParams,
     reported: &[Release],
 ) -> Result<Vec<IndustryRow>, String> {
+    industry_with_history(
+        candidates, display, terrain, zone_names, params, reported, None,
+    )
+}
+
+/// [`industry`] with the history of the sites (`docs/modules/sites.md`, History):
+/// - candidate `factory` rows with an `opened` year (the region's industrial history table,
+///   `industry_download.py --history`) join the nearest land-cover polygon site within
+///   `history_match_m` (the site keeps the polygon position and area and takes the name, sector,
+///   years and size steps of the record) or stand alone at their own position;
+/// - candidate `plant-date` rows (first operation years of wastewater plants from the region
+///   table) date the nearest plant within the curve's `match_m`; the other plants are dated by
+///   the national treatment share `plants` ([`sites_history::PlantCurve::date`]) and marked
+///   estimated. Without a curve they stand from the start, as before.
+#[allow(clippy::too_many_arguments)]
+pub fn industry_with_history(
+    candidates: &Path,
+    display: &Path,
+    terrain: &Terrain,
+    zone_names: &dyn Fn(f64, f64) -> Option<String>,
+    params: &SiteParams,
+    reported: &[Release],
+    plants: Option<&sites_history::PlantCurve>,
+) -> Result<Vec<IndustryRow>, String> {
     let disp = Display::read(display)?;
     let text = read_text(candidates)?;
     let t = Table::parse(&text, "industry candidates")?;
     let col = |n: &str| t.column(n);
     let (c_id, c_kind, c_src, c_name) = (col("id")?, col("kind")?, col("source")?, col("name")?);
+    // Optional columns of the dated records (absent in older candidate lists).
+    let opt = |r: usize, n: &str| -> String {
+        t.column(n)
+            .ok()
+            .map(|c| t.cell(r, c).to_string())
+            .unwrap_or_default()
+    };
+    let opened = |r: usize| opt(r, "opened").parse::<i32>().ok().filter(|&y| y > 0);
     let surveys: Vec<i32> = {
         let mut y: Vec<i32> = (0..t.len())
-            .filter(|&r| t.cell(r, c_kind) == "factory" && t.cell(r, c_src) != "eprtr")
+            .filter(|&r| {
+                t.cell(r, c_kind) == "factory" && t.cell(r, c_src) != "eprtr" && opened(r).is_none()
+            })
             .filter_map(|r| t.number(r, "year").ok().map(|v| v as i32))
             .collect();
         y.sort_unstable();
@@ -640,6 +832,8 @@ pub fn industry(
         facilities: Vec<(String, FacilityLoad)>,
         /// A register facility without a land-cover polygon (no survey years, no area).
         standalone: bool,
+        /// The works of the history table this site is.
+        history: Option<HistoryRecord>,
     }
     let ref_year = releases::latest_year(reported);
     let loads: HashMap<String, FacilityLoad> = releases::facility_loads(reported, ref_year)
@@ -647,10 +841,39 @@ pub fn industry(
         .map(|f| (facility_site_id(&f.facility), f))
         .collect();
     let mut register: Vec<(String, String, f64, f64)> = Vec::new();
+    let mut records: Vec<HistoryRecord> = Vec::new();
+    let mut plant_dates: Vec<([f64; 2], i32)> = Vec::new();
+    // Plants: candidate row, site, discharge, unit, persons served.
+    #[allow(clippy::type_complexity)]
+    let mut plant_rows: Vec<(usize, [f64; 2], Option<([f64; 2], u16)>, u16, f64)> = Vec::new();
+    let mut unseen_plants: Vec<f64> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     for r in 0..t.len() {
         let (x, y) = (t.number(r, "x")?, t.number(r, "y")?);
         match t.cell(r, c_kind) {
+            "plant-date" => {
+                if let Some(year) = opened(r) {
+                    plant_dates.push(([x, y], year));
+                }
+            }
+            "factory" if opened(r).is_some() => {
+                let sizes = sites_history::parse_sizes(&opt(r, "sizes"))
+                    .map_err(|e| format!("industry candidates {}: {e}", t.cell(r, c_id)))?;
+                let size = opt(r, "size").parse::<u8>().unwrap_or(1).clamp(1, 3);
+                records.push(HistoryRecord {
+                    id: t.cell(r, c_id).to_string(),
+                    name: t.cell(r, c_name).to_string(),
+                    sector: opt(r, "sector"),
+                    opened: opened(r).unwrap_or(0),
+                    closed: opt(r, "closed").parse::<i32>().ok().filter(|&y| y > 0),
+                    size,
+                    sizes,
+                    reference: opt(r, "ref"),
+                    match_m: opt(r, "match_m").parse::<f64>().ok(),
+                    x,
+                    y,
+                });
+            }
             "factory" if t.cell(r, c_src) == "eprtr" => register.push((
                 t.cell(r, c_id).to_string(),
                 t.cell(r, c_name).to_string(),
@@ -679,38 +902,127 @@ pub fn industry(
                         source: t.cell(r, c_src).to_string(),
                         facilities: Vec::new(),
                         standalone: false,
+                        history: None,
                     });
                 }
             }
+            // Plants of the country outside the grid: only their persons count in the national
+            // ranking of the plant dating.
+            "plant-ref" => unseen_plants.push(t.number(r, "load")?),
             "plant" => {
                 let load = t.number(r, "load")?;
+                if load < params.min_plant_persons {
+                    unseen_plants.push(load);
+                    continue;
+                }
                 let site = disp.cell(x, y);
                 let outflow = nearest_river_point(terrain, site)
                     .filter(|b| b.1 <= reach)
                     .and_then(|b| unit_at(terrain, b.0).map(|u| (b.0, u)));
                 let unit = unit_at(terrain, site).or(outflow.map(|o| o.1));
-                let Some(unit) = unit else { continue };
-                let size = 1
-                    + u8::from(load >= params.plant_size_persons[0])
-                    + u8::from(load >= params.plant_size_persons[1]);
-                rows.push(IndustryRow {
-                    id: t.cell(r, c_id).to_string(),
-                    kind: "plant".into(),
-                    source: t.cell(r, c_src).to_string(),
-                    name: t.cell(r, c_name).to_string(),
-                    unit,
-                    x: site[0],
-                    z: site[1],
-                    size,
-                    area_ha: 0.0,
-                    load,
-                    year_from: 0,
-                    year_to: 0,
-                    outflow,
-                    reported: None,
-                });
+                let Some(unit) = unit else {
+                    unseen_plants.push(load);
+                    continue;
+                };
+                plant_rows.push((r, [x, y], outflow, unit, load));
             }
             other => return Err(format!("industry candidates: unknown kind {other:?}")),
+        }
+    }
+    // Plants: the recorded first year of the nearest dated plant within the curve's distance, the
+    // others along the national treatment share.
+    if !plant_rows.is_empty() {
+        let match_m = plants.map_or(3000.0, |c| c.match_m);
+        let mut known: Vec<Option<i32>> = vec![None; plant_rows.len()];
+        // Each dated plant goes to its nearest plant (one each).
+        for (p, year) in &plant_dates {
+            let best = plant_rows
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| known[*i].is_none())
+                .map(|(i, row)| (i, (row.1[0] - p[0]).hypot(row.1[1] - p[1])))
+                .filter(|(_, dist)| *dist <= match_m)
+                .min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((i, _)) = best {
+                known[i] = Some(*year);
+            }
+        }
+        // The ranking runs over every plant of the list (the country's, with the plants that are
+        // not drawn), so a plant gets the same year in every package.
+        let mut persons: Vec<f64> = plant_rows.iter().map(|p| p.4).collect();
+        persons.extend(&unseen_plants);
+        known.resize(persons.len(), None);
+        let dated: Vec<(i32, bool)> = match plants {
+            Some(curve) => curve.date(&persons, &known),
+            None => known.iter().map(|k| (k.unwrap_or(0), false)).collect(),
+        };
+        for ((r, p, outflow, unit, load), (year, estimated)) in plant_rows.into_iter().zip(dated) {
+            let site = disp.cell(p[0], p[1]);
+            let size = 1
+                + u8::from(load >= params.plant_size_persons[0])
+                + u8::from(load >= params.plant_size_persons[1]);
+            rows.push(IndustryRow {
+                id: t.cell(r, c_id).to_string(),
+                kind: "plant".into(),
+                source: t.cell(r, c_src).to_string(),
+                name: t.cell(r, c_name).to_string(),
+                unit,
+                x: site[0],
+                z: site[1],
+                size,
+                area_ha: 0.0,
+                load,
+                year_from: year,
+                year_to: 0,
+                outflow,
+                reported: None,
+                sector: String::new(),
+                sizes: Vec::new(),
+                reference: String::new(),
+                dates: match (year, estimated) {
+                    (0, _) => String::new(),
+                    (_, true) => "estimated".into(),
+                    (_, false) => "record".into(),
+                },
+            });
+        }
+    }
+    // Works of the history table join the largest land-cover polygon site within their matching
+    // distance (`match_m` of the record, else `history_match_m`; one works per site; the polygon
+    // keeps its position and area: the position of a works in the table is often its town), the
+    // others stand alone at their own position. Larger works choose first.
+    records.sort_by(|a, b| {
+        let peak = |r: &HistoryRecord| r.sizes.iter().map(|s| s.1).fold(r.size, u8::max);
+        peak(b).cmp(&peak(a)).then(a.id.cmp(&b.id))
+    });
+    for rec in records {
+        let reach = rec.match_m.unwrap_or(params.history_match_m);
+        let near = groups
+            .iter_mut()
+            .filter(|g| {
+                !g.standalone && g.history.is_none() && (g.x - rec.x).hypot(g.y - rec.y) <= reach
+            })
+            .max_by(|a, b| {
+                a.area.total_cmp(&b.area).then(
+                    (b.x - rec.x)
+                        .hypot(b.y - rec.y)
+                        .total_cmp(&(a.x - rec.x).hypot(a.y - rec.y)),
+                )
+            });
+        match near {
+            Some(g) => g.history = Some(rec),
+            None => groups.push(Group {
+                x: rec.x,
+                y: rec.y,
+                area: 0.0,
+                first: 0,
+                last: 0,
+                id: rec.id.clone(),
+                source: "history".into(),
+                facilities: Vec::new(),
+                standalone: true,
+                history: Some(rec),
+            }),
         }
     }
     // Register facilities join the nearest land-cover polygon site within `eprtr_match_m`
@@ -744,6 +1056,7 @@ pub fn industry(
                 source: "eprtr".into(),
                 facilities: vec![(name, load)],
                 standalone: true,
+                history: None,
             }),
         }
     }
@@ -765,7 +1078,7 @@ pub fn industry(
             .iter()
             .map(|(_, f)| f.population_equivalent(&emission))
             .fold(0.0, |a, b| a + b);
-        let size = 1
+        let mut size = 1
             + u8::from(ha >= params.factory_size_area_ha[0] || pe >= params.plant_size_persons[0])
             + u8::from(ha >= params.factory_size_area_ha[1] || pe >= params.plant_size_persons[1]);
         let before = surveys.iter().rev().find(|&&s| s < g.first);
@@ -775,11 +1088,29 @@ pub fn industry(
         } else {
             before.map_or(0, |&b| (b + g.first) / 2)
         };
-        let year_to = if g.standalone || Some(g.last) == last_survey {
+        let mut year_to = if g.standalone || Some(g.last) == last_survey {
             0
         } else {
             after.map_or(0, |&a| (g.last + a) / 2)
         };
+        let mut year_from = year_from;
+        let mut dates = if year_from != 0 || year_to != 0 {
+            "survey".to_string()
+        } else {
+            String::new()
+        };
+        let (mut sector, mut sizes, mut reference) = (String::new(), Vec::new(), String::new());
+        if let Some(rec) = &g.history {
+            // The record wins over the surveys: a works can stand on a polygon that is mapped
+            // before it opened or after it closed (another firm on the premises).
+            year_from = rec.opened;
+            year_to = rec.closed.unwrap_or(0);
+            dates = "record".into();
+            size = rec.sizes.iter().map(|s| s.1).fold(rec.size, u8::max);
+            sector = rec.sector.clone();
+            sizes = rec.sizes.clone();
+            reference = rec.reference.clone();
+        }
         let place = zone_names(g.x, g.y).unwrap_or_default();
         let biggest = g.facilities.iter().max_by(|a, b| {
             let (pa, pb) = (
@@ -789,6 +1120,11 @@ pub fn industry(
             pa.total_cmp(&pb).then_with(|| b.0.cmp(&a.0))
         });
         let name = match biggest {
+            _ if g.history.is_some() => g
+                .history
+                .as_ref()
+                .map(|h| h.name.clone())
+                .unwrap_or_default(),
             Some((n, _)) if !n.is_empty() => n.clone(),
             Some(_) => "Industrial facility".into(),
             None if place.is_empty() => "Industrial area".into(),
@@ -810,10 +1146,12 @@ pub fn industry(
         rows.push(IndustryRow {
             id: g.id,
             kind: "factory".into(),
-            source: if g.facilities.is_empty() {
-                g.source
-            } else {
+            source: if !g.facilities.is_empty() {
                 "eprtr".into()
+            } else if g.history.is_some() {
+                "history".into()
+            } else {
+                g.source
             },
             name,
             unit,
@@ -826,6 +1164,10 @@ pub fn industry(
             year_to,
             outflow,
             reported,
+            sector,
+            sizes,
+            reference,
+            dates,
         });
     }
     rows.sort_by(|a, b| a.kind.cmp(&b.kind).then(a.id.cmp(&b.id)));
@@ -839,6 +1181,9 @@ fn settlements_csv(rows: &[SettlementRow], years: &[i32]) -> String {
     }
     for y in years {
         s.push_str(&format!(",demand_{y}"));
+    }
+    for y in years {
+        s.push_str(&format!(",ext_{y}"));
     }
     s.push('\n');
     for (i, r) in rows.iter().enumerate() {
@@ -859,6 +1204,9 @@ fn settlements_csv(rows: &[SettlementRow], years: &[i32]) -> String {
         for d in &r.demand_m3d {
             s.push_str(&format!(",{d:.2}"));
         }
+        for e in &r.extent {
+            s.push_str(&format!(",{e:.3}"));
+        }
         s.push('\n');
     }
     s
@@ -866,7 +1214,7 @@ fn settlements_csv(rows: &[SettlementRow], years: &[i32]) -> String {
 
 fn industry_csv(rows: &[IndustryRow]) -> String {
     let mut s = String::from(
-        "id,kind,source,name,unit,x,z,size,area_ha,load,year_from,year_to,out_x,out_z,out_unit,bod_kg,n_kg,p_kg,cl_kg,load_year,estimated\n",
+        "id,kind,source,name,unit,x,z,size,area_ha,load,year_from,year_to,out_x,out_z,out_unit,bod_kg,n_kg,p_kg,cl_kg,load_year,estimated,sector,sizes,dates,ref\n",
     );
     for r in rows {
         let (ox, oz, ou) = match r.outflow {
@@ -890,7 +1238,7 @@ fn industry_csv(rows: &[IndustryRow]) -> String {
             None => ",,,,,".into(),
         };
         s.push_str(&format!(
-            "{},{},{},{},{},{:.3},{:.3},{},{:.1},{:.0},{},{},{ox},{oz},{ou},{rep}\n",
+            "{},{},{},{},{},{:.3},{:.3},{},{:.1},{:.0},{},{},{ox},{oz},{ou},{rep},{},{},{},{}\n",
             r.id,
             r.kind,
             r.source,
@@ -902,7 +1250,11 @@ fn industry_csv(rows: &[IndustryRow]) -> String {
             r.area_ha,
             r.load,
             r.year_from,
-            r.year_to
+            r.year_to,
+            r.sector.replace(',', " "),
+            sites_history::format_sizes(&r.sizes),
+            r.dates,
+            r.reference.replace(',', " ")
         ));
     }
     s
@@ -919,13 +1271,57 @@ pub fn export_sites(
     candidates: Option<&Path>,
     reported_releases: Option<&Path>,
 ) -> Result<(usize, usize), String> {
+    export_sites_with_history(
+        catchment,
+        out,
+        params_file,
+        candidates,
+        reported_releases,
+        None,
+        None,
+    )
+}
+
+/// [`export_sites`] with the history inputs: `built` is a land-cover manifest whose `history`
+/// list holds the built-up reconstruction for the back-cast of the settlements
+/// ([`settlements_with_history`]), `site_history` the region's history table with the national
+/// treatment share that dates the wastewater plants ([`industry_with_history`]).
+pub fn export_sites_with_history(
+    catchment: &Path,
+    out: &Path,
+    params_file: &Path,
+    candidates: Option<&Path>,
+    reported_releases: Option<&Path>,
+    built: Option<&Path>,
+    site_history: Option<&Path>,
+) -> Result<(usize, usize), String> {
     let params = SiteParams::parse(&read_text(params_file)?)?;
     let terrain = Terrain::load(out)?;
     let mut years = demand_years(out);
     if years.is_empty() {
         years = vec![1951, 1971, 1991, 2011, 2023];
     }
-    let rows = settlements(catchment, out, &terrain, &years, &params)?;
+    // The built-up history is read up to the first population epoch.
+    let first_epoch = serde_json::from_str::<serde_json::Value>(&read_text(
+        &catchment.join("population/population.json"),
+    )?)
+    .ok()
+    .and_then(|h| {
+        h["epochs"]
+            .as_array()?
+            .iter()
+            .filter_map(|e| e.as_i64())
+            .min()
+    })
+    .unwrap_or(i64::from(i32::MAX)) as i32;
+    let history = built
+        .map(|b| BuiltHistory::load(b, first_epoch))
+        .transpose()?;
+    let rows =
+        settlements_with_history(catchment, out, &terrain, &years, &params, history.as_ref())?;
+    let curve = site_history
+        .map(|p| sites_history::PlantCurve::parse(&read_text(p)?))
+        .transpose()?;
     let dir = out.join("landscape");
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     package_manifest::write(dir.join("settlements.csv"), settlements_csv(&rows, &years))
@@ -976,7 +1372,15 @@ pub fn export_sites(
             Some(path) => releases::parse_csv(&read_text(path)?)?,
             None => Vec::new(),
         };
-        let sites = industry(candidates, out, &terrain, &lookup, &params, &reported)?;
+        let sites = industry_with_history(
+            candidates,
+            out,
+            &terrain,
+            &lookup,
+            &params,
+            &reported,
+            curve.as_ref(),
+        )?;
         industrial = sites.len();
         package_manifest::write(dir.join("industry.csv"), industry_csv(&sites))
             .map_err(|e| e.to_string())?;
@@ -1188,6 +1592,244 @@ mod tests {
         assert_eq!(l.reported_kg.unwrap()[1], 20_000.0);
         assert_eq!(l.reported_year, 2021);
         assert!(!l.reported_estimated);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// A catchment directory with a 20 x 20 population grid of 100 m blocks in one municipality:
+    /// a dense core (50 persons per block in 1975) inside a thin suburb ring (5 per block),
+    /// censuses 1951 to 2020, and a built-up history whose urban area grows from 1 to 4 cells.
+    fn town_fixture(name: &str) -> (std::path::PathBuf, Terrain) {
+        let (dir, t) = fixture(name);
+        let pop = dir.join("population");
+        fs::create_dir_all(&pop).unwrap();
+        // Grid origin at the display origin (1000, 50000), 100 m cells, 20 x 20.
+        fs::write(
+            pop.join("population.json"),
+            r#"{"rows": 20, "cols": 20, "transform": [1000.0, 100.0, 0.0, 50000.0, 0.0, -100.0], "epochs": [1975, 2020]}"#,
+        )
+        .unwrap();
+        let grid = |core: f32, ring: f32| -> Vec<u8> {
+            let mut v = vec![0.0f32; 400];
+            for r in 4..14 {
+                for c in 4..14 {
+                    v[r * 20 + c] = if (7..11).contains(&r) && (7..11).contains(&c) {
+                        core
+                    } else {
+                        ring
+                    };
+                }
+            }
+            v.iter().flat_map(|x| x.to_le_bytes()).collect()
+        };
+        fs::write(pop.join("ghsl-1975.bin"), grid(50.0, 5.0)).unwrap();
+        fs::write(pop.join("ghsl-2020.bin"), grid(50.0, 20.0)).unwrap();
+        fs::write(
+            pop.join("zones.bin"),
+            (0..400)
+                .flat_map(|_| 7u32.to_le_bytes())
+                .collect::<Vec<u8>>(),
+        )
+        .unwrap();
+        fs::write(pop.join("zones.csv"), "code,name\n7,Testtown\n").unwrap();
+        fs::write(
+            pop.join("zone_population.csv"),
+            "code,year,population\n7,1951,1000\n7,1975,1220\n7,2020,2720\n",
+        )
+        .unwrap();
+        // 16 core blocks of 50 and 84 ring blocks of 5 (1975) or 20 (2020).
+        fs::write(
+            pop.join("zone_epoch_totals.csv"),
+            "code,epoch,ghsl_persons\n7,1975,1220\n7,2020,2480\n",
+        )
+        .unwrap();
+        // Built-up history: one urban cell in 1950, four in 1975, on a 100 m raster.
+        let hist = dir.join("history");
+        fs::create_dir_all(&hist).unwrap();
+        fs::write(
+            hist.join("map.csv"),
+            "code,name,class,weight\n11,Urban,built,1\n",
+        )
+        .unwrap();
+        for (year, cells) in [(1950, 1usize), (1975, 4)] {
+            let mut codes = vec![22u16; 400];
+            for k in 0..cells {
+                codes[(8 + k / 2) * 20 + 8 + k % 2] = 11;
+            }
+            fs::write(
+                hist.join(format!("h-{year}.bin")),
+                codes
+                    .iter()
+                    .flat_map(|c| c.to_le_bytes())
+                    .collect::<Vec<u8>>(),
+            )
+            .unwrap();
+            fs::write(
+                hist.join(format!("h-{year}.json")),
+                r#"{"rows": 20, "cols": 20, "transform": [1000.0, 100.0, 0.0, 50000.0, 0.0, -100.0]}"#,
+            )
+            .unwrap();
+        }
+        fs::write(
+            hist.join("history.json"),
+            r#"{"history": [{"year": 1950, "raster": "h-1950", "map": "map.csv"}, {"year": 1975, "raster": "h-1975", "map": "map.csv"}]}"#,
+        )
+        .unwrap();
+        (dir, t)
+    }
+
+    #[test]
+    fn back_cast_shrinks_the_town_to_its_core_and_keeps_the_census() {
+        let (dir, t) = town_fixture("backcast");
+        let mut p = params();
+        p.history_prior_km2 = 0.0;
+        p.history_min_ratio = 0.05;
+        let years = [1951, 1975, 2020];
+        let plain = settlements(&dir, &dir, &t, &years, &p).unwrap();
+        let history = BuiltHistory::load(&dir.join("history/history.json"), 1975).unwrap();
+        let back = settlements_with_history(&dir, &dir, &t, &years, &p, Some(&history)).unwrap();
+        assert_eq!((plain.len(), back.len()), (1, 1));
+        let (a, b) = (&plain[0], &back[0]);
+        // The census population of the municipality is the same with and without the back-cast.
+        for (x, y) in a.population.iter().zip(&b.population) {
+            assert!((x - y).abs() < 1e-6, "{x} {y}");
+        }
+        // Census at 1951.5, between 1951 and 1975.
+        assert!((b.population[0] - (1000.0 + 220.0 * 0.5 / 24.0)).abs() < 1e-6);
+        // Without history the 1951 town has the 1975 extent; with it about the core only: the
+        // ratio at 1951.5 is 0.25 + 0.75 * 1.5 / 25 = 0.295 of the 100 populated blocks.
+        assert!((a.extent[0] - a.extent[1]).abs() < 1e-12);
+        assert!(b.extent[0] < 0.6 * b.extent[1], "{:?}", b.extent);
+        assert!((b.extent[1] - a.extent[1]).abs() < 1e-12);
+        assert_eq!(b.extent[2], 1.0, "largest in the last year");
+        // The table carries the extent and the loader reads it back.
+        fs::create_dir_all(dir.join("landscape")).unwrap();
+        fs::write(
+            dir.join("landscape/settlements.csv"),
+            settlements_csv(&back, &years),
+        )
+        .unwrap();
+        let loaded = crate::sites::Sites::load(&dir).unwrap();
+        let e = loaded.settlements[0].extent_at(&loaded.years, 1951);
+        assert!((e - b.extent[0]).abs() < 1e-3);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn history_records_merge_with_polygons_and_plants_get_dates() {
+        let (dir, t) = fixture("history");
+        let (poly, gate, alone) = (at(20.0, 12.0), at(22.0, 12.0), at(30.0, 30.0));
+        let (w1, w2, w3) = (at(25.0, 11.0), at(5.0, 11.0), at(35.0, 11.0));
+        // Polygon p (80 ha) of every survey; record VOE 500 m away (opened 1938, size 2 then 3);
+        // record MIN far from any polygon (closed 1978); three plants, one dated by the table.
+        let csv = format!(
+            "id,kind,source,year,name,x,y,area_m2,load,opened,closed,size,sizes,sector,ref\n\
+             p0,factory,corine-121,1990,,{},{},800000,0,,,,,,\n\
+             p1,factory,corine-121,2018,,{},{},800000,0,,,,,,\n\
+             voe,factory,history,0,Steel works,{},{},0,0,1938,,3,1938:2;1960:3,steel,https://example.org/a\n\
+             min,factory,history,0,Coal mine,{},{},0,0,1920,1978,2,,mine,https://example.org/b\n\
+             w1,plant,hydrowaste,0,Big,{},{},0,90000,,,,,,\n\
+             w2,plant,hydrowaste,0,Small,{},{},0,1000,,,,,,\n\
+             w3,plant,hydrowaste,0,Mid,{},{},0,9000,,,,,,\n\
+             d1,plant-date,plant-history,0,Mid,{},{},0,0,1971,,,,,\n",
+            poly.0,
+            poly.1,
+            poly.0,
+            poly.1,
+            gate.0,
+            gate.1,
+            alone.0,
+            alone.1,
+            w1.0,
+            w1.1,
+            w2.0,
+            w2.1,
+            w3.0,
+            w3.1,
+            w3.0 + 200.0,
+            w3.1
+        );
+        let file = dir.join("candidates.csv");
+        fs::write(&file, csv).unwrap();
+        let curve = sites_history::PlantCurve {
+            points: vec![(1960.0, 0.0), (2000.0, 1.0)],
+            match_m: 1000.0,
+        };
+        let rows = industry_with_history(
+            &file,
+            &dir,
+            &t,
+            &|_, _| Some("Testtown".into()),
+            &params(),
+            &[],
+            Some(&curve),
+        )
+        .unwrap();
+        let site = |id: &str| rows.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(rows.iter().filter(|r| r.kind == "factory").count(), 2);
+        let works = site("p0");
+        assert_eq!(works.name, "Steel works");
+        assert_eq!(works.source, "history");
+        assert_eq!((works.year_from, works.year_to), (1938, 0));
+        assert_eq!(works.dates, "record");
+        assert_eq!(works.sizes, vec![(1938, 2), (1960, 3)]);
+        assert_eq!((works.size, works.sector.as_str()), (3, "steel"));
+        let mine = site("min");
+        assert_eq!(
+            (mine.year_from, mine.year_to, mine.area_ha),
+            (1920, 1978, 0.0)
+        );
+        // Plants: Mid has its recorded year; Big (90 % of the persons) is dated first.
+        let (big, small, mid) = (site("w1"), site("w2"), site("w3"));
+        assert_eq!((mid.year_from, mid.dates.as_str()), (1971, "record"));
+        assert_eq!(big.dates, "estimated");
+        assert!(big.year_from < small.year_from, "{big:?} {small:?}");
+        assert_eq!(small.year_from, 2000);
+        // The table carries everything to the loader.
+        fs::create_dir_all(dir.join("landscape")).unwrap();
+        fs::write(dir.join("landscape/industry.csv"), industry_csv(&rows)).unwrap();
+        let loaded = crate::sites::Sites::load(&dir).unwrap();
+        let l = loaded.industry.iter().find(|i| i.id == "p0").unwrap();
+        assert_eq!(l.size_at(1950), 2);
+        assert_eq!(l.size_at(1990), 3);
+        assert_eq!(l.reference, "https://example.org/a");
+        let m = loaded.industry.iter().find(|i| i.id == "min").unwrap();
+        assert_eq!(m.state(1980), crate::sites::SiteState::Derelict);
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn plants_are_ranked_with_the_plants_outside_the_grid() {
+        let (dir, t) = fixture("plantref");
+        let w = at(25.0, 11.0);
+        // The plant serves 1,000 persons; a plant outside the grid serves 99,000: the plant is the
+        // last 1 % of the national list and takes the last year of the curve.
+        let csv = format!(
+            "id,kind,source,year,name,x,y,area_m2,load\n\
+             w1,plant,hydrowaste,0,Small,{},{},0,1000\n\
+             r1,plant-ref,hydrowaste,0,,0,0,0,99000\n",
+            w.0, w.1
+        );
+        let file = dir.join("c.csv");
+        fs::write(&file, csv).unwrap();
+        let curve = sites_history::PlantCurve {
+            points: vec![(1960.0, 0.0), (2000.0, 1.0)],
+            match_m: 1000.0,
+        };
+        let rows =
+            industry_with_history(&file, &dir, &t, &|_, _| None, &params(), &[], Some(&curve))
+                .unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].year_from, 2000);
+        let alone = industry_with_history(
+            &file.with_file_name("none.csv"),
+            &dir,
+            &t,
+            &|_, _| None,
+            &params(),
+            &[],
+            Some(&curve),
+        );
+        assert!(alone.is_err(), "a missing list is an error");
         fs::remove_dir_all(&dir).unwrap();
     }
 
