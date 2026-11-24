@@ -5,7 +5,7 @@ Orchestration only, as build_region.py for catchments: downloads and format conv
 that changes simulation results in the Rust command line (`upstream-cli country ...`, `upstream-cli forcing`).
 
 Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<country>/country.toml
-       [--steps terrain,network,...] [--force]
+       [--steps terrain,network,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit),
@@ -13,8 +13,8 @@ validate (the country model against the gauges, KGE per gauge in validation/vali
 on the grid, the municipalities abroad with their census series, and the demand tables per unit of the package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
 a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
-forcing), display (the game package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing,
-boundary inflows, landscape components).
+forcing), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
+their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
 (UTrack moisture-recycling links of the units), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
@@ -51,6 +51,8 @@ class Country:
         self.dir = ROOT / "data/processed" / self.name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.force = force
+        # Package directory of the display step (default data/export/<name>, option --out).
+        self.out = None
 
     def missing(self, *paths) -> bool:
         return self.force or not all((self.dir / p).exists() for p in paths)
@@ -427,7 +429,7 @@ class Country:
 
     def display(self):
         d = self.config.get("display", {})
-        out = ROOT / "data/export" / self.name
+        out = self.out or ROOT / "data/export" / self.name
         out.mkdir(parents=True, exist_ok=True)
         (out / br.MANIFEST).unlink(missing_ok=True)
         units = self.units()
@@ -437,6 +439,7 @@ class Country:
         started = br.time.time()
         br.python("terrain_export.py", self.dir / "dem.tif", catchment, out, "--block", d.get("block", 5),
                   "--margin-cells", d.get("margin_cells", 4), "--river-km2", d.get("river_km2", 150))
+        border_inputs = br.display_borders(out, self.region)
         terrain_outputs = br.files_written_since(out, started)
         # Observed discharge at the package outlet (the main exit), if the region names a gauge for it.
         target = self.dir / "discharge.csv"
@@ -470,8 +473,9 @@ class Country:
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--",
                "--catchment", self.dir, "--units", blocks, "--out", out, *landscape)
         self.display_sites(out, ROOT / d.get("sites_params", "regions/common/sites.toml"))
-        inputs = [ROOT / "regions" / self.config["country"] / "country.toml", self.dir / "dem.tif",
-                  units / "labels.bin", units / "units.csv"]
+        inputs = [ROOT / "regions" / self.config["country"] / "country.toml",
+                  ROOT / "regions" / self.config["country"] / "region.toml", self.dir / "dem.tif",
+                  units / "labels.bin", units / "units.csv", *border_inputs]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)
 
     # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
@@ -652,8 +656,12 @@ def main() -> None:
     parser.add_argument("config", type=pathlib.Path)
     parser.add_argument("--steps", default=",".join(STEPS))
     parser.add_argument("--force", action="store_true")
+    parser.add_argument("--out", type=pathlib.Path,
+                        help="package directory of the display step (default data/export/<name>)")
     args = parser.parse_args()
     country = Country(args.config, args.force)
+    if args.out:
+        country.out = pathlib.Path(br.os.path.abspath(args.out))
     steps = args.steps.split(",")
     unknown = [s for s in steps if s not in STEPS]
     if unknown:
