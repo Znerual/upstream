@@ -567,7 +567,7 @@ fn percent(factor: f64) -> String {
     if p >= 0.0 {
         format!("+{p:.0} %")
     } else {
-        format!("\u{2212}{:.0} %", -p)
+        format!("-{:.0} %", -p)
     }
 }
 
@@ -575,7 +575,7 @@ fn signed(points: f64) -> String {
     if points >= 0.0 {
         format!("+{points:.0}")
     } else {
-        format!("\u{2212}{:.0}", -points)
+        format!("-{:.0}", -points)
     }
 }
 
@@ -978,7 +978,7 @@ mod tests {
             lines,
             vec![
                 "Running cost of the water network +15 % (for 2 years)",
-                "Economic output \u{2212}2 % (for 6 seasons)"
+                "Economic output -2 % (for 6 seasons)"
             ]
         );
         let l = effect_lines(&cfg, cfg.world_events.get("landsat1").unwrap(), &name);

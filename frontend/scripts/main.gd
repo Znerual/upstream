@@ -16,6 +16,9 @@ extends Node3D
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
 ##   UPSTREAM_INTRO=1|0     show or skip the introduction (shown in interactive games only, intro.gd)
+##   UPSTREAM_NEWS=paper|1|archive  show the folded newspaper, the latest front page or the archive of
+##                          world news (automated runs hide the paper otherwise, news.gd)
+##   UPSTREAM_NEWS_PAGE=N   open front page N of the newspaper archive (0 = oldest, -1 = latest)
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
@@ -36,6 +39,7 @@ const ClimatePanel := preload("res://scripts/climate_panel.gd")
 const Native := preload("res://scripts/native.gd")
 const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
+const News := preload("res://scripts/news.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out)
 
@@ -53,6 +57,7 @@ var build_mode
 var action_panels
 var climate_panel  # era badge and climate window (climate_panel.gd)
 var intro  # introduction (intro.gd)
+var news  # newspaper of world events (news.gd) or null without player actions
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -123,6 +128,10 @@ func _ready() -> void:
 	climate_panel = ClimatePanel.new()
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
+	if actions != null:
+		news = News.new()
+		add_child(news)
+		news.setup(actions.api, layout)
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
@@ -239,6 +248,8 @@ func _advance(refresh := true) -> void:
 		climate_panel.refresh()
 	if action_panels != null:
 		action_panels.refresh()
+	if news != null:
+		news.refresh()
 	# The summary of the season: always in play, in automated runs only on request.
 	if played and (OS.get_environment("UPSTREAM_SEASONS") == "" or OS.get_environment("UPSTREAM_SUMMARY") == "1"):
 		hud.show_summary()
@@ -454,6 +465,8 @@ func _screenshot_run(path: String) -> void:
 		climate_panel.open()
 	if OS.get_environment("UPSTREAM_HIDE_MESSAGES") != "":
 		hud.hide_summary()
+	if news != null:
+		news.apply_env()
 	if OS.get_environment("UPSTREAM_ABOUT") == "1":
 		hud.toggle_about()
 	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
