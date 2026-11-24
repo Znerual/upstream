@@ -144,6 +144,23 @@ pub struct ActionParams {
     pub preview: PreviewRules,
     pub day_zero: DayZeroRules,
     pub flood: FloodStatRules,
+    pub hydropower: HydropowerRules,
+}
+
+/// Placement limits of hydropower orders (`[hydropower]` of `actions.toml`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct HydropowerRules {
+    pub min_mw: f64,
+    pub max_mw: f64,
+    pub min_mean_flow_m3s: f64,
+    pub max_head_m: f64,
+    pub max_plants_per_unit: usize,
+    pub max_upgrade_share: f64,
+    pub min_pumped_mw: f64,
+    pub max_pumped_mw: f64,
+    pub pumped_min_elevation_m: f64,
+    /// Target approval points per 100 MW the player built (standing shock; positive helps).
+    pub approval_per_100mw: Vec<(String, f64)>,
 }
 
 impl ActionParams {

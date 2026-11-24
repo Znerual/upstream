@@ -722,11 +722,18 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
             .max_by_key(|&k| assigned.iter().filter(|&&a| a == k).count())
             .expect("donors"),
     };
-    fs::copy(
-        &donors[most].params,
-        format!("{units_dir}/params-basin-karst.txt"),
-    )
-    .map_err(|e| e.to_string())?;
+    // The Muskingum-Cunge threshold of the run goes with them (`channel_routing_km2`).
+    let mut basin_text = fs::read_to_string(&donors[most].params)
+        .map_err(|e| format!("{}: {e}", donors[most].params))?;
+    let channel: f64 = options.get("channel-routing-km2", DEFAULT_CHANNEL_ROUTING_KM2)?;
+    if channel > 0.0 {
+        if !basin_text.ends_with('\n') {
+            basin_text.push('\n');
+        }
+        basin_text.push_str(&format!("channel_routing_km2 = {channel}\n"));
+    }
+    fs::write(format!("{units_dir}/params-basin-karst.txt"), basin_text)
+        .map_err(|e| e.to_string())?;
     println!("wrote {out} and the parameter zones in {units_dir}");
     Ok(())
 }
@@ -856,6 +863,9 @@ pub(crate) struct Model {
     glacier_weather: Option<GlacierWeather>,
     donor_of_unit: Vec<usize>,
     donor_names: Vec<String>,
+    /// Lakes and reservoirs of the region table (`--waterbodies`), placed from their
+    /// construction year as in the game (`upstream_sim::waterbodies::WaterbodySchedule`).
+    waterbodies: Option<upstream_sim::waterbodies::WaterbodySchedule>,
 }
 
 /// Parameters of one donor or zone: land (with the layered soil when the file has it), flow
@@ -882,6 +892,11 @@ impl ParamSet {
     }
 }
 
+/// Upstream area from which the reaches of the country model route by Muskingum-Cunge with
+/// celerity and diffusion from the channel geometry instead of linear reservoirs with their
+/// set's calibrated velocity, km2 (`docs/modules/country.md`, 1.3).
+pub(crate) const DEFAULT_CHANNEL_ROUTING_KM2: f64 = 2500.0;
+
 /// The inputs of the country model, loaded once: the network, the forcing, the parameter sets of
 /// the donors and zones with every unit's set, karst shares, the aquifer pattern, the glacier
 /// layer and the boundary inflows. [`Inputs::basin`] assembles a model from them, for the whole
@@ -901,6 +916,9 @@ pub(crate) struct Inputs {
     /// Velocity reference area of every set and of the zone in calibration, km2; `None`: every reach
     /// takes its set's calibrated velocity (`--downstream-velocity 0`).
     velocity_reference_km2: Option<Vec<f64>>,
+    /// Upstream area from which reaches route by Muskingum-Cunge, km2 (`--channel-routing-km2`,
+    /// 0 for none; `upstream_sim::channel`).
+    channel_routing_km2: Option<f64>,
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
@@ -1088,6 +1106,10 @@ pub(crate) fn load_inputs(
                 .chain(zone.map(|z| z.2))
                 .collect()
         }),
+        channel_routing_km2: Some(
+            options.get::<f64>("channel-routing-km2", DEFAULT_CHANNEL_ROUTING_KM2)?,
+        )
+        .filter(|&a| a > 0.0),
         glaciers,
         glacier_weather,
         boundaries,
@@ -1240,6 +1262,13 @@ impl Inputs {
         if !inflows.is_empty() {
             model = model.with_boundary(BoundaryInflows::new(inflows));
         }
+        if let Some(a) = self.channel_routing_km2 {
+            let outlet: Vec<f64> = units
+                .iter()
+                .map(|&u| net.geometry[u].outlet_elevation_m)
+                .collect();
+            model.river.set_channel_routing(Some(a), &outlet);
+        }
         Ok(model)
     }
 }
@@ -1252,14 +1281,39 @@ fn build_model(
     let mut inputs = load_inputs(units_dir, options, net, None)?;
     let n = inputs.net.reaches.len();
     let basin = inputs.basin(None, &vec![false; n], None)?;
-    let model = Model {
+    let mut model = Model {
         basin,
         dates: std::mem::take(&mut inputs.dates),
         forcing: std::mem::take(&mut inputs.forcing),
         glacier_weather: inputs.glacier_weather.take(),
         donor_of_unit: inputs.unit_set.clone(),
         donor_names: inputs.names.clone(),
+        waterbodies: None,
     };
+    // Lakes and reservoirs (`--waterbodies TABLE`, the region table of the `waterbodies` step):
+    // the bodies that exist in the first forcing year are placed before the spin-up, the
+    // later dams in their construction year, empty (as `upstream_godot::landscape` does).
+    if let Some(path) = options.0.get("waterbodies") {
+        let records = upstream_sim::waterbodies::Record::parse_table(
+            &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+        )?;
+        let n = model.basin.river.reaches.len();
+        if let Some(r) = records.iter().find(|r| !r.dropped && r.unit >= n) {
+            return Err(format!(
+                "{path}: water body {} in unit {} outside the network",
+                r.id, r.unit
+            ));
+        }
+        let mut schedule = upstream_sim::waterbodies::WaterbodySchedule::new(records);
+        let first = year_of(model.dates.first().ok_or("no forcing days")?);
+        schedule.place_due(&mut model.basin, first, first);
+        println!(
+            "water bodies: {} of {} placed at the start ({first}), the others from their construction year",
+            schedule.placed_count(),
+            schedule.records.len()
+        );
+        model.waterbodies = Some(schedule);
+    }
     Ok((model, inputs.net))
 }
 
@@ -1540,19 +1594,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         recorder = Some(rec);
     }
     let mut sed_sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); sed_gauges.len()];
-    // Lakes and reservoirs (`--waterbodies TABLE` of `upstream-cli waterbodies`), placed in their
-    // construction year after the spin-up.
-    let mut schedule = match options.0.get("waterbodies") {
-        Some(path) => {
-            let records = upstream_sim::waterbodies::Record::parse_table(
-                &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
-            )?;
-            println!("water bodies: {} from {path}", records.len());
-            Some(upstream_sim::waterbodies::WaterbodySchedule::new(records))
-        }
-        None => None,
-    };
-    let first_year = model.dates.first().map_or(0, |d| crate::year_of(d));
+    let mut hydro = crate::hydropower_cmd::Recorder::from_options(options, net.reaches.len())?;
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
@@ -1565,11 +1607,12 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     for (k, (date, day)) in model.dates.iter().zip(&model.forcing).enumerate() {
         // Calendar day and year (glacier year end and geometry follow the dates).
         crate::glacier_cmd::set_date(&mut model.basin, date);
+        if let Some(schedule) = model.waterbodies.as_mut() {
+            let first = year_of(&model.dates[0]);
+            schedule.place_due(&mut model.basin, year_of(date), first);
+        }
         if let Some(w) = &model.glacier_weather {
             w.hand_over(&mut model.basin, &elevation, k);
-        }
-        if let Some(sc) = schedule.as_mut() {
-            sc.place_due(&mut model.basin, crate::year_of(date), first_year);
         }
         let d = model.basin.step(day);
         for (s, &u) in sim.iter_mut().zip(&watched) {
@@ -1582,6 +1625,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
         }
         outlet.push(d.outflow[main_outlet]);
+        if let Some(h) = hydro.as_mut() {
+            h.record(&d.outflow);
+        }
     }
     let elapsed = started.elapsed().as_secs_f64();
     println!(
@@ -1677,5 +1723,8 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         )?;
     }
     println!("wrote {out}/validation.csv");
+    if let Some(h) = &hydro {
+        h.finish(&model.dates, net.reaches.len())?;
+    }
     Ok(())
 }

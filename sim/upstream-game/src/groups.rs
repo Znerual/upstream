@@ -64,6 +64,10 @@ pub struct DriverCtx {
     pub growth_dev: f64,
     pub debt_burden: f64,
     pub mean_condition: f64,
+    /// Electricity price index and net import share of the season (`energy.rs`; 1 and 0
+    /// without the energy system).
+    pub energy_price: f64,
+    pub import_share: f64,
 }
 
 /// A policy stance: group, policy id, target points.
@@ -89,6 +93,10 @@ pub fn driver_value(d: Driver, s: &SeasonSummary, ctx: &DriverCtx) -> f64 {
         Driver::Prosperity => ctx.growth_dev,
         Driver::Debt => ctx.debt_burden,
         Driver::Condition => ctx.mean_condition - 0.7,
+        Driver::EnergyPrice => (ctx.energy_price - 1.0).clamp(0.0, 3.0),
+        Driver::RiverStress => s.energy.river_stress.clamp(0.0, 1.0),
+        Driver::HydroLoss => s.energy.hydro_loss_share.clamp(0.0, 1.0),
+        Driver::ImportShare => ctx.import_share.clamp(0.0, 1.0),
     }
 }
 
@@ -223,6 +231,8 @@ mod tests {
             growth_dev: 0.0,
             debt_burden: 0.0,
             mean_condition: 0.7,
+            energy_price: 1.0,
+            import_share: 0.0,
         }
     }
 

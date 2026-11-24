@@ -1,0 +1,73 @@
+# Energy system of the game (sim/upstream-game/src/energy.rs; equations in docs/modules/hydropower.md, "Energy
+# system"). The country's record is regions/<region>/energy_history.csv. Energy in GWh, prices in EUR/MWh at 2020
+# prices, carbon price in EUR per t CO2. Values marked as estimates are game design.
+
+# Shares of the year by season (winter, spring, summer, autumn). Estimates: the Austrian load peaks in winter; wind
+# and solar are spread over the year (wind in winter, solar in summer).
+demand_season_share = [0.28, 0.24, 0.23, 0.25]
+wind_solar_season_share = [0.24, 0.27, 0.27, 0.22]
+
+# Share of a change of the supply that the thermal plants take; the rest changes the net imports (estimate).
+thermal_share_of_change = 0.5
+
+# Reference wholesale price without a carbon price (estimate of the order of the 2010s, 2020 prices).
+reference_price_eur_mwh = 60.0
+# Share of the per-m3 running cost of the water network that is electricity (pumping; estimate).
+network_energy_share = 0.3
+
+# After the record: consumption growth a year (electrification) and wind and solar added a year without the
+# player's programme (estimates).
+demand_growth = 0.012
+wind_solar_gwh_per_year = 500.0
+
+# Before the record (1970): consumption scaled with the GDP of gdp.csv with this elasticity, derived from Austrian
+# consumption 1950 and 1970 (5.6 and 24 TWh; E-Control operating statistics, used offline only) against the GDP of
+# gdp.csv (ratio 4.3 against 2.8: elasticity 1.4); the fuel shares of the 1950s thermal plants (lignite and hard
+# coal, some oil and gas) are an estimate.
+early_gdp_elasticity = 1.4
+early_fuels = { hard_coal = 0.3, lignite = 0.5, oil = 0.1, gas = 0.1 }
+
+# Renewables programme (law `renewables`): wind and solar added a year at full level, the market premium the fund
+# pays per MWh of the programme's generation in 2020, its yearly decline (learning), and the fund's share
+# (estimates; IRENA 2021 puts new onshore wind and solar in Europe at 42 and 61 USD/MWh, close to the market price).
+renewables_gwh_per_year = 2000.0
+renewables_premium_eur_mwh = 40.0
+renewables_premium_decline = 0.04
+renewables_fund_share = 0.5
+
+# Plants the player built: share of the sales the fund keeps (the rest goes to the operating utility) and the
+# operating cost per MWh (estimates).
+sales_fund_share = 0.5
+sales_opex_eur_mwh = 10.0
+
+# Peak plants that replace the peak hydropower a peaking limit moves (open-cycle gas; estimate), t CO2/MWh.
+peak_emission_factor = 0.55
+# Pumped storage the player builds: full-load hours of turbine operation a year and the round trip (0.70 to 0.87 in
+# the literature, central about 0.80; search summary); its pumping energy comes from imports and base load.
+pumped_full_load_hours = 1200.0
+pumped_round_trip = 0.78
+
+# Emissions of the imports (shown, not counted in the national inventory): the order of the European mix (estimate).
+import_emission_factor = 0.30
+
+status = "estimated"
+source = "Emission factors: IPCC AR5 WG3 Annex III table A.III.2 (direct emissions, medians: pulverised coal 760, gas combined cycle 370 g CO2/kWh), lignite and oil from the IPCC 2006 default fuel factors (101 and 77.4 t CO2/TJ) at 36 % efficiency. Record: Statistik Austria energy balances (CC BY 4.0). Everything else is game design (estimates, marked above)."
+
+# Direct emission factors, t CO2 per MWh of electricity.
+[emission_factors]
+hard_coal = 0.76
+lignite = 1.01
+oil = 0.77
+gas = 0.37
+
+# Carbon price (law `carbon_price`): the coal and lignite shares of the thermal generation fall with exp(-price /
+# coal_switch_eur_t), oil with exp(-price / oil_switch_eur_t); up to import_shift_max of the thermal generation moves
+# to imports; the emissions outside the power sector fall by up to nonpower_cut_max (all game design).
+[carbon]
+coal_switch_eur_t = 60.0
+oil_switch_eur_t = 80.0
+import_shift_max = 0.3
+import_shift_eur_t = 100.0
+nonpower_cut_max = 0.5
+nonpower_cut_eur_t = 150.0
+pass_through = 1.0

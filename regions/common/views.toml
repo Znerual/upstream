@@ -474,6 +474,19 @@ unit = "ha"
   nodes_any = ["surface_water_mapping", "hydrological_model"]
 
 [[view]]
+id = "hydropower"
+name = "Hydropower"
+description = "Hydropower plants and the state of their rivers: run-of-river and storage plants, diversions whose residual flow fell below a tenth of the mean flow, peaking below storage plants (sim/upstream-godot/src/hydro_views.rs)."
+categorical = true
+unit = "MW"
+  [[view.level]]
+  level = 1
+  name = "Plants and rivers"
+  note = "Every plant of the region's plant table and yours, sized by capacity; the units washed by the state of the river at the plant in the last season."
+  source = "static"
+  resolution = "display"
+
+[[view]]
 id = "health"
 name = "Health"
 description = "Cholera per unit: deaths from the registry, one season late; cases with health surveillance. Units above the declaration threshold are marked."

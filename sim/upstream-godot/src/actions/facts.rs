@@ -33,7 +33,46 @@ impl Campaign {
             household_now_m3d: now,
             governed,
             building_code: self.building_code_facts(hh),
+            hydro: self.plant_facts(game),
+            hydro_tables: self.hydro.is_some(),
         };
+    }
+
+    /// Every plant of the game with its last season.
+    fn plant_facts(&self, game: &Game) -> Vec<crate::game::PlantFact> {
+        let Some(h) = self.hydro.as_ref() else {
+            return Vec::new();
+        };
+        let year = game.current_date().map_or(i32::MIN, |d| d.season_year());
+        let last = h.last.as_ref();
+        h.plants()
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let p = &r.plant;
+                let s = last.and_then(|l| l.plants.get(i)).filter(|s| s.days > 0);
+                crate::game::PlantFact {
+                    name: p.name.clone(),
+                    river: p.river.clone(),
+                    kind: p.kind.name().into(),
+                    unit: p.unit,
+                    year: p.year,
+                    operating: p.operating(year),
+                    player: h.player.iter().any(|(_, k)| *k == i),
+                    capacity_mw: p.capacity_mw,
+                    head_m: r.head_m,
+                    design_flow_m3s: r.design_flow_m3s,
+                    mean_flow_m3s: r.mean_flow_m3s,
+                    diversion: p.diversion,
+                    season_gwh: s.map_or(0.0, |s| s.energy_mwh / 1000.0),
+                    turbine_m3s: s.map_or(0.0, |s| s.turbine_m3s),
+                    residual_m3s: s.map_or(0.0, |s| s.residual_m3s),
+                    peak_ratio: s.map_or(1.0, |s| s.peak_ratio),
+                    poor_share: s.map_or(0.0, |s| s.poor_days as f64 / s.days.max(1) as f64),
+                    has_season: s.is_some(),
+                }
+            })
+            .collect()
     }
 
     /// The building code in force, its compliance and cut, and a pending change.

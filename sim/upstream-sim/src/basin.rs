@@ -1169,6 +1169,11 @@ impl Basin {
     /// state. The cycles that follow only have to settle the seasonal state around the steady
     /// heads instead of draining or filling thick aquifers over decades to centuries.
     ///
+    /// With Muskingum-Cunge routing of the large reaches ([`RiverNetwork::set_channel_routing`]),
+    /// every cycle sets their parameters from its mean outflow, the reference discharge of the
+    /// constant-parameter method ([`crate::channel`]); before the first cycle they route as
+    /// linear reservoirs.
+    ///
     /// The active storage is [`Basin::storage_mm`] minus the aquifer water below the reference
     /// heads: the steady heads once set, before that the drain levels. That water is a constant
     /// part of the state that would hide changes of a few millimetres.
@@ -1217,8 +1222,19 @@ impl Basin {
                 b.set_day(d);
             }
             let (mut recharge, mut pumping) = (vec![0.0; units], vec![0.0; units]);
+            let mut outflow = vec![
+                0.0;
+                if self.river.channel.is_some() {
+                    units
+                } else {
+                    0
+                }
+            ];
             for (i, day) in forcing.iter().enumerate() {
                 let d = self.step(day);
+                for (sum, q) in outflow.iter_mut().zip(&d.outflow) {
+                    *sum += q;
+                }
                 for (sum, r) in recharge.iter_mut().zip(&d.aquifer_recharge_mm) {
                     *sum += r;
                 }
@@ -1235,6 +1251,11 @@ impl Basin {
             let count = days.max(1) as f64;
             recharge.iter_mut().for_each(|r| *r /= count);
             pumping.iter_mut().for_each(|p| *p /= count);
+            if !outflow.is_empty() {
+                // The Muskingum-Cunge reaches take the cycle's mean flow as reference discharge.
+                outflow.iter_mut().for_each(|q| *q /= count);
+                self.river.set_channel_reference(&outflow);
+            }
             if let Some(aquifer) = self.aquifer.as_mut() {
                 let change = steady_for.as_ref().map_or(f64::INFINITY, |old| {
                     let volume = |v: &[f64], i: usize| v[i] * area[i];
@@ -2484,6 +2505,31 @@ mod tests {
         assert!(
             drift.abs() < 0.01 * start_active.abs(),
             "drift {drift} mm of {start_active} mm"
+        );
+    }
+
+    /// With Muskingum-Cunge routing switched on, the spin-up sets the large reaches' reference
+    /// discharge to their mean outflow of the last cycle; the small ones stay linear reservoirs.
+    #[test]
+    fn spin_up_sets_the_channel_reference_discharge() {
+        let forcing = year_of_forcing();
+        let mut basin = thick_upland_basin();
+        let outlet = [1300.0, 1150.0, 500.0];
+        // Only the outlet reach (25 km2 upstream) is large.
+        basin.river.set_channel_routing(Some(20.0), &outlet);
+        basin.spin_up(&forcing, 0.01, 40);
+        let channel = basin.river.channel.clone().expect("channel routing");
+        assert_eq!(channel.large, vec![false, false, true]);
+        assert!(channel.reaches[2].is_some() && channel.reaches[0].is_none());
+        let mean: f64 = forcing
+            .iter()
+            .map(|day| basin.step(day).outflow[2])
+            .sum::<f64>()
+            / forcing.len() as f64;
+        let reference = channel.reference_m3s[2];
+        assert!(
+            (reference - mean).abs() < 0.05 * mean,
+            "reference {reference}, mean {mean}"
         );
     }
 

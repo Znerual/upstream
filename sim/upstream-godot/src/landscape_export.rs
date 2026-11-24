@@ -9,6 +9,7 @@
 //! | `landcover` | `shares.csv` (year, unit, class, share), `landcover.toml` (class table), `co2.csv` | `landcover/units-<n>/shares.csv`, the class table and CO2 series passed as arguments |
 //! | `moisture` | `links.csv` (the UTrack links between the cells that hold units), `unit_cells.csv` (only with `landcover`) | `landcover/units-<n>/moisture/` |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
+//! | `hydropower` | `plants.csv` (plant table with units, `upstream_sim::hydropower::Plant`) | `hydropower/plants.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
@@ -161,6 +162,20 @@ pub fn export_landscape(
         if records.iter().any(|r| !r.dropped) {
             write(&root.join("waterbodies/waterbodies.csv"), &text)?;
             parts.push("waterbodies".into());
+        }
+    }
+
+    // Hydropower plants (`hydro.rs`): the plants snapped to the units by `upstream-cli hydropower`.
+    let plants = catchment.join("hydropower/plants.csv");
+    if present(&plants) {
+        let text = read(&plants)?;
+        let list = upstream_sim::hydropower::Plant::parse_table(&text)?;
+        if list.iter().any(|p| p.unit >= units) {
+            return Err("a hydropower plant lies in a unit that does not exist".into());
+        }
+        if !list.is_empty() {
+            write(&root.join("hydropower/plants.csv"), &text)?;
+            parts.push("hydropower".into());
         }
     }
 

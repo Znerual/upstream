@@ -46,7 +46,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "wetlands", "sediment", "display",
+         "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "boundaries", "calibrate", "emissions", "wetlands", "sediment", "display",
          "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
@@ -508,6 +508,30 @@ class Catchment:
             hzb = wb["level_gauge_hzb"]
             python("ehyd_series.py", ehyd_series_file("owf", "W-Tagesmittel", hzb), out / "level_cm.csv",
                    "--value-name", "level_cm")
+
+    def hydropower(self):
+        """Hydropower plants of the region's plant databases (`[hydropower]` of region.toml) snapped to the units
+        (`upstream-cli hydropower`, docs/modules/hydropower.md). Skipped for a country without `[hydropower]`."""
+        hp = self.country.get("hydropower")
+        if not hp:
+            return
+        out = self.dir / "hydropower"
+        defaults = [ROOT / "regions/common/hydropower.toml"]
+        region_defaults = ROOT / "regions" / self.config["country"] / "hydropower_defaults.toml"
+        if region_defaults.exists():
+            defaults.append(region_defaults)
+        defaults = ",".join(str(d) for d in defaults)
+        args = ["--grid", self.dir / "grid/dem", "--raw", ROOT / "data/raw", "--defaults", defaults,
+                "--country", hp["country_code"], "--sources", ",".join(hp.get("sources", ["jrc", "wri", "opsd"]))]
+        overrides = ROOT / "regions" / self.config["country"] / "hydropower.csv"
+        if overrides.exists():
+            args += ["--overrides", overrides]
+        python("hydropower_candidates.py", out / "candidates.csv", *args)
+        units = self.dir / f"units-{self.config['calibration']['units']}"
+        bodies = self.dir / "waterbodies/waterbodies.csv"
+        link = ["--waterbodies", bodies] if bodies.exists() else []
+        run(CLI, "hydropower", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
+            "--defaults", defaults, *link, "--out", out / "plants.csv")
 
     def boundaries(self):
         """Boundary table for the calibration units: reach, kind and the inflow series."""

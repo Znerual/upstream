@@ -146,6 +146,8 @@ fn snow_cover_and_light_rain_do_not_erode() {
 fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
     let mut net = y_network();
     net.set_waterbody(1, Waterbody::Reservoir(reservoir()));
+    // Part of the reach bypasses the reservoir (its own catchment is 60 % of the unit's water).
+    net.set_waterbody_share(1, 0.6);
     let p = SedimentParams {
         glacier_ssc_mg_l: 500.0,
         transport: TransportParams {

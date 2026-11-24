@@ -307,3 +307,60 @@ lifetime_years = 1000
 decay_per_season = 0.0
 status = "derived"
 source = "Yearly payment of 150 EUR per ha (opex 1.5 times the set-up cost): the OEPUL 2023 catch-crop premium bands are 81 to 220 EUR per ha and year (AMA information sheet, October 2025, section 8, read). Set-up (guidance systems for fixed wheel lanes, advice) 100 EUR per ha: estimate. The programme runs as long as it is paid and does not decay."
+
+[[project]]
+id = "hydropower"
+name = "Hydropower plant"
+kind = "hydropower"
+capacity_unit = "MW"
+unit_size = 10.0
+capex_central_eur = 3000000.0
+capex_low = 1500000.0
+capex_high = 7000000.0
+capex_meur_per_unit = 30.0
+per_100km = false
+build_seasons = 24
+opex_frac_year = 0.015
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.002
+status = "estimated"
+source = "Capex per MW: IRENA Renewable Power Generation Costs 2021, table 6.2: total installed cost of hydropower 0 to 50 MW 2000-2021, 5th percentile 838, weighted average 1,634, 95th percentile 3,563 USD/kW (read); the Gemeinschaftskraftwerk Inn (89 MW, about 472 to 605 MEUR, EIB and others, search summary) gives 5,300 to 6,800 EUR/kW. The central 3,000 EUR/kW holds fish passes, approval and residual-flow works of an Alpine plant (estimate). Build time six years with the approval (estimate; the Kaunertal extension has been in approval since 2025, search summary). IPCC AR5 Annex III table A.III.1: fixed O&M 35 USD/kW/yr median (about 1.5 % of capex)."
+
+[[project]]
+id = "hydropower_upgrade"
+name = "Hydropower plant upgrade"
+kind = "hydropower"
+capacity_unit = "MW"
+unit_size = 10.0
+capex_central_eur = 1200000.0
+capex_low = 600000.0
+capex_high = 2500000.0
+capex_meur_per_unit = 12.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.01
+upkeep_frac_year = 0.01
+lifetime_years = 50
+decay_per_season = 0.002
+status = "estimated"
+source = "Revitalisation of an existing plant (new turbines and a higher design flow; the NGP 2021 notes that revitalisation raised the Regelarbeitsvermoegen, p. 204, read). Cost per added MW: estimate, below a new plant (no new weir, no new approval of the site)."
+
+[[project]]
+id = "pumped_storage"
+name = "Pumped-storage plant"
+kind = "pumped_storage"
+capacity_unit = "MW"
+unit_size = 50.0
+capex_central_eur = 1000000.0
+capex_low = 600000.0
+capex_high = 2000000.0
+capex_meur_per_unit = 50.0
+per_100km = false
+build_seasons = 24
+opex_frac_year = 0.01
+upkeep_frac_year = 0.008
+lifetime_years = 80
+decay_per_season = 0.002
+status = "estimated"
+source = "Order of 1,000 EUR/kW of Alpine pumped storage in existing reservoir systems (Reisseck II 430 MW, Limberg III 480 MW; costs from press reports, search summary, not read). Build time and running costs: estimates."

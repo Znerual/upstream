@@ -34,7 +34,7 @@ var layout  # layout.gd
 
 var _bar_buttons := {}
 var _build_toggle: Button  # folds the build tools of the top bar
-var _tools_row: HBoxContainer
+var _tools_row: PanelContainer  # tray of the unfolded build tools (layout.add_top_tray)
 var _window_buttons := {}
 var _readout: Label
 var _tool_panel: PanelContainer
@@ -54,8 +54,10 @@ var _open_window := ""
 var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
+var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
+var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
 var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
@@ -137,14 +139,15 @@ func _build_bar() -> void:
 	_build_toggle.tooltip_text = "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
 	_build_toggle.pressed.connect(func(): _set_tools_open(not _tools_row.visible))
 	tools.add_child(_build_toggle)
-	_tools_row = HBoxContainer.new()
-	_tools_row.add_theme_constant_override("separation", 4)
-	tools.add_child(_tools_row)
+	# The unfolded tools lie in a tray under the top bar (layout.gd), so the bar keeps one row.
+	var tray: Array = layout.add_top_tray()
+	_tools_row = tray[0]
+	var tool_flow: HFlowContainer = tray[1]
 	for t in controller.TOOLS:
 		var id: String = t["id"]
 		if not controller.tool_available(id):
 			continue
-		var b := _button(_tools_row, t["name"], func(): _on_tool_pressed(id), true)
+		var b := _button(tool_flow, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
 	_set_tools_open(false)
@@ -152,7 +155,7 @@ func _build_bar() -> void:
 		if controller.tool != "":
 			_set_tools_open(true))
 	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["health", "Health"]]:
+	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["energy", "Energy"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
 
@@ -337,6 +340,9 @@ func _rebuild_tool() -> void:
 		"floodplain": "Click a unit on a river. Reconnect former floodplain (levees removed or set back) or dike a retention polder; both lower flood peaks downstream.",
 		"storm_water": "Click a unit with a town. Retention basins, unsealing or separate sewers for part of its sealed area: less fast runoff, fewer sewer overflows.",
 		"soil_care": "Click a unit with fields. Pay for fixed wheel lanes, lighter machines and cover crops: compacted fields loosen over years.",
+		"hydropower": "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for.",
+		"hydropower_upgrade": "Click a unit with a hydropower plant. New turbines raise its capacity and design flow.",
+		"pumped_storage": "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
 	# stays on the title as a tooltip.
@@ -546,7 +552,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -558,6 +564,10 @@ func _fill_window() -> void:
 			_set_title("Health", "Waterborne disease and epidemics")
 			if health_panel != null:
 				health_panel.fill(self, _window_body)
+		"energy":
+			_set_title("Energy", "Electricity mix, hydropower and emissions")
+			if energy_panel != null:
+				energy_panel.fill(self, _window_body)
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
@@ -861,6 +871,15 @@ func _fill_law() -> void:
 		_law_land_anchor = _label(_window_body, "Land, fields and roads", 15)
 		for p in land_laws:
 			_law_row(p)
+	# Energy and hydropower: the carbon price, the residual flow at diversions, the peaking limit
+	# and the wind and solar programme (docs/modules/hydropower.md).
+	var energy_laws: Array = api.policies().filter(func(p): return p.get("energy", false))
+	_law_energy_anchor = null
+	if not energy_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_energy_anchor = _label(_window_body, "Energy and hydropower", 15)
+		for p in energy_laws:
+			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
@@ -1071,7 +1090,8 @@ func _fill_budget() -> void:
 		return
 	var b: Dictionary = o["budget"]
 	_label(_window_body, "Last season's budget", 15)
-	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""]])
+	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""],
+		["Electricity sales", b.get("electricity_sales", 0.0), "The fund's half of the sales of the hydropower plants you built (the other half goes to the operating utility)."]])
 	_label(_window_body, "Mandatory costs (paid every season)", 13, DIM_TEXT)
 	_budget_rows(mandatory_lines(b, t))
 	_label(_window_body, "Your decisions", 13, DIM_TEXT)
@@ -1079,6 +1099,7 @@ func _fill_budget() -> void:
 		["Operation of new projects", -b["project_opex"], ""], ["Maintenance", -b["maintenance"], ""],
 		["Construction", -b["construction"], ""], ["Law enforcement", -b["enforcement"], ""],
 		["Research", -b["research"], ""], ["New laws", -b["admin"], ""], ["Interest", -b["interest"], ""],
+		["Wind and solar programme", -b.get("renewables_programme", 0.0), "The fund's share of the market premium for the generation the programme added."],
 	])
 	var total: float = b["debt_before"] - b["debt_after"]
 	var total_row := _row(_window_body)
@@ -1128,6 +1149,11 @@ func show_law_land() -> void:
 	await _show_law_section("land")
 
 
+## Opens the law window scrolled to its Energy and hydropower section (UPSTREAM_PANEL=law_energy).
+func show_law_energy() -> void:
+	await _show_law_section("energy")
+
+
 ## Opens the law window scrolled to its Towns and buildings section (UPSTREAM_PANEL=law_buildings).
 func show_law_buildings() -> void:
 	await _show_law_section("buildings")
@@ -1137,7 +1163,7 @@ func _show_law_section(section: String) -> void:
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor}
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor}
 	var anchor: Control = anchors.get(section)
 	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")

@@ -503,7 +503,7 @@ label = "Paris Agreement"
 headline = "Paris: the world agrees to limit warming"
 deck = "195 countries aim for well below 2 degrees and to try for 1.5"
 story = "After two weeks of negotiation, the climate conference in Paris adopted an agreement that binds rich and poor countries alike. Each country will set its own emission targets and raise them every five years. The goal is to hold warming well below 2 degrees."
-reason = "Paris raised the standing of countries with climate laws; reputation +3, environmentalists +3 for 2 years, the energy-transition law needs 15 % less political capital for 2 years."
+reason = "Paris raised the standing of countries with climate laws; reputation +3, environmentalists +3 for 2 years, the carbon-price law needs 15 % less political capital for 2 years."
 source = "Adopted 12 December 2015: https://unfccc.int/process-and-meetings/the-paris-agreement ; https://en.wikipedia.org/wiki/Paris_Agreement"
 status = "verified"
 [[event.effect]]
@@ -516,7 +516,7 @@ points = 3.0
 seasons = 8
 [[event.effect]]
 kind = "law_capital"
-policies = ["energy_transition"]
+policies = ["carbon_price"]
 factor = 0.85
 seasons = 8
 

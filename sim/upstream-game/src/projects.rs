@@ -171,6 +171,9 @@ pub struct CapacityTotals {
     /// Protected persons (flood protection, after condition).
     pub protected_persons: f64,
     pub monitoring_stations: f64,
+    /// Hydropower plants and pumped storage the player built, MW (after condition).
+    pub hydropower_mw: f64,
+    pub pumped_storage_mw: f64,
     /// Neighbour ids covered by an operating border station with condition above 0.3
     /// (empty string = interior station).
     pub monitored_sites: Vec<String>,
@@ -195,6 +198,8 @@ pub fn capacity_totals(cfg: &Config, st: &CountryState) -> CapacityTotals {
             ProjectKind::Desalination => t.desalination_m3d += cap,
             ProjectKind::FloodProtection => t.protected_persons += cap,
             ProjectKind::Landscape => {}
+            ProjectKind::Hydropower => t.hydropower_mw += cap,
+            ProjectKind::PumpedStorage => t.pumped_storage_mw += cap,
             ProjectKind::Monitoring => {
                 t.monitoring_stations += cap;
                 if p.condition > 0.3 && !t.monitored_sites.contains(&p.site) {

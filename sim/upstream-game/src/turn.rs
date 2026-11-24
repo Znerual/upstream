@@ -385,6 +385,9 @@ pub fn resolve_turn(
         reject(&mut events, "pledge", "no summit is open".into());
     }
 
+    // Energy system of the season: renewables programme, mix, emissions, prices (`energy.rs`).
+    let energy_mix = crate::energy::step(cfg, &mut st, summary);
+
     // Mandatory costs decided by the season itself: grants to municipalities (commitments of
     // the season's connections, payouts of earlier ones) and the repair of flood damage.
     let grants = mandatory::step_grants(cfg, &mut st, summary);
@@ -501,6 +504,8 @@ pub fn resolve_turn(
         growth_dev: econ.growth_annual - economy::reference_growth(cfg, &st),
         debt_burden: (debt_years - 1.0).clamp(0.0, 5.0),
         mean_condition: projects::mean_condition(cfg, &st),
+        energy_price: energy_mix.as_ref().map_or(1.0, |m| m.price_index),
+        import_share: energy_mix.as_ref().map_or(0.0, |m| m.import_share),
     };
     let stances = policy::stances(cfg, &st);
     let mut shocks: Vec<Shock> = Vec::new();

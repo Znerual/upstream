@@ -86,6 +86,7 @@ impl Runtime {
             "wetlands" => landscape.is_some_and(|l| l.has_wetlands()),
             crate::floodplain_views::VIEW_ID => crate::floodplain_views::available(game),
             crate::sediment_view::VIEW => crate::sediment_view::available(game),
+            crate::hydro_views::VIEW_ID => crate::hydro_views::available(game),
             "glaciers" => landscape.is_some_and(|l| !l.glacier_units(game.basin()).is_empty()),
             crate::health_view::VIEW => game
                 .basin()
@@ -200,6 +201,7 @@ impl Runtime {
         )
         .or_else(|| crate::wetland_views::build(view, status.level, game, &self.grid))
         .or_else(|| crate::floodplain_views::build(view, status.level, game, &self.grid))
+        .or_else(|| crate::hydro_views::build(view, status.level, game, &self.grid))
         .or_else(|| crate::health_view::build(view, status.level, game, &self.grid))
         .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
@@ -353,6 +355,7 @@ impl UpstreamSim {
                 frame.level,
                 unit.max(0) as usize,
             );
+            let hydro = crate::hydro_views::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let health = crate::health_view::extra_rows(
                 game,
                 &id.to_string(),
@@ -373,6 +376,7 @@ impl UpstreamSim {
                 .chain(&extra)
                 .chain(&wetland)
                 .chain(&floodplain)
+                .chain(&hydro)
                 .chain(&health)
                 .chain(&sediment)
             {
@@ -601,6 +605,48 @@ impl UpstreamSim {
             e.set("x", f64::from(c[0]));
             e.set("y", f64::from(rt.terrain.height_at(c[0], c[1])));
             e.set("z", f64::from(c[1]));
+            out.push(&e.to_variant());
+        }
+        out
+    }
+
+    /// Symbols of the Hydropower view: per plant the unit, the position on the map (the lowest
+    /// display cell of the unit, where its river leaves it), the capacity in MW, the class of
+    /// `hydro_views::class_of` (0 run of river, 1 storage, 2 residual flow low, 3 peaking poor, 4
+    /// not yet running) and the name. Empty outside the view's data.
+    #[func]
+    fn hydro_markers(&self) -> VarArray {
+        let mut out = VarArray::new();
+        let Some((game, rt)) = game_runtime(self) else {
+            return out;
+        };
+        let mut lowest: std::collections::BTreeMap<usize, (f32, usize)> = Default::default();
+        for (i, &u) in rt.grid.unit.iter().enumerate() {
+            if u == crate::package::NO_UNIT {
+                continue;
+            }
+            let e = rt.grid.elevation_m[i];
+            let entry = lowest.entry(usize::from(u)).or_insert((f32::INFINITY, i));
+            if e < entry.0 {
+                *entry = (e, i);
+            }
+        }
+        for (unit, mw, class, name) in crate::hydro_views::markers(game) {
+            let Some(&(_, cell)) = lowest.get(&unit) else {
+                continue;
+            };
+            let (x, z) = (
+                (cell % rt.grid.width) as f32 + 0.5,
+                (cell / rt.grid.width) as f32 + 0.5,
+            );
+            let mut e = VarDictionary::new();
+            e.set("unit", unit as i64);
+            e.set("x", f64::from(x));
+            e.set("y", f64::from(rt.terrain.height_at(x, z)));
+            e.set("z", f64::from(z));
+            e.set("mw", mw);
+            e.set("class", class as i64);
+            e.set("name", name.as_str());
             out.push(&e.to_variant());
         }
         out

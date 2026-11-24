@@ -1,7 +1,8 @@
 # Policies and laws, region-independent defaults.
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
-#       road_salt_limit | tax | energy_transition | public_health | grants | soil_protection
+#       road_salt_limit | tax | carbon_price | residual_flow | peaking_limit | renewables |
+#       public_health | grants | soil_protection
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -21,7 +22,8 @@
 #   explain   one or two sentences: what the law does and whom it touches
 #   format    number of a level: percent (100 level %), effect_percent (100 effect_scale level %,
 #             the cut at full compliance), tariff_eur (level times the country's
-#             tariff_ref_eur_m3), gdp_share (100 level % of GDP; {money} is the levy per year)
+#             tariff_ref_eur_m3), gdp_share (100 level % of GDP; {money} is the levy per year),
+#             eur_per_tonne (the level as EUR per tonne of CO2)
 #   decimals  decimals of that number
 #   text      sentence of a level; {value} is the number with its unit
 #   off       sentence at the default level (the law not in force), optional
@@ -267,31 +269,112 @@ off = "Statutory grant rate of the country"
 steps = [{ from = -0.1, name = "Cut" }, { from = 0.001, name = "Raised" }]
 
 [[policy]]
-id = "energy_transition"
-name = "Energy and transport transition"
-kind = "energy_transition"
-unit = "strictness, 0 = none, 1 = greenhouse-gas emissions cut by effect_scale against the business-as-usual path"
+id = "carbon_price"
+name = "Carbon price"
+kind = "carbon_price"
+unit = "EUR per t CO2 on fossil fuels: switches the thermal fuels, moves thermal generation to imports and cuts the emissions of the rest of the economy (energy.rs, regions/common/energy.toml [carbon])"
 min = 0.0
-max = 1.0
+max = 200.0
 default = 0.0
 capital_cost = 25.0
 money_cost_meur = 2.0
-enforcement_cost_meur = 3.0
+enforcement_cost_meur = 2.0
 delay_seasons = 4
-compliance_floor = 0.3
-effect_scale = 0.8
-supporters = [{ group = "environmentalists", weight = 40.0 }, { group = "households", weight = 5.0 }]
-opponents = [{ group = "industry", weight = 25.0 }, { group = "rural", weight = 12.0 }, { group = "farmers", weight = 8.0 }]
+compliance_floor = 0.6
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 35.0 }]
+opponents = [{ group = "industry", weight = 30.0 }, { group = "rural", weight = 10.0 }, { group = "farmers", weight = 10.0 }, { group = "households", weight = 6.0 }]
 status = "estimated"
-source = "Game design: the climate lever of the player's country (emissions index of the society crate, which the summit pledges refer to). The cut of 80 % at full strictness, the costs and the stances are estimates; the Austrian government programme names climate neutrality by 2040 as its aim (to be checked against the primary text)."
+source = "Game design: replaces the energy-transition multiplier (roadmap item 15). Range: EU ETS prices reached about 85 EUR/t in 2023 (search summary); 200 EUR/t is above every observed price. Stances, costs and delay: estimates. The price feeds the electricity price, which households and industry feel through their drivers."
 
 [policy.display]
-explain = "Cuts the greenhouse-gas emissions of your country's energy and transport against the path without the law. It counts at the climate summits; industry and rural communities oppose it."
-format = "effect_percent"
+explain = "A price on every tonne of CO2 from fossil fuels. Power plants switch from coal and oil to gas and imports, industry, heating and transport cut their emissions, electricity gets dearer. It counts at the climate summits."
+format = "eur_per_tonne"
 decimals = 0
-text = "Greenhouse-gas emissions {value} below the path without the law"
-off = "No energy transition: emissions follow the path without the law"
-steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+text = "Carbon price of {value}"
+off = "No carbon price"
+steps = [{ from = 0.0, name = "Low" }, { from = 40.0, name = "Moderate" }, { from = 100.0, name = "High" }]
+
+[[policy]]
+id = "residual_flow"
+name = "Residual flow at hydropower diversions"
+kind = "residual_flow"
+unit = "strictness, 0 = no residual flow, 1 = the strict rule of [residual_flow] of regions/common/hydropower.toml (MJNQ_T plus a dynamic share), linear between"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 20.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 2.0
+delay_seasons = 8
+compliance_floor = 0.4
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 30.0 }, { group = "rural", weight = 15.0 }]
+opponents = [{ group = "industry", weight = 25.0 }]
+status = "estimated"
+source = "Rule after QZV Oekologie OG 2010 (BGBl. II 99/2010) section 13 (2): the residual flow must exceed the natural lowest daily flow and at least a third of the mean annual low flow (MJNQ_T), with a dynamic part that follows the natural flow (RIS, read). Cost: about 3 % of the Austrian hydropower generation (NGP 2021, p. 204) to 5 to 6 % (RestStrom final report, BMLUK 2026). Delay (plants need new intakes), stances and costs: game design. The fishing and rural communities and the environmental groups support it, the utilities oppose blanket rules (Oesterreichs Energie, comment on the NGP draft 2021)."
+
+[policy.display]
+explain = "How much water a hydropower plant must leave in the river below its weir. More residual flow keeps the river alive for fish and anglers and costs the utilities part of their output."
+format = "percent"
+decimals = 0
+text = "Residual flow at {value} of the strict rule (the mean annual low flow and a fifth of the flow above it)"
+off = "No residual flow: diversions may take the river dry"
+steps = [{ from = 0.0, name = "Minimal" }, { from = 0.34, name = "Basic" }, { from = 0.67, name = "Strict" }]
+
+[[policy]]
+id = "peaking_limit"
+name = "Hydropeaking limit"
+kind = "peaking_limit"
+unit = "strictness, 0 = no limit, 1 = the peak-to-base ratio of good status (operation.ratio_good of hydropower.toml), geometric between the ratio of [peaking] ratio_none and it"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 15.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 1.5
+delay_seasons = 12
+compliance_floor = 0.3
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 20.0 }, { group = "rural", weight = 12.0 }]
+opponents = [{ group = "industry", weight = 20.0 }]
+status = "estimated"
+source = "QZV Oekologie OG 2010 section 13 (3): a ratio of low to high flow of at most 1:3 for good status (RIS, read); NGP 2021 names peaking up to 1:30 on the Inn (read). Delay (retention basins, new operation), stances and costs: game design."
+
+[policy.display]
+explain = "Storage plants release their water in a few peak hours, so the river below rises and falls every day and strands fish. The limit caps the ratio of the peak to the base flow; the plants keep their energy but lose the value of the peak hours."
+format = "percent"
+decimals = 0
+text = "Peaking limited at {value} of the way to the ratio of good status (1:3)"
+off = "No limit: storage plants peak as they please"
+steps = [{ from = 0.0, name = "Loose" }, { from = 0.5, name = "Moderate" }, { from = 0.9, name = "Good status" }]
+
+[[policy]]
+id = "renewables"
+name = "Wind and solar programme"
+kind = "renewables"
+unit = "level 0 to 1 of renewables_gwh_per_year (regions/common/energy.toml): wind and solar generation added each year; the fund pays its share of the market premium"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 15.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 0.5
+delay_seasons = 2
+compliance_floor = 0.8
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 20.0 }, { group = "households", weight = 4.0 }]
+opponents = [{ group = "rural", weight = 6.0 }]
+status = "estimated"
+source = "Game design: a premium programme in the manner of the Austrian green-electricity support (Oekostromgesetz 2002, Erneuerbaren-Ausbau-Gesetz 2021); the size per year (2 TWh at full level) and the stances are estimates."
+
+[policy.display]
+explain = "Pays a premium for new wind turbines and solar panels. Each year of the programme adds generation that replaces thermal plants and imports; rural communities dislike turbines on their hills."
+format = "percent"
+decimals = 0
+text = "Programme at {value} of the full pace (2 TWh more each year at full pace)"
+off = "No programme: wind and solar grow at the market pace"
+steps = [{ from = 0.0, name = "Small" }, { from = 0.34, name = "Steady" }, { from = 0.67, name = "Fast" }]
 
 [[policy]]
 id = "public_health"

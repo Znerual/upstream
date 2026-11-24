@@ -740,12 +740,24 @@ impl SedimentLayer {
             moving -= to_plain;
             self.budget.floodplain += to_plain;
             let water_after_plain = (passed - plain_in + plain_back).max(0.0);
+            let share = network
+                .waterbody_share
+                .get(i)
+                .copied()
+                .unwrap_or(1.0)
+                .clamp(0.0, 1.0);
             let leaving = if let Some(body) = network.waterbodies[i].as_mut() {
-                let inflow = river.body_inflow_m3[i];
+                // Only the water body's own catchment share passes it; the rest bypasses it with
+                // its sediment (`RiverNetwork::waterbody_share`).
+                let bypass_m3 = river.body_inflow_m3[i] * (1.0 - share);
+                let bypass_t = moving * (1.0 - share);
+                let moving = moving - bypass_t;
+                let inflow = river.body_inflow_m3[i] - bypass_m3;
                 let mb = &mut self.mean_body_inflow_m3d[i];
                 *mb += (inflow - *mb) / t.mean_flow_days.max(1.0);
                 let volume = 0.5 * (river.body_storage_start_m3[i] + river.body_storage_end_m3[i]);
-                let out_m3 = river.outflow[i] * DAY_S + river.withdrawn_m3[i];
+                let out_m3 =
+                    (river.outflow[i] * DAY_S - bypass_m3).max(0.0) + river.withdrawn_m3[i];
                 let tau_days =
                     reference_volume_m3(body, self.params.reservoir_volume_factor) / mb.max(1.0);
                 let te = rusle::trap_efficiency(tau_days / 365.0).min(0.999);
@@ -767,7 +779,7 @@ impl SedimentLayer {
                 };
                 self.budget.withdrawn += taken;
                 day.ssc_mg_l[i] = self.lake_t[i] / volume.max(1.0) * 1e6;
-                s.out - taken
+                s.out - taken + bypass_t
             } else {
                 let taken = if water_after_plain > 0.0 {
                     moving * (river.withdrawn_m3[i] / water_after_plain).min(1.0)

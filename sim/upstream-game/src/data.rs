@@ -48,6 +48,14 @@ pub enum Driver {
     Prosperity,
     Debt,
     Condition,
+    /// Electricity price index above 1 (`energy.rs`).
+    EnergyPrice,
+    /// Share of hydropower-affected river days in poor state (residual flow, peaking).
+    RiverStress,
+    /// Share of the hydropower generation the residual-flow and peaking laws cost.
+    HydroLoss,
+    /// Net electricity imports over consumption.
+    ImportShare,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -93,9 +101,17 @@ pub enum PolicyKind {
     BuildingCode,
     RoadSaltLimit,
     Tax,
-    /// Energy and transport transition: strictness `q` cuts the country's greenhouse-gas
-    /// emissions by `effect_scale q` (see `policy::SimInputs::emissions_multiplier`).
-    EnergyTransition,
+    /// Carbon price on fossil fuels: the level is the price in EUR per t CO2; it switches the
+    /// thermal fuels, moves thermal generation to imports and cuts the emissions of the rest of
+    /// the economy (`energy.rs`).
+    CarbonPrice,
+    /// Residual flow at hydropower diversions: level 0 (none) to 1 (strict), blending the rule
+    /// of `[residual_flow]` of `regions/common/hydropower.toml` (`policy::SimInputs::hydro`).
+    ResidualFlow,
+    /// Hydropeaking limit below storage plants: level 0 (none) to 1 (the good-status ratio).
+    PeakingLimit,
+    /// Wind and solar expansion programme: level 0 to 1 of `renewables_gwh_per_year`.
+    Renewables,
     /// Public-health law (boil-water notices, hygiene promotion, emergency chlorination
     /// orders): strictness `q` multiplies the exposure to waterborne pathogens by
     /// `1 - effect_scale q` (see `policy::SimInputs::public_health_multiplier`).
@@ -138,6 +154,8 @@ pub enum LevelFormat {
     EffectPercent,
     /// The level times the country's reference tariff (`tariff_ref_eur_m3`), EUR per m3.
     TariffEur,
+    /// The level as a price, EUR per t CO2.
+    EurPerTonne,
     /// The level as a share of GDP in percent; `{money}` is the levy in million EUR per year
     /// at the current GDP.
     GdpShare,
@@ -225,6 +243,10 @@ pub enum ProjectKind {
     /// Works on the land and in the towns whose effect the game applies to the basin
     /// (floodplains, polders, storm water, soil care); no capacity total.
     Landscape,
+    /// A new or upgraded hydropower plant on a unit; capacity in MW (`docs/modules/hydropower.md`).
+    Hydropower,
+    /// Pumped storage (an energy store, no change of the river); capacity in MW.
+    PumpedStorage,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -781,6 +803,9 @@ pub struct Config {
     pub world_events: crate::world_events::WorldEvents,
     /// Historic real GDP (`gdp.csv` of the region; `None` = trend growth of `rules.toml`).
     pub gdp: Option<crate::gdp::GdpSeries>,
+    /// Energy system (`energy.toml` of common and `energy_history.csv` of the region; `None`
+    /// without the record: no mix, the emissions follow the country's path).
+    pub energy: Option<crate::energy::EnergyConfig>,
 }
 
 impl Config {
@@ -811,6 +836,7 @@ impl Config {
             country: toml::from_str(country).map_err(|x| e("society.toml", x))?,
             world_events: crate::world_events::WorldEvents::default(),
             gdp: None,
+            energy: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -838,6 +864,17 @@ impl Config {
         Ok(self)
     }
 
+    /// Energy tables (`energy.toml`, the country's record); empty text leaves the energy
+    /// system off.
+    pub fn with_energy(mut self, toml_text: &str, history_csv: &str) -> Result<Config, String> {
+        self.energy = if toml_text.trim().is_empty() || history_csv.trim().is_empty() {
+            None
+        } else {
+            Some(crate::energy::EnergyConfig::parse(toml_text, history_csv)?)
+        };
+        Ok(self)
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
     /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
     /// both and the optional `gdp.csv` of the region.
@@ -860,7 +897,11 @@ impl Config {
             &optional(common.join("world_events.toml"))?,
             &optional(region.join("world_events.toml"))?,
         )?
-        .with_gdp_series(&optional(region.join("gdp.csv"))?)
+        .with_gdp_series(&optional(region.join("gdp.csv"))?)?
+        .with_energy(
+            &optional(common.join("energy.toml"))?,
+            &optional(region.join("energy_history.csv"))?,
+        )
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {
@@ -1142,7 +1183,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 15);
+        assert_eq!(c.projects.len(), 18);
     }
 
     #[test]

@@ -1,0 +1,781 @@
+//! Electricity mix of the country: hydropower from the simulation, wind and solar, biomass,
+//! thermal plants and net imports, with their emissions, the electricity price and the budget
+//! lines of the water fund (roadmap item 15, `docs/modules/hydropower.md`, "Energy system").
+//!
+//! Money in million EUR at 2020 prices, energy in GWh per season (4 seasons a year), emissions
+//! in Mt CO2 per season, prices in EUR per MWh, carbon price in EUR per t CO2.
+//!
+//! # The season's mix
+//!
+//! The record of the country (`regions/<region>/energy_history.csv`, Statistik Austria energy
+//! balances 1970 to the last year, CC BY 4.0) gives per year the domestic consumption `D`, wind and
+//! solar `W`, biomass and waste `B`, the fossil generation by fuel and the net imports `M`. The
+//! simulation gives the season's hydropower `H` and the reference `H_ref` that the historic plants
+//! would have given under the same weather without the player's levers (no new plants, no
+//! residual-flow or peaking law). The baseline of the season (season shares `d_s`, `w_s`):
+//!
+//! - residual `R_b = d_s D - H_ref - w_s W - B / 4`, thermal `T_b = theta R_b` with the record's
+//!   thermal share of its residual `theta = T / (D - H - W - B)` of the year (so the baseline
+//!   gives the recorded thermal generation when the simulated hydropower is the recorded one;
+//!   at most 1),
+//!   net imports `M_b = R_b - T_b` (they also take the pumping losses and the other sources);
+//! - the player's levers change the supply by `dS = (H - H_ref) + w_s W_add` (hydropower and the
+//!   renewables programme `W_add`), so `R = R_b - dS`; thermal takes `theta_m` of the change
+//!   (`thermal_share_of_change`), imports the rest: `T = max(0, T_b - theta_m dS)`;
+//! - a carbon price `c` moves a share `f(c) = f_max (1 - exp(-c / c_imp))` of the thermal
+//!   generation to imports and switches the fuels: coal and lignite shares times
+//!   `exp(-c / c_coal)`, oil times `exp(-c / c_oil)`, gas takes the rest;
+//! - emissions `P = T sum_f share_f EF_f` (direct emission factors of the fuels), `P_b` likewise
+//!   for the baseline without levers; the price index `p = 1 + pass EF_th c / p_ref`.
+//!
+//! Years after the record continue from the last record year: consumption grows by
+//! `projection.demand_growth`, wind and solar by `projection.wind_solar_gwh_per_year`, the fuel
+//! shares and `theta` stay. Years before the record start from the first record year: consumption
+//! scaled by GDP with the elasticity `early.gdp_elasticity` (`gdp.rs`), wind and solar zero, the
+//! fuel shares of `early`.
+//!
+//! # Emissions in the climate layer
+//!
+//! The country's greenhouse-gas path of the climate layer (`bau`, PRIMAP-hist to the record) holds
+//! the power sector of the baseline. The game replaces it by the mix: the annual emissions are
+//! `bau + (P - P_b) - e(c) (bau - P_b)`, with the effect of the carbon price on the rest of the
+//! economy `e(c) = e_max (1 - exp(-c / c_np))` ([`EnergyEmissions::multiplier`]). Imports count
+//! abroad (national inventory rule).
+
+use std::collections::BTreeMap;
+
+use serde::Deserialize;
+
+use crate::data::{Config, PolicyKind, Status};
+use crate::state::CountryState;
+use crate::summary::SeasonSummary;
+
+/// Seasons per year.
+const Q: f64 = 4.0;
+
+/// Direct emission factors of the fuels, t CO2 per MWh of electricity.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EmissionFactors {
+    pub hard_coal: f64,
+    pub lignite: f64,
+    pub oil: f64,
+    pub gas: f64,
+}
+
+/// Shares of the fossil generation by fuel (sum 1).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FuelShares {
+    pub hard_coal: f64,
+    pub lignite: f64,
+    pub oil: f64,
+    pub gas: f64,
+}
+
+impl FuelShares {
+    fn normalized(self) -> Self {
+        let s = self.hard_coal + self.lignite + self.oil + self.gas;
+        if s <= 0.0 {
+            return Self {
+                gas: 1.0,
+                ..Self::default()
+            };
+        }
+        Self {
+            hard_coal: self.hard_coal / s,
+            lignite: self.lignite / s,
+            oil: self.oil / s,
+            gas: self.gas / s,
+        }
+    }
+
+    /// Mean emission factor, t CO2 per MWh.
+    pub fn factor(&self, ef: &EmissionFactors) -> f64 {
+        self.hard_coal * ef.hard_coal
+            + self.lignite * ef.lignite
+            + self.oil * ef.oil
+            + self.gas * ef.gas
+    }
+}
+
+/// Carbon-price responses (game design, `regions/common/energy.toml`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CarbonParams {
+    /// Price scale of the switch away from coal and lignite, and from oil, EUR/t.
+    pub coal_switch_eur_t: f64,
+    pub oil_switch_eur_t: f64,
+    /// Largest share of the thermal generation moved to imports, and its price scale.
+    pub import_shift_max: f64,
+    pub import_shift_eur_t: f64,
+    /// Largest cut of the emissions outside the power sector, and its price scale.
+    pub nonpower_cut_max: f64,
+    pub nonpower_cut_eur_t: f64,
+    /// Share of the carbon cost of the thermal plants passed into the price.
+    pub pass_through: f64,
+}
+
+/// Parameters of the energy system (`regions/common/energy.toml`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EnergyParams {
+    /// Shares of the year's consumption and of wind and solar by season (winter, spring, summer,
+    /// autumn).
+    pub demand_season_share: [f64; 4],
+    pub wind_solar_season_share: [f64; 4],
+    pub emission_factors: EmissionFactors,
+    /// Emission factor of the imports (shown, not counted), t CO2 per MWh.
+    pub import_emission_factor: f64,
+    /// Share of a change of the supply that thermal plants take (the rest is imports).
+    pub thermal_share_of_change: f64,
+    pub carbon: CarbonParams,
+    /// Reference wholesale price, EUR/MWh.
+    pub reference_price_eur_mwh: f64,
+    /// Share of the per-m3 running cost of the water network that is electricity.
+    pub network_energy_share: f64,
+    /// After the record: growth of the consumption per year (share) and of wind and solar, GWh
+    /// per year.
+    pub demand_growth: f64,
+    pub wind_solar_gwh_per_year: f64,
+    /// Before the record: GDP elasticity of the consumption and the fuel shares.
+    pub early_gdp_elasticity: f64,
+    pub early_fuels: FuelShares,
+    /// Renewables programme: wind and solar added per year at full level, GWh; the market
+    /// premium the fund pays per MWh of the programme's generation in 2020 and its yearly decline
+    /// (share); the fund's share of it.
+    pub renewables_gwh_per_year: f64,
+    pub renewables_premium_eur_mwh: f64,
+    pub renewables_premium_decline: f64,
+    pub renewables_fund_share: f64,
+    /// Plants the player built: share of their sales the fund keeps, operating cost per MWh.
+    pub sales_fund_share: f64,
+    pub sales_opex_eur_mwh: f64,
+    /// Peak plants that replace lost peak hydropower: emission factor, t CO2 per MWh.
+    pub peak_emission_factor: f64,
+    /// Pumped storage the player built: full-load hours of turbine operation a year and the
+    /// round-trip efficiency (pumping energy comes from imports and base load).
+    pub pumped_full_load_hours: f64,
+    pub pumped_round_trip: f64,
+    pub status: Status,
+    pub source: String,
+}
+
+/// One year of the record.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HistoryYear {
+    pub year: i32,
+    pub demand_gwh: f64,
+    pub hydro_gwh: f64,
+    pub wind_solar_gwh: f64,
+    pub biomass_gwh: f64,
+    pub fuels_gwh: FuelShares,
+    pub net_imports_gwh: f64,
+}
+
+impl HistoryYear {
+    fn thermal_gwh(&self) -> f64 {
+        let f = &self.fuels_gwh;
+        f.hard_coal + f.lignite + f.oil + f.gas
+    }
+}
+
+/// The energy tables of a country.
+#[derive(Clone, Debug)]
+pub struct EnergyConfig {
+    pub params: EnergyParams,
+    pub history: Vec<HistoryYear>,
+}
+
+impl EnergyConfig {
+    /// Parses `energy.toml` and the record (`year,demand_gwh,hydro_gwh,wind_solar_gwh,
+    /// biomass_gwh,hard_coal_gwh,lignite_gwh,oil_gwh,gas_gwh,net_imports_gwh,source`).
+    pub fn parse(toml_text: &str, history_csv: &str) -> Result<Self, String> {
+        let params: EnergyParams =
+            toml::from_str(toml_text).map_err(|e| format!("energy.toml: {e}"))?;
+        let mut lines = history_csv.lines().filter(|l| !l.trim().is_empty());
+        let header: Vec<&str> = lines
+            .next()
+            .ok_or("energy history: empty")?
+            .split(',')
+            .collect();
+        let col = |name: &str| {
+            header
+                .iter()
+                .position(|h| h.trim() == name)
+                .ok_or(format!("energy history: no column {name}"))
+        };
+        let idx = [
+            col("year")?,
+            col("demand_gwh")?,
+            col("hydro_gwh")?,
+            col("wind_solar_gwh")?,
+            col("biomass_gwh")?,
+            col("hard_coal_gwh")?,
+            col("lignite_gwh")?,
+            col("oil_gwh")?,
+            col("gas_gwh")?,
+            col("net_imports_gwh")?,
+        ];
+        let mut history = Vec::new();
+        for l in lines {
+            let f: Vec<&str> = l.split(',').collect();
+            let v = |k: usize| -> Result<f64, String> {
+                f.get(idx[k])
+                    .and_then(|x| x.trim().parse::<f64>().ok())
+                    .ok_or(format!("energy history: bad value in {l:?}"))
+            };
+            history.push(HistoryYear {
+                year: v(0)? as i32,
+                demand_gwh: v(1)?,
+                hydro_gwh: v(2)?,
+                wind_solar_gwh: v(3)?,
+                biomass_gwh: v(4)?,
+                fuels_gwh: FuelShares {
+                    hard_coal: v(5)?,
+                    lignite: v(6)?,
+                    oil: v(7)?,
+                    gas: v(8)?,
+                },
+                net_imports_gwh: v(9)?,
+            });
+        }
+        history.sort_by_key(|h| h.year);
+        if history.is_empty() {
+            return Err("energy history: no years".into());
+        }
+        let p = &params;
+        for s in [p.demand_season_share, p.wind_solar_season_share] {
+            if (s.iter().sum::<f64>() - 1.0).abs() > 1e-6 {
+                return Err("energy.toml: season shares must add up to 1".into());
+            }
+        }
+        if p.source.trim().is_empty() {
+            return Err("energy.toml: empty source".into());
+        }
+        Ok(Self { params, history })
+    }
+
+    /// The record year, or the year carried before or after the record (module documentation).
+    pub fn year(&self, year: i32, cfg: &Config) -> HistoryYear {
+        let first = &self.history[0];
+        let last = self.history.last().expect("not empty");
+        if year < first.year {
+            let gdp = |y: i32| cfg.gdp.as_ref().map_or(1.0, |g| g.at(f64::from(y) + 0.5));
+            let scale = (gdp(year) / gdp(first.year)).powf(self.params.early_gdp_elasticity);
+            let thermal = first.thermal_gwh() * scale;
+            let f = self.params.early_fuels.normalized();
+            return HistoryYear {
+                year,
+                demand_gwh: first.demand_gwh * scale,
+                hydro_gwh: first.hydro_gwh * scale,
+                wind_solar_gwh: 0.0,
+                biomass_gwh: first.biomass_gwh * scale,
+                fuels_gwh: FuelShares {
+                    hard_coal: f.hard_coal * thermal,
+                    lignite: f.lignite * thermal,
+                    oil: f.oil * thermal,
+                    gas: f.gas * thermal,
+                },
+                net_imports_gwh: first.net_imports_gwh * scale,
+            };
+        }
+        if year > last.year {
+            let n = f64::from(year - last.year);
+            let growth = (1.0 + self.params.demand_growth).powf(n);
+            return HistoryYear {
+                year,
+                demand_gwh: last.demand_gwh * growth,
+                hydro_gwh: last.hydro_gwh,
+                wind_solar_gwh: last.wind_solar_gwh + n * self.params.wind_solar_gwh_per_year,
+                biomass_gwh: last.biomass_gwh,
+                fuels_gwh: last.fuels_gwh,
+                net_imports_gwh: last.net_imports_gwh,
+            };
+        }
+        self.history
+            .iter()
+            .find(|h| h.year == year)
+            .cloned()
+            .unwrap_or_else(|| last.clone())
+    }
+}
+
+/// What the simulation tells the energy system about the season (`SeasonSummary::energy`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnergySummary {
+    /// Season of the year: 0 winter, 1 spring, 2 summer, 3 autumn.
+    pub season_in_year: usize,
+    /// Label year of the season (winter counts to the year of its January); 0 = the state's
+    /// year.
+    pub year: i32,
+    /// National hydropower generation of the season with the player's levers, GWh.
+    pub hydro_gwh: f64,
+    /// The same without the levers (historic plants, no laws), GWh.
+    pub hydro_ref_gwh: f64,
+    /// Generation of the plants the player built, GWh (sold for the fund).
+    pub player_plants_gwh: f64,
+    /// Share of the hydropower-affected river days in poor state (residual flow below a tenth of
+    /// the mean flow or a peak-to-base ratio above the poor threshold), 0 to 1.
+    pub river_stress: f64,
+    /// Share of the generation the residual-flow and peaking laws cost, 0 to 1.
+    pub hydro_loss_share: f64,
+    /// Pumped-storage capacity the player built, MW.
+    pub pumped_mw: f64,
+    /// Energy of the storage plants that the peaking limit moved out of the peak hours, GWh
+    /// (peak gas plants take its place, the off-peak energy replaces imports).
+    pub peak_shift_gwh: f64,
+}
+
+/// The mix of one season.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SeasonMix {
+    pub year: i32,
+    pub season_in_year: usize,
+    pub demand_gwh: f64,
+    pub hydro_gwh: f64,
+    pub hydro_ref_gwh: f64,
+    pub wind_solar_gwh: f64,
+    pub biomass_gwh: f64,
+    pub thermal_gwh: f64,
+    pub net_imports_gwh: f64,
+    /// Turbine output of the player's pumped storage and its pumping losses, GWh.
+    pub pumped_gwh: f64,
+    pub pumped_loss_gwh: f64,
+    /// Fuel shares of the thermal generation.
+    pub fuels: FuelShares,
+    /// Emissions of the power sector with the player's levers and of the baseline, Mt CO2.
+    pub power_mt: f64,
+    pub power_base_mt: f64,
+    /// Emissions of the imports (abroad), Mt CO2.
+    pub import_mt: f64,
+    /// Carbon price in force, EUR/t.
+    pub carbon_price: f64,
+    /// Electricity price index (1 = the reference price without a carbon price).
+    pub price_index: f64,
+    /// Net imports over consumption (0 when the country exports).
+    pub import_share: f64,
+    /// Hydropower, wind, solar and biomass over consumption.
+    pub renewable_share: f64,
+    /// Money of the season: sales of the player's plants kept by the fund, premiums of the
+    /// renewables programme, extra electricity cost of the water network, million EUR.
+    pub sales_meur: f64,
+    pub programme_meur: f64,
+}
+
+/// What persists between seasons.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EnergyState {
+    /// Annual generation the renewables programme has added so far, GWh per year.
+    pub programme_gwh_year: f64,
+    /// The last four seasons (annual emissions for the climate layer).
+    pub recent: Vec<SeasonMix>,
+}
+
+impl EnergyState {
+    pub fn last(&self) -> Option<&SeasonMix> {
+        self.recent.last()
+    }
+}
+
+/// The power-sector change the climate layer applies (module documentation).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct EnergyEmissions {
+    /// Annual power-sector emissions of the game against the baseline, Mt CO2 (negative = less).
+    pub delta_power_mt: f64,
+    /// Annual baseline power-sector emissions, Mt CO2.
+    pub power_base_mt: f64,
+    /// Cut of the emissions outside the power sector by the carbon price, share.
+    pub nonpower_cut: f64,
+}
+
+impl Default for EnergyEmissions {
+    fn default() -> Self {
+        Self {
+            delta_power_mt: 0.0,
+            power_base_mt: 0.0,
+            nonpower_cut: 0.0,
+        }
+    }
+}
+
+impl EnergyEmissions {
+    /// Factor on the country's path `bau_mt` (Mt CO2e a year): `(bau + dP - e (bau - P_b)) /
+    /// bau`, clamped to 0..2.
+    pub fn multiplier(&self, bau_mt: f64) -> f64 {
+        if bau_mt <= 0.0 {
+            return 1.0;
+        }
+        let rest = (bau_mt - self.power_base_mt).max(0.0);
+        ((bau_mt + self.delta_power_mt - self.nonpower_cut * rest) / bau_mt).clamp(0.0, 2.0)
+    }
+}
+
+/// Carbon price in force, EUR/t (the effective level of the carbon-price law).
+pub fn carbon_price(cfg: &Config, st: &CountryState) -> f64 {
+    crate::policy::effective_by_kind(cfg, st, PolicyKind::CarbonPrice).max(0.0)
+}
+
+fn decay(x: f64, scale: f64) -> f64 {
+    if scale > 0.0 { (-x / scale).exp() } else { 1.0 }
+}
+
+/// The mix of the season (module documentation). Pure: the programme state is read, not changed.
+pub fn season_mix(
+    cfg: &Config,
+    e: &EnergyConfig,
+    year: i32,
+    s: &EnergySummary,
+    carbon: f64,
+    programme_gwh_year: f64,
+) -> SeasonMix {
+    let p = &e.params;
+    let k = s.season_in_year.min(3);
+    let h = e.year(year, cfg);
+    let demand = h.demand_gwh * p.demand_season_share[k];
+    let wind_base = h.wind_solar_gwh * p.wind_solar_season_share[k];
+    let wind_add = programme_gwh_year * p.wind_solar_season_share[k];
+    let biomass = h.biomass_gwh / Q;
+    // Thermal share of the record's residual, so that the baseline gives the recorded thermal
+    // generation when the simulated hydropower equals the recorded one.
+    // Before the record the residual is all thermal (the record's hydropower is not known
+    // there, the simulation's is used).
+    let thermal_y = h.thermal_gwh();
+    let residual_y = h.demand_gwh - h.hydro_gwh - h.wind_solar_gwh - h.biomass_gwh;
+    let theta = if year < e.history[0].year || residual_y <= 1.0 {
+        1.0
+    } else {
+        (thermal_y / residual_y).clamp(0.0, 1.0)
+    };
+    let residual_base = demand - s.hydro_ref_gwh - wind_base - biomass;
+    let thermal_base = (theta * residual_base).max(0.0);
+    let ds = (s.hydro_gwh - s.hydro_ref_gwh) + wind_add;
+    let shift = p.carbon.import_shift_max * (1.0 - decay(carbon, p.carbon.import_shift_eur_t));
+    let base_thermal = ((thermal_base - p.thermal_share_of_change * ds).max(0.0)) * (1.0 - shift);
+    // Peak plants for the peak energy the limit moved; the player's pumped storage replaces peak
+    // plants with stored base load (module documentation).
+    let pumped = s.pumped_mw.max(0.0) * p.pumped_full_load_hours / Q / 1000.0;
+    let pumped_loss = pumped * (1.0 / p.pumped_round_trip.clamp(0.1, 1.0) - 1.0);
+    let peak_gas = (s.peak_shift_gwh.max(0.0) - pumped).max(-base_thermal);
+    let thermal = (base_thermal + peak_gas).max(0.0);
+    let residual = residual_base - ds + pumped_loss;
+    let imports = residual - thermal;
+    let base = h.fuels_gwh.normalized();
+    let coal = decay(carbon, p.carbon.coal_switch_eur_t);
+    let oil = decay(carbon, p.carbon.oil_switch_eur_t);
+    let mut fuels = FuelShares {
+        hard_coal: base.hard_coal * coal,
+        lignite: base.lignite * coal,
+        oil: base.oil * oil,
+        gas: 0.0,
+    };
+    fuels.gas = (1.0 - fuels.hard_coal - fuels.lignite - fuels.oil).max(0.0);
+    let ef = &p.emission_factors;
+    // Mean factor of the thermal generation: the fuel mix on the base part, peak plants on the
+    // peak part (a negative peak part is peak plants that pumped storage replaced).
+    let ef_fuels = fuels.factor(ef);
+    let ef_th = if thermal > 0.0 {
+        ((base_thermal * ef_fuels + peak_gas * p.peak_emission_factor) / thermal).max(0.0)
+    } else {
+        ef_fuels
+    };
+    let renewable = s.hydro_gwh + wind_base + wind_add + biomass;
+    let premium = p.renewables_premium_eur_mwh
+        * (1.0 - p.renewables_premium_decline).powf(f64::from(year - 2020));
+    SeasonMix {
+        year,
+        season_in_year: k,
+        demand_gwh: demand,
+        hydro_gwh: s.hydro_gwh,
+        hydro_ref_gwh: s.hydro_ref_gwh,
+        wind_solar_gwh: wind_base + wind_add,
+        biomass_gwh: biomass,
+        thermal_gwh: thermal,
+        net_imports_gwh: imports,
+        pumped_gwh: pumped,
+        pumped_loss_gwh: pumped_loss,
+        fuels,
+        power_mt: thermal * ef_th / 1000.0,
+        power_base_mt: thermal_base * base.factor(ef) / 1000.0,
+        import_mt: imports.max(0.0) * p.import_emission_factor / 1000.0,
+        carbon_price: carbon,
+        price_index: 1.0 + p.carbon.pass_through * ef_th * carbon / p.reference_price_eur_mwh,
+        import_share: if demand > 0.0 {
+            (imports / demand).max(0.0)
+        } else {
+            0.0
+        },
+        renewable_share: if demand > 0.0 {
+            (renewable / demand).clamp(0.0, 2.0)
+        } else {
+            0.0
+        },
+        sales_meur: s.player_plants_gwh
+            * (p.reference_price_eur_mwh
+                * (1.0 + p.carbon.pass_through * ef_th * carbon / p.reference_price_eur_mwh)
+                - p.sales_opex_eur_mwh)
+                .max(0.0)
+            * p.sales_fund_share
+            / 1000.0,
+        programme_meur: wind_add * premium.max(0.0) * p.renewables_fund_share / 1000.0,
+    }
+}
+
+/// Advances the energy system by one season: the renewables programme grows with the level of
+/// its law, the season's mix is computed and kept. `None` without energy tables.
+pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<SeasonMix> {
+    let e = cfg.energy.as_ref()?;
+    let level = crate::policy::effective_by_kind(cfg, st, PolicyKind::Renewables).clamp(0.0, 1.0);
+    st.energy.programme_gwh_year += level * e.params.renewables_gwh_per_year / Q;
+    let year = if s.energy.year != 0 {
+        s.energy.year
+    } else {
+        st.year()
+    };
+    let mix = season_mix(
+        cfg,
+        e,
+        year,
+        &s.energy,
+        carbon_price(cfg, st),
+        st.energy.programme_gwh_year,
+    );
+    st.energy.recent.push(mix.clone());
+    if st.energy.recent.len() > 4 {
+        st.energy.recent.remove(0);
+    }
+    Some(mix)
+}
+
+/// The power-sector change of the last four seasons as annual values, for the climate layer.
+pub fn emissions(cfg: &Config, st: &CountryState) -> EnergyEmissions {
+    let Some(e) = cfg.energy.as_ref() else {
+        return EnergyEmissions::default();
+    };
+    let r = &st.energy.recent;
+    if r.is_empty() {
+        return EnergyEmissions::default();
+    }
+    let scale = Q / r.len() as f64;
+    let power: f64 = r.iter().map(|m| m.power_mt).sum::<f64>() * scale;
+    let base: f64 = r.iter().map(|m| m.power_base_mt).sum::<f64>() * scale;
+    let c = &e.params.carbon;
+    let price = carbon_price(cfg, st);
+    EnergyEmissions {
+        delta_power_mt: power - base,
+        power_base_mt: base,
+        nonpower_cut: c.nonpower_cut_max * (1.0 - decay(price, c.nonpower_cut_eur_t)),
+    }
+}
+
+/// Extra running cost of the water network from the electricity price of the season, million
+/// EUR: the electricity share of the per-m3 cost times the price index above 1.
+pub fn network_energy_meur(cfg: &Config, st: &CountryState, s: &SeasonSummary) -> f64 {
+    let (Some(e), Some(m)) = (cfg.energy.as_ref(), st.energy.last()) else {
+        return 0.0;
+    };
+    s.billed_m3().max(0.0)
+        * cfg.rules.network.eur_per_m3
+        * e.params.network_energy_share
+        * (m.price_index - 1.0)
+        / 1.0e6
+}
+
+/// Mean annual mix of the last seasons by source, GWh per year (for the views), keyed by name.
+pub fn annual_mix(st: &CountryState) -> BTreeMap<&'static str, f64> {
+    let r = &st.energy.recent;
+    let scale = if r.is_empty() {
+        0.0
+    } else {
+        Q / r.len() as f64
+    };
+    let mut m = BTreeMap::new();
+    for (k, f) in [
+        (
+            "hydro",
+            (|x: &SeasonMix| x.hydro_gwh) as fn(&SeasonMix) -> f64,
+        ),
+        ("wind_solar", |x| x.wind_solar_gwh),
+        ("biomass", |x| x.biomass_gwh),
+        ("thermal", |x| x.thermal_gwh),
+        ("net_imports", |x| x.net_imports_gwh),
+        ("demand", |x| x.demand_gwh),
+    ] {
+        m.insert(k, r.iter().map(f).sum::<f64>() * scale);
+    }
+    m
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::data::test_config;
+    use crate::state::CountryState;
+
+    fn summary(season: usize, hydro: f64, reference: f64) -> EnergySummary {
+        EnergySummary {
+            season_in_year: season,
+            hydro_gwh: hydro,
+            hydro_ref_gwh: reference,
+            ..EnergySummary::default()
+        }
+    }
+
+    #[test]
+    fn the_record_year_balances_and_the_baseline_has_no_change() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().expect("energy tables of Austria");
+        let h = e.year(2010, &cfg);
+        // With the recorded hydropower the four seasons give back the recorded thermal
+        // generation and imports of the year (the season shares add up to one).
+        let (mut thermal, mut imports, mut demand) = (0.0, 0.0, 0.0);
+        for s in 0..4 {
+            let q = e.params.demand_season_share[s];
+            let m = season_mix(
+                &cfg,
+                e,
+                2010,
+                &summary(s, h.hydro_gwh * q, h.hydro_gwh * q),
+                0.0,
+                0.0,
+            );
+            thermal += m.thermal_gwh;
+            imports += m.net_imports_gwh;
+            demand += m.demand_gwh;
+            // Supply equals demand every season.
+            let supply =
+                m.hydro_gwh + m.wind_solar_gwh + m.biomass_gwh + m.thermal_gwh + m.net_imports_gwh;
+            assert!((supply - m.demand_gwh - m.pumped_loss_gwh).abs() < 1e-6);
+            assert!((m.power_mt - m.power_base_mt).abs() < 1e-9);
+        }
+        assert!((demand - h.demand_gwh).abs() < 1e-6);
+        let residual = h.demand_gwh - h.hydro_gwh - h.wind_solar_gwh - h.biomass_gwh;
+        assert!((thermal + imports - residual).abs() < 1e-6);
+        assert!((thermal - h.thermal_gwh()).abs() < 1e-6 * h.thermal_gwh());
+    }
+
+    #[test]
+    fn more_hydropower_cuts_thermal_emissions_and_imports() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().unwrap();
+        let base = season_mix(&cfg, e, 2000, &summary(0, 8000.0, 8000.0), 0.0, 0.0);
+        let more = season_mix(&cfg, e, 2000, &summary(0, 9000.0, 8000.0), 0.0, 0.0);
+        let th = e.params.thermal_share_of_change;
+        assert!((base.thermal_gwh - more.thermal_gwh - th * 1000.0).abs() < 1e-6);
+        assert!((base.net_imports_gwh - more.net_imports_gwh - (1.0 - th) * 1000.0).abs() < 1e-6);
+        assert!(more.power_mt < base.power_mt);
+        assert_eq!(more.power_base_mt, base.power_base_mt);
+    }
+
+    #[test]
+    fn a_carbon_price_switches_fuels_raises_the_price_and_cuts_the_rest_of_the_economy() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().unwrap();
+        let s = summary(0, 8000.0, 8000.0);
+        let none = season_mix(&cfg, e, 1990, &s, 0.0, 0.0);
+        let high = season_mix(&cfg, e, 1990, &s, 150.0, 0.0);
+        let ef = &e.params.emission_factors;
+        assert!(high.fuels.factor(ef) < none.fuels.factor(ef));
+        assert!(high.power_mt < none.power_mt);
+        assert!(high.price_index > 1.0 && none.price_index == 1.0);
+        let sum = high.fuels.hard_coal + high.fuels.lignite + high.fuels.oil + high.fuels.gas;
+        assert!((sum - 1.0).abs() < 1e-9);
+        let em = EnergyEmissions {
+            delta_power_mt: high.power_mt * 4.0 - none.power_mt * 4.0,
+            power_base_mt: none.power_mt * 4.0,
+            nonpower_cut: 0.2,
+        };
+        let m = em.multiplier(70.0);
+        assert!(m < 1.0 && m > 0.5);
+        assert_eq!(EnergyEmissions::default().multiplier(70.0), 1.0);
+    }
+
+    #[test]
+    fn the_renewables_programme_adds_generation_and_costs_the_fund() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().unwrap();
+        let s = summary(2, 9000.0, 9000.0);
+        let off = season_mix(&cfg, e, 2030, &s, 0.0, 0.0);
+        let on = season_mix(&cfg, e, 2030, &s, 0.0, 4000.0);
+        let add = 4000.0 * e.params.wind_solar_season_share[2];
+        assert!((on.wind_solar_gwh - off.wind_solar_gwh - add).abs() < 1e-9);
+        assert!(on.programme_meur > 0.0 && off.programme_meur == 0.0);
+        assert!(on.power_mt <= off.power_mt);
+    }
+
+    #[test]
+    fn years_outside_the_record_continue_it() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().unwrap();
+        let first = e.history[0].clone();
+        let early = e.year(first.year - 15, &cfg);
+        assert!(early.demand_gwh < first.demand_gwh && early.demand_gwh > 0.0);
+        assert_eq!(early.wind_solar_gwh, 0.0);
+        let last = e.history.last().unwrap().clone();
+        let late = e.year(last.year + 10, &cfg);
+        assert!(late.demand_gwh > last.demand_gwh);
+        assert!(late.wind_solar_gwh > last.wind_solar_gwh);
+    }
+
+    #[test]
+    fn a_turn_keeps_the_mix_and_the_groups_react_to_river_stress_and_lost_hydropower() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut calm = SeasonSummary::calm(7e6);
+        calm.energy = summary(1, 1500.0, 1500.0);
+        let base = crate::turn::resolve_turn(&cfg, &st, &calm, &crate::turn::Decisions::default());
+        assert_eq!(base.state.energy.recent.len(), 1);
+        let mut hurt = calm.clone();
+        hurt.energy.river_stress = 0.6;
+        hurt.energy.hydro_loss_share = 0.1;
+        let r = crate::turn::resolve_turn(&cfg, &st, &hurt, &crate::turn::Decisions::default());
+        let after = |t: &crate::turn::TurnResult, g: &str| {
+            t.why.groups.iter().find(|x| x.id == g).unwrap().after
+        };
+        assert!(after(&r, "environmentalists") < after(&base, "environmentalists"));
+        assert!(after(&r, "rural") < after(&base, "rural"));
+        assert!(after(&r, "industry") < after(&base, "industry"));
+        assert_eq!(after(&r, "households"), after(&base, "households"));
+        // The emissions the climate layer receives follow the mix.
+        let em = emissions(&cfg, &r.state);
+        assert!(em.delta_power_mt.abs() < 1e-9 && em.nonpower_cut == 0.0);
+    }
+
+    #[test]
+    fn plants_the_player_built_earn_sales_for_the_fund() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let mut s = SeasonSummary::calm(7e6);
+        s.energy = summary(2, 2000.0, 1900.0);
+        s.energy.player_plants_gwh = 100.0;
+        let r = crate::turn::resolve_turn(&cfg, &st, &s, &crate::turn::Decisions::default());
+        let p = &cfg.energy.as_ref().unwrap().params;
+        let expect =
+            100.0 * (p.reference_price_eur_mwh - p.sales_opex_eur_mwh) * p.sales_fund_share
+                / 1000.0;
+        assert!((r.budget.electricity_sales - expect).abs() < 1e-9);
+        assert!(r.budget.revenue() > r.budget.tax_revenue + r.budget.tariff_revenue);
+    }
+
+    #[test]
+    fn a_peaking_limit_needs_peak_plants_and_pumped_storage_replaces_them() {
+        let cfg = test_config();
+        let e = cfg.energy.as_ref().unwrap();
+        let free = season_mix(&cfg, e, 2015, &summary(0, 8000.0, 8000.0), 0.0, 0.0);
+        let mut s = summary(0, 8000.0, 8000.0);
+        s.peak_shift_gwh = 300.0;
+        let limited = season_mix(&cfg, e, 2015, &s, 0.0, 0.0);
+        assert!((limited.thermal_gwh - free.thermal_gwh - 300.0).abs() < 1e-6);
+        assert!(limited.power_mt > free.power_mt);
+        s.pumped_mw = 1000.0;
+        let stored = season_mix(&cfg, e, 2015, &s, 0.0, 0.0);
+        assert!(stored.power_mt < limited.power_mt);
+        assert!(stored.pumped_loss_gwh > 0.0);
+        let supply = stored.hydro_gwh
+            + stored.wind_solar_gwh
+            + stored.biomass_gwh
+            + stored.thermal_gwh
+            + stored.net_imports_gwh;
+        assert!((supply - stored.demand_gwh - stored.pumped_loss_gwh).abs() < 1e-6);
+    }
+}

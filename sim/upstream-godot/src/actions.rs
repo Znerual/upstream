@@ -158,6 +158,15 @@ pub enum Action {
     /// Soil-care programme (controlled traffic, cover crops) on the farmland of `unit`; `units`
     /// (100 ha of farmland) as for land use.
     SoilCare { unit: usize, units: f64 },
+    /// Hydropower on the river of `unit`: a new run-of-river plant of `capacity_mw`, or with
+    /// `upgrade` more capacity for the largest plant of the unit (`hydro.rs`).
+    Hydropower {
+        unit: usize,
+        capacity_mw: f64,
+        upgrade: bool,
+    },
+    /// Pumped storage of `capacity_mw` in `unit` (an energy store, no change of the river).
+    PumpedStorage { unit: usize, capacity_mw: f64 },
 }
 
 impl Action {
@@ -180,6 +189,9 @@ impl Action {
                 _ => "sewer_separation",
             },
             Self::SoilCare { .. } => "soil_care",
+            Self::Hydropower { upgrade: true, .. } => "hydropower_upgrade",
+            Self::Hydropower { .. } => "hydropower",
+            Self::PumpedStorage { .. } => "pumped_storage",
         }
     }
 
@@ -254,6 +266,20 @@ impl Action {
             Self::SoilCare { unit, .. } => {
                 format!("Soil-care programme on the farmland of unit {unit}")
             }
+            Self::Hydropower {
+                unit,
+                capacity_mw,
+                upgrade,
+            } => {
+                if *upgrade {
+                    format!("Hydropower upgrade +{capacity_mw:.0} MW at unit {unit}")
+                } else {
+                    format!("Hydropower plant {capacity_mw:.0} MW at unit {unit}")
+                }
+            }
+            Self::PumpedStorage { unit, capacity_mw } => {
+                format!("Pumped storage {capacity_mw:.0} MW at unit {unit}")
+            }
         }
     }
 
@@ -277,7 +303,9 @@ impl Action {
             | Self::FloodProtection { unit, .. }
             | Self::Floodplain { unit, .. }
             | Self::StormWater { unit, .. }
-            | Self::SoilCare { unit, .. } => Some(*unit),
+            | Self::SoilCare { unit, .. }
+            | Self::Hydropower { unit, .. }
+            | Self::PumpedStorage { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -297,6 +325,9 @@ impl Action {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
             Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
+            Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
+                *capacity_mw
+            }
             Self::Floodplain {
                 hectares, polder, ..
             } => {
@@ -606,6 +637,11 @@ pub struct Campaign {
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
     /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
     flood_land: flood_land::FloodLand,
+    /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
+    /// without `regions/common/hydropower.toml`.
+    pub hydro: Option<crate::hydro::Hydro>,
+    /// The energy mix of every season played.
+    energy_history: Vec<upstream_game::energy::SeasonMix>,
 }
 
 impl Campaign {
@@ -763,6 +799,8 @@ impl Campaign {
             owners,
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
+            hydro: None,
+            energy_history: Vec::new(),
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -831,6 +869,17 @@ impl Campaign {
                 campaign.model.add_transfers(water, transfers);
             }
         }
+        let own: Vec<bool> = (0..campaign.units)
+            .map(|u| campaign.owners.is_own(u))
+            .collect();
+        campaign.hydro = crate::hydro::Hydro::load(
+            package_dir,
+            regions_dir,
+            region,
+            &campaign.mean_outflow_m3s,
+            &own,
+            campaign.owners.has_foreign(),
+        )?;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
@@ -846,6 +895,10 @@ impl Campaign {
     }
     pub fn state(&self) -> &CountryState {
         &self.state
+    }
+    /// The energy mix of every season played (for the charts).
+    pub fn energy_history(&self) -> &[upstream_game::energy::SeasonMix] {
+        &self.energy_history
     }
     pub fn inputs(&self) -> &SimInputs {
         &self.inputs
@@ -998,7 +1051,9 @@ impl Campaign {
                 | Action::FloodProtection { .. }
                 | Action::Floodplain { .. }
                 | Action::StormWater { .. }
-                | Action::SoilCare { .. } => {}
+                | Action::SoilCare { .. }
+                | Action::Hydropower { .. }
+                | Action::PumpedStorage { .. } => {}
             }
         }
         infra
@@ -1277,6 +1332,38 @@ impl Campaign {
                     g.quantile(base)
                 )
             }
+            Action::Hydropower {
+                unit,
+                capacity_mw,
+                upgrade,
+            } => self.quote_hydropower(*unit, *capacity_mw, *upgrade, &committed, &mut warnings)?,
+            Action::PumpedStorage { unit, capacity_mw } => {
+                let h = &self.params.hydropower;
+                if *capacity_mw < h.min_pumped_mw || *capacity_mw > h.max_pumped_mw {
+                    return Err(format!(
+                        "capacity must be between {:.0} and {:.0} MW",
+                        h.min_pumped_mw, h.max_pumped_mw
+                    ));
+                }
+                let relief = game
+                    .package()
+                    .geometry
+                    .get(*unit)
+                    .map_or(0.0, |g| g.mean_elevation_m);
+                if relief < h.pumped_min_elevation_m {
+                    return Err(format!(
+                        "pumped storage needs mountains: the unit lies at {relief:.0} m on average, at least {:.0} m",
+                        h.pumped_min_elevation_m
+                    ));
+                }
+                warnings.push(
+                    "builds an upper and a lower basin in a side valley; the river is not touched"
+                        .into(),
+                );
+                format!(
+                    "Stores night and weekend power and runs {capacity_mw:.0} MW in the peak hours instead of gas plants; pumping loses about a fifth of the energy"
+                )
+            }
             Action::Floodplain { .. } | Action::StormWater { .. } | Action::SoilCare { .. } => {
                 let (effect, units) =
                     self.quote_flood_land(game, action, &committed, &mut warnings)?;
@@ -1350,6 +1437,95 @@ impl Campaign {
             effect,
             warnings,
         })
+    }
+
+    /// Placement and effect of a hydropower order: the unit's river must carry the plant's
+    /// design flow at a sensible head; an upgrade needs a plant on the unit.
+    fn quote_hydropower(
+        &self,
+        unit: usize,
+        capacity_mw: f64,
+        upgrade: bool,
+        committed: &[Action],
+        warnings: &mut Vec<String>,
+    ) -> Result<String, String> {
+        let h = &self.params.hydropower;
+        if capacity_mw < h.min_mw || capacity_mw > h.max_mw {
+            return Err(format!(
+                "capacity must be between {:.0} and {:.0} MW",
+                h.min_mw, h.max_mw
+            ));
+        }
+        let hydro = self
+            .hydro
+            .as_ref()
+            .ok_or("this game has no hydropower tables")?;
+        let mean = self.mean_outflow_m3s.get(unit).copied().unwrap_or(0.0);
+        if upgrade {
+            let Some(p) = hydro
+                .plants()
+                .iter()
+                .filter(|p| p.plant.unit == unit)
+                .max_by(|a, b| a.plant.capacity_mw.total_cmp(&b.plant.capacity_mw))
+            else {
+                return Err("there is no hydropower plant on this unit to upgrade".into());
+            };
+            if capacity_mw > h.max_upgrade_share * p.plant.capacity_mw {
+                return Err(format!(
+                    "an upgrade adds at most {:.0} percent of the plant ({:.0} MW)",
+                    100.0 * h.max_upgrade_share,
+                    h.max_upgrade_share * p.plant.capacity_mw
+                ));
+            }
+            return Ok(format!(
+                "New turbines for {}: {:.0} MW more, a higher design flow and more output in wet seasons",
+                p.plant.name, capacity_mw
+            ));
+        }
+        if mean < h.min_mean_flow_m3s {
+            return Err(format!(
+                "the river of this unit carries {mean:.1} m3/s on average; a plant needs at least {:.0} m3/s",
+                h.min_mean_flow_m3s
+            ));
+        }
+        let new_here = committed
+            .iter()
+            .filter(
+                |a| matches!(a, Action::Hydropower { unit: u, upgrade: false, .. } if *u == unit),
+            )
+            .count();
+        let existing = hydro
+            .plants()
+            .iter()
+            .filter(|p| p.plant.unit == unit)
+            .count();
+        if existing + new_here >= h.max_plants_per_unit {
+            return Err(format!(
+                "this river stretch already has {} plants; at most {}",
+                existing + new_here,
+                h.max_plants_per_unit
+            ));
+        }
+        let d = &hydro.defaults;
+        let q = d.design_factor_run_of_river * mean;
+        let head = capacity_mw
+            / (upstream_sim::hydropower::RHO_WATER
+                * upstream_sim::hydropower::G
+                * q
+                * d.efficiency_run_of_river
+                * 1e-6);
+        if head > h.max_head_m {
+            return Err(format!(
+                "{capacity_mw:.0} MW would need a head of {head:.0} m at this river's design flow ({q:.0} m3/s); at most {:.0} m",
+                h.max_head_m
+            ));
+        }
+        warnings.push(format!(
+            "a weir and a diversion of {head:.0} m head: the reach below keeps only the residual flow the law asks for; environmental groups and anglers object"
+        ));
+        Ok(format!(
+            "A run-of-river plant of {capacity_mw:.0} MW for a design flow of {q:.0} m3/s; its power is sold, half of the sales go to the fund"
+        ))
     }
 
     // ----- the queue ---------------------------------------------------------------------
@@ -1725,14 +1901,67 @@ impl Campaign {
     // ----- simulation of the season ------------------------------------------------------
 
     /// Applies infrastructure and inputs to the basin for the coming season.
+    /// Standing approval shift from the hydropower the player built (`[hydropower]
+    /// approval_per_100mw` of `actions.toml`).
+    fn hydropower_shocks(&self) -> Vec<upstream_game::groups::Shock> {
+        let mw = self.inputs.capacity.hydropower_mw;
+        if mw <= 0.0 {
+            return Vec::new();
+        }
+        self.params
+            .hydropower
+            .approval_per_100mw
+            .iter()
+            .map(|(group, points)| upstream_game::groups::Shock {
+                label: "hydropower built".into(),
+                group: Some(group.clone()),
+                points: points * mw / 100.0,
+            })
+            .collect()
+    }
+
+    /// Puts the finished hydropower projects of the player into the fleet.
+    fn sync_hydro(&mut self) {
+        let Some(hydro) = self.hydro.as_mut() else {
+            return;
+        };
+        for p in &self.state.projects {
+            if p.phase != ProjectPhase::Operating || hydro.player.iter().any(|(u, _)| *u == p.uid) {
+                continue;
+            }
+            let Some(meta) = self.meta.get(&p.uid) else {
+                continue;
+            };
+            if let Action::Hydropower {
+                unit,
+                capacity_mw,
+                upgrade,
+            } = meta.action
+            {
+                hydro.add_player_plant(
+                    p.uid,
+                    unit,
+                    capacity_mw,
+                    upgrade,
+                    self.mean_outflow_m3s.get(unit).copied().unwrap_or(0.0),
+                    self.owners.is_own(unit),
+                );
+            }
+        }
+    }
+
     fn prepare(&mut self, game: &mut Game) {
+        self.sync_hydro();
         let infra = self.infrastructure();
         let date = game.current_date();
         let season = date.map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
         if let Some(climate) = game.climate.as_mut() {
-            // The energy transition law in force sets the emissions of the coming game year.
-            climate.set_multiplier(self.inputs.emissions_multiplier);
+            // The energy mix and the carbon price of the last year set the emissions of the coming
+            // game year (`upstream_game::energy`).
+            let year = date.map_or(climate.start_year(), |d| d.season_year());
+            let bau = climate.bau_mt(year);
+            climate.set_multiplier(self.inputs.energy_emissions.multiplier(bau));
         }
         self.prepare_landscape(game, &rows);
         if let Some(d) = date {
@@ -1943,6 +2172,17 @@ impl Campaign {
         let report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
+        // Hydropower of the season on the simulated flows, with the laws in force.
+        let hydro_season = self.hydro.as_mut().map(|h| {
+            h.step_season(
+                date.season_year(),
+                date.season().index(),
+                report.start,
+                &report.daily_unit_outflow_m3s,
+                self.inputs.residual_flow_level,
+                self.inputs.peaking_limit_level,
+            )
+        });
         // The sectors (national supply) count the player's units, the per-unit lines every unit.
         let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
         if self.owners.has_foreign() {
@@ -1962,8 +2202,28 @@ impl Campaign {
         let k = self.scale(&rows);
         let capital = self.capital_supply(game, &rows, &supply, &report);
         let treatment = self.treatment_levels(&rows);
-        let (summary, safe_share) =
+        let (mut summary, safe_share) =
             self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
+        if let Some(hs) = &hydro_season {
+            summary.energy = upstream_game::energy::EnergySummary {
+                season_in_year: date.season().index(),
+                year: date.season_year(),
+                hydro_gwh: hs.national_gwh,
+                hydro_ref_gwh: hs.national_ref_gwh,
+                player_plants_gwh: hs.player_gwh,
+                river_stress: hs.river_stress,
+                hydro_loss_share: hs.loss_share,
+                pumped_mw: self.inputs.capacity.pumped_storage_mw,
+                peak_shift_gwh: hs.peak_shift_gwh,
+            };
+            // The diversion reaches count in the ecology index like the unit reaches.
+            let unit_days = report.daily_unit_outflow_m3s.len()
+                * (0..self.units).filter(|u| self.owners.is_own(*u)).count();
+            if hs.ecology_total > 0 && unit_days > 0 {
+                let good = summary.ecology_index * unit_days as f64 + hs.ecology_good as f64;
+                summary.ecology_index = good / (unit_days + hs.ecology_total) as f64;
+            }
+        }
 
         // Decisions.
         let (mut decisions, accepted) = self.take_decisions(game)?;
@@ -1979,6 +2239,11 @@ impl Campaign {
         let next_uid = self.state.next_uid;
         let turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
         self.state = turn.state.clone();
+        if let Some(m) = self.state.energy.last()
+            && self.energy_history.last() != Some(m)
+        {
+            self.energy_history.push(m.clone());
+        }
         if std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some() {
             // Development lever: automated runs through decades without decisions lose an
             // election long before the interesting years; the game goes on.
@@ -2213,6 +2478,7 @@ impl Campaign {
             shocks: {
                 let mut v = self.scape.wetland_shocks(game);
                 v.extend(self.flood_land_shocks(game));
+                v.extend(self.hydropower_shocks());
                 v
             },
             diplomacy: std::mem::take(&mut self.plan_diplomacy),
@@ -2498,7 +2764,9 @@ impl Campaign {
                 | Action::FloodProtection { .. }
                 | Action::Floodplain { .. }
                 | Action::StormWater { .. }
-                | Action::SoilCare { .. } => {}
+                | Action::SoilCare { .. }
+                | Action::Hydropower { .. }
+                | Action::PumpedStorage { .. } => {}
             }
         }
         // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.

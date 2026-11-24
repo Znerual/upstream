@@ -91,7 +91,7 @@ pub struct Candidate {
     pub col: usize,
 }
 
-fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
+pub(crate) fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<String> = lines
         .next()
@@ -118,14 +118,14 @@ fn csv_rows(text: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
         .collect()
 }
 
-fn num(row: &BTreeMap<String, String>, key: &str) -> Result<f64, String> {
+pub(crate) fn num(row: &BTreeMap<String, String>, key: &str) -> Result<f64, String> {
     row.get(key)
         .ok_or(format!("missing column {key}"))?
         .parse()
         .map_err(|_| format!("bad number in column {key}: {:?}", row[key]))
 }
 
-fn opt(row: &BTreeMap<String, String>, key: &str) -> Option<f64> {
+pub(crate) fn opt(row: &BTreeMap<String, String>, key: &str) -> Option<f64> {
     row.get(key)
         .and_then(|v| v.parse().ok())
         .filter(|v: &f64| v.is_finite())
@@ -188,19 +188,17 @@ impl Defaults {
         Ok(Self { table })
     }
 
-    fn value(&self, path: &str) -> Result<&toml::Value, String> {
+    pub fn value(&self, path: &str) -> Result<&toml::Value, String> {
         let mut v: Option<&toml::Value> = None;
         let mut table = &self.table;
         for key in path.split('.') {
-            let next = table
-                .get(key)
-                .ok_or(format!("waterbodies defaults: missing {path}"))?;
+            let next = table.get(key).ok_or(format!("defaults: missing {path}"))?;
             v = Some(next);
             if let toml::Value::Table(t) = next {
                 table = t;
             }
         }
-        v.ok_or(format!("waterbodies defaults: missing {path}"))
+        v.ok_or(format!("defaults: missing {path}"))
     }
 
     /// Number at `path` (for example `lake.mean_head_m`).
@@ -208,7 +206,7 @@ impl Defaults {
         match self.value(path)? {
             toml::Value::Float(f) => Ok(*f),
             toml::Value::Integer(i) => Ok(*i as f64),
-            _ => Err(format!("waterbodies defaults: {path} is not a number")),
+            _ => Err(format!("defaults: {path} is not a number")),
         }
     }
 
@@ -568,17 +566,30 @@ impl WaterbodySchedule {
     }
 
     /// Places every record whose construction year has come (`year`) and that is not yet
-    /// placed. Bodies that exist at the start of the run (`year <= run_start_year`, natural
+    /// placed, with the share of its unit's water that passes through it: its snapped
+    /// catchment over the upstream area at the unit outlet, at most 1
+    /// ([`crate::river::RiverNetwork::set_waterbody_share`]). Bodies that exist at the start of the run (`year <= run_start_year`, natural
     /// lakes) start at their initial state; later dams start empty. Returns the water added
     /// to the basin by the placements, m3 (an initial condition for the balance).
     pub fn place_due(&mut self, basin: &mut Basin, year: i32, run_start_year: i32) -> f64 {
         let mut added = 0.0;
+        let mut upstream: Option<Vec<f64>> = None;
         for (rec, placed) in self.records.iter().zip(self.placed.iter_mut()) {
             if *placed || rec.year.is_some_and(|y| y > year) {
                 continue;
             }
             let at_start = rec.year.is_none_or(|y| y <= run_start_year);
             added += basin.set_waterbody(rec.unit, rec.build(at_start));
+            // A body whose snapped catchment is smaller than the area at its unit's outlet lies
+            // on a side stream or above the unit's own lower part: it takes the share of the
+            // unit's water that its catchment drains, the rest bypasses it.
+            let up =
+                upstream.get_or_insert_with(|| crate::river::upstream_areas(&basin.river.reaches));
+            if rec.snapped_km2 > 0.0 && up[rec.unit] > 0.0 {
+                basin
+                    .river
+                    .set_waterbody_share(rec.unit, (rec.snapped_km2 / up[rec.unit]).min(1.0));
+            }
             *placed = true;
         }
         added
@@ -834,5 +845,22 @@ hydropower = [0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6
         assert_eq!(schedule.placed_count(), 2, "the dam of 1962 was added");
         let error = start + balance + added / m3_per_mm - basin.storage_mm();
         assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    /// A body whose snapped catchment is half the area at its unit's outlet takes half of the
+    /// unit's water; one on the main river (snapped area at least the outlet's) takes all.
+    #[test]
+    fn schedule_gives_side_stream_bodies_their_share() {
+        let d = defaults();
+        let mut basin = tiny_basin();
+        let up = crate::river::upstream_areas(&basin.river.reaches);
+        let lake = derive(&lake_candidate(), 1, 0.0, 0.5 * up[1], &d).unwrap();
+        let mut schedule = WaterbodySchedule::new(vec![lake]);
+        schedule.place_due(&mut basin, 1960, 1960);
+        assert!((basin.river.waterbody_share[1] - 0.5).abs() < 1e-12);
+        let mut basin = tiny_basin();
+        let lake = derive(&lake_candidate(), 1, 0.0, 2.0 * up[1], &d).unwrap();
+        WaterbodySchedule::new(vec![lake]).place_due(&mut basin, 1960, 1960);
+        assert_eq!(basin.river.waterbody_share[1], 1.0);
     }
 }
