@@ -575,6 +575,55 @@ mod tests {
         assert!(a == d, "a climatology changed the degree-day path");
     }
 
+    /// FNV-1a hash of the bits of a basin run's outlet series, ice melt and final ice volume.
+    fn run_hash(config: &GlacierConfig, feed: Feed) -> u64 {
+        let (out, melt, _, b) = run(basin(config), 8, 2.0, feed);
+        let volume = b.glaciers.as_ref().unwrap().ice_volume_km3();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for x in out.iter().chain([melt, volume].iter()) {
+            for byte in x.to_bits().to_le_bytes() {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    /// The temperature-index layer and the radiation variants without the turbulent flux give the
+    /// same bits as the code before the turbulent flux was added (hashes recorded on that code).
+    #[test]
+    fn layers_without_the_turbulent_flux_are_bit_identical_to_before() {
+        let ti = GlacierConfig {
+            firn: true,
+            ice_degree_day_factor: 6.79,
+            snow_degree_day_factor: 5.2,
+            precip_gradient: 0.0001,
+            ..GlacierConfig::default()
+        };
+        let r1 = GlacierConfig {
+            snow_radiation: false,
+            ..radiation_config()
+        };
+        let hashes = [
+            run_hash(&ti, Feed::None),
+            run_hash(&ti, Feed::Basin),
+            run_hash(&r1, Feed::Basin),
+            run_hash(&radiation_config(), Feed::Basin),
+            run_hash(&radiation_config(), Feed::HandOver),
+        ];
+        assert_eq!(
+            hashes,
+            [
+                11_211_134_244_801_580_580,
+                11_211_134_244_801_580_580,
+                14_451_527_953_053_001_205,
+                9_672_781_084_145_267_695,
+                9_672_781_084_145_267_695,
+            ],
+            "{hashes:?}"
+        );
+    }
+
     #[test]
     fn weather_handed_to_the_layer_equals_weather_given_to_the_basin() {
         let config = radiation_config();
