@@ -640,6 +640,8 @@ pub struct Campaign {
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
+    /// The energy mix of every season played.
+    energy_history: Vec<upstream_game::energy::SeasonMix>,
 }
 
 impl Campaign {
@@ -798,6 +800,7 @@ impl Campaign {
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
             hydro: None,
+            energy_history: Vec::new(),
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -892,6 +895,10 @@ impl Campaign {
     }
     pub fn state(&self) -> &CountryState {
         &self.state
+    }
+    /// The energy mix of every season played (for the charts).
+    pub fn energy_history(&self) -> &[upstream_game::energy::SeasonMix] {
+        &self.energy_history
     }
     pub fn inputs(&self) -> &SimInputs {
         &self.inputs
@@ -2231,6 +2238,11 @@ impl Campaign {
         let next_uid = self.state.next_uid;
         let turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
         self.state = turn.state.clone();
+        if let Some(m) = self.state.energy.last()
+            && self.energy_history.last() != Some(m)
+        {
+            self.energy_history.push(m.clone());
+        }
         if std::env::var_os("UPSTREAM_DEV_KEEP_OFFICE").is_some() {
             // Development lever: automated runs through decades without decisions lose an
             // election long before the interesting years; the game goes on.

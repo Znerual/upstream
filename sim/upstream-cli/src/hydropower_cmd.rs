@@ -1,7 +1,7 @@
 //! Command-line support for hydropower plants.
 //!
 //! - `upstream-cli hydropower <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE]
-//!   --out CSV [--radius CELLS]`: snaps the candidates of `pipeline/hydropower_candidates.py` to
+//!   --out CSV [--radius CELLS]` (default radius from `[snapping] radius_m`): snaps the candidates of `pipeline/hydropower_candidates.py` to
 //!   the river network of `DIR` and writes the region table of plants
 //!   (`upstream_sim::hydropower::Plant`): the unit, the share of the unit's outflow at the plant
 //!   (upstream area at the plant over the upstream area at the unit outlet) and the design values
@@ -82,10 +82,13 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
     let table = upstream_sim::waterbodies::Defaults::from_layers(
         &layers.iter().map(String::as_str).collect::<Vec<_>>(),
     )?;
-    let radius: usize = options.get("radius", table.number("snapping.radius_cells")? as usize)?;
-    let wide_radius = table.number("snapping.target_radius_cells")? as usize;
-    let specific_runoff = table.number("snapping.specific_runoff_m3s_km2")?;
     let raw = RawGrid::read(prefix)?;
+    let cell_m = raw.cell_size();
+    let cells = |m: f64| ((m / cell_m).round() as usize).max(1);
+    let radius: usize = options.get("radius", cells(table.number("snapping.radius_m")?))?;
+    let wide_radius = cells(table.number("snapping.target_radius_m")?);
+    let specific_runoff = table.number("snapping.specific_runoff_m3s_km2")?;
+    let max_ratio = table.number("snapping.max_area_ratio")?;
     let dem = raw.f32_grid()?;
     let cell_km2 = raw.cell_size().powi(2) / 1e6;
     let filled = terrain::fill_depressions(&dem);
@@ -178,6 +181,21 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             outside += 1;
             continue;
         };
+        // A plant whose river is not in this network (a catchment model holds only part of the
+        // rivers): the best match carries far less or far more water than the design flow needs.
+        if let Some(t) = target_km2 {
+            let ratio = cells * cell_km2 / t.max(1e-9);
+            if !(1.0 / max_ratio..=max_ratio).contains(&ratio) {
+                println!(
+                    "  skipped {} {}: its design flow needs about {t:.0} km2, the best river cell holds {:.0} km2",
+                    c["id"],
+                    c["name"],
+                    cells * cell_km2
+                );
+                outside += 1;
+                continue;
+            }
+        }
         // A plant on a tributary inside a larger unit (near the tributary's mouth) reads the
         // outflow of the tributary's own unit, scaled up by the area between: the unit draining
         // into this one whose outlet holds the most of the plant's upstream area (at least half).

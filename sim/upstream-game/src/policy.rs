@@ -16,7 +16,10 @@
 //!   constant elasticity `e` from the elasticity rules), with the building code cutting
 //!   household demand by `effect_scale * q`;
 //! - fertiliser_limit and road_salt_limit strictness `q` to load multipliers `1 - effect_scale q`;
-//! - energy_transition strictness `q` to the emissions multiplier `1 - effect_scale q`.
+//! - residual_flow and peaking_limit effective levels to `SimInputs::residual_flow_level` and
+//!   `peaking_limit_level` (the game maps them to the plants' operation, `hydro.rs`); the
+//!   carbon price and the renewables programme act through the energy mix (`energy.rs`), which
+//!   gives `SimInputs::energy_emissions`.
 
 use crate::data::{Config, PerSector, PolicyDef, PolicyKind, Stance};
 use crate::groups::{StanceTerm, delay_multiplier};

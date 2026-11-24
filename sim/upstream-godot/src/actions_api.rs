@@ -192,6 +192,15 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             units: 0.0,
         },
+        "hydropower" | "hydropower_upgrade" => Action::Hydropower {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_mw: f(d, "capacity_mw", 20.0),
+            upgrade: kind == "hydropower_upgrade",
+        },
+        "pumped_storage" => Action::PumpedStorage {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_mw: f(d, "capacity_mw", 200.0),
+        },
         "station" => {
             let unit = u(d, "unit", -1);
             Action::Station {
@@ -358,6 +367,9 @@ impl UpstreamActions {
         bd.set("research", b.research);
         bd.set("admin", b.admin);
         bd.set("interest", b.interest);
+        bd.set("electricity_sales", b.electricity_sales);
+        bd.set("renewables_programme", b.renewables_programme);
+        bd.set("network_energy", b.network_energy);
         bd.set("debt_before", b.debt_before);
         bd.set("debt_after", b.debt_after);
         d.set("budget", &bd);

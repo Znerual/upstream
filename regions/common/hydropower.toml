@@ -8,15 +8,18 @@
 min_capacity_mw = 1.0
 
 [snapping]
-# Radius (cells) searched around the plant position for the river cell with the largest upstream
-# area (the river the plant stands on).
-radius_cells = 5
+# Radius (m) searched around the plant position for the river cell with the largest upstream area
+# (the river the plant stands on).
+radius_m = 1000.0
 # A run-of-river plant with a head or design flow from the sources is put on the cell within this
-# radius whose upstream area best matches the area that carries its mean flow (design flow over the
+# radius (m) whose upstream area best matches the area that carries its mean flow (design flow over the
 # design factor) at the specific runoff below (Austria: about 0.02 m3/s per km2, the Danube at
 # Vienna carries 1,900 m3/s from 101,700 km2).
-target_radius_cells = 35
+target_radius_m = 7000.0
 specific_runoff_m3s_km2 = 0.02
+# The plant is skipped when the best cell's upstream area is off by more than this factor (its river is not in
+# the network, as for a catchment that holds only part of the rivers).
+max_area_ratio = 3.0
 # Two entries of the sources within this distance (m) with the same capacity are one plant.
 duplicate_distance_m = 3000.0
 
