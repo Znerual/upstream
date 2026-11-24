@@ -1,0 +1,7 @@
+# Names of the site registers for the inspector of the map (region independent): the `source`
+# column of the package's `landscape/industry.csv` (written by pipeline/industry_download.py and
+# export_sites) mapped to what the player reads after "Source:". Display text only; a source
+# missing here is shown by its id. Read by frontend/scripts/sites.gd.
+
+"corine-121" = "CORINE Land Cover, industrial and commercial units (Copernicus, CC BY 4.0)"
+hydrowaste = "HydroWASTE v1.0 database of wastewater treatment plants (CC BY 4.0)"

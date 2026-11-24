@@ -130,6 +130,8 @@ the total and the share of the wells, the household use per person and day, the 
 table years (a hamlet is named as the outlying settlement of its municipality); for an industrial site the kind, size class, area or persons served,
 the unit it discharges into; then what the active view shows of the unit (the discharge unit for
 industry) with its source and uncertainty, through `view_inspect`, so only what the player knows.
+The source of an industrial site is named from `regions/common/site_sources.toml` (the `source`
+column of `industry.csv` mapped to the name of the register; a source missing there shows its id).
 `UPSTREAM_INSPECT_SITE=town:N|works:N` opens it in a screenshot run.
 
 ## API (`UpstreamSites`)

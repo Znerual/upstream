@@ -136,21 +136,23 @@ func fill(panels, body: VBoxContainer) -> void:
 		_label(body, "Last season: %s cases and %s deaths per 100,000 (declaration at %.0f cases)." % [
 			_rate(cases), _rate(deaths), h["epidemic_cases_per_100k"]], 12, TEXT)
 	else:
-		_label(body, "Registry: %s cholera deaths per 100,000 in the season before last (notice at %.1f). Cases: not known without health surveillance." % [
-			_rate(deaths), h["notice_deaths_per_100k"]], 12, TEXT)
+		var registry := "Registry: no cholera deaths reported in the season before last." if deaths <= 0.0 else "Registry: %s cholera deaths per 100,000 in the season before last." % _rate(deaths)
+		_label(body, "%s An epidemic is noticed at %.1f deaths per 100,000. Cases are not known without health surveillance." % [
+			registry, h["notice_deaths_per_100k"]], 12, TEXT)
 	var map_row := _row(body)
 	_button(map_row, "Show the Health map", func():
 		views.select_view(VIEW)
 		refresh())
 
 	_heading(body, "Measures")
-	_label(body, "Public-health law (boil-water notices and hygiene): level %.2f in force, exposure to waterborne pathogens x%.2f. Change it in the Law window." % [
-		h["law_level"], h["exposure_multiplier"]], 12, TEXT)
+	if h["law_id"] != "":
+		_label(body, "Public-health law in force: %s. With the compliance reached, people meet %.0f %% of the waterborne pathogens they would meet without it. Change it in the Law window." % [
+			api.policy_level_text(h["law_id"], h["law_level"]), 100.0 * h["exposure_multiplier"]], 12, TEXT)
 	var law_row := _row(body)
 	_button(law_row, "Open the Law window", func(): panels.open_window("law"))
 	_label(body, "Healthcare: %.0f %% of the severe cases get effective treatment%s." % [
 		100.0 * h["care_level"], " (oral rehydration)" if h["rehydration"] else ""], 12, TEXT)
-	_label(body, "Disinfection: build a treatment plant with the train \"disinfection\" (Plant tool) where the supply is untreated; people on their own wells are not reached.", 12, DIM_TEXT)
+	_label(body, "Disinfection: build a drinking-water treatment plant (Plant tool) where the supply is untreated; the simplest plant only chlorinates. People on their own wells are not reached.", 12, DIM_TEXT)
 
 	_heading(body, "Health research")
 	var wanted: PackedStringArray = h["nodes"]
@@ -170,8 +172,12 @@ func fill(panels, body: VBoxContainer) -> void:
 				api.unplan_research(id)
 				panels.refresh())
 		elif e["blocked"] != "":
-			var l := _cell(row, e["blocked"], 260, DIM_TEXT, 11)
-			l.tooltip_text = e["blocked"]
+			# Same wording as the research window: the year, or the missing prerequisite.
+			var blocked: String = e["blocked"]
+			var why := "not before %d" % e["earliest_year"] if blocked.begins_with("does not exist") else blocked
+			var l := _cell(row, why, 260, DIM_TEXT, 11)
+			l.tooltip_text = blocked
+			l.mouse_filter = Control.MOUSE_FILTER_STOP
 		else:
 			_button(row, "Buy", func():
 				var err: String = api.plan_research(id)
@@ -192,7 +198,11 @@ func fill(panels, body: VBoxContainer) -> void:
 	for n in h["neighbours"]:
 		var row := _row(body)
 		_cell(row, n["name"], 150, TEXT)
-		_cell(row, "%.2f" % n["risk"], 90, DIM_TEXT)
+		# Risk 0..1 of the country table as a bar (chance and size of outbreaks there).
+		var risk: ProgressBar = panels._meter(n["risk"], 1.0, WARN, 90)
+		risk.tooltip_text = "Cholera risk of %s: %.0f on a scale of 0 to 100 (chance and size of its outbreaks)." % [n["name"], 100.0 * n["risk"]]
+		risk.mouse_filter = Control.MOUSE_FILTER_STOP
+		row.add_child(risk)
 		var outbreak: int = n["outbreak_seasons"]
 		_cell(row, "outbreak (%d seasons)" % outbreak if outbreak > 0 else "no outbreak", 150, BAD if outbreak > 0 else DIM_TEXT)
 		var nid: String = n["id"]

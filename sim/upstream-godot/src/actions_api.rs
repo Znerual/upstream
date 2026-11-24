@@ -291,7 +291,7 @@ impl UpstreamActions {
             .take(8)
             .map(|c| {
                 let mut x = VarDictionary::new();
-                x.set("cause", &g(&cause_text(&c.cause)));
+                x.set("cause", &g(&cause_text(&c.cause, campaign.config())));
                 x.set("points", c.points);
                 x.to_variant()
             })
@@ -302,7 +302,7 @@ impl UpstreamActions {
     }
 }
 
-fn cause_text(c: &upstream_game::groups::Cause) -> String {
+fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {
     use upstream_game::data::Driver;
     use upstream_game::groups::Cause;
     match c {
@@ -318,7 +318,12 @@ fn cause_text(c: &upstream_game::groups::Cause) -> String {
             Driver::Condition => "state of the infrastructure",
         }
         .to_string(),
-        Cause::Policy(id) => format!("law: {id}"),
+        Cause::Policy(id) => format!(
+            "law: {}",
+            cfg.policy(id)
+                .map_or(id.as_str(), |p| p.name.as_str())
+                .to_lowercase()
+        ),
         Cause::Event(e) => e.clone(),
         Cause::Reversion => "drift back to the baseline".to_string(),
         Cause::Clamp => "limit of the scale".to_string(),
@@ -487,6 +492,10 @@ impl UpstreamActions {
             .map(|gr| {
                 let mut e = VarDictionary::new();
                 e.set("id", &g(&gr.id));
+                e.set(
+                    "name",
+                    &g(c.config().group(&gr.id).map_or(&gr.id, |x| &x.name)),
+                );
                 e.set("approval", gr.approval);
                 e.to_variant()
             })
@@ -913,19 +922,31 @@ impl UpstreamActions {
                 d.set("kind", &g(&format!("{:?}", p.kind)));
                 d.set("min", p.min);
                 d.set("max", p.max);
+                d.set("default", p.default);
                 d.set("level", p.level);
                 d.set("choice", &g(&p.choice));
                 let choices: VarArray = p
                     .choices
                     .iter()
-                    .map(|(id, name)| {
+                    .map(|(id, name, explain)| {
                         let mut e = VarDictionary::new();
                         e.set("id", &g(id));
                         e.set("name", &g(name));
+                        e.set("explain", &g(explain));
                         e.to_variant()
                     })
                     .collect();
                 d.set("choices", &choices);
+                d.set("explain", &g(&p.explain));
+                d.set("level_text", &g(&p.level_text));
+                d.set(
+                    "pending_text",
+                    &g(&p
+                        .pending_level
+                        .filter(|_| p.kind != PolicyKind::Allocation)
+                        .and_then(|l| c.policy_level_text(&p.id, l))
+                        .unwrap_or_default()),
+                );
                 d.set("pending", p.pending_seasons > 0);
                 d.set("pending_level", p.pending_level.unwrap_or(-1.0));
                 d.set(
@@ -952,6 +973,16 @@ impl UpstreamActions {
                 d.to_variant()
             })
             .collect()
+    }
+
+    /// A level of the numeric policy `id` as a sentence for the player ("" if unknown), from
+    /// `[policy.display]` of `policies.toml`.
+    #[func]
+    fn policy_level_text(&self, id: GString, level: f64) -> GString {
+        self.campaign
+            .as_ref()
+            .and_then(|c| c.policy_level_text(&id.to_string(), level))
+            .map_or_else(GString::new, |t| g(&t))
     }
 
     /// Capital, delay and money of enacting a law (`choice` "" for level policies).

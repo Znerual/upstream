@@ -112,6 +112,58 @@ pub struct ChoiceDef {
     pub priority: Vec<String>,
     pub supporters: Vec<Stance>,
     pub opponents: Vec<Stance>,
+    /// One sentence for the player: what the choice means in a shortage.
+    #[serde(default)]
+    pub explain: String,
+}
+
+/// Number format of a policy level for the player (`[policy.display]`, see
+/// [`crate::policy_text`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LevelFormat {
+    /// The level in percent: `100 level` %.
+    Percent,
+    /// The cut at full compliance in percent: `100 effect_scale level` %.
+    EffectPercent,
+    /// The level times the country's reference tariff (`tariff_ref_eur_m3`), EUR per m3.
+    TariffEur,
+    /// The level as a share of GDP in percent; `{money}` is the levy in million EUR per year
+    /// at the current GDP.
+    GdpShare,
+}
+
+/// A named step of a policy level: the name applies from `from` up to the next step.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LevelStep {
+    pub from: f64,
+    pub name: String,
+}
+
+/// Player-facing texts of a policy (`[policy.display]`). The developer `unit` of the policy
+/// stays the reference for the simulation; these texts only describe it.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PolicyDisplay {
+    /// One or two sentences: what the law does and whom it touches.
+    pub explain: String,
+    /// Number format of the level (numeric policies only).
+    #[serde(default)]
+    pub format: Option<LevelFormat>,
+    /// Decimals of the formatted number.
+    #[serde(default)]
+    pub decimals: u32,
+    /// Text of a level; `{value}` is the formatted number with its unit, `{money}` the money
+    /// of a `gdp_share` level.
+    #[serde(default)]
+    pub text: String,
+    /// Text at the default level (the law not in force); placeholders as in `text`.
+    #[serde(default)]
+    pub off: Option<String>,
+    /// Names of level ranges in increasing `from`; the name is put before the text.
+    #[serde(default)]
+    pub steps: Vec<LevelStep>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -120,6 +172,7 @@ pub struct PolicyDef {
     pub id: String,
     pub name: String,
     pub kind: PolicyKind,
+    /// Developer description of the level (model units); the player sees `display`.
     pub unit: String,
     #[serde(default)]
     pub min: f64,
@@ -141,6 +194,7 @@ pub struct PolicyDef {
     pub supporters: Vec<Stance>,
     #[serde(default)]
     pub opponents: Vec<Stance>,
+    pub display: PolicyDisplay,
     pub status: Status,
     pub source: String,
 }
@@ -713,13 +767,31 @@ impl Config {
                     errs.push(format!("policy {}: negative stance weight", p.id));
                 }
             }
+            let d = &p.display;
+            if d.explain.trim().is_empty() {
+                errs.push(format!("policy {}: display.explain is empty", p.id));
+            }
             if p.kind == PolicyKind::Allocation {
                 match &p.default_choice {
                     Some(d) if p.choices.iter().any(|c| &c.id == d) => {}
                     _ => errs.push(format!("policy {}: bad default_choice", p.id)),
                 }
-            } else if p.max <= p.min || p.default < p.min || p.default > p.max {
-                errs.push(format!("policy {}: bad numeric range", p.id));
+                if p.choices.iter().any(|c| c.explain.trim().is_empty()) {
+                    errs.push(format!("policy {}: a choice has no explain text", p.id));
+                }
+            } else {
+                if p.max <= p.min || p.default < p.min || p.default > p.max {
+                    errs.push(format!("policy {}: bad numeric range", p.id));
+                }
+                if d.format.is_none() || !d.text.contains("{value}") {
+                    errs.push(format!(
+                        "policy {}: display needs a format and a text with {{value}}",
+                        p.id
+                    ));
+                }
+                if d.steps.windows(2).any(|w| w[1].from <= w[0].from) {
+                    errs.push(format!("policy {}: display steps not increasing", p.id));
+                }
             }
         }
         for p in &self.projects {

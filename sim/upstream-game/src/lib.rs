@@ -12,6 +12,7 @@ pub mod economy;
 pub mod epidemic;
 pub mod groups;
 pub mod policy;
+pub mod policy_text;
 pub mod projects;
 pub mod rng;
 pub mod state;

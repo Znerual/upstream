@@ -70,6 +70,17 @@ road_salt_limit, tax, energy_transition, public_health. Each has a level range w
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
 
+Player-facing texts (`[policy.display]` of `policies.toml`, `policy_text.rs`): the `unit` of a
+policy stays the developer description of the level in model terms; the Law window, the Climate
+and Health windows show instead an explanation of the law and a sentence for every level. The
+number of a level has one of four formats: `percent` (env_flow: share of the mean flow),
+`effect_percent` (strictness laws: the cut at full compliance, `100 effect_scale q` %),
+`tariff_eur` (the price ratio times the country's `tariff_ref_eur_m3`) and `gdp_share` (percent of
+GDP with the levy in million EUR per year at the current GDP). A sentence for the default level
+(`off`) and named ranges of the level (`steps`, e.g. Light, Moderate, Strict) are optional;
+allocation choices carry an `explain` sentence each. `Config::validate` rejects a policy without
+these texts.
+
 Compliance `= (1 - corruption) * (floor + (1 - floor) * enforcement)`; the effective level of a
 law is `default + compliance * (level - default)`. Allocation rules apply only when compliance is
 at least 0.5. Delay: a decision after season s with delay d is in force for season s + 1 + d.

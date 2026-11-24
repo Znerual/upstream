@@ -15,6 +15,18 @@
 # compliance_floor: compliance share with zero enforcement (voluntary compliance).
 # effect_scale: kind-specific coefficient, see policy.rs (explicit mapping functions).
 # All entries below are game-design values marked estimated unless a source is named.
+#
+# unit stays the developer description of the level in model terms. What the player reads is
+# [policy.display] (sim/upstream-game/src/policy_text.rs):
+#   explain   one or two sentences: what the law does and whom it touches
+#   format    number of a level: percent (100 level %), effect_percent (100 effect_scale level %,
+#             the cut at full compliance), tariff_eur (level times the country's
+#             tariff_ref_eur_m3), gdp_share (100 level % of GDP; {money} is the levy per year)
+#   decimals  decimals of that number
+#   text      sentence of a level; {value} is the number with its unit
+#   off       sentence at the default level (the law not in force), optional
+#   steps     optional names of level ranges ({ from, name }, increasing), put before the text
+# Choices of allocation policies carry an explain sentence each.
 
 [[policy]]
 id = "tariff"
@@ -35,6 +47,13 @@ opponents = [{ group = "households", weight = 30.0 }, { group = "farmers", weigh
 status = "estimated"
 source = "Tariff level is a price ratio; demand response uses the elasticity table in rules.toml (Espey et al. 1997 mean -0.51 as quoted by Marzano et al. 2018; game range -0.1 to -0.75 estimated). Group stances: game design."
 
+[policy.display]
+explain = "The price of tap water per cubic metre (EUR at 2020 prices). A higher price makes households and businesses use less water and pays for the network; households, farmers and industry dislike it."
+format = "tariff_eur"
+decimals = 2
+text = "Tap water costs {value} per m3"
+off = "Reference price: tap water costs {value} per m3"
+
 [[policy]]
 id = "allocation"
 name = "Allocation rule in shortage"
@@ -50,12 +69,15 @@ effect_scale = 0.0
 status = "estimated"
 source = "Rule types from docs/modules/water-use.md (Proportional, SectorPriority, Seniority). Stances: game design."
 choices = [
-  { id = "proportional", name = "Proportional sharing", model = "proportional", priority = [], supporters = [], opponents = [] },
-  { id = "household_first", name = "Drinking water first", model = "priority", priority = ["household", "livestock", "industry", "energy", "agriculture"], supporters = [{ group = "households", weight = 15.0 }, { group = "rural", weight = 8.0 }, { group = "environmentalists", weight = 5.0 }], opponents = [{ group = "farmers", weight = 12.0 }, { group = "industry", weight = 8.0 }] },
-  { id = "economy_first", name = "Industry and energy first", model = "priority", priority = ["industry", "energy", "household", "livestock", "agriculture"], supporters = [{ group = "industry", weight = 15.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "environmentalists", weight = 8.0 }, { group = "rural", weight = 8.0 }] },
-  { id = "farm_first", name = "Agriculture first", model = "priority", priority = ["agriculture", "livestock", "household", "industry", "energy"], supporters = [{ group = "farmers", weight = 18.0 }, { group = "rural", weight = 10.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "industry", weight = 8.0 }, { group = "environmentalists", weight = 6.0 }] },
-  { id = "seniority", name = "Prior appropriation (seniority)", model = "seniority", priority = [], supporters = [{ group = "farmers", weight = 8.0 }, { group = "utilities", weight = 4.0 }], opponents = [{ group = "households", weight = 6.0 }, { group = "industry", weight = 6.0 }] },
+  { id = "proportional", name = "Proportional sharing", model = "proportional", priority = [], supporters = [], opponents = [], explain = "Every user gets the same share of their demand." },
+  { id = "household_first", name = "Drinking water first", model = "priority", priority = ["household", "livestock", "industry", "energy", "agriculture"], supporters = [{ group = "households", weight = 15.0 }, { group = "rural", weight = 8.0 }, { group = "environmentalists", weight = 5.0 }], opponents = [{ group = "farmers", weight = 12.0 }, { group = "industry", weight = 8.0 }], explain = "Households first, then livestock, industry, energy and farms." },
+  { id = "economy_first", name = "Industry and energy first", model = "priority", priority = ["industry", "energy", "household", "livestock", "agriculture"], supporters = [{ group = "industry", weight = 15.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "environmentalists", weight = 8.0 }, { group = "rural", weight = 8.0 }], explain = "Industry and energy first, then households, livestock and farms." },
+  { id = "farm_first", name = "Agriculture first", model = "priority", priority = ["agriculture", "livestock", "household", "industry", "energy"], supporters = [{ group = "farmers", weight = 18.0 }, { group = "rural", weight = 10.0 }], opponents = [{ group = "households", weight = 10.0 }, { group = "industry", weight = 8.0 }, { group = "environmentalists", weight = 6.0 }], explain = "Farms and livestock first, then households, industry and energy." },
+  { id = "seniority", name = "Prior appropriation (seniority)", model = "seniority", priority = [], supporters = [{ group = "farmers", weight = 8.0 }, { group = "utilities", weight = 4.0 }], opponents = [{ group = "households", weight = 6.0 }, { group = "industry", weight = 6.0 }], explain = "The oldest water rights are served first; newer users get what is left." },
 ]
+
+[policy.display]
+explain = "Who gets water first when there is not enough for everyone."
 
 [[policy]]
 id = "env_flow"
@@ -76,6 +98,13 @@ opponents = [{ group = "farmers", weight = 20.0 }, { group = "industry", weight 
 status = "derived"
 source = "Level range from Tennant 1976 (Fisheries 1(4)): 10 % minimum, 30 % good survival habitat, via docs/modules/water-use.md; maps to EnvFlow::FractionOfMean. Stances: game design (estimated)."
 
+[policy.display]
+explain = "Water users must leave this share of the average river flow in the rivers. Fish and wetlands gain; in dry seasons farms, industry and towns get less. About 10 % is the bare minimum for river life, 30 % keeps it in good condition."
+format = "percent"
+decimals = 0
+text = "{value} of the average flow must stay in the rivers"
+off = "No minimum flow: users may take what the rivers carry"
+
 [[policy]]
 id = "pumping_quota"
 name = "Groundwater pumping quota"
@@ -94,6 +123,14 @@ supporters = [{ group = "environmentalists", weight = 25.0 }, { group = "utiliti
 opponents = [{ group = "farmers", weight = 35.0 }, { group = "rural", weight = 15.0 }, { group = "industry", weight = 10.0 }]
 status = "estimated"
 source = "Game design; the permit cut of 60 % at full strictness is an estimate. Maps to Law::enforce_permits and a permit scale."
+
+[policy.display]
+explain = "Caps how much the groundwater wells may pump. Aquifers and springs recover; farms and industry get less water from their wells."
+format = "effect_percent"
+decimals = 0
+text = "Groundwater pumping permits cut by {value}"
+off = "No pumping quota"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
 
 [[policy]]
 id = "fertiliser_limit"
@@ -114,6 +151,14 @@ opponents = [{ group = "farmers", weight = 40.0 }, { group = "rural", weight = 1
 status = "estimated"
 source = "Game design; the 50 % cut of the agricultural nitrogen surplus at full strictness is an estimate."
 
+[policy.display]
+explain = "Limits the nitrogen that farms may spread beyond what the crops take up. Less nitrate reaches the groundwater and the rivers; farmers oppose it."
+format = "effect_percent"
+decimals = 0
+text = "Nitrogen surplus of farmland cut by {value}"
+off = "No fertiliser limit"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
 [[policy]]
 id = "building_code"
 name = "Water-saving building code"
@@ -132,6 +177,14 @@ supporters = [{ group = "environmentalists", weight = 15.0 }, { group = "utiliti
 opponents = [{ group = "industry", weight = 8.0 }, { group = "households", weight = 5.0 }]
 status = "estimated"
 source = "Game design; a household demand cut of 15 % at full strictness is an estimate (fixtures and appliances)."
+
+[policy.display]
+explain = "Water-saving taps, toilets and appliances in buildings. Households use less water; the rule takes years to reach all buildings."
+format = "effect_percent"
+decimals = 0
+text = "Household water use cut by {value}"
+off = "No water-saving rules for buildings"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
 
 [[policy]]
 id = "road_salt_limit"
@@ -152,6 +205,14 @@ opponents = [{ group = "households", weight = 8.0 }, { group = "rural", weight =
 status = "estimated"
 source = "Game design."
 
+[policy.display]
+explain = "Limits the salt spread on winter roads. Less chloride reaches rivers and wells; households and rural communities object."
+format = "effect_percent"
+decimals = 0
+text = "Road salt cut by {value}"
+off = "No road salt limit"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
 [[policy]]
 id = "water_tax"
 name = "Water fund levy"
@@ -170,6 +231,13 @@ supporters = [{ group = "utilities", weight = 20.0 }, { group = "environmentalis
 opponents = [{ group = "households", weight = 25.0 }, { group = "industry", weight = 25.0 }, { group = "farmers", weight = 10.0 }]
 status = "estimated"
 source = "Default 0.04 % of GDP is the order of magnitude of federal water grants in Austria (168 million EUR approved in 2025, bmluk.gv.at press release 2026 on the 2025 water investments, about 0.035 % of GDP). Stances: game design."
+
+[policy.display]
+explain = "A levy on the whole economy that pays into the water budget: more money for projects, but households and industry pay it."
+format = "gdp_share"
+decimals = 2
+text = "{value} of GDP, about {money} a year, go to the water fund"
+off = "Usual levy: {value} of GDP, about {money} a year"
 
 [[policy]]
 id = "energy_transition"
@@ -190,6 +258,14 @@ opponents = [{ group = "industry", weight = 25.0 }, { group = "rural", weight = 
 status = "estimated"
 source = "Game design: the climate lever of the player's country (emissions index of the society crate, which the summit pledges refer to). The cut of 80 % at full strictness, the costs and the stances are estimates; the Austrian government programme names climate neutrality by 2040 as its aim (to be checked against the primary text)."
 
+[policy.display]
+explain = "Cuts the greenhouse-gas emissions of your country's energy and transport against the path without the law. It counts at the climate summits; industry and rural communities oppose it."
+format = "effect_percent"
+decimals = 0
+text = "Greenhouse-gas emissions {value} below the path without the law"
+off = "No energy transition: emissions follow the path without the law"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
 [[policy]]
 id = "public_health"
 name = "Boil-water notices and hygiene"
@@ -208,3 +284,11 @@ supporters = [{ group = "households", weight = 10.0 }, { group = "utilities", we
 opponents = [{ group = "industry", weight = 6.0 }, { group = "rural", weight = 6.0 }]
 status = "estimated"
 source = "Game design: the player's lever in a cholera epidemic (docs/modules/quality.md, Severe epidemics). Boil-water notices and hygiene promotion cut the dose and the direct route by the strictness times 0.8 at full compliance; compliance with boil-water advice is partial in practice (compliance_floor 0.4, the effective level is compliance-adjusted). The delay of one season is short, because a health emergency is decided fast. Costs and stances are estimates."
+
+[policy.display]
+explain = "Boil-water notices, hygiene promotion and emergency chlorination orders cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Decided fast, but people follow the advice only in part."
+format = "effect_percent"
+decimals = 0
+text = "Exposure to waterborne pathogens cut by {value}"
+off = "No boil-water notices or hygiene campaigns"
+steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]

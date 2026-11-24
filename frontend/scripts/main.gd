@@ -5,6 +5,7 @@ extends Node3D
 ##
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
+##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
 ##                          wetland; UPSTREAM_WETLAND_SHARE=P sets its target, see wetland_tool.gd)
@@ -439,6 +440,12 @@ func _centre_in_free_area() -> void:
 func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_LAW") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_LAW").split(",", false):
+			var parts := entry.split("=")
+			var err: String = actions.api.plan_policy(parts[0], float(parts[1]), "") if parts.size() == 2 else "expected id=level"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_LAW %s: %s" % [entry, err])
 	for i in seasons:
 		_advance(i == seasons - 1)
 	if action_panels != null:

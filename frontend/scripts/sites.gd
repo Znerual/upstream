@@ -31,6 +31,7 @@ extends Node3D
 ## saves the plate mask as a PNG to P.
 
 const Native := preload("res://scripts/native.gd")
+const DataPaths := preload("res://scripts/data_paths.gd")
 
 const QUALITY_VIEWS := ["quality", "nitrate", "bacteria", "watertemp"]
 const WATER_VIEWS := ["water_use"]
@@ -656,7 +657,8 @@ func describe(hit: Dictionary) -> Dictionary:
 			rows.append(["Discharge", "no river within reach"])
 			out["unit"] = info["unit"]
 		out["rows"] = rows
-		out["source"] = "site register (%s)" % info["source"]
+		var register: String = DataPaths.common_text("site_sources.toml", info["source"])
+		out["source"] = register if register != "" else "site register (%s)" % info["source"]
 	return out
 
 

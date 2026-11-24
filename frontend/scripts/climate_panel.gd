@@ -26,8 +26,9 @@ const CUT_COLOR := Color(0.45, 0.85, 0.55)
 const WINDOW_WIDTH := 800.0
 const PLEDGES := [-1.0, 0.1, 0.2, 0.3, 0.5]
 
-## Law of the player's emissions (regions/common/policies.toml).
-const ENERGY_LAW := "energy_transition"
+## Kind of the law of the player's emissions (regions/common/policies.toml, kind
+## energy_transition, as `UpstreamActions.policies` names it).
+const ENERGY_KIND := "EnergyTransition"
 
 var sim
 var layout  # layout.gd
@@ -333,57 +334,74 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	chart.actual = hist["player_mt"]
 	chart.bau = hist["player_bau_mt"]
 	_body.add_child(chart)
-	_label(_body, "%.0f MtCO2e in %d (%.0f without the law); index %.2f against 1950; energy transition cuts the business-as-usual path by up to 80 %%." % [st["player_mt"], st["year"], st["player_bau_mt"], st["index"]], 13, TEXT, true)
+	_label(_body, "%.0f MtCO2e in %d (%.0f without the energy transition law), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
 	if controller == null:
 		return
 	var api = controller.api
 	var law := {}
 	for p in api.policies():
-		if p["id"] == ENERGY_LAW:
+		if p["kind"] == ENERGY_KIND:
 			law = p
 	if law.is_empty():
 		return
+	var id: String = law["id"]
 	var head := HBoxContainer.new()
 	_body.add_child(head)
-	var state := "Energy transition law: level %.2f" % law["level"]
+	var title := _label(head, law["name"], 14)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var state := PackedStringArray()
 	if law["pending"]:
-		state += ", changes in %d seasons" % law["pending_seasons"]
+		state.append("changes in %d season%s" % [law["pending_seasons"], "" if law["pending_seasons"] == 1 else "s"])
 	if law["planned"]:
-		state += ", change queued"
-	_label(head, state, 13, WARN if law["planned"] else TEXT)
+		state.append("change queued")
+	if not state.is_empty():
+		_label(head, ", ".join(state), 12, WARN if law["planned"] else DIM_TEXT)
+	_label(_body, law["explain"], 12, DIM_TEXT, true)
+	var in_force := _label(_body, "In force: " + law["level_text"], 12, TEXT, true)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	_body.add_child(row)
 	var slider := HSlider.new()
 	slider.min_value = law["min"]
 	slider.max_value = law["max"]
-	slider.step = 0.05
+	slider.step = (law["max"] - law["min"]) / 20.0
 	slider.value = law["level"]
-	slider.custom_minimum_size = Vector2(240, 20)
+	slider.custom_minimum_size = Vector2(220, 20)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(slider)
-	var level_label := _label(row, "%.2f" % law["level"], 13)
+	var level_label := _label(row, "", 13, CUT_COLOR, true)
 	var info := _label(_body, "", 12, DIM_TEXT, true)
+	# The slider snaps to its steps; within half a step of the level in force it means that level.
+	var read := func() -> float:
+		return law["level"] if absf(slider.value - law["level"]) < 0.5 * slider.step else slider.value
 	var update := func():
-		level_label.text = "%.2f" % slider.value
-		var q: Dictionary = api.quote_policy(ENERGY_LAW, slider.value, "")
+		var level: float = read.call()
+		var same: bool = level == law["level"]
+		level_label.text = api.policy_level_text(id, level) + (" (in force)" if same else "")
+		in_force.visible = not same
+		var q: Dictionary = api.quote_policy(id, level, "")
 		if q["ok"]:
 			info.text = "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])]
 			info.add_theme_color_override("font_color", DIM_TEXT)
 		else:
-			info.text = q["error"] if q["error"] != "no change" else "This is the law in force; choose another setting."
-			info.add_theme_color_override("font_color", BAD if q["error"] != "no change" else DIM_TEXT)
+			var err: String = q["error"]
+			info.text = "This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + "."
+			info.add_theme_color_override("font_color", BAD if err != "no change" else DIM_TEXT)
 	slider.value_changed.connect(func(_v: float): update.call())
 	update.call()
-	_button(row, "Enact at end of turn", func():
-		var err: String = api.plan_policy(ENERGY_LAW, slider.value, "")
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	_body.add_child(buttons)
+	_button(buttons, "Enact at end of turn", func():
+		var err: String = api.plan_policy(id, read.call(), "")
 		if err != "":
 			info.text = err
 			info.add_theme_color_override("font_color", BAD)
 		else:
 			_fill())
 	if law["planned"]:
-		_button(row, "Cancel queued change", func():
-			api.unplan_policy(ENERGY_LAW)
+		_button(buttons, "Cancel queued change", func():
+			api.unplan_policy(id)
 			_fill())
 
 
