@@ -313,7 +313,13 @@ impl UpstreamSim {
                 frame.level,
                 unit.max(0) as usize,
             );
-            for (a, b) in ins.rows.iter().chain(&extra).chain(&health) {
+            // The health view has no measurand: of the generic rows only the unit line.
+            let generic: Vec<&(String, String)> = ins
+                .rows
+                .iter()
+                .filter(|r| id != crate::health_view::VIEW || r.0 == "Unit")
+                .collect();
+            for (a, b) in generic.into_iter().chain(&extra).chain(&health) {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());

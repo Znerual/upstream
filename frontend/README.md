@@ -204,10 +204,10 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
 # terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
-# watertemp, landcover, water_use, glaciers; knowledge nodes and
+# watertemp, landcover, water_use, glaciers, health; knowledge nodes and
 # stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
-# satellites, springs, quality, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
+# satellites, springs, quality, health, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
 # settlement or industrial site; UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
 # UPSTREAM_HIDE_MESSAGES=1 hides the event messages.
@@ -226,6 +226,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | Season header, Next season button, season report tab and runoff charts (hidden until they have data) |
+| `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
 | `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised and coloured in the water use and quality views, picked by a click; `sites_checks.gd` is their smoke test |
@@ -278,6 +279,6 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health` and `law_health` (the Law window scrolled to Public health). `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
 farmland and town of a unit) and `wastewater` (upgrade of the plants of a unit); the plant tool has a
 treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`).

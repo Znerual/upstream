@@ -154,9 +154,11 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         } else {
             let u = usize::from(u);
             match frame.unit_kind[u] {
+                // Below the legend range (no cholera): plain terrain, so that the units with
+                // cases stand out.
+                Kind::Measured if frame.unit_value[u] < lo => texel(0.0, 0.0, Kind::NotApplicable),
                 Kind::Measured => texel(
-                    // Zero is the lowest colour of the log ramp.
-                    normalise(frame.unit_value[u].max(lo), lo, hi, Scale::Log),
+                    normalise(frame.unit_value[u], lo, hi, Scale::Log),
                     0.0,
                     Kind::Measured,
                 ),

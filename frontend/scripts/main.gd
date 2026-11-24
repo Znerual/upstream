@@ -454,5 +454,7 @@ func _screenshot_actions() -> void:
 		climate_panel.open()
 		if panel == "climate_end":
 			climate_panel.scroll_to_end()
+	elif panel == "law_health":
+		action_panels.show_law_health()
 	elif panel != "":
 		action_panels.open_window(panel)

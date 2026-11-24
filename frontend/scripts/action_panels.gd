@@ -47,6 +47,7 @@ var _open_window := ""
 var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
+var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _preview_col: VBoxContainer
 
 
@@ -595,9 +596,10 @@ func _fill_law() -> void:
 		_law_row(p)
 	# Public health: boil-water notices and hygiene against waterborne epidemics.
 	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
+	_law_health_anchor = null
 	if not health_laws.is_empty():
 		_window_body.add_child(HSeparator.new())
-		_label(_window_body, "Public health", 15)
+		_law_health_anchor = _label(_window_body, "Public health", 15)
 		_label(_window_body, "Boil-water notices and hygiene promotion cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Strictness 1 cuts it by 80 % at full compliance.", 12, DIM_TEXT, true)
 		for p in health_laws:
 			_law_row(p)
@@ -797,3 +799,13 @@ func _fill_budget() -> void:
 	slider.value_changed.connect(func(v: float): api.plan_maintenance(v))
 	m.add_child(slider)
 	_label(_window_body, "Full maintenance holds the condition of projects, at a cost; it is set when the season ends.", 11, DIM_TEXT, true)
+
+
+## Opens the law window scrolled to its Public health section (screenshots: UPSTREAM_PANEL=law_health).
+func show_law_health() -> void:
+	open_window("law")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _law_health_anchor != null and is_instance_valid(_law_health_anchor):
+		var scroll: ScrollContainer = _window.get_meta("scroll")
+		scroll.scroll_vertical = int(_law_health_anchor.position.y) - 8

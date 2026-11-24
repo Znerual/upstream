@@ -147,6 +147,13 @@ one season late, declared at `notice_deaths_per_100k` (no case count in the even
 `end_cases_per_100k` (or a tenth of the notice deaths). The adapter shows cholera figures per node
 only with surveillance. The diarrhoea event `Outbreak` excludes cholera deaths.
 
+Front end: the Health window (`frontend/scripts/health.gd`, data from
+`sim/upstream-godot/src/actions/health.rs`) shows the epidemic as the player knows it, the
+public-health law in force, the care level, the two health research nodes and, per neighbour, its
+cholera news and the health-checks treaty with a Propose button (the proposal goes into
+`Decisions::diplomacy` at the end of the turn; `TreatySigned` and `TreatyRefused` of this treaty are
+shown as health messages). The public-health law is in the Law window (section Public health).
+
 ## Lose conditions and score
 
 - Day Zero: the capital's unserved share is at least 50 % and its reserve is empty. The countdown

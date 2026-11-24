@@ -1515,6 +1515,8 @@ impl Campaign {
             }
         }
         self.finish_research(game, &mut messages);
+        // Epidemic news first: the panel shows only the first messages of a season.
+        messages.sort_by_key(|m| m.kind != "health");
         self.reserve_prev_m3 = capital.reserve_m3;
         self.last = Some(SeasonOutcome {
             year: date.season_year(),

@@ -36,6 +36,7 @@ checks every id against the knowledge tree, the station types and the measurands
 | Soil frost | locked until a soil-temperature station stands (unlocked by weather_stations) | probes measured, estimated elsewhere (soil_temperature_station) | frost index per unit from air temperature and snow (weather_stations + hydrological_model) | probes plus index (sigma x 0.6) |
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
+| Health | death registry: cholera deaths per 100,000 per unit, one season late, no cases (always) | cholera cases per 100,000 of the last season with the deaths (health_surveillance); units at the declaration threshold of `rules.toml [cholera]` get an epidemic marker (`sim/upstream-godot/src/health_view.rs`, `frontend/scripts/health.gd`) | | |
 | Water use | public water use of the settlements per unit (census and supply statistics, always); the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
 
 The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
@@ -90,6 +91,6 @@ state of the season stays in `Game` (`last_truth()`, not for display).
 
 Environment variables read when the package loads: `UPSTREAM_SEED`, `UPSTREAM_DEV_PRESET=a,b`
 (`[dev.preset.*]` of `views.toml`: `none`, `frost`, `gauges`, `wells`, `survey`, `groundwater_model`,
-`groundwater_full`, `geology_survey`, `weather`, `satellites`, `springs`, `all`),
+`groundwater_full`, `geology_survey`, `weather`, `satellites`, `springs`, `health`, `all`),
 `UPSTREAM_DEV_NODES=id,id`, `UPSTREAM_DEV_STATIONS=type@unit|outlet|basin|spread:N`. Screen:
 `UPSTREAM_VIEW=id`, `UPSTREAM_INSPECT=unit`.
