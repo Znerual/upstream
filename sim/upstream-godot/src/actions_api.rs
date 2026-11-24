@@ -12,8 +12,6 @@
 //! `capacity_m3d`), `treatment` (`unit`, `capacity_m3d`), `station` (`type`, `unit`, -1 for
 //! wide-area types). Errors come back as strings or as `{"ok": false, "error": ...}`.
 
-use std::path::Path;
-
 use godot::prelude::*;
 use upstream_game::{data::PolicyKind, state::GameStatus};
 use upstream_sim::{observe::ensemble::Band, water_use::allocate::Sector};
@@ -31,6 +29,8 @@ pub(crate) struct UpstreamActions {
     pub(crate) campaign: Option<Campaign>,
     pub(crate) sim: Option<Gd<UpstreamSim>>,
     error: String,
+    /// A load running on a worker thread (`start_load`) and the simulation it goes into.
+    job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
     base: Base<RefCounted>,
 }
 
@@ -211,7 +211,53 @@ fn level_name(l: TreatmentLevel) -> &'static str {
     l.name()
 }
 
+/// The load of `UpstreamActions.load` and `start_load`.
+fn load_spec(
+    dir: GString,
+    regions_dir: GString,
+    region: GString,
+    seed: i64,
+    demand_stress: f64,
+) -> crate::load_thread::LoadSpec {
+    crate::load_thread::LoadSpec {
+        dir: dir.to_string().into(),
+        campaign: Some(crate::load_thread::CampaignSpec {
+            regions_dir: regions_dir.to_string().into(),
+            region: region.to_string(),
+            seed: seed.max(0) as u64,
+            demand_stress,
+        }),
+    }
+}
+
 impl UpstreamActions {
+    /// Installs a loaded campaign and its game into `sim`.
+    fn install(
+        &mut self,
+        sim: Gd<UpstreamSim>,
+        result: Result<crate::load_thread::Loaded, String>,
+    ) -> GString {
+        match result {
+            Ok(loaded) => {
+                let Some(campaign) = loaded.campaign else {
+                    return g("the load has no campaign");
+                };
+                let mut s = sim.clone();
+                {
+                    let mut b = s.bind_mut();
+                    b.params_source = loaded.params_source;
+                    b.views = Some(loaded.views);
+                    b.game = Some(loaded.game);
+                    b.last = None;
+                }
+                self.sim = Some(sim);
+                self.campaign = Some(campaign);
+                GString::new()
+            }
+            Err(e) => g(&e),
+        }
+    }
+
     /// Runs `body` with the campaign and the game of the connected `UpstreamSim`.
     fn with<R>(&mut self, body: impl FnOnce(&mut Campaign, &mut Game) -> R) -> Option<R> {
         let campaign = self.campaign.as_mut()?;
@@ -376,37 +422,52 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        match Campaign::load(
-            Path::new(&dir.to_string()),
-            Path::new(&regions_dir.to_string()),
-            &region.to_string(),
-            seed.max(0) as u64,
-        ) {
-            Ok((mut campaign, game)) => {
-                if demand_stress > 0.0 {
-                    campaign.set_demand_stress(demand_stress);
-                }
-                let mut game = game;
-                let views = match crate::views_godot::Runtime::new(
-                    Path::new(&dir.to_string()),
-                    &mut game,
-                ) {
-                    Ok(v) => v,
-                    Err(e) => return g(&e),
-                };
-                let mut s = sim.clone();
-                {
-                    let mut b = s.bind_mut();
-                    b.params_source = "params.txt with water use and player actions".into();
-                    b.views = Some(views);
-                    b.game = Some(game);
-                    b.last = None;
-                }
-                self.sim = Some(sim);
-                self.campaign = Some(campaign);
+        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let result = crate::load_thread::load(&spec, &crate::load_progress::Progress::none());
+        self.install(sim, result)
+    }
+
+    /// Starts loading as `load` on a worker thread; poll `load_progress()` every frame and call
+    /// `finish_load()` once it reports `finished`. Returns "" or why the thread could not start.
+    #[func]
+    fn start_load(
+        &mut self,
+        sim: Gd<UpstreamSim>,
+        dir: GString,
+        regions_dir: GString,
+        region: GString,
+        seed: i64,
+        demand_stress: f64,
+    ) -> GString {
+        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        match crate::load_thread::LoadJob::start(spec) {
+            Ok(job) => {
+                self.job = Some((job, sim));
                 GString::new()
             }
             Err(e) => g(&e),
+        }
+    }
+
+    /// Progress of the load started with `start_load`: stage, label, detail, fraction, elapsed
+    /// seconds, finished, seconds per finished stage (`progress_dict` in `lib.rs`).
+    #[func]
+    fn load_progress(&self) -> VarDictionary {
+        match &self.job {
+            Some((job, _)) => crate::progress_dict(job.snapshot(), job.is_finished()),
+            None => crate::progress_dict(None, true),
+        }
+    }
+
+    /// Waits for the load of `start_load` and installs it; returns "" or the error.
+    #[func]
+    fn finish_load(&mut self) -> GString {
+        match self.job.take() {
+            Some((job, sim)) => {
+                let result = job.join();
+                self.install(sim, result)
+            }
+            None => g("no load was started"),
         }
     }
 

@@ -57,9 +57,26 @@ static func attach(p_sim, dir: String) -> Object:
 	return controller
 
 
-func _setup(p_sim, dir: String) -> String:
-	sim = p_sim
-	api = Native.make("UpstreamActions")
+## Like `attach`, but loads on a worker thread while `screen` (loading.gd) shows the progress.
+## Returns the controller, or null when the package has no player actions (the caller then loads
+## the plain simulation); a load error is in `screen`.
+static func attach_threaded(p_sim, dir: String, screen) -> Object:
+	var controller = load("res://scripts/actions.gd").new()
+	controller.sim = p_sim
+	controller.api = Native.make("UpstreamActions")
+	var a: Array = controller._load_args()
+	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2])
+	if err == "":
+		err = await screen.run(controller.api)
+	if err != "":
+		push_warning("player actions are not available: " + err)
+		return null
+	controller._after_load()
+	return controller
+
+
+## Regions directory, region and demand stress of the environment.
+func _load_args() -> Array:
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
 		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
@@ -69,10 +86,21 @@ func _setup(p_sim, dir: String) -> String:
 	var stress := 0.0
 	if OS.get_environment(STRESS_ENV) != "":
 		stress = float(OS.get_environment(STRESS_ENV))
-	var err: String = api.load(sim, dir, regions, region, 1, stress)
+	return [regions, region, stress]
+
+
+func _setup(p_sim, dir: String) -> String:
+	sim = p_sim
+	api = Native.make("UpstreamActions")
+	var a := _load_args()
+	var err: String = api.load(sim, dir, a[0], a[1], 1, a[2])
+	_after_load()
+	return err
+
+
+func _after_load() -> void:
 	landuse = LandUse.new()
 	landuse.setup(self)
-	return err
 
 
 ## Whether the tool can be used with this package (the wetland tool needs a wetland layer).

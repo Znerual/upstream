@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Builds the GDExtension and checks that every script loads (check_scripts.gd), the game package is
 # complete and current (check_package.gd: its manifest matches the region tables, processed inputs
-# and exporter code of the checkout), the smoke tests pass and the game starts and exits cleanly.
+# and exporter code of the checkout), the smoke tests and the loading check (load_timing.gd: threaded
+# load with progress against the blocking one) pass and the game starts and exits cleanly.
 # Run it after any merge or change that touches sim/ or frontend/.
 # Usage: frontend/check.sh   (the package is UPSTREAM_DATA or data/export/ybbs-opponitz; the game
 # start needs xvfb-run and is skipped without it; the Greimpersdorf smoke test runs when
@@ -47,6 +48,7 @@ if [[ -f "$greim/manifest.json" ]]; then
 else
     echo "skip smoke_greimpersdorf (no package at $greim)"
 fi
+step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
     step game "" env UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \

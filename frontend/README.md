@@ -157,7 +157,7 @@ outdated library cannot cause a parse error. An exported game without `sim/` ski
 
 `frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the
 package (`check_package.gd`: manifest current, every exporter of the display step recorded, the climate,
-landscape and site tables present), runs the smoke tests and starts the game under xvfb; it fails on any
+landscape and site tables present), runs the smoke tests and the loading check (`load_timing.gd`) and starts the game under xvfb; it fails on any
 script error and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
 after every merge or change that touches `sim/` or `frontend/`.
 
@@ -180,6 +180,26 @@ antecedent conditions; on the 5 km package it converges after 6 cycles and leave
 330 mm of snow on 1 March. The method is described in the module documentation of
 `sim/upstream-godot/src/game.rs`. The observed discharge starts in 1951, so the first
 three seasons have no observation.
+
+Loading screen: the game loads the package on a worker thread (`UpstreamActions.start_load`, or
+`UpstreamSim.start_load` for a package without player actions; `sim/upstream-godot/src/load_thread.rs`) and
+`scripts/loading.gd` shows the catchment title, the number of units and the weather years, a bar and the stages
+with the seconds of the finished ones: reading the tables, building the basin, spin-up cycles (cycle number and
+storage change against the 1 % tolerance), landscape layers (quality chain and the days to the campaign start),
+flood record (the hydrology alone over the record for the flood statistics of the player actions, year by year),
+climate and map views, and drawing the map (main thread). The Rust side reports through a shared
+`load_progress::Progress` (stage, detail, fraction never falling; the stages are weighted by their share of the
+country load); the screen polls it once a frame at 20 frames per second. Load times of the 909-unit country package
+(`data/export/austria`, 16-core machine shared with other jobs; `scripts/load_timing.gd`, median of three):
+
+| | Blocking load (before) | Threaded load with progress |
+|---|---|---|
+| Package load (Rust) | 15.5 s | 13.8 s (same work; the spread between runs is about 2 s) |
+| Stages of the threaded load | | reading 0.5 s, basin 0.05 s, spin-up 0.25 s, landscape 0.15 s, flood record 12.2 to 14.9 s, views 0.01 s |
+| Start to first game frame (xvfb) | 20.2 s | see the final report of the branch |
+
+The flood record is about 90 % of the load: `Game::simulated_annual_maxima` runs the basin over the whole record
+(`[flood] record_years` = 80 of `regions/common/actions.toml`) at every start.
 
 First seasons after the model update (simulated against observed outlet runoff as depth
 over the basin, 5 km package): spring 1950 398 mm (no observation), spring 1963 502 mm
@@ -225,6 +245,13 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # the latest front page or the archive of world news, UPSTREAM_NEWS_PAGE=N front page N (0 oldest, -1
 # latest; automated runs hide the paper otherwise). Add --resolution 1280x720 (or 1920x1080) to the Godot
 # arguments for other window sizes.
+# Loading: the blocking and the threaded load of the package give the same game, the threaded one
+# reports every stage in order with a fraction that never falls; prints both times and LOADING OK
+# (UPSTREAM_LOAD_REPEAT=N alternates N loads of each for timing a large package).
+godot --headless --path frontend -s res://scripts/load_timing.gd
+# Screenshots of the loading screen: UPSTREAM_LOADING_SHOTS=DIR saves DIR/loading-<n>-<stage>.png at the
+# start of every stage and in the middle of the flood record, during a normal (screenshot) run.
+
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
@@ -236,7 +263,9 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 |---|---|
 | `project.godot`, `upstream.gdextension` | Project settings; extension manifest pointing at `bin/libupstream_godot.so` |
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
-| `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop |
+| `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
+| `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
+| `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
@@ -255,6 +284,11 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
+- Loading on a worker thread: `UpstreamSim.start_load(dir)` or `UpstreamActions.start_load(sim, dir, regions, region,
+  seed, stress)` start it, `load_progress()` returns `stage`, `stage_index`, `stage_count`, `label`, `labels`,
+  `detail`, `fraction` (0 to 1, never falling), `elapsed_s`, `stage_seconds` (label to seconds) and `finished`,
+  and `finish_load()` installs the result ("" or the error). The blocking `load` runs the same code
+  (`load_thread::load`).
 - `UpstreamSim`: `load(dir)` (runs the spin-up), `spinup()` (cycles, converged, storage), `advance_season()`,
   `can_advance()`, `current_date()`, `current_season()`, `current_year()`, `has_report()`,
   `last_season()` (dictionary: precipitation, rain, snowfall, melt, recharge, evapotranspiration, generated_runoff, discharge,

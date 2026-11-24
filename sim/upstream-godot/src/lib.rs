@@ -23,6 +23,8 @@ pub mod landscape_actions;
 mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
+pub mod load_progress;
+mod load_thread;
 mod news_api;
 pub mod ownership;
 pub mod package;
@@ -70,10 +72,63 @@ struct UpstreamSim {
     params_source: String,
     /// Map views and display grid of the loaded package (see `views_godot`).
     views: Option<views_godot::Runtime>,
+    /// A load running on a worker thread (`start_load`).
+    job: Option<load_thread::LoadJob>,
     base: Base<RefCounted>,
 }
 
+/// Progress of a threaded load for the loading screen: `stage` (id), `stage_index` and
+/// `stage_count`, `label` (words for the stage), `detail`, `fraction` (0 to 1, never falling),
+/// `elapsed_s`, `finished` (the thread has ended: call `finish_load`), and `stage_seconds`
+/// (label to seconds of every finished stage).
+pub(crate) fn progress_dict(
+    snapshot: Option<load_progress::Snapshot>,
+    finished: bool,
+) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    let s = snapshot.unwrap_or(load_progress::Snapshot {
+        stage: load_progress::Stage::Reading,
+        detail: String::new(),
+        fraction: 0.0,
+        elapsed_s: 0.0,
+        stage_seconds: Vec::new(),
+    });
+    d.set("stage", format!("{:?}", s.stage).to_lowercase().as_str());
+    d.set("stage_index", s.stage.index() as i64);
+    d.set("stage_count", load_progress::Stage::ALL.len() as i64);
+    d.set("label", s.stage.label());
+    d.set("detail", s.detail.as_str());
+    d.set("fraction", s.fraction);
+    d.set("elapsed_s", s.elapsed_s);
+    d.set("finished", finished);
+    let mut secs = VarDictionary::new();
+    for (stage, t) in &s.stage_seconds {
+        secs.set(stage.label(), *t);
+    }
+    d.set("stage_seconds", &secs);
+    let labels: PackedStringArray = load_progress::Stage::ALL
+        .iter()
+        .map(|s| GString::from(s.label()))
+        .collect();
+    d.set("labels", &labels);
+    d
+}
+
 impl UpstreamSim {
+    /// Installs a loaded package (the game part; the campaign goes to `UpstreamActions`).
+    fn install(&mut self, result: Result<load_thread::Loaded, String>) -> GString {
+        match result {
+            Ok(loaded) => {
+                self.params_source = loaded.params_source;
+                self.views = Some(loaded.views);
+                self.game = Some(loaded.game);
+                self.last = None;
+                GString::new()
+            }
+            Err(message) => GString::from(&message),
+        }
+    }
+
     /// Area-weighted mean of a per-unit quantity.
     fn weighted(&self, value: impl Fn(usize) -> f64) -> f64 {
         let Some(g) = &self.game else { return 0.0 };
@@ -101,36 +156,50 @@ impl UpstreamSim {
     /// success, else the error.
     #[func]
     fn load(&mut self, dir: GString) -> GString {
-        let result = package::Package::load(Path::new(&dir.to_string())).and_then(|package| {
-            // Landscape layers (glaciers, land cover, wetlands, ...) also without demand tables.
-            let landscape = landscape::Landscape::load(Path::new(&dir.to_string()), &package)?;
-            let source = if package.karst.is_some() {
-                "params.txt (land, velocity, aquifer and karst)"
-            } else if package.aquifer.is_some() {
-                "params.txt (land, velocity and aquifer)"
-            } else {
-                "params.txt (land and velocity, conceptual lower zone)"
-            };
-            match landscape {
-                Some(l) => Game::with_landscape_only(package, game::DEFAULT_WARMUP_YEARS, l),
-                None => Game::new(package, game::DEFAULT_WARMUP_YEARS),
-            }
-            .map(|g| (g, source.to_string()))
-        });
-        let result = result.and_then(|(mut game, source)| {
-            climate_game::attach(&mut game, Path::new(&dir.to_string()))?;
-            let views = views_godot::Runtime::new(Path::new(&dir.to_string()), &mut game)?;
-            Ok((game, source, views))
-        });
-        match result {
-            Ok((game, source, views)) => {
-                self.params_source = source;
-                self.views = Some(views);
-                self.game = Some(game);
-                self.last = None;
+        let spec = load_thread::LoadSpec {
+            dir: dir.to_string().into(),
+            campaign: None,
+        };
+        let result = load_thread::load(&spec, &load_progress::Progress::none());
+        self.install(result)
+    }
+
+    /// Starts loading the package in `dir` on a worker thread (as `load`); poll
+    /// `load_progress()` every frame and call `finish_load()` once it reports `finished`.
+    /// Returns an empty string, or why the thread could not start.
+    #[func]
+    fn start_load(&mut self, dir: GString) -> GString {
+        let spec = load_thread::LoadSpec {
+            dir: dir.to_string().into(),
+            campaign: None,
+        };
+        match load_thread::LoadJob::start(spec) {
+            Ok(job) => {
+                self.job = Some(job);
                 GString::new()
             }
-            Err(message) => GString::from(&message),
+            Err(e) => GString::from(&e),
+        }
+    }
+
+    /// Progress of the load started with `start_load` (see `progress_dict`).
+    #[func]
+    fn load_progress(&self) -> VarDictionary {
+        match &self.job {
+            Some(job) => progress_dict(job.snapshot(), job.is_finished()),
+            None => progress_dict(None, true),
+        }
+    }
+
+    /// Waits for the load of `start_load` and installs it; returns "" or the error.
+    #[func]
+    fn finish_load(&mut self) -> GString {
+        match self.job.take() {
+            Some(job) => {
+                let result = job.join();
+                self.install(result)
+            }
+            None => GString::from("no load was started"),
         }
     }
 

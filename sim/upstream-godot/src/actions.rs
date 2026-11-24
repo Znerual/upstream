@@ -80,6 +80,7 @@ use crate::calendar::Season;
 use crate::game::{Game, SeasonReport};
 use crate::landscape::Setup;
 use crate::landscape_actions::{LandscapeActions, LandscapeRules};
+use crate::load_progress::{Progress, Stage};
 use crate::ownership::{NeighbourShare, Ownership};
 use crate::water::{
     ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
@@ -644,6 +645,33 @@ impl Campaign {
         seed: u64,
         landscape: Option<crate::landscape::Landscape>,
     ) -> Result<(Self, Game), String> {
+        Self::new_with_progress(
+            package,
+            cfg,
+            params,
+            demand,
+            water_use_toml,
+            centroids_km,
+            seed,
+            landscape,
+            &Progress::none(),
+        )
+    }
+
+    /// [`Campaign::new_with_landscape`] that reports its stages to `progress`.
+    #[allow(clippy::too_many_arguments)]
+    fn new_with_progress(
+        package: crate::package::Package,
+        cfg: Config,
+        params: ActionParams,
+        demand: DemandTable,
+        water_use_toml: &str,
+        centroids_km: Vec<(f64, f64)>,
+        seed: u64,
+        landscape: Option<crate::landscape::Landscape>,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
+        progress.stage(Stage::Building, "water system and flood statistics");
         let units = package.units();
         let owners = Ownership::new(package.owners.as_ref(), units, &cfg)?;
         if demand.units() != units {
@@ -682,12 +710,18 @@ impl Campaign {
                 reference_population: reference.iter().map(|r| r.population).collect(),
             }
         });
-        let mut game =
-            Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
+        let mut game = Game::with_landscape_progress(
+            package,
+            crate::game::DEFAULT_WARMUP_YEARS,
+            water,
+            setup,
+            progress,
+        )?;
         // Flood statistics from the game's own hydrology; the gauge record where the run is
         // too short.
+        progress.stage(Stage::FloodRecord, "river flow of the record");
         let simulated = costs::fit_annual_maxima(
-            &game.simulated_annual_maxima(params.flood.record_years),
+            &game.simulated_annual_maxima_progress(params.flood.record_years, progress),
             params.flood.min_record_years,
         );
         let flood_stats = simulated
@@ -753,8 +787,22 @@ impl Campaign {
         region: &str,
         seed: u64,
     ) -> Result<(Self, Game), String> {
-        let package = crate::package::Package::load(package_dir)?;
+        Self::load_with_progress(package_dir, regions_dir, region, seed, &Progress::none())
+    }
+
+    /// [`Campaign::load`] that reports the stages of the load to `progress` (the loading screen
+    /// polls it from the main thread while this runs on a worker thread).
+    pub fn load_with_progress(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
+        progress.stage(Stage::Reading, "units, links and parameters");
+        let package = crate::package::Package::load_with_progress(package_dir, progress)?;
         let units = package.units();
+        progress.within(0.75, || "water demand and region tables".into());
         let demand = DemandTable::load(&package_dir.join("demand"), units)?;
         let water_use = std::fs::read_to_string(package_dir.join("water_use.toml"))
             .map_err(|e| format!("cannot read water_use.toml in the package: {e}"))?;
@@ -766,9 +814,12 @@ impl Campaign {
                 .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
                 .collect()
         });
+        progress.within(0.85, || {
+            "land cover, water bodies, glaciers and quality inputs".into()
+        });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
-        let (mut campaign, mut game) = Self::new_with_landscape(
-            package, cfg, params, demand, &water_use, centroids, seed, landscape,
+        let (mut campaign, mut game) = Self::new_with_progress(
+            package, cfg, params, demand, &water_use, centroids, seed, landscape, progress,
         )?;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
@@ -777,6 +828,7 @@ impl Campaign {
                 campaign.model.add_transfers(water, transfers);
             }
         }
+        progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
     }

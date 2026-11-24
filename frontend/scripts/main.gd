@@ -29,6 +29,7 @@ extends Node3D
 ##                          water use view; the game year is unchanged, see sites.gd)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
+##   UPSTREAM_LOADING_SHOTS=DIR  save screenshots of the loading screen at every stage (loading.gd)
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
@@ -45,6 +46,7 @@ const Native := preload("res://scripts/native.gd")
 const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
+const Loading := preload("res://scripts/loading.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
 var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
@@ -97,13 +99,23 @@ func _ready() -> void:
 	if err != "":
 		push_error("terrain: " + err)
 		return
+	# The package loads on a worker thread behind the loading screen (loading.gd).
+	var loading = Loading.new()
+	add_child(loading)
+	loading.setup(DataPaths.catchment_title(dir), dir)
+	var load_started := Time.get_ticks_msec()
 	sim = Native.make("UpstreamSim")
-	actions = Actions.attach(sim, dir)
+	actions = await Actions.attach_threaded(sim, dir, loading)
 	if actions == null:
-		err = sim.load(dir)
+		err = sim.start_load(dir)
+		if err == "":
+			err = await loading.run(sim)
 		if err != "":
+			loading.show_error(err)
 			push_error("simulation: " + err)
 			return
+	var loaded_ms := Time.get_ticks_msec() - load_started
+	await loading.start_map()
 
 	_build_environment()
 	_build_map()
@@ -148,6 +160,8 @@ func _ready() -> void:
 	if sites != null:
 		sites.set_reference_zoom(camera.size)
 	_dev_camera()
+	print("upstream: package loaded in %.1f s, map built in %.1f s" % [loaded_ms / 1000.0, loading.map_ms() / 1000.0])
+	loading.close()
 
 	intro = Intro.new()
 	add_child(intro)

@@ -571,6 +571,15 @@ pub struct Package {
 impl Package {
     /// Loads the package from `dir`.
     pub fn load(dir: &Path) -> Result<Self, String> {
+        Self::load_with_progress(dir, &crate::load_progress::Progress::none())
+    }
+
+    /// [`Package::load`] that reports reading the forcing to `progress` (stage "Reading the
+    /// tables", up to 0.7 of it).
+    pub fn load_with_progress(
+        dir: &Path,
+        progress: &crate::load_progress::Progress,
+    ) -> Result<Self, String> {
         let read = |name: &str| {
             fs::read(dir.join(name))
                 .map_err(|e| format!("cannot read {}: {e}", dir.join(name).display()))
@@ -597,8 +606,17 @@ impl Package {
         } else {
             None
         };
+        progress.within(0.05, || {
+            format!(
+                "weather of {units} units over {} days (forcing.f32)",
+                dates.len()
+            )
+        });
         let forcing =
             f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
+        progress.within(0.6, || {
+            "unit attributes, geology and discharge record".into()
+        });
         if forcing.len() != dates.len() * units * VARIABLES {
             return Err(format!(
                 "forcing.f32 has {} values, expected {} days x {units} units x {VARIABLES} variables",
