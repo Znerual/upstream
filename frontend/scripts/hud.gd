@@ -24,6 +24,7 @@ signal intro_requested
 
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Chart := preload("res://scripts/chart.gd")
 
 const TEXT := Color(0.92, 0.94, 0.97)
 const DIM_TEXT := Color(0.66, 0.72, 0.80)
@@ -55,58 +56,13 @@ var _title: Label
 var _subtitle: Label
 var _next_button: Button
 var _report: VBoxContainer  # rebuilt on every refresh
-var _daily_chart: LineChart
-var _history_chart: LineChart
+var _daily_chart: Chart
+var _history_chart: Chart
 var _summary_panel: PanelContainer
 var _summary_box: VBoxContainer
 var _about: PanelContainer
 var _about_body: VBoxContainer
 var _hover_text := ""
-
-
-## Line chart of one or more series; NaN values break the line.
-class LineChart:
-	extends Control
-
-	var heading := ""
-	var series: Array[Dictionary] = []  # {values: PackedFloat32Array, color: Color}
-
-	func _init() -> void:
-		custom_minimum_size = Vector2(0, 130)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func _draw() -> void:
-		var font := ThemeDB.fallback_font
-		var head_height := font.get_multiline_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12).y
-		font.draw_multiline_string(get_canvas_item(), Vector2(4, 12), heading, HORIZONTAL_ALIGNMENT_LEFT, size.x - 8.0, 12, -1, Color(0.66, 0.72, 0.80))
-		var area := Rect2(Vector2(34, head_height + 8.0), Vector2(size.x - 42.0, size.y - head_height - 16.0))
-		draw_rect(area, Color(1, 1, 1, 0.05))
-		var top := 0.5
-		var count := 0
-		for s in series:
-			for v in s["values"]:
-				if not is_nan(v):
-					top = maxf(top, v)
-			count = maxi(count, s["values"].size())
-		top = ceilf(top)
-		draw_string(font, Vector2(4, area.position.y + 10), "%d" % top, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.66, 0.72, 0.80))
-		draw_string(font, Vector2(4, area.end.y), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.66, 0.72, 0.80))
-		if count < 2:
-			return
-		for s in series:
-			var run := PackedVector2Array()
-			var values: PackedFloat32Array = s["values"]
-			for i in values.size():
-				if is_nan(values[i]):
-					if run.size() >= 2:
-						draw_polyline(run, s["color"], 2.0, true)
-					run = PackedVector2Array()
-					continue
-				var x := area.position.x + area.size.x * i / float(count - 1)
-				var y := area.end.y - area.size.y * clampf(values[i] / top, 0.0, 1.0)
-				run.append(Vector2(x, y))
-			if run.size() >= 2:
-				draw_polyline(run, s["color"], 2.0, true)
 
 
 func setup(p_sim, p_terrain, p_layout, p_dir: String) -> void:
@@ -199,12 +155,12 @@ func _build() -> void:
 	_report = VBoxContainer.new()
 	_report.add_theme_constant_override("separation", 4)
 	season.add_child(_report)
-	_daily_chart = LineChart.new()
-	_daily_chart.heading = "Daily discharge, m3/s (blue simulated, orange observed)"
+	_daily_chart = Chart.new("Date", "Discharge", "m³/s", 170.0)
+	_daily_chart.title = "Daily discharge at the outlet"
 	_daily_chart.visible = false
 	season.add_child(_daily_chart)
-	_history_chart = LineChart.new()
-	_history_chart.heading = "Mean discharge per season, m3/s (blue sim., orange obs.)" if dev_truth else "Your measured outlet discharge per season, m3/s"
+	_history_chart = Chart.new("Year", "Mean discharge", "m³/s", 170.0)
+	_history_chart.title = "Outlet discharge per season" if dev_truth else "Your measured outlet discharge per season"
 	_history_chart.visible = false
 	season.add_child(_history_chart)
 
@@ -486,9 +442,9 @@ func _refresh_report() -> void:
 			_label(_report, m["text"], 12, ActionPanels.KIND_COLORS.get(m["kind"], TEXT), true)
 		if messages.size() > 8:
 			_label(_report, "... %d more (see Supply and Budget)" % (messages.size() - 8), 12, DIM_TEXT)
-	_history_chart.series = [{"values": measured_history, "color": SIM_COLOR}]
+	_history_chart.clear_series()
+	_history_chart.add_line(_season_times(), measured_history, SIM_COLOR, "", 2.0, true, _season_names())
 	_history_chart.visible = _valid_count(measured_history) >= 2
-	_history_chart.queue_redraw()
 
 
 ## A landscape-only package has no monitoring network to build: its report shows the season as the
@@ -508,15 +464,9 @@ func _refresh_simulated(info: Dictionary) -> void:
 		_section(_report, "Ice")
 		for line in seen:
 			_label(_report, line, 12, TEXT, true)
-	var sim_hist := PackedFloat32Array()
-	var obs_hist := PackedFloat32Array()
-	for h in history:
-		sim_hist.append(h["mean_discharge"])
-		obs_hist.append(h["mean_observed"])
-	_history_chart.heading = "Outlet discharge per season, m3/s (blue model, orange gauge record)"
-	_history_chart.series = [{"values": obs_hist, "color": OBS_COLOR}, {"values": sim_hist, "color": SIM_COLOR}]
+	_history_chart.title = "Outlet discharge per season"
+	_season_history_lines("Model")
 	_history_chart.visible = history.size() >= 2
-	_history_chart.queue_redraw()
 
 
 func _valid_count(values: PackedFloat32Array) -> int:
@@ -542,21 +492,44 @@ func _refresh_truth() -> void:
 	_label(_report, "Water balance residual of the season: %.3f mm" % info["balance_error"], 11, DIM_TEXT, true)
 	_daily_chart.visible = true
 	_history_chart.visible = history.size() >= 2
-	_daily_chart.series = [
-		{"values": sim.daily_observed(), "color": OBS_COLOR},
-		{"values": sim.daily_discharge(), "color": SIM_COLOR},
-	]
-	var sim_hist := PackedFloat32Array()
-	var obs_hist := PackedFloat32Array()
+	var observed: PackedFloat64Array = Chart.floats(sim.daily_observed())
+	var simulated: PackedFloat64Array = Chart.floats(sim.daily_discharge())
+	var days := PackedFloat64Array()
+	for i in maxi(observed.size(), simulated.size()):
+		days.append(Chart.year_of_date(info["start"], i + 0.5))
+	_daily_chart.title = "Daily discharge at the outlet, %s" % layout.season_name(info["season"], info["year"], info["start"]).to_lower()
+	_daily_chart.clear_series()
+	_daily_chart.add_line(days, observed, OBS_COLOR, "Gauge record")
+	_daily_chart.add_line(days, simulated, SIM_COLOR, "Simulated")
+	_season_history_lines("Simulated")
+
+
+## Times (middle of each season, in years) and names of the seasons in the history.
+func _season_times() -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for h in history:
+		out.append(Chart.year_of_date(h["start"], 45.0))
+	return out
+
+
+func _season_names() -> PackedStringArray:
+	var out := PackedStringArray()
+	for h in history:
+		out.append(layout.season_name(h["season"], h["year"], h["start"]))
+	return out
+
+
+## The history chart with the gauge record and the simulated season means (landscape-only
+## package and developer mode).
+func _season_history_lines(model_name: String) -> void:
+	var sim_hist := PackedFloat64Array()
+	var obs_hist := PackedFloat64Array()
 	for h in history:
 		sim_hist.append(h["mean_discharge"])
 		obs_hist.append(h["mean_observed"])
-	_history_chart.series = [
-		{"values": obs_hist, "color": OBS_COLOR},
-		{"values": sim_hist, "color": SIM_COLOR},
-	]
-	_daily_chart.queue_redraw()
-	_history_chart.queue_redraw()
+	_history_chart.clear_series()
+	_history_chart.add_line(_season_times(), obs_hist, OBS_COLOR, "Gauge record", 2.0, false, _season_names())
+	_history_chart.add_line(_season_times(), sim_hist, SIM_COLOR, model_name, 2.0, false, _season_names())
 
 
 # ---------------------------------------------------------------------------------------------

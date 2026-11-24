@@ -14,7 +14,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CHARTS FAIL|CHART FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -37,6 +37,7 @@ echo "ok   build"
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
+step charts "CHARTS OK" "$godot" --headless --path "$here" -s res://scripts/chart_checks.gd
 step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
