@@ -770,3 +770,73 @@ fn the_floodplains_view_shows_reconnection_flooding_and_the_habitat_indicator() 
     );
     assert!(extra_rows(&g, "wetlands", 2, 0).is_empty());
 }
+
+/// The floodplain strip runs along at least `sqrt(A / pi)` of river: a unit whose reach is one
+/// grid cell (a unit at the edge of the domain) keeps a floodplain; a long reach is unchanged.
+#[test]
+fn the_floodplain_strip_runs_along_at_least_the_radius_of_the_unit() {
+    use upstream_sim::river::Reach;
+    let edge = Reach {
+        downstream: None,
+        area_km2: 400.0,
+        length_km: 0.2,
+    };
+    let radius = (400.0 / std::f64::consts::PI).sqrt();
+    assert!((flood_land::floodplain_length_km(&edge) - radius).abs() < 1e-12);
+    let long = Reach {
+        length_km: 30.0,
+        ..edge.clone()
+    };
+    assert_eq!(flood_land::floodplain_length_km(&long), 30.0);
+    // Mean annual flood 100 m3/s: width 15 * 10 = 150 m with the rules of landscape.toml.
+    let rules = &crate::landscape_actions::LandscapeRules::shared().floodplain;
+    let flood = Gumbel {
+        loc: 100.0 - std::f64::consts::EULER_GAMMA * 10.0,
+        scale: 10.0,
+    };
+    let ha = flood_land::restorable_floodplain_ha(rules, &flood, &edge);
+    let width = rules.width_per_sqrt_flow * 10.0;
+    assert!((ha - radius * 1000.0 * width / 1e4).abs() < 1e-6, "{ha}");
+    assert!(ha <= rules.max_unit_share * 400.0 * 100.0);
+}
+
+/// The flood statistics are the same from the simulated record and from its cache, and a game
+/// without player actions gets the restorable floodplain of the campaign.
+#[test]
+fn the_flood_record_cache_and_the_landscape_only_floodplain_match_the_campaign() {
+    let f = Fixture::new("flood-cache", &["landcover"]);
+    let (c, g) = super::landscape_tests::campaign_with_package(&f, 1.0, package(8));
+    let dir = std::env::temp_dir().join(format!("upstream-flood-record-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("basin.json"), "{}").unwrap();
+    let none = crate::load_progress::Progress::none();
+    let first = super::costs::unit_flood_statistics(&g, &c.params.flood, Some(&dir), &none);
+    assert!(crate::flood_cache::path(&dir).exists());
+    let second = super::costs::unit_flood_statistics(&g, &c.params.flood, Some(&dir), &none);
+    assert_eq!(first, second);
+    assert_eq!(first, c.flood_stats);
+    let rules = &c.scape.rules.floodplain;
+    let all = flood_land::restorable_floodplain_all(&g, &c.params.flood, rules, Some(&dir), &none);
+    for (u, ha) in all.iter().enumerate() {
+        assert_eq!(
+            *ha,
+            c.floodplain_potential_ha(&g, u).unwrap_or(0.0),
+            "unit {u}"
+        );
+    }
+    // The synthetic brooks lie below the smallest flood of the rules and the record is short;
+    // without those floors every unit has statistics (from the cached maxima) and a floodplain.
+    let mut brooks = c.params.flood.clone();
+    brooks.min_flood_m3s = 0.0;
+    brooks.min_record_years = 3;
+    let stats = super::costs::unit_flood_statistics(&g, &brooks, Some(&dir), &none);
+    let all = flood_land::restorable_floodplain_all(&g, &brooks, rules, Some(&dir), &none);
+    for (u, ha) in all.iter().enumerate() {
+        let g0 = stats[u].as_ref().expect("statistics of every unit");
+        let reach = &g.package().reaches[u];
+        assert_eq!(*ha, flood_land::restorable_floodplain_ha(rules, g0, reach));
+        assert!(*ha > 0.0, "unit {u}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

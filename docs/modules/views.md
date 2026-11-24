@@ -60,8 +60,9 @@ The Soil frost view and its data are described in `docs/modules/soil-frost.md`, 
 The Floodplains view (`floodplain_views.rs`) is a class map like the Wetlands view: the floodplain cells lie on the
 lowest display cells of a unit, because the package has no floodplain map. Its habitat indicator is a game
 indicator, not a habitat model: reconnected hectares times the flooded days a year of the floodplain store, in
-hectare-days a year; the legend statement and the inspector say so. The restorable floodplain comes from the player
-actions (`Game::facts`, filled by `Campaign::publish_facts`), so the view is available only with them
+hectare-days a year; the legend statement and the inspector say so. The restorable floodplain comes from the flood
+statistics of the player actions (`Game::facts`, filled by `Campaign::publish_facts`); a landscape-only package gets
+it from the same rules at load (`UpstreamSim.start_load(dir, regions)`). Without either the view is left out
 (`view_info(...)["available"]`).
 
 The inspector of the water use view also has a "Building code" row: the water-saving building code in force, its

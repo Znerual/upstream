@@ -227,6 +227,7 @@ fn load_spec(
             seed: seed.max(0) as u64,
             demand_stress,
         }),
+        regions_dir: None,
     }
 }
 

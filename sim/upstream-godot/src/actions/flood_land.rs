@@ -113,6 +113,51 @@ fn add(works: &mut [UnitWorks], action: &Action, weight: f64) {
     }
 }
 
+/// Length of river in a unit along which the floodplain strip runs, km: the unit's reach, but at
+/// least the radius of a circle of the unit's area. The water of a unit of area `A` travels at
+/// least about `sqrt(A / pi)` to its outlet; the reach of a unit at the edge of the domain or at a
+/// confluence just inside it is one or two grid cells long (0.2 km for some units of 100 to
+/// 400 km2 in the country package), which would leave such a unit almost no floodplain.
+pub fn floodplain_length_km(reach: &upstream_sim::river::Reach) -> f64 {
+    reach
+        .length_km
+        .max((reach.area_km2.max(0.0) / std::f64::consts::PI).sqrt())
+}
+
+/// Restorable floodplain of a unit, ha: a strip along its river ([`floodplain_length_km`]) as
+/// wide as `width_per_sqrt_flow * sqrt(mean annual flood)`, at most `max_unit_share` of the unit.
+pub fn restorable_floodplain_ha(
+    rules: &crate::landscape_actions::FloodplainRules,
+    flood: &upstream_game::summary::Gumbel,
+    reach: &upstream_sim::river::Reach,
+) -> f64 {
+    let width_m =
+        rules.width_per_sqrt_flow * super::costs::mean_annual_maximum(flood).max(0.0).sqrt();
+    let strip_ha = floodplain_length_km(reach) * 1000.0 * width_m / 1.0e4;
+    strip_ha.min(rules.max_unit_share * reach.area_km2 * 100.0)
+}
+
+/// Restorable floodplain of every unit for a game without player actions (the Floodplains view
+/// of a landscape-only package): the flood statistics of the campaign (`[flood]` of
+/// `actions.toml`, `costs::unit_flood_statistics`, cached in `cache_dir`) and the strip of
+/// [`restorable_floodplain_ha`]; 0 for a unit without flood statistics.
+pub fn restorable_floodplain_all(
+    game: &Game,
+    flood: &crate::water::FloodStatRules,
+    rules: &crate::landscape_actions::FloodplainRules,
+    cache_dir: Option<&std::path::Path>,
+    progress: &crate::load_progress::Progress,
+) -> Vec<f64> {
+    super::costs::unit_flood_statistics(game, flood, cache_dir, progress)
+        .iter()
+        .zip(&game.package().reaches)
+        .map(|(g, r)| {
+            g.as_ref()
+                .map_or(0.0, |g| restorable_floodplain_ha(rules, g, r))
+        })
+        .collect()
+}
+
 impl Campaign {
     /// What the working projects give every unit, condition included, plus `extra` as if it
     /// were finished.
@@ -138,16 +183,15 @@ impl Campaign {
         works
     }
 
-    /// Restorable floodplain of a unit, ha: a strip along the reach as wide as
-    /// `width_per_sqrt_flow * sqrt(mean annual flood)`, at most `max_unit_share` of the unit.
-    /// `None` without flood statistics.
+    /// Restorable floodplain of a unit, ha ([`restorable_floodplain_ha`]); `None` without flood
+    /// statistics.
     pub fn floodplain_potential_ha(&self, game: &Game, unit: usize) -> Option<f64> {
         let g = self.flood_statistics(unit)?;
-        let r = &self.scape.rules.floodplain;
-        let reach = &game.package().reaches[unit];
-        let width_m = r.width_per_sqrt_flow * super::costs::mean_annual_maximum(&g).max(0.0).sqrt();
-        let strip_ha = reach.length_km * 1000.0 * width_m / 1.0e4;
-        Some(strip_ha.min(r.max_unit_share * reach.area_km2 * 100.0))
+        Some(restorable_floodplain_ha(
+            &self.scape.rules.floodplain,
+            &g,
+            &game.package().reaches[unit],
+        ))
     }
 
     /// Sealed (impervious) area of a unit's land cover, ha (0 without the layer).

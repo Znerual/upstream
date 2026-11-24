@@ -212,7 +212,10 @@ more grants for 25 years.
 **Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
 (after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
 run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
-observed gauge record transferred with `Q ~ A^0.75` as fallback). The model's daily peaks at the
+observed gauge record transferred with `Q ~ A^0.75` as fallback; `costs::unit_flood_statistics`). The annual maxima
+are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
+record years and the path, size and modification time of every package file, so a later start reads them instead
+of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the
 Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
 never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
 `Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:

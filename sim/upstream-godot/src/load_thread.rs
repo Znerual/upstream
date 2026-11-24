@@ -32,6 +32,9 @@ pub struct LoadSpec {
     /// With player actions: `regions/` with `common/` and the region, the region, the run seed
     /// and the sandbox demand factor (`<= 0`: none).
     pub campaign: Option<CampaignSpec>,
+    /// Without player actions: `regions/` for the flood rules of the Floodplains view (`None`:
+    /// the view has no restorable floodplain).
+    pub regions_dir: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug)]
@@ -69,7 +72,7 @@ pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, Strin
             )
         }
         None => {
-            let (game, source) = load_game(dir, progress)?;
+            let (game, source) = load_game(dir, spec.regions_dir.as_deref(), progress)?;
             (None, game, source)
         }
     };
@@ -86,7 +89,11 @@ pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, Strin
 
 /// The basin without player actions (no demand tables needed): landscape layers when the
 /// package has them, the spin-up and the climate.
-fn load_game(dir: &Path, progress: &Progress) -> Result<(Game, String), String> {
+fn load_game(
+    dir: &Path,
+    regions_dir: Option<&Path>,
+    progress: &Progress,
+) -> Result<(Game, String), String> {
     progress.stage(Stage::Reading, "units, links and parameters");
     let package = Package::load_with_progress(dir, progress)?;
     progress.within(0.85, || "landscape layers".into());
@@ -105,6 +112,25 @@ fn load_game(dir: &Path, progress: &Progress) -> Result<(Game, String), String> 
         }
         None => Game::new(package, game::DEFAULT_WARMUP_YEARS)?,
     };
+    // The restorable floodplain of the Floodplains view needs the flood statistics of the player
+    // actions; without them the view is left out.
+    if let Some(regions) = regions_dir {
+        progress.stage(Stage::FloodRecord, "river flow of the record");
+        let params =
+            crate::water::ActionParams::load(&regions.join("common").join("actions.toml"))?;
+        let potential = crate::actions::flood_land::restorable_floodplain_all(
+            &game,
+            &params.flood,
+            &crate::landscape_actions::LandscapeRules::shared().floodplain,
+            Some(dir),
+            progress,
+        );
+        let owners = game.package().owners.as_ref();
+        game.facts.governed = (0..potential.len())
+            .map(|u| owners.is_none_or(|o| o.neighbour[u].is_none()))
+            .collect();
+        game.facts.floodplain_potential_ha = potential;
+    }
     progress.stage(Stage::Views, "climate of the game");
     climate_game::attach(&mut game, dir)?;
     Ok((game, source.to_string()))
@@ -162,6 +188,7 @@ mod tests {
         let spec = LoadSpec {
             dir: std::env::temp_dir().join("upstream-no-such-package"),
             campaign: None,
+            regions_dir: None,
         };
         let job = LoadJob::start(spec).unwrap();
         assert!(job.snapshot().is_some());

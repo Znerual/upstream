@@ -1190,7 +1190,7 @@ fn the_rules_of_the_quality_chain_skip_foreign_units() {
                     .1
                     .clone()
             };
-            assert!(row(2).contains("not under Austrian law"), "{}", row(2));
+            assert!(row(2).contains("not under your laws"), "{}", row(2));
             assert!(row(3).contains("cut by"), "{}", row(3));
         }
         (loads, measures, sources)

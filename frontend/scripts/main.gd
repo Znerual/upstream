@@ -110,7 +110,9 @@ func _ready() -> void:
 	sim = Native.make("UpstreamSim")
 	actions = await Actions.attach_threaded(sim, dir, loading)
 	if actions == null:
-		err = sim.start_load(dir)
+		# The regions give the flood rules of the Floodplains view ("" in an exported game without them).
+		var regions: String = Actions.regions_dir()
+		err = sim.start_load(dir, regions if DirAccess.dir_exists_absolute(regions) else "")
 		if err == "":
 			err = await loading.run(sim)
 		if err != "":

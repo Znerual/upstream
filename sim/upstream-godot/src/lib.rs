@@ -13,6 +13,7 @@ pub mod climate_api;
 pub mod climate_export;
 pub mod climate_game;
 pub mod export;
+pub mod flood_cache;
 pub mod floodplain_views;
 pub mod game;
 pub mod geology;
@@ -160,6 +161,7 @@ impl UpstreamSim {
         let spec = load_thread::LoadSpec {
             dir: dir.to_string().into(),
             campaign: None,
+            regions_dir: None,
         };
         let result = load_thread::load(&spec, &load_progress::Progress::none());
         self.install(result)
@@ -167,12 +169,15 @@ impl UpstreamSim {
 
     /// Starts loading the package in `dir` on a worker thread (as `load`); poll
     /// `load_progress()` every frame and call `finish_load()` once it reports `finished`.
-    /// Returns an empty string, or why the thread could not start.
+    /// `regions_dir` ("" for none) gives the flood rules of the Floodplains view. Returns an empty
+    /// string, or why the thread could not start.
     #[func]
-    fn start_load(&mut self, dir: GString) -> GString {
+    fn start_load(&mut self, dir: GString, regions_dir: GString) -> GString {
+        let regions = regions_dir.to_string();
         let spec = load_thread::LoadSpec {
             dir: dir.to_string().into(),
             campaign: None,
+            regions_dir: (!regions.is_empty()).then(|| regions.into()),
         };
         match load_thread::LoadJob::start(spec) {
             Ok(job) => {

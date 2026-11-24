@@ -654,11 +654,13 @@ impl Campaign {
             centroids_km,
             seed,
             landscape,
+            None,
             &Progress::none(),
         )
     }
 
-    /// [`Campaign::new_with_landscape`] that reports its stages to `progress`.
+    /// [`Campaign::new_with_landscape`] that reports its stages to `progress`; with `cache_dir`
+    /// (the package directory) the flood record is cached there (`flood_cache.rs`).
     #[allow(clippy::too_many_arguments)]
     fn new_with_progress(
         package: crate::package::Package,
@@ -669,6 +671,7 @@ impl Campaign {
         centroids_km: Vec<(f64, f64)>,
         seed: u64,
         landscape: Option<crate::landscape::Landscape>,
+        cache_dir: Option<&Path>,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
         progress.stage(Stage::Building, "water system and flood statistics");
@@ -693,12 +696,7 @@ impl Campaign {
             consumptive_fractions(water_use_toml)?,
         );
         let mean_outflow = climatological_outflow(&package);
-        let gauge_floods = costs::flood_statistics(
-            &package,
-            params.flood.area_exponent,
-            params.flood.min_record_years,
-            params.flood.min_days_per_year,
-        );
+
         let setup = landscape.map(|landscape| {
             let reference = landscape
                 .plant_reference_year()
@@ -720,16 +718,7 @@ impl Campaign {
         // Flood statistics from the game's own hydrology; the gauge record where the run is
         // too short.
         progress.stage(Stage::FloodRecord, "river flow of the record");
-        let simulated = costs::fit_annual_maxima(
-            &game.simulated_annual_maxima_progress(params.flood.record_years, progress),
-            params.flood.min_record_years,
-        );
-        let flood_stats = simulated
-            .into_iter()
-            .zip(gauge_floods)
-            .map(|(s, g)| s.or(g))
-            .map(|g| g.filter(|g| costs::mean_annual_maximum(g) >= params.flood.min_flood_m3s))
-            .collect();
+        let flood_stats = costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress);
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
         // law effects count (`upstream_game::world_events`).
@@ -820,7 +809,16 @@ impl Campaign {
         });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
         let (mut campaign, mut game) = Self::new_with_progress(
-            package, cfg, params, demand, &water_use, centroids, seed, landscape, progress,
+            package,
+            cfg,
+            params,
+            demand,
+            &water_use,
+            centroids,
+            seed,
+            landscape,
+            Some(package_dir),
+            progress,
         )?;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
         if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {

@@ -528,7 +528,7 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
     };
     let cut = |m: f64| {
         if neighbour.is_some() {
-            "not under Austrian law (unit abroad)".to_string()
+            "not under your laws (unit abroad)".to_string()
         } else if m < 1.0 - 1e-9 {
             format!(
                 "cut by {:.0} % by the law in force (compliance included)",

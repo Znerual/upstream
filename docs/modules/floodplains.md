@@ -55,11 +55,16 @@ The polder is the same store with a higher threshold and a deeper basin, stepped
 The flood statistics are the Gumbel fits of the game's own annual maxima (`actions/costs.rs`), so thresholds and the flood
 damage refer to the same hydrology.
 
-**Restorable floodplain** of a unit: a strip along its reach, `width = 15 * sqrt(mean annual flood in m3/s)` metres times
-the reach length, at most 8 percent of the unit area (downstream hydraulic geometry: channel width grows with the square root
+**Restorable floodplain** of a unit: a strip along its river, `width = 15 * sqrt(mean annual flood in m3/s)` metres times
+the river length, at most 8 percent of the unit area (downstream hydraulic geometry: channel width grows with the square root
 of the flow, Leopold and Maddock 1953, USGS Professional Paper 252; the coefficient is a game value: about 210 m for a river
-with a 200 m3/s mean annual flood, 30 m for a brook with 4 m3/s). Reconnection and polders share it. There is no floodplain
-map in the package; a height-above-river analysis of the DEM would replace the strip.
+with a 200 m3/s mean annual flood, 30 m for a brook with 4 m3/s). The river length is the unit's reach, but at least
+`sqrt(A / pi)`, the radius of a circle of the unit's area `A`: the water of a unit travels at least about that far to
+its outlet, while the reach of a unit at the edge of the domain (the river leaves the country there) or at a confluence
+just inside it is one or two grid cells long. In the 909-unit country package 68 units have a reach shorter than a
+fifth of `sqrt(A)` (58 of them at the domain edge, for example the Danube exit unit: 0.28 km in 409 km2), which left
+them almost no floodplain (`flood_land::floodplain_length_km`). Reconnection and polders share the strip. There is no
+floodplain map in the package; a height-above-river analysis of the DEM would replace the strip.
 
 ## 4. Game action
 
@@ -100,8 +105,11 @@ habitat on the game.
 
 There is no floodplain map: the cells are drawn on the lowest display cells of the unit (the valley floor beside the
 river), as many as the area's share of the unit (at least one), as in the Wetlands view. Units abroad show no
-restorable floodplain (the player cannot reconnect a neighbour's river); their own stores would still show. The restorable floodplain is known with player actions (it needs the flood
-statistics); a landscape-only package has no Floodplains view. Inspector rows: reconnected area and its share of the
+restorable floodplain (the player cannot reconnect a neighbour's river); their own stores would still show. The
+restorable floodplain needs the flood statistics: with player actions from the campaign, in a landscape-only package
+(no demand tables, for example the Oetztaler Ache) from the same rules (`[flood]` of `regions/common/actions.toml`,
+`flood_land::restorable_floodplain_all`), computed when `UpstreamSim.start_load` gets the regions directory. Inspector
+rows: reconnected area and its share of the
 unit, polder, restorable area (still diked, of the whole strip), and at level 2 the flooded days (mean a year, days
 counted) and the habitat indicator.
 
@@ -114,8 +122,10 @@ a headwater lowers the outlet peak and keeps the network balance. `landcover/bas
 polder and changes during the run in both groundwater modes; a floodplain lowers the outlet peak and raises the aquifer
 recharge. `actions/flood_land_tests.rs`: peaks, flood repair and aquifer head with floodplain and polder in the game loop;
 limits and reasons; preview; `the_floodplains_view_shows_reconnection_flooding_and_the_habitat_indicator` (areas, flooded
-days a year, indicator = area times flooded days, classes and rows by level). `floodplain.rs`:
-`flooded_days_per_year_count_the_days_with_water`. `floodplain_views.rs`: indicator, frequency classes, cells.
+days a year, indicator = area times flooded days, classes and rows by level). `the_floodplain_strip_runs_along_at_least_the_radius_of_the_unit`,
+`the_flood_record_cache_and_the_landscape_only_floodplain_match_the_campaign`. `floodplain.rs`:
+`flooded_days_per_year_count_the_days_with_water`. `flood_cache.rs`: bit-exact round trip, key changes with the record
+years and the package files. `floodplain_views.rs`: indicator, frequency classes, cells.
 `landscape_checks.gd` (smoke): quote, order and the works in the unit facts on both packages, then the Floodplains view
 at level 2 (flooding classes, the indicator called a game indicator, the inspector rows).
 

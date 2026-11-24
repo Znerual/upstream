@@ -3,7 +3,9 @@ extends SceneTree
 ## path of the smoke tests) and on the worker thread of the loading screen (`start_load`, polled
 ## once per frame like loading.gd), and checks that the threaded load reports every stage in
 ## order with a fraction that never falls, ends finished at 1, and gives the same game (units,
-## date, spin-up). Prints both times and LOADING OK. Run:
+## date, spin-up, restorable floodplain from the flood statistics). Both timed loads start
+## without the flood-record cache of the package (`cache/flood_record.bin`); a last threaded
+## load reads the cache and must give the same game. Prints the times and LOADING OK. Run:
 ##   godot --headless --path frontend -s res://scripts/load_timing.gd
 ## UPSTREAM_LOAD_REPEAT=N alternates N blocking and N threaded loads (timing of a large package).
 
@@ -24,6 +26,8 @@ var _last_fraction := -1.0
 var _stages: Array = []
 var _polls := 0
 var _failed := false
+var _cached_phase := false
+var _cached_ms := 0
 
 
 func _initialize() -> void:
@@ -43,20 +47,31 @@ func _fail(message: String) -> void:
 	_failed = true
 
 
-func _facts(sim) -> Dictionary:
-	return {"units": sim.unit_count(), "date": sim.current_date(), "spinup": sim.spinup()}
+func _facts(sim, api) -> Dictionary:
+	var floodplain := 0.0
+	for u in sim.unit_count():
+		floodplain += api.unit_info(u).get("floodplain_potential_ha", 0.0)
+	return {"units": sim.unit_count(), "date": sim.current_date(), "spinup": sim.spinup(), "floodplain_ha": "%.6f" % floodplain}
+
+
+## Removes the flood-record cache of the package, so that a load simulates the record.
+func _drop_cache() -> void:
+	var path := _dir.path_join("cache").path_join("flood_record.bin")
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
 
 
 func _blocking() -> void:
 	var sim = Native.make("UpstreamSim")
 	var api = Native.make("UpstreamActions")
+	_drop_cache()
 	var t0 := Time.get_ticks_msec()
 	var err: String = api.load(sim, _dir, _regions, "austria", 1, 0.0)
 	_blocking_ms.append(Time.get_ticks_msec() - t0)
 	if err != "":
 		_fail("blocking load: " + err)
 		return
-	_blocking_facts = _facts(sim)
+	_blocking_facts = _facts(sim, api)
 
 
 func _start_threaded() -> void:
@@ -65,6 +80,8 @@ func _start_threaded() -> void:
 	_last_fraction = -1.0
 	_stages = []
 	_polls = 0
+	if not _cached_phase:
+		_drop_cache()
 	_started = Time.get_ticks_msec()
 	var err: String = _api.start_load(_sim, _dir, _regions, "austria", 1, 0.0)
 	if err != "":
@@ -86,7 +103,11 @@ func _process(_delta: float) -> bool:
 	if not p["finished"]:
 		return false
 	var err: String = _api.finish_load()
-	_threaded_ms.append(Time.get_ticks_msec() - _started)
+	var ms := Time.get_ticks_msec() - _started
+	if _cached_phase:
+		_cached_ms = ms
+	else:
+		_threaded_ms.append(ms)
 	if err != "":
 		_fail("threaded load: " + err)
 		return false
@@ -105,21 +126,28 @@ func _process(_delta: float) -> bool:
 	if seconds.size() < 3:
 		_fail("too few stages timed: %s" % [seconds])
 		return false
-	var facts := _facts(_sim)
+	var facts := _facts(_sim, _api)
 	if str(facts) != str(_blocking_facts):
-		_fail("threaded and blocking loads differ: %s against %s" % [facts, _blocking_facts])
+		_fail("%s and blocking loads differ: %s against %s" % ["cached" if _cached_phase else "threaded", facts, _blocking_facts])
 		return false
-	print("round %d: blocking %d ms, threaded %d ms (%d polls), stages %s" % [_round + 1, _blocking_ms[-1], _threaded_ms[-1], _polls, seconds])
 	_sim = null
 	_api = null
-	_round += 1
-	if _round < _repeat:
-		_blocking()
+	if _cached_phase:
+		print("cached: threaded %d ms with the flood record from the cache, stages %s" % [_cached_ms, seconds])
+	else:
+		print("round %d: blocking %d ms, threaded %d ms (%d polls), stages %s" % [_round + 1, _blocking_ms[-1], _threaded_ms[-1], _polls, seconds])
+		_round += 1
+		if _round < _repeat:
+			_blocking()
+			_start_threaded()
+			return false
+		# A last load with the cache the threaded load wrote.
+		_cached_phase = true
 		_start_threaded()
 		return false
 	var b := _median(_blocking_ms)
 	var t := _median(_threaded_ms)
-	print("LOADING OK blocking %.2f s, threaded %.2f s (median of %d), difference %+.1f %%" % [b / 1000.0, t / 1000.0, _repeat, 100.0 * (t - b) / maxf(b, 1.0)])
+	print("LOADING OK blocking %.2f s, threaded %.2f s (median of %d, without the cache), difference %+.1f %%; with the flood-record cache %.2f s" % [b / 1000.0, t / 1000.0, _repeat, 100.0 * (t - b) / maxf(b, 1.0), _cached_ms / 1000.0])
 	quit(0)
 	return true
 

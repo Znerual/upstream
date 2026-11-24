@@ -200,8 +200,12 @@ country load); the screen polls it once a frame at 20 frames per second. Load ti
 
 The loading screen does not make the start slower; the differences are within the spread of the shared machine.
 
-The flood record is about 90 % of the load: `Game::simulated_annual_maxima` runs the basin over the whole record
-(`[flood] record_years` = 80 of `regions/common/actions.toml`) at every start.
+The flood record is about 90 % of a first load: `Game::simulated_annual_maxima` runs the basin over the whole record
+(`[flood] record_years` = 80 of `regions/common/actions.toml`). Its result is cached in the package
+(`cache/flood_record.bin`, `sim/upstream-godot/src/flood_cache.rs`) under a key of the library sources, the record
+years and the path, size and modification time of every package file; a re-export, an edited package file or a new
+library simulates it again. With the cache the country package loads in 0.85 s (`load_timing.gd`: 9.8 s without it
+in the same run, same game) and the game shows its first screenshot after 4.5 s (median of three).
 
 First seasons after the model update (simulated against observed outlet runoff as depth
 over the basin, 5 km package): spring 1950 398 mm (no observation), spring 1963 502 mm
@@ -248,7 +252,8 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # latest; automated runs hide the paper otherwise). Add --resolution 1280x720 (or 1920x1080) to the Godot
 # arguments for other window sizes.
 # Loading: the blocking and the threaded load of the package give the same game, the threaded one
-# reports every stage in order with a fraction that never falls; prints both times and LOADING OK
+# reports every stage in order with a fraction that never falls, and a last load from the flood-record
+# cache gives the same game too; prints the times and LOADING OK
 # (UPSTREAM_LOAD_REPEAT=N alternates N loads of each for timing a large package).
 godot --headless --path frontend -s res://scripts/load_timing.gd
 # Screenshots of the loading screen: UPSTREAM_LOADING_SHOTS=DIR saves DIR/loading-<n>-<stage>.png at the
@@ -286,7 +291,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
-- Loading on a worker thread: `UpstreamSim.start_load(dir)` or `UpstreamActions.start_load(sim, dir, regions, region,
+- Loading on a worker thread: `UpstreamSim.start_load(dir, regions)` (`regions` gives the flood rules of the
+  Floodplains view of a landscape-only package, "" none) or `UpstreamActions.start_load(sim, dir, regions, region,
   seed, stress)` start it, `load_progress()` returns `stage`, `stage_index`, `stage_count`, `label`, `labels`,
   `detail`, `fraction` (0 to 1, never falling), `elapsed_s`, `stage_seconds` (label to seconds) and `finished`,
   and `finish_load()` installs the result ("" or the error). The blocking `load` runs the same code

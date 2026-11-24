@@ -75,11 +75,17 @@ static func attach_threaded(p_sim, dir: String, screen) -> Object:
 	return controller
 
 
-## Regions directory, region and demand stress of the environment.
-func _load_args() -> Array:
+## The regions directory: UPSTREAM_REGIONS, else `regions/` next to the project.
+static func regions_dir() -> String:
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
 		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
+	return regions
+
+
+## Regions directory, region and demand stress of the environment.
+func _load_args() -> Array:
+	var regions := regions_dir()
 	var region := OS.get_environment(REGION_ENV)
 	if region == "":
 		region = "austria"
