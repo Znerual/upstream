@@ -14,6 +14,11 @@
 //! - `--livestock FILE`: CSV `unit,species,head` with species named as in the table.
 //! - `--out DIR`: output folder (default `<units_dir>`).
 //!
+//! Connection to public supply: `supply.connection_rate` of the table, or for a unit whose owner
+//! (`owners.csv` of `<units_dir>`, column `owner`, written for country models) has a series
+//! `supply.connection_rate_by_owner.<owner>`, that series (units abroad keep the connection
+//! rates of their own country, not those of the region).
+//!
 //! Writes `demand-<year>.csv` (one row per unit: population and demand per sector, m3/day)
 //! and `population-zones-<year>.csv` (observed municipal population and the part of it that
 //! the unit network holds, for plausibility checks).
@@ -290,9 +295,7 @@ pub fn run(units_dir: &str, args: &[String]) -> Result<(), String> {
     let amp = params.scalar("household.seasonal_amplitude")?;
     let peak = params.scalar("household.peak_day")? as u32;
     let hh_cons = params.scalar("household.consumptive_fraction")?;
-    let rate = params
-        .series_at("supply.connection_rate", year)?
-        .clamp(0.0, 1.0);
+    let rates = connection_rates(&params, &read_owners(units_dir, n)?, year)?;
     let loss = params
         .series_at("supply.network_loss_fraction", year)?
         .clamp(0.0, 0.99);
@@ -324,7 +327,7 @@ household_consumptive_fraction\n",
             .parse()
             .map_err(|e| format!("units.csv: {e}"))?;
         let pop = persons[u];
-        let connected = pop * rate;
+        let connected = pop * rates[u];
         let hh = Household {
             population: connected,
             per_capita_l_day: pc,
@@ -406,6 +409,51 @@ household_consumptive_fraction\n",
     Ok(())
 }
 
+/// Owner of every unit from `<units_dir>/owners.csv` (`unit,owner,...`); empty without the file
+/// or for units it does not list.
+fn read_owners(units_dir: &str, units: usize) -> Result<Vec<String>, String> {
+    let path = format!("{units_dir}/owners.csv");
+    let mut out = vec![String::new(); units];
+    if !std::path::Path::new(&path).exists() {
+        return Ok(out);
+    }
+    for row in read_csv(&path)? {
+        let unit: usize = row
+            .get("unit")
+            .ok_or(format!("{path}: missing unit"))?
+            .parse()
+            .map_err(|e| format!("{path}: {e}"))?;
+        if let (Some(slot), Some(owner)) = (out.get_mut(unit), row.get("owner")) {
+            slot.clone_from(owner);
+        }
+    }
+    Ok(out)
+}
+
+/// Connection rate of every unit in `year`: the series `supply.connection_rate_by_owner.<owner>`
+/// of the unit's owner when the table has one, else `supply.connection_rate`; clamped to [0, 1].
+fn connection_rates(params: &Params, owners: &[String], year: f64) -> Result<Vec<f64>, String> {
+    let default = params.series_at("supply.connection_rate", year)?;
+    let mut by_owner: HashMap<&str, f64> = HashMap::new();
+    for owner in owners {
+        if owner.is_empty() || by_owner.contains_key(owner.as_str()) {
+            continue;
+        }
+        let path = format!("supply.connection_rate_by_owner.{owner}");
+        let rate = if params.node(&path).is_ok() {
+            params.series_at(&path, year)?
+        } else {
+            default
+        };
+        by_owner.insert(owner, rate);
+    }
+    Ok(owners
+        .iter()
+        .map(|o| by_owner.get(o.as_str()).copied().unwrap_or(default))
+        .map(|r| r.clamp(0.0, 1.0))
+        .collect())
+}
+
 impl Params {
     /// A plain `key = number` entry at `section.key` (not a `value` table).
     fn scalar_flat(&self, path: &str) -> Result<f64, String> {
@@ -469,6 +517,56 @@ mod tests {
         );
         assert!(p.scalar("livestock.dairy_cow").unwrap() > 0.0);
         assert!(p.scalar("nope.value").is_err());
+    }
+
+    #[test]
+    fn units_abroad_take_the_connection_rate_of_their_owner() {
+        let p = table();
+        let owners: Vec<String> = ["AUT", "DEU", "CZE", "ITA", ""]
+            .iter()
+            .map(|s| (*s).to_string())
+            .collect();
+        for year in [1951.0, 1971.0, 2011.0, 2023.0] {
+            let r = connection_rates(&p, &owners, year).unwrap();
+            let home = p.series_at("supply.connection_rate", year).unwrap();
+            assert_eq!(r[0], home, "own units keep the region's rate");
+            assert_eq!(
+                r[3], home,
+                "an owner without a series keeps the region's rate"
+            );
+            assert_eq!(
+                r[4], home,
+                "a unit without an owner keeps the region's rate"
+            );
+            let de = p
+                .series_at("supply.connection_rate_by_owner.DEU", year)
+                .unwrap();
+            assert_eq!(r[1], de.clamp(0.0, 1.0));
+            assert!(r.iter().all(|v| (0.0..=1.0).contains(v)));
+        }
+        // Verified values at their nodes: Bavaria 1969 (89.3 %), Czechia 2000 (87.1 %).
+        let r = connection_rates(&p, &owners, 1969.0).unwrap();
+        assert!((r[1] - 0.893).abs() < 1e-12, "{}", r[1]);
+        let r = connection_rates(&p, &owners, 2000.0).unwrap();
+        assert!((r[2] - 0.871).abs() < 1e-12, "{}", r[2]);
+        // Bavaria was far better connected than Austria in 1951.
+        let r = connection_rates(&p, &owners, 1951.0).unwrap();
+        assert!(r[1] > r[0] + 0.2);
+    }
+
+    #[test]
+    fn owners_are_read_by_unit() {
+        let dir = std::env::temp_dir().join(format!("upstream-owners-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let d = dir.to_str().unwrap();
+        assert_eq!(read_owners(d, 2).unwrap(), vec![String::new(); 2]);
+        std::fs::write(
+            dir.join("owners.csv"),
+            "unit,owner,neighbour\n1,DEU,germany\n0,AUT,\n",
+        )
+        .unwrap();
+        assert_eq!(read_owners(d, 3).unwrap(), vec!["AUT", "DEU", ""]);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
