@@ -132,6 +132,17 @@ m/s passed groundwater into the Inn foreland in the whole model). The precipitat
 to 0.6 (the donors' lower bounds of 0.9 and 1.0 stand for gauge undercatch); since 2026-11-24 the German units run on
 HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land.
 
+**Seed choice (round 4, 2026-11-24).** Every donor and zone is calibrated with three DDS seeds. Until round 3 the seed
+with the best calibration objective was kept; since round 4 the country model decides (`build_country.py`, step
+`seeds`, after `zones`): every seed runs in the country model with the other sets as they are and scores
+`0.5 * (calibration objective + median 1963-1992 KGE of the country gauges the set serves)`, gauges with ten years or
+more in that period; a set without such gauges would keep its objective. The calibration period only: no
+validation-period data enters the choice. The objective measures a set on its own gauge, the second term on the units it
+is transferred to, where a seed that fits its gauge equally well can fail (the Kamp seed 3 with the best objective,
+0.883, gave the Krems at Imbach -0.24 in 1963-1992, seed 1 with 0.871 gives 0.25). In round 4 seven of fourteen sets
+changed seed (`params-source.txt` of each set lists the terms); the north-east zone serves only one gauge with ten
+years in 1963-1992, so its choice rests on that gauge.
+
 **Aquifer of transferred parameter sets.** Every set's calibrated aquifer values hold at the level of the lithology
 pattern (the region's table of log10 conductivity and specific yield per class, `regions/austria/lithology_aquifer.csv`) of
 the catchment it was calibrated on: the calibrations move the map pattern to their values by the mean over their units
@@ -161,6 +172,29 @@ The hydraulic geometry of stream channels and some physiographic implications, U
 with discharge as `Q^0.1` downstream, width as `Q^0.5`, depth as `Q^0.4`; `river::downstream_velocity`). Reaches up to the
 reference keep the calibrated velocity, so each donor's own catchment runs as calibrated. The upstream area is the area in
 the domain (the area above a cut is not counted; at `A^0.1` a factor of 2 in area changes the velocity by 7 %).
+**Routing of large rivers (Muskingum-Cunge, round 4, 2026-11-24).** The donors' velocities are effective values for
+catchments of a few hundred km2, where they also stand for hillslope and small-channel storage: 0.16 to 0.64 m/s at
+25 km2 for ten of the twelve donors, about 0.7 m/s on the Danube at Linz after the rule above. The flood waves of the
+large rivers then arrived two to three days late: in 1963-1992 the Inn at Innsbruck and Schaerding, the Danube from
+Aschach to Hainburg, the Mur and the Drau correlated best with the simulated flow shifted back by two or three days
+(Hainburg: r 0.83, shifted 0.89), while the Bavarian Danube, the Enns and the Salzach, with faster sets, showed no
+shift. Reaches with at least 2500 km2 upstream (`--channel-routing-km2`, `channel_routing_km2` in the basin-wide
+parameter file; 0 for none) therefore route by Muskingum-Cunge with the travel time and the diffusion of their channel
+geometry instead of a linear reservoir with the set's velocity (`upstream_sim::channel`): width `7.2 Q^0.5` and depth
+`0.27 Q^0.39` at the mean discharge (Moody and Troutman 2002, Earth Surface Processes and Landforms 27, 1251-1266),
+kinematic celerity `(5/3) v`, travel time `K = L / c` and weighting `X = (1 - q / (S0 c L)) / 2` with the unit-width
+discharge `q` and the bed slope `S0` of the outlet elevations over 20 km (Cunge 1969, Journal of Hydraulic Research 7,
+205-230; Ponce and Yevjevich 1978, Journal of the Hydraulics Division 104, 1663-1667). The day is cut into 24 steps
+whose hydrographs pass from reach to reach; the reference discharge is the mean outflow of the spin-up cycle. The game
+applies the same threshold. The threshold was chosen by the median 1963-1992 KGE over all gauges (1000, 2500 and
+5000 km2 against none: 0.638, 0.644, 0.644 and 0.644; ties went to the higher r of the gauges above 5000 km2, 0.895
+at 2500 against 0.888 at 5000). A natural floodplain store on the same reaches (`docs/modules/floodplains.md`) was
+tried and not adopted: with a threshold near the bankfull flow it hardly acts on daily flows, and with a threshold of
+twice the mean flow it lowered alpha only as a seasonal store, at the cost of the timing (Hainburg r 0.88 to 0.71).
+The alpha excess of the Inn, the Drau, the Salzach and the Austrian Danube (1.2 to 1.4 in 1963-1992) sits in the
+30-day means, not in the flood peaks (annual maxima 0.94 of the observed at Hainburg before this change); it points to
+seasonal storage the country model leaves out, the Alpine storage reservoirs and the lakes.
+
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
@@ -259,6 +293,9 @@ the regionalisation and shows in the water balance of the validation gauges.
    the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors"). Round 3
    (served-units aquifer rule, donors recalibrated with the velocity rule, HYRAS matched to SPARTACUS, zones without the
    snow sink): 0.644 and 0.608; Burgenland 0.57 / 0.47, the Austrian Danube 0.67 to 0.79, the Bavarian Danube 0.82 to 0.87.
+   Round 4 (seed choice by calibration-period skill, Muskingum-Cunge routing of the reaches above 2500 km2): 0.645 and
+   0.602; the Austrian Danube r 0.88 (0.82), its KGE 0.63 to 0.73 because alpha rose to 1.23 to 1.33; the Krems at
+   Imbach 0.29 (-0.12), the Mur 0.81 to 0.82 (0.76).
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the

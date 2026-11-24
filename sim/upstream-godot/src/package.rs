@@ -409,6 +409,9 @@ pub struct Parameters {
     /// Upstream area at which `velocity_ms` holds (`velocity_reference_km2`); larger reaches take
     /// the downstream hydraulic geometry (`river::downstream_velocity`). `None`: one velocity.
     pub velocity_reference_km2: Option<f64>,
+    /// Upstream area from which reaches route by Muskingum-Cunge (`channel_routing_km2`,
+    /// `upstream_sim::channel`); `None`: every reach is a linear reservoir.
+    pub channel_routing_km2: Option<f64>,
 }
 
 /// Parses `name = value` lines into the model parameters. Land parameters follow
@@ -442,6 +445,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     let known = |name: &str| {
         name == "velocity_ms"
             || name == "velocity_reference_km2"
+            || name == "channel_routing_km2"
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
@@ -532,6 +536,10 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
         aquifer,
         karst,
         velocity_reference_km2: given.get("velocity_reference_km2").copied(),
+        channel_routing_km2: given
+            .get("channel_routing_km2")
+            .copied()
+            .filter(|&a| a > 0.0),
     })
 }
 
@@ -582,6 +590,8 @@ pub struct Package {
     pub karst: Option<KarstParams>,
     /// Velocity reference area of `params.txt` (see [`Parameters::velocity_reference_km2`]).
     pub velocity_reference_km2: Option<f64>,
+    /// Muskingum-Cunge threshold of `params.txt` (see [`Parameters::channel_routing_km2`]).
+    pub channel_routing_km2: Option<f64>,
     /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
     /// `params`, `aquifer` and `karst`.
     pub zones: Option<Zones>,
@@ -708,6 +718,7 @@ impl Package {
             aquifer: parameters.aquifer,
             karst: parameters.karst,
             velocity_reference_km2: parameters.velocity_reference_km2,
+            channel_routing_km2: parameters.channel_routing_km2,
             zones,
             owners,
             dates,
@@ -1056,6 +1067,7 @@ mod tests {
             zones: None,
             owners: None,
             velocity_reference_km2: None,
+            channel_routing_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
         }
@@ -1166,6 +1178,16 @@ mod tests {
             parse_params("soil_frost = 1\nsoil_frost_band_lo = 50\nsoil_frost_band_hi = 40\n")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn channel_routing_threshold_in_the_params_file() {
+        let off = parse_params("velocity_ms = 1.0\n").unwrap();
+        assert_eq!(off.channel_routing_km2, None);
+        let on = parse_params("velocity_ms = 1.0\nchannel_routing_km2 = 2500\n").unwrap();
+        assert_eq!(on.channel_routing_km2, Some(2500.0));
+        let zero = parse_params("velocity_ms = 1.0\nchannel_routing_km2 = 0\n").unwrap();
+        assert_eq!(zero.channel_routing_km2, None);
     }
 
     #[test]

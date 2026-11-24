@@ -722,11 +722,18 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
             .max_by_key(|&k| assigned.iter().filter(|&&a| a == k).count())
             .expect("donors"),
     };
-    fs::copy(
-        &donors[most].params,
-        format!("{units_dir}/params-basin-karst.txt"),
-    )
-    .map_err(|e| e.to_string())?;
+    // The Muskingum-Cunge threshold of the run goes with them (`channel_routing_km2`).
+    let mut basin_text = fs::read_to_string(&donors[most].params)
+        .map_err(|e| format!("{}: {e}", donors[most].params))?;
+    let channel: f64 = options.get("channel-routing-km2", DEFAULT_CHANNEL_ROUTING_KM2)?;
+    if channel > 0.0 {
+        if !basin_text.ends_with('\n') {
+            basin_text.push('\n');
+        }
+        basin_text.push_str(&format!("channel_routing_km2 = {channel}\n"));
+    }
+    fs::write(format!("{units_dir}/params-basin-karst.txt"), basin_text)
+        .map_err(|e| e.to_string())?;
     println!("wrote {out} and the parameter zones in {units_dir}");
     Ok(())
 }
@@ -882,6 +889,11 @@ impl ParamSet {
     }
 }
 
+/// Upstream area from which the reaches of the country model route by Muskingum-Cunge with
+/// celerity and diffusion from the channel geometry instead of linear reservoirs with their
+/// set's calibrated velocity, km2 (`docs/modules/country.md`, 1.3).
+pub(crate) const DEFAULT_CHANNEL_ROUTING_KM2: f64 = 2500.0;
+
 /// The inputs of the country model, loaded once: the network, the forcing, the parameter sets of
 /// the donors and zones with every unit's set, karst shares, the aquifer pattern, the glacier
 /// layer and the boundary inflows. [`Inputs::basin`] assembles a model from them, for the whole
@@ -901,6 +913,9 @@ pub(crate) struct Inputs {
     /// Velocity reference area of every set and of the zone in calibration, km2; `None`: every reach
     /// takes its set's calibrated velocity (`--downstream-velocity 0`).
     velocity_reference_km2: Option<Vec<f64>>,
+    /// Upstream area from which reaches route by Muskingum-Cunge, km2 (`--channel-routing-km2`,
+    /// 0 for none; `upstream_sim::channel`).
+    channel_routing_km2: Option<f64>,
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
@@ -1088,6 +1103,10 @@ pub(crate) fn load_inputs(
                 .chain(zone.map(|z| z.2))
                 .collect()
         }),
+        channel_routing_km2: Some(
+            options.get::<f64>("channel-routing-km2", DEFAULT_CHANNEL_ROUTING_KM2)?,
+        )
+        .filter(|&a| a > 0.0),
         glaciers,
         glacier_weather,
         boundaries,
@@ -1239,6 +1258,13 @@ impl Inputs {
             .collect();
         if !inflows.is_empty() {
             model = model.with_boundary(BoundaryInflows::new(inflows));
+        }
+        if let Some(a) = self.channel_routing_km2 {
+            let outlet: Vec<f64> = units
+                .iter()
+                .map(|&u| net.geometry[u].outlet_elevation_m)
+                .collect();
+            model.river.set_channel_routing(Some(a), &outlet);
         }
         Ok(model)
     }

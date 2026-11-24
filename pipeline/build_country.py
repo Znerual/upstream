@@ -10,7 +10,8 @@ Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, cou
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit;
 parameter zones take their units), zones (calibration of the parameter zones in the country model; rerun regionalise and
-validate after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
+validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
+rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
 package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
@@ -40,7 +41,8 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "zones", "validate", "population",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "zones", "seeds", "validate",
+         "population",
          "landcover", "moisture", "waterbodies", "loads", "irrigation", "supply",
          "wetlands", "climate_patterns", "weather", "display"]
 
@@ -418,6 +420,82 @@ class Country:
                 f"{', '.join(f'seed-{s} {o:.4f}' for s, o in sorted(done.items()))})\n")
             print(f"zone {z['name']}: seed {best} ({done[best]:.4f})")
 
+    def seeds(self):
+        """Seed choice of every donor and zone by its skill in the calibration period (docs/modules/country.md,
+        "Seed choice"): every seed folder `seed-<n>/` next to a set's `params` is run in the country model, with the
+        other sets as they are, and scores `0.5 * (calibration objective + median KGE of the country gauges the set
+        serves)` over the calibration period (`[validation] calibration_period`, default 1963-1992; gauges with ten
+        years or more; a set without such gauges keeps its objective). The best seed becomes the set's `params`
+        (with `params-source.txt`). No validation-period data enters the choice. Runs go `--threads` at a time
+        (one thread and about 1.7 GB each) in `seed-selection/`, whose series are deleted after scoring."""
+        import re
+        import statistics
+        v = self.config.get("validation", {})
+        period = v.get("calibration_period", "1963-1992").replace("-", "_")
+        settings = self.region["lithology_settings"]
+        table = self.donors()
+        rows = list(csv.DictReader(open(table)))
+        work = self.dir / "seed-selection"
+        work.mkdir(exist_ok=True)
+
+        def seed_objectives(folder: pathlib.Path) -> dict:
+            found = {}
+            for log in sorted(folder.glob("seed-*/log.txt")):
+                m = re.findall(r"objective \S+: ([-\d.]+)", log.read_text())
+                if m and (log.parent / "params.txt").exists():
+                    found[int(log.parent.name.split("-")[1])] = float(m[-1])
+            return found
+
+        def command(donors: pathlib.Path, out: pathlib.Path) -> list:
+            args = [a if a != table else donors for a in self.common_args()]
+            return [CLI, "country", "run", self.units(), *args, "--aquifer-table", settings["aquifer_table"],
+                    "--unit-donors", self.units() / "unit_donors.csv",
+                    "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
+                    "--periods", period.replace("_", "-"), "--area-tolerance", v.get("area_tolerance", 0.2),
+                    *self.glacier_args(), "--out", out]
+
+        runs, candidates = [], {}
+        for r in rows:
+            folder = ROOT / pathlib.Path(r["params"]).parent
+            objectives = seed_objectives(folder)
+            candidates[r["name"]] = (folder, objectives)
+            for seed in objectives:
+                out = work / f"{r['name']}-seed-{seed}"
+                if not self.force and (out / "validation.csv").exists():
+                    continue
+                alt = work / f"{r['name']}-seed-{seed}.donors.csv"
+                with open(alt, "w", newline="") as handle:
+                    writer = csv.DictWriter(handle, fieldnames=list(rows[0].keys()))
+                    writer.writeheader()
+                    for x in rows:
+                        writer.writerow({**x, "params": folder / f"seed-{seed}/params.txt"} if x is r else x)
+                runs.append(command(alt, out))
+        br.run_parallel(runs, max(1, self.threads))
+        for f in work.glob("*/gauges_sim.f32"):
+            f.unlink()
+
+        def served(run: pathlib.Path, name: str) -> list:
+            return [float(x[f"kge_{period}"]) for x in csv.DictReader(open(run / "validation.csv"))
+                    if x["donor"] == name and x[f"kge_{period}"] != "NaN" and int(x[f"days_{period}"]) >= 3650]
+
+        for r in rows:
+            folder, objectives = candidates[r["name"]]
+            if not objectives:
+                continue
+            scores = {}
+            for seed, objective in objectives.items():
+                kge = served(work / f"{r['name']}-seed-{seed}", r["name"])
+                skill = statistics.median(kge) if kge else None
+                scores[seed] = (0.5 * (objective + skill) if kge else objective, objective, skill, len(kge))
+            best = max(scores, key=lambda s: scores[s][0])
+            br.shutil.copyfile(folder / f"seed-{best}/params.txt", ROOT / r["params"])
+            text = ", ".join(f"seed-{s} {o:.4f} / {'-' if k is None else f'{k:.3f}'} ({n} gauges) -> {sc:.4f}"
+                             for s, (sc, o, k, n) in sorted(scores.items()))
+            (folder / "params-source.txt").write_text(
+                f"params.txt = seed-{best}/params.txt (best of 0.5 * (calibration objective + median "
+                f"{period.replace('_', '-')} KGE of the served country gauges): {text})\n")
+            print(f"{r['name']}: seed {best} ({text})")
+
     def validate(self):
         v = self.config.get("validation", {})
         settings = self.region["lithology_settings"]
@@ -772,7 +850,7 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path,
                         help="package directory of the display step (default data/export/<name>)")
     parser.add_argument("--threads", type=int, default=1,
-                        help="step zones: threads of the step, shared by the zone runs (default 1: sequential DDS)")
+                        help="steps zones and seeds: threads of the step, shared by the runs (default 1: sequential)")
     parser.add_argument("--batch", type=int,
                         help="step zones: DDS candidates in flight per run (default: the threads per run)")
     args = parser.parse_args()
