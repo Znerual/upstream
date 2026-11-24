@@ -96,6 +96,22 @@ pub struct ResearchRules {
     pub meur_per_cost_unit: f64,
 }
 
+/// Flood statistics of the units (`actions/costs.rs`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct FloodStatRules {
+    /// Exponent b of the index-flood transfer `Q ~ A^b` from the gauge to a unit.
+    pub area_exponent: f64,
+    /// Fewest years of gauge record for a fit, and fewest observed days of a counted year.
+    pub min_record_years: usize,
+    pub min_days_per_year: usize,
+    /// Calendar years of the record run with the hydrology alone for the statistics.
+    pub record_years: usize,
+    /// Smallest mean annual maximum (m3/s) of a unit that counts as a river with a flood zone;
+    /// brooks and dry valleys below it have no flood statistics (a fit to flows of 1e-3 m3/s
+    /// makes every rain event a flood of record).
+    pub min_flood_m3s: f64,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct PreviewRules {
     pub members: usize,
@@ -127,6 +143,7 @@ pub struct ActionParams {
     pub research: ResearchRules,
     pub preview: PreviewRules,
     pub day_zero: DayZeroRules,
+    pub flood: FloodStatRules,
 }
 
 impl ActionParams {
@@ -228,6 +245,34 @@ impl DemandRow {
             self.network_loss,
             self.household_consumptive,
         ]
+    }
+
+    /// Share of the people connected to the public supply, 0 to 1.
+    pub fn connected_share(&self) -> f64 {
+        if self.population > 0.0 {
+            (self.connected_population / self.population).clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    }
+
+    /// The row with `share` of the people connected to the public supply: household water
+    /// moves between the public network and self-supply in proportion, so the household demand
+    /// stays the same (the connection programme of the grants, `upstream_game::mandatory`).
+    pub fn with_connection_share(&self, share: f64) -> Self {
+        let mut r = *self;
+        let old = self.connected_share();
+        let share = share.clamp(0.0, 1.0);
+        r.connected_population = share * self.population;
+        if old > 0.0 && self.household_public > 0.0 {
+            let moved = (self.household_public * (share / old - 1.0))
+                .clamp(-self.household_public, self.household_self);
+            let f = (self.household_public + moved) / self.household_public;
+            r.household_public = self.household_public + moved;
+            r.household_self = self.household_self - moved;
+            r.household_peak = self.household_peak * f;
+        }
+        r
     }
 
     /// The row with all water demands multiplied by `factor` (people unchanged).
@@ -1143,6 +1188,36 @@ mod tests {
         assert!(s > 1.0 && w < 1.0);
         assert!(((s + w) / 2.0 - 1.0).abs() < 1e-12);
         assert_eq!(WaterModel::household_factor(&r, Season::Spring), 1.0);
+    }
+
+    /// The connection programme of the grants moves household water between the public network
+    /// and self-supply; the household demand of the unit stays the same.
+    #[test]
+    fn connection_share_moves_household_water_and_keeps_the_total() {
+        let r = DemandRow {
+            population: 1000.0,
+            connected_population: 500.0,
+            household_public: 60.0,
+            household_peak: 80.0,
+            household_self: 60.0,
+            service: 10.0,
+            industry_public: 5.0,
+            agriculture_public: 1.0,
+            industry_self: 0.0,
+            livestock: 0.0,
+            network_loss: 8.0,
+            household_consumptive: 0.14,
+        };
+        let more = r.with_connection_share(0.75);
+        assert!((more.connected_population - 750.0).abs() < 1e-9);
+        assert!((more.household_public - 90.0).abs() < 1e-9);
+        assert!((more.household_self - 30.0).abs() < 1e-9);
+        assert!((more.household_peak - 120.0).abs() < 1e-9);
+        let all = r.with_connection_share(1.0);
+        assert!(all.household_self.abs() < 1e-9 && (all.household_public - 120.0).abs() < 1e-9);
+        let fewer = r.with_connection_share(0.25);
+        assert!((fewer.household_public + fewer.household_self - 120.0).abs() < 1e-9);
+        assert!((r.with_connection_share(0.5).household_public - 60.0).abs() < 1e-9);
     }
 
     #[test]

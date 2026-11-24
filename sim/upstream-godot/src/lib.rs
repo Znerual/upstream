@@ -32,6 +32,7 @@ pub mod research_info;
 pub mod sites;
 mod sites_api;
 pub mod sites_export;
+pub mod sites_history;
 pub mod supply_quality;
 pub mod terrain;
 pub mod time;

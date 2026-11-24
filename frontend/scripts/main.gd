@@ -22,6 +22,8 @@ extends Node3D
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
+##   UPSTREAM_SITES_YEAR=Y  show the settlements and industry of year Y (the history control of the
+##                          water use view; the game year is unchanged, see sites.gd)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and

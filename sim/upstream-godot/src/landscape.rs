@@ -149,7 +149,7 @@ pub struct Landscape {
     components: Vec<String>,
 }
 
-fn calendar_day(date: Date) -> u32 {
+pub(crate) fn calendar_day(date: Date) -> u32 {
     let doy = date.day_of_year();
     let leap = date.year % 4 == 0 && (date.year % 100 != 0 || date.year % 400 == 0);
     (if leap && doy > 59 { doy - 1 } else { doy }).min(365)

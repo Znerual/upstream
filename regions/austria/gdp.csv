@@ -1,0 +1,152 @@
+year,gdp_meur_2020,source,status
+1950,46613,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1951,49804,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1952,49843,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1953,52015,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1954,57340,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1955,63664,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1956,68057,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1957,72216,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1958,74863,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1959,76980,"Maddison Project Database 2023 growth, chained to AMECO 1960",observed
+1960,83326,AMECO AUT.1.1.0.0.OVGD,observed
+1961,87752,AMECO AUT.1.1.0.0.OVGD,observed
+1962,89856,AMECO AUT.1.1.0.0.OVGD,observed
+1963,93521,AMECO AUT.1.1.0.0.OVGD,observed
+1964,99168,AMECO AUT.1.1.0.0.OVGD,observed
+1965,102002,AMECO AUT.1.1.0.0.OVGD,observed
+1966,107758,AMECO AUT.1.1.0.0.OVGD,observed
+1967,110999,AMECO AUT.1.1.0.0.OVGD,observed
+1968,115963,AMECO AUT.1.1.0.0.OVGD,observed
+1969,123241,AMECO AUT.1.1.0.0.OVGD,observed
+1970,132020,AMECO AUT.1.1.0.0.OVGD,observed
+1971,138770,AMECO AUT.1.1.0.0.OVGD,observed
+1972,147384,AMECO AUT.1.1.0.0.OVGD,observed
+1973,154588,AMECO AUT.1.1.0.0.OVGD,observed
+1974,160684,AMECO AUT.1.1.0.0.OVGD,observed
+1975,160102,AMECO AUT.1.1.0.0.OVGD,observed
+1976,167430,AMECO AUT.1.1.0.0.OVGD,observed
+1977,175935,AMECO AUT.1.1.0.0.OVGD,observed
+1978,175565,AMECO AUT.1.1.0.0.OVGD,observed
+1979,184969,AMECO AUT.1.1.0.0.OVGD,observed
+1980,188172,AMECO AUT.1.1.0.0.OVGD,observed
+1981,187900,AMECO AUT.1.1.0.0.OVGD,observed
+1982,191679,AMECO AUT.1.1.0.0.OVGD,observed
+1983,197378,AMECO AUT.1.1.0.0.OVGD,observed
+1984,197479,AMECO AUT.1.1.0.0.OVGD,observed
+1985,202414,AMECO AUT.1.1.0.0.OVGD,observed
+1986,207072,AMECO AUT.1.1.0.0.OVGD,observed
+1987,209882,AMECO AUT.1.1.0.0.OVGD,observed
+1988,216800,AMECO AUT.1.1.0.0.OVGD,observed
+1989,225227,AMECO AUT.1.1.0.0.OVGD,observed
+1990,235015,AMECO AUT.1.1.0.0.OVGD,observed
+1991,243103,AMECO AUT.1.1.0.0.OVGD,observed
+1992,248192,AMECO AUT.1.1.0.0.OVGD,observed
+1993,249500,AMECO AUT.1.1.0.0.OVGD,observed
+1994,255493,AMECO AUT.1.1.0.0.OVGD,observed
+1995,262310,AMECO AUT.1.1.0.0.OVGD,observed
+1996,268122,AMECO AUT.1.1.0.0.OVGD,observed
+1997,273875,AMECO AUT.1.1.0.0.OVGD,observed
+1998,283442,AMECO AUT.1.1.0.0.OVGD,observed
+1999,294104,AMECO AUT.1.1.0.0.OVGD,observed
+2000,303485,AMECO AUT.1.1.0.0.OVGD,observed
+2001,307482,AMECO AUT.1.1.0.0.OVGD,observed
+2002,312046,AMECO AUT.1.1.0.0.OVGD,observed
+2003,315608,AMECO AUT.1.1.0.0.OVGD,observed
+2004,323704,AMECO AUT.1.1.0.0.OVGD,observed
+2005,331215,AMECO AUT.1.1.0.0.OVGD,observed
+2006,342044,AMECO AUT.1.1.0.0.OVGD,observed
+2007,354957,AMECO AUT.1.1.0.0.OVGD,observed
+2008,360115,AMECO AUT.1.1.0.0.OVGD,observed
+2009,347201,AMECO AUT.1.1.0.0.OVGD,observed
+2010,353482,AMECO AUT.1.1.0.0.OVGD,observed
+2011,363830,AMECO AUT.1.1.0.0.OVGD,observed
+2012,366115,AMECO AUT.1.1.0.0.OVGD,observed
+2013,365197,AMECO AUT.1.1.0.0.OVGD,observed
+2014,367958,AMECO AUT.1.1.0.0.OVGD,observed
+2015,372754,AMECO AUT.1.1.0.0.OVGD,observed
+2016,380646,AMECO AUT.1.1.0.0.OVGD,observed
+2017,389295,AMECO AUT.1.1.0.0.OVGD,observed
+2018,398966,AMECO AUT.1.1.0.0.OVGD,observed
+2019,405968,AMECO AUT.1.1.0.0.OVGD,observed
+2020,380318,AMECO AUT.1.1.0.0.OVGD,observed
+2021,399041,AMECO AUT.1.1.0.0.OVGD,observed
+2022,420314,AMECO AUT.1.1.0.0.OVGD,observed
+2023,417009,AMECO AUT.1.1.0.0.OVGD,observed
+2024,414261,AMECO AUT.1.1.0.0.OVGD,observed
+2025,416812,"AMECO AUT.1.1.0.0.OVGD, Commission forecast",forecast
+2026,419159,"AMECO AUT.1.1.0.0.OVGD, Commission forecast",forecast
+2027,422839,"AMECO AUT.1.1.0.0.OVGD, Commission forecast",forecast
+2028,428087,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2029,433399,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2030,438777,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2031,444222,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2032,449735,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2033,455316,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2034,460966,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2035,466687,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2036,472478,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2037,478342,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2038,484278,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2039,490287,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2040,496372,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2041,502531,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2042,508768,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2043,515081,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2044,521473,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2045,527945,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2046,534496,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2047,541129,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2048,547844,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2049,554643,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2050,561526,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2051,568494,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2052,575549,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2053,582691,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2054,589922,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2055,597243,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2056,604655,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2057,612158,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2058,619755,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2059,627446,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2060,635232,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2061,643115,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2062,651096,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2063,659176,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2064,667356,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2065,675638,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2066,684022,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2067,692511,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2068,701104,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2069,709805,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2070,718613,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2071,727531,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2072,736559,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2073,745700,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2074,754954,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2075,764322,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2076,773807,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2077,783410,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2078,793132,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2079,802974,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2080,812939,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2081,823027,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2082,833241,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2083,843581,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2084,854050,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2085,864648,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2086,875378,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2087,886241,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2088,897239,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2089,908373,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2090,919646,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2091,931058,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2092,942613,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2093,954310,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2094,966153,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2095,978142,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2096,990281,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2097,1002570,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2098,1015011,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2099,1027607,"projection: 1.24 % a year, compound growth 2004 to 2024",projection
+2100,1040359,"projection: 1.24 % a year, compound growth 2004 to 2024",projection

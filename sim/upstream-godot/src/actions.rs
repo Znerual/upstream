@@ -134,6 +134,9 @@ pub enum Action {
         type_id: String,
         unit: Option<usize>,
     },
+    /// Levees and walls protecting the people of `unit` in the flood zone of the design return
+    /// period (`persons`, set by [`Campaign::plan`] and [`Campaign::quote`]).
+    FloodProtection { unit: usize, persons: f64 },
 }
 
 impl Action {
@@ -147,6 +150,7 @@ impl Action {
             Self::LandUse { .. } | Self::Wetland { .. } => "land_use",
             Self::Wastewater { .. } => "wastewater_plant",
             Self::Station { .. } => "monitoring",
+            Self::FloodProtection { .. } => "flood_protection",
         }
     }
 
@@ -194,6 +198,9 @@ impl Action {
                 Some(u) => format!("Station {type_id} at unit {u}"),
                 None => format!("Station {type_id} (basin)"),
             },
+            Self::FloodProtection { unit, persons } => {
+                format!("Flood protection at unit {unit} for {persons:.0} people")
+            }
         }
     }
 
@@ -213,7 +220,8 @@ impl Action {
             | Self::Treatment { unit, .. }
             | Self::LandUse { unit, .. }
             | Self::Wetland { unit, .. }
-            | Self::Wastewater { unit, .. } => Some(*unit),
+            | Self::Wastewater { unit, .. }
+            | Self::FloodProtection { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -232,6 +240,7 @@ impl Action {
         let capacity = match self {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
             Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
+            Self::FloodProtection { persons, .. } => *persons,
             Self::Treatment {
                 capacity_m3d,
                 train,
@@ -322,6 +331,8 @@ pub struct ResearchEntry {
     pub planned: bool,
     /// Empty when the node can be bought, else why not.
     pub blocked: String,
+    /// Staff and operation once owned, million EUR per year (`upstream_game::mandatory`).
+    pub running_meur_year: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -517,6 +528,8 @@ pub struct Campaign {
     news: Vec<news::FrontPage>,
     /// Owner of every unit: the player's or a neighbour's (simulated, not governed).
     owners: Ownership,
+    /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
+    flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
 }
 
 impl Campaign {
@@ -580,6 +593,12 @@ impl Campaign {
             consumptive_fractions(water_use_toml)?,
         );
         let mean_outflow = climatological_outflow(&package);
+        let gauge_floods = costs::flood_statistics(
+            &package,
+            params.flood.area_exponent,
+            params.flood.min_record_years,
+            params.flood.min_days_per_year,
+        );
         let setup = landscape.map(|landscape| {
             let reference = landscape
                 .plant_reference_year()
@@ -592,6 +611,18 @@ impl Campaign {
             }
         });
         let game = Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
+        // Flood statistics from the game's own hydrology; the gauge record where the run is
+        // too short.
+        let simulated = costs::fit_annual_maxima(
+            &game.simulated_annual_maxima(params.flood.record_years),
+            params.flood.min_record_years,
+        );
+        let flood_stats = simulated
+            .into_iter()
+            .zip(gauge_floods)
+            .map(|(s, g)| s.or(g))
+            .map(|g| g.filter(|g| costs::mean_annual_maximum(g) >= params.flood.min_flood_m3s))
+            .collect();
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
         // law effects count (`upstream_game::world_events`).
@@ -631,6 +662,7 @@ impl Campaign {
             scape,
             news: Vec::new(),
             owners,
+            flood_stats,
         };
         Ok((campaign, game))
     }
@@ -723,7 +755,17 @@ impl Campaign {
 
     /// Demand rows of the date of the game (with the sandbox factor).
     pub fn demand_now(&self, game: &Game) -> Vec<DemandRow> {
-        let rows = self.demand.at(f64::from(self.game_year(game)));
+        let year = f64::from(self.game_year(game));
+        let mut rows = self.demand.at(year);
+        // Grants to municipalities move the connection programme ahead of (or behind) the
+        // historic series (`upstream_game::mandatory::step_grants`).
+        let lead = self.state.grants.lead_years;
+        if lead.abs() > 1e-9 {
+            let led = self.demand.at(year + lead);
+            for (r, l) in rows.iter_mut().zip(&led) {
+                *r = r.with_connection_share(l.connected_share());
+            }
+        }
         if (self.stress - 1.0).abs() < 1e-12 {
             rows
         } else {
@@ -809,7 +851,8 @@ impl Campaign {
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
-                | Action::Wastewater { .. } => {}
+                | Action::Wastewater { .. }
+                | Action::FloodProtection { .. } => {}
             }
         }
         infra
@@ -1058,6 +1101,36 @@ impl Campaign {
                 priced_units = Some(order.units);
                 order.effect
             }
+            Action::FloodProtection { unit, .. } => {
+                check_unit(*unit)?;
+                let g = self
+                    .flood_statistics(*unit)
+                    .ok_or("this package has no flood record for the river")?;
+                if committed
+                    .iter()
+                    .any(|a| matches!(a, Action::FloodProtection { unit: u, .. } if u == unit))
+                {
+                    return Err("this unit already has flood protection".into());
+                }
+                let persons = self.flood_zone_people(&rows, *unit);
+                if persons < 1.0 {
+                    return Err("nobody lives in the flood zone of this unit".into());
+                }
+                priced_units = Some(
+                    persons
+                        / self
+                            .cfg
+                            .project("flood_protection")
+                            .map_or(1.0, |d| d.unit_size),
+                );
+                let base = self.cfg.country.country.flood_protection_years;
+                let design = self.cfg.rules.flood.design_return_years;
+                format!(
+                    "Levees and walls protect the {persons:.0} people in the flood zone of unit {unit} against a {design:.0}-year flood ({:.0} m3/s) instead of a {base:.0}-year flood ({:.0} m3/s); keep them maintained",
+                    g.quantile(design),
+                    g.quantile(base)
+                )
+            }
             Action::Station { type_id, unit } => {
                 let t = game
                     .knowledge
@@ -1144,6 +1217,9 @@ impl Campaign {
             }
             Action::Wastewater { unit, level, units } => {
                 *units = self.scape.wastewater_order(game, *unit, level)?.units;
+            }
+            Action::FloodProtection { unit, persons } => {
+                *persons = self.flood_zone_people(&self.demand_now(game), *unit);
             }
             _ => {}
         }
@@ -1263,6 +1339,7 @@ impl Campaign {
                     name: n.name.clone(),
                     tier: n.tier,
                     cost_meur: self.research_cost_meur(game, &n.id).unwrap_or_default(),
+                    running_meur_year: self.research_running_meur_year(game, &n.id),
                     build_seasons: self.research_seasons(&n.id, n.build_turns),
                     earliest_year: upstream_game::world_events::opening_event(&self.cfg, &n.id)
                         .map_or(n.earliest_year, |e| e.year().max(n.earliest_year)),
@@ -1565,6 +1642,7 @@ impl Campaign {
             let pop: Vec<f64> = rows.iter().map(|r| r.population).collect();
             let conn: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
             q.set_population(&pop, &conn);
+            q.set_sewer_lead(self.state.grants.lead_years);
             q.set_policy_multipliers(
                 self.inputs.fertiliser_surplus_multiplier,
                 self.inputs.road_salt_multiplier,
@@ -1870,6 +1948,7 @@ impl Campaign {
         }
         s.health.surveillance =
             self.has_feature(game, &self.cfg.rules.cholera.surveillance_feature);
+        s.costs = self.cost_drivers(game, rows, report, nodes, k);
         (s, safe_share)
     }
 
@@ -2143,7 +2222,8 @@ impl Campaign {
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
-                | Action::Wastewater { .. } => {}
+                | Action::Wastewater { .. }
+                | Action::FloodProtection { .. } => {}
             }
         }
         // The quality chain does not feed back into the water balance and costs time in an
@@ -2538,6 +2618,22 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
             "day_zero",
             format!("Day Zero countdown: {days:.0} days of stored water left."),
         ),
+        Event::Flood {
+            unit,
+            return_years,
+            damage_meur,
+            fund_meur,
+        } => (
+            "flood",
+            format!(
+                "Flood at unit {unit}: about a {}-year flood overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
+                if return_years.is_finite() {
+                    format!("{return_years:.0}")
+                } else {
+                    "1000".to_string()
+                }
+            ),
+        ),
         Event::DayZero => (
             "day_zero",
             "Day Zero: the capital's water has run out.".into(),
@@ -2692,6 +2788,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
     Some(centroids_km(&raster, width, cell, units))
 }
 
+mod costs;
 mod health;
 #[cfg(test)]
 mod landscape_tests;

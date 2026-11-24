@@ -98,7 +98,11 @@ catchment directory written by `pipeline/build_region.py` (for example
    ```
 
    (`$C/sites/industry-candidates.csv` is written by `pipeline/industry_download.py`.) Without the
-   tables the map has no towns or factories.
+   tables the map has no towns or factories. The `display` step adds the history inputs
+   (`docs/modules/sites.md`, History): `--history regions/austria/industry_history.csv --plant-dates
+   regions/austria/wastewater_plant_history.csv` for `industry_download.py`, and `--built
+   $C/landcover/landcover.json` (or `$C/sites/built/landcover.json`, HILDA+ on the population grid)
+   `--site-history regions/austria/site_history.toml` for `export_sites`.
 
 4. The climate of the game (campaign after the record, climate engine; `docs/modules/climate-game.md`), written into
    the same package directory after `export_package`:
@@ -212,7 +216,8 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # satellites, wetlands, springs, quality, health, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
 # settlement or industrial site, UPSTREAM_HOVER_SITE=town:N or works:N shows the hover label of a site;
-# UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
+# UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups; UPSTREAM_SITES_YEAR=Y
+# shows the settlements and industry of year Y (the history control of the water use view);
 # UPSTREAM_SUMMARY=1 shows the end-of-season summary (automated runs hide it; UPSTREAM_HIDE_MESSAGES=1
 # hides it even then); UPSTREAM_INTRO=1 shows the introduction (interactive games only otherwise,
 # UPSTREAM_INTRO=0 skips it there); UPSTREAM_ABOUT=1 opens the About window; UPSTREAM_HOVER_UNIT=N
@@ -241,7 +246,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
-| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); `sites_checks.gd` is their smoke test |
+| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); history: towns grow in extent and houses rise out of the ground when a town grows, works open with a grow-in, stand derelict and then as brownfields after closing; the history control (year slider) in the legend of the water use view previews another year; the inspector shows opening and closing years with their source and a population sparkline; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/wetland_tool.gd` | Controls of the wetland tool (drain or restore with a share slider; limits from `wetland_info`) |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
@@ -269,7 +274,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   lacks the view's layer; the selector leaves such views out).
 - Newspaper, also on `UpstreamActions` (`news_api.rs`): `news_count()`, `news_page(index)` (season, year and the
   stories with headline, deck, story, date, weight, effect lines and source; -1 = latest), `news_archive()`.
-- `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`, `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`.
+- `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)` (with `extent` and `buildings` of the year), `settlement_history(i)` (population at the table years), `industry_info(i, year)` (with `state`, `size_now`, `year_from`, `year_to`, `dates`, `sector`, `sizes`, `reference`), `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`, `industry_mesh_at(i, year, scale)` (state and size of the year).
 - `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
   `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.
 - Ownership (country packages with `owners.csv`): `UpstreamActions.unit_owners()` (neighbour name per unit, ""

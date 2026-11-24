@@ -1,0 +1,56 @@
+# History inputs of the map of settlements and industry for Austria (docs/modules/sites.md, History),
+# read by export_sites --site-history. Display only: the quality model keeps its own plant list and
+# sewer series (regions/austria/quality.toml).
+#
+# The tables beside this file: industry_history.csv (historic works with opening and closing years)
+# and wastewater_plant_history.csv (first operation years of plants).
+
+[plants]
+# A dated plant of wastewater_plant_history.csv belongs to the nearest plant of the register within
+# this distance, m (the table takes the register's position, so 0 m apart in practice).
+match_m = 2000.0
+
+# Share of the population connected to a public sewer with a municipal treatment plant (over 50
+# population equivalents). Plants without a recorded first year are ranked by the persons they serve
+# (largest first) and each takes the year in which this share reached the cumulative share of the
+# persons served up to it (sites_history::PlantCurve::date): an estimate, marked so on the map.
+[[plants.treatment_share]]
+year = 1955
+value = 0.05
+status = "estimated"
+source = "Assumption: few municipal plants before the federal Wasserwirtschaftsfonds (1959) financed sewage works; Moedling (1904) and Baden (1902) were early exceptions (wastewater_plant_history.csv)."
+[[plants.treatment_share]]
+year = 1971
+value = 0.479
+status = "verified"
+source = "BMLFUW, Kommunales Abwasser, Oesterreichischer Bericht 2018 (Lagebericht), table 7: 47.9 % of the population connected to the public sewer with a municipal plant over 50 EW60 (https://www.bmluk.gv.at/dam/jcr:82567bed-9f5f-4c0d-b874-6ff783529a3c/Komm%20Abwasser%20-%20Lagebericht_2018_20180706_gsb.pdf, read)."
+[[plants.treatment_share]]
+year = 1981
+value = 0.579
+status = "verified"
+source = "Lagebericht 2018, table 7 (as for 1971)."
+[[plants.treatment_share]]
+year = 1991
+value = 0.71
+status = "verified"
+source = "Lagebericht 2018, table 7 (as for 1971)."
+[[plants.treatment_share]]
+year = 2001
+value = 0.86
+status = "verified"
+source = "Lagebericht 2018, table 7 (as for 1971)."
+[[plants.treatment_share]]
+year = 2014
+value = 0.950
+status = "verified"
+source = "Lagebericht 2018, table 7 (as for 1971)."
+[[plants.treatment_share]]
+year = 2016
+value = 0.952
+status = "verified"
+source = "Lagebericht 2018, table 7 and section 4.2.2 (about 419,000 inhabitants not connected)."
+[[plants.treatment_share]]
+year = 2024
+value = 0.965
+status = "verified"
+source = "BMLUK, Abwasserentsorgung (https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/Abwasserentsorgung.html, read): 96.5 % connected to municipal plants over 50 EW60."

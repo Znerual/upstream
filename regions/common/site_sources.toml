@@ -6,3 +6,4 @@
 "corine-121" = "CORINE Land Cover, industrial and commercial units (Copernicus, CC BY 4.0)"
 hydrowaste = "HydroWASTE v1.0 database of wastewater treatment plants (CC BY 4.0)"
 eprtr = "EEA Industrial Reporting database, IED and E-PRTR: facilities reporting direct releases to water (European Environment Agency, CC BY 4.0)"
+history = "Region table of historic industrial works (regions/<region>/industry_history.csv): opening and closing years and size from company histories, encyclopaedias and regional histories, see the dates reference; position merged with the CORINE industrial area where one lies near"

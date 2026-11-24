@@ -446,6 +446,12 @@ func _refresh_report() -> void:
 		if not is_nan(bal[0]):
 			_row(_report, "Season balance", "%s%s" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))], GOOD if bal[0] >= 0.0 else WARN)
 			_row(_report, "Treasury", _money(bal[1]))
+			# Mandatory costs of the season, one line each (Budget window for the details).
+			var b: Dictionary = outcome.get("budget", {})
+			_row(_report, "Revenue", "+" + controller.meur(b["tax"] + b["tariff"]), GOOD)
+			for line in ActionPanels.mandatory_lines(b, api.treasury()):
+				if absf(line[1]) >= 0.005:
+					_row(_report, line[0], "-" + controller.meur(absf(line[1])), TEXT)
 		var why: Dictionary = outcome.get("why", {})
 		if not why.is_empty():
 			var delta: float = why["after"] - why["before"]

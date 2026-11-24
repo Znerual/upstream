@@ -15,6 +15,13 @@ programmes, free satellite data), and on budget, output, approval, the political
 disease imports. No event changes the climate: the observed weather and emissions of the record already contain
 signals such as the 1992 Pinatubo cooling or the 2020 emission dip, and adding them would count them twice.
 
+Economic shocks and the GDP series: a region with a historic real GDP series (`regions/<region>/gdp.csv`,
+`docs/modules/society.md`) already has the oil crises, the 2008 crisis, COVID-19, the opening of the East and EU
+accession in its output. While the series observes the year the `output` and `potential` effects do nothing
+(`world_events::output_loss`, `fire`) and the newspaper effect box says "Economic output: already in the
+historic record"; every other effect of the event still acts. Without a series the effects cut output as the
+table below says.
+
 Rules for the tables:
 
 - Every event has a date, the newspaper texts (`headline`, `deck`, `story`), a short `label`, its effects, a
