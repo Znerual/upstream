@@ -45,6 +45,7 @@ DynQual with the reach residence time included.
 | Aquifer nitrate, salinity | mixed box with denitrification rate and conservative salt | standard |
 | Geogenic As, F | static probability and concentration maps (Podgorski and Berg 2020, 2022) compared with guidelines; well drawn from caller-supplied uniform numbers | inputs |
 | Treatment | log removal per stage, additive; chemical removal fractions multiplicative; rain and bloom multipliers (0.5 for coagulation-filtration, 0.7 for UV) | log ranges from WHO/Health Canada/Norwegian table (search summaries), chemical removals assumed |
+| Turbidity | raw turbidity of surface sources from the suspended sediment (1.5 mg/L per NTU); filtration removes 98 / 90 / 99 %; disinfection loses up to half its log removal between 1 and 5 NTU; coagulation cost elasticity 0.25 (`docs/modules/sediment.md`) | SSC-turbidity verified (van Hamel et al. 2025), elasticity from the working draft of Dearmont et al. 1998, shielding size estimated |
 | Distribution | intermittent-supply recontamination share | heuristic |
 | Health | cases = pop x baseline x RR(water, sanitation, handwashing, filter) x flood x days/365; Wolf et al. 2022 (Lancet 400, 48-59) | RRs 0.70, 0.50, 0.76, 0.53, 0.48 verified (abstract and table 1); limited 0.81 and basic 0.79 now taken from table 1 (improved source not on / on premises, 0.79 has CI 0.60-1.03), as a mapping onto the JMP rungs; Wolf et al. 2023 (Lancet burden analysis) gives only 0.48, 0.53 and 0.70 in its main text |
 

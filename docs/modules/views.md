@@ -33,6 +33,7 @@ checks every id against the knowledge tree, the station types and the measurands
 | Springs | karst share per unit (nmhs) | spring discharge with spring gauges, estimated for other karst units | | |
 | Water quality | locked until a laboratory stands | TDS where sampled, estimated along the network | | |
 | Nitrate, Faecal bacteria, River temperature | locked until a laboratory stands | nitrogen (shown as mg NO3/L), faecal coliforms, water temperature where sampled, estimated along the network | | |
+| Sediment and turbidity | locked until a laboratory stands | season mean suspended sediment (mg/L, log scale) where sampled, estimated along the network; the inspector adds soil loss, sediment into the river, soil care, reservoir capacity left and raw-water turbidity (`sediment_view.rs`, `docs/modules/sediment.md`) | | |
 | Soil frost | locked until a soil-temperature station stands (unlocked by weather_stations) | probes measured, estimated elsewhere (soil_temperature_station) | frost index per unit from air temperature and snow (weather_stations + hydrological_model) | probes plus index (sigma x 0.6) |
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | glacier darkening: late-summer bare-ice albedo from Landsat and Sentinel-2 (nmhs + surface_water_mapping; package file `glaciers/ice-albedo.csv`, display only) | |
@@ -160,6 +161,8 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
 | Global mean temperature with range | climate window | Year (1950 to the horizon) | Global mean temperature (K above 1850-1900) |
 | Emissions of the country | climate window | Year (at least ten years) | Emissions of your country (MtCO2e per year) |
 | Expected effect of an action | build panel, preview | Season ahead | the series and its unit (for example Outlet discharge (m3/s)) |
+| Soil loss of a unit per season | inspector of the Sediment view | Year | Soil loss per season (t/ha) |
+| Reservoir capacity left | inspector of the Sediment view, units with a reservoir | Year | Reservoir capacity left (% of the original) |
 
 The budget, supply and health windows show meters (shares of a whole), not series over time.
 
