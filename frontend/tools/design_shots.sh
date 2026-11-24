@@ -46,14 +46,21 @@ shots=(
   "27-chart-enlarged|UPSTREAM_SEASONS=8 UPSTREAM_PANEL=climate UPSTREAM_CHART_ENLARGE=Emissions"
   "28-chart-zoomed|UPSTREAM_SEASONS=12 UPSTREAM_CHART_ENLARGE=discharge UPSTREAM_CHART_ZOOM=0.4 UPSTREAM_DEV_PRESET=gauges"
   "23-loading|UPSTREAM_SEASONS=0 UPSTREAM_LOADING_SHOTS=$out/loading"
+  # Hydropower and energy (docs/modules/hydropower.md): the country map has the plants.
+  "29-view-hydropower|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=hydropower UPSTREAM_DATA=$root/data/export/austria-1216"
+  "30-hydropower-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=hydropower UPSTREAM_INSPECT=372 UPSTREAM_DATA=$root/data/export/austria-1216"
+  "31-energy-window|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=carbon_price=100,residual_flow=1,renewables=0.5 UPSTREAM_PANEL=energy"
+  "32-law-energy|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law_energy"
+  "33-summary-energy|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=carbon_price=100,residual_flow=1 UPSTREAM_SUMMARY=1"
+  "34-build-hydropower|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=hydropower UPSTREAM_PICK=0"
 )
 
 run_one() {
   local name="$1" envs="$2"
   local -a env_args
   read -r -a env_args <<< "$envs"
-  timeout 180 env "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
-    xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --rendering-driver opengl3 \
+  timeout 180 env -u WAYLAND_DISPLAY "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+    xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
     > "$out/$name.log" 2>&1
   if [[ -f "$out/$name.png" ]]; then echo "ok   $name"; else echo "FAIL $name (see $out/$name.log)"; fi
 }

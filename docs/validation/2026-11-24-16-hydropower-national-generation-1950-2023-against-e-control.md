@@ -27,6 +27,10 @@ Roadmap item 15, branch `sim/hydropower-energy`; model in `docs/modules/hydropow
   licence stated, used offline only, `pipeline/econtrol_national.py`): gross hydro generation less the generation from
   pumping, estimated as `0.87 x 0.90 x pumping consumption` (the pumped-storage efficiencies of the defaults).
 
+The years are calendar years of four whole meteorological seasons (December counts to the next year); the first
+winter (from 2 January 1950) is cut and left out. The run also writes `plants_resolved.csv`, the plant table with the
+design values of the run, which the country game package takes.
+
 Commands: `build_country.py regions/austria/country.toml --steps hydropower`, then `upstream-cli country run ...
 --hydropower data/processed/austria/hydropower/plants.csv --hydropower-defaults regions/common/hydropower.toml,regions/
 austria/hydropower_defaults.toml --hydropower-observed data/processed/energy/econtrol_national.csv --hydropower-out
@@ -37,17 +41,16 @@ About 90 s per run.
 
 | Period | Observed natural, GWh/yr | Simulated, GWh/yr | Bias | RMSE, GWh | r of the year-to-year changes |
 |---|---|---|---|---|---|
-| 1950-1969 | 10,934 | 12,220 | +11.8 % | 1,651 | 0.82 |
+| 1951-1969 | 11,248 | 12,506 | +11.2 % | 1,641 | 0.82 |
 | 1970-1989 | 26,546 | 27,346 | +3.0 % | 1,324 | 0.91 |
 | 1990-2009 | 36,853 | 35,987 | -2.4 % | 1,219 | 0.87 |
 | 2010-2023 | 38,748 | 37,858 | -2.3 % | 1,630 | 0.90 |
-| 1950-2023 | 27,421 | 27,582 | +0.6 % | 1,454 | 0.87 |
+| 1951-2023 | 27,728 | 27,867 | +0.5 % | 1,449 | 0.87 |
 
 Single years (GWh; simulated = listed run of river + storage + pumped storage natural inflow + small hydropower):
 
 | Year | Observed | Simulated | Ratio | Listed capacity, MW |
 |---|---|---|---|---|
-| 1950 | 4,961 | 6,788 | 1.37 | 2,372 |
 | 1960 | 11,297 | 12,891 | 1.14 | 3,994 |
 | 1970 | 20,681 | 22,051 | 1.07 | 6,432 |
 | 1980 | 28,682 | 29,801 | 1.04 | 8,546 |
@@ -60,7 +63,7 @@ Single years (GWh; simulated = listed run of river + storage + pumped storage na
 
 The growth from 5 to 40 TWh follows from the commissioning years; the wet and dry years follow from the simulated flow
 (r = 0.87 of the year-to-year changes, which removes the growth of the fleet; 2000 and 2020 wet, 2003, 2005 and 2022
-dry). The 1950s run 12 to 37 % high: the plants without a year and the estimated small-hydropower path both count from
+dry). The 1950s run 7 to 16 % high (1950 itself is left out: the record starts on 2 January, so its first winter is cut): the plants without a year and the estimated small-hydropower path both count from
 1950, and several 1950s plants ran below their later capacity.
 
 Split 1990-2023 (mean GWh/yr): listed run of river 23,360 against 21,544 observed run-of-river generation (all sizes),

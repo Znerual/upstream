@@ -363,7 +363,8 @@ impl Recorder {
     /// plants), `seasonal.csv` (the same per meteorological season, winter = December to
     /// February counted to the year of its January), `plants.csv` (per plant: design values, mean
     /// annual generation of the run and of the source) and, with `--hydropower-observed`,
-    /// `comparison.csv` with the statistics against the national series.
+    /// `comparison.csv` with the statistics against the national series; `plants_resolved.csv` is
+    /// the plant table with the design values of the run (for a game package).
     pub(crate) fn finish(&self, dates: &[String], units: usize) -> Result<(), String> {
         let year_of = |d: &str| crate::year_of(d);
         let doy = |d: &str| crate::day_of_year(d).unwrap_or(1);
@@ -529,6 +530,22 @@ impl Recorder {
             ));
         }
         fs::write(format!("{}/plants.csv", self.out), text).map_err(|e| e.to_string())?;
+        // The plant table with the design values of this run (head, design flow, efficiency,
+        // store volume from the simulated mean flows): the table a game package of these units
+        // takes, so that the game resolves the plants as the validation did.
+        let mut text = format!("{}\n", Plant::header());
+        for r in &fleet.plants {
+            let mut p = r.plant.clone();
+            p.head_m = Some(r.head_m);
+            p.design_flow_m3s = Some(r.design_flow_m3s);
+            p.efficiency = Some(r.efficiency);
+            if r.storage_m3 > 0.0 {
+                p.storage_m3 = r.storage_m3;
+            }
+            text.push_str(&p.to_csv());
+            text.push('\n');
+        }
+        fs::write(format!("{}/plants_resolved.csv", self.out), text).map_err(|e| e.to_string())?;
         let total: f64 = full
             .iter()
             .map(|y| annual[y].iter().sum::<f64>())

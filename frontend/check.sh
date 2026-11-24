@@ -63,8 +63,8 @@ step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --he
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
-    step game "" env UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
-        xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --rendering-driver opengl3
+    step game "" env -u WAYLAND_DISPLAY UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
+        xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3
     [[ -f "$logs/game.png" ]] || { echo "FAIL game: no screenshot"; status=1; }
 else
     echo "skip game start (no xvfb-run)"
