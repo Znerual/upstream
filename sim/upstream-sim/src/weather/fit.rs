@@ -25,7 +25,7 @@
 use crate::calibrate::Rng;
 
 use super::calendar::{days_from_civil, decimal_year, month_position, year_fraction};
-use super::generator::{GenerateOptions, Generator};
+use super::generator::{GenerateOptions, Generator, mix_seed};
 use rayon::prelude::*;
 
 use super::numeric::{
@@ -814,10 +814,31 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         drop((x, raw_x, n_score, basin_p, sorted_amounts));
         say("calibrating the slow components");
         let mut generator = Generator::new(p);
+        // The residual correlation (the largest field, (5 units)^2 per month) is only needed for
+        // its factor, which the generator holds; it is set aside while the calibration copies the
+        // generator for concurrent probes.
+        let ceps = std::mem::take(&mut generator.params.other_ceps);
         calibrate_slow(&mut generator, &obs_annual, opt);
         say("calibrating the amount coupling");
-        calibrate_coupling(&mut generator, target, opt);
+        let snapshot = generator.clone();
+        rayon::join(
+            || {
+                if opt.verbose {
+                    let (m, y) = variance_ratios(
+                        &snapshot,
+                        &obs_annual,
+                        opt.calibrate_years,
+                        opt.seed,
+                        false,
+                    );
+                    eprintln!("fit: variance ratio sim/obs monthly {m:.2?} annual {y:.2?}");
+                }
+            },
+            || calibrate_coupling(&mut generator, target, opt),
+        );
+        drop(snapshot);
         say("done");
+        generator.params.other_ceps = ceps;
         p = generator.into_params();
     }
     p.check_sizes()?;
@@ -826,7 +847,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
 
 /// Simulates `years` years with the generator and returns, per variable, the ratio of simulated
 /// to observed variance of the monthly means (average over the 12 months) and of the annual
-/// means.
+/// means. Only the basin means are kept while generating.
 fn variance_ratios(
     gen_: &Generator,
     obs_annual_sd: &[f64],
@@ -836,23 +857,36 @@ fn variance_ratios(
 ) -> (Vec<f64>, Vec<f64>) {
     let t0 = std::time::Instant::now();
     let params = &gen_.params;
+    let u = params.units;
     let start = days_from_civil(2001, 1, 1);
     let mut rng = Rng::new(seed);
     let mut state = gen_.stationary_state(start, &mut rng);
     let end = days_from_civil(2001 + years as i64, 1, 1);
-    let out = gen_.generate_until(&mut state, end, seed, 7, &GenerateOptions::default());
+    let mut series: Vec<Vec<f64>> = (0..VARS)
+        .map(|_| Vec::with_capacity((end - start) as usize))
+        .collect();
+    let mut stream = Rng::new(mix_seed(seed, 7));
+    gen_.generate_with(
+        &mut state,
+        end,
+        &mut stream,
+        &GenerateOptions::default(),
+        |block| {
+            for (v, s) in series.iter_mut().enumerate() {
+                s.extend(basin_mean(block, u, VARS, v, None));
+            }
+        },
+    );
     if verbose {
         eprintln!(
             "fit:   probe: {years} years generated in {:.2} s",
             t0.elapsed().as_secs_f64()
         );
     }
-    let u = params.units;
     let mut monthly = Vec::new();
     let mut annual = Vec::new();
-    for v in 0..VARS {
-        let series = basin_mean(&out.values, u, VARS, v, None);
-        let t = period_table(start, &series, v == 0);
+    for (v, series) in series.iter().enumerate() {
+        let t = period_table(start, series, v == 0);
         let sds = t.month_sds();
         let r_m = (0..12)
             .map(|m| (sds[m] / params.clim_sd[v * 12 + m].max(1e-9)).powi(2))
@@ -866,7 +900,8 @@ fn variance_ratios(
 
 /// Finds the slow amplitudes (`alpha^2`) and long shares (`beta`) by simulation. The generator is
 /// built once; each probe only re-derives the parts that depend on the slow components
-/// ([`Generator::set_slow`]), which gives the same generator as building it anew.
+/// ([`Generator::set_slow`]), which gives the same generator as building it anew. The two probes
+/// of each stage are independent and run concurrently.
 fn calibrate_slow(generator: &mut Generator, obs_annual_sd: &[f64], opt: &FitOptions) {
     let years = opt.calibrate_years;
     let seed = opt.seed;
@@ -880,57 +915,70 @@ fn calibrate_slow(generator: &mut Generator, obs_annual_sd: &[f64], opt: &FitOpt
     let set = |g: &mut Generator, a2: &[f64; VARS], beta: &[f64; VARS]| {
         g.set_slow(std::array::from_fn(|v| a2[v].sqrt()), *beta);
     };
+    type Ratios = (Vec<f64>, Vec<f64>);
+    let probe_pair = |g: &Generator,
+                      first: (&[f64; VARS], &[f64; VARS]),
+                      second: (&[f64; VARS], &[f64; VARS])|
+     -> (Ratios, Ratios) {
+        let (mut g1, mut g2) = (g.clone(), g.clone());
+        set(&mut g1, first.0, first.1);
+        set(&mut g2, second.0, second.1);
+        rayon::join(
+            || variance_ratios(&g1, obs_annual_sd, years, seed, opt.verbose),
+            || variance_ratios(&g2, obs_annual_sd, years, seed, opt.verbose),
+        )
+    };
     let mut a2 = [0.0; VARS];
     let mut beta = [0.3; VARS];
     // Stage 1: slow variance share from the monthly means.
-    let probe = |g: &mut Generator, a2: &[f64; VARS], beta: &[f64; VARS]| {
-        set(g, a2, beta);
-        variance_ratios(g, obs_annual_sd, years, seed, opt.verbose)
-    };
-    let (m1, _) = probe(generator, &[0.0; VARS], &beta);
-    let (m2, _) = probe(generator, &[0.2; VARS], &beta);
+    let ((m1, _), (m2, _)) = probe_pair(generator, (&[0.0; VARS], &beta), (&[0.2; VARS], &beta));
     for v in 0..VARS {
         a2[v] = solve(0.0, m1[v], 0.2, m2[v], 0.0, 0.9);
     }
     // Stage 2: long-component share from the annual means.
-    let (_, y1) = probe(generator, &a2, &[0.0; VARS]);
-    let (_, y2) = probe(generator, &a2, &[0.6; VARS]);
+    let ((_, y1), (_, y2)) = probe_pair(generator, (&a2, &[0.0; VARS]), (&a2, &[0.6; VARS]));
     for v in 0..VARS {
         beta[v] = solve(0.0, y1[v], 0.6, y2[v], 0.0, 0.95);
     }
     // Stage 3: refine the share with the long component in place.
-    let (m3, _) = probe(generator, &a2, &beta);
     let bump: [f64; VARS] = std::array::from_fn(|v| (a2[v] + 0.1).min(0.9));
-    let (m4, _) = probe(generator, &bump, &beta);
+    let ((m3, _), (m4, _)) = probe_pair(generator, (&a2, &beta), (&bump, &beta));
     for v in 0..VARS {
         a2[v] = solve(a2[v], m3[v], bump[v], m4[v], 0.0, 0.9);
     }
     set(generator, &a2, &beta);
     if opt.verbose {
-        let (m, y) = variance_ratios(generator, obs_annual_sd, years, seed, false);
-        eprintln!(
-            "fit: alpha^2 {a2:.3?}\nfit: beta {beta:.3?}\nfit: variance ratio sim/obs monthly {m:.2?} annual {y:.2?}"
-        );
+        eprintln!("fit: alpha^2 {a2:.3?}\nfit: beta {beta:.3?}");
     }
 }
 
 /// Mean Pearson correlation of the daily values of variable `v` between pairs of units (every
 /// third unit, to bound the cost).
 pub fn mean_site_correlation(values: &[f32], units: usize, v: usize) -> f64 {
-    let days = values.len() / (units * VARS);
+    let mut cols = site_columns(units);
+    collect_site_columns(&mut cols, values, units, v);
+    mean_pair_correlation(&cols)
+}
+
+/// Units whose daily values enter [`mean_site_correlation`], with empty columns.
+fn site_columns(units: usize) -> Vec<(usize, Vec<f64>)> {
     let step = (units / 12).max(1);
-    let cols: Vec<Vec<f64>> = (0..units)
-        .step_by(step)
-        .map(|u| {
-            (0..days)
-                .map(|d| f64::from(values[(d * units + u) * VARS + v]))
-                .collect()
-        })
-        .collect();
+    (0..units).step_by(step).map(|u| (u, Vec::new())).collect()
+}
+
+/// Appends the days of `values` (`days x units x 6`) to the columns of [`site_columns`].
+fn collect_site_columns(cols: &mut [(usize, Vec<f64>)], values: &[f32], units: usize, v: usize) {
+    let days = values.len() / (units * VARS);
+    for (u, col) in cols.iter_mut() {
+        col.extend((0..days).map(|d| f64::from(values[(d * units + *u) * VARS + v])));
+    }
+}
+
+fn mean_pair_correlation(cols: &[(usize, Vec<f64>)]) -> f64 {
     let (mut sum, mut n) = (0.0, 0usize);
     for i in 0..cols.len() {
         for j in i + 1..cols.len() {
-            sum += super::stats::correlation(&cols[i], &cols[j]);
+            sum += super::stats::correlation(&cols[i].1, &cols[j].1);
             n += 1;
         }
     }
@@ -939,7 +987,8 @@ pub fn mean_site_correlation(values: &[f32], units: usize, v: usize) -> f64 {
 
 /// Bisection on the weight of the occurrence field in the amount score so that the simulated mean
 /// inter-unit correlation of daily precipitation matches the observed one (monotone: more weight,
-/// more coherent amounts).
+/// more coherent amounts). Both ends are evaluated together, then two halvings at a time (the
+/// midpoint and both possible next midpoints concurrently); the result equals the sequential search.
 fn calibrate_coupling(generator: &mut Generator, target: f64, opt: &FitOptions) {
     if generator.units() < 2 {
         return;
@@ -947,42 +996,83 @@ fn calibrate_coupling(generator: &mut Generator, target: f64, opt: &FitOptions) 
     let years = (opt.calibrate_years / 2).max(20);
     let start = days_from_civil(2001, 1, 1);
     let end = days_from_civil(2001 + years as i64, 1, 1);
-    let corr_at = |g: &mut Generator, c: f64| -> f64 {
+    let base: &Generator = generator;
+    let corr_at = |c: f64| -> f64 {
+        let mut g = base.clone();
         g.set_amount_coupling(c);
         let t0 = std::time::Instant::now();
         let mut rng = Rng::new(opt.seed ^ 0x55);
         let mut state = g.stationary_state(start, &mut rng);
-        let out = g.generate_until(&mut state, end, opt.seed, 11, &GenerateOptions::default());
+        let u = g.units();
+        let mut cols = site_columns(u);
+        let mut stream = Rng::new(mix_seed(opt.seed, 11));
+        g.generate_with(
+            &mut state,
+            end,
+            &mut stream,
+            &GenerateOptions::default(),
+            |block| collect_site_columns(&mut cols, block, u, 0),
+        );
         if opt.verbose {
             eprintln!(
                 "fit:   coupling probe: {years} years generated in {:.2} s",
                 t0.elapsed().as_secs_f64()
             );
         }
-        mean_site_correlation(&out.values, g.units(), 0)
+        mean_pair_correlation(&cols)
     };
+    let evaluate = |cs: &[f64]| -> Vec<f64> { cs.par_iter().map(|&c| corr_at(c)).collect() };
     let (mut lo, mut hi) = (0.1, 1.0);
-    if corr_at(generator, hi) <= target {
-        generator.set_amount_coupling(hi);
-        return;
-    }
-    if corr_at(generator, lo) >= target {
-        generator.set_amount_coupling(lo);
-        return;
-    }
-    for _ in 0..7 {
-        let mid = 0.5 * (lo + hi);
-        if corr_at(generator, mid) < target {
-            lo = mid;
-        } else {
-            hi = mid;
+    // Both ends at once; the first test decides as in a sequential search.
+    let ends = evaluate(&[hi, lo]);
+    let coupling = if ends[0] <= target {
+        hi
+    } else if ends[1] >= target {
+        lo
+    } else {
+        // Seven halvings, two at a time: the midpoint and both possible next midpoints are
+        // evaluated together (the same points a sequential bisection would visit, computed with
+        // the same arithmetic), then the two decisions are taken in order.
+        let mut steps = 7;
+        while steps > 0 {
+            let depth = steps.min(2);
+            let mut points = Vec::new();
+            bisection_points(lo, hi, depth, &mut points);
+            let values = evaluate(&points);
+            let at = |c: f64| {
+                values[points
+                    .iter()
+                    .position(|p| p.to_bits() == c.to_bits())
+                    .expect("bisection point evaluated")]
+            };
+            for _ in 0..depth {
+                let mid = 0.5 * (lo + hi);
+                if at(mid) < target {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            steps -= depth;
         }
-    }
-    generator.set_amount_coupling(0.5 * (lo + hi));
+        0.5 * (lo + hi)
+    };
+    generator.set_amount_coupling(coupling);
     if opt.verbose {
         eprintln!(
             "fit: amount coupling {:.2} (target mean site correlation {target:.3})",
             generator.params.amount_coupling
         );
     }
+}
+
+/// Midpoints a bisection of `(lo, hi)` can visit in its next `depth` steps.
+fn bisection_points(lo: f64, hi: f64, depth: usize, out: &mut Vec<f64>) {
+    if depth == 0 {
+        return;
+    }
+    let mid = 0.5 * (lo + hi);
+    out.push(mid);
+    bisection_points(lo, mid, depth - 1, out);
+    bisection_points(mid, hi, depth - 1, out);
 }

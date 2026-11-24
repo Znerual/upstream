@@ -56,6 +56,8 @@
 //! Units: precipitation mm per day, temperature degrees C, vapour pressure kPa, solar radiation
 //! MJ per m2 and day, wind at 2 m in m/s (the forcing package units).
 
+use std::sync::Arc;
+
 use rayon::prelude::*;
 
 use crate::calibrate::Rng;
@@ -197,11 +199,11 @@ pub struct Generator {
     phi_p: [f64; 12],
     l_p: Vec<Vec<f64>>,
     phi_a: [f64; 12],
-    l_a: Vec<Vec<f64>>,
+    l_a: Arc<Vec<Vec<f64>>>,
     phi_bf: Vec<[f64; OTHER]>,
     l_b: Vec<Vec<f64>>,
     phi_eps: Vec<[f64; OTHER]>,
-    l_eps: Vec<Vec<f64>>,
+    l_eps: Arc<Vec<Vec<f64>>>,
     zl: [f64; Z_N],
 }
 
@@ -269,11 +271,11 @@ impl Generator {
             phi_p: [0.0; 12],
             l_p: Vec::new(),
             phi_a,
-            l_a,
+            l_a: Arc::new(l_a),
             phi_bf: Vec::new(),
             l_b: Vec::new(),
             phi_eps,
-            l_eps,
+            l_eps: Arc::new(l_eps),
             zl: z_levels(),
         };
         generator.derive_slow_parts();
@@ -908,12 +910,38 @@ impl Generator {
         let days = (end_day - first_day).max(0) as usize;
         let u = self.units();
         let mut rng = Rng::new(mix_seed(seed, stream));
-        let mut values = vec![0.0f32; days * u * VARS];
-        // Days are generated in blocks inside one calendar month: the deviates of the whole block
-        // are drawn first, in the order `step` draws them, and the innovations of the block are
-        // one product with each month's factor (read once per block instead of once per day).
-        // The result is identical to calling `step` day by day.
+        let mut values = Vec::with_capacity(days * u * VARS);
+        self.generate_with(state, end_day, &mut rng, opts, |block| {
+            values.extend_from_slice(block)
+        });
+        Generated {
+            first_day,
+            days,
+            units: u,
+            values,
+        }
+    }
+
+    /// Generates the days from `state.next_day` up to (excluding) `end_day` with the random
+    /// stream `rng` and hands them to `sink` block by block (`days x units x 6`, consecutive),
+    /// without keeping them: long simulations of large regions need little memory.
+    ///
+    /// Days are generated in blocks inside one calendar month: the deviates of the whole block
+    /// are drawn first, in the order `step` draws them, and the innovations of the block are one
+    /// product with each month's factor (read once per block instead of once per day). The
+    /// result is identical to calling `step` day by day.
+    pub fn generate_with(
+        &self,
+        state: &mut WeatherState,
+        end_day: i64,
+        rng: &mut Rng,
+        opts: &GenerateOptions<'_>,
+        mut sink: impl FnMut(&[f32]),
+    ) {
+        let days = (end_day - state.next_day).max(0) as usize;
+        let u = self.units();
         let mut noise = DayNoise::new(u);
+        let mut block = Vec::new();
         let mut d = 0;
         while d < days {
             let m = month_index(state.next_day);
@@ -924,21 +952,12 @@ impl Generator {
             {
                 len += 1;
             }
-            noise.draw(&mut rng, len);
+            noise.draw(rng, len);
             noise.innovations(self, m);
-            self.apply_block(
-                state,
-                &mut noise,
-                opts,
-                &mut values[d * u * VARS..(d + len) * u * VARS],
-            );
+            block.resize(len * u * VARS, 0.0);
+            self.apply_block(state, &mut noise, opts, &mut block);
+            sink(&block);
             d += len;
-        }
-        Generated {
-            first_day,
-            days,
-            units: u,
-            values,
         }
     }
 
