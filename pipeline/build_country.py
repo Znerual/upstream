@@ -267,7 +267,9 @@ class Country:
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
                    "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []),
                    *(["--gridded-2-match-km", c["second_gridded_match_km"]]
-                     if second and "second_gridded_match_km" in c else []))
+                     if second and "second_gridded_match_km" in c else []),
+                   *(["--gridded-2-humidity-radiation", int(c["second_gridded_humidity_radiation"])]
+                     if second and "second_gridded_humidity_radiation" in c else []))
 
     def second_gridded(self) -> pathlib.Path | None:
         """Gridded observations of a neighbour for the units abroad (`[climate] second_gridded`): DWD HYRAS-DE for

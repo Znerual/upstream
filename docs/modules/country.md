@@ -191,8 +191,15 @@ the regionalisation and shows in the water balance of the validation gauges.
   radiation (5 km, v3-1, to 2020). `hyras_download.py` streams the yearly German files and keeps cut-outs of the box (about
   8 GB for 1950-2023), `export_hyras.py` writes them in the per-year format of the SPARTACUS export for the cells under
   units, and `upstream-cli forcing --gridded-2` takes them for every unit that SPARTACUS covers less than
-  `min_gridded_coverage` and HYRAS at least that much; the reanalysis is scaled to HYRAS for 1950 and gives the wind (and
-  the radiation after 2020). Before 2026-11-24 the German units ran on scaled ERA5-Land.
+  `min_gridded_coverage` and HYRAS at least that much; the reanalysis is scaled to HYRAS for 1950 and gives the wind.
+  Before 2026-11-24 the German units ran on scaled ERA5-Land.
+  Since round 3 (2026-11-24) HYRAS is matched to SPARTACUS, on which the donors' precipitation corrections were
+  calibrated: the two datasets never cover the same cells, but the 33 units on the border have a mean over each; every
+  HYRAS unit takes the monthly linear scaling (precipitation ratio, temperature shift) fitted on the pooled border units
+  within 50 km over 1961-1990 (`--gridded-2-match-km`, `climate::border_scaling`). Mean factor 1.045 (0.88 to 1.15 per
+  unit), maximum temperature -0.49 C. Humidity, radiation and wind of the German units come from ERA5-Land, as for the
+  Austrian units and the donor calibrations (`second_gridded_humidity_radiation = false`; HYRAS humidity and radiation
+  are available with `--gridded-2-humidity-radiation 1`).
 - The remaining units with less than half their area covered by gridded data (Czech, Slovak, Hungarian, Slovenian,
   Italian and Swiss units) use the reanalysis for the whole period, with the monthly linear scaling of the nearest unit
   that has gridded coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the best local

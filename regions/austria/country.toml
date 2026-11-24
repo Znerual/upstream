@@ -51,6 +51,11 @@ second_gridded = "dwd-hyras"
 # precipitation corrections were calibrated on SPARTACUS, so HYRAS is matched to SPARTACUS by the monthly scaling
 # fitted on the border units within this radius (km) of a unit, over the overlap years (climate::border_scaling).
 second_gridded_match_km = 50
+# Humidity and radiation of HYRAS-DE replace the reanalysis when true. The donors were calibrated with ERA5-Land humidity,
+# radiation and wind (SPARTACUS has neither), so the German units take them from the reanalysis as the Austrian ones do
+# (round 3 of 2026-11-24: with HYRAS humidity and radiation the Grosse Muehl and the Brandenberger Ache, on Austrian
+# donor sets, turned 25 % too wet).
+second_gridded_humidity_radiation = false
 # Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
 # monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
 patterns_from = "ybbs-greimpersdorf"

@@ -29,7 +29,8 @@
 //! DWD HYRAS-DE for the German units, `pipeline/export_hyras.py`) covers units outside the first:
 //! a unit takes the first source that covers at least `--reanalysis-below` of its area. Where the
 //! second source has relative humidity (`HURS.bin`, %) and global radiation (`RSDS.bin`, W m-2),
-//! they replace the reanalysis (vapour pressure by FAO-56 equation 19); the reanalysis is scaled
+//! they replace the reanalysis (vapour pressure by FAO-56 equation 19) unless
+//! `--gridded-2-humidity-radiation 0`; the reanalysis is scaled
 //! to the unit's own source and fills its gaps (HYRAS-DE: 1950, radiation after 2020). The units
 //! are listed in `forcing.json` (`second_gridded_units`).
 
@@ -175,6 +176,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .collect(),
         _ => Vec::new(),
     };
+    let use_humidity_radiation = options.get::<u8>("gridded-2-humidity-radiation", 1)? != 0;
     let in_overlap = |day: i64| (o0 as i64..=o1 as i64).contains(&civil_from_days(day).0);
     // Per source: day -> (precipitation, t_min, t_max) of every border unit.
     let mut border_days: Vec<BTreeMap<i64, Vec<[f64; 3]>>> = vec![BTreeMap::new(); sources.len()];
@@ -191,9 +193,13 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 .collect::<Result<_, _>>()?;
             let cube = |name: &str| read_f32(&format!("{chunk}/{name}.bin"));
             let (rr, tn, tx) = (cube("RR")?, cube("TN")?, cube("TX")?);
-            // Humidity and radiation: only in sources that have them (HYRAS).
+            // Humidity and radiation: only in sources that have them (HYRAS), and only with
+            // `--gridded-2-humidity-radiation 1` (default); with 0 the reanalysis gives them, as for
+            // the units of the first source.
             let optional = |name: &str| -> Result<Option<Vec<f32>>, String> {
-                if std::path::Path::new(&format!("{chunk}/{name}.bin")).exists() {
+                if use_humidity_radiation
+                    && std::path::Path::new(&format!("{chunk}/{name}.bin")).exists()
+                {
                     cube(name).map(Some)
                 } else {
                     Ok(None)
