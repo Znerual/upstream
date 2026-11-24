@@ -10,7 +10,7 @@ Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, cou
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit),
 validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population (population rasters
-on the grid and the demand tables per unit of the package years), wetlands (present extent and restoration potential
+on the grid, the municipalities abroad with their census series, and the demand tables per unit of the package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
 a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
 forcing), display (the game package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing,
@@ -332,12 +332,39 @@ class Country:
         br.python("population_download.py", raw)
         if self.missing("population/population.json"):
             br.python("export_population.py", raw, self.dir / "grid/dem", self.dir / "population")
+        rerun = self.population_abroad()
         out = self.dir / f"population/{self.units().name}"
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
         for year in self.config.get("population", {}).get("demand_years", [1951, 1971, 1991, 2011, 2023]):
-            if self.force or not (out / f"demand-{year}.csv").exists():
+            if self.force or rerun or not (out / f"demand-{year}.csv").exists():
                 br.run(CLI, "demand", self.units(), "--population", self.dir / "population", "--water-use", water_use,
                        "--year", year, "--out", out)
+
+    def population_abroad(self) -> bool:
+        """Municipalities abroad on the population grid (pipeline/population_abroad.py, docs/research/foreign-population.md):
+        with `regions/<country>/population_abroad.toml`, the LAU 2021 municipalities on the foreign cells and their census
+        series, so the demand tables and the towns abroad are scaled to municipal totals as at home. Bavarian groups need
+        the 1950 and 1987 censuses of Heft 451 (bavaria_heft451.py, OCR of the scan, cached in population/abroad/).
+        Runs when the zone table has no `country` column yet (a fresh export_population) or with --force; returns True
+        when it ran (the demand tables are then rewritten)."""
+        config = ROOT / "regions" / self.config["country"] / "population_abroad.toml"
+        zones = self.dir / "population/zones.csv"
+        if not config.exists():
+            return False
+        with open(zones, encoding="utf-8") as f:
+            done = "country" in f.readline().strip().split(",")
+        if done and not self.force:
+            return False
+        raw = ROOT / "data/raw"
+        groups = tomllib.loads(config.read_text())["group"]
+        extra = []
+        if any(g["method"] == "bavaria" or g.get("index", "").startswith("bavaria:") for g in groups):
+            heft = self.dir / "population/abroad/heft451.csv"
+            if self.force or not heft.exists():
+                br.python("bavaria_heft451.py", raw, heft)
+            extra = ["--heft451", heft]
+        br.python("population_abroad.py", raw, self.dir / "population", config, *extra)
+        return True
 
     def as_catchment(self):
         """The attributes the catchment steps of build_region.py read, for reusing them on the country grid."""
