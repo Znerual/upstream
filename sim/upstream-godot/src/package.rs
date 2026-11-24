@@ -167,20 +167,7 @@ pub fn parse_units(text: &str) -> Result<(Vec<Reach>, Vec<UnitGeometry>, usize),
 
 /// Upstream area of every unit (its own area plus all units draining into it), km2.
 fn upstream_areas(reaches: &[Reach]) -> Vec<f64> {
-    let mut total: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
-    for reach in reaches {
-        let mut next = reach.downstream;
-        let mut steps = 0;
-        while let Some(d) = next {
-            total[d] += reach.area_km2;
-            next = reaches[d].downstream;
-            steps += 1;
-            if steps > reaches.len() {
-                break; // a cycle; RiverNetwork::new refuses it later
-            }
-        }
-    }
-    total
+    upstream_sim::river::upstream_areas(reaches)
 }
 
 /// Parameter zones of a package (see the module documentation).
@@ -419,6 +406,9 @@ pub struct Parameters {
     pub aquifer: Option<AquiferParams>,
     /// Present when the file gives the karst parameters; needs the aquifer.
     pub karst: Option<KarstParams>,
+    /// Upstream area at which `velocity_ms` holds (`velocity_reference_km2`); larger reaches take
+    /// the downstream hydraulic geometry (`river::downstream_velocity`). `None`: one velocity.
+    pub velocity_reference_km2: Option<f64>,
 }
 
 /// Parses `name = value` lines into the model parameters. Land parameters follow
@@ -451,6 +441,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     }
     let known = |name: &str| {
         name == "velocity_ms"
+            || name == "velocity_reference_km2"
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
@@ -540,6 +531,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
         basin: params,
         aquifer,
         karst,
+        velocity_reference_km2: given.get("velocity_reference_km2").copied(),
     })
 }
 
@@ -588,6 +580,8 @@ pub struct Package {
     pub aquifer: Option<AquiferParams>,
     /// Karst parameters, `None` if the parameter file has none.
     pub karst: Option<KarstParams>,
+    /// Velocity reference area of `params.txt` (see [`Parameters::velocity_reference_km2`]).
+    pub velocity_reference_km2: Option<f64>,
     /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
     /// `params`, `aquifer` and `karst`.
     pub zones: Option<Zones>,
@@ -713,6 +707,7 @@ impl Package {
             params: parameters.basin,
             aquifer: parameters.aquifer,
             karst: parameters.karst,
+            velocity_reference_km2: parameters.velocity_reference_km2,
             zones,
             owners,
             dates,
@@ -1060,6 +1055,7 @@ mod tests {
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,
+            velocity_reference_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
         }

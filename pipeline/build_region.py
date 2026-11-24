@@ -868,6 +868,9 @@ class Catchment:
         # Layered soil (docs/modules/soil.md): `soil_layers = true` adds its calibrated block.
         if k.get("soil_layers"):
             args += ["--soil-layers", "1"]
+        # River velocity growing with the upstream area above this reference, km2 (docs/modules/country.md, 1.3).
+        if "velocity_reference_km2" in k:
+            args += ["--velocity-reference-km2", k["velocity_reference_km2"]]
         # CO2 stomatal effect on the reference evapotranspiration during calibration (observed series,
         # `pet_co2 = "regions/common/co2_observed.csv"`; docs/modules/climate-game.md).
         if k.get("pet_co2"):

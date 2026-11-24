@@ -367,6 +367,7 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         soil_frost: false,
         frost_params: upstream_sim::land::FrostParams::default(),
         soil_layers: None,
+        velocity_reference_km2: None,
     };
     let first = year_of(&data.dates[0]);
     let last = year_of(data.dates.last().ok_or("empty forcing")?);

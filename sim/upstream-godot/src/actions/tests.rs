@@ -104,6 +104,7 @@ pub(super) fn package(years: i32) -> Package {
         observed_m3s: obs,
         zones: None,
         owners: None,
+        velocity_reference_km2: None,
         aquifer_pattern: None,
         pet_co2_rise: None,
     }

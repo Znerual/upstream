@@ -265,7 +265,9 @@ class Country:
         if self.missing(f"{self.units().name}/forcing/forcing.json"):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
-                   "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []))
+                   "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []),
+                   *(["--gridded-2-match-km", c["second_gridded_match_km"]]
+                     if second and "second_gridded_match_km" in c else []))
 
     def second_gridded(self) -> pathlib.Path | None:
         """Gridded observations of a neighbour for the units abroad (`[climate] second_gridded`): DWD HYRAS-DE for

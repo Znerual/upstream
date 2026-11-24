@@ -47,6 +47,10 @@ min_gridded_coverage = 0.5
 # national data cover less than `min_gridded_coverage` takes it when it covers at least that share; the Czech, Slovak,
 # Hungarian and other foreign units keep the scaled reanalysis.
 second_gridded = "dwd-hyras"
+# HYRAS-DE and SPARTACUS never cover the same cells; the units on the border have a mean over each. The donors'
+# precipitation corrections were calibrated on SPARTACUS, so HYRAS is matched to SPARTACUS by the monthly scaling
+# fitted on the border units within this radius (km) of a unit, over the overlap years (climate::border_scaling).
+second_gridded_match_km = 50
 # Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
 # monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
 patterns_from = "ybbs-greimpersdorf"
@@ -346,9 +350,10 @@ pet = "pm"
 name = "bavarian-molasse"
 params = "data/processed/austria/zone-calibration/bavarian-molasse/params.txt"
 pet = "pm"
-# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
-# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
-velocity_reference_km2 = 100
+# Upstream area at which the zone's calibrated flow velocity holds (the 5 km units of the donor calibrations); larger
+# reaches take the downstream hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: the reference of their
+# parameter file (25 km2 since round 3).
+velocity_reference_km2 = 25
 owners = ["DEU"]
 upstream_of = { gkd = 10088003, area_km2 = 45132 }
 max_elevation_m = 800
@@ -373,9 +378,10 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_con
 name = "north-east"
 params = "data/processed/austria/zone-calibration/north-east/params.txt"
 pet = "pm"
-# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
-# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
-velocity_reference_km2 = 100
+# Upstream area at which the zone's calibrated flow velocity holds (the 5 km units of the donor calibrations); larger
+# reaches take the downstream hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: the reference of their
+# parameter file (25 km2 since round 3).
+velocity_reference_km2 = 25
 owners = ["CZE", "SVK"]
 upstream_of = { hzb = 207324 }
 [zone.calibration]

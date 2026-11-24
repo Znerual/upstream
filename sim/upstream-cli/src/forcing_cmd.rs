@@ -156,9 +156,31 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     // NaN where the unit's source has no value (about 1.3 GB for the country model).
     let mut station: BTreeMap<i64, Vec<[f64; 5]>> = BTreeMap::new();
     let mut g_dates: Vec<i64> = Vec::new();
+    // Matching of the second source to the first along the border (`--gridded-2-match-km R`):
+    // units with at least `BORDER_SHARE` of their area in each source give daily means of both
+    // over the overlap years (`--overlap`); see `climate::border_scaling`.
+    let match_km: Option<f64> = options
+        .0
+        .get("gridded-2-match-km")
+        .map(|v| {
+            v.parse()
+                .map_err(|_| format!("bad --gridded-2-match-km {v:?}"))
+        })
+        .transpose()?;
+    let border: Vec<usize> = match (match_km, sources.len()) {
+        (Some(_), 2) => (0..units)
+            .filter(|&u| {
+                sources[0].indexed[u] >= BORDER_SHARE && sources[1].indexed[u] >= BORDER_SHARE
+            })
+            .collect(),
+        _ => Vec::new(),
+    };
+    let in_overlap = |day: i64| (o0 as i64..=o1 as i64).contains(&civil_from_days(day).0);
+    // Per source: day -> (precipitation, t_min, t_max) of every border unit.
+    let mut border_days: Vec<BTreeMap<i64, Vec<[f64; 3]>>> = vec![BTreeMap::new(); sources.len()];
     for (k, source) in sources.iter().enumerate() {
         let mine: Vec<bool> = source_of.iter().map(|&s| s == Some(k)).collect();
-        if !mine.contains(&true) {
+        if !mine.contains(&true) && border.is_empty() {
             continue;
         }
         for chunk in &source.chunks {
@@ -215,6 +237,13 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 }) {
                     return Err(format!("unit {u} has no valid gridded value on day {day}"));
                 }
+                if !border.is_empty() && in_overlap(day) {
+                    border_days[k]
+                        .insert(day, border.iter().map(|&u| [p[u], lo[u], hi[u]]).collect());
+                }
+                if !mine.contains(&true) {
+                    continue;
+                }
                 let row = station
                     .entry(day)
                     .or_insert_with(|| vec![[f64::NAN; 5]; units]);
@@ -231,6 +260,95 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         if reanalysis_only[u] {
             *c = sources[0].indexed[u];
         }
+    }
+    // The second source's precipitation and temperature matched to the first along the border.
+    let centroids_km: Vec<(f64, f64)> = {
+        let km = label_grid.cell_size() / 1000.0;
+        upstream_sim::terrain::unit_centroids(&labels, label_grid.cols, units)
+            .into_iter()
+            .map(|(r, c)| (c * km, r * km))
+            .collect()
+    };
+    let mut matching = serde_json::Value::Null;
+    if let (Some(radius), false) = (match_km, border.is_empty()) {
+        let series: Vec<climate::BorderSeries> = border
+            .iter()
+            .enumerate()
+            .map(|(b, &u)| {
+                let mut s = climate::BorderSeries {
+                    centre_km: centroids_km[u],
+                    ..Default::default()
+                };
+                for (day, second) in &border_days[1] {
+                    let (Some(first), [p2, n2, x2]) = (border_days[0].get(day), second[b]) else {
+                        continue;
+                    };
+                    let [p1, n1, x1] = first[b];
+                    if [p1, n1, x1, p2, n2, x2].iter().all(|v| v.is_finite()) {
+                        let w = |p, n, x| DailyWeather {
+                            precipitation_mm: p,
+                            t_min_c: n,
+                            t_max_c: x,
+                            ..Default::default()
+                        };
+                        s.second.push(w(p2, n2, x2));
+                        s.first.push(w(p1, n1, x1));
+                        s.month.push(civil_from_days(*day).1 as u8);
+                    }
+                }
+                s
+            })
+            .collect();
+        let targets: Vec<usize> = (0..units).filter(|&u| source_of[u] == Some(1)).collect();
+        let fits = climate::border_scaling(
+            &targets.iter().map(|&u| centroids_km[u]).collect::<Vec<_>>(),
+            &series,
+            radius,
+        );
+        for (&u, fit) in targets.iter().zip(&fits) {
+            let Some(fit) = fit else { continue };
+            for (&day, row) in station.iter_mut() {
+                let [p, n, x, ..] = row[u];
+                if p.is_finite() && n.is_finite() && x.is_finite() {
+                    let m = civil_from_days(day).1 as u8;
+                    let w = fit.apply(
+                        &DailyWeather {
+                            precipitation_mm: p,
+                            t_min_c: n,
+                            t_max_c: x,
+                            ..Default::default()
+                        },
+                        m,
+                    );
+                    row[u][0] = w.precipitation_mm;
+                    row[u][1] = w.t_min_c;
+                    row[u][2] = w.t_max_c;
+                }
+            }
+        }
+        let mean = |f: &dyn Fn(&LinearScaling) -> f64| {
+            let v: Vec<f64> = fits.iter().flatten().map(f).collect();
+            v.iter().sum::<f64>() / v.len().max(1) as f64
+        };
+        let p = mean(&|s| s.precipitation_factor.iter().sum::<f64>() / 12.0);
+        let t = mean(&|s| s.t_max_shift.iter().sum::<f64>() / 12.0);
+        println!(
+            "second source matched to the first along the border: {} border units, radius {radius} km; mean precipitation factor {p:.3}, t_max shift {t:+.2} C over {} units",
+            border.len(),
+            targets.len()
+        );
+        matching = serde_json::json!({
+            "radius_km": radius,
+            "border_units": border,
+            "mean_precipitation_factor": p,
+            "mean_t_max_shift_c": t,
+            "units": targets.iter().zip(&fits).map(|(&u, f)| serde_json::json!({
+                "unit": u,
+                "precipitation_factor": f.as_ref().map(|s| s.precipitation_factor.to_vec()),
+                "t_min_shift": f.as_ref().map(|s| s.t_min_shift.to_vec()),
+                "t_max_shift": f.as_ref().map(|s| s.t_max_shift.to_vec()),
+            })).collect::<Vec<_>>(),
+        });
     }
     let nearest_gridded: Vec<usize> = {
         let centroids = upstream_sim::terrain::unit_centroids(&labels, label_grid.cols, units);
@@ -441,6 +559,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         // precipitation) and are rebuilt by the pipeline.
         "aggregation": "skip-missing-cells",
         "second_gridded_units": second_units,
+        "second_gridded_matching": matching,
         "second_gridded": sources.get(1).map(|s| s.dir.clone()),
         "sources": {"precipitation_temperature": "gridded from gridded_from (the second gridded source for second_gridded_units), scaled reanalysis before and for reanalysis_units",
                     "humidity_radiation": "the second gridded source where it has them, else the reanalysis",
@@ -465,6 +584,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     );
     Ok(())
 }
+
+/// Share of a unit's area in each of two gridded sources from which it counts as a border unit for
+/// the matching of the second to the first (`--gridded-2-match-km`).
+const BORDER_SHARE: f64 = 0.1;
 
 /// A gridded station dataset exported per cell (`export_spartacus.py`, `export_hyras.py`): its
 /// cells mapped to the units, and its year folders.

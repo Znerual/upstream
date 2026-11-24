@@ -432,6 +432,16 @@ impl Game {
                 .map(|u| unit(u).land.initial_state(0.5, initial.lower))
                 .collect();
         }
+        // A catchment package calibrated with the velocity rule (`velocity_reference_km2`).
+        if package.zones.is_none()
+            && let Some(r) = package.velocity_reference_km2
+        {
+            model.river.reach_velocity_ms = Some(upstream_sim::river::downstream_velocities(
+                &package.reaches,
+                package.params.velocity_ms,
+                r,
+            ));
+        }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
         if package.params.land.frost.is_none() {
@@ -1064,6 +1074,7 @@ mod tests {
             observed_m3s: obs,
             zones: None,
             owners: None,
+            velocity_reference_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
         }
@@ -1177,6 +1188,7 @@ mod tests {
             basin: base.params.clone(),
             aquifer: base.aquifer.clone(),
             karst: base.karst.clone(),
+            velocity_reference_km2: None,
         };
         let zoned = |other: crate::package::Parameters| {
             let mut p = package_with_karst(6, 4.0, true, true);
