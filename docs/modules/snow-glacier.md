@@ -162,6 +162,15 @@ Implemented in `sim/upstream-sim/src/glacier_layer.rs` and a small, delimited se
   spans several units are closed per unit, not as one glacier; no advance; the water-body code in `basin.rs` (`set_waterbody`) does not
   know the glacier share (a unit with both is slightly inconsistent in the flooded-land volume).
 
+Tests of the shared configuration and the terrain (`cargo test -p upstream-sim glacier`): the temperature-index layer of
+`GlacierConfig` equals the game's former construction bit for bit and ignores handed-over weather and climatologies; weather
+handed to the layer equals weather passed to the basin; the radiation model with snow radiation melt, terrain factors and slope
+thickness closes the basin water balance over 25 warm years and retreats; the climatology keeps the radiation model on days without
+weather; terrain factor of flat ground 1, of an equator-facing slope against Klein (1977), winter shading by a ridge; slope thickness
+keeps the Bahr volume; band aggregation and parsing of the terrain columns; structure lines round trip. Game
+(`cargo test -p upstream-godot glacier`): a radiation `params.txt` gets the radiation layer, the day's package weather and a closed
+balance in the season loop. `glacier_campaign_to_2100` (ignored) plays a package to 2100 and writes the glacier area per year.
+
 Tests (`cargo test -p upstream-sim glacier_layer`): Bahr volume reproduced by the band thickness,
 Bahr published reference (10 km2: 0.81 km3, 81 m), partly outside outlines, cell aggregation,
 band table parsing, basin balance with ice and retreat (four configurations), year-end on the
@@ -203,11 +212,15 @@ made the precipitation gradient and the degree-day factor sit at their bounds (`
 Series sources: `pipeline/pangaea_balance.py` (PANGAEA, CC BY 3.0, ends 2011 and 2014) or `pipeline/wgms_balance.py` (`wgms_id`, WGMS
 Fluctuations of Glaciers database 2026-02-10, doi:10.5904/wgms-fog-2026-02-10, open access with citation, to 2025; used offline only);
 the two agree over the common years. Further options: `--glacier-firn on` (surface type feedback above),
+`--glacier-snow-model radiation|degree-day`, `--glacier-terrain on`, `--glacier-thickness slope|plastic`,
+`--glacier-ice-albedo A` (radiation model options, section "One glacier model in every driver"; pipeline keys
+`glacier_snow_model`, `glacier_terrain`, `glacier_thickness`, `glacier_ice_albedo`, and `glacier_bands` for a band table built
+elsewhere),
 `--glacier-holding`, `--glacier-refreeze` (snowpack liquid holding and temperature-index refreezing of the glacier
 snow), `--glacier-gradient-max` (upper bound of the precipitation gradient on the calibration vector), `--pet hargreaves` and
 `--from-year` for a forcing package (the package starts in 1950; the glacier start geometry belongs to the 1960s). The parameter file
-stores `glacier_firn` and `glacier_radiation` (1 or 0), which a later `--params` run and the game take as defaults; the game layer
-(`sim/upstream-godot/src/landscape.rs`) rebuilds the temperature-index layer with `Retreat::DeltaHBySize` and the firn setting from it.
+stores the structure flags (`glacier_firn`, `glacier_radiation` and the radiation options), which a later `--params` run, the country
+model and the game take as defaults; all three rebuild the same layer from it (`GlacierConfig`).
 
 Result, Oetztaler Ache at Tumpen (`docs/validation.md`, "glacier physics"): with the outline comparison, WGMS to 2023, an ice
 factor of 6.8 (calibrated, inside 5 to 10) and the firn surface type, the validation balance is -843 (Vernagtferner) and -940
@@ -221,7 +234,13 @@ the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new donors
 albedo (variant B) is the only one better on discharge in both seeds (validation NSE 0.90 against 0.76 to 0.88) and moves
 the Hintereisferner calibration balance closer (-548 to -645 against -631 to -652 mm w.e.), but loses validation balance on
 both glaciers; the game and the country model run the temperature-index layer without observed albedo, so the constant
-albedo stays (open: the radiation model in the game).
+albedo stays. The radiation model now runs in the game and the country model (2026-11-24, `docs/validation.md`, "radiation glacier
+model in the game and the country model"): with snow on the glacier melting by the same radiation model, the terrain factor and a
+constant ice albedo of 0.23 it fits discharge better (also on the glacier rivers of the country model), meets the HEF calibration
+balance and the observed area of 1998, but in every variant and seed its validation balance is 100 to 480 mm w.e. per year short of
+the observed one and its balance follows the warming at a quarter to three fifths of the observed change; carried to the rest of
+Austria its glaciers gain ice until the 1990s. It is not adopted and stays selectable; the temperature-index model stays the
+default.
 
 ### Glacier albedo from satellite imagery
 
