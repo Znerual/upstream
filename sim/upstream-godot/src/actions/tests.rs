@@ -1030,3 +1030,26 @@ fn event_messages_use_names() {
     });
     assert!(!lost.contains("DayZero"), "{lost}");
 }
+
+#[test]
+fn a_pumping_quota_in_force_shows_in_the_law_text() {
+    let (mut c, mut g) = campaign();
+    assert!(
+        c.law_text().contains("no permit limits"),
+        "{}",
+        c.law_text()
+    );
+    c.plan_policy("pumping_quota", 0.5, None).unwrap();
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+        if c.inputs().law.enforce_permits {
+            break;
+        }
+    }
+    assert!(c.inputs().law.enforce_permits);
+    assert!(
+        c.law_text().contains("permits enforced"),
+        "{}",
+        c.law_text()
+    );
+}
