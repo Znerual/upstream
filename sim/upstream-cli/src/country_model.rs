@@ -863,6 +863,9 @@ pub(crate) struct Model {
     glacier_weather: Option<GlacierWeather>,
     donor_of_unit: Vec<usize>,
     donor_names: Vec<String>,
+    /// Lakes and reservoirs of the region table (`--waterbodies`), placed from their
+    /// construction year as in the game (`upstream_sim::waterbodies::WaterbodySchedule`).
+    waterbodies: Option<upstream_sim::waterbodies::WaterbodySchedule>,
 }
 
 /// Parameters of one donor or zone: land (with the layered soil when the file has it), flow
@@ -1278,14 +1281,39 @@ fn build_model(
     let mut inputs = load_inputs(units_dir, options, net, None)?;
     let n = inputs.net.reaches.len();
     let basin = inputs.basin(None, &vec![false; n], None)?;
-    let model = Model {
+    let mut model = Model {
         basin,
         dates: std::mem::take(&mut inputs.dates),
         forcing: std::mem::take(&mut inputs.forcing),
         glacier_weather: inputs.glacier_weather.take(),
         donor_of_unit: inputs.unit_set.clone(),
         donor_names: inputs.names.clone(),
+        waterbodies: None,
     };
+    // Lakes and reservoirs (`--waterbodies TABLE`, the region table of the `waterbodies` step):
+    // the bodies that exist in the first forcing year are placed before the spin-up, the
+    // later dams in their construction year, empty (as `upstream_godot::landscape` does).
+    if let Some(path) = options.0.get("waterbodies") {
+        let records = upstream_sim::waterbodies::Record::parse_table(
+            &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+        )?;
+        let n = model.basin.river.reaches.len();
+        if let Some(r) = records.iter().find(|r| !r.dropped && r.unit >= n) {
+            return Err(format!(
+                "{path}: water body {} in unit {} outside the network",
+                r.id, r.unit
+            ));
+        }
+        let mut schedule = upstream_sim::waterbodies::WaterbodySchedule::new(records);
+        let first = year_of(model.dates.first().ok_or("no forcing days")?);
+        schedule.place_due(&mut model.basin, first, first);
+        println!(
+            "water bodies: {} of {} placed at the start ({first}), the others from their construction year",
+            schedule.placed_count(),
+            schedule.records.len()
+        );
+        model.waterbodies = Some(schedule);
+    }
     Ok((model, inputs.net))
 }
 
@@ -1538,6 +1566,10 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     for (k, (date, day)) in model.dates.iter().zip(&model.forcing).enumerate() {
         // Calendar day and year (glacier year end and geometry follow the dates).
         crate::glacier_cmd::set_date(&mut model.basin, date);
+        if let Some(schedule) = model.waterbodies.as_mut() {
+            let first = year_of(&model.dates[0]);
+            schedule.place_due(&mut model.basin, year_of(date), first);
+        }
         if let Some(w) = &model.glacier_weather {
             w.hand_over(&mut model.basin, &elevation, k);
         }

@@ -8,7 +8,8 @@ Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<co
        [--steps terrain,network,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
-ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit;
+ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), waterbodies (a landscape layer, see
+below; before the country runs, which place its lakes and reservoirs as the game does), regionalise (donor of every unit;
 parameter zones take their units), zones (calibration of the parameter zones in the country model; rerun regionalise and
 validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
@@ -41,9 +42,9 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "zones", "seeds", "validate",
-         "population",
-         "landcover", "moisture", "waterbodies", "loads", "irrigation", "supply",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "regionalise", "zones", "seeds",
+         "validate", "population",
+         "landcover", "moisture", "loads", "irrigation", "supply",
          "wetlands", "climate_patterns", "weather", "display"]
 
 
@@ -452,7 +453,7 @@ class Country:
                     "--unit-donors", self.units() / "unit_donors.csv",
                     "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                     "--periods", period.replace("_", "-"), "--area-tolerance", v.get("area_tolerance", 0.2),
-                    *self.glacier_args(), "--out", out]
+                    *self.glacier_args(), *self.waterbody_args(), "--out", out]
 
         runs, candidates = [], {}
         for r in rows:
@@ -503,8 +504,16 @@ class Country:
                "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
                "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
                "--periods", v.get("periods", "1963-1992,1993-2023"),
-               "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(),
+               "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(), *self.waterbody_args(),
                "--out", self.dir / v.get("folder", "validation"))
+
+    def waterbody_args(self) -> list:
+        """The lakes and reservoirs of the `waterbodies` step for the country runs (validate, seeds), placed from their
+        construction year as in the game; none before that step has run or with `[waterbodies] enabled = false`."""
+        table = self.dir / "waterbodies/waterbodies.csv"
+        if not self.config.get("waterbodies", {}).get("enabled", True) or not table.exists():
+            return []
+        return ["--waterbodies", table]
 
     def glacier_args(self) -> list:
         bands = self.glacier_bands()

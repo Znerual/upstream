@@ -131,6 +131,15 @@ in the catchment TOML) builds `data/processed/<catchment>/waterbodies/`:
      skipped (listed in the output). The water body regulates the outflow of the unit that
      contains the cell (the outlet of that unit's reach). One body per unit: the largest by volume
      stays, the others are marked `dropped`.
+   - Share (since 2026-11-24): a body whose snapped upstream area is smaller than the area at its
+     unit's outlet lies on a side stream of the unit (or above its lower part) and receives only
+     the share `min(1, snapped / outlet area)` of the reach's routed outflow; the rest bypasses it
+     and joins its outflow at the reach outlet (`RiverNetwork::set_waterbody_share`, set by
+     `WaterbodySchedule::place_due`, so the game and the country runs share it). Before, the
+     whole reach went through the body: on the country units of 50 km2 a 0.4 km2 lake on a
+     137 km2 side stream, sized for that stream (weir 2 m wide), took the Danube at Donauwoerth
+     and turned it into a seasonal store (r 0.91 to 0.71 in 1963-1992). The quality boxes keep
+     one outlet box per reach (lake and bypass mixed).
    - Lake: HydroLAKES volume and area are those at the outlet sill, so the sill lies at the maximum
      depth. Storage-area shape: power law with exponent `p = Hmax / Hmean - 1` (GLOBathy `Hmax`,
      clamped to `shape.min_exponent .. max_exponent`; flattest exponent if `Hmax` is not above the
