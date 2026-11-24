@@ -12,6 +12,11 @@
 //! solution of a linear reservoir over one day (`1 - exp(-1/k)`), which keeps every
 //! store non-negative for any parameter value; and within-cell routing is left to the
 //! river network module.
+//!
+//! The soil store can be replaced by the layered soil of [`crate::soil`] (topsoil and
+//! subsoil, infiltration excess, root uptake by depth) with [`Params::layers`].
+
+use crate::soil::{self, SoilLayers};
 
 /// Parameters of one land column. Units: mm, degrees C, days.
 #[derive(Clone, Debug, PartialEq)]
@@ -50,6 +55,9 @@ pub struct Params {
     /// Frozen-ground routine (see [`FrostParams`]); `None` switches it off, and the
     /// column is then identical to one without the routine. Not calibrated.
     pub frost: Option<FrostParams>,
+    /// Layered soil (topsoil and subsoil, infiltration excess, root uptake by depth; see
+    /// [`crate::soil`]); `None` keeps the single soil store of the HBV bucket, unchanged.
+    pub layers: Option<SoilLayers>,
 }
 
 /// Constants of the continuous frozen-ground index (CFGI) of Molnau and Bissell (1983), with
@@ -126,6 +134,7 @@ impl Default for Params {
             upper_threshold: 20.0,
             percolation: 2.0,
             frost: None,
+            layers: None,
         }
     }
 }
@@ -193,6 +202,25 @@ impl Params {
             percolation: v[12],
             rain_correction: v[13],
             frost: None,
+            layers: None,
+        }
+    }
+
+    /// Start state with the soil filled to `fill` of its capacity (both layers alike when the
+    /// soil is layered) and `lower` mm in the lower zone.
+    pub fn initial_state(&self, fill: f64, lower: f64) -> State {
+        let (soil, subsoil) = match &self.layers {
+            Some(layers) => {
+                let (top, sub) = layers.capacities(self.field_capacity);
+                (fill * top, fill * sub)
+            }
+            None => (fill * self.field_capacity, 0.0),
+        };
+        State {
+            soil,
+            subsoil,
+            lower,
+            ..State::default()
         }
     }
 }
@@ -202,8 +230,10 @@ impl Params {
 pub struct State {
     /// Snow water equivalent.
     pub snow: f64,
-    /// Soil moisture.
+    /// Soil moisture; the topsoil when the soil is layered ([`Params::layers`]).
     pub soil: f64,
+    /// Subsoil moisture of the layered soil; stays 0 in the single-store soil.
+    pub subsoil: f64,
     /// Upper response zone (fast runoff and interflow).
     pub upper: f64,
     /// Lower response zone (groundwater feeding baseflow).
@@ -215,7 +245,12 @@ pub struct State {
 impl State {
     /// Total water stored in the column, mm.
     pub fn total(&self) -> f64 {
-        self.snow + self.soil + self.upper + self.lower
+        self.snow + self.soil + self.subsoil + self.upper + self.lower
+    }
+
+    /// Water in the soil (both layers), mm.
+    pub fn soil_total(&self) -> f64 {
+        self.soil + self.subsoil
     }
 }
 
@@ -318,7 +353,8 @@ pub fn frozen_fraction(params: &Params, state: &State) -> f64 {
 /// Soil and response routines for a given liquid input (rain plus snowmelt reaching the
 /// ground), mm. Fills the soil, evapotranspiration, recharge and runoff fields of `f`.
 /// Used by [`step_with`] and by callers that run their own snow model
-/// ([`crate::snow`]).
+/// ([`crate::snow`]). `f.rain` on entry is the rain part of `liquid` (the layered soil's
+/// infiltration excess acts on rain only); the single-store soil does not read it.
 pub fn soil_and_response(
     params: &Params,
     state: &mut State,
@@ -330,20 +366,26 @@ pub fn soil_and_response(
     // Frozen ground: the frozen share of the liquid input runs off at the surface instead of
     // entering the soil, and the same share of the percolation capacity is closed.
     let frozen = frozen_fraction(params, state);
-    let surface = liquid * frozen;
+    let mut surface = liquid * frozen;
     let liquid = liquid - surface;
-    // Soil routine: the share of liquid input that recharges the response zones
-    // grows with soil wetness; whatever exceeds field capacity also recharges.
-    let wetness = (state.soil / params.field_capacity).clamp(0.0, 1.0);
-    f.recharge = liquid * wetness.powf(params.beta);
-    state.soil += liquid - f.recharge;
-    if state.soil > params.field_capacity {
-        f.recharge += state.soil - params.field_capacity;
-        state.soil = params.field_capacity;
+    if let Some(layers) = &params.layers {
+        // The frozen share of the rain ran off above; the rest meets the unfrozen surface.
+        let rain = (f.rain.max(0.0) * (1.0 - frozen)).min(liquid.max(0.0));
+        surface += soil::step(params, layers, state, f, liquid, rain, pet);
+    } else {
+        // Soil routine: the share of liquid input that recharges the response zones
+        // grows with soil wetness; whatever exceeds field capacity also recharges.
+        let wetness = (state.soil / params.field_capacity).clamp(0.0, 1.0);
+        f.recharge = liquid * wetness.powf(params.beta);
+        state.soil += liquid - f.recharge;
+        if state.soil > params.field_capacity {
+            f.recharge += state.soil - params.field_capacity;
+            state.soil = params.field_capacity;
+        }
+        let et_limit = (state.soil / (params.lp_ratio * params.field_capacity)).min(1.0);
+        f.evapotranspiration = (pet.max(0.0) * et_limit).min(state.soil);
+        state.soil -= f.evapotranspiration;
     }
-    let et_limit = (state.soil / (params.lp_ratio * params.field_capacity)).min(1.0);
-    f.evapotranspiration = (pet.max(0.0) * et_limit).min(state.soil);
-    state.soil -= f.evapotranspiration;
 
     // Response routine: upper zone drains by fast runoff, interflow and percolation;
     // the lower zone drains by baseflow.

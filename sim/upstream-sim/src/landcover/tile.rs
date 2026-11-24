@@ -174,7 +174,12 @@ pub fn step(
             - intercepted)
             .max(0.0);
 
-    let mut column = Fluxes::default();
+    // The rain part of the input reaching the soil (the layered soil's infiltration excess acts
+    // on rain only).
+    let mut column = Fluxes {
+        rain: (out.rain - intercepted).clamp(0.0, liquid_in - intercepted),
+        ..Fluxes::default()
+    };
     land::soil_and_response(
         params,
         state,
@@ -213,6 +218,8 @@ mod tests {
             melt_scale: 1.0,
             impervious: imp,
             co2_sensitivity: 1.0,
+            infiltration_factor: 1.0,
+            root_beta: 0.966,
         }
     }
 

@@ -38,6 +38,18 @@
 #   impervious          share of the class that sheds rain and melt straight to the river.
 #   co2_sensitivity     0 to 1, share of the stomatal response to CO2 (Yang et al. 2019)
 #                       that applies to the class.
+#   infiltration_factor infiltration capacity of the surface relative to the reference surface
+#                       (pasture, 1) of the layered soil (docs/modules/soil.md). Forest soils with
+#                       macropores and litter infiltrate several times more than pasture or
+#                       cropland: about a factor 3 in the meta-analysis of Ilstedt et al. 2007
+#                       (Forest Ecology and Management 251, 45-51); cropland (tillage crust) 0.6,
+#                       urban green and bare ground 0.5 are estimates.
+#   root_beta           root distribution coefficient b of the cumulative root fraction 1 - b^d
+#                       (d in cm), Jackson et al. 1996 (Oecologia 108, 389-411, table 1):
+#                       temperate coniferous forest 0.976, temperate deciduous forest 0.966,
+#                       sclerophyllous shrubs 0.964, temperate grassland 0.943, crops 0.961,
+#                       tundra 0.914 (for bare alpine ground); wetland and urban green take the
+#                       grassland value (estimate).
 # kind = "land" classes run a land column; "other" classes (open water, permanent ice) are
 # handled by the water-body and glacier modules and excluded here.
 
@@ -71,6 +83,8 @@ albedo_snow = 0.30
 melt_scale = 0.60
 impervious = 0.0
 co2_sensitivity = 1.0
+infiltration_factor = 3.0
+root_beta = 0.976
 status = "estimate"
 
 [[class]]
@@ -89,6 +103,8 @@ albedo_snow = 0.40
 melt_scale = 0.75
 impervious = 0.0
 co2_sensitivity = 1.0
+infiltration_factor = 3.0
+root_beta = 0.966
 status = "estimate"
 
 [[class]]
@@ -107,6 +123,8 @@ albedo_snow = 0.55
 melt_scale = 0.90
 impervious = 0.0
 co2_sensitivity = 1.0
+infiltration_factor = 2.0
+root_beta = 0.964
 status = "estimate"
 
 [[class]]
@@ -125,6 +143,8 @@ albedo_snow = 0.75
 melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 1.0
+infiltration_factor = 1.0
+root_beta = 0.943
 status = "estimate"
 
 [[class]]
@@ -143,6 +163,8 @@ albedo_snow = 0.75
 melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 0.8
+infiltration_factor = 0.6
+root_beta = 0.961
 status = "estimate"
 
 [[class]]
@@ -161,6 +183,8 @@ albedo_snow = 0.65
 melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 1.0
+infiltration_factor = 1.0
+root_beta = 0.943
 status = "estimate"
 
 [[class]]
@@ -179,6 +203,8 @@ albedo_snow = 0.50
 melt_scale = 1.10
 impervious = 0.60
 co2_sensitivity = 1.0
+infiltration_factor = 0.5
+root_beta = 0.943
 status = "estimate"
 
 [[class]]
@@ -197,6 +223,8 @@ albedo_snow = 0.80
 melt_scale = 1.00
 impervious = 0.20
 co2_sensitivity = 0.0
+infiltration_factor = 0.5
+root_beta = 0.914
 status = "estimate"
 
 [[class]]

@@ -29,10 +29,7 @@
 //! hide changes of a few millimetres in a total of several hundred; the library applies
 //! the same rule.
 
-use upstream_sim::{
-    basin::{Basin, build_aquifer},
-    land::State,
-};
+use upstream_sim::basin::{Basin, build_aquifer};
 
 use upstream_sim::observe::truth::{SeasonRecorder, SeasonTruth};
 
@@ -298,11 +295,7 @@ impl Game {
             _ => return Err(format!("forcing ends before the game start {start}")),
         };
 
-        let initial = State {
-            soil: 0.5 * package.params.land.field_capacity,
-            lower: 50.0,
-            ..State::default()
-        };
+        let initial = package.params.land.initial_state(0.5, 50.0);
         let (mut landscape, people) = match setup {
             Some(s) => (
                 Some(s.landscape),
@@ -331,10 +324,7 @@ impl Game {
             model.river.reach_velocity_ms =
                 Some((0..package.units()).map(|u| unit(u).velocity_ms).collect());
             model.columns = (0..package.units())
-                .map(|u| State {
-                    soil: 0.5 * unit(u).land.field_capacity,
-                    ..initial.clone()
-                })
+                .map(|u| unit(u).land.initial_state(0.5, initial.lower))
                 .collect();
         }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
@@ -994,11 +984,7 @@ mod tests {
             let p = package(6, 3.0, true);
             let mut g = Game::new(p, 1).unwrap();
             // Reset to the initial guess and jump to the game start without spin-up.
-            let initial = State {
-                soil: 0.5 * g.package.params.land.field_capacity,
-                lower: 50.0,
-                ..State::default()
-            };
+            let initial = g.package.params.land.initial_state(0.5, 50.0);
             let aq = g.package.aquifer.clone().unwrap();
             g.model = Basin::new(g.package.reaches.clone(), g.package.params.clone(), initial)
                 .with_aquifer(build_aquifer(
