@@ -177,13 +177,20 @@ impl Drop for Fixture {
 }
 
 fn campaign_with_landscape(fixture: &Fixture, growth: f64) -> (Campaign, Game) {
+    campaign_with_package(fixture, growth, package(8))
+}
+
+fn campaign_with_package(
+    fixture: &Fixture,
+    growth: f64,
+    pack: crate::package::Package,
+) -> (Campaign, Game) {
     let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
     for p in &mut cfg.projects {
         p.build_seasons = p.build_seasons.min(2);
     }
     let params =
         ActionParams::from_toml(include_str!("../../../../regions/common/actions.toml")).unwrap();
-    let pack = package(8);
     let landscape = Landscape::load(fixture.path(), &pack).unwrap();
     assert!(landscape.is_some(), "the fixture has a landscape");
     Campaign::new_with_landscape(
@@ -260,9 +267,13 @@ fn the_land_cover_history_is_followed_year_by_year() {
         "{start} -> {}",
         forest(&g)
     );
-    // CO2 follows the series of the package.
+    // The stomatal effect counts from the CO2 of the weather: the record replayed in its own years
+    // has no rise, so the layer sits at the class table's reference (as calibrated), while the
+    // displayed concentration follows the series of the package.
     let ppm = g.basin().landcover.as_ref().unwrap().co2_ppm;
-    assert!((360.0..=390.0).contains(&ppm) && ppm > 360.0, "{ppm}");
+    assert_eq!(ppm, 300.0);
+    let shown = g.landscape.as_ref().unwrap().co2_ppm(2001).unwrap();
+    assert!((360.0..=390.0).contains(&shown) && shown > 360.0, "{shown}");
 }
 
 #[test]
@@ -375,6 +386,47 @@ fn a_land_use_order_goes_through_the_budget_and_acts_after_its_delay() {
         units: 0.0,
     };
     assert!(c.quote(&g, &big).unwrap_err().contains("at most"));
+}
+
+/// The levers of the layered soil in the game (docs/modules/soil.md): fields turned into
+/// forest by a land-use change let more of a storm infiltrate, a compacted surface sheds more as
+/// fast runoff; the package without the layered soil ignores compaction.
+#[test]
+fn land_use_and_compaction_change_the_infiltration_of_the_layered_soil() {
+    let f = Fixture::new("layered", &["landcover"]);
+    let storm = |layered: bool, forest: Option<f64>, compaction: f64| {
+        let mut pack = package(8);
+        if layered {
+            pack.params.land.layers = Some(upstream_sim::soil::SoilLayers {
+                infiltration_capacity_mm: 60.0,
+                ..upstream_sim::soil::SoilLayers::default()
+            });
+        }
+        let (_, mut g) = campaign_with_package(&f, 1.0, pack);
+        if let Some(share) = forest {
+            let mut ls = g.landscape.take().unwrap();
+            let targets = vec![("forest".to_string(), share), ("crop".to_string(), 0.05)];
+            let shares = ls.shares_for_targets(g.basin(), 2, &targets).unwrap();
+            ls.change_land_use(g.basin_mut(), 2, &shares);
+            g.landscape = Some(ls);
+        }
+        g.basin_mut().set_compaction(2, compaction);
+        let day = upstream_sim::land::Forcing {
+            precipitation: 50.0,
+            temperature: 18.0,
+            pet: 2.0,
+        };
+        g.basin_mut().step(&[day; 4]).runoff
+    };
+    let fields = storm(true, None, 0.0);
+    let forest = storm(true, Some(0.6), 0.0);
+    let compacted = storm(true, None, 0.8);
+    assert!(forest < fields - 0.05, "forest {forest}, fields {fields}");
+    assert!(
+        compacted > fields + 0.2,
+        "compacted {compacted}, fields {fields}"
+    );
+    assert_eq!(storm(false, None, 0.0), storm(false, None, 0.8));
 }
 
 #[test]

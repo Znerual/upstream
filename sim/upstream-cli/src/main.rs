@@ -2060,7 +2060,9 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         };
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        x = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng).best;
+        let result = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng);
+        println!("objective {objective_name}: {:.4}", result.best_value);
+        x = result.best;
         let mut text: String = names
             .iter()
             .zip(&x)

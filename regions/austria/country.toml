@@ -120,6 +120,50 @@ hzb = 201434
 params = "data/processed/oetztaler-ache-tumpen/units-200/params-basin-karst-glacier.txt"
 pet = "hargreaves"
 
+# Donors for the regions without one (2026-11-24, docs/validation.md, "layered soil and new donors"): crystalline
+# south and east, Mur tributaries, Muehlviertel and Waldviertel, Weinviertel. All donors carry the layered soil.
+[[donor]]
+name = "lafnitz-rohrbach"
+hzb = 210997
+params = "data/processed/lafnitz-rohrbach/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "gurk-gnesau"
+hzb = 212860
+params = "data/processed/gurk-gnesau/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "liesing-kammern"
+hzb = 211169
+params = "data/processed/liesing-kammern/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "kainach-voitsberg"
+hzb = 211334
+params = "data/processed/kainach-voitsberg/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "grosse-rodl-rottenegg"
+hzb = 205088
+params = "data/processed/grosse-rodl-rottenegg/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "kamp-zwettl"
+hzb = 207944
+params = "data/processed/kamp-zwettl/units-200/params-basin-karst.txt"
+pet = "pm"
+
+[[donor]]
+name = "goellersbach-obermallebarn"
+hzb = 208058
+params = "data/processed/goellersbach-obermallebarn/units-200/params-basin-karst.txt"
+pet = "pm"
+
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
 [glaciers]

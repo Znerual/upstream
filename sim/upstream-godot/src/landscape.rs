@@ -117,6 +117,12 @@ pub struct Landscape {
     landcover: Option<LandCoverData>,
     /// CO2 series that replaces the package's (the climate layer sets it); `(year, ppm)`.
     pub co2_override: Option<Vec<(i32, f64)>>,
+    /// Rise of CO2 against the conditions of the weather of each year, `(year, ppm)` (the climate
+    /// layer sets it, `ClimateGame::co2_rise_series`): the stomatal effect of the land-cover layer
+    /// counts from the CO2 under which the weather was observed, as the reference evapotranspiration
+    /// of a package without land cover does (`Package::pet_co2_rise`), because the parameters were
+    /// calibrated without a CO2 term. `None`: no rise (the record replayed in its own years).
+    pub co2_rise: Option<Vec<(i32, f64)>>,
     schedule: Option<WaterbodySchedule>,
     /// Wetland shares per unit and parameters (`landscape/wetlands/`), if the package has them.
     wetlands: Option<(Vec<f64>, WetlandParams)>,
@@ -212,6 +218,7 @@ impl Landscape {
         let mut landscape = Self {
             landcover: None,
             co2_override: None,
+            co2_rise: None,
             schedule: None,
             wetlands: None,
             wetland_potential: None,
@@ -485,6 +492,20 @@ impl Landscape {
             .or(self.landcover.as_ref().map(|d| d.table.co2_reference_ppm))
     }
 
+    /// CO2 the land-cover layer computes its stomatal effect with in `year`, ppm: the class table's
+    /// reference concentration plus the rise of [`Landscape::co2_rise`] (the effect depends on the
+    /// difference only), so the record replays as calibrated and the future effect counts from the
+    /// CO2 of the weather. See `docs/modules/climate-game.md`.
+    pub fn layer_co2_ppm(&self, year: i32) -> Option<f64> {
+        let d = self.landcover.as_ref()?;
+        let rise = self
+            .co2_rise
+            .as_ref()
+            .and_then(|s| co2_of(s, year))
+            .unwrap_or(0.0);
+        Some(d.table.co2_reference_ppm + rise)
+    }
+
     // ----- attaching ---------------------------------------------------------------------
 
     /// Attaches land cover, glaciers, boundary inflows and the water bodies that exist at the
@@ -503,7 +524,7 @@ impl Landscape {
             );
             layer.wind_2m_ms = d.wind_2m_ms;
             layer.co2_ppm = self
-                .co2_ppm(self.first_year)
+                .layer_co2_ppm(self.first_year)
                 .unwrap_or(d.table.co2_reference_ppm);
             basin = basin.with_landcover(layer);
         }
@@ -657,7 +678,7 @@ impl Landscape {
         let previous = self.applied_year;
         self.applied_year = year;
         let Some(d) = &self.landcover else { return };
-        if let Some(ppm) = self.co2_ppm(year)
+        if let Some(ppm) = self.layer_co2_ppm(year)
             && let Some(lc) = basin.landcover.as_mut()
         {
             lc.co2_ppm = ppm;

@@ -578,6 +578,9 @@ impl Game {
             // so the record runs as the calibrated model; package.rs).
             if self.landscape.as_ref().is_none_or(|l| !l.has_landcover()) {
                 self.package.pet_co2_rise = Some(climate.co2_rise_series());
+            } else if let Some(l) = self.landscape.as_mut() {
+                // With land cover the layer applies the effect per class, for the same rise.
+                l.co2_rise = Some(climate.co2_rise_series());
             }
             // The engine's concentration replaces the observed CO2 of the landscape after the record.
             if let Some(l) = self.landscape.as_mut() {
