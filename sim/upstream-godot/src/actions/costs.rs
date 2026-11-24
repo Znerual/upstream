@@ -72,6 +72,11 @@ pub fn flood_statistics(
         .collect()
 }
 
+/// Mean annual maximum flow of a Gumbel distribution (`loc + gamma * scale`), m3/s.
+pub fn mean_annual_maximum(g: &Gumbel) -> f64 {
+    g.loc + std::f64::consts::EULER_GAMMA * g.scale
+}
+
 /// Gumbel distribution of every unit fitted to the simulated annual maxima (`[unit][year]`);
 /// `None` for a unit with fewer than `min_years` maxima or no spread.
 pub fn fit_annual_maxima(maxima: &[Vec<f64>], min_years: usize) -> Vec<Option<Gumbel>> {

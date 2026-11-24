@@ -62,7 +62,7 @@ sensitivity_industry = 0.5
 sensitivity_energy = 0.6
 sensitivity_agriculture = 0.7
 status = "estimated"
-source = "Game design: shortages cut output of the dependent sector; sensitivities are the output loss per unit unserved share (estimates). Trend growth 2 % is a round number, not a forecast."
+source = "Game design: shortages cut output of the dependent sector; sensitivities are the output loss per unit unserved share (estimates). Trend growth 2 % is a round number, not a forecast; it applies only to a region without a historic GDP series (regions/<region>/gdp.csv)."
 
 [budget]
 interest_rate_annual = 0.03
@@ -218,7 +218,7 @@ depth_scale_m = 2.0
 depth_exponent = 0.6
 depth_damage = [[0.5, 0.22], [1.0, 0.38], [1.5, 0.53], [2.0, 0.64], [3.0, 0.82], [4.0, 0.90], [5.0, 0.96], [6.0, 1.0]]
 exposure = [[1.0, 0.0], [30.0, 0.030], [100.0, 0.106], [300.0, 0.158]]
-value_eur_per_person = 80000.0
+value_eur_per_person = 60000.0
 fund_share = 0.15
 regional_share = 0.2
 design_return_years = 100.0
@@ -226,7 +226,7 @@ approval_points_per_gdp_percent = 4.0
 approval_cap = 12.0
 output_loss_per_damage = 0.3
 status = "derived"
-source = "Depth-damage: JRC global flood depth-damage functions (Huizinga, de Moel and Szewczyk 2017, JRC105688, read): the European residential curve is printed only as a figure, the report states that the African curve is nearly identical to it (at most 10 % apart at 3 m), so the African residential table is used (0.5 m 0.22 ... 6 m 1.0). Depth over the protection from the normal depth of a wide channel (Manning, depth ~ Q^0.6); depth_scale_m is an estimate (2 m: a peak of 1.5 times the protection flow stands about 0.55 m deep behind the levee). Exposure: people in the flood zones of Austria 270,996 (HQ30), 957,258 (HQ100) and 1,419,473 (HQ300) (Rechnungshof 2025/35, from BMLRT data, read), divided by about 9.0 million inhabitants. Value per person flooded: JRC maximum residential damage 750 EUR/m2 (Europe, 2007 prices) times about 45 m2 of living space per person, about 40,000 EUR at 2020 prices, doubled for businesses and infrastructure (estimated). Fund share: the federal water engineering administration spent more than 134 MEUR on emergency and follow-up works after the 2013 flood of 866 MEUR direct damage (Austrian application to the EU Solidarity Fund, bmi.gv.at, read), 15 %; private damage is compensated by the Laender with 60 % federal refunds from the Katastrophenfonds (Rechnungshof 2025/35). Design return period HQ100: Austrian design basis for flood protection (Rechnungshof 2025/35). Regional share 0.2 (a flood in a catchment package stands for a flood in a fifth of the country; 2002, 2005 and 2013 hit parts of three to five Laender), approval and output effects: game design (estimated)."
+source = "Depth-damage: JRC global flood depth-damage functions (Huizinga, de Moel and Szewczyk 2017, JRC105688, read): the European residential curve is printed only as a figure, the report states that the African curve is nearly identical to it (at most 10 % apart at 3 m), so the African residential table is used (0.5 m 0.22 ... 6 m 1.0). Depth over the protection from the normal depth of a wide channel (Manning, depth ~ Q^0.6); depth_scale_m is an estimate (2 m: a peak of 1.5 times the protection flow stands about 0.55 m deep behind the levee). Exposure: people in the flood zones of Austria 270,996 (HQ30), 957,258 (HQ100) and 1,419,473 (HQ300) (Rechnungshof 2025/35, from BMLRT data, read), divided by about 9.0 million inhabitants. Value per person flooded: JRC maximum residential damage 750 EUR/m2 (Europe, 2007 prices) times about 45 m2 of living space per person, about 40,000 EUR at 2020 prices, times 1.5 for businesses and infrastructure (estimated; calibrated on the country package, see docs/validation.md: with 80,000 the passive player's mean damage was 331 MEUR a year and the 2002 flood 4.75 bn EUR against about 3.2 bn recorded, with 60,000 the mean is near the 240 to 285 MEUR a year that the Rechnungshof 2025/35 expects). Fund share: the federal water engineering administration spent more than 134 MEUR on emergency and follow-up works after the 2013 flood of 866 MEUR direct damage (Austrian application to the EU Solidarity Fund, bmi.gv.at, read), 15 %; private damage is compensated by the Laender with 60 % federal refunds from the Katastrophenfonds (Rechnungshof 2025/35). Design return period HQ100: Austrian design basis for flood protection (Rechnungshof 2025/35). Regional share 0.2 (a flood in a catchment package stands for a flood in a fifth of the country; 2002, 2005 and 2013 hit parts of three to five Laender), approval and output effects: game design (estimated)."
 
 [drought_response]
 # Emergency supply and repairs of a drought: tankers bring a share of the household water lost

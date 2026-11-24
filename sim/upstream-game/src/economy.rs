@@ -1,6 +1,7 @@
 //! Economy proxy and the season budget.
 //!
-//! Output. Potential GDP grows at the trend rate. The output gap is
+//! Output. Potential GDP follows the region's historic real GDP series (`gdp.rs`) or, without one,
+//! grows at the trend rate. The output gap is
 //! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
 //! less) plus the GDP hit of sanctions and the output effects of historic world events
 //! (`world_events.rs`, a boom makes it negative down to -0.1); actual output closes `gap_smoothing` of the distance to
@@ -34,6 +35,34 @@ pub fn output_gap(cfg: &Config, s: &SeasonSummary) -> f64 {
         .clamp(0.0, 1.0)
 }
 
+/// Calendar time (years) of the middle of the season `st` is about to resolve.
+fn season_time(st: &CountryState) -> f64 {
+    f64::from(st.year()) + (f64::from(st.season_of_year()) + 0.5) / f64::from(SEASONS_PER_YEAR)
+}
+
+/// Potential output of the season: the region's historic series when it has one
+/// (`gdp.rs`), else the previous potential grown by the trend of `rules.toml`.
+pub fn potential_at_season(cfg: &Config, st: &CountryState) -> f64 {
+    match &cfg.gdp {
+        Some(g) => g.at(season_time(st)),
+        None => {
+            st.potential_gdp_meur_year
+                * (1.0 + cfg.rules.economy.trend_growth_annual)
+                    .powf(1.0 / f64::from(SEASONS_PER_YEAR))
+        }
+    }
+}
+
+/// Growth of potential output that counts as normal in the season, per year: the series' own
+/// smooth growth, or the trend of `rules.toml`. The prosperity driver is growth minus this.
+pub fn reference_growth(cfg: &Config, st: &CountryState) -> f64 {
+    cfg.gdp
+        .as_ref()
+        .map_or(cfg.rules.economy.trend_growth_annual, |g| {
+            g.trend_growth(st.year())
+        })
+}
+
 /// Result of the GDP step.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct EconomyStep {
@@ -56,8 +85,7 @@ pub fn step_economy(
     extra_gap: f64,
 ) -> EconomyStep {
     let e = &cfg.rules.economy;
-    let potential = st.potential_gdp_meur_year
-        * (1.0 + e.trend_growth_annual).powf(1.0 / f64::from(SEASONS_PER_YEAR));
+    let potential = potential_at_season(cfg, st);
     let gap = output_gap(cfg, s);
     let hit: f64 = st
         .sanctions
@@ -218,7 +246,33 @@ mod tests {
         let s = SeasonSummary::calm(7e6);
         let e = step_economy(&cfg, &st, &s, 0.0);
         assert_eq!(e.gap, 0.0);
-        assert!((e.growth_annual - cfg.rules.economy.trend_growth_annual).abs() < 0.005);
+        // Historic series (Austria): growth of the series itself, 1950 to 1955 about 6 % a year.
+        assert!(cfg.gdp.is_some());
+        assert!(
+            (e.growth_annual - reference_growth(&cfg, &st)).abs() < 0.03,
+            "{} vs {}",
+            e.growth_annual,
+            reference_growth(&cfg, &st)
+        );
+        assert!(e.growth_annual > 0.04);
+        // Without a series: the trend of rules.toml.
+        let mut plain = cfg.clone();
+        plain.gdp = None;
+        let st = CountryState::new(&plain, 1);
+        let e = step_economy(&plain, &st, &s, 0.0);
+        assert!((e.growth_annual - plain.rules.economy.trend_growth_annual).abs() < 0.005);
+    }
+
+    #[test]
+    fn the_series_sets_the_start_level_and_the_country_value_agrees() {
+        let cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let g = cfg.gdp.as_ref().unwrap();
+        assert!((st.gdp_meur_year / g.at(1949.875) - 1.0).abs() < 1e-12);
+        // society.toml keeps the 1950 level of the series as its fallback value.
+        assert!((cfg.country.country.gdp_meur_year / g.year_value(1950) - 1.0).abs() < 0.05);
+        assert_eq!(g.first_year(), cfg.country.country.start_year);
+        assert!(g.last_year() >= 2100);
     }
 
     #[test]

@@ -119,7 +119,8 @@ capacities after condition and the sites of operating border stations.
 
 ## Economy and budget
 
-Potential GDP grows at the trend; the output gap is `sum_s gdp_share * sensitivity * unserved
+Potential GDP follows the region's historic real GDP series (`regions/<region>/gdp.csv`, below) or,
+without a table, grows at the trend of `rules.toml`; the output gap is `sum_s gdp_share * sensitivity * unserved
 share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
 season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
 receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
@@ -127,6 +128,35 @@ corruption)`); costs = the mandatory recurring costs (next section), project ope
 construction, enforcement, research, admin of new laws, side payments, interest. `debt_after =
 debt_before - (revenue - costs)` (tested). The budget is the national water fund's: health care is
 paid by another ministry and is not in it.
+
+### Historic GDP series (`gdp.rs`, `regions/<region>/gdp.csv`, optional)
+
+Columns `year, gdp_meur_2020, source, status` (status `observed`, `forecast`, `projection`). Austria:
+1960 to 2024 European Commission AMECO `AUT.1.1.0.0.OVGD` (real GDP at 2020 reference levels, ESA 2010),
+2025 to 2027 the Commission forecast of the same file (autumn 2025), 1950 to 1959 the growth of the Maddison
+Project Database 2023 (GDP per head times population) chained to the AMECO level of 1960, and 2028 to 2100 a
+trend projection: the compound growth of 2004 to 2024 (1.24 % a year), constant. The SSP2 GDP path of the IIASA
+SSP database was not used: its public data service needs a login that the pipeline does not have; the trend
+of the last two decades is the documented replacement (an SSP2 table can be dropped into the same file).
+`pipeline/gdp_series.py` downloads both sources into `data/raw/gdp-at/` and writes the table. 1950 is
+46,613 million EUR at 2020 prices (6,750 EUR per head), 1960 83,326, 2000 303,485, 2020 380,318, 2024
+414,261 (before: 45,000 flat in 1950, 2 % a year, 174,000 in 2020).
+
+The series is potential output: values are annual means, placed at mid-year and interpolated
+geometrically between seasons; the first season starts at the level of the season before it.
+The output gap from water shortages, sanctions and floods applies on top. The prosperity driver of
+approval is growth minus the series' own growth around the year (ten-year compound rate), so the 1950s
+boom is normal and a recession such as 2009 or 2020 still shows as a negative deviation.
+
+Double counting with world events: the observed years already contain the oil crises, the 2008 crisis,
+COVID-19, the opening of the East and EU accession. With a series, `output` and `potential` effects
+of world events do nothing while the series observes the year (`world_events::output_loss`, `fire`); all other
+effects (research, running cost, approval, laws, diplomacy) stay, and the newspaper effect box says
+"Economic output: already in the historic record". Without a series the events cut output as before.
+The tariff stays at the 1950 price: no long historic real water-price series was found (Eurostat HICP
+water supply starts in 1996, ÖVGW tariff statistics were not located), so there is nothing to apply from 1950.
+Population is not a game table of its own: the simulation takes it from the region's population
+grids scaled to Statistik Austria censuses (`region.toml`), so no population series was added.
 
 ## Mandatory costs (`mandatory.rs`)
 
@@ -147,15 +177,16 @@ statistics in `regions/common/actions.toml [flood]`.
 | Water administration and gauges | `1.0 EUR * people / 4 + 0.3 MEUR/4 * laws in force * people / 8 M + sum stations * EUR per station type / 4` | 6.9 MEUR/yr without stations and laws; a stream gauge costs 15,000 EUR a year, and one in the Ybbs package stands for 165 in the country (2.5 MEUR/yr) |
 | Research staff | sum over owned nodes of `node_meur_year / 4` (0.1 to 4 MEUR/yr per node; oral rehydration 0: health care) | 0 (the passive player owns only the start node); about 20 MEUR/yr with the whole tree |
 | Outbreak response | `(waterborne cases * 60 EUR + cholera cases * 5,000 EUR) * detection / 1e6`, waterborne = diarrhoea cases of the nodes times their share of days failing the microbial check; detection 0.7 with the water-quality laboratory, 0.8 with health surveillance | below 0.5 MEUR/yr (the Ybbs supply rarely fails) |
-| Flood repairs | sum over units of `fund_share * damage`, see below | 0 in most years; 10 (2002), 377 (autumn 2007, a 280-year peak), 194 MEUR (2009); 8 MEUR/yr on average 1951 to 2020 |
+| Flood repairs | sum over units of `fund_share * damage`, see below | 0 in most years; 8 (2002), 282 (autumn 2007, a 280-year peak), 145 MEUR (2009) in the Ybbs package; the country package pays 37 MEUR/yr on average (damage 248 MEUR/yr) |
 | Drought emergency supply | `(0.1 * household m3 lost to a drought * 15 EUR + public m3 lost to it * 1 EUR) / 1e6`; drought = source dry, low-flow rule, source run out among its users | 0 (Ybbs shortages of the passive player come from full intakes, which are missing capacity, not drought) |
 
-**Grants and connection.** The statutory rate is a step function of the country (Austria: 2 % from
-1950, Wasserbautenfoerderungsgesetz 1948; 5 % from 1959, Wasserwirtschaftsfonds); the law
+**Grants and connection.** The statutory rate is a step function of the country (Austria: 5 % from
+1950, Wasserbautenfoerderungsgesetz 1948; 11 % from 1959, Wasserwirtschaftsfonds); the law
 `municipal_grants` changes it by -10 to +30 points. The real federal share was about 20 % (40 % with
-the Laender); the game's fund collects less than the real federal water budget (levy 0.04 % of a
-GDP growing at the 2 % trend, reaching 174 bn EUR in 2020 against 380 bn real; tariff at the 1950
-price), so its statutory share is the balance value. The rate sets the pace of the connection
+the Laender); the game's fund collects less than the real federal water budget (levy 0.04 % of the historic GDP,
+380 bn EUR in 2020; tariff at the 1950 price), so its statutory share is the balance value: with the historic
+series a passive player at 10 % and 20 % (the real share) is bankrupt by 1980 (debt 1.0 bn EUR; 9.6 bn in 2020),
+while 5 % and 11 % keep it near balance. The rate sets the pace of the connection
 programme: the society crate keeps the lead over the calendar (`GrantState::lead_years`, advanced
 by `(pace - 1) / 4` per season), and the adapter takes the connected share of the demand rows at
 `year + lead` (household water moves between the network and self-supply, the household demand
@@ -175,7 +206,7 @@ levee projects. No damage when `Q <= Q_p`. Above: depth over the protection `h =
 Q_p)^0.6 - 1)` (Manning, wide channel), damage factor `D(h)` from the JRC depth-damage curve,
 people flooded `P * E(T)` with `T` the return period of `Q` and `E` the share of people in the flood
 zone of that return period (Austria: 3.0 % HQ30, 10.6 % HQ100, 15.8 % HQ300; log-linear, constant
-beyond 300 years), damage `= P * E(T) * 80,000 EUR * D(h)`, fund share 15 %. `P` is the unit's
+beyond 300 years), damage `= P * E(T) * 60,000 EUR * D(h)`, fund share 15 %. `P` is the unit's
 people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fifth of the country;
 1 for a whole-country package). A large flood shifts all groups' approval by `-4` points per
 percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
@@ -196,19 +227,18 @@ reduction per unit) or a higher `Q_p` (protection per unit) without changing the
 
 **Balance of a passive player** (Ybbs at Opponitz, seed 1, no decisions,
 `UPSTREAM_DEV_KEEP_OFFICE=1`, test `real_campaign_budget_of_a_passive_player`; full table in
-`docs/validation.md`): reserve 83 MEUR at the end of 1957 and 199 MEUR at the end of 1970 (before:
-208 and 1,063), back near zero (20 MEUR) by 2000, debt of 311 MEUR after the autumn-2007 flood and 369
-MEUR at the end of 2020, 1.6 years of revenue (before: a reserve of 8,115 MEUR). Revenue rises from
-78 MEUR (1951) to 234 MEUR (2020); outside flood years the mandatory costs take 85 to 110 % of it (above 100 % in the oil-price years 1974 to 1990, when the network costs more).
+`docs/validation.md`, 2026-11-24 historic GDP): reserve 89 MEUR at the end of 1957 and 197 MEUR at the end
+of 1970, debt 142 MEUR in 2000, 244 MEUR after the autumn-2007 flood and a reserve of 327 MEUR at the end of
+2020. Revenue rises from 79 MEUR (1951) to 316 MEUR (2020); outside flood years the mandatory costs take
+55 to 105 % of it. The whole-country package (`data/export/austria`) is not balanced: see Scale and open points.
 
 **Scale and open points.** National revenue against national costs: the network, grants,
 administration base, outbreak and drought lines scale with people and volumes, so a whole-country
 package (k near 1) gets the same per-person sizes; point stations count once each there
 (`country area / package area` = 1) and floods use `regional_share` only through `k - 1`. In the
 single-catchment package one region stands for a fifth of the country, so the size of a flood is
-plausible but its frequency is that of one region: the mean flood repair (8 MEUR/yr, 55 MEUR/yr of
-damage) is below the Austrian mean (several hundred MEUR of damage a year; 2002: about 3 bn, 2005:
-680 MEUR, 2013: 866 MEUR); the country package resolves this. The statutory grant rate, the network
+plausible but its frequency is that of one region: the mean flood repair of the catchment is far below the Austrian mean; the country package resolves this
+(mean damage 248 MEUR a year against 240 to 285 expected by the Rechnungshof 2025/35, 2002: 3.6 bn against about 3.2 bn, docs/validation.md). The statutory grant rate, the network
 cost rates and the per-station and per-node costs are balance values or estimates (see the sources
 in `rules.toml`).
 

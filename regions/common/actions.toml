@@ -134,5 +134,6 @@ record_years = 80
 area_exponent = 0.75
 min_record_years = 10
 min_days_per_year = 300
+min_flood_m3s = 1.0
 status = "estimated"
-source = "Gumbel fit by moments: Chow, Maidment and Mays 1988, Applied Hydrology, eq. 12.2.2 (recalled). Index-flood method (Dalrymple 1960): flood quantiles scale with catchment area to a power below 1; exponents of 0.6 to 0.85 are common for the mean annual flood (recalled, no Austrian regional value read). Record of up to 80 years (the whole record of the Ybbs package) for the fit, at least 10 years and 300 days per year: game design."
+source = "Gumbel fit by moments: Chow, Maidment and Mays 1988, Applied Hydrology, eq. 12.2.2 (recalled). Index-flood method (Dalrymple 1960): flood quantiles scale with catchment area to a power below 1; exponents of 0.6 to 0.85 are common for the mean annual flood (recalled, no Austrian regional value read). Mean annual maximum of at least 1 m3/s (min_flood_m3s) for a unit to have a flood zone: game design, because the Gumbel fit of a dry valley with flows near 1e-3 m3/s makes every rain event a flood of record (found on the country package, units 26 and 39 charged 70 MEUR a season). Record of up to 80 years (the whole record of the Ybbs package) for the fit, at least 10 years and 300 days per year: game design."

@@ -264,14 +264,19 @@ impl CountryState {
                     .map_or(0.0, |(_, s)| *s),
             })
             .collect();
+        // A historic series gives the level of the season before the first (so that the first
+        // season grows like the others); else the country's value.
+        let start_gdp = cfg.gdp.as_ref().map_or(c.country.gdp_meur_year, |g| {
+            g.at(f64::from(c.country.start_year) - 0.125)
+        });
         let mut s = CountryState {
             season: 0,
             start_year: c.country.start_year,
             rng: seed,
             population: c.country.population,
             served_share: 1.0,
-            gdp_meur_year: c.country.gdp_meur_year,
-            potential_gdp_meur_year: c.country.gdp_meur_year,
+            gdp_meur_year: start_gdp,
+            potential_gdp_meur_year: start_gdp,
             debt_meur: c.country.debt_meur,
             groups,
             political_capital: cfg.rules.capital.start,

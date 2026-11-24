@@ -10,6 +10,7 @@ pub mod data;
 pub mod diplomacy;
 pub mod economy;
 pub mod epidemic;
+pub mod gdp;
 pub mod groups;
 pub mod mandatory;
 pub mod policy;

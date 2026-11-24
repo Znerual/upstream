@@ -608,6 +608,7 @@ impl Campaign {
             .into_iter()
             .zip(gauge_floods)
             .map(|(s, g)| s.or(g))
+            .map(|g| g.filter(|g| costs::mean_annual_maximum(g) >= params.flood.min_flood_m3s))
             .collect();
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
