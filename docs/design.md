@@ -322,7 +322,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`);
     mandatory recurring costs of the water fund (network, grants to municipalities, outbreak response,
     administration and gauges, research staff, flood repair, drought emergency supply; 2026-11-24).
-11. Whole-country model (done, merged 2026-11-24; weather generator fit, land cover, lakes, quality loads and irrigation of the country package still open): Austria as one connected model on a 200 m
+11. Whole-country model (done, merged 2026-11-24; land cover, lakes, quality loads, irrigation, moisture links and the
+    supply lines of the record in the country package since 2026-11-24, `docs/modules/country.md` section 6; open: the
+    weather generator fit and the climate patterns of the country box): Austria as one connected model on a 200 m
     country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
     Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
     and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`).
@@ -330,10 +332,12 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     land use and compaction (fast runoff from dry, crusted or compacted topsoil; separate topsoil and
     subsoil drought; root uptake by depth). Starts when the whole-country model reaches its
     regionalisation stage, so that all catchments are recalibrated once, together.
-13. Land use and weather (decided 2026-11-24): moisture recycling (`upstream_sim::moisture`, built,
-    not yet in the game) connected at country scale, plus a local biophysical temperature effect of
-    forest, settlements and cleared land on evapotranspiration and snowmelt. Follows the country
-    package.
+13. Land use and weather (done 2026-11-24): moisture recycling (`moisture::Feedback`, UTrack footprints, central
+    response 0.5 with the band 0 to 1) in the game at country scale, and the local temperature effect of forest
+    (nights +1.7 K, Lee et al. 2011), settlements (+1.0 / +0.3 K, estimated) and cleared land on evapotranspiration
+    and snowmelt, both acting on the player's departure from the historical land cover (`docs/modules/landcover.md`,
+    "Land use and weather in the game"). Open: wetland drainage and restoration in the feedback, the neighbours'
+    land use, the preview ensembles without the adjustment, a verified urban value.
 14. Floodplains and storm water (decided 2026-11-24): retention areas, polders, river widening,
     sewers and storm-water basins as build actions, after item 12. They plug into the flood damage of
     the water fund (`docs/modules/society.md`, Mandatory costs) as a lower season peak or a higher

@@ -51,10 +51,29 @@ demand and the two Vienna spring water mains: household 482 of 485, industry 169
 0.97. Austria's public supply in the statistics is 0.6 to 0.7 bn m3 per year; the domain's public withdrawal of 2011 is
 0.74 bn m3 per year, of which about 1.5 million people abroad, so about 0.63 bn m3 for Austria.
 
-**Budget of a passive player** (1950-2020, `UPSTREAM_DEV_KEEP_OFFICE=1`): with the old supply the debt reached 15.1 bn
-EUR at the end of 2020 (tariff revenue 57 MEUR per year around 2020, drought emergency supply 100 to 130 MEUR per year);
-with the supply changes the fund holds a reserve of 2.0 bn EUR at the end of 2020 (tariff revenue 181 MEUR, drought
-response 2 to 22 MEUR per year, the flood years 1965, 1975 and 2002 as the largest costs).
+**Irrigation** (step `irrigation`: INVEKOS 2024 parcels of the whole country, 2,956,449 parcels in 222 crop uses,
+FAO-56 run of the units 1991-2020 with the region table): 18,536 ha irrigated, 19.5 Mm3 per year gross, 105 mm on the
+irrigated area. The statistics give 69 Mm3 per year for Austria (BMLRT 2021b, `regions/austria/irrigation.toml`) and
+about 20,000 ha irrigated per year in the Marchfeld alone (AREAL): the national scale 0.07 of `default_unit_scale`
+spreads the irrigation evenly over all farmland, so the model has a quarter to a third of the national volume.
+Open: an irrigable-area table per unit (irrigation districts) instead of the national scale. In the game the farm
+wells (10 mm per day over the irrigated area) deliver 22 Mm3 per year in 1950-1951.
+
+**Budget of a passive player** (1950-2020, `UPSTREAM_DEV_KEEP_OFFICE=1`):
+
+| Package | Debt (+) or reserve (-) end of 2020 | Tariff revenue 2020 | Drought response | Grants 2020 |
+|---|---|---|---|---|
+| main's country package (old supply, no quality layer) | +15.1 bn EUR | 57 MEUR | 100 to 130 MEUR per year | 17 MEUR |
+| new supply, no quality layer | -2.1 bn EUR | 181 MEUR | 2 to 23 MEUR per year | 17 MEUR |
+| new supply with all layers (this package) | +6.2 bn EUR | 183 MEUR | 0 to 16 MEUR per year | 81 MEUR |
+
+With the quality layer the sewer share of the region's series applies (`CostDrivers::sewer_connected`, 0 without the
+layer), so the fund pays the sewer connection grants of the national build-out (65 to 80 MEUR per year more from the
+1990s, 1.04 bn EUR outstanding in 2020); the floods of 1965 (512 MEUR repairs), 1975 and 2002 (597 MEUR) are the
+largest single costs. The supply changes remove the drought emergency supply and raise the tariff revenue threefold.
+
+**Speed**: a campaign turn of the country package 151 ms before the layers, 1,255 ms with them before tuning, about
+300 ms after (sparse supply volumes, row-wise mixing, empty tiles skipped; `real_campaign_season_time`, 8 seasons).
 
 ## 2026-11-24: Austria as one model (country model, stage 3), KGE per eHYD gauge
 

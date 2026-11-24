@@ -264,15 +264,19 @@ Two changes (`sim/upstream-godot/src/water.rs`):
 
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
-people abroad) puts Austria at about 0.63 bn m3 per year, inside the 0.6 to 0.7 bn of the statistics. Passive player
-1950-2020: a reserve of 2.0 bn EUR at the end of 2020 instead of 15.1 bn EUR debt (`docs/validation.md`).
+people abroad) puts Austria at about 0.63 bn m3 per year, inside the 0.6 to 0.7 bn of the statistics. The irrigated farms get their own wells (`farm_wells_mm_day`, 10 mm per day
+over the irrigated area). Passive player 1950-2020: 6.2 bn EUR debt at the end of 2020 instead of 15.1 bn; without the
+sewer connection grants that the quality layer brings in (its sewer share), a reserve of 2.1 bn (`docs/validation.md`).
 
 ### 6.3 Climate patterns of the country
 
 `climate_patterns` without `patterns_from` fits the CMIP6 daily (6 models, box widened by 1.5 degrees), the monthly
 15-model ensemble and the EURO-CORDEX total precipitation over the country box (46.15-49.25 N, 9.3-17.4 E), as for a
 catchment; the regional cut-outs go to `data/raw/euro-cordex-<name>`. One pattern for the whole country (open: per-unit
-patterns for the Alpine west and the Pannonian east).
+patterns for the Alpine west and the Pannonian east). Status 2026-11-24: the CMIP6 daily and monthly downloads of the
+country box are complete; the EURO-CORDEX cut-outs were still downloading at the end of the session (27 of the run
+files done), so the package keeps the Ybbs patterns as the stand-in. To finish: remove `patterns_from` from
+`regions/austria/country.toml`, run `build_country.py --steps climate_patterns,display`.
 
 ### 6.4 Speed
 
