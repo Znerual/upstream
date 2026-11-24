@@ -573,6 +573,53 @@ pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)
     }
 }
 
+/// Inspector row of the water use view on the water-saving building code: the law in force with
+/// its cut at the present compliance, the household demand of the unit after the laws, a coming
+/// change; abroad, that the law does not apply. Empty without player actions.
+pub fn building_code_row(game: &Game, unit: usize) -> Vec<(String, String)> {
+    let f = &game.facts;
+    let (Some(code), Some(&table), Some(&now)) = (
+        f.building_code.as_ref(),
+        f.household_table_m3d.get(unit),
+        f.household_now_m3d.get(unit),
+    ) else {
+        return Vec::new();
+    };
+    let label = "Building code".to_string();
+    if !f.governed.get(unit).copied().unwrap_or(true) {
+        return vec![(
+            label,
+            format!(
+                "Your laws do not apply abroad: the households here use the demand of the table, {table:.0} m3/day."
+            ),
+        )];
+    }
+    let below = if table > 0.0 { 1.0 - now / table } else { 0.0 };
+    let demand = format!(
+        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season).",
+        100.0 * below.abs(),
+        if below >= 0.0 { "below" } else { "above" },
+        100.0 * code.adjustment
+    );
+    let mut text = if code.in_force {
+        format!(
+            "In force: {}. Compliance {:.0} %: household use falls by {:.1} % once the buildings follow. {demand}",
+            code.level_text,
+            100.0 * code.compliance,
+            100.0 * code.target_cut
+        )
+    } else {
+        format!("{}. {demand}", code.level_text)
+    };
+    if let Some((coming, seasons)) = &code.pending {
+        text.push_str(&format!(
+            " Coming in {seasons} season{}: {coming}.",
+            if *seasons == 1 { "" } else { "s" }
+        ));
+    }
+    vec![(label, text)]
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
 pub fn extra_rows(
     game: &Game,
@@ -608,6 +655,8 @@ pub fn extra_rows(
                 ));
             }
         }
+        // The water-saving building code acts on the households of the unit.
+        rows.extend(building_code_row(game, unit));
         return rows;
     }
     let Some(ls) = game.landscape.as_ref() else {

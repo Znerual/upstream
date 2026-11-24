@@ -14,7 +14,8 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health and law_land: the law window at its Public health or Land, fields and roads section)
+##                          law_health, law_land and law_buildings: the law window at its Public health, Land, fields
+##                          and roads or Towns and buildings section)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -536,5 +537,7 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_health()
 	elif panel == "law_land":
 		action_panels.show_law_land()
+	elif panel == "law_buildings":
+		action_panels.show_law_buildings()
 	elif panel != "":
 		action_panels.open_window(panel)

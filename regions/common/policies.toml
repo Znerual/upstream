@@ -179,7 +179,7 @@ status = "estimated"
 source = "Game design; a household demand cut of 15 % at full strictness is an estimate (fixtures and appliances)."
 
 [policy.display]
-explain = "Water-saving taps, toilets and appliances in buildings. Households use less water; the rule takes years to reach all buildings."
+explain = "Requires water-saving taps, toilets, showers and appliances in new and renovated buildings. Household water use falls step by step as the buildings follow, which relieves the springs, wells and rivers your towns draw on. It applies in your country only. Environmental groups and the water utilities support it; industry and households object to the costs."
 format = "effect_percent"
 decimals = 0
 text = "Household water use cut by {value}"

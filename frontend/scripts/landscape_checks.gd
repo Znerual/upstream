@@ -405,4 +405,33 @@ func _land_laws(dir: String) -> int:
 	for r in sim.view_inspect("quality", unit)["rows"]:
 		if r[0] == "Road-salt limit":
 			print("water-quality inspector of unit %d: %s" % [unit, r[1]])
+	return _building_code(sim, actions, unit)
+
+
+## The water-saving building code in the Towns and buildings section: its quote, the order, the
+## law in force after its delay and the Building code row of the water use inspector.
+func _building_code(sim, actions, unit: int) -> int:
+	var code := {}
+	for p in actions.policies():
+		if p.get("buildings", false):
+			code = p
+	if code.get("id", "") != "building_code":
+		return _fail("the building code is not in the Towns and buildings section")
+	var q: Dictionary = actions.quote_policy("building_code", 0.67, "")
+	if not q["ok"] or q["approval"].is_empty() or q["enforcement_meur_year"] <= 0.0:
+		return _fail("building code quote: %s" % [q])
+	print("building_code at 0.67: %s; capital %.1f, enforcement %.2f M EUR/yr, approval %s" % [actions.policy_level_text("building_code", 0.67), q["capital"], q["enforcement_meur_year"], q["approval"]])
+	var e: String = actions.plan_policy("building_code", 0.67, "")
+	if e != "":
+		return _fail("building code: " + e)
+	for i in 10:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	var row := ""
+	for r in sim.view_inspect("water_use", unit)["rows"]:
+		if r[0] == "Building code":
+			row = r[1]
+	print("water use inspector of unit %d: %s" % [unit, row])
+	if not row.contains("In force") or not row.contains("below the demand table"):
+		return _fail("the water use inspector shows no building code in force: '%s'" % row)
 	return 0

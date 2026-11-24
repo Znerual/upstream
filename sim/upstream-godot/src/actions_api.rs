@@ -1143,6 +1143,9 @@ impl UpstreamActions {
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
+                // Rules for buildings (section "Towns and buildings"): the water-saving
+                // building code.
+                d.set("buildings", matches!(p.kind, PolicyKind::BuildingCode));
                 // Rules for fields and roads (section "Land, fields and roads"): soil protection,
                 // the fertiliser limit and the road-salt limit.
                 d.set(

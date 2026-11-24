@@ -776,6 +776,7 @@ impl Campaign {
         };
         let mut campaign = campaign;
         campaign.init_flood_land(&mut game);
+        campaign.publish_facts(&mut game);
         Ok((campaign, game))
     }
 
@@ -2025,6 +2026,7 @@ impl Campaign {
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
         self.reserve_prev_m3 = capital.reserve_m3;
+        self.publish_facts(game);
         self.last = Some(SeasonOutcome {
             year: date.season_year(),
             season: date.season(),
@@ -3049,6 +3051,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 }
 
 mod costs;
+mod facts;
 pub mod flood_land;
 #[cfg(test)]
 mod flood_land_tests;
