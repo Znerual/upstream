@@ -426,6 +426,70 @@ fn glacier_albedo(frame: &mut Frame, game: &Game, grid: &DisplayGrid) {
     frame.counts = [0, seen.len(), 0];
 }
 
+/// Inspector rows of the soil and of the works on floodplains and in towns of a unit
+/// (`actions/flood_land.rs`): compaction of the fields and whether the soil responds to it,
+/// reconnected floodplain and polder with their water, storm-water basin and disconnected roofs.
+pub fn works_rows(basin: &upstream_sim::basin::Basin, unit: usize) -> Vec<(String, String)> {
+    let mut rows = Vec::new();
+    if !basin.compaction.is_empty() {
+        let c = basin.compaction(unit);
+        let text = if basin.has_layered_soil(unit) {
+            format!(
+                "fields {:.0} % compacted (calibrated at {:.0} %): heavy rain runs off {} than at calibration",
+                100.0 * c,
+                100.0 * basin.compaction_reference,
+                if c > basin.compaction_reference {
+                    "more"
+                } else {
+                    "less"
+                }
+            )
+        } else {
+            format!(
+                "fields {:.0} % compacted; no effect on the water: this package simulates the soil as one store",
+                100.0 * c
+            )
+        };
+        rows.push(("Soil".into(), text));
+    }
+    for (label, store) in [
+        ("Floodplain", basin.river.floodplain(unit)),
+        ("Polder", basin.river.polder(unit)),
+    ] {
+        if let Some(f) = store {
+            rows.push((
+                label.into(),
+                format!(
+                    "{:.0} ha connected, {:.2} Mm3 of {:.2} Mm3 filled; flooded on {} days so far",
+                    f.params.area_m2 / 1e4,
+                    f.storage_m3 / 1e6,
+                    f.params.capacity_m3() / 1e6,
+                    f.flooded_days
+                ),
+            ));
+        }
+    }
+    let basin_m3 = basin
+        .storm_basins
+        .get(unit)
+        .and_then(Option::as_ref)
+        .map_or(0.0, |b| b.capacity_m3);
+    let disconnected = basin
+        .landcover
+        .as_ref()
+        .map_or(0.0, |c| c.disconnected(unit));
+    if basin_m3 > 0.0 || disconnected > 0.0 {
+        rows.push((
+            "Storm water".into(),
+            format!(
+                "retention basins {basin_m3:.0} m3; {:.0} % of the sealed area drains to soakaways",
+                100.0 * disconnected
+            ),
+        ));
+    }
+    rows
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
 pub fn extra_rows(
     game: &Game,
@@ -480,6 +544,7 @@ pub fn extra_rows(
             if let Some(ppm) = ls.co2_ppm(game.current_date().map_or(2000, |d| d.year)) {
                 rows.push(("CO2".into(), format!("{ppm:.0} ppm (vegetation response)")));
             }
+            rows.extend(works_rows(basin, unit));
         }
         "glaciers" => {
             if let Some((_, km2, volume)) =

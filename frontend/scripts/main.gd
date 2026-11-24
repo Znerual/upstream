@@ -8,11 +8,13 @@ extends Node3D
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
-##                          wetland; UPSTREAM_WETLAND_SHARE=P sets its target, see wetland_tool.gd)
+##                          wetland, floodplain, storm_water, soil_care; UPSTREAM_WETLAND_SHARE=P sets the wetland
+##                          target, see wetland_tool.gd; the floodplain and storm-water settings are in flood_tool.gd)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
-##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits)
+##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
+##                          law_health and law_land: the law window at its Public health or Land and soil section)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
 ##   UPSTREAM_INTRO=1|0     show or skip the introduction (shown in interactive games only, intro.gd)
@@ -517,5 +519,7 @@ func _screenshot_actions() -> void:
 			climate_panel.scroll_to_end()
 	elif panel == "law_health":
 		action_panels.show_law_health()
+	elif panel == "law_land":
+		action_panels.show_law_land()
 	elif panel != "":
 		action_panels.open_window(panel)

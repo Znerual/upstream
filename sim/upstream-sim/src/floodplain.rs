@@ -26,7 +26,8 @@
 //! - **Return**: once the river is below the threshold the store drains back as a linear reservoir
 //!   with time constant `release_days` (the outflow rule of the SWAT impoundments, Neitsch et al.
 //!   2011, section 8:1.2, as in [`crate::wetland`]), never so much that the river rises above the
-//!   threshold again.
+//!   threshold again. The last centimetre of mean depth drains on one day, so that the store does
+//!   empty (a linear reservoir alone never does) and the flooded days count real inundation.
 //! - **Losses**: the flooded part of the area is `A * S / S_max` (flooded area proportional to the
 //!   stored volume, a prismatic floodplain); it loses open-water evaporation and seepage through
 //!   its bed at `seepage_mm_day` to the groundwater below. Seepage is held as pending recharge and
@@ -38,6 +39,9 @@
 
 /// Seconds per day.
 const DAY_S: f64 = 86_400.0;
+
+/// Mean depth below which the remaining water drains back at once, m.
+const RESIDUAL_DEPTH_M: f64 = 0.01;
 
 /// Parameters of one floodplain or polder.
 #[derive(Clone, Debug, PartialEq)]
@@ -169,8 +173,9 @@ impl Floodplain {
             self.storage_m3 -= day.release_m3;
             out += day.release_m3;
         }
-        if self.storage_m3 < 1e-6 {
-            // Round-off: hand the rest back to the river.
+        if self.storage_m3 < RESIDUAL_DEPTH_M * p.area_m2 && river_m3 <= threshold_m3 {
+            // The last centimetre runs back through the channels on the same day (a linear
+            // reservoir would never quite empty the floodplain).
             out += self.storage_m3;
             day.release_m3 += self.storage_m3;
             self.storage_m3 = 0.0;

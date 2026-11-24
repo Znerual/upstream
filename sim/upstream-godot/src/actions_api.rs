@@ -1082,6 +1082,8 @@ impl UpstreamActions {
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
+                // Rules for the land: the soil-protection law (section "Land and soil").
+                d.set("land", matches!(p.kind, PolicyKind::SoilProtection));
                 d.set(
                     "water",
                     matches!(

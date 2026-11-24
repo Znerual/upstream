@@ -51,6 +51,7 @@ var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
+var _law_land_anchor: Control  # heading of the Land and soil section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
 var _tool_header: HBoxContainer
@@ -365,6 +366,9 @@ func _rebuild_tool() -> void:
 		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
 		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
 		"wetland": "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years.",
+		"floodplain": "Click a unit on a river. Reconnect former floodplain (levees removed or set back) or dike a retention polder; both lower flood peaks downstream.",
+		"storm_water": "Click a unit with a town. Retention basins, unsealing or separate sewers for part of its sealed area: less fast runoff, fewer sewer overflows.",
+		"soil_care": "Click a unit with fields. Pay for fixed wheel lanes, lighter machines and cover crops: compacted fields loosen over years.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
 	# stays on the title as a tooltip.
@@ -415,7 +419,7 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
-	if controller.tool in ["landuse", "wastewater", "wetland"]:
+	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care"]:
 		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 
@@ -580,7 +584,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules and public health")
+			_set_title("Law", "Water allocation, environmental rules, public health and soil")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -607,7 +611,7 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 		["Water administration and gauges", -b.get("administration", 0.0), "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."],
 		["Research staff", -b.get("research_staff", 0.0), "Staff and operation of the researched nodes (see the research window)."],
 		["Outbreak response", -b.get("outbreak_response", 0.0), "Sampling, boil-water notices, emergency chlorination and tankers when tap water fails or cholera spreads; health care is paid by the health ministry. Treatment, the public-health law, a laboratory and surveillance lower it."],
-		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs and levees lower it."],
+		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."],
 		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
 	]
 
@@ -878,6 +882,14 @@ func _fill_law() -> void:
 		_law_health_anchor = _label(_window_body, "Public health", 15)
 		for p in health_laws:
 			_law_row(p)
+	# Land and soil: rules for field traffic against compaction (docs/modules/soil.md).
+	var land_laws: Array = api.policies().filter(func(p): return p.get("land", false))
+	_law_land_anchor = null
+	if not land_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_land_anchor = _label(_window_body, "Land and soil", 15)
+		for p in land_laws:
+			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
@@ -1126,9 +1138,19 @@ func _fill_budget() -> void:
 
 ## Opens the law window scrolled to its Public health section (screenshots: UPSTREAM_PANEL=law_health).
 func show_law_health() -> void:
+	await _show_law_section("health")
+
+
+## Opens the law window scrolled to its Land and soil section (screenshots: UPSTREAM_PANEL=law_land).
+func show_law_land() -> void:
+	await _show_law_section("land")
+
+
+func _show_law_section(section: String) -> void:
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if _law_health_anchor != null and is_instance_valid(_law_health_anchor):
+	var anchor: Control = _law_health_anchor if section == "health" else _law_land_anchor
+	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")
-		scroll.scroll_vertical = int(_law_health_anchor.position.y) - 8
+		scroll.scroll_vertical = int(anchor.position.y) - 8

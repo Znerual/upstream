@@ -342,3 +342,283 @@ fn previews_of_the_new_orders_show_the_unit_flows() {
         .is_ok()
     );
 }
+
+/// Season figures of one campaign run for the measurement below.
+#[derive(Debug, Default)]
+struct Run {
+    /// Annual maximum daily flow at the outlet and at the watched unit, m3/s, per year.
+    outlet_max: Vec<f64>,
+    unit_max: Vec<f64>,
+    outlet_mean_m3s: f64,
+    flood_repair_meur: f64,
+    recharge_mm: f64,
+    fast_runoff_mm: f64,
+    seasons: usize,
+}
+
+/// Plays `seasons` of the package in `dir` after `setup`, from the season `from` on recording
+/// the outlet and `unit` flows, the flood repair and the recharge.
+fn measure_run(
+    dir: &std::path::Path,
+    seasons: usize,
+    from: usize,
+    unit: usize,
+    setup: impl Fn(&mut Campaign, &Game),
+) -> Run {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
+    setup(&mut c, &g);
+    let mut run = Run::default();
+    let (mut year, mut ymax, mut umax) = (0, 0.0f64, 0.0f64);
+    let mut days = 0usize;
+    for s in 0..seasons {
+        let out = c.advance(&mut g).unwrap();
+        assert!(out.report.balance_error_mm().abs() < 1e-3);
+        if s < from {
+            continue;
+        }
+        if out.year != year {
+            if year != 0 {
+                run.outlet_max.push(ymax);
+                run.unit_max.push(umax);
+            }
+            year = out.year;
+            ymax = 0.0;
+            umax = 0.0;
+        }
+        for d in &out.report.daily_unit_outflow_m3s {
+            ymax = ymax.max(d[g.package().outlet]);
+            umax = umax.max(d[unit]);
+        }
+        run.outlet_mean_m3s += out.report.daily_discharge_m3s.iter().sum::<f64>();
+        days += out.report.days;
+        run.flood_repair_meur += out.turn.budget.flood_repair;
+        run.recharge_mm += out.report.recharge_mm;
+        run.seasons += 1;
+    }
+    run.outlet_mean_m3s /= days.max(1) as f64;
+    let _ = &mut run.fast_runoff_mm;
+    run
+}
+
+fn mean(v: &[f64]) -> f64 {
+    v.iter().sum::<f64>() / v.len().max(1) as f64
+}
+
+/// Measurement on an exported package (`UPSTREAM_DATA`, default Greimpersdorf): the same weather
+/// with and without floodplain, storm-water and soil orders, and with the compaction path held at
+/// the calibration reference. Prints the figures of `docs/validation.md`. Run with
+/// `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p upstream-godot measure_flood_land --
+/// --include-ignored --nocapture` (`UPSTREAM_SEASONS_CHECK` seasons, default 160).
+#[test]
+#[ignore = "needs the exported game package"]
+fn measure_flood_land_on_the_package() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-greimpersdorf"));
+    let seasons: usize = std::env::var("UPSTREAM_SEASONS_CHECK")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(160);
+    let from = 16; // after the build times
+    // Units: the river with the most restorable floodplain, the towns, the fields.
+    let (probe, pg) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = probe.units();
+    let own: Vec<usize> = (0..units).filter(|u| probe.owners.is_own(*u)).collect();
+    let by = |f: &dyn Fn(usize) -> f64| {
+        let mut v: Vec<(usize, f64)> = own.iter().map(|&u| (u, f(u))).collect();
+        v.sort_by(|a, b| b.1.total_cmp(&a.1));
+        v
+    };
+    let plains = by(&|u| probe.floodplain_potential_ha(&pg, u).unwrap_or(0.0));
+    let towns = by(&|u| probe.sealed_ha(&pg, u));
+    let fields = by(&|u| probe.farmland_ha(&pg, u));
+    let watch = plains[0].0;
+    println!(
+        "package {}: {units} units; floodplain potential (unit, ha) {:?}",
+        dir.display(),
+        &plains[..plains.len().min(5)]
+    );
+    println!("sealed (unit, ha) {:?}", &towns[..towns.len().min(5)]);
+    println!("farmland (unit, ha) {:?}", &fields[..fields.len().min(5)]);
+    drop((probe, pg));
+
+    let base = measure_run(&dir, seasons, from, watch, |_, _| {});
+    // Floodplains: every own unit's whole restorable floodplain reconnected.
+    let plain = measure_run(&dir, seasons, from, watch, |c, g| {
+        for (u, ha) in &plains {
+            if *ha >= 5.0 {
+                c.plan(
+                    g,
+                    Action::Floodplain {
+                        unit: *u,
+                        hectares: *ha,
+                        polder: false,
+                    },
+                )
+                .unwrap();
+            }
+        }
+    });
+    // Polders on the same land instead.
+    let polder = measure_run(&dir, seasons, from, watch, |c, g| {
+        for (u, ha) in &plains {
+            if *ha >= 10.0 {
+                c.plan(
+                    g,
+                    Action::Floodplain {
+                        unit: *u,
+                        hectares: *ha,
+                        polder: true,
+                    },
+                )
+                .unwrap();
+            }
+        }
+    });
+    // Storm water: retention, disconnection and separation for a quarter of every town's sealed
+    // area (where the unit allows it).
+    let storm = measure_run(&dir, seasons, from, watch, |c, g| {
+        for (u, ha) in &towns {
+            if *ha < 1.0 {
+                continue;
+            }
+            for m in ["retention", "unsealing", "separation"] {
+                let _ = c.plan(
+                    g,
+                    Action::StormWater {
+                        unit: *u,
+                        measure: m.into(),
+                        share: 0.25,
+                        units: 0.0,
+                    },
+                );
+            }
+        }
+    });
+    // Soil: the strict law and a programme on every unit with fields.
+    let soil = measure_run(&dir, seasons, from, watch, |c, g| {
+        c.plan_policy("soil_protection", 1.0, None).unwrap();
+        for (u, ha) in &fields {
+            if *ha >= 10.0 {
+                c.plan(
+                    g,
+                    Action::SoilCare {
+                        unit: *u,
+                        units: 0.0,
+                    },
+                )
+                .unwrap();
+            }
+        }
+    });
+    // No compaction path: the fields stay at the calibration reference.
+    let flat = measure_run(&dir, seasons, from, watch, |c, _| {
+        let r = c.scape.rules.compaction.reference();
+        c.scape.rules.compaction.path = vec![[1900.0, r]];
+    });
+    let line = |name: &str, r: &Run| {
+        println!(
+            "{name:>10}: outlet annual max {:.1} m3/s (largest {:.1}), unit {watch} annual max {:.2} m3/s, outlet mean {:.3} m3/s, flood repair {:.1} M EUR, recharge {:.1} mm over {} seasons",
+            mean(&r.outlet_max),
+            r.outlet_max.iter().cloned().fold(0.0, f64::max),
+            mean(&r.unit_max),
+            r.outlet_mean_m3s,
+            r.flood_repair_meur,
+            r.recharge_mm,
+            r.seasons
+        );
+    };
+    for (n, r) in [
+        ("base", &base),
+        ("floodplain", &plain),
+        ("polder", &polder),
+        ("storm", &storm),
+        ("soil", &soil),
+        ("no path", &flat),
+    ] {
+        line(n, r);
+    }
+    let pct = |a: f64, b: f64| 100.0 * (a - b) / b;
+    println!(
+        "changes against base: floodplain outlet max {:+.1} %, unit max {:+.1} %, repair {:+.1} %; polder outlet max {:+.1} %, unit max {:+.1} %, repair {:+.1} %; storm outlet max {:+.2} %; soil outlet max {:+.2} %; no path outlet max {:+.2} %",
+        pct(mean(&plain.outlet_max), mean(&base.outlet_max)),
+        pct(mean(&plain.unit_max), mean(&base.unit_max)),
+        pct(plain.flood_repair_meur, base.flood_repair_meur),
+        pct(mean(&polder.outlet_max), mean(&base.outlet_max)),
+        pct(mean(&polder.unit_max), mean(&base.unit_max)),
+        pct(polder.flood_repair_meur, base.flood_repair_meur),
+        pct(mean(&storm.outlet_max), mean(&base.outlet_max)),
+        pct(mean(&soil.outlet_max), mean(&base.outlet_max)),
+        pct(mean(&flat.outlet_max), mean(&base.outlet_max)),
+    );
+}
+
+/// Measurement on an exported package (`UPSTREAM_DATA`, default Greimpersdorf): runoff of one
+/// summer storm (60 mm in a day on a dry soil after the first summer seasons) on the unit with
+/// the most farmland, with the field compaction of 1950, of the calibration reference, of 2020,
+/// and of 2020 under the strict soil law and a soil-care programme. Prints the figures of
+/// `docs/validation.md`. Run with `cargo test --release -p upstream-godot measure_compaction_storm
+/// -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn measure_compaction_storm_on_the_package() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-greimpersdorf"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = c.units();
+    let farm = (0..units)
+        .max_by(|a, b| c.farmland_ha(&g, *a).total_cmp(&c.farmland_ha(&g, *b)))
+        .unwrap();
+    // Play into the first summer (1950: spring, summer).
+    for _ in 0..2 {
+        c.advance(&mut g).unwrap();
+    }
+    let rules = LandscapeRules::shared();
+    let path = |y: f64| rules.compaction.at(y);
+    let reference = rules.compaction.reference();
+    let law = rules.compaction.path.last().unwrap()[1]
+        * (1.0 - 0.4)
+        * (1.0 - rules.soil_care.compaction_cut);
+    let storm = |compaction: f64| {
+        let mut b = g.basin().clone();
+        b.quality = None;
+        b.water = None;
+        for u in 0..units {
+            b.set_compaction(u, compaction);
+        }
+        let day = upstream_sim::land::Forcing {
+            precipitation: 60.0,
+            temperature: 20.0,
+            pet: 4.0,
+        };
+        let d = b.step(&vec![day; units]);
+        (d.unit_runoff_mm[farm], d.runoff)
+    };
+    let shares = g.basin().landcover.as_ref().map(|lc| {
+        (
+            lc.group_share(farm, "crop"),
+            lc.group_share(farm, "grass"),
+            lc.group_share(farm, "forest"),
+        )
+    });
+    println!(
+        "unit {farm}: {:.0} ha farmland, crop/grass/forest shares {shares:?}, layered soil {}",
+        c.farmland_ha(&g, farm),
+        g.basin().has_layered_soil(farm)
+    );
+    for (name, comp) in [
+        ("1950", path(1950.5)),
+        ("reference", reference),
+        ("2020", path(2020.5)),
+        ("2020 with law and programme", law),
+    ] {
+        let (unit, basin) = storm(comp);
+        println!(
+            "{name:>28}: compaction {comp:.3}, runoff of the storm day unit {unit:.2} mm, basin {basin:.2} mm"
+        );
+    }
+}
