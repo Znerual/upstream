@@ -275,10 +275,17 @@ pub fn parse_zones(
                 optional(k, "aquifer_level_log10_k")?,
                 optional(k, "aquifer_level_porosity")?,
             ) {
-                (Some(l), Some(p)) => Some(upstream_sim::basin::PatternLevel {
-                    log10_conductivity_ms: l,
-                    porosity: p,
-                }),
+                (Some(l), Some(p)) => {
+                    let range = |a: &str, b: &str| -> Result<Option<(f64, f64)>, String> {
+                        Ok(optional(k, a)?.zip(optional(k, b)?))
+                    };
+                    Some(upstream_sim::basin::PatternLevel {
+                        log10_conductivity_ms: l,
+                        porosity: p,
+                        log10_range: range("aquifer_log10_k_min", "aquifer_log10_k_max")?,
+                        porosity_range: range("aquifer_porosity_min", "aquifer_porosity_max")?,
+                    })
+                }
                 _ => None,
             },
         );
@@ -946,7 +953,9 @@ mod tests {
             vec![
                 Some(upstream_sim::basin::PatternLevel {
                     log10_conductivity_ms: -5.5,
-                    porosity: 0.08
+                    porosity: 0.08,
+                    log10_range: None,
+                    porosity_range: None,
                 }),
                 None
             ]

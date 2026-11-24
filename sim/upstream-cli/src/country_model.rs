@@ -311,12 +311,18 @@ pub(crate) fn zone_units(
     Ok(take)
 }
 
+/// Size of the units of the donor calibrations (200 cells of 25 m), km: the blocks over which the
+/// range of the map pattern a calibration saw is taken.
+const BLOCK_KM: f64 = 5.0;
+
 /// Pattern level of every donor ([`basin::PatternLevel`]): the mean of the lithology table's log10
 /// conductivity and specific yield over the mapped cells of the gauge's whole catchment on the grid
 /// (also for a donor between two gauges, whose parameter file was calibrated on the whole
 /// catchment, `minus` only limits the units it serves). The donor's calibration moved the same map
 /// pattern to its calibrated values by the mean over its catchment, so the transfer keeps each
-/// cell's calibrated value whatever other units take the donor. `None` for zones.
+/// cell's calibrated value whatever other units take the donor. The level's range is that of the
+/// means over the 5 km blocks of the catchment (the units of the donor calibrations): units outside
+/// it are held at its edge. `None` for zones.
 pub(crate) fn donor_levels(
     units_dir: &str,
     net: &Network,
@@ -348,22 +354,56 @@ pub(crate) fn donor_levels(
             }
             let cell = terrain::snap_outlet(&acc, d.row, d.col, 10, d.area_km2 / cell_km2);
             let mask = terrain::catchment_mask(&dirs, cell);
+            // Means over the catchment and over blocks of the donor calibrations' unit size
+            // (5 km), whose range is the part of the pattern the calibration saw.
+            let block = (BLOCK_KM * 1000.0 / net.cell_m).round().max(1.0) as usize;
+            let mut blocks: BTreeMap<(usize, usize), (usize, usize, f64, f64)> = BTreeMap::new();
             let (mut n, mut k, mut y) = (0usize, 0.0, 0.0);
-            for (&m, &c) in mask.iter().zip(&class) {
-                if m && usize::from(c) < log_k.len() {
+            for (i, (&m, &c)) in mask.iter().zip(&class).enumerate() {
+                if !m {
+                    continue;
+                }
+                let b = blocks
+                    .entry((i / net.cols / block, i % net.cols / block))
+                    .or_default();
+                b.0 += 1;
+                if usize::from(c) < log_k.len() {
                     n += 1;
                     k += log_k[usize::from(c)];
                     y += sy[usize::from(c)];
+                    b.1 += 1;
+                    b.2 += log_k[usize::from(c)];
+                    b.3 += sy[usize::from(c)];
                 }
             }
-            let level = (n > 0).then(|| basin::PatternLevel {
-                log10_conductivity_ms: k / n as f64,
-                porosity: y / n as f64,
+            let full: Vec<(f64, f64)> = blocks
+                .values()
+                .filter(|b| 2 * b.0 >= block * block && b.1 > 0)
+                .map(|b| (b.2 / b.1 as f64, b.3 / b.1 as f64))
+                .collect();
+            let range = |f: &dyn Fn(&(f64, f64)) -> f64, mean: f64| {
+                let lo = full.iter().map(f).fold(mean, f64::min);
+                let hi = full.iter().map(f).fold(mean, f64::max);
+                Some((lo, hi))
+            };
+            let level = (n > 0).then(|| {
+                let (mk, my) = (k / n as f64, y / n as f64);
+                basin::PatternLevel {
+                    log10_conductivity_ms: mk,
+                    porosity: my,
+                    log10_range: range(&|b| b.0, mk),
+                    porosity_range: range(&|b| b.1, my),
+                }
             });
             if let Some(l) = level {
+                let (a, b) = l.log10_range.unwrap_or_default();
                 println!(
-                    "donor {}: aquifer pattern level log10 K {:.2}, specific yield {:.3} ({} cells)",
-                    d.name, l.log10_conductivity_ms, l.porosity, n
+                    "donor {}: aquifer pattern level log10 K {:.2} ({a:.2} to {b:.2} over {} blocks of {BLOCK_KM} km), specific yield {:.3} ({} cells)",
+                    d.name,
+                    l.log10_conductivity_ms,
+                    full.len(),
+                    l.porosity,
+                    n
                 );
             }
             Ok(level)
@@ -602,7 +642,8 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     };
     fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
     let mut zones = String::from(
-        "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,velocity_reference_km2\n",
+        "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,aquifer_log10_k_min,\
+         aquifer_log10_k_max,aquifer_porosity_min,aquifer_porosity_max,velocity_reference_km2\n",
     );
     for (d, level) in donors.iter().zip(&levels) {
         if d.zone.is_some() && !std::path::Path::new(&d.params).exists() {
@@ -611,14 +652,17 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         let file = format!("zones/{}.txt", d.name);
         fs::copy(&d.params, format!("{units_dir}/{file}"))
             .map_err(|e| format!("{}: {e}", d.params))?;
-        let (lk, por) = level.map_or((String::new(), String::new()), |l| {
-            (
-                format!("{}", l.log10_conductivity_ms),
-                format!("{}", l.porosity),
-            )
-        });
+        let text = |v: Option<f64>| v.map_or(String::new(), |x| format!("{x}"));
+        let (lk, por, k0, k1, p0, p1) = (
+            text(level.map(|l| l.log10_conductivity_ms)),
+            text(level.map(|l| l.porosity)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.0)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.1)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.0)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.1)),
+        );
         zones.push_str(&format!(
-            "{},{file},{},{lk},{por},{}\n",
+            "{},{file},{},{lk},{por},{k0},{k1},{p0},{p1},{}\n",
             d.name,
             if d.hargreaves { "hargreaves" } else { "pm" },
             d.velocity_reference_km2
@@ -878,9 +922,17 @@ pub(crate) fn load_inputs(
     };
     // The level of the map pattern at which each donor's aquifer values hold: the mean over its own
     // calibration catchment (zones: over their units, in `build_aquifer_zoned`).
-    let levels = match options.0.get("aquifer-table") {
-        Some(t) => donor_levels(units_dir, &net, &donors, &need("lithology")?, t)?,
-        None => vec![None; donors.len()],
+    // `--aquifer-level units`: the mean over the units each set serves instead (the rule before
+    // 2026-11-24, for comparison).
+    let levels = match (
+        options.0.get("aquifer-table"),
+        options.0.get("aquifer-level").map(String::as_str),
+    ) {
+        (Some(t), None | Some("catchment")) => {
+            donor_levels(units_dir, &net, &donors, &need("lithology")?, t)?
+        }
+        (_, None | Some("catchment" | "units")) => vec![None; donors.len()],
+        (_, Some(other)) => return Err(format!("unknown --aquifer-level {other:?}")),
     };
     // A zone's file may not exist before its calibration; it is needed once a unit takes it.
     let sets: Vec<Option<ParamSet>> = donors

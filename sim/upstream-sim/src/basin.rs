@@ -385,11 +385,17 @@ pub struct AquiferPattern {
 
 /// The level of the map pattern at which a parameter set's calibrated aquifer values hold: the
 /// area-weighted mean of the pattern over the catchment the set was calibrated on (log10 m/s and
-/// porosity).
+/// porosity), and the range of the pattern the calibration saw there (`None`: no limit). A unit's
+/// pattern value is held within that range: the calibration constrains the aquifer only for the
+/// lithologies of its catchment, and the map's contrasts (four orders of magnitude between
+/// crystalline rock and gravel) would otherwise carry a correction calibrated on one into the
+/// other.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PatternLevel {
     pub log10_conductivity_ms: f64,
     pub porosity: f64,
+    pub log10_range: Option<(f64, f64)>,
+    pub porosity_range: Option<(f64, f64)>,
 }
 
 impl AquiferPattern {
@@ -408,6 +414,8 @@ impl AquiferPattern {
         (a > 0.0).then(|| PatternLevel {
             log10_conductivity_ms: k / a,
             porosity: n / a,
+            log10_range: None,
+            porosity_range: None,
         })
     }
 
@@ -417,10 +425,14 @@ impl AquiferPattern {
     fn unit_values(&self, i: usize, p: &AquiferParams, level: Option<PatternLevel>) -> (f64, f64) {
         let (lk, por) = (self.log10_conductivity_ms[i], self.porosity[i]);
         match level {
-            Some(l) if lk.is_finite() && por.is_finite() => (
-                p.conductivity_ms * 10f64.powf(lk - l.log10_conductivity_ms),
-                (p.specific_yield * por / l.porosity.max(1e-6)).clamp(0.001, 0.5),
-            ),
+            Some(l) if lk.is_finite() && por.is_finite() => {
+                let within = |v: f64, r: Option<(f64, f64)>| r.map_or(v, |(a, b)| v.clamp(a, b));
+                let (lk, por) = (within(lk, l.log10_range), within(por, l.porosity_range));
+                (
+                    p.conductivity_ms * 10f64.powf(lk - l.log10_conductivity_ms),
+                    (p.specific_yield * por / l.porosity.max(1e-6)).clamp(0.001, 0.5),
+                )
+            }
             _ => (p.conductivity_ms, p.specific_yield),
         }
     }
@@ -2005,6 +2017,8 @@ mod tests {
         let level = PatternLevel {
             log10_conductivity_ms: -5.0,
             porosity: 0.1,
+            log10_range: None,
+            porosity_range: None,
         };
         let build = |zone: &[usize], levels: &[Option<PatternLevel>]| {
             build_aquifer_zoned(
@@ -2027,6 +2041,33 @@ mod tests {
         assert!((a.cells[0].specific_yield - 0.24).abs() < 1e-12);
         let (c, d) = (build(&[0, 0, 1], &[]), build(&[0, 1, 1], &[]));
         assert_ne!(c.cells[0].conductivity_ms, d.cells[0].conductivity_ms);
+    }
+
+    /// A unit whose lithology lies outside the range of the donor's calibration catchment takes
+    /// the value at the edge of that range.
+    #[test]
+    fn pattern_values_outside_the_calibrated_range_are_held_at_its_edge() {
+        let p = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.1,
+            thickness_m: 10.0,
+            drain_time_days: 30.0,
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-3.0, -7.5],
+            porosity: vec![0.25, 0.02],
+        };
+        let level = PatternLevel {
+            log10_conductivity_ms: -7.7,
+            porosity: 0.015,
+            log10_range: Some((-8.0, -7.0)),
+            porosity_range: Some((0.01, 0.03)),
+        };
+        let (k, y) = pattern.unit_values(0, &p, Some(level));
+        assert!((k - 1e-4 * 10f64.powf(0.7)).abs() < 1e-12);
+        assert!((y - 0.1 * 0.03 / 0.015).abs() < 1e-12);
+        let (k, _) = pattern.unit_values(1, &p, Some(level));
+        assert!((k - 1e-4 * 10f64.powf(0.2)).abs() < 1e-12);
     }
 
     /// A unit the map does not cover (abroad) takes the calibrated values of its set, and the
