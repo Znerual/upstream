@@ -130,6 +130,8 @@ pub struct BudgetReport {
     pub tariff_revenue: f64,
     /// Running cost of the public supply network.
     pub network_opex: f64,
+    /// Operation of the municipal waterworks (capacity added since the start).
+    pub works_opex: f64,
     /// Grants to municipal supply and sewer schemes.
     pub grants: f64,
     /// Outbreak response (not health care).
@@ -161,6 +163,7 @@ impl BudgetReport {
     /// The mandatory recurring costs (`mandatory.rs`).
     pub fn mandatory(&self) -> f64 {
         self.network_opex
+            + self.works_opex
             + self.grants
             + self.outbreak_response
             + self.administration
@@ -207,6 +210,7 @@ pub fn close_budget(
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,
         network_opex: mandatory::network_opex_meur(cfg, s) * running,
+        works_opex: mandatory::works_opex_meur(cfg, s) * running,
         grants: spending.grants_meur,
         outbreak_response: mandatory::outbreak_response_meur(cfg, s),
         administration: mandatory::administration(cfg, st, s).total(),

@@ -51,6 +51,8 @@ var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
+var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
+var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
 var _tool_header: HBoxContainer
@@ -365,6 +367,9 @@ func _rebuild_tool() -> void:
 		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
 		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
 		"wetland": "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years.",
+		"floodplain": "Click a unit on a river. Reconnect former floodplain (levees removed or set back) or dike a retention polder; both lower flood peaks downstream.",
+		"storm_water": "Click a unit with a town. Retention basins, unsealing or separate sewers for part of its sealed area: less fast runoff, fewer sewer overflows.",
+		"soil_care": "Click a unit with fields. Pay for fixed wheel lanes, lighter machines and cover crops: compacted fields loosen over years.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
 	# stays on the title as a tooltip.
@@ -415,7 +420,7 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
-	if controller.tool in ["landuse", "wastewater", "wetland"]:
+	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care"]:
 		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 
@@ -580,7 +585,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules and public health")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -599,15 +604,19 @@ func _fill_window() -> void:
 ## (upstream_game::mandatory; `t` is api.treasury() for the grant figures). Shared with the
 ## season report (hud.gd).
 static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
-	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains and sewers (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
+	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains, sewers and the growth of their waterworks (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
 		100.0 * t.get("grant_rate", 0.0), 100.0 * t.get("grant_statutory", 0.0), t.get("grant_pace", 1.0), t.get("grants_outstanding_meur", 0.0)]
+	var works_tip := "The municipal waterworks (wells, springs and river intakes of the towns) grow with the demand, and so do their costs. Operation: the fund pays staff and maintenance of the %.1f million m3/day added since the start (%.0f EUR per m3/day and year; the works of 1950 are inside the network line). Investment: the same capacity counts as investment of the municipalities at %.0f EUR per m3/day, of which the fund pays the grant rate (%.0f %% now) over 25 years: that part sits in the line Grants to municipalities." % [
+		t.get("works_added_total_m3d", 0.0) / 1.0e6, t.get("works_opex_eur_per_m3d_year", 0.0),
+		t.get("works_eur_per_m3d", 0.0), 100.0 * t.get("grant_rate", 0.0)]
 	return [
 		["Running cost of the network", -b.get("network_opex", 0.0), "Grows with the people connected (length of the mains) and the water delivered."],
+		["Municipal waterworks", -b.get("works_opex", 0.0), works_tip],
 		["Grants to municipalities", -b.get("grants", 0.0), grants_tip],
 		["Water administration and gauges", -b.get("administration", 0.0), "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."],
 		["Research staff", -b.get("research_staff", 0.0), "Staff and operation of the researched nodes (see the research window)."],
 		["Outbreak response", -b.get("outbreak_response", 0.0), "Sampling, boil-water notices, emergency chlorination and tankers when tap water fails or cholera spreads; health care is paid by the health ministry. Treatment, the public-health law, a laboratory and surveillance lower it."],
-		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs and levees lower it."],
+		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs, levees, reconnected floodplains and polders lower it."],
 		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
 	]
 
@@ -869,6 +878,15 @@ func _fill_law() -> void:
 		if not p["water"]:
 			continue
 		_law_row(p)
+	# Towns and buildings: the water-saving building code cuts the household demand of the
+	# player's units (not abroad; docs/modules/society.md, Rules stop at the border).
+	var building_laws: Array = api.policies().filter(func(p): return p.get("buildings", false))
+	_law_buildings_anchor = null
+	if not building_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_buildings_anchor = _label(_window_body, "Towns and buildings", 15)
+		for p in building_laws:
+			_law_row(p)
 	# Public health: boil-water notices and hygiene against waterborne epidemics; each law
 	# explains itself (policies.toml, [policy.display]).
 	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
@@ -877,6 +895,15 @@ func _fill_law() -> void:
 		_window_body.add_child(HSeparator.new())
 		_law_health_anchor = _label(_window_body, "Public health", 15)
 		for p in health_laws:
+			_law_row(p)
+	# Land, fields and roads: soil protection against compaction (docs/modules/soil.md), the
+	# fertiliser limit (nitrate) and the road-salt limit (chloride; docs/modules/landscape.md).
+	var land_laws: Array = api.policies().filter(func(p): return p.get("land", false))
+	_law_land_anchor = null
+	if not land_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_land_anchor = _label(_window_body, "Land, fields and roads", 15)
+		for p in land_laws:
 			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
@@ -929,6 +956,10 @@ func _law_row(p: Dictionary) -> void:
 		slider.max_value = p["max"]
 		slider.step = (p["max"] - p["min"]) / 40.0
 		slider.value = p["level"]
+		# Screenshots: UPSTREAM_LAW_SLIDER=id=level moves the slider of one law (the quote shows).
+		var wanted := OS.get_environment("UPSTREAM_LAW_SLIDER").split("=")
+		if wanted.size() == 2 and wanted[0] == id:
+			slider.value = float(wanted[1])
 		slider.custom_minimum_size = Vector2(220, 20)
 		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(slider)
@@ -953,6 +984,13 @@ func _law_row(p: Dictionary) -> void:
 		var q: Dictionary = api.quote_policy(id, v[0], v[1])
 		if q["ok"]:
 			info.text = "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])]
+			if q["enforcement_meur_year"] > 0.0:
+				info.text += " Enforcement up to %s a year." % controller.meur(q["enforcement_meur_year"])
+			var groups := PackedStringArray()
+			for a in q["approval"]:
+				groups.append("%s %+.0f" % [a["group"], a["points"]])
+			if not groups.is_empty():
+				info.text += " Target approval: " + ", ".join(groups) + "."
 			info.add_theme_color_override("font_color", DIM_TEXT)
 		else:
 			var err: String = q["error"]
@@ -1090,7 +1128,7 @@ func _fill_budget() -> void:
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)
 	_cell(total_row, _signed(total), 80, GOOD if total >= 0.0 else WARN)
-	_label(_window_body, "Grants to municipalities: the fund pays %.0f %% of their investment in mains and sewers (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years." % [
+	_label(_window_body, "Grants to municipalities: the fund pays %.0f %% of their investment in mains, sewers and the growth of their waterworks (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years." % [
 		100.0 * t["grant_rate"], 100.0 * t["grant_statutory"], controller.meur(t["grants_outstanding_meur"])], 11, DIM_TEXT, true)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]
@@ -1126,9 +1164,25 @@ func _fill_budget() -> void:
 
 ## Opens the law window scrolled to its Public health section (screenshots: UPSTREAM_PANEL=law_health).
 func show_law_health() -> void:
+	await _show_law_section("health")
+
+
+## Opens the law window scrolled to its Land, fields and roads section (screenshots: UPSTREAM_PANEL=law_land).
+func show_law_land() -> void:
+	await _show_law_section("land")
+
+
+## Opens the law window scrolled to its Towns and buildings section (UPSTREAM_PANEL=law_buildings).
+func show_law_buildings() -> void:
+	await _show_law_section("buildings")
+
+
+func _show_law_section(section: String) -> void:
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	if _law_health_anchor != null and is_instance_valid(_law_health_anchor):
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor}
+	var anchor: Control = anchors.get(section)
+	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")
-		scroll.scroll_vertical = int(_law_health_anchor.position.y) - 8
+		scroll.scroll_vertical = int(anchor.position.y) - 8

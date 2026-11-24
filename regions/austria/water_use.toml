@@ -14,6 +14,17 @@
 #     Bedarfsmodells", Endbericht 03-2021, BML (opac.geologie.ac.at), chapter 5, Tabelle 2.
 #   [BMLUK] bmluk.gv.at/themen/wasser/wasser-oesterreich/zahlen/trinkwasserverbrauch (read 2026-11).
 #   [BMF2019] Abschlussbericht Spending Review Siedlungswasserwirtschaft, BMF, section 3.2.
+# Sources of the connection rates abroad (supply.connection_rate_by_owner; docs/research/foreign-population.md):
+#   [EUROSTAT] Eurostat env_wat_pop, unit PC, POP_PWS (API, dataset of 2026-07-03, read 2026-11-24;
+#     data/raw/eurostat-env-wat-pop/env_wat_pop.json).
+#   [LFU2015] Bayerisches Landesamt fuer Umwelt, Merkblatt 1.1/1 (Dec 2015), Tab. 12 "Anschlussgrad an die
+#     oeffentliche Wasserversorgung in Bayern / Deutschland von 1979 bis 2013".
+#   [STJB1972] Statistisches Jahrbuch fuer die Bundesrepublik Deutschland 1972, p. 238, "Oeffentliche
+#     Wasserversorgung 1969": Bayern 10,490 thousand inhabitants, 9,371 thousand connected (89.3 %).
+#   [STJB1963] Statistisches Jahrbuch 1963, p. 270: building census 6.6.1961, 83.9 % of the residential buildings
+#     of the Federal Republic connected to a water network.
+#   [KRIZZ1984] V. Krizz, Pitna voda v zivotnim prostredi CSSR, Sbornik CSGS 89 (1), 1984, Tab. 4 and text: share of
+#     the population supplied by public waterworks 1980 CSR 74.0 %, SSR 62.7 %; 1960 CSR below 60 %, SSR below 30 %.
 
 [household]
 # Annual mean delivery to households, l/person/day.
@@ -85,6 +96,229 @@ year = 2023
 value = 0.93
 status = "verified"
 source = "[BMLUK]: about 93 % of the population served by central water supply, about 600,000 people by house wells and springs."
+
+# Connection rates of the units abroad, by owner (ISO 3166 alpha-3 of owners.csv): `upstream-cli demand` uses the
+# series of a unit's owner instead of `supply.connection_rate`. The national (Czech, Slovak, Hungarian) or Land
+# (Bavarian) figure is applied to every unit of the owner, so the Alpine foothills and the Bohemian-Moravian uplands
+# are likely lower than the value. Owners without a series (Italy, Slovenia, Liechtenstein: no figure found) keep
+# Austria's rates above. Values before 1960 are estimates throughout.
+# Germany (the German units are Bavarian but for 66 municipalities of Baden-Wuerttemberg on the Iller and the Brenz).
+[[supply.connection_rate_by_owner.DEU]]
+year = 1951
+value = 0.74
+status = "estimated"
+source = "No figure before 1961 found. Extrapolated back from 1961 at about 1 point per year (faster than the 0.6 points per year of 1961-1969); still far above Austria, as in 1969."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1961
+value = 0.84
+status = "estimated"
+source = "[STJB1963]: 83.9 % of the residential buildings of the Federal Republic connected at the building census 1961; the share of persons is higher (urban buildings hold more people), Bavaria lay about 4 points below the federal value in 1969 [STJB1972]; the two taken to cancel."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1969
+value = 0.893
+status = "verified"
+source = "[STJB1972]: Bayern 1969, 9,371 of 10,490 thousand inhabitants connected to the public network (89.3 %)."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1979
+value = 0.959
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1979 95,9 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1983
+value = 0.966
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1983 96,6 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1987
+value = 0.973
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1987 97,3 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1991
+value = 0.979
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1991 97,9 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1995
+value = 0.982
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1995 98,2 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 1998
+value = 0.984
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 1998 98,4 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2001
+value = 0.986
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 2001 98,6 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2004
+value = 0.988
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 2004 98,8 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2007
+value = 0.989
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 2007 98,9 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2010
+value = 0.991
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 2010 99,1 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2013
+value = 0.992
+status = "verified"
+source = "[LFU2015] Tab. 12: Bayern 2013 99,2 % of the total population."
+[[supply.connection_rate_by_owner.DEU]]
+year = 2022
+value = 0.9946
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, DE 2022: 99.46 %. Germany; Bavaria was 0.1 to 0.6 points below Germany in 1991-2013 [LFU2015]."
+# Czechia (Czech Republic; Czechoslovakia before 1993, Czech part).
+[[supply.connection_rate_by_owner.CZE]]
+year = 1951
+value = 0.4
+status = "estimated"
+source = "No figure found; set below the 1960 value (public supply grew fastest in the 1960s and 1970s [KRIZZ1984])."
+[[supply.connection_rate_by_owner.CZE]]
+year = 1960
+value = 0.55
+status = "estimated"
+source = "[KRIZZ1984]: 1960 below 60 % in the Czech lands (an upper bound); 0.55 taken."
+[[supply.connection_rate_by_owner.CZE]]
+year = 1980
+value = 0.74
+status = "verified"
+source = "[KRIZZ1984] Tab. 4: CSR 1980, 74.0 % of the population supplied by public waterworks (Statisticka rocenka CSSR)."
+[[supply.connection_rate_by_owner.CZE]]
+year = 1990
+value = 0.83
+status = "estimated"
+source = "CZSO statement (search snippet, not opened): the share rose by almost 10 points from 1990 to 92.8 % in 2009; consistent with 87.1 % in 2000."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2000
+value = 0.871
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2000: 87.1 %."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2005
+value = 0.916
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2005: 91.6 %."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2010
+value = 0.928
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2010: 92.8 %."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2015
+value = 0.942
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2015: 94.2 %."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2020
+value = 0.946
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2020: 94.6 %."
+[[supply.connection_rate_by_owner.CZE]]
+year = 2024
+value = 0.951
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CZ 2024: 95.1 %."
+# Slovakia (Slovak part of Czechoslovakia before 1993).
+[[supply.connection_rate_by_owner.SVK]]
+year = 1951
+value = 0.2
+status = "estimated"
+source = "No figure found; set below the 1960 bound."
+[[supply.connection_rate_by_owner.SVK]]
+year = 1960
+value = 0.28
+status = "estimated"
+source = "[KRIZZ1984]: 1960 below 30 % in Slovakia (an upper bound); 0.28 taken."
+[[supply.connection_rate_by_owner.SVK]]
+year = 1980
+value = 0.627
+status = "verified"
+source = "[KRIZZ1984] Tab. 4: SSR 1980, 62.7 % of the population supplied by public waterworks."
+[[supply.connection_rate_by_owner.SVK]]
+year = 2002
+value = 0.839
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, SK 2002: 83.9 %."
+[[supply.connection_rate_by_owner.SVK]]
+year = 2010
+value = 0.866
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, SK 2010: 86.6 %."
+[[supply.connection_rate_by_owner.SVK]]
+year = 2020
+value = 0.898
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, SK 2020: 89.8 %."
+[[supply.connection_rate_by_owner.SVK]]
+year = 2024
+value = 0.907
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, SK 2024: 90.7 %."
+# Hungary.
+[[supply.connection_rate_by_owner.HUN]]
+year = 1951
+value = 0.25
+status = "estimated"
+source = "No figure before 1995 found; set low (rural Hungary was largely on wells and public standpipes until the 1970s, not retrieved)."
+[[supply.connection_rate_by_owner.HUN]]
+year = 1995
+value = 0.9
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, HU 1995: 90.0 %."
+[[supply.connection_rate_by_owner.HUN]]
+year = 2000
+value = 0.999
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, HU 2000: 99.9 %."
+[[supply.connection_rate_by_owner.HUN]]
+year = 2007
+value = 1.0
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, HU 2007: 100.0 %."
+# Switzerland.
+[[supply.connection_rate_by_owner.CHE]]
+year = 1951
+value = 0.75
+status = "estimated"
+source = "No figure before 2012 found; set as Bavaria's (municipal supply of the Alpine foreland), no source."
+[[supply.connection_rate_by_owner.CHE]]
+year = 2012
+value = 0.992
+status = "verified"
+source = "[EUROSTAT] env_wat_pop, CH 2012: 99.2 %."
+
+# Municipal works follow the connections: public water supply is a duty of the municipalities and their
+# associations; as the connection rate above rose from 35 to 93 %, they built the wells, spring catchments and
+# intakes for the new connections, with the federal grants of the water fund (paid in the game budget, society.md
+# "Mandatory costs"). With `true` the game raises the existing intake capacities of every unit each season to the
+# baseline factors of regions/common/actions.toml times the demand of the year (never lowers them); the player's
+# projects add to them. With `false` the intakes stay at the start year's size, so the demand of the record
+# outgrows them (country package 2001-2010: one third of the public demand delivered). status: estimated (game
+# design; the delivered public volume then matches the statistics, docs/validation.md "Country supply").
+# The growth is not free: the capacity added each season (wells, springs and river intakes, not the farm wells) is
+# investment of the municipalities at `[grants] works_eur_per_m3d` of regions/common/rules.toml (300 EUR per m3/day,
+# estimate), so the water fund pays its grant rate on it over 25 years, and its operation (9 EUR per m3/day and year
+# of the capacity added since the start, `[network] works_eur_per_m3d_year`) is the budget line "Municipal
+# waterworks" (docs/modules/society.md, Mandatory costs).
+[supply.municipal_works]
+follow_demand = true
+# Wells of the irrigated farms, mm per day over the irrigated area of a unit (with `follow_demand`): the existing
+# wells of a unit get this capacity on top, so the irrigation fields of the package (FAO-56, at most
+# `season_limit_mm` per season, regions/austria/irrigation.toml) can draw their water. A field asks for its whole
+# refill (40 to 60 mm) on the day it reaches the trigger; 10 mm per day spreads that over about a week, the pace of
+# a sprinkler rotation. status: estimated (game design).
+farm_wells_mm_day = 10.0
 
 # Real (physical) network loss as a share of the water entering the network.
 [[supply.network_loss_fraction]]

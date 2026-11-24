@@ -256,6 +256,398 @@ data would replace the border scaling over Bavaria and the Czech Thaya); (4) the
 lithology pattern (`game.rs` passes none), unlike the country runs; (5) the weather generator of the extended package (the
 fit was still running at the export, so `check_package` reports the missing `climate/weather_params.txt`).
 
+## 2026-11-24: no double counting of the waterworks (network share of the grants base, pipe share of the running cost)
+
+The 1,600 EUR per newly connected person of the grants base came from the whole drinking-water investment (17.3 bn EUR), which
+holds the waterworks; since the works grow by themselves and enter the base at 300 EUR per m3/day, they were counted twice.
+`[grants] supply_eur_per_person` is now the network share, 1,390 EUR (86.8 %); `[network] eur_per_km_year` 1,300 to 1,130 EUR
+(the same share; its staff and maintenance part held the works, now the works line). Sources and arithmetic: `regions/common/rules.toml`
+[grants] and `docs/modules/society.md` (Municipal waterworks). Split: replacement value of the Austrian supply stock by asset type, calculated
+from counts and KPC unit prices of the study "Technische Herausforderungen in der Siedlungswasserwirtschaft" (data of 2011,
+Tabellen 12 to 17): production 2.27 bn EUR (springs 0.20, wells 0.11, treatment 0.07, buildings 0.71, reservoirs 0.89, pumps 0.23,
+control 0.06) = 13.2 %; network 14.98 bn EUR (mains 11.24, house connections 3.43, hydrants 0.30) = 86.8 %; sum 17.2 bn EUR, as
+the 17.3 bn EUR of the BMLUK sum. The study itself gives no stock split (new investment 93 % network, renewal 86 % network).
+No tests needed new expected values: the mandatory and grants tests read the constants from the rules.
+Passive player 1950-2020, seed 1, no decisions, same command as the entry below (`real_campaign_budget`), million EUR, negative
+debt is a reserve; "grants only" keeps the per-km rate at 1,300 (Ybbs runs only).
+
+| Package | Debt end of 2020 before | grants base only | both changes | Balance 2020 before | after | Grants payout 2020 before | after |
+|---|---|---|---|---|---|---|---|
+| Ybbs at Opponitz | +383 | +8 | -903 | +48 | +73 | 81.1 | 79.0 |
+| Ybbs at Greimpersdorf | +675 | +287 | -853 | +39 | +73 | 81.2 | 79.0 |
+| Country with the layers (`austria-layers`) | +8,628 | not run | +6,613 | -216 | -145 | not noted | 79.2 |
+
+The grants base moves little (-2 MEUR a year of payout in 2020), the largest part comes from the network line (-10 MEUR a year in
+2020, -13 % of the per-km half: 162.5 against 172.6 MEUR) and the interest on the cumulated difference. The passive player now has
+a reserve on both Ybbs packages (without the works cost it was -1,156 and -1,103), the country is still 6.6 bn EUR in debt (6.1 bn
+without the works cost).
+
+Open points. (1) The works of the start year (about 4 MEUR a year, 6 % of the 1950 network line of 60 MEUR) are no longer charged
+anywhere. (2) The renewal base is the pipes only; the renewal of the works (about 25 MEUR a year of eligible investment) is not
+counted. (3) The split uses replacement values of the stock as a proxy for the investment shares of the last 65 years, and the
+investment shares as a proxy for the running-cost shares. (4) The grants column of the 2026-11-24 entry below and the table in
+`society.md` were stale; the sizes in `society.md` were replaced by the measured values.
+
+## 2026-11-24: population and connection rates abroad (country package)
+
+Foreign units kept the GHS-POP pattern of 1975 before 1975 and Austria's connection rates. Now the pattern abroad is scaled
+to municipal totals (Bavaria: GENESIS 12411-002 and Heft 451; Czechia: CZSO censuses 1950-2021; population indices for the
+German cells outside Bavaria and the small parts) and the demand tables of foreign units take their owner's connection
+rates (`docs/research/foreign-population.md`, Implementation; `docs/modules/water-use.md`). Rebuilt with
+`build_country.py --steps population,display` on the extended package (1,216 units).
+
+Sample check, municipal totals that scale the grid, at mid-year as the demand tables use them, against the census (and the
+GENESIS value of 31 December before; 2020: GENESIS 31.12.2020 and the Czech census of 2021):
+
+| Place | 1950 census / model | 1961 census, 31.12.1960 / model | 1970 census, 31.12.1970 / model | 2020 reference / model |
+|---|---|---|---|---|
+| Munich | 830,833 / 830,833 | 1,085,067, 1,101,389 / 1,111,919 | 1,293,599, 1,311,987 / 1,301,457 | 1,488,202 / 1,481,451 |
+| Augsburg | 208,549 / 208,549 | 244,206, 241,671 / 242,417 | 254,233, 256,595 / 255,849 | 295,830 / 294,274 |
+| Regensburg | 119,633 / 119,633 | 127,343, 126,018 / 126,442 | 133,066, 134,491 / 134,067 | 152,270 / 151,433 |
+| Passau | 47,789 / 47,789 | 47,056, 47,760 / 47,827 | 48,797, 49,100 / 49,033 | 52,415 / 52,324 |
+| Brno | 299,099 / 299,870 | 324,173 / 324,868 | 344,218 / 343,365 | 398,510 (2021) / 397,119 |
+| Znojmo | 25,146 / 25,217 | 27,456 / 27,532 | 29,645 / 29,552 | 33,736 (2021) / 33,760 |
+
+The model equals the census at its date; the differences are the interpolation to mid-year (Bavaria from 1961 on the
+year-end Fortschreibung, which lies 1.5 to 2.5 % above the census of 1961 in the big cities). The part of a municipality inside the
+unit network is 99 to 101.5 % of its total for five of the six (cell rasterisation at the border); Munich's is 71 %: the west
+and north of the city drain to the cut Wuerm and Amper and lie outside the unit network.
+
+Country package, units abroad (demand tables, mid-year):
+
+| | 1951 before | 1951 after | 2023 before | 2023 after |
+|---|---|---|---|---|
+| People in units abroad | 6.92 million | 5.58 million | 8.34 million | 8.43 million |
+| German / Czech units | 5.28 / 1.38 million | 4.12 / 1.25 million | 6.59 / 1.44 million | 6.66 / 1.47 million |
+| Connection rate German / Czech units | 0.35 / 0.35 | 0.74 / 0.40 | 0.93 / 0.93 | 0.995 / 0.950 |
+| Public withdrawal of the units abroad (m3/day) | 248,000 | 371,000 | 1.68 million | 1.80 million |
+
+Map: Munich's cluster 982,000 people in 1951 (before 1.6 million; city 830,833 plus suburbs; the research note estimated
+0.93 million for city and Landkreis) and 1.93 million in 2023 (before 2.03 million); Augsburg 250,000 / 401,000,
+Regensburg 141,000 / 205,000, Passau 45,000 / 49,000, Brno 309,000 / 413,000, Znojmo 25,000 / 35,000 (1951 / 2023). 432 towns
+abroad hold 4.0 million people in 1951 and 6.6 million in 2023. Headless screenshots (water use view, `UPSTREAM_SITES_YEAR`
+1951 and 2020, Munich, Brno and the Bavarian Danube; `screenshots/foreign-population/`, not in git) were looked at by eye:
+the towns abroad keep their places and names, carry the hatching of household wells in 1951 (Bavaria 15 %, Czechia 42 %,
+Austria 48 % of the town's water use from wells) and none in 2020, and their water use grows four- to fivefold (Munich 87,000 to
+413,000 m3/day, Brno 22,000 to 85,000).
+
+Heft 451 parse: 1,322 of 2,078 Bavarian municipalities read for 1950 (80 % of the 1950 population of the Bavarian domain),
+the rest from the Kreis sums; every city of the table equals its printed value.
+
+## 2026-11-24: cost of the municipal waterworks that follow the demand (grant share plus operation)
+
+The works grew for free (`follow_demand`, country package entry below). Now the capacity they add is eligible investment
+and its operation is a budget line (`docs/modules/society.md`, Mandatory costs). Passive player 1950-2020, seed 1, no
+decisions: `UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_BUDGET_YEARS=71 UPSTREAM_DATA=<package> cargo test --release -p upstream-godot
+real_campaign_budget -- --include-ignored --nocapture` (the test prints the new column "works"). Same code with both unit costs
+set to 0 against the real values, million EUR; negative debt is a reserve.
+
+| Package | Debt end of 2020 before | after | Works operation 2020 (per year) | Capacity added 1950-2020 (m3/day, country scale) | Balance 2020 before | after |
+|---|---|---|---|---|---|---|
+| Ybbs at Opponitz (k = 772 to 939) | -1,156 | +383 | 20.9 | 1.95 million | +82 | +48 |
+| Ybbs at Greimpersdorf | -1,103 | +675 | 17.9 | 2.15 million | +78 | +39 |
+| Country with the layers (`austria-layers`, copy of the package of the layers branch, 789 units) | +6,104 | +8,628 | 18.4 | 2.44 million | -124 | -216 |
+| Country, older 909-unit package (`austria`, its `water_use.toml` has no `[supply.municipal_works]`) | +15,078 | unchanged (the works do not grow there) | 0 | 0 | -521 | -521 |
+
+The passive country budget gets 2.5 bn EUR (41 %) worse by 2020; the balance of the country package was negative before
+(-124 MEUR in 2020, interest 181 MEUR) and the extra interest on the extra debt (255 MEUR in 2020) is most of the
+2020 difference. Of the 2.5 bn about 0.9 bn is the operation itself (works line 9 to 18 MEUR a year from 1970) and the rest
+interest on it; the grant share on the added capacity is small (1.95 to 2.4 million m3/day times 300 EUR = 0.6 to 0.7 bn EUR
+of eligible investment, 5 to 11 % of it granted: at most 0.08 bn EUR over 25 years, outstanding commitments +3 MEUR in 2020).
+The grant rate was not changed.
+
+Unit costs (estimates, sources in `regions/common/rules.toml`): 300 EUR per m3/day of added capacity (EUR 2020; a production
+well of the Wasserwerk Grossharthau, Saxony, 2024: 265,000 EUR for 55 m3/h = 200 EUR per m3/day, about 170 at 2020 prices;
+154 to 412 USD per m3/day for new treatment plants in a survey, search summary only; well plus simple plant rounded to 300),
+operation 9 EUR per m3/day and year (3 % of the investment; no sourced Austrian or German value found). The capacity is the
+town's wells (0.8 times the demand), spring catchment (1.2) and river intake (0.5) of `regions/common/actions.toml`, so one
+m3/day of demand growth adds 2.5 m3/day and costs 750 EUR of eligible investment and 22.5 EUR a year to run.
+
+Choices and caveats. (1) The operation is charged on the capacity added since the start, not on the installed stock: with
+the stock of 1950 (2.5 times the 1950 demand) the line starts at 28 MEUR a year against a 64 MEUR network line that is already
+calibrated to the supply of 1950, and the passive country debt would be 10.2 bn instead of 8.6 (Opponitz 6.6 bn, Greimpersdorf
+2.7 bn); that first variant was measured and dropped. (2) The investment per connected person (1,600 EUR) comes from the whole
+drinking-water investment (17.3 bn EUR) and already holds works, so the eligible base counts them partly twice. (3) The
+operation line multiplies the cumulative catchment capacity with the current country scale `k` (k rises with the population
+share of the catchment, 772 to 939 at Opponitz), the grants add the capacity at the `k` of its season.
+
+## 2026-11-24: floodplains, storm water and soil compaction (game levers, roadmap item 14)
+
+Effect of the new levers (`docs/modules/floodplains.md`, `stormwater.md`, `soil.md`) in the game loop on the two Ybbs
+packages, same observed weather with and without the orders, 292 seasons from spring 1950, recorded from 1954 (after the
+build times) to 2023: `UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_SEASONS_CHECK=292 cargo test --release -p upstream-godot
+measure_flood_land -- --include-ignored --nocapture` (`UPSTREAM_DATA` selects the package). Scenarios, each alone against the
+base (which carries the compaction path):
+
+- floodplain: every own unit's whole restorable floodplain reconnected (Greimpersdorf 2,206 ha = 2.1 % of the area, capex
+  110 MEUR; Opponitz 1,121 ha, 56 MEUR);
+- polder: the same land diked as polders instead (66 Mm3, 265 MEUR; 33 Mm3, 134 MEUR);
+- storm: retention, unsealing and separation for a quarter of the sealed area of every town unit (246 ha and 39 ha sealed);
+- soil: the strict soil-protection law and a soil-care programme on every unit with fields (50,284 ha, 5.0 MEUR capex and
+  7.5 MEUR a year; Opponitz 14,813 ha);
+- no path: the field compaction held at the calibration reference (0.19) instead of the path (0.05 in 1950 to 0.35 in 2020).
+
+| Scenario | Greimpersdorf: mean annual outlet max (m3/s) | largest | flood repair (MEUR, 1954-2023) | recharge (mm) | Opponitz: mean annual outlet max | largest | flood repair | recharge |
+|---|---|---|---|---|---|---|---|---|
+| base | 231.3 | 587.8 | 306.0 | 7,292 | 152.8 | 407.0 | 419.2 | 1,858 |
+| floodplain | 199.9 (-13.6 %) | 534.6 | 177.7 (-42 %) | 7,341 (+0.7 %) | 134.4 (-12.1 %) | 390.3 | 305.3 (-27 %) | 1,917 (+3.2 %) |
+| polder | 222.5 (-3.8 %) | 407.2 (-31 %) | 27.6 (-91 %) | 7,294 | 147.8 (-3.3 %) | 355.3 (-13 %) | 87.0 (-79 %) | 1,861 |
+| storm | 231.3 (0.0 %) | 587.8 | 305.9 | 7,312 (+0.3 %) | 152.8 | 407.0 | 419.2 | 1,863 |
+| soil | 231.0 (-0.1 %) | 578.5 (-1.6 %) | 298.8 (-2.4 %) | 7,296 | 152.8 | 406.4 | 418.2 | 1,858 |
+| no path | 231.0 (-0.1 %) | 580.9 | 295.9 (-3.3 %) | 7,294 | 152.8 | 406.7 | 418.8 | 1,858 |
+
+Outlet mean flow changes by less than 0.03 % in every scenario. At the unit with the most restorable floodplain the mean
+annual maximum falls by 11.9 % (Greimpersdorf unit 10) and 10.3 % (Opponitz unit 8), inside the -10 to -16 % of Acreman et
+al. 2003 (table 1) for a reconnected reach and below the up to -17 % of active Danube floodplains for a 100-year flood (Eder et
+al. 2024): the reference check of the floodplain share `a = 0.5`. Polders, opening at the 10-year flood, leave the frequent
+floods alone and cut the large ones (largest flood -31 % and -13 %), so they remove most of the flood repair.
+
+Storm water: the towns are 0.2 % (Greimpersdorf) and 0.08 % (Opponitz) of the land, so the urban measures do not move the
+daily river peaks; they add recharge (+20 mm and +5 mm over the 70 years) and cut the combined-sewer overflow load of the
+served units (overflow factor 0.33 for a quarter each of retention, unsealing and separation;
+`actions::flood_land_tests::storm_water_orders_reach_the_basin_and_the_overflows`).
+
+Compaction acts on summer storms on fields, not on the annual floods of the Ybbs (long rain and snowmelt). One 60 mm summer
+storm on the unit with the most farmland after the first summer of 1950 (`measure_compaction_storm`):
+
+| Field compaction | Greimpersdorf unit 0 (37 % crop, 43 % grass): runoff of the day (mm) | basin (mm) | Opponitz unit 13 (51 % grass): unit (mm) | basin (mm) |
+|---|---|---|---|---|
+| 0.05 (path 1950) | 9.3 | 3.9 | 6.5 | 5.1 |
+| 0.19 (calibration reference) | 13.2 | 4.9 | 7.3 | 5.5 |
+| 0.35 (path 2020) | 18.2 | 6.3 | 8.3 | 6.1 |
+| 0.08 (2020 with the strict law and a soil-care programme) | 10.2 | 4.1 | 6.7 | 5.2 |
+
+The law and the programme together take back most of the rise since 1950 (-44 % of the storm-day runoff of the Greimpersdorf
+field unit against 2020); grassland units respond less (exposure 0.5). Water balance closed to below 1e-3 mm per season in
+every run.
+
+## 2026-11-24: country package layers (land cover, lakes, quality, irrigation, supply) against observations
+
+The landscape layers of `docs/modules/country.md` section 6 on the country package (909 units). The quality, water
+body and supply numbers come from the game itself, a passive campaign from 1950 (`real_campaign_quality_validation`,
+`real_campaign_supply_of_the_largest_units`, `real_campaign_budget_of_a_passive_player` in
+`sim/upstream-godot/src/actions/tests.rs`), sampled at the end of every season.
+
+**Land cover** (step `landcover`, area-weighted over the domain): forest 45.5 % in 1950 and 50.8 % in 2018 (conifer
+33.8 to 36.8, broadleaf 11.7 to 14.0), grass 30.8 to 26.5 %, crop 17.2 to 15.5 %, built 0.6 to 3.0 %. Austria's forest
+share in the national forest inventory is about 48 % (not re-read here); the domain holds Bavarian farmland and the
+Alpine foreland.
+
+**Lakes** (step `waterbodies`): 78 lakes and 29 reservoirs kept (8.2 and 1.26 km3). HydroLAKES with GLOBathy against
+the lake data of the Land Oberoesterreich (Basisdaten der groessten Seen von Oberoesterreich, read 2026-11-24): Attersee
+1,655 against 3,943 Mm3 (-58 %), Wolfgangsee 346 against 619 (-44 %), Irrsee 16 against 53 (-70 %), Traunsee 1,928
+against 2,302 (-16 %), Mondsee 461 against 510 (-10 %), Hallstaetter See 263 against 557 (-53 %); greatest depths 30
+to 49 m against 32 to 191 m. The five lakes outside the Traun donor take the published volume, area and depth
+(`regions/austria/reservoirs.csv`); the Hallstaetter See keeps the GLOBathy volume its donor was calibrated with.
+The largest reservoirs (Koelnbrein 205, Gepatsch 140, Schlegeis 129, Zillergruendl 90, Mooserboden 87 Mm3) come from
+GDW as before.
+
+**Reservoir filling** (stored over full volume of all placed reservoirs, 1990-2019, end of season): winter 42 %, spring
+49 %, summer 67 %, autumn 61 %. The rule curves fill the Alpine storage reservoirs over the melt season and draw them
+down in winter, the pattern of Austrian storage hydropower; the spring value is high because it is the end of May,
+after the start of the melt (the minimum of the hydropower storages is in April).
+
+**River nitrate** (96 stations of table 1 of the Austrian Nitrate Directive report 2024, mean 2015-2019, placed on the
+units with the GZUEV station list, `pipeline/quality_obs_nitrate_at.py`; simulated: mean of the 20 season-end values
+2015-2019, nitrogen times 4.43): median observed 6.4, simulated 4.3 mg NO3/L, Spearman rank correlation 0.40, median of
+the station ratios 1.37 (quartiles 0.59 and 2.30), 47 % of the stations within a factor of 2. Of the 79 stations whose
+snapped upstream area is at least 50 km2: Spearman 0.47, 52 % within a factor of 2. The misfit is the dry east: the
+Thaya, Zaya, Pulkau, Wulka and Leitha stations get 80 to 460 mg/L against 10 to 19 observed, where the hydrology has too
+little runoff (the poorest KGE of the country validation; no donor for the Pannonian lowland) and the loads are diluted
+in too little water; the Thaya above Hohenau also leaves the model at the cut. Without those rivers (57 stations) the
+median ratio is 1.22.
+
+**River temperature** (300 eHYD gauges with monthly water temperature, 2000-2019; season-end value against the observed
+mean of its month, 15,649 station-seasons): mean simulated 7.6, observed 8.8 degrees C, r 0.86, RMSE 2.95 K.
+
+**Public supply** (2001-2010, domain): before the supply changes only a third of the public demand was delivered
+(household 164 of 485, industry 57 of 170 Mm3 per year; Vienna's units 0.09 to 0.25 of their demand), because the
+intakes stayed at their 1951 size while the connection rate rose from 35 to 93 %. With the municipal works following the
+demand and the two Vienna spring water mains: household 482 of 485, industry 169 of 170 Mm3 per year, Vienna 0.96 to
+0.97. Austria's public supply in the statistics is 0.6 to 0.7 bn m3 per year; the domain's public withdrawal of 2011 is
+0.74 bn m3 per year, of which about 1.5 million people abroad, so about 0.63 bn m3 for Austria.
+
+**Irrigation** (step `irrigation`: INVEKOS 2024 parcels of the whole country, 2,956,449 parcels in 222 crop uses,
+FAO-56 run of the units 1991-2020 with the region table): 18,536 ha irrigated, 19.5 Mm3 per year gross, 105 mm on the
+irrigated area. The statistics give 69 Mm3 per year for Austria (BMLRT 2021b, `regions/austria/irrigation.toml`) and
+about 20,000 ha irrigated per year in the Marchfeld alone (AREAL): the national scale 0.07 of `default_unit_scale`
+spreads the irrigation evenly over all farmland, so the model has a quarter to a third of the national volume.
+Open: an irrigable-area table per unit (irrigation districts) instead of the national scale. In the game the farm
+wells (10 mm per day over the irrigated area) deliver 22 Mm3 per year in 1950-1951.
+
+**Budget of a passive player** (1950-2020, `UPSTREAM_DEV_KEEP_OFFICE=1`):
+
+| Package | Debt (+) or reserve (-) end of 2020 | Tariff revenue 2020 | Drought response | Grants 2020 |
+|---|---|---|---|---|
+| main's country package (old supply, no quality layer) | +15.1 bn EUR | 57 MEUR | 100 to 130 MEUR per year | 17 MEUR |
+| new supply, no quality layer | -2.1 bn EUR | 181 MEUR | 2 to 23 MEUR per year | 17 MEUR |
+| new supply with all layers (this package) | +6.1 bn EUR | 183 MEUR | 0 to 16 MEUR per year | 81 MEUR |
+
+With the quality layer the sewer share of the region's series applies (`CostDrivers::sewer_connected`, 0 without the
+layer), so the fund pays the sewer connection grants of the national build-out (65 to 80 MEUR per year more from the
+1990s, 1.04 bn EUR outstanding in 2020); the floods of 1965 (512 MEUR repairs), 1975 and 2002 (597 MEUR) are the
+largest single costs. The supply changes remove the drought emergency supply and raise the tariff revenue threefold.
+
+**Speed**: a campaign turn of the country package 151 ms before the layers, 1,255 ms with them before tuning (plus
+about 1 s from the irrigation fields), about 300 ms after (sparse supply volumes, row-wise mixing, empty tiles skipped,
+irrigation efficiency cached, rainfed fields not stepped in the game; `real_campaign_season_time`, 8 seasons; 340 ms
+measured at a load average of 25).
+
+## 2026-11-24: radiation glacier model in the game and the country model (Oetztaler Ache at Tumpen)
+
+Task: make the radiation glacier model of the albedo work (variant B) available where the game and the country model run, calibrate
+it on the Oetztal with the layered soil and the WGMS balances of Vernagtferner (VF) and Hintereisferner (HEF), and try to fix its
+lost validation balance and the retreat timing. Implementation: `docs/modules/snow-glacier.md`, sections "One glacier model in every
+driver", "Terrain factor of the radiation" and "Initial thickness shaped by the slope". Data written to
+`data/processed/glacier-radiation/` (band tables with terrain columns, all runs, packages and campaign tables; see the end).
+
+### The model in every driver
+
+The calibration, the country model (`upstream-cli country run`) and the game (`landscape.rs`) now build their glacier layer from one
+`GlacierConfig` read from the parameter file. The temperature-index layer is unchanged bit for bit (the Oetztal runs of the donor and
+of variant B give byte-identical simulated series and glacier series before and after; test
+`temperature_index_config_builds_the_layer_the_game_built_before`). The game and the country model hand the day's forcing-package
+weather to the glacier layer only (the other layers see the same inputs as before), the game's spin-up and previews use the mean
+weather of the calendar day. Tests: basin water balance with the radiation model, snow radiation melt, terrain factors and slope
+thickness over 25 warm years within 1e-6 mm; handing the weather to the layer equals passing it to the basin (bit for bit); the
+climatology keeps the radiation model on days without weather; the terrain factor of an equator-facing 30 degree slope matches the
+daily `R_b` of Klein (1977) within 1 %; a ridge shades a cell in winter and not in summer; the game's season loop with a radiation
+`params.txt` closes the balance and uses the weather of every day.
+
+### Calibrations (Oetztal, layered soil)
+
+Set-up as the donor: `kge-logkge-mam7-balance-var`, 1500 DDS runs, Hargreaves, 1963-1992 / 1993-2023, start 1961 from the 1969
+inventory, firn on, `--soil-layers 1`. The radiation variants use the band table with terrain columns
+(`upstream-cli glaciers --latitude`), the terrain factor on and a constant bare-ice albedo of 0.23 (the late-summer satellite mean of
+the albedo work, 1985-2025, no trend), so that the parameters transfer to the country and to the years after the record without an
+albedo series. All rows are evaluations of the stored parameter files with the final code; balances in mm w.e. per year (WGMS), glacier
+area inside the catchment in km2 on 1 October (Austrian Glacier Inventories 1998, 2006, 2015: 114, 102, 82). The calibration objective
+of the current model is that of a re-run from its file (the file itself, 1 extra DDS step); B's files were fitted with the earlier code
+(before the aquifer fix of the layered-soil entry), hence its low MAM7 now.
+
+| Variant | Cal. objective | Cal. KGE / NSE | Val. KGE / NSE | Jul-Sep val. KGE | Val. MAM7 (obs 3.78) | VF cal. / val. (obs -149 / -875) | HEF cal. / val. (obs -380 / -1137) | Area 1998 / 2006 / 2015 (obs 114 / 102 / 82) |
+|---|---|---|---|---|---|---|---|---|
+| Current model, temperature index, seed 1 (donor) | 0.9307 | 0.926 / 0.878 | 0.902 / 0.877 | 0.814 | 3.97 | -144 / -895 | -652 / -974 | 94 / 83 / 70 |
+| Current model, seed 2 | 0.9165 | 0.887 / 0.811 | 0.867 / 0.764 | 0.667 | 3.94 | -150 / -905 | -630 / -955 | 93 / 82 / 68 |
+| B of the albedo work (observed albedo series, no terrain), seed 1 |  | 0.935 / 0.903 | 0.928 / 0.901 | 0.890 | 2.90 | -150 / -826 | -645 / -887 | 98 / 88 / 75 |
+| B, seed 2 |  | 0.916 / 0.903 | 0.939 / 0.904 | 0.877 | 1.61 | -154 / -789 | -547 / -820 | 98 / 88 / 74 |
+| R1: radiation ice, degree-day snow, seed 1 | 0.8995 | 0.877 / 0.805 | 0.869 / 0.778 | 0.689 | 4.18 | -154 / -754 | -456 / -794 | 103 / 92 / 80 |
+| R2: radiation ice and snow, seed 1 | 0.9319 | 0.947 / 0.899 | 0.919 / 0.889 | 0.845 | 3.31 | -151 / -692 | -452 / -719 | 114 / 105 / 93 |
+| R2, seed 2 | 0.9168 | 0.912 / 0.884 | 0.888 / 0.871 | 0.777 | 4.48 | -155 / -690 | -382 / -676 | 117 / 110 / 100 |
+| R2, seed 3 | 0.9207 | 0.936 / 0.892 | 0.882 / 0.866 | 0.845 | 3.71 | -143 / -601 | -374 / -657 | 113 / 105 / 93 |
+| R3: R2 with temperature factor at least 3, seed 1 | 0.9303 | 0.933 / 0.882 | 0.929 / 0.864 | 0.820 | 3.65 | -155 / -708 | -489 / -787 | 103 / 93 / 81 |
+| R3, seed 2 | 0.9130 | 0.949 / 0.899 | 0.946 / 0.908 | 0.855 | 1.70 | -152 / -672 | -494 / -768 | 105 / 95 / 83 |
+| R3, seed 3 | 0.9338 | 0.955 / 0.911 | 0.922 / 0.901 | 0.872 | 3.85 | -143 / -653 | -485 / -770 | 103 / 93 / 81 |
+| R4: R2 with slope thickness, seed 1 | 0.9269 | 0.914 / 0.872 | 0.906 / 0.856 | 0.791 | 3.80 | -156 / -772 | -379 / -810 | 124 / 117 / 104 |
+| R4, seed 2 | 0.9188 | 0.907 / 0.871 | 0.904 / 0.852 | 0.787 | 4.54 | -157 / -749 | -381 / -796 | 125 / 118 / 105 |
+| R5: R2 with the change term, seed 1 | 0.8538 | 0.874 / 0.830 | 0.914 / 0.831 | 0.709 | 4.79 | -142 / -684 | -445 / -712 | 115 / 106 / 94 |
+| T1: temperature index with slope thickness, seed 1 | 0.9087 | 0.931 / 0.871 | 0.926 / 0.867 | 0.851 | 4.24 | -140 / -847 | -770 / -1126 | 105 / 92 / 78 |
+| T2: temperature index with the change term, seed 1 | 0.8923 | 0.922 / 0.871 | 0.892 / 0.856 | 0.723 | 4.48 | -156 / -776 | -555 / -876 | 97 / 86 / 74 |
+
+Mean balance by part of the period, mm w.e. per year:
+
+| Glacier, years | Observed | Current model s1 | R2 s1 | R3 s1 | T1 s1 |
+|---|---|---|---|---|---|
+| HEF 1963-1977 | -169 | -664 | -518 | -486 | -723 |
+| HEF 1978-1992 | -591 | -639 | -385 | -493 | -816 |
+| HEF 1993-2007 | -924 | -789 | -611 | -655 | -931 |
+| HEF 2008-2023 | -1337 | -1148 | -820 | -911 | -1308 |
+| VF 1963-1977 | 99 | -34 | -146 | -87 | -66 |
+| VF 1978-1992 | -365 | -240 | -155 | -213 | -203 |
+| VF 1993-2007 | -640 | -631 | -491 | -506 | -575 |
+| VF 2008-2023 | -1096 | -1141 | -881 | -897 | -1102 |
+
+Glacier area per size class of the 1969 outlines in 1998 (observed / current model / R2 s1, km2): below 1 km2 30 / 22 / 31, 1 to 5 km2
+37 / 31 / 37, 5 to 10 km2 36 / 34 / 35, above 10 km2 9 / 8 / 10.
+
+Findings:
+
+1. **Snow on the glacier melting by the radiation model (R2) is the structure that pays off.** With degree-day snow (R1, the structure of
+   B) the calibration objective drops to 0.90; with the same temperature and shortwave factor for snow and ice and the snow albedo scheme
+   (R2) it is 0.917 to 0.932 over three seeds, the same as the current model (0.917 and 0.931), and the discharge is better in every
+   seed: calibration KGE 0.91 to 0.95 against 0.89 to 0.93, July to September validation KGE up to 0.85 against 0.67 to 0.81.
+2. **The terrain factor fixes the early retreat.** The small glaciers, mostly north-facing cirques, now survive to 1998 as observed
+   (31 against 30 km2 below 1 km2; the current model 22), and the catchment area in 1998 is 113 to 117 km2 (observed 114, current
+   93 to 94). The HEF calibration balance comes close (-374 to -452 against -380; current -630 to -652).
+3. **The validation balance is still lost, in every radiation variant and seed:** VF -601 to -772 (observed -875, current -895 to
+   -905), HEF -657 to -810 (observed -1137, current -955 to -974). The radiation model does not respond enough to the warming: from
+   1963-1977 to 2008-2023 HEF changes by -302 mm (R2) against -1168 observed (current -484), VF by -735 against -1195 (current -1107).
+   With it the retreat after 1998 is too slow (2015: 93 to 100 km2 against 82).
+4. **Attempts to restore the sensitivity:** a temperature factor of at least 3 mm K-1 day-1 (R3, my choice; it ends at 3.1 to 3.9 with a
+   shortwave factor of 0.0 to 0.5, so in effect a degree-day model for snow and ice) gives the best calibration objective (0.913 to
+   0.934) and the best areas (103 to 105 / 93 to 95 / 81 to 83), but the validation balance stays at VF -653 to -708, HEF -768 to -787.
+   A change term in the objective (R5 and T2, change of the mean balance between the halves of the calibration years) costs discharge
+   and helps neither. The slope-shaped thickness keeps the tongues longer: with the temperature index (T1) it brings the validation
+   balances to the observed level (VF -847, HEF -1126) and the areas closer (105 / 92 / 78), but the HEF calibration balance gets worse
+   (-770) and the objective drops to 0.909; with the radiation model (R4) the glaciers retreat too slowly (124 / 117 / 104).
+5. **Why:** the calibration years contain too little warming and their HEF balance is matched only by small melt factors. Every model
+   that meets the HEF calibration balance (-380) has a weak temperature response; the current model keeps a large degree-day factor
+   (6.8) and with it the right response, at the price of HEF -652 in the calibration years. All models are too negative on HEF in
+   1963-1977 (-486 to -723 against -169), which points at the forcing of the 1960s (sparse high stations in SPARTACUS, undercatch of
+   snow at high elevation) rather than at the melt model.
+
+### Country model and game
+
+`upstream-cli country run` on main's 909-unit country model (four donors, the regionalisation and gauges of the layered-soil entry),
+only the Oetztal donor file and the glacier band table changed (median KGE over the gauges with 10 years or more):
+
+| Glacier donor | 1963-1992 | 1993-2023 | Oetztal-zone gauges 1963-1992 / 1993-2023 | Inn at Innsbruck, 1993-2023 | Oetztaler Ache at Tumpen, 1993-2023 | Isel at Lienz, 1993-2023 | Salzach at Mittersill, 1993-2023 |
+|---|---|---|---|---|---|---|---|
+| current model | 0.338 | 0.301 | 0.448 / 0.404 | 0.839 | 0.842 | 0.578 | 0.750 |
+| R2 s1 | 0.348 | 0.297 | 0.459 / 0.417 | 0.910 | 0.921 | 0.610 | 0.695 |
+| R3 s1 | 0.348 | 0.310 | 0.402 / 0.473 | 0.878 | 0.858 | 0.641 | 0.717 |
+
+The country model runs the radiation model (27 s instead of 21 s for 1950 to 2023). In the game the country package (main's export,
+909 units, record years only: it has no weather generator) runs it too; glacier area and ice volume of Austria (observed: 542 km2 in
+1969, 471 in 1998, 415 in 2006; volume about 21 km3 in 1969, Patzelt, and 15.9 km3 in 2006, Helfricht et al. 2019, Front. Earth Sci.
+7, 68):
+
+| Glacier model | 1969 | 1998 | 2006 | 2015 | 2023 |
+|---|---|---|---|---|---|
+| current model, area km2 / volume km3 | 454 / 23.4 | 372 / 21.3 | 334 / 19.6 | 290 / 17.4 | 242 / 14.9 |
+| R2 s1 | 500 / 27.1 | 454 / 28.5 | 433 / 27.7 | 400 / 26.1 | 366 / 24.0 |
+
+The radiation set of the Oetztal, carried to the wetter and lower glaciers of the Tauern, lets them gain ice until the 1990s (volume
+26.1 km3 in 1950, 28.5 in 1998); the observed volume fell by about a quarter from 1969 to 2006.
+
+Campaign to 2100 (Oetztal package with the stand-in climate of the country, patterns of `austria-main/climate`, weather generator
+fitted on the Oetztal forcing, default scenario, no player action; test `glacier_campaign_to_2100`), glacier area in km2 and volume in
+km3 after the year end:
+
+| Glacier model | 1969 | 1998 | 2023 | 2050 | 2075 | 2100 |
+|---|---|---|---|---|---|---|
+| current model | 114 / 5.37 | 88 / 4.14 | 53 / 2.38 | 23 / 0.97 | 8 / 0.35 | 2 / 0.12 |
+| R2 s1 | 122 / 5.66 | 106 / 4.86 | 75 / 3.33 | 39 / 1.64 | 17 / 0.72 | 7 / 0.29 |
+| R3 s1 | 119 / 5.59 | 96 / 4.42 | 63 / 2.81 | 30 / 1.34 | 13 / 0.57 | 5 / 0.22 |
+
+Glaciers retreat plausibly in every model (91 to 95 % of the 2023 volume gone by 2100 at about 2.7 K of global warming); the
+radiation model keeps more ice because it reacts less to the warming.
+
+### Decision
+
+**Not adopted; the radiation model stays selectable.** It fits discharge better (Oetztal and the glacier rivers of the country model),
+the HEF calibration balance and the retreat to 2006, but in every variant and seed its validation balance is 100 to 270 (VF) and 330
+to 480 (HEF) mm w.e. per year less negative than observed (current model: 20 to 30 too negative and 160 to 180 too little), its
+balance follows the warming of the last decades at a quarter (HEF) to three fifths (VF) of the observed change, and carried to the rest
+of Austria it lets the glaciers grow until the 1990s. A game whose glaciers must follow the warming to 2100 needs the
+temperature response more than the better discharge. The Oetztal donor, its package and the country's `[glaciers]` donor are unchanged.
+To select it: `glacier_model = "radiation"`, `glacier_snow_model = "radiation"`, `glacier_terrain = true`, `glacier_ice_albedo = 0.23`
+and `glacier_bands = "data/processed/glacier-radiation/oetztaler-ache-tumpen/inventory-1969/units-200/glacier-bands.csv"` in the
+catchment's `[calibration]` (parameter file of R2 s1: `data/processed/glacier-radiation/runs/cal-radsnow-s1/params.txt`, for the package
+`package_params`), and for the country `[glaciers] bands` with the country band table of the same folder.
+
+Data (`data/processed/glacier-radiation/`): `oetztaler-ache-tumpen/inventory-1969/units-200/` and `austria/inventory-1969/units-50/` band
+tables with `slope_deg` and `radiation_01..12`; `runs/cal-*` calibrations (`params.txt`, `log.txt`, `simulated.csv`), `runs/ev-*` and
+`base-*` evaluations with glacier series; `country/` the country runs; `package-*` the package copies of the campaign runs and
+`campaign-*.csv` their tables; `oetztal-climate/` the stand-in climate and weather generator of the Oetztal campaign; `eval.sh`,
+`summary.py`, `table.py`, `areas.py` the scripts.
+
+Open points: (1) the forcing of the 1960s on HEF (too negative in every model); a precipitation check against the HEF accumulation
+measurements would separate forcing from melt; (2) the temperature response of the radiation model: an hourly or energy-balance
+temperature term, or a temperature-dependent turbulent flux, rather than a bound on the factor; (3) the game starts in 1950 from the 1969
+outlines (the Oetztal is at 114 to 122 km2 in 1969 instead of 134); (4) horizon of the Oetztal terrain model ends at the border
+(Italian ridges cast no shadow); (5) the Oetztal package has no climate files of its own (stand-in patterns of the country here).
+
 ## 2026-11-24: layered soil and new donors (recalibration of all donors, country model)
 
 Roadmap item 12 (`docs/modules/soil.md`) and seven new donor catchments for the regions where the country model had no
@@ -1638,7 +2030,6 @@ uncertainty of the precipitation record at this scale, as the research reports s
 CORINE series itself contains a legend artefact: cropland rises from 5.8 % to 9.4 % of the area
 between 1990 and 2000 (classes 211 and 242 exchange), so the crop and grass shares of 1950-2000
 carry about 3 points of uncertainty.
-
 
 ## 2026-11-23: MODFLOW 6 valley aquifer against eHYD groundwater wells (Ybbs, Greimpersdorf)
 

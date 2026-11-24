@@ -322,6 +322,9 @@ pub struct IrrigationSystem {
     groups: Vec<FieldGroup>,
     units: usize,
     harvests: Vec<Harvest>,
+    /// Area-weighted application efficiency of the irrigated fields of every unit (constant: the
+    /// areas and methods do not change), kept so that the daily lookup does not scan all groups.
+    unit_efficiency: Vec<f64>,
 }
 
 impl IrrigationSystem {
@@ -377,11 +380,31 @@ impl IrrigationSystem {
                 }
             })
             .collect();
+        let groups: Vec<FieldGroup> = groups;
+        let (mut a, mut e) = (vec![0.0; units], vec![0.0; units]);
+        for g in groups.iter().filter(|g| g.irrigated) {
+            a[g.unit] += g.area_ha;
+            e[g.unit] += g.area_ha * g.field.method.efficiency;
+        }
+        let unit_efficiency = a
+            .iter()
+            .zip(&e)
+            .map(|(a, e)| if *a > 0.0 { e / a } else { 1.0 })
+            .collect();
         Self {
             groups,
             units,
             harvests: Vec::new(),
+            unit_efficiency,
         }
+    }
+
+    /// The system without its rainfed fields: they never ask for water, so a caller that uses only
+    /// the demand, the efficiency and the irrigated area (the game) need not step them. Their harvests
+    /// and evapotranspiration are then missing from [`IrrigationSystem::step`].
+    pub fn irrigated_only(mut self) -> Self {
+        self.groups.retain(|g| g.irrigated);
+        self
     }
 
     pub fn units(&self) -> usize {
@@ -415,12 +438,7 @@ impl IrrigationSystem {
     /// Area-weighted application efficiency of the irrigated fields of `unit` (1 without any),
     /// the consumptive fraction of the unit's irrigation demand.
     pub fn efficiency(&self, unit: usize) -> f64 {
-        let (mut a, mut e) = (0.0, 0.0);
-        for g in self.groups.iter().filter(|g| g.irrigated && g.unit == unit) {
-            a += g.area_ha;
-            e += g.area_ha * g.field.method.efficiency;
-        }
-        if a > 0.0 { e / a } else { 1.0 }
+        self.unit_efficiency.get(unit).copied().unwrap_or(1.0)
     }
 
     /// The unit's irrigation as a demand of the allocation module: `demand_m3d` from

@@ -38,6 +38,14 @@ start_year = 1961
 # type feedback (firn melts slower than ice while the five-year balance is positive).
 glacier_model = "degree-day"
 glacier_firn = true
+# The radiation model (docs/validation.md, "radiation glacier model in the game and the country model") fits discharge
+# better but loses the validation balance and is not the default. To select it:
+#   glacier_model = "radiation"
+#   glacier_snow_model = "radiation"
+#   glacier_terrain = true
+#   glacier_ice_albedo = 0.23
+#   glacier_bands = "data/processed/glacier-radiation/oetztaler-ache-tumpen/inventory-1969/units-200/glacier-bands.csv"
+# and, for a package from a calibration kept outside units-200/, package_params = "<its params.txt>".
 # Glacier mass balance series that join the objective through the suffix `-balance-var` (bias,
 # year-to-year correlation and variability ratio over the calibration years, mean over the series;
 # docs/modules/snow-glacier.md). Later years only validate.

@@ -803,9 +803,25 @@ func describe(hit: Dictionary) -> Dictionary:
 			return out
 		out["title"] = info["name"] if info["main"] else "%s (hamlet)" % info["name"]
 		out["unit"] = info["unit"]
-		if _country(info) != "":
-			out["title"] += ", %s" % _country(info)
+		var country := _country(info)
+		if country != "":
+			out["title"] += ", %s" % country
 		var population: float = info["population"]
+		if country != "":
+			# A town abroad: shown for orientation, no player data; its people come from the
+			# population grid scaled to the neighbour's municipal censuses (national population
+			# index for the small foreign parts), as the demand of its unit.
+			out["rows"] = [
+				["Kind", "town abroad" if info["main"] else "outlying settlement of %s" % info["name"]],
+				["Country", country],
+				["Population", "about %s people in %d (population grid scaled to the municipal censuses)" % [_thousands(population), year]],
+				["Water use", "about %s m3/day (model estimate)" % _fmt_use(info["total_m3d"])],
+				["Growth", _growth(hit["index"])],
+				["Unit", str(info["unit"])],
+			]
+			out["sparkline"] = {"years": data.years(), "values": data.settlement_history(hit["index"]), "year": year}
+			out["source"] = "GHS-POP population grid (European Commission JRC, CC BY 4.0) scaled to the municipal censuses of the neighbour (Bavaria: Landesamt fuer Statistik; Czechia: CZSO; both CC BY 4.0) or, in the small foreign parts, to a national population index (UN WPP 2024, CC BY 3.0 IGO); name from GeoNames (CC BY 4.0); water use per head of the unit's demand table"
+			return out
 		var rows := [
 			["Kind", "settlement" if info["main"] else "outlying settlement of %s" % info["name"]],
 			["Population", "%.0f people in %d (census)" % [population, year]],
@@ -849,7 +865,10 @@ func describe(hit: Dictionary) -> Dictionary:
 						rows.append(["In operation", "since %d (plant history)" % built])
 		else:
 			var sector: String = info["sector"]
-			rows.append(["Kind", "industrial site" if sector == "" else "%s works" % sector])
+			if String(info["source"]) == "ghsl-nres":
+				rows.append(["Kind", "industrial or commercial estate abroad"])
+			else:
+				rows.append(["Kind", "industrial site" if sector == "" else "%s works" % sector])
 			rows.append_array(_history_rows(info, year))
 			if info["area_ha"] > 0.0:
 				rows.append(["Site area", "%.0f ha" % info["area_ha"]])
@@ -901,6 +920,13 @@ func _history_rows(info: Dictionary, year: int) -> Array:
 				rows.append(["First mapped", "in the first land-cover survey (1990); its earlier history is not recorded"])
 			if to > 0:
 				rows.append(["Last mapped", "about %d (no longer an industrial area in the next survey)" % to])
+		"built":
+			if from > 0:
+				rows.append(["First mapped", "about %d (built-up surveys of the GHSL 1975 to 2020; built between two of them)" % from])
+			if to > 0:
+				rows.append(["Last mapped", "about %d (no longer a large estate in the next survey)" % to])
+	if String(info["source"]) == "ghsl-nres" and from <= 0:
+		rows.append(["First mapped", "in the first built-up survey (1975); its earlier history is not recorded"])
 	return rows
 
 

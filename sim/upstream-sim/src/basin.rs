@@ -17,6 +17,7 @@
 
 use crate::boundary::BoundaryInflows;
 use crate::climate::DailyWeather;
+use crate::floodplain::FloodplainParams;
 use crate::glacier_layer::{GlacierLayer, GlacierYearEnd};
 use crate::groundwater::{Aquifer, Cell, Link, SteadyState};
 use crate::karst::{self, KarstParams, KarstState};
@@ -34,11 +35,25 @@ use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySyste
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
+use crate::stormwater::DetentionBasin;
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::wetland::WetlandLayer;
 
+/// One step of [`Basin::spin_up_observed`]: `day` of `days` of cycle `cycle` (1-based) done;
+/// at the end of a cycle `change` is the relative change of the active storage against the
+/// previous cycle (the spin-up stops when it falls to the tolerance); `None` at the end of a
+/// cycle after which the aquifer heads were set to a steady state, which is not compared.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpinUpStep {
+    pub cycle: usize,
+    pub day: usize,
+    pub days: usize,
+    pub change: Option<f64>,
+}
+
 /// Parameters of the basin model.
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BasinParams {
     pub land: Params,
@@ -620,6 +635,12 @@ pub struct Basin {
     /// see [`Basin::set_compaction`]). Empty: no compaction anywhere. Acts only on the layered
     /// soil ([`crate::soil`]), whose infiltration capacity it lowers.
     pub compaction: Vec<f64>,
+    /// Compacted share that the calibrated infiltration capacity refers to (the compaction of
+    /// the calibration period, `SoilLayers::compaction_reference`); 0 reads `compaction` as
+    /// absolute.
+    pub compaction_reference: f64,
+    /// Storm-water basins of the towns of every unit ([`crate::stormwater`]); empty: none.
+    pub storm_basins: Vec<Option<DetentionBasin>>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -649,6 +670,8 @@ impl Basin {
             open_water_kc: 1.05,
             day_of_year: 1,
             compaction: Vec::new(),
+            compaction_reference: 0.0,
+            storm_basins: Vec::new(),
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -669,6 +692,71 @@ impl Basin {
     /// Compacted share of a unit's soil surface, 0 to 1.
     pub fn compaction(&self, unit: usize) -> f64 {
         self.compaction.get(unit).copied().unwrap_or(0.0)
+    }
+
+    /// Whether the units run the layered soil (the only soil that responds to compaction).
+    pub fn has_layered_soil(&self, unit: usize) -> bool {
+        self.unit_land
+            .as_ref()
+            .map_or(&self.params.land, |u| &u[unit])
+            .layers
+            .is_some()
+    }
+
+    /// Sets the connected floodplain or retention polder of the reach of `unit`
+    /// ([`crate::floodplain`]); `None` removes it. Water is conserved: a smaller or removed
+    /// store hands its water back to the reach.
+    pub fn set_floodplain(&mut self, unit: usize, params: Option<FloodplainParams>) {
+        self.river.set_floodplain(unit, params);
+    }
+
+    /// Sets the controlled retention polder of the reach of `unit` (a second store with a
+    /// higher threshold, stepped after the floodplain); `None` removes it.
+    pub fn set_polder(&mut self, unit: usize, params: Option<FloodplainParams>) {
+        self.river.set_polder(unit, params);
+    }
+
+    /// Sets the storm-water basin of the towns of `unit` (`capacity_m3`, floor area for
+    /// infiltration, emptying time constant in days, floor infiltration in mm/day); a capacity of
+    /// 0 removes it. A smaller or removed basin hands its water to the unit's reach.
+    pub fn set_storm_basin(
+        &mut self,
+        unit: usize,
+        capacity_m3: f64,
+        floor_m2: f64,
+        release_days: f64,
+        seepage_mm_day: f64,
+    ) {
+        if self.storm_basins.len() != self.columns.len() {
+            self.storm_basins = vec![None; self.columns.len()];
+        }
+        let excess = match (capacity_m3 > 0.0, self.storm_basins[unit].as_mut()) {
+            (true, Some(b)) => {
+                b.release_days = release_days.max(0.1);
+                b.seepage_mm_day = seepage_mm_day.max(0.0);
+                b.resize(capacity_m3, floor_m2)
+            }
+            (true, None) => {
+                self.storm_basins[unit] = Some(DetentionBasin::new(
+                    capacity_m3,
+                    floor_m2,
+                    release_days,
+                    seepage_mm_day,
+                ));
+                0.0
+            }
+            (false, _) => self.storm_basins[unit].take().map_or(0.0, |b| b.storage_m3),
+        };
+        self.river.storage[unit] += excess;
+    }
+
+    /// Share of the impervious surface of `unit` that drains to soakaways (storm-water lever;
+    /// needs the land-cover layer, which holds the impervious shares). Returns the share before,
+    /// or `None` without the layer.
+    pub fn set_disconnected(&mut self, unit: usize, share: f64) -> Option<f64> {
+        self.landcover
+            .as_mut()
+            .map(|c| c.set_disconnected(unit, share))
     }
 
     /// Computes the frost index beside the hydrology (see [`FrostDiagnostic`]); the results of
@@ -940,8 +1028,15 @@ impl Basin {
         lc.sync_to_column(unit, &self.columns[unit]);
         let released_mm = lc.change_shares(unit, shares);
         self.columns[unit] = lc.aggregate(unit);
-        let m3 =
-            released_mm * self.land_fraction[unit] * self.river.reaches[unit].area_km2 * 1000.0;
+        // The column covers the land without glaciers and wetlands (as in `storage_mm`).
+        let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[unit]);
+        let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[unit]);
+        let m3 = released_mm
+            * self.land_fraction[unit]
+            * open
+            * dry
+            * self.river.reaches[unit].area_km2
+            * 1000.0;
         self.river.storage[unit] += m3;
         m3
     }
@@ -1002,6 +1097,20 @@ impl Basin {
         tolerance: f64,
         max_cycles: usize,
     ) -> SpinUp {
+        self.spin_up_observed(forcing, tolerance, max_cycles, &mut |_| {})
+    }
+
+    /// [`Basin::spin_up`] that reports every simulated day and the relative storage change at
+    /// the end of every cycle to `observer` (a loading screen); the results are the same. A cycle
+    /// after which the aquifer heads were set to a steady state reports no change (`None`): it
+    /// is not compared.
+    pub fn spin_up_observed(
+        &mut self,
+        forcing: &[Vec<Forcing>],
+        tolerance: f64,
+        max_cycles: usize,
+        observer: &mut dyn FnMut(SpinUpStep),
+    ) -> SpinUp {
         let start_day = self.day_of_year;
         let start_boundary = self.boundary.as_ref().map(BoundaryInflows::day);
         let area_m3_per_mm = self.total_area_km2 * 1000.0;
@@ -1019,6 +1128,7 @@ impl Basin {
         // Mean recharge (mm per day) the heads were last set for.
         let mut steady_for: Option<Vec<f64>> = None;
         let mut previous = self.storage_mm() - report.reference_storage_mm;
+        let days = forcing.len();
         for cycle in 1..=max_cycles {
             report.cycles = cycle;
             self.day_of_year = start_day;
@@ -1026,7 +1136,7 @@ impl Basin {
                 b.set_day(d);
             }
             let (mut recharge, mut pumping) = (vec![0.0; units], vec![0.0; units]);
-            for day in forcing {
+            for (i, day) in forcing.iter().enumerate() {
                 let d = self.step(day);
                 for (sum, r) in recharge.iter_mut().zip(&d.aquifer_recharge_mm) {
                     *sum += r;
@@ -1034,10 +1144,16 @@ impl Basin {
                 for (sum, p) in pumping.iter_mut().zip(&d.aquifer_pumping_m3s) {
                     *sum += p;
                 }
+                observer(SpinUpStep {
+                    cycle,
+                    day: i + 1,
+                    days,
+                    change: None,
+                });
             }
-            let days = forcing.len().max(1) as f64;
-            recharge.iter_mut().for_each(|r| *r /= days);
-            pumping.iter_mut().for_each(|p| *p /= days);
+            let count = days.max(1) as f64;
+            recharge.iter_mut().for_each(|r| *r /= count);
+            pumping.iter_mut().for_each(|p| *p /= count);
             if let Some(aquifer) = self.aquifer.as_mut() {
                 let change = steady_for.as_ref().map_or(f64::INFINITY, |old| {
                     let volume = |v: &[f64], i: usize| v[i] * area[i];
@@ -1058,11 +1174,23 @@ impl Basin {
                     report.reference_storage_mm = aquifer.storage_m3() / area_m3_per_mm;
                     steady_for = Some(recharge);
                     previous = self.storage_mm() - report.reference_storage_mm;
+                    observer(SpinUpStep {
+                        cycle,
+                        day: days,
+                        days,
+                        change: None,
+                    });
                     continue;
                 }
             }
             let now = self.storage_mm() - report.reference_storage_mm;
             report.last_change_mm = now - previous;
+            observer(SpinUpStep {
+                cycle,
+                day: days,
+                days,
+                change: Some((now - previous).abs() / now.abs().max(1e-9)),
+            });
             if (now - previous).abs() <= tolerance * now.abs().max(1e-9) {
                 report.converged = true;
                 break;
@@ -1110,13 +1238,17 @@ impl Basin {
             .enumerate()
         {
             let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
-            // A compacted unit runs its layered soil with the lower infiltration capacity.
+            // A compacted unit runs its layered soil with the lower infiltration capacity (relative
+            // to the compaction of the calibration period when a reference is set).
             let compacted;
-            let p = match (self.compaction.get(i), &p.layers) {
-                (Some(&c), Some(_)) if c > 0.0 => {
+            let c = self.compaction.get(i).copied().unwrap_or(0.0);
+            let reference = self.compaction_reference;
+            let p = match &p.layers {
+                Some(_) if c > 0.0 || reference > 0.0 => {
                     let mut q = p.clone();
                     if let Some(l) = q.layers.as_mut() {
                         l.compaction = c;
+                        l.compaction_reference = reference;
                     }
                     compacted = q;
                     &compacted
@@ -1166,6 +1298,26 @@ impl Basin {
             } else {
                 land * flux.percolation
             });
+            // Storm-water basin of the unit's towns: takes the runoff of the connected
+            // impervious surfaces, releases it through the throttle, infiltrates through the floor.
+            if let (Some(Some(sb)), Some(cover)) =
+                (self.storm_basins.get_mut(i), self.landcover.as_ref())
+            {
+                let m3_per_mm = reach.area_km2 * 1000.0;
+                let inflow_mm = (land * cover.last_sealed()[i]).min(runoff[i]);
+                let b = sb.step(inflow_mm * m3_per_mm);
+                let out_mm = b.outflow_m3 / m3_per_mm;
+                let seep_mm = b.seepage_m3 / m3_per_mm;
+                let unit_w = reach.area_km2 / self.total_area_km2;
+                runoff[i] += out_mm - inflow_mm;
+                day.runoff += unit_w * (out_mm - inflow_mm);
+                day.recharge += unit_w * seep_mm;
+                if lower_zone {
+                    state.lower += seep_mm / land.max(1e-6);
+                } else {
+                    recharge[i] += seep_mm;
+                }
+            }
         }
         let n_units = runoff.len();
         let mut gw = vec![UnitGroundwater::default(); n_units];
@@ -1213,6 +1365,7 @@ impl Basin {
                 // Glacier runoff skips soil, karst and aquifer.
                 runoff[i] += share * gf.runoff;
             }
+            layer.clear_day_weather();
             day.ice_volume_km3 = layer.ice_volume_km3();
             day.glacier_area_km2 = layer.area_km2();
         }
@@ -1327,6 +1480,23 @@ impl Basin {
             }
             day.allocation = Some(alloc);
         }
+        // Seepage of yesterday's floodplain water reaches the groundwater below it.
+        for (i, m3) in self.river.take_floodplain_seepage().into_iter().enumerate() {
+            if m3 <= 0.0 {
+                continue;
+            }
+            let area = self.river.reaches[i].area_km2;
+            let mm = m3 / (area * 1000.0);
+            day.recharge += mm * area / self.total_area_km2;
+            if self.aquifer.is_some() {
+                recharge[i] += mm;
+            } else {
+                let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
+                let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
+                let land = (self.land_fraction[i] * open * dry).max(1e-6);
+                self.columns[i].lower += mm / land;
+            }
+        }
         if let Some(aquifer) = &mut self.aquifer {
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
             day.aquifer_recharge_mm = recharge.clone();
@@ -1391,6 +1561,9 @@ impl Basin {
         let river: RiverDay =
             self.river
                 .step_with(&runoff, self.params.velocity_ms, &inputs, self.day_of_year);
+        // Open water standing on the floodplains evaporates.
+        day.evapotranspiration +=
+            river.floodplain_evaporation_m3.iter().sum::<f64>() / (self.total_area_km2 * 1000.0);
         let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
         day.withdrawn_m3 += river_withdrawn;
         let pumped_requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
@@ -1420,6 +1593,10 @@ impl Basin {
             *gw_water = gw.clone();
             day.gw_water = gw;
             let has_lake = |i: usize| lakes.get(i).is_some_and(Option::is_some);
+            // Floodplain water leaves the reach like an intake (its load stays on the floodplain:
+            // deposition, uptake and denitrification) and comes back as clean local inflow.
+            let plain_in = |i: usize| river.floodplain_inflow_m3[i];
+            let plain_back = |i: usize| river.floodplain_release_m3[i];
             let water: Vec<ReachWater> = (0..n)
                 .map(|i| {
                     if has_lake(i) {
@@ -1430,16 +1607,16 @@ impl Basin {
                                 - river.body_storage_start_m3[i],
                             storage_end: river.storage_end_m3[i] - river.body_storage_end_m3[i],
                             outflow: river.body_inflow_m3[i],
-                            local_inflow: river.local_inflow_m3[i],
-                            abstraction: 0.0,
+                            local_inflow: river.local_inflow_m3[i] + plain_back(i),
+                            abstraction: plain_in(i),
                         }
                     } else {
                         ReachWater {
                             storage_start: river.storage_start_m3[i],
                             storage_end: river.storage_end_m3[i],
                             outflow: river.outflow[i] * 86_400.0,
-                            local_inflow: river.local_inflow_m3[i],
-                            abstraction: river.withdrawn_m3[i],
+                            local_inflow: river.local_inflow_m3[i] + plain_back(i),
+                            abstraction: river.withdrawn_m3[i] + plain_in(i),
                         }
                     }
                 })
@@ -1493,8 +1670,8 @@ impl Basin {
                             storage_start: river.storage_start_m3[i],
                             storage_end: river.storage_end_m3[i],
                             outflow: river.outflow[i] * 86_400.0,
-                            local_inflow: river.local_inflow_m3[i],
-                            abstraction: river.withdrawn_m3[i],
+                            local_inflow: river.local_inflow_m3[i] + plain_back(i),
+                            abstraction: river.withdrawn_m3[i] + plain_in(i),
                         })
                         .collect();
                     rq.route_tracer(
@@ -1651,7 +1828,13 @@ impl Basin {
                 .sum::<f64>()
                 / self.total_area_km2
         });
-        let pending = self.water.as_ref().map_or(0.0, WaterSystem::pending_m3);
+        let pending = self.water.as_ref().map_or(0.0, WaterSystem::pending_m3)
+            + self
+                .storm_basins
+                .iter()
+                .flatten()
+                .map(|b| b.storage_m3)
+                .sum::<f64>();
         // Snow and ice on glaciers (ice net of this year's melt, so melt that already left as
         // runoff is not counted twice).
         let glacier = self
@@ -1798,6 +1981,51 @@ mod tests {
         }
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    /// The observed spin-up runs the same cycles as the plain one, reports every day of every
+    /// cycle and, at the end of each, the relative storage change that decides convergence.
+    #[test]
+    fn observed_spin_up_reports_days_and_cycles_and_changes_nothing() {
+        let make = || {
+            Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 5.0,
+                    ..State::default()
+                },
+            )
+        };
+        let cycle: Vec<Vec<Forcing>> = (0..120)
+            .map(|day| {
+                (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 5) as f64 * 2.0,
+                        temperature: 8.0,
+                        pet: 1.2,
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut plain = make();
+        let n = plain.spin_up(&cycle, 0.01, 40);
+        let mut observed = make();
+        let mut steps = Vec::new();
+        let m = observed.spin_up_observed(&cycle, 0.01, 40, &mut |s| steps.push(s));
+        assert_eq!(n, m);
+        let n = n.cycles;
+        assert!(n > 1, "the test needs several cycles, got {n}");
+        assert_eq!(plain.storage_mm(), observed.storage_mm());
+        assert_eq!(steps.len(), n * (cycle.len() + 1));
+        let ends: Vec<f64> = steps.iter().filter_map(|s| s.change).collect();
+        assert_eq!(ends.len(), n);
+        assert!(*ends.last().unwrap() <= 0.01);
+        assert!(ends[..n - 1].iter().all(|c| *c > 0.01));
+        assert!(steps.iter().all(|s| s.days == cycle.len() && s.day >= 1));
     }
 
     /// Frozen ground in a basin: the switch changes the outflow when the ground freezes, the

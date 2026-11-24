@@ -19,7 +19,11 @@
 //!   evapotranspiration and is taken from the day's evaporative demand before the soil
 //!   is asked to supply any.
 //! - The impervious share of the tile passes all liquid input (rain plus melt) to fast runoff
-//!   on the same day; the pervious share runs the column.
+//!   on the same day; the pervious share runs the column. A disconnected part of the impervious
+//!   share (roofs and yards drained to soakaways, swales or permeable paving, a storm-water lever of
+//!   the game) sends its water into the upper response zone of the pervious share instead: it
+//!   leaves as interflow over days or percolates to the groundwater, as infiltration devices pass
+//!   storm water below the root zone (`docs/modules/stormwater.md`).
 //! - Rising CO2 lowers evapotranspiration through stomatal closure, with the reference-crop
 //!   resistance adjustment of Yang et al. (2019, Nature Climate Change 9, 44-48). Milly and
 //!   Dunne (2016, Nature Climate Change 6, 946-949) reach the same conclusion by a different
@@ -118,6 +122,8 @@ pub struct TileDay {
     /// Melt-factor multiplier of the class relative to the reference mix.
     pub melt_factor_scale: f64,
     pub lower_zone: bool,
+    /// Share of the impervious surface whose water infiltrates on site (0 to 1).
+    pub disconnected: f64,
 }
 
 /// Advances one tile by one day. `params` already carries the tile's field capacity and
@@ -132,6 +138,18 @@ pub fn step(
     day: &TileDay,
     external: Option<ExternalSnow>,
 ) -> Fluxes {
+    step_with_sealed(params, class, state, day, external).0
+}
+
+/// [`step`], also returning the runoff of the connected impervious share, mm over the tile
+/// (part of the fast runoff).
+pub fn step_with_sealed(
+    params: &land::Params,
+    class: &ClassParams,
+    state: &mut State,
+    day: &TileDay,
+    external: Option<ExternalSnow>,
+) -> (Fluxes, f64) {
     let f = day.forcing;
     let mut out = Fluxes::default();
     let liquid_in = match external {
@@ -166,6 +184,18 @@ pub fn step(
 
     land::update_frost(params, state, f.temperature);
     let pervious = 1.0 - class.impervious;
+    // Disconnected impervious surfaces drain to soakaways: their water enters the upper
+    // response zone of the pervious share before the response routine runs (no pervious area,
+    // no soakaway).
+    let disconnected = if pervious > 0.05 {
+        day.disconnected.clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let soaked = class.impervious * disconnected * liquid_in;
+    if soaked > 0.0 {
+        state.upper += soaked / pervious;
+    }
     let capacity =
         day.interception_scale * class.lai_storage_mm * lai(class, day.day_of_year, day.peak_doy);
     let intercepted = interception_mm(out.rain, capacity, class.wet_evap_ratio).min(liquid_in);
@@ -189,12 +219,13 @@ pub fn step(
         day.lower_zone,
     );
     out.evapotranspiration = pervious * (intercepted + column.evapotranspiration);
-    out.recharge = pervious * column.recharge;
+    out.recharge = pervious * column.recharge + soaked;
     out.percolation = pervious * column.percolation;
-    out.fast_runoff = class.impervious * liquid_in + pervious * column.fast_runoff;
+    let sealed = class.impervious * (1.0 - disconnected) * liquid_in;
+    out.fast_runoff = sealed + pervious * column.fast_runoff;
     out.interflow = pervious * column.interflow;
     out.baseflow = pervious * column.baseflow;
-    out
+    (out, sealed)
 }
 
 #[cfg(test)]
@@ -220,6 +251,7 @@ mod tests {
             co2_sensitivity: 1.0,
             infiltration_factor: 1.0,
             root_beta: 0.966,
+            compaction_exposure: 1.0,
         }
     }
 
@@ -233,6 +265,7 @@ mod tests {
             co2_factor: 1.0,
             melt_factor_scale: 1.0,
             lower_zone: true,
+            disconnected: 0.0,
         }
     }
 

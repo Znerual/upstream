@@ -43,6 +43,7 @@ use crate::{
     calendar::{Date, Season},
     knowledge_state::{DEFAULT_SEED, Knowledge},
     landscape::{Landscape, Setup},
+    load_progress::{Progress, Stage, spinup_fraction},
     package::Package,
 };
 
@@ -171,6 +172,48 @@ impl SeasonReport {
     }
 }
 
+/// What the player's campaign tells the map views and the inspector, which see only the
+/// [`Game`] (`UpstreamSim`), not the campaign. `Campaign::publish_facts` sets it after loading and
+/// after every season; without player actions it stays empty.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CampaignFacts {
+    /// Restorable floodplain of every unit, ha (0 without flood statistics); empty without
+    /// player actions.
+    pub floodplain_potential_ha: Vec<f64>,
+    /// Household demand of every unit in the coming season from the demand table, m3/day
+    /// (public supply and own wells, before the seasonal cycle).
+    pub household_table_m3d: Vec<f64>,
+    /// The same after the demand multiplier of the laws (tariff and building code; 1 for
+    /// units abroad, where the player's laws do not apply).
+    pub household_now_m3d: Vec<f64>,
+    /// Whether the player governs the unit (false abroad).
+    pub governed: Vec<bool>,
+    /// The water-saving building code.
+    pub building_code: Option<BuildingCodeFacts>,
+}
+
+/// State of the water-saving building code (policy kind `building_code`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BuildingCodeFacts {
+    /// Name of the law and the sentence of the level in force (`[policy.display]`).
+    pub name: String,
+    pub level_text: String,
+    /// Whether a level above the default is in force.
+    pub in_force: bool,
+    /// Compliance with the law, 0 to 1.
+    pub compliance: f64,
+    /// Cut of household demand once the buildings follow, 0 to 1 (`effect_scale` times the
+    /// effective level, compliance included).
+    pub target_cut: f64,
+    /// Coming change: sentence of the new level and the seasons until it is in force.
+    pub pending: Option<(String, u32)>,
+    /// Household demand multiplier of the coming season (tariff and code together; it
+    /// closes `adjustment` of the gap to its target every season).
+    pub household_multiplier: f64,
+    /// Share of the gap closed per season.
+    pub adjustment: f64,
+}
+
 /// The distributed basin run through the forcing series, one season per call.
 pub struct Game {
     model: Basin,
@@ -196,6 +239,8 @@ pub struct Game {
     /// Land cover, glaciers, water bodies, boundary inflows, irrigation and the quality chain
     /// (see [`crate::landscape`]); `None` for a package without them.
     pub landscape: Option<Landscape>,
+    /// What the campaign tells the views (empty without player actions).
+    pub facts: CampaignFacts,
 }
 
 impl Game {
@@ -243,6 +288,18 @@ impl Game {
         water: upstream_sim::basin::WaterSystem,
         setup: Option<Setup>,
     ) -> Result<Self, String> {
+        Self::with_landscape_progress(package, warmup_years, water, setup, &Progress::none())
+    }
+
+    /// [`Game::with_landscape`] that reports the stages and the spin-up days to `progress`
+    /// (loading screen, `load_progress.rs`).
+    pub fn with_landscape_progress(
+        package: Package,
+        warmup_years: i32,
+        water: upstream_sim::basin::WaterSystem,
+        setup: Option<Setup>,
+        progress: &Progress,
+    ) -> Result<Self, String> {
         Self::with_spinup_landscape(
             package,
             warmup_years,
@@ -250,6 +307,7 @@ impl Game {
             MAX_SPINUP_CYCLES,
             Some(water),
             setup,
+            progress,
         )
     }
 
@@ -260,6 +318,16 @@ impl Game {
         package: Package,
         warmup_years: i32,
         landscape: Landscape,
+    ) -> Result<Self, String> {
+        Self::with_landscape_only_progress(package, warmup_years, landscape, &Progress::none())
+    }
+
+    /// [`Game::with_landscape_only`] that reports its progress.
+    pub fn with_landscape_only_progress(
+        package: Package,
+        warmup_years: i32,
+        landscape: Landscape,
+        progress: &Progress,
     ) -> Result<Self, String> {
         let units = package.units();
         let setup = Setup {
@@ -275,6 +343,7 @@ impl Game {
             MAX_SPINUP_CYCLES,
             None,
             Some(setup),
+            progress,
         )
     }
 
@@ -285,7 +354,15 @@ impl Game {
         max_cycles: usize,
         water: Option<upstream_sim::basin::WaterSystem>,
     ) -> Result<Self, String> {
-        Self::with_spinup_landscape(package, warmup_years, tolerance, max_cycles, water, None)
+        Self::with_spinup_landscape(
+            package,
+            warmup_years,
+            tolerance,
+            max_cycles,
+            water,
+            None,
+            &Progress::none(),
+        )
     }
 
     fn with_spinup_landscape(
@@ -295,7 +372,9 @@ impl Game {
         max_cycles: usize,
         water: Option<upstream_sim::basin::WaterSystem>,
         setup: Option<Setup>,
+        progress: &Progress,
     ) -> Result<Self, String> {
+        progress.stage(Stage::Building, "land columns, aquifer and karst");
         let first = *package.dates.first().ok_or("no forcing days")?;
         let start = first.season_start_on_or_after();
         let cycle_end = Date::new(first.year + warmup_years, 1, 1);
@@ -397,7 +476,36 @@ impl Game {
         // years would melt them down cycle after cycle, and their ice would keep the storage
         // from converging. They take part again from the first forcing day.
         let glaciers = model.glaciers.take();
-        let spun = model.spin_up(&package.forcing_days(0..cycle_days), tolerance, max_cycles);
+        let cycle_forcing = package.forcing_days(0..cycle_days);
+        progress.stage(Stage::SpinUp, "cycle 1");
+        let mut changes: Vec<f64> = Vec::new();
+        let spun = model.spin_up_observed(&cycle_forcing, tolerance, max_cycles, &mut |s| {
+            if let Some(c) = s.change {
+                changes.push(c);
+            } else if s.day % 8 != 0 {
+                // Every eighth day is enough for a smooth bar.
+                return;
+            }
+            let f = spinup_fraction(&changes, s.day % s.days, s.days, tolerance, max_cycles);
+            progress.within(f, || match changes.last() {
+                Some(c) => format!(
+                    "cycle {}: storage change {:.1} % after the last cycle (stops below {:.0} %)",
+                    if s.change.is_some() {
+                        s.cycle + 1
+                    } else {
+                        s.cycle
+                    },
+                    100.0 * c,
+                    100.0 * tolerance
+                ),
+                None => format!("cycle {}", s.cycle),
+            });
+        });
+        drop(cycle_forcing);
+        progress.stage(
+            Stage::Landscape,
+            "water quality and the days to the campaign start",
+        );
         model.glaciers = glaciers;
         if package.aquifer.is_some() {
             // The aquifer started from a steady state: the water below those heads is the
@@ -423,9 +531,13 @@ impl Game {
             recorder: None,
             climate: None,
             landscape,
+            facts: CampaignFacts::default(),
         };
         game.model.water = water;
         if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
+            progress.within(0.0, || {
+                "water quality: loads, groundwater and lakes at their first-year level".into()
+            });
             let cycle = game.package.forcing_days(0..cycle_days);
             game.model = l.attach_quality(
                 game.model.clone(),
@@ -441,6 +553,12 @@ impl Game {
         let mut last = None;
         for day in 0..start_index {
             last = Some(game.step_day(day));
+            progress.within(0.5 + 0.5 * (day + 1) as f64 / start_index as f64, || {
+                format!(
+                    "day {} of {start_index} up to the campaign start, with water use and quality",
+                    day + 1
+                )
+            });
         }
         let units = game.package.units();
         if let Some(day) = last {
@@ -552,13 +670,25 @@ impl Game {
 
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
-        let forcing = self.package.forcing(day);
+        // Land-use effects on the weather (local temperature, moisture recycling): only after the
+        // player changed the land use, else the package forcing as it is.
+        let adjust = self
+            .landscape
+            .as_mut()
+            .and_then(|l| l.forcing_adjustment(&self.model, &self.package, day));
+        let forcing = match &adjust {
+            Some(a) => self.package.forcing_adjusted(day, a),
+            None => self.package.forcing(day),
+        };
         if let Some(l) = self.landscape.as_mut() {
             l.before_day(&mut self.model, &self.package, day, &forcing);
         }
         let result = self.model.step(&forcing);
         if let Some(l) = self.landscape.as_mut() {
             l.after_day(&self.package, day, &forcing, &result);
+            if l.has_land_weather() {
+                l.after_basin_day(&self.model, &self.package, &forcing, adjust.as_deref());
+            }
         }
         if let Some(recorder) = self.recorder.as_mut() {
             recorder.record(&forcing, &result);
@@ -572,12 +702,28 @@ impl Game {
     /// changes left out (the flood statistics of the water fund, `actions/costs.rs`). Years with
     /// fewer than 300 days are left out.
     pub fn simulated_annual_maxima(&self, years: usize) -> Vec<Vec<f64>> {
+        self.simulated_annual_maxima_progress(years, &Progress::none())
+    }
+
+    /// [`Game::simulated_annual_maxima`] that reports every simulated year to `progress`.
+    pub fn simulated_annual_maxima_progress(
+        &self,
+        years: usize,
+        progress: &Progress,
+    ) -> Vec<Vec<f64>> {
         let units = self.package.units();
         let mut out = vec![Vec::new(); units];
         let Some(first) = self.package.dates.first() else {
             return out;
         };
         let end_year = first.year + i32::try_from(years).unwrap_or(i32::MAX - first.year);
+        let last_year = self
+            .package
+            .dates
+            .last()
+            .map_or(first.year, |d| d.year)
+            .min(end_year - 1);
+        let span = f64::from((last_year - first.year + 1).max(1));
         let mut basin = self.model.clone();
         basin.water = None;
         basin.quality = None;
@@ -600,6 +746,12 @@ impl Game {
                 close(&mut max, days, &mut out);
                 year = date.year;
                 days = 0;
+                progress.within(f64::from(year - first.year) / span, || {
+                    format!(
+                        "river flow of {year} ({} of {span:.0} years) for the flood statistics",
+                        year - first.year + 1
+                    )
+                });
             }
             if basin.glaciers.is_some() {
                 basin.day_of_year = crate::landscape::calendar_day(*date);
@@ -761,6 +913,7 @@ impl Game {
         if let Some(l) = self.landscape.as_mut() {
             // Water that data dams placed during the season brought as their initial storage.
             report.water_use_net_mm -= l.take_added_m3() / m3_per_mm;
+            l.finish_land_weather_season();
         }
         report.storage_end_mm = self.model.storage_mm();
         if let Some(recorder) = self.recorder.take() {

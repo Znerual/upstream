@@ -53,12 +53,12 @@ fn shares(unit: usize, year: i32) -> [f64; 10] {
 }
 
 /// A temporary package directory with a `landscape/` folder of the chosen components.
-struct Fixture {
+pub(super) struct Fixture {
     dir: PathBuf,
 }
 
 impl Fixture {
-    fn new(name: &str, components: &[&str]) -> Self {
+    pub(super) fn new(name: &str, components: &[&str]) -> Self {
         let dir =
             std::env::temp_dir().join(format!("upstream-landscape-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -180,7 +180,7 @@ fn campaign_with_landscape(fixture: &Fixture, growth: f64) -> (Campaign, Game) {
     campaign_with_package(fixture, growth, package(8))
 }
 
-fn campaign_with_package(
+pub(super) fn campaign_with_package(
     fixture: &Fixture,
     growth: f64,
     pack: crate::package::Package,
@@ -674,6 +674,63 @@ fn glaciers_run_in_the_season_loop_with_their_year_end() {
 }
 
 #[test]
+fn radiation_glaciers_take_the_package_weather_every_day() {
+    // Parameter file of the radiation model with the snow radiation melt and the slope thickness
+    // (the fixture's band table has no terrain columns, so no terrain factor).
+    let run = |params: Option<&str>| {
+        let f = Fixture::new(
+            if params.is_some() {
+                "glaciers-radiation"
+            } else {
+                "glaciers-index"
+            },
+            &["glaciers"],
+        );
+        if let Some(text) = params {
+            std::fs::write(f.path().join("params.txt"), text).unwrap();
+        }
+        let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+        let layer = g.basin().glaciers.as_ref().unwrap();
+        assert_eq!(layer.use_weather, params.is_some());
+        assert_eq!(layer.has_climatology(), params.is_some());
+        // The landscape hands the day's package weather to the radiation layer before each day.
+        let mut basin = g.basin().clone();
+        let forcing = g.package().forcing(0);
+        let mut landscape = g.landscape.take().unwrap();
+        landscape.before_day(&mut basin, g.package(), 0, &forcing);
+        g.landscape = Some(landscape);
+        assert_eq!(
+            basin.glaciers.as_ref().unwrap().has_day_weather(),
+            params.is_some()
+        );
+        let volume0 = g.basin().glaciers.as_ref().unwrap().ice_volume_km3();
+        let mut worst: f64 = 0.0;
+        for _ in 0..16 {
+            let out = c.advance(&mut g).unwrap();
+            worst = worst.max(out.report.balance_error_mm().abs());
+        }
+        assert!(worst < 1e-3, "balance error {worst} mm");
+        let layer = g.basin().glaciers.as_ref().unwrap();
+        assert!(!layer.has_day_weather(), "weather left over after the day");
+        (volume0, layer.ice_volume_km3())
+    };
+    let radiation = run(Some(
+        "glacier_radiation = 1\nglacier_firn = 1\nglacier_snow_radiation = 1\n\
+         glacier_thickness_slope = 0\nglacier_ice_albedo = 0.23\nice_temp_factor = 2.0\n\
+         ice_shortwave_factor = 2.5\nglacier_precip_gradient = 0.0002\n",
+    ));
+    let index = run(None);
+    assert!(
+        radiation.1 < radiation.0,
+        "radiation: no ice lost {radiation:?}"
+    );
+    assert!(
+        radiation.1 != index.1,
+        "the radiation layer must differ from the degree-day one"
+    );
+}
+
+#[test]
 fn the_seniority_law_runs_the_river_aware_allocation_and_the_water_balance_closes() {
     use upstream_sim::water_use::allocate::Model;
     let f = Fixture::new("seniority", &["landcover", "quality"]);
@@ -1139,4 +1196,207 @@ fn the_water_use_view_adds_the_wells_as_an_estimate() {
     assert_ne!(frame.legend.key, Legend::default().key);
     let rows = crate::landscape_views::extra_rows(&g, "water_use", 1, 0, Some(&sites));
     assert!(rows[0].1.contains("wells about 10"), "{rows:?}");
+}
+
+/// The fertiliser and road-salt laws, the connection lead of the grants and the public-health
+/// law and care level are the player's rules: in a unit abroad (unit 2, the farm unit) the
+/// quality chain keeps the sources and the measures of no law; the player's farm unit 3 follows
+/// them.
+#[test]
+fn the_rules_of_the_quality_chain_skip_foreign_units() {
+    let f = Fixture::new("foreign-rules", &["quality", "landcover"]);
+    let cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    let neighbour = cfg.country.neighbour[0].id.clone();
+    let owned = || {
+        let mut pack = package(8);
+        pack.owners = Some(crate::package::Owners {
+            country: vec!["A".into(), "A".into(), "B".into(), "A".into()],
+            neighbour: vec![None, None, Some(neighbour.clone()), None],
+        });
+        pack
+    };
+    let run = |laws: bool| {
+        let (mut c, mut g) = campaign_with_package(&f, 1.0, owned());
+        if laws {
+            c.inputs.fertiliser_surplus_multiplier = 0.5;
+            c.inputs.road_salt_multiplier = 0.5;
+            c.inputs.public_health_multiplier = 0.3;
+            c.state.grants.lead_years = 20.0;
+        }
+        c.advance(&mut g).unwrap();
+        let basin = g.basin();
+        let loads: Vec<f64> = basin
+            .quality
+            .as_ref()
+            .unwrap()
+            .loads
+            .iter()
+            .map(|l| l.n_g)
+            .collect();
+        let supply = basin.quality.as_ref().unwrap().supply.as_ref().unwrap();
+        let measures = (supply.measures_of(2), supply.measures_of(3));
+        let q = g.landscape.as_ref().unwrap().quality.as_ref().unwrap();
+        let sources = (
+            q.unit_sources(2).unwrap().clone(),
+            q.unit_sources(3).unwrap().clone(),
+        );
+        if laws {
+            // The inspector says the law does not reach the unit abroad.
+            let row = |u| {
+                crate::landscape_views::law_rows(&g, "nitrate", u)[0]
+                    .1
+                    .clone()
+            };
+            assert!(row(2).contains("not under your laws"), "{}", row(2));
+            assert!(row(3).contains("cut by"), "{}", row(3));
+        }
+        (loads, measures, sources)
+    };
+    let (loads0, _, (foreign0, own0)) = run(false);
+    let (loads1, (m_foreign, m_own), (foreign1, own1)) = run(true);
+    // Abroad: the sources and loads of no law.
+    assert_eq!(foreign1, foreign0);
+    assert_eq!(loads1[2], loads0[2]);
+    assert_eq!(m_foreign.exposure_multiplier, 1.0);
+    assert_eq!(m_foreign.care_level, cfg.rules.cholera.care_base);
+    // At home: half the fertiliser surplus and salted roads, the law's exposure.
+    assert_eq!(own1.n_surplus_multiplier, 0.5);
+    assert!((own1.salted_road_km - 0.5 * own0.salted_road_km).abs() < 1e-9);
+    assert!(own1.sewer_connection >= own0.sewer_connection);
+    assert!(loads1[3] < loads0[3], "{} -> {}", loads0[3], loads1[3]);
+    assert!((m_own.exposure_multiplier - 0.3).abs() < 1e-12);
+}
+
+/// The fertiliser and road-salt laws through the game: the quote names the approval shifts and
+/// the enforcement cost, the laws come into force after their delay, the quality chain gets the
+/// multipliers and the inspector rows of the nitrate and water-quality views say so.
+#[test]
+fn fertiliser_and_road_salt_laws_reach_the_loads_and_the_inspector() {
+    let f = Fixture::new("land-laws", &["quality", "landcover"]);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let rows = |g: &Game, view: &str| crate::landscape_views::law_rows(g, view, 2);
+    assert!(rows(&g, "nitrate")[0].1.contains("no law in force"));
+    assert!(rows(&g, "quality")[0].1.contains("no law in force"));
+    let (approval, enforcement) = c.policy_effects("fertiliser_limit", 1.0, None);
+    let points = |name: &str| approval.iter().find(|a| a.0 == name).map(|a| a.1);
+    assert!(points("Farmers").is_some_and(|p| p < -30.0), "{approval:?}");
+    assert!(points("Environmental groups").is_some_and(|p| p > 30.0));
+    assert!(enforcement > 0.0);
+    // Repealing towards the level in force changes nothing.
+    assert!(c.policy_effects("fertiliser_limit", 0.0, None).0.is_empty());
+    // Enough political capital for both laws in one turn.
+    c.state.political_capital = 100.0;
+    c.plan_policy("fertiliser_limit", 1.0, None).unwrap();
+    c.plan_policy("road_salt_limit", 1.0, None).unwrap();
+    let views = c.policy_views();
+    assert!(views.iter().filter(|p| p.planned).count() == 2);
+    for _ in 0..6 {
+        c.advance(&mut g).unwrap();
+    }
+    let (fert, salt) = g
+        .landscape
+        .as_ref()
+        .unwrap()
+        .quality
+        .as_ref()
+        .unwrap()
+        .law_multipliers();
+    assert!(fert < 0.9 && salt < 0.9, "{fert} {salt}");
+    let n = rows(&g, "nitrate");
+    assert!(
+        n[0].0 == "Fertiliser limit" && n[0].1.contains("cut by"),
+        "{n:?}"
+    );
+    assert!(rows(&g, "quality")[0].1.contains("cut by"));
+    assert!(rows(&g, "bacteria").is_empty());
+}
+
+/// Moisture links of the synthetic package: units 0 and 2 lie in cell A, units 1 and 3 in cell B downwind;
+/// in every month 10 % of A's evaporation rains out in A, 30 % in B and 20 % beyond the units.
+fn write_moisture(f: &Fixture) {
+    let dir = f.path().join("landscape/moisture");
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut links = String::from("month,src_lat,src_lon,tgt_lat,tgt_lon,fraction\n");
+    for m in 1..=12 {
+        links.push_str(&format!(
+            "{m},47.5,14.5,47.5,14.5,0.1\n{m},47.5,14.5,47.5,15.5,0.3\n"
+        ));
+        links.push_str(&format!(
+            "{m},47.5,14.5,47.5,16.5,0.2\n{m},47.5,15.5,47.5,16.5,0.4\n"
+        ));
+    }
+    std::fs::write(dir.join("links.csv"), links).unwrap();
+    std::fs::write(
+        dir.join("unit_cells.csv"),
+        "unit,lat,lon,weight\n0,47.5,14.5,1\n1,47.5,15.5,1\n2,47.5,14.5,1\n3,47.5,15.5,1\n",
+    )
+    .unwrap();
+}
+
+/// Roadmap item 13: paving over most of a farming unit lowers its evapotranspiration, so less moisture
+/// rains out downwind (the downwind unit gets less precipitation, within the budget of the tracked
+/// evaporation change times the response 0.5), and warms the unit (urban heat island, night more than
+/// day). Without a change the forcing is the package's and the season is the same as without the links.
+#[test]
+fn land_use_changes_the_weather_locally_and_downwind() {
+    let f = Fixture::new("landweather", &["landcover", "moisture"]);
+    write_moisture(&f);
+    let plain = Fixture::new("landweather-plain", &["landcover"]);
+    let (mut c0, mut g0) = campaign_with_landscape(&plain, 1.0);
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    assert!(
+        g.landscape
+            .as_ref()
+            .unwrap()
+            .components()
+            .contains(&"moisture".to_string())
+    );
+    // No change yet: identical seasons with and without the moisture links.
+    let a = c0.advance(&mut g0).unwrap().report.precipitation_mm;
+    let b = c.advance(&mut g).unwrap().report.precipitation_mm;
+    assert_eq!(a, b);
+    assert_eq!(
+        g.landscape
+            .as_ref()
+            .unwrap()
+            .last_land_weather()
+            .d_precip_m3,
+        0.0
+    );
+    // Town over 80 % of unit 2.
+    let mut ls = g.landscape.take().unwrap();
+    let targets = vec![("built".to_string(), 0.8)];
+    let shares = ls.shares_for_targets(g.basin(), 2, &targets).unwrap();
+    ls.change_land_use(g.basin_mut(), 2, &shares);
+    g.landscape = Some(ls);
+    let mut worst: f64 = 0.0;
+    let mut summer = None;
+    for _ in 0..8 {
+        let out = c.advance(&mut g).unwrap();
+        worst = worst.max(out.report.balance_error_mm().abs());
+        if out.season.code() == "JJA" {
+            summer = Some(g.landscape.as_ref().unwrap().last_land_weather().clone());
+        }
+    }
+    assert!(worst < 1e-3, "balance error {worst} mm");
+    let w = summer.expect("a summer was played");
+    assert!(w.d_et_m3 < 0.0, "less evapotranspiration: {}", w.d_et_m3);
+    assert!(w.d_precip_m3 < 0.0, "less rain: {}", w.d_precip_m3);
+    assert!(
+        w.unit_precip_mm[1] < 0.0 && w.unit_precip_mm[3] < 0.0,
+        "downwind units"
+    );
+    // Band: no response at the low end, twice the central change at the high end.
+    assert_eq!(w.d_precip_low_m3, 0.0);
+    assert!((w.d_precip_high_m3 - 2.0 * w.d_precip_m3).abs() < 1e-6 * w.d_precip_m3.abs());
+    // Budget: the rain change of the units is at most the response (0.5) times the evaporation change
+    // tracked to them (60 % of cell A's evaporation is tracked, 40 % of it to the units' cells).
+    assert!(w.d_precip_m3.abs() <= 0.5 * w.d_et_m3.abs() + 1e-6);
+    // Local climate: the town is warmer (0.65 K for a whole unit; here 80 % minus the old town share).
+    let t = w.unit_temp_k[2] / w.days as f64;
+    assert!(t > 0.3 && t < 0.65, "unit 2 warmer by {t} K");
+    assert!(
+        w.unit_temp_k[0].abs() < 1e-12,
+        "unchanged units keep their temperature"
+    );
 }

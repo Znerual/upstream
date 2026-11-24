@@ -33,7 +33,9 @@ let alloc: Allocation = allocate(&sources, &nodes, &law);
   `Aquifer{cell}`, `Spring`, `Reservoir`, `Transfer`, `Desalination`, `Reuse`.
 - `Node { demands: Vec<NodeDemand>, links: Vec<Link> (preference order, each with a pipe/pump
   limit), treatment_capacity_m3d, treatment_loss_fraction, network_loss_fraction, return_reach,
-  return_cell, agri_aquifer_share, leak_aquifer_share }`.
+  return_cell, agri_aquifer_share, leak_aquifer_share, governed }`. `governed` (default true) is
+  false for a unit abroad that the player does not govern: the law does not apply to its claims
+  (below).
 - `NodeDemand { sector, demand_m3d, consumptive_fraction, public, permit_m3d, seniority }`.
 - `Law { model: Proportional | SectorPriority(order) | Seniority, enforce_permits, env_flow:
   Off | Fixed(m3d) | FractionOfMean(f) }`.
@@ -56,6 +58,34 @@ Losses. A public claim withdraws delivery / ((1 - treatment loss)(1 - network lo
 is physical leakage (the physical part of non-revenue water); leakage goes to the aquifer cell by
 `leak_aquifer_share`, the remainder is lost. Plant residuals return to the river. Treatment
 capacity limits plant inflow. Balance per call: withdrawals = consumed + returned + lost.
+
+## Connection to public supply by owner (`upstream-cli demand`)
+
+The demand tables split each unit's population into the connected part (public supply) and the self-supplied part
+(household wells) with the connection rate of the year, linear between the nodes of the water-use table. A country
+package holds units abroad (`docs/modules/country.md`, 1.5), and their neighbours had their own connection history:
+Bavaria was at 89 % in 1969 when Austria was at about 65 %. So `upstream-cli demand` reads `owners.csv` of the units
+folder (`unit,owner,neighbour`, written for country models) and gives a unit whose owner has a series
+`supply.connection_rate_by_owner.<owner>` (ISO 3166 alpha-3) that series; own units, owners without a series and
+catchments without `owners.csv` keep `supply.connection_rate` (`demand_cmd.rs`, `connection_rates`). The per-capita
+use, losses and sector ratios stay those of the region for every unit.
+
+Series of `regions/austria/water_use.toml` (sources in its header; `docs/research/foreign-population.md`):
+
+| Owner | 1951 | 1961 or 1960 | 1969 to 1980 | 1990 to 2002 | Last value | Status |
+|---|---|---|---|---|---|---|
+| Austria (`supply.connection_rate`) | 0.35 | | 0.65 (1971) | 0.86 (1991) | 0.93 (2023) | before 2018 estimated |
+| Germany (Bavaria) | 0.74 | 0.84 (1961) | 0.893 (1969), 0.959 (1979) | 0.979 (1991), 0.986 (2001) | 0.9946 (2022, Germany) | 1951 and 1961 estimated; 1969 Statistisches Jahrbuch 1972, 1979-2013 LfU Merkblatt 1.1/1 Tab. 12, 2022 Eurostat |
+| Czechia | 0.40 | 0.55 (1960) | 0.74 (1980) | 0.83 (1990), 0.871 (2000) | 0.951 (2024) | 1951, 1960 and 1990 estimated; 1980 Krizz 1984, from 2000 Eurostat |
+| Slovakia | 0.20 | 0.28 (1960) | 0.627 (1980) | 0.839 (2002) | 0.907 (2024) | 1951 and 1960 estimated; 1980 Krizz 1984, from 2002 Eurostat |
+| Hungary | 0.25 | | | 0.90 (1995), 0.999 (2000) | 1.0 (2007) | 1951 estimated; Eurostat |
+| Switzerland | 0.75 | | | | 0.992 (2012) | 1951 estimated; Eurostat |
+| Italy, Slovenia, Liechtenstein | Austria's | | | | | no figure found |
+
+The national (or Land) figure applies to every unit of the owner; rural uplands abroad are likely below it, as the
+Austrian Alpine municipalities are likely below Austria's national rate. Test: `units_abroad_take_the_connection_rate_of_their_owner`
+(own units, unknown and missing owners keep the region's rate; the owner's series at verified nodes),
+`owners_are_read_by_unit`.
 
 ## Daily coupling in basin.rs (proposal, not implemented)
 
@@ -105,6 +135,14 @@ two-pass form (first pass on natural flow to find the calls, second pass with th
 upstream withdrawals) and needs one pass. Intakes at one reach share one pool; each keeps its own
 capacity. Equal seniority shares by progressive filling as before; where equally senior users
 compete for one downstream constraint, the lower claim index goes first.
+
+Ungoverned nodes (units abroad in a country package, `docs/modules/society.md`, "Rules stop at
+the border"): no permit cap, no environmental flow at sources only they draw on, one pro-rata
+group of their own before the ranked groups (under Proportional one group with all claims). The
+call acts only between governed reaches: a governed right is limited by the slack of its own reach
+and of the governed reaches downstream, so a call passes through a stretch abroad; an ungoverned
+user is limited by its own reach only and never called, but its diversions lower the slack
+downstream. Without ungoverned nodes the results are unchanged.
 
 Interface: `RiverGraph::new(downstream)`, `RiverGraph::accumulate_upstream`, `allocate_on_river`
 returns `RiverAllocation { allocation, calls }` with `RiverCall { source, reach, caller_reach,

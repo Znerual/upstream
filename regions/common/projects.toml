@@ -189,3 +189,121 @@ lifetime_years = 1000
 decay_per_season = 0.0
 status = "estimated"
 source = "Author estimate: 2,000 to 15,000 EUR per ha for afforestation, wetland restoration or conversion incl. planning and compensation (forest planting grants and farmland prices are of this order); no source retrieved. Delay of four seasons for planning, consent and planting."
+
+# Floodplains, storm water and soil care (roadmap item 14 and the compaction lever; rules in
+# regions/common/landscape.toml, docs/modules/floodplains.md, stormwater.md, soil.md). Kind
+# `landscape`: no capacity total in the society crate; the game applies the effect of every
+# working project to the basin each season, scaled by its condition.
+[[project]]
+id = "floodplain_restoration"
+name = "Floodplain reconnection and levee setback"
+kind = "landscape"
+capacity_unit = "ha reconnected"
+unit_size = 1.0
+capex_central_eur = 50000.0
+capex_low = 10000.0
+capex_high = 100000.0
+capex_meur_per_unit = 0.05
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.002
+upkeep_frac_year = 0.005
+lifetime_years = 100
+decay_per_season = 0.002
+status = "derived"
+source = "Two Danube levee setbacks in Bavaria (Natternberg, Parkstetten) cost about 10 MEUR per Mm3 of reactivated retention (Bavarian Landtag Drucksache 17/1520, 2014, answer 8, read), 100,000 EUR per ha at the 1 m depth of landscape.toml; reconnection without a new levee (opening side arms, removing a bank levee) is cheaper, so 50,000 EUR per ha central with the setback cost as the upper bound (estimated). Build time of two years, small upkeep, slow decay: estimates."
+
+[[project]]
+id = "retention_polder"
+name = "Controlled retention polder"
+kind = "landscape"
+capacity_unit = "m3 retention"
+unit_size = 1000000.0
+capex_central_eur = 4.0
+capex_low = 3.0
+capex_high = 5.0
+capex_meur_per_unit = 4.0
+per_100km = false
+build_seasons = 12
+opex_frac_year = 0.005
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.004
+status = "derived"
+source = "Controlled polders on the Bavarian Danube cost about 3 to 5 MEUR per Mm3 of retention volume (Bavarian Landtag Drucksache 17/1520, 2014, answer 8, read). Build time (three years: dikes, inlet and outlet structures), running and upkeep shares, lifetime and decay are estimates."
+
+[[project]]
+id = "storm_retention"
+name = "Storm-water retention basins"
+kind = "landscape"
+capacity_unit = "m3 storage"
+unit_size = 10000.0
+capex_central_eur = 400.0
+capex_low = 100.0
+capex_high = 1500.0
+capex_meur_per_unit = 4.0
+per_100km = false
+build_seasons = 4
+opex_frac_year = 0.01
+upkeep_frac_year = 0.015
+lifetime_years = 50
+decay_per_season = 0.006
+status = "estimated"
+source = "Concrete storage tanks of combined sewers about 1,000 EUR per m3 (the Austrian KARL study as published by BMLUK, read; 1,000 to 1,500 EUR per m3 in a BMLRT summary, secondary); open retention and infiltration basins cost a fraction of it (no source retrieved). 400 EUR per m3 central for a mix; running, upkeep, lifetime and decay are estimates."
+
+[[project]]
+id = "storm_unsealing"
+name = "Unsealing and roof disconnection"
+kind = "landscape"
+capacity_unit = "ha sealed area disconnected"
+unit_size = 1.0
+capex_central_eur = 250000.0
+capex_low = 100000.0
+capex_high = 800000.0
+capex_meur_per_unit = 0.25
+per_100km = false
+build_seasons = 6
+opex_frac_year = 0.0
+upkeep_frac_year = 0.01
+lifetime_years = 40
+decay_per_season = 0.003
+status = "estimated"
+source = "Author estimate: 10 to 80 EUR per m2 for disconnecting roofs to soakaways, green roofs, swales and permeable paving (25 EUR per m2 central); no cost study was retrieved."
+
+[[project]]
+id = "sewer_separation"
+name = "Separation of combined sewers"
+kind = "landscape"
+capacity_unit = "ha sealed area separated"
+unit_size = 1.0
+capex_central_eur = 150000.0
+capex_low = 50000.0
+capex_high = 400000.0
+capex_meur_per_unit = 0.15
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.002
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.002
+status = "estimated"
+source = "Author estimate: a second (storm) sewer and the house connections for the sealed area it drains, 50,000 to 400,000 EUR per ha of sealed area; no cost study for sewer separation was found."
+
+[[project]]
+id = "soil_care"
+name = "Soil-care programme (controlled traffic, cover crops)"
+kind = "landscape"
+capacity_unit = "100 ha farmland"
+unit_size = 100.0
+capex_central_eur = 100.0
+capex_low = 50.0
+capex_high = 300.0
+capex_meur_per_unit = 0.01
+per_100km = false
+build_seasons = 2
+opex_frac_year = 1.5
+upkeep_frac_year = 0.0
+lifetime_years = 1000
+decay_per_season = 0.0
+status = "derived"
+source = "Yearly payment of 150 EUR per ha (opex 1.5 times the set-up cost): the OEPUL 2023 catch-crop premium bands are 81 to 220 EUR per ha and year (AMA information sheet, October 2025, section 8, read). Set-up (guidance systems for fixed wheel lanes, advice) 100 EUR per ha: estimate. The programme runs as long as it is paid and does not decay."

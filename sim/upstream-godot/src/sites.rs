@@ -238,7 +238,8 @@ pub struct Industry {
     pub sizes: Vec<(i32, u8)>,
     /// Reference of the dates (URLs, " | " separated), empty when none.
     pub reference: String,
-    /// Kind of the dates: "record", "survey", "estimated" or empty (no dates).
+    /// Kind of the dates: "record", "survey", "built" (GHSL built-up epochs, sites abroad),
+    /// "estimated" or empty (no dates).
     pub dates: String,
 }
 

@@ -68,7 +68,7 @@ generator. A lost election ends the run.
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax, energy_transition, public_health, grants. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, energy_transition, public_health, grants, soil_protection. Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -84,6 +84,18 @@ GDP with the levy in million EUR per year at the current GDP). A sentence for th
 allocation choices carry an `explain` sentence each. `Config::validate` rejects a policy without
 these texts.
 
+Sections of the Law window (`frontend/scripts/action_panels.gd`; flags of `UpstreamActions.policies`): the
+water laws (allocation, environmental flow, pumping quota, tariff, energy transition, municipal grants),
+"Towns and buildings" (the water-saving building code), "Public health" (public-health law) and "Land, fields
+and roads" (soil protection, fertiliser and road-salt limits). Every law row has the explanation and level
+sentence of `[policy.display]`, the setting in force and a coming change, the slider with the quote (political
+capital, delay, one-off cost, enforcement per year at full enforcement, change of every group's target
+approval; `Campaign::policy_effects`), preview, enact, cancel and repeal. The inspector of the water use view
+shows the building code for the unit (`landscape_views::building_code_row`, from `Game::facts` which
+`Campaign::publish_facts` fills after loading and after every season): the level in force, its compliance and
+the cut once the buildings follow, the household demand of the unit after the laws against the demand table,
+a coming change, and abroad that the law does not apply.
+
 Compliance `= (1 - corruption) * (floor + (1 - floor) * enforcement)`; the effective level of a
 law is `default + compliance * (level - default)`. Allocation rules apply only when compliance is
 at least 0.5. Delay: a decision after season s with delay d is in force for season s + 1 + d.
@@ -98,18 +110,21 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0); range from Tennant 1976 |
 | pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff` |
 | tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
-| building_code q | household demand times `1 - 0.15 q_eff` |
+| building_code q | household demand times `1 - 0.15 q_eff` (the player's units only; the demand multiplier closes `adjustment` of the gap to its target each season) |
 | fertiliser_limit q | `fertiliser_surplus_multiplier = 1 - 0.5 q_eff` |
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
 | public_health q | `public_health_multiplier = 1 - 0.8 q_eff` on the dose and direct route of waterborne pathogens (boil-water notices, hygiene), `quality::supply::PublicHealth::exposure_multiplier` |
+| soil_protection q | `compaction_multiplier = 1 - 0.4 q_eff` on the target compaction of the fields of the player's units (`docs/modules/soil.md`, Game levers) |
 | grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 
 ## Projects
 
 Reservoir, well, treatment plant, wastewater plant, pipeline (cost per 100 km), monitoring
 station, desalination, flood protection (levees and walls of one unit, capacity in protected
-persons; `regions/common/projects.toml`). Capex is paid over the build time; the
+persons), and works of kind `landscape` without a capacity total, whose effect the game applies to the basin
+(floodplain reconnection, retention polder, storm-water retention, unsealing, sewer separation, soil-care programme;
+`regions/common/projects.toml`, `docs/modules/floodplains.md`, `docs/modules/stormwater.md`). Capex is paid over the build time; the
 asset works at `units * unit_size * condition`; condition falls by `decay_per_season * (1 -
 maintenance_level)`; past its lifetime it is capped at 0.5, decays at twice the rate regardless of
 maintenance and retires at 0. Operation costs `capex * opex_frac / 4` per season, maintenance
@@ -172,8 +187,9 @@ statistics in `regions/common/actions.toml [flood]`.
 
 | Line | Formula per season | Size (passive player, Ybbs package) |
 |---|---|---|
-| Running cost of the network | `(km * 1,300 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 48 (1950, three seasons) and 64 MEUR/yr (1951), 115 (1970), 153 (1990), 161 (2020) |
-| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,600 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value) / 1e6`, paid in equal parts over 25 years | 2 (1955), 22 (1970), 48 (1990), 37 MEUR/yr (2020); 470 to 650 MEUR committed and unpaid from the 1980s |
+| Running cost of the network | `(km * 1,130 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 45 (1950, three seasons) and 60 MEUR/yr (1951), 108 (1970), 160 (1990), 162 (2020) |
+| Municipal waterworks | `works_grown * 9 EUR / 4 / 1e6` with `works_grown` = m3/day that `follow_demand` has added to the town's wells, spring catchments and river intakes since the start (country scale), times the oil-price factor. The works of the start year are not charged (no growth, no cost; they were inside the network line before the split, see below) | 0 in 1950; 8 (1970), 18 (1990), 21 MEUR/yr (2020) on Opponitz; 18 MEUR/yr (2020) on the country package |
+| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,390 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value + capacity added by the municipal works * 300 EUR per m3/day) / 1e6`, paid in equal parts over 25 years | 6 (1955), 48 (1970), 105 (1990), 79 MEUR/yr (2020) (payouts, with the works capacity); 900 to 1,420 MEUR committed and unpaid from 1970 |
 | Water administration and gauges | `1.0 EUR * people / 4 + 0.3 MEUR/4 * laws in force * people / 8 M + sum stations * EUR per station type / 4` | 6.9 MEUR/yr without stations and laws; a stream gauge costs 15,000 EUR a year, and one in the Ybbs package stands for 165 in the country (2.5 MEUR/yr) |
 | Research staff | sum over owned nodes of `node_meur_year / 4` (0.1 to 4 MEUR/yr per node; oral rehydration 0: health care) | 0 (the passive player owns only the start node); about 20 MEUR/yr with the whole tree |
 | Outbreak response | `(waterborne cases * 60 EUR + cholera cases * 5,000 EUR) * detection / 1e6`, waterborne = diarrhoea cases of the nodes times their share of days failing the microbial check; detection 0.7 with the water-quality laboratory, 0.8 with health surveillance | below 0.5 MEUR/yr (the Ybbs supply rarely fails) |
@@ -194,10 +210,33 @@ stays) and the sewer share of the quality chain at `year + lead`. Faster connect
 people onto treated supply and sewers (health, river quality) and more tariff revenue, and costs
 more grants for 25 years.
 
+**Municipal waterworks.** The wells, spring catchments
+and river intakes of the towns grow with the demand (`WaterModel::follow_demand`, `docs/modules/country.md` section 6); the
+capacity added in a season (the farms' own wells excluded) is investment of the municipalities at
+`[grants] works_eur_per_m3d` (300 EUR per m3/day, an estimate, `regions/common/rules.toml`), so it enters the eligible
+base and the fund pays the statutory rate plus the `municipal_grants` law over 25 years, like a connection. The
+operation of that capacity (staff and maintenance, `[network] works_eur_per_m3d_year` = 9 EUR per m3/day and year, 3 % of the
+investment, an estimate) is its own line of the budget. The Budget window and the season report show it as the
+row "Municipal waterworks", whose tooltip names the grant share. In a catchment package the capacity counts at
+country scale (`k`; the operation line uses the current `k` on the capacity added so far). No double counting: the 1,600 EUR per newly connected
+person that follow from the whole drinking-water investment (17.3 bn EUR) held the waterworks too. They are split by asset type
+(replacement value of the Austrian supply stock from the counts and KPC unit prices of the study "Technische Herausforderungen in der
+Siedlungswasserwirtschaft", data of 2011, Tabellen 12 to 17, calculated by us): production (springs, wells, treatment, buildings,
+reservoirs, pumps, control) 2.27 bn EUR = 13.2 %, network (mains, house connections, hydrants) 14.98 bn EUR = 86.8 %. `[grants]
+supply_eur_per_person` is now the network share, 1,390 EUR; the production share (210 EUR per person) comes through
+`works_eur_per_m3d` when the works grow. For the operation the same split is applied to the per-km rate of the network line
+(`[network] eur_per_km_year`, 1,300 to 1,130 EUR, staff and maintenance of the pipes only); the per-m3 rate (energy, chemicals,
+metering) follows the volume and stays. Consequences: the works of the start year are no longer inside the network line (about 4 MEUR a
+year, 6 % of the 1950 value of 60 MEUR, not charged any more), and the renewal base (`renewal_share_year` times the network value)
+now holds the pipes only, so the renewal of the works (about 25 MEUR a year of eligible investment) is not counted.
+
 **Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
 (after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
 run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
-observed gauge record transferred with `Q ~ A^0.75` as fallback). The model's daily peaks at the
+observed gauge record transferred with `Q ~ A^0.75` as fallback; `costs::unit_flood_statistics`). The annual maxima
+are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
+record years and the path, size and modification time of every package file, so a later start reads them instead
+of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the
 Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
 never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
 `Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:
@@ -210,8 +249,8 @@ beyond 300 years), damage `= P * E(T) * 60,000 EUR * D(h)`, fund share 15 %. `P`
 people times `1 + (k - 1) * 0.2` (a catchment flood stands for a flood in a fifth of the country;
 1 for a whole-country package). A large flood shifts all groups' approval by `-4` points per
 percent of annual GDP of damage (cap 12) and costs `0.3 * damage / GDP` of the season's output.
-Retention areas, polders and storm-water basins (roadmap item 14) plug in as a lower `Q` (peak
-reduction per unit) or a higher `Q_p` (protection per unit) without changing the damage function.
+Reconnected floodplains, polders and storm-water basins (roadmap item 14) act as a lower `Q`: they lower the simulated
+peak of their reach and the reaches below, without changing the damage function.
 
 **How prevention lowers the costs (through the simulation, not by discounts).**
 
@@ -219,6 +258,7 @@ reduction per unit) or a higher `Q_p` (protection per unit) without changing the
 |---|---|---|
 | Flood repair | levees raise `Q_p` to the HQ100 of the unit (same hydrology, lower damage) | `actions::costs::tests::flood_protection_lowers_flood_repair_with_the_same_hydrology`, `mandatory::tests::protection_and_lower_peaks_reduce_flood_damage` |
 | Flood repair | a reservoir lowers the simulated peak of its reach | `actions::costs::tests::reservoir_lowers_peaks_and_flood_repair` |
+| Flood repair | a reconnected floodplain and a polder lower the peaks of their unit; Greimpersdorf 1954-2023: repair -42 % (all floodplain reconnected), -91 % (polders), `docs/validation.md` | `actions::flood_land_tests::floodplain_and_polder_lower_peaks_and_flood_repair` |
 | Flood repair | none below the protection, rising above | `mandatory::tests::no_damage_below_the_protection_and_rising_above_it`, `turn::tests::flood_damage_enters_budget_events_approval_and_output` |
 | Outbreak response | treatment and disinfection lower the days failing the microbial check, the public-health law the cases; laboratory and surveillance detect earlier | `mandatory::tests::outbreak_response_scales_with_cases_and_detection_lowers_it` |
 | Drought emergency supply | wells, pipelines and storage keep sources from running dry; capacity shortages are not charged | `mandatory::tests::drought_response_counts_water_lost_to_dry_sources_only` |
@@ -283,8 +323,48 @@ governed"), the player's demand multipliers and permit scale do not act on them,
 the capital and rural roles, the wetland approval balance and the national reports count only the
 player's units. Their units, area, people and demand are attributed to the neighbour
 (`Campaign::neighbour_shares`, the supply window). Without `owners.csv` every unit is the player's.
-Still national for all units: the allocation law of the water system and the fertiliser,
-road-salt and public-health multipliers of the quality chain (single values there).
+
+#### Rules stop at the border, physics does not
+
+Decision of 2026-11-24: laws, permits, quotas and every other player policy or rule act on the
+player's units only; environmental and physical effects cross the border (pollution travels
+downstream, climate, land-use weather effects, the river itself). Each lever below is either a
+**rule** (Austria only: units abroad behave as with no law of the player in force) or a
+**physical** effect (all units). The adapter passes the owner mask on every season
+(`Campaign::set_season`, `prepare_landscape`).
+
+| Lever | Kind | What happens abroad | Code |
+|---|---|---|---|
+| Allocation rule (proportional, sector priority, seniority) | rule | the claims of a unit abroad share its water pro rata in a group of their own (`Node::governed` false) | `water_use::allocate` |
+| Prior appropriation along the river (the call) | rule | the call acts between the player's reaches only: a right abroad neither calls nor is called; a call of the player passes through a stretch abroad | `water_use::river_call` (`calling_path`) |
+| Environmental flow (env_flow) | rule | not reserved at the river sources of units abroad | `allocate` (`governed_sources`) |
+| Permits and the pumping quota (pumping_quota) | rule | claims abroad are not capped; the permit scale does not change their permits | `allocate`, `Campaign::set_season` |
+| Tariff and building code (demand multipliers) | rule | demand abroad is that of the table (the inspector row of the building code says so) | `Campaign::set_season`; test `ownership_tests::the_building_code_cuts_household_demand_at_home_only` |
+| Fertiliser limit (fertiliser_limit) | rule | the N surplus of farmland abroad is that of no law (`UnitSources::n_surplus_multiplier` 1) | `SupplyQuality::set_governed` |
+| Road-salt limit (road_salt_limit) | rule | salted road length abroad unchanged | `SupplyQuality::set_governed` |
+| Municipal grants (connection lead) | rule | connection and sewer share abroad follow the calendar year, not `year + lead` | `Campaign::demand_now`, `SupplyQuality` |
+| Public-health law (public_health) | rule | exposure multiplier 1 abroad (`SupplySystem::foreign_measures`) | `quality::supply` |
+| Care level from research (oral rehydration) | rule (the player's health system) | the base care level of the rules abroad | `prepare_landscape` |
+| Cholera imports and the health-checks treaty | rule (they enter the player's country) | no imports seeded abroad; screening acts on the player's imports | `SupplySystem::introduce_cholera` |
+| Projects (wells, reservoirs, plants, pipelines, treatment trains, wastewater upgrades, levees, land use, wetlands, stations) | rule (the player builds at home) | refused abroad with the owner's name | `Ownership::guard`, `Campaign::quote` |
+| Water tax, budget, debt, mandatory costs, approval, score | rule | count only the player's units | `SeasonSummary`, `costs.rs` |
+| Pollution carried downstream (nutrients, bacteria, salt, cholera in the river) | physical | crosses the border both ways with the river | `quality::river`, `quality::coupling` |
+| Water taken upstream, released from reservoirs, held by an environmental flow | physical | reaches the units downstream, abroad or at home | `basin` routing |
+| Cholera mobility between units (travel) | physical | between all units | `quality::epidemic` |
+| Energy transition (emissions multiplier) | rule on the player's emissions, physical effect | the player's emissions change the global climate, which acts on every unit | `climate_game` |
+| Climate (pattern scaling, weather generator), land-cover weather effects | physical | all units | `climate_game`, `landcover` |
+| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut; not a player rule | `Landscape::set_border_factors` |
+
+The effects of a rule still reach units abroad through physics: a fertiliser law at home lowers
+the nitrate the river carries into Bavaria, and an environmental flow upstream leaves more water
+for the users below the border. Tests: `allocate::tests::the_law_leaves_ungoverned_nodes_as_without_a_law`,
+`river_call::tests::the_law_does_not_call_an_ungoverned_user_upstream`,
+`an_ungoverned_senior_downstream_does_not_call_a_governed_user`, `the_call_passes_through_a_stretch_abroad`,
+`supply::tests::cholera_scenarios::measures_and_imports_skip_ungoverned_nodes`,
+`sources::tests::the_n_surplus_multiplier_scales_only_the_farm_nitrogen`, and in the campaign
+`ownership_tests::the_allocation_law_skips_foreign_nodes`, `the_connection_lead_skips_foreign_units`,
+`landscape_tests::the_rules_of_the_quality_chain_skip_foreign_units` (each compares a unit abroad
+with and without the rule and the player's unit with it).
 
 ## Cholera: introduction, declaration and fog (`epidemic.rs`)
 

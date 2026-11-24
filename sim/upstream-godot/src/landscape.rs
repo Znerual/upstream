@@ -30,18 +30,21 @@ use std::path::Path;
 use upstream_sim::{
     basin::{Basin, BasinDay},
     boundary::{self, BoundaryInflow, BoundaryInflows, Source},
-    glacier::{GlacierParams, Retreat},
-    glacier_layer::{self, GlacierLayer},
+    glacier::Glacier,
+    glacier_config::GlacierConfig,
+    glacier_layer,
     land::{Forcing, State},
-    landcover::{ClassTable, LandCover, LandCoverParams, history::ShareHistory},
-    snow::MeltModel,
+    landcover::{
+        ClassTable, LandCover, LandCoverParams, history::ShareHistory, local_climate::LocalClimate,
+    },
+    moisture::{Feedback, MoistureLinks, ResponseBand, UnitCells},
     water_use::irrigation::{IrrigationSystem, RegionIrrigation},
     waterbodies::{Record, WaterbodySchedule},
     wetland::{WetlandLayer, WetlandParams, parse_shares},
 };
 
 use crate::calendar::Date;
-use crate::package::Package;
+use crate::package::{LocalAdjust, Package};
 use crate::supply_quality::SupplyQuality;
 
 /// Groups the player can set with the land-use tool, in the order of the sliders.
@@ -101,6 +104,45 @@ impl std::fmt::Debug for Irrigation {
     }
 }
 
+/// Weather effects of the player's land-use changes over a season (roadmap item 13): the local
+/// temperature offset of the changed units and the precipitation the moisture-recycling feedback added
+/// or removed downwind. Volumes in m3, temperatures in K.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct LandWeather {
+    pub days: usize,
+    /// Evapotranspiration change of the land-use change (running mean that drives the feedback), m3.
+    pub d_et_m3: f64,
+    /// Precipitation change applied (central response) and its band, m3.
+    pub d_precip_m3: f64,
+    pub d_precip_low_m3: f64,
+    pub d_precip_high_m3: f64,
+    /// Precipitation change per unit, mm over the unit (central).
+    pub unit_precip_mm: Vec<f64>,
+    /// Mean offset of the daily mean temperature per unit, K.
+    pub unit_temp_k: Vec<f64>,
+}
+
+/// Moisture and local-climate parameters of the class table (`[moisture]`: response band and the
+/// memory of the running mean, days).
+fn moisture_settings(text: &str) -> (ResponseBand, f64) {
+    let v: toml::Value = toml::from_str(text).unwrap_or(toml::Value::Integer(0));
+    let d = ResponseBand::default();
+    let num = |k: &str, x: f64| {
+        v.get("moisture")
+            .and_then(|m| m.get(k))
+            .and_then(|n| n.as_float().or_else(|| n.as_integer().map(|i| i as f64)))
+            .unwrap_or(x)
+    };
+    (
+        ResponseBand {
+            low: num("response_low", d.low),
+            central: num("response_central", d.central),
+            high: num("response_high", d.high),
+        },
+        num("memory_days", 30.0),
+    )
+}
+
 /// A loaded landscape with the population tables the quality chain starts from.
 pub struct Setup {
     pub landscape: Landscape,
@@ -129,9 +171,17 @@ pub struct Landscape {
     /// Restoration potential per unit (`landscape/wetlands/potential.csv`): the wetland share
     /// a restore order may reach at most, at least the present share.
     wetland_potential: Option<Vec<f64>>,
-    glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
+    /// Glacier band table, the layer configuration of the parameter file (`docs/modules/
+    /// snow-glacier.md`, the same [`GlacierConfig`] as the calibration) and the glaciers built
+    /// from the table (thickness, terrain factors).
+    glaciers: Option<(
+        Vec<glacier_layer::BandRow>,
+        GlacierConfig,
+        Vec<Option<Glacier>>,
+    )>,
     /// Observed late-summer bare-ice albedo per outline and year (`glaciers/ice-albedo.csv`),
-    /// shown by the glacier view; it does not change the simulation.
+    /// shown by the glacier view; the simulation uses it only when the parameters were fitted
+    /// with it (`glacier_albedo_weight`).
     ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
@@ -143,6 +193,17 @@ pub struct Landscape {
     irrigation: Option<Irrigation>,
     /// Units whose land use the player has changed.
     player_changed: Vec<bool>,
+    /// Moisture-recycling feedback of land-use change (`landscape/moisture/`), roadmap item 13.
+    moisture: Option<Feedback>,
+    /// Local temperature offsets of the land-cover classes (`[local_climate]` of the class table).
+    local_climate: Option<LocalClimate>,
+    /// Land-class shares of the historical land cover of the current year as the layer would run them
+    /// (without the wetland group when a wetland layer owns it, normalised): the reference of the
+    /// land-use effects.
+    reference_shares: Vec<Vec<f64>>,
+    /// Weather effects of land use in the running season and in the last finished one.
+    land_weather: LandWeather,
+    last_land_weather: LandWeather,
     applied_year: i32,
     first_year: i32,
     units: usize,
@@ -195,6 +256,39 @@ fn aligned_series(path: &Path, dates: &[Date]) -> Result<Vec<f64>, String> {
         .collect())
 }
 
+/// Moisture feedback of the package: links and unit cells of `dir`, the units' areas and their mean
+/// precipitation per calendar month from the package forcing (the climatology the multipliers refer to).
+fn load_moisture(dir: &Path, package: &Package, table: &str) -> Result<Feedback, String> {
+    let units = package.units();
+    let links = MoistureLinks::parse(&read(&dir.join("links.csv"))?, 1.0)?;
+    let cells = UnitCells::parse(&read(&dir.join("unit_cells.csv"))?, &links, units)?;
+    let mut sum = vec![vec![0.0; units]; 12];
+    let mut years = [0.0f64; 12];
+    let mut last = (0, 0);
+    for (d, date) in package.dates.iter().enumerate() {
+        let m = date.month as usize - 1;
+        if (date.year, date.month) != last {
+            years[m] += 1.0;
+            last = (date.year, date.month);
+        }
+        let day = &package.forcing[d * units * crate::package::VARIABLES..];
+        for (u, s) in sum[m].iter_mut().enumerate() {
+            let p = f64::from(day[u * crate::package::VARIABLES]);
+            if p.is_finite() {
+                *s += p;
+            }
+        }
+    }
+    for (row, n) in sum.iter_mut().zip(years) {
+        for v in row.iter_mut() {
+            *v /= n.max(1.0);
+        }
+    }
+    let (band, memory) = moisture_settings(table);
+    let area = package.reaches.iter().map(|r| r.area_km2).collect();
+    Ok(Feedback::new(links, cells, area, sum, band, memory))
+}
+
 impl Landscape {
     /// Loads `<dir>/landscape/` of the package; `Ok(None)` if the package has none.
     pub fn load(dir: &Path, package: &Package) -> Result<Option<Self>, String> {
@@ -230,6 +324,11 @@ impl Landscape {
             prev_nodes: Vec::new(),
             irrigation: None,
             player_changed: vec![false; units],
+            moisture: None,
+            local_climate: None,
+            reference_shares: Vec::new(),
+            land_weather: LandWeather::default(),
+            last_land_weather: LandWeather::default(),
             applied_year: i32::MIN,
             first_year,
             units,
@@ -296,6 +395,15 @@ impl Landscape {
                 }
             }
             data.reference = reference;
+            let classes: Vec<_> = data.table.land_classes().into_iter().cloned().collect();
+            let table_text = read(&dir.join("landcover.toml"))?;
+            let local = LocalClimate::parse(&table_text, &classes)?;
+            landscape.local_climate = (!local.is_zero()).then_some(local);
+            if has("moisture") {
+                landscape.moisture =
+                    Some(load_moisture(&root.join("moisture"), package, &table_text)?);
+                landscape.components.push("moisture".into());
+            }
             landscape.class_names = data
                 .table
                 .land_names()
@@ -352,11 +460,18 @@ impl Landscape {
                     )
                 })
                 .transpose()?;
-            landscape.glaciers = Some((
-                rows,
-                doy_of_month_day(&start).ok_or("bad hydrological year start")?,
-                values,
-            ));
+            let mut config = GlacierConfig::from_named(|k| values.get(k).copied());
+            config.year_start_doy =
+                doy_of_month_day(&start).ok_or("bad hydrological year start")?;
+            if config.albedo_weight.is_some() && landscape.ice_albedo.is_none() {
+                return Err(
+                    "params.txt: the glacier parameters were fitted with an observed ice albedo \
+                     series, but the package has no glaciers/ice-albedo.csv"
+                        .into(),
+                );
+            }
+            let glaciers = config.glaciers(&rows, package.units())?;
+            landscape.glaciers = Some((rows, config, glaciers));
             landscape.components.push("glaciers".into());
         }
 
@@ -413,7 +528,8 @@ impl Landscape {
                         .map_err(|_| "class_areas.csv: bad area")?;
                 }
             }
-            let system = IrrigationSystem::new(&table, &area, None);
+            // The game uses the demand of the irrigated fields only (rainfed fields ask for nothing).
+            let system = IrrigationSystem::new(&table, &area, None).irrigated_only();
             let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
             landscape.irrigation = Some(Irrigation {
                 system,
@@ -474,6 +590,13 @@ impl Landscape {
         self.glaciers.is_some()
     }
 
+    /// Irrigated area of every unit, ha (empty without irrigation).
+    pub fn irrigated_ha_by_unit(&self) -> Vec<f64> {
+        self.irrigation
+            .as_ref()
+            .map_or(Vec::new(), |i| i.system.irrigated_area_ha())
+    }
+
     /// Irrigated area of the fields, ha (0 without irrigation).
     pub fn irrigated_ha(&self) -> f64 {
         self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)
@@ -523,6 +646,9 @@ impl Landscape {
                 initial,
             );
             layer.wind_2m_ms = d.wind_2m_ms;
+            // Tiles without area are not stepped (exact for the hydrology); the units the player changes
+            // step all of theirs (the moisture feedback needs every class's evapotranspiration).
+            layer.skip_empty_tiles = true;
             layer.co2_ppm = self
                 .layer_co2_ppm(self.first_year)
                 .unwrap_or(d.table.co2_reference_ppm);
@@ -531,41 +657,30 @@ impl Landscape {
         if let Some((shares, params)) = &self.wetlands {
             basin = basin.with_wetlands(WetlandLayer::new(params.clone(), shares.clone()));
         }
-        if let Some((rows, start, values)) = &self.glaciers {
-            let land = basin.params.land.clone();
-            let get = |k: &str, d: f64| values.get(k).copied().unwrap_or(d);
-            let mut params = GlacierParams {
-                retreat: Retreat::DeltaHBySize,
-                ..GlacierParams::default()
-            };
-            let snow_factor = get("glacier_snow_degree_day_factor", 3.5);
-            let degree_day = MeltModel::DegreeDay {
-                factor: snow_factor,
-                t_melt: land.t_melt,
-            };
-            params.snow.melt = degree_day;
-            params.precipitation_gradient = get("glacier_precip_gradient", 0.0002);
-            let ice_factor = get("ice_degree_day_factor", 7.0);
-            let mut layer = GlacierLayer::new(
-                params.clone(),
-                glacier_layer::glaciers_from_rows(rows, package.units()),
+        if let Some((rows, config, glaciers)) = &self.glaciers {
+            let series = config.albedo_weight.and(self.ice_albedo.as_ref());
+            let mut layer = config.layer_from(
+                glaciers.clone(),
+                glacier_layer::outline_ids(rows),
                 package.latitude_deg.clone(),
                 package.elevation_m.clone(),
                 area.clone(),
+                basin.params.land.t_melt,
+                None,
+                series,
             );
-            layer.index_params = glacier_layer::temperature_index_params(
-                &params,
-                snow_factor,
-                land.t_melt,
-                ice_factor,
-            );
-            layer.use_weather = false;
-            // Surface type feedback and outlines as in the calibration run that wrote the values.
-            if get("glacier_firn", 0.0) > 0.5 {
-                glacier_layer::enable_firn(&mut layer, snow_factor, ice_factor);
+            if config.radiation {
+                // The radiation model takes the day's weather of the package in `before_day`; the
+                // spin-up, the previews and the ensembles step without it and use the mean weather
+                // of the calendar day.
+                let n = package.units();
+                let per_day = n * crate::package::VARIABLES;
+                layer.fit_climatology(
+                    package.dates.len(),
+                    |d| calendar_day(package.dates[d]),
+                    |d, u| unit_weather_of(package, d * per_day, u),
+                );
             }
-            layer.outline_ids = glacier_layer::outline_ids(rows);
-            layer.year_start_doy = *start;
             basin = basin.with_glaciers(layer);
         }
         if let Some(b) = &self.boundary {
@@ -620,6 +735,15 @@ impl Landscape {
         }
         if self.schedule.is_some() || basin.glaciers.is_some() {
             basin.day_of_year = calendar_day(date);
+        }
+        if let Some(layer) = basin.glaciers.as_mut() {
+            // Observed ice albedo of the year (when fitted with it) and the day's weather of the
+            // radiation model, from the package as in the calibration run.
+            layer.set_year(date.year);
+            if layer.use_weather {
+                let start = day * package.units() * crate::package::VARIABLES;
+                layer.set_day_weather(|u| unit_weather_of(package, start, u));
+            }
         }
         if let Some(s) = self.schedule.as_mut() {
             self.added_m3 += s.place_due(basin, date.year, self.first_year);
@@ -688,6 +812,12 @@ impl Landscape {
         }
         let now = d.shares_in(year);
         let before = (previous != i32::MIN).then(|| d.shares_in(year - 1));
+        if self.moisture.is_some() || self.local_climate.is_some() {
+            self.reference_shares = now
+                .iter()
+                .map(|row| normalised(&self.without_wetland_group(basin, row.clone())))
+                .collect();
+        }
         for (u, row) in now.iter().enumerate() {
             let current = basin
                 .landcover
@@ -740,6 +870,128 @@ impl Landscape {
             }
         }
         target
+    }
+
+    // ----- land use and weather (roadmap item 13) ------------------------------------------
+
+    /// Local change of every unit's weather on day `day` from the player's land-use changes: the local
+    /// temperature offset of the changed units and the precipitation multiplier of the moisture-recycling
+    /// feedback. `None` while nothing has changed (the forcing is then the package's, bit for bit).
+    pub fn forcing_adjustment(
+        &mut self,
+        basin: &Basin,
+        package: &Package,
+        day: usize,
+    ) -> Option<Vec<LocalAdjust>> {
+        let lc = basin.landcover.as_ref()?;
+        let feedback = self.moisture.as_ref().is_some_and(Feedback::active);
+        let changed = self.player_changed.iter().any(|c| *c);
+        if !feedback && !(changed && self.local_climate.is_some()) {
+            return None;
+        }
+        let month = package.dates[day].month;
+        let mut adjust = vec![LocalAdjust::default(); self.units];
+        if let Some(c) = &self.local_climate {
+            for (u, a) in adjust.iter_mut().enumerate() {
+                if self.player_changed[u]
+                    && let Some(r) = self.reference_shares.get(u)
+                {
+                    (a.dt_min, a.dt_max) = c.offsets(month, lc.shares(u), r);
+                }
+            }
+        }
+        if let Some(m) = self.moisture.as_ref().filter(|m| m.active()) {
+            for (a, s) in adjust.iter_mut().zip(m.scales(month as usize)) {
+                a.p_scale = s;
+            }
+        }
+        Some(adjust)
+    }
+
+    /// Call after `Basin::step` of day `day` with the adjustment that was applied (`None`: none) and the
+    /// forcing the basin ran: records the evapotranspiration change of the changed units for the moisture
+    /// feedback and adds the day to the season's land-weather summary.
+    pub fn after_basin_day(
+        &mut self,
+        basin: &Basin,
+        package: &Package,
+        forcing: &[Forcing],
+        adjust: Option<&[LocalAdjust]>,
+    ) {
+        let units = self.units;
+        let w = &mut self.land_weather;
+        if w.unit_precip_mm.len() != units {
+            w.unit_precip_mm = vec![0.0; units];
+            w.unit_temp_k = vec![0.0; units];
+        }
+        w.days += 1;
+        if let Some(adjust) = adjust {
+            let (low, high) = self.moisture.as_ref().map_or((0.0, 0.0), |m| {
+                let c = m.band.central;
+                if c.abs() > 1e-12 {
+                    (m.band.low / c, m.band.high / c)
+                } else {
+                    (0.0, 0.0)
+                }
+            });
+            for (u, (a, f)) in adjust.iter().zip(forcing).enumerate() {
+                let area_m2 = package.reaches[u].area_km2 * 1e6;
+                if a.p_scale != 1.0 && a.p_scale > 0.0 {
+                    let added_mm = f.precipitation * (1.0 - 1.0 / a.p_scale);
+                    w.unit_precip_mm[u] += added_mm;
+                    let m3 = added_mm / 1000.0 * area_m2;
+                    w.d_precip_m3 += m3;
+                    w.d_precip_low_m3 += low * m3;
+                    w.d_precip_high_m3 += high * m3;
+                }
+                w.unit_temp_k[u] += 0.5 * (a.dt_min + a.dt_max);
+            }
+        }
+        let (Some(m), Some(lc)) = (self.moisture.as_mut(), basin.landcover.as_ref()) else {
+            return;
+        };
+        let mut d_et = vec![0.0; units];
+        for (u, d) in d_et.iter_mut().enumerate() {
+            if !self.player_changed[u] {
+                continue;
+            }
+            let Some(r) = self.reference_shares.get(u) else {
+                continue;
+            };
+            let et = lc.last_class_et(u);
+            let change: f64 = lc
+                .shares(u)
+                .iter()
+                .zip(r)
+                .zip(et)
+                .map(|((a, b), e)| (a - b) * e)
+                .sum();
+            *d = change * basin.land_fraction(u);
+        }
+        if m.active() || d_et.iter().any(|d| *d != 0.0) {
+            m.record_day(&d_et);
+            w.d_et_m3 += m
+                .d_et_mm_day()
+                .iter()
+                .zip(&package.reaches)
+                .map(|(d, r)| d / 1000.0 * r.area_km2 * 1e6)
+                .sum::<f64>();
+        }
+    }
+
+    /// Ends the season of the land-weather summary: the running season becomes the last one.
+    pub fn finish_land_weather_season(&mut self) {
+        self.last_land_weather = std::mem::take(&mut self.land_weather);
+    }
+
+    /// Weather effects of land use in the last finished season.
+    pub fn last_land_weather(&self) -> &LandWeather {
+        &self.last_land_weather
+    }
+
+    /// Whether the package couples land use to the weather (moisture links or local-climate offsets).
+    pub fn has_land_weather(&self) -> bool {
+        self.moisture.is_some() || self.local_climate.is_some()
     }
 
     // ----- levers of the player -----------------------------------------------------------
@@ -837,6 +1089,11 @@ impl Landscape {
     /// into the river, m3.
     pub fn change_land_use(&mut self, basin: &mut Basin, unit: usize, shares: &[f64]) -> f64 {
         self.player_changed[unit] = true;
+        if let Some(lc) = basin.landcover.as_mut()
+            && let Some(s) = lc.step_all.get_mut(unit)
+        {
+            *s = true;
+        }
         let m3 = basin.change_land_use(unit, shares);
         if let (Some(q), Some(lc)) = (self.quality.as_mut(), basin.landcover.as_ref()) {
             q.set_land_shares(land_shares(lc, self.units));
@@ -901,6 +1158,18 @@ pub fn land_shares(lc: &LandCover, units: usize) -> Vec<[f64; 3]> {
 }
 
 /// `name = value` lines of a parameter file.
+/// Glacier weather of unit `u` from the package values of the day starting at index `start` of
+/// `Package::forcing` ([`glacier_layer::unit_weather`]).
+fn unit_weather_of(
+    package: &Package,
+    start: usize,
+    u: usize,
+) -> upstream_sim::climate::DailyWeather {
+    let k = start + u * crate::package::VARIABLES;
+    let v = |i: usize| f64::from(package.forcing[k + i]);
+    glacier_layer::unit_weather([v(0), v(1), v(2), v(3), v(4), v(5)], package.elevation_m[u])
+}
+
 fn params_map(text: &str) -> BTreeMap<String, f64> {
     text.lines()
         .filter_map(|l| {
@@ -908,4 +1177,14 @@ fn params_map(text: &str) -> BTreeMap<String, f64> {
             Some((k.trim().to_string(), v.trim().parse().ok()?))
         })
         .collect()
+}
+
+/// Shares normalised to sum 1 (negative values as zero); all zero stays all zero.
+fn normalised(v: &[f64]) -> Vec<f64> {
+    let total: f64 = v.iter().map(|x| x.max(0.0)).sum();
+    if total > 0.0 {
+        v.iter().map(|x| x.max(0.0) / total).collect()
+    } else {
+        v.to_vec()
+    }
 }

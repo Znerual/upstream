@@ -18,6 +18,8 @@
 //! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`river`]: linear-reservoir routing through a reach network.
+//! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
+//! - [`stormwater`]: storm-water basins of the towns (throttled release, infiltration).
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
 //! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
@@ -48,11 +50,14 @@ pub mod country;
 pub mod emissions_data;
 pub mod fair;
 pub mod fair_fit;
+pub mod floodplain;
 pub mod forcing;
 pub mod frost_validation;
 pub mod glacier;
 pub mod glacier_albedo;
+pub mod glacier_config;
 pub mod glacier_layer;
+pub mod glacier_terrain;
 pub mod groundwater;
 pub mod karst;
 pub mod lakes;
@@ -70,6 +75,7 @@ pub mod quality;
 pub mod river;
 pub mod snow;
 pub mod soil;
+pub mod stormwater;
 pub mod terrain;
 pub mod water_use;
 pub mod waterbodies;

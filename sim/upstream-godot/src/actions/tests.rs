@@ -135,6 +135,21 @@ pub(super) fn demand(growth: f64) -> DemandTable {
 }
 
 pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
+    campaign_with_water_use(growth, fast_projects, WATER_USE)
+}
+
+/// [`campaign_with`] with the intakes fixed at the start (the municipal works do not follow the
+/// demand), so that growing demand runs into the intake capacity.
+fn campaign_with_fixed_intakes(growth: f64) -> (Campaign, Game) {
+    let fixed = WATER_USE.replace("follow_demand = true", "follow_demand = false");
+    assert_ne!(
+        fixed, WATER_USE,
+        "the water-use table switches the municipal works on"
+    );
+    campaign_with_water_use(growth, true, &fixed)
+}
+
+fn campaign_with_water_use(growth: f64, fast_projects: bool, water_use: &str) -> (Campaign, Game) {
     let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
     if fast_projects {
         for p in &mut cfg.projects {
@@ -149,7 +164,7 @@ pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game
         cfg,
         params,
         demand(growth),
-        WATER_USE,
+        water_use,
         centroids,
         11,
     )
@@ -451,7 +466,7 @@ fn water_balance_closes_with_water_use_pipelines_and_wells() {
 
 #[test]
 fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
-    let (mut c, mut g) = campaign_with(10.0, true);
+    let (mut c, mut g) = campaign_with_fixed_intakes(10.0);
     let mut worst = 1.0f64;
     let mut reasons = Vec::new();
     for i in 0..16 {
@@ -483,10 +498,24 @@ fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
     assert!(msgs.contains(&"shortage"), "{msgs:?}");
 }
 
+/// With the municipal works following the demand (the region's table), the same growth is served.
+#[test]
+fn municipal_works_keep_up_with_growing_demand() {
+    let (mut c, mut g) = campaign_with(10.0, true);
+    let mut worst = 1.0f64;
+    for _ in 0..16 {
+        if c.state().status != GameStatus::Running {
+            break;
+        }
+        worst = worst.min(c.advance(&mut g).unwrap().supply.reliability());
+    }
+    assert!(worst > 0.95, "demand not met ({worst})");
+}
+
 #[test]
 fn wells_relieve_a_capacity_shortage() {
     let run = |wells: bool| {
-        let (mut c, mut g) = campaign_with(5.0, true);
+        let (mut c, mut g) = campaign_with_fixed_intakes(5.0);
         if wells {
             c.plan(
                 &g,
@@ -1138,6 +1167,7 @@ fn real_campaign_budget_of_a_passive_player() {
         a.tax_revenue += b.tax_revenue;
         a.tariff_revenue += b.tariff_revenue;
         a.network_opex += b.network_opex;
+        a.works_opex += b.works_opex;
         a.grants += b.grants;
         a.outbreak_response += b.outbreak_response;
         a.administration += b.administration;
@@ -1150,18 +1180,19 @@ fn real_campaign_budget_of_a_passive_player() {
         a.debt_after = b.debt_after;
     };
     println!(
-        "year revenue (levy tariff) | network grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
+        "year revenue (levy tariff) | network works grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
     );
     let mut acc: Option<(i32, BudgetReport, f64)> = None;
     // Total flood damage of the year (all payers) and GDP at the end of it, million EUR.
     let (mut damage, mut gdp) = (0.0_f64, 0.0_f64);
     let print = |y: i32, b: &BudgetReport, worst: f64, outstanding: f64, damage: f64, gdp: f64| {
         println!(
-            "{y} damage {damage:7.0} gdp {gdp:8.0} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
+            "{y} damage {damage:7.0} gdp {gdp:8.0} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
             b.revenue(),
             b.tax_revenue,
             b.tariff_revenue,
             b.network_opex,
+            b.works_opex,
             b.grants,
             b.outbreak_response,
             b.administration,
@@ -1292,10 +1323,311 @@ fn real_campaign_budget_of_a_passive_player() {
     if let Some((yy, a, w)) = &acc {
         print(*yy, a, *w, c.state().grants.outstanding_meur(), damage, gdp);
     }
+    println!(
+        "municipal works at country scale: added since the start {:.0} m3/day",
+        c.state().grants.works_added_total_m3d
+    );
     if std::env::var_os("UPSTREAM_PROJECT_DEBUG").is_some() {
         println!("projects at the end: {}", c.state().projects.len());
         for p in c.state().projects.iter().take(15) {
             println!("  {p:?}");
         }
+    }
+}
+
+/// Time per season of a real package: the campaign turn (`Campaign::advance`: hydrology, water
+/// use, quality and health chain, society) after loading and spin-up. Needs the exported package
+/// (`UPSTREAM_DATA`); run with `UPSTREAM_DATA=data/export/austria cargo test --release -p
+/// upstream-godot real_campaign_season_time -- --include-ignored --nocapture`. Prints the load
+/// time and the mean, minimum and maximum milliseconds of `UPSTREAM_BENCH_SEASONS` seasons (default 8).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_season_time() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let seasons: usize = std::env::var("UPSTREAM_BENCH_SEASONS")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(8);
+    let started = std::time::Instant::now();
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    println!(
+        "{}: {} units, load and spin-up {:.1} s",
+        dir.display(),
+        c.units(),
+        started.elapsed().as_secs_f64()
+    );
+    let mut ms = Vec::new();
+    for _ in 0..seasons {
+        if c.state().status != GameStatus::Running {
+            break;
+        }
+        let t = std::time::Instant::now();
+        c.advance(&mut g).unwrap();
+        ms.push(t.elapsed().as_secs_f64() * 1e3);
+    }
+    let mean = ms.iter().sum::<f64>() / ms.len() as f64;
+    let min = ms.iter().copied().fold(f64::INFINITY, f64::min);
+    let max = ms.iter().copied().fold(0.0, f64::max);
+    println!(
+        "season time over {} seasons: mean {mean:.1} ms, min {min:.1} ms, max {max:.1} ms",
+        ms.len()
+    );
+}
+
+/// Validation of the quality chain and the water bodies of a real package against observations: plays the
+/// campaign from its start to the end of 2019 without player action and samples the true state at the end of
+/// every season. Prints, and writes to `UPSTREAM_VALIDATION_OUT` (folder, optional):
+/// - river nitrate 2015-2019 against the mean of the monitoring stations of the Nitrate Directive report
+///   (`UPSTREAM_NITRATE_OBS`: CSV of `pipeline/quality_obs_nitrate_at.py` with `unit` and `no3_mean_mg_l`):
+///   per station the simulated mean of the season-end samples (mg NO3/L, nitrogen times 4.43);
+/// - river temperature 2000-2019 against the monthly means of the eHYD gauges (`UPSTREAM_WT_OBS`: folder
+///   of `pipeline/quality_obs_ehyd_wt.py`, `stations.csv` with `unit` and `csv`): the season-end value
+///   against the observed mean of its month;
+/// - the filling of the reservoirs by season (stored volume over the full volume of every placed
+///   reservoir, 1990-2019).
+///
+/// Needs the exported package (`UPSTREAM_DATA`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release
+/// -p upstream-godot real_campaign_quality_validation -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_quality_validation() {
+    use std::collections::BTreeMap;
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = c.units();
+    let read_csv = |path: &std::path::Path| -> Vec<BTreeMap<String, String>> {
+        let text = std::fs::read_to_string(path).unwrap_or_default();
+        let mut lines = text.lines();
+        let header: Vec<String> = lines
+            .next()
+            .unwrap_or("")
+            .split(',')
+            .map(str::to_string)
+            .collect();
+        lines
+            .map(|l| {
+                header
+                    .iter()
+                    .cloned()
+                    .zip(l.split(',').map(str::to_string))
+                    .collect()
+            })
+            .collect()
+    };
+    let nitrate_obs = std::env::var("UPSTREAM_NITRATE_OBS")
+        .map(|p| read_csv(std::path::Path::new(&p)))
+        .unwrap_or_default();
+    let wt_dir = std::env::var("UPSTREAM_WT_OBS")
+        .ok()
+        .map(std::path::PathBuf::from);
+    // Observed monthly water temperature per unit: (unit, year, month) -> value.
+    let mut wt_obs: BTreeMap<(usize, i32, u32), Vec<f64>> = BTreeMap::new();
+    if let Some(d) = &wt_dir {
+        // Station names may hold commas: unit and file are the last two fields.
+        let list = std::fs::read_to_string(d.join("stations.csv")).unwrap_or_default();
+        for line in list.lines().skip(1) {
+            let f: Vec<&str> = line.split(',').collect();
+            let (Some(csv), Some(Ok(unit))) = (
+                f.last(),
+                f.get(f.len().saturating_sub(2)).map(|u| u.parse::<usize>()),
+            ) else {
+                continue;
+            };
+            for r in read_csv(&d.join(csv)) {
+                let (Some(date), Some(v)) = (r.get("date"), r.get("value_c")) else {
+                    continue;
+                };
+                let (Ok(y), Ok(m), Ok(v)) = (date[0..4].parse(), date[5..7].parse(), v.parse())
+                else {
+                    continue;
+                };
+                wt_obs.entry((unit, y, m)).or_default().push(v);
+            }
+        }
+    }
+    let mut n_sum = vec![0.0; units];
+    let mut n_count = vec![0usize; units];
+    let mut wt_pairs: Vec<(f64, f64)> = Vec::new();
+    let mut fill: BTreeMap<&'static str, (f64, f64)> = BTreeMap::new();
+    let capacity: Vec<Option<f64>> = (0..units)
+        .map(|u| {
+            g.landscape
+                .as_ref()
+                .and_then(|l| l.water_body_record(u))
+                .filter(|r| r.kind.name() == "reservoir")
+                .map(|r| r.volume_m3)
+        })
+        .collect();
+    loop {
+        if c.state().status != GameStatus::Running {
+            println!("campaign ended: {:?}", c.state().status);
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        let (year, season) = (out.year, out.season);
+        let Some(end) = g.current_date() else { break };
+        let Some(t) = g.last_truth() else { continue };
+        if (2015..=2019).contains(&year) {
+            for (u, conc) in t.concentration.iter().enumerate() {
+                n_sum[u] += conc.n;
+                n_count[u] += 1;
+            }
+        }
+        if (2000..=2019).contains(&year) {
+            let last = if end.month == 1 {
+                (end.year - 1, 12)
+            } else {
+                (end.year, end.month - 1)
+            };
+            for (u, conc) in t.concentration.iter().enumerate() {
+                if let Some(v) = wt_obs.get(&(u, last.0, last.1)) {
+                    wt_pairs.push((conc.temp_c, v.iter().sum::<f64>() / v.len() as f64));
+                }
+            }
+        }
+        if (1990..=2019).contains(&year) {
+            let e = fill.entry(season.name()).or_insert((0.0, 0.0));
+            for (u, cap) in capacity.iter().enumerate() {
+                if let (Some(cap), Some(Some(v))) = (cap, t.waterbody_storage_m3.get(u)) {
+                    e.0 += v;
+                    e.1 += cap;
+                }
+            }
+        }
+        if end.year > 2019 && end.month >= 3 {
+            break;
+        }
+    }
+    let mut lines = String::from("code,unit,obs_no3_mg_l,sim_no3_mg_l\n");
+    let mut pairs = Vec::new();
+    for s in &nitrate_obs {
+        let u: usize = s["unit"].parse().unwrap();
+        if n_count[u] == 0 {
+            continue;
+        }
+        let sim = upstream_sim::quality::aquifer::nitrate_n_to_no3(n_sum[u] / n_count[u] as f64);
+        let obs: f64 = s["no3_mean_mg_l"].parse().unwrap();
+        lines.push_str(&format!("{},{u},{obs:.2},{sim:.2}\n", s["code"]));
+        pairs.push((sim, obs));
+    }
+    let stats = |p: &[(f64, f64)]| {
+        let n = p.len() as f64;
+        let (ms, mo) = (
+            p.iter().map(|x| x.0).sum::<f64>() / n,
+            p.iter().map(|x| x.1).sum::<f64>() / n,
+        );
+        let cov = p.iter().map(|x| (x.0 - ms) * (x.1 - mo)).sum::<f64>();
+        let vs = p.iter().map(|x| (x.0 - ms).powi(2)).sum::<f64>();
+        let vo = p.iter().map(|x| (x.1 - mo).powi(2)).sum::<f64>();
+        let rmse = (p.iter().map(|x| (x.0 - x.1).powi(2)).sum::<f64>() / n).sqrt();
+        let mut ratio: Vec<f64> = p.iter().filter(|x| x.1 > 0.0).map(|x| x.0 / x.1).collect();
+        ratio.sort_by(f64::total_cmp);
+        let median = ratio.get(ratio.len() / 2).copied().unwrap_or(f64::NAN);
+        (p.len(), ms, mo, cov / (vs * vo).sqrt(), rmse, median)
+    };
+    if !pairs.is_empty() {
+        let (n, ms, mo, r, rmse, med) = stats(&pairs);
+        println!(
+            "nitrate 2015-2019, {n} stations: mean sim {ms:.2} obs {mo:.2} mg NO3/L, r {r:.2}, RMSE {rmse:.2}, median sim/obs {med:.2}"
+        );
+    }
+    if !wt_pairs.is_empty() {
+        let (n, ms, mo, r, rmse, _) = stats(&wt_pairs);
+        println!(
+            "river temperature 2000-2019, {n} station-seasons: mean sim {ms:.2} obs {mo:.2} degC, r {r:.2}, RMSE {rmse:.2} K"
+        );
+    }
+    for (s, (v, cap)) in &fill {
+        if *cap > 0.0 {
+            println!("reservoir filling {s} 1990-2019: {:.0} %", 100.0 * v / cap);
+        }
+    }
+    if let Ok(out) = std::env::var("UPSTREAM_VALIDATION_OUT") {
+        std::fs::create_dir_all(&out).unwrap();
+        std::fs::write(std::path::Path::new(&out).join("nitrate.csv"), lines).unwrap();
+    }
+}
+
+/// Supply of the largest towns of a real package without player action: per unit (the 15 units with
+/// the most people) the requested and delivered water over `UPSTREAM_SUPPLY_FROM`..`UPSTREAM_SUPPLY_TO`
+/// (default 2001-2010) with the main shortage cause of the last season, and the national volumes per
+/// year by sector (household and industry are the billed volume). Needs the exported package
+/// (`UPSTREAM_DATA`); run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p upstream-godot
+/// real_campaign_supply -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_supply_of_the_largest_units() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let year = |k: &str, d: i32| -> i32 {
+        std::env::var(k)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(d)
+    };
+    let (y0, y1) = (
+        year("UPSTREAM_SUPPLY_FROM", 2001),
+        year("UPSTREAM_SUPPLY_TO", 2010),
+    );
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let units = c.units();
+    let rows = c.demand_now(&g);
+    let mut order: Vec<usize> = (0..units).collect();
+    order.sort_by(|a, b| rows[*b].population.total_cmp(&rows[*a].population));
+    let mut req = vec![0.0; units];
+    let mut del = vec![0.0; units];
+    let mut why = vec![String::new(); units];
+    let mut sectors: std::collections::BTreeMap<String, (f64, f64)> = Default::default();
+    loop {
+        if c.state().status != GameStatus::Running {
+            println!("campaign ended: {:?}", c.state().status);
+            break;
+        }
+        let out = c.advance(&mut g).unwrap();
+        if out.year > y1 {
+            break;
+        }
+        if out.year < y0 {
+            continue;
+        }
+        for u in &out.supply.units {
+            req[u.unit] += u.requested_m3;
+            del[u.unit] += u.delivered_m3;
+            if !u.why.is_empty() {
+                why[u.unit].clone_from(&u.why);
+            }
+        }
+        for s in &out.supply.sectors {
+            let e = sectors.entry(format!("{:?}", s.sector)).or_default();
+            e.0 += s.requested_m3;
+            e.1 += s.delivered_m3;
+        }
+    }
+    let years = f64::from(y1 - y0 + 1);
+    println!("unit population requested_Mm3/yr delivered_Mm3/yr reliability cause");
+    for &u in order.iter().take(15) {
+        println!(
+            "{u:4} {:9.0} {:8.2} {:8.2} {:5.3} {}",
+            rows[u].population,
+            req[u] / years / 1e6,
+            del[u] / years / 1e6,
+            if req[u] > 0.0 { del[u] / req[u] } else { 1.0 },
+            why[u]
+        );
+    }
+    for (s, (r, d)) in &sectors {
+        println!(
+            "sector {s}: requested {:.0} Mm3/yr, delivered {:.0} Mm3/yr",
+            r / years / 1e6,
+            d / years / 1e6
+        );
     }
 }

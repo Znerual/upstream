@@ -12,8 +12,6 @@
 //! `capacity_m3d`), `treatment` (`unit`, `capacity_m3d`), `station` (`type`, `unit`, -1 for
 //! wide-area types). Errors come back as strings or as `{"ok": false, "error": ...}`.
 
-use std::path::Path;
-
 use godot::prelude::*;
 use upstream_game::{data::PolicyKind, state::GameStatus};
 use upstream_sim::{observe::ensemble::Band, water_use::allocate::Sector};
@@ -31,6 +29,8 @@ pub(crate) struct UpstreamActions {
     pub(crate) campaign: Option<Campaign>,
     pub(crate) sim: Option<Gd<UpstreamSim>>,
     error: String,
+    /// A load running on a worker thread (`start_load`) and the simulation it goes into.
+    job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
     base: Base<RefCounted>,
 }
 
@@ -174,6 +174,24 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             persons: 0.0,
         },
+        "floodplain" | "polder" => Action::Floodplain {
+            unit: unit_arg(d, "unit", units)?,
+            hectares: f(d, "hectares", 0.0),
+            polder: kind == "polder",
+        },
+        "storm_water" => Action::StormWater {
+            unit: unit_arg(d, "unit", units)?,
+            measure: d
+                .get("measure")
+                .and_then(|v| v.try_to::<GString>().ok())
+                .map_or_else(|| "retention".to_string(), |s| s.to_string()),
+            share: f(d, "share", 0.1),
+            units: 0.0,
+        },
+        "soil_care" => Action::SoilCare {
+            unit: unit_arg(d, "unit", units)?,
+            units: 0.0,
+        },
         "station" => {
             let unit = u(d, "unit", -1);
             Action::Station {
@@ -193,7 +211,54 @@ fn level_name(l: TreatmentLevel) -> &'static str {
     l.name()
 }
 
+/// The load of `UpstreamActions.load` and `start_load`.
+fn load_spec(
+    dir: GString,
+    regions_dir: GString,
+    region: GString,
+    seed: i64,
+    demand_stress: f64,
+) -> crate::load_thread::LoadSpec {
+    crate::load_thread::LoadSpec {
+        dir: dir.to_string().into(),
+        campaign: Some(crate::load_thread::CampaignSpec {
+            regions_dir: regions_dir.to_string().into(),
+            region: region.to_string(),
+            seed: seed.max(0) as u64,
+            demand_stress,
+        }),
+        regions_dir: None,
+    }
+}
+
 impl UpstreamActions {
+    /// Installs a loaded campaign and its game into `sim`.
+    fn install(
+        &mut self,
+        sim: Gd<UpstreamSim>,
+        result: Result<crate::load_thread::Loaded, String>,
+    ) -> GString {
+        match result {
+            Ok(loaded) => {
+                let Some(campaign) = loaded.campaign else {
+                    return g("the load has no campaign");
+                };
+                let mut s = sim.clone();
+                {
+                    let mut b = s.bind_mut();
+                    b.params_source = loaded.params_source;
+                    b.views = Some(loaded.views);
+                    b.game = Some(loaded.game);
+                    b.last = None;
+                }
+                self.sim = Some(sim);
+                self.campaign = Some(campaign);
+                GString::new()
+            }
+            Err(e) => g(&e),
+        }
+    }
+
     /// Runs `body` with the campaign and the game of the connected `UpstreamSim`.
     fn with<R>(&mut self, body: impl FnOnce(&mut Campaign, &mut Game) -> R) -> Option<R> {
         let campaign = self.campaign.as_mut()?;
@@ -278,6 +343,7 @@ impl UpstreamActions {
         bd.set("tax", b.tax_revenue);
         bd.set("tariff", b.tariff_revenue);
         bd.set("network_opex", b.network_opex);
+        bd.set("works_opex", b.works_opex);
         bd.set("grants", b.grants);
         bd.set("outbreak_response", b.outbreak_response);
         bd.set("administration", b.administration);
@@ -358,37 +424,52 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        match Campaign::load(
-            Path::new(&dir.to_string()),
-            Path::new(&regions_dir.to_string()),
-            &region.to_string(),
-            seed.max(0) as u64,
-        ) {
-            Ok((mut campaign, game)) => {
-                if demand_stress > 0.0 {
-                    campaign.set_demand_stress(demand_stress);
-                }
-                let mut game = game;
-                let views = match crate::views_godot::Runtime::new(
-                    Path::new(&dir.to_string()),
-                    &mut game,
-                ) {
-                    Ok(v) => v,
-                    Err(e) => return g(&e),
-                };
-                let mut s = sim.clone();
-                {
-                    let mut b = s.bind_mut();
-                    b.params_source = "params.txt with water use and player actions".into();
-                    b.views = Some(views);
-                    b.game = Some(game);
-                    b.last = None;
-                }
-                self.sim = Some(sim);
-                self.campaign = Some(campaign);
+        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let result = crate::load_thread::load(&spec, &crate::load_progress::Progress::none());
+        self.install(sim, result)
+    }
+
+    /// Starts loading as `load` on a worker thread; poll `load_progress()` every frame and call
+    /// `finish_load()` once it reports `finished`. Returns "" or why the thread could not start.
+    #[func]
+    fn start_load(
+        &mut self,
+        sim: Gd<UpstreamSim>,
+        dir: GString,
+        regions_dir: GString,
+        region: GString,
+        seed: i64,
+        demand_stress: f64,
+    ) -> GString {
+        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        match crate::load_thread::LoadJob::start(spec) {
+            Ok(job) => {
+                self.job = Some((job, sim));
                 GString::new()
             }
             Err(e) => g(&e),
+        }
+    }
+
+    /// Progress of the load started with `start_load`: stage, label, detail, fraction, elapsed
+    /// seconds, finished, seconds per finished stage (`progress_dict` in `lib.rs`).
+    #[func]
+    fn load_progress(&self) -> VarDictionary {
+        match &self.job {
+            Some((job, _)) => crate::progress_dict(job.snapshot(), job.is_finished()),
+            None => crate::progress_dict(None, true),
+        }
+    }
+
+    /// Waits for the load of `start_load` and installs it; returns "" or the error.
+    #[func]
+    fn finish_load(&mut self) -> GString {
+        match self.job.take() {
+            Some((job, sim)) => {
+                let result = job.join();
+                self.install(sim, result)
+            }
+            None => g("no load was started"),
         }
     }
 
@@ -516,6 +597,17 @@ impl UpstreamActions {
         );
         d.set("grant_lead_years", s.grants.lead_years);
         d.set("grants_outstanding_meur", s.grants.outstanding_meur());
+        // Municipal waterworks: capacity added since the start, m3/day at country
+        // scale, and the investment per m3/day that the grants refer to.
+        d.set("works_added_total_m3d", s.grants.works_added_total_m3d);
+        d.set(
+            "works_opex_eur_per_m3d_year",
+            c.config().rules.network.works_eur_per_m3d_year,
+        );
+        d.set(
+            "works_eur_per_m3d",
+            c.config().rules.grants.works_eur_per_m3d,
+        );
         let groups: VarArray = s
             .groups
             .iter()
@@ -805,6 +897,34 @@ impl UpstreamActions {
                 .and_then(|o| o.supply.unit(u).map(|s| s.reliability()))
                 .unwrap_or(1.0),
         );
+        // Floodplains, storm water and soil (flood_land.rs).
+        let works = c.works(None);
+        let w = &works[u];
+        d.set(
+            "floodplain_potential_ha",
+            c.floodplain_potential_ha(game, u).unwrap_or(0.0),
+        );
+        d.set("floodplain_ha", w.floodplain_ha);
+        d.set("polder_ha", w.polder_ha);
+        let basin = game.basin();
+        let stored: f64 = [basin.river.floodplain(u), basin.river.polder(u)]
+            .iter()
+            .flatten()
+            .map(|f| f.storage_m3)
+            .sum();
+        d.set("floodplain_storage_m3", stored);
+        d.set("sealed_ha", c.sealed_ha(game, u));
+        d.set("storm_retention", w.retention);
+        d.set("storm_unsealing", w.unsealing);
+        d.set("storm_separation", w.separation);
+        d.set("farmland_ha", c.farmland_ha(game, u));
+        d.set("soil_care", w.soil_care);
+        d.set("layered_soil", basin.has_layered_soil(u));
+        d.set(
+            "compaction",
+            c.field_compaction().get(u).copied().unwrap_or(-1.0),
+        );
+        d.set("soil_text", &g(&c.soil_text(game, u)));
         d
     }
 
@@ -1036,6 +1156,20 @@ impl UpstreamActions {
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
+                // Rules for buildings (section "Towns and buildings"): the water-saving
+                // building code.
+                d.set("buildings", matches!(p.kind, PolicyKind::BuildingCode));
+                // Rules for fields and roads (section "Land, fields and roads"): soil protection,
+                // the fertiliser limit and the road-salt limit.
+                d.set(
+                    "land",
+                    matches!(
+                        p.kind,
+                        PolicyKind::SoilProtection
+                            | PolicyKind::FertiliserLimit
+                            | PolicyKind::RoadSaltLimit
+                    ),
+                );
                 d.set(
                     "water",
                     matches!(
@@ -1082,6 +1216,22 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(delay));
                 d.set("money_meur", money);
                 d.set("have_capital", c.state().political_capital);
+                let (approval, enforcement) = c.policy_effects(
+                    &id.to_string(),
+                    level,
+                    (!choice.is_empty()).then_some(choice.as_str()),
+                );
+                let list: VarArray = approval
+                    .iter()
+                    .map(|(name, points)| {
+                        let mut e = VarDictionary::new();
+                        e.set("group", &g(name));
+                        e.set("points", *points);
+                        e.to_variant()
+                    })
+                    .collect();
+                d.set("approval", &list);
+                d.set("enforcement_meur_year", enforcement);
                 d
             }
             Err(e) => error_dict(&e),

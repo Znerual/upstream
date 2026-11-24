@@ -4,7 +4,10 @@
 //! rivers cross (`docs/modules/country.md`). Those foreign units are simulated, not governed:
 //! their hydrology, water demand, towns and water quality run like any other unit, but the
 //! player has no actions there (build tools, projects, stations, land use, wetlands refuse them),
-//! the national policies of the player do not scale their demand and permits, and the national
+//! no law or rule of the player applies to them (allocation rule, permits, environmental flow,
+//! demand multipliers, fertiliser, road-salt and public-health laws, connection programme:
+//! `docs/modules/society.md`, "Rules stop at the border"), while physical effects such as
+//! pollution and water carried by the rivers cross the border, and the national
 //! figures that feed the budget, approval and the reports (population, supply, safe water,
 //! health, ecology) count only the player's units. Their figures belong to the neighbour of the
 //! society configuration (`regions/<region>/society.toml`, `[[neighbour]]`), shown per

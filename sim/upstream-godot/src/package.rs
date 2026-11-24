@@ -346,19 +346,6 @@ pub struct Parameters {
     pub karst: Option<KarstParams>,
 }
 
-/// Glacier names of a parameter file: the fitted values the game's glacier layer reads
-/// (`landscape.rs`) and the structure flags of the calibration run that wrote them.
-const GLACIER_NAMES: [&str; 8] = [
-    "ice_degree_day_factor",
-    "glacier_snow_degree_day_factor",
-    "glacier_precip_gradient",
-    "glacier_firn",
-    "glacier_radiation",
-    "glacier_albedo_weight",
-    "glacier_snow_albedo",
-    "glacier_snow_albedo_brock",
-];
-
 /// Parses `name = value` lines into the model parameters. Land parameters follow
 /// [`land::PARAM_BOUNDS`]; missing ones (such as `rain_correction` in older files) take
 /// the library default. The aquifer is present when `log10_conductivity_ms` is given;
@@ -392,7 +379,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             || name == "soil_frost"
             || name == "soil_frost_band_lo"
             || name == "soil_frost_band_hi"
-            || GLACIER_NAMES.contains(&name)
+            || upstream_sim::glacier_config::NAMES.contains(&name)
             || [
                 "log10_conductivity_ms",
                 "specific_yield",
@@ -410,21 +397,8 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
         return Err(format!("params: unknown name {unknown}"));
     }
-    // The game's glacier layer is the temperature-index model (with the optional firn surface,
-    // `landscape.rs`); parameters fitted with the radiation model or observed albedo do not apply.
-    for name in [
-        "glacier_radiation",
-        "glacier_albedo_weight",
-        "glacier_snow_albedo",
-        "glacier_snow_albedo_brock",
-    ] {
-        if given.get(name).is_some_and(|v| *v != 0.0) {
-            return Err(format!(
-                "params: {name} is set, but the game runs the temperature-index glacier model; \
-                 export parameters calibrated without it"
-            ));
-        }
-    }
+    // Glacier names (`upstream_sim::glacier_config`): the game builds the same glacier layer as
+    // the calibration from them (`landscape.rs`), temperature-index or radiation model.
     let mut land = land::Params::from_vec(&vector);
     // Layered soil (`soil_layers = 1` and its calibrated values, docs/modules/soil.md); without
     // the switch the package keeps the single soil store it was calibrated with.
@@ -508,6 +482,25 @@ pub fn f32s_to_bytes(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
+/// Local change of a unit's weather on one day (land-use effects, `crate::landscape`): offsets of the
+/// daily minimum and maximum temperature, K, and a precipitation multiplier.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LocalAdjust {
+    pub dt_min: f64,
+    pub dt_max: f64,
+    pub p_scale: f64,
+}
+
+impl Default for LocalAdjust {
+    fn default() -> Self {
+        Self {
+            dt_min: 0.0,
+            dt_max: 0.0,
+            p_scale: 1.0,
+        }
+    }
+}
+
 /// Everything the season loop needs, read from a package directory.
 pub struct Package {
     pub reaches: Vec<Reach>,
@@ -552,6 +545,15 @@ pub struct Package {
 impl Package {
     /// Loads the package from `dir`.
     pub fn load(dir: &Path) -> Result<Self, String> {
+        Self::load_with_progress(dir, &crate::load_progress::Progress::none())
+    }
+
+    /// [`Package::load`] that reports reading the forcing to `progress` (stage "Reading the
+    /// tables", up to 0.7 of it).
+    pub fn load_with_progress(
+        dir: &Path,
+        progress: &crate::load_progress::Progress,
+    ) -> Result<Self, String> {
         let read = |name: &str| {
             fs::read(dir.join(name))
                 .map_err(|e| format!("cannot read {}: {e}", dir.join(name).display()))
@@ -578,8 +580,17 @@ impl Package {
         } else {
             None
         };
+        progress.within(0.05, || {
+            format!(
+                "weather of {units} units over {} days (forcing.f32)",
+                dates.len()
+            )
+        });
         let forcing =
             f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
+        progress.within(0.6, || {
+            "unit attributes, geology and discharge record".into()
+        });
         if forcing.len() != dates.len() * units * VARIABLES {
             return Err(format!(
                 "forcing.f32 has {} values, expected {} days x {units} units x {VARIABLES} variables",
@@ -666,6 +677,25 @@ impl Package {
         let n = self.units();
         self.forcing_from(
             &self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES],
+            self.dates[day].day_of_year(),
+            self.pet_co2_rise(self.dates[day].year),
+        )
+    }
+
+    /// [`Package::forcing`] with a local adjustment of every unit (`adjust[u]`, the land-use effects of
+    /// `crate::landscape`): the minimum and maximum temperature are shifted before the reference
+    /// evapotranspiration is computed (the vapour pressure is kept), the precipitation is multiplied.
+    pub fn forcing_adjusted(&self, day: usize, adjust: &[LocalAdjust]) -> Vec<Forcing> {
+        let n = self.units();
+        let mut values = self.forcing[day * n * VARIABLES..(day + 1) * n * VARIABLES].to_vec();
+        for (u, a) in adjust.iter().enumerate().take(n) {
+            let v = &mut values[u * VARIABLES..(u + 1) * VARIABLES];
+            v[0] = (f64::from(v[0]) * a.p_scale).max(0.0) as f32;
+            v[1] = (f64::from(v[1]) + a.dt_min) as f32;
+            v[2] = (f64::from(v[2]) + a.dt_max) as f32;
+        }
+        self.forcing_from(
+            &values,
             self.dates[day].day_of_year(),
             self.pet_co2_rise(self.dates[day].year),
         )
@@ -1032,9 +1062,19 @@ mod tests {
         let text = "velocity_ms = 1.0\nice_degree_day_factor = 6.8\nglacier_snow_degree_day_factor = 3.7\n\
                     glacier_precip_gradient = 0.0003\nglacier_firn = 1\nglacier_radiation = 0\n";
         assert!(parse_params(text).is_ok());
-        // A file fitted with the radiation model or observed albedo does not fit the game's layer.
-        assert!(parse_params("velocity_ms = 1.0\nglacier_radiation = 1\n").is_err());
-        assert!(parse_params("velocity_ms = 1.0\nglacier_albedo_weight = 0.5\n").is_err());
+        // The radiation model and its options are read by the game's glacier layer.
+        assert!(
+            parse_params(
+                "velocity_ms = 1.0\nglacier_radiation = 1\nice_temp_factor = 1.1\n\
+                 ice_shortwave_factor = 2.2\nglacier_snow_radiation = 1\nglacier_terrain = 1\n\
+                 glacier_thickness_slope = 1\nglacier_ice_albedo = 0.23\n"
+            )
+            .is_ok()
+        );
+        assert!(parse_params("velocity_ms = 1.0\nglacier_unknown = 1\n").is_err());
+        // A file fitted with an observed albedo series parses; the landscape refuses it when the
+        // package lacks glaciers/ice-albedo.csv (landscape.rs).
+        assert!(parse_params("velocity_ms = 1.0\nglacier_albedo_weight = 0.5\n").is_ok());
     }
 
     #[test]

@@ -83,6 +83,7 @@ impl UpstreamSites {
         d.set("index", i);
         d.set("id", s.id.as_str());
         d.set("name", s.name.as_str());
+        d.set("municipality", s.municipality.as_str());
         d.set("main", s.main);
         d.set("self_m3d", w.self_m3d);
         d.set("self_sigma_m3d", w.self_sigma_m3d);

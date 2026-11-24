@@ -10,6 +10,7 @@ Writes OUT.csv: unit, name, pop_served, discharge_m3d, level (primary|secondary|
 design_cap, status.
 
 Usage: uv run --project pipeline python -I pipeline/loads_plants_hydrowaste.py HYDROWASTE_CSV LABELS_PREFIX OUT.csv
+       [--country ISO3[,ISO3...]]
 """
 
 import argparse
@@ -26,17 +27,20 @@ def main() -> None:
     parser.add_argument("src", type=pathlib.Path)
     parser.add_argument("labels", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
-    parser.add_argument("--country", default="AUT", help="ISO3 code of the country to keep")
+    parser.add_argument("--country", default="AUT",
+                        help="ISO3 code of the country to keep, or several separated by commas (a country model whose "
+                             "domain holds foreign headwaters keeps the plants of the neighbours inside it)")
     args = parser.parse_args()
 
     header = json.loads(args.labels.with_suffix(".json").read_text())
     x0, dx, _, y0, _, dy = header["transform"]
     labels = np.fromfile(args.labels.with_suffix(".bin"), dtype="<u4").reshape(header["rows"], header["cols"])
     to_grid = Transformer.from_crs("EPSG:4326", header["crs"], always_xy=True)
+    keep = set(args.country.split(","))
     rows = []
     with open(args.src, encoding="latin-1", newline="") as handle:
         for r in csv.DictReader(handle):
-            if r["CNTRY_ISO"] != args.country:
+            if r["CNTRY_ISO"] not in keep:
                 continue
             if r["STATUS"] in ("Closed", "Decommissioned", "Non-Operational", "Projected", "Proposed"):
                 continue

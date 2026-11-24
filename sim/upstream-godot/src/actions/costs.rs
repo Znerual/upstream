@@ -72,6 +72,52 @@ pub fn flood_statistics(
         .collect()
 }
 
+/// Flood statistics of every unit for the game: Gumbel fits of the annual maxima of a run of the
+/// hydrology alone over the first `record_years` (`Game::simulated_annual_maxima`), the gauge
+/// record transferred by upstream area where the run is too short; units whose mean annual
+/// maximum is below `min_flood_m3s` have none. With `cache_dir` (the package directory) the
+/// simulated maxima are read from and written to its cache (`flood_cache.rs`).
+pub fn unit_flood_statistics(
+    game: &Game,
+    rules: &crate::water::FloodStatRules,
+    cache_dir: Option<&std::path::Path>,
+    progress: &crate::load_progress::Progress,
+) -> Vec<Option<Gumbel>> {
+    let gauge = flood_statistics(
+        game.package(),
+        rules.area_exponent,
+        rules.min_record_years,
+        rules.min_days_per_year,
+    );
+    let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years));
+    let cached = cache_dir
+        .zip(key.as_deref())
+        .and_then(|(d, k)| crate::flood_cache::read(d, k))
+        .filter(|m| m.len() == game.package().units());
+    let maxima = match cached {
+        Some(m) => {
+            progress.within(1.0, || {
+                "river flow of the record, from the cache of an earlier start".into()
+            });
+            m
+        }
+        None => {
+            let m = game.simulated_annual_maxima_progress(rules.record_years, progress);
+            if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
+                // A package that cannot be written simply has no cache.
+                let _ = crate::flood_cache::write(d, k, &m);
+            }
+            m
+        }
+    };
+    fit_annual_maxima(&maxima, rules.min_record_years)
+        .into_iter()
+        .zip(gauge)
+        .map(|(s, g)| s.or(g))
+        .map(|g| g.filter(|g| mean_annual_maximum(g) >= rules.min_flood_m3s))
+        .collect()
+}
+
 /// Mean annual maximum flow of a Gumbel distribution (`loc + gamma * scale`), m3/s.
 pub fn mean_annual_maximum(g: &Gumbel) -> f64 {
     g.loc + std::f64::consts::EULER_GAMMA * g.scale
@@ -240,7 +286,17 @@ impl Campaign {
                 })
             })
             .collect();
+        let own_works = |v: &[f64]| -> f64 {
+            v.iter()
+                .enumerate()
+                .filter(|(u, _)| self.owners.is_own(*u))
+                .map(|(_, x)| x)
+                .sum::<f64>()
+                * k
+        };
         CostDrivers {
+            works_added_m3d: own_works(&self.works_added_m3d),
+            works_grown_m3d: own_works(&self.model.works_grown_m3d),
             supply_connected: connected * k,
             sewer_connected: people * sewer * k,
             stations: self.station_counts(game),

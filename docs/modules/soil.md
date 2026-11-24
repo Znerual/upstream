@@ -41,7 +41,12 @@ stores) are unchanged. A day:
      urban green and bare ground 0.5 (estimates);
    - `c`: compacted share of the surface (0 to 1), a game lever (`Basin::set_compaction`); `d = 1`: full compaction
      lowers the capacity by one order of magnitude (reductions of the saturated conductivity of compacted topsoils
-     by about one order of magnitude, Alaoui, Lipiec and Gerke 2011, Soil and Tillage Research 115-116, 1-15);
+     by about one order of magnitude, Alaoui, Lipiec and Gerke 2011, Soil and Tillage Research 115-116, 1-15; the
+     abstract was not retrieved in the check of 2026-11-24, so the value stays a literature recollection). With a
+     reference compaction `c_ref` (`Basin::compaction_reference`, the compaction of the calibration period) the factor is
+     `10^(-d (c - c_ref))`: the calibrated `F_ref` belongs to the soil of the calibration years, a looser soil infiltrates
+     more. A land-cover class takes `c` and `c_ref` times its `compaction_exposure` (`regions/common/landcover.toml`:
+     cropland 1, grassland 0.5, other classes 0, estimates), so the unit's compaction is that of its fields;
    - water repellency of a dry topsoil: below the critical wetness `w_r = 0.4` of the topsoil (`w1 = S1 / C1`) the
      capacity falls linearly to `1 - rho = 0.5` of its value at a completely dry topsoil. Repellency of dry soils is
      widespread under forest and grass (Doerr, Shakesby and Walsh 2000, Earth-Science Reviews 51, 33-65) and vanishes
@@ -98,10 +103,28 @@ recalibrated keep their bucket.
   infiltration factor, rooting depth and root distribution of the tiles. Turning fields into forest lets more of a
   storm infiltrate and keeps transpiration going in dry spells; turning them into town sheds the impervious share
   and lowers the infiltration of the urban green.
-- **Compaction** (`Basin::set_compaction(unit, share)`, 0 to 1, `Basin::compaction`): the parameter path for a
-  soil-care or machinery policy of the land-use tool. No action sets it yet; the share lowers the infiltration
-  capacity of the unit's layered soil (one order of magnitude at full compaction), so the same storm gives more fast
-  runoff. It has no effect on the bucket.
+- **Compaction** (`Basin::set_compaction(unit, share)`, 0 to 1, `Basin::compaction`), set by the game every season
+  (`sim/upstream-godot/src/actions/flood_land.rs`, rules `[compaction]` and `[soil_care]` of
+  `regions/common/landscape.toml`):
+  - **baseline path** of the compacted share of the field surface: 0.05 (1950), 0.08, 0.14, 0.20, 0.26, 0.30, 0.33,
+    0.35 (2020), constant after. Combine harvesters grew from about 4 t (1958) to about 36 t (2020) and their front
+    wheel loads from 1.5 t to 12.5 t (Keller and Or 2022, PNAS 119, e2117699119, read); about 36 percent of European
+    cropland subsoils are compacted (Harbo et al. 2025, European Journal of Soil Science, secondary). The shares are game
+    values that follow the machinery weights. The reference of the calibrated soil is the mean of the path over
+    1963-1992 (most donors' calibration years): 0.19;
+  - the compaction follows its target with a time constant of 2 years when it rises and 10 years when it falls
+    (compacted soil "may persist for decades", Keller et al. 2021, Soil Science Society of America Journal 85,
+    1002-1020, abstract read; estimates);
+  - **soil-protection law** (`soil_protection`, `PolicyKind::SoilProtection`, "Land, fields and roads" in the law window): target
+    times `1 - 0.4 q` at strictness `q` (compliance-adjusted; axle-load and tyre-pressure limits, no traffic on wet soil;
+    estimate); farmers and rural communities oppose it;
+  - **soil-care programme** (`Action::SoilCare { unit }`, project `soil_care`): controlled traffic (fixed wheel lanes),
+    lighter machines and cover crops on the farmland of one unit, target times `1 - 0.6` while it runs (game value;
+    controlled traffic lowered runoff by 36 percent against wheeled plots, Li et al. 2007, Soil and Tillage Research 97,
+    282-292, secondary). Set-up 100 EUR/ha, 150 EUR/ha and year (OEPUL 2023 catch-crop premiums 81 to 220 EUR/ha and
+    year, AMA information sheet October 2025, read); farmers +0.15 target points per percent of the farmland enrolled.
+  The path is applied only to packages with land cover (which knows the fields). It has no effect on the bucket: where a
+  unit runs the single store, the tool, the quote and the inspector say that nothing changes.
 - **Display**: `unit_topsoil` and `unit_subsoil` (GDExtension) give the two layers; `unit_soil` and `catchment_soil`
   report both together.
 
@@ -140,7 +163,11 @@ fractions and the layer capacities; compaction raises fast runoff for the same s
 soil), a forest surface sheds less; deep roots keep transpiring longer in a dry spell, compensated uptake keeps closer
 to the demand, the topsoil dries first; nesting of the bucket; the parameter-file switch.
 `landcover/basin_tests.rs`: basin balance through a land-use change and a compaction change with the layered soil;
-more forest lowers and compaction raises the fast runoff of a storm in a basin; the bucket ignores compaction.
+more forest lowers and compaction raises the fast runoff of a storm in a basin; the bucket ignores compaction; a forest
+unit (exposure 0) ignores compaction, the reference compaction reproduces the absolute run and a looser field sheds less.
+`soil.rs`: the reference factor `10^(-d (c - c_ref))`. `actions/flood_land_tests.rs`: the compaction follows the path,
+the law and the programme lower it slowly, the single-store package gets the note; `landscape_actions.rs`: the path and
+its reference.
 `package.rs`: the switch in a package parameter file.
 
 ## 7. Limits
@@ -152,3 +179,7 @@ more forest lowers and compaction raises the fast runoff of a storm in a basin; 
   an hour are not separated from long frontal rain of the same total.
 - No capillary rise from the subsoil into the topsoil and no lateral flow between tiles.
 - The repellency constants and the class infiltration factors other than forest are estimates.
+- Compaction acts only on the surface infiltration; the subsoil conductivity and the percolation are not changed. At
+  the daily step the effect shows in summer storms on farmland units (a 60 mm storm on the most agricultural unit of
+  Greimpersdorf: 9.3 mm runoff with the 1950 compaction, 18.2 mm with that of 2020; `docs/validation.md`), hardly in the
+  annual floods of the Ybbs, which come from long rain and snowmelt.

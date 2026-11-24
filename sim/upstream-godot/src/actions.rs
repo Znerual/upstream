@@ -80,6 +80,7 @@ use crate::calendar::Season;
 use crate::game::{Game, SeasonReport};
 use crate::landscape::Setup;
 use crate::landscape_actions::{LandscapeActions, LandscapeRules};
+use crate::load_progress::{Progress, Stage};
 use crate::ownership::{NeighbourShare, Ownership};
 use crate::water::{
     ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
@@ -137,6 +138,26 @@ pub enum Action {
     /// Levees and walls protecting the people of `unit` in the flood zone of the design return
     /// period (`persons`, set by [`Campaign::plan`] and [`Campaign::quote`]).
     FloodProtection { unit: usize, persons: f64 },
+    /// Floodplain works along the river of `unit`: `hectares` of former floodplain reconnected
+    /// (levees removed or set back) or, with `polder`, diked as a controlled retention polder
+    /// (`flood_land.rs`).
+    Floodplain {
+        unit: usize,
+        hectares: f64,
+        polder: bool,
+    },
+    /// Storm-water measure in the towns of `unit`: `measure` is `retention`, `unsealing` or
+    /// `separation`, `share` the share of the unit's sealed area the order adds; `units` as for
+    /// land use.
+    StormWater {
+        unit: usize,
+        measure: String,
+        share: f64,
+        units: f64,
+    },
+    /// Soil-care programme (controlled traffic, cover crops) on the farmland of `unit`; `units`
+    /// (100 ha of farmland) as for land use.
+    SoilCare { unit: usize, units: f64 },
 }
 
 impl Action {
@@ -151,6 +172,14 @@ impl Action {
             Self::Wastewater { .. } => "wastewater_plant",
             Self::Station { .. } => "monitoring",
             Self::FloodProtection { .. } => "flood_protection",
+            Self::Floodplain { polder: true, .. } => "retention_polder",
+            Self::Floodplain { .. } => "floodplain_restoration",
+            Self::StormWater { measure, .. } => match measure.as_str() {
+                "retention" => "storm_retention",
+                "unsealing" => "storm_unsealing",
+                _ => "sewer_separation",
+            },
+            Self::SoilCare { .. } => "soil_care",
         }
     }
 
@@ -201,6 +230,30 @@ impl Action {
             Self::FloodProtection { unit, persons } => {
                 format!("Flood protection at unit {unit} for {persons:.0} people")
             }
+            Self::Floodplain {
+                unit,
+                hectares,
+                polder,
+            } => {
+                if *polder {
+                    format!("Retention polder of {hectares:.0} ha at unit {unit}")
+                } else {
+                    format!("Floodplain of {hectares:.0} ha reconnected at unit {unit}")
+                }
+            }
+            Self::StormWater {
+                unit,
+                measure,
+                share,
+                ..
+            } => format!(
+                "{} for {:.0} percent of the sealed area of unit {unit}",
+                flood_land::measure_name(measure),
+                100.0 * share
+            ),
+            Self::SoilCare { unit, .. } => {
+                format!("Soil-care programme on the farmland of unit {unit}")
+            }
         }
     }
 
@@ -221,7 +274,10 @@ impl Action {
             | Self::LandUse { unit, .. }
             | Self::Wetland { unit, .. }
             | Self::Wastewater { unit, .. }
-            | Self::FloodProtection { unit, .. } => Some(*unit),
+            | Self::FloodProtection { unit, .. }
+            | Self::Floodplain { unit, .. }
+            | Self::StormWater { unit, .. }
+            | Self::SoilCare { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -241,6 +297,15 @@ impl Action {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
             Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
+            Self::Floodplain {
+                hectares, polder, ..
+            } => {
+                if *polder {
+                    hectares * 1.0e4 * LandscapeRules::shared().polder.depth_m
+                } else {
+                    *hectares
+                }
+            }
             Self::Treatment {
                 capacity_m3d,
                 train,
@@ -254,7 +319,9 @@ impl Action {
             }
             Self::LandUse { units, .. }
             | Self::Wetland { units, .. }
-            | Self::Wastewater { units, .. } => {
+            | Self::Wastewater { units, .. }
+            | Self::StormWater { units, .. }
+            | Self::SoilCare { units, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
                     units: *units,
@@ -525,11 +592,20 @@ pub struct Campaign {
     /// Landscape and supply-quality actions (land use, wastewater, treatment trains).
     pub scape: LandscapeActions,
     /// Front pages of the seasons with historic world events (`news.rs`).
+    /// The existing intakes grow with the demand of the year (municipal works, water_use.toml).
+    follow_demand: bool,
+    /// Capacity that the municipal works added in the coming season, per unit, m3/day (the
+    /// cost drivers of the season take it, `costs.rs`).
+    works_added_m3d: Vec<f64>,
+    /// Capacity of the farms' wells over the irrigated area, mm/day (water_use.toml).
+    farm_wells_mm_day: f64,
     news: Vec<news::FrontPage>,
     /// Owner of every unit: the player's or a neighbour's (simulated, not governed).
     owners: Ownership,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
+    /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
+    flood_land: flood_land::FloodLand,
 }
 
 impl Campaign {
@@ -572,6 +648,36 @@ impl Campaign {
         seed: u64,
         landscape: Option<crate::landscape::Landscape>,
     ) -> Result<(Self, Game), String> {
+        Self::new_with_progress(
+            package,
+            cfg,
+            params,
+            demand,
+            water_use_toml,
+            centroids_km,
+            seed,
+            landscape,
+            None,
+            &Progress::none(),
+        )
+    }
+
+    /// [`Campaign::new_with_landscape`] that reports its stages to `progress`; with `cache_dir`
+    /// (the package directory) the flood record is cached there (`flood_cache.rs`).
+    #[allow(clippy::too_many_arguments)]
+    fn new_with_progress(
+        package: crate::package::Package,
+        cfg: Config,
+        params: ActionParams,
+        demand: DemandTable,
+        water_use_toml: &str,
+        centroids_km: Vec<(f64, f64)>,
+        seed: u64,
+        landscape: Option<crate::landscape::Landscape>,
+        cache_dir: Option<&Path>,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
+        progress.stage(Stage::Building, "water system and flood statistics");
         let units = package.units();
         let owners = Ownership::new(package.owners.as_ref(), units, &cfg)?;
         if demand.units() != units {
@@ -593,12 +699,7 @@ impl Campaign {
             consumptive_fractions(water_use_toml)?,
         );
         let mean_outflow = climatological_outflow(&package);
-        let gauge_floods = costs::flood_statistics(
-            &package,
-            params.flood.area_exponent,
-            params.flood.min_record_years,
-            params.flood.min_days_per_year,
-        );
+
         let setup = landscape.map(|landscape| {
             let reference = landscape
                 .plant_reference_year()
@@ -610,19 +711,17 @@ impl Campaign {
                 reference_population: reference.iter().map(|r| r.population).collect(),
             }
         });
-        let game = Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
+        let mut game = Game::with_landscape_progress(
+            package,
+            crate::game::DEFAULT_WARMUP_YEARS,
+            water,
+            setup,
+            progress,
+        )?;
         // Flood statistics from the game's own hydrology; the gauge record where the run is
         // too short.
-        let simulated = costs::fit_annual_maxima(
-            &game.simulated_annual_maxima(params.flood.record_years),
-            params.flood.min_record_years,
-        );
-        let flood_stats = simulated
-            .into_iter()
-            .zip(gauge_floods)
-            .map(|(s, g)| s.or(g))
-            .map(|g| g.filter(|g| costs::mean_annual_maximum(g) >= params.flood.min_flood_m3s))
-            .collect();
+        progress.stage(Stage::FloodRecord, "river flow of the record");
+        let flood_stats = costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress);
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
         // law effects count (`upstream_game::world_events`).
@@ -663,7 +762,14 @@ impl Campaign {
             news: Vec::new(),
             owners,
             flood_stats,
+            flood_land: flood_land::FloodLand::default(),
+            follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
+            works_added_m3d: vec![0.0; units],
+            farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
         };
+        let mut campaign = campaign;
+        campaign.init_flood_land(&mut game);
+        campaign.publish_facts(&mut game);
         Ok((campaign, game))
     }
 
@@ -675,8 +781,22 @@ impl Campaign {
         region: &str,
         seed: u64,
     ) -> Result<(Self, Game), String> {
-        let package = crate::package::Package::load(package_dir)?;
+        Self::load_with_progress(package_dir, regions_dir, region, seed, &Progress::none())
+    }
+
+    /// [`Campaign::load`] that reports the stages of the load to `progress` (the loading screen
+    /// polls it from the main thread while this runs on a worker thread).
+    pub fn load_with_progress(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
+        progress.stage(Stage::Reading, "units, links and parameters");
+        let package = crate::package::Package::load_with_progress(package_dir, progress)?;
         let units = package.units();
+        progress.within(0.75, || "water demand and region tables".into());
         let demand = DemandTable::load(&package_dir.join("demand"), units)?;
         let water_use = std::fs::read_to_string(package_dir.join("water_use.toml"))
             .map_err(|e| format!("cannot read water_use.toml in the package: {e}"))?;
@@ -688,10 +808,30 @@ impl Campaign {
                 .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
                 .collect()
         });
+        progress.within(0.85, || {
+            "land cover, water bodies, glaciers and quality inputs".into()
+        });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
-        let (campaign, mut game) = Self::new_with_landscape(
-            package, cfg, params, demand, &water_use, centroids, seed, landscape,
+        let (mut campaign, mut game) = Self::new_with_progress(
+            package,
+            cfg,
+            params,
+            demand,
+            &water_use,
+            centroids,
+            seed,
+            landscape,
+            Some(package_dir),
+            progress,
         )?;
+        // Supply lines of the historic record (`supply/transfers.csv`, optional).
+        if let Ok(text) = std::fs::read_to_string(package_dir.join("supply/transfers.csv")) {
+            let transfers = crate::water::Transfer::parse_table(&text, units)?;
+            if let Some(water) = game.basin().water.as_ref() {
+                campaign.model.add_transfers(water, transfers);
+            }
+        }
+        progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
     }
@@ -759,11 +899,14 @@ impl Campaign {
         let mut rows = self.demand.at(year);
         // Grants to municipalities move the connection programme ahead of (or behind) the
         // historic series (`upstream_game::mandatory::step_grants`).
+        // The programme is the player's: units abroad keep the connection of the calendar year.
         let lead = self.state.grants.lead_years;
         if lead.abs() > 1e-9 {
             let led = self.demand.at(year + lead);
-            for (r, l) in rows.iter_mut().zip(&led) {
-                *r = r.with_connection_share(l.connected_share());
+            for (u, (r, l)) in rows.iter_mut().zip(&led).enumerate() {
+                if self.owners.is_own(u) {
+                    *r = r.with_connection_share(l.connected_share());
+                }
             }
         }
         if (self.stress - 1.0).abs() < 1e-12 {
@@ -852,7 +995,10 @@ impl Campaign {
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
                 | Action::Wastewater { .. }
-                | Action::FloodProtection { .. } => {}
+                | Action::FloodProtection { .. }
+                | Action::Floodplain { .. }
+                | Action::StormWater { .. }
+                | Action::SoilCare { .. } => {}
             }
         }
         infra
@@ -1131,6 +1277,12 @@ impl Campaign {
                     g.quantile(base)
                 )
             }
+            Action::Floodplain { .. } | Action::StormWater { .. } | Action::SoilCare { .. } => {
+                let (effect, units) =
+                    self.quote_flood_land(game, action, &committed, &mut warnings)?;
+                priced_units = units;
+                effect
+            }
             Action::Station { type_id, unit } => {
                 let t = game
                     .knowledge
@@ -1205,6 +1357,13 @@ impl Campaign {
     /// Queues a build order for the end of the season. Returns its index in the plan.
     pub fn plan(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
         self.quote(game, &action)?;
+        let flood_units = match &action {
+            Action::StormWater { .. } | Action::SoilCare { .. } => self
+                .quote_flood_land(game, &action, &self.committed(), &mut Vec::new())?
+                .1
+                .unwrap_or(0.0),
+            _ => 0.0,
+        };
         // Land-use and wastewater orders carry their cost weight (what the quote priced).
         match &mut action {
             Action::LandUse {
@@ -1220,6 +1379,9 @@ impl Campaign {
             }
             Action::FloodProtection { unit, persons } => {
                 *persons = self.flood_zone_people(&self.demand_now(game), *unit);
+            }
+            Action::StormWater { units, .. } | Action::SoilCare { units, .. } => {
+                *units = flood_units;
             }
             _ => {}
         }
@@ -1433,6 +1595,56 @@ impl Campaign {
         policy_text::TextContext::new(&self.cfg, self.state.gdp_meur_year)
     }
 
+    /// Effects of enacting `level`/`choice` of policy `id` against the law in force: the change of
+    /// every group's target approval (display name, points; groups without a change left out)
+    /// and the enforcement cost at full enforcement, million EUR per year at the present
+    /// population (`upstream_game::policy::enforcement_cost_meur`, without the low-approval
+    /// surcharge).
+    pub fn policy_effects(
+        &self,
+        id: &str,
+        level: f64,
+        choice: Option<&str>,
+    ) -> (Vec<(String, f64)>, f64) {
+        let (Some(def), Some(ps)) = (self.cfg.policy(id), self.state.policy(id)) else {
+            return (Vec::new(), 0.0);
+        };
+        let now = policy::stance_points(def, ps.level, ps.choice.as_deref());
+        let next = policy::stance_points(def, level, choice);
+        let mut groups: Vec<String> = now.iter().chain(&next).map(|s| s.0.clone()).collect();
+        groups.dedup();
+        let mut out: Vec<(String, f64)> = Vec::new();
+        for g in groups {
+            if out.iter().any(|o| o.0 == g) {
+                continue;
+            }
+            let get = |v: &[(String, f64)]| v.iter().filter(|s| s.0 == g).map(|s| s.1).sum::<f64>();
+            let delta = get(&next) - get(&now);
+            if delta.abs() > 0.05 {
+                out.push((g, delta));
+            }
+        }
+        let named = out
+            .into_iter()
+            .map(|(g, p)| {
+                (
+                    self.cfg
+                        .group(&g)
+                        .map_or_else(|| g.clone(), |d| d.name.clone()),
+                    p,
+                )
+            })
+            .collect();
+        let in_force = (level - def.default).abs() > 1e-9 || choice.is_some();
+        let scale = self.state.population / self.cfg.rules.budget.reference_population;
+        let enforcement = if in_force {
+            def.enforcement_cost_meur * scale * 4.0
+        } else {
+            0.0
+        };
+        (named, enforcement)
+    }
+
     /// Sentence for the player of `level` of the numeric policy `id` (`[policy.display]`).
     pub fn policy_level_text(&self, id: &str, level: f64) -> Option<String> {
         let d = self.cfg.policy(id)?;
@@ -1523,6 +1735,26 @@ impl Campaign {
             climate.set_multiplier(self.inputs.emissions_multiplier);
         }
         self.prepare_landscape(game, &rows);
+        if let Some(d) = date {
+            self.model.year = d.year;
+        }
+        self.works_added_m3d = vec![0.0; self.units];
+        if self.follow_demand {
+            // Farm wells for the irrigated area (m3/day = mm/day x ha x 10).
+            let farm: Vec<f64> = game
+                .landscape
+                .as_ref()
+                .map(|l| l.irrigated_ha_by_unit())
+                .unwrap_or_default()
+                .iter()
+                .map(|ha| ha * 10.0 * self.farm_wells_mm_day)
+                .collect();
+            if let Some(water) = game.basin_mut().water.as_mut() {
+                self.works_added_m3d = self.model.follow_demand(water, &rows, &self.params, &farm);
+            }
+        }
+        // Floodplains, polders, storm water and the compaction of the fields.
+        self.apply_flood_land(game);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -1533,7 +1765,8 @@ impl Campaign {
 
     /// Sets the demands, permits and law of the coming season ([`WaterModel::set_season`]); the
     /// player's demand multipliers and permit scale apply to the player's units only, foreign
-    /// units keep the demand of the table.
+    /// units keep the demand of the table, and the law (allocation rule, permits, environmental
+    /// flow) does not apply to their nodes (`Node::governed`, `upstream_sim::water_use::allocate`).
     fn set_season(
         &self,
         model: &WaterModel,
@@ -1543,6 +1776,9 @@ impl Campaign {
         inputs: &SimInputs,
     ) {
         let setup = SeasonSetup::new(rows, season, inputs);
+        for (u, node) in water.nodes.iter_mut().enumerate() {
+            node.governed = self.owners.is_own(u);
+        }
         if !self.owners.has_foreign() {
             model.set_season(water, &setup, &self.params);
             return;
@@ -1647,6 +1883,10 @@ impl Campaign {
                 self.inputs.fertiliser_surplus_multiplier,
                 self.inputs.road_salt_multiplier,
             );
+            // The laws and the connection lead act on the player's units only.
+            if self.owners.has_foreign() {
+                q.set_governed(&self.owners.own_mask());
+            }
         }
         // Public health of the coming season: healthcare level from the knowledge tree, the
         // public-health law, and the cholera cases that enter the country.
@@ -1667,6 +1907,17 @@ impl Campaign {
         if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
             s.node_trains = trains;
             s.measures = measures;
+            // Units abroad: no public-health law and the base care level of the rules (the
+            // player's research does not reach their hospitals); the imports enter the player's
+            // country only.
+            if self.owners.has_foreign() {
+                s.governed = self.owners.own_mask();
+                s.foreign_measures = PublicHealth {
+                    care_level: rules.care_base,
+                    exposure_multiplier: 1.0,
+                    scale: measures.scale,
+                };
+            }
             s.introduce_cholera(imports);
         }
         game.landscape = Some(ls);
@@ -1778,6 +2029,7 @@ impl Campaign {
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
         self.reserve_prev_m3 = capital.reserve_m3;
+        self.publish_facts(game);
         self.last = Some(SeasonOutcome {
             year: date.season_year(),
             season: date.season(),
@@ -1958,7 +2210,11 @@ impl Campaign {
             policies: std::mem::take(&mut self.plan_policies),
             maintenance_level: self.plan_maintenance.take(),
             // Interest groups and the land: wetlands drained or restored so far.
-            shocks: self.scape.wetland_shocks(game),
+            shocks: {
+                let mut v = self.scape.wetland_shocks(game);
+                v.extend(self.flood_land_shocks(game));
+                v
+            },
             diplomacy: std::mem::take(&mut self.plan_diplomacy),
             ..Decisions::default()
         };
@@ -2190,6 +2446,7 @@ impl Campaign {
     ) -> (Basin, WaterModel) {
         let mut basin = game.basin().clone();
         let mut model = self.model.clone();
+        model.year = game.current_date().map_or(model.year, |d| d.year);
         let mut infra = self.infrastructure();
         if let Some(Action::Wetland { unit, share, .. }) = extra
             && let Ok(order) = self.scape.wetland_order(game, *unit, *share)
@@ -2223,9 +2480,14 @@ impl Campaign {
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
                 | Action::Wastewater { .. }
-                | Action::FloodProtection { .. } => {}
+                | Action::FloodProtection { .. }
+                | Action::Floodplain { .. }
+                | Action::StormWater { .. }
+                | Action::SoilCare { .. } => {}
             }
         }
+        // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.
+        self.scenario_flood_land(game, &mut basin, extra, inputs);
         // The quality chain does not feed back into the water balance and costs time in an
         // ensemble of many seasons: the previews run without it.
         basin.quality = None;
@@ -2378,7 +2640,10 @@ impl Campaign {
         let extra = match action {
             Action::Reservoir { unit, .. } => Some((*unit, PreviewStore::Reservoir)),
             Action::Wells { unit, .. } => Some((*unit, PreviewStore::Aquifer)),
-            Action::Wetland { unit, .. } => Some((*unit, PreviewStore::River)),
+            Action::Wetland { unit, .. }
+            | Action::Floodplain { unit, .. }
+            | Action::StormWater { unit, .. }
+            | Action::SoilCare { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
         self.run_preview(game, (with, extra), without, &action.label())
@@ -2789,6 +3054,10 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 }
 
 mod costs;
+mod facts;
+pub mod flood_land;
+#[cfg(test)]
+mod flood_land_tests;
 mod health;
 #[cfg(test)]
 mod landscape_tests;

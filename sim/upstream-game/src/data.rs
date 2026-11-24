@@ -105,6 +105,10 @@ pub enum PolicyKind {
     /// country; a higher rate speeds up connection to the public supply and sewers
     /// (`mandatory.rs`).
     Grants,
+    /// Soil-protection rules for field traffic (axle loads, tyre pressure, no traffic on wet
+    /// soil): strictness `q` multiplies the compaction of the fields by `1 - effect_scale q` (see
+    /// `policy::SimInputs::compaction_multiplier`).
+    SoilProtection,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -218,6 +222,9 @@ pub enum ProjectKind {
     /// Levees, dykes and walls of one unit: raise the return period the settlements of the
     /// unit are protected against (`mandatory::flood_damage`); capacity is protected persons.
     FloodProtection,
+    /// Works on the land and in the towns whose effect the game applies to the basin
+    /// (floodplains, polders, storm water, soil care); no capacity total.
+    Landscape,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -454,6 +461,9 @@ pub struct NetworkRules {
     pub eur_per_km_year: f64,
     /// Operation per m3 delivered through the network (energy, chemicals, metering), EUR.
     pub eur_per_m3: f64,
+    /// Operation of the municipal waterworks (staff, maintenance of wells, spring catchments and
+    /// intakes), EUR per m3/day of the capacity added since the start and year.
+    pub works_eur_per_m3d_year: f64,
     pub status: Status,
     pub source: String,
 }
@@ -468,6 +478,9 @@ pub struct GrantRules {
     pub sewer_eur_per_person: f64,
     /// Renewal of the existing networks per year, share of their value (eligible investment).
     pub renewal_share_year: f64,
+    /// Investment per m3/day of capacity that the municipal waterworks add (wells, spring
+    /// catchments, river intakes and their treatment), EUR: eligible like the connections.
+    pub works_eur_per_m3d: f64,
     /// A commitment is paid out in equal parts over this many years.
     pub payout_years: f64,
     /// Pace of the connection programme: `1 + pace_per_rate * (rate - statutory rate)`,
@@ -1129,7 +1142,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 9);
+        assert_eq!(c.projects.len(), 15);
     }
 
     #[test]

@@ -290,6 +290,111 @@ pub fn precipitation_scale(delta_mm: f64, baseline_mm: f64) -> f64 {
     }
 }
 
+/// Days in a calendar month of a non-leap year.
+pub fn days_in_month(month: usize) -> f64 {
+    const DAYS: [f64; 12] = [
+        31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0,
+    ];
+    DAYS[month.clamp(1, 12) - 1]
+}
+
+/// Moisture-recycling feedback of a running model (the game, roadmap item 13): the change of
+/// evapotranspiration caused by land-use change is followed day by day, and the precipitation of every
+/// unit is scaled by the change it causes downwind.
+///
+/// Method: the daily change `dE[u]` (mm over unit `u`) enters a running mean with the time constant
+/// `memory_days` (the moisture of a month's evaporation rains out within days to weeks; the running mean
+/// also smooths the day-to-day noise of the tile evapotranspiration). The monthly evaporation change of a unit
+/// is that mean times the days of the month; [`region_effect`] turns it into the precipitation change of
+/// every unit for the month with the footprints of that calendar month, and [`precipitation_scale`] into a
+/// multiplier of the unit's daily precipitation against its climatological precipitation of the month
+/// (`clim_p_mm[month - 1][u]`, mm per month), so the monthly total changes by the effect and the
+/// daily pattern stays. With a response band (low, central, high) the game applies the central value and
+/// reports the band.
+#[derive(Clone, Debug)]
+pub struct Feedback {
+    links: MoistureLinks,
+    cells: UnitCells,
+    area_km2: Vec<f64>,
+    /// Climatological precipitation per calendar month and unit, mm per month.
+    clim_p_mm: Vec<Vec<f64>>,
+    /// Running mean of the evapotranspiration change per unit, mm per day.
+    d_et_mm_day: Vec<f64>,
+    pub band: ResponseBand,
+    /// Time constant of the running mean, days.
+    pub memory_days: f64,
+}
+
+impl Feedback {
+    /// `clim_p_mm[month - 1][unit]`: mean monthly precipitation of every unit, mm.
+    pub fn new(
+        links: MoistureLinks,
+        cells: UnitCells,
+        area_km2: Vec<f64>,
+        clim_p_mm: Vec<Vec<f64>>,
+        band: ResponseBand,
+        memory_days: f64,
+    ) -> Self {
+        let units = area_km2.len();
+        assert_eq!(cells.0.len(), units, "one cell list per unit");
+        assert_eq!(clim_p_mm.len(), 12, "twelve months of climatology");
+        Self {
+            links,
+            cells,
+            area_km2,
+            clim_p_mm,
+            d_et_mm_day: vec![0.0; units],
+            band,
+            memory_days: memory_days.max(1.0),
+        }
+    }
+
+    /// Adds one day of evapotranspiration change per unit, mm over the unit.
+    pub fn record_day(&mut self, d_et_mm: &[f64]) {
+        let k = 1.0 / self.memory_days;
+        for (m, d) in self.d_et_mm_day.iter_mut().zip(d_et_mm) {
+            *m += k * (d - *m);
+        }
+    }
+
+    /// Running mean of the evapotranspiration change per unit, mm per day.
+    pub fn d_et_mm_day(&self) -> &[f64] {
+        &self.d_et_mm_day
+    }
+
+    /// True when some unit carries an evapotranspiration change.
+    pub fn active(&self) -> bool {
+        self.d_et_mm_day.iter().any(|d| d.abs() > 1e-9)
+    }
+
+    /// Precipitation change of every unit in calendar month `month`, mm per month (low, central, high),
+    /// and the evaporation change that was tracked, m3 per month.
+    pub fn monthly_change(&self, month: usize) -> (Vec<Banded>, f64) {
+        let days = days_in_month(month);
+        let d_et: Vec<f64> = self.d_et_mm_day.iter().map(|d| d * days).collect();
+        let (units, effect) = region_effect(
+            &self.links,
+            &self.cells,
+            &self.area_km2,
+            month,
+            &d_et,
+            &BTreeMap::new(),
+            self.band,
+        );
+        (units, effect.delta_evap_m3)
+    }
+
+    /// Multipliers of the daily precipitation of every unit in calendar month `month` (central response).
+    pub fn scales(&self, month: usize) -> Vec<f64> {
+        let (units, _) = self.monthly_change(month);
+        units
+            .iter()
+            .zip(&self.clim_p_mm[month.clamp(1, 12) - 1])
+            .map(|(b, &p)| precipitation_scale(b.central, p))
+            .collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -393,5 +498,46 @@ mod tests {
     #[test]
     fn unknown_cell_is_reported() {
         assert!(UnitCells::parse("unit,lat,lon,weight\n0,10.5,10.5,1\n", &links(), 1).is_err());
+    }
+
+    /// Afforestation (more evapotranspiration) in unit 0 raises the precipitation of the downwind unit 1
+    /// and of unit 0 itself; the monthly volume never exceeds the response times the tracked evaporation
+    /// change, and the multiplier reproduces the monthly change against the climatology.
+    #[test]
+    fn feedback_moves_rain_downwind_with_the_sign_of_the_change() {
+        let l = links();
+        let uc =
+            UnitCells::parse("unit,lat,lon,weight\n0,47.5,14.5,1\n1,47.5,15.5,1\n", &l, 2).unwrap();
+        let area = vec![100.0, 100.0];
+        let clim = vec![vec![60.0, 60.0]; 12];
+        let mut f = Feedback::new(l, uc, area.clone(), clim, ResponseBand::default(), 30.0);
+        assert!(!f.active());
+        assert_eq!(f.scales(1), vec![1.0, 1.0]);
+        // One mm per day more evapotranspiration in unit 0, held for a year: the running mean reaches it.
+        for _ in 0..365 {
+            f.record_day(&[1.0, 0.0]);
+        }
+        assert!((f.d_et_mm_day()[0] - 1.0).abs() < 1e-4);
+        let (units, tracked) = f.monthly_change(1);
+        assert!(units[0].central > 0.0 && units[1].central > 0.0);
+        assert!(units[0].low == 0.0 && units[1].high > units[1].central);
+        // Budget: rain volume of the units (central) at most half the tracked evaporation (response 0.5).
+        let volume: f64 = units
+            .iter()
+            .zip(&area)
+            .map(|(b, a)| b.central * a * 1000.0)
+            .sum();
+        assert!(tracked > 0.0 && volume <= 0.5 * tracked + 1e-6);
+        // The effect is small at this scale: one 100 km2 unit in a 1 degree cell (about 8,300 km2).
+        assert!(units[1].central < 0.1, "{}", units[1].central);
+        let s = f.scales(1);
+        assert!(s[1] > 1.0 && ((s[1] - 1.0) * 60.0 - units[1].central).abs() < 1e-12);
+        // Deforestation reverses the sign.
+        for _ in 0..365 {
+            f.record_day(&[-1.0, 0.0]);
+        }
+        let (back, _) = f.monthly_change(1);
+        assert!(back[1].central < 0.0);
+        assert!(f.scales(1)[1] < 1.0);
     }
 }

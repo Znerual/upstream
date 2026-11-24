@@ -371,6 +371,22 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3] }
 [glaciers]
 start_inventory = 1969
 donor = "oetztaler-ache-tumpen"
+# The donor's parameter file decides the glacier model (temperature index or radiation, docs/modules/snow-glacier.md). A
+# radiation donor with the terrain factor needs band tables with terrain columns (upstream-cli glaciers --latitude), for
+# example bands = "data/processed/glacier-radiation/austria/inventory-1969/units-50/glacier-bands.csv".
+
+# Landscape layers of the package (pipeline/build_country.py, steps landcover to irrigation; docs/modules/country.md 5).
+[layers]
+# Wastewater plants (HydroWASTE country codes) kept for the domain: Austria and the neighbours whose headwaters are in it.
+plant_countries = ["AUT", "DEU", "ITA", "CHE", "LIE", "SVN", "HUN", "CZE", "SVK"]
+# INVEKOS field parcels of the whole country: the fiboa GeoParquet copy of the layer (Source Cooperative, CC BY 4.0,
+# licensor Agrarmarkt Austria; year 2024 as the region's parcel_year 2024_2). Without it the parcels are paged from the
+# feature service in tiles (slow: hours for the country).
+parcels_parquet = "https://data.source.coop/fiboa/at-crop/at_crop_2024.parquet"
+# INVEKOS field parcels are downloaded in tiles of this size (degrees) with this many parallel requests; small tiles
+# keep the pages of the service shallow (a deep page takes seconds).
+parcel_tile_deg = 0.1
+parcel_workers = 10
 
 [regionalisation]
 # Length scale L of the proximity term, km.
@@ -416,3 +432,6 @@ band_width_m = 300
 outlet_hzb = 207407
 # Display table of the settlements and industry (towns of 2,000 persons and more on the 200 m population grid).
 sites_params = "regions/common/sites-country.toml"
+# Towns and industrial estates abroad: GeoNames place names and the GHSL non-residential built-up surface on the
+# population grid (pipeline/sites_abroad.py, docs/modules/sites.md, Sites abroad).
+sites_abroad = true

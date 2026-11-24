@@ -17,7 +17,9 @@
 //!   Plants are point sources with the population they serve (HydroWASTE, Ehalt Macedo et al.
 //!   2022, ESSD 14, 559). The unsewered population is treated by the on-site removal. A share
 //!   of the plant load bypasses treatment on days with heavy runoff (combined sewer overflow,
-//!   a heuristic; the share and the runoff threshold are inputs).
+//!   a heuristic; the share and the runoff threshold are inputs). A unit's `overflow_factor`
+//!   scales that share: storm-water measures of the game (separated sewers, storage tanks,
+//!   disconnected roofs) lower it.
 //! - Diffuse nutrients: the soil surplus (inputs minus crop removal; the Eurostat/OECD gross
 //!   nutrient balance) splits into a leaching part, which reaches the aquifer and the springs
 //!   through the vadose zone ([`super::aquifer::Vadose`]), and a surface delivery part that
@@ -91,6 +93,12 @@ pub struct UnitSources {
     pub other_land_ha: f64,
     /// Length of salted roads, km.
     pub salted_road_km: f64,
+    /// Factor on the overflow share of the plant load on heavy-runoff days (storm-water
+    /// measures), 0 to 1; 1 keeps the regional share.
+    pub overflow_factor: f64,
+    /// Factor on the nitrogen surplus of the unit's crop and grassland (a fertiliser law in
+    /// force there), dimensionless; 1 = none.
+    pub n_surplus_multiplier: f64,
 }
 
 impl Default for UnitSources {
@@ -105,6 +113,8 @@ impl Default for UnitSources {
             grassland_ha: 0.0,
             other_land_ha: 0.0,
             salted_road_km: 0.0,
+            overflow_factor: 1.0,
+            n_surplus_multiplier: 1.0,
         }
     }
 }
@@ -208,7 +218,7 @@ pub fn unit_day(
 ) -> UnitDay {
     let heavy = mean_runoff_mm > 0.0 && runoff_mm > p.bypass_runoff_ratio * mean_runoff_mm;
     let bypass = if heavy {
-        p.bypass_share.clamp(0.0, 1.0)
+        p.bypass_share.clamp(0.0, 1.0) * u.overflow_factor.clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -223,7 +233,8 @@ pub fn unit_day(
 
     let surplus =
         |crop: f64, grass: f64| crop.max(0.0) * u.cropland_ha + grass.max(0.0) * u.grassland_ha;
-    let n_surplus_kg = surplus(p.crop_n_surplus, p.grass_n_surplus);
+    let n_surplus_kg =
+        surplus(p.crop_n_surplus, p.grass_n_surplus) * u.n_surplus_multiplier.max(0.0);
     let p_surplus_kg = surplus(p.crop_p_surplus, p.grass_p_surplus);
     // `diffuse_agri_load` takes kg/ha and ha; pass the area-weighted total as one block.
     let n_surface = diffuse_agri_load(
@@ -320,6 +331,22 @@ mod tests {
     }
 
     #[test]
+    fn the_n_surplus_multiplier_scales_only_the_farm_nitrogen() {
+        let p = SourceParams::default();
+        let mut u = unit();
+        let full = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        u.n_surplus_multiplier = 0.5;
+        let half = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        // Leaching is proportional to the surplus; deposition and domestic loads stay.
+        assert!(half.leaching_n_g < full.leaching_n_g);
+        assert!(half.to_river.n_g < full.to_river.n_g);
+        assert_eq!(half.domestic, full.domestic);
+        assert_eq!(half.to_river.p_g, full.to_river.p_g);
+        u.n_surplus_multiplier = 1.0;
+        assert_eq!(unit_day(&u, &p, 2.0, 2.0, 10.0).to_river, full.to_river);
+    }
+
+    #[test]
     fn domestic_is_plant_plus_onsite_loads() {
         let p = SourceParams::default();
         let d = unit_day(&unit(), &p, 2.0, 2.0, 10.0).domestic;
@@ -388,6 +415,19 @@ mod tests {
         let calm = unit_day(&u, &p, 2.0, 2.0, 10.0).to_river;
         let storm = unit_day(&u, &p, 30.0, 2.0, 10.0).to_river;
         assert!(storm.fc_cfu > 5.0 * calm.fc_cfu);
+        // Storm-water measures scale the overflow: none left, the storm day is as calm.
+        let separated = UnitSources {
+            overflow_factor: 0.0,
+            ..u.clone()
+        };
+        let sep = unit_day(&separated, &p, 30.0, 2.0, 10.0).to_river;
+        assert!((sep.fc_cfu - calm.fc_cfu).abs() < 1e-6 * calm.fc_cfu.max(1.0));
+        let half = UnitSources {
+            overflow_factor: 0.5,
+            ..u.clone()
+        };
+        let h = unit_day(&half, &p, 30.0, 2.0, 10.0).to_river.fc_cfu;
+        assert!((h - 0.5 * (storm.fc_cfu + calm.fc_cfu)).abs() < 1e-6 * storm.fc_cfu);
     }
 
     #[test]

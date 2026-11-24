@@ -282,6 +282,13 @@ pub struct SupplySystem {
     pub mixing: Mixing,
     /// Public-health state set by the game each season.
     pub measures: PublicHealth,
+    /// Per node: governed by the player (empty: every node). `measures` and the cholera
+    /// imports of the player's country act on governed nodes only; the others (units abroad)
+    /// take `foreign_measures`.
+    pub governed: Vec<bool>,
+    /// Public-health state of the nodes the player does not govern (no public-health law of
+    /// the player, the base care level).
+    pub foreign_measures: PublicHealth,
     season: Vec<NodeSeason>,
     chronic: Vec<ChronicCounter>,
 }
@@ -296,20 +303,53 @@ impl SupplySystem {
             cholera: vec![CholeraState::default(); n],
             mixing: Mixing::default(),
             measures: PublicHealth::default(),
+            governed: Vec::new(),
+            foreign_measures: PublicHealth::default(),
             season: vec![NodeSeason::default(); n],
             chronic: vec![ChronicCounter::default(); n],
         }
     }
 
+    /// Whether node `k` is governed by the player.
+    pub fn is_governed(&self, k: usize) -> bool {
+        self.governed.get(k).copied().unwrap_or(true)
+    }
+
+    /// Public-health state of node `k`: `measures` for a governed node, `foreign_measures`
+    /// otherwise.
+    pub fn measures_of(&self, k: usize) -> PublicHealth {
+        if self.is_governed(k) {
+            self.measures
+        } else {
+            self.foreign_measures
+        }
+    }
+
     /// Introduces `persons` infected people (country equivalents) with cholera, spread over
-    /// the nodes in proportion to their people.
+    /// the governed nodes in proportion to their people (the imports enter the player's
+    /// country; units abroad get none of them).
     pub fn introduce_cholera(&mut self, persons: f64) {
-        let total: f64 = self.people.iter().map(|p| p.public + p.private).sum();
+        let governed: Vec<bool> = (0..self.people.len())
+            .map(|k| self.is_governed(k))
+            .collect();
+        let total: f64 = self
+            .people
+            .iter()
+            .zip(&governed)
+            .filter(|(_, g)| **g)
+            .map(|(p, _)| p.public + p.private)
+            .sum();
         if total <= 0.0 || persons <= 0.0 {
             return;
         }
         let scale = self.measures.scale.max(1e-12);
-        for (st, p) in self.cholera.iter_mut().zip(&self.people) {
+        for ((st, p), _) in self
+            .cholera
+            .iter_mut()
+            .zip(&self.people)
+            .zip(&governed)
+            .filter(|(_, g)| **g)
+        {
             let n = p.public + p.private;
             // Node persons: share of the import, scaled down to the catchment.
             st.seed(persons * n / total / scale, n);
@@ -395,9 +435,10 @@ impl SupplySystem {
     ) -> Vec<NodeSupplyDay> {
         let rain = self.heavy_rain(runoff_mm);
         let n = nodes.len().min(self.people.len());
-        // Volumes per node and source, public and private.
-        let mut public = vec![vec![0.0; sources.len()]; n];
-        let mut private = vec![vec![0.0; sources.len()]; n];
+        // Volumes per node and source, public and private: the sources a node drew on, in ascending
+        // source order (a node uses a handful of the country's thousands of sources).
+        let mut public: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+        let mut private: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
         let mut seen = vec![0usize; n];
         for c in &alloc.claims {
             if c.node >= n {
@@ -415,10 +456,16 @@ impl SupplySystem {
                 continue;
             };
             for &(s, m3) in &c.withdrawals {
-                if s < target.len() {
-                    target[s] += m3.max(0.0);
+                if s < sources.len() {
+                    match target.iter_mut().find(|e| e.0 == s) {
+                        Some(e) => e.1 += m3.max(0.0),
+                        None => target.push((s, m3.max(0.0))),
+                    }
                 }
             }
+        }
+        for row in public.iter_mut().chain(private.iter_mut()) {
+            row.sort_by_key(|e| e.0);
         }
         let mut out = Vec::with_capacity(n);
         let mut exposures = Vec::with_capacity(n);
@@ -479,8 +526,8 @@ impl SupplySystem {
         &mut self,
         k: usize,
         node: &Node,
-        public: &[f64],
-        private: &[f64],
+        public: &[(usize, f64)],
+        private: &[(usize, f64)],
         alloc: &Allocation,
         sources: &[SourceWater],
         rain: f64,
@@ -500,12 +547,9 @@ impl SupplySystem {
             heavy_rain: rain,
             bloom,
         };
-        let mut weights: Vec<(usize, f64)> = public
-            .iter()
-            .enumerate()
-            .filter(|(_, v)| **v > 0.0)
-            .map(|(s, v)| (s, *v))
-            .collect();
+        let mut weights: Vec<(usize, f64)> =
+            public.iter().copied().filter(|(_, v)| *v > 0.0).collect();
+        let public_m3: f64 = public.iter().map(|e| e.1).sum();
         if weights.is_empty() {
             // No supply today: assume the node's first link would deliver.
             if let Some(l) = node.links.first() {
@@ -541,7 +585,7 @@ impl SupplySystem {
             raw_inf += w * raw.bacteria * phi;
             mix(&mut day.raw, w, &raw);
             mix(&mut day.treated, w, &treated);
-            day.cost_usd += w * train.cost_per_m3() * public.iter().sum::<f64>();
+            day.cost_usd += w * train.cost_per_m3() * public_m3;
             day.shares.push((s, w));
         }
         day.tap = tap_water(&day.treated, &day.raw, p.intermittent_share, p.ingress_log);
@@ -557,7 +601,7 @@ impl SupplySystem {
             day.tap.protozoa += fc * p.protozoa_per_fc;
             tap_inf += fc * w_local;
         }
-        day.volume_m3 = public.iter().sum();
+        day.volume_m3 = public_m3;
         // Households on their own wells and springs drink groundwater. When the groundwater of a
         // node cannot cover their claim (low yield, demand stress) the allocation tops it up from
         // the river; that water is used for garden, washing and stock, not drunk raw, so only the
@@ -573,17 +617,12 @@ impl SupplySystem {
         let drunk = |s: usize| !has_ground_link || is_ground(s);
         let ptotal: f64 = private
             .iter()
-            .enumerate()
             .filter(|(s, _)| drunk(*s))
             .map(|(_, v)| v)
             .sum();
         let mut private_inf = 0.0;
         if ptotal > 0.0 {
-            for (s, v) in private
-                .iter()
-                .enumerate()
-                .filter(|(s, v)| **v > 0.0 && drunk(*s))
-            {
+            for &(s, v) in private.iter().filter(|(s, v)| *v > 0.0 && drunk(*s)) {
                 let sw = sources.get(s).copied().unwrap_or_default();
                 let raw = self.raw_water(class_of(s), &sw, rain);
                 private_inf += v / ptotal * raw.bacteria * infected_share(&sw, raw.bacteria);
@@ -652,7 +691,7 @@ impl SupplySystem {
                 0.0
             }
         };
-        let m = self.measures;
+        let m = self.measures_of(k);
         let hand = 1.0 - p.handwashing.clamp(0.0, 1.0) * (1.0 - p.health.rr_handwashing);
         let direct = (sewer * p.health.rr_sewer + (1.0 - sewer) * p.health.rr_sanitation) * hand;
         let exposure = Exposure {
@@ -1083,6 +1122,65 @@ mod tests {
             let cared = run(treated, 1.0e-3, 0.0, 2.0, 1.0, 1.0);
             assert!(cared.deaths < 0.1 * leak.deaths);
             assert!((cared.cases - leak.cases).abs() < 1e-6 * leak.cases);
+        }
+
+        /// The player's public-health law and care level and the cholera imports of the player's
+        /// country skip a node the player does not govern (a unit abroad): it takes the
+        /// foreign measures, and the imports go to the governed nodes only.
+        #[test]
+        fn measures_and_imports_skip_ungoverned_nodes() {
+            let people = NodePeople {
+                public: 9000.0,
+                private: 1000.0,
+                sewer_share: 0.9,
+            };
+            let player = PublicHealth {
+                care_level: 1.0,
+                exposure_multiplier: 0.02,
+                scale: 1.0,
+            };
+            let abroad = PublicHealth {
+                care_level: 0.5,
+                exposure_multiplier: 1.0,
+                scale: 1.0,
+            };
+            let mut s = SupplySystem::new(SupplyParams::default(), vec![people; 2]);
+            s.measures = player;
+            s.foreign_measures = abroad;
+            s.governed = vec![true, false];
+            assert_eq!(s.measures_of(0), player);
+            assert_eq!(s.measures_of(1), abroad);
+            s.introduce_cholera(4.0);
+            assert!(s.cholera[0].i > 0.0);
+            assert_eq!(s.cholera[1].i, 0.0);
+            // The same epidemic in a node abroad under the player's measures and in a governed
+            // node under the foreign ones.
+            let cases = |governed: bool, measures: PublicHealth| {
+                let params = SupplyParams {
+                    cross_connection_share: 1.0e-3,
+                    ..SupplyParams::default()
+                };
+                let mut s = SupplySystem::new(params, vec![people]);
+                s.node_trains = vec![chlorine()];
+                s.measures = measures;
+                s.foreign_measures = abroad;
+                s.governed = vec![governed];
+                s.cholera[0].seed(3.0, 10_000.0);
+                (0..90)
+                    .map(|_| {
+                        s.day(
+                            &alloc(0.0, 400.0, 100.0),
+                            &[node()],
+                            &sources(3000.0, 1.0),
+                            1.0,
+                        )[0]
+                        .cholera_cases
+                    })
+                    .sum::<f64>()
+            };
+            let foreign = cases(false, player);
+            assert_eq!(foreign, cases(true, abroad));
+            assert!(cases(true, player) < 0.5 * foreign);
         }
 
         /// Cholera carried down the river: a town without any infected people that drinks

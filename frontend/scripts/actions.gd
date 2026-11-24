@@ -4,7 +4,7 @@ extends RefCounted
 ## the season loop are in Rust (`sim/upstream-godot/src/actions.rs`).
 ##
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
-## flood_protection, land_use, wastewater, wetland.
+## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care.
 
 signal tool_changed
 signal selection_changed
@@ -28,6 +28,10 @@ const TOOLS := [
 	{"id": "wastewater", "name": "Sewage", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wastewater", "landscape": true},
 	# Drain or restore wetland (wetland_tool.gd); shown when the package has a wetland layer.
 	{"id": "wetland", "name": "Wetland", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "wetland", "landscape": true, "needs": "wetlands"},
+	# Floodplains and polders, storm water in towns, soil care on fields (flood_tool.gd).
+	{"id": "floodplain", "name": "Floodplain", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "floodplain", "landscape": true},
+	{"id": "storm_water", "name": "Storm water", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "storm_water", "landscape": true, "needs": "landcover"},
+	{"id": "soil_care", "name": "Soil care", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "soil_care", "landscape": true, "needs": "landcover"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -53,28 +57,66 @@ static func attach(p_sim, dir: String) -> Object:
 	return controller
 
 
-func _setup(p_sim, dir: String) -> String:
-	sim = p_sim
-	api = Native.make("UpstreamActions")
+## Like `attach`, but loads on a worker thread while `screen` (loading.gd) shows the progress.
+## Returns the controller, or null when the package has no player actions (the caller then loads
+## the plain simulation); a load error is in `screen`.
+static func attach_threaded(p_sim, dir: String, screen) -> Object:
+	var controller = load("res://scripts/actions.gd").new()
+	controller.sim = p_sim
+	controller.api = Native.make("UpstreamActions")
+	var a: Array = controller._load_args()
+	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2])
+	if err == "":
+		err = await screen.run(controller.api)
+	if err != "":
+		push_warning("player actions are not available: " + err)
+		return null
+	controller._after_load()
+	return controller
+
+
+## The regions directory: UPSTREAM_REGIONS, else `regions/` next to the project.
+static func regions_dir() -> String:
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
 		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
+	return regions
+
+
+## Regions directory, region and demand stress of the environment.
+func _load_args() -> Array:
+	var regions := regions_dir()
 	var region := OS.get_environment(REGION_ENV)
 	if region == "":
 		region = "austria"
 	var stress := 0.0
 	if OS.get_environment(STRESS_ENV) != "":
 		stress = float(OS.get_environment(STRESS_ENV))
-	var err: String = api.load(sim, dir, regions, region, 1, stress)
+	return [regions, region, stress]
+
+
+func _setup(p_sim, dir: String) -> String:
+	sim = p_sim
+	api = Native.make("UpstreamActions")
+	var a := _load_args()
+	var err: String = api.load(sim, dir, a[0], a[1], 1, a[2])
+	_after_load()
+	return err
+
+
+func _after_load() -> void:
 	landuse = LandUse.new()
 	landuse.setup(self)
-	return err
 
 
 ## Whether the tool can be used with this package (the wetland tool needs a wetland layer).
 func tool_available(id: String) -> bool:
-	if tool_def(id).get("needs", "") == "wetlands":
-		return landuse.wetland.available()
+	match tool_def(id).get("needs", ""):
+		"wetlands":
+			return landuse.wetland.available()
+		"landcover":
+			var info: Dictionary = api.landscape_info()
+			return not info.is_empty() and "landcover" in info.get("components", PackedStringArray())
 	return true
 
 
@@ -128,7 +170,7 @@ func params(hover_unit := -1) -> Dictionary:
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
-		"landuse", "wastewater", "wetland":
+		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
 		"flood_protection":
@@ -149,6 +191,8 @@ func params(hover_unit := -1) -> Dictionary:
 
 ## Kind string of the Rust API for the current tool (the landscape tools have their own).
 func kind() -> String:
+	if tool == "floodplain":
+		return landuse.flood.kind()
 	return tool_def(tool).get("kind", tool)
 
 

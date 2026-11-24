@@ -1,0 +1,109 @@
+# Municipal population abroad for the country model (pipeline/population_abroad.py, docs/research/foreign-population.md,
+# docs/modules/country.md). The foreign cells of the population grid get the municipalities of the neighbours (or one
+# zone per country part) and the census series of each group, so that the GHS-POP pattern abroad is scaled to the
+# municipal totals as at home.
+#
+# The groups fill the foreign cells in this order (cells of the region's own municipalities stay theirs). `boundaries`:
+#   vg250   BKG VG250 municipalities (dl-de/by-2.0) whose key (AGS) starts with `prefix`; zone code_offset + AGS
+#   ruian   CUZK RUIAN municipalities (CC BY 4.0); zone code_offset + municipality code
+#   owner   one zone of the remaining cells of the owner grid with ISO code `country`; zone code_offset
+# (GISCO LAU 2021 is not used: its download rules exclude commercial use.) The region's own codes are below 100,000.
+# `country` is the ISO 3166 alpha-3 code written into zones.csv (marks the zone as abroad). `method`:
+#   bavaria  GENESIS-Online Bayern 12411-002 (1960-2025 without 1980) and Heft 451 (censuses 1950 and 1987)
+#   czso     CZSO 170240-17 (censuses 1950-2011, structure of 2015) and the census 2021 (CZSO SLDB 2021)
+#   index    the GHS-POP total of 1975 of the zone scaled back with `index` before 1975 (status estimated):
+#            "wpp:<ISO3>" UN World Population Prospects 2024, national total;
+#            "bavaria:<AGS prefix>" sum of the Bavarian series of that prefix (a proxy region).
+sources = "BKG VG250 (dl-de/by-2.0); CUZK RUIAN (CC BY 4.0); Bayerisches Landesamt fuer Statistik, GENESIS 12411-002 and Heft 451 (CC BY 4.0); CZSO 170240-17 and SLDB 2021 (CC BY 4.0); UN WPP 2024 (CC BY 3.0 IGO)"
+
+[[group]]
+name = "Bavaria"
+boundaries = "vg250"
+prefix = "09"
+country = "DEU"
+code_offset = 100000000
+method = "bavaria"
+status = "verified"
+source = "GENESIS 12411-002 (31 December 1960-2025, area of 2025, CC BY 4.0) and Heft 451 (censuses 1950 and 1987, area of 1987; rows not read from the scan filled from the Kreis sum)."
+
+[[group]]
+# The German cells outside Bavaria: Baden-Wuerttemberg on the left bank of the Iller and in the Brenz and Egau valleys
+# (about 290,000 people in the domain in 2020): no municipal series retrieved (the census volumes of the Landesamt
+# Baden-Wuerttemberg are scans). Before 1975 they follow the neighbouring Bavarian Regierungsbezirk Schwaben (AGS 097).
+name = "Germany outside Bavaria"
+boundaries = "owner"
+country = "DEU"
+code_offset = 110000000
+method = "index"
+index = "bavaria:097"
+status = "estimated"
+source = "Proxy: growth of Regierungsbezirk Schwaben (Heft 451 1950, GENESIS 1960 and 1970) applied to the GHS-POP 1975 total of the country's cells."
+
+[[group]]
+name = "Czechia"
+boundaries = "ruian"
+country = "CZE"
+code_offset = 200000000
+method = "czso"
+status = "verified"
+source = "CZSO 170240-17 (censuses 1950-2011 at the structure of 2015) and SLDB 2021 (census of 26 March 2021, usual residence), CC BY 4.0."
+
+[[group]]
+name = "Slovakia"
+boundaries = "owner"
+country = "SVK"
+code_offset = 300000000
+method = "index"
+index = "wpp:SVK"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells; Bratislava grew faster than Slovakia, so its 1950s value is too high."
+
+[[group]]
+name = "Hungary"
+boundaries = "owner"
+country = "HUN"
+code_offset = 400000000
+method = "index"
+index = "wpp:HUN"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells."
+
+[[group]]
+name = "Italy"
+boundaries = "owner"
+country = "ITA"
+code_offset = 500000000
+method = "index"
+index = "wpp:ITA"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells."
+
+[[group]]
+name = "Switzerland"
+boundaries = "owner"
+country = "CHE"
+code_offset = 600000000
+method = "index"
+index = "wpp:CHE"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells."
+
+[[group]]
+name = "Slovenia"
+boundaries = "owner"
+country = "SVN"
+code_offset = 700000000
+method = "index"
+index = "wpp:SVN"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells."
+
+[[group]]
+name = "Liechtenstein"
+boundaries = "owner"
+country = "LIE"
+code_offset = 800000000
+method = "index"
+index = "wpp:LIE"
+status = "estimated"
+source = "UN WPP 2024 national population (CC BY 3.0 IGO) applied to the GHS-POP 1975 total of the country's cells."

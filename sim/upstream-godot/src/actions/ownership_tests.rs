@@ -146,3 +146,166 @@ fn an_owner_table_without_foreign_units_changes_nothing() {
     assert_eq!(a.state().population, b.state().population);
     assert_eq!(a.capital_unit(), b.capital_unit());
 }
+
+/// The allocation law of the player (rule, permits, environmental flow) leaves the claims of a
+/// foreign unit as with no law in force; the player's units follow it. Unit 1 is a headwater
+/// abroad, so no physical effect of the law upstream reaches it.
+#[test]
+fn the_allocation_law_skips_foreign_nodes() {
+    use upstream_sim::water_use::allocate::{EnvFlow, Law, Model, Sector, SourceKind, allocate};
+    use upstream_sim::water_use::river_call::{RiverGraph, allocate_on_river};
+    let (c, g, _) = campaign_owned(&[1], true);
+    let rows = c.demand_now(&g);
+    let graph = RiverGraph::new(
+        g.basin()
+            .river
+            .reaches
+            .iter()
+            .map(|r| r.downstream)
+            .collect(),
+    );
+    let deliveries = |law: Law, permit_scale: f64| {
+        let mut water = g.basin().water.clone().unwrap();
+        let mut inputs = c.inputs().clone();
+        inputs.law = law;
+        inputs.permit_scale = permit_scale;
+        c.set_season(&c.model, &mut water, &rows, Season::Summer, &inputs);
+        assert!(water.nodes[0].governed && !water.nodes[1].governed);
+        // Scarce water: every source gives 40 % of its unit's demand, the mean flow twice that.
+        for s in &mut water.sources {
+            let u = match s.kind {
+                SourceKind::River { reach } => reach,
+                SourceKind::Aquifer { cell } => cell,
+                SourceKind::Spring(u) => u,
+                _ => continue,
+            };
+            let demand: f64 = water.nodes[u].demands.iter().map(|d| d.demand_m3d).sum();
+            s.available_m3d = 0.4 * demand;
+            s.mean_flow_m3d = 0.8 * demand;
+        }
+        let a = if water.law.model == Model::Seniority {
+            allocate_on_river(&water.sources, &water.nodes, &water.law, &graph).allocation
+        } else {
+            allocate(&water.sources, &water.nodes, &water.law)
+        };
+        let of = |u: usize| -> Vec<f64> {
+            a.claims
+                .iter()
+                .filter(|c| c.node == u)
+                .map(|c| c.delivered_m3d)
+                .collect()
+        };
+        (of(0), of(1))
+    };
+    let none = Law {
+        model: Model::Proportional,
+        enforce_permits: false,
+        env_flow: EnvFlow::Off,
+    };
+    let (own0, foreign0) = deliveries(none, 1.0);
+    for model in [
+        Model::SectorPriority(vec![Sector::Agriculture]),
+        Model::Seniority,
+        Model::Proportional,
+    ] {
+        let strict = Law {
+            model: model.clone(),
+            enforce_permits: true,
+            env_flow: EnvFlow::FractionOfMean(0.4),
+        };
+        let (own, foreign) = deliveries(strict, 0.3);
+        assert_eq!(foreign, foreign0, "{model:?}");
+        assert_ne!(own, own0, "{model:?}");
+    }
+}
+
+/// The connection programme of the grants law moves the connection of the player's units
+/// only.
+#[test]
+fn the_connection_lead_skips_foreign_units() {
+    let (mut c, g, _) = campaign_owned(&[1], true);
+    // A table whose connection rises from half to the full share over ten years.
+    let year = c.game_year(&g);
+    let now = c.demand.at(f64::from(year));
+    let early: Vec<DemandRow> = now.iter().map(|r| r.with_connection_share(0.5)).collect();
+    let late: Vec<DemandRow> = now.iter().map(|r| r.with_connection_share(1.0)).collect();
+    c.demand = DemandTable::from_years(vec![(year, early), (year + 10, late)]).unwrap();
+    let before = c.demand_now(&g);
+    c.state.grants.lead_years = 30.0;
+    let after = c.demand_now(&g);
+    assert_eq!(after[1], before[1]);
+    assert!(
+        (0..4)
+            .filter(|&u| u != 1)
+            .any(|u| after[u].connected_share() != before[u].connected_share()),
+        "the lead moves the player's units"
+    );
+}
+
+/// The water-saving building code through the game: the quote names its supporters and opponents
+/// with an enforcement cost; the law is pending for its delay and then cuts the household demand
+/// of the player's units, which the inspector row of the water use view reports, while the units
+/// abroad keep the demand of the table and their row says that the law does not apply there.
+#[test]
+fn the_building_code_cuts_household_demand_at_home_only() {
+    let (mut c, mut g, _) = campaign_owned(&[2], true);
+    let row = |g: &Game, u: usize| crate::landscape_views::building_code_row(g, u);
+    let off = row(&g, 0);
+    assert_eq!(off[0].0, "Building code");
+    assert!(off[0].1.contains("No water-saving rules"), "{off:?}");
+    assert!(row(&g, 2)[0].1.contains("do not apply abroad"));
+    let (approval, enforcement) = c.policy_effects("building_code", 1.0, None);
+    let points = |name: &str| approval.iter().find(|a| a.0 == name).map(|a| a.1);
+    assert!(
+        points("Environmental groups").is_some_and(|p| p > 10.0),
+        "{approval:?}"
+    );
+    assert!(points("Water utilities").is_some_and(|p| p > 5.0));
+    assert!(points("Industry and energy producers").is_some_and(|p| p < -5.0));
+    assert!(points("Households and cities").is_some_and(|p| p < 0.0));
+    assert!(enforcement > 0.0);
+    c.state.political_capital = 100.0;
+    c.plan_policy("building_code", 1.0, None).unwrap();
+    c.advance(&mut g).unwrap();
+    let pending = row(&g, 0);
+    assert!(pending[0].1.contains("Coming in"), "{pending:?}");
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+    }
+    let f = &g.facts;
+    let code = f.building_code.as_ref().unwrap();
+    assert!(code.in_force && code.pending.is_none());
+    // Effect scale 0.15 at full strictness, times the compliance.
+    assert!(
+        (code.target_cut - 0.15 * code.compliance).abs() < 1e-9,
+        "{code:?}"
+    );
+    assert!(code.household_multiplier < 1.0 - 0.5 * code.target_cut);
+    for u in [0, 1, 3] {
+        let ratio = f.household_now_m3d[u] / f.household_table_m3d[u];
+        assert!(
+            (ratio - code.household_multiplier).abs() < 1e-12,
+            "unit {u}: {ratio}"
+        );
+    }
+    assert_eq!(f.household_now_m3d[2], f.household_table_m3d[2]);
+    let home = row(&g, 0);
+    assert!(
+        home[0].1.contains("In force") && home[0].1.contains("below the demand table"),
+        "{home:?}"
+    );
+    assert!(row(&g, 2)[0].1.contains("do not apply abroad"));
+    // The water system: the household claims of the season just played (same seasonal cycle in
+    // every unit) are cut at home, not abroad.
+    let water = g.basin().water.as_ref().unwrap();
+    let household = |u: usize| -> f64 {
+        water.nodes[u]
+            .demands
+            .iter()
+            .filter(|d| d.sector == upstream_sim::water_use::Sector::Household)
+            .map(|d| d.demand_m3d)
+            .sum()
+    };
+    let share = |u: usize| household(u) / f.household_table_m3d[u];
+    assert!(share(0) < 0.97 * share(2), "{} {}", share(0), share(2));
+}

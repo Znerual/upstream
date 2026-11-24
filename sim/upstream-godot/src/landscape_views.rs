@@ -311,6 +311,10 @@ fn water_use(
     let year = game.current_date().map_or(2000, |d| d.year);
     let (mut public, mut own) = (0.0, 0.0);
     let mut towns = 0;
+    // Towns in units abroad (owners.csv) are drawn but not counted in the country's statement.
+    let owners = game.package().owners.as_ref();
+    let abroad = |u: usize| owners.is_some_and(|o| o.neighbour.get(u).is_some_and(Option::is_some));
+    let (mut abroad_towns, mut abroad_m3d) = (0, 0.0);
     let units = frame.unit_value.len();
     let mut unit_own = vec![0.0; units];
     if let Some(sites) = sites {
@@ -325,6 +329,11 @@ fn water_use(
                 };
                 unit_own[s.unit] += w.self_m3d;
                 frame.unit_kind[s.unit] = Kind::Static;
+                if abroad(s.unit) {
+                    abroad_towns += 1;
+                    abroad_m3d += w.total_m3d();
+                    continue;
+                }
                 public += w.public_m3d;
                 own += w.self_m3d;
                 towns += 1;
@@ -362,7 +371,7 @@ fn water_use(
             texel(0.0, 0.0, Kind::NotApplicable)
         };
     }
-    frame.statement = if towns == 0 {
+    frame.statement = if towns == 0 && abroad_towns == 0 {
         "The package has no settlement table.".into()
     } else if own > 0.0 {
         format!(
@@ -372,6 +381,11 @@ fn water_use(
     } else {
         format!("{towns} settlements use {public:.0} m3/day of public water in {year}.")
     };
+    if abroad_towns > 0 {
+        frame.statement.push_str(&format!(
+            " Abroad (not counted): {abroad_towns} towns, about {abroad_m3d:.0} m3/day (model estimate)."
+        ));
+    }
     let estimated = frame
         .unit_kind
         .iter()
@@ -426,6 +440,186 @@ fn glacier_albedo(frame: &mut Frame, game: &Game, grid: &DisplayGrid) {
     frame.counts = [0, seen.len(), 0];
 }
 
+/// Inspector rows of the soil and of the works on floodplains and in towns of a unit
+/// (`actions/flood_land.rs`): compaction of the fields and whether the soil responds to it,
+/// reconnected floodplain and polder with their water, storm-water basin and disconnected roofs.
+pub fn works_rows(basin: &upstream_sim::basin::Basin, unit: usize) -> Vec<(String, String)> {
+    let mut rows = Vec::new();
+    if !basin.compaction.is_empty() {
+        let c = basin.compaction(unit);
+        let text = if basin.has_layered_soil(unit) {
+            format!(
+                "fields {:.0} % compacted (calibrated at {:.0} %): heavy rain runs off {} than at calibration",
+                100.0 * c,
+                100.0 * basin.compaction_reference,
+                if c > basin.compaction_reference {
+                    "more"
+                } else {
+                    "less"
+                }
+            )
+        } else {
+            format!(
+                "fields {:.0} % compacted; no effect on the water: this package simulates the soil as one store",
+                100.0 * c
+            )
+        };
+        rows.push(("Soil".into(), text));
+    }
+    for (label, store) in [
+        ("Floodplain", basin.river.floodplain(unit)),
+        ("Polder", basin.river.polder(unit)),
+    ] {
+        if let Some(f) = store {
+            rows.push((
+                label.into(),
+                format!(
+                    "{:.0} ha connected, {:.2} Mm3 of {:.2} Mm3 filled; flooded on {} days so far",
+                    f.params.area_m2 / 1e4,
+                    f.storage_m3 / 1e6,
+                    f.params.capacity_m3() / 1e6,
+                    f.flooded_days
+                ),
+            ));
+        }
+    }
+    let basin_m3 = basin
+        .storm_basins
+        .get(unit)
+        .and_then(Option::as_ref)
+        .map_or(0.0, |b| b.capacity_m3);
+    let disconnected = basin
+        .landcover
+        .as_ref()
+        .map_or(0.0, |c| c.disconnected(unit));
+    if basin_m3 > 0.0 || disconnected > 0.0 {
+        rows.push((
+            "Storm water".into(),
+            format!(
+                "retention basins {basin_m3:.0} m3; {:.0} % of the sealed area drains to soakaways",
+                100.0 * disconnected
+            ),
+        ));
+    }
+    rows
+}
+
+/// Inspector rows on the laws that act on a unit's loads: the fertiliser limit in the nitrate
+/// view (nitrogen surplus of the unit's fields), the road-salt limit in the water-quality view
+/// (salted roads and the salt of a winter day). Empty without the quality chain.
+pub fn law_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)> {
+    let Some(q) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
+        return Vec::new();
+    };
+    let (Some(u), p) = (q.unit_sources(unit), q.source_params()) else {
+        return Vec::new();
+    };
+    // Laws are the player's rules and skip units abroad (`docs/modules/society.md`).
+    let neighbour = game
+        .package()
+        .owners
+        .as_ref()
+        .and_then(|o| o.neighbour.get(unit).cloned().flatten());
+    let (fert, salt) = if neighbour.is_some() {
+        (1.0, 1.0)
+    } else {
+        let (_, salt) = q.law_multipliers();
+        (u.n_surplus_multiplier, salt)
+    };
+    let cut = |m: f64| {
+        if neighbour.is_some() {
+            "not under your laws (unit abroad)".to_string()
+        } else if m < 1.0 - 1e-9 {
+            format!(
+                "cut by {:.0} % by the law in force (compliance included)",
+                100.0 * (1.0 - m)
+            )
+        } else {
+            "no law in force".to_string()
+        }
+    };
+    match view_id {
+        "bacteria" | "watertemp" => Vec::new(),
+        "nitrate" => {
+            let kg = p.crop_n_surplus.max(0.0) * u.cropland_ha
+                + p.grass_n_surplus.max(0.0) * u.grassland_ha;
+            vec![(
+                "Fertiliser limit".into(),
+                format!(
+                    "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years",
+                    kg / 1000.0,
+                    u.cropland_ha,
+                    p.crop_n_surplus,
+                    u.grassland_ha,
+                    p.grass_n_surplus,
+                    cut(fert),
+                    100.0 * p.n_leaching
+                ),
+            )]
+        }
+        _ => {
+            // Salt of one salting day: dose g/m2 times width times length.
+            let t_day = p.salt_dose_g_m2 * p.road_width_m * u.salted_road_km * 1000.0 / 1.0e6;
+            vec![(
+                "Road-salt limit".into(),
+                format!(
+                    "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the chloride raises the dissolved solids of the river in winter",
+                    u.salted_road_km,
+                    t_day,
+                    cut(salt)
+                ),
+            )]
+        }
+    }
+}
+
+/// Inspector row of the water use view on the water-saving building code: the law in force with
+/// its cut at the present compliance, the household demand of the unit after the laws, a coming
+/// change; abroad, that the law does not apply. Empty without player actions.
+pub fn building_code_row(game: &Game, unit: usize) -> Vec<(String, String)> {
+    let f = &game.facts;
+    let (Some(code), Some(&table), Some(&now)) = (
+        f.building_code.as_ref(),
+        f.household_table_m3d.get(unit),
+        f.household_now_m3d.get(unit),
+    ) else {
+        return Vec::new();
+    };
+    let label = "Building code".to_string();
+    if !f.governed.get(unit).copied().unwrap_or(true) {
+        return vec![(
+            label,
+            format!(
+                "Your laws do not apply abroad: the households here use the demand of the table, {table:.0} m3/day."
+            ),
+        )];
+    }
+    let below = if table > 0.0 { 1.0 - now / table } else { 0.0 };
+    let demand = format!(
+        "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season).",
+        100.0 * below.abs(),
+        if below >= 0.0 { "below" } else { "above" },
+        100.0 * code.adjustment
+    );
+    let mut text = if code.in_force {
+        format!(
+            "In force: {}. Compliance {:.0} %: household use falls by {:.1} % once the buildings follow. {demand}",
+            code.level_text,
+            100.0 * code.compliance,
+            100.0 * code.target_cut
+        )
+    } else {
+        format!("{}. {demand}", code.level_text)
+    };
+    if let Some((coming, seasons)) = &code.pending {
+        text.push_str(&format!(
+            " Coming in {seasons} season{}: {coming}.",
+            if *seasons == 1 { "" } else { "s" }
+        ));
+    }
+    vec![(label, text)]
+}
+
 /// Extra inspector rows of a unit in the view `view_id` (label, text).
 pub fn extra_rows(
     game: &Game,
@@ -461,6 +655,8 @@ pub fn extra_rows(
                 ));
             }
         }
+        // The water-saving building code acts on the households of the unit.
+        rows.extend(building_code_row(game, unit));
         return rows;
     }
     let Some(ls) = game.landscape.as_ref() else {
@@ -477,9 +673,40 @@ pub fn extra_rows(
             if ls.player_changed(unit) {
                 rows.push(("Land use".into(), "changed by your orders".into()));
             }
+            // Weather effects of the player's land use in the last season (roadmap item 13).
+            let w = ls.last_land_weather();
+            if w.days > 0 {
+                if let Some(t) = w.unit_temp_k.get(unit).filter(|t| t.abs() > 1e-6) {
+                    rows.push((
+                        "Local climate".into(),
+                        format!(
+                            "{:+.2} K mean temperature from your land use (night and day)",
+                            t / w.days as f64
+                        ),
+                    ));
+                }
+                if let Some(p) = w.unit_precip_mm.get(unit).filter(|p| p.abs() > 1e-4) {
+                    let ratio = |x: f64| {
+                        if w.d_precip_m3.abs() > 0.0 {
+                            x / w.d_precip_m3
+                        } else {
+                            0.0
+                        }
+                    };
+                    rows.push((
+                        "Rain from land use".into(),
+                        format!(
+                            "{p:+.2} mm last season (band {:+.2} to {:+.2} mm; moisture recycling)",
+                            p * ratio(w.d_precip_low_m3),
+                            p * ratio(w.d_precip_high_m3)
+                        ),
+                    ));
+                }
+            }
             if let Some(ppm) = ls.co2_ppm(game.current_date().map_or(2000, |d| d.year)) {
                 rows.push(("CO2".into(), format!("{ppm:.0} ppm (vegetation response)")));
             }
+            rows.extend(works_rows(basin, unit));
         }
         "glaciers" => {
             if let Some((_, km2, volume)) =
@@ -537,6 +764,8 @@ pub fn extra_rows(
             if let Some(n) = ls.last_nodes.get(unit).filter(|n| n.days > 0) {
                 rows.push(("Tap water".into(), tap_water(game, unit, n)));
             }
+            // The laws on the unit's loads: fertiliser (nitrate), road salt (dissolved solids).
+            rows.extend(law_rows(game, view_id, unit));
         }
         _ => {}
     }

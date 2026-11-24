@@ -30,7 +30,15 @@ func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Arr
 		if e != "":
 			return [null, null, "wastewater order: " + e]
 	if order_land_use:
-		var e: String = actions.plan("land_use", {"unit": _land_unit, "forest": 0.4, "built": 0.2, "crop": 0.1})
+		# Ten points of the unit's forest (or, without forest, of its farmland) become town: a change
+		# the order rules (at most half the unit) allow in any package.
+		var now := {}
+		for g in actions.land_use_groups(_land_unit):
+			now[g["group"]] = g["share"]
+		var from := "forest" if now.get("forest", 0.0) >= 0.1 else "crop"
+		var order := {"unit": _land_unit, "built": now.get("built", 0.0) + 0.1}
+		order[from] = maxf(now.get(from, 0.0) - 0.1, 0.0)
+		var e: String = actions.plan("land_use", order)
 		if e != "":
 			return [null, null, "land-use order: " + e]
 	return [sim, actions, ""]
@@ -90,7 +98,7 @@ func run(dir: String) -> int:
 	# docs/modules/country.md) skips their checks; its wetlands are still checked.
 	if not info["land_cover"] or not info["quality"]:
 		print("landscape: no land cover or quality data, their checks skipped")
-		return _wetlands(dir)
+		return _later_checks(dir, false)
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")
@@ -176,7 +184,7 @@ func run(dir: String) -> int:
 	print("built share of unit %d: %.3f -> %.3f" % [_land_unit, built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
-	return _wetlands(dir)
+	return _later_checks(dir, true)
 
 
 ## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
@@ -260,4 +268,196 @@ func _wetlands(dir: String) -> int:
 		return _fail("no wetland message after the order")
 	var insp: Dictionary = sim.view_inspect("wetlands", best)
 	print("wetland inspector: ", insp["rows"])
+	return 0
+
+
+## Floodplain, polder, storm-water and soil-care orders (docs/modules/floodplains.md,
+## stormwater.md, soil.md): quotes from Rust, the orders go through the budget, the works reach
+## the unit facts and the inspector of the land-cover view.
+func _flood_land(dir: String) -> int:
+	var c := _campaign(dir, false, false)
+	if c[2] != "":
+		return _fail(c[2])
+	var sim = c[0]
+	var actions = c[1]
+	var owners: PackedStringArray = actions.unit_owners()
+	var river := -1
+	var town := -1
+	var farm := -1
+	var best := [0.0, 0.0, 0.0]
+	for u in sim.unit_count():
+		if u < owners.size() and owners[u] != "":
+			continue
+		var i: Dictionary = actions.unit_info(u)
+		if i["floodplain_potential_ha"] > best[0]:
+			best[0] = i["floodplain_potential_ha"]
+			river = u
+		if i["sealed_ha"] > best[1]:
+			best[1] = i["sealed_ha"]
+			town = u
+		if i["farmland_ha"] > best[2]:
+			best[2] = i["farmland_ha"]
+			farm = u
+	print("flood and land units: river %d (%.0f ha restorable), town %d (%.0f ha sealed), fields %d (%.0f ha)" % [river, best[0], town, best[1], farm, best[2]])
+	var orders := []
+	if river >= 0 and best[0] >= 20.0:
+		orders.append(["floodplain", {"unit": river, "hectares": floorf(0.5 * best[0])}])
+		orders.append(["polder", {"unit": river, "hectares": floorf(0.4 * best[0])}])
+	if town >= 0 and best[1] >= 1.0:
+		orders.append(["storm_water", {"unit": town, "measure": "retention", "share": 0.25}])
+		orders.append(["storm_water", {"unit": town, "measure": "unsealing", "share": 0.25}])
+	if farm >= 0 and best[2] >= 10.0:
+		orders.append(["soil_care", {"unit": farm}])
+	if orders.is_empty():
+		print("flood and land: no unit fits, orders skipped")
+		return 0
+	for o in orders:
+		var q: Dictionary = actions.quote(o[0], o[1])
+		if not q["ok"]:
+			return _fail("%s quote: %s" % [o[0], q["error"]])
+		print("%s quote: %.2f M EUR, %d seasons; %s" % [o[0], q["capex_meur"], q["build_seasons"], q["effect"]])
+		var e: String = actions.plan(o[0], o[1])
+		if e != "":
+			return _fail("%s order: %s" % [o[0], e])
+	# A second programme on the same fields is refused with the reason.
+	if farm >= 0 and best[2] >= 10.0 and actions.quote("soil_care", {"unit": farm})["ok"]:
+		return _fail("a second soil-care programme was not refused")
+	for i in 14:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	var checks := []
+	if river >= 0 and best[0] >= 20.0:
+		var i: Dictionary = actions.unit_info(river)
+		print("river unit %d: %.0f ha reconnected, %.0f ha polder, %.0f m3 stored" % [river, i["floodplain_ha"], i["polder_ha"], i["floodplain_storage_m3"]])
+		checks.append(i["floodplain_ha"] > 0.0 and i["polder_ha"] > 0.0)
+	if town >= 0 and best[1] >= 1.0:
+		var i: Dictionary = actions.unit_info(town)
+		print("town unit %d: retention %.2f, disconnected %.2f" % [town, i["storm_retention"], i["storm_unsealing"]])
+		checks.append(i["storm_retention"] > 0.0 and i["storm_unsealing"] > 0.0)
+	if farm >= 0 and best[2] >= 10.0:
+		var i: Dictionary = actions.unit_info(farm)
+		print("field unit %d: %s" % [farm, i["soil_text"]])
+		checks.append(i["soil_care"] > 0.0 and i["compaction"] >= 0.0)
+	if false in checks:
+		return _fail("a floodplain, storm-water or soil-care order did not reach the unit")
+	for u in [river, town]:
+		if u >= 0:
+			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
+	if river >= 0 and best[0] >= 20.0:
+		return _floodplain_view(sim, river)
+	return 0
+
+
+## The Floodplains view after the reconnection: available, the reconnected class on the map, the
+## habitat indicator with flood mapping (level 2) in the legend statement and the inspector.
+func _floodplain_view(sim, river: int) -> int:
+	if not sim.view_info("floodplains").get("available", false):
+		return _fail("the Floodplains view is not available with player actions")
+	sim.grant_node("surface_water_mapping")
+	var frame: Dictionary = sim.view_frame("floodplains")
+	var classes := PackedStringArray()
+	for c in frame["legend"]["classes"]:
+		classes.append(c["name"])
+	print("floodplains view level %d: %s; %s" % [frame["level"], ", ".join(classes), frame["statement"]])
+	if frame["level"] < 2 or not ", ".join(classes).contains("Reconnected, flooded"):
+		return _fail("the Floodplains view shows no flooding of the reconnected floodplain")
+	if not frame["statement"].contains("not a habitat model"):
+		return _fail("the Floodplains legend does not call the indicator a game indicator")
+	var rows: Array = sim.view_inspect("floodplains", river)["rows"]
+	print("floodplains inspector of unit %d: %s" % [river, rows])
+	var labels := rows.map(func(r): return r[0])
+	for l in ["Reconnected", "Restorable", "Flooded", "Habitat indicator"]:
+		if not l in labels:
+			return _fail("the Floodplains inspector lacks the row %s" % l)
+	return 0
+
+
+## Wetlands, floodplain and storm-water works, and (with the quality chain) the land laws.
+func _later_checks(dir: String, quality: bool) -> int:
+	var w := _wetlands(dir)
+	if w != 0:
+		return w
+	var f := _flood_land(dir)
+	if f != 0 or not quality:
+		return f
+	return _land_laws(dir)
+
+
+## Fertiliser and road-salt laws (and soil protection) in the Land, fields and roads section of
+## the law window: quotes with approval and enforcement, the order, the law in force after its
+## delay, and the inspector rows of the nitrate and water-quality views.
+func _land_laws(dir: String) -> int:
+	var c := _campaign(dir, false, false)
+	if c[2] != "":
+		return _fail(c[2])
+	var sim = c[0]
+	var actions = c[1]
+	var land := {}
+	for p in actions.policies():
+		if p.get("land", false):
+			land[p["id"]] = p
+	for id in ["soil_protection", "fertiliser_limit", "road_salt_limit"]:
+		if not land.has(id):
+			return _fail("law %s is not in the Land, fields and roads section" % id)
+		var q: Dictionary = actions.quote_policy(id, 0.67, "")
+		if not q["ok"]:
+			return _fail("%s quote: %s" % [id, q["error"]])
+		if q["approval"].is_empty() or q["enforcement_meur_year"] <= 0.0:
+			return _fail("%s quote without approval or enforcement: %s" % [id, q])
+		print("%s at 0.67: %s; capital %.1f, enforcement %.2f M EUR/yr, approval %s" % [id, actions.policy_level_text(id, 0.67), q["capital"], q["enforcement_meur_year"], q["approval"]])
+	var e: String = actions.plan_policy("fertiliser_limit", 0.67, "")
+	if e != "":
+		return _fail("fertiliser law: " + e)
+	var salt: String = actions.plan_policy("road_salt_limit", 0.67, "")
+	print("road-salt law ordered: ", "yes" if salt == "" else salt)
+	var unit := _land_unit
+	for i in 7:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	for p in actions.policies():
+		if p["id"] == "fertiliser_limit":
+			print("fertiliser law: level %.2f, in force: %s" % [p["level"], p["level_text"]])
+			if p["level"] < 0.6:
+				return _fail("the fertiliser law is not in force after its delay")
+	sim.grant_node("water_quality_lab")
+	var rows: Array = sim.view_inspect("nitrate", unit)["rows"]
+	var found := false
+	for r in rows:
+		if r[0] == "Fertiliser limit":
+			print("nitrate inspector of unit %d: %s" % [unit, r[1]])
+			found = r[1].contains("cut by")
+	if not found:
+		return _fail("the nitrate inspector shows no fertiliser cut: %s" % [rows])
+	for r in sim.view_inspect("quality", unit)["rows"]:
+		if r[0] == "Road-salt limit":
+			print("water-quality inspector of unit %d: %s" % [unit, r[1]])
+	return _building_code(sim, actions, unit)
+
+
+## The water-saving building code in the Towns and buildings section: its quote, the order, the
+## law in force after its delay and the Building code row of the water use inspector.
+func _building_code(sim, actions, unit: int) -> int:
+	var code := {}
+	for p in actions.policies():
+		if p.get("buildings", false):
+			code = p
+	if code.get("id", "") != "building_code":
+		return _fail("the building code is not in the Towns and buildings section")
+	var q: Dictionary = actions.quote_policy("building_code", 0.67, "")
+	if not q["ok"] or q["approval"].is_empty() or q["enforcement_meur_year"] <= 0.0:
+		return _fail("building code quote: %s" % [q])
+	print("building_code at 0.67: %s; capital %.1f, enforcement %.2f M EUR/yr, approval %s" % [actions.policy_level_text("building_code", 0.67), q["capital"], q["enforcement_meur_year"], q["approval"]])
+	var e: String = actions.plan_policy("building_code", 0.67, "")
+	if e != "":
+		return _fail("building code: " + e)
+	for i in 10:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	var row := ""
+	for r in sim.view_inspect("water_use", unit)["rows"]:
+		if r[0] == "Building code":
+			row = r[1]
+	print("water use inspector of unit %d: %s" % [unit, row])
+	if not row.contains("In force") or not row.contains("below the demand table"):
+		return _fail("the water use inspector shows no building code in force: '%s'" % row)
 	return 0

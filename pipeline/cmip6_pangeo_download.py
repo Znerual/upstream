@@ -24,9 +24,11 @@ import argparse
 import concurrent.futures
 import csv
 import json
+import multiprocessing
 import pathlib
 import urllib.request
 
+import dask
 import numpy as np
 import pandas as pd
 import xarray as xr
@@ -62,7 +64,7 @@ def choose_member(rows: list[dict], model: str) -> str:
     return "r1i1p1f1" if "r1i1p1f1" in ok else ok[0]
 
 
-def store(rows: list[dict], model: str, member: str, scenario: str, variable: str) -> str:
+def store(rows: list[dict], model: str, member: str, scenario: str, variable: str) -> list[str]:
     found = [
         r for r in rows
         if r["source_id"] == model and r["member_id"] == member and r["experiment_id"] == scenario
@@ -73,14 +75,30 @@ def store(rows: list[dict], model: str, member: str, scenario: str, variable: st
     return [r["zstore"].replace("gs://", "https://storage.googleapis.com/") for r in found]
 
 
+def open_longest(urls: list[str]) -> tuple[xr.Dataset, str]:
+    """Several stores of one run exist when a model split it (extensions to 2300, other versions): the
+    one with the most time steps is the full run to 2100 or longer. The others are closed."""
+    candidates = [(xr.open_zarr(u, consolidated=True), u) for u in urls]
+    ds, url = max(candidates, key=lambda c: c[0].sizes["time"])
+    for other, _ in candidates:
+        if other is not ds:
+            other.close()
+    return ds, url
+
+
 def fetch(job: tuple, out: pathlib.Path, bbox: tuple, first_year: int) -> dict:
-    model, scenario, variable, url = job
-    # Several stores of one run exist when a model split it (extensions to 2300, other versions): the
-    # one with the most time steps is the full run to 2100 or longer.
-    candidates = [xr.open_zarr(u, consolidated=True) for u in (url if isinstance(url, list) else [url])]
-    ds = max(candidates, key=lambda d: d.sizes["time"])
-    url = candidates.index(ds) if len(candidates) > 1 else url
+    """Reads one store. Runs in its own short-lived process (see main), so the memory of the global
+    chunks read for the box is returned to the system when the store is done."""
+    model, scenario, variable, urls = job
+    # One chunk at a time: the threaded scheduler held several global daily chunks per store at once.
+    dask.config.set(scheduler="synchronous")
+    ds, url = open_longest(urls)
     da = ds[variable]
+    # Some stores carry time steps out of order or twice (appended segments); a date slice on such
+    # an index fails, so sort it and keep the first copy of each step.
+    if not da.indexes["time"].is_monotonic_increasing or da.indexes["time"].has_duplicates:
+        da = da.sortby("time")
+        da = da.isel(time=~da.indexes["time"].duplicated())
     if scenario == "historical":
         da = da.sel(time=slice(f"{first_year}-01-01", None))
     name = f"{model.lower()}_{scenario}_{variable}"
@@ -100,7 +118,27 @@ def fetch(job: tuple, out: pathlib.Path, bbox: tuple, first_year: int) -> dict:
         # Written under a temporary name: a folder with a .nc file is a finished download.
         sub.to_dataset(name=variable).to_netcdf(folder / f"{name}.tmp")
         (folder / f"{name}.tmp").rename(folder / f"{name}.nc")
-    return {"key": name, "license": ds.attrs.get("license", "")[:160], "store": str(url)}
+    info = {"key": name, "license": ds.attrs.get("license", "")[:160], "store": url}
+    ds.close()
+    return info
+
+
+def licence_of(job: tuple) -> dict:
+    """Licence entry of a store whose cut-out exists already; reads only the consolidated metadata."""
+    model, scenario, variable, urls = job
+    ds, url = open_longest(urls)
+    info = {"key": f"{model.lower()}_{scenario}_{variable}", "license": ds.attrs.get("license", "")[:160], "store": url}
+    ds.close()
+    return info
+
+
+def write_licences(record: pathlib.Path, members: dict, licences: dict) -> None:
+    """Merges into the existing record and replaces it atomically, after every store, so an
+    interrupted run keeps the licences of what it finished."""
+    old = json.loads(record.read_text()) if record.exists() else {"members": {}, "stores": {}}
+    tmp = record.with_suffix(".tmp")
+    tmp.write_text(json.dumps({"members": {**old["members"], **members}, "stores": {**old["stores"], **licences}}, indent=1))
+    tmp.rename(record)
 
 
 def main() -> None:
@@ -116,7 +154,10 @@ def main() -> None:
     bbox = (south, west % 360, north, east % 360)  # CMIP6 grids use 0-360
     args.out.mkdir(parents=True, exist_ok=True)
     rows = load_catalogue(args.out / "pangeo-cmip6-day.csv")
+    record = args.out / "licences.json"
+    recorded = json.loads(record.read_text())["stores"] if record.exists() else {}
     jobs = []
+    finished = []
     members = {}
     for model in args.models:
         members[model] = choose_member(rows, model)
@@ -124,21 +165,36 @@ def main() -> None:
             for variable in REGIONAL + ["tas"]:
                 kind = "global-mean" if variable == "tas" else "bbox"
                 done = args.out / f"{model.lower()}_{scenario}_{variable}_{kind}"
-                if not (done.is_dir() and any(done.glob("*.nc")) or done.is_dir() and any(done.glob("*.csv"))):
-                    jobs.append((model, scenario, variable, store(rows, model, members[model], scenario, variable)))
-    print(f"members: {members}; {len(jobs)} stores to read", flush=True)
-    licences = {}
-    with concurrent.futures.ThreadPoolExecutor(args.workers) as pool:
-        futures = [pool.submit(fetch, j, args.out, bbox, args.first_year) for j in jobs]
+                job = (model, scenario, variable, store(rows, model, members[model], scenario, variable))
+                if done.is_dir() and (any(done.glob("*.nc")) or any(done.glob("*.csv"))):
+                    if f"{model.lower()}_{scenario}_{variable}" not in recorded:
+                        finished.append(job)
+                else:
+                    jobs.append(job)
+    # Cut-outs from an earlier run that stopped before writing the record get their licence entry
+    # from the store metadata.
+    licences = {info["key"]: info for info in map(licence_of, finished)}
+    write_licences(record, members, licences)
+    print(f"members: {members}; {len(jobs)} stores to read; {len(finished)} licence entries recovered", flush=True)
+    # One process per store (max_tasks_per_child=1): a long-lived worker kept the freed chunk memory
+    # in its heap, and the run grew to 16 GB of resident memory for 160 MB of output.
+    context = multiprocessing.get_context("spawn")
+    with concurrent.futures.ProcessPoolExecutor(args.workers, mp_context=context, max_tasks_per_child=1) as pool:
+        futures = {pool.submit(fetch, j, args.out, bbox, args.first_year): j for j in jobs}
+        failed = []
         for n, f in enumerate(concurrent.futures.as_completed(futures), 1):
-            info = f.result()
+            model, scenario, variable, _ = futures[f]
+            try:
+                info = f.result()
+            except Exception as error:  # noqa: BLE001 - any error of one store must not stop the others
+                failed.append(f"{model} {scenario} {variable}: {error!r}")
+                print(f"{n}/{len(jobs)} FAILED {model} {scenario} {variable}: {error!r}", flush=True)
+                continue
             licences[info["key"]] = info
+            write_licences(record, members, {info["key"]: info})
             print(f"{n}/{len(jobs)} {info['key']}", flush=True)
-    record = args.out / "licences.json"
-    old = json.loads(record.read_text()) if record.exists() else {"members": {}, "stores": {}}
-    record.write_text(
-        json.dumps({"members": {**old["members"], **members}, "stores": {**old["stores"], **licences}}, indent=1)
-    )
+    if failed:
+        raise SystemExit(f"{len(failed)} stores failed (rerun to retry them):\n" + "\n".join(failed))
 
 
 if __name__ == "__main__":

@@ -151,11 +151,10 @@ impl Sun {
     }
 }
 
-/// Slope and aspect (radians; aspect clockwise from grid north, the direction the slope
-/// faces) of cell `index` by the third-order finite difference of Horn (1981, Proceedings of
-/// the IEEE 69(1), 14-47). Rows run from north to south. `None` at the grid edge or when a
-/// neighbour has no elevation (NaN).
-pub fn slope_aspect(dem: &Grid<f64>, cell_m: f64, index: usize) -> Option<(f64, f64)> {
+/// Elevation gradient of cell `index` towards grid east and grid north (m per m) by the
+/// third-order finite difference of Horn (1981, Proceedings of the IEEE 69(1), 14-47). Rows run
+/// from north to south. `None` at the grid edge or when a neighbour has no elevation (NaN).
+pub fn gradient(dem: &Grid<f64>, cell_m: f64, index: usize) -> Option<(f64, f64)> {
     let (r, c) = dem.row_col(index);
     if r == 0 || c == 0 || r + 1 >= dem.rows || c + 1 >= dem.cols {
         return None;
@@ -171,6 +170,14 @@ pub fn slope_aspect(dem: &Grid<f64>, cell_m: f64, index: usize) -> Option<(f64, 
     if !dzdx.is_finite() || !dzdy.is_finite() {
         return None;
     }
+    Some((dzdx, dzdy))
+}
+
+/// Slope and aspect (radians; aspect clockwise from grid north, the direction the slope
+/// faces) of cell `index` from the gradient of [`gradient`] (Horn 1981). `None` at the grid edge
+/// or when a neighbour has no elevation (NaN).
+pub fn slope_aspect(dem: &Grid<f64>, cell_m: f64, index: usize) -> Option<(f64, f64)> {
+    let (dzdx, dzdy) = gradient(dem, cell_m, index)?;
     let slope = dzdx.hypot(dzdy).atan();
     let aspect = (-dzdx).atan2(-dzdy).rem_euclid(std::f64::consts::TAU);
     Some((slope, aspect))

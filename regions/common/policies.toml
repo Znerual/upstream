@@ -1,7 +1,7 @@
 # Policies and laws, region-independent defaults.
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
-#       road_salt_limit | tax | energy_transition | public_health
+#       road_salt_limit | tax | energy_transition | public_health | grants | soil_protection
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -152,7 +152,7 @@ status = "estimated"
 source = "Game design; the 50 % cut of the agricultural nitrogen surplus at full strictness is an estimate."
 
 [policy.display]
-explain = "Limits the nitrogen that farms may spread beyond what the crops take up. Less nitrate reaches the groundwater and the rivers; farmers oppose it."
+explain = "Limits the nitrogen that farms may spread beyond what crops and meadows take up. Less nitrate washes into the rivers at once; the groundwater and the springs follow over years, as the water seeps down. Farmers and rural communities oppose it."
 format = "effect_percent"
 decimals = 0
 text = "Nitrogen surplus of farmland cut by {value}"
@@ -179,7 +179,7 @@ status = "estimated"
 source = "Game design; a household demand cut of 15 % at full strictness is an estimate (fixtures and appliances)."
 
 [policy.display]
-explain = "Water-saving taps, toilets and appliances in buildings. Households use less water; the rule takes years to reach all buildings."
+explain = "Requires water-saving taps, toilets, showers and appliances in new and renovated buildings. Household water use falls step by step as the buildings follow, which relieves the springs, wells and rivers your towns draw on. It applies in your country only. Environmental groups and the water utilities support it; industry and households object to the costs."
 format = "effect_percent"
 decimals = 0
 text = "Household water use cut by {value}"
@@ -206,7 +206,7 @@ status = "estimated"
 source = "Game design."
 
 [policy.display]
-explain = "Limits the salt spread on winter roads. Less chloride reaches rivers and wells; households and rural communities object."
+explain = "Limits the salt spread on winter roads (more grit and ploughing instead). Less chloride reaches the rivers and wells on frost days; households and rural communities object to slippery roads."
 format = "effect_percent"
 decimals = 0
 text = "Road salt cut by {value}"
@@ -319,3 +319,30 @@ decimals = 0
 text = "Exposure to waterborne pathogens cut by {value}"
 off = "No boil-water notices or hygiene campaigns"
 steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
+
+[[policy]]
+id = "soil_protection"
+name = "Soil protection on fields"
+kind = "soil_protection"
+unit = "strictness, 0 = none, 1 = compaction of the fields cut by effect_scale (axle-load and tyre-pressure limits, no field traffic on wet soil)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 12.0
+money_cost_meur = 0.3
+enforcement_cost_meur = 0.8
+delay_seasons = 4
+compliance_floor = 0.3
+effect_scale = 0.4
+supporters = [{ group = "environmentalists", weight = 15.0 }, { group = "utilities", weight = 5.0 }]
+opponents = [{ group = "farmers", weight = 25.0 }, { group = "rural", weight = 8.0 }]
+status = "estimated"
+source = "Game design. Field compaction rose with machinery weight (combine harvesters about 4 t in 1958, about 36 t in 2020: Keller and Or 2022, PNAS 119, e2117699119); rules on axle loads, tyre pressure and traffic on wet soil act on the cause but cannot undo the weight of modern machines, so the cut at full compliance is 40 percent (estimate), less than a controlled-traffic programme (regions/common/landscape.toml [soil_care]). Compaction recovers over years (docs/modules/soil.md): the law acts slowly. Costs, delay and stances are estimates."
+
+[policy.display]
+explain = "Rules for traffic on fields: limits on axle loads and tyre pressure, no heavy machines on wet soil. Fields stay looser, so more of a heavy rain soaks in instead of running off; the soil recovers over years. Farmers oppose it. Only soils simulated in two layers respond."
+format = "effect_percent"
+decimals = 0
+text = "Compaction of the fields cut by {value}"
+off = "No soil-protection rules"
+steps = [{ from = 0.0, name = "Advice" }, { from = 0.34, name = "Rules" }, { from = 0.67, name = "Strict rules" }]
