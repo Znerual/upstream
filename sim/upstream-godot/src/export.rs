@@ -331,6 +331,18 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         units,
     )?;
 
+    // Owner of every unit (a country package with foreign stretches, `pipeline/country_mask.py`),
+    // checked and copied unchanged; absent for a catchment package (every unit is the player's).
+    let owners_path = format!("{units_dir}/owners.csv");
+    package_manifest::note_absent(Path::new(&owners_path));
+    let owners_text = if Path::new(&owners_path).exists() {
+        let text = read_text(&owners_path)?;
+        package::parse_owners(&text, units)?;
+        Some(text)
+    } else {
+        None
+    };
+
     // Forcing package, copied unchanged.
     let dates_text = read_text(&format!("{forcing_dir}/dates.txt"))?;
     let dates = package::parse_dates(&dates_text)?;
@@ -493,6 +505,9 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         write(out, "zones.csv", zone_text("zones.csv")?)?;
         write(out, "unit_zones.csv", zone_text("unit_zones.csv")?)?;
     }
+    if let Some(text) = &owners_text {
+        write(out, "owners.csv", text)?;
+    }
     write(out, "dates.txt", &dates_text)?;
     write(out, "forcing.f32", &forcing_bytes)?;
     write(out, "unit_attributes.csv", &attributes)?;
@@ -522,6 +537,9 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     ];
     if geology_written {
         files.extend(["geology.json", "lithology.u8", "unit_geology.csv"]);
+    }
+    if owners_text.is_some() {
+        files.push("owners.csv");
     }
     if zones.is_some() {
         files.extend(["zones.csv", "unit_zones.csv"]);

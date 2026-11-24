@@ -103,6 +103,7 @@ pub(super) fn package(years: i32) -> Package {
         karst_share: vec![0.6, 0.3, 0.0, 0.0],
         observed_m3s: obs,
         zones: None,
+        owners: None,
         pet_co2_rise: None,
     }
 }

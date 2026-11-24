@@ -234,10 +234,13 @@ impl UpstreamActions {
             })
             .collect();
         d.set("sectors", &sectors);
+        // The player's units; foreign units are simulated, not governed (`neighbour_shares`).
+        let owners = campaign.ownership();
         let units: VarArray = out
             .supply
             .units
             .iter()
+            .filter(|s| owners.is_own(s.unit))
             .map(|s| {
                 let mut e = VarDictionary::new();
                 e.set("unit", s.unit as i64);
@@ -764,6 +767,11 @@ impl UpstreamActions {
         d.set("wells_m3d", infra.wells_m3d[u]);
         d.set("treatment", &g(c.treatment_levels(&rows)[u].name()));
         d.set("capital", u == c.capital_unit());
+        let owners = c.ownership();
+        d.set("foreign", !owners.is_own(u));
+        d.set("owner", &g(owners.owner_name(u).unwrap_or("")));
+        d.set("owner_id", &g(owners.neighbour(u).unwrap_or("")));
+        d.set("country", &g(owners.country_code(u)));
         d.set(
             "reliability",
             c.last()
@@ -771,6 +779,47 @@ impl UpstreamActions {
                 .unwrap_or(1.0),
         );
         d
+    }
+
+    /// Owner of every unit: the display name of the neighbour (`regions/<region>/society.toml`)
+    /// for a foreign unit, "" for the player's own units. Foreign units are simulated, not
+    /// governed (`ownership.rs`).
+    #[func]
+    fn unit_owners(&self) -> PackedStringArray {
+        self.campaign
+            .as_ref()
+            .map_or_else(PackedStringArray::new, |c| {
+                let o = c.ownership();
+                (0..o.units())
+                    .map(|u| GString::from(o.owner_name(u).unwrap_or("")))
+                    .collect()
+            })
+    }
+
+    /// Units, area (km2), people and water demand (m3/day) per neighbour that owns units of the
+    /// map, `{id, name, units, area_km2, population, demand_m3d}`, at the date of the game.
+    #[func]
+    fn neighbour_shares(&self) -> VarArray {
+        let (Some(c), Some(sim)) = (self.campaign.as_ref(), self.sim.as_ref()) else {
+            return VarArray::new();
+        };
+        let sim = sim.bind();
+        let Some(game) = sim.game.as_ref() else {
+            return VarArray::new();
+        };
+        c.neighbour_shares(game)
+            .iter()
+            .map(|s| {
+                let mut d = VarDictionary::new();
+                d.set("id", &g(&s.id));
+                d.set("name", &g(&s.name));
+                d.set("units", s.units as i64);
+                d.set("area_km2", s.area_km2);
+                d.set("population", s.population);
+                d.set("demand_m3d", s.demand_m3d);
+                d.to_variant()
+            })
+            .collect()
     }
 
     /// World position (x, y, z) of the dam site of every unit: the lowest cell of the unit,

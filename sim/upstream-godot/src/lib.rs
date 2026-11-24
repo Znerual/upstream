@@ -24,6 +24,7 @@ mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
 mod news_api;
+pub mod ownership;
 pub mod package;
 mod package_api;
 pub mod package_manifest;
@@ -169,6 +170,21 @@ impl UpstreamSim {
     #[func]
     fn unit_count(&self) -> i64 {
         self.game.as_ref().map_or(0, |g| g.package().units() as i64)
+    }
+
+    /// Neighbour id of every unit from the package's `owners.csv` ("" for the player's units;
+    /// empty array without the file). `UpstreamActions.unit_owners` gives the display names.
+    #[func]
+    fn unit_owner_ids(&self) -> PackedStringArray {
+        self.game
+            .as_ref()
+            .and_then(|g| g.package().owners.as_ref())
+            .map_or_else(PackedStringArray::new, |o| {
+                o.neighbour
+                    .iter()
+                    .map(|n| GString::from(n.as_deref().unwrap_or("")))
+                    .collect()
+            })
     }
 
     /// Index of the unit at the outlet (the gauge).

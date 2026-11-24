@@ -196,6 +196,7 @@ fn package() -> Package {
         karst_share: vec![0.0; 3],
         observed_m3s: vec![1.0; n],
         zones: None,
+        owners: None,
         pet_co2_rise: None,
     }
 }
