@@ -233,7 +233,12 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
             let area_km2 = position("area_km2")?;
             let velocity_reference_km2 = match (optional("velocity_reference_km2")?, &zone) {
                 (Some(v), _) => v,
-                (None, None) => area_km2,
+                // A donor: the reference its parameter file was calibrated with, else its gauge
+                // catchment (calibrated with one velocity for all its reaches).
+                (None, None) => crate::read_named_values(&text("params")?)?
+                    .get("velocity_reference_km2")
+                    .copied()
+                    .unwrap_or(area_km2),
                 (None, Some(_)) => {
                     return Err(format!("{path}: a zone needs velocity_reference_km2"));
                 }
@@ -309,6 +314,41 @@ pub(crate) fn zone_units(
         }
     }
     Ok(take)
+}
+
+/// The pattern level of every set for `build_aquifer_zoned` (`--aquifer-level`):
+///
+/// - `units` (default): `None` for every set, the area mean of the map pattern over the units the set
+///   serves in the model (units without mapped lithology left out). Decision of 2026-11-24 (round 3):
+///   the coupling that the own-catchment rule was to remove (Krems at Imbach) came from the units
+///   without mapped lithology, which entered the mean with a false value of 0; with them left out,
+///   zones of foreign units no longer move a donor's level, and this rule keeps the map's contrasts
+///   within the region a set serves (`docs/validation/`, rounds 2 and 3).
+/// - `catchment`: the level of the donor's own calibration catchment ([`donor_levels`]), held within
+///   its calibrated range (round 2; it lowered Burgenland from 0.53 to 0.26).
+fn pattern_levels(
+    units_dir: &str,
+    net: &Network,
+    donors: &[DonorSpec],
+    options: &Options,
+) -> Result<Vec<Option<basin::PatternLevel>>, String> {
+    match (
+        options.0.get("aquifer-table"),
+        options
+            .0
+            .get("aquifer-level")
+            .map_or("units", String::as_str),
+    ) {
+        (Some(table), "catchment") => {
+            let lithology = options
+                .0
+                .get("lithology")
+                .ok_or("--aquifer-level catchment needs --lithology")?;
+            donor_levels(units_dir, net, donors, lithology, table)
+        }
+        (_, "catchment" | "units") => Ok(vec![None; donors.len()]),
+        (_, other) => Err(format!("unknown --aquifer-level {other:?}")),
+    }
 }
 
 /// Size of the units of the donor calibrations (200 cells of 25 m), km: the blocks over which the
@@ -634,12 +674,9 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     // The same assignment as parameter zones of the units folder, the form the game package takes
     // (`upstream_godot::package`): zones.csv, unit_zones.csv, zones/<donor>.txt, and the basin-wide
     // params-basin-karst.txt.
-    // With the aquifer table, the pattern level of every donor's calibration catchment; and the
-    // velocity reference area of every set (the game applies both as `country run` does).
-    let levels = match options.0.get("aquifer-table") {
-        Some(t) => donor_levels(units_dir, &net, donors, &need("lithology")?, t)?,
-        None => vec![None; donors.len()],
-    };
+    // The pattern level of every set (empty: the mean over its units) and its velocity reference
+    // area; the game applies both as `country run` does.
+    let levels = pattern_levels(units_dir, &net, donors, options)?;
     fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
     let mut zones = String::from(
         "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,aquifer_log10_k_min,\
@@ -922,18 +959,7 @@ pub(crate) fn load_inputs(
     };
     // The level of the map pattern at which each donor's aquifer values hold: the mean over its own
     // calibration catchment (zones: over their units, in `build_aquifer_zoned`).
-    // `--aquifer-level units`: the mean over the units each set serves instead (the rule before
-    // 2026-11-24, for comparison).
-    let levels = match (
-        options.0.get("aquifer-table"),
-        options.0.get("aquifer-level").map(String::as_str),
-    ) {
-        (Some(t), None | Some("catchment")) => {
-            donor_levels(units_dir, &net, &donors, &need("lithology")?, t)?
-        }
-        (_, None | Some("catchment" | "units")) => vec![None; donors.len()],
-        (_, Some(other)) => return Err(format!("unknown --aquifer-level {other:?}")),
-    };
+    let levels = pattern_levels(units_dir, &net, &donors, options)?;
     // A zone's file may not exist before its calibration; it is needed once a unit takes it.
     let sets: Vec<Option<ParamSet>> = donors
         .iter()

@@ -48,6 +48,33 @@ pub fn downstream_velocity(v_ms: f64, upstream_km2: f64, reference_km2: f64) -> 
     }
 }
 
+/// Upstream area of every reach's unit (its own area plus all units draining into it), km2.
+pub fn upstream_areas(reaches: &[Reach]) -> Vec<f64> {
+    let mut total: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+    for reach in reaches {
+        let mut next = reach.downstream;
+        let mut steps = 0;
+        while let Some(d) = next {
+            total[d] += reach.area_km2;
+            next = reaches[d].downstream;
+            steps += 1;
+            if steps > reaches.len() {
+                break; // a cycle; RiverNetwork::new refuses it later
+            }
+        }
+    }
+    total
+}
+
+/// Velocity of every reach of a network from one velocity `v_ms` at `reference_km2`
+/// ([`downstream_velocity`] with each reach's upstream area).
+pub fn downstream_velocities(reaches: &[Reach], v_ms: f64, reference_km2: f64) -> Vec<f64> {
+    upstream_areas(reaches)
+        .into_iter()
+        .map(|a| downstream_velocity(v_ms, a, reference_km2))
+        .collect()
+}
+
 /// Network state: reaches in upstream-first order and their storage.
 #[derive(Clone, Debug)]
 pub struct RiverNetwork {

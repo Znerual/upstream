@@ -126,9 +126,120 @@ impl LinearScaling {
     }
 }
 
+/// Daily unit means of one border unit in two gridded datasets over the days both have (the
+/// `second` dataset is matched to the `first`), with the unit's centroid in km.
+#[derive(Clone, Debug, Default)]
+pub struct BorderSeries {
+    pub centre_km: (f64, f64),
+    pub second: Vec<DailyWeather>,
+    pub first: Vec<DailyWeather>,
+    /// Month (1-12) of every day.
+    pub month: Vec<u8>,
+}
+
+/// Matching of a second gridded dataset to the first across a national border, where the two never
+/// cover the same cells (HYRAS-DE ends where SPARTACUS begins): a unit that straddles the border
+/// has a mean over each dataset's cells, and on the days both exist the two differ by the
+/// datasets' different station networks, interpolation and undercatch treatment as well as by the
+/// climate of the two halves. For every target (centroid in km) the monthly linear scaling of the
+/// second dataset to the first ([`LinearScaling::fit`]: precipitation sums as a ratio, temperature
+/// means as a shift, the method of the reanalysis scaling) is fitted on the pooled days of the
+/// border units within `radius_km`, else of the nearest one; pooling over a stretch of border
+/// averages out the climate gradient across single units. `None` without border units.
+pub fn border_scaling(
+    targets_km: &[(f64, f64)],
+    border: &[BorderSeries],
+    radius_km: f64,
+) -> Vec<Option<LinearScaling>> {
+    let distance = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1);
+    targets_km
+        .iter()
+        .map(|&t| {
+            let mut near: Vec<&BorderSeries> = border
+                .iter()
+                .filter(|b| distance(b.centre_km, t) <= radius_km)
+                .collect();
+            if near.is_empty() {
+                near.extend(
+                    border.iter().min_by(|a, b| {
+                        distance(a.centre_km, t).total_cmp(&distance(b.centre_km, t))
+                    }),
+                );
+            }
+            if near.is_empty() {
+                return None;
+            }
+            let (mut second, mut first, mut month) = (Vec::new(), Vec::new(), Vec::new());
+            for b in near {
+                second.extend_from_slice(&b.second);
+                first.extend_from_slice(&b.first);
+                month.extend_from_slice(&b.month);
+            }
+            Some(LinearScaling::fit(&second, &first, &month))
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The second dataset 25 % wetter and 0.5 C warmer than the first along the border: the
+    /// scaling brings it back; a target out of range takes its nearest border unit.
+    #[test]
+    fn border_scaling_matches_the_second_dataset_to_the_first() {
+        let unit = |centre_km: (f64, f64), wet: f64| {
+            let first: Vec<DailyWeather> = (0..730)
+                .map(|d| DailyWeather {
+                    precipitation_mm: (d % 7) as f64,
+                    t_min_c: -2.0 + (d % 11) as f64,
+                    t_max_c: 6.0 + (d % 13) as f64,
+                    ..Default::default()
+                })
+                .collect();
+            let second = first
+                .iter()
+                .map(|w| DailyWeather {
+                    precipitation_mm: w.precipitation_mm * wet,
+                    t_min_c: w.t_min_c + 0.5,
+                    t_max_c: w.t_max_c + 0.5,
+                    ..Default::default()
+                })
+                .collect();
+            BorderSeries {
+                centre_km,
+                second,
+                first,
+                month: (0..730).map(|d| (d / 31 % 12 + 1) as u8).collect(),
+            }
+        };
+        let border = [
+            unit((0.0, 0.0), 1.25),
+            unit((20.0, 0.0), 1.25),
+            unit((500.0, 0.0), 2.0),
+        ];
+        let s = border_scaling(&[(10.0, 5.0), (480.0, 0.0), (900.0, 0.0)], &border, 50.0);
+        let near = s[0].as_ref().unwrap();
+        assert!(
+            near.precipitation_factor
+                .iter()
+                .all(|f| (f - 0.8).abs() < 1e-9)
+        );
+        assert!(near.t_min_shift.iter().all(|t| (t + 0.5).abs() < 1e-9));
+        assert!(near.t_max_shift.iter().all(|t| (t + 0.5).abs() < 1e-9));
+        let far = s[2].as_ref().unwrap();
+        assert!(
+            far.precipitation_factor
+                .iter()
+                .all(|f| (f - 0.5).abs() < 1e-9)
+        );
+        assert!(border_scaling(&[(0.0, 0.0)], &[], 50.0)[0].is_none());
+        let day = DailyWeather {
+            precipitation_mm: 10.0,
+            ..Default::default()
+        };
+        assert!((near.apply(&day, 3).precipitation_mm - 8.0).abs() < 1e-9);
+    }
 
     fn hour(t_k: f32, td_k: f32, tp_m: f32, ssrd: f32, u: f32, v: f32, sp: f32) -> [f32; 7] {
         [t_k, td_k, tp_m, ssrd, u, v, sp]

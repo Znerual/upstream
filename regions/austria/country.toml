@@ -47,6 +47,15 @@ min_gridded_coverage = 0.5
 # national data cover less than `min_gridded_coverage` takes it when it covers at least that share; the Czech, Slovak,
 # Hungarian and other foreign units keep the scaled reanalysis.
 second_gridded = "dwd-hyras"
+# HYRAS-DE and SPARTACUS never cover the same cells; the units on the border have a mean over each. The donors'
+# precipitation corrections were calibrated on SPARTACUS, so HYRAS is matched to SPARTACUS by the monthly scaling
+# fitted on the border units within this radius (km) of a unit, over the overlap years (climate::border_scaling).
+second_gridded_match_km = 50
+# Humidity and radiation of HYRAS-DE replace the reanalysis when true. The donors were calibrated with ERA5-Land humidity,
+# radiation and wind (SPARTACUS has neither), so the German units take them from the reanalysis as the Austrian ones do
+# (round 3 of 2026-11-24: with HYRAS humidity and radiation the Grosse Muehl and the Brandenberger Ache, on Austrian
+# donor sets, turned 25 % too wet).
+second_gridded_humidity_radiation = false
 # Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
 # monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
 patterns_from = "ybbs-greimpersdorf"
@@ -242,32 +251,35 @@ scale = "fit"
 plus = [207324]
 scale = "fit"
 
-# Donors of parameters (docs/modules/country.md, 1.3): the calibrated catchments. `hzb` is the gauge of the
+# Donors of parameters (docs/modules/country.md, 1.3): the calibrated catchments. Since round 3 of the country calibration
+# (2026-11-24) their parameter files are the recalibrations with the downstream velocity rule from 25 km2 (layered soil,
+# DDS batch 4, three seeds, the best calibration objective kept; data/processed/austria/donor-calibration/<catchment>/,
+# params-source.txt names the seed); the catchment packages keep the files of their own folders. `hzb` is the gauge of the
 # catchment, `minus` a donor whose catchment is subtracted (a catchment between two gauges), `params` the
 # calibrated parameter file and `pet` the reference evapotranspiration it was calibrated with.
 [[donor]]
 name = "ybbs-opponitz"
 hzb = 207654
-params = "data/processed/ybbs-opponitz/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/ybbs-opponitz/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "ybbs-greimpersdorf-below-opponitz"
 hzb = 207688
 minus = "ybbs-opponitz"
-params = "data/processed/ybbs-greimpersdorf/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/ybbs-greimpersdorf/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "traun-steeg"
 hzb = 205146
-params = "data/processed/traun-steeg/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/traun-steeg/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "oetztaler-ache-tumpen"
 hzb = 201434
-params = "data/processed/oetztaler-ache-tumpen/units-200/params-basin-karst-glacier.txt"
+params = "data/processed/austria/donor-calibration/oetztaler-ache-tumpen/params.txt"
 pet = "hargreaves"
 
 # Donors for the regions without one (2026-11-24, docs/validation.md, "layered soil and new donors"): crystalline
@@ -275,43 +287,43 @@ pet = "hargreaves"
 [[donor]]
 name = "lafnitz-rohrbach"
 hzb = 210997
-params = "data/processed/lafnitz-rohrbach/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/lafnitz-rohrbach/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "gurk-gnesau"
 hzb = 212860
-params = "data/processed/gurk-gnesau/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/gurk-gnesau/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "liesing-kammern"
 hzb = 211169
-params = "data/processed/liesing-kammern/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/liesing-kammern/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "kainach-voitsberg"
 hzb = 211334
-params = "data/processed/kainach-voitsberg/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/kainach-voitsberg/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "grosse-rodl-rottenegg"
 hzb = 205088
-params = "data/processed/grosse-rodl-rottenegg/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/grosse-rodl-rottenegg/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "kamp-zwettl"
 hzb = 207944
-params = "data/processed/kamp-zwettl/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/kamp-zwettl/params.txt"
 pet = "pm"
 
 [[donor]]
 name = "goellersbach-obermallebarn"
 hzb = 208058
-params = "data/processed/goellersbach-obermallebarn/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/goellersbach-obermallebarn/params.txt"
 pet = "pm"
 
 # Donor for the western flysch zone (2026-11-24): the Bregenzerach above Au, Rhenodanubian flysch of the Bregenzerwald
@@ -320,7 +332,7 @@ pet = "pm"
 [[donor]]
 name = "bregenzerach-au"
 hzb = 200253
-params = "data/processed/bregenzerach-au/units-200/params-basin-karst.txt"
+params = "data/processed/austria/donor-calibration/bregenzerach-au/params.txt"
 pet = "pm"
 
 # Parameter zones (docs/modules/country.md, 1.3): regions abroad without a calibrated catchment, calibrated inside the
@@ -346,9 +358,10 @@ pet = "pm"
 name = "bavarian-molasse"
 params = "data/processed/austria/zone-calibration/bavarian-molasse/params.txt"
 pet = "pm"
-# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
-# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
-velocity_reference_km2 = 100
+# Upstream area at which the zone's calibrated flow velocity holds (the 5 km units of the donor calibrations); larger
+# reaches take the downstream hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: the reference of their
+# parameter file (25 km2 since round 3).
+velocity_reference_km2 = 25
 owners = ["DEU"]
 upstream_of = { gkd = 10088003, area_km2 = 45132 }
 max_elevation_m = 800
@@ -373,9 +386,10 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_con
 name = "north-east"
 params = "data/processed/austria/zone-calibration/north-east/params.txt"
 pet = "pm"
-# Upstream area at which the zone's calibrated flow velocity holds (a 10 km unit); larger reaches take the downstream
-# hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: their gauge catchment.
-velocity_reference_km2 = 100
+# Upstream area at which the zone's calibrated flow velocity holds (the 5 km units of the donor calibrations); larger
+# reaches take the downstream hydraulic geometry, v ~ A^0.1 (docs/modules/country.md, 1.3). Donors: the reference of their
+# parameter file (25 km2 since round 3).
+velocity_reference_km2 = 25
 owners = ["CZE", "SVK"]
 upstream_of = { hzb = 207324 }
 [zone.calibration]

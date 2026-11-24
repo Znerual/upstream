@@ -753,6 +753,10 @@ struct BasinData {
     /// `docs/modules/soil.md`): the literature constants; the calibrated values come from the
     /// parameter vector (block after the glacier parameters). `None`: the single soil store.
     soil_layers: Option<soil::SoilLayers>,
+    /// Upstream area at which the calibrated flow velocity holds, km2 (`--velocity-reference-km2`
+    /// or `velocity_reference_km2` in the parameter file): larger reaches take the downstream
+    /// hydraulic geometry (`river::downstream_velocity`). `None`: one velocity for every reach.
+    velocity_reference_km2: Option<f64>,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1030,6 +1034,7 @@ fn load_basin_with(
         soil_frost: false,
         frost_params: land::FrostParams::default(),
         soil_layers: None,
+        velocity_reference_km2: None,
     })
 }
 
@@ -1223,6 +1228,13 @@ fn build_basin_driven(
         params.clone(),
         initial_state(&params.land),
     );
+    if let Some(r) = data.velocity_reference_km2 {
+        model.river.reach_velocity_ms = Some(river::downstream_velocities(
+            &data.reaches,
+            params.velocity_ms,
+            r,
+        ));
+    }
     if let Some(a) = aquifer {
         model = model.with_aquifer(make_aquifer(data, &a));
     }
@@ -1918,6 +1930,15 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     {
         data.soil_layers = Some(soil::SoilLayers::default());
     }
+    // Velocity growing with the upstream area above a reference (`--velocity-reference-km2`, or
+    // `velocity_reference_km2` in the parameter file; docs/modules/country.md, 1.3).
+    data.velocity_reference_km2 = match options.0.get("velocity-reference-km2") {
+        Some(v) => Some(
+            v.parse()
+                .map_err(|_| format!("bad --velocity-reference-km2 {v:?}"))?,
+        ),
+        None => given.get("velocity_reference_km2").copied(),
+    };
     if let Some(text) = options.0.get("frost-thresholds") {
         let (lo, hi) = text
             .split_once(',')
@@ -2121,6 +2142,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 data.soil_layers
                     .is_some()
                     .then(|| format!("{} = 1\n", soil::SWITCH)),
+            )
+            .chain(
+                data.velocity_reference_km2
+                    .map(|r| format!("velocity_reference_km2 = {r}\n")),
             )
             .chain(
                 (data.soil_frost && data.frost_params != land::FrostParams::default()).then(|| {
@@ -2505,6 +2530,7 @@ mod tests {
             soil_frost: false,
             frost_params: land::FrostParams::default(),
             soil_layers: None,
+            velocity_reference_km2: None,
         }
     }
 

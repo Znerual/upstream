@@ -135,21 +135,27 @@ HYRAS-DE (1.4), the Czech and Slovak ones still on scaled ERA5-Land.
 **Aquifer of transferred parameter sets.** Every set's calibrated aquifer values hold at the level of the lithology
 pattern (the region's table of log10 conductivity and specific yield per class, `regions/austria/lithology_aquifer.csv`) of
 the catchment it was calibrated on: the calibrations move the map pattern to their values by the mean over their units
-(`build_aquifer_spatial`). Since 2026-11-24 (decision of the user) the country model takes that level from the donor's own
-gauge catchment on the grid (`donor_levels`), not from the units the set serves, so a donor's units do not change when
-other units take or leave the set; a zone keeps the mean over its units, on which it is calibrated. A unit's pattern value
-is held within the range of the 5 km block means of the donor's catchment (the unit size of the donor calibrations): the
-calibration constrains the aquifer only for the lithologies it saw, and the table's contrasts (four orders of magnitude
-between crystalline rock and gravel) would otherwise carry a correction calibrated on crystalline rock into sediments
-(Lafnitz set in Burgenland: about 0.4 m/s). Units without mapped lithology (abroad; the GeoSphere map ends at the border)
-take their set's calibrated values; until 2026-11-24 they got a pattern value of 0, which gave them conductivities about
-10^5 times the calibrated level and a specific yield of 0.001. `country run --aquifer-level units` uses the mean over the
-units served instead (comparison in `docs/validation/`). The game builds the aquifer the same way (`zones.csv` carries
-the levels and ranges, `unit_geology.csv` the pattern), also for catchment packages, whose calibrations used the pattern.
+(`build_aquifer_spatial`). The country model moves each set's pattern to its values by the area mean over the units the
+set serves (`--aquifer-level units`, the default; `build_aquifer_zoned` without a level). Units without mapped lithology
+(abroad; the GeoSphere map ends at the border) take their set's calibrated values and do not enter the mean; until
+2026-11-24 they entered it with a false pattern value of 0, which gave them conductivities about 10^5 times the calibrated
+level and a specific yield of 0.001. History of the rule (`docs/validation/`, rounds 2 and 3 of the country calibration):
+in round 2 the level was taken from the donor's own gauge catchment (`--aquifer-level catchment`, `donor_levels`, held
+within the range of the catchment's 5 km block means), decided to stop a coupling seen at the Krems at Imbach, where a
+zone that took Czech units from the Kamp set moved the Kamp set's Austrian units. That coupling came from the units without
+mapped lithology (the Czech units had entered the Kamp set's mean with the value 0), not from the rule; the own-catchment
+level carried calibrations made on crystalline rock into sediments (Lafnitz set in Burgenland: Burgenland 0.53 -> 0.26) and
+was reverted in round 3 (decision of 2026-11-24). It stays selectable. The game builds the aquifer the same way
+(`zones.csv` carries a level only under the catchment rule, `unit_geology.csv` the pattern), also for catchment packages,
+whose calibrations used the pattern.
 
 **Flow velocity of large rivers.** A donor's velocity is calibrated on the reaches of its catchment; the Danube, the Inn
 and the Mur run through units of donors calibrated to 0.13 to 2.5 m/s on small streams. Reaches larger than the set's
-reference area (a donor's gauge catchment; a zone's `velocity_reference_km2`, 100 km2) take the downstream hydraulic
+reference area take the downstream hydraulic geometry. Since round 3 (2026-11-24) the donors are calibrated with the rule
+in their own catchments, from a reference of 25 km2 (the units of the donor calibrations; `velocity_reference_km2` in the
+parameter file, `upstream-cli basin --velocity-reference-km2`), so the calibrated velocity and the rule hold from the
+smallest reach to the Danube; the zones use 25 km2 as well. Before, the reference was the donor's gauge catchment (the
+rule then acted only beyond it) and 100 km2 for the zones. The rule is the downstream hydraulic
 geometry, `v = v_set (A / A_ref)^0.1` with mean discharge in proportion to the upstream area `A` (Leopold and Maddock 1953,
 The hydraulic geometry of stream channels and some physiographic implications, USGS Professional Paper 252: velocity grows
 with discharge as `Q^0.1` downstream, width as `Q^0.5`, depth as `Q^0.4`; `river::downstream_velocity`). Reaches up to the
@@ -185,8 +191,15 @@ the regionalisation and shows in the water balance of the validation gauges.
   radiation (5 km, v3-1, to 2020). `hyras_download.py` streams the yearly German files and keeps cut-outs of the box (about
   8 GB for 1950-2023), `export_hyras.py` writes them in the per-year format of the SPARTACUS export for the cells under
   units, and `upstream-cli forcing --gridded-2` takes them for every unit that SPARTACUS covers less than
-  `min_gridded_coverage` and HYRAS at least that much; the reanalysis is scaled to HYRAS for 1950 and gives the wind (and
-  the radiation after 2020). Before 2026-11-24 the German units ran on scaled ERA5-Land.
+  `min_gridded_coverage` and HYRAS at least that much; the reanalysis is scaled to HYRAS for 1950 and gives the wind.
+  Before 2026-11-24 the German units ran on scaled ERA5-Land.
+  Since round 3 (2026-11-24) HYRAS is matched to SPARTACUS, on which the donors' precipitation corrections were
+  calibrated: the two datasets never cover the same cells, but the 33 units on the border have a mean over each; every
+  HYRAS unit takes the monthly linear scaling (precipitation ratio, temperature shift) fitted on the pooled border units
+  within 50 km over 1961-1990 (`--gridded-2-match-km`, `climate::border_scaling`). Mean factor 1.045 (0.88 to 1.15 per
+  unit), maximum temperature -0.49 C. Humidity, radiation and wind of the German units come from ERA5-Land, as for the
+  Austrian units and the donor calibrations (`second_gridded_humidity_radiation = false`; HYRAS humidity and radiation
+  are available with `--gridded-2-humidity-radiation 1`).
 - The remaining units with less than half their area covered by gridded data (Czech, Slovak, Hungarian, Slovenian,
   Italian and Swiss units) use the reanalysis for the whole period, with the monthly linear scaling of the nearest unit
   that has gridded coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the best local
@@ -243,7 +256,9 @@ the regionalisation and shows in the water balance of the validation gauges.
    the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90. With HYRAS-DE for the German units, the donor
    catchment's aquifer level, the downstream velocity and the recalibrated zones (round 2, 2026-11-24): 0.63 and 0.60;
    the Austrian Danube 0.70 to 0.81 with r 0.84 (0.77 before), the Bavarian Danube 0.84 to 0.90; Burgenland lower under
-   the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors").
+   the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors"). Round 3
+   (served-units aquifer rule, donors recalibrated with the velocity rule, HYRAS matched to SPARTACUS, zones without the
+   snow sink): 0.644 and 0.608; Burgenland 0.57 / 0.47, the Austrian Danube 0.67 to 0.79, the Bavarian Danube 0.82 to 0.87.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
