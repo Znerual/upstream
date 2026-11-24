@@ -1,6 +1,6 @@
 # Map views and fog of knowledge (front end)
 
-Code: `sim/upstream-godot/src/views.rs` with `views/` (`table`, `frame`, `appearance`, `lakes`),
+Code: `sim/upstream-godot/src/views.rs` with `views/` (`table`, `frame`, `appearance`, `lakes`, `ice`),
 `knowledge_state.rs`, `geology.rs`, `views_godot.rs`; GDScript `frontend/scripts/views.gd`,
 shader `frontend/shaders/terrain_view.gdshader`. Data: `regions/common/views.toml` (embedded
 with `include_str!`, like the station and knowledge tables). Design context: `docs/design.md`
@@ -88,6 +88,26 @@ The model has no lake outlines. `views/lakes.rs` draws a water body as a disc of
 (`river.waterbodies`), so reservoirs added by the player appear. A region with polygons would
 replace `lakes::surface`; suitable sources are HydroLAKES (CC BY 4.0) or the national
 hydrography, rasterised or simplified offline.
+
+## Glacier ice
+
+The glacier layer holds the ice area per unit, not its outline. `views/ice.rs` draws it on the highest
+display cells of every glacier unit: the share `ice area / unit area` of the unit's cells, highest first,
+the last cell with the fractional remainder (`UpstreamSim.ice_cover()`, one value per display cell). The
+terrain shader mixes the plain terrain colour towards ice (`ice_cells`) before a view is applied, so the
+ice shows in the Terrain view and wherever a view draws the terrain itself (visible levels); views with
+values draw over it. The ice follows the model state, so it retreats uphill as the glaciers shrink.
+
+## Research window
+
+`research_info.rs` joins the knowledge tree and this table into what each node gives the player:
+the station types it unlocks, every view level that needs the node (or a station type the node
+unlocks), with what else that level needs, the feature tags that have a player text in
+`[features]` of `knowledge_tree.toml` (the others are placeholders for later modules), and the preview
+bands it narrows. `UpstreamSim.research_info()` returns these per node with the tier name
+(`[tree] tier_names`) and the prerequisite ids; the research window (`action_panels.gd`) groups the
+nodes by tier, marks owned and missing prerequisites and lists the unlocks compactly, with the full
+lines as tooltip.
 
 ## Knowledge state API (`knowledge_state.rs`)
 

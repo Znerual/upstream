@@ -23,9 +23,29 @@
 #
 # The multiplier of a node is the ratio "band after / band before" read from the research
 # file ("flow band 0.5 to 0.3" gives 0.6).
+#
+# [tree] tier_names            player-facing heading of each tier (research window)
+# [features]                   player-facing text of the feature tags the game implements, keyed
+#                              by the tag without "feature:"; the research window lists them as
+#                              what a node unlocks. Tags without an entry are design placeholders
+#                              for later modules and are not shown.
 
 [tree]
 band_floor = 0.15
+tier_names = [
+  "Local knowledge",
+  "Instruments in the field",
+  "National services and models",
+  "Satellites and field surveys",
+  "Forecasting",
+  "Climate outlook and treaties",
+]
+
+[features]
+health_surveillance = "Health window: reported cases and the epidemic status of the country"
+oral_rehydration = "Clinical care lowers the share of deaths among cholera cases"
+multi_decade_plume = "Climate window: temperature outlook to 2100 with its uncertainty range"
+emission_scenario_sliders = "Climate window: compare emission pathways to 2100"
 
 [[node]]
 id = "anecdote"

@@ -13,6 +13,9 @@ extends Node
 ## The knowledge of the player is set up by the extension (UPSTREAM_DEV_PRESET, see
 ## sim/upstream-godot/src/views_godot.rs).
 
+## The unit under the mouse changed (-1: none); hud.gd shows it in the status line.
+signal hover_changed(unit: int)
+
 const PANEL_BG := Color(0.10, 0.13, 0.18, 0.84)
 const TEXT := Color(0.92, 0.94, 0.97)
 const DIM_TEXT := Color(0.66, 0.72, 0.80)
@@ -54,6 +57,9 @@ var _locked_toggle: Button
 var _locked_open := false
 var _legend_hidden := false
 var _legend_wanted := false
+var _hover_position := Vector2(-1, -1)
+var _hover_dirty := false
+var hover_unit := -1
 
 
 ## Hatched swatch of the legend key.
@@ -147,6 +153,7 @@ func refresh() -> void:
 	if info.is_empty() or info["locked"]:
 		current = "terrain"
 	_apply_frame()
+	_apply_ice()
 	_refresh_markers()
 	_refresh_lakes()
 	if sites != null:
@@ -188,7 +195,8 @@ func _refresh_selector() -> void:
 	var locked: Array[String] = []
 	for id in _ids:
 		var info: Dictionary = sim.view_info(id)
-		if info.is_empty():
+		# A view whose layer the package lacks (no towns, no glaciers, ...) is not offered.
+		if info.is_empty() or (not info.get("available", true) and id != current):
 			continue
 		if info["locked"]:
 			locked.append(id)
@@ -233,10 +241,14 @@ func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonG
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
+	button.add_theme_font_size_override("font_size", 15)
 	button.tooltip_text = _tooltip(info)
 	button.pressed.connect(select_view.bind(id))
 	line.add_child(button)
 	var pips := _label(line, _pips(info["level"], info["max_level"]), 12, LOCKED_TEXT if info["locked"] else TEXT)
+	# A fixed width keeps the view buttons aligned whatever the number of levels.
+	pips.custom_minimum_size = Vector2(36, 0)
+	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	pips.tooltip_text = _tooltip(info)
 	pips.mouse_filter = Control.MOUSE_FILTER_STOP
 	if info["locked"]:
@@ -281,6 +293,19 @@ func _apply_frame() -> void:
 	terrain_material.set_shader_parameter("selected_unit", selected_unit)
 	_apply_rivers(frame)
 	_fill_legend(info, frame, mode)
+
+
+## Glacier ice of the current model state on the plain terrain (`UpstreamSim.ice_cover`): ice is
+## visible from the ground, so every view draws it where it shows the terrain itself.
+func _apply_ice() -> void:
+	var ice: PackedFloat32Array = sim.ice_cover()
+	var size := Vector2i(terrain.grid_size())
+	if ice.size() != size.x * size.y or ice.is_empty():
+		terrain_material.set_shader_parameter("has_ice", false)
+		return
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RF, ice.to_byte_array())
+	terrain_material.set_shader_parameter("ice_cells", ImageTexture.create_from_image(image))
+	terrain_material.set_shader_parameter("has_ice", true)
 
 
 ## River width and colour follow the flow only where the rivers view has values; elsewhere
@@ -502,7 +527,20 @@ func select_unit(unit: int) -> void:
 	_refresh_inspector()
 
 
+func _process(_delta: float) -> void:
+	if _hover_dirty:
+		_hover_dirty = false
+		var unit := _pick(_hover_position) if _hover_position.x >= 0.0 else -1
+		if unit != hover_unit:
+			hover_unit = unit
+			hover_changed.emit(unit)
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and (event as InputEventMouseMotion).button_mask == 0:
+		_hover_position = (event as InputEventMouseMotion).position
+		_hover_dirty = true
+		return
 	if camera == null or not event is InputEventMouseButton:
 		return
 	var button := event as InputEventMouseButton

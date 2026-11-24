@@ -324,6 +324,9 @@ byte-identical to the code before the change):
   satellite snow albedo on the scene dates.
 - Game: the glacier view shows the observed bare-ice albedo at level 3 (`docs/modules/views.md`); it does not change
   the game's simulation.
+- Map: the ice area of every unit is drawn on its highest display cells in the Terrain view and wherever a view
+  shows the plain terrain, and retreats uphill as the modelled glaciers shrink (`views/ice.rs`,
+  `docs/modules/views.md`, Glacier ice).
 
 ### Start geometry
 

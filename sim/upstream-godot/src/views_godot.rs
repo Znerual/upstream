@@ -75,6 +75,25 @@ impl Runtime {
         Ok(runtime)
     }
 
+    /// Whether the package has the layer a view shows: the water use view needs settlements, the
+    /// land-cover, wetland and glacier views their landscape layer (glaciers: at least one glacier
+    /// unit), the health view a drinking-water supply with people. Other views always have data.
+    fn has_layer(&self, view: &str, game: &Game) -> bool {
+        let landscape = game.landscape.as_ref();
+        match view {
+            "water_use" => self.sites.is_some(),
+            "landcover" => landscape.is_some_and(|l| l.has_landcover()),
+            "wetlands" => landscape.is_some_and(|l| l.has_wetlands()),
+            "glaciers" => landscape.is_some_and(|l| !l.glacier_units(game.basin()).is_empty()),
+            crate::health_view::VIEW => game
+                .basin()
+                .quality
+                .as_ref()
+                .is_some_and(|q| q.supply.is_some()),
+            _ => true,
+        }
+    }
+
     /// Presets, nodes and stations of the development environment variables.
     fn dev_setup(&self, game: &mut Game) -> Result<(), String> {
         let (units, outlet) = (game.package().units(), game.package().outlet);
@@ -203,8 +222,9 @@ impl UpstreamSim {
     }
 
     /// State of a view for the selector: `id`, `name`, `description`, `level` (0 locked),
-    /// `max_level`, `locked`, `level_name`, `level_note`, `needs` (what the next level
-    /// needs, "needs: ..."), `source`, `unit`, `categorical`.
+    /// `max_level`, `locked`, `available` (false when the package lacks the view's layer, see
+    /// `Runtime::has_layer`), `level_name`, `level_note`, `needs` (what the next level needs,
+    /// "needs: ..."), `source`, `unit`, `categorical`.
     #[func]
     fn view_info(&self, id: GString) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -227,6 +247,7 @@ impl UpstreamSim {
         d.set("level", i64::from(s.level));
         d.set("max_level", i64::from(s.max_level));
         d.set("locked", s.level == 0);
+        d.set("available", rt.has_layer(&view.id, game));
         d.set("needs", s.needs.as_str());
         d.set("unit", view.unit.as_str());
         d.set("categorical", view.categorical);
@@ -397,6 +418,72 @@ impl UpstreamSim {
                 e.set("radius", f64::from(s.radius_cells));
                 out.push(&e.to_variant());
             }
+        }
+        out
+    }
+
+    /// Glacier ice per display cell (0 to 1, row-major like the view frame), from the ice area of
+    /// every unit in the current model state (`views::ice`); empty without glaciers.
+    #[func]
+    fn ice_cover(&self) -> PackedFloat32Array {
+        let Some((game, rt)) = game_runtime(self) else {
+            return PackedFloat32Array::new();
+        };
+        let glaciers = game
+            .landscape
+            .as_ref()
+            .map(|l| l.glacier_units(game.basin()))
+            .unwrap_or_default();
+        if glaciers.is_empty() {
+            return PackedFloat32Array::new();
+        }
+        let reaches = &game.package().reaches;
+        let mut ice = vec![0.0; reaches.len()];
+        for (u, km2, _) in glaciers {
+            if u < ice.len() {
+                ice[u] = km2;
+            }
+        }
+        let area: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+        views::ice::ice_cover(&rt.grid, &ice, &area)
+            .into_iter()
+            .collect()
+    }
+
+    /// What every knowledge node gives the player (`research_info.rs`): dictionary by node id of
+    /// `{tier_name, unlocks: [{kind (station, view, feature, band), text, subject, level}], prereq,
+    /// prereq_any}`
+    /// (prerequisite node ids).
+    #[func]
+    fn research_info(&self) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let Some((game, rt)) = game_runtime(self) else {
+            return out;
+        };
+        let k = &game.knowledge;
+        for info in crate::research_info::node_infos(&k.tree, &k.network.types, &rt.table) {
+            let Some(node) = k.tree.node(&info.id) else {
+                continue;
+            };
+            let mut d = VarDictionary::new();
+            d.set("tier_name", info.tier_name.as_str());
+            let unlocks: VarArray = info
+                .unlocks
+                .iter()
+                .map(|u| {
+                    let mut e = VarDictionary::new();
+                    e.set("kind", u.kind);
+                    e.set("text", u.text.as_str());
+                    e.set("subject", u.subject.as_str());
+                    e.set("level", i64::from(u.level));
+                    e.to_variant()
+                })
+                .collect();
+            d.set("unlocks", &unlocks);
+            let ids = |v: &[String]| v.iter().map(GString::from).collect::<PackedStringArray>();
+            d.set("prereq", &ids(&node.prereq));
+            d.set("prereq_any", &ids(&node.prereq_any));
+            out.set(info.id.as_str(), &d);
         }
         out
     }

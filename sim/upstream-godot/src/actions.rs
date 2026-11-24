@@ -58,7 +58,7 @@ use upstream_game::{
     policy::{self, SimInputs},
     projects::{self, BuildOrder},
     resolve_turn,
-    state::{GameStatus, ProjectPhase},
+    state::{GameStatus, LoseReason, ProjectPhase},
     summary::{HealthSummary, NodeRoles, SummaryBuilder},
     turn::{Event, PolicyAction},
 };
@@ -1848,7 +1848,7 @@ impl Campaign {
             });
         }
         for e in &turn.events {
-            if let Some(m) = describe_event(e) {
+            if let Some(m) = describe_event(e, &self.cfg) {
                 messages.push(m);
             }
         }
@@ -2291,25 +2291,37 @@ pub fn describe_law(law: &Law) -> String {
     format!("{model}; {env}; {permits}")
 }
 
-fn describe_event(e: &Event) -> Option<Message> {
+/// Message of a game event; ids of laws, groups and neighbours are replaced by their names from
+/// the configuration.
+fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
+    let policy = |id: &str| cfg.policy(id).map_or(id.to_string(), |p| p.name.clone());
+    let group = |id: &str| cfg.group(id).map_or(id.to_string(), |g| g.name.clone());
+    let country = |id: &str| cfg.neighbour(id).map_or(id.to_string(), |n| n.name.clone());
     let (kind, text) = match e {
         Event::Rejected { action, reason } => {
             ("rejected", format!("Not done: {action}: {reason}."))
         }
-        Event::PolicyInForce { id } => ("law", format!("Law in force: {id}.")),
-        Event::PolicyRepealed { id, .. } => ("law", format!("Law repealed: {id}.")),
+        Event::PolicyInForce { id } => ("law", format!("Law in force: {}.", policy(id))),
+        Event::PolicyRepealed { id, .. } => ("law", format!("Law repealed: {}.", policy(id))),
         Event::ProjectCompleted { .. } => return None,
         Event::ProjectRetired { project } => (
             "finished",
-            format!("A {project} reached the end of its life and was retired."),
+            format!(
+                "A {} reached the end of its life and was retired.",
+                cfg.project(project)
+                    .map_or(project.clone(), |p| p.name.to_lowercase())
+            ),
         ),
         Event::ConstructionStalled => (
             "politics",
             "Construction stalled: debt is above the limit.".to_string(),
         ),
-        Event::Protest { group, approval } => (
+        Event::Protest {
+            group: group_id,
+            approval,
+        } => (
             "politics",
-            format!("Protest by {group} (approval {approval:.0})."),
+            format!("Protest by {} (approval {approval:.0}).", group(group_id)),
         ),
         Event::Outbreak { deaths_per_100k } => (
             "health",
@@ -2318,7 +2330,8 @@ fn describe_event(e: &Event) -> Option<Message> {
         Event::NeighbourOutbreak { neighbour } => (
             "health",
             format!(
-                "Cholera outbreak in {neighbour}: imported cases are likely. Border health checks and treated drinking water protect the country."
+                "Cholera outbreak in {}: imported cases are likely. Border health checks and treated drinking water protect the country.",
+                country(neighbour)
             ),
         ),
         Event::EpidemicStart {
@@ -2369,17 +2382,30 @@ fn describe_event(e: &Event) -> Option<Message> {
             format!("Fiscal stress: debt is {debt_years_revenue:.1} years of revenue."),
         ),
         Event::Unrest => ("politics", "Unrest: approval stays very low.".into()),
-        Event::GameLost { reason } => ("politics", format!("Game lost: {reason:?}.")),
+        Event::GameLost { reason } => (
+            "politics",
+            format!(
+                "Game lost: {}.",
+                match reason {
+                    LoseReason::DayZero => "the capital ran out of water (Day Zero)",
+                    LoseReason::Epidemic => "an epidemic got out of control",
+                    LoseReason::Election => "the election was lost",
+                    LoseReason::Unrest => "unrest after a long time of very low approval",
+                }
+            ),
+        ),
         Event::TreatySigned { neighbour, treaty } if treaty == "health_checks" => (
             "health",
             format!(
-                "Border health checks agreed with {neighbour}: most cholera cases from there are now caught at the border."
+                "Border health checks agreed with {}: most cholera cases from there are now caught at the border.",
+                country(neighbour)
             ),
         ),
         Event::TreatyRefused { neighbour, treaty } if treaty == "health_checks" => (
             "health",
             format!(
-                "{neighbour} refused border health checks; better relations or a side payment may help."
+                "{} refused border health checks; better relations or a side payment may help.",
+                country(neighbour)
             ),
         ),
         _ => return None,

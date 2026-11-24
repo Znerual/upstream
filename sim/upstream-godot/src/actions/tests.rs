@@ -991,3 +991,23 @@ fn real_campaign_cholera_failure_scenario() {
         "{both:?}"
     );
 }
+
+/// Event messages name laws, groups and neighbours by their names, not by their ids.
+#[test]
+fn event_messages_use_names() {
+    let cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    let neighbour = cfg.country.neighbour[0].clone();
+    let text = |e: Event| describe_event(&e, &cfg).expect("message").text;
+    let law = text(Event::PolicyInForce {
+        id: "tariff".into(),
+    });
+    assert!(law.contains(&cfg.policy("tariff").unwrap().name), "{law}");
+    let outbreak = text(Event::NeighbourOutbreak {
+        neighbour: neighbour.id.clone(),
+    });
+    assert!(outbreak.contains(&neighbour.name), "{outbreak}");
+    let lost = text(Event::GameLost {
+        reason: LoseReason::DayZero,
+    });
+    assert!(!lost.contains("DayZero"), "{lost}");
+}

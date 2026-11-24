@@ -213,7 +213,10 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
 # settlement or industrial site, UPSTREAM_HOVER_SITE=town:N or works:N shows the hover label of a site;
 # UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
-# UPSTREAM_HIDE_MESSAGES=1 hides the event messages.
+# UPSTREAM_SUMMARY=1 shows the end-of-season summary (automated runs hide it; UPSTREAM_HIDE_MESSAGES=1
+# hides it even then); UPSTREAM_INTRO=1 shows the introduction (interactive games only otherwise,
+# UPSTREAM_INTRO=0 skips it there); UPSTREAM_ABOUT=1 opens the About window; UPSTREAM_HOVER_UNIT=N
+# shows unit N as hovered in the status line.
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
@@ -228,7 +231,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
-| `scripts/hud.gd` | Season header, Next season button, season report tab and runoff charts (hidden until they have data) |
+| `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
+| `scripts/intro.gd` | One-page, skippable introduction at the start of an interactive game (role, goal, Next season, where views, build, research and reports are); skipped in automated runs unless `UPSTREAM_INTRO=1`, reopened from the About window |
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
@@ -254,7 +258,10 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   `view_info(id)` (level, needs, names), `view_frame(id)` (RGBA float cells of the display grid,
   palette, legend, statement, per-unit values), `view_inspect(id, unit)`, `unit_at_cell(x, z)`,
   `ground_height(x, z)`, `lake_surfaces()`, `stations()`, `owned_nodes()`, `grant_node(id)`,
-  `add_station(type, unit)`.
+  `add_station(type, unit)`, `ice_cover()` (glacier ice per display cell for the terrain shader),
+  `research_info()` (per knowledge node: tier name, prerequisites, unlocked stations, view levels,
+  features and preview bands; `research_info.rs`). `view_info` has `available` (false when the package
+  lacks the view's layer; the selector leaves such views out).
 - `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`, `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`.
 - `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
   `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.
@@ -277,8 +284,9 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 
 `scripts/actions.gd` (controller), `build_mode.gd` (unit picking, hover highlight, markers, lakes) and
 `action_panels.gd` (action bar, build panel with the preview ghost: a header with Preview, Order and a fold button, the
-controls and compact preview charts with folded notes below it; project queue, event messages, windows for
-research, law, supply with the "why" panel and Day Zero, budget) use the class `UpstreamActions`
+controls and compact preview charts with folded notes below it; project queue, windows for
+research (nodes by tier with their prerequisites and unlocks, `UpstreamSim.research_info`), law, supply with the
+"why" panel and Day Zero, budget) use the class `UpstreamActions`
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.

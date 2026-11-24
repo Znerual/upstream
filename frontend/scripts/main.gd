@@ -12,7 +12,11 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits)
-##   UPSTREAM_HIDE_MESSAGES=1  hide the event messages in the screenshot
+##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
+##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
+##   UPSTREAM_INTRO=1|0     show or skip the introduction (shown in interactive games only, intro.gd)
+##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
+##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
@@ -30,6 +34,7 @@ const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
 const Native := preload("res://scripts/native.gd")
 const Sites := preload("res://scripts/sites.gd")
+const Intro := preload("res://scripts/intro.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out)
 
@@ -46,6 +51,7 @@ var actions  # player actions (actions.gd) or null when the package has no deman
 var build_mode
 var action_panels
 var climate_panel  # era badge and climate window (climate_panel.gd)
+var intro  # introduction (intro.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -95,11 +101,12 @@ func _ready() -> void:
 	layout.build()
 	hud = Hud.new()
 	add_child(hud)
-	hud.setup(sim, terrain, layout)
+	hud.setup(sim, terrain, layout, dir)
 	hud.next_season_pressed.connect(_advance)
 	views = Views.new()
 	add_child(views)
 	views.setup(sim, terrain, camera, terrain_material, river_material, layout)
+	views.hover_changed.connect(func(unit: int): hud.set_hover(unit, views.current))
 	sites = Sites.new()
 	add_child(sites)
 	if sites.setup(sim, terrain, camera, views, dir):
@@ -111,6 +118,7 @@ func _ready() -> void:
 		sites = null
 	if actions != null:
 		_build_actions()
+	hud.attach_actions(actions)
 	climate_panel = ClimatePanel.new()
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
@@ -122,6 +130,13 @@ func _ready() -> void:
 	if sites != null:
 		sites.set_reference_zoom(camera.size)
 	_dev_camera()
+
+	intro = Intro.new()
+	add_child(intro)
+	intro.setup(layout, hud.catchment, actions != null)
+	hud.intro_requested.connect(intro.open)
+	if Intro.wanted():
+		intro.open()
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
@@ -222,8 +237,10 @@ func _advance(refresh := true) -> void:
 	if climate_panel != null:
 		climate_panel.refresh()
 	if action_panels != null:
-		action_panels.show_messages()
 		action_panels.refresh()
+	# The summary of the season: always in play, in automated runs only on request.
+	if played and (OS.get_environment("UPSTREAM_SEASONS") == "" or OS.get_environment("UPSTREAM_SUMMARY") == "1"):
+		hud.show_summary()
 
 
 ## Build mode, action bar and panels of the player actions.
@@ -234,6 +251,7 @@ func _build_actions() -> void:
 	action_panels = ActionPanels.new()
 	add_child(action_panels)
 	action_panels.setup(actions, build_mode, layout)
+	action_panels.hud = hud
 	# The build panel takes the place of the view legend while a tool is open.
 	actions.tool_changed.connect(func(): views.set_legend_visible(actions.tool == ""))
 	# Public health: epidemic markers of the Health view and the Health window.
@@ -353,6 +371,10 @@ func _process(delta: float) -> void:
 	if camera == null:
 		return
 	_centre_in_free_area()
+	if sites == null:
+		# Without the site labels (which place the gauge label too) it keeps its screen size.
+		$GaugeLabel.font_size = 22
+		$GaugeLabel.pixel_size = camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0) * Sites.LABEL_SCALE
 	var step := Vector2(
 		Input.get_axis(&"ui_left", &"ui_right"), Input.get_axis(&"ui_up", &"ui_down")
 	)
@@ -421,8 +443,14 @@ func _screenshot_run(path: String) -> void:
 		_advance(i == seasons - 1)
 	if action_panels != null:
 		_screenshot_actions()
-		if OS.get_environment("UPSTREAM_HIDE_MESSAGES") != "":
-			action_panels._messages_panel.visible = false
+	elif OS.get_environment("UPSTREAM_PANEL") == "climate" and climate_panel.available():
+		climate_panel.open()
+	if OS.get_environment("UPSTREAM_HIDE_MESSAGES") != "":
+		hud.hide_summary()
+	if OS.get_environment("UPSTREAM_ABOUT") == "1":
+		hud.toggle_about()
+	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
+		hud.set_hover(int(OS.get_environment("UPSTREAM_HOVER_UNIT")), views.current)
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

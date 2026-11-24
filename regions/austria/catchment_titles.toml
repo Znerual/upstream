@@ -1,0 +1,11 @@
+# Names of the catchments of this region as the player reads them (status line, About window,
+# introduction), keyed by the catchment `name` of `catchments/<name>.toml`. The game reads this
+# table from the checkout (`frontend/scripts/data_paths.gd`); the exporters do not, so a change
+# here does not make a package stale. A catchment without an entry shows its name in words.
+
+[titles]
+ybbs-opponitz = "Ybbs at Opponitz"
+ybbs-greimpersdorf = "Ybbs at Greimpersdorf"
+ybbs-greimpersdorf-below-opponitz = "Ybbs between Opponitz and Greimpersdorf"
+oetztaler-ache-tumpen = "Ötztaler Ache at Tumpen"
+traun-steeg = "Traun at Steeg"
