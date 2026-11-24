@@ -214,7 +214,9 @@ factor of 6.8 (calibrated, inside 5 to 10) and the firn surface type, the valida
 (Hintereisferner) against -875 and -1137 mm w.e., validation KGE 0.927, MAM7 4.24 against 3.78 m3/s. Which physics was
 tested and what each added: the surface type feedback and the radiation model both move the balance by far less than
 the calibration ridge of the ice factor does; refreezing is a small term. Observed albedo from Landsat and Sentinel-2
-was added later (section "Glacier albedo from satellite imagery", `docs/validation.md` "glacier albedo").
+was added later (section "Glacier albedo from satellite imagery", `docs/validation.md` "glacier albedo"): the bare ice
+of the catchment has a late-summer albedo of 0.23 with no trend since 1985, and no albedo variant improved the HEF
+balance or the retreat timing beyond a plain recalibration, so the final model keeps the constant albedo.
 
 ### Glacier albedo from satellite imagery
 
@@ -274,8 +276,8 @@ Processing per cell and scene (`upstream-cli glacier albedo`):
 - Classes: NDSI `(green - swir1) / (green + swir1)` (Hall et al. 1995) below 0.4 is neither snow nor ice (debris,
   rock, outline error); otherwise snow or firn at albedo 0.4 and above, bare ice below. 0.4 lies between the ice and
   firn albedos of Oerlemans and Knap (1998, 0.34 and 0.53) and was chosen against the WGMS ELA: with Klok et al.'s
-  (2003) 0.5 the exposed firn counts as ice and the end-of-summer snowline lies 100 to 200 m above the ELA, with 0.4 the
-  mean differences are -16 to +29 m (`docs/validation.md`, "glacier albedo"). Naegeli et al. (2019) call albedo above
+  (2003) 0.5 the exposed firn counts as ice and the end-of-summer snowline lies 130 to 240 m above the ELA, with 0.4 the
+  mean differences are +45 to +70 m (`docs/validation.md`, "glacier albedo"). Naegeli et al. (2019) call albedo above
   0.55 certainly snow and below 0.25 certainly ice and resolve the band between per scene.
 - A cell is glacier in a scene when it is glacier in the latest Austrian inventory not after the scene (1969, 1998,
   2006, 2015); it is named by its outline in the 1969 inventory, the band table of the model run.

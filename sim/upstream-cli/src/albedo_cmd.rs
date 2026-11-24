@@ -237,8 +237,8 @@ pub fn run(rest: &[String]) -> Result<(), String> {
         thresholds: Thresholds {
             // 0.4 separates bare ice from firn and snow (Oerlemans and Knap 1998: ice 0.34, firn
             // 0.53); with it the end-of-summer snowline matches the level of the WGMS ELA of three
-            // glaciers, with 0.5 (Klok et al. 2003) firn counts as ice and the line lies 100 to
-            // 200 m too high (docs/validation.md, "glacier albedo").
+            // glaciers, with 0.5 (Klok et al. 2003) firn counts as ice and the line lies 130 to
+            // 240 m too high (docs/validation.md, "glacier albedo").
             snow_albedo: options.get("snow-albedo", 0.4)?,
             ndsi_min: options.get("ndsi-min", 0.4)?,
         },
