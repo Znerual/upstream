@@ -116,14 +116,18 @@ Wall time, 1961-2023 training, release build, Intel Core Ultra 7 265H shared wit
 | 38 (Greimpersdorf) | 11 to 15 s | 7 s (1 thread: 14 to 17 s; 4 threads: 7 s) | 0.13 GB |
 | 100 (country cut-out) | 64 to 74 s | 31 s | 0.3 GB |
 | 300 (country cut-out) | 742 to 866 s | 90 s | 1.1 GB |
-| 600 (country cut-out) | OLD600 | 267 s | 2.9 GB |
-| 1,216 (Austria) | not finished after 5.5 h (extrapolated EXTRAP) | 26 min (1,578 s, plus 37 s to read and write) | 9.6 GB |
+| 600 (country cut-out) | 3,039 s | 267 s | 2.9 GB |
+| 1,216 (Austria) | about 5 h extrapolated (a serial run had not finished after 6.5 h) | 26 min (1,578 s, plus 37 s to read and write) | 9.6 GB |
 
 In the full-country run the stages took: statistics up to the pair kernels 57 s; quantile tables and
 residual covariance 373 s, sharing the threads with the eigenvalue clipping, which started with them and
 ended 150 s after them (523 s; the residual factor was computed in that time); slow calibration 618 s (three
 rounds of two concurrent 120-year probes); coupling search 378 s. The Jacobi clipping (serial per matrix,
-24 matrices of 1,216 x 1,216) and the probes are now the largest parts. `params.txt` of the country is 5.6 GB, almost all of it `other_ceps`.
+24 matrices of 1,216 x 1,216) and the probes are now the largest parts.
+
+The serial extrapolation to 1,216 units uses the 600-unit profile: statistics 313 s (growing with
+`units^2` to `units^3`), 16 x 12 serial Cholesky factors of the `5 units` residual field about 960 s
+(`units^3`, x 8.4) and generation about 1,760 s (`units^2`, x 4.1), together about 16,000 to 18,000 s. `params.txt` of the country is 5.6 GB, almost all of it `other_ceps`.
 
 ## Tests
 
