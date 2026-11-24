@@ -195,7 +195,8 @@ impl Continuation {
     /// streams (derived from `seed`, not the stream of the game's season). The result has the layout
     /// of the ensemble's history: `[year][day of year - 1][unit]`, rotated so that the cursor date
     /// stands at its own day of year, which is what [`upstream_sim::observe::ensemble::run`] reads.
-    /// `warming` is the warming against the generator's climate (K) and the CO2 of the stomatal effect (ppm).
+    /// `warming` is the warming against the generator's climate (K) and the rise of CO2 against the generator's
+    /// reference year for the stomatal effect (ppm, see [`Package::pet_co2_rise`]).
     pub fn preview_years(
         &self,
         package: &Package,
@@ -205,7 +206,7 @@ impl Continuation {
         seed: u64,
         years: usize,
     ) -> Result<Vec<Vec<Vec<Forcing>>>, String> {
-        let (dt_k, co2_ppm) = warming;
+        let (dt_k, co2_rise_ppm) = warming;
         let start_state = self.state_for_preview(package, index)?;
         let start_day = start_state.next_day;
         let doy0 = (date_of(start_day).day_of_year() as usize).saturating_sub(1);
@@ -231,7 +232,7 @@ impl Continuation {
                 days[(doy0 + d) % 365] = package.forcing_from(
                     &g.values[d * per_day..(d + 1) * per_day],
                     date.day_of_year(),
-                    co2_ppm,
+                    co2_rise_ppm,
                 );
             }
             out.push(days);

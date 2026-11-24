@@ -1,6 +1,8 @@
 //! Adds the landscape and supply inputs (land cover, water bodies, glaciers, boundary inflows,
 //! quality loads, irrigation fields) to a game package.
 //!
+//! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
+//!
 //! Usage: export_landscape --catchment DIR --out DIR [--units 200|40] [--landcover-table TOML]
 //! [--co2 CSV] [--quality-common TOML] [--quality-region TOML] [--irrigation-crops TOML]
 //! [--irrigation-region TOML] [--wetlands CSV --wetland-params TOML [--wetland-potential CSV]]
@@ -51,7 +53,13 @@ fn main() {
         eprintln!("{USAGE}");
         std::process::exit(2);
     };
-    match export_landscape(Path::new(&catchment), units, &tables, Path::new(&out)) {
+    let recording = upstream_godot::package_manifest::start("export_landscape");
+    match export_landscape(Path::new(&catchment), units, &tables, Path::new(&out)).and_then(
+        |parts| {
+            recording.finish(&out)?;
+            Ok(parts)
+        },
+    ) {
         Ok(parts) => println!(
             "wrote landscape components {parts:?} to {}/landscape",
             out.display()

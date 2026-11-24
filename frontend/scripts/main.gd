@@ -48,6 +48,8 @@ var climate_panel  # era badge and climate window (climate_panel.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
+signal _reexport_choice(reexport: bool)
+
 
 func _ready() -> void:
 	# A library built from other sources (after a merge or checkout without frontend/build.sh)
@@ -66,6 +68,11 @@ func _ready() -> void:
 		note.text = outcome
 		return
 	var dir := DataPaths.package_dir()
+	# A package made from other region tables, inputs or exporter code than the checkout is offered
+	# for re-export (native.gd); automated runs only warn (frontend/check.sh checks the package).
+	var stale := Native.package_problem(dir)
+	if not stale.is_empty() and not await _offer_reexport(dir, stale):
+		return
 	terrain = Native.make("UpstreamTerrain")
 	var err: String = terrain.load(dir)
 	if err != "":
@@ -108,7 +115,7 @@ func _ready() -> void:
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
 	await get_tree().process_frame
-	_fit_camera()
+	_fit_camera(dir)
 	if sites != null:
 		sites.set_reference_zoom(camera.size)
 	_dev_camera()
@@ -140,6 +147,49 @@ func terrain_height_at(x: float, z: float) -> float:
 
 
 ## Full-screen notice about the game library; returns its label.
+## Shows why the package is stale and offers to re-export it. Returns true when the game should
+## start with the package as it is; quits for the restart after a successful re-export.
+## UPSTREAM_REEXPORT=1 re-exports without asking; screenshot runs otherwise only print a warning.
+func _offer_reexport(dir: String, stale: Dictionary) -> bool:
+	var problems: PackedStringArray = stale["problems"]
+	var detail := "\n".join(problems.slice(0, 8)) + ("\n..." if problems.size() > 8 else "")
+	var auto := OS.get_environment("UPSTREAM_REEXPORT") == "1"
+	if not auto and OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+		printerr("upstream: %s %s\n%s" % [stale["message"], dir, detail])
+		return true
+	var note := _library_note("%s\n%s\n\n%s" % [stale["message"], dir, detail])
+	if not auto:
+		var bar := HBoxContainer.new()
+		bar.alignment = BoxContainer.ALIGNMENT_CENTER
+		bar.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
+		bar.position.y -= 80
+		note.get_parent().add_child(bar)
+		var again := Button.new()
+		again.text = "Re-export and restart"
+		again.disabled = stale["catchment_toml"] == ""
+		again.pressed.connect(func(): _reexport_choice.emit(true))
+		bar.add_child(again)
+		var keep := Button.new()
+		keep.text = "Play with the old data"
+		keep.pressed.connect(func(): _reexport_choice.emit(false))
+		bar.add_child(keep)
+		var wanted: bool = await _reexport_choice
+		bar.queue_free()
+		if not wanted:
+			note.get_parent().queue_free()
+			return true
+	note.text = "Re-exporting the game data, this takes a minute ..."
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var outcome := Native.reexport(dir, stale)
+	if outcome == "restart":
+		get_tree().quit(0)
+		return false
+	printerr("upstream: " + outcome)
+	note.text = outcome
+	return false
+
+
 func _library_note(text: String) -> Label:
 	var layer := CanvasLayer.new()
 	add_child(layer)
@@ -301,16 +351,48 @@ func _process(delta: float) -> void:
 		_pan(step * delta * 500.0)
 
 
-## Sets the zoom so that the catchment fits the free area between the docks.
-func _fit_camera() -> void:
+## Sets the zoom so that the catchment fits the free area between the docks, and centres the
+## view on it. The extent is that of the catchment mask of the package (the display grid has a
+## margin around it whose width differs between packages), the height range that of its cells.
+func _fit_camera(dir: String) -> void:
 	var vp := get_viewport().get_visible_rect().size
 	var free: Rect2 = layout.free_rect()
-	var box: AABB = $Terrain.mesh.get_aabb()
 	var tilt := deg_to_rad(52.0)
-	var map_height := box.size.z * sin(tilt) + box.size.y * cos(tilt)
-	# The display grid has a margin around the catchment; the catchment fills about 0.9 of it.
-	var wanted := maxf(box.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 0.9 * 1.04
+	var fit := catchment_extent(dir)
+	var rect: Rect2 = fit["rect"]
+	var map_height: float = rect.size.y * sin(tilt) + (fit["top"] - fit["bottom"]) * cos(tilt)
+	# 6 % of air around the catchment.
+	var wanted := maxf(rect.size.x * vp.y / free.size.x, map_height * vp.y / free.size.y) * 1.06
 	camera.size = clampf(wanted, 15.0, MAX_SIZE)
+	# The projected middle of the catchment: the ground at mid height of its cells.
+	var centre := Vector3(rect.get_center().x, (fit["top"] + fit["bottom"]) / 2.0, rect.get_center().y)
+	camera.position = centre + camera.transform.basis.z * 220.0
+
+
+## Extent of the catchment on the display grid: `rect` (cells, x east and z south, from the first
+## to past the last cell of the mask) and the lowest and highest ground of its cells (`bottom`,
+## `top`, world units). Without a readable mask the whole grid.
+func catchment_extent(dir: String) -> Dictionary:
+	var grid: Vector2i = terrain.grid_size()
+	var mask := FileAccess.get_file_as_bytes(dir.path_join("mask.u8"))
+	var lo := Vector2i(grid.x, grid.y)
+	var hi := Vector2i(-1, -1)
+	var bottom := INF
+	var top := -INF
+	if mask.size() == grid.x * grid.y:
+		for z in grid.y:
+			for x in grid.x:
+				if mask[z * grid.x + x] == 0:
+					continue
+				lo = Vector2i(mini(lo.x, x), mini(lo.y, z))
+				hi = Vector2i(maxi(hi.x, x), maxi(hi.y, z))
+				var h: float = sim.ground_height(x + 0.5, z + 0.5)
+				bottom = minf(bottom, h)
+				top = maxf(top, h)
+	if hi.x < 0:
+		var box: AABB = $Terrain.mesh.get_aabb()
+		return {"rect": Rect2(0, 0, grid.x, grid.y), "bottom": box.position.y, "top": box.end.y}
+	return {"rect": Rect2(Vector2(lo), Vector2(hi - lo + Vector2i.ONE)), "bottom": bottom, "top": top}
 
 
 ## Shifts the view so that the map is centred in the area between the docks and below the

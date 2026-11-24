@@ -114,6 +114,20 @@ catchment directory written by `pipeline/build_region.py` (for example
    pipeline steps `climate_patterns` and `weather` of `build_region.py` produce its inputs and `display` runs the export.
    A package without `climate/` ends with the forcing (2023), as before.
 
+5. The manifest (`manifest.json`, `sim/upstream-godot/src/package_manifest.rs`): every exporter records the
+   SHA-256 of the files it read (region tables, `regions/common` tables, processed inputs; an optional file that
+   was absent is recorded as `null`), of the files it wrote into the package and of its own source files (list in
+   `sim/upstream-godot/build.rs`); the `display` step adds the section `display` (the Python display terrain) and
+   `catchment_toml`. At start-up the game compares the manifest with the checkout (`scripts/native.gd`,
+   `package_problem`), like the library fingerprint. When a table, input, exporter or package file differs, or the
+   package has no manifest, it shows "The game data is older than the region tables" with what changed and offers
+   to re-export: `uv run --project pipeline python -I pipeline/build_region.py <catchment toml> --steps display
+   --out <package>` (about 10 s with built exporters), then it restarts once. `UPSTREAM_REEXPORT=1` re-exports
+   without asking; screenshot runs only print the warning. An exported game without `regions/` and `pipeline/`
+   next to the project skips the check. `frontend/check.sh` fails on a stale or incomplete default package
+   (`scripts/check_package.gd`). Not covered: library functions of `upstream-sim` that the exporters call, and
+   `build_region.py` itself (which tables it passes); after such a change re-export by hand.
+
 PET is the FAO-56 Penman-Monteith equation per unit from the six forcing variables, the
 unit mean elevation and the unit mean latitude (from the latitude raster); there is no
 catchment-wide latitude constant.
@@ -137,8 +151,10 @@ If the build fails, it shows the build output instead of a script error. Scripts
 extension classes through `Native.make("UpstreamSim")` and never name them directly, so an
 outdated library cannot cause a parse error. An exported game without `sim/` skips the check.
 
-`frontend/check.sh` builds the library, imports the project, parse-checks every script, runs
-the three smoke tests and starts the game under xvfb; it fails on any script error. Run it
+`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the
+package (`check_package.gd`: manifest current, every exporter of the display step recorded, the climate,
+landscape and site tables present), runs the smoke tests and starts the game under xvfb; it fails on any
+script error and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
 after every merge or change that touches `sim/` or `frontend/`.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game

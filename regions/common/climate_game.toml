@@ -5,7 +5,7 @@
 
 [player]
 # Game weight of the player's emissions in the world ledger (1 = realistic). Austria emits about
-# 0.12 % of the world's greenhouse gases (regions/austria/region.toml [emissions]); at weight 1 the
+# 0.15 % of the world's greenhouse gases (derived at export, [region] player_share of the package); at weight 1 the
 # best possible policy moves the 2100 temperature by about 0.003 K (docs/modules/climate-layer.md,
 # test `small_country_has_a_small_effect`), so nothing the player does could ever be seen. The
 # weight 25 makes the player's country stand for a leading bloc of about 3 % of the world (about
@@ -71,29 +71,41 @@ slip = 0.1
 credibility_loss = 0.5
 glide = 0.2
 
+# Members of the AI groups: PRIMAP-hist area codes (ISO 3166 alpha-3) in `members`, a list of the player's
+# region in `region_members` (a key of [emissions] in regions/<region>/region.toml), or `members = "rest"`
+# for what the player and the other groups leave. `export_climate` derives each group's share of the world's
+# greenhouse-gas emissions from PRIMAP-hist v2.6.1 (data/processed/emissions/countries.csv of the `emissions`
+# step: KYOTOGHG (AR6GWP100), category M.0.EL, mean of the yearly shares over [player] share_years) and writes
+# it to [region] ai_shares of the package. A country counts in the first group that lists it and never when it
+# is the player's country. Follow rates and caps are game design.
+
 [[ai]]
 id = "neighbours"
 name = "Neighbouring countries"
-share = 0.03
+region_members = "neighbours"
 follow = 0.5
 max_cut = 0.7
 status = "estimated"
-source = "Share: Germany, Italy, Czechia, Slovakia, Hungary, Slovenia, Switzerland and Liechtenstein together emit roughly 3 % of the world's greenhouse gases (EDGAR 2022, order of magnitude, not checked). Follow rate and cap: game design."
+source = "Share: PRIMAP-hist v2.6.1 (Guetschow et al. 2025, CC BY 4.0), derived at export from the region's neighbours. Follow rate and cap: game design."
 
 [[ai]]
 id = "major_economies"
 name = "Major economies"
-share = 0.5
+# China, the United States, India, Japan and the member states of the European Union (EU27); EU members that
+# are the player's country or its neighbours count there.
+members = ["CHN", "USA", "IND", "JPN",
+  "AUT", "BEL", "BGR", "HRV", "CYP", "CZE", "DNK", "EST", "FIN", "FRA", "DEU", "GRC", "HUN", "IRL", "ITA",
+  "LVA", "LTU", "LUX", "MLT", "NLD", "POL", "PRT", "ROU", "SVK", "SVN", "ESP", "SWE"]
 follow = 0.12
 max_cut = 0.5
 status = "estimated"
-source = "Share: China, the United States, India, the European Union and Japan together about half of the world's emissions (order of magnitude). Follow rate and cap: game design."
+source = "Share: PRIMAP-hist v2.6.1 (Guetschow et al. 2025, CC BY 4.0), derived at export. Follow rate and cap: game design."
 
 [[ai]]
 id = "rest_of_world"
 name = "Rest of the world"
-share = 0.46
+members = "rest"
 follow = 0.06
 max_cut = 0.4
 status = "estimated"
-source = "Share: the remainder; follow rate and cap: game design."
+source = "Share: the remainder of the world total (PRIMAP-hist v2.6.1), derived at export; follow rate and cap: game design."

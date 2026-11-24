@@ -11,7 +11,11 @@ extends RefCounted
 const SHARE_ENV := "UPSTREAM_WETLAND_SHARE"
 const DIM := Color(0.66, 0.72, 0.80)
 
-var controller
+## Held weakly like in landuse.gd: the controller owns this object (through landuse.gd).
+var controller:
+	get:
+		return _controller.get_ref() if _controller != null else null
+var _controller: WeakRef
 var api
 var target := -1.0  # wetland share of the unit area after the order, 0..1 (-1: none)
 var _unit := -2
@@ -22,8 +26,8 @@ var _slider: HSlider
 
 
 func setup(p_controller) -> void:
-	controller = p_controller
-	api = controller.api
+	_controller = weakref(p_controller)
+	api = p_controller.api
 
 
 ## Whether the package has a wetland layer.

@@ -506,10 +506,11 @@ impl Game {
                 return None;
             }
             // Without the land-cover layer (which applies the effect per class) the stomatal effect
-            // of CO2 acts on the reference evapotranspiration of the package days: observed CO2 in
-            // record years, the climate engine's (FaIR) afterwards.
+            // of CO2 acts on the reference evapotranspiration of the package days, for the rise of
+            // CO2 against the conditions of the weather (zero for the record replayed in its years,
+            // so the record runs as the calibrated model; package.rs).
             if self.landscape.as_ref().is_none_or(|l| !l.has_landcover()) {
-                self.package.pet_co2 = Some(climate.co2_series());
+                self.package.pet_co2_rise = Some(climate.co2_rise_series());
             }
             // The engine's concentration replaces the observed CO2 of the landscape after the record.
             if let Some(l) = self.landscape.as_mut() {
@@ -737,7 +738,7 @@ mod tests {
                 vec![0.0; 3]
             },
             observed_m3s: obs,
-            pet_co2: None,
+            pet_co2_rise: None,
         }
     }
 
