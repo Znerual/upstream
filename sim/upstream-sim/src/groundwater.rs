@@ -145,6 +145,10 @@ impl Aquifer {
 
         let mut active: Vec<bool> = (0..n).map(|i| h0[i] > self.cells[i].drain_m).collect();
         let mut h = h0.clone();
+        // Drain set of the last solve: the drained water below is computed with it, so that it
+        // matches the heads (when the set does not settle within the iterations, `active` has
+        // already moved on).
+        let mut used = active.clone();
         for _ in 0..8 {
             let diag: Vec<f64> = (0..n)
                 .map(|i| {
@@ -166,7 +170,15 @@ impl Aquifer {
                     storage_coeff[i] * h0[i] + recharge[i] - pumping[i] + drain
                 })
                 .collect();
-            h = self.solve(&diag, &conductance, &rhs, &h);
+            // Solved for the head change: the right-hand side is then of the size of the
+            // fluxes, not of the stored volume (storage coefficient times head above sea level),
+            // so the relative tolerance of the solver bounds the error of the water balance.
+            let base = self.apply(&diag, &conductance, &h0);
+            let rhs_change: Vec<f64> = rhs.iter().zip(&base).map(|(r, b)| r - b).collect();
+            let guess: Vec<f64> = h.iter().zip(&h0).map(|(a, b)| a - b).collect();
+            let change = self.solve(&diag, &conductance, &rhs_change, &guess);
+            h = h0.iter().zip(&change).map(|(a, d)| a + d).collect();
+            used.clone_from(&active);
             let next: Vec<bool> = (0..n).map(|i| h[i] > self.cells[i].drain_m).collect();
             if next == active {
                 break;
@@ -174,21 +186,86 @@ impl Aquifer {
             active = next;
         }
 
-        let drain_per_cell: Vec<f64> = (0..n)
+        // The drain flux of the solved system, C_d (h - z_d) for the cells drained in the last
+        // solve. Where the drain set did not settle (a cell flipping between drained and not), a
+        // cell of that set can end slightly below its drain level; its small negative flux is
+        // kept, because clamping it at zero would create water (the solve took it from the
+        // drain). With a settled set every drained cell lies above its drain level.
+        let mut drain_per_cell: Vec<f64> = (0..n)
             .map(|i| {
-                if active[i] {
-                    self.cells[i].drain_conductance_m2s
-                        * (h[i] - self.cells[i].drain_m).max(0.0)
-                        * dt_s
+                if used[i] {
+                    self.cells[i].drain_conductance_m2s * (h[i] - self.cells[i].drain_m) * dt_s
                 } else {
                     0.0
                 }
             })
             .collect();
         // Heads below the base would mean negative storage: clamp. With the pumping limit
-        // above this only removes round-off.
-        for (hi, c) in h.iter_mut().zip(&self.cells) {
-            *hi = hi.max(c.bottom_m);
+        // above this removes round-off, but a very permeable aquifer can also drain a cell
+        // below its base by lateral flow within one step (the transmissivity is lagged). The
+        // water the clamp adds went to the neighbours the cell drained into, so their heads are
+        // lowered by that volume, in proportion to the flow each received: the balance of the
+        // step stays closed. (Drains are left as computed; what a neighbour drained stays drained.)
+        let deficit: Vec<f64> = h
+            .iter()
+            .zip(&self.cells)
+            .map(|(hi, c)| (c.specific_yield * c.area_m2 * (c.bottom_m - hi)).max(0.0))
+            .collect();
+        if deficit.iter().any(|d| *d > 0.0) {
+            let mut take = vec![0.0; n];
+            for (i, &d) in deficit.iter().enumerate().filter(|(_, d)| **d > 0.0) {
+                // Flow out of cell i to each linked neighbour over the step, m3.
+                let out: Vec<(usize, f64)> = self
+                    .links
+                    .iter()
+                    .zip(&conductance)
+                    .filter_map(|(l, c)| {
+                        let (j, q) = if l.a == i {
+                            (l.b, c * (h[i] - h[l.b]))
+                        } else if l.b == i {
+                            (l.a, c * (h[i] - h[l.a]))
+                        } else {
+                            return None;
+                        };
+                        (q > 0.0).then_some((j, q * dt_s))
+                    })
+                    .collect();
+                let total: f64 = out.iter().map(|o| o.1).sum();
+                if total > 0.0 {
+                    for (j, q) in out {
+                        take[j] += d * q / total;
+                    }
+                }
+            }
+            for i in 0..n {
+                if deficit[i] > 0.0 {
+                    h[i] = self.cells[i].bottom_m;
+                }
+                if take[i] > 0.0 {
+                    let c = &self.cells[i];
+                    h[i] = (h[i] - take[i] / (c.specific_yield * c.area_m2)).max(c.bottom_m);
+                }
+            }
+            // What the neighbours could not give back (a neighbour at its own base, a cell that
+            // lost its water to the drains only) is taken from the drained water.
+            let storage_of = |heads: &[f64]| -> f64 {
+                self.cells
+                    .iter()
+                    .zip(heads)
+                    .map(|(c, h)| c.specific_yield * c.area_m2 * (h - c.bottom_m).max(0.0))
+                    .sum()
+            };
+            let inflow: f64 =
+                recharge.iter().sum::<f64>() * dt_s - pumping.iter().sum::<f64>() * dt_s;
+            let drained: f64 = drain_per_cell.iter().filter(|d| **d > 0.0).sum();
+            let excess =
+                storage_of(&h) - storage_before - (inflow - drain_per_cell.iter().sum::<f64>());
+            if excess > 0.0 && drained > 0.0 {
+                let keep = (1.0 - excess / drained).max(0.0);
+                for d in drain_per_cell.iter_mut().filter(|d| **d > 0.0) {
+                    *d *= keep;
+                }
+            }
         }
         self.head = h;
         StepBalance {
@@ -200,6 +277,16 @@ impl Aquifer {
         }
     }
 
+    /// (diag + L) x, where L is the link Laplacian.
+    fn apply(&self, diag: &[f64], conductance: &[f64], x: &[f64]) -> Vec<f64> {
+        let mut y: Vec<f64> = diag.iter().zip(x).map(|(d, v)| d * v).collect();
+        for (l, c) in self.links.iter().zip(conductance) {
+            y[l.a] += c * (x[l.a] - x[l.b]);
+            y[l.b] += c * (x[l.b] - x[l.a]);
+        }
+        y
+    }
+
     /// Solves (diag + L) h = rhs, where L is the link Laplacian, by preconditioned
     /// conjugate gradients starting from `guess`.
     fn solve(&self, diag: &[f64], conductance: &[f64], rhs: &[f64], guess: &[f64]) -> Vec<f64> {
@@ -209,14 +296,7 @@ impl Aquifer {
             full_diag[l.a] += c;
             full_diag[l.b] += c;
         }
-        let apply = |x: &[f64]| -> Vec<f64> {
-            let mut y: Vec<f64> = (0..n).map(|i| full_diag[i] * x[i]).collect();
-            for (l, c) in self.links.iter().zip(conductance) {
-                y[l.a] -= c * x[l.b];
-                y[l.b] -= c * x[l.a];
-            }
-            y
-        };
+        let apply = |x: &[f64]| self.apply(diag, conductance, x);
         let dot = |a: &[f64], b: &[f64]| a.iter().zip(b).map(|(x, y)| x * y).sum::<f64>();
         let mut x = guess.to_vec();
         let ax = apply(&x);
@@ -393,6 +473,42 @@ mod tests {
                 "day {day}: error {error} m3"
             );
         }
+    }
+
+    /// A very permeable aquifer drains a perched cell below its base within one step (the
+    /// transmissivity is lagged); the clamp at the base must not create water.
+    #[test]
+    fn a_cell_drained_below_its_base_keeps_the_balance() {
+        let cell = |bottom: f64, drain: f64| Cell {
+            area_m2: 1e6,
+            top_m: 600.0,
+            bottom_m: bottom,
+            conductivity_ms: 5e-2,
+            specific_yield: 0.2,
+            drain_m: drain,
+            drain_conductance_m2s: 0.2 * 1e6 / (20.0 * DAY),
+        };
+        let link = Link {
+            a: 0,
+            b: 1,
+            width_m: 3000.0,
+            distance_m: 3000.0,
+        };
+        // Cell 0 sits on a high base, cell 1 drains far lower.
+        let mut aq = Aquifer::new(
+            vec![cell(500.0, 520.0), cell(300.0, 320.0)],
+            vec![link],
+            vec![505.0, 320.0],
+        );
+        let mut clamped = false;
+        for day in 0..60 {
+            let b = aq.step(&[if day % 7 == 0 { 30.0 } else { 0.0 }; 2], &[0.0; 2], DAY);
+            clamped |= aq.head[0] <= 500.0;
+            let error = b.recharge - b.pumping - b.drained - b.storage_change;
+            assert!(error.abs() < 1e-6, "day {day}: error {error} m3");
+            assert!(b.drain_per_cell.iter().all(|d| *d >= 0.0));
+        }
+        assert!(clamped, "the test must reach the base of cell 0");
     }
 
     /// Steady state between two fixed heads with uniform recharge R and constant

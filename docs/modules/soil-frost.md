@@ -301,6 +301,11 @@ cost is small against the DDS seed spread of a single score (up to 0.05 KGE), bu
 uses frozen soil and the band stays a setting. Output folders: `data/processed/<catchment>/frost/{off,off-s2,band30,band30-s2}`
 (Opponitz also `off-e3000-s2`, `band30-e3000`, `band30-e3000-s2`; Traun and Greimpersdorf without the 3000-run folders).
 
+Retest with the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new donors"): the same band in ten donors,
+two seeds each (`data/processed/<catchment>/soil/frost-s{1,2}`). The three old donors stay within the seed noise (validation
+KGE -0.005 to +0.002 in the mean); the seven new crystalline, Bohemian Massif and Weinviertel donors lose 0.03 to 0.16 in the
+calibration objective and 0.04 to 0.18 in validation KGE. Frozen soil stays off everywhere.
+
 ## Soil frost view (game)
 
 View `frost` ("Soil frost", `regions/common/views.toml`): share of the season's days with frozen ground per unit

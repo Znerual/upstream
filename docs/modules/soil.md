@@ -105,7 +105,31 @@ recalibrated keep their bucket.
 - **Display**: `unit_topsoil` and `unit_subsoil` (GDExtension) give the two layers; `unit_soil` and `catchment_soil`
   report both together.
 
-## 5. Tests
+## 5. Calibration
+
+All eleven donors of the country model carry the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new
+donors"): three DDS seeds per catchment, the seed with the best calibration objective kept. Selected values:
+
+| Donor | topsoil_share | infiltration_capacity_mm | uptake_critical | field_capacity mm |
+|---|---|---|---|---|
+| Ybbs at Opponitz | 0.24 | 80 | 0.99 | 567 |
+| Ybbs at Greimpersdorf | 0.34 | 185 | 0.87 | 324 |
+| Traun at Steeg | 0.12 | 495 | 0.62 | 315 |
+| Oetztaler Ache at Tumpen | 0.57 | 492 | 0.94 | 481 |
+| Lafnitz at Rohrbach | 0.17 | 497 | 0.69 | 252 |
+| Gurk at Maitratten-Gnesau | 0.27 | 488 | 0.87 | 155 |
+| Liesing at Kammern | 0.24 | 497 | 0.90 | 348 |
+| Kainach at Voitsberg | 0.28 | 140 | 0.97 | 259 |
+| Grosse Rodl at Rottenegg | 0.51 | 319 | 0.49 | 130 |
+| Kamp at Zwettl | 0.46 | 500 | 0.30 | 128 |
+| Goellersbach at Obermallebarn | 0.18 | 202 | 0.83 | 385 |
+
+Discharge fits as well as with the bucket (best calibration objective higher in 10 of 11 catchments by 0.001 to 0.027,
+validation equal within the seed noise). The infiltration capacity is not identified by daily discharge: six donors end
+at the upper bound, where the reference surface sheds nothing; land use (cropland 0.6), compaction and repellency still
+bring it into the range of summer storms in the game. A soil map or sub-daily discharge would be needed to identify it.
+
+## 6. Tests
 
 `soil.rs`: water balance closes to round-off over 20 years (with and without frost and the lower zone), stores stay
 within their capacities; the infiltration formula, the compaction factor and the repellency factor; the Jackson root
@@ -116,7 +140,7 @@ to the demand, the topsoil dries first; nesting of the bucket; the parameter-fil
 more forest lowers and compaction raises the fast runoff of a storm in a basin; the bucket ignores compaction.
 `package.rs`: the switch in a package parameter file.
 
-## 6. Limits
+## 7. Limits
 
 - One topsoil depth per basin (calibrated share of the reference root zone), no soil texture map: the infiltration
   capacity and the layer capacities do not vary with soil type inside a basin. A soil map (for example the European

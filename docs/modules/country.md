@@ -92,7 +92,11 @@ with these layers is refused for now; the country model attaches them once to th
 
 Donors are the calibrated sets: Ybbs above Opponitz (limestone Alps, karst), Ybbs between Opponitz and
 Greimpersdorf (flysch, molasse, valley gravels; the Greimpersdorf set), Traun above Steeg (Dachstein
-karst, lakes), Oetztaler Ache above Tumpen (high Alpine, glaciers; Hargreaves PET in calibration).
+karst, lakes), Oetztaler Ache above Tumpen (high Alpine, glaciers; Hargreaves PET in calibration), and since
+2026-11-24 seven donors for the regions that had none: Lafnitz at Rohrbach (Wechsel crystalline), Gurk at
+Maitratten-Gnesau (Gurktal Alps), Liesing at Kammern and Kainach at Voitsberg (Mur tributaries), Grosse Rodl at
+Rottenegg (Muehlviertel), Kamp at Zwettl (Waldviertel) and Goellersbach at Obermallebarn (Weinviertel). All carry the
+layered soil (`docs/modules/soil.md`); validation in `docs/validation.md`, "layered soil and new donors".
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
@@ -152,7 +156,8 @@ the regionalisation and shows in the water balance of the validation gauges.
 3. **Austria-wide network and units**, forcing for all units, regionalised parameters, boundary inflows;
    KGE per eHYD gauge in `docs/validation.md` ("Austria as one model"). Done: median KGE 0.25 (1963-1992) and
    0.22 (1993-2023) over 167 and 219 gauges; good where a donor fits (Inn, Danube, the Ybbs and Traun regions),
-   poor on the crystalline south and east and the northern molasse, for which no donor exists.
+   poor on the crystalline south and east and the northern molasse, for which no donor existed. With seven new
+   donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged.
