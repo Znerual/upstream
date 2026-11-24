@@ -4,8 +4,8 @@ Code: `sim/upstream-sim/src/ecology.rs` (elements, classes, one-out-all-out), `s
 (natural reference run, season statistics of temperature and nutrients), `ecology_game.rs` (status per reach and season,
 national shares), `actions/ecology.rs` (inputs of a season, barriers, fish passes, approval), `ecology_views.rs` (Ecology
 view and inspector), `ecology_api.rs` (`UpstreamActions.ecology_status`), `frontend/scripts/energy.gd` (Rivers section of
-the Energy window, season-report briefs). Data: `regions/common/ecology.toml`; validation data
-`pipeline/ecostatus_units.py`. Validation: `docs/validation/` (ecological status against the NGP 2021).
+the Energy window, season-report briefs). Data: `regions/common/ecology.toml`, the barrier survey
+`pipeline/barriers_units.py`; validation data `pipeline/ecostatus_units.py`. Validation: `docs/validation/` (ecological status against the NGP 2021).
 
 ## 1. What it is
 
@@ -22,7 +22,7 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Hydropeaking | mean peak-to-base ratio below storage plants (`hydropower.rs`) | 1:1.5, 1:3 (good, section 13 (3)), 1:5, 1:10 | QZV read; 1:1.5 and 1:5 search summaries; 1:10 estimate |
 | Water temperature | season maximum of the daily water temperature of the quality chain against the limits of the fish region | high and good limits of QZV Anlage H1 (98th percentile; epirhithral 15/20, metarhithral 17/20, hyporhithral 19/21.5, epipotamal 22/26, metapotamal 25/28 degrees C); moderate up to 1 K over, poor up to 3 K, bad above (estimates) | QZV read; the fish region from the mean elevation is an estimate |
 | Nutrients | season means of nitrate-N and total P | 0.5, 1, 2, 4 times 5.5 mg N/L and 0.1 mg P/L (estimates) | estimates |
-| Continuity | dams of reservoirs and the weirs of run-of-river plants on the reach, with the player's fish passes | none high, all passable good (section 13 (5)), one impassable moderate, two poor, four bad (estimates) | QZV read; fish-pass passage 41.7 % (Noonan et al. 2012, search summary), shown, not scored |
+| Continuity | with the barrier survey of the package (`landscape/ecology/barriers.csv`, NGP 2021 transverse structures, CC BY 4.0): the impassable barriers of the unit less the player's fish passes, per km of river; without it the weirs of the plants and the reservoir dams | none high, all passable good (section 13 (5)); survey: open barriers per km up to 0.3 good, 1 moderate, 3 poor, more bad; without survey one open barrier moderate, two poor, four bad (estimates, the densities set after the first comparison with the NGP) | QZV read; fish-pass passage 41.7 % (Noonan et al. 2012, search summary), quoted with the fish pass, not scored |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
 | Sediment | not yet: the erosion module (`upstream-erosion`) is not merged; the input is an optional element to add | | |
 
@@ -67,6 +67,6 @@ year averaging, changes, foreign units. `ecology_views.rs`: element texts. Real-
   analysis, not of the WFD monitoring).
 - The fish region per unit from the elevation; the NGP 2021 typology layer (CC BY 4.0, `data/raw/wisa-pressures-ngp2021/`)
   has it per segment and should replace the estimate.
-- Morphology (bank and bed constraints), impoundments (section 13 (4)) and the existing fish passes of the barriers of the
-  NGP layers are not used; the barrier layer (71,118 points with passability) would give the real continuity.
+- Morphology (bank and bed constraints) and impoundments (section 13 (4)) of the NGP pressure layers are not used; the
+  barriers count by density over all streams, not by their position on the main stem.
 - Sediment and turbidity once the erosion module is merged; buffer strips (roadmap item 21).
