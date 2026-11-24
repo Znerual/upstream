@@ -941,6 +941,11 @@ class Catchment:
         irrigation fields): `export_landscape` copies what the catchment has into `<out>/landscape/`
         and skips the rest. The tables of the region are passed in, nothing is region specific."""
         args = ["--catchment", self.dir, "--units", units, "--out", out]
+        start = self.config.get("calibration", {}).get("glacier_start_inventory")
+        if start:  # the game starts from the geometry the glacier parameters were calibrated on
+            bands = self.dir / f"glaciers/inventory-{start}/units-{units}/glacier-bands.csv"
+            if bands.exists():
+                args += ["--glacier-bands", bands]
         landcover = self.country.get("landcover", {})
         if "table" in landcover:
             args += ["--landcover-table", ROOT / landcover["table"]]

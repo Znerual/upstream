@@ -1193,6 +1193,9 @@ impl Basin {
                     wet.step_unit(i, forcing[i].precipitation, forcing[i].pet, runoff[i]);
                 day.runoff += w * (q - runoff[i]);
                 day.precipitation += w * rain;
+                // Falls on the open water of the wetland: counted as rain, so that rain and
+                // snowfall add up to the precipitation of the day.
+                day.rain += w * rain;
                 day.evapotranspiration += w * evap;
                 day.wetland_precipitation += w * rain;
                 day.wetland_evaporation += w * evap;

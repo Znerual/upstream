@@ -98,6 +98,8 @@ impl UpstreamSim {
     #[func]
     fn load(&mut self, dir: GString) -> GString {
         let result = package::Package::load(Path::new(&dir.to_string())).and_then(|package| {
+            // Landscape layers (glaciers, land cover, wetlands, ...) also without demand tables.
+            let landscape = landscape::Landscape::load(Path::new(&dir.to_string()), &package)?;
             let source = if package.karst.is_some() {
                 "params.txt (land, velocity, aquifer and karst)"
             } else if package.aquifer.is_some() {
@@ -105,7 +107,11 @@ impl UpstreamSim {
             } else {
                 "params.txt (land and velocity, conceptual lower zone)"
             };
-            Game::new(package, game::DEFAULT_WARMUP_YEARS).map(|g| (g, source.to_string()))
+            match landscape {
+                Some(l) => Game::with_landscape_only(package, game::DEFAULT_WARMUP_YEARS, l),
+                None => Game::new(package, game::DEFAULT_WARMUP_YEARS),
+            }
+            .map(|g| (g, source.to_string()))
         });
         let result = result.and_then(|(mut game, source)| {
             climate_game::attach(&mut game, Path::new(&dir.to_string()))?;

@@ -516,6 +516,24 @@ mod basin_tests {
     }
 
     #[test]
+    fn rain_and_snowfall_add_up_to_the_precipitation_with_wetlands() {
+        let mut b = basin().with_wetlands(WetlandLayer::new(
+            WetlandParams::default(),
+            vec![0.1, 0.0, 0.05],
+        ));
+        for d in 0..800 {
+            let day = b.step(&forcing(d));
+            assert!(
+                (day.rain + day.snowfall - day.precipitation).abs() < 1e-9,
+                "day {d}: {} + {} != {}",
+                day.rain,
+                day.snowfall,
+                day.precipitation
+            );
+        }
+    }
+
+    #[test]
     fn draining_and_restoring_conserve_water() {
         let mut basin = basin().with_wetlands(WetlandLayer::new(
             WetlandParams::default(),

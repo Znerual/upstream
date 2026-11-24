@@ -241,6 +241,31 @@ impl Game {
         )
     }
 
+    /// Like [`Game::new`] with the landscape layers of a package that has no water use (no
+    /// demand tables): land cover, glaciers, wetlands, water bodies and boundary inflows still
+    /// enter the basin; the population is zero.
+    pub fn with_landscape_only(
+        package: Package,
+        warmup_years: i32,
+        landscape: Landscape,
+    ) -> Result<Self, String> {
+        let units = package.units();
+        let setup = Setup {
+            landscape,
+            population: vec![0.0; units],
+            connected: vec![0.0; units],
+            reference_population: vec![0.0; units],
+        };
+        Self::with_spinup_landscape(
+            package,
+            warmup_years,
+            SPINUP_TOLERANCE,
+            MAX_SPINUP_CYCLES,
+            None,
+            Some(setup),
+        )
+    }
+
     fn with_spinup_water(
         package: Package,
         warmup_years: i32,
@@ -321,7 +346,12 @@ impl Game {
         if let Some(l) = landscape.as_mut() {
             model = l.attach_static(model, &package, &initial);
         }
+        // The glaciers keep their inventory geometry through the spin-up: repeating the first
+        // years would melt them down cycle after cycle, and their ice would keep the storage
+        // from converging. They take part again from the first forcing day.
+        let glaciers = model.glaciers.take();
         let cycles = model.spin_up(&package.forcing_days(0..cycle_days), tolerance, max_cycles);
+        model.glaciers = glaciers;
         let mut game = Self {
             model,
             package,

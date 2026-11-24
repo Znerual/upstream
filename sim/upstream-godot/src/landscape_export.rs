@@ -44,6 +44,9 @@ pub struct Tables {
     pub wetland_params: Option<PathBuf>,
     /// Restoration potential per unit (`unit,share`), the upper bound of the restore order.
     pub wetland_potential: Option<PathBuf>,
+    /// Glacier band table of the start geometry (`glaciers/inventory-<year>/units-<n>/`), when the
+    /// calibration starts from a dated inventory; default `glaciers/units-<n>/glacier-bands.csv`.
+    pub glacier_bands: Option<PathBuf>,
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -152,7 +155,10 @@ pub fn export_landscape(
     }
 
     // Glaciers.
-    let bands = catchment.join(format!("glaciers/units-{units_n}/glacier-bands.csv"));
+    let bands = tables
+        .glacier_bands
+        .clone()
+        .unwrap_or_else(|| catchment.join(format!("glaciers/units-{units_n}/glacier-bands.csv")));
     if present(&bands) {
         let text = read(&bands)?;
         let rows = glacier_layer::parse_band_rows(&text)?;
