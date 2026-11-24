@@ -216,7 +216,10 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # UPSTREAM_SUMMARY=1 shows the end-of-season summary (automated runs hide it; UPSTREAM_HIDE_MESSAGES=1
 # hides it even then); UPSTREAM_INTRO=1 shows the introduction (interactive games only otherwise,
 # UPSTREAM_INTRO=0 skips it there); UPSTREAM_ABOUT=1 opens the About window; UPSTREAM_HOVER_UNIT=N
-# shows unit N as hovered in the status line.
+# shows unit N as hovered in the status line; UPSTREAM_NEWS=paper|1|archive shows the folded newspaper,
+# the latest front page or the archive of world news, UPSTREAM_NEWS_PAGE=N front page N (0 oldest, -1
+# latest; automated runs hide the paper otherwise). Add --resolution 1280x720 (or 1920x1080) to the Godot
+# arguments for other window sizes.
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
@@ -232,6 +235,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
+| `scripts/news.gd`, `shaders/newsprint.gdshader` | Newspaper of historic world events (`docs/modules/events.md`): folded paper on the map after a season with news, front page (fictional masthead, lead story with picture, caption and credit, effects in the game, side stories or earlier front pages), Older, Newer and archive, Newspaper button in the top bar; pictures printed as halftone by the shader; `news_checks.gd` is its smoke test (pages, picture credits and licences, fonts) |
+| `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Old Standard TT and UnifrakturMaguntia (SIL OFL, licence texts beside them) |
 | `scripts/intro.gd` | One-page, skippable introduction at the start of an interactive game (role, goal, Next season, where views, build, research and reports are); skipped in automated runs unless `UPSTREAM_INTRO=1`, reopened from the About window |
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
@@ -262,6 +267,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   `research_info()` (per knowledge node: tier name, prerequisites, unlocked stations, view levels,
   features and preview bands; `research_info.rs`). `view_info` has `available` (false when the package
   lacks the view's layer; the selector leaves such views out).
+- Newspaper, also on `UpstreamActions` (`news_api.rs`): `news_count()`, `news_page(index)` (season, year and the
+  stories with headline, deck, story, date, weight, effect lines and source; -1 = latest), `news_archive()`.
 - `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`, `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`.
 - `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
   `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.

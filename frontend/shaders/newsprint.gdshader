@@ -15,7 +15,8 @@ void fragment() {
 	vec4 c = texture(TEXTURE, UV);
 	float l = dot(c.rgb, vec3(0.299, 0.587, 0.114));
 	l = clamp((l - 0.5) * contrast + 0.52, 0.0, 1.0);
-	// Newsprint never reaches full black: lift the shadows.
+	// Near-white stays bare paper; newsprint never reaches full black: lift the shadows.
+	l = mix(l, 1.0, smoothstep(0.84, 0.94, l));
 	l = mix(0.14, 1.0, l);
 	vec2 p = FRAGCOORD.xy / cell_px;
 	vec2 q = vec2(p.x + p.y, p.y - p.x) * 0.70710678;

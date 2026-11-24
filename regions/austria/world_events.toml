@@ -33,7 +33,7 @@ headline = "Cholera breaks out in Naples"
 deck = "Mussels from the polluted bay blamed; Italy vaccinates hundreds of thousands"
 story = "Health authorities in Naples have confirmed cases of cholera, the first in Italy for decades. Raw mussels from the polluted bay are suspected. Mass vaccination has begun, and neighbouring countries check travellers and imported seafood."
 reason = "The 1973 Naples outbreak (El Tor cholera of the seventh pandemic) raised the risk of imported cases for a neighbour of Italy; imports x3 for 2 seasons."
-source = "1973 cholera outbreak in Naples, late August 1973: https://en.wikipedia.org/wiki/1973_cholera_outbreak_in_Naples ; the day is approximate (first cases late August)"
+source = "1973 cholera epidemic in Naples (El Tor, mussels): Maurizio et al. 2025, Open Medicine 20, 20241029, doi 10.1515/med-2024-1029 (abstract read); the day is approximate (first cases late August 1973, recalled)"
 status = "derived"
 [[event.effect]]
 kind = "cholera_imports"
