@@ -391,30 +391,70 @@ pub fn lower_mul_many_t(l: &[f64], n: usize, xs: &[f64], ys: &mut [f64]) {
         return;
     }
     use rayon::prelude::*;
-    // Vectors interleaved per element: xt[k * count + v] = xs[v][k].
-    let mut xt = vec![0.0; n * count];
+    // Vectors in groups of LANES, interleaved per element within a group:
+    // xt[(g * n + k) * LANES + j] = xs[g * LANES + j][k] (zero beyond the last vector).
+    const LANES: usize = 8;
+    let groups = count.div_ceil(LANES);
+    let mut xt = vec![0.0; groups * n * LANES];
     for (v, x) in xs.chunks_exact(n).enumerate() {
+        let (g, j) = (v / LANES, v % LANES);
         for (k, &val) in x.iter().enumerate() {
-            xt[k * count + v] = val;
+            xt[(g * n + k) * LANES + j] = val;
         }
     }
     let start = sum_start();
+    // Two rows of L share every load of the vectors; each accumulator sums in the order of
+    // `lower_mul` (k = 0, 1, ...), so the tiling does not change any value.
     const ROWS: usize = 16;
     ys[..n * count]
         .par_chunks_mut(ROWS * count)
         .enumerate()
         .for_each(|(block, out)| {
             let i0 = block * ROWS;
-            for (r, acc) in out.chunks_exact_mut(count).enumerate() {
+            let rows = out.len() / count;
+            let mut r = 0;
+            while r < rows {
+                let pair = rows - r >= 2;
                 let i = i0 + r;
-                acc.fill(start);
-                let row = &l[i * n..i * n + i + 1];
-                for (k, &a) in row.iter().enumerate() {
-                    let xk = &xt[k * count..(k + 1) * count];
-                    for (s, &b) in acc.iter_mut().zip(xk) {
-                        *s += a * b;
+                for g in 0..groups {
+                    let xg = &xt[g * n * LANES..(g + 1) * n * LANES];
+                    let mut acc0 = [start; LANES];
+                    let mut acc1 = [start; LANES];
+                    let row0 = &l[i * n..i * n + i + 1];
+                    if pair {
+                        let row1 = &l[(i + 1) * n..(i + 1) * n + i + 2];
+                        // Shared part of the two rows, then the last term of row i + 1.
+                        for (k, (&a0, &a1)) in row0.iter().zip(row1).enumerate() {
+                            let x: &[f64; LANES] =
+                                xg[k * LANES..(k + 1) * LANES].try_into().unwrap();
+                            for j in 0..LANES {
+                                acc0[j] += a0 * x[j];
+                                acc1[j] += a1 * x[j];
+                            }
+                        }
+                        let x: &[f64; LANES] =
+                            xg[(i + 1) * LANES..(i + 2) * LANES].try_into().unwrap();
+                        for j in 0..LANES {
+                            acc1[j] += row1[i + 1] * x[j];
+                        }
+                    } else {
+                        for (k, &a) in row0.iter().enumerate() {
+                            let x: &[f64; LANES] =
+                                xg[k * LANES..(k + 1) * LANES].try_into().unwrap();
+                            for j in 0..LANES {
+                                acc0[j] += a * x[j];
+                            }
+                        }
+                    }
+                    let lanes = (count - g * LANES).min(LANES);
+                    out[r * count + g * LANES..r * count + g * LANES + lanes]
+                        .copy_from_slice(&acc0[..lanes]);
+                    if pair {
+                        out[(r + 1) * count + g * LANES..(r + 1) * count + g * LANES + lanes]
+                            .copy_from_slice(&acc1[..lanes]);
                     }
                 }
+                r += if pair { 2 } else { 1 };
             }
         });
 }
