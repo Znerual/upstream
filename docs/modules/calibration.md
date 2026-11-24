@@ -1,0 +1,98 @@
+# Calibration
+
+Code: `sim/upstream-sim/src/calibrate.rs` (`dds`, `dds_parallel`, `Parallel`, `Rng`), the objectives in
+`sim/upstream-cli/src/main.rs` (`upstream-cli basin --calibrate N`) and `sim/upstream-cli/src/country_zone.rs`
+(`upstream-cli country calibrate`, parameter zones of the country model). Pipeline: `build_region.py --steps calibrate`
+(`--seed`, `--seeds`, `--threads`, `--batch`, `--variant`) and `build_country.py --steps zones` (`--threads`, `--batch`).
+Validation: the entry "parallel calibration" of 2026-11-24 in `docs/validation/`.
+
+## Search
+
+Dynamically Dimensioned Search (Tolson and Shoemaker 2007, Water Resources Research 43, W01413, section 2.1): one
+current best solution; each candidate perturbs a random subset of the parameters by a normal step of 0.2 times the
+parameter range, reflected at the bounds; the probability of perturbing a parameter falls from 1 to 0 with the
+logarithm of the evaluation count, so the search narrows from global to local within the fixed budget. A candidate
+replaces the best when it is at least as good. The objective is maximised (KGE or its combinations with log-flow KGE,
+low flows and the glacier balance, see `upstream-cli basin --objective`). Every random draw comes from SplitMix64 seeded
+by `--seed`, so a calibration is reproducible.
+
+Conventions of the donors and zones (validation entries of 2026-11-24): 3000 runs per seed (1500 for the Oetztal),
+three seeds, the seed with the best calibration objective kept.
+
+## Where a model run spends its time
+
+Profile of 2026-11-24 (timers around the phases of `Basin::step_weather`, removed again; release build). A calibration
+run simulates from 1950 to the end of the calibration years (about 15,700 days); inputs are read once per process.
+
+| Phase | Ybbs at Opponitz, units-200 (23 units, Lunzer See) | North-east zone (141 units) | Bavarian molasse zone (226 units) |
+|---|---|---|---|
+| One model run | 0.12 s | 0.45 s | 1.4 s |
+| Land columns (soil, snow, layered soil) | 23 % | 47 % | 40 % |
+| Aquifer solve | 24 % | 35 % | 43 % |
+| River routing | 7 % | 8 % | 7 % |
+| Lake outflow (one natural lake) | 34 % | - | - |
+| Karst stores | 6 % | 4 % | 4 % |
+| Water use, boundary inflows, seepage, the day's record | 5 % | 3 % | 3 % |
+| Of which spin-up (steady aquifer start, cycles of the first year) | - | 7 % | 49 % |
+| Objective, building the model, input I/O | < 1 % | < 1 % | < 1 % |
+
+The glacier layer and the wetlands take under 0.5 % in both zones. The lake outflow was a bisection of 80 halvings per
+day; it now stops once the bracket no longer changes, which gives the same storage to the last bit (`lakes.rs`,
+`Lake::solve_storage`).
+
+## Parallel search
+
+Three ways to use the cores were weighed against the profile:
+
+1. **Units of one model run in parallel.** The land columns of a day are independent, but the aquifer solve and the
+   routing couple the units every day, so the threads would meet at a barrier about 15,700 times per run. The land
+   phase is 23 to 47 % of a run: with 8 threads the run could at best become 1.25 times (Opponitz) to 1.7 times (north-
+   east zone) faster, before the barrier cost of a few microseconds on days of 7 to 40 microseconds. Not done; it would
+   also need the per-unit state of `Basin` split from its shared layers.
+2. **Several DDS candidates at once** (`dds_parallel`). The runs of a calibration are independent once their
+   candidates are drawn, so a batch of runs keeps every thread busy for the whole run.
+3. **Several seeds or catchments at once** in the drivers, within a thread budget. No effect on any result.
+
+Implemented: 2 and 3.
+
+`dds_parallel` keeps up to `batch` candidates in flight. Candidate `k` is drawn right after evaluation `k - batch` has
+been applied, from the best of the evaluations `0..=k - batch`; results are applied in the order of `k` with the
+sequential acceptance rule. The search therefore depends on the seed and the batch only: not on the number of threads,
+not on which run finishes first. With batch 1 it is `dds` with the same draws and the same result. Unlike a synchronous
+batch, which waits for the slowest run of each batch (zone runs vary from 1.3 to 3 s with the number of spin-up
+cycles), a thread takes the next candidate as soon as the run `batch` places earlier is applied; a batch larger than the
+thread count keeps the threads busy when run times differ, at the price of older information in each candidate.
+
+The cost of the batch is that a candidate does not know the last `batch - 1` results. On test functions in 25
+dimensions with 3000 runs and 40 seeds (Rosenbrock, Griewank; Ackley with 20 seeds), batches of 2 to 8 stayed within
+the seed noise of sequential DDS and batch 16 was clearly worse on the multimodal functions (Griewank mean -0.66 against
+-0.50).
+
+Measured on the model (validation entry of 2026-11-24, 3000 runs per seed): over nine seeds of the Kamp at Zwettl the
+mean objective of batch 3 and batch 8 lies within 0.001 of sequential DDS (0.8717, 0.8721 against 0.8727), the
+validation KGE within 0.005; batch 8 spreads more between seeds (standard deviation 0.011 against 0.007). Ybbs at
+Opponitz (three seeds) and the north-east zone (three seeds, batch 8) agree within 0.003. Because every candidate draws
+the same number of random numbers whatever point it perturbs, a batched search uses the same random stream as the
+sequential one and departs from it only around improvements.
+
+Speed: one calibration ran 3.1 to 3.6 times faster on 4 threads than on 1 (Opponitz, Kamp, north-east zone; the
+Bavarian zone 4.2 times on 8). Beyond 4 threads the shared machine had no free cores during the measurement.
+
+## Use
+
+| Command | Options |
+|---|---|
+| `upstream-cli basin ... --calibrate N` | `--threads T` (default 1), `--batch B` (default T) |
+| `upstream-cli country calibrate ... --calibrate N` | the same |
+| `build_region.py --steps calibrate` | `--threads T` (budget of the step), `--batch B`, `--seeds 1,2,3` with `--variant V` (runs `V-s1`, `V-s2`, `V-s3` at once) |
+| `build_country.py --steps zones` | `--threads T` (all seeds of the selected zones at once), `--batch B` |
+
+The drivers deal the budget out over the runs (`build_region.thread_plan`: 8 threads over 3 seeds gives 3, 3 and 2) and
+give every run the same batch (default the most threads any run gets, here 3), so the seeds of one call search alike.
+The default batch still follows the budget: pass `--batch` to get the same parameters with another budget. With fewer threads than runs, the runs queue with one thread each. A zone run holds
+about 1.7 GB (the country forcing) whatever its thread count; a catchment run under 0.1 GB.
+
+Reproducing a parameter file needs its seed and batch: the batch is in the log line of the objective
+(`objective ...: 0.8925 (DDS batch 3, 3 threads)`), the seed in the command line; the zone `log.txt` names both
+(`(seed 1, batch 3, 3 threads)`). Runs
+without `--threads` and `--batch` are sequential DDS as before.
