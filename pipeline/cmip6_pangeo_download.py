@@ -186,7 +186,7 @@ def main() -> None:
             model, scenario, variable, _ = futures[f]
             try:
                 info = f.result()
-            except Exception as error:  # one broken store must not stop the others
+            except Exception as error:  # noqa: BLE001 - any error of one store must not stop the others
                 failed.append(f"{model} {scenario} {variable}: {error!r}")
                 print(f"{n}/{len(jobs)} FAILED {model} {scenario} {variable}: {error!r}", flush=True)
                 continue
