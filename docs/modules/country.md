@@ -235,17 +235,20 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
 
 `build_country.py --steps population,wetlands,climate_patterns,weather,display` writes `data/export/austria/`:
 
-- the display terrain at 1 km (594 x 322 cells, `terrain_export.py --block 5`, rivers from 150 km2), the units
+- the display terrain at 1 km (608 x 403 cells since the extension, 594 x 322 before; `terrain_export.py --block 5`, rivers from 150 km2), the units
   with their parameter zones (`zones.csv`, `unit_zones.csv`, `zones/<donor>.txt`; `params.txt` holds the glacier
-  donor's set, which the basin-wide glacier layer and the frozen-ground switch read), the forcing package (591 MB:
-  909 units x 27,027 days x 6 float32), the observed Danube at Thebnerstrassl as the outlet record;
-- the landscape components the country has data for: the four cut inflows (`landscape/boundaries`, with their
+  donor's set, which the basin-wide glacier layer and the frozen-ground switch read), the forcing package (788 MB:
+  1,216 units x 27,027 days x 6 float32), `owners.csv` (1.5), the observed Danube at Thebnerstrassl as the outlet record;
+- the landscape components the country has data for: the sixteen cut inflows (`landscape/boundaries`, with their
   neighbour ids), the glaciers of the 1969 inventory, the wetlands (present CORINE 1990 extent, GLWD v2 potential);
 - the demand tables of 1951, 1971, 1991, 2011 and 2023 from the population rasters (GHS-POP tiles R4_C19 and
-  R4_C20, scaled to the municipal censuses), and the settlements and industry (`export_sites`);
+  R4_C20, scaled to the municipal censuses; 9.3 million people in Austrian units, 6.6 million in German and 1.4
+  million in Czech units in 2023), and the settlements and industry (`export_sites`: 356 settlements and 911
+  industrial sites, all from Austrian municipal data, so the foreign units have demand but no named towns yet);
 - the climate files (`export_climate`): the patterns of the Ybbs at Greimpersdorf as a stand-in
   (`[climate] patterns_from`), the heavy-day shares and land parameters per unit from the package, and the
-  weather generator trained on the country forcing.
+  weather generator trained on the country forcing (for the extended package of 2026-11-24 the fit was still running
+  at the export: the package has no generator until the steps `weather` and `display` are rerun).
 
 Not yet in the country package (the catchment packages have them): land cover (needs ESA WorldCover and HILDA+
 over the country), water bodies (HydroLAKES and GDW candidates on the country units), the water-quality loads and
