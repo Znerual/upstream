@@ -316,6 +316,26 @@ class Country:
         if self.missing("weather/params.txt"):
             br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather")
 
+    def display_sites(self, out: pathlib.Path, params: pathlib.Path):
+        """Settlements and industry of the map, as build_region.py's display_sites with the region's display table."""
+        population = self.dir / "population/population.json"
+        if not population.exists():
+            return
+        candidates = self.dir / "sites/industry-candidates.csv"
+        if self.missing("sites/industry-candidates.csv"):
+            args = [population, candidates]
+            corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.region.get("landcover", {}).get("change_years", [])]
+            corine = [str(c) for c in corine if c.is_dir()]
+            if corine:
+                args += ["--corine", ",".join(corine)]
+            plants = ROOT / "data/raw/hydrowaste/v10/HydroWASTE_v10.csv"
+            q = self.region.get("quality", {})
+            if self.region["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
+                args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
+            br.python("industry_download.py", *args)
+        br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
+               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates)
+
     def display(self):
         d = self.config.get("display", {})
         out = ROOT / "data/export" / self.name
@@ -359,7 +379,7 @@ class Country:
             landscape += ["--glacier-bands", bands]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--",
                "--catchment", self.dir, "--units", blocks, "--out", out, *landscape)
-        br.Catchment.display_sites(self.as_catchment(), out)
+        self.display_sites(out, ROOT / d.get("sites_params", "regions/common/sites.toml"))
         inputs = [ROOT / "regions" / self.config["country"] / "country.toml", self.dir / "dem.tif",
                   units / "labels.bin", units / "units.csv"]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)

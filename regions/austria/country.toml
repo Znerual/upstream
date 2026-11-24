@@ -145,3 +145,5 @@ margin_cells = 4
 river_km2 = 150
 band_width_m = 300
 outlet_hzb = 207407
+# Display table of the settlements and industry (towns of 2,000 persons and more on the 200 m population grid).
+sites_params = "regions/common/sites-country.toml"
