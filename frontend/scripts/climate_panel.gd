@@ -202,11 +202,12 @@ func _stat(parent: Control, title: String, value: String, color := TEXT) -> void
 
 
 func _build_badge() -> void:
-	# Top bar group: the era of the weather and the button of the climate window.
+	# Top bar group: the button of the climate window and the era of the weather.
 	_badge_panel = layout.add_top_group(8)
 	_badge_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	_badge_label = _label(_badge_panel, "", 13)
+	# The button first, so that it follows the other window buttons of the top bar.
 	_badge_button = _button(_badge_panel, "Climate", toggle, true)
+	_badge_label = _label(_badge_panel, "", 13)
 
 
 func _build_window() -> void:

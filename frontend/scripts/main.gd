@@ -16,6 +16,7 @@ extends Node3D
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
 ##   UPSTREAM_INTRO=1|0     show or skip the introduction (shown in interactive games only, intro.gd)
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
+##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
@@ -448,6 +449,8 @@ func _screenshot_run(path: String) -> void:
 		hud.hide_summary()
 	if OS.get_environment("UPSTREAM_ABOUT") == "1":
 		hud.toggle_about()
+	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
+		hud.set_hover(int(OS.get_environment("UPSTREAM_HOVER_UNIT")), views.current)
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

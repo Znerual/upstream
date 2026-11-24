@@ -29,7 +29,7 @@ static func wanted() -> bool:
 
 func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	layout = p_layout
-	_window = layout.add_window(Vector2(640, 520), Color(0.09, 0.115, 0.16, 0.985))
+	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Color(0.09, 0.115, 0.16, 0.985))
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	_window.add_child(outer)
@@ -71,7 +71,7 @@ func _parts(catchment: String, has_actions: bool) -> Array:
 		return [
 			["Your map", "This is the catchment of the %s, a landscape package: it has no towns, water use or budget, only the water cycle. Rain and snow fall as the weather of the record, snow and ice store water and release it, rivers carry it to the outlet gauge." % catchment],
 			["Next season", "One turn is one season. Next season (top left) plays its days; a short summary of what you could see follows, and the Season tab on the right keeps the full report."],
-			["What you can see", "Map views (left) show the land and what can be seen from the ground: snow cover, glaciers, rivers, land cover. Locked views say what they would need. Click the map to inspect a unit; drag to pan and use the wheel to zoom."],
+			["What you can see", "Map views (left) show the land and what can be seen from the ground: snow cover, glaciers and rivers. Locked views say what they would need. Click the map to inspect a unit; drag to pan and use the wheel to zoom."],
 		]
 	return [
 		["Your role", "You run the water administration of a country whose rivers, lakes and aquifers are those of the %s. Season by season you decide what to build, what to research and which laws to pass." % catchment],
