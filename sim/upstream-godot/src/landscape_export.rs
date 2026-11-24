@@ -11,7 +11,7 @@
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
-//! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
+//! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv` and `industry.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
 //! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
 //!
 //! Every table is parsed with the loader the game uses before it is copied, so a bad file
@@ -242,9 +242,11 @@ pub fn export_landscape(
         for name in ["landuse-units.csv", "plants.csv", "surplus.csv"] {
             write(&dir.join(name), &read(&loads.join(name))?)?;
         }
-        let roads = loads.join("roads-units.csv");
-        if present(&roads) {
-            write(&dir.join("roads-units.csv"), &read(&roads)?)?;
+        for optional in ["roads-units.csv", "industry.csv"] {
+            let path = loads.join(optional);
+            if present(&path) {
+                write(&dir.join(optional), &read(&path)?)?;
+            }
         }
         write(&dir.join("quality-common.toml"), &read(common)?)?;
         if let Some(region) = &tables.quality_region {

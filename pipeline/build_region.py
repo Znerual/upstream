@@ -75,6 +75,11 @@ def python(script: str, *args) -> str:
 EHYD_URL = "https://ehyd.gv.at/services/AreaSelection/download?cat={cat}&reg=10"
 
 
+def eprtr_table(quality: dict) -> pathlib.Path:
+    """Region table of industrial releases to water made by `eprtr_convert.py` (may not exist)."""
+    return ROOT / "data/processed/eprtr" / f"{quality.get('eprtr_iso2', 'xx').lower()}-water.csv"
+
+
 def ehyd_bundle(cat: str) -> pathlib.Path:
     """Downloads and unpacks an eHYD bundle (owf surface water, qu springs, gw groundwater)."""
     target = ROOT / "data/raw/ehyd" / cat
@@ -573,6 +578,13 @@ class Catchment:
                 run("unzip", "-oq", raw / "HydroWASTE_v10.zip", "-d", raw / "v10")
             python("loads_plants_hydrowaste.py", raw / "v10/HydroWASTE_v10.csv", labels, out / "plants.csv",
                    "--country", q["hydrowaste_iso3"])
+        if src.get("industry_releases") == "eea-industrial-reporting" and self.missing("loads/industry.csv"):
+            table = eprtr_table(q)
+            if table.exists():
+                python("loads_industry_eprtr.py", table, labels, out / "industry.csv")
+            else:
+                print(f"loads: no industrial releases ({table} missing; see docs/verification.md), "
+                      "factories carry no load")
         if src.get("landuse") == "esa-worldcover" and self.missing("loads/landuse-units.csv"):
             python("loads_landuse_worldcover.py", ROOT / "data/raw/worldcover", labels, out / "landuse-units.csv")
         if src.get("nutrient_surplus") == "eurostat-gnb" and self.missing("loads/surplus.csv"):
@@ -930,6 +942,9 @@ class Catchment:
             q = self.country.get("quality", {})
             if self.country["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
+            eprtr = eprtr_table(q)
+            if self.country["sources"].get("industry_releases") == "eea-industrial-reporting" and eprtr.exists():
+                args += ["--eprtr", eprtr]
             python("industry_download.py", *args)
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
             "--catchment", self.dir, "--out", out, "--params", ROOT / "regions/common/sites.toml",

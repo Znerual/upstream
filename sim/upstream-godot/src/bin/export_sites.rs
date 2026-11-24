@@ -2,20 +2,23 @@
 //!
 //! Records its inputs and outputs in `<out>/manifest.json` (`upstream_godot::package_manifest`).
 //!
-//! Usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV]
+//! Usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV] [--eprtr CSV]
 //!
 //! `--catchment` is the catchment directory of `pipeline/build_region.py` (with `population/`),
 //! `--out` the package directory (the display terrain and the demand tables must be in it),
 //! `--params` the display parameters (`regions/common/sites.toml`), `--industry` the candidate
-//! list of `pipeline/industry_download.py`. Writes `<out>/landscape/settlements.csv` and
+//! list of `pipeline/industry_download.py`, `--eprtr` the region table of industrial releases to
+//! water (`pipeline/eprtr_convert.py`). Writes `<out>/landscape/settlements.csv` and
 //! `industry.csv`; see `upstream_godot::sites_export`.
 
 use std::path::{Path, PathBuf};
 
-const USAGE: &str = "usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV]";
+const USAGE: &str =
+    "usage: export_sites --catchment DIR --out DIR --params TOML [--industry CSV] [--eprtr CSV]";
 
 fn main() {
-    let (mut catchment, mut out, mut params, mut industry) = (None, None, None, None);
+    let (mut catchment, mut out, mut params, mut industry, mut eprtr) =
+        (None, None, None, None, None);
     let mut args = std::env::args().skip(1);
     while let Some(flag) = args.next() {
         let Some(value) = args.next() else {
@@ -28,6 +31,7 @@ fn main() {
             "--out" => out = Some(path),
             "--params" => params = Some(path),
             "--industry" => industry = Some(path),
+            "--eprtr" => eprtr = Some(path),
             _ => {
                 eprintln!("{USAGE}");
                 std::process::exit(2);
@@ -44,6 +48,7 @@ fn main() {
         Path::new(&out),
         Path::new(&params),
         industry.as_deref(),
+        eprtr.as_deref(),
     )
     .and_then(|counts| {
         recording.finish(&out)?;

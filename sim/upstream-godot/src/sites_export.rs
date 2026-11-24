@@ -26,11 +26,29 @@
 //! are dropped. The size class 1 to 3 follows the polygon area or the persons served. A site
 //! discharges if a river lies within `river_reach_cells` of it; the
 //! discharge point is the nearest point of the river polylines.
+//!
+//! **Reported releases.** Candidate factories with source `eprtr` are the facilities of the EEA
+//! Industrial Reporting database (IED and E-PRTR) that report direct releases to water. Each
+//! joins the nearest CORINE polygon site within `eprtr_match_m` (the site keeps the polygon
+//! position, area and survey years and takes source `eprtr`, the name of its largest facility
+//! and the reported load) or, if none is near, stands alone without survey years. The load
+//! columns of `industry.csv` (`bod_kg`, `n_kg`, `p_kg`, `cl_kg`, kg per year) are those of the
+//! latest reporting year of the register (`quality::industry::facility_loads`; carried-over
+//! values are marked `estimated`), `load` of a factory is the population equivalent of the
+//! reported load, and the size class is the larger of the area class and the load class on the
+//! thresholds of the plants. The quality model reads the same facilities with their whole
+//! series (`quality::industry`, the loads table of the package).
 
 use std::{collections::HashMap, fs, path::Path};
 
 use toml::Table as Toml;
-use upstream_sim::population;
+use upstream_sim::{
+    population,
+    quality::{
+        industry::{self as releases, FacilityLoad, Release},
+        loads::Emission,
+    },
+};
 
 use crate::{
     package::{NO_UNIT, Table},
@@ -46,6 +64,7 @@ pub struct SiteParams {
     pub gap_blocks: i64,
     pub min_population: f64,
     pub merge_m: f64,
+    pub eprtr_match_m: f64,
     pub factory_size_area_ha: [f64; 2],
     pub plant_size_persons: [f64; 2],
     pub river_reach_cells: f64,
@@ -79,6 +98,7 @@ impl SiteParams {
             gap_blocks: num("settlements", "gap_blocks")? as i64,
             min_population: num("settlements", "min_population")?,
             merge_m: num("industry", "merge_m")?,
+            eprtr_match_m: num("industry", "eprtr_match_m")?,
             factory_size_area_ha: pair("industry", "factory_size_area_ha")?,
             plant_size_persons: pair("industry", "plant_size_persons")?,
             river_reach_cells: num("industry", "river_reach_cells")?,
@@ -528,6 +548,23 @@ pub struct IndustryRow {
     pub year_to: i32,
     /// Discharge point in cells and its unit, if the site discharges into a river.
     pub outflow: Option<([f64; 2], u16)>,
+    /// Reported direct releases to water (factories of the industrial reporting register).
+    pub reported: Option<Reported>,
+}
+
+/// Reported direct releases to water of a site in the latest reporting year of the register
+/// (`quality::industry`): oxygen demand as BOD, nitrogen, phosphorus and chloride, kg per year.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reported {
+    pub kg: [f64; 4],
+    pub year: i32,
+    /// The value of that year is carried over from earlier reports (back-cast rules).
+    pub estimated: bool,
+}
+
+/// Site id of a facility of the release table; `industry_download.py` writes the same id.
+pub fn facility_site_id(facility: &str) -> String {
+    format!("eprtr-{}", facility.replace(',', " "))
 }
 
 /// Nearest point of the river polylines to `p` (cells) and its distance.
@@ -561,6 +598,7 @@ pub fn industry(
     terrain: &Terrain,
     zone_names: &dyn Fn(f64, f64) -> Option<String>,
     params: &SiteParams,
+    reported: &[Release],
 ) -> Result<Vec<IndustryRow>, String> {
     let disp = Display::read(display)?;
     let text = read_text(candidates)?;
@@ -569,7 +607,7 @@ pub fn industry(
     let (c_id, c_kind, c_src, c_name) = (col("id")?, col("kind")?, col("source")?, col("name")?);
     let surveys: Vec<i32> = {
         let mut y: Vec<i32> = (0..t.len())
-            .filter(|&r| t.cell(r, c_kind) == "factory")
+            .filter(|&r| t.cell(r, c_kind) == "factory" && t.cell(r, c_src) != "eprtr")
             .filter_map(|r| t.number(r, "year").ok().map(|v| v as i32))
             .collect();
         y.sort_unstable();
@@ -587,11 +625,27 @@ pub fn industry(
         last: i32,
         id: String,
         source: String,
+        /// Facilities of the industrial reporting register belonging to the site.
+        facilities: Vec<(String, FacilityLoad)>,
+        /// A register facility without a land-cover polygon (no survey years, no area).
+        standalone: bool,
     }
+    let ref_year = releases::latest_year(reported);
+    let loads: HashMap<String, FacilityLoad> = releases::facility_loads(reported, ref_year)
+        .into_iter()
+        .map(|f| (facility_site_id(&f.facility), f))
+        .collect();
+    let mut register: Vec<(String, String, f64, f64)> = Vec::new();
     let mut groups: Vec<Group> = Vec::new();
     for r in 0..t.len() {
         let (x, y) = (t.number(r, "x")?, t.number(r, "y")?);
         match t.cell(r, c_kind) {
+            "factory" if t.cell(r, c_src) == "eprtr" => register.push((
+                t.cell(r, c_id).to_string(),
+                t.cell(r, c_name).to_string(),
+                x,
+                y,
+            )),
             "factory" => {
                 let year = t.number(r, "year")? as i32;
                 let area = t.number(r, "area_m2")?;
@@ -612,6 +666,8 @@ pub fn industry(
                         last: year,
                         id: t.cell(r, c_id).to_string(),
                         source: t.cell(r, c_src).to_string(),
+                        facilities: Vec::new(),
+                        standalone: false,
                     });
                 }
             }
@@ -640,11 +696,47 @@ pub fn industry(
                     year_from: 0,
                     year_to: 0,
                     outflow,
+                    reported: None,
                 });
             }
             other => return Err(format!("industry candidates: unknown kind {other:?}")),
         }
     }
+    // Register facilities join the nearest land-cover polygon site within `eprtr_match_m`
+    // (the polygon keeps its position, area and survey years); the others stand alone.
+    register.sort_by(|a, b| a.0.cmp(&b.0));
+    for (id, name, x, y) in register {
+        let load = loads.get(&id).cloned().unwrap_or_else(|| FacilityLoad {
+            facility: name.clone(),
+            unit: 0,
+            loads: Default::default(),
+            kg_yr: [0.0; 4],
+            estimated: false,
+        });
+        let near = groups
+            .iter_mut()
+            .filter(|g| !g.standalone && (g.x - x).hypot(g.y - y) <= params.eprtr_match_m)
+            .min_by(|a, b| {
+                (a.x - x)
+                    .hypot(a.y - y)
+                    .total_cmp(&(b.x - x).hypot(b.y - y))
+            });
+        match near {
+            Some(g) => g.facilities.push((name, load)),
+            None => groups.push(Group {
+                x,
+                y,
+                area: 0.0,
+                first: 0,
+                last: 0,
+                id,
+                source: "eprtr".into(),
+                facilities: vec![(name, load)],
+                standalone: true,
+            }),
+        }
+    }
+    let emission = Emission::default();
     let (first_survey, last_survey) = (surveys.first().copied(), surveys.last().copied());
     for g in groups {
         let site = disp.cell(g.x, g.y);
@@ -655,40 +747,74 @@ pub fn industry(
             continue;
         };
         let ha = g.area / 1e4;
+        // Size from the polygon area and from the reported load, as population equivalents on
+        // the thresholds of the plants; the larger class counts.
+        let pe: f64 = g
+            .facilities
+            .iter()
+            .map(|(_, f)| f.population_equivalent(&emission))
+            .fold(0.0, |a, b| a + b);
         let size = 1
-            + u8::from(ha >= params.factory_size_area_ha[0])
-            + u8::from(ha >= params.factory_size_area_ha[1]);
+            + u8::from(ha >= params.factory_size_area_ha[0] || pe >= params.plant_size_persons[0])
+            + u8::from(ha >= params.factory_size_area_ha[1] || pe >= params.plant_size_persons[1]);
         let before = surveys.iter().rev().find(|&&s| s < g.first);
         let after = surveys.iter().find(|&&s| s > g.last);
-        let year_from = if Some(g.first) == first_survey {
+        let year_from = if g.standalone || Some(g.first) == first_survey {
             0
         } else {
             before.map_or(0, |&b| (b + g.first) / 2)
         };
-        let year_to = if Some(g.last) == last_survey {
+        let year_to = if g.standalone || Some(g.last) == last_survey {
             0
         } else {
             after.map_or(0, |&a| (g.last + a) / 2)
         };
         let place = zone_names(g.x, g.y).unwrap_or_default();
+        let biggest = g.facilities.iter().max_by(|a, b| {
+            let (pa, pb) = (
+                a.1.population_equivalent(&emission),
+                b.1.population_equivalent(&emission),
+            );
+            pa.total_cmp(&pb).then_with(|| b.0.cmp(&a.0))
+        });
+        let name = match biggest {
+            Some((n, _)) if !n.is_empty() => n.clone(),
+            Some(_) => "Industrial facility".into(),
+            None if place.is_empty() => "Industrial area".into(),
+            None => format!("Industrial area near {place}"),
+        };
+        let reported = (!g.facilities.is_empty()).then(|| {
+            let mut kg = [0.0; 4];
+            for (_, f) in &g.facilities {
+                for (k, v) in kg.iter_mut().zip(f.kg_yr) {
+                    *k += v;
+                }
+            }
+            Reported {
+                kg,
+                year: ref_year,
+                estimated: g.facilities.iter().any(|(_, f)| f.estimated),
+            }
+        });
         rows.push(IndustryRow {
             id: g.id,
             kind: "factory".into(),
-            source: g.source,
-            name: if place.is_empty() {
-                "Industrial area".into()
+            source: if g.facilities.is_empty() {
+                g.source
             } else {
-                format!("Industrial area near {place}")
+                "eprtr".into()
             },
+            name,
             unit,
             x: site[0],
             z: site[1],
             size,
             area_ha: ha,
-            load: 0.0,
+            load: pe,
             year_from,
             year_to,
             outflow,
+            reported,
         });
     }
     rows.sort_by(|a, b| a.kind.cmp(&b.kind).then(a.id.cmp(&b.id)));
@@ -729,7 +855,7 @@ fn settlements_csv(rows: &[SettlementRow], years: &[i32]) -> String {
 
 fn industry_csv(rows: &[IndustryRow]) -> String {
     let mut s = String::from(
-        "id,kind,source,name,unit,x,z,size,area_ha,load,year_from,year_to,out_x,out_z,out_unit\n",
+        "id,kind,source,name,unit,x,z,size,area_ha,load,year_from,year_to,out_x,out_z,out_unit,bod_kg,n_kg,p_kg,cl_kg,load_year,estimated\n",
     );
     for r in rows {
         let (ox, oz, ou) = match r.outflow {
@@ -740,8 +866,20 @@ fn industry_csv(rows: &[IndustryRow]) -> String {
             ),
             None => (String::new(), String::new(), String::new()),
         };
+        let rep = match &r.reported {
+            Some(p) => format!(
+                "{:.0},{:.0},{:.0},{:.0},{},{}",
+                p.kg[0],
+                p.kg[1],
+                p.kg[2],
+                p.kg[3],
+                p.year,
+                u8::from(p.estimated)
+            ),
+            None => ",,,,,".into(),
+        };
         s.push_str(&format!(
-            "{},{},{},{},{},{:.3},{:.3},{},{:.1},{:.0},{},{},{ox},{oz},{ou}\n",
+            "{},{},{},{},{},{:.3},{:.3},{},{:.1},{:.0},{},{},{ox},{oz},{ou},{rep}\n",
             r.id,
             r.kind,
             r.source,
@@ -759,13 +897,16 @@ fn industry_csv(rows: &[IndustryRow]) -> String {
     s
 }
 
-/// Writes `<out>/landscape/settlements.csv` and, with a candidate list, `industry.csv`.
+/// Writes `<out>/landscape/settlements.csv` and, with a candidate list, `industry.csv`;
+/// `reported_releases` is the region table of industrial releases to water (`eprtr_convert.py`)
+/// whose facilities are in the candidate list as source `eprtr`.
 /// Returns the numbers of settlements and industrial sites.
 pub fn export_sites(
     catchment: &Path,
     out: &Path,
     params_file: &Path,
     candidates: Option<&Path>,
+    reported_releases: Option<&Path>,
 ) -> Result<(usize, usize), String> {
     let params = SiteParams::parse(&read_text(params_file)?)?;
     let terrain = Terrain::load(out)?;
@@ -820,7 +961,11 @@ pub fn export_sites(
             let code = u32::from_le_bytes(zone_raw.get(k..k + 4)?.try_into().ok()?);
             by_code.get(&code).cloned()
         };
-        let sites = industry(candidates, out, &terrain, &lookup, &params)?;
+        let reported = match reported_releases {
+            Some(path) => releases::parse_csv(&read_text(path)?)?,
+            None => Vec::new(),
+        };
+        let sites = industry(candidates, out, &terrain, &lookup, &params, &reported)?;
         industrial = sites.len();
         package_manifest::write(dir.join("industry.csv"), industry_csv(&sites))
             .map_err(|e| e.to_string())?;
@@ -921,7 +1066,15 @@ mod tests {
         );
         let file = dir.join("candidates.csv");
         fs::write(&file, csv).unwrap();
-        let rows = industry(&file, &dir, &t, &|_, _| Some("Testtown".into()), &params()).unwrap();
+        let rows = industry(
+            &file,
+            &dir,
+            &t,
+            &|_, _| Some("Testtown".into()),
+            &params(),
+            &[],
+        )
+        .unwrap();
         let site = |id: &str| {
             rows.iter()
                 .find(|r| r.id == id)
@@ -958,8 +1111,63 @@ mod tests {
         );
         let file = dir.join("c.csv");
         fs::write(&file, csv).unwrap();
-        let rows = industry(&file, &dir, &t, &|_, _| None, &params()).unwrap();
+        let rows = industry(&file, &dir, &t, &|_, _| None, &params(), &[]).unwrap();
         assert!(rows.is_empty());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn register_facilities_attach_to_polygons_or_stand_alone_and_reach_the_loader() {
+        let (dir, t) = fixture("register");
+        let (poly, gate, far) = (at(20.0, 12.0), at(20.5, 12.0), at(30.0, 30.0));
+        // Polygon p (30 ha, size class 1 by area); facility E1 at the gate 125 m away reports
+        // 20 t N per year (about 5 000 persons equivalent), E2 stands alone and reports metals
+        // only (no model pollutant), E3 is a municipal-size nitrogen release outside any polygon.
+        let csv = format!(
+            "id,kind,source,year,name,x,y,area_m2,load\n\
+             p0,factory,corine-121,2018,,{},{},300000,0\n\
+             eprtr-E1,factory,eprtr,0,Synthetic Mill,{},{},0,0\n\
+             eprtr-E2,factory,eprtr,0,Synthetic Foundry,{},{},0,0\n",
+            poly.0, poly.1, gate.0, gate.1, far.0, far.1
+        );
+        let table = "facility,name,unit,pollutant,year,kg_yr,accidental_kg\n\
+             E1,Synthetic Mill,0,tn,2019,20000,0\n\
+             E1,Synthetic Mill,0,tn,2021,20000,0\n\
+             E2,Synthetic Foundry,0,zn,2021,40,0\n";
+        let file = dir.join("c.csv");
+        fs::write(&file, csv).unwrap();
+        let reported = releases::parse_csv(table).unwrap();
+        let rows = industry(
+            &file,
+            &dir,
+            &t,
+            &|_, _| Some("Testtown".into()),
+            &params(),
+            &reported,
+        )
+        .unwrap();
+        assert_eq!(rows.len(), 2, "E1 joins the polygon, E2 stands alone");
+        let p = rows.iter().find(|r| r.id == "p0").unwrap();
+        assert_eq!(p.source, "eprtr");
+        assert_eq!(p.name, "Synthetic Mill");
+        assert_eq!(
+            p.size, 2,
+            "5 000 persons equivalent is above the 2 500 threshold"
+        );
+        assert!((p.load - 20_000.0 * 1000.0 / 365.0 / 11.0).abs() < 1e-6);
+        let rep = p.reported.as_ref().unwrap();
+        assert_eq!((rep.year, rep.estimated), (2021, false));
+        assert_eq!(rep.kg[1], 20_000.0);
+        let e2 = rows.iter().find(|r| r.id == "eprtr-E2").unwrap();
+        assert_eq!((e2.year_from, e2.year_to, e2.size, e2.load), (0, 0, 1, 0.0));
+        assert_eq!(e2.reported.as_ref().unwrap().kg, [0.0; 4]);
+        fs::create_dir_all(dir.join("landscape")).unwrap();
+        fs::write(dir.join("landscape/industry.csv"), industry_csv(&rows)).unwrap();
+        let loaded = crate::sites::Sites::load(&dir).unwrap();
+        let l = loaded.industry.iter().find(|i| i.id == "p0").unwrap();
+        assert_eq!(l.reported_kg.unwrap()[1], 20_000.0);
+        assert_eq!(l.reported_year, 2021);
+        assert!(!l.reported_estimated);
         fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -976,7 +1184,7 @@ mod tests {
             ),
         )
         .unwrap();
-        let rows = industry(&file, &dir, &t, &|_, _| None, &params()).unwrap();
+        let rows = industry(&file, &dir, &t, &|_, _| None, &params(), &[]).unwrap();
         fs::create_dir_all(dir.join("landscape")).unwrap();
         fs::write(dir.join("landscape/industry.csv"), industry_csv(&rows)).unwrap();
         let loaded = crate::sites::Sites::load(&dir).unwrap();

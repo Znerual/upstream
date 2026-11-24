@@ -18,6 +18,7 @@
 //! - [`treatment`]: drinking-water treatment trains and distribution.
 //! - [`health`]: diarrhoeal disease by service level and WASH modifiers.
 //! - [`sources`]: loads per unit and day (plants, on-site, diffuse nutrients, road salt).
+//! - [`industry`]: reported direct releases to water of industrial facilities as point sources.
 //! - [`coupling`]: lake quality on reaches and aquifer and karst nitrate for the basin.
 //! - [`epidemic`]: cholera (SIWR with drinking-water dose-response), severe epidemics.
 //! - [`supply`]: raw water, treatment, tap water and health per demand node.
@@ -26,6 +27,7 @@ pub mod aquifer;
 pub mod coupling;
 pub mod epidemic;
 pub mod health;
+pub mod industry;
 pub mod lake;
 pub mod loads;
 pub mod river;

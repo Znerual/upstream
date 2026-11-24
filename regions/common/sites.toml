@@ -19,6 +19,10 @@ min_population = 40.0
 [industry]
 # Candidate polygons of different survey years closer than this, m, are one site.
 merge_m = 400.0
+# A facility of the industrial reporting register belongs to the nearest land-cover polygon site
+# within this distance, m (the register position is the plant gate, the polygon centroid can lie a
+# few hundred metres away on large premises); farther ones are sites of their own.
+eprtr_match_m = 500.0
 # Size classes 2 and 3 of a factory start at these polygon areas, ha (class 1 below the first).
 factory_size_area_ha = [35.0, 70.0]
 # Size classes 2 and 3 of a wastewater plant start at these numbers of persons served.

@@ -35,6 +35,7 @@ use upstream_sim::{
         aquifer::vadose_travel_time_years,
         coupling::{GroundwaterParams, GroundwaterQuality, LakeReach, UnitGroundwater},
         epidemic::{Mixing, network_distances_km},
+        industry,
         loads::Loads,
         river::{RiverParams, RiverQuality},
         sources::{Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
@@ -181,6 +182,8 @@ pub struct SupplyQuality {
     landuse: Vec<Landuse>,
     /// Plants per unit with their current treatment level (the player upgrades them).
     pub plants: Vec<Vec<Plant>>,
+    /// Reported direct releases to water of industrial facilities (empty without a table).
+    releases: Vec<industry::Release>,
     roads_km: Vec<f64>,
     surplus: Vec<(f64, f64, f64)>,
     n_ref: f64,
@@ -263,6 +266,10 @@ impl SupplyQuality {
                 level,
             });
         }
+        let releases = match read(&dir.join("industry.csv")) {
+            Ok(text) => industry::parse_csv(&text)?,
+            Err(_) => Vec::new(),
+        };
         let t = rows(&read(&dir.join("surplus.csv"))?, "surplus.csv")?;
         let surplus: Vec<(f64, f64, f64)> = (0..t.len())
             .map(|k| {
@@ -343,6 +350,7 @@ impl SupplyQuality {
             base,
             landuse,
             plants,
+            releases,
             roads_km,
             n_ref: mean(|s| s.1),
             p_ref: mean(|s| s.2),
@@ -447,6 +455,7 @@ impl SupplyQuality {
         self.params.grass_n_surplus = self.base.grass_n_surplus * n_scale;
         self.params.crop_p_surplus = self.base.crop_p_surplus * p_scale;
         self.params.grass_p_surplus = self.base.grass_p_surplus * p_scale;
+        let industrial = industry::unit_loads(&self.releases, year, self.units);
         for u in 0..self.units {
             let (crop, grass, other) = match &self.shares_override {
                 Some(s) => (
@@ -465,6 +474,7 @@ impl SupplyQuality {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
                 sewer_connection: rate,
                 plants: self.plants[u].clone(),
+                industry: industrial[u],
                 plant_scale: if reference > 0.0 {
                     self.pop.get(u).copied().unwrap_or(0.0) / reference
                 } else {

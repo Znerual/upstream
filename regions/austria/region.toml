@@ -62,12 +62,17 @@ landuse = "esa-worldcover"
 roads = "osm-geofabrik"
 # Nutrient surplus per hectare of agricultural land: Eurostat gross nutrient balance (CC BY 4.0).
 nutrient_surplus = "eurostat-gnb"
+# Industrial point sources: direct releases to water of the EEA Industrial Reporting database
+# (IED and E-PRTR, CC BY 4.0), table data/processed/eprtr/<eprtr_iso2>-water.csv made by
+# pipeline/eprtr_convert.py. Skipped (with a note) while the table is missing.
+industry_releases = "eea-industrial-reporting"
 # River water temperature for validation: eHYD monthly means (CC BY 4.0).
 water_temperature = "ehyd-wt"
 
 [quality]
 # Country codes of the quality sources.
 hydrowaste_iso3 = "AUT"
+eprtr_iso2 = "AT"
 eurostat_geo = "AT"
 geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
 table = "regions/austria/quality.toml"

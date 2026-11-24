@@ -49,11 +49,22 @@ Python only converts formats; the selection and sizing is Rust (`export_sites`).
   - A site discharges if a river of the terrain lies within `river_reach_cells` display cells; the
     discharge point is the nearest river point (`out_x, out_z, out_unit`). Sites outside the unit
     network are dropped.
-  - Not retrieved: the EEA Industrial Reporting database (E-PRTR) with reported releases to water,
-    because its download host was unreachable (`docs/verification.md`, section 10). Without
-    reported loads a factory has a size class from its area, not a load; adding E-PRTR rows
-    (`kind = factory`, `source = eprtr`, the load) needs only a second reader in
-    `industry_download.py`.
+  - `factory`, source `eprtr`: facilities of the EEA Industrial Reporting database (IED and
+    E-PRTR, CC BY 4.0) with reported direct releases to water (`eprtr_convert.py`, then
+    `industry_download.py --eprtr`, then `export_sites --eprtr`). A facility joins the nearest
+    CORINE polygon site within `eprtr_match_m` (the site keeps position, area and survey years, takes
+    the name of the largest facility and the reported load) or stands alone without years. The
+    inspector shows the reported nitrogen, phosphorus and oxygen demand of the latest reporting year
+    (kg per year, marked when carried over from other years) and the population equivalent
+    (the largest of BOD, N and P against 60, 11 and 1.8 g per person and day), which also sets the
+    size class on the thresholds of the plants (the larger of area class and load class). The
+    quality model reads the same facilities with their whole series (`docs/modules/quality.md`,
+    section 8). **Status: the code and tests are in; the data could not be retrieved on
+    2026-11-24** (every EEA download host was unreachable, `docs/verification.md`, section 10),
+    so the packages still carry factories from CORINE only (`load` 0, no report columns filled)
+    until `data/processed/eprtr/at-water.csv` exists.
+  - Columns `bod_kg, n_kg, p_kg, cl_kg, load_year, estimated` of `industry.csv` are empty for sites
+    without a report; packages from before them load unchanged.
 
 Nothing is region specific: the tables of a region are inputs, the thresholds are in
 `regions/common/sites.toml`. A package without `landscape/settlements.csv` has no layer.
