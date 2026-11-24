@@ -363,7 +363,7 @@ class Country:
             if self.force or not heft.exists():
                 br.python("bavaria_heft451.py", raw, heft)
             extra = ["--heft451", heft]
-        br.python("population_abroad.py", raw, self.dir / "population", config, *extra)
+        br.python("population_abroad.py", raw, self.dir / "population", config, self.dir / "grid/country", *extra)
         return True
 
     def as_catchment(self):

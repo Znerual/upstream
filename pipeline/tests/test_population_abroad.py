@@ -68,11 +68,6 @@ class Heft451Rows(unittest.TestCase):
 
 
 class AbroadTables(unittest.TestCase):
-    def test_zone_codes_take_the_digits_of_the_lau_id(self):
-        self.assertEqual(abroad.zone_code("09162000", 100_000_000), 109_162_000)
-        self.assertEqual(abroad.zone_code("CH0182", 600_000_000), 600_000_182)
-        self.assertEqual(abroad.zone_code("582786", 200_000_000), 200_582_786)
-
     def test_proxy_index_sums_the_complete_keys(self):
         rows = {
             "09772111": [(1950.7, 100, "a"), (1961.0, 120, "b")],

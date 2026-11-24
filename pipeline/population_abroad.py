@@ -5,10 +5,16 @@ municipal censuses (export_population.py, population.rs); this script gives the 
 that `upstream-cli demand` and the settlements of the map scale them exactly as at home
 (docs/research/foreign-population.md). Format conversion only; the scaling is Rust.
 
-Boundaries: Eurostat GISCO LAU 2021 (1:1 million, EPSG:3035), rasterised on the foreign cells of the grid (cells that
-no municipality of the region's own table covers). Each municipality gets the zone code `code_offset + digits of
-LAU_ID` of its group in the configuration (regions/<country>/population_abroad.toml), and the column `country` (ISO
-3166 alpha-3) of zones.csv marks it as abroad (sites_export.rs names its towns after places, not after it).
+Zones (`boundaries` of each group in regions/<country>/population_abroad.toml), filled only on cells that no
+municipality of the region's own table covers, in the order of the groups:
+- `vg250`: BKG Verwaltungsgebiete 1:250,000 (VG250, layer GEM, dl-de/by-2.0), municipalities whose key (AGS) starts
+  with `prefix`; zone code `code_offset + AGS`.
+- `ruian`: CUZK RUIAN municipalities (OBCE_P of the state SHP export, CC BY 4.0); zone code `code_offset + KOD`.
+- `owner`: one zone of all remaining cells of the owner grid (Natural Earth, country_mask.py) with the ISO code
+  `country`; zone code `code_offset`. For the groups without a municipal series.
+GISCO LAU, the boundaries the research note names, is not used: its download rules exclude commercial use.
+The column `country` (ISO 3166 alpha-3) of zones.csv marks a zone as abroad (sites_export.rs names its towns after
+places, not after it).
 
 Population per group (`method`):
 - `bavaria`: GENESIS-Online Bayern 12411-002 (31 December 1960, 1970, 1990, 2000, 2010, 2020, 2025, area of 2025;
@@ -16,21 +22,24 @@ Population per group (`method`):
   1971.0 and so on, and the censuses of 13 September 1950 and 25 May 1987 from Heft 451 (bavaria_heft451.py; the
   status of each value, read or filled from the Kreis sum, is kept in the source column).
 - `czso`: CZSO open data 170240-17, the censuses 1950 to 2011 at the municipal structure of 2015 with their dates,
-  plus POP_2021 of the LAU table (1 January 2021). Joined on the municipality code (= LAU_ID).
-- `index`: no municipal series. The GHS-POP total of 1975 of every municipality is scaled back with a population
-  index before 1975 (rows every five years from 1950); from 1975 the rows equal the GHS-POP totals of the epochs, so
-  the grid is unchanged there. `index = "wpp:<ISO3>"` takes the national total of UN World Population Prospects
-  2024 (1 July); `index = "bavaria:<prefix>"` the sum of the Bavarian series above over the keys with that prefix
-  (a proxy for a neighbouring region without its own series). Status estimated.
-Municipalities without any value keep their grid total (no rows).
+  and the census of 26 March 2021 (CZSO SLDB 2021 open data, usual residence). Joined on the municipality code.
+- `index`: no municipal series. The GHS-POP total of 1975 of the zone is scaled back with a population index before
+  1975 (rows every five years from 1950); from 1975 the rows equal the GHS-POP totals of the epochs, so the grid is
+  unchanged there. `index = "wpp:<ISO3>"` takes the national total of UN World Population Prospects 2024 (1 July);
+  `index = "bavaria:<prefix>"` the sum of the Bavarian series above over the keys with that prefix (a proxy for a
+  neighbouring region without its own series). Status estimated.
+Zones without any value keep their grid total (no rows).
 
 Rewrites in POP_DIR (the output of export_population.py): zones.bin (foreign cells), zones.csv (adds the column
 country), zone_epoch_totals.csv, zone_population.csv and population.json (sources). Rows of an earlier run abroad are
 replaced, so the script can be rerun.
 
-Usage: uv run --project pipeline python -I pipeline/population_abroad.py RAW_DIR POP_DIR CONFIG [--heft451 CSV]
-RAW_DIR holds gisco-lau-2021/, bayern-genesis/, czso-obce-1869-2011/, un-wpp-2024/ and population/ghsl/; CONFIG is
-regions/<country>/population_abroad.toml; CSV is the output of bavaria_heft451.py (needed by `bavaria` groups).
+Usage: uv run --project pipeline python -I pipeline/population_abroad.py RAW_DIR POP_DIR CONFIG OWNER_GRID
+         [--heft451 CSV]
+RAW_DIR holds bkg-vg250/, cuzk-ruian-shp/, bayern-genesis/, czso-obce-1869-2011/, czso-sldb2021/, un-wpp-2024/ and
+population/ghsl/; CONFIG is regions/<country>/population_abroad.toml; OWNER_GRID the owner grid prefix of
+country_mask.py (grid/country, with country.json naming country_owner.bin); CSV is the output of bavaria_heft451.py
+(needed by `bavaria` groups).
 """
 
 import argparse
@@ -40,7 +49,6 @@ import glob
 import gzip
 import json
 import pathlib
-import re
 import sys
 import tomllib
 import zipfile
@@ -66,10 +74,6 @@ GENESIS_YEARS = [1960, 1970, 1990, 2000, 2010, 2020, 2025]  # 31 December; 1980 
 def decimal_year(date: str) -> float:
     d = datetime.date.fromisoformat(date)
     return d.year + (d.timetuple().tm_yday - 1) / 365.0
-
-
-def zone_code(lau_id: str, offset: int) -> int:
-    return offset + int(re.sub(r"\D", "", lau_id) or 0)
 
 
 def interpolate(nodes: list[tuple[float, float]], t: float) -> float:
@@ -110,12 +114,17 @@ def bavaria_rows(raw: pathlib.Path, heft451: pathlib.Path) -> dict[str, list[tup
 
 
 def czso_rows(raw: pathlib.Path) -> dict[str, list[tuple[float, int, str]]]:
-    """Municipality code -> [(decimal year, population, source)] of the censuses 1950-2011 (CZSO 170240-17)."""
+    """Municipality code -> [(decimal year, population, source)] of the censuses 1950-2011 (CZSO 170240-17) and
+    2021 (SLDB 2021, usual residence)."""
     data = pd.read_csv(raw / "czso-obce-1869-2011" / "OD_SLDB_HD_at.csv", dtype=str, encoding="utf-8-sig")
     data = data[(data["stapro_kod"] == "2406") & (data["rok"].astype(int) >= 1950)]
     rows: dict[str, list[tuple[float, int, str]]] = {}
     for code, date, value in zip(data["vuzemi_kod"], data["datum"], data["hodnota"]):
         rows.setdefault(code, []).append((round(decimal_year(date), 3), int(value), "czso-170240-17"))
+    census = pd.read_csv(raw / "czso-sldb2021" / "sldb2021_pohlavi.csv", dtype=str, encoding="utf-8-sig")
+    census = census[(census["ukaz_kod"] == "3162") & census["pohlavi_kod"].isna() & (census["uzemi_cis"] == "43")]
+    for code, date, value in zip(census["uzemi_kod"], census["sldb_datum"], census["hodnota"]):
+        rows.setdefault(code, []).append((round(decimal_year(date), 3), int(value), "czso-sldb2021"))
     return rows
 
 
@@ -145,18 +154,23 @@ def bavaria_index(rows: dict[str, list[tuple[float, int, str]]], prefix: str) ->
 
 # --- grid ----------------------------------------------------------------------------------------------------------
 
-def epoch_totals(raw: pathlib.Path, frame: gpd.GeoDataFrame) -> dict[int, np.ndarray]:
-    """GHS-POP persons of every whole municipality (also outside the grid) per epoch, summed over the 100 m source
-    cells whose centre lies in it (as export_population.py does at home)."""
+def epoch_totals(raw: pathlib.Path, frame: pd.DataFrame, crs: str, pop: pathlib.Path,
+                 zones: np.ndarray) -> dict[int, np.ndarray]:
+    """GHS-POP persons of every zone per epoch. A municipality: the whole municipality (also outside the grid), summed
+    over the 100 m source cells whose centre lies in it, as export_population.py does at home. A zone of the owner
+    grid (no geometry, wholly on the grid): the sum of its cells of the grid files ghsl-<epoch>.bin."""
     tiles: dict[int, list[str]] = {}
     for p in sorted(glob.glob(str(raw / "population" / "ghsl" / "ghs-pop-*.zip"))):
         tiles.setdefault(int(EPOCH_PATTERN.search(p).group(1)), []).append(p)
-    geoms = frame.to_crs(MOLLWEIDE)
+    poly = frame[frame["geometry"].notna()]
+    geoms = gpd.GeoSeries(poly["geometry"].values, crs=crs).to_crs(MOLLWEIDE)
     minx, miny, maxx, maxy = geoms.total_bounds
     plans: dict[str, tuple] = {}
     out = {}
+    flat = zones.ravel()
     for epoch, archives in sorted(tiles.items()):
         totals = np.zeros(len(frame))
+        sums = np.zeros(len(poly))
         for archive in archives:
             with zipfile.ZipFile(archive) as zf:
                 tif = next(n for n in zf.namelist() if n.lower().endswith(".tif"))
@@ -168,17 +182,38 @@ def epoch_totals(raw: pathlib.Path, frame: gpd.GeoDataFrame) -> dict[int, np.nda
                     c0, c1 = sorted(((minx - t.c) / t.a, (maxx - t.c) / t.a))
                     win = Window(int(c0) - 1, int(r0) - 1, int(c1 - c0) + 3, int(r1 - r0) + 3)
                     labels = features.rasterize(
-                        ((g, i + 1) for i, g in enumerate(geoms.geometry)),
+                        ((g, i + 1) for i, g in enumerate(geoms)),
                         out_shape=(int(win.height), int(win.width)), transform=src.window_transform(win),
                         fill=0, dtype="int32")
                     plans[tile] = (win, labels)
                 win, labels = plans[tile]
                 values = src.read(1, window=win, boundless=True, fill_value=0).astype("float64")
             values[values < 0] = 0
-            totals += np.bincount(labels.ravel(), weights=values.ravel(), minlength=len(frame) + 1)[1:]
+            sums += np.bincount(labels.ravel(), weights=values.ravel(), minlength=len(poly) + 1)[1:]
+        totals[frame["geometry"].notna().to_numpy()] = sums
+        grid = np.fromfile(pop / f"ghsl-{epoch}.bin", dtype="<f4")
+        for i in np.flatnonzero(frame["geometry"].isna().to_numpy()):
+            totals[i] = float(grid[flat == frame["code"].iat[i]].sum(dtype="float64"))
         out[epoch] = totals
-        print(f"{epoch}: {totals.sum():.0f} GHS-POP persons in the municipalities abroad", flush=True)
+        print(f"{epoch}: {totals.sum():.0f} GHS-POP persons in the zones abroad", flush=True)
     return out
+
+
+def municipalities(raw: pathlib.Path, kind: str, prefix: str, crs: str, box) -> gpd.GeoDataFrame:
+    """Municipality polygons (key, name, geometry) of a boundary source in the grid's CRS, those touching `box`."""
+    if kind == "vg250":
+        frame = gpd.read_file(f"zip://{raw}/bkg-vg250/vg250_01-01.utm32s.shape.ebenen.zip"
+                              "!vg250_ebenen_0101/VG250_GEM.shp")
+        frame = frame[frame["AGS"].str.startswith(prefix)].dissolve(by="AGS", aggfunc="first").reset_index()
+        frame = frame.rename(columns={"AGS": "key", "GEN": "name"})
+    elif kind == "ruian":
+        frame = gpd.read_file(f"zip://{raw}/cuzk-ruian-shp/stat-epsg-5514-1.zip!1/OBCE_P.shp")
+        frame = frame.assign(key=frame["KOD"].astype(str)).rename(columns={"NAZEV": "name"})
+        frame = frame[frame["key"].str.startswith(prefix)]
+    else:
+        raise SystemExit(f"unknown boundaries {kind}")
+    frame = frame[["key", "name", "geometry"]].to_crs(crs)
+    return frame[frame.intersects(box)]
 
 
 def main() -> None:
@@ -186,6 +221,7 @@ def main() -> None:
     parser.add_argument("raw", type=pathlib.Path)
     parser.add_argument("pop", type=pathlib.Path)
     parser.add_argument("config", type=pathlib.Path)
+    parser.add_argument("owners", type=pathlib.Path)
     parser.add_argument("--heft451", type=pathlib.Path)
     args = parser.parse_args()
     config = tomllib.loads(args.config.read_text())
@@ -203,38 +239,45 @@ def main() -> None:
     if old_abroad:
         zones[np.isin(zones, list(old_abroad))] = 0
 
-    # LAU polygons of the configured groups that touch the grid.
-    lau = gpd.read_file(f"zip://{args.raw / config['boundaries']}")
-    if str(lau.crs) != header["crs"]:
-        lau = lau.to_crs(header["crs"])
+    # Zones of the groups, in order, on the cells no zone covers yet.
+    transform = rasterio.Affine.from_gdal(*header["transform"])
     x0, dx, _, y0, _, dy = header["transform"]
     box = shapely.geometry.box(x0, y0 + dy * rows_n, x0 + dx * cols_n, y0)
-    lau = lau[lau.intersects(box)]
+    owner_meta = json.loads(args.owners.with_suffix(".json").read_text())
+    owner = np.fromfile(args.owners.parent / owner_meta["owner_grid"], dtype="u1").reshape(rows_n, cols_n)
+    own_codes = set(zones_csv["code"].astype(int))
     parts = []
     for gi, g in enumerate(groups):
-        sel = lau[(lau["CNTR_CODE"] == g["lau_country"]) & lau["LAU_ID"].str.startswith(g.get("lau_prefix", ""))]
-        sel = sel.assign(group=gi, code=[zone_code(i, g["code_offset"]) for i in sel["LAU_ID"]],
-                         country=g["country"])
-        parts.append(sel)
-    near = pd.concat(parts).drop_duplicates("code").reset_index(drop=True)
-    if set(near["code"]) & set(zones_csv["code"].astype(int)):
-        raise SystemExit("zone codes abroad collide with the region's own codes: change code_offset")
-
-    # Rasterise on the cells no own municipality covers.
-    transform = rasterio.Affine.from_gdal(*header["transform"])
-    raster = features.rasterize(((geom, int(c)) for geom, c in zip(near.geometry, near["code"])),
-                                out_shape=(rows_n, cols_n), transform=transform, fill=0, dtype="uint32")
-    free = zones == 0
-    zones[free] = raster[free]
+        kind = g["boundaries"]
+        if kind == "owner":
+            cells = (zones == 0) & (owner == owner_meta["owners"].index(g["country"]))
+            code = int(g["code_offset"])
+            zones[cells] = code
+            parts.append(pd.DataFrame({"group": [gi], "code": [code], "key": [""], "name": [g["name"]],
+                                       "country": [g["country"]], "geometry": [None]}))
+            continue
+        frame = municipalities(args.raw, kind, g.get("prefix", ""), header["crs"], box)
+        frame = frame.assign(group=gi, code=[int(g["code_offset"]) + int(k) for k in frame["key"]],
+                             country=g["country"])
+        if set(frame["code"]) & own_codes:
+            raise SystemExit(f"group {g['name']}: zone codes collide with the region's own codes")
+        raster = features.rasterize(((geom, int(c)) for geom, c in zip(frame.geometry, frame["code"])),
+                                    out_shape=(rows_n, cols_n), transform=transform, fill=0, dtype="uint32")
+        free = zones == 0
+        zones[free] = raster[free]
+        parts.append(frame)
+    near = pd.concat(parts, ignore_index=True)
     zones.astype("<u4").tofile(args.pop / "zones.bin")
     inside = pd.Series(zones.ravel()).value_counts()
     near["terrain_cells"] = near["code"].map(inside).fillna(0).astype(int)
     near = near[near["terrain_cells"] > 0].reset_index(drop=True)
-    near["area_km2"] = near.geometry.area / 1e6
-    print(f"{len(near)} municipalities abroad on the grid: " +
+    cell_km2 = abs(dx * dy) / 1e6
+    near["area_km2"] = [g.area / 1e6 if g is not None else n * cell_km2
+                        for g, n in zip(near["geometry"], near["terrain_cells"])]
+    print(f"{len(near)} zones abroad on the grid: " +
           ", ".join(f"{groups[g]['name']} {n}" for g, n in near["group"].value_counts().sort_index().items()))
 
-    totals = epoch_totals(args.raw, near)
+    totals = epoch_totals(args.raw, near, header["crs"], args.pop, zones)
     epochs = sorted(totals)
 
     # Population rows per group.
@@ -250,17 +293,14 @@ def main() -> None:
                 raise SystemExit(f"group {g['name']}: --heft451 is needed")
             bavaria = bavaria or bavaria_rows(args.raw, args.heft451)
         if method == "bavaria":
-            for lau_id, code in zip(members["LAU_ID"], members["code"]):
-                for t, v, src in bavaria.get(lau_id, []):
+            for key, code in zip(members["key"], members["code"]):
+                for t, v, src in bavaria.get(key, []):
                     population.append((code, t, v, src))
         elif method == "czso":
             czso = czso or czso_rows(args.raw)
-            for lau_id, code, pop21 in zip(members["LAU_ID"], members["code"], members["POP_2021"]):
-                series = czso.get(lau_id, [])
-                for t, v, src in series:
+            for key, code in zip(members["key"], members["code"]):
+                for t, v, src in czso.get(key, []):
                     population.append((code, t, v, src))
-                if series and pop21 == pop21:
-                    population.append((code, 2021.0, int(pop21), "gisco-lau-2021"))
         elif method == "index":
             kind, _, arg = g["index"].partition(":")
             nodes = wpp_index(args.raw, arg) if kind == "wpp" else bavaria_index(bavaria, arg)
@@ -277,13 +317,12 @@ def main() -> None:
             raise SystemExit(f"group {g['name']}: unknown method {method}")
     table = pd.DataFrame(population, columns=["code", "year", "population", "source"])
     covered = set(table["code"])
-    print(f"population rows abroad: {len(table)} for {len(covered)} of {len(near)} municipalities", flush=True)
+    print(f"population rows abroad: {len(table)} for {len(covered)} of {len(near)} zones", flush=True)
 
     # Merge into the tables of the region.
     zones_out = pd.concat([
         zones_csv,
-        near.assign(name=near["LAU_NAME"].str.replace(",", ";"))[["code", "name", "terrain_cells", "area_km2",
-                                                                    "country"]],
+        near.assign(name=near["name"].str.replace(",", ";"))[["code", "name", "terrain_cells", "area_km2", "country"]],
     ])
     zones_out.to_csv(args.pop / "zones.csv", index=False, float_format="%.3f")
     drop = old_abroad | set(near["code"])
