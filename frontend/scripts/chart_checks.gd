@@ -22,6 +22,7 @@ func _init() -> void:
 	_check_constructors()
 	_check_scales()
 	_check_game_charts()
+	_check_zoom()
 	if failures.is_empty():
 		print("CHARTS OK")
 		quit(0)
@@ -153,3 +154,31 @@ func _check_game_charts() -> void:
 	var band := {"p05": 1.0, "p25": 2.0, "p50": 2.5, "p75": 3.0, "p95": 4.0}
 	var series := {"label": "Outlet discharge", "unit": "m³/s", "without": [band, band], "with": [band, band]}
 	_check_chart("preview", ActionPanels.preview_chart(series, ["Summer 1950", "Autumn 1950"], 112.0, false))
+
+
+## Enlarge and zoom: the copy keeps labels and series; the zoom stays inside the data, the y range
+## follows the values in view, zooming out past the whole range ends the zoom; categories do not zoom.
+func _check_zoom() -> void:
+	var c := Chart.new("Year", "Discharge", "m3/s", 200.0)
+	c.add_line([1950.0, 1960.0, 1970.0, 1980.0], [1.0, 2.0, 50.0, 3.0], Chart.SERIES_MODEL, "Outlet")
+	c.size = Vector2(400, 200)
+	var full: Vector2 = c.full_x_extent()
+	c.zoom_at(1951.0, 0.1)
+	var r: Vector2 = c._x_extent()
+	_expect(c.zoomed(), "zoom: zoom_at did not zoom")
+	_expect(r.x >= full.x - 1e-9 and r.y <= full.y + 1e-9 and absf((r.y - r.x) - 0.1 * (full.y - full.x)) < 1e-6, "zoom: range %s outside the data or of the wrong span" % r)
+	_expect(float(c.y_range()["high"]) < 10.0, "zoom: the y range does not follow the values in view (%s)" % c.y_range())
+	c.zoom_at(1951.0, 100.0)
+	_expect(not c.zoomed(), "zoom: zooming out past the whole range keeps the zoom")
+	c.zoom_at(1975.0, 0.5)
+	c.reset_zoom()
+	_expect(not c.zoomed(), "zoom: reset_zoom keeps the zoom")
+	var big = c.copy(400.0)
+	_expect(big.y_title() == c.y_title() and big.x_label == c.x_label and big.series.size() == 1, "enlarge: the copy lost labels or series")
+	big.free()
+	c.free()
+	var boxes := Chart.new("Season ahead", "Discharge", "m3/s", 120.0)
+	boxes.x_categories = PackedStringArray(["MAM", "JJA"])
+	boxes.zoom_at(0.0, 0.5)
+	_expect(not boxes.zoomed(), "zoom: a box chart with categories zoomed")
+	boxes.free()

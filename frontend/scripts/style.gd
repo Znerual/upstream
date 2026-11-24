@@ -1,5 +1,5 @@
 extends RefCounted
-## Design system of the interface ("paper and ink", `docs/ui-design.md`): the tokens (colours,
+## Design system of the interface ("ink on paper", `docs/ui-design.md`): the tokens (colours,
 ## type scale, spacing, line weights, alert levels, map ramps and z-order) and the theme built
 ## from them. Scripts use it through `const Style := preload("res://scripts/style.gd")`.
 ##
@@ -10,13 +10,18 @@ extends RefCounted
 ## (`frontend/check.sh` fails when the saved theme differs from the tokens).
 ##
 ## Rules in short (the design document has the reasons):
-##   - Paper and ink. Text is ink; a number is coloured only when it crosses an alert threshold.
+##   - Ink on paper, drawn by hand: pen lines that wobble a little (ink_box.gd, `rule`), washes of
+##     colour with irregular edges, paper grain on the map. Numbers and data stay crisp.
+##   - Text is ink; a number is coloured only when it crosses an alert threshold.
 ##   - Two accents, reserved: ALERT (signal red) for critical alerts, FOCUS (marker yellow) for
 ##     what the player looks at now (selected view, selected unit, the lead story's place).
 ##     CAUTION (ochre) is the one intermediate alert level.
-##   - Serif (Old Standard TT) for headlines, titles, key figures and story text; sans (Source
-##     Sans 3) for labels, data, controls and explanations. Fraktur only in the masthead.
-##   - Square corners, hairline rules instead of boxes, one shadow level for paper lying on the map.
+##   - Handwriting (Kalam) for headlines, titles and decks; a highly readable sans (Source Sans 3)
+##     for numbers, labels, data, controls and explanations. The newspaper keeps its printed
+##     faces (Old Standard TT, the Fraktur masthead) as an object of the world.
+##   - Hand-drawn rules and boxes instead of nested panels, one shadow level for paper on the map.
+
+const InkBox := preload("res://scripts/ink_box.gd")
 
 # ---------------------------------------------------------------------------------------------
 # Colours
@@ -85,6 +90,10 @@ const SERIES_MODEL := Color("#2f6690")
 const SERIES_RECORD := Color("#8a8072")
 ## Comparison line ("without your action"): INK_3, drawn dashed.
 const SERIES_COMPARE := INK_3
+## Warm ink (temperature, heat): sepia red.
+const SERIES_WARM := Color("#a8502a")
+## A further series (a second scenario): green-grey ink.
+const SERIES_EXTRA := Color("#5b7a52")
 ## Uncertainty band around SERIES_MODEL.
 const SERIES_BAND := Color(0.184, 0.4, 0.565, 0.18)
 ## Plot area, grid and axes.
@@ -145,6 +154,13 @@ const RELIEF_MUTE := 0.62
 const OUTSIDE_FADE := 0.72
 ## Focus: how strongly the map outside the focus is faded and desaturated.
 const FOCUS_DIM := 0.62
+## Strength of the ink wash on the map (pigment variation, pooling at unit borders, pencil
+## hatching, paper grain; terrain_view.gdshader `wash`).
+const MAP_WASH := 1.0
+## National border: a pen line in ink on a paper halo (between two neighbours: INK_3).
+const BORDER_INK := INK
+## Cells of a view that are not known (paper grey under full hatching).
+const UNKNOWN := Color("#cfc7b5")
 ## Rivers (low and high flow).
 const RIVER_LOW := Color("#8fb4cf")
 const RIVER_HIGH := Color("#1f4e79")
@@ -154,22 +170,27 @@ const RIVER_HIGH := Color("#1f4e79")
 const Z_ORDER := [
 	"terrain relief (muted band colours, hill shading)",
 	"view fill (ramp or classes)",
+	"ink wash (pigment variation, pooling at unit borders)",
 	"uncertainty hatching (pencil)",
-	"foreign units (paper wash, fine hatching)",
+	"foreign units (paper wash, counter-hatching)",
+	"land outside the catchment (paper)",
 	"focus dimming (everything outside the focus)",
-	"rivers, lakes",
-	"catchment outline, national border",
-	"settlements and industry",
 	"focus outline (ink) and selected unit",
+	"build pick and hover tint",
+	"paper grain",
+	"national borders (last in the terrain shader, readable over a dimmed map)",
+	"rivers, lakes (own geometry)",
+	"catchment outline",
+	"settlements and industry",
 	"station markers",
-	"map labels",
-	"focus callout",
-	"build hover and pick tint",
+	"map labels (Kalam on a paper halo)",
+	"focus callout (canvas layer 3)",
 ]
 ## Canvas layers of the 2D interface.
 const LAYER_UI := 2  # docks, legend, top bar, status line (layout.gd)
 const LAYER_MAP_NOTES := 3  # callout, folded newspaper
 const LAYER_WINDOWS := 4  # windows (layout.gd overlay)
+const LAYER_CHARTS := 6  # enlarged charts (chart.gd Overlay)
 const LAYER_LOADING := 100
 
 # ---------------------------------------------------------------------------------------------
@@ -182,6 +203,8 @@ const FONT_FILES := {
 	"sans_italic": "SourceSans3-It.ttf",
 	"sans_semibold": "SourceSans3-Semibold.ttf",
 	"sans_bold": "SourceSans3-Bold.ttf",
+	"hand": "Kalam-Regular.ttf",
+	"hand_bold": "Kalam-Bold.ttf",
 	"serif": "OldStandard-Regular.ttf",
 	"serif_italic": "OldStandard-Italic.ttf",
 	"serif_bold": "OldStandard-Bold.ttf",
@@ -190,13 +213,13 @@ const FONT_FILES := {
 
 ## Type scale: role -> [face, size px, colour]. Sizes are for a 1440 x 810 window.
 const TYPE := {
-	"masthead": ["masthead", 26, INK],
-	"display": ["serif_bold", 30, INK],  # lead headline of a front page
-	"headline": ["serif_bold", 22, INK],  # lead headline in the dock, window titles
-	"title": ["serif_bold", 18, INK],  # inspector title, season name, section heads of windows
-	"deck": ["serif_italic", 15, INK_2],  # line under a headline
-	"figure": ["serif_bold", 24, INK],  # key numbers
-	"story": ["serif", 15, INK],  # story text
+	"masthead": ["masthead", 26, INK],  # the newspaper only
+	"display": ["hand_bold", 30, INK],  # lead headline of a front page, window titles
+	"headline": ["hand_bold", 24, INK],  # lead headline in the dock, inspector title, season name
+	"title": ["hand_bold", 19, INK],  # legend title, summary headline, section heads of windows
+	"deck": ["hand", 16, INK_2],  # line under a headline
+	"figure": ["sans_bold", 26, INK],  # key numbers: the readable face, never handwriting
+	"story": ["serif", 15, INK],  # newspaper story text
 	"kicker": ["sans_semibold", 11, INK_2],  # small capitals above a headline or a section
 	"body": ["sans", 14, INK],
 	"label": ["sans", 13, INK_2],  # row names, legend text
@@ -231,8 +254,58 @@ static func font(face: String) -> Font:
 		var file := FontFile.new()
 		if file.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK:
 			f = file
+	if f != null and face.begins_with("hand"):
+		# Kalam has tall ascenders and descenders for its loops; headings sit tighter.
+		var v := FontVariation.new()
+		v.base_font = f
+		v.spacing_top = -5
+		v.spacing_bottom = -4
+		f = v
 	_fonts[face] = f
 	return f
+
+
+## Every font the interface may use (theme check, `theme_checks.gd`).
+static func all_fonts() -> Array:
+	var out := [kicker_font()]
+	for face in FONT_FILES:
+		var f := font(face)
+		if f != null:
+			out.append(f)
+	return out
+
+
+## The colours of the design (theme check): a colour override must be one of these (alpha free).
+static func palette() -> Array:
+	return [PAPER, PAPER_PANEL, PAPER_SUNK, PAPER_DEEP, MAP_PAPER, INK, INK_2, INK_3, RULE, ALERT,
+		ALERT_WASH, CAUTION, CAUTION_WASH, FOCUS, FOCUS_WASH, SERIES_PLAYER, SERIES_MODEL, SERIES_RECORD,
+		SERIES_COMPARE, SERIES_EXTRA, SERIES_WARM, CHART_GRID, UNKNOWN, RIVER_LOW, RIVER_HIGH, Color(0, 0, 0, 0)]
+
+
+## True when `c` is a colour of the palette (any alpha).
+static func is_token(c: Color) -> bool:
+	for t in palette():
+		if absf(t.r - c.r) < 0.004 and absf(t.g - c.g) < 0.004 and absf(t.b - c.b) < 0.004:
+			return true
+	return c.a < 0.01
+
+
+## A label with the look of the old per-script helpers (`_label(parent, text, size, colour)`):
+## 16 px and up is a heading in the handwriting, smaller text the readable sans.
+static func label_sized(parent: Node, content: String, size_px: int, color: Color, wrap := false) -> Label:
+	var role := "body"
+	# Numbers stay in the readable face at every size; words of 16 px and up are headings.
+	var numeric := content.length() > 0 and content[0] in "0123456789+-−."
+	if size_px >= 16 and numeric:
+		role = "figure"
+	elif size_px >= 20:
+		role = "headline"
+	elif size_px >= 16:
+		role = "title"
+	var label := text(parent, content, role, wrap, color)
+	if size_px < 16 or numeric:
+		label.add_theme_font_size_override("font_size", size_px)
+	return label
 
 
 ## Kicker face: the sans semibold with a little letter spacing (small capitals are set in upper
@@ -266,20 +339,59 @@ static func text(parent: Node, content: String, role := "body", wrap := false, c
 	return label
 
 
-## A horizontal rule; `double` draws the heavy-over-hairline pair under a masthead.
+## A pen line drawn by hand across its width (a slight wobble, overshoot and a faint second pass,
+## as ink_box.gd).
+class InkRule:
+	extends Control
+
+	var color := INK
+	var width := 1.0
+	var double := false
+	var vertical := false
+
+	func _init() -> void:
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		size_flags_horizontal = Control.SIZE_EXPAND_FILL
+
+	func _draw() -> void:
+		var box: StyleBox = InkBox.new()
+		box.ink_color = color
+		box.ink_width = width
+		box.edge = InkBox.Edge.BOTTOM
+		box.wobble = 0.8
+		if vertical:
+			box.edge = InkBox.Edge.LEFT
+			box.draw(get_canvas_item(), Rect2(Vector2(size.x / 2.0, 0), Vector2(1.0, size.y)))
+			return
+		var y := size.y - width
+		box.draw(get_canvas_item(), Rect2(Vector2(0, y - 1.0), Vector2(size.x, 1.0)))
+		if double:
+			box.ink_width = 1.0
+			box.seed = 2.7
+			box.draw(get_canvas_item(), Rect2(Vector2(0, y - 4.0 - width), Vector2(size.x, 1.0)))
+
+
+## A horizontal rule; `double` draws a heavy line under a hairline (masthead, report head).
 static func rule(parent: Node, weight := HAIRLINE, color := RULE, double := false) -> Control:
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 2)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for w in ([RULE_HEAVY, HAIRLINE] if double else [weight]):
-		var r := ColorRect.new()
-		r.color = INK if double else color
-		r.custom_minimum_size = Vector2(0, w)
-		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		box.add_child(r)
-	parent.add_child(box)
-	return box
+	var r := InkRule.new()
+	r.color = INK if double else color
+	r.width = float(RULE_HEAVY if double else weight) * (1.2 if color == INK or double else 1.0)
+	r.double = double
+	r.custom_minimum_size = Vector2(0, 7 if double else 3 + weight)
+	parent.add_child(r)
+	return r
+
+
+## A vertical pen line over the height of its row.
+static func vrule(parent: Node, color := INK) -> Control:
+	var r := InkRule.new()
+	r.color = color
+	r.vertical = true
+	r.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	r.custom_minimum_size = Vector2(4, 0)
+	parent.add_child(r)
+	return r
 
 
 ## Vertical space.
@@ -290,29 +402,33 @@ static func gap(parent: Node, height: int) -> void:
 	parent.add_child(g)
 
 
-## Panel style: paper with a hairline border; `shadow` for paper lying on the map.
-static func panel_box(bg := PAPER_PANEL, padding := SPACE_3, shadow := true, border := RULE) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.border_color = border
-	s.set_border_width_all(HAIRLINE)
-	s.set_content_margin_all(padding)
-	if shadow:
-		s.shadow_color = Color(0.12, 0.1, 0.06, 0.16)
-		s.shadow_size = 6
-		s.shadow_offset = Vector2(0, 2)
-	return s
+## A hand-drawn ink box (ink_box.gd): `bg` fill (a wash with an irregular edge when `wash`), pen
+## lines on `edge` in `ink`, `padding` inside.
+static func ink_box(bg := Color(0, 0, 0, 0), ink := INK, width := 1.2, edge := 0, padding := SPACE_2, wash := false, shadow := false) -> StyleBox:
+	var b: StyleBox = InkBox.new()
+	b.bg_color = bg
+	b.ink_color = ink
+	b.ink_width = width
+	b.edge = edge
+	b.wash = wash
+	b.shadow = shadow
+	b.set_content_margin_all(padding)
+	return b
 
 
-## A box inside a panel: sunk paper, a heavy rule on the left in the colour of its level.
-static func story_box(level: int) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = ALERT_WASH if level == Level.CRITICAL else (CAUTION_WASH if level == Level.CAUTION else PAPER_SUNK)
-	s.border_color = level_color(level) if level >= Level.CAUTION else INK
-	s.border_width_left = 3
-	s.set_content_margin_all(SPACE_2)
-	s.content_margin_left = SPACE_3
-	return s
+## Panel style: paper with a hand-drawn border; `shadow` for paper lying on the map.
+static func panel_box(bg := PAPER_PANEL, padding := SPACE_3, shadow := true, border := INK_2) -> StyleBox:
+	var b := ink_box(bg, border, 1.1, InkBox.Edge.ALL, padding, false, shadow)
+	b.wobble = 1.1
+	return b
+
+
+## A box inside a panel: a wash in the colour of its level and a pen line on the left.
+static func story_box(level: int) -> StyleBox:
+	var bg := ALERT_WASH if level == Level.CRITICAL else (CAUTION_WASH if level == Level.CAUTION else PAPER_SUNK)
+	var b := ink_box(bg, level_color(level) if level >= Level.CAUTION else INK, 2.2, InkBox.Edge.LEFT, SPACE_2, true)
+	b.content_margin_left = SPACE_3
+	return b
 
 
 static func _flat(bg: Color, padding_x := 8, padding_y := 3, border := Color(0, 0, 0, 0), border_w := 0) -> StyleBoxFlat:
@@ -328,12 +444,20 @@ static func _flat(bg: Color, padding_x := 8, padding_y := 3, border := Color(0, 
 	return s
 
 
-## Bottom rule only (selected tab, link hover).
-static func _underline(bg: Color, color: Color, width: int, padding_x := 10) -> StyleBoxFlat:
-	var s := _flat(bg, padding_x, 4)
-	s.border_color = color
-	s.border_width_bottom = width
-	return s
+## A button box: a fill (a wash with an irregular edge when `wash`) inside a pen outline.
+static func _ink_button(bg: Color, ink: Color, width: float, padding_x := 8, padding_y := 3, wash := false) -> StyleBox:
+	var b := ink_box(bg, ink, width, InkBox.Edge.ALL if width > 0.0 else InkBox.Edge.NONE, padding_x, wash)
+	b.content_margin_top = padding_y
+	b.content_margin_bottom = padding_y
+	return b
+
+
+## A pen line under the content (tabs, links).
+static func _ink_line(ink: Color, width: float, padding_x := 8, padding_y := 3) -> StyleBox:
+	var b := ink_box(Color(0, 0, 0, 0), ink, width, InkBox.Edge.BOTTOM, padding_x)
+	b.content_margin_top = padding_y
+	b.content_margin_bottom = padding_y + 2
+	return b
 
 
 ## The theme of the interface, built from the tokens (make_theme.gd saves it as the .tres).
@@ -349,12 +473,12 @@ static func build_theme() -> Theme:
 	t.set_color("font_shadow_color", "Label", Color(0, 0, 0, 0))
 	t.set_constant("line_spacing", "Label", 1)
 
-	# Buttons: a sunk paper chip without a border; hover darkens it, pressed and toggled are
-	# marked (marker wash with an ink rule), disabled is bare paper.
-	var normal := _flat(PAPER_SUNK, 7, 3)
-	var hover := _flat(PAPER_DEEP, 7, 3)
-	var pressed := _flat(FOCUS_WASH, 7, 3, INK, HAIRLINE)
-	var disabled := _flat(Color(0, 0, 0, 0), 7, 3, Color(RULE, 0.6), HAIRLINE)
+	# Buttons: a pale wash in a pen outline; hover deepens the wash, pressed and toggled are a
+	# marker wash in ink, disabled is a faint outline on bare paper.
+	var normal := _ink_button(PAPER_SUNK, Color(0, 0, 0, 0), 0.0, 8, 3, true)
+	var hover := _ink_button(PAPER_DEEP, INK_3, 0.9, 8, 3, true)
+	var pressed := _ink_button(FOCUS_WASH, INK, 1.3, 8, 3, true)
+	var disabled := _ink_button(Color(0, 0, 0, 0), Color(INK_3, 0.5), 0.8)
 	var focus := StyleBoxEmpty.new()
 	for type in ["Button", "OptionButton", "MenuButton", "CheckBox", "CheckButton"]:
 		t.set_stylebox("normal", type, normal if type in ["Button", "OptionButton", "MenuButton"] else StyleBoxEmpty.new())
@@ -375,10 +499,10 @@ static func build_theme() -> Theme:
 
 	# Primary action (Next season, Order): ink plate with paper text.
 	t.set_type_variation("PrimaryButton", "Button")
-	t.set_stylebox("normal", "PrimaryButton", _flat(INK, 14, 6))
-	t.set_stylebox("hover", "PrimaryButton", _flat(Color("#3a342c"), 14, 6))
-	t.set_stylebox("pressed", "PrimaryButton", _flat(Color("#000000"), 14, 6))
-	t.set_stylebox("disabled", "PrimaryButton", _flat(INK_3, 14, 6))
+	t.set_stylebox("normal", "PrimaryButton", _ink_button(INK, INK, 1.2, 14, 6, true))
+	t.set_stylebox("hover", "PrimaryButton", _ink_button(INK_2, INK, 1.2, 14, 6, true))
+	t.set_stylebox("pressed", "PrimaryButton", _ink_button(INK, FOCUS, 1.6, 14, 6, true))
+	t.set_stylebox("disabled", "PrimaryButton", _ink_button(INK_3, INK_3, 1.0, 14, 6, true))
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_disabled_color"]:
 		t.set_color(key, "PrimaryButton", PAPER)
 	t.set_font("font", "PrimaryButton", font("sans_bold"))
@@ -386,18 +510,18 @@ static func build_theme() -> Theme:
 
 	# Quiet button (lists, toolbars): no border until hovered; the toggled one is marked.
 	t.set_type_variation("QuietButton", "Button")
-	t.set_stylebox("normal", "QuietButton", _flat(Color(0, 0, 0, 0), 6, 3))
-	t.set_stylebox("hover", "QuietButton", _flat(PAPER_SUNK, 6, 3))
-	t.set_stylebox("pressed", "QuietButton", _flat(FOCUS_WASH, 6, 3))
-	t.set_stylebox("hover_pressed", "QuietButton", _flat(FOCUS_WASH, 6, 3))
-	t.set_stylebox("disabled", "QuietButton", _flat(Color(0, 0, 0, 0), 6, 3))
+	t.set_stylebox("normal", "QuietButton", _ink_button(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0.0, 6, 3))
+	t.set_stylebox("hover", "QuietButton", _ink_button(PAPER_SUNK, Color(0, 0, 0, 0), 0.0, 6, 3, true))
+	t.set_stylebox("pressed", "QuietButton", _ink_button(FOCUS_WASH, Color(0, 0, 0, 0), 0.0, 6, 3, true))
+	t.set_stylebox("hover_pressed", "QuietButton", _ink_button(FOCUS_WASH, Color(0, 0, 0, 0), 0.0, 6, 3, true))
+	t.set_stylebox("disabled", "QuietButton", _ink_button(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 0.0, 6, 3))
 	t.set_font("font", "QuietButton", font("sans"))
 
 	# Link: underlined on hover (story "Show on the map", "Full report").
 	t.set_type_variation("LinkLikeButton", "Button")
-	t.set_stylebox("normal", "LinkLikeButton", _flat(Color(0, 0, 0, 0), 2, 1))
-	t.set_stylebox("hover", "LinkLikeButton", _underline(Color(0, 0, 0, 0), INK, 1, 2))
-	t.set_stylebox("pressed", "LinkLikeButton", _underline(Color(0, 0, 0, 0), INK, 1, 2))
+	t.set_stylebox("normal", "LinkLikeButton", _ink_line(INK_3, 0.8, 2, 1))
+	t.set_stylebox("hover", "LinkLikeButton", _ink_line(INK, 1.3, 2, 1))
+	t.set_stylebox("pressed", "LinkLikeButton", _ink_line(INK, 1.3, 2, 1))
 	t.set_font("font", "LinkLikeButton", font("sans_semibold"))
 	t.set_font_size("font_size", "LinkLikeButton", 13)
 
@@ -405,22 +529,24 @@ static func build_theme() -> Theme:
 	t.set_stylebox("panel", "PanelContainer", panel_box())
 	t.set_stylebox("panel", "Panel", panel_box())
 	t.set_type_variation("WindowPanel", "PanelContainer")
-	t.set_stylebox("panel", "WindowPanel", panel_box(PAPER, SPACE_5 - 4, true, INK_3))
-	t.set_stylebox("panel", "TooltipPanel", _flat(PAPER, 8, 5, INK, HAIRLINE))
+	t.set_stylebox("panel", "WindowPanel", panel_box(PAPER, SPACE_5 - 4, true, INK))
+	t.set_stylebox("panel", "TooltipPanel", ink_box(PAPER, INK, 1.0, InkBox.Edge.ALL, 7))
 	t.set_color("font_color", "TooltipLabel", INK)
 
 	# Tabs: words on paper, the selected one underlined in ink.
 	t.set_stylebox("panel", "TabContainer", StyleBoxEmpty.new())
 	t.set_stylebox("tabbar_background", "TabContainer", StyleBoxEmpty.new())
-	t.set_stylebox("tab_selected", "TabContainer", _underline(Color(0, 0, 0, 0), INK, RULE_HEAVY))
-	t.set_stylebox("tab_unselected", "TabContainer", _underline(Color(0, 0, 0, 0), RULE, HAIRLINE))
-	t.set_stylebox("tab_hovered", "TabContainer", _underline(PAPER_SUNK, INK_3, HAIRLINE))
+	t.set_stylebox("tab_selected", "TabContainer", _ink_line(INK, 2.2, 10, 4))
+	t.set_stylebox("tab_unselected", "TabContainer", _ink_line(RULE, 1.0, 10, 4))
+	t.set_stylebox("tab_hovered", "TabContainer", _ink_line(INK_3, 1.2, 10, 4))
 	t.set_stylebox("tab_focus", "TabContainer", StyleBoxEmpty.new())
 	t.set_color("font_selected_color", "TabContainer", INK)
 	t.set_color("font_unselected_color", "TabContainer", INK_2)
 	t.set_color("font_hovered_color", "TabContainer", INK)
-	t.set_font("font", "TabContainer", font("sans_semibold"))
-	t.set_font_size("font_size", "TabContainer", 13)
+	t.set_color("font_disabled_color", "TabContainer", INK_3)
+	t.set_color("font_outline_color", "TabContainer", PAPER)
+	t.set_font("font", "TabContainer", font("hand_bold"))
+	t.set_font_size("font_size", "TabContainer", 16)
 
 	# Scroll bars: a thin ink grabber on a hairline track.
 	for type in ["VScrollBar", "HScrollBar"]:
@@ -454,9 +580,9 @@ static func build_theme() -> Theme:
 	t.set_color("font_color", "ProgressBar", INK)
 
 	# Text fields and menus.
-	t.set_stylebox("normal", "LineEdit", _flat(PAPER, 6, 3, RULE, HAIRLINE))
-	t.set_stylebox("focus", "LineEdit", _flat(PAPER, 6, 3, INK, HAIRLINE))
-	t.set_stylebox("panel", "PopupMenu", _flat(PAPER, 6, 6, INK, HAIRLINE))
+	t.set_stylebox("normal", "LineEdit", ink_box(PAPER, INK_3, 0.9, InkBox.Edge.ALL, 6))
+	t.set_stylebox("focus", "LineEdit", ink_box(PAPER, INK, 1.2, InkBox.Edge.ALL, 6))
+	t.set_stylebox("panel", "PopupMenu", ink_box(PAPER, INK, 1.1, InkBox.Edge.ALL, 6))
 	t.set_color("font_color", "PopupMenu", INK)
 	t.set_color("font_hover_color", "PopupMenu", INK)
 	t.set_stylebox("hover", "PopupMenu", _flat(FOCUS_WASH, 6, 2))

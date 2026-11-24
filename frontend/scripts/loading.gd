@@ -91,12 +91,8 @@ static func _package_line(dir: String) -> String:
 
 
 func _label(parent: Control, text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color)
 
 
 func _build_rows(labels: PackedStringArray) -> void:

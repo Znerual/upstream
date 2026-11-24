@@ -77,7 +77,7 @@ class FitScroll:
 
 ## Panel style of the design system (paper, hairline border, shadow). `bg` is kept for the
 ## callers that pass their own colour; a dark colour of the old palette gets the paper.
-static func style(bg: Color, margin := 8) -> StyleBoxFlat:
+static func style(bg: Color, margin := 8) -> StyleBox:
 	return Style.panel_box(bg if bg.get_luminance() > 0.5 else Style.PAPER_PANEL, margin)
 
 
@@ -100,9 +100,7 @@ func build() -> void:
 	var top_margin := _margin_box(root, true)
 	_top_panel = PanelContainer.new()
 	# The top bar is the masthead strip of the page: paper with a heavy ink rule below.
-	var masthead := Style.panel_box(Style.PAPER, 8, true, Style.RULE)
-	masthead.border_color = Style.INK
-	masthead.border_width_bottom = Style.RULE_HEAVY
+	var masthead := Style.ink_box(Style.PAPER, Style.INK, 2.2, Style.InkBox.Edge.BOTTOM, 8, false, true)
 	_top_panel.add_theme_stylebox_override("panel", masthead)
 	top_margin.add_child(_top_panel)
 	top_bar = HFlowContainer.new()

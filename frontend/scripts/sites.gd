@@ -47,13 +47,13 @@ const DataPaths := preload("res://scripts/data_paths.gd")
 
 const QUALITY_VIEWS := ["quality", "nitrate", "bacteria", "watertemp"]
 const WATER_VIEWS := ["water_use"]
-const UNKNOWN_COLOR := Color(0.62, 0.64, 0.68)
+const UNKNOWN_COLOR := Style.UNKNOWN
 const LABEL_COLOR := Style.INK
 const HAMLET_COLOR := Style.INK_2
 const FOREIGN_LABEL_COLOR := Style.INK_3
 ## Greying of the models of foreign towns and works (0 to 1).
 const FOREIGN_DIM := 0.7
-const PLATE_COLOR := Color(0.13, 0.16, 0.21)
+const PLATE_COLOR := Style.INK_2
 const PLATE_STRENGTH := 0.58
 ## Screen pixels per font pixel of the map labels (they keep their size on the screen).
 const LABEL_SCALE := 0.55
@@ -178,8 +178,8 @@ func _make_label(text: String, size_px := 26) -> Label3D:
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = LABEL_COLOR
-	# Atlas lettering: place names in the serif of the headlines, on a paper halo.
-	label.font = Style.font("serif_bold")
+	# Hand lettering: place names in the handwriting of the headings, on a paper halo.
+	label.font = Style.font("hand_bold")
 	label.outline_size = 8
 	label.outline_modulate = Color(Style.PAPER, 0.92)
 	label.no_depth_test = true
@@ -250,13 +250,13 @@ func _make_marker() -> Node3D:
 	var root := Node3D.new()
 	var rim := StandardMaterial3D.new()
 	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rim.albedo_color = Color(0.12, 0.14, 0.2)
+	rim.albedo_color = Style.INK
 	rim.no_depth_test = true
 	rim.render_priority = 5
 	rim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var fill := StandardMaterial3D.new()
 	fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill.albedo_color = Color(1, 1, 1)
+	fill.albedo_color = Style.PAPER
 	fill.no_depth_test = true
 	fill.render_priority = 6
 	fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -723,7 +723,7 @@ func _apply_plates(plates: Array, strength: float, frame: Dictionary) -> void:
 ## the projected anchor.
 func _label_rect(label: Label3D, tag: Dictionary) -> Rect2:
 	if tag["measured"] != label.text + str(label.font_size):
-		var font: Font = label.font if label.font != null else ThemeDB.fallback_font
+		var font: Font = label.font if label.font != null else Style.font("hand_bold")
 		tag["size"] = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
 		tag["measured"] = label.text + str(label.font_size)
 	var size: Vector2 = (tag["size"] + Vector2(label.outline_size, label.outline_size)) * LABEL_SCALE

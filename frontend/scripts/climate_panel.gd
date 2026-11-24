@@ -20,10 +20,10 @@ const DIM_TEXT := Style.INK_2
 const GOOD := Style.INK
 const BAD := Style.ALERT
 const WARN := Style.CAUTION
-const RECORD_COLOR := Color(0.55, 0.75, 1.0)
-const SIM_COLOR := Color(0.98, 0.70, 0.35)
-const TEMP_COLOR := Color(0.95, 0.45, 0.35)
-const PLUME_COLOR := Color(0.95, 0.45, 0.35, 0.22)
+const RECORD_COLOR := Style.SERIES_RECORD
+const SIM_COLOR := Style.SERIES_MODEL
+const TEMP_COLOR := Style.SERIES_WARM
+const PLUME_COLOR := Color(Style.SERIES_WARM, 0.22)
 const CUT_COLOR := Style.INK
 const WINDOW_WIDTH := 800.0
 const PLEDGES := [-1.0, 0.1, 0.2, 0.3, 0.5]
@@ -95,19 +95,8 @@ func available() -> bool:
 # ---------------------------------------------------------------------------------------------
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	# Headings (16 px and up) are set in the headline serif (style.gd type scale).
-	if font_size >= 16:
-		label.add_theme_font_override("font", Style.font("serif_bold"))
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _button(parent: Control, text: String, callback: Callable, toggle := false) -> Button:

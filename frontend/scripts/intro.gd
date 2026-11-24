@@ -30,7 +30,7 @@ static func wanted() -> bool:
 
 func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	layout = p_layout
-	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Color(0.09, 0.115, 0.16, 0.985))
+	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	_window.add_child(outer)

@@ -26,6 +26,9 @@ extends Node3D
 ##                          world news (automated runs hide the paper otherwise, news.gd)
 ##   UPSTREAM_NEWS_PAGE=N   open front page N of the newspaper archive (0 = oldest, -1 = latest)
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
+##   UPSTREAM_FIGURE=KEY    open the history chart of a key figure of the season report (delivered,
+##                          safe, money, approval; hud.gd FIGURE_AXES), enlarged
+##   UPSTREAM_CHART_ENLARGE=TEXT, UPSTREAM_CHART_ZOOM=F  enlarge (and zoom) a chart (chart.gd)
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_SITES_YEAR=Y  show the settlements and industry of year Y (the history control of the
@@ -216,7 +219,7 @@ func _offer_reexport(dir: String, stale: Dictionary) -> bool:
 	var problems: PackedStringArray = stale["problems"]
 	var detail := "\n".join(problems.slice(0, 8)) + ("\n..." if problems.size() > 8 else "")
 	var auto := OS.get_environment("UPSTREAM_REEXPORT") == "1"
-	if not auto and OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+	if not auto and (OS.get_environment("UPSTREAM_SCREENSHOT") != "" or OS.get_environment("UPSTREAM_THEME_CHECK") != ""):
 		printerr("upstream: %s %s\n%s" % [stale["message"], dir, detail])
 		return true
 	var note := _library_note("%s\n%s\n\n%s" % [stale["message"], dir, detail])
@@ -256,7 +259,7 @@ func _library_note(text: String) -> Label:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var back := ColorRect.new()
-	back.color = Color(0.08, 0.1, 0.12)
+	back.color = Style.PAPER
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(back)
 	var label := Label.new()
@@ -312,7 +315,7 @@ func _build_environment() -> void:
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Style.MAP_PAPER
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.88, 0.86, 0.80)
+	env.ambient_light_color = Style.PAPER
 	env.ambient_light_energy = 0.75
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -335,7 +338,12 @@ func _build_map() -> void:
 	terrain_material.set_shader_parameter("relief_mute", Style.RELIEF_MUTE)
 	terrain_material.set_shader_parameter("outside_fade", Style.OUTSIDE_FADE)
 	terrain_material.set_shader_parameter("foreign_color", Style.MAP_PAPER)
-	terrain_material.set_shader_parameter("unknown_color", Color("#cfc7b5"))
+	terrain_material.set_shader_parameter("wash", Style.MAP_WASH)
+	# Borders in ink on a paper halo; between two neighbours a fainter ink (style.gd).
+	terrain_material.set_shader_parameter("border_color", Style.BORDER_INK)
+	terrain_material.set_shader_parameter("border_halo", Style.PAPER)
+	terrain_material.set_shader_parameter("foreign_border_color", Style.INK_3)
+	terrain_material.set_shader_parameter("unknown_color", Style.UNKNOWN)
 	var terrain_node := MeshInstance3D.new()
 	terrain_node.name = "Terrain"
 	terrain_node.mesh = terrain.terrain_mesh()
@@ -344,6 +352,8 @@ func _build_map() -> void:
 
 	var flat_material := ShaderMaterial.new()
 	flat_material.shader = load("res://shaders/flat.gdshader")
+	flat_material.set_shader_parameter("use_ink", true)
+	flat_material.set_shader_parameter("ink_color", Style.INK)
 	var outline := MeshInstance3D.new()
 	outline.name = "CatchmentOutline"
 	outline.mesh = terrain.outline_mesh(0.22, 0.12)
@@ -553,6 +563,8 @@ func _screenshot_run(path: String) -> void:
 		news.apply_env()
 	if OS.get_environment("UPSTREAM_ABOUT") == "1":
 		hud.toggle_about()
+	if OS.get_environment("UPSTREAM_FIGURE") != "":
+		hud.open_figure(OS.get_environment("UPSTREAM_FIGURE"))
 	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
 		var hovered := int(OS.get_environment("UPSTREAM_HOVER_UNIT"))
 		hud.set_hover(hovered, views.current, views.owner_of(hovered))

@@ -230,7 +230,7 @@ func set_owners(names: PackedStringArray) -> void:
 	var image := Image.create(maxi(names.size(), 1), 1, false, Image.FORMAT_RF)
 	for u in names.size():
 		if names[u] != "":
-			image.set_pixel(u, 0, Color(1, 0, 0))
+			image.set_pixel(u, 0, Color.RED)  # data: the unit is foreign / in focus
 			foreign += 1
 	terrain_material.set_shader_parameter("foreign_units", ImageTexture.create_from_image(image))
 	terrain_material.set_shader_parameter("has_foreign", foreign > 0)
@@ -256,16 +256,8 @@ func _add_owner_banner(unit: int) -> void:
 
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _build_ui() -> void:
@@ -559,7 +551,7 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		_label(key, "measured", 12)
 		key.add_child(Swatch.new(mid.lerp(Style.PAPER_DEEP, 0.5), 0.8))
 		_label(key, "estimated (hatching grows with the uncertainty)", 12)
-		key.add_child(Swatch.new(Color("#cfc7b5"), 1.0))
+		key.add_child(Swatch.new(Style.UNKNOWN, 1.0))
 		_label(key, "unknown", 12)
 	# The history control of the settlements and industry (sites.gd) in the water use view.
 	if history != null and current == "water_use":
@@ -600,7 +592,7 @@ func _refresh_lakes() -> void:
 		mesh.height = 0.15
 		disc.mesh = mesh
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.25, 0.5, 0.78, 0.9)
+		material.albedo_color = Color(Style.RAMP_WATER[1], 0.9)
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		disc.material_override = material
@@ -702,18 +694,15 @@ static func _badge(kind: String) -> Control:
 	if not words.has(kind):
 		return null
 	var panel := PanelContainer.new()
-	var box := StyleBoxFlat.new()
-	box.set_content_margin_all(3)
+	var color := Style.PAPER
+	var box: StyleBox
+	if kind == "measured":
+		box = Style.ink_box(Style.INK, Style.INK, 1.0, Style.InkBox.Edge.ALL, 3, true)
+	else:
+		color = Style.INK_2 if kind != "not known" else Style.INK_3
+		box = Style.ink_box(Color.TRANSPARENT, color, 1.0, Style.InkBox.Edge.ALL, 3)
 	box.content_margin_left = 6
 	box.content_margin_right = 6
-	var color := Style.PAPER
-	if kind == "measured":
-		box.bg_color = Style.INK
-	else:
-		box.bg_color = Color(0, 0, 0, 0)
-		box.border_color = Style.INK_2 if kind != "not known" else Style.INK_3
-		box.set_border_width_all(1)
-		color = box.border_color
 	panel.add_theme_stylebox_override("panel", box)
 	Style.text(panel, words[kind], "kicker", false, color)
 	return panel
@@ -808,7 +797,7 @@ func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := St
 	var image := Image.create(maxi(n, 1), 1, false, Image.FORMAT_RF)
 	for u in units:
 		if u >= 0 and u < n:
-			image.set_pixel(u, 0, Color(1, 0, 0))
+			image.set_pixel(u, 0, Color.RED)  # data: the unit is foreign / in focus
 	var texture := ImageTexture.create_from_image(image)
 	for m in [terrain_material, river_material]:
 		m.set_shader_parameter("focus_units", texture)

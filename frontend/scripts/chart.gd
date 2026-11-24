@@ -20,21 +20,40 @@ extends Control
 ##   its end. Several named series get a legend row under the title.
 ## Series: lines (NaN breaks a line), filled bands between a low and a high line, and box marks
 ## (5-25-50-75-95 percentiles) per category for the previews.
+## - Enlarge and zoom: a click on a chart opens a larger copy in an overlay (`open_enlarged`); there
+##   the mouse wheel zooms the time axis around the pointer, a drag moves it, and "Reset zoom" (or a
+##   double click) shows the whole range again. The y range follows the data in view. Box charts
+##   (categories) enlarge without zoom.
+## Look (docs/ui-design.md, "Charts"): ink on paper from the tokens of style.gd; numbers in the
+## readable sans, the chart title in the handwriting.
+##   UPSTREAM_CHART_ENLARGE=TEXT  screenshots: enlarge the first chart whose title or y-axis title
+##                                contains TEXT; UPSTREAM_CHART_ZOOM=F zooms it to the last share F
+##                                of its time axis
 
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM := Color(0.66, 0.72, 0.80)
-const GRID := Color(1, 1, 1, 0.07)
-const AXIS := Color(0.52, 0.57, 0.65)
-const PLOT_BG := Color(1, 1, 1, 0.04)
-const SERIES_BLUE := Color(0.36, 0.67, 1.0)
-const SERIES_ORANGE := Color(1.0, 0.66, 0.25)
-const SERIES_GREY := Color(0.70, 0.72, 0.76)
-const SERIES_GREEN := Color(0.45, 0.85, 0.55)
-const SERIES_RED := Color(0.95, 0.45, 0.35)
+const Style := preload("res://scripts/style.gd")
+const TEXT := Style.INK
+const DIM := Style.INK_2
+const GRID := Style.CHART_GRID
+const AXIS := Style.CHART_AXIS
+const PLOT_BG := Color.TRANSPARENT
+## Series colours (style.gd chart tokens); the old names stay as aliases.
+const SERIES_MODEL := Style.SERIES_MODEL
+const SERIES_RECORD := Style.SERIES_RECORD
+const SERIES_PLAYER := Style.SERIES_PLAYER
+const SERIES_COMPARE := Style.SERIES_COMPARE
+const SERIES_EXTRA := Style.SERIES_EXTRA
+const SERIES_WARM := Style.SERIES_WARM
+const SERIES_BLUE := SERIES_MODEL
+const SERIES_ORANGE := SERIES_WARM
+const SERIES_GREY := SERIES_COMPARE
+const SERIES_GREEN := SERIES_EXTRA
+const SERIES_RED := Style.ALERT
 ## Font sizes at the game's UI scale (1440 x 810, no content scaling).
 const TICK_FONT := 12
 const LABEL_FONT := 12
-const TITLE_FONT := 13
+const TITLE_FONT := 16
+## Shortest time span the zoom shows, years (about a week).
+const MIN_ZOOM_SPAN := 0.02
 const MONTHS := ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 var title := ""
@@ -65,6 +84,17 @@ var series: Array[Dictionary] = []
 ## {x, label, color}
 var markers: Array[Dictionary] = []
 
+## A click opens the enlarged copy (off in the overlay itself and where the panel handles clicks).
+var enlargeable := true
+## Wheel and drag zoom and move the time axis (the enlarged copy).
+var zoomable := false
+
+static var _enlarged_once := false
+
+var _view := Vector2(NAN, NAN)  # time range in view while zoomed, NAN: all
+var _press := Vector2(-1, -1)
+var _press_view := Vector2.ZERO
+var _dragged := false
 var _hover := Vector2(-1, -1)
 var _hover_fraction := -1.0
 var _plot := Rect2()
@@ -132,7 +162,7 @@ func add_boxes(boxes: Array, color: Color, name := "", offset := 0.0) -> void:
 	queue_redraw()
 
 
-func add_marker(x: float, label: String, color := Color(1.0, 0.85, 0.45)) -> void:
+func add_marker(x: float, label: String, color := Style.INK_2) -> void:
 	markers.append({"x": x, "label": label, "color": color})
 	queue_redraw()
 
@@ -307,6 +337,13 @@ func _finite(v: float) -> bool:
 func _x_extent() -> Vector2:
 	if not x_categories.is_empty():
 		return Vector2(-0.5, x_categories.size() - 0.5)
+	if zoomed():
+		return _view
+	return full_x_extent()
+
+
+## The time range of all data (without the zoom).
+func full_x_extent() -> Vector2:
 	var lo := INF
 	var hi := -INF
 	for s in series:
@@ -330,6 +367,8 @@ func _y_extent() -> Vector2:
 	var hi := -INF
 	var take := func(v: float, l: float, h: float) -> Vector2:
 		return Vector2(minf(l, v), maxf(h, v)) if _finite(v) else Vector2(l, h)
+	# While zoomed only the values in view (and the nearest point on each side) set the range.
+	var window := _view if zoomed() else Vector2(-INF, INF)
 	for s in series:
 		var keys: Array = []
 		match s["kind"]:
@@ -338,8 +377,12 @@ func _y_extent() -> Vector2:
 			"band":
 				keys = ["low", "high"]
 		for k in keys:
-			for v in s[k]:
-				var r: Vector2 = take.call(v, lo, hi)
+			var xs: PackedFloat64Array = s["x"]
+			var values: PackedFloat64Array = s[k]
+			for i in values.size():
+				if i < xs.size() and not _near_window(xs, i, window):
+					continue
+				var r: Vector2 = take.call(values[i], lo, hi)
 				lo = r.x
 				hi = r.y
 		if s["kind"] == "boxes":
@@ -352,6 +395,18 @@ func _y_extent() -> Vector2:
 		lo = minf(lo, v)
 		hi = maxf(hi, v)
 	return Vector2(lo, hi)
+
+
+## True when point `i` of `xs` lies in `window` or is the neighbour of one that does.
+static func _near_window(xs: PackedFloat64Array, i: int, window: Vector2) -> bool:
+	if xs[i] >= window.x and xs[i] <= window.y:
+		return true
+	if i > 0 and xs[i - 1] >= window.x and xs[i - 1] <= window.y:
+		return true
+	if i + 1 < xs.size() and xs[i + 1] >= window.x and xs[i + 1] <= window.y:
+		return true
+	# A segment that spans the whole window.
+	return i + 1 < xs.size() and xs[i] < window.x and xs[i + 1] > window.y
 
 
 func has_data() -> bool:
@@ -379,11 +434,17 @@ func _named() -> Array:
 
 
 func _draw() -> void:
-	var font := ThemeDB.fallback_font
+	# Screenshots: the first visible chart that matches UPSTREAM_CHART_ENLARGE opens enlarged.
+	var wanted := OS.get_environment("UPSTREAM_CHART_ENLARGE")
+	if wanted != "" and enlargeable and not _enlarged_once and (wanted in title or wanted in y_title()):
+		_enlarged_once = true
+		_open_for_screenshot.call_deferred()
+	var font: Font = Style.font("sans")
 	var top := 0.0
 	if title != "":
-		var h := font.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT).y
-		font.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
+		var hand: Font = Style.font("hand_bold")
+		var h := hand.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT).y
+		hand.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
 		top += h + 2.0
 	var named := _named()
 	if named.size() >= 2 and show_legend:
@@ -411,7 +472,7 @@ func _draw() -> void:
 	for v in tick_ys:
 		var y := _px(_x_range.x, v).y
 		var strong: bool = absf(v) < _y["step"] * 1e-6
-		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), Color(1, 1, 1, 0.22) if strong else GRID, 1.0)
+		draw_line(Vector2(_plot.position.x, y), Vector2(_plot.end.x, y), AXIS if strong else GRID, 1.0)
 		draw_string(font, Vector2(2, y + TICK_FONT * 0.35), format_value(v, _y["step"]), HORIZONTAL_ALIGNMENT_RIGHT, left - 6.0, TICK_FONT, DIM)
 	draw_line(_plot.position, Vector2(_plot.position.x, _plot.end.y), AXIS, 1.0)
 	draw_line(Vector2(_plot.position.x, _plot.end.y), _plot.end, AXIS, 1.0)
@@ -421,6 +482,11 @@ func _draw() -> void:
 	if not has_data():
 		draw_string(font, _plot.get_center() - Vector2(40, -4), "no data yet", HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, DIM)
 		return
+	if enlargeable:
+		# A small magnifier mark in the corner says that a click enlarges the chart.
+		var c := Vector2(size.x - 9.0, 8.0)
+		draw_arc(c, 4.0, 0.0, TAU, 16, Style.INK_3, 1.2, true)
+		draw_line(c + Vector2(3.0, 3.0), c + Vector2(6.5, 6.5), Style.INK_3, 1.5, true)
 	for s in series:
 		match s["kind"]:
 			"band":
@@ -464,7 +530,7 @@ func _draw_legend(font: Font, named: Array, top: float) -> float:
 ## Two slanted strokes across the foot of the y-axis: the axis does not start at zero.
 func _draw_axis_break() -> void:
 	var p := Vector2(_plot.position.x, _plot.end.y - 7.0)
-	draw_line(p + Vector2(-5, 3), p + Vector2(5, -1), Color(0.10, 0.13, 0.18), 5.0)
+	draw_line(p + Vector2(-5, 3), p + Vector2(5, -1), Style.PAPER, 5.0)
 	draw_line(p + Vector2(-5, 1), p + Vector2(5, -3), AXIS, 1.2)
 	draw_line(p + Vector2(-5, 5), p + Vector2(5, 1), AXIS, 1.2)
 
@@ -506,20 +572,60 @@ func _draw_line(s: Dictionary) -> void:
 			if run.size() == 1:
 				single.append(run[0])
 			if run.size() >= 2:
-				draw_polyline(run, s["color"], s["width"], true)
+				_polyline_in_plot(run, s["color"], s["width"])
 			run = PackedVector2Array()
 			continue
 		run.append(_clamped(_px(xs[i], ys[i])))
 	if run.size() == 1:
 		single.append(run[0])
 	if run.size() >= 2:
-		draw_polyline(run, s["color"], s["width"], true)
+		_polyline_in_plot(run, s["color"], s["width"])
 	for p in single:
-		draw_circle(p, 2.5, s["color"])
+		if _in_plot_x(p.x):
+			draw_circle(p, 2.5, s["color"])
 	if s["dots"]:
 		for i in mini(xs.size(), ys.size()):
 			if _finite(ys[i]):
-				draw_circle(_px(xs[i], ys[i]), 2.5, s["color"])
+				var p := _px(xs[i], ys[i])
+				if _in_plot_x(p.x):
+					draw_circle(p, 2.5, s["color"])
+
+
+func _in_plot_x(x: float) -> bool:
+	return x >= _plot.position.x - 0.5 and x <= _plot.end.x + 0.5
+
+
+## A polyline cut to the width of the plot (the parts outside it while zoomed are not drawn).
+func _polyline_in_plot(points: PackedVector2Array, color: Color, width: float) -> void:
+	var x0 := _plot.position.x
+	var x1 := _plot.end.x
+	var piece := PackedVector2Array()
+	for i in points.size() - 1:
+		var a := points[i]
+		var b := points[i + 1]
+		if (a.x < x0 and b.x < x0) or (a.x > x1 and b.x > x1):
+			if piece.size() >= 2:
+				draw_polyline(piece, color, width, true)
+			piece = PackedVector2Array()
+			continue
+		var ca := a
+		var cb := b
+		if absf(b.x - a.x) > 1e-6:
+			if ca.x < x0:
+				ca = a.lerp(b, (x0 - a.x) / (b.x - a.x))
+			elif ca.x > x1:
+				ca = a.lerp(b, (x1 - a.x) / (b.x - a.x))
+			if cb.x > x1:
+				cb = a.lerp(b, (x1 - a.x) / (b.x - a.x))
+			elif cb.x < x0:
+				cb = a.lerp(b, (x0 - a.x) / (b.x - a.x))
+		if piece.is_empty() or not piece[piece.size() - 1].is_equal_approx(ca):
+			if piece.size() >= 2:
+				draw_polyline(piece, color, width, true)
+			piece = PackedVector2Array([ca])
+		piece.append(cb)
+	if piece.size() >= 2:
+		draw_polyline(piece, color, width, true)
 
 
 func _draw_band(s: Dictionary) -> void:
@@ -529,6 +635,8 @@ func _draw_band(s: Dictionary) -> void:
 	var c := Color(s["color"], 0.25)
 	var colors := PackedColorArray([c, c, c, c])
 	for i in xs.size() - 1:
+		if zoomed() and (xs[i + 1] < _x_range.x or xs[i] > _x_range.y):
+			continue
 		var quad := PackedVector2Array([
 			_clamped(_px(xs[i], s["high"][i])), _clamped(_px(xs[i + 1], s["high"][i + 1])),
 			_clamped(_px(xs[i + 1], s["low"][i + 1])), _clamped(_px(xs[i], s["low"][i]))])
@@ -549,6 +657,8 @@ func _draw_boxes(s: Dictionary) -> void:
 
 
 func _draw_marker(font: Font, m: Dictionary) -> void:
+	if zoomed() and (m["x"] < _x_range.x or m["x"] > _x_range.y):
+		return
 	var t: float = clampf(m["x"], _x_range.x, _x_range.y)
 	var x := _px(t, 0.0).x
 	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), Color(m["color"], 0.8), 1.5)
@@ -574,7 +684,190 @@ func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_hover = event.position
 		_hover_fraction = -1.0
+		if _press.x >= 0.0 and event.position.distance_to(_press) > 4.0:
+			_dragged = true
+		if _dragged and zoomable and zoomed():
+			pan_by(event.position.x - _press.x)
 		queue_redraw()
+		return
+	if not event is InputEventMouseButton:
+		return
+	var b := event as InputEventMouseButton
+	if zoomable and b.pressed and (b.button_index == MOUSE_BUTTON_WHEEL_UP or b.button_index == MOUSE_BUTTON_WHEEL_DOWN):
+		zoom_at(_t_at(b.position.x), 0.8 if b.button_index == MOUSE_BUTTON_WHEEL_UP else 1.25)
+		accept_event()
+		return
+	if b.button_index != MOUSE_BUTTON_LEFT:
+		return
+	if b.pressed:
+		if b.double_click and zoomable:
+			reset_zoom()
+			accept_event()
+			return
+		_press = b.position
+		_press_view = _x_extent()
+		_dragged = false
+		accept_event()
+	else:
+		if not _dragged and enlargeable and _press.x >= 0.0:
+			open_enlarged()
+		_press = Vector2(-1, -1)
+		_dragged = false
+		accept_event()
+
+
+# --- zoom -----------------------------------------------------------------------------------------
+
+func zoomed() -> bool:
+	return not is_nan(_view.x)
+
+
+## Time at the screen x of the plot.
+func _t_at(x: float) -> float:
+	var r := _x_extent()
+	if _plot.size.x <= 0.0:
+		return (r.x + r.y) / 2.0
+	return r.x + (x - _plot.position.x) / _plot.size.x * (r.y - r.x)
+
+
+## Zooms the time axis by `factor` (below 1 zooms in) around the time `t`; the range stays inside
+## the data and never below MIN_ZOOM_SPAN; zooming out to the whole range ends the zoom.
+func zoom_at(t: float, factor: float) -> void:
+	if not x_categories.is_empty():
+		return
+	var full := full_x_extent()
+	var r := _x_extent()
+	var span := clampf((r.y - r.x) * factor, MIN_ZOOM_SPAN, full.y - full.x)
+	if span >= (full.y - full.x) * 0.999:
+		reset_zoom()
+		return
+	var share := (t - r.x) / maxf(r.y - r.x, 1e-9)
+	var lo := clampf(t - share * span, full.x, full.y - span)
+	_view = Vector2(lo, lo + span)
+	queue_redraw()
+
+
+## Moves the zoomed time axis by `dx` pixels of a drag since the press.
+func pan_by(dx: float) -> void:
+	var full := full_x_extent()
+	var span := _press_view.y - _press_view.x
+	var dt := -dx / maxf(_plot.size.x, 1.0) * span
+	var lo := clampf(_press_view.x + dt, full.x, full.y - span)
+	_view = Vector2(lo, lo + span)
+	queue_redraw()
+
+
+func reset_zoom() -> void:
+	_view = Vector2(NAN, NAN)
+	queue_redraw()
+
+
+# --- enlarge ------------------------------------------------------------------------------------
+
+## A copy of this chart (labels, scales, series, markers) at `height` pixels.
+func copy(height: float) -> Control:
+	var c = get_script().new(x_label, y_label, y_unit, height)
+	c.title = title
+	c.x_categories = x_categories
+	c.x_min = x_min
+	c.x_max = x_max
+	c.min_x_span = min_x_span
+	c.y_include = y_include
+	c.end_labels = end_labels
+	c.show_legend = true
+	c.max_y_ticks = 9
+	for s in series:
+		c.series.append(s.duplicate(true))
+	for m in markers:
+		c.markers.append(m.duplicate())
+	return c
+
+
+## Opens the enlarged copy in an overlay above everything (Close, Escape or a click beside it
+## closes it).
+func open_enlarged() -> void:
+	if not is_inside_tree():
+		return
+	enlarge(copy(400.0), title if title != "" else y_title(), get_tree())
+
+
+## Shows `big` (a chart not in the tree) in the overlay: zoomable unless it has categories.
+static func enlarge(big: Control, heading: String, tree: SceneTree) -> void:
+	big.enlargeable = false
+	big.zoomable = big.x_categories.is_empty()
+	big.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var overlay := Overlay.new()
+	tree.root.add_child(overlay)
+	overlay.show_chart(big, heading)
+
+
+func _open_for_screenshot() -> void:
+	open_enlarged()
+	var share := float(OS.get_environment("UPSTREAM_CHART_ZOOM")) if OS.get_environment("UPSTREAM_CHART_ZOOM") != "" else 0.0
+	if share > 0.0 and share < 1.0 and Overlay.last != null and Overlay.last.chart != null:
+		var big = Overlay.last.chart
+		var full: Vector2 = big.full_x_extent()
+		big._view = Vector2(full.y - (full.y - full.x) * share, full.y)
+
+
+## The overlay of an enlarged chart: a paper scrim and a window with the title, Reset zoom, Close,
+## a line on how to zoom, and the chart.
+class Overlay:
+	extends CanvasLayer
+
+	static var last: Overlay
+	var chart: Control
+
+	func show_chart(big: Control, heading: String) -> void:
+		last = self
+		layer = Style.LAYER_CHARTS
+		chart = big
+		var scrim := ColorRect.new()
+		scrim.color = Color(Style.MAP_PAPER, 0.8)
+		scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+		scrim.gui_input.connect(func(e: InputEvent):
+			if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+				close())
+		add_child(scrim)
+		var panel := PanelContainer.new()
+		panel.theme_type_variation = "WindowPanel"
+		panel.set_anchors_preset(Control.PRESET_FULL_RECT)
+		panel.anchor_left = 0.1
+		panel.anchor_right = 0.9
+		panel.anchor_top = 0.1
+		panel.anchor_bottom = 0.9
+		add_child(panel)
+		var box := VBoxContainer.new()
+		box.add_theme_constant_override("separation", Style.SPACE_2)
+		panel.add_child(box)
+		var head := HBoxContainer.new()
+		head.add_theme_constant_override("separation", Style.SPACE_2)
+		box.add_child(head)
+		var t := Style.text(head, heading, "headline", true)
+		t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if big.zoomable:
+			var reset := Button.new()
+			reset.text = "Reset zoom"
+			reset.pressed.connect(func(): big.reset_zoom())
+			head.add_child(reset)
+		var close_button := Button.new()
+		close_button.text = "Close"
+		close_button.pressed.connect(close)
+		head.add_child(close_button)
+		if big.zoomable:
+			Style.text(box, "Mouse wheel: zoom the time axis around the pointer. Drag: move along it. Double click or Reset zoom: the whole range.", "small", true)
+		Style.rule(box, Style.HAIRLINE, Style.INK)
+		box.add_child(big)
+
+	func close() -> void:
+		if last == self:
+			last = null
+		queue_free()
+
+	func _unhandled_key_input(event: InputEvent) -> void:
+		if event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+			close()
+			get_viewport().set_input_as_handled()
 
 
 ## Text of the x position `t` for the hover box.
@@ -617,7 +910,7 @@ func _draw_hover(font: Font) -> void:
 	if not _y["zero"]:
 		rows.append("The axis does not start at zero.")
 	var x := _px(at, 0.0).x
-	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), Color(1, 1, 1, 0.45), 1.0)
+	draw_line(Vector2(x, _plot.position.y), Vector2(x, _plot.end.y), Color(Style.INK, 0.45), 1.0)
 	if head == "":
 		head = x_text(at)
 	var w := font.get_string_size(head, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT).x
@@ -628,8 +921,8 @@ func _draw_hover(font: Font) -> void:
 	if box.end.x > size.x:
 		box.position.x = x - 8.0 - box.size.x
 	box.position.x = maxf(box.position.x, 0.0)
-	draw_rect(box, Color(0.08, 0.10, 0.14, 0.94))
-	draw_rect(box, Color(1, 1, 1, 0.2), false, 1.0)
+	draw_rect(box, Color(Style.PAPER, 0.96))
+	draw_rect(box, Style.INK_2, false, 1.0)
 	var y := box.position.y + TICK_FONT + 3.0
 	draw_string(font, Vector2(box.position.x + 6.0, y), head, HORIZONTAL_ALIGNMENT_LEFT, -1, TICK_FONT, TEXT)
 	for r in rows:

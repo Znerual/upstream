@@ -33,14 +33,21 @@ const Style := preload("res://scripts/style.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Chart := preload("res://scripts/chart.gd")
+## Key figures of the front page: quantity and unit of their history charts.
+const FIGURE_AXES := {
+	"delivered": ["Water delivered", "% of the demand"],
+	"safe": ["Safe drinking water", "% of the people"],
+	"money": ["Reserve (below zero: debt)", "million EUR"],
+	"approval": ["Approval", "points of 100"],
+}
 
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
 const GOOD := Style.INK
 const BAD := Style.ALERT
 const WARN := Style.CAUTION
-const SIM_COLOR := Color(0.36, 0.67, 1.0)
-const OBS_COLOR := Color(1.0, 0.66, 0.25)
+const SIM_COLOR := Style.SERIES_MODEL
+const OBS_COLOR := Style.SERIES_RECORD
 const NOTE_COLOR := Style.INK_2
 
 ## Station types of the player's network that measure precipitation.
@@ -74,6 +81,9 @@ var _hover_text := ""
 var _safe_history := PackedFloat32Array()  # safe share of every season played (story ranking)
 var _open_sections := {}  # folded sections of the front page that the player opened
 var _lead := {}  # lead story of the last season
+## Key figures per season played (record_season): water delivered and safe water in percent,
+## reserve (negative: debt) in million EUR, approval.
+var _figure_history := {"delivered": PackedFloat64Array(), "safe": PackedFloat64Array(), "money": PackedFloat64Array(), "approval": PackedFloat64Array()}
 ## Place names of units (sites.gd `place_of`); set by main.gd, null without settlements.
 var sites
 
@@ -102,18 +112,8 @@ func attach_actions(p_controller) -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _label(parent: Control, text: String, font_size := 14, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	if font_size >= 16:
-		label.add_theme_font_override("font", Style.font("serif_bold"))
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _button(parent: Control, text: String, callback: Callable) -> Button:
@@ -186,7 +186,7 @@ func _build() -> void:
 
 	# Status line and the About window with the technical details.
 	layout.about_button.pressed.connect(toggle_about)
-	_about = layout.add_window(Vector2(560, 420), Color(0.09, 0.115, 0.16, 0.985))
+	_about = layout.add_window(Vector2(560, 420), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 6)
 	_about.add_child(outer)
@@ -287,7 +287,15 @@ func _fill_about() -> void:
 func record_season() -> void:
 	history.append(sim.last_season())
 	if api != null:
-		_safe_history.append(float(api.outcome().get("safe_share", 1.0)))
+		var outcome: Dictionary = api.outcome()
+		_safe_history.append(float(outcome.get("safe_share", 1.0)))
+		# The key figures of every season, for their history charts (a click on a figure).
+		var bal := _balance(outcome)
+		var why: Dictionary = outcome.get("why", {})
+		_figure_history["delivered"].append(100.0 * float(outcome.get("reliability", NAN)))
+		_figure_history["safe"].append(100.0 * float(outcome.get("safe_share", NAN)))
+		_figure_history["money"].append(-bal[1] if not is_nan(bal[1]) else NAN)
+		_figure_history["approval"].append(float(why.get("after", NAN)))
 	# The player's own reading of the outlet discharge (NaN: not measured), for the chart.
 	var reading := _outlet_reading()
 	measured_history.append(reading[0] if reading[1] >= KIND_ESTIMATED else NAN)
@@ -450,9 +458,9 @@ func _refresh_report() -> void:
 	_history_chart.visible = _valid_count(measured_history) >= 2
 
 
-## Masthead of the front page: the paper's name, the season and its dates between rules.
+## Head of the front page: "Season report" lettered by hand, the season and its dates between rules.
 func _front_masthead(info: Dictionary) -> void:
-	var name := Style.text(_report, "The Upstream Chronicle", "masthead")
+	var name := Style.text(_report, "Season report", "headline")
 	name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	Style.rule(_report, Style.RULE_HEAVY, Style.INK, true)
 	var line := HBoxContainer.new()
@@ -505,28 +513,64 @@ func _figures(outcome: Dictionary) -> void:
 	_report.add_child(grid)
 	var rel: float = outcome["reliability"]
 	var safe: float = outcome["safe_share"]
-	_figure(grid, "Water delivered", "%.1f %%" % (100.0 * rel), "of the demand", _share_level(rel))
+	_figure(grid, "Water delivered", "%.1f %%" % (100.0 * rel), "of the demand", _share_level(rel), "delivered")
 	var before := _safe_history[_safe_history.size() - 2] if _safe_history.size() >= 2 else NAN
 	var safe_note := "of the people" if is_nan(before) or absf(safe - before) < 0.0005 else "%+.1f points" % (100.0 * (safe - before))
-	_figure(grid, "Safe drinking water", "%.0f %%" % (100.0 * safe), safe_note, _share_level(safe))
+	_figure(grid, "Safe drinking water", "%.0f %%" % (100.0 * safe), safe_note, _share_level(safe), "safe")
 	var bal := _balance(outcome)
 	if not is_nan(bal[0]):
 		var debt: float = bal[1]
-		_figure(grid, "Debt" if debt > 0.0 else "Reserve", controller.meur(absf(debt)), "%s%s this season" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))], Style.Level.NOTICE)
+		_figure(grid, "Debt" if debt > 0.0 else "Reserve", controller.meur(absf(debt)), "%s%s this season" % ["+" if bal[0] >= 0.0 else "-", controller.meur(absf(bal[0]))], Style.Level.NOTICE, "money")
 	var why: Dictionary = outcome.get("why", {})
 	if not why.is_empty():
 		var after: float = why["after"]
-		_figure(grid, "Approval", "%.0f" % after, "%+.0f since last season" % (after - float(why["before"])), Style.Level.CAUTION if after < 40.0 else Style.Level.NOTICE)
+		_figure(grid, "Approval", "%.0f" % after, "%+.0f since last season" % (after - float(why["before"])), Style.Level.CAUTION if after < 40.0 else Style.Level.NOTICE, "approval")
 
 
-func _figure(grid: GridContainer, name: String, value: String, note: String, level: int) -> void:
+## A key figure; a click opens its history over the seasons played as an enlarged, zoomable chart
+## (`key` of FIGURE_AXES).
+func _figure(grid: GridContainer, name: String, value: String, note: String, level: int, key := "") -> void:
+	var panel := PanelContainer.new()
+	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var calm := Style.ink_box(Color.TRANSPARENT, Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 3)
+	var lit := Style.ink_box(Style.PAPER_SUNK, Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 3, true)
+	panel.add_theme_stylebox_override("panel", calm)
+	grid.add_child(panel)
 	var cell := VBoxContainer.new()
 	cell.add_theme_constant_override("separation", 0)
-	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	grid.add_child(cell)
+	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel.add_child(cell)
 	Style.text(cell, name, "kicker")
 	Style.text(cell, value, "figure", false, Style.level_color(level) if level >= Style.Level.CAUTION else Style.INK)
 	Style.text(cell, note, "small")
+	for label in cell.get_children():
+		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if key == "" or not _figure_history.has(key):
+		return
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	panel.tooltip_text = "Click: %s over the seasons played, enlarged" % name.to_lower()
+	panel.mouse_entered.connect(func(): panel.add_theme_stylebox_override("panel", lit))
+	panel.mouse_exited.connect(func(): panel.add_theme_stylebox_override("panel", calm))
+	panel.gui_input.connect(func(e: InputEvent):
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			open_figure(key))
+
+
+## The history of a key figure as an enlarged chart (Chart.enlarge); UPSTREAM_FIGURE=key opens it
+## in screenshot runs.
+func open_figure(key: String) -> void:
+	if not FIGURE_AXES.has(key):
+		return
+	var quantity: String = FIGURE_AXES[key][0]
+	var unit: String = FIGURE_AXES[key][1]
+	var values: PackedFloat64Array = _figure_history.get(key, PackedFloat64Array())
+	var chart := Chart.new("Season", quantity, unit, 400.0)
+	chart.min_x_span = 1.0
+	chart.add_line(_season_times(), values, Style.SERIES_PLAYER, quantity, 2.0, true, _season_names())
+	if key in ["delivered", "safe"]:
+		chart.y_include = PackedFloat64Array([100.0])
+	Chart.enlarge(chart, quantity, get_tree())
 
 
 ## Alert level of a share that should be 100 %: caution below 99 %, critical below 90 %.

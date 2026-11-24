@@ -34,6 +34,11 @@
 // the map paper (`relief_mute`), the terrain outside the catchment fades into the paper
 // (`outside_fade`), and uncertainty is drawn as thin pencil hatching.
 //
+// Ink wash (`wash`, 0 off to 1): view colours vary a little like pigment in water, darken along the
+// borders of the units where the pigment pools, and the uncertainty hatching wobbles like a pencil
+// line; a fine paper grain lies over the whole map; the border lines wobble slightly. Value noise,
+// fixed to the map, so nothing moves while the camera stands.
+//
 // Focus (views.gd `set_focus`): `focus_units` has one texel per unit, R = 1 for a unit in focus.
 // With `has_focus` everything outside the focus is faded and desaturated by `focus_dim`, and the
 // focus units and the selected unit get an ink outline along their border, found with
@@ -57,6 +62,7 @@ uniform bool has_unit_cells = false;
 uniform sampler2D focus_units : filter_nearest, repeat_disable;
 uniform bool has_focus = false;
 uniform float focus_dim = 0.0;
+uniform float wash = 0.0;
 uniform sampler2D ice_cells : filter_nearest, repeat_disable;
 uniform bool has_ice = false;
 uniform vec3 ice_color : source_color = vec3(0.86, 0.93, 0.98);
@@ -119,6 +125,34 @@ float luma(vec3 c) {
 	return dot(c, vec3(0.299, 0.587, 0.114));
 }
 
+float hash21(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+// Smooth value noise in 0..1.
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// Distance (cells) from the fragment to the nearest side of its cell that borders another unit;
+// 1 when none does (or without `unit_cells`).
+float unit_edge(int me, vec2 pos) {
+	if (!has_unit_cells || me < 0) {
+		return 1.0;
+	}
+	vec2 f = fract(pos);
+	ivec2 cell = ivec2(floor(pos));
+	float d = 1.0;
+	if (unit_of(cell + ivec2(-1, 0)) != me) d = min(d, f.x);
+	if (unit_of(cell + ivec2(1, 0)) != me) d = min(d, 1.0 - f.x);
+	if (unit_of(cell + ivec2(0, -1)) != me) d = min(d, f.y);
+	if (unit_of(cell + ivec2(0, 1)) != me) d = min(d, 1.0 - f.y);
+	return d;
+}
+
 void vertex() {
 	v_cell = VERTEX.xz;
 	v_unit = UV2.x;
@@ -154,6 +188,13 @@ void fragment() {
 			float x = clamp(t.r, 0.0, 1.0);
 			vc = x < 0.5 ? mix(ramp_low, ramp_mid, x * 2.0) : mix(ramp_mid, ramp_high, x * 2.0 - 1.0);
 		}
+		// Ink wash: pigment variation and pooling along the unit borders.
+		if (wash > 0.0 && kind != 6) {
+			int unit_here = v_unit > -0.5 ? int(v_unit + 0.5) : -1;
+			float pool = 1.0 - smoothstep(0.0, 0.5, unit_edge(unit_here, v_cell));
+			vc *= 1.0 + wash * (0.12 * (vnoise(v_cell * 0.35) - 0.5) + 0.05 * (vnoise(v_cell * 2.3) - 0.5));
+			vc *= 1.0 - wash * 0.16 * pool;
+		}
 		float hatch = 0.0;
 		if (kind == 2 || kind == 4) {
 			float grey = dot(vc, vec3(0.299, 0.587, 0.114));
@@ -165,9 +206,12 @@ void fragment() {
 		} else if (kind == 1) {
 			hatch = 0.9;
 		}
-		// Pencil hatching: thin lines whose darkness grows with the uncertainty.
-		float stripe = step(0.72, fract((v_cell.x + v_cell.y) * hatch_scale));
-		col = mix(vc, vc * 0.6, stripe * hatch);
+		// Pencil hatching: thin, slightly wavering lines whose darkness grows with the uncertainty.
+		float u = (v_cell.x + v_cell.y) * hatch_scale + wash * 0.7 * vnoise(v_cell * 0.45);
+		float g = fract(u);
+		float stripe = smoothstep(0.66, 0.74, g) * (1.0 - smoothstep(0.86, 0.94, g));
+		stripe *= 1.0 - wash * 0.35 * vnoise(v_cell * 1.7);
+		col = mix(vc, vc * 0.55, stripe * hatch);
 		if (site_plate > 0.0) {
 			float m = texture(site_mask, v_cell / vec2(textureSize(site_mask, 0))).r;
 			float rim = smoothstep(0.04, 0.16, m) * (1.0 - smoothstep(0.32, 0.46, m));
@@ -212,8 +256,12 @@ void fragment() {
 	if (hover_unit > -0.5 && abs(v_unit - hover_unit) < 0.5) {
 		col = mix(col, hover_color, 0.55);
 	}
+	// Paper grain over the whole map.
+	col *= 1.0 + wash * 0.06 * (vnoise(v_cell * 5.0) - 0.5);
 	if (has_borders) {
 		vec2 d = texture(border_field, v_cell / border_grid).rg;
+		// A pen line: the distance wavers a little along the border.
+		d += wash * 0.05 * (vnoise(v_cell * 0.9) - 0.5) * vec2(1.0);
 		// Cells per pixel at this fragment.
 		float cpp = max(max(length(dFdx(v_cell)), length(dFdy(v_cell))), 1e-5);
 		vec2 px = d / cpp + vec2(step(border_cap * 0.98, d.x), step(border_cap * 0.98, d.y)) * 1e4;

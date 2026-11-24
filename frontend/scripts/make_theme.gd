@@ -80,9 +80,10 @@ func _font_path(f: Font) -> String:
 func _box(s: StyleBox) -> String:
 	if s == null:
 		return ""
-	var parts := PackedStringArray([s.get_class()])
+	var script: Script = s.get_script()
+	var parts := PackedStringArray([s.get_class(), script.resource_path if script != null else ""])
 	for p in s.get_property_list():
-		if p["usage"] & PROPERTY_USAGE_STORAGE and p["name"] != "resource_path" and p["name"] != "resource_local_to_scene":
+		if p["usage"] & PROPERTY_USAGE_STORAGE and not p["name"] in ["resource_path", "resource_local_to_scene", "script"]:
 			var v = s.get(p["name"])
 			parts.append("%s=%s" % [p["name"], (v as Color).to_html() if v is Color else str(v)])
 	return ";".join(parts)

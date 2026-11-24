@@ -33,6 +33,8 @@ var build_mode
 var layout  # layout.gd
 
 var _bar_buttons := {}
+var _build_toggle: Button  # folds the build tools of the top bar
+var _tools_row: HBoxContainer
 var _window_buttons := {}
 var _readout: Label
 var _tool_panel: PanelContainer
@@ -99,19 +101,8 @@ func setup(p_controller, p_build_mode, p_layout) -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	# Headings (16 px and up) are set in the headline serif (style.gd type scale).
-	if font_size >= 16:
-		label.add_theme_font_override("font", Style.font("serif_bold"))
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _button(parent: Control, text: String, callback: Callable, toggle := false) -> Button:
@@ -137,19 +128,38 @@ func _build_bar() -> void:
 	_readout = _label(resources, "", 13)
 	_readout.tooltip_text = "Debt (or reserve), political capital, approval and number of stations."
 	_readout.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Progressive disclosure: the build tools fold behind one "Build" button, so the bar is calm
+	# until the player wants to build; it opens by itself while a tool is active.
 	var tools: HBoxContainer = layout.add_top_group(4)
-	_label(tools, "Build", 12, DIM_TEXT)
+	_build_toggle = Button.new()
+	_build_toggle.theme_type_variation = "QuietButton"
+	_build_toggle.focus_mode = Control.FOCUS_NONE
+	_build_toggle.tooltip_text = "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
+	_build_toggle.pressed.connect(func(): _set_tools_open(not _tools_row.visible))
+	tools.add_child(_build_toggle)
+	_tools_row = HBoxContainer.new()
+	_tools_row.add_theme_constant_override("separation", 4)
+	tools.add_child(_tools_row)
 	for t in controller.TOOLS:
 		var id: String = t["id"]
 		if not controller.tool_available(id):
 			continue
-		var b := _button(tools, t["name"], func(): _on_tool_pressed(id), true)
+		var b := _button(_tools_row, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
+	_set_tools_open(false)
+	controller.tool_changed.connect(func():
+		if controller.tool != "":
+			_set_tools_open(true))
 	var windows: HBoxContainer = layout.add_top_group(4)
 	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
+
+
+func _set_tools_open(open: bool) -> void:
+	_tools_row.visible = open
+	_build_toggle.text = "Build ▾" if open else "Build ▸"
 
 
 func _build_tool_panel() -> void:
@@ -194,7 +204,7 @@ func _build_queue() -> void:
 
 
 func _build_window() -> void:
-	_window = layout.add_window(Vector2(820, 640), Color(0.09, 0.115, 0.16, 0.985))
+	_window = layout.add_window(Vector2(820, 640), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 5)
 	_window.add_child(outer)
@@ -615,12 +625,9 @@ func _meter(value: float, full: float, color: Color, width: float) -> ProgressBa
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(width, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(4)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(1, 1, 1, 0.10)
-	back.set_corner_radius_all(4)
+	# An ink wash in a hand-drawn outline (style.gd).
+	var fill := Style.ink_box(color, Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 0, true)
+	var back := Style.ink_box(Style.PAPER_SUNK, Style.INK_3, 0.8, Style.InkBox.Edge.ALL, 0)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", back)
 	return bar
@@ -706,12 +713,10 @@ func _research_shown(e: Dictionary) -> bool:
 func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: Dictionary) -> void:
 	var available: bool = e["blocked"] == "" and not e["owned"] and not e["in_progress"] and not e["planned"]
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, 0.06 if available else 0.03)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(7)
-	style.border_width_left = 3
-	style.border_color = GOOD if e["owned"] else (WITH_COLOR if (available or e["in_progress"] or e["planned"]) else Color(1, 1, 1, 0.12))
+	# A card: a pale wash with a pen line on the left; ink for what is owned, the model blue for
+	# what can be bought or is under way, a faint line for the rest.
+	var line_color: Color = Style.INK if e["owned"] else (WITH_COLOR if (available or e["in_progress"] or e["planned"]) else Style.RULE)
+	var style := Style.ink_box(Style.PAPER_SUNK if available else Color(Style.PAPER_SUNK, 0.5), line_color, 2.2, Style.InkBox.Edge.LEFT, 7, true)
 	card.add_theme_stylebox_override("panel", style)
 	_window_body.add_child(card)
 	var box := VBoxContainer.new()
