@@ -598,6 +598,8 @@ pub struct Config {
     pub treaties: Vec<TreatyDef>,
     pub rules: Rules,
     pub country: CountryData,
+    /// Historic world events (`world_events.toml` of common and region; empty without them).
+    pub world_events: crate::world_events::WorldEvents,
 }
 
 impl Config {
@@ -626,16 +628,33 @@ impl Config {
                 .treaty,
             rules: toml::from_str(rules).map_err(|x| e("rules.toml", x))?,
             country: toml::from_str(country).map_err(|x| e("society.toml", x))?,
+            world_events: crate::world_events::WorldEvents::default(),
         };
         cfg.validate()?;
         Ok(cfg)
     }
 
+    /// Adds the historic world events (texts of the common and the region
+    /// `world_events.toml`; empty text = no table) and validates them.
+    pub fn with_world_events(mut self, common: &str, region: &str) -> Result<Config, String> {
+        self.world_events = crate::world_events::WorldEvents::from_strs(common, region)?;
+        let errs = self.world_events.validate(&self);
+        if errs.is_empty() {
+            Ok(self)
+        } else {
+            Err(errs.join("; "))
+        }
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
-    /// from `common` and `society.toml` from `region`.
+    /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
+    /// both.
     pub fn load(common: &Path, region: &Path) -> Result<Config, String> {
         let rd = |p: std::path::PathBuf| {
             std::fs::read_to_string(&p).map_err(|x| format!("{}: {x}", p.display()))
+        };
+        let optional = |p: std::path::PathBuf| {
+            if p.exists() { rd(p) } else { Ok(String::new()) }
         };
         Config::from_strs(
             &rd(common.join("groups.toml"))?,
@@ -644,6 +663,10 @@ impl Config {
             &rd(common.join("treaties.toml"))?,
             &rd(common.join("rules.toml"))?,
             &rd(region.join("society.toml"))?,
+        )?
+        .with_world_events(
+            &optional(common.join("world_events.toml"))?,
+            &optional(region.join("world_events.toml"))?,
         )
     }
 

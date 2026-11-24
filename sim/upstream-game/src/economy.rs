@@ -2,10 +2,12 @@
 //!
 //! Output. Potential GDP grows at the trend rate. The output gap is
 //! `sum_s gdp_share_s * sensitivity_s * unserved_share_s` (sectors whose water is short produce
-//! less) plus the GDP hit of sanctions; actual output closes `gap_smoothing` of the distance to
+//! less) plus the GDP hit of sanctions and the output effects of historic world events
+//! (`world_events.rs`, a boom makes it negative down to -0.1); actual output closes `gap_smoothing` of the distance to
 //! `potential * (1 - gap)` each season, so it recovers when the shortage ends.
 //!
-//! Budget (million EUR per season). Revenue: the water fund levy (`tax level * GDP / 4`) plus
+//! Budget (million EUR per season). The running cost of the network and of projects is scaled by
+//! the price effects of historic world events (oil crises). Revenue: the water fund levy (`tax level * GDP / 4`) plus
 //! tariff receipts (`price ratio * reference tariff * delivered household and industry volume`),
 //! both reduced by corruption through the effective level. Costs: running cost of the existing
 //! network, project operation, maintenance and construction, enforcement, research, one-off
@@ -54,8 +56,10 @@ pub fn step_economy(cfg: &Config, st: &CountryState, s: &SeasonSummary) -> Econo
         .sum::<f64>()
         .clamp(0.0, 0.9);
     // The gap moves towards its target by `gap_smoothing` per season; GDP is potential less gap.
-    let old_gap = (1.0 - st.gdp_meur_year / st.potential_gdp_meur_year).clamp(0.0, 1.0);
-    let target_gap = (gap + hit).min(1.0);
+    let old_gap = (1.0 - st.gdp_meur_year / st.potential_gdp_meur_year).clamp(-0.1, 1.0);
+    // Historic events (recessions, booms) shift the target gap while they last.
+    let events = crate::world_events::output_loss(cfg, st);
+    let target_gap = (gap + hit + events).clamp(-0.1, 1.0);
     let new_gap = old_gap + e.gap_smoothing * (target_gap - old_gap);
     let gdp = potential * (1.0 - new_gap);
     EconomyStep {
@@ -134,11 +138,13 @@ pub fn close_budget(
     let tariff =
         ratio * cfg.country.country.tariff_ref_eur_m3 * billed / 1.0e6 * (1.0 - corruption);
     let interest = st.debt_meur.max(0.0) * cfg.rules.budget.interest_rate_annual / q;
+    // Energy and material prices of historic events (oil crises).
+    let running = crate::world_events::running_cost_factor(cfg, st);
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,
         tariff_revenue: tariff,
-        fixed_opex: cfg.country.country.fixed_opex_meur_year / q,
-        project_opex: spending.project_opex_meur,
+        fixed_opex: cfg.country.country.fixed_opex_meur_year / q * running,
+        project_opex: spending.project_opex_meur * running,
         maintenance: spending.maintenance_meur,
         construction: spending.construction_meur,
         enforcement: policy::enforcement_cost_meur(cfg, st, approval_mult),

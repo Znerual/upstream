@@ -133,7 +133,7 @@ pub fn enact_capital_cost(
             s += gs.share * (-pts) / scale * (1.0 + (100.0 - gs.approval) / 100.0);
         }
     }
-    def.capital_cost * (1.0 + s)
+    def.capital_cost * (1.0 + s) * crate::world_events::law_capital_factor(cfg, st, &def.id)
 }
 
 /// Outcome of a successful law change.

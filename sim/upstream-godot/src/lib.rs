@@ -23,6 +23,7 @@ pub mod landscape_actions;
 mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
+mod news_api;
 pub mod package;
 mod package_api;
 pub mod package_manifest;

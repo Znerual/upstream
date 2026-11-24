@@ -18,6 +18,7 @@ pub mod rng;
 pub mod state;
 pub mod summary;
 pub mod turn;
+pub mod world_events;
 
 pub use data::Config;
 pub use state::CountryState;
