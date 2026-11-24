@@ -1152,9 +1152,11 @@ fn real_campaign_budget_of_a_passive_player() {
         "year revenue (levy tariff) | network grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
     );
     let mut acc: Option<(i32, BudgetReport, f64)> = None;
-    let print = |y: i32, b: &BudgetReport, worst: f64, outstanding: f64| {
+    // Total flood damage of the year (all payers) and GDP at the end of it, million EUR.
+    let (mut damage, mut gdp) = (0.0_f64, 0.0_f64);
+    let print = |y: i32, b: &BudgetReport, worst: f64, outstanding: f64, damage: f64, gdp: f64| {
         println!(
-            "{y} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
+            "{y} damage {damage:7.0} gdp {gdp:8.0} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
             b.revenue(),
             b.tax_revenue,
             b.tariff_revenue,
@@ -1187,6 +1189,25 @@ fn real_campaign_budget_of_a_passive_player() {
             break;
         };
         let (y, b) = (out.year, out.turn.budget);
+        let season_damage: f64 = out.turn.floods.iter().map(|f| f.damage_meur).sum();
+        gdp = c.state().gdp_meur_year;
+        if std::env::var_os("UPSTREAM_FLOOD_DEBUG").is_some() {
+            let mut fl = out.turn.floods.clone();
+            fl.sort_by(|a, b| b.damage_meur.total_cmp(&a.damage_meur));
+            for f in fl.iter().take(4) {
+                println!(
+                    "  flood {} s{} unit {} peak {:.1} T {:.1} depth {:.2} people {:.0} damage {:.1}",
+                    out.year,
+                    c.state().season,
+                    f.unit,
+                    f.peak_m3s,
+                    f.return_years,
+                    f.depth_m,
+                    f.people,
+                    f.damage_meur
+                );
+            }
+        }
         let worst = out
             .turn
             .floods
@@ -1251,20 +1272,29 @@ fn real_campaign_budget_of_a_passive_player() {
         }
         match &mut acc {
             Some((yy, a, w)) if *yy == y => {
+                damage += season_damage;
                 add(a, &b);
                 *w = w.max(worst);
             }
             _ => {
                 if let Some((yy, a, w)) = &acc {
-                    print(*yy, a, *w, c.state().grants.outstanding_meur());
+                    print(*yy, a, *w, c.state().grants.outstanding_meur(), damage, gdp);
+                    damage = 0.0;
                 }
                 let mut a = BudgetReport::default();
                 add(&mut a, &b);
+                damage += season_damage;
                 acc = Some((y, a, worst));
             }
         }
     }
     if let Some((yy, a, w)) = &acc {
-        print(*yy, a, *w, c.state().grants.outstanding_meur());
+        print(*yy, a, *w, c.state().grants.outstanding_meur(), damage, gdp);
+    }
+    if std::env::var_os("UPSTREAM_PROJECT_DEBUG").is_some() {
+        println!("projects at the end: {}", c.state().projects.len());
+        for p in c.state().projects.iter().take(15) {
+            println!("  {p:?}");
+        }
     }
 }

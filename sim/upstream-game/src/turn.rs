@@ -498,7 +498,7 @@ pub fn resolve_turn(
 
     // 7. Approval.
     let ctx = DriverCtx {
-        growth_dev: econ.growth_annual - cfg.rules.economy.trend_growth_annual,
+        growth_dev: econ.growth_annual - economy::reference_growth(cfg, &st),
         debt_burden: (debt_years - 1.0).clamp(0.0, 5.0),
         mean_condition: projects::mean_condition(cfg, &st),
     };
@@ -1134,7 +1134,8 @@ mod tests {
         assert!(lo[0].2 < 0.1);
         // Over many seeds the win share tracks the probability for a middling approval.
         let wins = (0..200u64).filter(|s| play(45.0, *s).0[0].1).count();
-        assert!((60..=140).contains(&wins), "wins {wins}");
+        // (the 1950s of the historic GDP series grow faster than the reference, a little above 45)
+        assert!((60..=150).contains(&wins), "wins {wins}");
         // Same seed, same result.
         assert_eq!(play(45.0, 9).0, play(45.0, 9).0);
     }

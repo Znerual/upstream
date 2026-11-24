@@ -766,6 +766,8 @@ pub struct Config {
     pub country: CountryData,
     /// Historic world events (`world_events.toml` of common and region; empty without them).
     pub world_events: crate::world_events::WorldEvents,
+    /// Historic real GDP (`gdp.csv` of the region; `None` = trend growth of `rules.toml`).
+    pub gdp: Option<crate::gdp::GdpSeries>,
 }
 
 impl Config {
@@ -795,6 +797,7 @@ impl Config {
             rules: toml::from_str(rules).map_err(|x| e("rules.toml", x))?,
             country: toml::from_str(country).map_err(|x| e("society.toml", x))?,
             world_events: crate::world_events::WorldEvents::default(),
+            gdp: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -812,9 +815,19 @@ impl Config {
         }
     }
 
+    /// Adds the historic real GDP series (text of `gdp.csv`; empty text = none).
+    pub fn with_gdp_series(mut self, csv: &str) -> Result<Config, String> {
+        self.gdp = if csv.trim().is_empty() {
+            None
+        } else {
+            Some(crate::gdp::GdpSeries::from_csv(csv)?)
+        };
+        Ok(self)
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
     /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
-    /// both.
+    /// both and the optional `gdp.csv` of the region.
     pub fn load(common: &Path, region: &Path) -> Result<Config, String> {
         let rd = |p: std::path::PathBuf| {
             std::fs::read_to_string(&p).map_err(|x| format!("{}: {x}", p.display()))
@@ -833,7 +846,8 @@ impl Config {
         .with_world_events(
             &optional(common.join("world_events.toml"))?,
             &optional(region.join("world_events.toml"))?,
-        )
+        )?
+        .with_gdp_series(&optional(region.join("gdp.csv"))?)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {

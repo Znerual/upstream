@@ -106,6 +106,10 @@ pub struct FloodStatRules {
     pub min_days_per_year: usize,
     /// Calendar years of the record run with the hydrology alone for the statistics.
     pub record_years: usize,
+    /// Smallest mean annual maximum (m3/s) of a unit that counts as a river with a flood zone;
+    /// brooks and dry valleys below it have no flood statistics (a fit to flows of 1e-3 m3/s
+    /// makes every rain event a flood of record).
+    pub min_flood_m3s: f64,
 }
 
 #[derive(Clone, Debug, Deserialize)]
