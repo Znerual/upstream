@@ -188,6 +188,41 @@ pub struct Generated {
     pub values: Vec<f32>,
 }
 
+/// Persistence and innovation factor of the local residual field of the other variables, per
+/// month: the largest part of a generator (`(5 units)^2` per month) and independent of the slow
+/// amplitudes.
+#[derive(Clone, Debug)]
+pub struct ResidualFactor {
+    phi_eps: Vec<[f64; OTHER]>,
+    l_eps: Arc<Vec<Vec<f64>>>,
+}
+
+impl ResidualFactor {
+    /// Factorises the residual field of `params` (`other_ceps`, `other_phi_eps`). Months run one
+    /// after the other (each factorisation is parallel inside), which bounds the memory to one
+    /// month of temporaries.
+    pub fn new(params: &WeatherParams) -> Self {
+        let u = params.units;
+        let n = OTHER * u;
+        let mut phi_eps = Vec::with_capacity(12);
+        let mut l_eps = Vec::with_capacity(12);
+        for m in 0..12 {
+            let pe: [f64; OTHER] =
+                std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
+            let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
+            l_eps.push(cholesky_jittered(
+                &innovation_matrix(ce, n, |i| pe[i / u]),
+                n,
+            ));
+            phi_eps.push(pe);
+        }
+        Self {
+            phi_eps,
+            l_eps: Arc::new(l_eps),
+        }
+    }
+}
+
 /// A generator derived from trained parameters.
 #[derive(Clone, Debug)]
 pub struct Generator {
@@ -234,34 +269,28 @@ impl Generator {
     /// persistence `phi_i` and stationary correlation `C` is `C_ij (1 - phi_i phi_j)`. Matrices that
     /// are not positive definite after the subtraction get a small diagonal jitter.
     pub fn new(params: WeatherParams) -> Self {
+        let residual = ResidualFactor::new(&params);
+        Self::with_residual_factor(params, residual)
+    }
+
+    /// [`Generator::new`] with the factor of the residual field computed beforehand (by
+    /// [`ResidualFactor::new`] from the same parameters); the fit computes it while other work
+    /// runs.
+    pub fn with_residual_factor(params: WeatherParams, residual: ResidualFactor) -> Self {
         let u = params.units;
-        let n = OTHER * u;
         let phi_short = (-1.0 / params.tau_short_days).exp();
         let phi_long = (-1.0 / params.tau_long_days).exp();
-        // Parts that do not depend on the slow amplitudes: the amount field and the local
-        // residuals (the largest factor, (5 units)^2 per month). Months run one after the other
-        // (each factorisation is parallel inside), which bounds the memory to one month of
-        // temporaries.
-        type Month = (f64, Vec<f64>, [f64; OTHER], Vec<f64>);
-        let fixed: Vec<Month> = (0..12)
-            .map(|m| {
-                let phi_a = params.amount_phi[m].clamp(0.0, 0.98);
-                let l_a = cholesky_jittered(&params.amount_corr[m * u * u..(m + 1) * u * u], u);
-                let pe: [f64; OTHER] =
-                    std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
-                let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
-                let l_eps = cholesky_jittered(&innovation_matrix(ce, n, |i| pe[i / u]), n);
-                (phi_a, l_a, pe, l_eps)
-            })
-            .collect();
+        // The amount field does not depend on the slow amplitudes either.
         let mut phi_a = [0.0; 12];
-        let (mut l_a, mut l_eps, mut phi_eps) = (Vec::new(), Vec::new(), Vec::new());
-        for (m, (pa, la, pe, le)) in fixed.into_iter().enumerate() {
-            phi_a[m] = pa;
-            l_a.push(la);
-            phi_eps.push(pe);
-            l_eps.push(le);
+        let mut l_a = Vec::with_capacity(12);
+        for m in 0..12 {
+            phi_a[m] = params.amount_phi[m].clamp(0.0, 0.98);
+            l_a.push(cholesky_jittered(
+                &params.amount_corr[m * u * u..(m + 1) * u * u],
+                u,
+            ));
         }
+        let ResidualFactor { phi_eps, l_eps } = residual;
         let mut generator = Self {
             params,
             l_slow: Vec::new(),
@@ -275,7 +304,7 @@ impl Generator {
             phi_bf: Vec::new(),
             l_b: Vec::new(),
             phi_eps,
-            l_eps: Arc::new(l_eps),
+            l_eps,
             zl: z_levels(),
         };
         generator.derive_slow_parts();

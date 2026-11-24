@@ -25,7 +25,7 @@
 use crate::calibrate::Rng;
 
 use super::calendar::{days_from_civil, decimal_year, month_position, year_fraction};
-use super::generator::{GenerateOptions, Generator, mix_seed};
+use super::generator::{GenerateOptions, Generator, ResidualFactor, mix_seed};
 use rayon::prelude::*;
 
 use super::numeric::{
@@ -421,7 +421,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
             })
             .collect()
     };
-    let (clipped, (basin_p, score_series)) = rayon::join(clip_all, || {
+    let (clipped, (basin_p, score_series, residual)) = rayon::join(clip_all, || {
         // 3a. Weather classes from the basin-mean precipitation, per month window.
         let basin_p: Vec<f64> = (0..nd)
             .into_par_iter()
@@ -737,7 +737,13 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
             })
             .collect();
         drop(e);
-        (basin_p, score_series)
+        // The generator's factor of the residual field needs only the residual correlation, so
+        // it is computed here too, while the clipping may still run.
+        let residual = (opt.calibrate_years > 0).then(|| {
+            say("factor of the residual field");
+            ResidualFactor::new(&p)
+        });
+        (basin_p, score_series, residual)
     });
     say("precipitation correlations clipped");
     for (k, r) in clipped.iter().enumerate() {
@@ -820,7 +826,8 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         let target = mean_site_correlation(&x, u, 0);
         drop((x, raw_x, n_score, basin_p, sorted_amounts));
         say("calibrating the slow components");
-        let mut generator = Generator::new(p);
+        let residual = residual.expect("computed when calibrating");
+        let mut generator = Generator::with_residual_factor(p, residual);
         // The residual correlation (the largest field, (5 units)^2 per month) is only needed for
         // its factor, which the generator holds; it is set aside while the calibration copies the
         // generator for concurrent probes.
