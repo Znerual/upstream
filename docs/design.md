@@ -286,28 +286,42 @@ Unchanged from draft 2 (see `research/data.md`, section 11), plus:
 
 ## 9. Simulation roadmap
 
-Decided order (round 5). Done: PET (Hargreaves, Penman-Monteith), land column, elevation
-bands, fit metrics, DDS calibration.
+Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/validation.md` hold the details.
 
-1. Grid and river network: terrain analysis in Rust (depression filling, D8, accumulation,
-   delineation, upscaling), model grid, river routing.
-2. Groundwater and springs: aquifer stores, karst springs, wells, subsidence; MODFLOW 6 in
-   the background slot.
-3. Lakes, reservoirs, wetlands: storage with bathymetry, operating rules, evaporation,
-   sedimentation (wetland store after SWAT: present extent in every game package, restoration
-   potential as the bound of the drain and restore action, Wetlands view: `docs/modules/wetlands.md`).
-4. Human water: sectoral demand, allocation by law, supply network, transfers. Irrigation demand
+1. Grid and river network (done): terrain analysis in Rust (depression filling, D8, accumulation,
+   delineation, upscaling), model grid, linear-reservoir routing.
+2. Groundwater and springs (done, except subsidence): aquifer stores, two-store karst, springs, wells.
+   MODFLOW 6 runs as an offline tool only; coupling worsened heads (`docs/modules/modflow.md`).
+   Land subsidence: not built (low relevance for Austria).
+3. Lakes, reservoirs, wetlands (done): storage with bathymetry, operating rules, evaporation,
+   sedimentation; wetland store after SWAT with the present extent in every game package, restoration
+   potential as the bound of the drain and restore action, Wetlands view (`docs/modules/wetlands.md`).
+4. Human water (done): sectoral demand, allocation by law, supply network, transfers. Irrigation demand
    comes from a daily FAO-56 crop water balance per unit and crop (yield loss under shortage feeds
    the society module); under prior appropriation a senior downstream right calls on junior
-   upstream users along the reach graph (`docs/modules/water-use.md`).
-5. Land surface upgrade: energy-balance snow, glaciers, layered soil, vegetation classes,
-   CO2 effect, interception (vegetation classes, interception, CO2 effect and moisture
-   recycling: `docs/modules/landcover.md`).
-6. Water quality: rivers, lakes, aquifers, treatment, health.
-7. Climate layer: FaIR port, pseudo-global-warming deltas, land-use kernels, ENSO and AMOC.
-8. Observation model and forecast ensembles (fog of knowledge, preview bands).
-9. Weather after the record: stochastic multi-site generator in Rust (done, `modules/weather-generator.md`); emulator sidecar and downscaling stay optional (`research/weather-generator.md`).
-10. Society: budget, interest groups, laws, health, diplomacy, AI neighbours.
+   upstream users along the reach graph (`docs/modules/water-use.md`). Settlements and industry on the
+   map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
+5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
+   (per-outline delta-h, firn, WGMS-calibrated; satellite albedo in progress), vegetation classes,
+   interception, CO2 stomatal effect, moisture recycling (`docs/modules/landcover.md`,
+   `docs/modules/snow-glacier.md`); frozen ground (CFGI, validated against DWD and ERA5-Land, off by
+   default: `docs/modules/soil-frost.md`). Layered soil: not built.
+6. Water quality and health (done): rivers, lakes, aquifers, treatment trains, waterborne disease with a
+   regional case fatality, cholera epidemics (SIWR) with introduction, levers and the epidemic lose
+   condition (`docs/modules/quality.md`).
+7. Climate layer (done, except land-use kernels and ENSO/AMOC): FaIR port fitted to HadCRUT5, RCMIP and
+   PRIMAP-hist emissions with selectable SSP baselines, pattern scaling from a 15-model CMIP6 ensemble with
+   EURO-CORDEX precipitation where the region selects it (`docs/modules/climate-layer.md`,
+   `docs/modules/climate-game.md`). Land-use kernels and ENSO/AMOC states: not built (small effect,
+   high cost for Austria).
+8. Observation model and forecast ensembles (done): fog of knowledge, stations, preview bands
+   (`docs/modules/observe.md`, `docs/modules/views.md`).
+9. Weather after the record (done): stochastic multi-site generator in Rust (`docs/modules/weather-generator.md`),
+   perturbed by the same chain as the offline experiments; emulator sidecar and downscaling stay optional
+   (`docs/research/weather-generator.md`).
+10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`).
+11. Next: the whole-country model (Austria as one connected model assembled from catchments), after the
+    open branches are merged.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
