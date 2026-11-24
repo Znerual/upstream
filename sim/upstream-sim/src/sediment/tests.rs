@@ -360,3 +360,77 @@ fn channels_erode_in_floods_and_more_where_steep() {
     assert!(flood > 0.0);
     assert!(run(0.04, 30.0) > 1.9 * flood);
 }
+
+/// In a basin: the layer runs after the river, reservoirs placed later drop their fixed rate and
+/// fill from the catchment, the soil-care share lowers the erosion of the fields, the water above
+/// the reservoir is untouched.
+#[test]
+fn basin_runs_the_layer_and_reservoirs_fill_from_the_catchment() {
+    use crate::basin::{Basin, BasinParams};
+    use crate::land::{Forcing, Params, State};
+    let reaches = y_network().reaches.clone();
+    let params = BasinParams {
+        land: Params::default(),
+        velocity_ms: 0.8,
+    };
+    let initial = State {
+        soil: 60.0,
+        ..State::default()
+    };
+    let forcing = |day: u32| -> Vec<Forcing> {
+        let t = 8.0 - 10.0 * (f64::from(day) / 365.25 * std::f64::consts::TAU).cos();
+        (0..3)
+            .map(|_| Forcing {
+                precipitation: if day.is_multiple_of(9) {
+                    45.0
+                } else if day.is_multiple_of(3) {
+                    6.0
+                } else {
+                    0.0
+                },
+                temperature: t,
+                pet: 2.0,
+            })
+            .collect()
+    };
+    let run = |care: f64| {
+        let mut plain = Basin::new(reaches.clone(), params.clone(), initial.clone());
+        let mut basin = Basin::new(reaches.clone(), params.clone(), initial.clone());
+        let layer = SedimentLayer::new(
+            SedimentParams::default(),
+            vec![factors(0.6); 3],
+            &basin.river,
+        );
+        basin = basin.with_sediment(layer);
+        let mut res = reservoir();
+        res.params.sedimentation_per_year = 0.0075;
+        basin.set_waterbody(1, Waterbody::Reservoir(res.clone()));
+        plain.set_waterbody(1, Waterbody::Reservoir(res));
+        for u in 0..3 {
+            basin.set_soil_care(u, care);
+        }
+        let mut eroded = 0.0;
+        for day in 0..730u32 {
+            let d = basin.step(&forcing(day));
+            let p = plain.step(&forcing(day));
+            // The layer changes the water only through the reservoir capacity: upstream of the
+            // reservoir and before it fills the flows are the same.
+            assert_eq!(d.outflow[0], p.outflow[0]);
+            eroded += d
+                .sediment
+                .as_ref()
+                .map_or(0.0, |s| s.eroded_t.iter().sum::<f64>());
+        }
+        let Some(Waterbody::Reservoir(r)) = &basin.river.waterbodies[1] else {
+            panic!()
+        };
+        assert_eq!(r.params.sedimentation_per_year, 0.0);
+        let fill = basin.sediment.as_ref().unwrap().budget.reservoir_fill_m3;
+        assert!((r.sediment_m3 - fill).abs() < 1e-6);
+        (eroded, fill)
+    };
+    let (eroded, fill) = run(0.0);
+    assert!(eroded > 0.0 && fill > 0.0);
+    let (cared, _) = run(1.0);
+    assert!(cared < eroded);
+}

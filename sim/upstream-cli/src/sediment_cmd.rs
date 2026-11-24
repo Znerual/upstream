@@ -293,7 +293,10 @@ fn prepare(options: &Options) -> Result<(), String> {
         let kls: f64 = per[u].iter().map(|g| g.kls_sum).sum::<f64>() / cells;
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
-        csv.push_str(&format!("{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5}\n", slope[u]));
+        csv.push_str(&format!(
+            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5}\n",
+            slope[u]
+        ));
         means.0 += kls * cells;
         means.1 += klsd * cells;
         means.2 += km * cells;

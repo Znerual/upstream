@@ -298,12 +298,9 @@ impl TreatmentTrain {
     /// Treats `raw` water under `cond`.
     pub fn treat(&self, raw: &Water, cond: &Conditions) -> Water {
         let (lb, lv, lp) = self.effective_log_turbid(cond, raw.turbidity_ntu);
-        let turbidity = self
-            .stages
-            .iter()
-            .fold(raw.turbidity_ntu.max(0.0), |t, s| {
-                t * (1.0 - s.turbidity_removal.clamp(0.0, 1.0))
-            });
+        let turbidity = self.stages.iter().fold(raw.turbidity_ntu.max(0.0), |t, s| {
+            t * (1.0 - s.turbidity_removal.clamp(0.0, 1.0))
+        });
         let mut keep = ChemicalRemoval {
             nitrate: 1.0,
             arsenic: 1.0,
@@ -386,7 +383,8 @@ mod tests {
         assert!((chlorine.effective_log_turbid(&cond, 3.0).0 - 3.0).abs() < 1e-12);
         assert!((chlorine.effective_log_turbid(&cond, 50.0).0 - 2.0).abs() < 1e-12);
         // Filtration first: 50 NTU leave 1 NTU, chlorination works fully.
-        let train = TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
+        let train =
+            TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
         let turbid = Water {
             bacteria: 1000.0,
             turbidity_ntu: 50.0,
@@ -394,15 +392,34 @@ mod tests {
         };
         let out = train.treat(&turbid, &cond);
         assert!((out.turbidity_ntu - 1.0).abs() < 1e-9);
-        let clear_out = train.treat(&Water { turbidity_ntu: 0.0, ..turbid }, &cond);
+        let clear_out = train.treat(
+            &Water {
+                turbidity_ntu: 0.0,
+                ..turbid
+            },
+            &cond,
+        );
         assert!((out.bacteria - clear_out.bacteria).abs() < 1e-12);
         // Without filtration the turbid water keeps more bacteria.
-        assert!(chlorine.treat(&turbid, &cond).bacteria > 10.0 * chlorine.treat(&Water { turbidity_ntu: 0.0, ..turbid }, &cond).bacteria);
+        assert!(
+            chlorine.treat(&turbid, &cond).bacteria
+                > 10.0
+                    * chlorine
+                        .treat(
+                            &Water {
+                                turbidity_ntu: 0.0,
+                                ..turbid
+                            },
+                            &cond
+                        )
+                        .bacteria
+        );
     }
 
     #[test]
     fn treatment_cost_follows_raw_turbidity_with_the_published_elasticity() {
-        let train = TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
+        let train =
+            TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
         let base = train.cost_per_m3_at(COST_REFERENCE_NTU);
         assert!((base - train.cost_per_m3()).abs() < 1e-12);
         // Twice the turbidity: the coagulation cost times 2^0.25, chlorination unchanged.

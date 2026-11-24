@@ -26,8 +26,8 @@ use upstream_sim::{
     boundary, glacier_layer,
     landcover::{ClassTable, history::ShareHistory},
     moisture::{MoistureLinks, UnitCells},
-    water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     sediment::{SedimentParams, parse_units},
+    water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     waterbodies::Record,
     wetland::{WetlandParams, parse_shares},
 };

@@ -202,7 +202,10 @@ pub struct Landscape {
     pub quality: Option<SupplyQuality>,
     /// Static erosion factors and parameters of the sediment layer (`landscape/sediment/`), if the
     /// package has them; attached to the basin after the spin-up ([`Landscape::attach_sediment`]).
-    sediment: Option<(Vec<upstream_sim::sediment::UnitFactors>, upstream_sim::sediment::SedimentParams)>,
+    sediment: Option<(
+        Vec<upstream_sim::sediment::UnitFactors>,
+        upstream_sim::sediment::SedimentParams,
+    )>,
     /// Sediment of every season played, per unit (`docs/modules/sediment.md`): the history of the
     /// inspector's chart and the season report.
     pub sediment_history: Vec<SedimentRecord>,
@@ -444,9 +447,11 @@ impl Landscape {
 
         if has("sediment") {
             let dir = root.join("sediment");
-            let factors = upstream_sim::sediment::parse_units(&read(&dir.join("units.csv"))?, units)?;
-            let params =
-                upstream_sim::sediment::SedimentParams::from_toml(&read(&dir.join("sediment.toml"))?)?;
+            let factors =
+                upstream_sim::sediment::parse_units(&read(&dir.join("units.csv"))?, units)?;
+            let params = upstream_sim::sediment::SedimentParams::from_toml(&read(
+                &dir.join("sediment.toml"),
+            )?)?;
             landscape.sediment = Some((factors, params));
             landscape.components.push("sediment".into());
         }
@@ -749,8 +754,11 @@ impl Landscape {
     /// empty, reservoirs fill with the sediment that settles in them from now on.
     pub fn attach_sediment(&self, basin: &mut Basin) {
         if let Some((factors, params)) = &self.sediment {
-            let layer =
-                upstream_sim::sediment::SedimentLayer::new(params.clone(), factors.clone(), &basin.river);
+            let layer = upstream_sim::sediment::SedimentLayer::new(
+                params.clone(),
+                factors.clone(),
+                &basin.river,
+            );
             basin.set_sediment(layer);
         }
     }
@@ -771,7 +779,9 @@ impl Landscape {
             .waterbodies
             .iter()
             .map(|b| match b {
-                Some(upstream_sim::lakes::Waterbody::Reservoir(r)) if r.params.capacity_m3 > 0.0 => {
+                Some(upstream_sim::lakes::Waterbody::Reservoir(r))
+                    if r.params.capacity_m3 > 0.0 =>
+                {
                     Some(r.capacity_m3() / r.params.capacity_m3)
                 }
                 _ => None,

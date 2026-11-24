@@ -57,10 +57,11 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
         let eroded = last.eroded_t.get(unit).copied().unwrap_or(0.0);
         let delivered = last.delivered_t.get(unit).copied().unwrap_or(0.0);
         let seasons = history.len() as f64;
-        let mean_year = 4.0 * history
-            .iter()
-            .map(|h| h.eroded_t.get(unit).copied().unwrap_or(0.0))
-            .sum::<f64>()
+        let mean_year = 4.0
+            * history
+                .iter()
+                .map(|h| h.eroded_t.get(unit).copied().unwrap_or(0.0))
+                .sum::<f64>()
             / seasons
             / ha;
         rows.push((
@@ -95,7 +96,13 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
             ),
         ));
     }
-    if let Some(Waterbody::Reservoir(r)) = game.basin().river.waterbodies.get(unit).and_then(Option::as_ref) {
+    if let Some(Waterbody::Reservoir(r)) = game
+        .basin()
+        .river
+        .waterbodies
+        .get(unit)
+        .and_then(Option::as_ref)
+    {
         let lost = 1.0 - r.capacity_m3() / r.params.capacity_m3.max(1.0);
         let last_m3 = history
             .last()
@@ -120,7 +127,11 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
             ),
         ));
     }
-    if let Some(n) = ls.last_nodes.get(unit).filter(|n| n.days > 0 && n.raw_turbidity_max > 0.0) {
+    if let Some(n) = ls
+        .last_nodes
+        .get(unit)
+        .filter(|n| n.days > 0 && n.raw_turbidity_max > 0.0)
+    {
         rows.push((
             "Raw water".into(),
             if lab_in(game, unit) {
@@ -172,7 +183,12 @@ pub fn season_messages(game: &Game) -> Vec<(usize, String)> {
         return Vec::new();
     };
     let mut out = Vec::new();
-    for (u, (a, b)) in now.capacity_share.iter().zip(&before.capacity_share).enumerate() {
+    for (u, (a, b)) in now
+        .capacity_share
+        .iter()
+        .zip(&before.capacity_share)
+        .enumerate()
+    {
         let (Some(a), Some(b)) = (a, b) else { continue };
         let (lost_now, lost_before) = (1.0 - a, 1.0 - b);
         if let Some(step) = LOSS_STEPS

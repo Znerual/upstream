@@ -200,7 +200,11 @@ impl SedimentParams {
             &mut t.channel_erodibility,
         )?;
         num("transport", "reference_slope", &mut t.reference_slope)?;
-        num("transport", "critical_flow_ratio", &mut t.critical_flow_ratio)?;
+        num(
+            "transport",
+            "critical_flow_ratio",
+            &mut t.critical_flow_ratio,
+        )?;
         num(
             "transport",
             "start_runoff_mm_day",
@@ -718,7 +722,8 @@ impl SedimentLayer {
                     let gradient = self.units[i].channel_slope / t.reference_slope.max(1e-9);
                     let q_c = t.critical_flow_ratio * self.mean_flow_m3d[i] / DAY_S;
                     let excess = ((q / q_c.max(1e-9)).powf(0.4) - 1.0).max(0.0);
-                    let channel = (room - up) * (t.channel_erodibility * gradient * excess).min(1.0);
+                    let channel =
+                        (room - up) * (t.channel_erodibility * gradient * excess).min(1.0);
                     self.budget.channel += channel;
                     mass += up + channel;
                 }
