@@ -184,6 +184,8 @@ void fragment() {
 			}
 		} else if (mode == 2) {
 			vc = pow(texelFetch(palette, ivec2(int(t.r + 0.5), 0), 0).rgb, vec3(2.2));
+			// Class colours as washes: a little paler and less saturated (style.gd class_color).
+			vc = mix(mix(vc, vec3(luma(vc)), 0.2 * wash), paper_color, 0.25 * wash);
 		} else {
 			float x = clamp(t.r, 0.0, 1.0);
 			vc = x < 0.5 ? mix(ramp_low, ramp_mid, x * 2.0) : mix(ramp_mid, ramp_high, x * 2.0 - 1.0);

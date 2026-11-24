@@ -529,7 +529,7 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		for entry in classes:
 			var row := HBoxContainer.new()
 			flow.add_child(row)
-			row.add_child(Swatch.new(entry["color"], 0.0))
+			row.add_child(Swatch.new(Style.class_color(entry["color"]), 0.0))
 			_label(row, entry["name"], 11)
 	# Key: the view's own key, else measured, estimated, unknown.
 	var own_key: Array = legend.get("key", [])
@@ -677,7 +677,10 @@ func _add_lead(parent: Control, name: String, value: String, kind: String) -> vo
 	var line := HBoxContainer.new()
 	line.add_theme_constant_override("separation", Style.SPACE_2)
 	parent.add_child(line)
-	var figure := Style.text(line, main, "figure" if main.length() <= 18 else "title", true)
+	# Numbers stay in the readable face; a long value in a smaller size.
+	var figure := Style.text(line, main, "figure", true)
+	if main.length() > 18:
+		figure.add_theme_font_size_override("font_size", 19)
 	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var badge := _badge(kind)
 	if badge != null:

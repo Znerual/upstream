@@ -148,6 +148,13 @@ static func view_ramp(view_id: String, table_ramp: PackedColorArray) -> PackedCo
 	return out
 
 
+## A class colour of a class map as the map shows it under the ink wash (the legend swatches use
+## it; terrain_view.gdshader does the same in linear colour).
+static func class_color(c: Color) -> Color:
+	var grey := c.get_luminance()
+	return c.lerp(Color(grey, grey, grey), 0.2 * MAP_WASH).lerp(MAP_PAPER, 0.25 * MAP_WASH)
+
+
 ## Plain terrain: how far the band colours are muted towards the paper (0 = as exported).
 const RELIEF_MUTE := 0.62
 ## Outside the catchment the terrain fades into the map paper by this much.
@@ -291,7 +298,7 @@ static func is_token(c: Color) -> bool:
 
 
 ## A label with the look of the old per-script helpers (`_label(parent, text, size, colour)`):
-## 16 px and up is a heading in the handwriting, smaller text the readable sans.
+## 15 px and up is a heading in the handwriting (section heads), smaller text the readable sans.
 static func label_sized(parent: Node, content: String, size_px: int, color: Color, wrap := false) -> Label:
 	var role := "body"
 	# Numbers stay in the readable face at every size; words of 16 px and up are headings.
@@ -300,7 +307,7 @@ static func label_sized(parent: Node, content: String, size_px: int, color: Colo
 		role = "figure"
 	elif size_px >= 20:
 		role = "headline"
-	elif size_px >= 16:
+	elif size_px >= 15:
 		role = "title"
 	var label := text(parent, content, role, wrap, color)
 	if size_px < 16 or numeric:
@@ -562,6 +569,14 @@ static func build_theme() -> Theme:
 		t.set_stylebox("grabber", type, grab)
 		t.set_stylebox("grabber_highlight", type, grab_hi)
 		t.set_stylebox("grabber_pressed", type, grab_hi)
+
+	# Separators: a pen hairline.
+	var hsep := ink_box(Color.TRANSPARENT, INK_3, 1.0, InkBox.Edge.BOTTOM, 0)
+	t.set_stylebox("separator", "HSeparator", hsep)
+	t.set_constant("separation", "HSeparator", 9)
+	var vsep := ink_box(Color.TRANSPARENT, INK_3, 1.0, InkBox.Edge.LEFT, 0)
+	t.set_stylebox("separator", "VSeparator", vsep)
+	t.set_constant("separation", "VSeparator", 9)
 
 	# Sliders and progress bars.
 	var slider := StyleBoxFlat.new()

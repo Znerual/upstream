@@ -37,7 +37,7 @@ func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	var title := Label.new()
 	title.text = "Welcome to Upstream"
 	title.add_theme_font_size_override("font_size", 22)
-	title.add_theme_font_override("font", Style.font("serif_bold"))
+	title.add_theme_font_override("font", Style.font("hand_bold"))
 	title.add_theme_color_override("font_color", TEXT)
 	outer.add_child(title)
 	var scroll := ScrollContainer.new()
@@ -90,8 +90,8 @@ func _paragraph(heading: String, text: String) -> void:
 	_body.add_child(box)
 	var h := Label.new()
 	h.text = heading
-	h.add_theme_font_size_override("font_size", 16)
-	h.add_theme_font_override("font", Style.font("serif_bold"))
+	h.add_theme_font_size_override("font_size", 19)
+	h.add_theme_font_override("font", Style.font("hand_bold"))
 	h.add_theme_color_override("font_color", ACCENT)
 	box.add_child(h)
 	var t := Label.new()

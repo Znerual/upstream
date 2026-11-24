@@ -637,6 +637,8 @@ func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: floa
 	tag["zoom_max"] = zoom_max
 	var label: Label3D = entry["label"]
 	label.text = text
+	# Names are lettered by hand; a label with figures (its second line) is set in the readable face.
+	label.font = Style.font("sans_semibold") if "\n" in text else Style.font("hand_bold")
 	label.font_size = 26 if main else 20
 	label.modulate = FOREIGN_LABEL_COLOR if foreign else (LABEL_COLOR if main else HAMLET_COLOR)
 

@@ -257,7 +257,7 @@ func _refresh_queue() -> void:
 	_clear(_queue_box)
 	var list: Array = api.projects()
 	layout.set_page_title("Projects", "Projects (%d)" % list.size() if not list.is_empty() else "Projects")
-	_label(_queue_box, "Projects", 14)
+	_label(_queue_box, "Projects", 15)
 	if list.is_empty():
 		_label(_queue_box, "Nothing ordered. Pick a tool in the action bar and click a unit.", 12, DIM_TEXT)
 	var shown := 0
@@ -626,7 +626,7 @@ func _meter(value: float, full: float, color: Color, width: float) -> ProgressBa
 	bar.custom_minimum_size = Vector2(width, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	# An ink wash in a hand-drawn outline (style.gd).
-	var fill := Style.ink_box(color, Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 0, true)
+	var fill := Style.ink_box(Color(color, 0.45), Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 0, true)
 	var back := Style.ink_box(Style.PAPER_SUNK, Style.INK_3, 0.8, Style.InkBox.Edge.ALL, 0)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", back)
@@ -997,7 +997,7 @@ func _fill_supply() -> void:
 	var cap: Dictionary = o["capital"]
 	var box := VBoxContainer.new()
 	_window_body.add_child(box)
-	_label(box, "Largest town (unit %d, %.0f people)" % [cap["unit"], cap["population"]], 14)
+	_label(box, "Largest town (unit %d, %.0f people)" % [cap["unit"], cap["population"]], 15)
 	_label(box, "Stored water it can fall back on: %s (reservoirs above it and usable groundwater)." % _volume(cap["reserve_m3"]), 12, DIM_TEXT, true)
 	if cap["countdown_days"] >= 0.0:
 		_label(box, "Day Zero countdown: about %s until that store is empty at the present rate of decline." % _duration(cap["countdown_days"]), 14, BAD, true)
@@ -1006,7 +1006,7 @@ func _fill_supply() -> void:
 	else:
 		_label(box, "The store is stable or growing: no Day Zero risk now.", 12, GOOD, true)
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "By sector: why the demand was not met", 14)
+	_label(_window_body, "By sector: why the demand was not met", 15)
 	for s in o["sectors"]:
 		var row := _row(_window_body)
 		_cell(row, s["name"], 170)
@@ -1022,7 +1022,7 @@ func _fill_supply() -> void:
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "By unit (worst first)", 14)
+	_label(_window_body, "By unit (worst first)", 15)
 	var units: Array = o["units"].duplicate()
 	units.sort_custom(func(a, b): return a["reliability"] < b["reliability"])
 	if units.filter(func(u): return u["requested_m3"] > 0.0 and u["reliability"] < 0.9995).is_empty():
@@ -1047,7 +1047,7 @@ func _fill_abroad() -> void:
 	if shares.is_empty():
 		return
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "Abroad on the map (simulated, not governed; not in your figures)", 14)
+	_label(_window_body, "Abroad on the map (simulated, not governed; not in your figures)", 15)
 	for n in shares:
 		var row := _row(_window_body)
 		_cell(row, n["name"], 120)
@@ -1070,7 +1070,7 @@ func _fill_budget() -> void:
 	if o.is_empty():
 		return
 	var b: Dictionary = o["budget"]
-	_label(_window_body, "Last season's budget", 14)
+	_label(_window_body, "Last season's budget", 15)
 	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""]])
 	_label(_window_body, "Mandatory costs (paid every season)", 13, DIM_TEXT)
 	_budget_rows(mandatory_lines(b, t))
@@ -1088,7 +1088,7 @@ func _fill_budget() -> void:
 		100.0 * t["grant_rate"], 100.0 * t["grant_statutory"], controller.meur(t["grants_outstanding_meur"])], 11, DIM_TEXT, true)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]
-	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 14)
+	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 15)
 	var causes: Array = w["causes"].filter(func(c): return absf(c["points"]) >= 0.005)
 	causes.sort_custom(func(a, b): return absf(a["points"]) > absf(b["points"]))
 	for c in causes:
@@ -1098,7 +1098,7 @@ func _fill_budget() -> void:
 	if causes.is_empty():
 		_label(_window_body, "Nothing moved the approval this season.", 12, DIM_TEXT)
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "Approval by group", 14)
+	_label(_window_body, "Approval by group", 15)
 	for g in t["groups"]:
 		var row := _row(_window_body)
 		_cell(row, g["name"], 220)

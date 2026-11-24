@@ -170,8 +170,12 @@ If the build fails, it shows the build output instead of a script error. Scripts
 extension classes through `Native.make("UpstreamSim")` and never name them directly, so an
 outdated library cannot cause a parse error. An exported game without `sim/` skips the check.
 
-`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the charts
-(`chart_checks.gd`: every `Chart.new` passes axis labels and unit, the game's charts and their scales), checks the
+`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the saved theme
+against the design tokens (`make_theme.gd -- --check`), checks the charts (`chart_checks.gd`: every `Chart.new`
+passes axis labels and unit, the game's charts and their scales, enlarge and zoom), checks that the whole interface
+uses the design (`theme_checks.gd`: no colour literal, flat box or fallback font in an interface script, and in the
+running game every window, tool, the newspaper, About, the introduction and an enlarged chart use only the tokens,
+fonts and ink boxes of `style.gd`; `docs/ui-design.md` section 7), checks the
 package (`check_package.gd`: manifest current, every exporter of the display step recorded, the borders, climate,
 landscape and site tables present), runs the smoke tests, the border check (`border_checks.gd`: `borders.json` of
 every exported package loads and the terrain shader's distance field is zero on every border line) and the loading
@@ -268,7 +272,10 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # shows unit N as hovered in the status line; UPSTREAM_NEWS=paper|1|archive shows the folded newspaper,
 # the latest front page or the archive of world news, UPSTREAM_NEWS_PAGE=N front page N (0 oldest, -1
 # latest; automated runs hide the paper otherwise); UPSTREAM_CHART_HOVER=F shows the hover box of every chart at
-# the fraction F of its width. Add --resolution 1280x720 (or 1920x1080) to the Godot arguments for other window
+# the fraction F of its width; UPSTREAM_CHART_ENLARGE=TEXT enlarges the first visible chart whose title contains TEXT
+# (UPSTREAM_CHART_ZOOM=F zooms it to the last share F of its time axis); UPSTREAM_FIGURE=delivered|safe|money|approval
+# opens the history chart of a key figure of the season report; UPSTREAM_FOCUS_UNITS=a,b puts units in focus.
+# frontend/tools/design_shots.sh OUT_DIR [NAME ...] takes the screenshots of every screen of docs/ui-design.md. Add --resolution 1280x720 (or 1920x1080) to the Godot arguments for other window
 # sizes (a taller window, for example 1440x1400 with a matching xvfb screen, shows the whole Season tab).
 # Loading: the blocking and the threaded load of the package give the same game, the threaded one
 # reports every stage in order with a fraction that never falls, and a last load from the flood-record
@@ -292,13 +299,16 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
 | `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
 | `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
-| `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
-| `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector (with the population chart of a town), station markers, lake surfaces |
+| `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, the build tools folded behind Build, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
+| `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector (place, the view value as a figure with its source, a ruled table, the population chart of a town), station markers, lake surfaces, the focus of the map (`set_focus`: dimming outside, ink outline, callout) |
 | `scripts/chart.gd` | The shared chart of every graph (season report, inspector, climate window, previews): time axis in years, months or categories with its title, y-axis with quantity and unit and round ticks, y range from the data with the zero rule and a break mark, hover box, markers, end labels, legend; `chart_checks.gd` is its check (every `Chart.new` with labels, the scales, the game's charts) |
 | `scripts/border_checks.gd` | Check of the national borders: `borders.json` of each package, the lines the extension loads, the distance field drawn by the terrain shader |
-| `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
+| `scripts/hud.gd` | Season header and Next season button; Season tab with the season report as a front page (the season's stories ranked by alert level, the lead with its place on the map, four key figures that open their history, briefs, the accounts and measurements folded, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary with the lead story at the top of the map (dismissible, never blocking), which puts the lead's place in focus (views.gd `set_focus`); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
 | `scripts/news.gd`, `shaders/newsprint.gdshader` | Newspaper of historic world events (`docs/modules/events.md`): folded paper on the map after a season with news, front page (fictional masthead, lead story with picture, caption and credit, effects in the game, side stories or earlier front pages), Older, Newer and archive, Newspaper button in the top bar; pictures printed as halftone by the shader; `news_checks.gd` is its smoke test (pages, picture credits and licences, fonts) |
-| `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Old Standard TT and UnifrakturMaguntia (SIL OFL, licence texts beside them) |
+| `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Kalam (headings, map lettering), Source Sans 3 (numbers and text), Old Standard TT and UnifrakturMaguntia (the newspaper), all SIL OFL 1.1 with the licence texts beside them |
+| `scripts/style.gd`, `scripts/ink_box.gd`, `assets/theme/upstream.tres` | The design system (`docs/ui-design.md`): tokens (colours, alert levels, type scale, spacing, chart and map tokens, ramps, z-order), helpers (`text`, `rule`, `ink_box`, `label_sized`), the hand-drawn box, and the theme the project loads (`gui/theme/custom`), generated by `scripts/make_theme.gd` |
+| `scripts/theme_checks.gd` | Check that the interface uses only the design (scripts without colour literals, every control of every screen with token colours, design fonts and ink boxes) |
+| `tools/design_shots.sh` | Screenshots of every screen and state under xvfb (`OUT_DIR [NAME ...]`) |
 | `scripts/intro.gd` | One-page, skippable introduction at the start of an interactive game (role, goal, Next season, where views, build, research and reports are); skipped in automated runs unless `UPSTREAM_INTRO=1`, reopened from the About window |
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
