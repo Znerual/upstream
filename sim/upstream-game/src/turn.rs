@@ -60,10 +60,17 @@ pub struct Decisions {
     /// season, so they appear in the "why" decomposition under their label. A shift that is
     /// sent every season acts like a policy stance as long as the state lasts.
     pub shocks: Vec<Shock>,
+    /// Historic world events dated inside the simulated season (ids of `Config::world_events`,
+    /// chosen by the adapter from the season's dates with `world_events::due`).
+    pub world_events: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Event {
+    /// A historic world event happened in the season (`world_events.rs`; newspaper).
+    WorldEvent {
+        id: String,
+    },
     Rejected {
         action: String,
         reason: String,
@@ -239,6 +246,10 @@ pub fn resolve_turn(
         if let Some((_, s)) = shares.iter().find(|(id, _)| *id == g.id) {
             g.share = *s;
         }
+    }
+    // 0. Historic world events of the season: one-off effects now, the others while active.
+    for id in crate::world_events::fire(cfg, &mut st, &decisions.world_events) {
+        events.push(Event::WorldEvent { id });
     }
     let mean_prev = st.mean_approval(cfg);
     let approval_mult = groups::enforcement_cost_multiplier(cfg, mean_prev);
@@ -480,6 +491,7 @@ pub fn resolve_turn(
         });
     }
     shocks.extend(decisions.shocks.iter().cloned());
+    shocks.extend(crate::world_events::shocks(cfg, &st));
     let why = groups::update_approvals(cfg, &mut st.groups, summary, &ctx, &stances, &shocks);
     let mean = why.mean_after;
 

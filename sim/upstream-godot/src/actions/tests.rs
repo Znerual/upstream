@@ -1053,3 +1053,62 @@ fn a_pumping_quota_in_force_shows_in_the_law_text() {
         c.law_text()
     );
 }
+
+#[test]
+fn historic_news_fire_by_season_and_gate_and_discount_research() {
+    let (mut c, mut g) = campaign();
+    let base = |g: &Game, c: &Campaign, id: &str| {
+        g.knowledge.tree.node(id).unwrap().cost_units * c.params().research.meur_per_cost_unit
+    };
+    // The campaign starts in 2000: earlier events are past; Sputnik's lasting satellite discount
+    // counts, the news itself does not appear.
+    let cost = c.research_cost_meur(&g, "grace").unwrap();
+    assert!((cost / base(&g, &c, "grace") - 0.9).abs() < 1e-9, "{cost}");
+    assert!(c.news_pages().is_empty());
+    g.knowledge.grant_node("groundwater_wells").unwrap();
+    // Play to the season before GRACE (spring 2002): the year gate of the tree is open, the
+    // node waits for its launch.
+    while g.current_date().unwrap() < Date::new(2002, 3, 1) {
+        c.advance(&mut g).unwrap();
+    }
+    let entry = |c: &Campaign, g: &Game| {
+        c.research_list(g)
+            .into_iter()
+            .find(|e| e.id == "grace")
+            .unwrap()
+    };
+    assert!(entry(&c, &g).blocked.contains("does not exist before 2002"));
+    assert!(c.plan_research(&g, "grace").is_err());
+    c.advance(&mut g).unwrap();
+    assert!(
+        entry(&c, &g).blocked.is_empty(),
+        "{}",
+        entry(&c, &g).blocked
+    );
+    // GRACE takes 20 % less time after the space race (5 seasons in the tree).
+    assert_eq!(entry(&c, &g).build_seasons, 4);
+    // Front pages so far: winter 2001 (Water Framework Directive), winter 2002 (euro), spring
+    // 2002 (GRACE), each with the effects in words.
+    let pages: Vec<(i32, &str, Vec<String>)> = c
+        .news_pages()
+        .iter()
+        .map(|p| (p.year, p.season.name(), p.ids.clone()))
+        .collect();
+    assert_eq!(
+        pages,
+        vec![
+            (2001, "Winter", vec!["wfd".to_string()]),
+            (2002, "Winter", vec!["euro_cash".to_string()]),
+            (2002, "Spring", vec!["grace".to_string()]),
+        ]
+    );
+    let story = c.news_story(&g, "grace").unwrap();
+    assert!(story.effects[0].starts_with("New research available"));
+    assert!(
+        c.last()
+            .unwrap()
+            .messages
+            .iter()
+            .all(|m| !m.text.contains("GRACE"))
+    );
+}

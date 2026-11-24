@@ -1,0 +1,214 @@
+# Historic events of Austria (and of its neighbourhood), shown as newspaper front pages. Global events
+# are in regions/common/world_events.toml, which also describes the fields. Code:
+# sim/upstream-game/src/world_events.rs; list, sources and effects: docs/modules/events.md.
+
+[news]
+known_until = "2025-12-31"
+
+[[event]]
+id = "state_treaty"
+date = "1955-05-15"
+weight = 3
+label = "State Treaty"
+headline = "Austria is free"
+deck = "Four powers sign the State Treaty in the Belvedere; the occupation ends"
+story = "The foreign ministers of the Soviet Union, the United States, Britain and France signed the Austrian State Treaty in Vienna today, ten years after the end of the war. The occupation troops will leave within months. Crowds cheered outside the Belvedere as the treaty was shown from the balcony."
+reason = "The end of the occupation lifted the national mood and Austria's standing; all groups +4 for 4 seasons, reputation +5."
+source = "Austrian State Treaty signed 15 May 1955 in the Belvedere, Vienna: https://en.wikipedia.org/wiki/Austrian_State_Treaty ; https://www.oesterreich.gv.at (Staatsvertrag 1955)"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+points = 4.0
+seasons = 4
+[[event.effect]]
+kind = "reputation"
+points = 5.0
+
+[[event]]
+id = "naples_cholera"
+date = "1973-08-29"
+weight = 2
+label = "Cholera in Naples"
+headline = "Cholera breaks out in Naples"
+deck = "Mussels from the polluted bay blamed; Italy vaccinates hundreds of thousands"
+story = "Health authorities in Naples have confirmed cases of cholera, the first in Italy for decades. Raw mussels from the polluted bay are suspected. Mass vaccination has begun, and neighbouring countries check travellers and imported seafood."
+reason = "The 1973 Naples outbreak (El Tor cholera of the seventh pandemic) raised the risk of imported cases for a neighbour of Italy; imports x3 for 2 seasons."
+source = "1973 cholera epidemic in Naples (El Tor, mussels): Maurizio et al. 2025, Open Medicine 20, 20241029, doi 10.1515/med-2024-1029 (abstract read); the day is approximate (first cases late August 1973, recalled)"
+status = "derived"
+[[event.effect]]
+kind = "cholera_imports"
+factor = 3.0
+seasons = 2
+
+[[event]]
+id = "zwentendorf"
+date = "1978-11-05"
+weight = 3
+label = "Zwentendorf"
+headline = "Austria votes no to nuclear power"
+deck = "50.5 percent reject the finished plant at Zwentendorf"
+story = "By a narrow majority, Austrians have voted against starting the nuclear power station at Zwentendorf on the Danube. The plant is ready but will not be switched on. Parliament is expected to ban nuclear power, and the country will rely on hydropower, coal and gas."
+reason = "The referendum made the anti-nuclear movement a political force and turned energy policy to hydropower; environmentalists +5 for 2 years, utilities -3 for 4 seasons."
+source = "Referendum 5 November 1978, 50.47 % no: https://en.wikipedia.org/wiki/1978_Austrian_nuclear_power_referendum ; Zwentendorf: https://en.wikipedia.org/wiki/Zwentendorf_Nuclear_Power_Plant"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 5.0
+seasons = 8
+[[event.effect]]
+kind = "approval"
+group = "utilities"
+points = -3.0
+seasons = 4
+
+[[event]]
+id = "hainburg"
+date = "1984-12-19"
+weight = 3
+label = "Hainburg"
+headline = "Police clear the floodplain forest at Hainburg"
+deck = "Thousands occupy the Danube meadows against a hydropower dam"
+story = "Police tried this morning to clear the camp of thousands of protesters in the floodplain forest at Hainburg, where a dam on the Danube is to be built. Dozens were injured. Public anger is growing, and the government is considering a pause in the clearing works."
+reason = "The Hainburg occupation stopped the dam (Christmas truce of 21 December 1984), led to the Donau-Auen National Park (1996) and made river ecology a political issue; environmentalists +6 for 3 years, utilities -3 for 4 seasons, environmental-flow laws need 15 % less political capital for 5 years."
+source = "Occupation from 8 December 1984, police operation 19 December, truce 21 December: https://en.wikipedia.org/wiki/Occupation_of_the_Hainburger_Au ; Donau-Auen National Park 1996: https://www.donauauen.at"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 6.0
+seasons = 12
+[[event.effect]]
+kind = "approval"
+group = "utilities"
+points = -3.0
+seasons = 4
+[[event.effect]]
+kind = "law_capital"
+policies = ["env_flow"]
+factor = 0.85
+seasons = 20
+
+[[event]]
+id = "iron_curtain"
+date = "1989-06-27"
+weight = 3
+label = "Iron Curtain opens"
+headline = "Austria and Hungary cut the Iron Curtain"
+deck = "Foreign ministers Mock and Horn open the border fence near Sopron"
+story = "With wire cutters in hand, the foreign ministers of Austria and Hungary cut through the border fence today. Hungary has begun to take down the barrier that divided the continent for four decades. Trade and travel with the neighbours to the east are expected to grow."
+reason = "The opening of the East brought trade and growth to Austria in the 1990s; potential output +1 % (lasting), relations with Czechia, Slovakia, Hungary and Slovenia +10."
+source = "Mock and Horn cut the fence on 27 June 1989: https://en.wikipedia.org/wiki/Pan-European_Picnic ; https://en.wikipedia.org/wiki/Alois_Mock"
+status = "verified"
+[[event.effect]]
+kind = "potential"
+factor = 1.01
+[[event.effect]]
+kind = "relation"
+neighbours = ["czechia", "slovakia", "hungary", "slovenia"]
+points = 10.0
+
+[[event]]
+id = "danube_convention"
+date = "1994-06-29"
+weight = 2
+label = "Danube Convention"
+headline = "Danube countries sign a convention to protect the river"
+deck = "Joint monitoring and warning system agreed in Sofia"
+story = "Eleven Danube countries and the European Community signed the Convention on Cooperation for the Protection and Sustainable Use of the Danube River in Sofia. A commission will coordinate measures against pollution, a common monitoring network and an accident warning system."
+reason = "The convention created the ICPDR and its transnational monitoring network; relations with all neighbours +5, quality laboratories cost 10 % less, lasting."
+source = "Signed 29 June 1994 in Sofia, in force 1998: https://www.icpdr.org/about-icpdr/danube-river-protection-convention ; https://en.wikipedia.org/wiki/International_Commission_for_the_Protection_of_the_Danube_River"
+status = "verified"
+[[event.effect]]
+kind = "relation"
+points = 5.0
+[[event.effect]]
+kind = "research_cost"
+nodes = ["water_quality_lab"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "eu_accession"
+date = "1995-01-01"
+weight = 3
+label = "EU accession"
+headline = "Austria joins the European Union"
+deck = "Two thirds voted yes; farmers face lower prices, industry a larger market"
+story = "Austria is a member of the European Union from today, together with Finland and Sweden. In last June's referendum 66.6 percent voted to join. Industry looks forward to the common market, while farmers worry about falling prices for their produce."
+reason = "Accession widened the market and cut agricultural prices; potential output +1 % (lasting), farmers -5 for 2 years, industry +3 for 2 years."
+source = "Accession 1 January 1995, referendum 12 June 1994 with 66.6 % yes: https://en.wikipedia.org/wiki/1995_enlargement_of_the_European_Union ; https://en.wikipedia.org/wiki/1994_Austrian_European_Union_membership_referendum"
+status = "verified"
+[[event.effect]]
+kind = "potential"
+factor = 1.01
+[[event.effect]]
+kind = "approval"
+group = "farmers"
+points = -5.0
+seasons = 8
+[[event.effect]]
+kind = "approval"
+group = "industry"
+points = 3.0
+seasons = 8
+
+[[event]]
+id = "wfd"
+date = "2000-12-22"
+weight = 2
+label = "Water Framework Directive"
+headline = "EU water directive in force: good status for all waters by 2015"
+deck = "River basin plans, monitoring and ecological standards for every river, lake and aquifer"
+story = "The Water Framework Directive of the European Union entered into force today. Member states must protect and restore their rivers, lakes and groundwater, draw up plans for whole river basins and monitor ecology, chemistry and groundwater levels."
+reason = "The directive made monitoring and ecological flows a legal duty; environmental-flow and fertiliser laws need 20 % less political capital (lasting), quality laboratories and monitoring wells cost 10 % less, environmentalists +2 for 4 seasons."
+source = "Directive 2000/60/EC, published and in force 22 December 2000: https://eur-lex.europa.eu/eli/dir/2000/60/oj ; https://en.wikipedia.org/wiki/Water_Framework_Directive"
+status = "verified"
+[[event.effect]]
+kind = "law_capital"
+policies = ["env_flow", "fertiliser_limit"]
+factor = 0.8
+seasons = 0
+[[event.effect]]
+kind = "research_cost"
+nodes = ["water_quality_lab", "groundwater_wells"]
+factor = 0.9
+seasons = 0
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 2.0
+seasons = 4
+
+[[event]]
+id = "euro_cash"
+date = "2002-01-01"
+weight = 2
+label = "Euro"
+headline = "Euro notes and coins arrive"
+deck = "The schilling ends after 76 years; shoppers suspect higher prices"
+story = "Since midnight, Austrians pay in euros. Banks and shops changed their tills over the holidays, and the schilling can be used alongside the euro for two months. Many customers complain that prices were rounded up."
+reason = "Perceived inflation rose well above measured inflation after the changeover ('Teuro'); all groups -2 for 4 seasons."
+source = "Euro cash 1 January 2002, schilling 1925 to 2002: https://en.wikipedia.org/wiki/Euro_banknotes ; https://en.wikipedia.org/wiki/Austrian_schilling ; perceived inflation: https://en.wikipedia.org/wiki/Teuro"
+status = "derived"
+[[event.effect]]
+kind = "approval"
+points = -2.0
+seasons = 4
+
+[[event]]
+id = "flood_2002"
+date = "2002-08-08"
+weight = 3
+label = "Flood of 2002"
+headline = "Century flood on the Kamp and the Danube"
+deck = "Lower Austria and Salzburg under water; calls for better flood warnings"
+story = "Days of heavy rain have flooded towns along the Kamp, the Danube and the Salzach. Thousands have left their homes, and drinking water wells in the flooded areas are closed. Experts call for flood forecasts that look further ahead and across borders."
+reason = "After the 2002 floods Europe built EFAS and Austria improved its forecasting; flood forecasting and hydrological models cost 20 % less, lasting. The flood itself is in the observed weather."
+source = "August 2002 floods, Kamp and Danube: https://en.wikipedia.org/wiki/2002_European_floods ; EFAS developed after the 2002 floods: https://www.efas.eu/en/about-efas"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["flood_forecasting", "hydrological_model"]
+factor = 0.8
+seasons = 0

@@ -24,6 +24,7 @@ sourced facts are listed under "Sources and status".
 | `economy.rs` | output gap from shortages, GDP, budget closure |
 | `diplomacy.rs` | neighbours, treaties, compliance with observation rules, proposals, complaints, sanctions, AI, summits |
 | `turn.rs` | `resolve_turn`, `Decisions`, `Event`, `TurnResult` |
+| `world_events.rs` | historic world events: tables, firing by date, effects on approval, output, running cost, laws, research, diplomacy and cholera imports (`docs/modules/events.md`) |
 
 ## Interest groups and approval
 
@@ -42,6 +43,7 @@ Shocks come from the turn itself (sanctions, Day Zero countdown) and from the ga
 `Decisions::shocks` (label, group or all, target points) are added to the season's shocks. The game
 sends there what the society crate cannot see, for example the wetlands drained or restored against
 the start (`docs/modules/wetlands.md`); sent every season, such a shock acts like a standing stance.
+Historic world events (`docs/modules/events.md`) add their own labelled shocks while they are active.
 
 Driver unit values: unserved share of household, rural-household, farm (agriculture plus
 livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1

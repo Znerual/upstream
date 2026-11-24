@@ -196,6 +196,8 @@ pub struct CountryState {
     pub research_total_meur: f64,
     pub score: ScoreState,
     pub status: GameStatus,
+    /// Historic world events that have happened (`world_events.rs`).
+    pub world_events: Vec<crate::world_events::Fired>,
 }
 
 impl CountryState {
@@ -281,6 +283,7 @@ impl CountryState {
             research_total_meur: 0.0,
             score: ScoreState::default(),
             status: GameStatus::Running,
+            world_events: Vec::new(),
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;

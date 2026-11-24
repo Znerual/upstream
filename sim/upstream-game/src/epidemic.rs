@@ -54,7 +54,8 @@ pub fn expected_imports(cfg: &Config, st: &CountryState) -> f64 {
     for n in st.neighbours.iter().filter(|n| n.outbreak_seasons > 0) {
         e += r.neighbour_import_persons * (1.0 - screening(cfg, st, &n.id));
     }
-    e
+    // Historic outbreaks abroad (world_events.rs).
+    e * crate::world_events::cholera_import_factor(cfg, st)
 }
 
 /// Poisson draw by inversion (Knuth); the mean is small here.

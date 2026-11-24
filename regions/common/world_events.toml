@@ -1,0 +1,592 @@
+# Historic world events of global reach (region-independent), shown as newspaper front pages.
+# Country events are in regions/<region>/world_events.toml. Code: sim/upstream-game/src/world_events.rs;
+# list, sources and effects: docs/modules/events.md.
+#
+# Fields
+#   id, date (YYYY-MM-DD)     the event fires in the game season that contains the date
+#   weight                    3 lead story, 2 story, 1 short item (the front page puts the highest first)
+#   label                     short name for the "why" panel and the archive
+#   headline, deck, story     newspaper texts (deck = subheadline)
+#   [[event.effect]]          kind and values, see world_events.rs (Effect); all effects are modest and
+#                             bounded by WorldEvents::validate; seasons = 0 means lasting
+#   reason                    why the effect and its size (game design unless a number is cited)
+#   source                    where the date and the fact come from
+#   status                    verified: date and fact in the named source; derived: from a secondary
+#                             summary; estimated: recalled, to be checked
+#   scheduled                 true for a fact fixed before known_until for a later date
+#
+# Images: the front end shows frontend/assets/news/<id>.jpg when credits.cfg has a section <id>.
+# Climate: no event changes the climate. The observed weather and emissions of the record already
+# contain e.g. the 1992 Pinatubo cooling or the 2020 emission dip; adding them would count them twice.
+
+[news]
+known_until = "2025-12-31"
+
+[[event]]
+id = "wmo_founded"
+date = "1950-03-23"
+weight = 2
+label = "WMO founded"
+headline = "Weather services of the world unite"
+deck = "The World Meteorological Organization comes into being in Geneva"
+story = "The convention of the World Meteorological Organization entered into force today. The new body takes over from the old International Meteorological Organization and will set common standards for observations, codes and the exchange of weather data between national services."
+reason = "Common standards and technical help lower the cost of building a national hydromet service; the 15 % is a game value."
+source = "WMO Convention in force 23 March 1950: https://en.wikipedia.org/wiki/World_Meteorological_Organization"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["nmhs"]
+factor = 0.85
+seasons = 0
+
+[[event]]
+id = "korean_war_boom"
+date = "1950-06-25"
+weight = 3
+label = "Korean boom"
+headline = "War in Korea sends raw material prices soaring"
+deck = "Steel, rubber and fuel cost more; export orders pour into European industry"
+story = "North Korean troops crossed the 38th parallel this morning. Traders expect a rush for raw materials as the great powers rearm. Economists warn of rising prices for steel, cement and fuel, while European factories report a flood of new export orders."
+reason = "The Korean War boom raised commodity prices sharply in 1950 and 1951 and lifted European exports; running cost +8 % for 6 seasons and industry approval +3 are game values for a modest price and order effect."
+source = "Start of the war 25 June 1950: https://en.wikipedia.org/wiki/Korean_War ; the commodity price boom of 1950 and 1951 is recalled, not checked"
+status = "derived"
+[[event.effect]]
+kind = "running_cost"
+factor = 1.08
+seasons = 6
+[[event.effect]]
+kind = "approval"
+group = "industry"
+points = 3.0
+seasons = 6
+
+[[event]]
+id = "igy"
+date = "1957-07-01"
+weight = 2
+label = "Geophysical Year"
+headline = "Sixty-seven nations begin the International Geophysical Year"
+deck = "Eighteen months of joint measurements of weather, ice, oceans and the upper air"
+story = "Scientists from sixty-seven countries began a coordinated programme of observation today. Weather stations, radiosonde launches and glacier surveys will follow common schedules until the end of 1958, and the data will be shared through world data centres."
+reason = "The IGY paid for and coordinated stations and upper-air soundings; observing instruments cost 15 % less while it lasts (6 seasons, July 1957 to December 1958)."
+source = "IGY 1 July 1957 to 31 December 1958, 67 countries: https://en.wikipedia.org/wiki/International_Geophysical_Year"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["weather_stations", "radiosonde", "evaporation_pans", "groundwater_wells"]
+factor = 0.85
+seasons = 6
+
+[[event]]
+id = "sputnik"
+date = "1957-10-04"
+weight = 3
+label = "Space race"
+headline = "Soviet satellite circles the Earth"
+deck = "Sputnik's radio signal is heard around the world; the space race has begun"
+story = "The Soviet Union has placed an artificial moon in orbit. The polished sphere of 58 centimetres crosses the sky every 96 minutes and its beeping signal is picked up by radio amateurs everywhere. Western governments promise their own satellites and more money for science."
+reason = "The space race that followed Sputnik (NASA 1958, weather and Earth observation satellites in the 1960s) sped up satellite technology; satellite research nodes take 20 % less time and cost 10 % less, lasting."
+source = "Launch 4 October 1957, 58 cm, period about 96 min: https://nssdc.gsfc.nasa.gov/nmc/spacecraft/display.action?id=1957-001B ; https://en.wikipedia.org/wiki/Sputnik_1"
+status = "verified"
+[[event.effect]]
+kind = "research_time"
+nodes = ["surface_water_mapping", "satellite_precipitation", "soil_moisture_satellite", "grace", "swot"]
+factor = 0.8
+seasons = 0
+[[event.effect]]
+kind = "research_cost"
+nodes = ["surface_water_mapping", "satellite_precipitation", "soil_moisture_satellite", "grace", "swot"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "tiros1"
+date = "1960-04-01"
+weight = 3
+label = "Weather satellite"
+headline = "First weather satellite sends pictures of the clouds"
+deck = "TIROS 1 shows storms from 700 kilometres above the Earth"
+story = "An American satellite launched this morning has returned the first television pictures of the Earth's cloud cover. Forecasters say that seeing whole weather systems from above will change their work, especially over the oceans where there are no stations."
+reason = "Satellite cloud images improved analyses and forecasts and later fed numerical models; WMO data exchange and numerical prediction cost 10 % less, lasting."
+source = "TIROS-1 launched 1 April 1960: https://science.nasa.gov/mission/tiros/ ; https://en.wikipedia.org/wiki/TIROS-1"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["wmo_exchange", "nwp_ensemble"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "silent_spring"
+date = "1962-09-27"
+weight = 2
+label = "Silent Spring"
+headline = "Book on poisoned rivers and silent fields stirs alarm"
+deck = "Biologist Rachel Carson warns of pesticides in water, soil and food"
+story = "A new book by the American marine biologist Rachel Carson describes how pesticides travel from fields into rivers, fish and birds. Chemical makers attack it, readers buy it in large numbers, and politicians call for inquiries into what is sprayed on the land."
+reason = "Silent Spring is widely credited with starting the modern environmental movement; environmentalists +4 approval for 2 years."
+source = "Published 27 September 1962 by Houghton Mifflin: https://en.wikipedia.org/wiki/Silent_Spring"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 4.0
+seasons = 8
+
+[[event]]
+id = "world_weather_watch"
+date = "1963-04-27"
+weight = 2
+label = "World Weather Watch"
+headline = "Weather services agree on a World Weather Watch"
+deck = "Satellites, stations and computers to share observations around the globe"
+story = "The World Meteorological Congress in Geneva has approved a plan for a World Weather Watch. A global observing system, telecommunication links and world centres will collect and pass on weather observations so that every national service can use them."
+reason = "World Weather Watch (approved by the Fourth WMO Congress, April 1963) created the global exchange the node stands for; the node opens with it and costs 20 % less."
+source = "World Weather Watch established 1963: https://en.wikipedia.org/wiki/World_Weather_Watch ; the day is the close of the Fourth Congress (1 to 27 April 1963, recalled)"
+status = "derived"
+[[event.effect]]
+kind = "research_open"
+node = "wmo_exchange"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["wmo_exchange"]
+factor = 0.8
+seasons = 0
+
+[[event]]
+id = "hydrological_decade"
+date = "1965-01-01"
+weight = 2
+label = "Hydrological Decade"
+headline = "UNESCO opens the International Hydrological Decade"
+deck = "Ten years of joint work to measure the world's rivers, lakes and groundwater"
+story = "The International Hydrological Decade begins today. Governments have agreed to expand river gauging, groundwater observation and evaporation measurements, to train hydrologists and to compare methods, so that the water balance of whole regions can be known."
+reason = "The IHD (1965 to 1974) funded networks, training and representative basins; hydrometric research costs 20 % less for its ten years (40 seasons)."
+source = "International Hydrological Decade 1965 to 1974: https://en.unesco.org/themes/water-security/hydrology/about-us ; https://en.wikipedia.org/wiki/International_Hydrological_Programme"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["stream_gauges", "rating_curves", "groundwater_wells", "evaporation_pans", "hydrological_model", "isotopes"]
+factor = 0.8
+seasons = 40
+
+[[event]]
+id = "earth_day"
+date = "1970-04-22"
+weight = 3
+label = "Earth Day"
+headline = "Millions rally for a cleaner Earth"
+deck = "First Earth Day in America as Europe marks its Conservation Year"
+story = "Twenty million Americans took part in teach-ins, marches and clean-ups today. In Europe, the Council of Europe's Conservation Year has put polluted rivers and dying lakes on the agenda of parliaments. The picture of the blue Earth taken from Apollo 8 has become the symbol of the movement."
+reason = "1970 marks the political breakthrough of environmental protection; environmentalists +5 approval for 2 years and environmental-flow laws need 15 % less political capital for 2 years."
+source = "Earth Day 22 April 1970, 20 million participants: https://en.wikipedia.org/wiki/Earth_Day ; European Conservation Year 1970 of the Council of Europe (recalled, no page checked)"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 5.0
+seasons = 8
+[[event.effect]]
+kind = "law_capital"
+policies = ["env_flow"]
+factor = 0.85
+seasons = 8
+
+[[event]]
+id = "landsat1"
+date = "1972-07-23"
+weight = 3
+label = "Landsat"
+headline = "Earth-watching satellite maps lakes and fields from space"
+deck = "ERTS-1, later named Landsat 1, photographs every place on Earth every 18 days"
+story = "NASA has launched the Earth Resources Technology Satellite. Its cameras see the land in several colours, so that water, forest, crops and towns can be told apart. Scientists expect maps of lakes, snow and floods that would take survey crews years to draw."
+reason = "Landsat 1 is the start of satellite surface-water mapping; the node opens with it."
+source = "Launched 23 July 1972, 18-day repeat: https://landsat.gsfc.nasa.gov/satellites/landsat-1/ ; https://en.wikipedia.org/wiki/Landsat_1"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "surface_water_mapping"
+
+[[event]]
+id = "oil_crisis_1973"
+date = "1973-10-17"
+weight = 3
+label = "Oil crisis"
+headline = "Arab states cut oil supplies; prices soar"
+deck = "Fuel shortages, driving bans and a quadrupled oil price shake the West"
+story = "Arab oil producers have announced an embargo and production cuts against countries that support Israel. The price of crude oil is expected to rise several times over. Governments prepare fuel rationing and car-free days, and industry fears a recession."
+reason = "The 1973 oil shock quadrupled the oil price (about 3 to 12 USD per barrel) and ended the post-war boom; running cost +15 % for 2 years (pumping and treatment energy), output -2 % for 6 seasons."
+source = "Embargo from 17 October 1973, price about fourfold by 1974: https://en.wikipedia.org/wiki/1973_oil_crisis ; https://history.state.gov/milestones/1969-1976/oil-embargo"
+status = "verified"
+[[event.effect]]
+kind = "running_cost"
+factor = 1.15
+seasons = 8
+[[event.effect]]
+kind = "output"
+factor = 0.98
+seasons = 6
+
+[[event]]
+id = "un_water_conference"
+date = "1977-03-14"
+weight = 2
+label = "UN Water Conference"
+headline = "United Nations call for safe water for everyone"
+deck = "Conference at Mar del Plata adopts an action plan for drinking water and sanitation"
+story = "Delegates of 116 governments met in Mar del Plata for the first United Nations conference on water. Their action plan asks every country to assess its water resources and to provide safe drinking water and sanitation for all people by 1990."
+reason = "The Mar del Plata Action Plan led to the International Drinking Water Supply and Sanitation Decade (1981 to 1990) and to water-quality monitoring programmes; quality laboratories and health surveillance cost 10 % less, lasting."
+source = "UN Water Conference, Mar del Plata, from 14 March 1977, first action plan on the right to drinking water: https://en.wikipedia.org/wiki/United_Nations_Water_Conference ; International Drinking Water Supply and Sanitation Decade 1981 to 1990 (recalled)"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["water_quality_lab", "health_surveillance"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "oil_crisis_1979"
+date = "1979-01-16"
+weight = 3
+label = "Second oil crisis"
+headline = "Shah leaves Iran; oil price climbs again"
+deck = "Revolution cuts exports of the second-largest producer"
+story = "The Shah of Iran has left the country after months of strikes and protests. Iranian oil exports have almost stopped, and traders bid up the price of crude. Economists fear a second oil shock only five years after the first."
+reason = "The 1979 oil crisis roughly doubled the oil price; running cost +10 % for 2 years, output -1 % for 6 seasons."
+source = "Shah left Iran 16 January 1979; price roughly doubled 1979 to 1980: https://en.wikipedia.org/wiki/1979_oil_crisis"
+status = "verified"
+[[event.effect]]
+kind = "running_cost"
+factor = 1.1
+seasons = 8
+[[event.effect]]
+kind = "output"
+factor = 0.99
+seasons = 6
+
+[[event]]
+id = "climate_conference_1979"
+date = "1979-02-12"
+weight = 2
+label = "Climate conference"
+headline = "Scientists warn that people may change the climate"
+deck = "First World Climate Conference opens in Geneva"
+story = "Meteorologists and other scientists met in Geneva for the first World Climate Conference. They warned that carbon dioxide from burning coal, oil and gas could warm the Earth noticeably within decades and called for a World Climate Programme to study it."
+reason = "The conference launched the World Climate Programme, the root of later climate assessments; climate research nodes cost 10 % less, lasting."
+source = "First World Climate Conference, Geneva, 12 to 23 February 1979: https://en.wikipedia.org/wiki/World_Climate_Conference"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["climate_downscaling", "ghg_scenarios"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "ecmwf_forecast"
+date = "1979-08-01"
+weight = 2
+label = "Medium-range forecasts"
+headline = "European computer forecasts ten days ahead"
+deck = "Centre in Reading issues its first operational medium-range forecast"
+story = "The European Centre for Medium-Range Weather Forecasts has begun daily forecasts up to ten days ahead, computed on one of the fastest computers in the world. The member states, Austria among them, receive the results over a new data network."
+reason = "The first operational medium-range forecasts of ECMWF open the numerical prediction node."
+source = "First operational medium-range forecast 1 August 1979: https://www.ecmwf.int/en/about/who-we-are/history ; https://en.wikipedia.org/wiki/European_Centre_for_Medium-Range_Weather_Forecasts"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "nwp_ensemble"
+
+[[event]]
+id = "chernobyl"
+date = "1986-04-26"
+weight = 3
+label = "Chernobyl"
+headline = "Reactor disaster: radioactive cloud over Europe"
+deck = "Fallout in rain over Central Europe; vegetables, milk and water under watch"
+story = "An explosion has destroyed a reactor of the Chernobyl power station in Soviet Ukraine. Rain has washed radioactive caesium and iodine out of the passing cloud over parts of Central Europe. Authorities advise against fresh vegetables and milk, and laboratories test drinking water day and night."
+reason = "Chernobyl fallout hit farming in Central Europe and pushed governments to build radioactivity monitoring of food and water; farmers -5 for 4 seasons, environmentalists +4 for 2 years, quality laboratories cost 15 % less, lasting."
+source = "Accident 26 April 1986, fallout over Europe: https://www.iaea.org/topics/chornobyl ; https://en.wikipedia.org/wiki/Chernobyl_disaster"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "farmers"
+points = -5.0
+seasons = 4
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 4.0
+seasons = 8
+[[event.effect]]
+kind = "research_cost"
+nodes = ["water_quality_lab"]
+factor = 0.85
+seasons = 0
+
+[[event]]
+id = "berlin_wall"
+date = "1989-11-09"
+weight = 3
+label = "Berlin Wall"
+headline = "The Wall is open"
+deck = "East Germans pour into West Berlin; the Cold War order crumbles"
+story = "Late last night the East German border guards opened the crossings of the Berlin Wall. Thousands of people walked, cycled and drove into West Berlin, and crowds climbed onto the wall at the Brandenburg Gate. Across Eastern Europe, borders that were closed for forty years are opening."
+reason = "No direct effect: the economic and diplomatic effects of the opening of the East are country events (for Austria: iron_curtain in regions/austria/world_events.toml)."
+source = "Opening of the Berlin Wall 9 November 1989: https://en.wikipedia.org/wiki/Fall_of_the_Berlin_Wall"
+status = "verified"
+
+[[event]]
+id = "ipcc_far"
+date = "1990-08-30"
+weight = 2
+label = "IPCC report"
+headline = "Climate panel: emissions will warm the Earth"
+deck = "First assessment of the IPCC expects about 0.3 degrees per decade"
+story = "The Intergovernmental Panel on Climate Change has adopted its first assessment in Sundsvall, Sweden. Under business as usual it expects the global mean temperature to rise by about 0.3 degrees per decade during the next century and calls for cuts in emissions."
+reason = "The first IPCC assessment is the start of the scenario work the node stands for; the node opens with it and costs 10 % less."
+source = "IPCC First Assessment Report, Sundsvall, August 1990, about 0.3 C per decade: https://www.ipcc.ch/report/climate-change-the-ipcc-1990-and-1992-assessments/ ; https://en.wikipedia.org/wiki/IPCC_First_Assessment_Report ; day of adoption recalled (27 to 30 August 1990)"
+status = "derived"
+[[event.effect]]
+kind = "research_open"
+node = "ghg_scenarios"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["ghg_scenarios"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "rio_summit"
+date = "1992-06-03"
+weight = 3
+label = "Earth Summit"
+headline = "Earth Summit opens in Rio"
+deck = "Leaders to sign conventions on climate and biodiversity"
+story = "The largest gathering of heads of state ever has opened in Rio de Janeiro. The United Nations Conference on Environment and Development will adopt Agenda 21 and open the conventions on climate change and on biological diversity for signature. Freshwater is one of its chapters."
+reason = "Rio set the frame of later climate diplomacy; reputation +3 and environmentalists +3 for 4 seasons."
+source = "UNCED, Rio de Janeiro, 3 to 14 June 1992: https://www.un.org/en/conferences/environment/rio1992 ; https://en.wikipedia.org/wiki/Earth_Summit"
+status = "verified"
+[[event.effect]]
+kind = "reputation"
+points = 3.0
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 3.0
+seasons = 4
+
+[[event]]
+id = "world_wide_web"
+date = "1993-04-30"
+weight = 2
+label = "World Wide Web"
+headline = "CERN gives the World Wide Web to the world"
+deck = "Software for linked documents on the Internet is free for anyone to use"
+story = "The European laboratory for particle physics has put the software of its World Wide Web into the public domain. With it, any computer on the Internet can publish documents, maps and data that link to each other. Weather services and universities are among the first to set up servers."
+reason = "Free web software made the exchange of observations and model data over the Internet cheap; data-exchange nodes cost 10 % less, lasting."
+source = "Web software released into the public domain 30 April 1993: https://en.wikipedia.org/wiki/History_of_the_World_Wide_Web ; https://en.wikipedia.org/wiki/World_Wide_Web"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["wmo_exchange", "data_treaty", "satellite_precipitation", "flood_forecasting", "drought_warning"]
+factor = 0.9
+seasons = 0
+
+[[event]]
+id = "trmm"
+date = "1997-11-27"
+weight = 2
+label = "TRMM"
+headline = "Satellite to measure rain from space"
+deck = "American-Japanese mission carries the first rain radar in orbit"
+story = "The Tropical Rainfall Measuring Mission was launched from Tanegashima in Japan. Its radar and microwave instruments will measure how much rain falls over the tropics, where gauges are few, and help to check the rain estimates of other satellites."
+reason = "TRMM is the first of the satellite precipitation missions behind the node; the node opens with it."
+source = "Launched 27 November 1997 (28 November local time): https://gpm.nasa.gov/missions/trmm ; https://en.wikipedia.org/wiki/Tropical_Rainfall_Measuring_Mission"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "satellite_precipitation"
+
+[[event]]
+id = "grace"
+date = "2002-03-17"
+weight = 2
+label = "GRACE"
+headline = "Twin satellites will weigh the world's water"
+deck = "GRACE measures tiny changes in gravity as groundwater and ice come and go"
+story = "Two identical satellites, nicknamed Tom and Jerry, were launched from Plesetsk. Flying 220 kilometres apart, they measure the distance between them to a few micrometres; the changes show where water, snow and ice gather or disappear, even underground."
+reason = "GRACE opens the gravimetry node (useful only for large basins, see knowledge_tree.toml)."
+source = "Launched 17 March 2002: https://en.wikipedia.org/wiki/GRACE_and_GRACE-FO"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "grace"
+
+[[event]]
+id = "financial_crisis"
+date = "2008-09-15"
+weight = 3
+label = "Financial crisis"
+headline = "Lehman Brothers collapses; markets in free fall"
+deck = "Banks stop lending to each other; governments prepare rescue packages"
+story = "The American investment bank Lehman Brothers has filed for bankruptcy, the largest in history. Share prices fell around the world, and banks have stopped lending to each other. Economists expect the worst recession since the war."
+reason = "The 2008 crisis led to the 2009 recession (Austria: real GDP about -3.8 % in 2009); output -4 % for 6 seasons, industry -3 for 4 seasons."
+source = "Lehman bankruptcy 15 September 2008: https://en.wikipedia.org/wiki/Bankruptcy_of_Lehman_Brothers ; Austria 2009 real GDP -3.8 %: IMF data table of https://en.wikipedia.org/wiki/Economy_of_Austria (secondary)"
+status = "verified"
+[[event.effect]]
+kind = "output"
+factor = 0.96
+seasons = 6
+[[event.effect]]
+kind = "approval"
+group = "industry"
+points = -3.0
+seasons = 4
+
+[[event]]
+id = "smos"
+date = "2009-11-02"
+weight = 2
+label = "SMOS"
+headline = "European satellite to measure soil moisture"
+deck = "SMOS listens to the microwave glow of the ground"
+story = "The European Space Agency has launched its Soil Moisture and Ocean Salinity mission from Plesetsk. Its antenna picks up the faint microwave radiation of the land, which depends on how wet the soil is, and will give maps of soil moisture every few days."
+reason = "SMOS is the first soil-moisture satellite of the node; the node opens with it."
+source = "Launched 2 November 2009: https://en.wikipedia.org/wiki/Soil_Moisture_and_Ocean_Salinity"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "soil_moisture_satellite"
+
+[[event]]
+id = "right_to_water"
+date = "2010-07-28"
+weight = 2
+label = "Right to water"
+headline = "United Nations recognise the human right to water"
+deck = "General Assembly resolution calls safe drinking water essential to all human rights"
+story = "The General Assembly of the United Nations has recognised safe and clean drinking water and sanitation as a human right. The resolution was adopted by 122 votes with 41 abstentions. It calls on states and organisations to help countries provide water for all."
+reason = "Resolution 64/292 raised the expectations of citizens; households +2 for 4 seasons, reputation +2."
+source = "UN General Assembly resolution 64/292 of 28 July 2010: https://en.wikipedia.org/wiki/Human_right_to_water_and_sanitation"
+status = "verified"
+[[event.effect]]
+kind = "approval"
+group = "households"
+points = 2.0
+seasons = 4
+[[event.effect]]
+kind = "reputation"
+points = 2.0
+
+[[event]]
+id = "copernicus"
+date = "2014-04-03"
+weight = 2
+label = "Copernicus"
+headline = "Sentinel-1 opens Europe's free eye in the sky"
+deck = "Copernicus radar images will be free for everyone, like the Landsat archive"
+story = "The first Sentinel satellite of the European Copernicus programme was launched from Kourou. Its radar sees through clouds, day and night, and maps floods and lakes. Like the American Landsat archive, which has been free since 2008, all its data will be open to anyone."
+reason = "Free and open Landsat (2008) and Copernicus (2013 data policy) data cut the cost of satellite water mapping; surface-water mapping and SWOT-class altimetry cost 20 % less, lasting."
+source = "Sentinel-1A launched 3 April 2014: https://www.esa.int/Applications/Observing_the_Earth/Copernicus/Sentinel-1 ; free data policy: Commission Delegated Regulation (EU) No 1159/2013 ; Landsat free since 2008: Woodcock et al. 2008, Science 320, 1011, doi 10.1126/science.320.5879.1011a"
+status = "verified"
+[[event.effect]]
+kind = "research_cost"
+nodes = ["surface_water_mapping", "swot"]
+factor = 0.8
+seasons = 0
+
+[[event]]
+id = "paris_agreement"
+date = "2015-12-12"
+weight = 3
+label = "Paris Agreement"
+headline = "Paris: the world agrees to limit warming"
+deck = "195 countries aim for well below 2 degrees and to try for 1.5"
+story = "After two weeks of negotiation, the climate conference in Paris adopted an agreement that binds rich and poor countries alike. Each country will set its own emission targets and raise them every five years. The goal is to hold warming well below 2 degrees."
+reason = "Paris raised the standing of countries with climate laws; reputation +3, environmentalists +3 for 2 years, the energy-transition law needs 15 % less political capital for 2 years."
+source = "Adopted 12 December 2015: https://unfccc.int/process-and-meetings/the-paris-agreement ; https://en.wikipedia.org/wiki/Paris_Agreement"
+status = "verified"
+[[event.effect]]
+kind = "reputation"
+points = 3.0
+[[event.effect]]
+kind = "approval"
+group = "environmentalists"
+points = 3.0
+seasons = 8
+[[event.effect]]
+kind = "law_capital"
+policies = ["energy_transition"]
+factor = 0.85
+seasons = 8
+
+[[event]]
+id = "covid"
+date = "2020-03-11"
+weight = 3
+label = "COVID-19"
+headline = "WHO declares a pandemic"
+deck = "Borders close, schools shut, the economy stops"
+story = "The World Health Organization has declared the spread of the new coronavirus a pandemic. Governments across Europe close schools, shops and borders. Water utilities keep their staff in shifts and in isolation so that the taps keep running."
+reason = "The 2020 recession (Austria: real GDP -6.3 %); output -6 % for 3 seasons; the pandemic strengthened health surveillance (cost -20 %, lasting)."
+source = "WHO pandemic declaration 11 March 2020: https://en.wikipedia.org/wiki/COVID-19_pandemic ; Austria 2020 real GDP -6.3 %: IMF data table of https://en.wikipedia.org/wiki/Economy_of_Austria (secondary)"
+status = "derived"
+[[event.effect]]
+kind = "output"
+factor = 0.94
+seasons = 3
+[[event.effect]]
+kind = "research_cost"
+nodes = ["health_surveillance"]
+factor = 0.8
+seasons = 0
+
+[[event]]
+id = "energy_crisis_2022"
+date = "2022-02-24"
+weight = 3
+label = "Energy crisis"
+headline = "War in Ukraine sends energy prices to records"
+deck = "Gas and electricity cost several times more; inflation climbs"
+story = "Russian troops have invaded Ukraine. Gas and power prices on European exchanges jumped to record levels within days, and governments are searching for other suppliers. Utilities warn that pumping and treating water will cost much more this year."
+reason = "The 2022 energy crisis raised gas and power prices several times over; running cost +20 % for 2 years (energy share of utility costs), output -1 % for 4 seasons."
+source = "Invasion 24 February 2022 and the energy crisis: https://en.wikipedia.org/wiki/2022_global_energy_crisis"
+status = "derived"
+[[event.effect]]
+kind = "running_cost"
+factor = 1.2
+seasons = 8
+[[event.effect]]
+kind = "output"
+factor = 0.99
+seasons = 4
+
+[[event]]
+id = "swot"
+date = "2022-12-16"
+weight = 2
+label = "SWOT"
+headline = "Satellite will map the height of every large river and lake"
+deck = "SWOT measures water levels from orbit to a few centimetres"
+story = "The Surface Water and Ocean Topography satellite was launched from California. Its radar interferometer will measure the height of rivers wider than 100 metres and of lakes larger than 250 by 250 metres, so that the storage of reservoirs can be followed from space."
+reason = "SWOT opens the altimetry node."
+source = "Launched 16 December 2022: https://swot.jpl.nasa.gov/ ; https://cnes.fr/en/projects/swot"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "swot"
+
+[[event]]
+id = "ai_weather"
+date = "2023-11-14"
+weight = 2
+label = "AI weather"
+headline = "Machine-learning model beats the best weather forecast"
+deck = "GraphCast predicts ten days ahead in under a minute"
+story = "A model trained on forty years of weather data has outperformed the leading operational forecast on most measures, researchers report in the journal Science. It computes a ten-day forecast in less than a minute on a single chip. Weather services start testing such models."
+reason = "The GraphCast publication marks AI weather models as usable; the node opens with it."
+source = "Lam et al. 2023, Science 382, 1416, doi 10.1126/science.adi2336, published 14 November 2023"
+status = "verified"
+[[event.effect]]
+kind = "research_open"
+node = "ai_weather"

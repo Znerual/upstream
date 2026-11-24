@@ -503,6 +503,8 @@ pub struct Campaign {
     stress: f64,
     /// Landscape and supply-quality actions (land use, wastewater, treatment trains).
     pub scape: LandscapeActions,
+    /// Front pages of the seasons with historic world events (`news.rs`).
+    news: Vec<news::FrontPage>,
 }
 
 impl Campaign {
@@ -577,7 +579,12 @@ impl Campaign {
             }
         });
         let game = Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
-        let state = CountryState::new(&cfg, seed);
+        let mut state = CountryState::new(&cfg, seed);
+        // Historic events before the first season have happened: their lasting research and
+        // law effects count (`upstream_game::world_events`).
+        if let Some(d) = game.current_date() {
+            upstream_game::world_events::record_past(&cfg, &mut state, (d.year, d.month, d.day));
+        }
         let inputs = policy::sim_inputs(&cfg, &state);
         let (capital, roles) = roles_of(&start, &params);
         let campaign = Self {
@@ -605,6 +612,7 @@ impl Campaign {
             units,
             stress: 1.0,
             scape: LandscapeActions::new(),
+            news: Vec::new(),
         };
         Ok((campaign, game))
     }
@@ -1153,10 +1161,22 @@ impl Campaign {
 
     /// Cost of a node in million EUR.
     pub fn research_cost_meur(&self, game: &Game, id: &str) -> Option<f64> {
-        game.knowledge
-            .tree
-            .node(id)
-            .map(|n| n.cost_units * self.params.research.meur_per_cost_unit)
+        game.knowledge.tree.node(id).map(|n| {
+            n.cost_units
+                * self.params.research.meur_per_cost_unit
+                * upstream_game::world_events::research_cost_factor(&self.cfg, &self.state, id)
+        })
+    }
+
+    /// Research time of a node in seasons (historic events may shorten it).
+    fn research_seasons(&self, id: &str, base: u32) -> u32 {
+        upstream_game::world_events::research_seasons(&self.cfg, &self.state, id, base)
+    }
+
+    /// Why a node waits for a historic event that has not happened yet ("" when it does not).
+    fn research_wait(&self, id: &str) -> Option<String> {
+        upstream_game::world_events::research_waits_for(&self.cfg, &self.state, id)
+            .map(|ev| format!("does not exist before {}", ev.year()))
     }
 
     /// The whole tree with the state of every node.
@@ -1170,16 +1190,17 @@ impl Campaign {
             .map(|n| {
                 let job = self.jobs.iter().find(|j| j.id == n.id);
                 let blocked = match game.knowledge.tree.can_start(&n.id, year, owned) {
-                    Ok(()) => String::new(),
+                    Ok(()) => self.research_wait(&n.id).unwrap_or_default(),
                     Err(b) => describe_blocked(&game.knowledge.tree, &b),
                 };
                 ResearchEntry {
                     id: n.id.clone(),
                     name: n.name.clone(),
                     tier: n.tier,
-                    cost_meur: n.cost_units * self.params.research.meur_per_cost_unit,
-                    build_seasons: n.build_turns,
-                    earliest_year: n.earliest_year,
+                    cost_meur: self.research_cost_meur(game, &n.id).unwrap_or_default(),
+                    build_seasons: self.research_seasons(&n.id, n.build_turns),
+                    earliest_year: upstream_game::world_events::opening_event(&self.cfg, &n.id)
+                        .map_or(n.earliest_year, |e| e.year().max(n.earliest_year)),
                     owned: owned.contains(&n.id),
                     in_progress: job.is_some(),
                     seasons_left: job.map_or(0, |j| j.seasons_left),
@@ -1197,6 +1218,9 @@ impl Campaign {
             .tree
             .can_start(id, year, game.knowledge.owned())
             .map_err(|b| describe_blocked(&game.knowledge.tree, &b))?;
+        if let Some(why) = self.research_wait(id) {
+            return Err(why);
+        }
         if self.jobs.iter().any(|j| j.id == id) {
             return Err("already in progress".into());
         }
@@ -1513,6 +1537,7 @@ impl Campaign {
 
         // Decisions.
         let (mut decisions, accepted) = self.take_decisions(game)?;
+        decisions.world_events = self.news_due(date);
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
         decisions.pledge = climate_pledge;
         let before: BTreeMap<u32, bool> = self
@@ -1562,6 +1587,15 @@ impl Campaign {
             }
         }
         self.finish_research(game, &mut messages);
+        let fired: Vec<String> = turn
+            .events
+            .iter()
+            .filter_map(|e| match e {
+                Event::WorldEvent { id } => Some(id.clone()),
+                _ => None,
+            })
+            .collect();
+        self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
         self.reserve_prev_m3 = capital.reserve_m3;
@@ -1756,12 +1790,12 @@ impl Campaign {
         // Research: new jobs start now, money for every running job this season.
         for id in std::mem::take(&mut self.plan_research) {
             if let Some(n) = game.knowledge.tree.node(&id) {
-                let seasons = n.build_turns.max(1);
+                let seasons = self.research_seasons(&id, n.build_turns).max(1);
+                let cost = self.research_cost_meur(game, &id).unwrap_or_default();
                 self.jobs.push(ResearchJob {
                     id,
                     seasons_left: seasons,
-                    cost_per_season_meur: n.cost_units * self.params.research.meur_per_cost_unit
-                        / f64::from(seasons),
+                    cost_per_season_meur: cost / f64::from(seasons),
                 });
             }
         }
@@ -2335,6 +2369,8 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         Event::PolicyInForce { id } => ("law", format!("Law in force: {}.", policy(id))),
         Event::PolicyRepealed { id, .. } => ("law", format!("Law repealed: {}.", policy(id))),
         Event::ProjectCompleted { .. } => return None,
+        // Historic world events go to the newspaper (`news.rs`), not to the messages.
+        Event::WorldEvent { .. } => return None,
         Event::ProjectRetired { project } => (
             "finished",
             format!(
@@ -2546,5 +2582,6 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 mod health;
 #[cfg(test)]
 mod landscape_tests;
+pub mod news;
 #[cfg(test)]
 mod tests;
