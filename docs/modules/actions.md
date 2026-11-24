@@ -55,7 +55,8 @@ unit) are checked by `Campaign::quote`, which the build mode calls on hover (gre
 the finished action, same seed and same resampled weather; bands (5, 25, 50, 75, 95 percent) of the
 outlet discharge, the undelivered demand and the affected store for the next four seasons, narrowed
 by `KnowledgeTree::band_width` of the owned nodes. It shows the effect after completion, not the build
-delay. `preview_policy` does the same for a law (legal delay not applied).
+delay. A wetland order is applied to the cloned basin and adds the highest and lowest daily flow of the unit's
+reach (with and without), because a wetland acts on floods and low flows more than on season means. `preview_policy` does the same for a law (legal delay not applied).
 
 ## Hooks
 

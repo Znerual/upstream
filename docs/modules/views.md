@@ -37,12 +37,14 @@ checks every id against the knowledge tree, the station types and the measurands
 | Land cover | class shares of every unit (map data, always) | | | |
 | Glaciers | area share of the unit (always) | ice volume (nmhs) | | |
 | Water use | public water use of the settlements per unit (census and supply statistics, always); the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
+| Wetlands | wetlands of the land-cover map and the player's drained and restored area (always) | plus the restoration potential (nmhs or surface_water_mapping) | storage state of the wetland cells, model estimate (plus hydrological_model) | |
 
 The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
 emphasise the industry and colour it by the value of the view at its discharge point, so what the player
 knows decides the colour.
 
-The Soil frost view and its data are described in `docs/modules/soil-frost.md`.
+The Soil frost view and its data are described in `docs/modules/soil-frost.md`, the Wetlands view in
+`docs/modules/wetlands.md`.
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the
@@ -90,6 +92,6 @@ state of the season stays in `Game` (`last_truth()`, not for display).
 
 Environment variables read when the package loads: `UPSTREAM_SEED`, `UPSTREAM_DEV_PRESET=a,b`
 (`[dev.preset.*]` of `views.toml`: `none`, `frost`, `gauges`, `wells`, `survey`, `groundwater_model`,
-`groundwater_full`, `geology_survey`, `weather`, `satellites`, `springs`, `all`),
+`groundwater_full`, `geology_survey`, `weather`, `satellites`, `wetlands`, `springs`, `all`),
 `UPSTREAM_DEV_NODES=id,id`, `UPSTREAM_DEV_STATIONS=type@unit|outlet|basin|spread:N`. Screen:
 `UPSTREAM_VIEW=id`, `UPSTREAM_INSPECT=unit`.

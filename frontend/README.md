@@ -85,7 +85,9 @@ catchment directory written by `pipeline/build_region.py` (for example
    ```
 
    It writes `landscape/` (a component the catchment lacks is skipped). Without that folder the game
-   runs as before.
+   runs as before. The `display` step adds `--wetlands $C/wetlands/units-200/present.csv --wetland-params
+   regions/common/wetlands.toml --wetland-potential $C/wetlands/units-200/potential.csv` (tables of the
+   `wetlands` step, `docs/modules/wetlands.md`).
 
    The settlements and industrial sites of the map (`landscape/settlements.csv`, `industry.csv`;
    `docs/modules/sites.md`) are added by `export_sites` after `export_demand` (the `display` step calls it):
@@ -188,10 +190,10 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
 # terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
-# watertemp, landcover, water_use, glaciers; knowledge nodes and
+# watertemp, landcover, water_use, glaciers, wetlands; knowledge nodes and
 # stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
-# satellites, springs, quality, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
+# satellites, wetlands, springs, quality, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
 # UPSTREAM_INSPECT=N opens the inspector on unit N, UPSTREAM_INSPECT_SITE=town:N or works:N on a
 # settlement or industrial site; UPSTREAM_ZOOM=F (below 1 zooms in) and UPSTREAM_FOCUS=x,z give close-ups;
 # UPSTREAM_HIDE_MESSAGES=1 hides the event messages.
@@ -214,6 +216,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
 | `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised and coloured in the water use and quality views, picked by a click; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
+| `scripts/wetland_tool.gd` | Controls of the wetland tool (drain or restore with a share slider; limits from `wetland_info`) |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
 | `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
@@ -263,5 +266,8 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
 `UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
-farmland and town of a unit) and `wastewater` (upgrade of the plants of a unit); the plant tool has a
-treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`).
+farmland and town of a unit), `wastewater` (upgrade of the plants of a unit) and `wetland` (drain or restore the
+wetland of a unit; `UPSTREAM_WETLAND_SHARE=P` sets the target to P percent of the unit; the tool is shown only for
+packages with a wetland layer, `docs/modules/wetlands.md`); the plant tool has a
+treatment-train chooser (`scripts/landuse.gd`, rules in `regions/common/landscape.toml`). `UpstreamActions.wetland_info(unit)`
+gives the wetland state and the limits of one order.
