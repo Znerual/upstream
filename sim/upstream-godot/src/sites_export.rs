@@ -987,30 +987,34 @@ pub fn industry_with_history(
             });
         }
     }
-    // Works of the history table join the largest land-cover polygon site within their matching
-    // distance (`match_m` of the record, else `history_match_m`; one works per site; the polygon
-    // keeps its position and area: the position of a works in the table is often its town), the
-    // others stand alone at their own position. Larger works choose first.
-    records.sort_by(|a, b| {
-        let peak = |r: &HistoryRecord| r.sizes.iter().map(|s| s.1).fold(r.size, u8::max);
-        peak(b).cmp(&peak(a)).then(a.id.cmp(&b.id))
-    });
-    for rec in records {
+    // Works of the history table join land-cover polygon sites within their matching distance
+    // (`match_m` of the record, else `history_match_m`; the position of a works in the table is
+    // often its town), closest pairs first, one works per site and one site per works (so two
+    // neighbouring works do not both reach for the same polygon); the polygon keeps its position
+    // and area. The others stand alone at their own position.
+    records.sort_by(|a, b| a.id.cmp(&b.id));
+    let mut pairs: Vec<(f64, usize, usize)> = Vec::new();
+    for (ri, rec) in records.iter().enumerate() {
         let reach = rec.match_m.unwrap_or(params.history_match_m);
-        let near = groups
-            .iter_mut()
-            .filter(|g| {
-                !g.standalone && g.history.is_none() && (g.x - rec.x).hypot(g.y - rec.y) <= reach
-            })
-            .max_by(|a, b| {
-                a.area.total_cmp(&b.area).then(
-                    (b.x - rec.x)
-                        .hypot(b.y - rec.y)
-                        .total_cmp(&(a.x - rec.x).hypot(a.y - rec.y)),
-                )
-            });
-        match near {
-            Some(g) => g.history = Some(rec),
+        for (gi, g) in groups.iter().enumerate() {
+            let d = (g.x - rec.x).hypot(g.y - rec.y);
+            if !g.standalone && d <= reach {
+                pairs.push((d, ri, gi));
+            }
+        }
+    }
+    pairs.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).then(a.2.cmp(&b.2)));
+    let mut placed: Vec<Option<usize>> = vec![None; records.len()];
+    let mut taken = vec![false; groups.len()];
+    for (_, ri, gi) in pairs {
+        if placed[ri].is_none() && !taken[gi] {
+            placed[ri] = Some(gi);
+            taken[gi] = true;
+        }
+    }
+    for (rec, place) in records.into_iter().zip(placed) {
+        match place {
+            Some(gi) => groups[gi].history = Some(rec),
             None => groups.push(Group {
                 x: rec.x,
                 y: rec.y,
@@ -1783,7 +1787,7 @@ mod tests {
         assert_eq!((mid.year_from, mid.dates.as_str()), (1971, "record"));
         assert_eq!(big.dates, "estimated");
         assert!(big.year_from < small.year_from, "{big:?} {small:?}");
-        assert_eq!(small.year_from, 2000);
+        assert_eq!(small.year_from, 1993);
         // The table carries everything to the loader.
         fs::create_dir_all(dir.join("landscape")).unwrap();
         fs::write(dir.join("landscape/industry.csv"), industry_csv(&rows)).unwrap();
@@ -1798,11 +1802,33 @@ mod tests {
     }
 
     #[test]
+    fn the_closest_works_gets_a_contested_polygon() {
+        let (dir, t) = fixture("contest");
+        // Polygon p; works a ("a" sorts first) 700 m away, works b 350 m away: b takes p.
+        let (p, a, b) = (at(20.0, 20.0), at(22.8, 20.0), at(21.4, 20.0));
+        let csv = format!(
+            "id,kind,source,year,name,x,y,area_m2,load,opened,closed,size,sizes,sector,ref,match_m\n\
+             p0,factory,corine-121,2018,,{},{},9000000,0,,,,,,,\n\
+             a,factory,history,0,Works A,{},{},0,0,1939,,3,,chemicals,,2500\n\
+             b,factory,history,0,Works B,{},{},0,0,1941,,3,,steel,,2500\n",
+            p.0, p.1, a.0, a.1, b.0, b.1
+        );
+        let file = dir.join("c.csv");
+        fs::write(&file, csv).unwrap();
+        let rows =
+            industry_with_history(&file, &dir, &t, &|_, _| None, &params(), &[], None).unwrap();
+        assert_eq!(rows.iter().find(|r| r.id == "p0").unwrap().name, "Works B");
+        let alone = rows.iter().find(|r| r.id == "a").unwrap();
+        assert_eq!((alone.name.as_str(), alone.area_ha), ("Works A", 0.0));
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn plants_are_ranked_with_the_plants_outside_the_grid() {
         let (dir, t) = fixture("plantref");
         let w = at(25.0, 11.0);
         // The plant serves 1,000 persons; a plant outside the grid serves 99,000: the plant is the
-        // last 1 % of the national list and takes the last year of the curve.
+        // second of two (share 3/4) and takes 1990.
         let csv = format!(
             "id,kind,source,year,name,x,y,area_m2,load\n\
              w1,plant,hydrowaste,0,Small,{},{},0,1000\n\
@@ -1819,7 +1845,7 @@ mod tests {
             industry_with_history(&file, &dir, &t, &|_, _| None, &params(), &[], Some(&curve))
                 .unwrap();
         assert_eq!(rows.len(), 1);
-        assert_eq!(rows[0].year_from, 2000);
+        assert_eq!(rows[0].year_from, 1990);
         let alone = industry_with_history(
             &file.with_file_name("none.csv"),
             &dir,

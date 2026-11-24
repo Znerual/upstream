@@ -11,9 +11,11 @@
 //!   (`upstream_sim::population::extent_ratio`).
 //! - **Plant dating** ([`PlantCurve`]): a national series of the population share connected to
 //!   municipal wastewater treatment; plants without a recorded first year are ranked by the
-//!   persons they serve (largest first) and each takes the year in which the national share
-//!   reached the cumulative share of the persons served up to it ([`PlantCurve::date`]). The
-//!   result is an estimate and marked so.
+//!   persons they serve (largest first) and the plant of rank `k` of `n` takes the year in which
+//!   the national share reached `(k + 0.5) / n` of its last value ([`PlantCurve::date`]). The
+//!   ranks count plants, not persons: the share of persons would crowd the hundreds of small
+//!   plants into the last few years of the series (in the Austrian list the plants above 2,500
+//!   persons carry 98 % of the persons served). The result is an estimate and marked so.
 //!
 //! Nothing here is region specific: the rasters, the code map and the series are inputs.
 
@@ -339,23 +341,19 @@ impl PlantCurve {
     }
 
     /// First years of plants serving `persons`: a recorded year (`known`) is kept; the others are
-    /// ranked by persons served (descending, ties by index) and take [`Self::year_for`] of the
-    /// cumulative share of the persons served up to the middle of the plant (all plants, recorded
-    /// ones included, count in the cumulative sum). Returns `(year, estimated)`.
+    /// ranked by persons served (descending, ties by index) and the plant of rank `k` of `n` takes
+    /// [`Self::year_for`] of `(k + 0.5) / n` (all plants, recorded ones included, hold a rank).
+    /// Returns `(year, estimated)`.
     pub fn date(&self, persons: &[f64], known: &[Option<i32>]) -> Vec<(i32, bool)> {
-        let total: f64 = persons.iter().map(|p| p.max(0.0)).sum();
+        let n = persons.len().max(1) as f64;
         let mut order: Vec<usize> = (0..persons.len()).collect();
         order.sort_by(|&a, &b| persons[b].total_cmp(&persons[a]).then(a.cmp(&b)));
         let mut out = vec![(0, false); persons.len()];
-        let mut before = 0.0;
-        for i in order {
-            let p = persons[i].max(0.0);
+        for (rank, i) in order.into_iter().enumerate() {
             out[i] = match known.get(i).copied().flatten() {
                 Some(y) => (y, false),
-                None if total > 0.0 => (self.year_for((before + 0.5 * p) / total), true),
-                None => (self.year_for(0.0), true),
+                None => (self.year_for((rank as f64 + 0.5) / n), true),
             };
-            before += p;
         }
         out
     }
@@ -456,13 +454,14 @@ mod tests {
         assert_eq!(curve.year_for(0.0), 1960);
         assert_eq!(curve.year_for(0.5), 1980);
         assert_eq!(curve.year_for(1.0), 2000);
-        // Persons 500, 300, 200: mid shares 0.25, 0.65, 0.9 give 1970, 1986, 1996.
+        // Persons 500, 300, 200: ranks 0, 1, 2 of 3 give the shares 1/6, 1/2, 5/6: 1967, 1980,
+        // 1993.
         let d = curve.date(&[200.0, 500.0, 300.0], &[None, None, None]);
-        assert_eq!(d, vec![(1996, true), (1970, true), (1986, true)]);
-        // A recorded year is kept and still counts in the cumulative share.
+        assert_eq!(d, vec![(1993, true), (1967, true), (1980, true)]);
+        // A recorded year is kept and the plant still holds its rank.
         let d = curve.date(&[200.0, 500.0, 300.0], &[None, Some(1984), None]);
         assert_eq!(d[1], (1984, false));
-        assert_eq!(d[2], (1986, true));
+        assert_eq!(d[2], (1980, true));
     }
 
     #[test]

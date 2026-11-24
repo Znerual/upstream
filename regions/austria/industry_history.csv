@@ -6,7 +6,7 @@
 # opened/closed: years of industrial operation at the site (closed empty: working in 2023). size: class
 # at the peak (employees under 500, 500 to 2,000, over 2,000; power stations under 100, 100 to 400, over
 # 400 MW), mostly estimated; sizes: year:class steps. lat/lon WGS84; several are the town, not the works
-# (see confidence). match_m: distance within which the works joins the largest CORINE industrial polygon
+# (see confidence). match_m: distance within which the works joins the nearest CORINE industrial polygon
 # (empty: history_match_m of sites.toml; 0: never, mines and salt mines are not class 121; 500 for
 # breweries and food plants inside cities; 800 for textile mills; 2500 where the position is the town).
 # Left out: Zwentendorf nuclear plant (completed 1978, never operated, no water use).
