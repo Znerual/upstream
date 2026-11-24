@@ -1,6 +1,6 @@
 # Weather generator (roadmap module 9)
 
-Code: `sim/upstream-sim/src/weather/` (`calendar`, `numeric`, `params`, `fit`, `generator`, `change`,
+Code: `sim/upstream-sim/src/weather/` (`calendar`, `numeric`, `params`, `fit`, `pairs`, `generator`, `change`,
 `stats`, `tests`), CLI `sim/upstream-cli/src/weather_cmd.rs` and `weather_validate.rs` (one match arm
 in `main.rs`; `basin` got a `--sim-out FILE` option). Decision and alternatives:
 `docs/research/weather-generator.md`. Validation: `docs/validation.md`.
@@ -84,8 +84,50 @@ correction, humidity, radiation and wind); `ClimateChange` remains for experimen
 3. Run `weather validate` on a split (train first part, test the rest) and read the report; check
    inter-unit correlation, wet-day spells, extremes and the flow statistics.
 4. Provide per-unit `PgwPattern`s from the climate layer for warming.
-5. Limits: cost grows with `(5 x units)^2` per month (38 units: params 8 MB, fit 13 s; above roughly 150 units fit
-   sub-basins separately); training needs at least three years and, for good tails, 30.
+5. Limits: the parameters grow with `(5 x units)^2` per month (38 units: 8 MB of `params.txt`; 1,216 units:
+   5.6 GB) and so does the generator in memory; fit cost and threads in "Fit cost" below. Training needs at least
+   three years and, for good tails, 30.
+
+## Fit cost
+
+`weather fit --threads N` (default `RAYON_NUM_THREADS`, else all cores but one) runs the fit on a rayon pool.
+The parameters do not depend on the thread count: every stage keeps the summation order of the serial code
+(parallel over months, units, unit pairs and matrix rows; tiled kernels with in-order accumulators; random
+deviates from fixed positions of the SplitMix64 stream), so `params.txt` is byte-identical and the
+full-precision `params_digest` in `fit.json` equal to the serial fit (checked on Greimpersdorf with 1, 4 and
+10 threads and on 100-, 300- and 600-unit cut-outs of the country forcing; test
+`the_fit_does_not_depend_on_the_number_of_threads`).
+
+Where the time goes (serial profile, 300 country units, 742 s): 93 % in the 16 calibration probes (60 to
+120 simulated years each), which rebuilt the generator every time (12 Cholesky factors of the
+`5 units` residual field, growing with `units^3`) and then generated with one dense lower-triangular product
+per day (memory bound); the rest in the pair statistics (tetrachoric correlations, amount correlations), the
+Jacobi clipping of the 24 unit-by-unit matrices (`units^3`) and the residual covariance. The parallel fit
+factorises the residual field once (alongside the clipping), generates in blocks of up to 32 days with one
+register-tiled product per block, runs independent probes concurrently, and keeps only the basin means and a
+dozen site series of each probe. The pair stages are plain-array functions in `weather/pairs.rs`
+(replaceable by other backends).
+
+Wall time, 1961-2023 training, release build, Intel Core Ultra 7 265H shared with other jobs (load average
+15 to 30 on 16 cores during the measurements, so times vary by about 20 %):
+
+| Units | Serial fit (before) | Parallel fit, 10 threads | Peak memory (parallel) |
+|---|---|---|---|
+| 38 (Greimpersdorf) | 11 to 15 s | 7 s (1 thread: 14 to 17 s; 4 threads: 7 s) | 0.13 GB |
+| 100 (country cut-out) | 64 to 74 s | 31 s | 0.3 GB |
+| 300 (country cut-out) | 742 to 866 s | 90 s | 1.1 GB |
+| 600 (country cut-out) | 3,039 s | 267 s | 2.9 GB |
+| 1,216 (Austria) | about 5 h extrapolated (a serial run had not finished after 6.5 h) | 26 min (1,578 s, plus 37 s to read and write) | 9.6 GB |
+
+In the full-country run the stages took: statistics up to the pair kernels 57 s; quantile tables and
+residual covariance 373 s, sharing the threads with the eigenvalue clipping, which started with them and
+ended 150 s after them (523 s; the residual factor was computed in that time); slow calibration 618 s (three
+rounds of two concurrent 120-year probes); coupling search 378 s. The Jacobi clipping (serial per matrix,
+24 matrices of 1,216 x 1,216) and the probes are now the largest parts.
+
+The serial extrapolation to 1,216 units uses the 600-unit profile: statistics 313 s (growing with
+`units^2` to `units^3`), 16 x 12 serial Cholesky factors of the `5 units` residual field about 960 s
+(`units^3`, x 8.4) and generation about 1,760 s (`units^2`, x 4.1), together about 16,000 to 18,000 s. `params.txt` of the country is 5.6 GB, almost all of it `other_ceps`.
 
 ## Tests
 

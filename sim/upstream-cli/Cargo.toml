@@ -6,6 +6,7 @@ license.workspace = true
 publish.workspace = true
 
 [dependencies]
+rayon = "1.12"
 serde_json = "1.0.154"
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
 upstream-sim = { path = "../upstream-sim" }

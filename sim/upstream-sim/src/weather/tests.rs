@@ -269,3 +269,133 @@ fn parameters_round_trip_through_text_and_warming_and_conditioning_act() {
         july(&base)
     );
 }
+
+/// Twelve years of weather for `units` units: shared wet/dry and temperature anomalies plus local
+/// noise, so that every pair statistic of the fit has something to estimate.
+fn synthetic_region(units: usize) -> (i64, Vec<f32>) {
+    let first = days_from_civil(1990, 1, 1);
+    let last = days_from_civil(2001, 12, 31);
+    let mut rng = Rng::new(17);
+    let (mut wet_state, mut anomaly) = (0.0f64, 0.0f64);
+    let mut values = Vec::new();
+    for day in first..=last {
+        let season = ((day - first) as f64 / 365.25 * std::f64::consts::TAU).sin();
+        wet_state = 0.6 * wet_state + 0.8 * rng.normal();
+        anomaly = 0.7 * anomaly + 0.7 * rng.normal();
+        for u in 0..units {
+            let local = (u % 7) as f64 * 0.05;
+            let wet = wet_state + 0.5 * rng.normal() > 0.2 + local;
+            let p = if wet {
+                -4.0 * (1.0 - rng.uniform()).ln() + 0.1
+            } else {
+                0.0
+            };
+            let t = 8.0 + 9.0 * season - 0.2 * local * 10.0 + 1.5 * anomaly;
+            let w = if wet { 1.0 } else { 0.0 };
+            let t_max = t + 4.0 - 2.0 * w + 0.5 * rng.normal();
+            let t_min = t - 4.0 + 0.5 * rng.normal();
+            let ea = 0.8 + 0.3 * season + 0.05 * rng.normal();
+            let rs = (12.0 + 8.0 * season - 4.0 * w + 1.0 * rng.normal()).max(0.5);
+            let wind = 1.5 + 0.3 * rng.normal();
+            values.extend([p, t_min, t_max, ea, rs, wind].map(|v| v as f32));
+        }
+    }
+    (first, values)
+}
+
+fn pool(threads: usize) -> rayon::ThreadPool {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .unwrap()
+}
+
+#[test]
+fn the_fit_does_not_depend_on_the_number_of_threads() {
+    // 20 units: the pair kernels, the eigenvalue clipping and the blocked Cholesky factor of the
+    // residual field (100 x 100) all take their parallel paths.
+    let units = 20;
+    let (first, values) = synthetic_region(units);
+    let fit_with = |threads: usize| {
+        pool(threads).install(|| {
+            fit(
+                &TrainingData {
+                    first_day: first,
+                    units,
+                    values: &values,
+                },
+                &FitOptions {
+                    calibrate_years: 6,
+                    ..Default::default()
+                },
+            )
+            .unwrap()
+        })
+    };
+    let one = fit_with(1);
+    for threads in [3, 8] {
+        let other = fit_with(threads);
+        assert_eq!(other.digest(), one.digest(), "{threads} threads");
+        assert_eq!(other.to_text(), one.to_text());
+    }
+}
+
+#[test]
+fn batched_parallel_generation_equals_single_steps() {
+    // 128 units: the per-unit work and the drawing of the deviates run in parallel.
+    let units = 128;
+    let mut p = WeatherParams::zeros(units);
+    let n = 5 * units;
+    let mut rng = Rng::new(4);
+    for m in 0..12 {
+        for i in 0..units {
+            for j in 0..units {
+                let c = if i == j { 1.0 } else { 0.3 };
+                p.p_corr[(m * units + i) * units + j] = c;
+                p.amount_corr[(m * units + i) * units + j] = c;
+            }
+        }
+        for i in 0..n {
+            p.other_ceps[(m * n + i) * n + i] = 1.0;
+        }
+        p.p_phi[m] = 0.3;
+        p.other_phi_eps[m * 5] = 0.5;
+    }
+    for v in p.p_dry.iter_mut() {
+        *v = 0.3 + 0.4 * rng.uniform();
+    }
+    p.alpha = [0.3; VARS];
+    p.beta = [0.2; VARS];
+    let gen_ = Generator::new(p);
+    let start = days_from_civil(2003, 1, 20);
+    let end = days_from_civil(2003, 3, 5);
+    let opts = GenerateOptions::default();
+    let s0 = gen_.stationary_state(start, &mut Rng::new(9));
+    // Reference: one step per day on one thread.
+    let mut rng = Rng::new(super::generator::mix_seed(21, 3));
+    let days = (end - start) as usize;
+    let mut stepped = vec![0.0f32; days * units * VARS];
+    let mut s_step = s0.clone();
+    pool(1).install(|| {
+        for d in 0..days {
+            gen_.step(
+                &mut s_step,
+                &mut rng,
+                &opts,
+                &mut stepped[d * units * VARS..(d + 1) * units * VARS],
+            );
+        }
+    });
+    for threads in [1, 4] {
+        let mut s = s0.clone();
+        let g = pool(threads).install(|| gen_.generate_until(&mut s, end, 21, 3, &opts));
+        assert!(
+            g.values
+                .iter()
+                .zip(&stepped)
+                .all(|(a, b)| a.to_bits() == b.to_bits()),
+            "{threads} threads"
+        );
+        assert_eq!(s.fast_resid, s_step.fast_resid);
+    }
+}

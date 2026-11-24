@@ -23,6 +23,16 @@ impl Rng {
         Self(seed)
     }
 
+    /// The generator after `draws` further calls of [`Self::next_u64`] (a normal deviate takes
+    /// two), without drawing them: SplitMix64 is a counter, so a stream can be split into blocks
+    /// that are drawn independently and give the same numbers as one sequential stream.
+    pub fn skipped(&self, draws: u64) -> Self {
+        Self(
+            self.0
+                .wrapping_add(draws.wrapping_mul(0x9E37_79B9_7F4A_7C15)),
+        )
+    }
+
     pub fn next_u64(&mut self) -> u64 {
         self.0 = self.0.wrapping_add(0x9E37_79B9_7F4A_7C15);
         let mut z = self.0;
