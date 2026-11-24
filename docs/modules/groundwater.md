@@ -67,6 +67,13 @@ until the active storage changes by less than 1 % between two cycles, at most 40
    (before, the drain levels, which were the reference until now). That water is a constant part of the state; without the
    steady start the two references coincide.
 
+Other stores of the spin-up: the layered soil (`docs/modules/soil.md`) has no spin-up of its own; it runs in the same cycles,
+and its percolation is the aquifer recharge whose cycle mean the steady state takes, so the steady start is repeated until
+that recharge has settled (usually after the first two cycles, while the soil leaves its initial filling). Floodplain water
+seeps to the aquifer cell below it as recharge before the aquifer step, so it would enter the mean recharge of the steady
+state too; in the game the floodplains are made by the player's actions after the spin-up, so none exists during it. The
+loading screen (`Basin::spin_up_observed`) gets no storage change for a cycle that ends with a steady start.
+
 The steady state of the mean recharge is the cyclic mean of a linear aquifer; the drains and the transmissivity make the
 real one differ slightly, which the cycles after the steady start remove. The calendar day and the boundary-inflow series
 are rewound to their start before every cycle (until now the boundary series ran on through the spin-up, so the cut inflows

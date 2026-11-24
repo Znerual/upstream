@@ -166,6 +166,9 @@ Findings on the zones:
 ### 5. Country model with the zones
 
 Runs `validation-12donors` (step 3) and `validation-zones` (twelve donors and the two zones; `unit_donors.csv` beside it).
+After merging main (floodplains, country layers, radiation glacier model selectable) the run was repeated on the merged code
+(`validation-zones-merged`): the same unit assignment and every KGE identical (largest difference 0); the glacier donor
+selects the temperature-index model.
 
 | Run | Median KGE 1963-1992 / 1993-2023 | Quartiles 1993-2023 | KGE > 0.5 (1993-2023) |
 |---|---|---|---|
