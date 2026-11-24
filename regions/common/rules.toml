@@ -157,8 +157,13 @@ source = "Game design: score components from docs/design.md 3.8."
 mains_m_per_person = 9.4
 eur_per_km_year = 1300.0
 eur_per_m3 = 0.21
+# Operation of the municipal waterworks that follow the demand (wells, spring catchments, river intakes, their pumps
+# and treatment): staff and maintenance per m3/day of the capacity added since the start and year, 3 % of the
+# investment of works_eur_per_m3d below (2 % maintenance and repair, 1 % staff; energy is already in eur_per_m3).
+# The works of the start year are not charged: the network line above is calibrated to the supply of 1950.
+works_eur_per_m3d_year = 9.0
 status = "estimated"
-source = "Mains length per connected person derived: 81,240 km of public water mains at the end of 2025 (BMLUK, Oeffentlicher Kanal- und Wasserleitungsbestand, read) for about 8.6 million people on the public supply (93 to 94 %, BMLUK and OeVGW Benchmarking 2025, read) gives 9.4 m per person. The two cost rates are estimates set so that the network of 1950 (about 2.4 million people connected, about 143 million m3 billed in the game) costs the 60 million EUR a year of the earlier flat value, split half by length and half by volume; no Austrian operating-cost benchmark per km or per m3 was found (the OeVGW benchmarking report was not read)."
+source = "Mains length per connected person derived: 81,240 km of public water mains at the end of 2025 (BMLUK, Oeffentlicher Kanal- und Wasserleitungsbestand, read) for about 8.6 million people on the public supply (93 to 94 %, BMLUK and OeVGW Benchmarking 2025, read) gives 9.4 m per person. The two cost rates are estimates set so that the network of 1950 (about 2.4 million people connected, about 143 million m3 billed in the game) costs the 60 million EUR a year of the earlier flat value, split half by length and half by volume; no Austrian operating-cost benchmark per km or per m3 was found (the OeVGW benchmarking report 2025 was read and holds none). works_eur_per_m3d_year (9 EUR per m3/day and year of added capacity) is an estimate: 3 % of the investment per m3/day of the waterworks (works_eur_per_m3d in [grants]); no sourced Austrian or German operating cost per unit of capacity was found (BKWasser 2001 gives only the share of running costs in the total cost of a utility, 62 to 75 %)."
 
 [grants]
 # Grants to municipal water supply and sewer schemes. Eligible investment of a season: new
@@ -168,12 +173,15 @@ source = "Mains length per connected person derived: 81,240 km of public water m
 supply_eur_per_person = 1600.0
 sewer_eur_per_person = 4600.0
 renewal_share_year = 0.013
+# Investment per m3/day of capacity that the municipal waterworks add when they follow the demand (wells, spring
+# catchments, river intakes with their pumps and treatment), EUR at 2020 prices. Eligible like the connections.
+works_eur_per_m3d = 300.0
 payout_years = 25.0
 pace_per_rate = 4.0
 pace_min = 0.5
 pace_max = 2.0
 status = "derived"
-source = "Investment in Austrian water supply and sewerage 1959 to 2025: 71.2 bn EUR at constant prices (civil-engineering price index), 17.3 bn for drinking water and 53.9 bn for wastewater (BMLUK Anlagenbestand page, read). Split into new connections and renewal with a renewal rate of 1.3 % of the network value a year (estimated, so that the present renewal plus growth gives the current investment of about 1.15 to 1.2 bn EUR a year, docs/modules/society.md): water supply from about 3 to 8.6 million people connected gives 1,600 EUR per newly connected person, sewers from about 1.4 to 8.9 million (96 % connection, OeWAV Branchenbild Abwasser 2024, read) give 4,600 EUR (sewer plus its share of treatment). Payout over 25 years: Austrian grants are mainly financing grants spread over about 28 years (KPC annual report 2017/18, search summary only). Pace: +10 points of grant rate make the programme 40 % faster (game design)."
+source = "Investment in Austrian water supply and sewerage 1959 to 2025: 71.2 bn EUR at constant prices (civil-engineering price index), 17.3 bn for drinking water and 53.9 bn for wastewater (BMLUK Anlagenbestand page, read). Split into new connections and renewal with a renewal rate of 1.3 % of the network value a year (estimated, so that the present renewal plus growth gives the current investment of about 1.15 to 1.2 bn EUR a year, docs/modules/society.md): water supply from about 3 to 8.6 million people connected gives 1,600 EUR per newly connected person, sewers from about 1.4 to 8.9 million (96 % connection, OeWAV Branchenbild Abwasser 2024, read) give 4,600 EUR (sewer plus its share of treatment). Payout over 25 years: Austrian grants are mainly financing grants spread over about 28 years (KPC annual report 2017/18, search summary only). Pace: +10 points of grant rate make the programme 40 % faster (game design). works_eur_per_m3d (300 EUR per m3/day, estimate): a new production well in the Wasserwerk Grossharthau (Saxony, Wasserversorgung Bischofswerda, 17 June 2024, read) costs 265,000 EUR for 55 m3/h = 1,320 m3/day, 200 EUR per m3/day, about 170 EUR at 2020 prices (well only); investment of 154 to 412 USD per m3/day of design capacity for surveyed new water treatment plants (a ResearchGate figure of a plant survey, search summary only, the page was not readable); the sum of a well and a simple plant gives about 300 EUR. No Austrian or German unit cost of capture capacity with a primary source was found (UBA Texte 43/2017 prices only nitrate removal, the OeVGW benchmarking 2025 has no costs); the value is a rounded estimate and may be off by a factor of 1.5. Caveat: the 1,600 EUR per newly connected person of supply_eur_per_person comes from the whole drinking-water investment, which already contains works, so the works are partly counted twice in the eligible base."
 
 [administration]
 # Water-rights authorities, planning and supervision (per inhabitant), the staff of every law

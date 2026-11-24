@@ -240,7 +240,17 @@ impl Campaign {
                 })
             })
             .collect();
+        let own_works = |v: &[f64]| -> f64 {
+            v.iter()
+                .enumerate()
+                .filter(|(u, _)| self.owners.is_own(*u))
+                .map(|(_, x)| x)
+                .sum::<f64>()
+                * k
+        };
         CostDrivers {
+            works_added_m3d: own_works(&self.works_added_m3d),
+            works_grown_m3d: own_works(&self.model.works_grown_m3d),
             supply_connected: connected * k,
             sewer_connected: people * sewer * k,
             stations: self.station_counts(game),

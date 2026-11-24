@@ -303,6 +303,8 @@ Two changes (`sim/upstream-godot/src/water.rs`):
   each season the existing wells, spring catchment and river intake of every unit are raised to the baseline factors
   of `regions/common/actions.toml` times the demand of the year, never lowered; the player's projects add to them.
   Public supply is a municipal duty in Austria and the fund pays the connection grants already (society module).
+  The growth has a price: the added capacity is eligible investment (300 EUR per m3/day) and its operation costs
+  9 EUR per m3/day and year (budget line "Municipal waterworks", `docs/modules/society.md`).
 - **Supply lines of the record** (`Transfer`): `regions/<country>/supply.toml` lists long-distance lines (source
   point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
@@ -314,7 +316,7 @@ Two changes (`sim/upstream-godot/src/water.rs`):
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
 people abroad) puts Austria at about 0.63 bn m3 per year, inside the 0.6 to 0.7 bn of the statistics. The irrigated farms get their own wells (`farm_wells_mm_day`, 10 mm per day
-over the irrigated area). Passive player 1950-2020: 6.1 bn EUR debt at the end of 2020 instead of 15.1 bn; without the
+over the irrigated area). Passive player 1950-2020: 6.1 bn EUR debt at the end of 2020 instead of 15.1 bn (8.6 bn with the cost of the municipal works, `docs/validation.md`); without the
 sewer connection grants that the quality layer brings in (its sewer share), a reserve of 2.1 bn (`docs/validation.md`).
 
 ### 6.3 Climate patterns of the country

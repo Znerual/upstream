@@ -167,6 +167,12 @@ pub struct CostDrivers {
     /// Persons connected to the public water supply and to public sewers.
     pub supply_connected: f64,
     pub sewer_connected: f64,
+    /// Capacity that the municipal waterworks added this season (wells, springs, river intakes
+    /// of the player's units, growing with the demand) and the sum added since the start, m3/day
+    /// at country scale. The stock of the start year is not counted: the network running cost
+    /// is calibrated to it.
+    pub works_added_m3d: f64,
+    pub works_grown_m3d: f64,
     /// Stations of the monitoring network: type id, number at country scale.
     pub stations: Vec<(String, f64)>,
     /// Owned knowledge nodes: id and tier.

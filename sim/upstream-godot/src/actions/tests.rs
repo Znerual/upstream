@@ -1167,6 +1167,7 @@ fn real_campaign_budget_of_a_passive_player() {
         a.tax_revenue += b.tax_revenue;
         a.tariff_revenue += b.tariff_revenue;
         a.network_opex += b.network_opex;
+        a.works_opex += b.works_opex;
         a.grants += b.grants;
         a.outbreak_response += b.outbreak_response;
         a.administration += b.administration;
@@ -1179,18 +1180,19 @@ fn real_campaign_budget_of_a_passive_player() {
         a.debt_after = b.debt_after;
     };
     println!(
-        "year revenue (levy tariff) | network grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
+        "year revenue (levy tariff) | network works grants outbreak admin research flood drought other interest | balance debt | worst flood (T years) | outstanding grants"
     );
     let mut acc: Option<(i32, BudgetReport, f64)> = None;
     // Total flood damage of the year (all payers) and GDP at the end of it, million EUR.
     let (mut damage, mut gdp) = (0.0_f64, 0.0_f64);
     let print = |y: i32, b: &BudgetReport, worst: f64, outstanding: f64, damage: f64, gdp: f64| {
         println!(
-            "{y} damage {damage:7.0} gdp {gdp:8.0} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
+            "{y} damage {damage:7.0} gdp {gdp:8.0} {:6.1} ({:5.1} {:6.1}) | {:6.1} {:5.1} {:5.1} {:5.1} {:5.1} {:5.1} {:6.1} {:5.1} {:5.1} {:5.1} | {:+6.1} {:8.1} | {worst:6.0} | {outstanding:6.1}",
             b.revenue(),
             b.tax_revenue,
             b.tariff_revenue,
             b.network_opex,
+            b.works_opex,
             b.grants,
             b.outbreak_response,
             b.administration,
@@ -1321,6 +1323,10 @@ fn real_campaign_budget_of_a_passive_player() {
     if let Some((yy, a, w)) = &acc {
         print(*yy, a, *w, c.state().grants.outstanding_meur(), damage, gdp);
     }
+    println!(
+        "municipal works at country scale: added since the start {:.0} m3/day",
+        c.state().grants.works_added_total_m3d
+    );
     if std::env::var_os("UPSTREAM_PROJECT_DEBUG").is_some() {
         println!("projects at the end: {}", c.state().projects.len());
         for p in c.state().projects.iter().take(15) {
