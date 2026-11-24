@@ -94,6 +94,11 @@ source = "[BMLUK]: about 93 % of the population served by central water supply, 
 # projects add to them. With `false` the intakes stay at the start year's size, so the demand of the record
 # outgrows them (country package 2001-2010: one third of the public demand delivered). status: estimated (game
 # design; the delivered public volume then matches the statistics, docs/validation.md "Country supply").
+# The growth is not free: the capacity added each season (wells, springs and river intakes, not the farm wells) is
+# investment of the municipalities at `[grants] works_eur_per_m3d` of regions/common/rules.toml (300 EUR per m3/day,
+# estimate), so the water fund pays its grant rate on it over 25 years, and its operation (9 EUR per m3/day and year
+# of the capacity added since the start, `[network] works_eur_per_m3d_year`) is the budget line "Municipal
+# waterworks" (docs/modules/society.md, Mandatory costs).
 [supply.municipal_works]
 follow_demand = true
 # Wells of the irrigated farms, mm per day over the irrigated area of a unit (with `follow_demand`): the existing
