@@ -5,7 +5,13 @@ https://data.hub.geosphere.at/dataset/spartacus-v2-1d-1km
 
 Usage: uv run --project pipeline python -I pipeline/spartacus_download.py OUT_DIR
        --bbox LAT_MIN,LON_MIN,LAT_MAX,LON_MAX --years 1961-2023 [--margin-deg M]
+       or: ... spartacus_download.py OUT_DIR --full --years 1961-2023
 Existing files are skipped, so the script can be rerun after an interruption.
+
+`--full` downloads the national yearly files of the data hub's file listing instead of a box (one
+NetCDF per variable and year, the whole SPARTACUS grid, about 85 MB per year for RR, TN and TX). The
+dataset API refuses requests above 10 million values, so a country-wide grid (about 191,000 cells)
+would need some 1,400 box requests; the files are the same data. They land in OUT_DIR/<VAR>/.
 
 `--margin-deg` widens the box by M degrees on every side before the request. The catchment box
 touches the catchment boundary, so without a margin the 1 km cells whose centres lie just outside
@@ -22,6 +28,29 @@ import urllib.parse
 import urllib.request
 
 API = "https://dataset.api.hub.geosphere.at/v1/grid/historical/spartacus-v2-1d-1km"
+FILES = "https://public.hub.geosphere.at/datahub/resources/spartacus-v2-1d-1km/filelisting/{var}/SPARTACUS2-DAILY_{var}_{year}.nc"
+
+
+def download_full_year(out_dir: pathlib.Path, year: int) -> None:
+    """Downloads the national files of one year (RR, TN, TX) from the data hub's file listing."""
+    for var in ("RR", "TN", "TX"):
+        target = out_dir / var / f"SPARTACUS2-DAILY_{var}_{year}.nc"
+        if target.exists():
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_suffix(".part")
+        for attempt in range(4):
+            try:
+                with urllib.request.urlopen(FILES.format(var=var, year=year), timeout=600) as response:
+                    partial.write_bytes(response.read())
+                partial.rename(target)
+                print(f"{year} {var}: {target.stat().st_size / 1e6:.1f} MB", flush=True)
+                break
+            except OSError as error:
+                print(f"{year} {var}: attempt {attempt + 1} failed: {error}", flush=True)
+                time.sleep(10 * (attempt + 1))
+        else:
+            raise SystemExit(f"{year} {var}: giving up")
 
 
 def download_year(out_dir: pathlib.Path, bbox: str, year: int) -> None:
@@ -75,11 +104,19 @@ def check_request(out_dir: pathlib.Path, bbox: str) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("out_dir", type=pathlib.Path)
-    parser.add_argument("--bbox", required=True)
+    parser.add_argument("--bbox")
+    parser.add_argument("--full", action="store_true", help="national yearly files instead of a box")
     parser.add_argument("--years", required=True)
     parser.add_argument("--margin-deg", type=float, default=0.0)
     args = parser.parse_args()
     first, last = (int(y) for y in args.years.split("-"))
+    if args.full:
+        args.out_dir.mkdir(parents=True, exist_ok=True)
+        for year in range(first, last + 1):
+            download_full_year(args.out_dir, year)
+        return
+    if not args.bbox:
+        raise SystemExit("--bbox is required without --full")
     bbox = widen(args.bbox, args.margin_deg) if args.margin_deg else args.bbox
     args.out_dir.mkdir(parents=True, exist_ok=True)
     check_request(args.out_dir, bbox)

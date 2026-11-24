@@ -401,6 +401,51 @@ pub fn build_aquifer_spatial(
     aquifer
 }
 
+/// Like [`build_aquifer_spatial`] for a model whose units carry different parameter sets
+/// (`docs/modules/country.md`): unit `i` takes `params[zone[i]]`, and the map's pattern is moved to
+/// each zone's level by the area-weighted mean over that zone's units. With one zone it equals
+/// [`build_aquifer_spatial`] (without a pattern, [`build_aquifer`]).
+pub fn build_aquifer_zoned(
+    reaches: &[Reach],
+    geometry: &[UnitGeometry],
+    links: Vec<Link>,
+    params: &[AquiferParams],
+    zone: &[usize],
+    pattern: Option<&AquiferPattern>,
+) -> Aquifer {
+    assert_eq!(zone.len(), reaches.len(), "one zone per unit");
+    let mut aquifer = build_aquifer(reaches, geometry, links, &params[0]);
+    let zones = params.len();
+    let mut area = vec![0.0; zones];
+    let mut log_k = vec![0.0; zones];
+    let mut porosity = vec![0.0; zones];
+    for (i, r) in reaches.iter().enumerate() {
+        let z = zone[i];
+        area[z] += r.area_km2;
+        if let Some(p) = pattern {
+            log_k[z] += p.log10_conductivity_ms[i] * r.area_km2;
+            porosity[z] += p.porosity[i] * r.area_km2;
+        }
+    }
+    for (i, cell) in aquifer.cells.iter_mut().enumerate() {
+        let (z, p) = (zone[i], &params[zone[i]]);
+        cell.bottom_m = cell.drain_m - p.thickness_m;
+        cell.conductivity_ms = p.conductivity_ms;
+        cell.specific_yield = p.specific_yield;
+        if let Some(pattern) = pattern {
+            let mean_log_k = log_k[z] / area[z];
+            let mean_porosity = (porosity[z] / area[z]).max(1e-6);
+            cell.conductivity_ms =
+                p.conductivity_ms * 10f64.powf(pattern.log10_conductivity_ms[i] - mean_log_k);
+            cell.specific_yield =
+                (p.specific_yield * pattern.porosity[i] / mean_porosity).clamp(0.001, 0.5);
+        }
+        cell.drain_conductance_m2s =
+            cell.specific_yield * cell.area_m2 / (p.drain_time_days.max(0.01) * 86_400.0);
+    }
+    aquifer
+}
+
 /// Continuous frozen-ground index per unit, computed from the unit's air temperature and snow
 /// water equivalent but never fed back: the hydrology is unchanged. It gives the game a frozen
 /// fraction for catchments whose frozen-ground routine (`land::Params::frost`) is off.
@@ -1555,6 +1600,49 @@ mod tests {
                 length_km: 2.0,
             },
         ]
+    }
+
+    #[test]
+    fn zoned_aquifer_with_one_zone_equals_the_spatial_one() {
+        let r = reaches();
+        let geometry: Vec<UnitGeometry> = (0..3)
+            .map(|i| UnitGeometry {
+                mean_elevation_m: 700.0 - 50.0 * i as f64,
+                outlet_elevation_m: 500.0 - 40.0 * i as f64,
+            })
+            .collect();
+        let p = AquiferParams {
+            conductivity_ms: 2e-5,
+            specific_yield: 0.12,
+            thickness_m: 40.0,
+            drain_time_days: 90.0,
+        };
+        let pattern = AquiferPattern {
+            log10_conductivity_ms: vec![-4.0, -5.5, -6.0],
+            porosity: vec![0.2, 0.05, 0.1],
+        };
+        let a = build_aquifer_spatial(&r, &geometry, Vec::new(), &p, &pattern);
+        let b = build_aquifer_zoned(
+            &r,
+            &geometry,
+            Vec::new(),
+            std::slice::from_ref(&p),
+            &[0, 0, 0],
+            Some(&pattern),
+        );
+        for (x, y) in a.cells.iter().zip(&b.cells) {
+            assert!((x.conductivity_ms - y.conductivity_ms).abs() <= 1e-12 * x.conductivity_ms);
+            assert!((x.specific_yield - y.specific_yield).abs() < 1e-12);
+            assert_eq!(x.bottom_m, y.bottom_m);
+        }
+        // Two zones: each zone's cells keep their own thickness and level.
+        let q = AquiferParams {
+            thickness_m: 10.0,
+            ..p.clone()
+        };
+        let c = build_aquifer_zoned(&r, &geometry, Vec::new(), &[p, q], &[0, 0, 1], None);
+        assert_eq!(c.cells[2].bottom_m, c.cells[2].drain_m - 10.0);
+        assert_eq!(c.cells[0].bottom_m, c.cells[0].drain_m - 40.0);
     }
 
     #[test]

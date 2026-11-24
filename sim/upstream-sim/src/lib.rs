@@ -43,6 +43,7 @@ pub mod calibrate;
 pub mod catchment;
 pub mod climate;
 pub mod climate_delta;
+pub mod country;
 pub mod emissions_data;
 pub mod fair;
 pub mod fair_fit;

@@ -108,6 +108,23 @@ impl BoundaryInflow {
     }
 }
 
+/// A boundary series as the sum of gauge series `plus` minus the sum of `minus` (m3/s per day,
+/// aligned): the water of a river section between gauges, such as the Danube above the Inn from
+/// the Danube below it minus the Inn (`docs/modules/country.md`). A day with a gap in any input
+/// is a gap (NaN, filled later by [`BoundaryInflow::from_series`]); negative differences
+/// (timing and rating errors of the gauges) are set to zero.
+pub fn combine_series(plus: &[Vec<f64>], minus: &[Vec<f64>]) -> Vec<f64> {
+    let days = plus.iter().chain(minus).map(Vec::len).min().unwrap_or(0);
+    (0..days)
+        .map(|k| {
+            let p: f64 = plus.iter().map(|s| s[k]).sum();
+            let m: f64 = minus.iter().map(|s| s[k]).sum();
+            let v = p - m;
+            if v.is_nan() { f64::NAN } else { v.max(0.0) }
+        })
+        .collect()
+}
+
 /// Fills gaps; returns the series and the number of filled entries. `day_of_year[k]` is the
 /// calendar day (1 to 366, 366 counts as 365) of entry `k`.
 fn fill_gaps(series: &[f64], day_of_year: &[u32]) -> (Vec<f64>, usize) {
@@ -290,6 +307,17 @@ mod tests {
         let v = set.volumes_m3(3);
         assert_eq!(v, vec![4.0 * 86_400.0, 3.0 * 86_400.0, 0.0]);
         assert_eq!(set.day(), 1);
+    }
+
+    #[test]
+    fn combined_series_subtracts_and_keeps_gaps() {
+        let s = combine_series(
+            &[vec![10.0, 12.0, f64::NAN, 5.0]],
+            &[vec![4.0, 2.0, 1.0, 7.0]],
+        );
+        assert_eq!(s[..2], [6.0, 10.0]);
+        assert!(s[2].is_nan());
+        assert_eq!(s[3], 0.0, "negative difference set to zero");
     }
 
     #[test]

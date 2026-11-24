@@ -50,6 +50,8 @@ mod albedo_cmd;
 mod assemble_cmd;
 mod climate_cmd;
 mod co2_pet;
+mod country_cmd;
+mod country_model;
 mod demand_cmd;
 mod forcing_cmd;
 mod frost_cmd;
@@ -1601,6 +1603,65 @@ fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
         .collect()
 }
 
+/// Karst share per unit (0 to 1) from a lithology raster on the label grid (`prefix`, classes in
+/// its header) and the region's karst table.
+fn karst_share_per_unit(
+    labels: &[usize],
+    units: usize,
+    prefix: &str,
+    table_path: &str,
+) -> Result<Vec<f64>, String> {
+    let raw = RawGrid::read(prefix)?;
+    if raw.bytes.len() != labels.len() {
+        return Err("lithology raster does not match the unit label grid".into());
+    }
+    let table =
+        karst::KarstShareTable::parse(&fs::read_to_string(table_path).map_err(|e| e.to_string())?)?;
+    let classes = raw.header["classes"]
+        .as_object()
+        .ok_or("lithology header has no classes")?;
+    let mut value = vec![0.0; 255];
+    for (k, name) in classes {
+        let i: usize = k.parse().map_err(|_| "bad class index")?;
+        value[i] = table.share(name.as_str().unwrap_or(""));
+    }
+    Ok(forcing::unit_class_mean(labels, &raw.bytes, &value, units))
+}
+
+/// Aquifer conductivity and specific-yield pattern per unit from a lithology raster on the label
+/// grid and the region's aquifer table (class means; unknown classes take the `default` row).
+fn aquifer_pattern_per_unit(
+    labels: &[usize],
+    units: usize,
+    prefix: &str,
+    table_path: &str,
+) -> Result<basin::AquiferPattern, String> {
+    let raw = RawGrid::read(prefix)?;
+    if raw.bytes.len() != labels.len() {
+        return Err("lithology raster does not match the unit label grid".into());
+    }
+    let table = groundwater::AquiferClassTable::parse(
+        &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
+    )?;
+    let classes = raw.header["classes"]
+        .as_object()
+        .ok_or("lithology header has no classes")?;
+    let default = table
+        .get("default")
+        .ok_or("aquifer table needs a default row")?;
+    let (mut log_k, mut sy) = (vec![default.0; 255], vec![default.1; 255]);
+    for (k, name) in classes {
+        let i: usize = k.parse().map_err(|_| "bad class index")?;
+        let (lk, y) = table.get(name.as_str().unwrap_or("")).unwrap_or(default);
+        log_k[i] = lk;
+        sy[i] = y;
+    }
+    Ok(basin::AquiferPattern {
+        log10_conductivity_ms: forcing::unit_class_mean(labels, &raw.bytes, &log_k, units),
+        porosity: forcing::unit_class_mean(labels, &raw.bytes, &sy, units),
+    })
+}
+
 /// Spatial inputs of the distributed model from the options: the karst share per unit
 /// (`--lithology` with `--karst-table`, returned) and the aquifer pattern (`--aquifer-raster`
 /// or `--aquifer-table`, stored in `data`).
@@ -1617,23 +1678,8 @@ fn spatial_inputs(
                 if !groundwater {
                     return Err("karst needs --groundwater 1".into());
                 }
-                let raw = RawGrid::read(prefix)?;
-                if raw.bytes.len() != data.labels.len() {
-                    return Err("lithology raster does not match the unit label grid".into());
-                }
-                let table = karst::KarstShareTable::parse(
-                    &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
-                )?;
-                let classes = raw.header["classes"]
-                    .as_object()
-                    .ok_or("lithology header has no classes")?;
-                let mut value = vec![0.0; 255];
-                for (k, name) in classes {
-                    let i: usize = k.parse().map_err(|_| "bad class index")?;
-                    value[i] = table.share(name.as_str().unwrap_or(""));
-                }
                 let share =
-                    forcing::unit_class_mean(&data.labels, &raw.bytes, &value, data.reaches.len());
+                    karst_share_per_unit(&data.labels, data.reaches.len(), prefix, table_path)?;
                 let mean = share
                     .iter()
                     .zip(&data.reaches)
@@ -1698,28 +1744,8 @@ fn spatial_inputs(
             .0
             .get("lithology")
             .ok_or("--aquifer-table needs --lithology")?;
-        let raw = RawGrid::read(prefix)?;
-        let table = groundwater::AquiferClassTable::parse(
-            &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
-        )?;
-        let classes = raw.header["classes"]
-            .as_object()
-            .ok_or("lithology header has no classes")?;
-        let default = table
-            .get("default")
-            .ok_or("aquifer table needs a default row")?;
-        let (mut log_k, mut sy) = (vec![default.0; 255], vec![default.1; 255]);
-        for (k, name) in classes {
-            let i: usize = k.parse().map_err(|_| "bad class index")?;
-            let (lk, y) = table.get(name.as_str().unwrap_or("")).unwrap_or(default);
-            log_k[i] = lk;
-            sy[i] = y;
-        }
-        let n = data.reaches.len();
-        let pattern = basin::AquiferPattern {
-            log10_conductivity_ms: forcing::unit_class_mean(&data.labels, &raw.bytes, &log_k, n),
-            porosity: forcing::unit_class_mean(&data.labels, &raw.bytes, &sy, n),
-        };
+        let pattern =
+            aquifer_pattern_per_unit(&data.labels, data.reaches.len(), prefix, table_path)?;
         let (lo, hi) = pattern
             .log10_conductivity_ms
             .iter()
@@ -2267,6 +2293,9 @@ fn usage() -> ! {
     );
     eprintln!("       upstream-cli assemble <spec.toml>   (one model from catchment models)");
     eprintln!(
+        "       upstream-cli country network <grid_prefix> --country <mask_prefix> --cuts <cuts.csv> [--factor 50] --out <dir>"
+    );
+    eprintln!(
         "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
     );
     process::exit(2);
@@ -2286,6 +2315,7 @@ fn main() {
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("assemble"), Some(spec)) => assemble_cmd::run(spec),
+        (Some("country"), Some(step)) => country_cmd::run(step, args.get(3..).unwrap_or(&[])),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("glacier"), Some(sub)) if sub == "albedo" => {

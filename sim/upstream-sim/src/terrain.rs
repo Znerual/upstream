@@ -301,6 +301,23 @@ pub fn unit_catchments(
         }
     }
     let mut outlets: Vec<usize> = block_outlet.into_iter().flatten().collect();
+    // A mask with several exits (a country model, `crate::country`): every cell where at least
+    // `min_cells` leave the mask is an outlet too, otherwise a river leaving the mask inside a
+    // block whose largest river is another one would belong to no unit. A single catchment has
+    // one exit, its outlet, which is its block's outlet already.
+    {
+        let known: std::collections::HashSet<usize> = outlets.iter().copied().collect();
+        for (i, &inside) in mask.iter().enumerate() {
+            if inside
+                && dirs.data[i] != NO_DATA
+                && acc.data[i] >= min_cells as f64
+                && downstream(dirs, i).is_none_or(|j| !mask[j])
+                && !known.contains(&i)
+            {
+                outlets.push(i);
+            }
+        }
+    }
     let downstream_first: Vec<usize> = upstream_first_order(dirs).into_iter().rev().collect();
 
     // Label cells with the first outlet downstream; drop outlets whose own area is below
@@ -338,6 +355,30 @@ pub fn unit_catchments(
         }
         outlets = keep;
     };
+
+    // Cells that drain out of the mask through no outlet (slivers along the edge of a mask with
+    // several exits, smaller than a unit) join the unit of a neighbouring cell; their runoff then
+    // enters that unit's reach. A single catchment has none.
+    let mut label = label;
+    loop {
+        let mut changed = false;
+        for i in 0..label.len() {
+            if label[i] != usize::MAX || !mask[i] || dirs.data[i] == NO_DATA {
+                continue;
+            }
+            if let Some(l) = (0..8)
+                .filter_map(|d| dirs.neighbour(i, d))
+                .map(|n| label[n])
+                .find(|&l| l != usize::MAX)
+            {
+                label[i] = l;
+                changed = true;
+            }
+        }
+        if !changed {
+            break;
+        }
+    }
 
     let mut units: Vec<Unit> = outlets
         .iter()

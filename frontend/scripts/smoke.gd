@@ -100,7 +100,9 @@ func _run() -> int:
 			return _fail("rain, snowfall, melt or recharge inconsistent at " + label)
 		if sim.unit_spring().size() != units:
 			return _fail("spring discharge has the wrong size at " + label)
-		if absf(s["balance_error"]) > 1e-6:
+		# Rounding grows with the number of units (a country package has about 900): 1e-6 mm per
+		# 100 units, at least 1e-6 mm.
+		if absf(s["balance_error"]) > 1e-6 * maxf(1.0, sim.unit_count() / 100.0):
 			return _fail("water balance does not close at " + label)
 		var flow: PackedFloat32Array = sim.unit_outflow()
 		if absf(flow[sim.outlet_unit()] - s["mean_discharge"]) > 1e-3:

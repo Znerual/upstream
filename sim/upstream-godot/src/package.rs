@@ -18,7 +18,15 @@
 //! - `discharge_m3s.f32`: observed discharge at the outlet in m3/s per day, NaN if missing;
 //! - `params.txt`: `name = value` lines (land, velocity and optionally aquifer and karst
 //!   parameters);
-//! - `unit.u16`: unit index per display-grid cell (see [`crate::terrain`]), [`NO_UNIT`] outside.
+//! - `unit.u16`: unit index per display-grid cell (see [`crate::terrain`]), [`NO_UNIT`] outside;
+//! - optional parameter zones (a country model whose units carry different calibrated or
+//!   regionalised parameter sets, `docs/modules/country.md`): `zones.csv` (`zone,params,pet`: the
+//!   zone's parameter file in the package and its reference evapotranspiration, `pm` or
+//!   `hargreaves`) and `unit_zones.csv` (`unit,zone`). `params.txt` then holds the basin-wide
+//!   values (frozen ground, glacier layer) and stands for the zone of most units.
+//!
+//! A network may have several outlets (a country drains through several rivers); the outlet of
+//! the package is the one with the largest upstream area.
 //!
 //! The terrain files of the display grid (`terrain.json`, `elevation.f32`, ...) live in
 //! the same directory.
@@ -119,18 +127,17 @@ impl Table {
     }
 }
 
-/// Unit table: reaches, aquifer geometry and the outlet unit.
+/// Unit table: reaches, aquifer geometry and the outlet unit (of several outlets, the one with
+/// the largest upstream area).
 pub fn parse_units(text: &str) -> Result<(Vec<Reach>, Vec<UnitGeometry>, usize), String> {
     let table = Table::parse(text, "units.csv")?;
     let mut reaches = Vec::with_capacity(table.len());
     let mut geometry = Vec::with_capacity(table.len());
-    let mut outlet = None;
+    let mut outlets = Vec::new();
     for k in 0..table.len() {
         let down = table.number(k, "downstream")?;
         if down < 0.0 {
-            if outlet.replace(k).is_some() {
-                return Err("units.csv has more than one outlet unit".into());
-            }
+            outlets.push(k);
         } else if down as usize >= table.len() {
             return Err(format!("unit {k}: downstream {down} out of range"));
         }
@@ -144,11 +151,104 @@ pub fn parse_units(text: &str) -> Result<(Vec<Reach>, Vec<UnitGeometry>, usize),
             outlet_elevation_m: table.number(k, "outlet_elevation_m")?,
         });
     }
-    Ok((
-        reaches,
-        geometry,
-        outlet.ok_or("units.csv has no outlet unit")?,
-    ))
+    let upstream = upstream_areas(&reaches);
+    let outlet = outlets
+        .into_iter()
+        .max_by(|&a, &b| upstream[a].total_cmp(&upstream[b]))
+        .ok_or("units.csv has no outlet unit")?;
+    Ok((reaches, geometry, outlet))
+}
+
+/// Upstream area of every unit (its own area plus all units draining into it), km2.
+fn upstream_areas(reaches: &[Reach]) -> Vec<f64> {
+    let mut total: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+    for reach in reaches {
+        let mut next = reach.downstream;
+        let mut steps = 0;
+        while let Some(d) = next {
+            total[d] += reach.area_km2;
+            next = reaches[d].downstream;
+            steps += 1;
+            if steps > reaches.len() {
+                break; // a cycle; RiverNetwork::new refuses it later
+            }
+        }
+    }
+    total
+}
+
+/// Parameter zones of a package (see the module documentation).
+#[derive(Clone, Debug)]
+pub struct Zones {
+    pub names: Vec<String>,
+    pub params: Vec<Parameters>,
+    /// Reference evapotranspiration of every zone by Hargreaves instead of Penman-Monteith.
+    pub hargreaves: Vec<bool>,
+    /// Zone of every unit.
+    pub unit_zone: Vec<usize>,
+}
+
+/// Reads `zones.csv` and `unit_zones.csv` with the zone parameter files through `text`; `None`
+/// when the package has no zones.
+pub fn parse_zones(
+    text: &dyn Fn(&str) -> Result<String, String>,
+    has: &dyn Fn(&str) -> bool,
+    units: usize,
+) -> Result<Option<Zones>, String> {
+    if !has("zones.csv") {
+        return Ok(None);
+    }
+    let table = Table::parse(&text("zones.csv")?, "zones.csv")?;
+    let (cz, cp, ce) = (
+        table.column("zone")?,
+        table.column("params")?,
+        table.column("pet")?,
+    );
+    let mut zones = Zones {
+        names: Vec::new(),
+        params: Vec::new(),
+        hargreaves: Vec::new(),
+        unit_zone: vec![usize::MAX; units],
+    };
+    for k in 0..table.len() {
+        zones.names.push(table.cell(k, cz).to_string());
+        zones.params.push(
+            parse_params(&text(table.cell(k, cp))?)
+                .map_err(|e| format!("{}: {e}", table.cell(k, cp)))?,
+        );
+        zones.hargreaves.push(match table.cell(k, ce) {
+            "pm" => false,
+            "hargreaves" => true,
+            other => return Err(format!("zones.csv: unknown pet {other:?}")),
+        });
+    }
+    if zones.params.iter().any(|p| {
+        p.aquifer.is_none() != zones.params[0].aquifer.is_none()
+            || p.karst.is_none() != zones.params[0].karst.is_none()
+    }) {
+        return Err("zones.csv: every zone needs the same model parts (aquifer, karst)".into());
+    }
+    let map = Table::parse(&text("unit_zones.csv")?, "unit_zones.csv")?;
+    let (cu, cz) = (map.column("unit")?, map.column("zone")?);
+    for k in 0..map.len() {
+        let u: usize = map
+            .cell(k, cu)
+            .parse()
+            .map_err(|_| format!("unit_zones.csv row {}: bad unit", k + 2))?;
+        let z = zones
+            .names
+            .iter()
+            .position(|n| n == map.cell(k, cz))
+            .ok_or_else(|| format!("unit_zones.csv: unknown zone {}", map.cell(k, cz)))?;
+        *zones
+            .unit_zone
+            .get_mut(u)
+            .ok_or_else(|| format!("unit_zones.csv: unit {u} out of range"))? = z;
+    }
+    if zones.unit_zone.contains(&usize::MAX) {
+        return Err("unit_zones.csv does not cover every unit".into());
+    }
+    Ok(Some(zones))
 }
 
 /// Aquifer links of `links.csv`; `units` is the unit count for range checks.
@@ -350,6 +450,9 @@ pub struct Package {
     pub aquifer: Option<AquiferParams>,
     /// Karst parameters, `None` if the parameter file has none.
     pub karst: Option<KarstParams>,
+    /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
+    /// `params`, `aquifer` and `karst`.
+    pub zones: Option<Zones>,
     pub dates: Vec<Date>,
     /// Daily forcing, `[(day * units + unit) * VARIABLES + variable]`: precipitation (mm),
     /// t_min, t_max (degrees C), vapour pressure (kPa), solar radiation (MJ m-2) and
@@ -391,6 +494,13 @@ impl Package {
         let parameters = parse_params(&text("params.txt")?)?;
         let dates = parse_dates(&text("dates.txt")?)?;
         let units = reaches.len();
+        let zones = parse_zones(&text, &|name| dir.join(name).exists(), units)?;
+        if zones
+            .as_ref()
+            .is_some_and(|z| z.params[0].aquifer.is_none() != parameters.aquifer.is_none())
+        {
+            return Err("zones.csv: the zones and params.txt need the same model parts".into());
+        }
         let forcing =
             f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
         if forcing.len() != dates.len() * units * VARIABLES {
@@ -431,6 +541,7 @@ impl Package {
             params: parameters.basin,
             aquifer: parameters.aquifer,
             karst: parameters.karst,
+            zones,
             dates,
             forcing,
             elevation_m,
@@ -453,15 +564,21 @@ impl Package {
 
     /// Upstream area of every unit (its own area plus all units draining into it), km2.
     pub fn upstream_km2(&self) -> Vec<f64> {
-        let mut total: Vec<f64> = self.reaches.iter().map(|r| r.area_km2).collect();
-        for reach in &self.reaches {
-            let mut next = reach.downstream;
-            while let Some(d) = next {
-                total[d] += reach.area_km2;
-                next = self.reaches[d].downstream;
+        upstream_areas(&self.reaches)
+    }
+
+    /// Land, routing, aquifer and karst parameters of unit `u` (its zone's, else the package's).
+    pub fn unit_params(
+        &self,
+        u: usize,
+    ) -> (&BasinParams, Option<&AquiferParams>, Option<&KarstParams>) {
+        match &self.zones {
+            Some(z) => {
+                let p = &z.params[z.unit_zone[u]];
+                (&p.basin, p.aquifer.as_ref(), p.karst.as_ref())
             }
+            None => (&self.params, self.aquifer.as_ref(), self.karst.as_ref()),
         }
-        total
     }
 
     /// Model forcing of every unit on day index `day`: precipitation, mean temperature
@@ -521,7 +638,15 @@ impl Package {
                     elevation_m: self.elevation_m[u],
                 };
                 let temperature = 0.5 * (v(1) + v(2));
-                let mut et0 = pet::penman_monteith(&weather, self.latitude_deg[u], doy);
+                let hargreaves = self
+                    .zones
+                    .as_ref()
+                    .is_some_and(|z| z.hargreaves[z.unit_zone[u]]);
+                let mut et0 = if hargreaves {
+                    pet::hargreaves(v(1), v(2), self.latitude_deg[u], doy)
+                } else {
+                    pet::penman_monteith(&weather, self.latitude_deg[u], doy)
+                };
                 if let Some(rise) = co2_rise_ppm.filter(|r| *r != 0.0) {
                     et0 *= pet::co2_resistance_ratio(
                         temperature,
@@ -602,6 +727,54 @@ mod tests {
         assert!(parse_units(&UNITS.replace("0,1,10", "0,5,10")).is_err());
     }
 
+    #[test]
+    fn several_outlets_take_the_largest_river() {
+        // Unit 0 drains alone off the network; units 1 and 2 form the larger river.
+        let text = "unit,downstream,cells,area_km2,upstream_km2,reach_length_km,mean_elevation_m,outlet_row,outlet_col,outlet_elevation_m\n\
+            0,-1,10,5.0,5.0,2.0,900.0,0,0,700.0\n1,2,10,4.0,4.0,1.0,700.0,0,0,500.0\n2,-1,10,3.0,7.0,1.0,600.0,0,0,400.0\n";
+        let (_, _, outlet) = parse_units(text).unwrap();
+        assert_eq!(outlet, 2);
+    }
+
+    #[test]
+    fn zones_give_every_unit_its_parameters() {
+        let files: BTreeMap<&str, String> = [
+            (
+                "zones.csv",
+                "zone,params,pet\nlow,zones/low.txt,pm\nhigh,zones/high.txt,hargreaves\n"
+                    .to_string(),
+            ),
+            ("unit_zones.csv", "unit,zone\n0,high\n1,low\n".to_string()),
+            (
+                "zones/low.txt",
+                "field_capacity = 300\nvelocity_ms = 1.0\n".to_string(),
+            ),
+            (
+                "zones/high.txt",
+                "field_capacity = 80\nvelocity_ms = 2.0\n".to_string(),
+            ),
+        ]
+        .into_iter()
+        .collect();
+        let text = |name: &str| files.get(name).cloned().ok_or(format!("no {name}"));
+        let has = |name: &str| files.contains_key(name);
+        let z = parse_zones(&text, &has, 2).unwrap().unwrap();
+        assert_eq!(z.unit_zone, vec![1, 0]);
+        assert_eq!(z.params[z.unit_zone[0]].basin.land.field_capacity, 80.0);
+        assert!(z.hargreaves[z.unit_zone[0]] && !z.hargreaves[z.unit_zone[1]]);
+        // A unit without a zone is refused.
+        let short = |name: &str| {
+            if name == "unit_zones.csv" {
+                Ok("unit,zone\n0,high\n".to_string())
+            } else {
+                text(name)
+            }
+        };
+        assert!(parse_zones(&short, &has, 2).is_err());
+        // No zones.csv: no zones.
+        assert!(parse_zones(&text, &|_| false, 2).unwrap().is_none());
+    }
+
     /// Two-unit package with six forcing variables for one day; unit 1 is higher and
     /// further north than unit 0.
     fn small_package() -> Package {
@@ -624,6 +797,7 @@ mod tests {
             latitude_deg: vec![30.0, 60.0],
             karst_share: vec![0.0, 0.5],
             observed_m3s: vec![5.0],
+            zones: None,
             pet_co2_rise: None,
         }
     }

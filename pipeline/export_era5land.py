@@ -11,6 +11,9 @@ aggregated (daily statistics and unit conversions are done in Rust):
   was downloaded.
 
 Usage: uv run --project pipeline python -I pipeline/export_era5land.py NODE_CACHE LABELS_PREFIX OUT
+       [--lattice LAT_STEP,LON_STEP]   (the node lattice of era5land_points.py, default 0.1,0.1)
+       [--nearest-available]           (cells whose node is not downloaded take the nearest downloaded node
+                                        of the lattice; for a provisional build while downloads run)
 NODE_CACHE holds one directory per node named <lat>_<lon> (era5land_points.py output).
 """
 
@@ -32,7 +35,10 @@ def main() -> None:
     parser.add_argument("cache", type=pathlib.Path)
     parser.add_argument("labels", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--lattice", default=f"{STEP},{STEP}")
+    parser.add_argument("--nearest-available", action="store_true")
     args = parser.parse_args()
+    la, lo = (float(v) for v in args.lattice.split(","))
     args.out.mkdir(parents=True, exist_ok=True)
 
     header = json.loads(args.labels.with_suffix(".json").read_text())
@@ -43,10 +49,23 @@ def main() -> None:
     r, c = np.nonzero(inside)
     x, y = transform * (c + 0.5, r + 0.5)
     lon, lat = Transformer.from_crs(header["crs"], 4326, always_xy=True).transform(x, y)
-    keys = np.array([f"{round(a / STEP) * STEP:.1f}_{round(o / STEP) * STEP:.1f}" for a, o in zip(lat, lon)])
+    keys = np.array([f"{round(round(a / la) * la, 1):.1f}_{round(round(o / lo) * lo, 1):.1f}" for a, o in zip(lat, lon)])
     names = sorted(set(keys))
     missing = [n for n in names if not (args.cache / n).is_dir()]
-    if missing:
+    if missing and args.nearest_available:
+        have = [n for n in names if n not in missing]
+        if not have:
+            raise SystemExit("no node of the lattice downloaded yet")
+        coords = np.array([[float(v) for v in n.split("_")] for n in have])
+        swap = {}
+        for n in missing:
+            a, o = (float(v) for v in n.split("_"))
+            d = (coords[:, 0] - a) ** 2 + ((coords[:, 1] - o) * np.cos(np.radians(a))) ** 2
+            swap[n] = have[int(np.argmin(d))]
+        keys = np.array([swap.get(k, k) for k in keys])
+        names = sorted(set(keys))
+        print(f"{len(missing)} nodes not downloaded yet: their cells take the nearest downloaded node")
+    elif missing:
         raise SystemExit(f"nodes not downloaded yet: {missing}")
 
     nodes, first, hours = [], None, None

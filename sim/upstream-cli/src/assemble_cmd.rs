@@ -74,7 +74,11 @@ fn years(spec: &toml::Table, key: &str, default: (i32, i32)) -> (i32, i32) {
 
 /// Parameter vector of a member in the order of `basin`: land, velocity, aquifer, karst;
 /// values from the file, defaults where the file has none.
-fn parameter_vector(path: &str, groundwater: bool, karst: bool) -> Result<Vec<f64>, String> {
+pub(crate) fn parameter_vector(
+    path: &str,
+    groundwater: bool,
+    karst: bool,
+) -> Result<Vec<f64>, String> {
     let given = read_named_values(path)?;
     let mut names: Vec<&str> = land::PARAM_BOUNDS.iter().map(|b| b.0).collect();
     let mut defaults = land::Params::default().to_vec();
