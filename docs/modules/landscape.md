@@ -66,6 +66,9 @@ the catchment TOML, `pipeline/raster_window.py`) because HILDA+ is a 2.7 GB down
 | Wastewater upgrade | level of the plants of a unit | project `wastewater_plant`, units = persons x 0.2 m3/day x upgrade factor / 10,000 | plants raised to the level; domestic loads use the removal of the level |
 | Treatment plant | capacity, train | project `treatment_plant` x train cost factor | the node's drinking-water train (`SupplySystem::node_trains`) when the capacity covers the public demand |
 | Fertiliser, road salt | laws of the society crate | as before | `fertiliser_surplus_multiplier` on the nitrogen surplus, `road_salt_multiplier` on the salted road length |
+| Floodplain or polder | hectares of the unit's restorable floodplain | projects `floodplain_restoration`, `retention_polder` | store beside the reach (`docs/modules/floodplains.md`) |
+| Storm water | retention, unsealing or separation for a share of the sealed area | projects `storm_retention`, `storm_unsealing`, `sewer_separation` | basin, soakaways, overflow factor (`docs/modules/stormwater.md`) |
+| Soil care, soil-protection law | farmland of a unit; national law | project `soil_care`; policy `soil_protection` | compaction of the fields (`docs/modules/soil.md`) |
 
 The trains are in `regions/common/landscape.toml`: disinfection, slow sand and UV, coagulation and
 filtration, membrane, nitrate ion exchange, reverse osmosis (stages from `quality/treatment.rs`).

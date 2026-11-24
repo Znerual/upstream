@@ -811,6 +811,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
                     grassland_ha: landuse[u].grass,
                     other_land_ha: landuse[u].other,
                     salted_road_km: roads[u],
+                    overflow_factor: 1.0,
                 };
             }
         }

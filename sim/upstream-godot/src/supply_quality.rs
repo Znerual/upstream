@@ -198,6 +198,8 @@ pub struct SupplyQuality {
     connected: Vec<f64>,
     pop_ref: Vec<f64>,
     unit_sources: Vec<UnitSources>,
+    /// Factor on the overflow share of every unit (storm-water measures); empty: 1 everywhere.
+    overflow_factor: Vec<f64>,
     area_ha: Vec<f64>,
     /// Class shares of the land cover (crop, grass, other land, water excluded) if known.
     shares_override: Option<Vec<[f64; 3]>>,
@@ -365,6 +367,7 @@ impl SupplyQuality {
             connected: vec![0.0; units],
             pop_ref: vec![0.0; units],
             unit_sources: vec![UnitSources::default(); units],
+            overflow_factor: Vec::new(),
             area_ha: area_km2.iter().map(|a| a * 100.0).collect(),
             shares_override: None,
             local_offset: table.need("local_water.offset_c")?,
@@ -415,6 +418,15 @@ impl SupplyQuality {
     pub fn set_land_shares(&mut self, shares: Vec<[f64; 3]>) {
         self.shares_override = Some(shares);
         self.dirty = true;
+    }
+
+    /// Factor on the combined-sewer overflow share of every unit (storm-water measures of the
+    /// game; 1 = the regional share).
+    pub fn set_overflow_factors(&mut self, factors: &[f64]) {
+        if self.overflow_factor != factors {
+            self.overflow_factor = factors.to_vec();
+            self.dirty = true;
+        }
     }
 
     /// Sets the treatment level of every plant of `unit` to at least `level`.
@@ -488,6 +500,7 @@ impl SupplyQuality {
                 grassland_ha: grass,
                 other_land_ha: other,
                 salted_road_km: self.roads_km[u] * self.road_salt_multiplier,
+                overflow_factor: self.overflow_factor.get(u).copied().unwrap_or(1.0),
             };
         }
         self.year = year;

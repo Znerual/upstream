@@ -90,6 +90,12 @@ pub struct LandCover {
     pub co2_ppm: f64,
     /// Evapotranspiration of every unit on the last step, mm over its land (interception included).
     last_et: Vec<f64>,
+    /// Share of the impervious surface of every unit that drains to soakaways (storm-water
+    /// lever, 0 to 1).
+    disconnected: Vec<f64>,
+    /// Runoff of the connected impervious surfaces of every unit on the last step, mm over its
+    /// land (the inflow of a storm-water basin).
+    last_sealed: Vec<f64>,
 }
 
 /// Normalises a share vector to sum 1 (equal shares if it is all zero).
@@ -160,7 +166,35 @@ impl LandCover {
             wind_2m_ms: 2.0,
             co2_ppm: table.co2_reference_ppm,
             last_et: vec![0.0; area_km2.len()],
+            disconnected: vec![0.0; area_km2.len()],
+            last_sealed: vec![0.0; area_km2.len()],
         }
+    }
+
+    /// Sets the share of the impervious surface of `unit` that drains to soakaways (0 to 1);
+    /// returns the share before. Stores are not touched.
+    pub fn set_disconnected(&mut self, unit: usize, share: f64) -> f64 {
+        std::mem::replace(&mut self.disconnected[unit], share.clamp(0.0, 1.0))
+    }
+
+    /// Share of the impervious surface of `unit` that drains to soakaways.
+    pub fn disconnected(&self, unit: usize) -> f64 {
+        self.disconnected[unit]
+    }
+
+    /// Impervious share of the land of `unit` (class shares times their impervious shares).
+    pub fn impervious_share(&self, unit: usize) -> f64 {
+        self.classes
+            .iter()
+            .zip(&self.shares[unit])
+            .map(|(c, s)| c.impervious * s)
+            .sum()
+    }
+
+    /// Runoff of the connected impervious surfaces of every unit on the last step, mm over
+    /// its land.
+    pub fn last_sealed(&self) -> &[f64] {
+        &self.last_sealed
     }
 
     /// The land classes, in the order of the share vectors.
@@ -208,6 +242,9 @@ impl LandCover {
             layers.reference_root_depth_m = self.reference_root_m;
             layers.root_beta = class.root_beta;
             layers.infiltration_factor = class.infiltration_factor;
+            // The unit's compaction is that of its fields; other classes take their exposure.
+            layers.compaction *= class.compaction_exposure;
+            layers.compaction_reference *= class.compaction_exposure;
         }
         p
     }
@@ -256,12 +293,24 @@ impl LandCover {
         {
             return;
         }
+        // Water added to an empty lower zone from outside (floodplain or basin seepage in a
+        // basin without an aquifer) is spread evenly over the pervious tiles.
+        let fill_lower = now.lower <= 1e-12 && column.lower > 1e-12;
+        let pervious: f64 = self.shares[unit]
+            .iter()
+            .zip(&self.classes)
+            .map(|(s, c)| s * (1.0 - c.impervious))
+            .sum();
         for t in &mut self.tiles[unit] {
             t.snow *= r_snow;
             t.soil *= r_soil;
             t.subsoil *= r_sub;
             t.upper *= r_up;
-            t.lower *= r_low;
+            if fill_lower && pervious > 0.0 {
+                t.lower = column.lower / pervious;
+            } else {
+                t.lower *= r_low;
+            }
         }
     }
 
@@ -278,6 +327,7 @@ impl LandCover {
         external: Option<ExternalSnow>,
     ) -> Fluxes {
         let mut total = Fluxes::default();
+        let mut sealed = 0.0;
         for k in 0..self.classes.len() {
             let share = self.shares[unit][k];
             let class = &self.classes[k];
@@ -299,8 +349,11 @@ impl LandCover {
                 ),
                 melt_factor_scale: class.melt_scale / self.reference_melt_scale,
                 lower_zone,
+                disconnected: self.disconnected[unit],
             };
-            let f = tile::step(&params, class, &mut self.tiles[unit][k], &day, external);
+            let (f, sealed_mm) =
+                tile::step_with_sealed(&params, class, &mut self.tiles[unit][k], &day, external);
+            sealed += share * sealed_mm;
             total.rain += share * f.rain;
             total.snowfall += share * f.snowfall;
             total.melt += share * f.melt;
@@ -312,6 +365,7 @@ impl LandCover {
             total.baseflow += share * f.baseflow;
         }
         self.last_et[unit] = total.evapotranspiration;
+        self.last_sealed[unit] = sealed;
         total
     }
 

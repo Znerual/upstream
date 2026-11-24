@@ -329,7 +329,8 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 12. Layered soil (done 2026-11-24): topsoil and subsoil per land column with infiltration excess by land use,
     compaction and dry-topsoil repellency (Eagleson exponential intensities), saturation excess, a cascade to the
     response zones and the aquifer or karst, and compensated root uptake by depth after Jackson and Jarvis
-    (`docs/modules/soil.md`); compaction as a parameter path for the land-use tool (`Basin::set_compaction`). All
+    (`docs/modules/soil.md`); compaction of the fields set by the game since 2026-11-24 (baseline path after the machinery
+    weights, soil-protection law, soil-care programme; only units with the layered soil respond). All
     donors recalibrated once with it, together with seven new donors for the crystalline south and east, the
     Bohemian Massif and the Weinviertel: country median KGE 0.25 / 0.22 -> 0.61 / 0.56 (`docs/validation.md`).
     Frozen ground, the CO2 term in calibration and the glacier albedo variants retested and not adopted. The
@@ -338,10 +339,14 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     not yet in the game) connected at country scale, plus a local biophysical temperature effect of
     forest, settlements and cleared land on evapotranspiration and snowmelt. Follows the country
     package.
-14. Floodplains and storm water (decided 2026-11-24): retention areas, polders, river widening,
-    sewers and storm-water basins as build actions, after item 12. They plug into the flood damage of
-    the water fund (`docs/modules/society.md`, Mandatory costs) as a lower season peak or a higher
-    protection flow per unit.
+14. Floodplains and storm water (done 2026-11-24): reconnected floodplains and levee setbacks, controlled retention
+    polders (a store beside the reach above the bankfull or the 10-year flood, with return flow, evaporation and seepage to
+    the aquifer; `docs/modules/floodplains.md`), and in towns retention basins, unsealing and roof disconnection and the
+    separation of combined sewers (`docs/modules/stormwater.md`), as build actions with costs, refusals, previews and
+    approval effects. They act on the flood repair of the water fund through the simulated peaks (lower season peak per
+    unit) and on the combined-sewer overflows of the quality chain. On Greimpersdorf 1954-2023, reconnecting all restorable
+    floodplain lowers the mean annual outlet maximum by about 14 percent and the flood repair by about 40 percent; urban
+    measures do not change the daily river peaks of the Ybbs (`docs/validation.md`).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

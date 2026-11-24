@@ -53,12 +53,12 @@ fn shares(unit: usize, year: i32) -> [f64; 10] {
 }
 
 /// A temporary package directory with a `landscape/` folder of the chosen components.
-struct Fixture {
+pub(super) struct Fixture {
     dir: PathBuf,
 }
 
 impl Fixture {
-    fn new(name: &str, components: &[&str]) -> Self {
+    pub(super) fn new(name: &str, components: &[&str]) -> Self {
         let dir =
             std::env::temp_dir().join(format!("upstream-landscape-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
@@ -180,7 +180,7 @@ fn campaign_with_landscape(fixture: &Fixture, growth: f64) -> (Campaign, Game) {
     campaign_with_package(fixture, growth, package(8))
 }
 
-fn campaign_with_package(
+pub(super) fn campaign_with_package(
     fixture: &Fixture,
     growth: f64,
     pack: crate::package::Package,

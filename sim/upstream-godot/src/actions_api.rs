@@ -174,6 +174,24 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             persons: 0.0,
         },
+        "floodplain" | "polder" => Action::Floodplain {
+            unit: unit_arg(d, "unit", units)?,
+            hectares: f(d, "hectares", 0.0),
+            polder: kind == "polder",
+        },
+        "storm_water" => Action::StormWater {
+            unit: unit_arg(d, "unit", units)?,
+            measure: d
+                .get("measure")
+                .and_then(|v| v.try_to::<GString>().ok())
+                .map_or_else(|| "retention".to_string(), |s| s.to_string()),
+            share: f(d, "share", 0.1),
+            units: 0.0,
+        },
+        "soil_care" => Action::SoilCare {
+            unit: unit_arg(d, "unit", units)?,
+            units: 0.0,
+        },
         "station" => {
             let unit = u(d, "unit", -1);
             Action::Station {
@@ -805,6 +823,34 @@ impl UpstreamActions {
                 .and_then(|o| o.supply.unit(u).map(|s| s.reliability()))
                 .unwrap_or(1.0),
         );
+        // Floodplains, storm water and soil (flood_land.rs).
+        let works = c.works(None);
+        let w = &works[u];
+        d.set(
+            "floodplain_potential_ha",
+            c.floodplain_potential_ha(game, u).unwrap_or(0.0),
+        );
+        d.set("floodplain_ha", w.floodplain_ha);
+        d.set("polder_ha", w.polder_ha);
+        let basin = game.basin();
+        let stored: f64 = [basin.river.floodplain(u), basin.river.polder(u)]
+            .iter()
+            .flatten()
+            .map(|f| f.storage_m3)
+            .sum();
+        d.set("floodplain_storage_m3", stored);
+        d.set("sealed_ha", c.sealed_ha(game, u));
+        d.set("storm_retention", w.retention);
+        d.set("storm_unsealing", w.unsealing);
+        d.set("storm_separation", w.separation);
+        d.set("farmland_ha", c.farmland_ha(game, u));
+        d.set("soil_care", w.soil_care);
+        d.set("layered_soil", basin.has_layered_soil(u));
+        d.set(
+            "compaction",
+            c.field_compaction().get(u).copied().unwrap_or(-1.0),
+        );
+        d.set("soil_text", &g(&c.soil_text(game, u)));
         d
     }
 
@@ -1036,6 +1082,8 @@ impl UpstreamActions {
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
                 d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
+                // Rules for the land: the soil-protection law (section "Land and soil").
+                d.set("land", matches!(p.kind, PolicyKind::SoilProtection));
                 d.set(
                     "water",
                     matches!(

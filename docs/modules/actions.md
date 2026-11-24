@@ -43,6 +43,7 @@ below `show_below_days`.
 | Station (type, unit) | `monitoring`, units = cost factor of the type | `Knowledge::add_station`; type must be unlocked by research |
 | Research node | none (own price: `cost_units` x `meur_per_cost_unit` over `build_turns`) | `Knowledge::grant_node` after `KnowledgeTree::can_start` (prerequisites, real year) |
 | Laws | policies of the society crate | allocation rule, environmental flow fraction, pumping quota (permits), tariff; delay and capital from the crate |
+| Floodplain, polder, storm water, soil care | `floodplain_restoration`, `retention_polder`, `storm_retention`, `storm_unsealing`, `sewer_separation`, `soil_care` (kind `landscape`) | applied every season from the working projects, scaled by condition (`actions/flood_land.rs`; `docs/modules/floodplains.md`, `stormwater.md`, `soil.md`) |
 
 Orders are queued during the turn and go to `resolve_turn` when the season ends; a project ordered
 now has its first construction season in that call. Placement limits (reservoir fill time and lake

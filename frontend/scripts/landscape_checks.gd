@@ -90,7 +90,8 @@ func run(dir: String) -> int:
 	# docs/modules/country.md) skips their checks; its wetlands are still checked.
 	if not info["land_cover"] or not info["quality"]:
 		print("landscape: no land cover or quality data, their checks skipped")
-		return _wetlands(dir)
+		var w0 := _wetlands(dir)
+		return w0 if w0 != 0 else _flood_land(dir)
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")
@@ -176,7 +177,8 @@ func run(dir: String) -> int:
 	print("built share of unit %d: %.3f -> %.3f" % [_land_unit, built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
-	return _wetlands(dir)
+	var w := _wetlands(dir)
+	return w if w != 0 else _flood_land(dir)
 
 
 ## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
@@ -260,4 +262,79 @@ func _wetlands(dir: String) -> int:
 		return _fail("no wetland message after the order")
 	var insp: Dictionary = sim.view_inspect("wetlands", best)
 	print("wetland inspector: ", insp["rows"])
+	return 0
+
+
+## Floodplain, polder, storm-water and soil-care orders (docs/modules/floodplains.md,
+## stormwater.md, soil.md): quotes from Rust, the orders go through the budget, the works reach
+## the unit facts and the inspector of the land-cover view.
+func _flood_land(dir: String) -> int:
+	var c := _campaign(dir, false, false)
+	if c[2] != "":
+		return _fail(c[2])
+	var sim = c[0]
+	var actions = c[1]
+	var owners: PackedStringArray = actions.unit_owners()
+	var river := -1
+	var town := -1
+	var farm := -1
+	var best := [0.0, 0.0, 0.0]
+	for u in sim.unit_count():
+		if u < owners.size() and owners[u] != "":
+			continue
+		var i: Dictionary = actions.unit_info(u)
+		if i["floodplain_potential_ha"] > best[0]:
+			best[0] = i["floodplain_potential_ha"]
+			river = u
+		if i["sealed_ha"] > best[1]:
+			best[1] = i["sealed_ha"]
+			town = u
+		if i["farmland_ha"] > best[2]:
+			best[2] = i["farmland_ha"]
+			farm = u
+	print("flood and land units: river %d (%.0f ha restorable), town %d (%.0f ha sealed), fields %d (%.0f ha)" % [river, best[0], town, best[1], farm, best[2]])
+	var orders := []
+	if river >= 0 and best[0] >= 20.0:
+		orders.append(["floodplain", {"unit": river, "hectares": floorf(0.5 * best[0])}])
+		orders.append(["polder", {"unit": river, "hectares": floorf(0.4 * best[0])}])
+	if town >= 0 and best[1] >= 1.0:
+		orders.append(["storm_water", {"unit": town, "measure": "retention", "share": 0.25}])
+		orders.append(["storm_water", {"unit": town, "measure": "unsealing", "share": 0.25}])
+	if farm >= 0 and best[2] >= 10.0:
+		orders.append(["soil_care", {"unit": farm}])
+	if orders.is_empty():
+		print("flood and land: no unit fits, orders skipped")
+		return 0
+	for o in orders:
+		var q: Dictionary = actions.quote(o[0], o[1])
+		if not q["ok"]:
+			return _fail("%s quote: %s" % [o[0], q["error"]])
+		print("%s quote: %.2f M EUR, %d seasons; %s" % [o[0], q["capex_meur"], q["build_seasons"], q["effect"]])
+		var e: String = actions.plan(o[0], o[1])
+		if e != "":
+			return _fail("%s order: %s" % [o[0], e])
+	# A second programme on the same fields is refused with the reason.
+	if farm >= 0 and best[2] >= 10.0 and actions.quote("soil_care", {"unit": farm})["ok"]:
+		return _fail("a second soil-care programme was not refused")
+	for i in 14:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	var checks := []
+	if river >= 0 and best[0] >= 20.0:
+		var i: Dictionary = actions.unit_info(river)
+		print("river unit %d: %.0f ha reconnected, %.0f ha polder, %.0f m3 stored" % [river, i["floodplain_ha"], i["polder_ha"], i["floodplain_storage_m3"]])
+		checks.append(i["floodplain_ha"] > 0.0 and i["polder_ha"] > 0.0)
+	if town >= 0 and best[1] >= 1.0:
+		var i: Dictionary = actions.unit_info(town)
+		print("town unit %d: retention %.2f, disconnected %.2f" % [town, i["storm_retention"], i["storm_unsealing"]])
+		checks.append(i["storm_retention"] > 0.0 and i["storm_unsealing"] > 0.0)
+	if farm >= 0 and best[2] >= 10.0:
+		var i: Dictionary = actions.unit_info(farm)
+		print("field unit %d: %s" % [farm, i["soil_text"]])
+		checks.append(i["soil_care"] > 0.0 and i["compaction"] >= 0.0)
+	if false in checks:
+		return _fail("a floodplain, storm-water or soil-care order did not reach the unit")
+	for u in [river, town]:
+		if u >= 0:
+			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
 	return 0
