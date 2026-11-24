@@ -1,0 +1,136 @@
+# Whole-country model (Austria as one connected model)
+
+Roadmap item 11 (`docs/design.md`, section 9). Design and stage plan; the code follows stage by stage.
+Units: m3/s, mm, km2, days.
+
+So far every game package is one catchment above one gauge (Ybbs, Traun, Oetztaler Ache). The player leads a
+country, so the model has to cover the country: every river, every town, one budget and one set of laws. This
+page is the design and the stage plan; the validation numbers are in `docs/validation.md`.
+
+## 1. Design
+
+### 1.1 Domain and partition
+
+- **Terrain.** One country grid: Copernicus DEM GLO-90 (free for any use with attribution,
+  `pipeline/dem_copernicus.py`), averaged to 200 m cells in EPSG:3035 over 46.15 to 49.25 N, 9.3 to 17.4 E
+  (3128 x 1858 cells). The national BEV model (25 m, the catchment packages) ends at the border; the country
+  model needs the foreign headwaters of rivers that enter Austria, and 25 m over the country (134 million
+  cells) is far beyond what a coarse country model needs. Terrain analysis (depression filling, D8,
+  accumulation, units) is the existing Rust code (`terrain.rs`), run once on the country grid.
+- **Country mask.** The country's territory rasterised on the grid (Natural Earth admin-0, public domain,
+  selected by the ISO code of `region.toml`). It decides which units the player governs, not the hydrology.
+- **Domain.** All cells in the country plus every foreign cell whose water reaches a country cell, minus
+  everything that drains through a **cut point**. Cut points are listed in the region table
+  (`regions/austria/country.toml`); at each one the river leaves the model and its water re-enters as a
+  boundary inflow (`docs/modules/boundaries.md`) with the neighbour id of the society module, so the
+  diplomacy factor `border_flow_factor` acts on it:
+
+  | Cut point | Why | Inflow series | Neighbour |
+  |---|---|---|---|
+  | Danube at Passau, above the Inn | 47,000 km2 of Bavaria and Baden-Wuerttemberg | eHYD Achleiten minus Schaerding (Inn), Rust | germany |
+  | Alpenrhein at Bangs, above the Ill | Swiss and Liechtenstein Rhine, 4,650 km2 | eHYD Bangs | switzerland |
+  | March at Hohenau, below the Thaya | Moravia and the Czech Thaya, 24,100 km2 | eHYD Hohenau | czechia |
+
+  Smaller foreign headwaters stay in the model and are simulated like the rest: the Engadin (Inn above
+  Martina, about 1,950 km2), the Bavarian Inn between Kufstein and Passau (Mangfall, Alz with the Chiemsee,
+  Rott; the Inn is a border river below the Salzach), the Saalach in Bavaria, the upper Drau in Italy. Their
+  units belong to the neighbour (`country` column of the units), not to the player.
+- **Exits.** Rivers that leave the domain (Danube at Wolfsthal, Mur, Drau, Raab, Leitha, Lainsitz, Lech, Isar,
+  the Austrian Thaya into Czechia) end in outlet units. The network is a forest with several outlets; the
+  main outlet (the Danube exit) is the package's gauge unit.
+- **Water that leaves and comes back.** Austrian water that drains through a cut point (the Thaya and
+  the Austrian March tributaries above Hohenau, the Tyrolean Lech and Isar into the Danube above Passau)
+  is simulated up to the border, leaves the model there and is contained in the observed inflow at the cut.
+  Hindcasts are right; a player action on those rivers does not reach the lower March or the Danube.
+  Accepted limit, documented in the game's About text.
+- **Units.** 50 x 50 cells of 200 m (10 km, about 100 km2) with slivers merged, about 1,000 units. The design
+  draft sized the player country at 5 km cells (3,400); 10 km keeps the forcing package of the game below
+  1 GB (units x 27,027 days x 6 float32) and a season step well below a second. The per-catchment packages
+  (25 m terrain, 5 km units) stay for detailed play and calibration.
+
+### 1.2 Members and coupling
+
+The country is partitioned into **members**: the calibrated catchments (Ybbs above Opponitz, Ybbs between
+Opponitz and Greimpersdorf, Traun above Steeg, Oetztaler Ache above Tumpen) and the regionalisation zones of
+the rest. A member is a set of units with one parameter set.
+
+Two couplings were considered:
+
+1. **Lock step** of separate basins, each member's outlet feeding the next member's boundary inflow live
+   every day (`BoundaryInflows::set_live`, exists since the boundary module).
+2. **One network** with per-unit parameters: the members' units are concatenated, the outlet reach of an
+   upstream member gets the receiving reach as its downstream reach, and every unit keeps its member's
+   land parameters, flow velocity, karst parameters and aquifer cell.
+
+Decision: one network (`upstream_sim::assembly::assemble`). Both give the same discharge (test
+`assembled_equals_lock_step`, to 1e-9), but one network is one `Basin`: one game package, one water system
+with sources and demand nodes anywhere in the country, river calls of senior rights along the whole river,
+one quality network, one season step. Members on different terrain grids (the catchment packages) are
+assembled by joining their networks (stage 2); the country model builds its units on one grid and assigns
+the member parameters per unit (stage 3), which uses the same per-unit parameter paths.
+
+Basin-wide stays basin-wide: the frozen-ground switch, the snow layer's and the land-cover layer's own
+parameters, and the glacier layer's melt parameters (one set, from the Oetztal donor). Assembly of members
+with these layers is refused for now; the country model attaches them once to the whole network.
+
+### 1.3 Parameters for uncalibrated units (regionalisation)
+
+Donors are the calibrated sets: Ybbs above Opponitz (limestone Alps, karst), Ybbs between Opponitz and
+Greimpersdorf (flysch, molasse, valley gravels; the Greimpersdorf set), Traun above Steeg (Dachstein
+karst, lakes), Oetztaler Ache above Tumpen (high Alpine, glaciers; Hargreaves PET in calibration).
+Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
+Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
+attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
+Water Resources Research 44, W03413) found the same for 913 French catchments. With four donors, the
+method is **similarity by attributes with proximity as tie-break**: every unit takes the parameter set of the
+donor whose attribute vector is closest (standardised distance over mean elevation, karst share, mean annual
+precipitation and aridity index PET/P of the unit), with the centroid distance as a small additional term so
+neighbouring units with similar attributes share a donor. Glacier units take the Oetztal set. The donor of
+each unit is written to the unit table; the validation (stage 3) scores every gauge with the regionalised
+sets and reports the donor mix.
+
+The donors' land parameters include the precipitation corrections (`snow_correction`, `rain_correction`),
+which partly compensate the gauge undercatch of the forcing in their region; transferring them is part of
+the regionalisation and shows in the water balance of the validation gauges.
+
+### 1.4 Forcing
+
+- SPARTACUS (GeoSphere Austria, CC BY 4.0) covers Austria only (83,891 valid 1 km cells). The national
+  yearly files of the data hub are downloaded once (`spartacus_download.py --full`, 5.4 GB for 1961-2023)
+  instead of about 1,400 box requests (the API refuses requests over 10 million values).
+- ERA5-Land point series (`era5land_points.py`) on a coarse lattice (0.2 degrees latitude by 0.3 degrees
+  longitude, about 200 nodes over the domain, plus the nodes already cached for the catchments) supply
+  humidity, radiation and wind for Penman-Monteith and the years 1950 to 1960; each unit takes the nearest
+  downloaded node. A full 0.1 degree set would need about 1,300 nodes at 2.5 minutes each.
+- Units with less than half their area covered by SPARTACUS (foreign units and some border units) use
+  the reanalysis for the whole period, with the monthly linear scaling of the nearest unit that has
+  SPARTACUS coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the
+  best local estimate).
+- The country grid is too large for the full SPARTACUS cube in memory (191,000 cells x 23,000 days x 3
+  variables = 53 GB). The forcing is aggregated per year in Rust (unit means per day, streamed year by
+  year), then merged with the reanalysis as for the catchments.
+
+### 1.5 Game side
+
+- **One package** `data/export/austria/` with the country units (one `Basin`, per-unit parameter table
+  `unit_params.csv` beside the basin-wide `params.txt`, boundary inflows with neighbour ids, several outlets).
+- **Map.** Display grid of 1 km (about 600 x 330 cells) instead of 250 m; elevation bands, rivers and
+  units as in the catchment packages. Settlements from the population grids aggregated to the larger cells.
+- **Performance budget.** A season (about 90 days) of 1,000 units must step in under 0.5 s on the desktop;
+  the catchment model with aquifer and karst needs about 0.1 microseconds per unit-day (the 38-unit
+  Greimpersdorf model runs 27,027 days in 0.1 s), so the hydrology of a country season is about 10 ms. Layers that scale with units (quality, water use) are measured in stage 4.
+- **National versus per unit.** Budget, laws, approval, diplomacy, research and the climate state are
+  national already (society module). Demand, settlements, wells, health, wetlands, glaciers, land cover and
+  water quality stay per unit. Climate patterns (the CMIP6 and EURO-CORDEX scaling) are fitted per catchment
+  so far; the country package takes one national pattern (area mean) until patterns per region are fitted.
+
+## 2. Stages
+
+1. **Design** (this page). Done.
+2. **Assembly mechanism with a strict test.** Per-unit parameters in the basin, `assembly::assemble`,
+   `upstream-cli assemble`; the Ybbs at Greimpersdorf assembled from Ybbs above Opponitz and Ybbs between
+   Opponitz and Greimpersdorf against the monolithic Greimpersdorf model.
+3. **Austria-wide network and units**, forcing for all units, regionalised parameters, boundary inflows;
+   KGE per eHYD gauge in `docs/validation.md`.
+4. **Country game package** and loading in the game, `frontend/check.sh` with the default package
+   unchanged, smoke run of the country package.
