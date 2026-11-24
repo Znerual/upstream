@@ -79,6 +79,9 @@ pub struct UnitSources {
     /// Share of the population connected to a sewer (0..1).
     pub sewer_connection: f64,
     pub plants: Vec<Plant>,
+    /// Constant industrial load of the unit (direct releases to water of industrial
+    /// facilities, [`super::industry::unit_loads`]), g per day. Not part of `domestic`.
+    pub industry: Loads,
     /// Multiplier on the people served by the plants (population change since the plant list
     /// was compiled); 1 keeps the list.
     pub plant_scale: f64,
@@ -96,6 +99,7 @@ impl Default for UnitSources {
             people: 0.0,
             sewer_connection: 0.0,
             plants: Vec::new(),
+            industry: Loads::default(),
             plant_scale: 1.0,
             cropland_ha: 0.0,
             grassland_ha: 0.0,
@@ -187,6 +191,8 @@ pub struct UnitDay {
     pub to_river: Loads,
     /// Part of `to_river` that is domestic.
     pub domestic: Loads,
+    /// Part of `to_river` that is industrial (direct releases of facilities).
+    pub industry: Loads,
     /// Nitrogen leaching to the vadose zone and aquifer or karst, g N per day.
     pub leaching_n_g: f64,
 }
@@ -267,8 +273,9 @@ pub fn unit_day(
         * 1000.0
         / 365.0;
     UnitDay {
-        to_river: domestic + diffuse,
+        to_river: domestic + diffuse + u.industry,
         domestic,
+        industry: u.industry,
         leaching_n_g,
     }
 }
@@ -291,6 +298,25 @@ mod tests {
             salted_road_km: 10.0,
             ..UnitSources::default()
         }
+    }
+
+    #[test]
+    fn industry_adds_to_the_river_and_not_to_the_domestic_part() {
+        let p = SourceParams::default();
+        let mut u = unit();
+        let before = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        u.industry = Loads {
+            bod_g: 1000.0,
+            n_g: 200.0,
+            p_g: 20.0,
+            ..Loads::default()
+        };
+        let after = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        assert_eq!(after.domestic, before.domestic);
+        assert_eq!(after.industry, u.industry);
+        assert!((after.to_river.bod_g - before.to_river.bod_g - 1000.0).abs() < 1e-9);
+        assert!((after.to_river.n_g - before.to_river.n_g - 200.0).abs() < 1e-9);
+        assert!((after.to_river.p_g - before.to_river.p_g - 20.0).abs() < 1e-9);
     }
 
     #[test]

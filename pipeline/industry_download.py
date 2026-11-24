@@ -12,16 +12,18 @@ Sources (both CC BY 4.0, see docs/verification.md):
   their plant position (the estimated outfall of the list is not used: it can lie several km from
   the plant).
 
-Not used: the EEA Industrial Reporting database (E-PRTR, CC BY 4.0, point sources with releases
-to water). Its download host (sdi.eea.europa.eu) was unreachable when this was written; a loader
-for it would add rows with kind `factory`, source `eprtr` and the reported load.
+- Optional (`--eprtr TABLE`): the facilities of the EEA Industrial Reporting database (IED and
+  E-PRTR, CC BY 4.0) with reported direct releases to water, from the region table of
+  `eprtr_convert.py`. One row per facility, kind `factory`, source `eprtr`, year 0, no area. The
+  loads are not in the candidate list: `export_sites --eprtr TABLE` reads them from the same
+  table by the id `eprtr-<facility>` and decides which polygon a facility belongs to.
 
 Writes OUT.csv in the metric CRS of the population grid:
 id, kind (factory|plant), source, year (survey year, 0 if none), name, x, y, area_m2, load
 (factory: 0; plant: persons served).
 
 Usage: uv run --project pipeline python -I pipeline/industry_download.py POPULATION_JSON OUT.csv
-         [--corine DIR[,DIR...]] [--hydrowaste CSV --country ISO3]
+         [--corine DIR[,DIR...]] [--hydrowaste CSV --country ISO3] [--eprtr TABLE]
 """
 
 import argparse
@@ -37,6 +39,11 @@ from pyproj import Transformer
 CLASS = "121"
 
 
+def eprtr_id(facility: str) -> str:
+    """Site id of a facility; the same rule is applied by export_sites to the release table."""
+    return "eprtr-" + facility.replace(",", " ")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("population", type=pathlib.Path, help="population.json (grid extent and CRS)")
@@ -44,6 +51,7 @@ def main() -> None:
     parser.add_argument("--corine", default="", help="comma separated folders x<year> with CLC shapefiles")
     parser.add_argument("--hydrowaste", type=pathlib.Path)
     parser.add_argument("--country", default="AUT")
+    parser.add_argument("--eprtr", type=pathlib.Path, help="region table of industrial releases to water")
     args = parser.parse_args()
 
     grid = json.loads(args.population.read_text())
@@ -76,12 +84,25 @@ def main() -> None:
                     continue
                 rows.append([f"hydrowaste-{r['WASTE_ID']}", "plant", "hydrowaste", 0, r["WWTP_NAME"].strip(),
                              round(x, 1), round(y, 1), 0, float(r["POP_SERVED"])])
+    if args.eprtr:
+        to_grid = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
+        seen = set()
+        with open(args.eprtr, newline="") as handle:
+            for r in csv.DictReader(handle):
+                if r["facility"] in seen:
+                    continue
+                seen.add(r["facility"])
+                x, y = to_grid.transform(float(r["lon"]), float(r["lat"]))
+                if xs[0] <= x <= xs[1] and ys[0] <= y <= ys[1]:
+                    rows.append([eprtr_id(r["facility"]), "factory", "eprtr", 0, r["name"].replace(",", " "),
+                                 round(x, 1), round(y, 1), 0, 0])
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", newline="") as handle:
         w = csv.writer(handle)
         w.writerow(["id", "kind", "source", "year", "name", "x", "y", "area_m2", "load"])
         w.writerows(rows)
-    print(f"{sum(r[1] == 'factory' for r in rows)} industrial polygons, "
+    print(f"{sum(r[2] == 'corine-121' for r in rows)} industrial polygons, "
+          f"{sum(r[2] == 'eprtr' for r in rows)} reporting facilities, "
           f"{sum(r[1] == 'plant' for r in rows)} wastewater plants inside the grid")
 
 
