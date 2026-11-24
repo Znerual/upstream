@@ -33,3 +33,8 @@ taken so far.
 - Research claims in `docs/research/` rest mostly on search summaries. Check a number
   against its primary source before it becomes a game constant.
 - Raw and processed data stay out of git (`data/raw/`, `data/processed/`).
+- Validation results go into their own file in `docs/validation/` (one file per entry, named
+  `YYYY-MM-DD-NN-slug.md`, first line `# YYYY-MM-DD: title`). Start one with
+  `uv run --project pipeline python -I pipeline/validation_index.py --new "title"`, which also
+  rewrites the index `docs/validation.md`; never edit the index by hand. `frontend/check.sh`
+  fails when the index is stale.
