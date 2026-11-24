@@ -115,9 +115,10 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     let first_day = data.first_day + a as i64;
     let src = &data.values[a * u * VARS..b * u * VARS];
     let w0 = 0.1;
+    let started = std::time::Instant::now();
     let say = |msg: &str| {
         if opt.verbose {
-            eprintln!("fit: {msg}");
+            eprintln!("fit: [{:8.1} s] {msg}", started.elapsed().as_secs_f64());
         }
     };
 
@@ -756,6 +757,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         say("calibrating the amount coupling");
         let target = mean_site_correlation(&x, u, 0);
         calibrate_coupling(&mut p, target, opt);
+        say("done");
     }
     p.check_sizes()?;
     Ok(p)
@@ -769,13 +771,23 @@ fn variance_ratios(
     obs_annual_sd: &[f64],
     years: usize,
     seed: u64,
+    verbose: bool,
 ) -> (Vec<f64>, Vec<f64>) {
+    let t0 = std::time::Instant::now();
     let gen_ = Generator::new(params.clone());
+    let t1 = std::time::Instant::now();
     let start = days_from_civil(2001, 1, 1);
     let mut rng = Rng::new(seed);
     let mut state = gen_.stationary_state(start, &mut rng);
     let end = days_from_civil(2001 + years as i64, 1, 1);
     let out = gen_.generate_until(&mut state, end, seed, 7, &GenerateOptions::default());
+    if verbose {
+        eprintln!(
+            "fit:   probe: generator setup {:.2} s, {years} years generated in {:.2} s",
+            (t1 - t0).as_secs_f64(),
+            t1.elapsed().as_secs_f64()
+        );
+    }
     let u = params.units;
     let mut monthly = Vec::new();
     let mut annual = Vec::new();
@@ -814,7 +826,7 @@ fn calibrate_slow(p: &mut WeatherParams, obs_annual_sd: &[f64], opt: &FitOptions
     // Stage 1: slow variance share from the monthly means.
     let probe = |p: &mut WeatherParams, a2: &[f64; VARS], beta: &[f64; VARS]| {
         set(p, a2, beta);
-        variance_ratios(p, obs_annual_sd, years, seed)
+        variance_ratios(p, obs_annual_sd, years, seed, opt.verbose)
     };
     let (m1, _) = probe(p, &[0.0; VARS], &beta);
     let (m2, _) = probe(p, &[0.2; VARS], &beta);
@@ -836,7 +848,7 @@ fn calibrate_slow(p: &mut WeatherParams, obs_annual_sd: &[f64], opt: &FitOptions
     }
     set(p, &a2, &beta);
     if opt.verbose {
-        let (m, y) = variance_ratios(p, obs_annual_sd, years, seed);
+        let (m, y) = variance_ratios(p, obs_annual_sd, years, seed, false);
         eprintln!(
             "fit: alpha^2 {a2:.3?}\nfit: beta {beta:.3?}\nfit: variance ratio sim/obs monthly {m:.2?} annual {y:.2?}"
         );
@@ -878,10 +890,19 @@ fn calibrate_coupling(p: &mut WeatherParams, target: f64, opt: &FitOptions) {
     let end = days_from_civil(2001 + years as i64, 1, 1);
     let corr_at = |p: &mut WeatherParams, c: f64| -> f64 {
         p.amount_coupling = c;
+        let t0 = std::time::Instant::now();
         let g = Generator::new(p.clone());
+        let t1 = std::time::Instant::now();
         let mut rng = Rng::new(opt.seed ^ 0x55);
         let mut state = g.stationary_state(start, &mut rng);
         let out = g.generate_until(&mut state, end, opt.seed, 11, &GenerateOptions::default());
+        if opt.verbose {
+            eprintln!(
+                "fit:   coupling probe: generator setup {:.2} s, {years} years generated in {:.2} s",
+                (t1 - t0).as_secs_f64(),
+                t1.elapsed().as_secs_f64()
+            );
+        }
         mean_site_correlation(&out.values, p.units, 0)
     };
     let (mut lo, mut hi) = (0.1, 1.0);

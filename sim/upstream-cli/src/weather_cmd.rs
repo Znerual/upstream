@@ -156,8 +156,9 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
         },
         &opt,
     )?;
+    let fit_seconds = started.elapsed().as_secs_f64();
     fs::create_dir_all(out).map_err(|e| e.to_string())?;
-    fs::write(format!("{out}/params.txt"), params.to_text()).map_err(|e| e.to_string())?;
+    write_params(&format!("{out}/params.txt"), &params)?;
     let info = serde_json::json!({
         "training_years": [y0, y1],
         "forcing_package": dir,
@@ -169,6 +170,8 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
         "tau_short_days": params.tau_short_days,
         "tau_long_days": params.tau_long_days,
         "variables": VARIABLES,
+        "params_digest": format!("{:016x}", params.digest()),
+        "fit_seconds": fit_seconds,
     });
     fs::write(
         format!("{out}/fit.json"),
@@ -181,6 +184,34 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+/// Writes `params.txt` through a buffer, number by number (the text of a large region is several
+/// gigabytes).
+pub fn write_params(path: &str, params: &WeatherParams) -> Result<(), String> {
+    use std::io::Write as _;
+    struct Adapter<W: std::io::Write> {
+        inner: W,
+        error: Option<std::io::Error>,
+    }
+    impl<W: std::io::Write> std::fmt::Write for Adapter<W> {
+        fn write_str(&mut self, s: &str) -> std::fmt::Result {
+            self.inner.write_all(s.as_bytes()).map_err(|e| {
+                self.error = Some(e);
+                std::fmt::Error
+            })
+        }
+    }
+    let file = fs::File::create(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut w = Adapter {
+        inner: std::io::BufWriter::with_capacity(1 << 20, file),
+        error: None,
+    };
+    if params.write_text(&mut w).is_err() {
+        let e = w.error.map_or("formatting error".into(), |e| e.to_string());
+        return Err(format!("{path}: {e}"));
+    }
+    w.inner.flush().map_err(|e| format!("{path}: {e}"))
 }
 
 pub fn load_params(path: &str) -> Result<WeatherParams, String> {
