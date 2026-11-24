@@ -401,6 +401,21 @@ impl Options {
         }
     }
 
+    /// `--threads N` (default 1) and `--batch B` (candidates in flight, default N) of a DDS
+    /// calibration (`calibrate::dds_parallel`). The result depends on the seed and the batch,
+    /// not on the threads.
+    fn parallel(&self) -> Result<calibrate::Parallel, String> {
+        let threads: usize = self.get("threads", 1)?;
+        let batch = match self.0.get("batch") {
+            Some(_) => Some(self.get("batch", 1usize)?),
+            None => None,
+        };
+        if threads == 0 || batch == Some(0) {
+            return Err("--threads and --batch must be at least 1".into());
+        }
+        Ok(calibrate::Parallel::new(threads, batch))
+    }
+
     fn pet(&self) -> Result<Option<PetMethod>, String> {
         match self.0.get("pet").map(String::as_str) {
             None => Ok(None),
@@ -1683,10 +1698,38 @@ fn aquifer_pattern_per_unit(
     prefix: &str,
     table_path: &str,
 ) -> Result<basin::AquiferPattern, String> {
-    let raw = RawGrid::read(prefix)?;
-    if raw.bytes.len() != labels.len() {
+    let (class, log_k, sy) = aquifer_class_values(prefix, table_path)?;
+    if class.len() != labels.len() {
         return Err("lithology raster does not match the unit label grid".into());
     }
+    // Units without any mapped cell (abroad) get NaN: they take their set's calibrated values.
+    let mut mapped = vec![false; units];
+    for (&u, &c) in labels.iter().zip(&class) {
+        if u < units && usize::from(c) < log_k.len() {
+            mapped[u] = true;
+        }
+    }
+    let unmapped = |v: Vec<f64>| -> Vec<f64> {
+        v.into_iter()
+            .zip(&mapped)
+            .map(|(x, &m)| if m { x } else { f64::NAN })
+            .collect()
+    };
+    Ok(basin::AquiferPattern {
+        log10_conductivity_ms: unmapped(forcing::unit_class_mean(labels, &class, &log_k, units)),
+        porosity: unmapped(forcing::unit_class_mean(labels, &class, &sy, units)),
+    })
+}
+
+/// The lithology raster (class per fine cell, 255 unmapped) and the log10 conductivity (m/s) and
+/// specific yield of every class.
+type ClassValues = (Vec<u8>, Vec<f64>, Vec<f64>);
+
+/// The lithology raster (`prefix`, class per fine cell, 255 unmapped) and the log10 conductivity
+/// (m/s) and specific yield of every class from the region's aquifer table (the `default` row for
+/// classes it does not list).
+fn aquifer_class_values(prefix: &str, table_path: &str) -> Result<ClassValues, String> {
+    let raw = RawGrid::read(prefix)?;
     let table = groundwater::AquiferClassTable::parse(
         &fs::read_to_string(table_path).map_err(|e| e.to_string())?,
     )?;
@@ -1703,10 +1746,7 @@ fn aquifer_pattern_per_unit(
         log_k[i] = lk;
         sy[i] = y;
     }
-    Ok(basin::AquiferPattern {
-        log10_conductivity_ms: forcing::unit_class_mean(labels, &raw.bytes, &log_k, units),
-        porosity: forcing::unit_class_mean(labels, &raw.bytes, &sy, units),
-    })
+    Ok((raw.bytes, log_k, sy))
 }
 
 /// Spatial inputs of the distributed model from the options: the karst share per unit
@@ -2064,8 +2104,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         };
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        let result = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng);
-        println!("objective {objective_name}: {:.4}", result.best_value);
+        let parallel = options.parallel()?;
+        let result =
+            calibrate::dds_parallel(objective, &bounds, &x, evaluations, 0.2, &mut rng, parallel);
+        println!(
+            "objective {objective_name}: {:.4} (DDS batch {}, {} threads)",
+            result.best_value, parallel.batch, parallel.threads
+        );
         x = result.best;
         let mut text: String = names
             .iter()
@@ -2354,7 +2399,7 @@ fn usage() -> ! {
         "       upstream-cli country network <grid_prefix> --country <mask_prefix> --cuts <cuts.csv> [--factor 50] --out <dir>"
     );
     eprintln!(
-        "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
+        "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N] [--threads N] [--batch B]"
     );
     process::exit(2);
 }

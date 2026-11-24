@@ -81,7 +81,8 @@ of a package were shifted by the spin-up length; fixed with the steady start).
 
 Result: the country package converges in 3 to 4 cycles (2 to 3 steady starts; with the parameter zones of 2026-11-24 the last
 change is 1.1 mm of 594 mm active storage); before, it failed after 40 cycles. The country run of 1,216 units converges in 3
-to 5 cycles in a few seconds. The start barely moves the scores of the country validation (median KGE unchanged, single
+to 5 cycles in a few seconds; after round 2 of the zones (2026-11-24: slowly draining molasse zone, foreign units on their
+calibrated aquifer values) both converge in 9 cycles with the same last change (3.85 mm of 655 mm). The start barely moves the scores of the country validation (median KGE unchanged, single
 gauges by at most 0.03 in 1963-1992), whose periods begin 13 years after the start (`docs/validation.md`).
 
 ## 5. Tests

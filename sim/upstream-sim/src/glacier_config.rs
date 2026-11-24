@@ -18,12 +18,57 @@
 //! - `glacier_terrain = 1`: the shortwave radiation of every band is corrected for the band's mean
 //!   slope and aspect ([`crate::glacier_terrain`]);
 //! - `glacier_thickness_slope = 1`: the initial ice volume is spread over the bands by their
-//!   slope ([`ThicknessShape::Slope`]) instead of the plastic profile over the elevation range.
+//!   slope ([`ThicknessShape::Slope`]) instead of the plastic profile over the elevation range;
+//! - `glacier_turbulent = 1` (radiation model only): the sensible and latent heat of the melting
+//!   snow and ice surface ([`crate::turbulent`]) add to the melt energy ([`TurbulentConfig`]).
 
 use crate::glacier::{GlacierParams, Retreat};
 use crate::glacier_albedo::IceAlbedoSeries;
 use crate::glacier_layer::{self, BandRow, GlacierLayer, ThicknessShape};
 use crate::snow::{MeltModel, SnowParams};
+use crate::turbulent::{Stability, TurbulentParams};
+
+/// Turbulent heat flux of the radiation model: stability correction, wind over the glacier and
+/// roughness lengths (`docs/modules/snow-glacier.md`, section "Turbulent heat flux").
+#[derive(Clone, Debug, PartialEq)]
+pub struct TurbulentConfig {
+    pub stability: Stability,
+    /// Wind over the glacier over the wind of the forcing, dimensionless.
+    pub wind_factor: f64,
+    /// Momentum roughness length of ice and of snow, m.
+    pub z0_ice_m: f64,
+    pub z0_snow_m: f64,
+    /// Scalar over momentum roughness length, `z0T / z0m = z0q / z0m`.
+    pub scalar_ratio: f64,
+}
+
+impl Default for TurbulentConfig {
+    fn default() -> Self {
+        Self {
+            stability: Stability::Richardson,
+            wind_factor: 1.0,
+            // Brock et al. (2006, J. Glaciol. 52(177), section 7.2): mean of glacier ice 2.24 mm;
+            // melting snow stabilises at a few millimetres (their eq. 8 tends to about 2 mm).
+            z0_ice_m: 0.00224,
+            z0_snow_m: 0.002,
+            // z0T = z0q = z0m / 100 (Hock and Holmgren 2005, J. Glaciol. 51(172), p. 30).
+            scalar_ratio: 0.01,
+        }
+    }
+}
+
+impl TurbulentConfig {
+    /// Parameters of the surface with momentum roughness `z0_m` (2 m input height).
+    pub fn params(&self, z0_m: f64) -> TurbulentParams {
+        TurbulentParams {
+            roughness_m: z0_m,
+            scalar_ratio: self.scalar_ratio,
+            height_m: 2.0,
+            stability: self.stability,
+            wind_factor: self.wind_factor,
+        }
+    }
+}
 
 /// Glacier layer settings: model structure and fitted values.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +99,8 @@ pub struct GlacierConfig {
     /// Liquid water holding and refreezing factor of the glacier snow (`None`: snow defaults).
     pub holding: Option<f64>,
     pub refreeze: Option<f64>,
+    /// Radiation model only: turbulent heat flux of the melting surface (`None`: off).
+    pub turbulent: Option<TurbulentConfig>,
     /// Day of the 365-day calendar on which the hydrological year starts.
     pub year_start_doy: u32,
     /// Fitted values: degree-day factor of ice (temperature index), mm K-1 day-1.
@@ -84,6 +131,7 @@ impl Default for GlacierConfig {
             snow_albedo_brock: false,
             holding: None,
             refreeze: None,
+            turbulent: None,
             year_start_doy: 274,
             ice_degree_day_factor: 7.0,
             ice_temp_factor: 1.2,
@@ -95,7 +143,7 @@ impl Default for GlacierConfig {
 }
 
 /// Names of a parameter file that belong to the glacier layer (fitted values and structure).
-pub const NAMES: [&str; 17] = [
+pub const NAMES: [&str; 23] = [
     "ice_degree_day_factor",
     "ice_temp_factor",
     "ice_shortwave_factor",
@@ -113,6 +161,12 @@ pub const NAMES: [&str; 17] = [
     "glacier_snow_albedo_brock",
     "glacier_holding",
     "glacier_refreeze",
+    "glacier_turbulent",
+    "glacier_turbulent_stability",
+    "glacier_wind_factor",
+    "glacier_z0_ice",
+    "glacier_z0_snow",
+    "glacier_z0_scalar_ratio",
 ];
 
 impl GlacierConfig {
@@ -139,6 +193,17 @@ impl GlacierConfig {
             snow_albedo_brock: flag("glacier_snow_albedo_brock"),
             holding: get("glacier_holding"),
             refreeze: get("glacier_refreeze"),
+            turbulent: flag("glacier_turbulent").then(|| {
+                let t = TurbulentConfig::default();
+                TurbulentConfig {
+                    stability: get("glacier_turbulent_stability")
+                        .map_or(t.stability, Stability::from_code),
+                    wind_factor: get("glacier_wind_factor").unwrap_or(t.wind_factor),
+                    z0_ice_m: get("glacier_z0_ice").unwrap_or(t.z0_ice_m),
+                    z0_snow_m: get("glacier_z0_snow").unwrap_or(t.z0_snow_m),
+                    scalar_ratio: get("glacier_z0_scalar_ratio").unwrap_or(t.scalar_ratio),
+                }
+            }),
             year_start_doy: d.year_start_doy,
             ice_degree_day_factor: get("ice_degree_day_factor").unwrap_or(d.ice_degree_day_factor),
             ice_temp_factor: get("ice_temp_factor").unwrap_or(d.ice_temp_factor),
@@ -220,6 +285,17 @@ impl GlacierConfig {
         }
         if let Some(r) = self.refreeze {
             text.push_str(&format!("glacier_refreeze = {r}\n"));
+        }
+        if let (true, Some(t)) = (self.radiation, &self.turbulent) {
+            text.push_str(&format!(
+                "glacier_turbulent = 1\nglacier_turbulent_stability = {}\nglacier_wind_factor = {}\n\
+                 glacier_z0_ice = {}\nglacier_z0_snow = {}\nglacier_z0_scalar_ratio = {}\n",
+                t.stability.code(),
+                t.wind_factor,
+                t.z0_ice_m,
+                t.z0_snow_m,
+                t.scalar_ratio
+            ));
         }
         text
     }
@@ -307,6 +383,12 @@ impl GlacierConfig {
         }
         params.precipitation_gradient = self.precip_gradient;
         let mut index = params.clone();
+        if let (true, Some(t)) = (self.radiation, &self.turbulent) {
+            // Turbulent heat of the melting surface on ice (and firn) and on the glacier snow; the
+            // temperature-index fallback (no weather) stays without it.
+            params.ice.turbulent = Some(t.params(t.z0_ice_m));
+            params.snow.turbulent = Some(t.params(t.z0_snow_m));
+        }
         // Degree-day ice factor of the temperature-index path: the fitted one, or a typical
         // value (5 to 10 mm K-1 day-1, Hock 2003, J. Hydrol. 282, 104-115) when the radiation
         // set is fitted and the index path is only a fallback.
@@ -575,6 +657,95 @@ mod tests {
         assert!(a == d, "a climatology changed the degree-day path");
     }
 
+    /// FNV-1a hash of the bits of a basin run's outlet series, ice melt and final ice volume.
+    fn run_hash(config: &GlacierConfig, feed: Feed) -> u64 {
+        let (out, melt, _, b) = run(basin(config), 8, 2.0, feed);
+        let volume = b.glaciers.as_ref().unwrap().ice_volume_km3();
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for x in out.iter().chain([melt, volume].iter()) {
+            for byte in x.to_bits().to_le_bytes() {
+                h ^= u64::from(byte);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        h
+    }
+
+    /// The temperature-index layer and the radiation variants without the turbulent flux give the
+    /// same bits as the code before the turbulent flux was added (hashes recorded on that code).
+    #[test]
+    fn layers_without_the_turbulent_flux_are_bit_identical_to_before() {
+        let ti = GlacierConfig {
+            firn: true,
+            ice_degree_day_factor: 6.79,
+            snow_degree_day_factor: 5.2,
+            precip_gradient: 0.0001,
+            ..GlacierConfig::default()
+        };
+        let r1 = GlacierConfig {
+            snow_radiation: false,
+            ..radiation_config()
+        };
+        let hashes = [
+            run_hash(&ti, Feed::None),
+            run_hash(&ti, Feed::Basin),
+            run_hash(&r1, Feed::Basin),
+            run_hash(&radiation_config(), Feed::Basin),
+            run_hash(&radiation_config(), Feed::HandOver),
+        ];
+        assert_eq!(
+            hashes,
+            [
+                11_211_134_244_801_580_580,
+                11_211_134_244_801_580_580,
+                14_451_527_953_053_001_205,
+                9_672_781_084_145_267_695,
+                9_672_781_084_145_267_695,
+            ],
+            "{hashes:?}"
+        );
+    }
+
+    /// The turbulent flux changes the melt, the more the more wind, and only in the radiation model
+    /// with weather; the temperature-index fallback (no weather) ignores it. (The test weather is
+    /// dry, 0.45 kPa, so the evaporation outweighs the sensible heat and the melt drops.)
+    #[test]
+    fn turbulent_flux_adds_melt_in_the_radiation_model_only() {
+        let with = |wind_factor: f64| GlacierConfig {
+            turbulent: Some(TurbulentConfig {
+                wind_factor,
+                ..TurbulentConfig::default()
+            }),
+            ..radiation_config()
+        };
+        let (_, m0, ..) = run(basin(&radiation_config()), 4, 2.0, Feed::Basin);
+        let (_, m1, ..) = run(basin(&with(1.0)), 4, 2.0, Feed::Basin);
+        let (_, m3, ..) = run(basin(&with(3.0)), 4, 2.0, Feed::Basin);
+        assert!(
+            m1 != m0 && (m3 - m0).abs() > (m1 - m0).abs(),
+            "{m0} {m1} {m3}"
+        );
+        let (a, ..) = run(basin(&radiation_config()), 4, 2.0, Feed::None);
+        let (b, ..) = run(basin(&with(3.0)), 4, 2.0, Feed::None);
+        assert!(a == b, "the fallback without weather changed");
+        // The temperature-index model does not write or use the turbulent settings.
+        let ti = GlacierConfig {
+            radiation: false,
+            ..with(3.0)
+        };
+        assert!(!ti.structure_lines(false).contains("turbulent"));
+        assert!(
+            basin(&ti)
+                .glaciers
+                .as_ref()
+                .unwrap()
+                .params
+                .ice
+                .turbulent
+                .is_none()
+        );
+    }
+
     #[test]
     fn weather_handed_to_the_layer_equals_weather_given_to_the_basin() {
         let config = radiation_config();
@@ -591,16 +762,22 @@ mod tests {
     fn radiation_model_closes_the_water_balance_and_retreats() {
         // Mass balance of the basin including snow, ice and the area returned to the land, for the
         // radiation model with snow radiation melt, terrain factors and the slope thickness.
-        for snow_radiation in [false, true] {
+        let turbulent = Some(TurbulentConfig {
+            wind_factor: 4.0,
+            ..TurbulentConfig::default()
+        });
+        for (snow_radiation, turbulent) in [(false, None), (true, None), (true, turbulent)] {
             let config = GlacierConfig {
                 snow_radiation,
+                turbulent,
                 ..radiation_config()
             };
             let area = basin(&config).glaciers.as_ref().unwrap().area_km2();
             let (_, melt, error, b) = run(basin(&config), 25, 5.0, Feed::HandOver);
             assert!(
                 error.abs() < 1e-6,
-                "snow radiation {snow_radiation}: {error} mm"
+                "snow radiation {snow_radiation}, turbulent {}: {error} mm",
+                config.turbulent.is_some()
             );
             assert!(melt > 0.0);
             let after = b.glaciers.as_ref().unwrap().area_km2();
@@ -665,6 +842,13 @@ mod tests {
         let c = GlacierConfig {
             albedo_weight: Some(1.0),
             snow_albedo_days: Some(10.0),
+            turbulent: Some(TurbulentConfig {
+                stability: Stability::MoninObukhov,
+                wind_factor: 5.1,
+                z0_ice_m: 0.003,
+                z0_snow_m: 0.001,
+                scalar_ratio: 0.1,
+            }),
             ..radiation_config()
         };
         let mut text = c.structure_lines(true);

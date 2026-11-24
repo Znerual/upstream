@@ -11,12 +11,13 @@ extends CanvasLayer
 ## load. Screenshots: UPSTREAM_LOADING_SHOTS=DIR saves DIR/loading-<n>-<stage>.png at the start of
 ## every stage and in the middle of the flood record.
 
-const BG := Color(0.07, 0.09, 0.12)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.62, 0.68, 0.76)
-const ACCENT := Color(0.36, 0.66, 0.86)
-const DONE := Color(0.45, 0.74, 0.55)
-const TODO := Color(0.30, 0.34, 0.40)
+const Style := preload("res://scripts/style.gd")
+const BG := Style.PAPER
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const ACCENT := Style.INK
+const DONE := Style.INK_2
+const TODO := Style.RULE
 const LOADING_FPS := 20
 const MAP_STAGE := "Drawing the map"
 
@@ -52,8 +53,8 @@ func setup(title: String, dir: String) -> void:
 	box.custom_minimum_size = Vector2(520, 0)
 	box.add_theme_constant_override("separation", 6)
 	centre.add_child(box)
-	_label(box, "UPSTREAM", 13, DIM_TEXT)
-	_label(box, title, 30, TEXT)
+	Style.text(box, "Upstream", "kicker")
+	Style.text(box, title, "display")
 	_label(box, _package_line(dir), 13, DIM_TEXT)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
@@ -90,12 +91,8 @@ static func _package_line(dir: String) -> String:
 
 
 func _label(parent: Control, text: String, font_size: int, color: Color) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color)
 
 
 func _build_rows(labels: PackedStringArray) -> void:
@@ -127,7 +124,7 @@ func show_progress(p: Dictionary) -> void:
 		var label: Label = row[1]
 		var state := "done" if i < current else ("now" if i == current else "todo")
 		row[0].color = DONE if state == "done" else (ACCENT if state == "now" else TODO)
-		label.add_theme_color_override("font_color", TEXT if state == "now" else (DIM_TEXT if state == "done" else TODO.lightened(0.25)))
+		label.add_theme_color_override("font_color", TEXT if state == "now" else (DIM_TEXT if state == "done" else Style.INK_3))
 		row[2].text = "%.1f s" % seconds[label.text] if seconds.has(label.text) else ""
 	_set_fraction(p["fraction"])
 	_detail.text = p["detail"] if p["detail"] != "" else p["label"]
@@ -180,7 +177,7 @@ func map_ms() -> int:
 
 func show_error(text: String) -> void:
 	_detail.text = "The package could not be loaded: " + text
-	_detail.add_theme_color_override("font_color", Color(0.95, 0.55, 0.45))
+	_detail.add_theme_color_override("font_color", Style.ALERT)
 
 
 ## Removes the screen and restores the frame rate.

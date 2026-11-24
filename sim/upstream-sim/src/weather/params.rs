@@ -8,6 +8,7 @@
 //! solar radiation, wind (see [`VARIABLES`]). Index 0 is precipitation; "other" variables are
 //! indices 1 to 5 and are stored with index `v - 1`.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 
 pub use super::numeric::HARMONICS;
@@ -180,58 +181,95 @@ impl WeatherParams {
         (((unit * OTHER + other) * 12 + month) * CLASSES + class) * Z_N
     }
 
-    fn fields(&self) -> Vec<(&'static str, Vec<f64>)> {
+    /// Every field in text-file order, vectors borrowed (no copy of the large correlation
+    /// matrices).
+    /// Every parameter field with its name, in the order of the text form.
+    pub fn fields(&self) -> Vec<(&'static str, Cow<'_, [f64]>)> {
         vec![
-            ("units", vec![self.units as f64]),
-            ("reference_year", vec![self.reference_year]),
-            ("wet_threshold_mm", vec![self.wet_threshold_mm]),
-            ("trend_per_year", self.trend_per_year.to_vec()),
-            ("tau_short_days", vec![self.tau_short_days]),
-            ("tau_long_days", vec![self.tau_long_days]),
-            ("min_dtr_k", vec![self.min_dtr_k]),
-            ("precip_max_mm", vec![self.precip_max_mm]),
-            ("p_dry", self.p_dry.clone()),
-            ("p_amount", self.p_amount.clone()),
-            ("p_tail", self.p_tail.clone()),
-            ("p_corr", self.p_corr.clone()),
-            ("p_phi", self.p_phi.clone()),
-            ("seasonal_mean", self.seasonal_mean.clone()),
-            ("other_table", self.other_table.clone()),
-            ("other_beta", self.other_beta.clone()),
-            ("other_sigma_b", self.other_sigma_b.clone()),
-            ("other_cb", self.other_cb.clone()),
-            ("other_phi_b", self.other_phi_b.clone()),
-            ("other_ceps", self.other_ceps.clone()),
-            ("other_phi_eps", self.other_phi_eps.clone()),
-            ("class_dry_mm", vec![self.class_dry_mm]),
-            ("class_thr", self.class_thr.clone()),
-            ("other_delta", self.other_delta.clone()),
-            ("other_gamma", self.other_gamma.clone()),
-            ("other_resid_scale", self.other_resid_scale.clone()),
-            ("amount_corr", self.amount_corr.clone()),
-            ("amount_phi", self.amount_phi.clone()),
-            ("amount_coupling", vec![self.amount_coupling]),
-            ("slow_corr", self.slow_corr.clone()),
-            ("alpha", self.alpha.to_vec()),
-            ("beta", self.beta.to_vec()),
-            ("mean_std_30", self.mean_std_30.to_vec()),
-            ("mean_std_365", self.mean_std_365.to_vec()),
-            ("clim_mean", self.clim_mean.clone()),
-            ("clim_sd", self.clim_sd.clone()),
+            ("units", Cow::Owned(vec![self.units as f64])),
+            ("reference_year", Cow::Owned(vec![self.reference_year])),
+            ("wet_threshold_mm", Cow::Owned(vec![self.wet_threshold_mm])),
+            ("trend_per_year", Cow::Borrowed(&self.trend_per_year[..])),
+            ("tau_short_days", Cow::Owned(vec![self.tau_short_days])),
+            ("tau_long_days", Cow::Owned(vec![self.tau_long_days])),
+            ("min_dtr_k", Cow::Owned(vec![self.min_dtr_k])),
+            ("precip_max_mm", Cow::Owned(vec![self.precip_max_mm])),
+            ("p_dry", Cow::Borrowed(&self.p_dry[..])),
+            ("p_amount", Cow::Borrowed(&self.p_amount[..])),
+            ("p_tail", Cow::Borrowed(&self.p_tail[..])),
+            ("p_corr", Cow::Borrowed(&self.p_corr[..])),
+            ("p_phi", Cow::Borrowed(&self.p_phi[..])),
+            ("seasonal_mean", Cow::Borrowed(&self.seasonal_mean[..])),
+            ("other_table", Cow::Borrowed(&self.other_table[..])),
+            ("other_beta", Cow::Borrowed(&self.other_beta[..])),
+            ("other_sigma_b", Cow::Borrowed(&self.other_sigma_b[..])),
+            ("other_cb", Cow::Borrowed(&self.other_cb[..])),
+            ("other_phi_b", Cow::Borrowed(&self.other_phi_b[..])),
+            ("other_ceps", Cow::Borrowed(&self.other_ceps[..])),
+            ("other_phi_eps", Cow::Borrowed(&self.other_phi_eps[..])),
+            ("class_dry_mm", Cow::Owned(vec![self.class_dry_mm])),
+            ("class_thr", Cow::Borrowed(&self.class_thr[..])),
+            ("other_delta", Cow::Borrowed(&self.other_delta[..])),
+            ("other_gamma", Cow::Borrowed(&self.other_gamma[..])),
+            (
+                "other_resid_scale",
+                Cow::Borrowed(&self.other_resid_scale[..]),
+            ),
+            ("amount_corr", Cow::Borrowed(&self.amount_corr[..])),
+            ("amount_phi", Cow::Borrowed(&self.amount_phi[..])),
+            ("amount_coupling", Cow::Owned(vec![self.amount_coupling])),
+            ("slow_corr", Cow::Borrowed(&self.slow_corr[..])),
+            ("alpha", Cow::Borrowed(&self.alpha[..])),
+            ("beta", Cow::Borrowed(&self.beta[..])),
+            ("mean_std_30", Cow::Borrowed(&self.mean_std_30[..])),
+            ("mean_std_365", Cow::Borrowed(&self.mean_std_365[..])),
+            ("clim_mean", Cow::Borrowed(&self.clim_mean[..])),
+            ("clim_sd", Cow::Borrowed(&self.clim_sd[..])),
         ]
     }
 
     /// Text form: a header line, then for each field a line `name count` and a line of values
     /// (single-precision shortest round-trip). Order-independent on reading.
     pub fn to_text(&self) -> String {
-        let mut out = String::from("upstream-weather-params 1\n");
-        for (name, values) in self.fields() {
-            out.push_str(&format!("{name} {}\n", values.len()));
-            let line: Vec<String> = values.iter().map(|&v| format!("{}", v as f32)).collect();
-            out.push_str(&line.join(" "));
-            out.push('\n');
-        }
+        let mut out = String::new();
+        let _ = self.write_text(&mut out);
         out
+    }
+
+    /// Writes the text form of [`Self::to_text`] to `out` number by number, without a string per
+    /// number, so that the parameters of a large region do not need many times their size in
+    /// memory while they are written.
+    pub fn write_text<W: std::fmt::Write>(&self, out: &mut W) -> std::fmt::Result {
+        out.write_str("upstream-weather-params 1\n")?;
+        for (name, values) in self.fields() {
+            writeln!(out, "{name} {}", values.len())?;
+            for (i, &v) in values.iter().enumerate() {
+                if i > 0 {
+                    out.write_char(' ')?;
+                }
+                write!(out, "{}", v as f32)?;
+            }
+            out.write_char('\n')?;
+        }
+        Ok(())
+    }
+
+    /// 64-bit FNV-1a digest of every field name and every value at full (double) precision.
+    /// Two fits with the same digest produced bit-identical parameters; the text file keeps only
+    /// single precision, so this is the stricter check.
+    pub fn digest(&self) -> u64 {
+        const PRIME: u64 = 0x0000_0100_0000_01b3;
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for (name, values) in self.fields() {
+            for b in name.bytes() {
+                h = (h ^ u64::from(b)).wrapping_mul(PRIME);
+            }
+            h = (h ^ values.len() as u64).wrapping_mul(PRIME);
+            for v in values.iter() {
+                h = (h ^ v.to_bits()).wrapping_mul(PRIME);
+            }
+        }
+        h
     }
 
     pub fn from_text(text: &str) -> Result<Self, String> {

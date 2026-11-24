@@ -1,7 +1,8 @@
 // C[i][j] = sum_w popcount(B[w][i] & B[w][j]) for a band of output rows i in [row0, row0 + rows).
 //
-// B holds the flags of `series` series bit-packed along the days: `words x series` u32, row-major
-// (bit b of B[w][i] is day 32 w + b of series i; days past the end are zero bits). Integer
+// B holds the flags of `series` series bit-packed along the days: `series x words` u32, row-major
+// (the 64-bit rows of `upstream_sim::weather::pairs::pack_flags` read as pairs of u32, low word
+// first; days past the end are zero bits). Integer
 // arithmetic, so the counts are exact and independent of scheduling. Same 64 x 64 block layout
 // as gemm_tn.wgsl; blocks strictly below the diagonal are skipped (the host mirrors them).
 
@@ -45,18 +46,18 @@ fn main(
     for (var w0 = 0u; w0 < dims.words; w0 += TK) {
         for (var l = 0u; l < 4u; l++) {
             let e = flat + l * 256u;
-            let kk = e / TB;
-            let col = e % TB;
+            let kk = e % TK;
+            let col = e / TK;
             let w = w0 + kk;
             let gi = bi + col;
             let gj = bj + col;
             var xv = 0u;
             var yv = 0u;
             if (w < dims.words && gi < dims.series) {
-                xv = bits[w * dims.series + gi];
+                xv = bits[gi * dims.words + w];
             }
             if (w < dims.words && gj < dims.series) {
-                yv = bits[w * dims.series + gj];
+                yv = bits[gj * dims.words + w];
             }
             xs[kk][col] = xv;
             ys[kk][col] = yv;

@@ -8,8 +8,9 @@ extends RefCounted
 ## Environment for automated runs: UPSTREAM_WETLAND_SHARE=P sets the target to P percent of the
 ## unit (clamped to what one order can reach).
 
+const Style := preload("res://scripts/style.gd")
 const SHARE_ENV := "UPSTREAM_WETLAND_SHARE"
-const DIM := Color(0.66, 0.72, 0.80)
+const DIM := Style.INK_2
 
 ## Held weakly like in landuse.gd: the controller owns this object (through landuse.gd).
 var controller:
@@ -67,7 +68,7 @@ func follow_unit(unit: int) -> bool:
 
 func build_controls(box: VBoxContainer) -> void:
 	_state_label = _small(box, DIM)
-	_target_label = _small(box, Color(0.92, 0.94, 0.97))
+	_target_label = _small(box, Style.INK)
 	_slider = HSlider.new()
 	_slider.custom_minimum_size = Vector2(0, 18)
 	_slider.step = 0.0001

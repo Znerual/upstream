@@ -10,6 +10,17 @@ in shaders; deterministic results; a CPU fallback; no CUDA toolkit installed by 
 implement it as a workspace crate `sim/upstream-gpu` behind an interface whose CPU reference sits
 in `upstream-sim`.
 
+## Result after the wiring (country network, 2026-11-24)
+
+After the parallel CPU fit was merged (factor built once, batched generation, parallel clipping; 474 s for
+the 1,216-unit country on 10 threads), the GPU stages were wired into it (`weather fit --gpu`). On the
+country network the GPU cut the pair stages from 122 s to 26 s, but the whole fit took 576 s against 474 s
+for the CPU run right after it: the Jacobi clipping runs alongside the pair stages and ends later, and the
+calibration probes follow; the totals differ by machine load. Parameters were within the tolerance
+(correlations 1.2e-6, `alpha` and `beta` 3e-8, everything else identical). Validation entry
+`docs/validation/2026-11-24-16-country-weather-fit-with-gpu-nvidia-against-the-parallel-cpu.md`. The
+sections below are the investigation before the merge, against the serial fit.
+
 ## Answers in short
 
 1. **Which parts can run on the GPU.** The per-pair statistics map well onto GPU work: dry-day
@@ -126,25 +137,30 @@ GPU memory is under 0.5 GB, far inside 8 GB.
 
 ## 3. The implementation
 
-- `upstream_sim::weather::pairs` (CPU, in the simulation crate, no new dependency): the trait
-  `PairStatistics` with `joint_counts`, `masked_moments`, `cross_products` and
-  `tetrachoric_matrix` on `days x series` arrays, and `CpuPairs`, the reference with the arithmetic
-  of the fit loops (f64, ascending day order, so bit-identical to them).
+- `upstream_sim::weather::pairs` (from the parallel-fit branch): the pair stages as plain-array
+  functions with one row per unit (`pack_flags`, `joint_counts`, `tetrachoric_matrix`,
+  `masked_correlation`, `cross_products`; rayon, bit-identical for any thread count), and on top of
+  them the trait `PairStatistics` with the same arguments and `CpuPairs`, which calls them.
+  `weather::fit::fit_with(data, options, &dyn PairStatistics)` runs the fit with any
+  implementation; `fit` is `fit_with(.., &CpuPairs)`.
 - `sim/upstream-gpu` (workspace crate; `wgpu`, `pollster`, `bytemuck`): `GpuPairs` implements the
-  trait with three WGSL shaders (`shaders/gemm_tn.wgsl`, `joint_counts.wgsl`, `tetrachoric.wgsl`);
+  trait with three WGSL shaders (`shaders/gemm_nt.wgsl`, `joint_counts.wgsl`, `tetrachoric.wgsl`)
+  on the same row-per-unit layout (the 64-bit bit sets of `pack_flags` are read as pairs of 32-bit
+  words); a stage that fails on the device is recomputed on the CPU with a warning.
   `AdapterChoice` (`auto`, `nvidia`, `amd`, `intel` or an index from `list_adapters`; software
-  renderers such as llvmpipe are never chosen automatically); `pair_statistics(choice, options)`
-  falls back to `CpuPairs` when no adapter is found.
-- Tests (`sim/upstream-gpu/tests/kernels.rs`) run every kernel on each GPU that is present
-  (NVIDIA, AMD, Intel) against the CPU reference and pass without running anything on machines
-  without a GPU, so `cargo test --workspace` stays green on CI.
-- Examples: `fit_pairs` runs the fit with the pair stages behind the trait (a temporary copy of
-  `fit.rs` in `examples/fit_pairs/harness.rs` until the parallel-fit branch is merged and the stages
-  are wired into `fit.rs` itself) and compares all parameters with the unchanged fit;
-  `pair_kernels` times the stages of one month on the country data; `list_adapters`.
-
-The CLI option `weather fit --gpu [--gpu-adapter nvidia|intel|amd|<index>]` comes with the wiring
-into `fit.rs`.
+  renderers such as llvmpipe are never chosen automatically). `compare` holds the tolerance of the
+  GPU fit and compares parameter sets in memory or as streamed `params.txt` files.
+- CLI: `upstream-cli weather fit <forcing> --out DIR --gpu [--gpu-adapter nvidia|intel|amd|INDEX]`
+  (also `weather validate`, which now takes `--threads` as well); without a usable adapter it
+  prints a warning and runs on the CPU. `fit.json` records the implementation
+  (`pair_statistics`). `upstream-cli weather gpus` lists the adapters.
+- Tests (`sim/upstream-gpu/tests/kernels.rs`) run every kernel and a whole fit of a synthetic
+  24-unit region on each GPU that is present (NVIDIA, AMD, Intel) against the CPU and check the
+  tolerance and the determinism; without a GPU they pass without running anything, so
+  `cargo test --workspace` stays green on CI.
+- Examples: `pair_kernels` times the stages of one month on a forcing package; `compare_params`
+  compares two `params.txt` files against the tolerance; `dense_costs` times the dense linear
+  algebra; `list_adapters`.
 
 ## 4. Measurements
 
@@ -258,6 +274,8 @@ driver: check out the branch, then
     cargo run --release -p upstream-gpu --example list_adapters
     cargo test --release -p upstream-gpu
     cargo run --release -p upstream-gpu --example pair_kernels -- <forcing_dir> --adapters amd
-    cargo run --release -p upstream-gpu --example fit_pairs -- <forcing_dir> --backend amd --reference --repeat
+    cargo run --release -p upstream-cli -- weather fit <forcing_dir> --out /tmp/cpu
+    cargo run --release -p upstream-cli -- weather fit <forcing_dir> --out /tmp/amd --gpu-adapter amd
+    cargo run --release -p upstream-gpu --example compare_params -- /tmp/cpu/params.txt /tmp/amd/params.txt
 
 The tests pick the AMD adapter by PCI vendor ID (0x1002) and compare it with the CPU reference.

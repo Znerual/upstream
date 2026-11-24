@@ -17,10 +17,11 @@ extends Node
 ## the viewport width (`_fit`). Panels that can grow taller than their region scroll
 ## (`FitScroll`).
 
-const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const MARGIN := 8
+const Style := preload("res://scripts/style.gd")
+const PANEL_BG := Style.PAPER_PANEL
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const MARGIN := Style.SPACE_2
 
 var top_bar: HFlowContainer  # groups of the top bar
 var left_body: VBoxContainer  # content of the left dock
@@ -46,6 +47,7 @@ var _status_panel: PanelContainer
 var _tab_pages := {}
 var _fit_scrolls: Array = []
 var _windows: Array = []  # [panel, preferred size]
+var _scrim: ColorRect  # fades the map and the docks while a window is open
 
 
 ## Scroll container that is as tall as its content up to `max_height`, then scrolls.
@@ -73,12 +75,10 @@ class FitScroll:
 			custom_minimum_size.y = minf(_content.get_combined_minimum_size().y, max_height)
 
 
-static func style(bg: Color, margin := 8) -> StyleBoxFlat:
-	var s := StyleBoxFlat.new()
-	s.bg_color = bg
-	s.set_corner_radius_all(8)
-	s.set_content_margin_all(margin)
-	return s
+## Panel style of the design system (paper, hairline border, shadow). `bg` is kept for the
+## callers that pass their own colour; a dark colour of the old palette gets the paper.
+static func style(bg: Color, margin := 8) -> StyleBox:
+	return Style.panel_box(bg if bg.get_luminance() > 0.5 else Style.PAPER_PANEL, margin)
 
 
 func _ignore(c: Control) -> Control:
@@ -88,7 +88,7 @@ func _ignore(c: Control) -> Control:
 
 func build() -> void:
 	_ui = CanvasLayer.new()
-	_ui.layer = 2
+	_ui.layer = Style.LAYER_UI
 	add_child(_ui)
 	var root := VBoxContainer.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -99,7 +99,9 @@ func build() -> void:
 	# Top bar.
 	var top_margin := _margin_box(root, true)
 	_top_panel = PanelContainer.new()
-	_top_panel.add_theme_stylebox_override("panel", style(PANEL_BG, 8))
+	# The top bar is the masthead strip of the page: paper with a heavy ink rule below.
+	var masthead := Style.ink_box(Style.PAPER, Style.INK, 2.2, Style.InkBox.Edge.BOTTOM, 8, false, true)
+	_top_panel.add_theme_stylebox_override("panel", masthead)
 	top_margin.add_child(_top_panel)
 	top_bar = HFlowContainer.new()
 	top_bar.add_theme_constant_override("h_separation", 14)
@@ -140,7 +142,7 @@ func build() -> void:
 	# Status line.
 	var status_margin := _margin_box(root, false)
 	_status_panel = PanelContainer.new()
-	_status_panel.add_theme_stylebox_override("panel", style(PANEL_BG, 5))
+	_status_panel.add_theme_stylebox_override("panel", Style.panel_box(Style.PAPER, 5, false))
 	status_margin.add_child(_status_panel)
 	var status_row := HBoxContainer.new()
 	status_row.add_theme_constant_override("separation", 12)
@@ -170,8 +172,15 @@ func build() -> void:
 
 	# Windows lie in their own layer, under the top bar.
 	_overlay_layer = CanvasLayer.new()
-	_overlay_layer.layer = 4
+	_overlay_layer.layer = Style.LAYER_WINDOWS
 	add_child(_overlay_layer)
+	# A window takes the attention: the paper scrim fades what lies behind it.
+	_scrim = ColorRect.new()
+	_scrim.color = Color(Style.MAP_PAPER, 0.72)
+	_scrim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_scrim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_scrim.visible = false
+	_overlay_layer.add_child(_scrim)
 	overlay = Control.new()
 	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_ignore(overlay)
@@ -315,12 +324,20 @@ func add_region_panel(bottom: bool, min_width: float, max_share := 0.8) -> Array
 ## screen below the top bar. Returns the panel; the caller fills it.
 func add_window(preferred: Vector2, bg: Color) -> PanelContainer:
 	var panel := PanelContainer.new()
-	panel.add_theme_stylebox_override("panel", style(bg, 10))
+	panel.add_theme_stylebox_override("panel", Style.panel_box(Style.PAPER, Style.SPACE_4, true, Style.INK_3) if bg.get_luminance() < 0.5 else style(bg, 10))
 	panel.visible = false
+	panel.visibility_changed.connect(_update_scrim)
 	overlay.add_child(panel)
 	_windows.append([panel, preferred])
 	_fit.call_deferred()
 	return panel
+
+
+func _update_scrim() -> void:
+	var any := false
+	for w in _windows:
+		any = any or (w[0] as Control).visible
+	_scrim.visible = any
 
 
 ## The free map area between the docks in viewport pixels (the map is centred in it).

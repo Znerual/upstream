@@ -38,6 +38,18 @@ catchment directory written by `pipeline/build_region.py` (for example
    grid and outlet as `ybbs-opponitz`, so they serve its display. The script also copies the
    old band and parameter files into the output; they are not read and can be deleted.
 
+   The national borders of the map (`borders.json`, `docs/modules/views.md`, "National borders") follow the
+   display grid of `terrain.json`; the display step writes them after the terrain:
+
+   ```sh
+   uv run --project pipeline python -I pipeline/border_lines.py data/export/ybbs-opponitz \
+     --natural-earth data/raw/naturalearth --iso3 AUT \
+     --territory data/raw/population/statistik-austria/gemeinden-20260101/STATISTIK_AUSTRIA_GEM_20260101.shp
+   ```
+
+   (`[border]` of `regions/<region>/region.toml` names the country and the territory layer.) A catchment map
+   holds only the part of a border inside its extent; the Ybbs maps lie inside Austria and have none.
+
 2. The basin package for the distributed model, written by a Rust binary:
 
    ```sh
@@ -126,7 +138,10 @@ catchment directory written by `pipeline/build_region.py` (for example
    `package_problem`), like the library fingerprint. When a table, input, exporter or package file differs, or the
    package has no manifest, it shows "The game data is older than the region tables" with what changed and offers
    to re-export: `uv run --project pipeline python -I pipeline/build_region.py <catchment toml> --steps display
-   --out <package>` (about 10 s with built exporters), then it restarts once. `UPSTREAM_REEXPORT=1` re-exports
+   --out <package>` (about 10 s with built exporters), then it restarts once. A country package is re-exported
+   with `pipeline/build_country.py regions/<region>/country.toml --steps display --out <package>` (about 20 s;
+   the game's offer still names `build_region.py`). A package whose section `display` lacks a file the current
+   exporters always write (`EXPECTED_OUTPUTS` of `package_manifest.rs`: `borders.json`) is stale too. `UPSTREAM_REEXPORT=1` re-exports
    without asking; screenshot runs only print the warning. An exported game without `regions/` and `pipeline/`
    next to the project skips the check. `frontend/check.sh` fails on a stale or incomplete default package
    (`scripts/check_package.gd`). Not covered: library functions of `upstream-sim` that the exporters call, and
@@ -155,10 +170,17 @@ If the build fails, it shows the build output instead of a script error. Scripts
 extension classes through `Native.make("UpstreamSim")` and never name them directly, so an
 outdated library cannot cause a parse error. An exported game without `sim/` skips the check.
 
-`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the
-package (`check_package.gd`: manifest current, every exporter of the display step recorded, the climate,
-landscape and site tables present), runs the smoke tests and the loading check (`load_timing.gd`) and starts the game under xvfb; it fails on any
-script error and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
+`frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the saved theme
+against the design tokens (`make_theme.gd -- --check`), checks the charts (`chart_checks.gd`: every `Chart.new`
+passes axis labels and unit, the game's charts and their scales, enlarge and zoom), checks that the whole interface
+uses the design (`theme_checks.gd`: no colour literal, flat box or fallback font in an interface script, and in the
+running game every window, tool, the newspaper, About, the introduction and an enlarged chart use only the tokens,
+fonts and ink boxes of `style.gd`; `docs/ui-design.md` section 7), checks the
+package (`check_package.gd`: manifest current, every exporter of the display step recorded, the borders, climate,
+landscape and site tables present), runs the smoke tests, the border check (`border_checks.gd`: `borders.json` of
+every exported package loads and the terrain shader's distance field is zero on every border line) and the loading
+check (`load_timing.gd`) and starts the game under xvfb; it fails on any script error, on "CHART FAIL" (a chart
+shown without axis labels) and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
 after every merge or change that touches `sim/` or `frontend/`.
 
 Controls: "Next season" advances one meteorological season (DJF, MAM, JJA, SON; the game
@@ -249,8 +271,12 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # UPSTREAM_INTRO=0 skips it there); UPSTREAM_ABOUT=1 opens the About window; UPSTREAM_HOVER_UNIT=N
 # shows unit N as hovered in the status line; UPSTREAM_NEWS=paper|1|archive shows the folded newspaper,
 # the latest front page or the archive of world news, UPSTREAM_NEWS_PAGE=N front page N (0 oldest, -1
-# latest; automated runs hide the paper otherwise). Add --resolution 1280x720 (or 1920x1080) to the Godot
-# arguments for other window sizes.
+# latest; automated runs hide the paper otherwise); UPSTREAM_CHART_HOVER=F shows the hover box of every chart at
+# the fraction F of its width; UPSTREAM_CHART_ENLARGE=TEXT enlarges the first visible chart whose title contains TEXT
+# (UPSTREAM_CHART_ZOOM=F zooms it to the last share F of its time axis); UPSTREAM_FIGURE=delivered|safe|money|approval
+# opens the history chart of a key figure of the season report; UPSTREAM_FOCUS_UNITS=a,b puts units in focus.
+# frontend/tools/design_shots.sh OUT_DIR [NAME ...] takes the screenshots of every screen of docs/ui-design.md. Add --resolution 1280x720 (or 1920x1080) to the Godot arguments for other window
+# sizes (a taller window, for example 1440x1400 with a matching xvfb screen, shows the whole Season tab).
 # Loading: the blocking and the threaded load of the package give the same game, the threaded one
 # reports every stage in order with a fraction that never falls, and a last load from the flood-record
 # cache gives the same game too; prints the times and LOADING OK
@@ -273,21 +299,26 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
 | `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
 | `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
-| `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
-| `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
-| `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
+| `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, the build tools folded behind Build, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
+| `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector (place, the view value as a figure with its source, a ruled table, the population chart of a town), station markers, lake surfaces, the focus of the map (`set_focus`: dimming outside, ink outline, callout) |
+| `scripts/chart.gd` | The shared chart of every graph (season report, inspector, climate window, previews): time axis in years, months or categories with its title, y-axis with quantity and unit and round ticks, y range from the data with the zero rule and a break mark, hover box, markers, end labels, legend; `chart_checks.gd` is its check (every `Chart.new` with labels, the scales, the game's charts) |
+| `scripts/border_checks.gd` | Check of the national borders: `borders.json` of each package, the lines the extension loads, the distance field drawn by the terrain shader |
+| `scripts/hud.gd` | Season header and Next season button; Season tab with the season report as a front page (the season's stories ranked by alert level, the lead with its place on the map, four key figures that open their history, briefs, the accounts and measurements folded, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary with the lead story at the top of the map (dismissible, never blocking), which puts the lead's place in focus (views.gd `set_focus`); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
 | `scripts/news.gd`, `shaders/newsprint.gdshader` | Newspaper of historic world events (`docs/modules/events.md`): folded paper on the map after a season with news, front page (fictional masthead, lead story with picture, caption and credit, effects in the game, side stories or earlier front pages), Older, Newer and archive, Newspaper button in the top bar; pictures printed as halftone by the shader; `news_checks.gd` is its smoke test (pages, picture credits and licences, fonts) |
-| `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Old Standard TT and UnifrakturMaguntia (SIL OFL, licence texts beside them) |
+| `assets/news/`, `assets/fonts/` | Pictures of the front pages (`<event id>.jpg`, at most 640 x 480 px) with `credits.cfg` (title, author, licence, source, attribution, caption) and `CREDITS.md`; fonts Kalam (headings, map lettering), Source Sans 3 (numbers and text), Old Standard TT and UnifrakturMaguntia (the newspaper), all SIL OFL 1.1 with the licence texts beside them |
+| `scripts/style.gd`, `scripts/ink_box.gd`, `assets/theme/upstream.tres` | The design system (`docs/ui-design.md`): tokens (colours, alert levels, type scale, spacing, chart and map tokens, ramps, z-order), helpers (`text`, `rule`, `ink_box`, `label_sized`), the hand-drawn box, and the theme the project loads (`gui/theme/custom`), generated by `scripts/make_theme.gd` |
+| `scripts/theme_checks.gd` | Check that the interface uses only the design (scripts without colour literals, every control of every screen with token colours, design fonts and ink boxes) |
+| `tools/design_shots.sh` | Screenshots of every screen and state under xvfb (`OUT_DIR [NAME ...]`) |
 | `scripts/intro.gd` | One-page, skippable introduction at the start of an interactive game (role, goal, Next season, where views, build, research and reports are); skipped in automated runs unless `UPSTREAM_INTRO=1`, reopened from the About window |
 | `scripts/health.gd` | Public health: the epidemic markers of the Health view (red cross above every unit at the declaration threshold, `UpstreamSim.health_markers`) and the Health window (epidemic status under the fog, measures, health research, border health checks per neighbour; `UpstreamActions.health_status`, `plan_health_checks`) |
 | `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
-| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); history: towns grow in extent and houses rise out of the ground when a town grows, works open with a grow-in, stand derelict and then as brownfields after closing; the history control (year slider) in the legend of the water use view previews another year; the inspector shows opening and closing years with their source and a population sparkline; `sites_checks.gd` is their smoke test |
+| `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); history: towns grow in extent and houses rise out of the ground when a town grows, works open with a grow-in, stand derelict and then as brownfields after closing; the history control (year slider) in the legend of the water use view previews another year; the inspector shows opening and closing years with their source and a population chart; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
 | `scripts/wetland_tool.gd` | Controls of the wetland tool (drain or restore with a share slider; limits from `wetland_info`) |
 | `scripts/flood_tool.gd` | Controls of the Floodplain (reconnection or polder, hectares), Storm water (measure, share of the sealed area) and Soil care tools; facts from `unit_info` |
 | `scripts/smoke_climate.gd` | Headless smoke test of time and climate |
-| `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty), `river` (width and colour by the flow the river view may show), `flat` (outline) |
+| `shaders/` | `terrain_view` (band colour plus the view texture: ramp or class colours, desaturation and hatching by uncertainty; the national borders from their distance field, over every view), `river` (width and colour by the flow the river view may show), `flat` (outline) |
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
@@ -329,7 +360,9 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   estates abroad (GHSL non-residential surface, source `ghsl-nres`, dates `built`) their area and GHSL epochs
   (`docs/modules/sites.md`, Sites abroad).
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,
-  `river_mesh(lift)` (`UV2.x` unit), `band_limits()`, `band_color(i)`, `area_km2()`, `outlet_position()`.
+  `river_mesh(lift)` (`UV2.x` unit), `band_limits()`, `band_color(i)`, `area_km2()`, `outlet_position()`;
+  national borders (`borders.rs`): `border_lines()` (kind, countries, points in display cells), `border_sources()`,
+  `border_field(texels_per_cell, max_cells)` (distance field as `Image.FORMAT_RGF` bytes for the terrain shader).
 
 ## Design choices
 

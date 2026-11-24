@@ -5,7 +5,7 @@ Orchestration only, as build_region.py for catchments: downloads and format conv
 that changes simulation results in the Rust command line (`upstream-cli country ...`, `upstream-cli forcing`).
 
 Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<country>/country.toml
-       [--steps terrain,network,...] [--force]
+       [--steps terrain,network,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit;
@@ -15,8 +15,8 @@ validate after it), validate (the country model against the gauges, KGE per gaug
 package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
 a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
-forcing), display (the game package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing,
-boundary inflows, landscape components).
+forcing), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
+their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
 (UTrack moisture-recycling links of the units), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
@@ -53,6 +53,11 @@ class Country:
         self.dir = ROOT / "data/processed" / self.name
         self.dir.mkdir(parents=True, exist_ok=True)
         self.force = force
+        # Package directory of the display step (default data/export/<name>, option --out).
+        self.out = None
+        # Zone calibration on several cores (docs/modules/calibration.md): thread budget of the step and DDS batch.
+        self.threads = 1
+        self.batch = None
 
     def missing(self, *paths) -> bool:
         return self.force or not all((self.dir / p).exists() for p in paths)
@@ -255,11 +260,32 @@ class Country:
             br.python("export_era5land.py", cache, labels, self.dir / "era5land-raw", "--lattice", lattice)
         o0, o1 = c["overlap_years"]
         coverage = c.get("min_gridded_coverage", 0.5)
+        second = self.second_gridded()
         forcing = self.units() / "forcing"
         if self.missing(f"{self.units().name}/forcing/forcing.json"):
             br.run(CLI, "forcing", self.units(), "--gridded", self.dir / "spartacus-raw", "--reanalysis",
                    self.dir / "era5land-raw", "--out", forcing, "--overlap", f"{o0}-{o1}", "--min-coverage", coverage,
-                   "--reanalysis-below", coverage)
+                   "--reanalysis-below", coverage, *(["--gridded-2", second] if second else []))
+
+    def second_gridded(self) -> pathlib.Path | None:
+        """Gridded observations of a neighbour for the units abroad (`[climate] second_gridded`): DWD HYRAS-DE for
+        Germany (CC BY 4.0; precipitation, temperature, humidity, radiation), downloaded as cut-outs of the box
+        (hyras_download.py into data/raw/dwd-hyras/ with SOURCE.txt) and exported on the units (export_hyras.py). A unit
+        outside the national data takes it when it covers at least `min_gridded_coverage` of the unit; the other foreign
+        units keep the scaled reanalysis (docs/modules/country.md, 1.4)."""
+        c = self.config["climate"]
+        name = c.get("second_gridded")
+        if not name:
+            return None
+        if name != "dwd-hyras":
+            raise SystemExit(f"unknown second_gridded {name!r} (implemented: dwd-hyras)")
+        raw = ROOT / "data/raw/dwd-hyras"
+        years = c["reanalysis_dates"].split("/")
+        br.python("hyras_download.py", raw, "--bbox", self.bbox(), "--years", f"{years[0][:4]}-{years[1][:4]}")
+        out = self.dir / "hyras-raw"
+        if self.missing("hyras-raw/hyras.json"):
+            br.python("export_hyras.py", raw, self.dir / "grid/dem", self.units() / "labels", out)
+        return out
 
     def boundaries(self):
         """Boundary table of the cuts: the unit receiving each cut's water and its gauge series (the primary gauge pair,
@@ -304,12 +330,14 @@ class Country:
                 row, col = self.grid_cell(x, y, epsg)
                 point = {"row": row, "col": col, "area_km2": up.get("area_km2", area)}
             rows.append({"name": z["name"], **point, "minus": "", "params": z["params"], "pet": z.get("pet", "pm"),
+                         "velocity_reference_km2": z["velocity_reference_km2"],
                          "kind": "zone", "owners": ";".join(z.get("owners", [])),
                          "min_elevation_m": z.get("min_elevation_m", ""), "max_elevation_m": z.get("max_elevation_m", "")})
         path = self.dir / "donors.csv"
         with open(path, "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=["name", "row", "col", "area_km2", "minus", "params", "pet",
-                                                        "kind", "owners", "min_elevation_m", "max_elevation_m"])
+                                                        "velocity_reference_km2", "kind", "owners", "min_elevation_m",
+                                                        "max_elevation_m"])
             writer.writeheader()
             writer.writerows(rows)
         return path
@@ -323,37 +351,50 @@ class Country:
     def regionalise(self):
         length = self.config.get("regionalisation", {}).get("length_km", 100)
         basin = ["--basin-params", self.config["glaciers"]["donor"]] if self.config.get("glaciers") else []
+        settings = self.region["lithology_settings"]
         br.run(CLI, "country", "regionalise", self.units(), *self.common_args(), "--length-km", length, *basin,
+               "--aquifer-table", settings["aquifer_table"],
                "--out", self.units() / "unit_donors.csv")
 
     def zones(self):
         """Calibration of the parameter zones (`[[zone]]` with `[zone.calibration]`) inside the country model
         (`upstream-cli country calibrate`), one run per seed in `zone-calibration/<zone>/seed-<n>/`, against the units'
         donors of the current regionalisation; the seed with the best calibration objective becomes the zone's
-        `params` (with `params-source.txt`). `--zone` and `--seed` select single runs (for running seeds in parallel);
-        `--select` only picks the best of the finished seeds."""
+        `params` (with `params-source.txt`). `--zone` and `--seed` select single runs; `--threads N` runs the seeds of
+        all zones at once within N threads (`build_region.thread_plan`: the threads are dealt out over the runs, every
+        run gets the same DDS batch, `--batch`; one run holds about 1.7 GB); `--select` only picks the best of the
+        finished seeds."""
         settings = self.region["lithology_settings"]
         v = self.config.get("validation", {})
         donors = {d["name"]: d for d in self.config["donor"]}
-        for z in self.config.get("zone", []):
-            k = z.get("calibration")
-            if not k or (self.only_zone and z["name"] != self.only_zone):
-                continue
+        zones = [z for z in self.config.get("zone", [])
+                 if z.get("calibration") and not (self.only_zone and z["name"] != self.only_zone)]
+        runs = []
+        for z in zones if not self.select_only else []:
+            k = z["calibration"]
             base = ROOT / pathlib.Path(z["params"]).parent
-            seeds = [self.only_seed] if self.only_seed else k.get("seeds", [1])
-            for seed in seeds if not self.select_only else []:
+            for seed in [self.only_seed] if self.only_seed else k.get("seeds", [1]):
                 out = base / f"seed-{seed}"
                 if not self.force and (out / "params.txt").exists():
                     continue
                 bounds = ",".join(f"{n}={lo}:{hi}" for n, (lo, hi) in k.get("bounds", {}).items())
-                br.run(CLI, "country", "calibrate", self.units(), *self.common_args(), "--zone", z["name"],
-                       "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
-                       "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
-                       "--area-tolerance", v.get("area_tolerance", 0.2), *self.glacier_args(),
-                       "--cal-gauges", ",".join(k["gauges"]), "--params", ROOT / donors[k["start"]]["params"],
-                       "--calibrate", k.get("evaluations", 3000), "--seed", seed,
-                       "--objective", k.get("objective", "kge-logkge-mam7"),
-                       *(["--bounds", bounds] if bounds else []), "--out", out)
+                runs.append([CLI, "country", "calibrate", self.units(), *self.common_args(), "--zone", z["name"],
+                             "--aquifer-table", settings["aquifer_table"], "--unit-donors",
+                             self.units() / "unit_donors.csv", "--boundaries", self.dir / "boundaries/boundaries.csv",
+                             "--gauges", self.dir / "gauges.csv", "--area-tolerance", v.get("area_tolerance", 0.2),
+                             *self.glacier_args(), "--cal-gauges", ",".join(k["gauges"]),
+                             "--params", ROOT / donors[k["start"]]["params"],
+                             "--calibrate", k.get("evaluations", 3000), "--seed", seed,
+                             "--objective", k.get("objective", "kge-logkge-mam7"),
+                             *(["--bounds", bounds] if bounds else []), "--out", out])
+        plan = br.thread_plan(self.threads, len(runs), self.batch)
+        for cmd, threads in zip(runs, plan.threads):
+            if threads > 1 or plan.batch > 1:
+                cmd += ["--threads", threads, "--batch", plan.batch]
+        br.run_parallel(runs, plan.concurrent)
+        for z in zones:
+            k = z["calibration"]
+            base = ROOT / pathlib.Path(z["params"]).parent
             if self.only_seed:
                 continue
             done = {}
@@ -492,7 +533,7 @@ class Country:
 
     def display(self):
         d = self.config.get("display", {})
-        out = ROOT / "data/export" / self.name
+        out = self.out or ROOT / "data/export" / self.name
         out.mkdir(parents=True, exist_ok=True)
         (out / br.MANIFEST).unlink(missing_ok=True)
         units = self.units()
@@ -502,6 +543,7 @@ class Country:
         started = br.time.time()
         br.python("terrain_export.py", self.dir / "dem.tif", catchment, out, "--block", d.get("block", 5),
                   "--margin-cells", d.get("margin_cells", 4), "--river-km2", d.get("river_km2", 150))
+        border_inputs = br.display_borders(out, self.region)
         terrain_outputs = br.files_written_since(out, started)
         # Observed discharge at the package outlet (the main exit), if the region names a gauge for it.
         target = self.dir / "discharge.csv"
@@ -535,8 +577,9 @@ class Country:
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--",
                "--catchment", self.dir, "--units", blocks, "--out", out, *landscape)
         self.display_sites(out, ROOT / d.get("sites_params", "regions/common/sites.toml"))
-        inputs = [ROOT / "regions" / self.config["country"] / "country.toml", self.dir / "dem.tif",
-                  units / "labels.bin", units / "units.csv"]
+        inputs = [ROOT / "regions" / self.config["country"] / "country.toml",
+                  ROOT / "regions" / self.config["country"] / "region.toml", self.dir / "dem.tif",
+                  units / "labels.bin", units / "units.csv", *border_inputs]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)
 
     # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
@@ -720,9 +763,18 @@ def main() -> None:
     parser.add_argument("--zone", help="step zones: calibrate only this zone")
     parser.add_argument("--seed", type=int, help="step zones: run only this seed (no selection)")
     parser.add_argument("--select", action="store_true", help="step zones: only select the best finished seed")
+    parser.add_argument("--out", type=pathlib.Path,
+                        help="package directory of the display step (default data/export/<name>)")
+    parser.add_argument("--threads", type=int, default=1,
+                        help="step zones: threads of the step, shared by the zone runs (default 1: sequential DDS)")
+    parser.add_argument("--batch", type=int,
+                        help="step zones: DDS candidates in flight per run (default: the threads per run)")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
+    country.threads, country.batch = args.threads, args.batch
+    if args.out:
+        country.out = pathlib.Path(br.os.path.abspath(args.out))
     steps = args.steps.split(",")
     unknown = [s for s in steps if s not in STEPS]
     if unknown:

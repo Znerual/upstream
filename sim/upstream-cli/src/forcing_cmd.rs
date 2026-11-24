@@ -24,6 +24,14 @@
 //! failing the guard; they take the monthly scaling of the nearest unit (by centroid) that has
 //! gridded data, the best local estimate of the reanalysis bias. They are listed in `forcing.json`
 //! (`reanalysis_units`).
+//!
+//! A second gridded source (`--gridded-2 DIR`, the same export format with the header `hyras.json`:
+//! DWD HYRAS-DE for the German units, `pipeline/export_hyras.py`) covers units outside the first:
+//! a unit takes the first source that covers at least `--reanalysis-below` of its area. Where the
+//! second source has relative humidity (`HURS.bin`, %) and global radiation (`RSDS.bin`, W m-2),
+//! they replace the reanalysis (vapour pressure by FAO-56 equation 19); the reanalysis is scaled
+//! to the unit's own source and fills its gaps (HYRAS-DE: 1950, radiation after 2020). The units
+//! are listed in `forcing.json` (`second_gridded_units`).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -130,74 +138,98 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         .collect();
     let label_grid = RawGrid::read(&format!("{units_dir}/labels"))?; // header must exist
 
-    // Gridded station data (SPARTACUS export): precipitation and temperature per unit.
-    let g_header: serde_json::Value = serde_json::from_str(
-        &fs::read_to_string(format!("{gridded}/spartacus.json")).map_err(|e| e.to_string())?,
-    )
-    .map_err(|e| e.to_string())?;
-    let cells =
-        (g_header["ny"].as_u64().unwrap_or(0) * g_header["nx"].as_u64().unwrap_or(0)) as usize;
-    let g_index = read_u32_index(&format!("{gridded}/index.bin"))?;
-    let g_weights = forcing::unit_weights(&labels, &g_index, units);
-    let g_indexed = forcing::indexed_share(&labels, &g_index, units);
-    // Units mostly outside the gridded data use the scaled reanalysis throughout.
-    let reanalysis_only: Vec<bool> = g_indexed.iter().map(|&s| s < reanalysis_below).collect();
+    // Gridded station data: the main source (`--gridded`, SPARTACUS) and optionally a second one
+    // (`--gridded-2`, HYRAS-DE abroad). A unit takes the first source that covers at least
+    // `--reanalysis-below` of its area (with the default 0 every unit takes the main source), else the
+    // scaled reanalysis on every day.
+    let mut sources = vec![GriddedSource::open(&gridded, &labels, units)?];
+    if let Some(dir) = options.0.get("gridded-2") {
+        sources.push(GriddedSource::open(dir, &labels, units)?);
+    }
+    let source_of: Vec<Option<usize>> = (0..units)
+        .map(|u| (0..sources.len()).find(|&s| sources[s].indexed[u] >= reanalysis_below))
+        .collect();
+    let reanalysis_only: Vec<bool> = source_of.iter().map(Option::is_none).collect();
     // Reanalysis units stay at 1 for the guard; their (low) gridded share is reported below.
     let mut g_coverage: Vec<f64> = vec![1.0; units];
-    // The gridded export: one cube, or one folder per year (`years.txt`).
-    let chunks: Vec<String> = match fs::read_to_string(format!("{gridded}/years.txt")) {
-        Ok(text) => text
-            .lines()
-            .filter(|l| !l.trim().is_empty())
-            .map(|y| format!("{gridded}/{}", y.trim()))
-            .collect(),
-        Err(_) => vec![gridded.clone()],
-    };
+    // Per day and unit: precipitation, t_min, t_max, relative humidity (%), radiation (W m-2);
+    // NaN where the unit's source has no value (about 1.3 GB for the country model).
+    let mut station: BTreeMap<i64, Vec<[f64; 5]>> = BTreeMap::new();
     let mut g_dates: Vec<i64> = Vec::new();
-    let mut station: BTreeMap<i64, Vec<(f64, f64, f64)>> = BTreeMap::new();
-    for chunk in &chunks {
-        let dates: Vec<i64> = fs::read_to_string(format!("{chunk}/dates.txt"))
-            .map_err(|e| format!("{chunk}/dates.txt: {e}"))?
-            .lines()
-            .map(parse_date)
-            .collect::<Result<_, _>>()?;
-        let (rr, tn, tx) = (
-            read_f32(&format!("{chunk}/RR.bin"))?,
-            read_f32(&format!("{chunk}/TN.bin"))?,
-            read_f32(&format!("{chunk}/TX.bin"))?,
-        );
-        if rr.len() != dates.len() * cells || tn.len() != rr.len() || tx.len() != rr.len() {
-            return Err(format!("{chunk}: cube size does not match dates and cells"));
+    for (k, source) in sources.iter().enumerate() {
+        let mine: Vec<bool> = source_of.iter().map(|&s| s == Some(k)).collect();
+        if !mine.contains(&true) {
+            continue;
         }
-        for (k, &day) in dates.iter().enumerate() {
-            let span = k * cells..(k + 1) * cells;
-            for field in [&rr, &tn, &tx] {
-                let c = forcing::coverage(&g_weights, &g_indexed, &field[span.clone()]);
-                for ((low, v), &r) in g_coverage.iter_mut().zip(c).zip(&reanalysis_only) {
-                    if !r {
-                        *low = low.min(v);
+        for chunk in &source.chunks {
+            let dates: Vec<i64> = fs::read_to_string(format!("{chunk}/dates.txt"))
+                .map_err(|e| format!("{chunk}/dates.txt: {e}"))?
+                .lines()
+                .map(parse_date)
+                .collect::<Result<_, _>>()?;
+            let cube = |name: &str| read_f32(&format!("{chunk}/{name}.bin"));
+            let (rr, tn, tx) = (cube("RR")?, cube("TN")?, cube("TX")?);
+            // Humidity and radiation: only in sources that have them (HYRAS).
+            let optional = |name: &str| -> Result<Option<Vec<f32>>, String> {
+                if std::path::Path::new(&format!("{chunk}/{name}.bin")).exists() {
+                    cube(name).map(Some)
+                } else {
+                    Ok(None)
+                }
+            };
+            let (hurs, rsds) = (optional("HURS")?, optional("RSDS")?);
+            let cells = source.cells;
+            let size = dates.len() * cells;
+            if rr.len() != size
+                || tn.len() != size
+                || tx.len() != size
+                || hurs.as_ref().is_some_and(|v| v.len() != size)
+                || rsds.as_ref().is_some_and(|v| v.len() != size)
+            {
+                return Err(format!("{chunk}: cube size does not match dates and cells"));
+            }
+            for (d, &day) in dates.iter().enumerate() {
+                let span = d * cells..(d + 1) * cells;
+                for field in [&rr, &tn, &tx] {
+                    let c =
+                        forcing::coverage(&source.weights, &source.indexed, &field[span.clone()]);
+                    for ((low, v), &m) in g_coverage.iter_mut().zip(c).zip(&mine) {
+                        if m {
+                            *low = low.min(v);
+                        }
                     }
                 }
+                forcing::check_coverage(&g_coverage, min_coverage, "gridded data")?;
+                let p = forcing::aggregate(&source.weights, &rr[span.clone()]);
+                let lo = forcing::aggregate(&source.weights, &tn[span.clone()]);
+                let hi = forcing::aggregate(&source.weights, &tx[span.clone()]);
+                let nan = vec![f64::NAN; units];
+                let rh = hurs.as_ref().map_or(nan.clone(), |v| {
+                    forcing::aggregate(&source.weights, &v[span.clone()])
+                });
+                let sw = rsds.as_ref().map_or(nan, |v| {
+                    forcing::aggregate(&source.weights, &v[span.clone()])
+                });
+                if let Some(u) = (0..units).find(|&u| {
+                    mine[u] && !(p[u].is_finite() && lo[u].is_finite() && hi[u].is_finite())
+                }) {
+                    return Err(format!("unit {u} has no valid gridded value on day {day}"));
+                }
+                let row = station
+                    .entry(day)
+                    .or_insert_with(|| vec![[f64::NAN; 5]; units]);
+                for u in (0..units).filter(|&u| mine[u]) {
+                    row[u] = [p[u], lo[u], hi[u], rh[u], sw[u]];
+                }
             }
-            forcing::check_coverage(&g_coverage, min_coverage, "gridded data")?;
-            let p = forcing::aggregate(&g_weights, &rr[span.clone()]);
-            let lo = forcing::aggregate(&g_weights, &tn[span.clone()]);
-            let hi = forcing::aggregate(&g_weights, &tx[span]);
-            if let Some(u) = (0..units).find(|&u| {
-                !reanalysis_only[u] && !(p[u].is_finite() && lo[u].is_finite() && hi[u].is_finite())
-            }) {
-                return Err(format!("unit {u} has no valid gridded value on day {day}"));
+            if k == 0 {
+                g_dates.extend(dates);
             }
-            station.insert(day, (0..units).map(|u| (p[u], lo[u], hi[u])).collect());
         }
-        g_dates.extend(dates);
     }
-    for (c, (&r, &s)) in g_coverage
-        .iter_mut()
-        .zip(reanalysis_only.iter().zip(&g_indexed))
-    {
-        if r {
-            *c = s;
+    for (u, c) in g_coverage.iter_mut().enumerate() {
+        if reanalysis_only[u] {
+            *c = sources[0].indexed[u];
         }
     }
     let nearest_gridded: Vec<usize> = {
@@ -223,6 +255,14 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             "{} of {units} units below {:.0} % gridded coverage use the scaled reanalysis on every day",
             reanalysis_only.iter().filter(|&&r| r).count(),
             reanalysis_below * 100.0
+        );
+    }
+    let second_units: Vec<usize> = (0..units).filter(|&u| source_of[u] == Some(1)).collect();
+    if !second_units.is_empty() {
+        println!(
+            "{} units take the second gridded source ({})",
+            second_units.len(),
+            sources[1].dir
         );
     }
 
@@ -282,8 +322,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             for k in 0..r_days {
                 let day = r_first_day + k as i64;
                 if let (true, Some(s)) = (in_years(day, o0, o1), station.get(&day)) {
+                    let [p, lo, hi, ..] = s[u];
+                    if !(p.is_finite() && lo.is_finite() && hi.is_finite()) {
+                        continue;
+                    }
                     model.push(reanalysis_unit(u, k));
-                    let (p, lo, hi) = s[u];
                     reference.push(DailyWeather {
                         precipitation_mm: p,
                         t_min_c: lo,
@@ -308,42 +351,47 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     let mut first_station_day = None;
     // Check statistics over the units with gridded data.
     let gridded_area: f64 = (0..units)
-        .filter(|&u| !reanalysis_only[u])
+        .filter(|&u| source_of[u] == Some(0))
         .map(|u| area[u])
         .sum();
     let (mut check_s, mut check_r) = (Vec::new(), Vec::new());
     let mut tmax_diff = (0.0, 0usize);
     for (k, &day) in days.iter().enumerate() {
         let s = station.get(&day);
-        if s.is_some() && first_station_day.is_none() {
+        if g_dates.binary_search(&day).is_ok() && first_station_day.is_none() {
             first_station_day = Some(day);
         }
         let (mut cs, mut cr) = (0.0, 0.0);
         for u in 0..units {
             let r = reanalysis_unit(u, k);
             let scaled = scaling[u].apply(&r, month(day));
-            let (p, lo, hi) = s.filter(|_| !reanalysis_only[u]).map_or(
+            let v = s
+                .filter(|_| !reanalysis_only[u])
+                .map(|v| v[u])
+                .filter(|v| v[..3].iter().all(|x| x.is_finite()));
+            let (p, lo, hi) = v.map_or(
                 (scaled.precipitation_mm, scaled.t_min_c, scaled.t_max_c),
-                |v| v[u],
+                |v| (v[0], v[1], v[2]),
             );
-            values.extend(
-                [
-                    p,
-                    lo,
-                    hi,
-                    r.vapour_pressure_kpa,
-                    r.solar_radiation_mj,
-                    r.wind_2m_ms,
-                ]
-                .map(|v| v as f32),
-            );
-            if let (true, Some(v), false) = (in_years(day, c0, c1), s, reanalysis_only[u]) {
-                cs += area[u] / gridded_area * v[u].0;
+            // Humidity and radiation of the gridded source where it has them, else the reanalysis.
+            let ea = v
+                .filter(|v| v[3].is_finite())
+                .map_or(r.vapour_pressure_kpa, |v| {
+                    forcing::vapour_pressure_from_relative_humidity(v[3], lo, hi)
+                });
+            let rs = v
+                .filter(|v| v[4].is_finite())
+                .map_or(r.solar_radiation_mj, |v| {
+                    forcing::radiation_mj_from_mean_flux(v[4])
+                });
+            values.extend([p, lo, hi, ea, rs, r.wind_2m_ms].map(|v| v as f32));
+            if let (true, Some(v), Some(0)) = (in_years(day, c0, c1), v, source_of[u]) {
+                cs += area[u] / gridded_area * v[0];
                 cr += area[u] / gridded_area * scaled.precipitation_mm;
-                tmax_diff.0 += area[u] / gridded_area * (scaled.t_max_c - v[u].2);
+                tmax_diff.0 += area[u] / gridded_area * (scaled.t_max_c - v[2]);
             }
         }
-        if in_years(day, c0, c1) && s.is_some() {
+        if in_years(day, c0, c1) && s.is_some() && g_dates.binary_search(&day).is_ok() {
             check_s.push(cs);
             check_r.push(cr);
             tmax_diff.1 += 1;
@@ -392,8 +440,11 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         // mean renormalised; packages without this key were built with NaN units (read as no
         // precipitation) and are rebuilt by the pipeline.
         "aggregation": "skip-missing-cells",
-        "sources": {"precipitation_temperature": "gridded from gridded_from, scaled reanalysis before",
-                    "humidity_radiation_wind": "reanalysis"},
+        "second_gridded_units": second_units,
+        "second_gridded": sources.get(1).map(|s| s.dir.clone()),
+        "sources": {"precipitation_temperature": "gridded from gridded_from (the second gridded source for second_gridded_units), scaled reanalysis before and for reanalysis_units",
+                    "humidity_radiation": "the second gridded source where it has them, else the reanalysis",
+                    "wind": "reanalysis"},
     });
     fs::write(
         format!("{out}/forcing.json"),
@@ -413,6 +464,48 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         tmax_diff.0 / tmax_diff.1.max(1) as f64
     );
     Ok(())
+}
+
+/// A gridded station dataset exported per cell (`export_spartacus.py`, `export_hyras.py`): its
+/// cells mapped to the units, and its year folders.
+struct GriddedSource {
+    dir: String,
+    cells: usize,
+    weights: forcing::Weights,
+    /// Share of every unit's area inside the dataset's cells.
+    indexed: Vec<f64>,
+    chunks: Vec<String>,
+}
+
+impl GriddedSource {
+    fn open(dir: &str, labels: &[usize], units: usize) -> Result<Self, String> {
+        let header = ["spartacus.json", "hyras.json"]
+            .iter()
+            .map(|h| format!("{dir}/{h}"))
+            .find(|p| std::path::Path::new(p).exists())
+            .ok_or(format!("{dir}: no spartacus.json or hyras.json"))?;
+        let h: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&header).map_err(|e| e.to_string())?)
+                .map_err(|e| e.to_string())?;
+        let cells = (h["ny"].as_u64().unwrap_or(0) * h["nx"].as_u64().unwrap_or(0)) as usize;
+        let index = read_u32_index(&format!("{dir}/index.bin"))?;
+        // One cube, or one folder per year (`years.txt`).
+        let chunks = match fs::read_to_string(format!("{dir}/years.txt")) {
+            Ok(text) => text
+                .lines()
+                .filter(|l| !l.trim().is_empty())
+                .map(|y| format!("{dir}/{}", y.trim()))
+                .collect(),
+            Err(_) => vec![dir.to_string()],
+        };
+        Ok(Self {
+            dir: dir.to_string(),
+            cells,
+            weights: forcing::unit_weights(labels, &index, units),
+            indexed: forcing::indexed_share(labels, &index, units),
+            chunks,
+        })
+    }
 }
 
 /// One line per data set: the coverage range over the units, and every unit below 100 %.

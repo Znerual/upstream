@@ -2,7 +2,8 @@
 //!
 //! The package is written by `pipeline/terrain_export.py`: `terrain.json` (header),
 //! `elevation.f32`, `mask.u8` and `band.u8`; the `export_package` binary adds `unit.u16`,
-//! the unit catchment of every cell. World coordinates: one unit is one grid cell
+//! the unit catchment of every cell, and `pipeline/border_lines.py` the national borders
+//! (`borders.json`, optional; [`crate::borders`]). World coordinates: one unit is one grid cell
 //! (`cell_m` metres); x points east, z south, y up. Heights are the elevation in metres
 //! divided by `cell_m` and multiplied by the vertical exaggeration.
 
@@ -10,7 +11,7 @@ use std::{fs, path::Path};
 
 use serde::Deserialize;
 
-use crate::package::NO_UNIT;
+use crate::{borders::Borders, package::NO_UNIT};
 
 /// Band index marking cells outside the catchment.
 pub const OUTSIDE: u8 = 255;
@@ -66,6 +67,8 @@ pub struct Terrain {
     /// Unit catchment per cell, [`NO_UNIT`] outside the catchment.
     pub unit: Vec<u16>,
     pub exaggeration: f32,
+    /// National borders on the map (empty for a package without `borders.json`).
+    pub borders: Borders,
     /// Heights of the (width+1) x (height+1) cell corners, world units.
     corner_height: Vec<f32>,
 }
@@ -150,7 +153,9 @@ impl Terrain {
             .iter()
             .map(|b| u16::from_le_bytes(*b))
             .collect();
-        Self::from_parts(header, elevation, mask, band, unit)
+        let mut terrain = Self::from_parts(header, elevation, mask, band, unit)?;
+        terrain.borders = Borders::load(dir)?.unwrap_or_default();
+        Ok(terrain)
     }
 
     fn from_parts(
@@ -185,6 +190,7 @@ impl Terrain {
             band,
             unit,
             exaggeration: DEFAULT_EXAGGERATION,
+            borders: Borders::default(),
             corner_height: Vec::new(),
         };
         terrain.rebuild_corners();
@@ -255,6 +261,7 @@ impl Terrain {
             band: vec![0; width * height],
             unit: vec![0; width * height],
             exaggeration: DEFAULT_EXAGGERATION,
+            borders: Borders::default(),
             corner_height: Vec::new(),
         };
         t.rebuild_corners();

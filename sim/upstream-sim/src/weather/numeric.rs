@@ -181,8 +181,132 @@ pub fn tetrachoric(t1: f64, t2: f64, p_both: f64, rule: &(Vec<f64>, Vec<f64>)) -
     0.5 * (lo + hi)
 }
 
+/// Value of an empty `f64` sum (`Iterator::sum`), the start of every dot product below, so that
+/// the tiled kernels reproduce `iter().map(..).sum()` bit for bit.
+fn sum_start() -> f64 {
+    std::iter::empty::<f64>().sum()
+}
+
 /// Lower Cholesky factor of a symmetric positive-definite `n x n` matrix (row-major), or `None`.
+///
+/// Every entry is computed as in the textbook row-by-row algorithm,
+/// `l_ij = (a_ij - sum_{k<j} l_ik l_jk) / l_jj` with the sum taken in the order `k = 0, 1, ...`,
+/// so the factor is bit-identical to [`cholesky_serial`] and independent of the number of
+/// threads. Only the order in which entries are computed changes: column blocks of
+/// [`CHOLESKY_BLOCK`] columns, the part of each sum that runs over earlier blocks computed for 4 x 4
+/// tiles of entries at once (independent accumulators, each still summed in order) and the rows
+/// below the diagonal block in parallel.
 pub fn cholesky(a: &[f64], n: usize) -> Option<Vec<f64>> {
+    if n < 2 * CHOLESKY_BLOCK {
+        return cholesky_serial(a, n);
+    }
+    use rayon::prelude::*;
+    const B: usize = CHOLESKY_BLOCK;
+    let mut l = vec![0.0; n * n];
+    let mut packed = Vec::new();
+    for j0 in (0..n).step_by(B) {
+        let j1 = (j0 + B).min(n);
+        let bw = j1 - j0;
+        // Rows j0..j1, columns 0..j0, transposed: packed[k * bw + b] = l[j0 + b][k].
+        packed.clear();
+        packed.resize(j0 * bw, 0.0);
+        for b in 0..bw {
+            for k in 0..j0 {
+                packed[k * bw + b] = l[(j0 + b) * n + k];
+            }
+        }
+        // Diagonal block, row by row as in the serial algorithm.
+        for i in j0..j1 {
+            for j in j0..=i {
+                let mut s = a[i * n + j];
+                for k in 0..j {
+                    s -= l[i * n + k] * l[j * n + k];
+                }
+                if i == j {
+                    if s <= 1e-12 {
+                        return None;
+                    }
+                    l[i * n + i] = s.sqrt();
+                } else {
+                    l[i * n + j] = s / l[j * n + j];
+                }
+            }
+        }
+        // Rows j0..j1, columns j0..j1 (the finished diagonal block): diag[b * bw + c] = l[j0+b][j0+c].
+        let diag: Vec<f64> = (0..bw * bw)
+            .map(|bc| l[(j0 + bc / bw) * n + j0 + bc % bw])
+            .collect();
+        let packed = &packed;
+        let diag = &diag;
+        l[j1 * n..]
+            .par_chunks_mut(4 * n)
+            .enumerate()
+            .for_each(|(chunk, rows)| {
+                let nr = rows.len() / n;
+                let i0 = j1 + 4 * chunk;
+                // Part of the sums over the earlier blocks (k < j0), tiles of 4 rows x 4 columns.
+                let mut part = [[0.0f64; B]; 4];
+                let mut b0 = 0;
+                while b0 < bw {
+                    let cw = (bw - b0).min(4);
+                    let mut acc = [[0.0f64; 4]; 4];
+                    for r in 0..nr {
+                        for c in 0..cw {
+                            acc[r][c] = a[(i0 + r) * n + j0 + b0 + c];
+                        }
+                    }
+                    if nr == 4 && cw == 4 {
+                        let (r0, rest) = rows.split_at(n);
+                        let (r1, rest) = rest.split_at(n);
+                        let (r2, r3) = rest.split_at(n);
+                        for k in 0..j0 {
+                            let p = &packed[k * bw + b0..k * bw + b0 + 4];
+                            let x = [r0[k], r1[k], r2[k], r3[k]];
+                            for r in 0..4 {
+                                for c in 0..4 {
+                                    acc[r][c] -= x[r] * p[c];
+                                }
+                            }
+                        }
+                    } else {
+                        for k in 0..j0 {
+                            for r in 0..nr {
+                                let x = rows[r * n + k];
+                                for c in 0..cw {
+                                    acc[r][c] -= x * packed[k * bw + b0 + c];
+                                }
+                            }
+                        }
+                    }
+                    for r in 0..nr {
+                        for c in 0..cw {
+                            part[r][b0 + c] = acc[r][c];
+                        }
+                    }
+                    b0 += cw;
+                }
+                // Rest of each sum inside the diagonal block (k = j0..j), then the division.
+                for r in 0..nr {
+                    let row = &mut rows[r * n..(r + 1) * n];
+                    for b in 0..bw {
+                        let mut s = part[r][b];
+                        for c in 0..b {
+                            s -= row[j0 + c] * diag[b * bw + c];
+                        }
+                        row[j0 + b] = s / diag[b * bw + b];
+                    }
+                }
+            });
+    }
+    Some(l)
+}
+
+/// Column-block width of the parallel [`cholesky`].
+pub const CHOLESKY_BLOCK: usize = 32;
+
+/// Reference row-by-row Cholesky factor (Golub and Van Loan, algorithm 4.2.1), used for small
+/// matrices and as the reference of the tests.
+pub fn cholesky_serial(a: &[f64], n: usize) -> Option<Vec<f64>> {
     let mut l = vec![0.0; n * n];
     for i in 0..n {
         for j in 0..=i {
@@ -230,6 +354,109 @@ pub fn lower_mul(l: &[f64], n: usize, x: &[f64], y: &mut [f64]) {
         let row = &l[i * n..i * n + i + 1];
         y[i] = row.iter().zip(x).map(|(a, b)| a * b).sum();
     }
+}
+
+/// [`lower_mul`] for several vectors at once: `xs` holds `xs.len() / n` vectors of length `n`
+/// one after the other, `ys` receives the products in the same layout. Bit-identical to calling
+/// [`lower_mul`] per vector (every dot product is summed in the same order).
+pub fn lower_mul_many(l: &[f64], n: usize, xs: &[f64], ys: &mut [f64]) {
+    let count = xs.len() / n.max(1);
+    let mut t = vec![0.0; n * count];
+    lower_mul_many_t(l, n, xs, &mut t);
+    for i in 0..n {
+        for v in 0..count {
+            ys[v * n + i] = t[i * count + v];
+        }
+    }
+}
+
+/// [`lower_mul_many`] with the products element-major: `ys[i * count + v]` is element `i` of the
+/// product with vector `v`. `L` is read once for all vectors, and blocks of its rows are shared
+/// between threads when the product is large; each dot product is summed in the order of
+/// [`lower_mul`], so the result is bit-identical to it and independent of the number of threads.
+pub fn lower_mul_many_t(l: &[f64], n: usize, xs: &[f64], ys: &mut [f64]) {
+    let count = xs.len() / n.max(1);
+    if count == 0 {
+        return;
+    }
+    // Products below about a million multiplications are faster on one thread.
+    if count == 1 || n * (n + 1) / 2 * count < 1 << 20 {
+        let mut y = vec![0.0; n];
+        for (v, x) in xs.chunks_exact(n).enumerate() {
+            lower_mul(l, n, x, &mut y);
+            for (i, &val) in y.iter().enumerate() {
+                ys[i * count + v] = val;
+            }
+        }
+        return;
+    }
+    use rayon::prelude::*;
+    // Vectors in groups of LANES, interleaved per element within a group:
+    // xt[(g * n + k) * LANES + j] = xs[g * LANES + j][k] (zero beyond the last vector).
+    const LANES: usize = 8;
+    let groups = count.div_ceil(LANES);
+    let mut xt = vec![0.0; groups * n * LANES];
+    for (v, x) in xs.chunks_exact(n).enumerate() {
+        let (g, j) = (v / LANES, v % LANES);
+        for (k, &val) in x.iter().enumerate() {
+            xt[(g * n + k) * LANES + j] = val;
+        }
+    }
+    let start = sum_start();
+    // Two rows of L share every load of the vectors; each accumulator sums in the order of
+    // `lower_mul` (k = 0, 1, ...), so the tiling does not change any value.
+    const ROWS: usize = 16;
+    ys[..n * count]
+        .par_chunks_mut(ROWS * count)
+        .enumerate()
+        .for_each(|(block, out)| {
+            let i0 = block * ROWS;
+            let rows = out.len() / count;
+            let mut r = 0;
+            while r < rows {
+                let pair = rows - r >= 2;
+                let i = i0 + r;
+                for g in 0..groups {
+                    let xg = &xt[g * n * LANES..(g + 1) * n * LANES];
+                    let mut acc0 = [start; LANES];
+                    let mut acc1 = [start; LANES];
+                    let row0 = &l[i * n..i * n + i + 1];
+                    if pair {
+                        let row1 = &l[(i + 1) * n..(i + 1) * n + i + 2];
+                        // Shared part of the two rows, then the last term of row i + 1.
+                        for (k, (&a0, &a1)) in row0.iter().zip(row1).enumerate() {
+                            let x: &[f64; LANES] =
+                                xg[k * LANES..(k + 1) * LANES].try_into().unwrap();
+                            for j in 0..LANES {
+                                acc0[j] += a0 * x[j];
+                                acc1[j] += a1 * x[j];
+                            }
+                        }
+                        let x: &[f64; LANES] =
+                            xg[(i + 1) * LANES..(i + 2) * LANES].try_into().unwrap();
+                        for j in 0..LANES {
+                            acc1[j] += row1[i + 1] * x[j];
+                        }
+                    } else {
+                        for (k, &a) in row0.iter().enumerate() {
+                            let x: &[f64; LANES] =
+                                xg[k * LANES..(k + 1) * LANES].try_into().unwrap();
+                            for j in 0..LANES {
+                                acc0[j] += a * x[j];
+                            }
+                        }
+                    }
+                    let lanes = (count - g * LANES).min(LANES);
+                    out[r * count + g * LANES..r * count + g * LANES + lanes]
+                        .copy_from_slice(&acc0[..lanes]);
+                    if pair {
+                        out[(r + 1) * count + g * LANES..(r + 1) * count + g * LANES + lanes]
+                            .copy_from_slice(&acc1[..lanes]);
+                    }
+                }
+                r += if pair { 2 } else { 1 };
+            }
+        });
 }
 
 /// Number of terms of the annual harmonic basis: constant and four cosine/sine pairs.
@@ -286,10 +513,24 @@ pub fn solve_linear(a: &[f64], b: &[f64], n: usize) -> Vec<f64> {
 /// Eigenvalues and eigenvectors (columns, row-major `n x n`) of a symmetric matrix by cyclic
 /// Jacobi rotations (Golub and Van Loan, section 8.5).
 pub fn symmetric_eigen(a: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
-    let mut m = a.to_vec();
+    let (vals, vt) = symmetric_eigen_rows(a, n);
     let mut v = vec![0.0; n * n];
+    for k in 0..n {
+        for i in 0..n {
+            v[i * n + k] = vt[k * n + i];
+        }
+    }
+    (vals, v)
+}
+
+/// [`symmetric_eigen`] with the eigenvectors as rows (`vt[k * n + i]` is component `i` of
+/// eigenvector `k`). The rotations of the eigenvector matrix then run along rows (contiguous in
+/// memory); the arithmetic and therefore every value is the same as with columns.
+pub fn symmetric_eigen_rows(a: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
+    let mut m = a.to_vec();
+    let mut vt = vec![0.0; n * n];
     for i in 0..n {
-        v[i * n + i] = 1.0;
+        vt[i * n + i] = 1.0;
     }
     for _ in 0..60 {
         let off: f64 = (0..n)
@@ -316,44 +557,55 @@ pub fn symmetric_eigen(a: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
                     m[k * n + p] = c * akp - s * akq;
                     m[k * n + q] = s * akp + c * akq;
                 }
-                for k in 0..n {
-                    let (apk, aqk) = (m[p * n + k], m[q * n + k]);
-                    m[p * n + k] = c * apk - s * aqk;
-                    m[q * n + k] = s * apk + c * aqk;
+                let (head, tail) = m.split_at_mut(q * n);
+                let (row_p, row_q) = (&mut head[p * n..p * n + n], &mut tail[..n]);
+                for (apk, aqk) in row_p.iter_mut().zip(row_q.iter_mut()) {
+                    let (x, y) = (*apk, *aqk);
+                    *apk = c * x - s * y;
+                    *aqk = s * x + c * y;
                 }
-                for k in 0..n {
-                    let (vkp, vkq) = (v[k * n + p], v[k * n + q]);
-                    v[k * n + p] = c * vkp - s * vkq;
-                    v[k * n + q] = s * vkp + c * vkq;
+                let (head, tail) = vt.split_at_mut(q * n);
+                let (vp, vq) = (&mut head[p * n..p * n + n], &mut tail[..n]);
+                for (vkp, vkq) in vp.iter_mut().zip(vq.iter_mut()) {
+                    let (x, y) = (*vkp, *vkq);
+                    *vkp = c * x - s * y;
+                    *vkq = s * x + c * y;
                 }
             }
         }
     }
-    ((0..n).map(|i| m[i * n + i]).collect(), v)
+    ((0..n).map(|i| m[i * n + i]).collect(), vt)
 }
 
 /// Nearest valid correlation matrix: eigenvalues below `floor` are raised to it and the
 /// diagonal is rescaled to one (Higham-style clipping; adequate for matrices that are nearly
-/// positive semi-definite).
+/// positive semi-definite). Rows of the result are computed in parallel; each entry sums over the
+/// eigenvectors in the same order as a serial loop.
 pub fn clip_to_correlation(a: &[f64], n: usize, floor: f64) -> Vec<f64> {
-    let (vals, vecs) = symmetric_eigen(a, n);
+    use rayon::prelude::*;
+    let (vals, vt) = symmetric_eigen_rows(a, n);
+    let lam: Vec<f64> = vals.iter().map(|v| v.max(floor)).collect();
     let mut out = vec![0.0; n * n];
-    for k in 0..n {
-        let lam = vals[k].max(floor);
-        for i in 0..n {
-            let vik = vecs[i * n + k] * lam;
-            for j in 0..n {
-                out[i * n + j] += vik * vecs[j * n + k];
+    out.par_chunks_mut(n.max(1))
+        .enumerate()
+        .for_each(|(i, row)| {
+            for k in 0..n {
+                let vik = vt[k * n + i] * lam[k];
+                let vk = &vt[k * n..(k + 1) * n];
+                for (o, &vjk) in row.iter_mut().zip(vk) {
+                    *o += vik * vjk;
+                }
             }
-        }
-    }
+        });
     let d: Vec<f64> = (0..n).map(|i| out[i * n + i].max(1e-12).sqrt()).collect();
-    for i in 0..n {
-        for j in 0..n {
-            out[i * n + j] /= d[i] * d[j];
-        }
-        out[i * n + i] = 1.0;
-    }
+    out.par_chunks_mut(n.max(1))
+        .enumerate()
+        .for_each(|(i, row)| {
+            for (j, o) in row.iter_mut().enumerate() {
+                *o /= d[i] * d[j];
+            }
+            row[i] = 1.0;
+        });
     out
 }
 
@@ -525,6 +777,157 @@ mod tests {
         let fixed = clip_to_correlation(&[1.0, 1.2, 1.2, 1.0], 2, 1e-6);
         assert!(cholesky(&fixed, 2).is_some());
         assert!((fixed[0] - 1.0).abs() < 1e-12);
+    }
+
+    /// Random correlation-like symmetric positive-definite matrix `B B^T / n + 0.1 I`.
+    fn random_spd(n: usize, seed: u64) -> Vec<f64> {
+        let mut rng = Rng::new(seed);
+        let b: Vec<f64> = (0..n * n).map(|_| rng.normal()).collect();
+        let mut a = vec![0.0; n * n];
+        for i in 0..n {
+            for j in 0..n {
+                let s: f64 = (0..n).map(|k| b[i * n + k] * b[j * n + k]).sum();
+                a[i * n + j] = s / n as f64 + if i == j { 0.1 } else { 0.0 };
+            }
+        }
+        a
+    }
+
+    fn bits(v: &[f64]) -> Vec<u64> {
+        v.iter().map(|x| x.to_bits()).collect()
+    }
+
+    fn pool(threads: usize) -> rayon::ThreadPool {
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap()
+    }
+
+    #[test]
+    fn parallel_cholesky_is_bit_identical_to_the_serial_one() {
+        for n in [70, 131, 203] {
+            let a = random_spd(n, n as u64);
+            let reference = cholesky_serial(&a, n).unwrap();
+            for threads in [1, 3, 8] {
+                let l = pool(threads).install(|| cholesky(&a, n)).unwrap();
+                assert_eq!(bits(&l), bits(&reference), "n {n}, {threads} threads");
+            }
+            // A matrix that is not positive definite fails in both.
+            let mut bad = a.clone();
+            bad[(n - 3) * n + n - 3] = -1.0;
+            assert!(cholesky_serial(&bad, n).is_none());
+            assert!(cholesky(&bad, n).is_none());
+        }
+    }
+
+    #[test]
+    fn batched_lower_mul_is_bit_identical_to_single_products() {
+        // Large enough for the parallel path (n (n + 1) / 2 x vectors above 2^20).
+        let (n, count) = (450, 12);
+        let l = cholesky_serial(&random_spd(n, 3), n).unwrap();
+        let mut rng = Rng::new(5);
+        let xs: Vec<f64> = (0..count * n).map(|_| rng.normal()).collect();
+        let mut single = vec![0.0; count * n];
+        for (x, y) in xs.chunks_exact(n).zip(single.chunks_exact_mut(n)) {
+            lower_mul(&l, n, x, y);
+        }
+        for threads in [1, 4] {
+            let mut many = vec![0.0; count * n];
+            pool(threads).install(|| lower_mul_many(&l, n, &xs, &mut many));
+            assert_eq!(bits(&many), bits(&single));
+        }
+    }
+
+    /// The Jacobi eigensolver before the eigenvectors were stored as rows.
+    fn symmetric_eigen_columns(a: &[f64], n: usize) -> (Vec<f64>, Vec<f64>) {
+        let mut m = a.to_vec();
+        let mut v = vec![0.0; n * n];
+        for i in 0..n {
+            v[i * n + i] = 1.0;
+        }
+        for _ in 0..60 {
+            let off: f64 = (0..n)
+                .flat_map(|i| (0..i).map(move |j| (i, j)))
+                .map(|(i, j)| m[i * n + j] * m[i * n + j])
+                .sum();
+            let diag: f64 = (0..n).map(|i| m[i * n + i] * m[i * n + i]).sum();
+            if off <= 1e-24 * diag.max(1e-300) {
+                break;
+            }
+            for p in 0..n {
+                for q in p + 1..n {
+                    let apq = m[p * n + q];
+                    if apq.abs() < 1e-300 {
+                        continue;
+                    }
+                    let theta = (m[q * n + q] - m[p * n + p]) / (2.0 * apq);
+                    let t = theta.signum() / (theta.abs() + (theta * theta + 1.0).sqrt());
+                    let t = if theta == 0.0 { 1.0 } else { t };
+                    let c = 1.0 / (t * t + 1.0).sqrt();
+                    let s = t * c;
+                    for k in 0..n {
+                        let (akp, akq) = (m[k * n + p], m[k * n + q]);
+                        m[k * n + p] = c * akp - s * akq;
+                        m[k * n + q] = s * akp + c * akq;
+                    }
+                    for k in 0..n {
+                        let (apk, aqk) = (m[p * n + k], m[q * n + k]);
+                        m[p * n + k] = c * apk - s * aqk;
+                        m[q * n + k] = s * apk + c * aqk;
+                    }
+                    for k in 0..n {
+                        let (vkp, vkq) = (v[k * n + p], v[k * n + q]);
+                        v[k * n + p] = c * vkp - s * vkq;
+                        v[k * n + q] = s * vkp + c * vkq;
+                    }
+                }
+            }
+        }
+        ((0..n).map(|i| m[i * n + i]).collect(), v)
+    }
+
+    #[test]
+    fn row_stored_eigenvectors_and_clipping_match_the_column_version() {
+        let n = 60;
+        // An indefinite correlation-like matrix, as the pairwise estimates can be.
+        let mut a = random_spd(n, 11);
+        for i in 0..n {
+            for j in 0..n {
+                if i != j {
+                    a[i * n + j] *= 1.6;
+                }
+            }
+        }
+        let (vals_ref, vecs_ref) = symmetric_eigen_columns(&a, n);
+        let (vals, vecs) = symmetric_eigen(&a, n);
+        assert_eq!(bits(&vals), bits(&vals_ref));
+        assert_eq!(bits(&vecs), bits(&vecs_ref));
+        // Clipping as before the change (serial loops over the column-stored vectors).
+        let floor = 1e-4;
+        let mut reference = vec![0.0; n * n];
+        for k in 0..n {
+            let lam = vals_ref[k].max(floor);
+            for i in 0..n {
+                let vik = vecs_ref[i * n + k] * lam;
+                for j in 0..n {
+                    reference[i * n + j] += vik * vecs_ref[j * n + k];
+                }
+            }
+        }
+        let d: Vec<f64> = (0..n)
+            .map(|i| reference[i * n + i].max(1e-12).sqrt())
+            .collect();
+        for i in 0..n {
+            for j in 0..n {
+                reference[i * n + j] /= d[i] * d[j];
+            }
+            reference[i * n + i] = 1.0;
+        }
+        for threads in [1, 4] {
+            let clipped = pool(threads).install(|| clip_to_correlation(&a, n, floor));
+            assert_eq!(bits(&clipped), bits(&reference));
+        }
     }
 
     #[test]

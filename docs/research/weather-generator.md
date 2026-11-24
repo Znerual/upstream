@@ -54,6 +54,15 @@ The parametric generator extrapolates its tails (generalised Pareto) and has an 
 3. Statistical consistency check: monthly emulator anomalies should have the training variance;
    otherwise rescale.
 
+## Training cost
+
+Training is offline and scales with the square of the number of units (pair statistics, the
+`(5 units)^2` residual correlation) and partly with its cube (matrix factorisations). The fit runs in
+parallel with results identical to the serial fit: 38 units in about 7 s, 300 units in 90 s instead of
+12 minutes, 600 units in 4.5 minutes instead of 51, and all 1,216 units of Austria in 26 minutes on 10
+threads instead of about 5 hours serially (extrapolated; a serial run had not finished after 6.5
+hours); measurements in `docs/modules/weather-generator.md`, "Fit cost".
+
 ## Open points
 
 - Circulation change (storm tracks, blocking) is not in a generator; only mean warming, heavy-day

@@ -1,6 +1,6 @@
-// C[i][j] = sum_d X[d][i] * Y[d][j] for a band of output rows i in [row0, row0 + rows).
+// C[i][j] = sum_d X[i][d] * Y[j][d] for a band of output rows i in [row0, row0 + rows).
 //
-// X is `days x p`, Y is `days x q`, both row-major f32. Every output element is accumulated by
+// X is `p x days`, Y is `q x days` (one row per series, as `upstream_sim::weather::pairs`), f32. Every output element is accumulated by
 // exactly one thread in ascending day order, so the result does not depend on scheduling
 // (deterministic run to run; no atomics). Work per workgroup: a 64 x 64 output block, 4 x 4
 // per thread, days streamed through workgroup memory in chunks of 16.
@@ -62,21 +62,22 @@ fn main(
     }
 
     for (var d0 = 0u; d0 < dims.days; d0 += TK) {
-        // Load a 16 x 64 slice of X and of Y (4 values per thread each).
+        // Load a 16 x 64 slice of X and of Y (4 values per thread each); neighbouring threads
+        // read neighbouring days of one series.
         for (var l = 0u; l < 4u; l++) {
             let e = flat + l * 256u;
-            let kk = e / TB;
-            let col = e % TB;
+            let kk = e % TK;
+            let col = e / TK;
             let d = d0 + kk;
             let gi = bi + col;
             let gj = bj + col;
             var xv = 0.0;
             var yv = 0.0;
             if (d < dims.days && gi < dims.p) {
-                xv = x[d * dims.p + gi];
+                xv = x[gi * dims.days + d];
             }
             if (d < dims.days && gj < dims.q) {
-                yv = y[d * dims.q + gj];
+                yv = y[gj * dims.days + d];
             }
             xs[kk][col] = xv;
             ys[kk][col] = yv;

@@ -1,5 +1,5 @@
 // Tetrachoric correlation of every pair (i < j) in single precision: the correlation rho of a
-// standard bivariate normal pair with P(X <= t_i, Y <= t_j) = joint[i][j] / days.
+// standard bivariate normal pair with P(X <= t_i, Y <= t_j) = p_both[i][j].
 //
 // Same algorithm as `upstream_sim::weather::numeric::tetrachoric`: bisection on rho in
 // [-0.9999, 0.9999] (40 steps) of the bivariate normal probability by Plackett's identity with
@@ -15,13 +15,13 @@
 struct Params {
     series: u32,
     nodes: u32,
-    days: f32,
-    _pad: u32,
+    _pad0: u32,
+    _pad1: u32,
 }
 
 @group(0) @binding(0) var<uniform> prm: Params;
 @group(0) @binding(1) var<storage, read> t: array<f32>;
-@group(0) @binding(2) var<storage, read> joint: array<u32>;
+@group(0) @binding(2) var<storage, read> p_both: array<f32>;
 // Gauss-Legendre nodes and weights on [-1, 1].
 @group(0) @binding(3) var<storage, read> rule: array<vec2<f32>>;
 @group(0) @binding(4) var<storage, read_write> r: array<f32>;
@@ -164,7 +164,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     }
     let h = t[i];
     let k = t[j];
-    let p = f32(joint[i * s + j]) / prm.days;
+    let p = p_both[i * s + j];
     let base = norm_cdf(h) * norm_cdf(k);
     var lo = -0.9999;
     var hi = 0.9999;

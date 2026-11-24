@@ -7,7 +7,8 @@ scores) run on the GPU with `wgpu` (crate `sim/upstream-gpu`, f32 kernels with K
 integer counts, tetrachoric pairs with |rho| >= 0.99 refined on the CPU in f64); everything else
 as in the CPU fit. Compared with the unchanged fit (`upstream_sim::weather::fit::fit`) parameter by
 parameter at f64 (`cargo run --release -p upstream-gpu --example fit_pairs -- <forcing> --reference
---repeat`, or `--save`/`--compare-with` for the statistics-only runs). GPUs: NVIDIA RTX PRO 2000
+--repeat`, or `--save`/`--compare-with` for the statistics-only runs; that example ran a copy of
+the serial fit and was removed when the GPU stages were wired into `fit.rs`, commit 46cae37 has it). GPUs: NVIDIA RTX PRO 2000
 Blackwell laptop (driver 580.178.04) and Intel Arrow Lake integrated graphics (Mesa 25.2.8), both
 through Vulkan. Details and timings: `docs/research/gpu-compute.md`.
 

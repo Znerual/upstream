@@ -26,6 +26,9 @@ extends Node3D
 ##                          world news (automated runs hide the paper otherwise, news.gd)
 ##   UPSTREAM_NEWS_PAGE=N   open front page N of the newspaper archive (0 = oldest, -1 = latest)
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
+##   UPSTREAM_FIGURE=KEY    open the history chart of a key figure of the season report (delivered,
+##                          safe, money, approval; hud.gd FIGURE_AXES), enlarged
+##   UPSTREAM_CHART_ENLARGE=TEXT, UPSTREAM_CHART_ZOOM=F  enlarge (and zoom) a chart (chart.gd)
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_SITES_YEAR=Y  show the settlements and industry of year Y (the history control of the
@@ -50,7 +53,11 @@ const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
+const Style := preload("res://scripts/style.gd")
 
+## Largest distance of the border field, display cells: more than the halo of a border at the
+## widest zoom of a country map (about 1.1 cells per pixel there).
+const BORDER_CAP_CELLS := 8.0
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
 var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
 
@@ -150,6 +157,9 @@ func _ready() -> void:
 	if actions != null:
 		_build_actions()
 	hud.attach_actions(actions)
+	# The lead story of a season puts its place in focus on the map (attention, docs/ui-design.md).
+	hud.sites = sites
+	hud.focus_requested.connect(func(units: PackedInt32Array, kicker: String, line: String): views.set_focus(units, kicker, line))
 	climate_panel = ClimatePanel.new()
 	add_child(climate_panel)
 	climate_panel.setup(sim, actions, layout)
@@ -209,7 +219,7 @@ func _offer_reexport(dir: String, stale: Dictionary) -> bool:
 	var problems: PackedStringArray = stale["problems"]
 	var detail := "\n".join(problems.slice(0, 8)) + ("\n..." if problems.size() > 8 else "")
 	var auto := OS.get_environment("UPSTREAM_REEXPORT") == "1"
-	if not auto and OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+	if not auto and (OS.get_environment("UPSTREAM_SCREENSHOT") != "" or OS.get_environment("UPSTREAM_THEME_CHECK") != ""):
 		printerr("upstream: %s %s\n%s" % [stale["message"], dir, detail])
 		return true
 	var note := _library_note("%s\n%s\n\n%s" % [stale["message"], dir, detail])
@@ -249,7 +259,7 @@ func _library_note(text: String) -> Label:
 	var layer := CanvasLayer.new()
 	add_child(layer)
 	var back := ColorRect.new()
-	back.color = Color(0.08, 0.1, 0.12)
+	back.color = Style.PAPER
 	back.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(back)
 	var label := Label.new()
@@ -303,9 +313,9 @@ func _build_actions() -> void:
 func _build_environment() -> void:
 	var env := Environment.new()
 	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.86, 0.90, 0.93)
+	env.background_color = Style.MAP_PAPER
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.82, 0.86, 0.92)
+	env.ambient_light_color = Style.PAPER
 	env.ambient_light_energy = 0.75
 	var world_env := WorldEnvironment.new()
 	world_env.environment = env
@@ -322,6 +332,18 @@ func _build_map() -> void:
 
 	terrain_material = ShaderMaterial.new()
 	terrain_material.shader = load("res://shaders/terrain_view.gdshader")
+	# Print look of the map (style.gd): muted relief, the land outside the catchment in the paper.
+	terrain_material.set_shader_parameter("paper_color", Style.MAP_PAPER)
+	terrain_material.set_shader_parameter("outline_color", Style.INK)
+	terrain_material.set_shader_parameter("relief_mute", Style.RELIEF_MUTE)
+	terrain_material.set_shader_parameter("outside_fade", Style.OUTSIDE_FADE)
+	terrain_material.set_shader_parameter("foreign_color", Style.MAP_PAPER)
+	terrain_material.set_shader_parameter("wash", Style.MAP_WASH)
+	# Borders in ink on a paper halo; between two neighbours a fainter ink (style.gd).
+	terrain_material.set_shader_parameter("border_color", Style.BORDER_INK)
+	terrain_material.set_shader_parameter("border_halo", Style.PAPER)
+	terrain_material.set_shader_parameter("foreign_border_color", Style.INK_3)
+	terrain_material.set_shader_parameter("unknown_color", Style.UNKNOWN)
 	var terrain_node := MeshInstance3D.new()
 	terrain_node.name = "Terrain"
 	terrain_node.mesh = terrain.terrain_mesh()
@@ -330,6 +352,8 @@ func _build_map() -> void:
 
 	var flat_material := ShaderMaterial.new()
 	flat_material.shader = load("res://shaders/flat.gdshader")
+	flat_material.set_shader_parameter("use_ink", true)
+	flat_material.set_shader_parameter("ink_color", Style.INK)
 	var outline := MeshInstance3D.new()
 	outline.name = "CatchmentOutline"
 	outline.mesh = terrain.outline_mesh(0.22, 0.12)
@@ -338,11 +362,16 @@ func _build_map() -> void:
 
 	river_material = ShaderMaterial.new()
 	river_material.shader = load("res://shaders/river.gdshader")
+	river_material.set_shader_parameter("low_color", Style.RIVER_LOW)
+	river_material.set_shader_parameter("high_color", Style.RIVER_HIGH)
+	river_material.set_shader_parameter("paper_color", Style.MAP_PAPER)
 	var rivers := MeshInstance3D.new()
 	rivers.name = "Rivers"
 	rivers.mesh = terrain.river_mesh(0.3)
 	rivers.material_override = river_material
 	add_child(rivers)
+
+	_apply_borders()
 
 	var marker := MeshInstance3D.new()
 	marker.name = "Gauge"
@@ -352,7 +381,7 @@ func _build_map() -> void:
 	cone.height = 2.2
 	marker.mesh = cone
 	var marker_material := StandardMaterial3D.new()
-	marker_material.albedo_color = Color(0.85, 0.25, 0.2)
+	marker_material.albedo_color = Style.INK
 	marker_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	marker.material_override = marker_material
 	marker.position = terrain.outlet_position() + Vector3(0, 1.3, 0)
@@ -363,12 +392,41 @@ func _build_map() -> void:
 	label.font_size = 48
 	label.pixel_size = 0.03
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.modulate = Color(0.15, 0.18, 0.24)
+	label.modulate = Style.INK
 	label.outline_size = 8
-	label.outline_modulate = Color(1, 1, 1, 0.85)
+	label.outline_modulate = Color(Style.PAPER, 0.9)
 	label.no_depth_test = true
 	label.position = marker.position + Vector3(0, 2.6, 0)
 	add_child(label)
+
+
+## Texels of the border distance field per display cell: finer for a small map, at most about
+## four million texels (2 to 8 per cell).
+static func border_texels(grid: Vector2i) -> int:
+	return clampi(int(floor(sqrt(4.0e6 / maxf(float(grid.x * grid.y), 1.0)))), 2, 8)
+
+
+## National borders (borders.json of the package, sim borders.rs): the distance field for the terrain
+## shader, which draws them over the land colouring of every view. Returns the number of lines drawn.
+static func apply_borders(p_terrain, material: ShaderMaterial) -> int:
+	var lines: Array = p_terrain.border_lines()
+	var grid: Vector2i = p_terrain.grid_size()
+	var field: Dictionary = p_terrain.border_field(border_texels(grid), BORDER_CAP_CELLS)
+	if lines.is_empty() or field.is_empty():
+		material.set_shader_parameter("has_borders", false)
+		return 0
+	var image := Image.create_from_data(field["width"], field["height"], false, Image.FORMAT_RGF, field["data"])
+	material.set_shader_parameter("border_field", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("border_grid", Vector2(grid))
+	material.set_shader_parameter("border_cap", BORDER_CAP_CELLS)
+	material.set_shader_parameter("has_borders", true)
+	return lines.size()
+
+
+func _apply_borders() -> void:
+	var drawn := apply_borders(terrain, terrain_material)
+	if drawn > 0:
+		print("upstream: borders: %d lines on the map" % drawn)
 
 
 func _build_camera() -> void:
@@ -505,6 +563,8 @@ func _screenshot_run(path: String) -> void:
 		news.apply_env()
 	if OS.get_environment("UPSTREAM_ABOUT") == "1":
 		hud.toggle_about()
+	if OS.get_environment("UPSTREAM_FIGURE") != "":
+		hud.open_figure(OS.get_environment("UPSTREAM_FIGURE"))
 	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
 		var hovered := int(OS.get_environment("UPSTREAM_HOVER_UNIT"))
 		hud.set_hover(hovered, views.current, views.owner_of(hovered))

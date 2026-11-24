@@ -5,9 +5,12 @@
 //! (Windows) and needs no vendor toolkit: only the graphics driver. The kernels use f32 only
 //! (64-bit floats in shaders are not portable):
 //!
-//! - cross products `X^T X` (and `X^T Y`): 64 x 64 output blocks per workgroup, days streamed
+//! Data layout as in `upstream_sim::weather::pairs`: one row per unit (or series), days along the
+//! row.
+//!
+//! - cross products `X X^T` (and `X Y^T`): 64 x 64 output blocks per workgroup, days streamed
 //!   through workgroup memory; partial sums of 16 products are added with Kahan compensation and
-//!   the host forms `s - c` in f64 (`shaders/gemm_tn.wgsl`);
+//!   the host forms `s - c` in f64 (`shaders/gemm_nt.wgsl`);
 //! - joint counts of flags: bit-packed days and `popcount`, exact integers
 //!   (`shaders/joint_counts.wgsl`);
 //! - tetrachoric correlations: one thread per pair, bisection as on the CPU, in f32
@@ -19,10 +22,12 @@
 //! so the results are identical run to run on the same device and driver. Different vendors
 //! may differ in the last bits (transcendental functions, fused multiply-add).
 
+pub mod compare;
+
 use std::fmt;
 
-use upstream_sim::weather::numeric::{gauss_legendre, tetrachoric};
-use upstream_sim::weather::pairs::{CpuPairs, MaskedMoments, PairStatistics, TETRACHORIC_NODES};
+use upstream_sim::weather::numeric::tetrachoric;
+use upstream_sim::weather::pairs::{self, PairStatistics};
 use wgpu::util::DeviceExt;
 
 /// PCI vendor IDs.
@@ -192,8 +197,7 @@ struct CountDims {
 struct TetraParams {
     series: u32,
     nodes: u32,
-    days: f32,
-    pad: u32,
+    pad: [u32; 2],
 }
 
 impl GpuPairs {
@@ -327,17 +331,22 @@ impl GpuPairs {
         rows.clamp(TB, p.div_ceil(TB) * TB)
     }
 
-    /// `[i][j] = sum_d x[d][i] y[d][j]` for `x: days x p`, `y: days x q`; with `symmetric`
-    /// (`x` = `y`) only the upper triangle is computed and mirrored. Sums as `s - c` in f64.
-    pub fn gemm_tn(
+    /// `out[i][j] = sum_d x[i][d] y[j][d]` for `x: p x len`, `y: q x len` (`out` is `p x q`); with
+    /// `y = None` (`y = x`, symmetric) only the upper triangle is computed and then mirrored.
+    /// Each sum is formed as `s - c` in f64 from the Kahan sum `s` and its compensation `c`.
+    pub fn gemm_nt(
         &self,
         x: &[f32],
         y: Option<&[f32]>,
-        days: usize,
+        len: usize,
         p: usize,
         q: usize,
-    ) -> Result<Vec<f64>, String> {
+        out: &mut [f64],
+    ) -> Result<(), String> {
         let symmetric = y.is_none();
+        if x.len() != p * len || y.is_some_and(|y| y.len() != q * len) || out.len() != p * q {
+            return Err("gemm_nt: sizes do not match".into());
+        }
         let pipe = match (self.options.kahan, symmetric) {
             (true, true) => &self.pipelines.gemm_kahan_sym,
             (true, false) => &self.pipelines.gemm_kahan,
@@ -349,13 +358,12 @@ impl GpuPairs {
         let yref = yb.as_ref().unwrap_or(&xb);
         let row_bytes = q * 8;
         let band = self.band_rows(p, row_bytes);
-        let mut out = vec![0.0f64; p * q];
         let (ob, sb) = self.output((band * row_bytes) as u64);
         let mut row0 = 0;
         while row0 < p {
             let rows = band.min(p - row0);
             let dims = GemmDims {
-                days: days as u32,
+                days: len as u32,
                 p: p as u32,
                 q: q as u32,
                 row0: row0 as u32,
@@ -387,53 +395,46 @@ impl GpuPairs {
             row0 += rows;
         }
         if symmetric {
-            mirror_upper(&mut out, p);
+            mirror_upper(out, p);
         }
-        Ok(out)
+        Ok(())
     }
 
-    fn pack_bits(flags: &[bool], days: usize, series: usize) -> (Vec<u32>, usize) {
-        let words = days.div_ceil(32).max(1);
-        let mut bits = vec![0u32; words * series];
-        for d in 0..days {
-            let (w, b) = (d / 32, d % 32);
-            for i in 0..series {
-                if flags[d * series + i] {
-                    bits[w * series + i] |= 1 << b;
-                }
-            }
-        }
-        (bits, words)
-    }
-
+    /// Joint counts from the 64-bit bit sets of `pairs::pack_flags` (`units x words`).
     fn joint_counts_gpu(
         &self,
-        flags: &[bool],
-        days: usize,
-        series: usize,
+        bits: &[u64],
+        units: usize,
+        words: usize,
     ) -> Result<Vec<u32>, String> {
-        let (bits, words) = Self::pack_bits(flags, days, series);
-        let bb = self.storage("bits", bytemuck::cast_slice(&bits));
-        let row_bytes = series * 4;
-        let band = self.band_rows(series, row_bytes);
+        if bits.len() != units * words {
+            return Err("joint_counts: sizes do not match".into());
+        }
+        let mut out = vec![0u32; units * units];
+        if units == 0 || words == 0 {
+            return Ok(out);
+        }
+        // Little endian: each 64-bit word is read as its low and then its high 32 bits.
+        let bb = self.storage("bits", bytemuck::cast_slice(bits));
+        let row_bytes = units * 4;
+        let band = self.band_rows(units, row_bytes);
         let (ob, sb) = self.output((band * row_bytes) as u64);
-        let mut out = vec![0u32; series * series];
         let mut row0 = 0;
-        while row0 < series {
-            let rows = band.min(series - row0);
+        while row0 < units {
+            let rows = band.min(units - row0);
             let dims = CountDims {
-                words: words as u32,
-                series: series as u32,
+                words: (2 * words) as u32,
+                series: units as u32,
                 row0: row0 as u32,
                 rows: rows as u32,
             };
             let ub = self.uniform(bytemuck::bytes_of(&dims));
             let size = (rows * row_bytes) as u64;
-            let band_out = &mut out[row0 * series..(row0 + rows) * series];
+            let band_out = &mut out[row0 * units..(row0 + rows) * units];
             self.run(
                 &self.pipelines.counts,
                 &[entry(0, &ub), entry(1, &bb), entry(2, &ob)],
-                (series.div_ceil(TB) as u32, rows.div_ceil(TB) as u32),
+                (units.div_ceil(TB) as u32, rows.div_ceil(TB) as u32),
                 &ob,
                 &sb,
                 size,
@@ -441,45 +442,49 @@ impl GpuPairs {
                     let c: &[u32] = bytemuck::cast_slice(bytes);
                     for r in 0..rows {
                         let i = row0 + r;
-                        band_out[r * series + i..(r + 1) * series]
-                            .copy_from_slice(&c[r * series + i..(r + 1) * series]);
+                        band_out[r * units + i..(r + 1) * units]
+                            .copy_from_slice(&c[r * units + i..(r + 1) * units]);
                     }
                 },
             )?;
             row0 += rows;
         }
-        mirror_upper(&mut out, series);
+        mirror_upper(&mut out, units);
         Ok(out)
     }
 
     fn tetrachoric_gpu(
         &self,
-        thresholds: &[f64],
-        joint: &[u32],
-        days: usize,
+        t: &[f64],
+        p_both: &[f64],
+        units: usize,
+        rule: &(Vec<f64>, Vec<f64>),
     ) -> Result<Vec<f64>, String> {
-        let s = thresholds.len();
-        let size = (s * s * 4) as u64;
-        if size > self.max_binding {
-            return CpuPairs.tetrachoric_matrix(thresholds, joint, days);
+        let s = units;
+        if t.len() != s || p_both.len() != s * s {
+            return Err("tetrachoric_matrix: sizes do not match".into());
         }
-        let t: Vec<f32> = thresholds.iter().map(|&v| v as f32).collect();
-        let (x, w) = gauss_legendre(TETRACHORIC_NODES);
-        let rule: Vec<[f32; 2]> = x
+        let size = (s * s * 4) as u64;
+        if size > self.max_binding || s < 2 {
+            return Ok(pairs::tetrachoric_matrix(t, p_both, units, rule));
+        }
+        let t32: Vec<f32> = t.iter().map(|&v| v as f32).collect();
+        let p32: Vec<f32> = p_both.iter().map(|&v| v as f32).collect();
+        let nodes: Vec<[f32; 2]> = rule
+            .0
             .iter()
-            .zip(&w)
+            .zip(&rule.1)
             .map(|(&a, &b)| [a as f32, b as f32])
             .collect();
         let prm = TetraParams {
             series: s as u32,
-            nodes: rule.len() as u32,
-            days: days as f32,
-            pad: 0,
+            nodes: nodes.len() as u32,
+            pad: [0; 2],
         };
         let ub = self.uniform(bytemuck::bytes_of(&prm));
-        let tb = self.storage("t", bytemuck::cast_slice(&t));
-        let jb = self.storage("joint", bytemuck::cast_slice(joint));
-        let rb = self.storage("rule", bytemuck::cast_slice(&rule));
+        let tb = self.storage("t", bytemuck::cast_slice(&t32));
+        let pb = self.storage("p_both", bytemuck::cast_slice(&p32));
+        let rb = self.storage("rule", bytemuck::cast_slice(&nodes));
         let (ob, sb) = self.output(size);
         let groups = s.div_ceil(16) as u32;
         let r32: Vec<f32> = self.run(
@@ -487,7 +492,7 @@ impl GpuPairs {
             &[
                 entry(0, &ub),
                 entry(1, &tb),
-                entry(2, &jb),
+                entry(2, &pb),
                 entry(3, &rb),
                 entry(4, &ob),
             ],
@@ -497,7 +502,6 @@ impl GpuPairs {
             size,
             |bytes| bytemuck::cast_slice(bytes).to_vec(),
         )?;
-        let rule = gauss_legendre(TETRACHORIC_NODES);
         let mut r = vec![0.0; s * s];
         for i in 0..s {
             r[i * s + i] = 1.0;
@@ -506,14 +510,78 @@ impl GpuPairs {
                 // Near |rho| = 1 the joint probability hardly changes with rho, so the f32 root
                 // is off by up to 1e-3; these few pairs are solved again in f64.
                 if v.abs() >= TETRACHORIC_REFINE_ABOVE {
-                    let p = f64::from(joint[i * s + j]) / days as f64;
-                    v = tetrachoric(thresholds[i], thresholds[j], p, &rule);
+                    v = tetrachoric(t[i], t[j], p_both[i * s + j], rule);
                 }
                 r[i * s + j] = v;
                 r[j * s + i] = v;
             }
         }
         Ok(r)
+    }
+
+    fn masked_correlation_gpu(
+        &self,
+        scores: &[f32],
+        units: usize,
+        days: usize,
+        min_count: usize,
+    ) -> Result<Vec<f64>, String> {
+        if scores.len() != units * days {
+            return Err("masked_correlation: sizes do not match".into());
+        }
+        let finite = pairs::pack_flags(units, days, |u, d| scores[u * days + d].is_finite());
+        let count = self.joint_counts_gpu(&finite, units, pairs::words(days))?;
+        let a: Vec<f32> = scores
+            .iter()
+            .map(|&v| if v.is_finite() { v } else { 0.0 })
+            .collect();
+        let a2: Vec<f32> = a.iter().map(|&v| v * v).collect();
+        let m: Vec<f32> = scores
+            .iter()
+            .map(|v| f32::from(u8::from(v.is_finite())))
+            .collect();
+        let mut cross = vec![0.0; units * units];
+        self.gemm_nt(&a, None, days, units, units, &mut cross)?;
+        // square[i][j] = sum of a_i^2 over the days on which a_j is finite too.
+        let mut square = vec![0.0; units * units];
+        self.gemm_nt(&a2, Some(&m), days, units, units, &mut square)?;
+        let mut r = vec![0.0; units * units];
+        for i in 0..units {
+            r[i * units + i] = 1.0;
+            for j in i + 1..units {
+                let (sab, saa, sbb) = (
+                    cross[i * units + j],
+                    square[i * units + j],
+                    square[j * units + i],
+                );
+                let c = if count[i * units + j] as usize >= min_count {
+                    (sab / (saa * sbb).sqrt().max(1e-12)).clamp(-0.999, 0.999)
+                } else {
+                    f64::NAN
+                };
+                r[i * units + j] = c;
+                r[j * units + i] = c;
+            }
+        }
+        Ok(r)
+    }
+
+    fn cross_products_gpu(
+        &self,
+        rows: &[f64],
+        n: usize,
+        len: usize,
+        out: &mut [f64],
+    ) -> Result<(), String> {
+        let x: Vec<f32> = rows.iter().map(|&v| v as f32).collect();
+        self.gemm_nt(&x, None, len, n, n, out)
+    }
+
+    fn fallback(&self, stage: &str, e: &str) {
+        eprintln!(
+            "upstream-gpu: {stage} failed on {} ({e}); computed on the CPU",
+            self.info.name
+        );
     }
 }
 
@@ -551,7 +619,7 @@ impl Pipelines {
                 source: wgpu::ShaderSource::Wgsl(src.into()),
             })
         };
-        let gemm = module("gemm_tn", include_str!("../shaders/gemm_tn.wgsl"));
+        let gemm = module("gemm_nt", include_str!("../shaders/gemm_nt.wgsl"));
         let counts = module("joint_counts", include_str!("../shaders/joint_counts.wgsl"));
         let tetra = module("tetrachoric", include_str!("../shaders/tetrachoric.wgsl"));
         let make = |m: &wgpu::ShaderModule, consts: &[(&str, f64)]| {
@@ -578,15 +646,6 @@ impl Pipelines {
     }
 }
 
-fn check_len(len: usize, days: usize, series: usize) -> Result<(), String> {
-    if len != days * series {
-        return Err(format!(
-            "pair statistics: {len} values for {days} days x {series} series"
-        ));
-    }
-    Ok(())
-}
-
 impl PairStatistics for GpuPairs {
     fn describe(&self) -> String {
         format!(
@@ -595,61 +654,56 @@ impl PairStatistics for GpuPairs {
             self.info.backend,
             if self.options.kahan { " Kahan" } else { "" },
             if self.options.tetrachoric_on_gpu {
-                "GPU f32"
+                "the GPU in f32, |rho| >= 0.99 on the CPU in f64"
             } else {
-                "CPU f64"
+                "the CPU in f64"
             }
         )
     }
 
-    fn joint_counts(&self, flags: &[bool], days: usize, series: usize) -> Result<Vec<u32>, String> {
-        check_len(flags.len(), days, series)?;
-        self.joint_counts_gpu(flags, days, series)
-    }
-
-    fn masked_moments(
-        &self,
-        values: &[f32],
-        days: usize,
-        series: usize,
-    ) -> Result<MaskedMoments, String> {
-        check_len(values.len(), days, series)?;
-        let finite: Vec<bool> = values.iter().map(|v| v.is_finite()).collect();
-        let a: Vec<f32> = values
-            .iter()
-            .map(|&v| if v.is_finite() { v } else { 0.0 })
-            .collect();
-        let a2: Vec<f32> = a.iter().map(|&v| v * v).collect();
-        let m: Vec<f32> = finite.iter().map(|&f| f32::from(u8::from(f))).collect();
-        let cross = self.gemm_tn(&a, None, days, series, series)?;
-        let square = self.gemm_tn(&a2, Some(&m), days, series, series)?;
-        let count = self.joint_counts_gpu(&finite, days, series)?;
-        Ok(MaskedMoments {
-            series,
-            cross,
-            square,
-            count,
-        })
-    }
-
-    fn cross_products(&self, x: &[f64], days: usize, series: usize) -> Result<Vec<f64>, String> {
-        check_len(x.len(), days, series)?;
-        let x32: Vec<f32> = x.iter().map(|&v| v as f32).collect();
-        self.gemm_tn(&x32, None, days, series, series)
+    fn joint_counts(&self, bits: &[u64], units: usize, words: usize) -> Vec<u32> {
+        self.joint_counts_gpu(bits, units, words)
+            .unwrap_or_else(|e| {
+                self.fallback("joint counts", &e);
+                pairs::joint_counts(bits, units, words)
+            })
     }
 
     fn tetrachoric_matrix(
         &self,
-        thresholds: &[f64],
-        joint: &[u32],
+        t: &[f64],
+        p_both: &[f64],
+        units: usize,
+        rule: &(Vec<f64>, Vec<f64>),
+    ) -> Vec<f64> {
+        if !self.options.tetrachoric_on_gpu {
+            return pairs::tetrachoric_matrix(t, p_both, units, rule);
+        }
+        self.tetrachoric_gpu(t, p_both, units, rule)
+            .unwrap_or_else(|e| {
+                self.fallback("tetrachoric correlations", &e);
+                pairs::tetrachoric_matrix(t, p_both, units, rule)
+            })
+    }
+
+    fn masked_correlation(
+        &self,
+        scores: &[f32],
+        units: usize,
         days: usize,
-    ) -> Result<Vec<f64>, String> {
-        let s = thresholds.len();
-        check_len(joint.len(), s, s)?;
-        if self.options.tetrachoric_on_gpu {
-            self.tetrachoric_gpu(thresholds, joint, days)
-        } else {
-            CpuPairs.tetrachoric_matrix(thresholds, joint, days)
+        min_count: usize,
+    ) -> Vec<f64> {
+        self.masked_correlation_gpu(scores, units, days, min_count)
+            .unwrap_or_else(|e| {
+                self.fallback("masked correlation", &e);
+                pairs::masked_correlation(scores, units, days, min_count)
+            })
+    }
+
+    fn cross_products(&self, rows: &[f64], n: usize, len: usize, out: &mut [f64]) {
+        if let Err(e) = self.cross_products_gpu(rows, n, len, out) {
+            self.fallback("cross products", &e);
+            pairs::cross_products(rows, n, len, out);
         }
     }
 }
@@ -664,9 +718,9 @@ pub fn pair_statistics(
             Ok(g) => Box::new(g),
             Err(e) => {
                 eprintln!("GPU unavailable ({e}); using the CPU");
-                Box::new(CpuPairs)
+                Box::new(pairs::CpuPairs)
             }
         },
-        None => Box::new(CpuPairs),
+        None => Box::new(pairs::CpuPairs),
     }
 }

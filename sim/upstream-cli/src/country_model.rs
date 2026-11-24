@@ -170,6 +170,10 @@ pub(crate) struct DonorSpec {
     minus: Option<String>,
     pub(crate) params: String,
     pub(crate) hargreaves: bool,
+    /// Upstream area at which the set's calibrated flow velocity holds, km2 (`velocity_reference_km2`;
+    /// a donor: its gauge catchment by default); larger reaches take the downstream hydraulic
+    /// geometry (`upstream_sim::river::downstream_velocity`).
+    pub(crate) velocity_reference_km2: f64,
     /// For a parameter zone (`kind = zone`): the units it takes, instead of a catchment.
     pub(crate) zone: Option<ZoneSelect>,
 }
@@ -226,11 +230,20 @@ pub(crate) fn read_donors(path: &str) -> Result<Vec<DonorSpec>, String> {
                     (None, None) => Err(format!("{path}: donor without {k}")),
                 }
             };
+            let area_km2 = position("area_km2")?;
+            let velocity_reference_km2 = match (optional("velocity_reference_km2")?, &zone) {
+                (Some(v), _) => v,
+                (None, None) => area_km2,
+                (None, Some(_)) => {
+                    return Err(format!("{path}: a zone needs velocity_reference_km2"));
+                }
+            };
             Ok(DonorSpec {
                 name: text("name")?,
                 row: position("row")? as usize,
                 col: position("col")? as usize,
-                area_km2: position("area_km2")?,
+                area_km2,
+                velocity_reference_km2,
                 minus: Some(text("minus")?).filter(|m| !m.is_empty()),
                 params: text("params")?,
                 hargreaves: match text("pet")?.as_str() {
@@ -275,6 +288,7 @@ pub(crate) fn zone_units(
             minus: None,
             params: String::new(),
             hargreaves: false,
+            velocity_reference_km2: 0.0,
             zone: None,
         };
         let inside = donor_footprints(units_dir, net, &[point])?.remove(0);
@@ -295,6 +309,106 @@ pub(crate) fn zone_units(
         }
     }
     Ok(take)
+}
+
+/// Size of the units of the donor calibrations (200 cells of 25 m), km: the blocks over which the
+/// range of the map pattern a calibration saw is taken.
+const BLOCK_KM: f64 = 5.0;
+
+/// Pattern level of every donor ([`basin::PatternLevel`]): the mean of the lithology table's log10
+/// conductivity and specific yield over the mapped cells of the gauge's whole catchment on the grid
+/// (also for a donor between two gauges, whose parameter file was calibrated on the whole
+/// catchment, `minus` only limits the units it serves). The donor's calibration moved the same map
+/// pattern to its calibrated values by the mean over its catchment, so the transfer keeps each
+/// cell's calibrated value whatever other units take the donor. The level's range is that of the
+/// means over the 5 km blocks of the catchment (the units of the donor calibrations): units outside
+/// it are held at its edge. `None` for zones.
+pub(crate) fn donor_levels(
+    units_dir: &str,
+    net: &Network,
+    donors: &[DonorSpec],
+    lithology: &str,
+    table: &str,
+) -> Result<Vec<Option<basin::PatternLevel>>, String> {
+    let (class, log_k, sy) = crate::aquifer_class_values(lithology, table)?;
+    if class.len() != net.labels.len() {
+        return Err("lithology raster does not match the unit label grid".into());
+    }
+    let dirs = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        fs::read(format!("{units_dir}/d8.bin")).map_err(|e| format!("{units_dir}/d8.bin: {e}"))?,
+    );
+    let area = read_f32(&format!("{units_dir}/upstream_km2.bin"))?;
+    let cell_km2 = (net.cell_m / 1000.0).powi(2);
+    let acc = terrain::Grid::new(
+        net.rows,
+        net.cols,
+        area.iter().map(|&a| f64::from(a) / cell_km2).collect(),
+    );
+    donors
+        .iter()
+        .map(|d| {
+            if d.zone.is_some() {
+                return Ok(None);
+            }
+            let cell = terrain::snap_outlet(&acc, d.row, d.col, 10, d.area_km2 / cell_km2);
+            let mask = terrain::catchment_mask(&dirs, cell);
+            // Means over the catchment and over blocks of the donor calibrations' unit size
+            // (5 km), whose range is the part of the pattern the calibration saw.
+            let block = (BLOCK_KM * 1000.0 / net.cell_m).round().max(1.0) as usize;
+            let mut blocks: BTreeMap<(usize, usize), (usize, usize, f64, f64)> = BTreeMap::new();
+            let (mut n, mut k, mut y) = (0usize, 0.0, 0.0);
+            for (i, (&m, &c)) in mask.iter().zip(&class).enumerate() {
+                if !m {
+                    continue;
+                }
+                let b = blocks
+                    .entry((i / net.cols / block, i % net.cols / block))
+                    .or_default();
+                b.0 += 1;
+                if usize::from(c) < log_k.len() {
+                    n += 1;
+                    k += log_k[usize::from(c)];
+                    y += sy[usize::from(c)];
+                    b.1 += 1;
+                    b.2 += log_k[usize::from(c)];
+                    b.3 += sy[usize::from(c)];
+                }
+            }
+            let full: Vec<(f64, f64)> = blocks
+                .values()
+                .filter(|b| 2 * b.0 >= block * block && b.1 > 0)
+                .map(|b| (b.2 / b.1 as f64, b.3 / b.1 as f64))
+                .collect();
+            let range = |f: &dyn Fn(&(f64, f64)) -> f64, mean: f64| {
+                let lo = full.iter().map(f).fold(mean, f64::min);
+                let hi = full.iter().map(f).fold(mean, f64::max);
+                Some((lo, hi))
+            };
+            let level = (n > 0).then(|| {
+                let (mk, my) = (k / n as f64, y / n as f64);
+                basin::PatternLevel {
+                    log10_conductivity_ms: mk,
+                    porosity: my,
+                    log10_range: range(&|b| b.0, mk),
+                    porosity_range: range(&|b| b.1, my),
+                }
+            });
+            if let Some(l) = level {
+                let (a, b) = l.log10_range.unwrap_or_default();
+                println!(
+                    "donor {}: aquifer pattern level log10 K {:.2} ({a:.2} to {b:.2} over {} blocks of {BLOCK_KM} km), specific yield {:.3} ({} cells)",
+                    d.name,
+                    l.log10_conductivity_ms,
+                    full.len(),
+                    l.porosity,
+                    n
+                );
+            }
+            Ok(level)
+        })
+        .collect()
 }
 
 /// Units of every donor's own catchment on the country grid: the gauge snapped by area, every
@@ -520,19 +634,38 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
     // The same assignment as parameter zones of the units folder, the form the game package takes
     // (`upstream_godot::package`): zones.csv, unit_zones.csv, zones/<donor>.txt, and the basin-wide
     // params-basin-karst.txt.
+    // With the aquifer table, the pattern level of every donor's calibration catchment; and the
+    // velocity reference area of every set (the game applies both as `country run` does).
+    let levels = match options.0.get("aquifer-table") {
+        Some(t) => donor_levels(units_dir, &net, donors, &need("lithology")?, t)?,
+        None => vec![None; donors.len()],
+    };
     fs::create_dir_all(format!("{units_dir}/zones")).map_err(|e| e.to_string())?;
-    let mut zones = String::from("zone,params,pet\n");
-    for d in donors {
+    let mut zones = String::from(
+        "zone,params,pet,aquifer_level_log10_k,aquifer_level_porosity,aquifer_log10_k_min,\
+         aquifer_log10_k_max,aquifer_porosity_min,aquifer_porosity_max,velocity_reference_km2\n",
+    );
+    for (d, level) in donors.iter().zip(&levels) {
         if d.zone.is_some() && !std::path::Path::new(&d.params).exists() {
             continue;
         }
         let file = format!("zones/{}.txt", d.name);
         fs::copy(&d.params, format!("{units_dir}/{file}"))
             .map_err(|e| format!("{}: {e}", d.params))?;
+        let text = |v: Option<f64>| v.map_or(String::new(), |x| format!("{x}"));
+        let (lk, por, k0, k1, p0, p1) = (
+            text(level.map(|l| l.log10_conductivity_ms)),
+            text(level.map(|l| l.porosity)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.0)),
+            text(level.and_then(|l| l.log10_range).map(|r| r.1)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.0)),
+            text(level.and_then(|l| l.porosity_range).map(|r| r.1)),
+        );
         zones.push_str(&format!(
-            "{},{file},{}\n",
+            "{},{file},{},{lk},{por},{k0},{k1},{p0},{p1},{}\n",
             d.name,
-            if d.hargreaves { "hargreaves" } else { "pm" }
+            if d.hargreaves { "hargreaves" } else { "pm" },
+            d.velocity_reference_km2
         ));
     }
     fs::write(format!("{units_dir}/zones.csv"), zones).map_err(|e| e.to_string())?;
@@ -726,6 +859,11 @@ pub(crate) struct Inputs {
     pub(crate) unit_set: Vec<usize>,
     karst_share: Vec<f64>,
     pattern: Option<basin::AquiferPattern>,
+    /// Pattern level of every donor's calibration catchment (`None` for zones).
+    levels: Vec<Option<basin::PatternLevel>>,
+    /// Velocity reference area of every set and of the zone in calibration, km2; `None`: every reach
+    /// takes its set's calibrated velocity (`--downstream-velocity 0`).
+    velocity_reference_km2: Option<Vec<f64>>,
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
@@ -736,9 +874,10 @@ pub(crate) struct Inputs {
 /// Loads the country model's inputs. `zone`: the units of a zone being calibrated and whether its
 /// set takes Hargreaves PET; those units take that PET whatever donor `--unit-donors` names.
 pub(crate) fn load_inputs(
+    units_dir: &str,
     options: &Options,
     net: Network,
-    zone: Option<(&[bool], bool)>,
+    zone: Option<(&[bool], bool, f64)>,
 ) -> Result<Inputs, String> {
     let need = |k: &str| {
         options
@@ -765,7 +904,7 @@ pub(crate) fn load_inputs(
     let latitude = unit_latitude(&net, &need("latitude-raster")?)?;
     let hargreaves: Vec<bool> = (0..n)
         .map(|u| match zone {
-            Some((in_zone, h)) if in_zone[u] => h,
+            Some((in_zone, h, _)) if in_zone[u] => h,
             _ => donors[unit_set[u]].hargreaves,
         })
         .collect();
@@ -780,6 +919,20 @@ pub(crate) fn load_inputs(
             t,
         )?),
         None => None,
+    };
+    // The level of the map pattern at which each donor's aquifer values hold: the mean over its own
+    // calibration catchment (zones: over their units, in `build_aquifer_zoned`).
+    // `--aquifer-level units`: the mean over the units each set serves instead (the rule before
+    // 2026-11-24, for comparison).
+    let levels = match (
+        options.0.get("aquifer-table"),
+        options.0.get("aquifer-level").map(String::as_str),
+    ) {
+        (Some(t), None | Some("catchment")) => {
+            donor_levels(units_dir, &net, &donors, &need("lithology")?, t)?
+        }
+        (_, None | Some("catchment" | "units")) => vec![None; donors.len()],
+        (_, Some(other)) => return Err(format!("unknown --aquifer-level {other:?}")),
     };
     // A zone's file may not exist before its calibration; it is needed once a unit takes it.
     let sets: Vec<Option<ParamSet>> = donors
@@ -901,6 +1054,14 @@ pub(crate) fn load_inputs(
         unit_set,
         karst_share,
         pattern,
+        levels,
+        velocity_reference_km2: (options.get::<u8>("downstream-velocity", 1)? != 0).then(|| {
+            donors
+                .iter()
+                .map(|d| d.velocity_reference_km2)
+                .chain(zone.map(|z| z.2))
+                .collect()
+        }),
         glaciers,
         glacier_weather,
         boundaries,
@@ -956,6 +1117,13 @@ impl Inputs {
             &aquifers,
             &sel,
             self.pattern.as_ref(),
+            // The replaced set (a zone in calibration) takes the mean over its units.
+            &self
+                .levels
+                .iter()
+                .copied()
+                .chain(std::iter::once(None))
+                .collect::<Vec<_>>(),
         );
         let all: Vec<usize> = (0..n).collect();
         let units = subset.unwrap_or(&all);
@@ -988,8 +1156,23 @@ impl Inputs {
                 .map(|k| set(k).basin.land.clone())
                 .collect(),
         );
-        model.river.reach_velocity_ms =
-            Some((0..units.len()).map(|k| set(k).basin.velocity_ms).collect());
+        // The calibrated velocity holds up to the set's reference area; larger reaches take the
+        // downstream hydraulic geometry (docs/modules/country.md, 1.3).
+        model.river.reach_velocity_ms = Some(
+            (0..units.len())
+                .map(|k| {
+                    let v = set(k).basin.velocity_ms;
+                    match &self.velocity_reference_km2 {
+                        Some(r) => upstream_sim::river::downstream_velocity(
+                            v,
+                            net.upstream_km2[units[k]],
+                            r.get(sel[units[k]]).copied().unwrap_or(0.0),
+                        ),
+                        None => v,
+                    }
+                })
+                .collect(),
+        );
         let cells: Vec<_> = units.iter().map(|&u| full.cells[u].clone()).collect();
         let links: Vec<Link> = full
             .links
@@ -1035,8 +1218,12 @@ impl Inputs {
     }
 }
 
-fn build_model(options: &Options, net: Network) -> Result<(Model, Network), String> {
-    let mut inputs = load_inputs(options, net, None)?;
+fn build_model(
+    units_dir: &str,
+    options: &Options,
+    net: Network,
+) -> Result<(Model, Network), String> {
+    let mut inputs = load_inputs(units_dir, options, net, None)?;
     let n = inputs.net.reaches.len();
     let basin = inputs.basin(None, &vec![false; n], None)?;
     let model = Model {
@@ -1271,7 +1458,7 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             .ok_or(format!("country run needs --{k}"))
     };
     let started = std::time::Instant::now();
-    let (mut model, net) = build_model(options, load_network(units_dir)?)?;
+    let (mut model, net) = build_model(units_dir, options, load_network(units_dir)?)?;
     let (gauges, rejected) = place_gauges(
         units_dir,
         &net,

@@ -224,6 +224,10 @@ pub struct SnowParams {
     pub snow_correction: f64,
     pub albedo: AlbedoParams,
     pub energy: EnergyParams,
+    /// Turbulent heat flux of a melting surface added to the melt of the temperature-index
+    /// models ([`crate::turbulent`], the radiation glacier model); `None` (default) leaves the
+    /// models as published.
+    pub turbulent: Option<crate::turbulent::TurbulentParams>,
 }
 
 impl Default for SnowParams {
@@ -243,6 +247,7 @@ impl Default for SnowParams {
             snow_correction: 1.0,
             albedo: AlbedoParams::default(),
             energy: EnergyParams::default(),
+            turbulent: None,
         }
     }
 }
@@ -487,6 +492,36 @@ impl Snowpack {
             }
             MeltModel::EnergyBalance => unreachable!("handled by the caller"),
         };
+        let mut potential = potential;
+        if let Some(tp) = &p.turbulent {
+            // Turbulent heat of the melting surface (`crate::turbulent`): its energy adds to the
+            // melt, its vapour (condensation or evaporation of melt water) to the pack's water.
+            let tf = crate::turbulent::melting_surface(
+                tp,
+                t,
+                input.vapour_pressure_kpa,
+                input.wind_ms,
+                input.pressure_kpa,
+            );
+            f.sensible_w = tf.sensible_w;
+            f.latent_w = tf.latent_w;
+            let melt_energy = LATENT_FUSION * potential + tf.energy_mj();
+            f.energy_in = melt_energy;
+            potential = melt_energy.max(0.0) / LATENT_FUSION;
+            if self.swe > 0.0 {
+                let vapour = if tf.vapour_mm >= 0.0 {
+                    self.liquid += tf.vapour_mm;
+                    tf.vapour_mm
+                } else {
+                    let from_liquid = self.liquid.min(-tf.vapour_mm);
+                    let from_snow = self.swe.min(-tf.vapour_mm - from_liquid);
+                    self.liquid -= from_liquid;
+                    self.swe -= from_snow;
+                    -(from_liquid + from_snow)
+                };
+                f.vapour = vapour;
+            }
+        }
         f.melt_potential = potential;
         f.melt = potential.min(self.swe);
         self.swe -= f.melt;
@@ -498,6 +533,10 @@ impl Snowpack {
         }
         if potential > 0.0 && self.swe <= 0.0 {
             f.unmet_fraction = (1.0 - f.melt / potential).clamp(0.0, 1.0);
+        }
+        if p.turbulent.is_some() {
+            // Energy not used by this pack: negative melt energy and the share beyond the snow.
+            f.energy_dissipated = f.energy_in - LATENT_FUSION * f.melt;
         }
     }
 
