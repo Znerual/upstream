@@ -29,6 +29,7 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 
 ROOT = br.ROOT
 CLI = br.CLI
+GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "validate", "population",
          "wetlands", "climate_patterns", "weather", "display"]
 
@@ -82,6 +83,9 @@ class Country:
         for c in self.config.get("cut", []):
             if "hzb" in c:
                 x, y, epsg, area = br.outlet_from_ehyd(c["hzb"])
+            elif "gkd" in c:
+                meta = self.gkd_station(c["gkd"])
+                x, y, epsg, area = meta["x"], meta["y"], meta["epsg"], None
             else:
                 x, y, epsg, area = c["lon"], c["lat"], 4326, None
             gx, gy = Transformer.from_crs(epsg, grid["crs"], always_xy=True).transform(x, y)
@@ -107,6 +111,24 @@ class Country:
             writer.writerows(self.cut_points())
         br.run(CLI, "country", "network", self.dir / "grid/dem", "--country", self.dir / "grid/country",
                "--cuts", cuts, "--factor", self.config["grid"]["unit_blocks"], "--out", out)
+        self.owners()
+
+    def owners(self):
+        """owners.csv of the units folder: `unit,owner,neighbour` with the country holding most of the unit's cells
+        (`owner`, ISO 3166 alpha-3 of the country mask) and, for foreign units, the neighbour id of the society
+        module (`[owners]` of the region table), empty for the player's own units. The game package copies it:
+        foreign units are simulated, not governed (docs/modules/country.md, 1.5)."""
+        mapping = self.config.get("owners", {})
+        rows = list(csv.DictReader((self.units() / "country.csv").read_text().splitlines()))
+        unknown = sorted({r["owner"] for r in rows if r["owner"] not in mapping and r["owner"] != self.config["iso3"]})
+        if unknown:
+            raise SystemExit(f"[owners] in the region table lacks a neighbour id for {unknown}")
+        with open(self.units() / "owners.csv", "w", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["unit", "owner", "neighbour"])
+            for r in rows:
+                own = r["owner"] == self.config["iso3"]
+                writer.writerow([r["unit"], r["owner"], "" if own else mapping[r["owner"]]])
 
     def glacier_bands(self) -> pathlib.Path | None:
         g = self.config.get("glaciers")
@@ -146,12 +168,25 @@ class Country:
         x0, dx, _, y0, _, dy = grid["transform"]
         return int((gy - y0) / dy), int((gx - x0) / dx)
 
-    def gauge_series(self, hzb: int) -> pathlib.Path:
-        """eHYD daily discharge of a gauge as date,q_m3s CSV (shared by the cuts and the validation)."""
-        target = self.dir / f"gauges/{hzb}.csv"
+    def gauge_series(self, gauge: int | str) -> pathlib.Path:
+        """Daily discharge of a gauge as date,q_m3s CSV (shared by the cuts and the validation): an eHYD number, or
+        "gkd:<id>" for a gauge of the Bavarian GKD (pipeline/gkd_download.py)."""
+        if isinstance(gauge, str) and gauge.startswith("gkd:"):
+            station = gauge.split(":", 1)[1]
+            self.gkd_station(station)
+            return GKD_RAW / f"{station}.csv"
+        target = self.dir / f"gauges/{gauge}.csv"
         if not target.exists():
-            br.python("ehyd_series.py", br.ehyd_series_file("owf", "Q-Tagesmittel", hzb), target, "--value-name", "q_m3s")
+            br.python("ehyd_series.py", br.ehyd_series_file("owf", "Q-Tagesmittel", int(gauge)), target,
+                      "--value-name", "q_m3s")
         return target
+
+    def gkd_station(self, station: int | str) -> dict:
+        """Header of a GKD gauge record (name, river, x, y, epsg), downloaded on first use."""
+        meta = GKD_RAW / f"{station}.json"
+        if not meta.exists():
+            br.python("gkd_download.py", GKD_RAW, "--stations", station)
+        return json.loads(meta.read_text())
 
     def gauges(self):
         """Validation gauges: every eHYD discharge gauge with a daily series and at least `min_area_km2`."""
@@ -205,20 +240,21 @@ class Country:
                    "--reanalysis-below", coverage)
 
     def boundaries(self):
-        """Boundary table of the cuts: the unit receiving each cut's water and its gauge series."""
+        """Boundary table of the cuts: the unit receiving each cut's water and its gauge series (the primary gauge pair,
+        then the `[[cut.fallback]]` pairs in order, one request row each)."""
         reach = {r["name"]: r["reach"] for r in csv.DictReader((self.units() / "cuts.csv").read_text().splitlines())}
         rows = []
         for c in self.config.get("cut", []):
             if c.get("series") == "none":
                 continue
-            files = lambda key: ";".join(br.repo_path(self.gauge_series(h)) for h in c.get(key, []))
-            rows.append({"name": c["name"], "reach": reach[c["name"]], "neighbour": c.get("neighbour", ""),
-                         "plus": files("plus"), "minus": files("minus"), "fallback_plus": files("fallback_plus"),
-                         "fallback_minus": files("fallback_minus")})
+            files = lambda spec, key: ";".join(br.repo_path(self.gauge_series(g)) for g in spec.get(key, []))
+            for level in [c] + c.get("fallback", []):
+                rows.append({"name": c["name"], "reach": reach[c["name"]], "neighbour": c.get("neighbour", ""),
+                             "plus": files(level, "plus"), "minus": files(level, "minus"),
+                             "scale": str(level.get("scale", "")) if level is not c else ""})
         request = self.dir / "boundaries-request.csv"
         with open(request, "w", newline="") as handle:
-            writer = csv.DictWriter(handle, fieldnames=["name", "reach", "neighbour", "plus", "minus", "fallback_plus",
-                                                        "fallback_minus"])
+            writer = csv.DictWriter(handle, fieldnames=["name", "reach", "neighbour", "plus", "minus", "scale"])
             writer.writeheader()
             writer.writerows(rows)
         # The series (gauge differences, fallbacks) are combined in Rust into the standard boundary table.

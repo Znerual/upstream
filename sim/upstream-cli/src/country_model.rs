@@ -7,10 +7,12 @@
 //!   the country grid and published area, the donor whose catchment is subtracted from it (for a
 //!   catchment between two gauges, empty otherwise), its parameter file and its reference
 //!   evapotranspiration (`pm` or `hargreaves`, as calibrated);
-//! - `cuts.csv` for `country boundaries`: `name,reach,neighbour,plus,minus,fallback_plus,
-//!   fallback_minus`: the cut inflows, sum of the `plus` series minus the `minus` series
-//!   (`;`-separated `date,q_m3s` files, `upstream_sim::boundary::combine_series`), on days without
-//!   them the fallback pair; `country run` reads the standard table that step writes;
+//! - `cuts.csv` for `country boundaries`: `name,reach,neighbour,plus,minus,scale`: the cut inflows,
+//!   sum of the `plus` series minus the `minus` series (`;`-separated `date,q_m3s` files,
+//!   `upstream_sim::boundary::combine_series`); further rows with the same name are fallbacks for the
+//!   days without a value, tried in order, each optionally scaled (`scale`: a factor, `fit` for the
+//!   ratio to the series so far over their common days, empty for 1); `country run` reads the
+//!   standard table that step writes;
 //! - `gauges.csv`: `hzb,name,river,row,col,area_km2,series`: the validation gauges.
 
 use std::collections::BTreeMap;
@@ -437,7 +439,8 @@ fn aligned(path: &str, dates: &[String]) -> Result<Vec<f64>, String> {
 }
 
 /// `country boundaries --cuts <csv> --dates <dates.txt> --out <dir>`: the inflow series of every cut
-/// (`name,reach,neighbour,plus,minus,fallback_plus,fallback_minus`, gauge files `;`-separated) as
+/// (`name,reach,neighbour,plus,minus,scale`, gauge files `;`-separated; the first row of a name is the
+/// primary series, later rows of the same name fallbacks in order, see the module documentation) as
 /// `<dir>/<name>.csv` (`date,q_m3s` on the given dates, empty where no gauge pair has a value) and the
 /// standard boundary table `<dir>/boundaries.csv` (`docs/modules/boundaries.md`), so the catchment
 /// tools and the game package read the cuts like any other boundary inflow.
@@ -456,29 +459,56 @@ pub fn boundaries(options: &Options) -> Result<(), String> {
         .collect();
     let out = need("out")?;
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let mut table = String::from("name,kind,reach,neighbour,series\n");
+    // Rows grouped by cut name, in the order of first appearance.
+    let mut cuts: Vec<(String, Vec<BTreeMap<String, String>>)> = Vec::new();
     for row in read_csv(&need("cuts")?)? {
-        let text = |k: &str| row.get(k).cloned().unwrap_or_default();
-        let files = |k: &str| -> Result<Vec<Vec<f64>>, String> {
-            text(k)
+        let name = row.get("name").cloned().unwrap_or_default();
+        match cuts.iter_mut().find(|(n, _)| *n == name) {
+            Some((_, rows)) => rows.push(row),
+            None => cuts.push((name, vec![row])),
+        }
+    }
+    let mut table = String::from("name,kind,reach,neighbour,series\n");
+    for (name, rows) in &cuts {
+        let text =
+            |row: &BTreeMap<String, String>, k: &str| row.get(k).cloned().unwrap_or_default();
+        let files = |row: &BTreeMap<String, String>, k: &str| -> Result<Vec<Vec<f64>>, String> {
+            text(row, k)
                 .split(';')
                 .filter(|s| !s.is_empty())
                 .map(|f| aligned(f, &dates))
                 .collect()
         };
-        let plus = files("plus")?;
-        if plus.is_empty() {
-            continue;
-        }
-        let mut series = boundary::combine_series(&plus, &files("minus")?);
-        let fallback_plus = files("fallback_plus")?;
-        let from_fallback = if fallback_plus.is_empty() {
-            0
-        } else {
-            let fallback = boundary::combine_series(&fallback_plus, &files("fallback_minus")?);
-            boundary::fill_from(&mut series, &fallback)
+        let pair = |row: &BTreeMap<String, String>| -> Result<Option<Vec<f64>>, String> {
+            let plus = files(row, "plus")?;
+            if plus.is_empty() {
+                return Ok(None);
+            }
+            Ok(Some(boundary::combine_series(&plus, &files(row, "minus")?)))
         };
-        let name = text("name");
+        let Some(mut series) = pair(&rows[0])? else {
+            continue;
+        };
+        let mut notes = Vec::new();
+        for (level, row) in rows.iter().enumerate().skip(1) {
+            let Some(mut fallback) = pair(row)? else {
+                continue;
+            };
+            let scale = match text(row, "scale").trim() {
+                "" => 1.0,
+                "fit" => boundary::fit_scale(&series, &fallback).ok_or(format!(
+                    "cut {name}: fallback {level} has no common days to fit its scale"
+                ))?,
+                v => v
+                    .parse::<f64>()
+                    .map_err(|_| format!("cut {name}: bad scale {v:?}"))?,
+            };
+            for v in &mut fallback {
+                *v *= scale;
+            }
+            let taken = boundary::fill_from(&mut series, &fallback);
+            notes.push(format!("{taken} from fallback {level} (scale {scale:.3})"));
+        }
         let mut csv = String::from("date,q_m3s\n");
         for (d, v) in dates.iter().zip(&series) {
             if v.is_finite() {
@@ -488,13 +518,18 @@ pub fn boundaries(options: &Options) -> Result<(), String> {
         fs::write(format!("{out}/{name}.csv"), csv).map_err(|e| e.to_string())?;
         let valid = series.iter().filter(|v| v.is_finite()).count();
         println!(
-            "cut {name}: {valid} of {} days with data ({from_fallback} from the fallback pair)",
-            dates.len()
+            "cut {name}: {valid} of {} days with data{}",
+            dates.len(),
+            if notes.is_empty() {
+                String::new()
+            } else {
+                format!(" ({})", notes.join(", "))
+            }
         );
         table.push_str(&format!(
             "{name},observed,{},{},{name}.csv\n",
-            text("reach"),
-            text("neighbour")
+            text(&rows[0], "reach"),
+            text(&rows[0], "neighbour")
         ));
     }
     fs::write(format!("{out}/boundaries.csv"), table).map_err(|e| e.to_string())?;
