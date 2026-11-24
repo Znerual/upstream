@@ -21,6 +21,7 @@ region specific, the tables of the region are passed as arguments):
 | `boundaries` | `boundaries.csv` and the series | boundary inflows |
 | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv`, `quality-common.toml`, `quality-region.toml` | quality chain |
 | `irrigation` | `class_areas.csv`, `crops.toml`, `irrigation.toml` | irrigation fields |
+| `wetlands` | `wetlands.csv` (present extent), `wetlands.toml` (store parameters), `potential.csv` (restoration potential) | wetland store, drain and restore order, Wetlands view (`docs/modules/wetlands.md`) |
 
 The upper Ybbs has land cover, one lake (Lunzer See from HydroLAKES), quality loads and a few ha
 of irrigated crops; it has no glaciers and no boundary inflow. The land-cover and crop rasters of
@@ -61,6 +62,7 @@ the catchment TOML, `pipeline/raster_window.py`) because HILDA+ is a 2.7 GB down
 | Action | Order | Cost and delay | Effect |
 |---|---|---|---|
 | Land-use change | shares of forest, wetland, farmland, town of a unit | project `land_use` (kind `monitoring`, the only kind without a capacity effect, because the society crate has no land-use kind yet); cost weight = converted area x cost factor of the target class | when the project is finished: `Basin::change_land_use` (conserves all stores); loads follow crop and grass area |
+| Wetland drain or restore | wetland share of a unit (up to its restoration potential) | project `land_use`, weight = changed area x drain or restore factor | when finished: `Basin::set_wetland_share` (conserves water); message `wetland`; every season the net change against the start shifts the approval of farmers and environmental groups (`Decisions::shocks`) |
 | Wastewater upgrade | level of the plants of a unit | project `wastewater_plant`, units = persons x 0.2 m3/day x upgrade factor / 10,000 | plants raised to the level; domestic loads use the removal of the level |
 | Treatment plant | capacity, train | project `treatment_plant` x train cost factor | the node's drinking-water train (`SupplySystem::node_trains`) when the capacity covers the public demand |
 | Fertiliser, road salt | laws of the society crate | as before | `fertiliser_surplus_multiplier` on the nitrogen surplus, `road_salt_multiplier` on the salted road length |
@@ -76,7 +78,8 @@ Nitrate (mg NO3/L, from the laboratory channel `nitrogen` times 4.43), faecal ba
 temperature and dissolved solids are measurand views (measured where a laboratory stands, estimated
 elsewhere, `regions/common/views.toml`). Land cover and glaciers are built from the layers
 (`landscape_views.rs`); the land-cover map places the classes inside a unit by elevation, which is an
-illustration, the shares are data. The lakes view inspector shows the data of the water body.
+illustration, the shares are data. The Wetlands view (`wetland_views.rs`) shows the wetland layer: mapped extent, the
+player's changes, the restoration potential with a survey and the storage state with a model. The lakes view inspector shows the data of the water body.
 
 ## Limits and open points
 

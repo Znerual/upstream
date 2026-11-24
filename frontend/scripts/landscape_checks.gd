@@ -129,4 +129,58 @@ func run(dir: String) -> int:
 	print("built share of unit 13: %.3f -> %.3f" % [built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
+	return _wetlands(dir)
+
+
+## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
+## restore order goes through the budget and changes the share. Skipped for a package without
+## the layer.
+func _wetlands(dir: String) -> int:
+	var c := _campaign(dir, false, false)
+	if c[2] != "":
+		return _fail(c[2])
+	var sim = c[0]
+	var actions = c[1]
+	if not "wetlands" in actions.landscape_info()["components"]:
+		print("wetlands: the package has no wetland layer, skipped")
+		return 0
+	var f: Dictionary = sim.view_frame("wetlands")
+	if f.is_empty() or f["legend"]["classes"].is_empty():
+		return _fail("wetlands view has no classes: " + str(f.get("legend", {})))
+	print("wetlands view: ", f["statement"])
+	# The unit with the largest room for restoration.
+	var best := -1
+	var room := 0.0
+	for u in sim.unit_count():
+		var i: Dictionary = actions.wetland_info(u)
+		if not i.is_empty() and i["max_share"] - i["share"] > room:
+			room = i["max_share"] - i["share"]
+			best = u
+	if best < 0:
+		print("wetlands: no unit can be restored, order skipped")
+		return 0
+	var info: Dictionary = actions.wetland_info(best)
+	print("wetland of unit %d: %s" % [best, info])
+	var q: Dictionary = actions.quote("wetland", {"unit": best, "share": info["max_share"]})
+	if not q["ok"]:
+		return _fail("wetland quote: " + q["error"])
+	print("wetland quote: ", q["effect"])
+	var e: String = actions.plan("wetland", {"unit": best, "share": info["max_share"]})
+	if e != "":
+		return _fail("wetland order: " + e)
+	var seen := false
+	for i in 8:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+		for m in actions.outcome()["messages"]:
+			if m["kind"] == "wetland":
+				print("message: ", m["text"])
+				seen = true
+	var after: Dictionary = actions.wetland_info(best)
+	if absf(after["share"] - info["max_share"]) > 1e-9:
+		return _fail("the restore order did not change the wetland share: " + str(after))
+	if not seen:
+		return _fail("no wetland message after the order")
+	var insp: Dictionary = sim.view_inspect("wetlands", best)
+	print("wetland inspector: ", insp["rows"])
 	return 0

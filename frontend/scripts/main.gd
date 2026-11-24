@@ -6,7 +6,8 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
-##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater)
+##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
+##                          wetland; UPSTREAM_WETLAND_SHARE=P sets its target, see wetland_tool.gd)
 ##   UPSTREAM_PICK=N        pick unit N with that tool (UPSTREAM_PICK2=M picks the pipeline target)
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)

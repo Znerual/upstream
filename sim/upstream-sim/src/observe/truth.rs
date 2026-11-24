@@ -20,6 +20,9 @@ pub struct SeasonTruth {
     pub temperature_c: Vec<f64>,
     /// Mean discharge at the outlet of each reach, m3/s.
     pub discharge_m3s: Vec<f64>,
+    /// Highest and lowest daily discharge at the outlet of each reach during the season, m3/s.
+    pub peak_discharge_m3s: Vec<f64>,
+    pub low_discharge_m3s: Vec<f64>,
     /// Water stored in the lake or reservoir of a reach at the end of the season, m3.
     pub waterbody_storage_m3: Vec<Option<f64>>,
     /// Water-table head per aquifer cell at the end of the season, m above sea level (empty
@@ -63,6 +66,8 @@ pub struct SeasonRecorder {
     precip: Vec<f64>,
     temp: Vec<f64>,
     discharge: Vec<f64>,
+    discharge_max: Vec<f64>,
+    discharge_min: Vec<f64>,
     spring: Vec<f64>,
     frozen: Vec<f64>,
     basin_precip: f64,
@@ -78,6 +83,8 @@ impl SeasonRecorder {
             precip: vec![0.0; units],
             temp: vec![0.0; units],
             discharge: vec![0.0; units],
+            discharge_max: vec![f64::NEG_INFINITY; units],
+            discharge_min: vec![f64::INFINITY; units],
             spring: Vec::new(),
             frozen: Vec::new(),
             basin_precip: 0.0,
@@ -96,6 +103,8 @@ impl SeasonRecorder {
         }
         for (i, q) in day.outflow.iter().enumerate() {
             self.discharge[i] += q;
+            self.discharge_max[i] = self.discharge_max[i].max(*q);
+            self.discharge_min[i] = self.discharge_min[i].min(*q);
         }
         if !day.spring_mm.is_empty() {
             if self.spring.is_empty() {
@@ -155,6 +164,16 @@ impl SeasonRecorder {
             precipitation_mm: self.precip,
             temperature_c: self.temp.iter().map(|t| t / n).collect(),
             discharge_m3s: self.discharge.iter().map(|q| q / n).collect(),
+            peak_discharge_m3s: self
+                .discharge_max
+                .iter()
+                .map(|q| if q.is_finite() { *q } else { 0.0 })
+                .collect(),
+            low_discharge_m3s: self
+                .discharge_min
+                .iter()
+                .map(|q| if q.is_finite() { *q } else { 0.0 })
+                .collect(),
             waterbody_storage_m3: basin
                 .river
                 .waterbodies
@@ -224,6 +243,7 @@ mod tests {
     fn season_truth_condenses_days() {
         let mut basin = small_basin();
         let mut rec = SeasonRecorder::new(3);
+        let mut daily: Vec<f64> = Vec::new();
         for day in 0..10 {
             let forcing: Vec<Forcing> = (0..3)
                 .map(|u| Forcing {
@@ -233,9 +253,15 @@ mod tests {
                 })
                 .collect();
             let d = basin.step(&forcing);
+            daily.push(d.outflow[2]);
             rec.record(&forcing, &d);
         }
         let t = rec.finish(&basin);
+        let max = daily.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+        let min = daily.iter().copied().fold(f64::INFINITY, f64::min);
+        assert_eq!(t.peak_discharge_m3s[2], max);
+        assert_eq!(t.low_discharge_m3s[2], min);
+        assert!(min <= t.discharge_m3s[2] && t.discharge_m3s[2] <= max);
         assert_eq!(t.days, 10);
         assert!((t.precipitation_mm[1] - 30.0).abs() < 1e-9);
         assert!((t.temperature_c[0] - 14.5).abs() < 1e-9);

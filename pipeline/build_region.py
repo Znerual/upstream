@@ -15,8 +15,9 @@ Steps (default all, in this order): gauges terrain lithology hydrogeology networ
 moisture loads climate springs irrigation waterbodies boundaries calibrate emissions (world and country emissions tables
 in data/processed/emissions/, shared by all catchments, see docs/modules/climate-game.md) display (game package in
 data/export/<catchment>/, with the landscape inputs in landscape/) wells modflow (valley aquifer of MODFLOW 6 against groundwater wells: data/processed/<catchment>/modflow/,
-docs/modules/modflow.md); the steps `quality` (water-quality chain and its validation after calibrate) and
-`wetlands` (wetland extent per unit from GLWD v2, docs/modules/wetlands.md), `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
+docs/modules/modflow.md); `wetlands` (before display: present wetland extent per unit from the region's land-cover
+raster and the restoration potential from GLWD v2 without modelled lakes, docs/modules/wetlands.md); the steps
+`quality` (water-quality chain and its validation after calibrate), `climate_patterns` (CMIP6 pattern scaling coefficients in <catchment>/climate/patterns.csv and, with `monthly_ensemble`, the 15-model
 patterns-monthly.csv that the game package takes in place of it, see
 docs/modules/climate-layer.md) and `weather` (trained weather generator in <catchment>/weather/params.txt, see
 docs/modules/weather-generator.md; both feed the climate files of the game package, docs/modules/climate-game.md) are not in the default list. `waterbodies` and `boundaries` act only if the catchment
@@ -43,8 +44,9 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "display", "wells", "modflow"]
-OPTIONAL_STEPS = ["quality", "climate_patterns", "weather", "wetlands"]
+         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "wetlands", "display",
+         "wells", "modflow"]
+OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
 # MODFLOW 6: official USGS Linux build (public domain, CC0; LICENSE.md of the repository).
 MF6_VERSION = "6.8.2"
@@ -809,21 +811,30 @@ class Catchment:
         record_display(out, self.config_path, display_inputs, terrain_outputs)
 
     def wetlands(self):
-        """Wetland extent per unit for the wetland store (docs/modules/wetlands.md), optional.
+        """Wetland extent per unit for the wetland layer of the game (docs/modules/wetlands.md).
 
-        Needs a `[wetlands]` table in the catchment TOML (`enabled = true`, `source = "glwd2"`) and
-        the country's `[wetlands]` table (`glwd_classes`, `glwd_url`). GLWD v2 (CC BY 4.0) is
-        downloaded once to data/raw/wetlands/glwd2/, converted to percent rasters on the terrain
-        grid by wetland_rasters.py, and the unit shares are written by `upstream-cli wetlands
-        extent` to `wetlands/units-<n>/<source>.csv`. Nothing is overwritten.
+        Runs for every catchment unless its TOML has `[wetlands] enabled = false`. Writes per unit
+        block in `wetlands/units-<n>/`:
+        - `present.csv`: the present extent, the cells of the codes `present_codes` of the
+          land-cover raster `present_raster` of the country's `[wetlands]` table (Austria: CORINE
+          1990 classes 411 and 412); a header-only table when the raster is missing;
+        - `potential.csv`: the restoration potential, GLWD v2 wetland classes (`glwd_classes`)
+          without the GLWD cells that overlap a modelled lake or reservoir (mask from
+          `wetland_rasters.py lakes` when the catchment has water bodies);
+        - `glwd2.csv`: GLWD v2 without the lake mask (the table of the validation runs).
+        GLWD v2 (CC BY 4.0) is downloaded once to data/raw/wetlands/glwd2/. The shares are
+        computed by `upstream-cli wetlands extent` (Rust). Existing tables are kept unless --force.
         """
         cfg = self.config.get("wetlands", {})
-        if not cfg.get("enabled"):
-            print("wetlands: not enabled for this catchment ([wetlands] enabled = true)")
+        if not cfg.get("enabled", True):
+            print("wetlands: disabled for this catchment ([wetlands] enabled = false)")
             return
         if cfg.get("source", "glwd2") != "glwd2":
             raise SystemExit("only source = 'glwd2' is implemented for wetlands")
-        c = self.country["wetlands"]
+        c = self.country.get("wetlands")
+        if not c:
+            print("wetlands: the country has no [wetlands] table, skipped")
+            return
         raw = ROOT / "data/raw/wetlands/glwd2"
         archive = raw / "GLWD_v2_0_area_by_class_ha_tif.zip"
         if not archive.exists():
@@ -835,14 +846,51 @@ class Catchment:
         if self.missing(*[f"wetlands/glwd2-class-{k:02d}.bin" for k in classes[:1]]):
             python("wetland_rasters.py", "glwd", self.dir / "grid/dem", out / "glwd2", archive, *classes)
         rasters = ",".join(str(p.with_suffix("")) for p in sorted(out.glob("glwd2-class-*.bin")))
+        bodies = self.dir / "waterbodies/waterbodies.csv"
+        candidates = self.dir / "waterbodies/candidates.csv"
+        exclude = []
+        if bodies.exists() and candidates.exists():
+            if self.missing("wetlands/glwd2-lakes.bin"):
+                python("wetland_rasters.py", "lakes", self.dir / "grid/dem", out / "glwd2", archive, bodies, candidates)
+            exclude = ["--exclude", out / "glwd2-lakes"]
+        present = self.wetland_present_raster(out)
         for f in self.config["grid"]["unit_blocks"]:
-            table = out / f"units-{f}/glwd2.csv"
-            if table.exists() and not self.force:
-                print(f"wetlands: {table} present")
-                continue
-            if table.exists():
-                table.unlink()
-            run(CLI, "wetlands", "extent", self.dir / f"units-{f}", "--pct", rasters, "--out", table)
+            units = self.dir / f"units-{f}"
+            jobs = [("glwd2.csv", ["--pct", rasters]), ("potential.csv", ["--pct", rasters, *exclude])]
+            if present is not None:
+                codes = ",".join(str(k) for k in c["present_codes"])
+                jobs.append(("present.csv", ["--code", f"{present}:{codes}"]))
+            for name, args in jobs:
+                table = out / f"units-{f}/{name}"
+                if table.exists() and not self.force:
+                    print(f"wetlands: {table} present")
+                    continue
+                if table.exists():
+                    table.unlink()
+                run(CLI, "wetlands", "extent", units, *args, "--out", table)
+            if present is None:
+                table = out / f"units-{f}/present.csv"
+                table.parent.mkdir(parents=True, exist_ok=True)
+                if not table.exists():
+                    table.write_text("unit,share,wetland_km2,source\n")
+
+    def wetland_present_raster(self, out):
+        """Prefix of the land-cover raster of the present wetland extent (`present_raster` of the
+        country's [wetlands] table): from the landcover step, else converted into wetlands/ from the
+        downloaded survey (CORINE of Austria); None when the country names none or it is missing."""
+        name = self.country["wetlands"].get("present_raster")
+        if not name:
+            return None
+        for folder in (self.dir / "landcover", out):
+            if (folder / f"{name}.bin").exists():
+                return folder / name
+        match = re.fullmatch(r"corine-at-(\d{4})", name)
+        folder = ROOT / "data/raw/corine-at" / f"x{match.group(1)}" if match else None
+        if folder is None or not folder.is_dir():
+            print(f"wetlands: no raster {name} (run the landcover step); the present extent is empty")
+            return None
+        python("landcover_rasters.py", "corine-at", self.dir / "grid/dem", out / name, next(folder.glob("*.shp")))
+        return out / name
 
     def display_sites(self, out):
         """Settlements and industrial sites of the map (docs/modules/sites.md): the candidate list
@@ -889,9 +937,13 @@ class Catchment:
         if "crop_table" in irrigation:
             args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
                      "--irrigation-region", ROOT / irrigation["region_table"]]
-        wet = self.dir / f"wetlands/units-{units}/glwd2.csv"
-        if self.config.get("wetlands", {}).get("enabled") and wet.exists():
-            args += ["--wetlands", wet, "--wetland-params", ROOT / "regions/common/wetlands.toml"]
+        # Wetland layer: present extent and restoration potential of the wetlands step; the package
+        # gets the layer when the catchment has any wetland area (export_landscape decides).
+        wet = self.dir / f"wetlands/units-{units}"
+        if self.config.get("wetlands", {}).get("enabled", True) and (wet / "present.csv").exists():
+            args += ["--wetlands", wet / "present.csv", "--wetland-params", ROOT / "regions/common/wetlands.toml"]
+            if (wet / "potential.csv").exists():
+                args += ["--wetland-potential", wet / "potential.csv"]
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--", *args)
 
     def climate_patterns(self):
@@ -1077,7 +1129,7 @@ def main() -> None:
     catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
     catchment.seed = args.seed
     catchment.frost_band = [float(v) for v in args.frost_band.split(",")] if args.frost_band else None
-    # The optional steps feed the display step (patterns, weather generator, quality, wetlands), so
+    # The optional steps feed the display step (patterns, weather generator, quality), so
     # they run before it when both are requested.
     at = STEPS.index("display")
     for step in STEPS[:at] + OPTIONAL_STEPS + STEPS[at:]:

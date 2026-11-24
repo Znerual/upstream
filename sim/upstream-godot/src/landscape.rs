@@ -120,6 +120,9 @@ pub struct Landscape {
     schedule: Option<WaterbodySchedule>,
     /// Wetland shares per unit and parameters (`landscape/wetlands/`), if the package has them.
     wetlands: Option<(Vec<f64>, WetlandParams)>,
+    /// Restoration potential per unit (`landscape/wetlands/potential.csv`): the wetland share
+    /// a restore order may reach at most, at least the present share.
+    wetland_potential: Option<Vec<f64>>,
     glaciers: Option<(Vec<glacier_layer::BandRow>, u32, BTreeMap<String, f64>)>,
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
@@ -206,6 +209,7 @@ impl Landscape {
             co2_override: None,
             schedule: None,
             wetlands: None,
+            wetland_potential: None,
             glaciers: None,
             boundary: None,
             quality: None,
@@ -298,6 +302,16 @@ impl Landscape {
             let dir = root.join("wetlands");
             let shares = parse_shares(&read(&dir.join("wetlands.csv"))?, units)?;
             let params = WetlandParams::from_toml(&read(&dir.join("wetlands.toml"))?)?;
+            if dir.join("potential.csv").exists() {
+                let potential = parse_shares(&read(&dir.join("potential.csv"))?, units)?;
+                landscape.wetland_potential = Some(
+                    potential
+                        .iter()
+                        .zip(&shares)
+                        .map(|(p, s)| p.max(*s))
+                        .collect(),
+                );
+            }
             landscape.wetlands = Some((shares, params));
             landscape.components.push("wetlands".into());
         }
@@ -414,6 +428,21 @@ impl Landscape {
     /// Whether the package has a wetland layer.
     pub fn has_wetlands(&self) -> bool {
         self.wetlands.is_some()
+    }
+
+    /// Wetland share of `unit` at the start of the game (the package's present extent).
+    pub fn wetland_start(&self, unit: usize) -> f64 {
+        self.wetlands
+            .as_ref()
+            .and_then(|(s, _)| s.get(unit).copied())
+            .unwrap_or(0.0)
+    }
+
+    /// Restoration potential of `unit` (share of the unit area), if the package has one.
+    pub fn wetland_potential(&self, unit: usize) -> Option<f64> {
+        self.wetland_potential
+            .as_ref()
+            .and_then(|p| p.get(unit).copied())
     }
 
     /// Whether the package has glaciers.

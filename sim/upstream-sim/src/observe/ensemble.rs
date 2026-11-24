@@ -31,6 +31,10 @@ use crate::land::Forcing;
 pub enum Target {
     /// Mean discharge at the outlet of a reach over the season, m3/s.
     Discharge(usize),
+    /// Highest daily discharge at the outlet of a reach during the season, m3/s.
+    PeakDischarge(usize),
+    /// Lowest daily discharge at the outlet of a reach during the season, m3/s.
+    LowDischarge(usize),
     /// Storage of the lake or reservoir at a reach at the end of the season, m3.
     WaterbodyStorage(usize),
     /// Water-table head in an aquifer cell at the end of the season, m.
@@ -45,6 +49,8 @@ impl Target {
     pub fn value(self, t: &SeasonTruth) -> Option<f64> {
         match self {
             Self::Discharge(r) => t.discharge_m3s.get(r).copied(),
+            Self::PeakDischarge(r) => t.peak_discharge_m3s.get(r).copied(),
+            Self::LowDischarge(r) => t.low_discharge_m3s.get(r).copied(),
             Self::WaterbodyStorage(r) => t.waterbody_storage_m3.get(r).copied().flatten(),
             Self::GroundwaterHead(c) => t.groundwater_head_m.get(c).copied(),
             Self::Shortage => Some(t.shortage_m3),
@@ -55,7 +61,7 @@ impl Target {
     /// Band quantity of the knowledge tree for this target.
     pub fn quantity(self) -> Quantity {
         match self {
-            Self::Discharge(_) => Quantity::Flow,
+            Self::Discharge(_) | Self::PeakDischarge(_) | Self::LowDischarge(_) => Quantity::Flow,
             Self::WaterbodyStorage(_) | Self::BasinStorage => Quantity::Storage,
             Self::GroundwaterHead(_) => Quantity::Groundwater,
             Self::Shortage => Quantity::Shortage,
@@ -299,7 +305,7 @@ pub fn run(
     }
     for t in targets {
         let ok = match *t {
-            Target::Discharge(r) => r < units,
+            Target::Discharge(r) | Target::PeakDischarge(r) | Target::LowDischarge(r) => r < units,
             Target::WaterbodyStorage(r) => {
                 basin.river.waterbodies.get(r).is_some_and(Option::is_some)
             }

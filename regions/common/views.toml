@@ -401,6 +401,34 @@ ramp = ["#eef4fa", "#8fb8e0", "#1d4e89"]
   source = "static"
   nodes = ["nmhs"]
 
+[[view]]
+id = "wetlands"
+name = "Wetlands"
+description = "Wetlands of the basin, the former wetland that could be restored and the water they hold (sim/upstream-godot/src/wetland_views.rs)."
+categorical = true
+unit = "% of unit"
+  [[view.level]]
+  level = 1
+  name = "Land-cover map"
+  note = "Wetlands of the land-cover map and the ones your orders drained or restored."
+  source = "static"
+  resolution = "display"
+  [[view.level]]
+  level = 2
+  name = "Wetland survey"
+  note = "Former wetland and peat soils that could be re-wetted (archive of the hydromet service or satellite surface-water mapping)."
+  source = "static"
+  resolution = "display"
+  nodes_any = ["nmhs", "surface_water_mapping"]
+  [[view.level]]
+  level = 3
+  name = "Storage in the model"
+  note = "How much water the wetlands hold, a model estimate with its uncertainty."
+  source = "static"
+  resolution = "display"
+  nodes = ["hydrological_model"]
+  nodes_any = ["nmhs", "surface_water_mapping"]
+
 [dev.preset.none]
 
 [dev.preset.gauges]
@@ -436,6 +464,9 @@ stations = [{ type = "soil_moisture_satellite", at = "basin" }]
 [dev.preset.frost]
 nodes = ["weather_stations", "hydrological_model"]
 stations = [{ type = "soil_temperature_station", at = "spread:3" }]
+
+[dev.preset.wetlands]
+nodes = ["nmhs", "hydrological_model"]
 
 [dev.preset.springs]
 nodes = ["nmhs", "stream_gauges"]

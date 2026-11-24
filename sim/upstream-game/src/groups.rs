@@ -70,7 +70,7 @@ pub struct DriverCtx {
 pub type StanceTerm = (String, String, f64);
 
 /// A one-off shock to the target: label, group (None = all groups), points.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Shock {
     pub label: String,
     pub group: Option<String>,

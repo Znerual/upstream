@@ -91,6 +91,13 @@ impl Fixture {
                 "unit,share,wetland_km2,source\n1,0.06,0,x\n2,0.08,0,x\n",
             );
             write("wetlands/wetlands.toml", WETLANDS);
+            if components.contains(&"wetland-potential") {
+                // Restoration potential: unit 0 has none, unit 2 can reach 12 percent.
+                write(
+                    "wetlands/potential.csv",
+                    "unit,share,wetland_km2,source\n1,0.10,0,x\n2,0.12,0,x\n3,0.05,0,x\n",
+                );
+            }
         }
         if components.contains(&"waterbodies") {
             let header = upstream_sim::waterbodies::Record::header();
@@ -752,4 +759,234 @@ fn a_wetland_order_needs_a_wetland_layer_and_a_land_use_order_refuses_the_wetlan
         units: 0.0,
     };
     assert!(c.quote(&g, &too_much).unwrap_err().contains("at most"));
+}
+
+#[test]
+fn restoring_is_bounded_by_the_potential_moves_the_groups_and_sends_a_message() {
+    let f = Fixture::new(
+        "wetland-potential",
+        &["landcover", "wetlands", "wetland-potential"],
+    );
+    let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+    let restore = |unit: usize, share: f64| Action::Wetland {
+        unit,
+        share,
+        units: 0.0,
+    };
+    assert_eq!(c.scape.wetland_bounds(&g, 2), Some((0.08, 0.12)));
+    // Above the potential of the unit: refused with the reason; a unit without potential
+    // cannot be restored, only kept.
+    let err = c.quote(&g, &restore(2, 0.15)).unwrap_err();
+    assert!(err.contains("restoration potential"), "{err}");
+    assert!(c.quote(&g, &restore(0, 0.02)).is_err());
+    let quote = c.quote(&g, &restore(2, 0.12)).unwrap();
+    assert!(quote.effect.contains("Restores"), "{}", quote.effect);
+    assert!(
+        quote.effect.contains("Environmental groups +"),
+        "{}",
+        quote.effect
+    );
+    assert!(quote.effect.contains("Farmers -"), "{}", quote.effect);
+    // No change yet: no standing approval shift.
+    assert!(c.scape.wetland_shocks(&g).is_empty());
+    c.plan(&g, restore(2, 0.12)).unwrap();
+    let mut messages = Vec::new();
+    for _ in 0..5 {
+        let out = c.advance(&mut g).unwrap();
+        messages.extend(out.messages.clone());
+    }
+    assert!((g.basin().wetland_share(2) - 0.12).abs() < 1e-12);
+    let m = messages
+        .iter()
+        .find(|m| m.kind == "wetland")
+        .expect("a wetland message");
+    assert!(
+        m.text.starts_with("Wetland restored in unit 2"),
+        "{}",
+        m.text
+    );
+    // The restored area shifts the groups: farmers lose, environmental groups gain, in
+    // proportion to the restored share of the basin.
+    let net = c.scape.wetland_net_percent(&g, None);
+    let area: f64 = g.package().reaches.iter().map(|r| r.area_km2).sum();
+    let expected = 100.0 * 0.04 * g.package().reaches[2].area_km2 / area;
+    assert!((net - expected).abs() < 1e-9, "{net} {expected}");
+    let shocks = c.scape.wetland_shocks(&g);
+    let points = |id: &str| {
+        shocks
+            .iter()
+            .find(|s| s.group.as_deref() == Some(id))
+            .unwrap()
+            .points
+    };
+    assert!(points("farmers") < 0.0 && points("environmentalists") > 0.0);
+    assert!((points("environmentalists") - 8.0 * net).abs() < 1e-9);
+    // The next season's "why" names the cause.
+    c.advance(&mut g).unwrap();
+    let why = c.why().unwrap();
+    let env = why
+        .groups
+        .iter()
+        .find(|x| x.id == "environmentalists")
+        .unwrap();
+    assert!(env.contributions.iter().any(|x| matches!(
+        &x.cause,
+        upstream_game::groups::Cause::Event(e) if e == "wetlands restored"
+    )));
+}
+
+#[test]
+fn the_wetland_preview_applies_the_order_and_shows_the_unit_flows() {
+    let f = Fixture::new("wetland-preview", &["landcover", "wetlands"]);
+    let (mut c, g) = campaign_with_landscape(&f, 1.0);
+    let p = c
+        .preview(
+            &g,
+            &Action::Wetland {
+                unit: 2,
+                share: 0.0,
+                units: 0.0,
+            },
+        )
+        .unwrap();
+    let peak = p
+        .series
+        .iter()
+        .find(|s| s.label.starts_with("Highest daily flow, unit 2"))
+        .expect("a peak-flow series");
+    assert!(
+        p.series
+            .iter()
+            .any(|s| s.label.starts_with("Lowest daily flow"))
+    );
+    // Same weather with and without: draining changes the flows of the unit.
+    let differs = peak
+        .with
+        .iter()
+        .zip(&peak.without)
+        .any(|(a, b)| (a.p50 - b.p50).abs() > 1e-9);
+    assert!(differs, "{peak:?}");
+}
+
+#[test]
+fn the_wetland_view_reveals_potential_and_storage_with_knowledge() {
+    use crate::views::{DisplayGrid, ViewTable};
+    let f = Fixture::new(
+        "wetland-view",
+        &["landcover", "wetlands", "wetland-potential"],
+    );
+    let (_, mut g) = campaign_with_landscape(&f, 1.0);
+    let unit: Vec<u16> = (0..64)
+        .map(|i| 2 * (i / 32) as u16 + ((i % 8) / 4) as u16)
+        .collect();
+    let elevation: Vec<f32> = (0..64).map(|i| i as f32 * 10.0).collect();
+    let grid = DisplayGrid::new(8, 8, unit, elevation, 4);
+    let table = ViewTable::default_table();
+    let view = table.view("wetlands").expect("the wetlands view");
+    let classes = |level: u8| {
+        crate::wetland_views::build(view, level, &g, &grid)
+            .unwrap()
+            .legend
+            .classes
+            .iter()
+            .map(|c| c.0.clone())
+            .collect::<Vec<_>>()
+    };
+    // Level 1: the mapped wetlands only.
+    let one = classes(1);
+    assert!(one.contains(&"Wetland".to_string()), "{one:?}");
+    assert!(!one.iter().any(|c| c.starts_with("Restorable")));
+    // Level 2: the restoration potential appears.
+    assert!(classes(2).iter().any(|c| c.starts_with("Restorable")));
+    // Level 3: the wetland cells show their storage state.
+    assert!(classes(3).iter().any(|c| c.starts_with("Wetland, ")));
+    let frame = crate::wetland_views::build(view, 1, &g, &grid).unwrap();
+    assert!((frame.unit_value[2] - 8.0).abs() < 1e-9);
+    assert!(frame.statement.contains("km2"), "{}", frame.statement);
+    let rows = crate::wetland_views::extra_rows(&g, "wetlands", 1, 2);
+    assert!(rows.iter().any(|r| r.0 == "Wetland now"), "{rows:?}");
+    assert!(!rows.iter().any(|r| r.0 == "Restorable"));
+    let rows = crate::wetland_views::extra_rows(&g, "wetlands", 3, 2);
+    assert!(rows.iter().any(|r| r.0 == "Restorable"));
+    assert!(rows.iter().any(|r| r.0 == "Stored water"), "{rows:?}");
+    // The level follows the knowledge tree.
+    let level = |g: &Game| {
+        let k = &g.knowledge;
+        view.resolve(
+            k.owned(),
+            &k.station_types_present(),
+            &k.tree,
+            &k.network.types,
+        )
+        .level
+    };
+    assert_eq!(level(&g), 1);
+    g.knowledge.grant_node("nmhs").unwrap();
+    assert_eq!(level(&g), 2);
+    g.knowledge.grant_node("hydrological_model").unwrap();
+    assert_eq!(level(&g), 3);
+    // Other views get no wetland rows.
+    assert!(crate::wetland_views::extra_rows(&g, "landcover", 1, 2).is_empty());
+}
+
+/// The wetland layer of a real package against the same package without it: same seed, no
+/// player action, the daily outlet discharge of every season. Needs two exported packages,
+/// `UPSTREAM_DATA` with the wetland layer and `UPSTREAM_DATA_CONTROL` without; run with
+/// `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p upstream-godot real_wetland -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs two exported game packages"]
+fn real_wetland_layer_keeps_the_discharge_of_the_package() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let path = |var: &str| std::path::PathBuf::from(std::env::var(var).expect(var));
+    let seasons: usize = std::env::var("UPSTREAM_SEASONS_CHECK")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(120);
+    let mut runs = Vec::new();
+    for var in ["UPSTREAM_DATA", "UPSTREAM_DATA_CONTROL"] {
+        let (mut c, mut g) =
+            Campaign::load(&path(var), &root.join("regions"), "austria", 1).unwrap();
+        let mut daily = Vec::new();
+        let mut season_mm = Vec::new();
+        for _ in 0..seasons {
+            if c.state().status != GameStatus::Running {
+                break;
+            }
+            let out = c.advance(&mut g).unwrap();
+            daily.extend(out.report.daily_discharge_m3s.iter().copied());
+            season_mm.push(out.report.discharge_mm);
+        }
+        println!(
+            "{var}: wetland layer {}, {} seasons",
+            g.basin().wetlands.is_some(),
+            season_mm.len()
+        );
+        runs.push((daily, season_mm));
+    }
+    let (a, b) = (&runs[0], &runs[1]);
+    let n = a.0.len().min(b.0.len());
+    let mean_b = b.0[..n].iter().sum::<f64>() / n as f64;
+    let max_abs = (0..n).map(|i| (a.0[i] - b.0[i]).abs()).fold(0.0, f64::max);
+    let total = |x: &[f64]| x[..n].iter().sum::<f64>();
+    let worst_season =
+        a.1.iter()
+            .zip(&b.1)
+            .map(|(x, y)| (x - y).abs() / y.max(1e-9))
+            .fold(0.0, f64::max);
+    let annual_max = |x: &[f64]| {
+        x[..n]
+            .chunks(365)
+            .map(|c| c.iter().copied().fold(0.0, f64::max))
+            .sum::<f64>()
+    };
+    println!(
+        "days {n}: mean {mean_b:.3} m3/s, volume difference {:+.4} %, largest daily difference {max_abs:.4} m3/s, largest season difference {:.4} %, sum of yearly maxima {:+.4} %",
+        100.0 * (total(&a.0) / total(&b.0) - 1.0),
+        100.0 * worst_season,
+        100.0 * (annual_max(&a.0) / annual_max(&b.0) - 1.0)
+    );
+    assert!(
+        worst_season < 0.01,
+        "season discharge differs by {worst_season}"
+    );
 }

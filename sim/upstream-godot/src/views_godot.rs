@@ -177,6 +177,7 @@ impl Runtime {
             &self.grid,
             self.sites.as_ref(),
         )
+        .or_else(|| crate::wetland_views::build(view, status.level, game, &self.grid))
         .unwrap_or_else(|| views::build_frame(&input));
         Some(f(&input, view, &frame))
     }
@@ -306,7 +307,15 @@ impl UpstreamSim {
                 unit.max(0) as usize,
                 rt.sites.as_ref(),
             );
-            for (a, b) in ins.rows.iter().chain(&extra) {
+            let wetland = crate::wetland_views::extra_rows(
+                game,
+                &id.to_string(),
+                frame.level,
+                unit.max(0) as usize,
+            );
+            // The wetland view has its own rows after the unit line (no geology rows).
+            let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
+            for (a, b) in base.iter().chain(&extra).chain(&wetland) {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());

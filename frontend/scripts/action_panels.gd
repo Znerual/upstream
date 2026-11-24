@@ -19,6 +19,7 @@ const KIND_COLORS := {
 	"finished": Color(0.45, 0.85, 0.55), "research": Color(0.55, 0.75, 1.0),
 	"law": Color(0.78, 0.62, 0.98), "politics": Color(0.98, 0.85, 0.40),
 	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
+	"wetland": Color(0.40, 0.80, 0.78),
 }
 
 var controller
@@ -169,6 +170,8 @@ func _build_bar() -> void:
 	_label(tools, "Build", 12, DIM_TEXT)
 	for t in controller.TOOLS:
 		var id: String = t["id"]
+		if not controller.tool_available(id):
+			continue
 		var b := _button(tools, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
@@ -348,6 +351,7 @@ func _rebuild_tool() -> void:
 		"station": "Click a unit for the station. Station types need research.",
 		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
 		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
+		"wetland": "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years.",
 	}
 	_label(_tool_box, hint[controller.tool], 12, DIM_TEXT, true)
 	_capacity_label = null
@@ -388,7 +392,7 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
-	if controller.tool == "landuse" or controller.tool == "wastewater":
+	if controller.tool in ["landuse", "wastewater", "wetland"]:
 		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 

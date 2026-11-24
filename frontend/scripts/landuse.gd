@@ -7,6 +7,7 @@ extends RefCounted
 ## `treatment_trains` and adds the chosen values to the parameters of the order.
 
 const GROUPS := ["forest", "wetland", "crop", "built"]
+const WetlandTool := preload("res://scripts/wetland_tool.gd")
 const LEVEL_TEXT := {"primary": "Primary (mechanical)", "secondary": "Secondary (biological)", "advanced": "Advanced (nutrient removal)"}
 
 ## The controller (actions.gd) owns this object; it is held weakly, because a strong reference
@@ -25,11 +26,14 @@ var _sliders := {}
 var _labels := {}
 var _rest_label: Label
 var _tool_box: VBoxContainer
+var wetland  # wetland_tool.gd: drain and restore
 
 
 func setup(p_controller) -> void:
 	_controller = weakref(p_controller)
 	api = p_controller.api
+	wetland = WetlandTool.new()
+	wetland.setup(p_controller)
 
 
 ## Whether the landscape layers of the package are available.
@@ -50,6 +54,8 @@ func extra_params(tool: String) -> Dictionary:
 			return {"level": level}
 		"treatment":
 			return {"train": train}
+		"wetland":
+			return wetland.extra_params()
 	return {}
 
 
@@ -71,6 +77,7 @@ func reset() -> void:
 	targets.clear()
 	level = ""
 	train = ""
+	wetland.reset()
 
 
 ## Adds the controls of `tool` to `box`.
@@ -85,11 +92,17 @@ func build_controls(box: VBoxContainer, tool: String) -> void:
 			_build_wastewater(box)
 		"treatment":
 			_build_trains(box)
+		"wetland":
+			wetland.build_controls(box)
 
 
 func _build_land_use(box: VBoxContainer) -> void:
+	# With a wetland layer the wetland has its own tool (drain, restore).
+	var own_wetland: bool = wetland.available()
 	for e in [["forest", "Forest"], ["wetland", "Wetland"], ["crop", "Farmland"], ["built", "Town"]]:
 		var g: String = e[0]
+		if g == "wetland" and own_wetland:
+			continue
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 12)
 		box.add_child(label)
@@ -196,6 +209,8 @@ func _build_trains(box: VBoxContainer) -> void:
 func on_unit(tool: String, unit: int) -> void:
 	if tool == "landuse":
 		follow_unit(unit)
+	elif tool == "wetland":
+		wetland.follow_unit(unit)
 	elif tool == "wastewater" and _wastewater_fill.is_valid() and unit >= 0 and unit != _unit:
 		_unit = unit
 		_wastewater_fill.call(unit)

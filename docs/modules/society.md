@@ -38,6 +38,11 @@ Target `T = baseline + sum drivers + sum policy stances + shocks`, `a' = a + k (
 parts (tested to 1e-9). `TurnResult::why` carries both: `groups[i].contributions` and
 `country` (sorted by magnitude), for the "why" panel.
 
+Shocks come from the turn itself (sanctions, Day Zero countdown) and from the game:
+`Decisions::shocks` (label, group or all, target points) are added to the season's shocks. The game
+sends there what the society crate cannot see, for example the wetlands drained or restored against
+the start (`docs/modules/wetlands.md`); sent every season, such a shock acts like a standing stance.
+
 Driver unit values: unserved share of household, rural-household, farm (agriculture plus
 livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1
 (floor -0.5, cap 3); ecology = ecology index minus 0.5; prosperity = annual GDP growth minus
