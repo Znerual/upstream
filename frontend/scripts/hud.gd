@@ -296,6 +296,7 @@ func _fill_about() -> void:
 		["Spin-up", "%d cycles of the first year%s" % [spin["cycles"], "" if spin["converged"] else " (not converged)"]],
 		["Player actions", "towns, water demand and budget" if api != null else "none (landscape-only package)"],
 		["Society model", "the catchment stands for the country; its water volumes are scaled by %.0f" % api.treasury().get("scale", 1.0) if api != null else "none"],
+		["Borders", "; ".join(terrain.border_sources()) if not terrain.border_sources().is_empty() else "none in the package"],
 		["Package", package_dir],
 	]
 	for r in rows:

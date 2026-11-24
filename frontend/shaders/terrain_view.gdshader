@@ -20,6 +20,13 @@
 // `set_owners`) are simulated, not governed: they are drawn greyed out and lighter, with a hatching
 // across the uncertainty hatching, in every view.
 //
+// National borders (`border_field`, `has_borders`; main.gd `_apply_borders`, sim borders.rs): a distance field
+// on a grid `border_texels` times finer than the display cells, R the distance in cells to the border of the
+// player's country, G to a border between two neighbours. The screen-space derivatives of the cell position turn
+// it into pixels, so a border is a line of constant width at every zoom: a light halo with a dark core for the
+// national border, a thinner grey line between neighbours. It is drawn last, over the land colouring of every
+// view; the labels and site plates are separate geometry drawn above it.
+//
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
 shader_type spatial;
@@ -55,6 +62,18 @@ uniform float site_plate = 0.0;
 uniform vec3 plate_color : source_color = vec3(0.13, 0.16, 0.21);
 // Light rim along the edge of the plate (where the mask passes 0.1 to 0.45).
 uniform vec3 rim_color : source_color = vec3(0.96, 0.97, 0.99);
+
+uniform sampler2D border_field : filter_linear, repeat_disable;
+uniform bool has_borders = false;
+// Display grid size in cells (the field covers it exactly).
+uniform vec2 border_grid = vec2(1.0);
+// Largest distance in the field, cells: farther texels hold it and draw no line.
+uniform float border_cap = 8.0;
+uniform vec3 border_color : source_color = vec3(0.55, 0.08, 0.42);
+uniform vec3 border_halo : source_color = vec3(0.98, 0.95, 0.97);
+uniform vec3 foreign_border_color : source_color = vec3(0.24, 0.24, 0.30);
+// Half widths in pixels: core and halo of the national border, core and halo between neighbours.
+uniform vec4 border_px = vec4(1.6, 3.6, 0.9, 2.2);
 
 varying vec2 v_cell;
 varying float v_unit;
@@ -129,6 +148,21 @@ void fragment() {
 	}
 	if (hover_unit > -0.5 && abs(v_unit - hover_unit) < 0.5) {
 		col = mix(col, hover_color, 0.55);
+	}
+	if (has_borders) {
+		vec2 d = texture(border_field, v_cell / border_grid).rg;
+		// Cells per pixel at this fragment.
+		float cpp = max(max(length(dFdx(v_cell)), length(dFdy(v_cell))), 1e-5);
+		vec2 px = d / cpp + vec2(step(border_cap * 0.98, d.x), step(border_cap * 0.98, d.y)) * 1e4;
+		float aa = 0.75;
+		float halo_f = 1.0 - smoothstep(border_px.w - aa, border_px.w + aa, px.y);
+		float core_f = 1.0 - smoothstep(border_px.z - aa, border_px.z + aa, px.y);
+		col = mix(col, border_halo, 0.55 * halo_f);
+		col = mix(col, foreign_border_color, core_f);
+		float halo_n = 1.0 - smoothstep(border_px.y - aa, border_px.y + aa, px.x);
+		float core_n = 1.0 - smoothstep(border_px.x - aa, border_px.x + aa, px.x);
+		col = mix(col, border_halo, 0.8 * halo_n);
+		col = mix(col, border_color, core_n);
 	}
 	ALBEDO = col;
 	ROUGHNESS = 1.0;
