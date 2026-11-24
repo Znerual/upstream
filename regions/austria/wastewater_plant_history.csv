@@ -1,0 +1,25 @@
+# First operation years of Austrian municipal wastewater treatment plants for the map of sites
+# (docs/modules/sites.md, History). Position: the plant of HydroWASTE v1.0 (CC BY 4.0) with the
+# given WASTE_ID, so export_sites dates exactly that plant. opened: first treatment stage in
+# operation (mechanical or biological) as read on the source page; confidence high = year read on the
+# page, medium = read with a caveat in the note. Plants not listed are dated from site_history.toml.
+id,name,hydrowaste_id,lat,lon,opened,source,confidence,note
+wien-hauptklaeranlage,Hauptklaeranlage Wien,24534,48.173,16.474,1980,https://www.ebswien.at/klaeranlage/geschichte/,high,
+linz-asten,Regionalklaeranlage Linz-Asten,24215,48.246,14.441,1982,https://www.land-oberoesterreich.gv.at/13738.htm,high,opened 10 July 1982
+innsbruck,ARA Innsbruck (Rossau),24459,47.269,11.463,1969,https://tirol.gv.at/fileadmin/themen/umwelt/wasser/Siedlungswasserwirtschaft/Klaeranlagenkataster_Abwasserbericht/39-45chronik.pdf,high,mechanical 1969; first biological stage 1976
+salzburg-siggerwiesen,ARA Siggerwiesen,24286,47.854,13.002,1986,https://www.salzburg.gv.at/fileadmin/SP-Dateien/umweltnaturwasser_/Documents/ara_siggerwiesen.pdf,high,
+klagenfurt,Klaeranlage Klagenfurt (Wasserverband Woerthersee Ost in HydroWASTE),23956,46.602,14.344,1967,https://www.klagenfurt.at/fileadmin/user_upload/Stadt_Klagenfurt/01-StadtSERVICE/Abfall-Abwasser/Kanalservice-Klaeranlage/Infobroschuere_50_Jahre_Klaeranlage_Klagenfurt.pdf,medium,"year read; the HydroWASTE plant is matched by position, its name differs"
+villach,Klaeranlage Villach,23961,46.614,13.88,1972,https://villach.at/stadt-service/abwasser-und-klaeranlage/klaeranlage-villach,high,mechanical 1972; biological stage 1994-96
+steyr,Zentrale Klaeranlage Steyr,24167,48.063,14.436,1986,https://www.tips.at/nachrichten/steyr/land-leute/544051-generalsanierung-der-klaeranlage-dauerte-acht-jahre,medium,regional news report
+muerz-iv-kapfenberg,Klaeranlage Muerz IV Kapfenberg,24419,47.428,15.271,1975,https://www.awv.steiermark.at/cms/dokumente/10059613_1417195/c46d41f1/M%C3%BCrzverband_Brosch%C3%BCre.pdf,high,opened May 1975
+muerz-i-langenwang,Klaeranlage Muerz I Langenwang,24382,47.56,15.608,1975,https://www.awv.steiermark.at/cms/dokumente/10059613_1417195/c46d41f1/M%C3%BCrzverband_Brosch%C3%BCre.pdf,medium,handed over May 1975
+muerz-ii-wartberg,Klaeranlage Muerz II Wartberg,24381,47.525,15.465,1976,https://www.awv.steiermark.at/cms/dokumente/10059613_1417195/c46d41f1/M%C3%BCrzverband_Brosch%C3%BCre.pdf,medium,built 1975-76
+muerz-iii-st-marein,Klaeranlage Muerz III St. Marein,24418,47.466,15.355,1977,https://www.awv.steiermark.at/cms/dokumente/10059613_1417195/c46d41f1/M%C3%BCrzverband_Brosch%C3%BCre.pdf,high,completed December 1977
+moedling,Klaeranlage Moedling,24097,48.097,16.331,1904,https://www.moedling.at/Geschichte_der_Klaeranlage,high,first biological plant of Central Europe 1904; activated sludge 1963/64
+waidhofen-ybbs,ARA Waidhofen an der Ybbs,24034,47.972,14.761,1989,https://login.waidhofen.at/media/stadtarchiv/1741776960-die-ybbs-als-wirtschaftsfaktor-agnes-zankl-pdf.pdf,medium,three-year build; earlier small mechanical plants
+woerthersee-west,Abwasserverband Woerthersee West (Velden),23963,46.572,14.027,1967,https://www.meinbezirk.at/villach-land/c-regionauten-community/1964-1974-der-awvww-blickt-anlaesslich-des-jubilaeumjahres-2025-zurueck_a7710844,high,provisional operation 1967; opened June 1968
+zell-am-see,ARA Zeller Becken,24309,47.282,12.792,1975,https://www.salzburg.gv.at/fileadmin/SP-Dateien/umweltnaturwasser_/Documents/ara_zell_am_see.pdf,high,
+attersee,Zentralklaeranlage RHV Attersee (Lenzing),24273,47.969,13.609,1976,https://www.zobodat.at/pdf/WasserAbwasser_1975_0139-0158.pdf,high,start May 1976
+traunsee-nord,Klaeranlage Traunsee-Nord,24196,47.943,13.804,1973,https://www.zobodat.at/pdf/WasserAbwasser_1975_0139-0158.pdf,high,mechanical stage end 1973
+ebensee,Klaeranlage Ebensee,24195,47.812,13.781,1969,https://www.zobodat.at/pdf/WasserAbwasser_1975_0139-0158.pdf,high,
+mondsee,Klaeranlage RHV Mondsee,24274,47.84,13.357,1973,https://www.zobodat.at/pdf/WasserAbwasser_1975_0139-0158.pdf,high,autumn 1973; first with phosphorus precipitation in Austria
