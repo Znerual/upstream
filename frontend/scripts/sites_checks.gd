@@ -87,6 +87,30 @@ func run(dir: String) -> int:
 			return _fail("industrial site %d has no model" % i)
 		if info["has_outflow"] and info["out_unit"] < 0:
 			return _fail("industrial site %d discharges into no unit" % i)
+	# History: the population series per settlement, the states and dated models of the industry.
+	var compact := 0
+	for i in towns:
+		if data.settlement_history(i).size() != years.size():
+			return _fail("settlement %d has no population history" % i)
+		var early: Dictionary = data.settlement_info(i, first_year)
+		if float(early["extent"]) < 0.0 or float(early["extent"]) > 1.0:
+			return _fail("settlement %d has extent %s" % [i, early["extent"]])
+		if float(early["extent"]) < 0.98:
+			compact += 1
+		if int(early["buildings"]) > int(data.settlement_info(i, last_year)["buildings"]) * 3 + 3:
+			return _fail("settlement %d has far more buildings early than late" % i)
+	var states := {}
+	for year in [first_year, last_year]:
+		for i in works:
+			var info: Dictionary = data.industry_info(i, year)
+			var state: String = info["state"]
+			if not state in ["planned", "active", "derelict", "brownfield", "gone"]:
+				return _fail("industrial site %d has state %s" % [i, state])
+			states["%d %s" % [year, state]] = states.get("%d %s" % [year, state], 0) + 1
+			var drawn := _vertices(data.industry_mesh_at(i, year, 1.0)).size()
+			if (drawn == 0) != (state in ["planned", "gone"]):
+				return _fail("industrial site %d in %d: state %s with %d vertices" % [i, year, state, drawn])
+	print("sites: ", compact, " settlements more compact in ", first_year, "; industry states ", states)
 	# The water use view shows the towns.
 	var sim = Native.make("UpstreamSim")
 	err = sim.load(dir)

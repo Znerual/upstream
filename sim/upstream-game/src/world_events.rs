@@ -407,7 +407,9 @@ pub fn fire(cfg: &Config, st: &mut CountryState, ids: &[String]) -> Vec<String> 
         });
         for e in &ev.effect {
             match e {
-                Effect::Potential { factor } => st.potential_gdp_meur_year *= factor,
+                Effect::Potential { factor } if cfg.gdp.is_none() => {
+                    st.potential_gdp_meur_year *= factor;
+                }
                 Effect::Reputation { points } => {
                     st.reputation = (st.reputation + points).clamp(0.0, 100.0);
                 }
@@ -456,7 +458,13 @@ pub fn shocks(cfg: &Config, st: &CountryState) -> Vec<Shock> {
 }
 
 /// Share of output lost to the events of the season (0 to 0.1; negative for a boom).
+///
+/// Zero in the years a historic GDP series observes (`gdp.rs`): the recessions and booms of the
+/// events are already in the series and must not count twice.
 pub fn output_loss(cfg: &Config, st: &CountryState) -> f64 {
+    if cfg.gdp.as_ref().is_some_and(|g| g.is_observed(st.year())) {
+        return 0.0;
+    }
     active(cfg, st)
         .filter_map(|(f, _, e)| match e {
             Effect::Output { factor, seasons } if turn_active(f, st.season, *seasons) => {
@@ -609,6 +617,9 @@ pub fn effect_lines(
                     signed(*points),
                     duration(*seasons)
                 )
+            }
+            Effect::Output { .. } | Effect::Potential { .. } if cfg.gdp.is_some() => {
+                "Economic output: already in the historic record".to_string()
             }
             Effect::Output { factor, seasons } => {
                 format!(
@@ -880,7 +891,9 @@ mod tests {
 
     #[test]
     fn recession_lowers_output_and_it_recovers() {
-        let cfg = test_config();
+        // Without a historic series the event cuts output.
+        let mut cfg = test_config();
+        cfg.gdp = None;
         let (mut a, mut b) = (CountryState::new(&cfg, 1), CountryState::new(&cfg, 1));
         let mut gaps = Vec::new();
         for s in 0..16 {
@@ -895,12 +908,32 @@ mod tests {
     }
 
     #[test]
+    fn events_do_not_cut_output_again_where_the_series_observes_it() {
+        let cfg = test_config();
+        assert!(cfg.gdp.is_some());
+        let (mut a, mut b) = (CountryState::new(&cfg, 1), CountryState::new(&cfg, 1));
+        for s in 0..16 {
+            let ids: &[&str] = if s == 0 { &["financial_crisis"] } else { &[] };
+            a = run_with(&cfg, &a, ids).state;
+            b = run_with(&cfg, &b, &[]).state;
+            assert!((a.gdp_meur_year / b.gdp_meur_year - 1.0).abs() < 1e-12);
+        }
+        assert_eq!(output_loss(&cfg, &a), 0.0);
+        // Potential effects are skipped as well; the other effects still fire.
+        let mut st = CountryState::new(&cfg, 1);
+        let p0 = st.potential_gdp_meur_year;
+        fire(&cfg, &mut st, &["eu_accession".to_string()]);
+        assert_eq!(st.potential_gdp_meur_year, p0);
+        assert!(!shocks(&cfg, &st).is_empty());
+    }
+
+    #[test]
     fn oil_crisis_raises_running_cost_for_its_duration() {
         let cfg = test_config();
         let st = CountryState::new(&cfg, 1);
-        let base = run_with(&cfg, &st, &[]).budget.fixed_opex;
+        let base = run_with(&cfg, &st, &[]).budget.network_opex;
         let r = run_with(&cfg, &st, &["oil_crisis_1973"]);
-        assert!((r.budget.fixed_opex / base - 1.15).abs() < 1e-9);
+        assert!((r.budget.network_opex / base - 1.15).abs() < 1e-9);
         let mut s = r.state;
         for _ in 0..7 {
             s = run_with(&cfg, &s, &[]).state;
@@ -966,7 +999,13 @@ mod tests {
 
     #[test]
     fn effect_lines_are_player_facing() {
-        let cfg = test_config();
+        let mut cfg = test_config();
+        // With a historic series the output lines say so instead of promising a cut.
+        let tree = KnowledgeTree::default_tree();
+        let nm = |id: &str| tree.node(id).map_or(id.to_string(), |n| n.name.clone());
+        let l = effect_lines(&cfg, cfg.world_events.get("oil_crisis_1973").unwrap(), &nm);
+        assert_eq!(l[1], "Economic output: already in the historic record");
+        cfg.gdp = None;
         let tree = KnowledgeTree::default_tree();
         let name = |id: &str| tree.node(id).map_or(id.to_string(), |n| n.name.clone());
         let lines = effect_lines(

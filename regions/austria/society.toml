@@ -6,12 +6,16 @@
 name = "Austria"
 start_year = 1950
 population = 6900000.0
-# Annual GDP at 2020 prices, million EUR.
-gdp_meur_year = 45000.0
+# Annual GDP at 2020 prices, million EUR (1950; the campaign takes its level and its growth from
+# gdp.csv when that file exists, this value is the fallback and is checked against it by a test).
+gdp_meur_year = 46613.0
 # Net debt of the water economy, million EUR.
 debt_meur = 0.0
-# Annual running cost of the existing network (not modelled as projects), million EUR.
-fixed_opex_meur_year = 60.0
+# Land area, km2 (a catchment package's point stations stand for area_km2 / package area
+# stations of the country).
+area_km2 = 83879.0
+# Return period the settlements are protected against without the player's projects, years.
+flood_protection_years = 30.0
 # Reference tariff, EUR per m3 delivered (water supply only).
 tariff_ref_eur_m3 = 0.45
 # Corruption, 0 to 1 (reduces effective compliance).
@@ -19,7 +23,23 @@ corruption = 0.08
 # Initial budget of political capital is in rules.toml.
 capital_city = "Vienna"
 status = "estimated"
-source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: Maddison-type reconstruction, about 6,500 EUR2020 per head in 1950 (author estimate, order of magnitude only). Fixed opex and tariff: estimates scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection)."
+source = "Population: Statistik Austria census 1951 about 6.9 million (the WKOe long-term table citing Statistik Austria gives a 1951 mean resident population of 6,935.5 thousand; verified to the stated rounding). GDP: 46,613 million EUR at 2020 prices in 1950 = regions/austria/gdp.csv (AMECO AUT.1.1.0.0.OVGD 1960 level of 83,326 million, taken back to 1950 with the growth of the Maddison Project Database 2023; pipeline/gdp_series.py; verified to the sources; about 6,750 EUR per head). Tariff: estimate scaled from current values (about 1.2 billion EUR per year water investment in 2023 to 2025, bmluk.gv.at; current tariffs 1.5 to 2 EUR per m3 are an unverified recollection). Area 83,879 km2 (Statistik Austria, recalled). Flood protection of 1950: no national figure; most river regulation then protected against frequent floods only, so HQ30 is an estimate (the present design basis is HQ100, Rechnungshof 2025/35). The running cost of the network is no longer a flat value: regions/common/rules.toml [network]."
+
+# Statutory grant rate: share of the eligible municipal investment in water mains and sewers that
+# the water fund pays (a step function; 0 before the first point). The player changes it with
+# the law municipal_grants.
+[[grant_rate]]
+year = 1950
+value = 0.05
+status = "estimated"
+source = "Wasserbautenfoerderungsgesetz, BGBl. 34/1948 (enacted 18 December 1947; RIS, found by search, text not read): federal funding of water works, with water supply and wastewater disposal in its section 10 (as amended by the 1973 government bill, parlament.gv.at, search summary). The share before the fund of 1959 is not known. 5 % is a balance value (about a quarter of the later real federal share of 20 %; with the historic GDP series the fund's revenue allows 5 % before 1959 and 11 % after, docs/validation.md, 2026-11-24 historic GDP)."
+
+[[grant_rate]]
+year = 1959
+value = 0.11
+status = "estimated"
+source = "The Wasserwirtschaftsfonds was founded in 1959 (BMLUK; OeWAV Branchenbild Abwasser 2024 counts investment 'since 1959', read). The real federal share was about 20 % of the investment (commitment ceiling above 200 MEUR a year until 2009 against about 1 bn EUR of investment, OeWAV Branchenbild 2024 and BMLUK, read; 2024 rates 10 to 35 % for sewerage and 10 to 20 % for supply, search summary), about 40 % with the Laender grants. 20 % is not affordable for the game's fund: with the historic GDP series (levy 0.04 % of GDP, tariff at the 1950 price) a passive player in the Ybbs package is bankrupt by 1980 at 10 % before and 20 % after 1959 (debt 1.0 bn EUR in 1980, 9.6 bn in 2020; 20 % commits grants of 190 MEUR a year at the peak against revenue of 250). 11 % keeps a passive player near balance (reserve 89 MEUR at the end of 1957, 197 in 1970, debt 142 in 2000, reserve 327 in 2020), so the statutory share is a balance value, about half of the real federal share."
+
 
 [[election]]
 from_year = 1950
@@ -236,8 +256,8 @@ health_risk = 0.05
 status = "estimated"
 source = "River geography from general knowledge; numbers estimated."
 
-# Infrastructure existing at the start (small; the existing network's running cost is in
-# country.fixed_opex_meur_year).
+# Infrastructure existing at the start (small; the existing network's running cost is
+# rules.toml [network] on the connected people).
 [[initial_project]]
 id = "monitoring"
 units = 3.0

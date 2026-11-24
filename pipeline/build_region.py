@@ -80,6 +80,56 @@ def eprtr_table(quality: dict) -> pathlib.Path:
     return ROOT / "data/processed/eprtr" / f"{quality.get('eprtr_iso2', 'xx').lower()}-water.csv"
 
 
+# --- History of the map sites (docs/modules/sites.md, History) ------------------------------
+
+HISTORY_YEARS = [1950, 1955, 1960, 1965, 1970, 1975]  # built-up reconstruction up to the first GHS epoch
+
+
+def site_history(country: str, catchment: pathlib.Path) -> tuple[list, list]:
+    """Arguments of the site history for `industry_download.py` and `export_sites`.
+
+    - the region's tables `regions/<country>/industry_history.csv` (historic works) and
+      `wastewater_plant_history.csv` (first operation years of plants), when present;
+    - the region's `site_history.toml` (national treatment share that dates the other plants);
+    - the built-up history for the back-cast of the settlements: the `history` list of the
+      catchment's land-cover manifest (`landcover/landcover.json`, step landcover), else HILDA+
+      urban rasters on the population grid written to `sites/built/` once the HILDA+ states file
+      is in data/raw/hilda (landcover_hilda_fetch.py); none otherwise (the settlements keep the
+      1975 pattern before 1975)."""
+    region = ROOT / "regions" / country
+    candidates, export = [], []
+    for flag, name in (("--history", "industry_history.csv"), ("--plant-dates", "wastewater_plant_history.csv")):
+        if (region / name).exists():
+            candidates += [flag, region / name]
+    if (region / "site_history.toml").exists():
+        export += ["--site-history", region / "site_history.toml"]
+    landcover = catchment / "landcover/landcover.json"
+    built = catchment / "sites/built/landcover.json"
+    states = ROOT / "data/raw/hilda/hildaplus_GLOB-1-0-f_states.nc"
+    if landcover.exists() and json.loads(landcover.read_text()).get("history"):
+        export += ["--built", landcover]
+    elif built.exists():
+        export += ["--built", built]
+    elif states.exists():
+        python("landcover_rasters.py", "hilda", catchment / "population/population", built.parent / "hilda-plus",
+               states, *HISTORY_YEARS)
+        built.write_text(json.dumps({"history": [
+            {"year": y, "raster": f"hilda-plus-{y}", "map": "regions/common/landcover_map_hilda-plus.csv"}
+            for y in HISTORY_YEARS]}, indent=1))
+        export += ["--built", built]
+    else:
+        print("sites: no built-up history (HILDA+ states file missing); settlements keep the 1975 pattern before 1975")
+    return candidates, export
+
+
+def candidates_current(candidates: pathlib.Path, history_args: list) -> bool:
+    """Whether an existing candidate list already carries the history columns it needs."""
+    if not candidates.exists():
+        return False
+    header = candidates.read_text().split("\n", 1)[0]
+    return not history_args or "opened" in header.split(",")
+
+
 def ehyd_bundle(cat: str) -> pathlib.Path:
     """Downloads and unpacks an eHYD bundle (owf surface water, qu springs, gw groundwater)."""
     target = ROOT / "data/raw/ehyd" / cat
@@ -949,8 +999,9 @@ class Catchment:
             print("display: no population/, the package gets no settlements")
             return
         candidates = self.dir / "sites/industry-candidates.csv"
-        if self.missing("sites/industry-candidates.csv"):
-            args = [population, candidates]
+        history_args, history_export = site_history(self.config["country"], self.dir)
+        if self.force or not candidates_current(candidates, history_args):
+            args = [population, candidates, *history_args]
             corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.country.get("landcover", {}).get("change_years", [])]
             corine = [str(c) for c in corine if c.is_dir()]
             if corine:
@@ -965,7 +1016,7 @@ class Catchment:
             python("industry_download.py", *args)
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
             "--catchment", self.dir, "--out", out, "--params", ROOT / "regions/common/sites.toml",
-            "--industry", candidates)
+            "--industry", candidates, *history_export)
 
     def display_landscape(self, units, out):
         """Landscape and supply inputs of the package (land cover shares per unit and year, water

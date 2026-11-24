@@ -549,6 +549,54 @@ impl Game {
         result
     }
 
+    /// Annual maxima of the daily outflow of every unit (`[unit][year]`, m3/s) from a run of
+    /// the hydrology alone over the first `years` calendar years of the record: a copy of the
+    /// model as it stands now, with water use, the quality chain and the yearly landscape
+    /// changes left out (the flood statistics of the water fund, `actions/costs.rs`). Years with
+    /// fewer than 300 days are left out.
+    pub fn simulated_annual_maxima(&self, years: usize) -> Vec<Vec<f64>> {
+        let units = self.package.units();
+        let mut out = vec![Vec::new(); units];
+        let Some(first) = self.package.dates.first() else {
+            return out;
+        };
+        let end_year = first.year + i32::try_from(years).unwrap_or(i32::MAX - first.year);
+        let mut basin = self.model.clone();
+        basin.water = None;
+        basin.quality = None;
+        let mut year = first.year;
+        let mut max = vec![0.0f64; units];
+        let mut days = 0usize;
+        let close = |max: &mut Vec<f64>, days: usize, out: &mut Vec<Vec<f64>>| {
+            if days >= 300 {
+                for (o, m) in out.iter_mut().zip(max.iter()) {
+                    o.push(*m);
+                }
+            }
+            max.iter_mut().for_each(|m| *m = 0.0);
+        };
+        for (day, date) in self.package.dates.iter().enumerate() {
+            if date.year >= end_year {
+                break;
+            }
+            if date.year != year {
+                close(&mut max, days, &mut out);
+                year = date.year;
+                days = 0;
+            }
+            if basin.glaciers.is_some() {
+                basin.day_of_year = crate::landscape::calendar_day(*date);
+            }
+            let d = basin.step(&self.package.forcing(day));
+            for (m, q) in max.iter_mut().zip(&d.outflow) {
+                *m = m.max(*q);
+            }
+            days += 1;
+        }
+        close(&mut max, days, &mut out);
+        out
+    }
+
     /// True state of the last simulated season (`None` before the first). Not for display.
     pub fn last_truth(&self) -> Option<&SeasonTruth> {
         self.last_truth.as_ref()

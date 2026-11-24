@@ -22,6 +22,7 @@ const KIND_COLORS := {
 	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
 	"wetland": Color(0.40, 0.80, 0.78),
 	"health": Color(1.0, 0.56, 0.60),
+	"flood": Color(0.45, 0.70, 1.0),
 }
 
 var controller
@@ -360,6 +361,7 @@ func _rebuild_tool() -> void:
 		"pipeline": "Click the unit that gives water, then the unit that receives it.",
 		"treatment": "Click a unit. The plant sets the treatment level of its supply.",
 		"station": "Click a unit for the station. Station types need research.",
+		"flood_protection": "Click a unit. Levees and walls protect its people in the flood zone against a 100-year flood; floods above it still overtop them.",
 		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
 		"wastewater": "Click a unit with a wastewater plant and choose the better treatment level.",
 		"wetland": "Click a unit and set its wetland share: lower drains (new farmland), higher restores former wetland. It takes years.",
@@ -373,6 +375,8 @@ func _rebuild_tool() -> void:
 	if def.get("landscape", false):
 		_label(_tool_box, _tool_hint, 12, DIM_TEXT, true)
 		controller.landuse.build_controls(_tool_box, controller.tool)
+	elif controller.tool == "flood_protection":
+		_label(_tool_box, _tool_hint, 12, DIM_TEXT, true)
 	elif def["param"] != "":
 		# Capacity and its slider in one row.
 		var line := HBoxContainer.new()
@@ -588,6 +592,33 @@ func _fill_window() -> void:
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
+## The mandatory recurring costs of the water fund as rows [text, signed amount, tooltip]
+## (upstream_game::mandatory; `t` is api.treasury() for the grant figures). Shared with the
+## season report (hud.gd).
+static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
+	var grants_tip := "The fund pays %.0f %% of what municipalities invest in water mains and sewers (statutory %.0f %%); the programme runs at %.2f times the historic pace. Commitments still to pay: %.0f million EUR." % [
+		100.0 * t.get("grant_rate", 0.0), 100.0 * t.get("grant_statutory", 0.0), t.get("grant_pace", 1.0), t.get("grants_outstanding_meur", 0.0)]
+	return [
+		["Running cost of the network", -b.get("network_opex", 0.0), "Grows with the people connected (length of the mains) and the water delivered."],
+		["Grants to municipalities", -b.get("grants", 0.0), grants_tip],
+		["Water administration and gauges", -b.get("administration", 0.0), "Water-rights authorities, staff of the laws in force and the hydrographic service of your station network."],
+		["Research staff", -b.get("research_staff", 0.0), "Staff and operation of the researched nodes (see the research window)."],
+		["Outbreak response", -b.get("outbreak_response", 0.0), "Sampling, boil-water notices, emergency chlorination and tankers when tap water fails or cholera spreads; health care is paid by the health ministry. Treatment, the public-health law, a laboratory and surveillance lower it."],
+		["Flood repairs", -b.get("flood_repair", 0.0), "The water fund's share of the damage of floods above the protection. Reservoirs and levees lower it."],
+		["Drought emergency supply", -b.get("drought_response", 0.0), "Tankers and emergency wells when sources run dry. Wells, pipelines and storage lower it."],
+	]
+
+
+func _budget_rows(rows: Array) -> void:
+	for entry in rows:
+		var row := _row(_window_body)
+		var name := _cell(row, entry[0], 280, TEXT if absf(entry[1]) >= 0.005 else DIM_TEXT)
+		_cell(row, _signed(entry[1]), 80, (GOOD if entry[1] > 0.0 else TEXT) if absf(entry[1]) >= 0.005 else DIM_TEXT)
+		if entry[2] != "":
+			name.tooltip_text = entry[2]
+			name.mouse_filter = Control.MOUSE_FILTER_STOP
+
+
 func _signed(v: float) -> String:
 	if absf(v) < 0.005:
 		return "0.00"
@@ -652,7 +683,7 @@ func _cell(row: Control, text: String, width: float, color := TEXT, size := 12) 
 
 
 func _fill_research() -> void:
-	_label(_window_body, "Each node is a real technology, available from the year it first existed. Buying it costs money over its build time and needs its prerequisites. Finished nodes unlock stations and map views and narrow the uncertainty of previews.", 12, DIM_TEXT, true)
+	_label(_window_body, "Each node is a real technology, available from the year it first existed. Buying it costs money over its build time and needs its prerequisites; once researched, its staff and operation cost money every year (shown as running). Finished nodes unlock stations and map views and narrow the uncertainty of previews.", 12, DIM_TEXT, true)
 	# Filter: all nodes, the ones that can be bought now, the researched ones.
 	var filters := _row(_window_body)
 	_label(filters, "Show", 12, DIM_TEXT)
@@ -728,8 +759,12 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(160, 0)
+	var running: float = e.get("running_meur_year", 0.0)
+	var running_text := "no running cost" if running < 0.005 else "running %s a year" % controller.meur(running)
 	if not e["owned"]:
-		_label(top, "from %d  |  %s  |  %d season%s" % [e["earliest_year"], controller.meur(e["cost_meur"]), e["build_seasons"], "" if e["build_seasons"] == 1 else "s"], 12, DIM_TEXT)
+		_label(top, "from %d  |  %s  |  %d season%s  |  %s" % [e["earliest_year"], controller.meur(e["cost_meur"]), e["build_seasons"], "" if e["build_seasons"] == 1 else "s", running_text], 12, DIM_TEXT)
+	else:
+		_label(top, running_text, 12, DIM_TEXT)
 	var id: String = e["id"]
 	if e["owned"]:
 		_label(top, "Researched", 13, GOOD)
@@ -1024,19 +1059,21 @@ func _fill_budget() -> void:
 		return
 	var b: Dictionary = o["budget"]
 	_label(_window_body, "Last season's budget", 14)
-	for entry in [
-		["Water levy and tariffs", b["tax"] + b["tariff"]], ["Running cost of the network", -b["fixed_opex"]],
-		["Operation of new projects", -b["project_opex"]], ["Maintenance", -b["maintenance"]],
-		["Construction", -b["construction"]], ["Law enforcement", -b["enforcement"]],
-		["Research", -b["research"]], ["New laws", -b["admin"]], ["Interest", -b["interest"]],
-	]:
-		var row := _row(_window_body)
-		_cell(row, entry[0], 280, TEXT if absf(entry[1]) >= 0.005 else DIM_TEXT)
-		_cell(row, _signed(entry[1]), 80, (GOOD if entry[1] > 0.0 else TEXT) if absf(entry[1]) >= 0.005 else DIM_TEXT)
+	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""]])
+	_label(_window_body, "Mandatory costs (paid every season)", 13, DIM_TEXT)
+	_budget_rows(mandatory_lines(b, t))
+	_label(_window_body, "Your decisions", 13, DIM_TEXT)
+	_budget_rows([
+		["Operation of new projects", -b["project_opex"], ""], ["Maintenance", -b["maintenance"], ""],
+		["Construction", -b["construction"], ""], ["Law enforcement", -b["enforcement"], ""],
+		["Research", -b["research"], ""], ["New laws", -b["admin"], ""], ["Interest", -b["interest"], ""],
+	])
 	var total: float = b["debt_before"] - b["debt_after"]
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)
 	_cell(total_row, _signed(total), 80, GOOD if total >= 0.0 else WARN)
+	_label(_window_body, "Grants to municipalities: the fund pays %.0f %% of their investment in mains and sewers (statutory %.0f %%, change it in the law window); %s of earlier commitments are still to be paid over the coming years." % [
+		100.0 * t["grant_rate"], 100.0 * t["grant_statutory"], controller.meur(t["grants_outstanding_meur"])], 11, DIM_TEXT, true)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]
 	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 14)

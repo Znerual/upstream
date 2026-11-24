@@ -115,12 +115,27 @@ impl UpstreamSites {
         d.set("major", f64::from(s.major));
         d.set("minor", f64::from(s.minor));
         d.set("angle_deg", f64::from(s.angle_deg));
-        d.set("buildings", sites::building_count(pop) as i64);
+        let extent = s.extent_at(&self.sites.years, year as i32);
+        d.set("extent", extent);
+        d.set(
+            "buildings",
+            sites::settlement_buildings(s, pop, extent).0 as i64,
+        );
         d
     }
 
+    /// Population of settlement `i` at the table years (`years()`), for the history sparkline.
+    #[func]
+    fn settlement_history(&self, i: i64) -> PackedFloat64Array {
+        self.sites
+            .settlements
+            .get(i as usize)
+            .map(|s| s.population.iter().copied().collect())
+            .unwrap_or_default()
+    }
+
     /// Industrial site `i` in `year`: `index, id, kind (factory|plant), name, source, unit, x, y,
-    /// z (model anchor), size (1 to 3), area_ha, load (persons served; population equivalent of the reported releases of a factory), has_report, report_bod_kg, report_n_kg, report_p_kg, report_cl_kg (kg per year of report_year), report_year, report_estimated, active, radius (of the
+    /// z (model anchor), size (1 to 3, the largest), size_now (in the year), area_ha, load (persons served; population equivalent of the reported releases of a factory), has_report, report_bod_kg, report_n_kg, report_p_kg, report_cl_kg (kg per year of report_year), report_year, report_estimated, active, state (planned|active|derelict|brownfield|gone), year_from, year_to (0: none), dates (record|survey|estimated|empty), sector, sizes (year:size steps), reference, radius (of the
     /// yard at scale 1, cells), has_outflow, out_x, out_y, out_z, out_unit`.
     #[func]
     fn industry_info(&self, i: i64, year: i64) -> VarDictionary {
@@ -157,6 +172,18 @@ impl UpstreamSites {
         d.set("report_year", i64::from(s.reported_year));
         d.set("report_estimated", s.reported_estimated);
         d.set("active", s.active(year as i32));
+        let state = s.state(year as i32);
+        d.set("state", state.name());
+        d.set("size_now", i64::from(s.size_at(year as i32)));
+        d.set("year_from", i64::from(s.year_from));
+        d.set("year_to", i64::from(s.year_to));
+        d.set("sector", s.sector.as_str());
+        d.set(
+            "sizes",
+            crate::sites_history::format_sizes(&s.sizes).as_str(),
+        );
+        d.set("reference", s.reference.as_str());
+        d.set("dates", s.dates.as_str());
         d.set("radius", f64::from(sites::yard_radius(s)));
         d.set("has_outflow", s.outflow.is_some());
         if let Some((p, u)) = s.outflow {
@@ -168,17 +195,21 @@ impl UpstreamSites {
         d
     }
 
-    /// Mesh of settlement `i` in `year`; vertices are relative to its `x`, `z` (place the node
-    /// at `(x, 0, z)`); `scale` multiplies the building sizes. Vertex alpha 0.5 marks the parts
-    /// the views recolour.
+    /// Mesh of settlement `i` in `year` (population and drawn extent of the year); vertices are
+    /// relative to its `x`, `z` (place the node at `(x, 0, z)`); `scale` multiplies the building
+    /// sizes. Vertex alpha 0.5 marks the parts the views recolour; `UV.x` is the index of the
+    /// building (those at or above the `buildings` of an earlier year are new), `UV.y` its ground
+    /// height.
     #[func]
     fn settlement_mesh(&self, i: i64, year: i64, scale: f64) -> Option<Gd<ArrayMesh>> {
         let s = self.sites.settlements.get(i as usize)?;
         let t = self.terrain.as_ref()?;
         let (pop, _) = s.at_year(&self.sites.years, year as i32);
-        Some(mesh_of(&sites::settlement_mesh(
+        let extent = s.extent_at(&self.sites.years, year as i32);
+        Some(mesh_of(&sites::settlement_mesh_at(
             s,
             pop,
+            extent,
             scale as f32,
             t,
             &self.sites.industry_disks(),
@@ -192,5 +223,19 @@ impl UpstreamSites {
         let s = self.sites.industry.get(i as usize)?;
         let t = self.terrain.as_ref()?;
         Some(mesh_of(&sites::industry_mesh(s, scale as f32, t)))
+    }
+
+    /// Mesh of industrial site `i` in `year`: its size class and state then (`state` of
+    /// `industry_info`: active with smoke, derelict, brownfield; empty when planned or gone).
+    #[func]
+    fn industry_mesh_at(&self, i: i64, year: i64, scale: f64) -> Option<Gd<ArrayMesh>> {
+        let s = self.sites.industry.get(i as usize)?;
+        let t = self.terrain.as_ref()?;
+        Some(mesh_of(&sites::industry_mesh_at(
+            s,
+            year as i32,
+            scale as f32,
+            t,
+        )))
     }
 }

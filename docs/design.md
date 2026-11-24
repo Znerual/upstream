@@ -319,7 +319,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
 9. Weather after the record (done): stochastic multi-site generator in Rust (`docs/modules/weather-generator.md`),
    perturbed by the same chain as the offline experiments; emulator sidecar and downscaling stay optional
    (`docs/research/weather-generator.md`).
-10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`).
+10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`);
+    mandatory recurring costs of the water fund (network, grants to municipalities, outbreak response,
+    administration and gauges, research staff, flood repair, drought emergency supply; 2026-11-24).
 11. Whole-country model (done, merged 2026-11-24; weather generator fit, land cover, lakes, quality loads and irrigation of the country package still open): Austria as one connected model on a 200 m
     country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
     Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
@@ -333,7 +335,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     forest, settlements and cleared land on evapotranspiration and snowmelt. Follows the country
     package.
 14. Floodplains and storm water (decided 2026-11-24): retention areas, polders, river widening,
-    sewers and storm-water basins as build actions, after item 12.
+    sewers and storm-water basins as build actions, after item 12. They plug into the flood damage of
+    the water fund (`docs/modules/society.md`, Mandatory costs) as a lower season peak or a higher
+    protection flow per unit.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

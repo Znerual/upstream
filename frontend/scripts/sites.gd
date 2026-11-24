@@ -26,9 +26,17 @@ extends Node3D
 ## statistics, which a player knows; the household wells are an estimate. This script holds no
 ## model logic.
 ##
+## History. The towns follow the census population and their drawn extent of the year (compact
+## old towns before 1975, suburbs later); houses added since the last year rise out of the ground
+## (`grow_from`, `grow_t` of `sites.gdshader`), and so does a works that opens. A closed works stands
+## derelict (grey, roof gaps, no smoke) for some years, then as a brownfield, then it is gone
+## (`state` of `industry_info`, sites.rs). The history control of the water use view (in the legend)
+## previews the map at another year without changing the game: `preview_year`.
+##
 ## Environment variables for automated runs: see views.gd (UPSTREAM_INSPECT_SITE);
 ## UPSTREAM_HOVER_SITE=town:N or works:N shows the hover label of a site; UPSTREAM_DEBUG_SITES=P
-## saves the plate mask as a PNG to P.
+## saves the plate mask as a PNG to P; UPSTREAM_SITES_YEAR=Y previews the settlements and industry
+## of year Y (the history control).
 
 const Native := preload("res://scripts/native.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
@@ -51,6 +59,12 @@ const HAMLET_ZOOM := 0.6
 const WORKS_ZOOM := 0.45
 ## Industrial sites of one name closer than this (cells) share one label.
 const CLUSTER_CELLS := 24.0
+## Duration of the grow-in of new houses and works, seconds.
+const GROW_SECONDS := 1.6
+## The preview of the history control follows the slider after this pause, seconds.
+const PREVIEW_DELAY := 0.15
+const HISTORY_TEXT := Color(0.92, 0.94, 0.97)
+const HISTORY_DIM := Color(0.66, 0.72, 0.80)
 
 var sim
 var terrain
@@ -71,6 +85,17 @@ var _hover_position := Vector2(-1, -1)
 var _hover_dirty := false
 var _mask_image: Image
 var _mask_texture: ImageTexture
+## Year shown by the history control (-1: the year of the game).
+var preview_year := -1
+var _grow_t := 1.0
+var _animate := true
+var _history_box: VBoxContainer
+var _history_slider: HSlider
+var _history_label: Label
+var _history_note: Label
+var _history_now: Button
+var _preview_wanted := -1
+var _preview_wait := 0.0
 
 
 ## Loads the tables of the package; false when it has no settlement or industry layer.
@@ -90,7 +115,12 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_views, dir: String) -> bool:
 		return false
 	_shader = load("res://shaders/sites.gdshader")
 	name = "Sites"
+	_animate = OS.get_environment("UPSTREAM_SCREENSHOT") == ""
+	var wanted_year := OS.get_environment("UPSTREAM_SITES_YEAR")
+	if wanted_year.is_valid_int():
+		preview_year = int(wanted_year)
 	_build()
+	_build_history_control()
 	var hover := OS.get_environment("UPSTREAM_HOVER_SITE")
 	if ":" in hover:
 		var parts := hover.split(":")
@@ -222,11 +252,28 @@ func _make_marker() -> Node3D:
 	return root
 
 
+## Year of the map: the preview year of the history control, else the year of the game.
 func current_year() -> int:
+	return preview_year if preview_year > 0 else game_year()
+
+
+func game_year() -> int:
 	return int(sim.current_year())
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if _preview_wait > 0.0:
+		_preview_wait -= delta
+		if _preview_wait <= 0.0:
+			_apply_preview(_preview_wanted)
+	if _grow_t < 1.0:
+		_grow_t = minf(_grow_t + delta / GROW_SECONDS, 1.0)
+		for entry in _towns + _works:
+			if entry.get("growing", false):
+				entry["material"].set_shader_parameter("grow_t", _grow_t)
+				if _grow_t >= 1.0:
+					entry["growing"] = false
+					entry["material"].set_shader_parameter("grow_from", 1e9)
 	if camera == null or _reference_size <= 0.0:
 		return
 	var wanted := _zoom_scale()
@@ -296,15 +343,25 @@ func refresh() -> void:
 	var town_size := _scale * (1.3 if water else (0.8 if quality else 1.0))
 	var works_size := maxf(_scale, 0.8) * 1.8 if quality else _scale
 	var plates := []  # [x, z, semi-axis a, semi-axis b, angle in radians]
+	var growing := false
 	for i in _towns.size():
 		var entry: Dictionary = _towns[i]
 		var info: Dictionary = data.settlement_info(i, year)
 		entry["info"] = info
-		# The mesh depends only on the year (the population) and the size: rebuilt only then.
+		# The mesh depends only on the year (population and extent) and the size: rebuilt only
+		# then. Houses added since the last year rise out of the ground.
 		var key := Vector2(year, snappedf(town_size, 0.01))
 		if entry.get("key") != key:
+			var count: int = info["buildings"]
+			var grew: bool = entry.has("key") and entry["key"].y == key.y and count > int(entry.get("count", count))
 			entry["key"] = key
 			entry["node"].mesh = data.settlement_mesh(i, year, town_size)
+			if grew and _animate:
+				entry["material"].set_shader_parameter("grow_from", float(entry["count"]))
+				entry["material"].set_shader_parameter("grow_t", 0.0)
+				entry["growing"] = true
+				growing = true
+			entry["count"] = count
 		var material: ShaderMaterial = entry["material"]
 		material.set_shader_parameter("dim", 0.8 if quality else 0.0)
 		material.set_shader_parameter("emphasis", 1.0 if water else 0.0)
@@ -326,7 +383,8 @@ func refresh() -> void:
 			zoom_max = sqrt(population / NAME_FROM_WATER)
 			if population >= 1.0:
 				var margin := 1.5 * town_size + 0.6
-				plates.append([info["x"], info["z"], float(info["major"]) * 1.15 + margin, float(info["minor"]) * 1.15 + margin, deg_to_rad(float(info["angle_deg"]))])
+				var extent := float(info.get("extent", 1.0))
+				plates.append([info["x"], info["z"], float(info["major"]) * extent * 1.15 + margin, float(info["minor"]) * extent * 1.15 + margin, deg_to_rad(float(info["angle_deg"]))])
 		elif quality:
 			zoom_max = sqrt(population / (4.0 * NAME_FROM))
 		if not main:
@@ -345,11 +403,22 @@ func refresh() -> void:
 		var info: Dictionary = data.industry_info(i, year)
 		entry["info"] = info
 		var active: bool = info["active"]
-		entry["node"].visible = active
-		var key := snappedf(works_size, 0.01)
+		var state: String = info["state"]
+		var shown: bool = state in ["active", "derelict", "brownfield"]
+		entry["node"].visible = shown
+		# The mesh depends on the state, the size class of the year and the zoom; a works that
+		# opens rises out of the ground.
+		var key := "%s|%d|%.2f" % [state, int(info["size_now"]), works_size]
 		if entry.get("key") != key:
+			var opened: bool = entry.has("key") and state == "active" and entry.get("state", "") in ["planned", "gone"]
 			entry["key"] = key
-			entry["node"].mesh = data.industry_mesh(i, works_size)
+			entry["state"] = state
+			entry["node"].mesh = data.industry_mesh_at(i, year, works_size) if shown else null
+			if opened and _animate:
+				entry["material"].set_shader_parameter("grow_from", 0.0)
+				entry["material"].set_shader_parameter("grow_t", 0.0)
+				entry["growing"] = true
+				growing = true
 		var material: ShaderMaterial = entry["material"]
 		material.set_shader_parameter("dim", 0.6 if water else 0.0)
 		material.set_shader_parameter("emphasis", 1.0 if quality else 0.0)
@@ -390,8 +459,12 @@ func refresh() -> void:
 		# One label per cluster: the others show theirs only when hovered.
 		if cluster.is_empty() or not active:
 			zoom_max = 0.0
-		if _hovered_is("works", i) and active:
+		if _hovered_is("works", i) and shown:
 			text = info["name"]
+			if not active:
+				text = "%s (closed %d)" % [info["name"], info["year_to"]]
+				if state == "brownfield":
+					text = "Site of " + text
 			zoom_max = INF
 			priority = 1e9
 		_set_label(entry, text, priority, zoom_max, true)
@@ -399,6 +472,98 @@ func refresh() -> void:
 		entry["label"].position = Vector3(info["x"], info["y"] + 3.0 * works_size + 1.0, info["z"])
 	_apply_plates(plates, PLATE_STRENGTH if water or quality else 0.0, frame)
 	_apply_selection()
+	if growing:
+		_grow_t = 0.0
+	_sync_history_control()
+
+
+## History control: a year slider for the settlements and industry, shown in the legend of the
+## water use view (views.gd). It previews the map at another year; the game is not changed.
+func _build_history_control() -> void:
+	_history_box = VBoxContainer.new()
+	_history_box.name = "SitesHistory"
+	_history_box.add_theme_constant_override("separation", 2)
+	var head := HBoxContainer.new()
+	_history_box.add_child(head)
+	var title := Label.new()
+	title.text = "Settlements and industry in"
+	title.add_theme_font_size_override("font_size", 12)
+	title.add_theme_color_override("font_color", HISTORY_DIM)
+	head.add_child(title)
+	_history_label = Label.new()
+	_history_label.add_theme_font_size_override("font_size", 13)
+	_history_label.add_theme_color_override("font_color", HISTORY_TEXT)
+	head.add_child(_history_label)
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	head.add_child(spacer)
+	_history_now = Button.new()
+	_history_now.text = "Back to now"
+	_history_now.add_theme_font_size_override("font_size", 11)
+	_history_now.focus_mode = Control.FOCUS_NONE
+	_history_now.pressed.connect(func(): _apply_preview(game_year()))
+	head.add_child(_history_now)
+	_history_slider = HSlider.new()
+	_history_slider.step = 1.0
+	_history_slider.focus_mode = Control.FOCUS_NONE
+	_history_slider.custom_minimum_size = Vector2(0, 16)
+	_history_slider.value_changed.connect(_on_history_slider)
+	_history_box.add_child(_history_slider)
+	_history_note = Label.new()
+	_history_note.add_theme_font_size_override("font_size", 11)
+	_history_note.add_theme_color_override("font_color", HISTORY_DIM)
+	_history_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_history_box.add_child(_history_note)
+	_sync_history_control()
+
+
+## The control lives outside the tree while another view is shown: free it with the layer.
+func _exit_tree() -> void:
+	if _history_box != null and is_instance_valid(_history_box) and _history_box.get_parent() == null:
+		_history_box.free()
+
+
+## The control for the legend (views.gd keeps it when the legend is rebuilt).
+func history_control() -> Control:
+	return _history_box
+
+
+func _on_history_slider(value: float) -> void:
+	_preview_wanted = int(value)
+	_preview_wait = PREVIEW_DELAY
+	_history_label.text = str(_preview_wanted)
+
+
+## Shows the map at `year` (the year of the game ends the preview).
+func _apply_preview(year: int) -> void:
+	_preview_wait = 0.0
+	preview_year = -1 if year == game_year() else year
+	refresh()
+	if views != null and not views.selected_site.is_empty():
+		views._refresh_inspector()
+
+
+## Range, value and note of the history control: the table years and the game year.
+func _sync_history_control() -> void:
+	if _history_slider == null:
+		return
+	var years: PackedInt32Array = data.years()
+	var now := game_year()
+	var low := mini(int(years[0]) if years.size() > 0 else now, now)
+	var high := maxi(int(years[years.size() - 1]) if years.size() > 0 else now, now)
+	var year := current_year()
+	_history_slider.set_block_signals(true)
+	_history_slider.min_value = low
+	_history_slider.max_value = high
+	_history_slider.value = clampi(year, low, high)
+	_history_slider.set_block_signals(false)
+	_history_label.text = str(year)
+	var previewing := preview_year > 0 and preview_year != now
+	_history_now.visible = previewing
+	if previewing:
+		_history_note.text = "Preview of %d: towns, suburbs and works as they stood then. The game stays in %d." % [year, now]
+	else:
+		_history_note.text = "Drag to see how the towns and works grew and closed (%d to %d)." % [low, high]
 
 
 ## Text of the water use of a town for its label: total, and the share of the wells.
@@ -632,8 +797,11 @@ func describe(hit: Dictionary) -> Dictionary:
 		if not is_nan(household):
 			rows.append(["Household use", "%.0f L per person and day (supply statistics)" % household])
 		rows.append(["Growth", _growth(hit["index"])])
+		if float(info.get("extent", 1.0)) < 0.98:
+			rows.append(["Built-up area", "%.0f %% of its largest extent in the table years (the town grows outwards)" % (100.0 * pow(float(info["extent"]), 2.0))])
 		rows.append(["Unit", str(info["unit"])])
 		out["rows"] = rows
+		out["sparkline"] = {"years": data.years(), "values": data.settlement_history(hit["index"]), "year": year}
 		out["source"] = "population grid scaled to the municipal censuses; public supply and use per head from the supply statistics; household wells estimated from the unconnected population"
 	elif hit.get("kind", "") == "works":
 		var info: Dictionary = data.industry_info(hit["index"], year)
@@ -644,8 +812,17 @@ func describe(hit: Dictionary) -> Dictionary:
 		if info["kind"] == "plant":
 			rows.append(["Kind", "wastewater treatment plant"])
 			rows.append(["People served", "%.0f" % info["load"]])
+			var built := int(info["year_from"])
+			if built > 0:
+				match String(info["dates"]):
+					"estimated":
+						rows.append(["In operation", "since about %d (estimated from the national share of people connected to treatment and the plant size)" % built])
+					_:
+						rows.append(["In operation", "since %d (plant history)" % built])
 		else:
-			rows.append(["Kind", "industrial site"])
+			var sector: String = info["sector"]
+			rows.append(["Kind", "industrial site" if sector == "" else "%s works" % sector])
+			rows.append_array(_history_rows(info, year))
 			if info["area_ha"] > 0.0:
 				rows.append(["Site area", "%.0f ha" % info["area_ha"]])
 			if info["has_report"]:
@@ -655,9 +832,16 @@ func describe(hit: Dictionary) -> Dictionary:
 				rows.append(["Phosphorus", "%s kg per year" % _thousands(info["report_p_kg"])])
 				rows.append(["Oxygen demand (BOD)", "%s kg per year" % _thousands(info["report_bod_kg"])])
 				rows.append(["Equal to the wastewater of", "%s people" % _thousands(info["load"])])
-		rows.append(["Size class", "%d of 3" % info["size"]])
-		if not info["active"]:
-			rows.append(["Status", "not standing in %d" % year])
+		rows.append(["Size class", _size_text(info)])
+		match String(info["state"]):
+			"planned":
+				rows.append(["Status", "not yet built in %d" % year])
+			"derelict":
+				rows.append(["Status", "closed in %d, standing derelict in %d" % [info["year_to"], year]])
+			"brownfield":
+				rows.append(["Status", "closed in %d, cleared site (brownfield) in %d" % [info["year_to"], year]])
+			"gone":
+				rows.append(["Status", "not standing in %d" % year])
 		if info["has_outflow"]:
 			rows.append(["Discharge", "into the river of unit %d" % info["out_unit"]])
 			out["unit"] = info["out_unit"]
@@ -667,7 +851,43 @@ func describe(hit: Dictionary) -> Dictionary:
 		out["rows"] = rows
 		var register: String = DataPaths.common_text("site_sources.toml", info["source"])
 		out["source"] = register if register != "" else "site register (%s)" % info["source"]
+		var reference: String = info["reference"]
+		if reference != "":
+			out["source"] += "\nDates: " + reference.replace(" | ", "\n")
 	return out
+
+
+## Opening and closing years of an industrial site with the kind of their source.
+func _history_rows(info: Dictionary, year: int) -> Array:
+	var rows := []
+	var from := int(info["year_from"])
+	var to := int(info["year_to"])
+	match String(info["dates"]):
+		"record":
+			rows.append(["Opened", "%d (company and regional histories)" % from if from > 0 else "before the records"])
+			rows.append(["Closed", "%d" % to if to > 0 else "still working"])
+		"survey":
+			if from > 0:
+				rows.append(["First mapped", "about %d (land-cover surveys 1990 to 2018; built between two surveys)" % from])
+			else:
+				rows.append(["First mapped", "in the first land-cover survey (1990); its earlier history is not recorded"])
+			if to > 0:
+				rows.append(["Last mapped", "about %d (no longer an industrial area in the next survey)" % to])
+	return rows
+
+
+## Size class of the year, with the steps of a works whose size changed.
+func _size_text(info: Dictionary) -> String:
+	var text := "%d of 3" % int(info["size_now"])
+	var steps: String = info["sizes"]
+	if steps.count(";") >= 1:
+		var parts := []
+		for step in steps.split(";"):
+			var pair := step.split(":")
+			if pair.size() == 2:
+				parts.append("%s from %s" % [pair[1], pair[0]])
+		text += " (" + ", ".join(parts) + ")"
+	return text
 
 
 ## Rounded thousands-separated number for the inspector.
