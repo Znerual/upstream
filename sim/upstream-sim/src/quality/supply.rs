@@ -103,6 +103,8 @@ pub struct SourceWater {
     /// Chlorophyll-a (ug/L) and bloom risk (0..1) of a lake source.
     pub chl_ug_l: f64,
     pub bloom_risk: f64,
+    /// Turbidity of a surface source from its suspended sediment, NTU (0 without a sediment layer).
+    pub turbidity_ntu: f64,
     /// Faecal indicator per 100 mL that comes from people infected with cholera, routed down
     /// the river network (`RiverQuality::route_tracer`); `None` for sources without the
     /// transport (groundwater: the node's own load `w` applies).
@@ -239,6 +241,13 @@ pub struct NodeSeason {
     pub days_nitrate_fail: u32,
     /// Mean raw-water nitrate of the public supply, mg NO3/L.
     pub raw_nitrate_mean: f64,
+    /// Mean and highest raw-water turbidity of the public supply and mean tap turbidity, NTU,
+    /// and the days the tap water was above 1 NTU (the operational limit of Directive (EU)
+    /// 2020/2184 at the plant, "none to exceed 1 NTU").
+    pub raw_turbidity_mean: f64,
+    pub raw_turbidity_max: f64,
+    pub turbidity_mean: f64,
+    pub days_turbid: u32,
     /// Mean relative risk of the public group (against the baseline).
     pub relative_risk_mean: f64,
     /// Person-years of exposure above the nitrate guideline (public and private).
@@ -419,6 +428,10 @@ impl SupplySystem {
             } else {
                 0.0
             },
+            turbidity_ntu: match class {
+                SourceClass::River | SourceClass::Reservoir => s.turbidity_ntu.max(0.0),
+                _ => 0.0,
+            },
             ..Water::default()
         }
     }
@@ -568,6 +581,7 @@ impl SupplySystem {
             acc.fluoride += w * x.fluoride;
             acc.tds += w * x.tds;
             acc.microcystin += w * x.microcystin;
+            acc.turbidity_ntu += w * x.turbidity_ntu;
         };
         for &(s, v) in &weights {
             let w = if total > 0.0 { v / total } else { 0.0 };
@@ -585,7 +599,7 @@ impl SupplySystem {
             raw_inf += w * raw.bacteria * phi;
             mix(&mut day.raw, w, &raw);
             mix(&mut day.treated, w, &treated);
-            day.cost_usd += w * train.cost_per_m3() * public_m3;
+            day.cost_usd += w * train.cost_per_m3_at(raw.turbidity_ntu) * public_m3;
             day.shares.push((s, w));
         }
         day.tap = tap_water(&day.treated, &day.raw, p.intermittent_share, p.ingress_log);
@@ -721,6 +735,10 @@ impl SupplySystem {
         s.nitrate_max = s.nitrate_max.max(day.tap.nitrate_no3);
         s.bacteria_mean += day.tap.bacteria;
         s.raw_nitrate_mean += day.raw.nitrate_no3;
+        s.raw_turbidity_mean += day.raw.turbidity_ntu;
+        s.raw_turbidity_max = s.raw_turbidity_max.max(day.raw.turbidity_ntu);
+        s.turbidity_mean += day.tap.turbidity_ntu;
+        s.days_turbid += u32::from(day.tap.turbidity_ntu > 1.0);
         s.relative_risk_mean += rr_public;
         let micro_fail =
             microbial_class(day.tap.bacteria) != super::health::MicrobialClass::Conforming;
@@ -747,6 +765,8 @@ impl SupplySystem {
             r.nitrate_mean /= d;
             r.bacteria_mean /= d;
             r.raw_nitrate_mean /= d;
+            r.raw_turbidity_mean /= d;
+            r.turbidity_mean /= d;
             r.relative_risk_mean /= d;
             r.nitrate_person_years = c.person_years_above;
             out.push(r);

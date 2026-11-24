@@ -1527,11 +1527,32 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
                     mask[u] = true;
                 }
             }
+            // `--sediment-max-elevation M`: only units below a mean elevation (the farmland of
+            // the national soil-loss figures lies below the Alpine grassland).
+            if let Some(m) = options.0.get("sediment-max-elevation") {
+                let m: f64 = m.parse().map_err(|_| "bad --sediment-max-elevation")?;
+                for (k, g) in mask.iter_mut().zip(&net.geometry) {
+                    *k &= g.mean_elevation_m < m;
+                }
+            }
             rec = rec.with_mask(mask);
         }
         recorder = Some(rec);
     }
     let mut sed_sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); sed_gauges.len()];
+    // Lakes and reservoirs (`--waterbodies TABLE` of `upstream-cli waterbodies`), placed in their
+    // construction year after the spin-up.
+    let mut schedule = match options.0.get("waterbodies") {
+        Some(path) => {
+            let records = upstream_sim::waterbodies::Record::parse_table(
+                &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+            )?;
+            println!("water bodies: {} from {path}", records.len());
+            Some(upstream_sim::waterbodies::WaterbodySchedule::new(records))
+        }
+        None => None,
+    };
+    let first_year = model.dates.first().map_or(0, |d| crate::year_of(d));
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
@@ -1546,6 +1567,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         crate::glacier_cmd::set_date(&mut model.basin, date);
         if let Some(w) = &model.glacier_weather {
             w.hand_over(&mut model.basin, &elevation, k);
+        }
+        if let Some(sc) = schedule.as_mut() {
+            sc.place_due(&mut model.basin, crate::year_of(date), first_year);
         }
         let d = model.basin.step(day);
         for (s, &u) in sim.iter_mut().zip(&watched) {

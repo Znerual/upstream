@@ -27,6 +27,10 @@ use crate::landcover_cmd::{read_codes, read_labels};
 
 const DEFAULT_PARAMS: &str = "regions/common/sediment.toml";
 
+/// Upper bound of a reach gradient, m/m: a reach-average torrent gradient (estimate); short
+/// headwater reaches of a coarse grid otherwise reach the hillslope gradient.
+const MAX_CHANNEL_SLOPE: f64 = 0.1;
+
 pub fn run(args: &[String]) -> Result<(), String> {
     let (sub, rest) = args.split_first().ok_or("sediment needs a step: prepare")?;
     let options = Options::parse(rest)?;
@@ -276,9 +280,10 @@ fn prepare(options: &Options) -> Result<(), String> {
             k_cells[u] += 1.0;
         }
     }
+    let slope = channel_slopes(&units_dir, units)?;
     let out = need("out")?;
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let mut csv = String::from("unit,group,share,kls,klsd,k\n");
+    let mut csv = String::from("unit,group,share,kls,klsd,k,channel_slope\n");
     let mut means = (0.0, 0.0, 0.0, 0.0);
     for u in 0..units {
         let cells: f64 = per[u].iter().map(|g| g.cells).sum();
@@ -288,7 +293,7 @@ fn prepare(options: &Options) -> Result<(), String> {
         let kls: f64 = per[u].iter().map(|g| g.kls_sum).sum::<f64>() / cells;
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
-        csv.push_str(&format!("{u},all,1,{kls:.6},{klsd:.6},{km:.5}\n"));
+        csv.push_str(&format!("{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5}\n", slope[u]));
         means.0 += kls * cells;
         means.1 += klsd * cells;
         means.2 += km * cells;
@@ -296,10 +301,11 @@ fn prepare(options: &Options) -> Result<(), String> {
         for (g, f) in land_groups.iter().zip(&per[u]) {
             if f.cells > 0.0 {
                 csv.push_str(&format!(
-                    "{u},{g},{:.5},{:.6},{:.6},{km:.5}\n",
+                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5}\n",
                     f.cells / cells,
                     f.kls(),
-                    f.klsd()
+                    f.klsd(),
+                    slope[u]
                 ));
             }
         }
@@ -431,6 +437,46 @@ fn erosivity(options: &Options) -> Result<(), String> {
         );
     }
     Ok(())
+}
+
+/// Channel gradient of every unit's reach from `units.csv`: the drop from the outlet of the main
+/// upstream unit (the one with the largest upstream area) to its own outlet over its reach length;
+/// a headwater unit takes the drop from its mean elevation. m/m, 0.0001 to [`MAX_CHANNEL_SLOPE`].
+fn channel_slopes(units_dir: &str, units: usize) -> Result<Vec<f64>, String> {
+    let rows = crate::read_csv(&format!("{units_dir}/units.csv"))?;
+    let mut outlet = vec![0.0; units];
+    let mut mean = vec![0.0; units];
+    let mut length = vec![1.0f64; units];
+    let mut upstream = vec![0.0; units];
+    let mut down = vec![None; units];
+    for r in &rows {
+        let u = crate::field(r, "unit")? as usize;
+        if u >= units {
+            continue;
+        }
+        outlet[u] = crate::field(r, "outlet_elevation_m")?;
+        mean[u] = crate::field(r, "mean_elevation_m")?;
+        length[u] = crate::field(r, "reach_length_km")?.max(0.1);
+        upstream[u] = crate::field(r, "upstream_km2")?;
+        down[u] = r
+            .get("downstream")
+            .and_then(|d| d.parse::<i64>().ok())
+            .filter(|d| *d >= 0)
+            .map(|d| d as usize);
+    }
+    let mut top = mean.clone();
+    let mut main: Vec<Option<usize>> = vec![None; units];
+    for u in 0..units {
+        if let Some(d) = down[u].filter(|d| *d < units)
+            && main[d].is_none_or(|m| upstream[u] > upstream[m])
+        {
+            main[d] = Some(u);
+            top[d] = outlet[u];
+        }
+    }
+    Ok((0..units)
+        .map(|u| ((top[u] - outlet[u]) / (length[u] * 1000.0)).clamp(1e-4, MAX_CHANNEL_SLOPE))
+        .collect())
 }
 
 /// Sediment layer settings of a basin run.

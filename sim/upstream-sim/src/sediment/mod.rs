@@ -55,8 +55,13 @@ pub struct TransportParams {
     /// At-a-station exponent of velocity on discharge (Leopold and Maddock 1953: 0.34).
     pub velocity_exponent: f64,
     /// Channel erodibility times channel cover (SWAT `K_CH C_CH`, 0 to 1): share of the unused
-    /// capacity taken from the channel itself once the deposited bed sediment is gone.
+    /// capacity taken from the channel itself once the deposited bed sediment is gone, in a reach
+    /// of the reference gradient; it scales with the reach gradient (the slope in the bed shear
+    /// stress `rho g R S` that drives channel erosion), so steep torrents erode their beds and
+    /// banks and large lowland rivers hardly.
     pub channel_erodibility: f64,
+    /// Reference channel gradient of `channel_erodibility`, m/m.
+    pub reference_slope: f64,
     /// Specific discharge that starts the running mean flow of a reach, mm per day over its
     /// upstream area; the mean then follows the simulated flow.
     pub start_runoff_mm_day: f64,
@@ -71,6 +76,7 @@ impl Default for TransportParams {
             sp_exp: 1.5,
             velocity_exponent: 0.34,
             channel_erodibility: 0.0,
+            reference_slope: 0.01,
             start_runoff_mm_day: 1.5,
             mean_flow_days: 365.0,
         }
@@ -186,6 +192,7 @@ impl SedimentParams {
             "channel_erodibility",
             &mut t.channel_erodibility,
         )?;
+        num("transport", "reference_slope", &mut t.reference_slope)?;
         num(
             "transport",
             "start_runoff_mm_day",
@@ -275,6 +282,8 @@ pub struct UnitFactors {
     pub all: GroupRow,
     /// Mean soil erodibility K of the land cells, t ha h ha-1 MJ-1 mm-1.
     pub k: f64,
+    /// Gradient of the unit's reach, m/m (column `channel_slope`; 0 where absent).
+    pub channel_slope: f64,
 }
 
 impl UnitFactors {
@@ -283,8 +292,8 @@ impl UnitFactors {
     }
 }
 
-/// Reads the unit table `unit,group,share,kls,klsd,k` (group `all` for the unit mean) for
-/// `units` units; units without rows get no erosion.
+/// Reads the unit table `unit,group,share,kls,klsd,k[,channel_slope]` (group `all` for the unit
+/// mean) for `units` units; units without rows get no erosion.
 pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String> {
     let mut out = vec![UnitFactors::default(); units];
     let mut lines = text.lines();
@@ -334,6 +343,9 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
         if group == "all" {
             out[unit].all = row;
             out[unit].k = num(ckk)?;
+            if let Some(c) = header.iter().position(|h| *h == "channel_slope") {
+                out[unit].channel_slope = num(c)?;
+            }
         } else {
             out[unit].groups.insert(group, row);
         }
@@ -695,7 +707,8 @@ impl SedimentLayer {
                     let room = (c_max - c) * water;
                     let up = room.min(self.bed_t[i]);
                     self.bed_t[i] -= up;
-                    let channel = (room - up) * t.channel_erodibility;
+                    let gradient = self.units[i].channel_slope / t.reference_slope.max(1e-9);
+                    let channel = (room - up) * (t.channel_erodibility * gradient).min(1.0);
                     self.budget.channel += channel;
                     mass += up + channel;
                 }

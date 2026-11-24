@@ -8,7 +8,19 @@
 //! `bloom` in 0..1. Chemical removal fractions combine multiplicatively over the stages:
 //! remaining = prod (1 - f).
 //!
-//! Units: pathogens per 100 mL, chemicals in the units of [`super::aquifer::Guidelines`].
+//! Turbidity (`Water::turbidity_ntu`, from the suspended sediment of the source,
+//! `crate::sediment`) passes the stages in order: filtration stages remove a share of it, and a
+//! disinfection stage (chlorination, UV) loses log removal when the water reaching it is turbid,
+//! because particles shield the organisms: full effect up to 1 NTU (the WHO criterion for
+//! effective disinfection, median 1 NTU), falling linearly to `1 - TURBIDITY_SHIELD` of its log
+//! removal at 5 NTU (the WHO single-sample value) and beyond (WHO Guidelines, 2nd edition, vol. 2,
+//! table A3.4, secondary; the size of the loss is an estimate). The cost of a stage with a
+//! turbidity elasticity scales as `(T / T_ref)^e` with the raw turbidity T: chemical costs of
+//! conventional treatment rise by 0.25 to 0.27 percent per percent of turbidity (Dearmont, McCarl
+//! and Tolman 1998, Water Resources Research 34, 849-853; working draft read, valid for 6 to 89 NTU).
+//!
+//! Units: pathogens per 100 mL, chemicals in the units of [`super::aquifer::Guidelines`],
+//! turbidity in NTU.
 //!
 //! Presets are literature-based typical values, not region data: they are inputs that a
 //! region file may override. Sources and caveats:
@@ -47,6 +59,25 @@ pub struct Water {
     pub tds: f64,
     /// Microcystin, ug/L.
     pub microcystin: f64,
+    /// Turbidity, NTU.
+    pub turbidity_ntu: f64,
+}
+
+/// Turbidity up to which disinfection works fully and from which it has lost
+/// [`TURBIDITY_SHIELD`] of its log removal, NTU (WHO median and single-sample values).
+pub const TURBIDITY_CLEAR_NTU: f64 = 1.0;
+pub const TURBIDITY_SHIELDED_NTU: f64 = 5.0;
+/// Share of the log removal of a disinfection stage lost in turbid water (estimate).
+pub const TURBIDITY_SHIELD: f64 = 0.5;
+/// Raw turbidity at which the stage costs hold, NTU (estimate inside the range of Dearmont et al.).
+pub const COST_REFERENCE_NTU: f64 = 10.0;
+
+/// Factor on the log removal of a disinfection stage for the turbidity of the water reaching it.
+pub fn shield_factor(turbidity_ntu: f64) -> f64 {
+    let x = ((turbidity_ntu - TURBIDITY_CLEAR_NTU)
+        / (TURBIDITY_SHIELDED_NTU - TURBIDITY_CLEAR_NTU))
+        .clamp(0.0, 1.0);
+    1.0 - TURBIDITY_SHIELD * x
 }
 
 /// Chemical removal fractions of a stage (0..1).
@@ -84,6 +115,12 @@ pub struct Stage {
     /// Cost, USD per m3 (input; typical 0.05 to 0.3 for conventional treatment, about 0.8 to
     /// 1 for reverse osmosis, docs/research/quality.md).
     pub cost_per_m3: f64,
+    /// Share of the turbidity the stage removes (0..1).
+    pub turbidity_removal: f64,
+    /// Whether the stage disinfects (its log removal suffers from turbidity).
+    pub disinfection: bool,
+    /// Elasticity of the stage's cost to the raw turbidity (0: none).
+    pub turbidity_cost_elasticity: f64,
 }
 
 impl Stage {
@@ -97,14 +134,21 @@ impl Stage {
             rain_factor: 1.0,
             bloom_factor: 1.0,
             cost_per_m3: cost,
+            turbidity_removal: 0.0,
+            disinfection: false,
+            turbidity_cost_elasticity: 0.0,
         }
     }
 
     /// Coagulation, flocculation, sedimentation and rapid sand filtration.
+    /// Removes 98 percent of the turbidity (the operational target of 0.3 NTU of Directive (EU)
+    /// 2020/2184 from raw water of 10 to 20 NTU; estimate); its chemical cost follows the turbidity.
     pub fn coagulation_filtration() -> Self {
         Self {
             rain_factor: 0.5,
             bloom_factor: 0.7,
+            turbidity_removal: 0.98,
+            turbidity_cost_elasticity: 0.25,
             ..Self::base("coagulation-filtration", 2.0, 1.5, 2.5, 0.08)
         }
     }
@@ -114,6 +158,7 @@ impl Stage {
         Self {
             rain_factor: 0.8,
             bloom_factor: 0.6,
+            turbidity_removal: 0.9,
             ..Self::base("slow-sand", 3.0, 2.0, 4.0, 0.05)
         }
     }
@@ -123,6 +168,7 @@ impl Stage {
     pub fn chlorination() -> Self {
         Self {
             bloom_factor: 0.8,
+            disinfection: true,
             ..Self::base("chlorination", 4.0, 3.0, 0.3, 0.02)
         }
     }
@@ -131,6 +177,7 @@ impl Stage {
     pub fn uv() -> Self {
         Self {
             rain_factor: 0.7,
+            disinfection: true,
             ..Self::base("uv", 4.0, 3.0, 4.0, 0.03)
         }
     }
@@ -139,6 +186,7 @@ impl Stage {
     pub fn ultrafiltration() -> Self {
         Self {
             bloom_factor: 0.9,
+            turbidity_removal: 0.99,
             ..Self::base("ultrafiltration", 4.0, 2.0, 5.0, 0.15)
         }
     }
@@ -153,6 +201,7 @@ impl Stage {
                 tds: 0.97,
                 microcystin: 0.99,
             },
+            turbidity_removal: 0.99,
             ..Self::base("reverse-osmosis", 5.0, 5.0, 5.0, 0.9)
         }
     }
@@ -213,11 +262,32 @@ impl TreatmentTrain {
         self.stages.iter().map(|s| s.cost_per_m3).sum()
     }
 
-    /// Total effective log removal (bacteria, virus, protozoa) under `cond`.
+    /// Cost of the train for raw water of `turbidity_ntu`, USD per m3: stages with a turbidity
+    /// elasticity scale with `(T / T_ref)^e` (T at least 1 NTU).
+    pub fn cost_per_m3_at(&self, turbidity_ntu: f64) -> f64 {
+        let t = turbidity_ntu.max(1.0) / COST_REFERENCE_NTU;
+        self.stages
+            .iter()
+            .map(|s| s.cost_per_m3 * t.powf(s.turbidity_cost_elasticity))
+            .sum()
+    }
+
+    /// Total effective log removal (bacteria, virus, protozoa) under `cond` for clear water.
     pub fn effective_log(&self, cond: &Conditions) -> (f64, f64, f64) {
+        self.effective_log_turbid(cond, 0.0)
+    }
+
+    /// Total effective log removal under `cond` for raw water of `turbidity_ntu`: every
+    /// disinfection stage works at the turbidity left by the stages before it.
+    pub fn effective_log_turbid(&self, cond: &Conditions, turbidity_ntu: f64) -> (f64, f64, f64) {
         let mut l = (0.0, 0.0, 0.0);
+        let mut t = turbidity_ntu.max(0.0);
         for s in &self.stages {
-            let m = mult(s.rain_factor, cond.heavy_rain) * mult(s.bloom_factor, cond.bloom);
+            let mut m = mult(s.rain_factor, cond.heavy_rain) * mult(s.bloom_factor, cond.bloom);
+            if s.disinfection {
+                m *= shield_factor(t);
+            }
+            t *= 1.0 - s.turbidity_removal.clamp(0.0, 1.0);
             l.0 += s.log_bacteria * m;
             l.1 += s.log_virus * m;
             l.2 += s.log_protozoa * m;
@@ -227,7 +297,13 @@ impl TreatmentTrain {
 
     /// Treats `raw` water under `cond`.
     pub fn treat(&self, raw: &Water, cond: &Conditions) -> Water {
-        let (lb, lv, lp) = self.effective_log(cond);
+        let (lb, lv, lp) = self.effective_log_turbid(cond, raw.turbidity_ntu);
+        let turbidity = self
+            .stages
+            .iter()
+            .fold(raw.turbidity_ntu.max(0.0), |t, s| {
+                t * (1.0 - s.turbidity_removal.clamp(0.0, 1.0))
+            });
         let mut keep = ChemicalRemoval {
             nitrate: 1.0,
             arsenic: 1.0,
@@ -253,6 +329,7 @@ impl TreatmentTrain {
             fluoride: raw.fluoride * keep.fluoride,
             tds: raw.tds * keep.tds,
             microcystin: raw.microcystin * keep.microcystin,
+            turbidity_ntu: turbidity,
         }
     }
 }
@@ -295,7 +372,42 @@ mod tests {
             fluoride: 3.0,
             tds: 1500.0,
             microcystin: 2.0,
+            turbidity_ntu: 0.0,
         }
+    }
+
+    #[test]
+    fn turbidity_shields_disinfection_unless_filtered_first() {
+        let cond = Conditions::default();
+        let chlorine = TreatmentTrain::new(vec![Stage::chlorination()]);
+        let clear = chlorine.effective_log_turbid(&cond, 0.5).0;
+        assert_eq!(clear, 4.0);
+        // Half the log removal at 5 NTU and above, linear from 1 NTU.
+        assert!((chlorine.effective_log_turbid(&cond, 3.0).0 - 3.0).abs() < 1e-12);
+        assert!((chlorine.effective_log_turbid(&cond, 50.0).0 - 2.0).abs() < 1e-12);
+        // Filtration first: 50 NTU leave 1 NTU, chlorination works fully.
+        let train = TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
+        let turbid = Water {
+            bacteria: 1000.0,
+            turbidity_ntu: 50.0,
+            ..Water::default()
+        };
+        let out = train.treat(&turbid, &cond);
+        assert!((out.turbidity_ntu - 1.0).abs() < 1e-9);
+        let clear_out = train.treat(&Water { turbidity_ntu: 0.0, ..turbid }, &cond);
+        assert!((out.bacteria - clear_out.bacteria).abs() < 1e-12);
+        // Without filtration the turbid water keeps more bacteria.
+        assert!(chlorine.treat(&turbid, &cond).bacteria > 10.0 * chlorine.treat(&Water { turbidity_ntu: 0.0, ..turbid }, &cond).bacteria);
+    }
+
+    #[test]
+    fn treatment_cost_follows_raw_turbidity_with_the_published_elasticity() {
+        let train = TreatmentTrain::new(vec![Stage::coagulation_filtration(), Stage::chlorination()]);
+        let base = train.cost_per_m3_at(COST_REFERENCE_NTU);
+        assert!((base - train.cost_per_m3()).abs() < 1e-12);
+        // Twice the turbidity: the coagulation cost times 2^0.25, chlorination unchanged.
+        let twice = train.cost_per_m3_at(2.0 * COST_REFERENCE_NTU);
+        assert!((twice - (0.08 * 2f64.powf(0.25) + 0.02)).abs() < 1e-12);
     }
 
     #[test]

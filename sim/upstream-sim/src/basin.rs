@@ -1685,6 +1685,15 @@ impl Basin {
         let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
         day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
+        // Turbidity of every reach (its lake where there is one) from the suspended sediment.
+        let turbidity: Vec<f64> = match (&day.sediment, &self.sediment) {
+            (Some(d), Some(layer)) => d
+                .ssc_mg_l
+                .iter()
+                .map(|c| c / layer.params.ssc_per_ntu)
+                .collect(),
+            _ => vec![0.0; n],
+        };
         if let Some(q) = &mut self.quality {
             let QualityLayer {
                 river: rq,
@@ -1818,6 +1827,7 @@ impl Basin {
                         fc_per_100ml: c.fc_per_100ml,
                         nitrate_n_mg_l: c.n,
                         tds_mg_l: c.tds,
+                        turbidity_ntu: turbidity[i],
                         infected_fc_per_100ml: carried(i),
                         ..SourceWater::default()
                     }
@@ -1838,6 +1848,7 @@ impl Basin {
                                         tds_mg_l: c.tds,
                                         chl_ug_l: l.state.chl,
                                         bloom_risk: l.state.bloom_risk,
+                                        turbidity_ntu: turbidity[reach],
                                         infected_fc_per_100ml: carried(reach),
                                     }
                                 }

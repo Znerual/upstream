@@ -44,15 +44,21 @@ k = 2.0
 
 [cover]
 # Cover-management factor C per land-cover group.
-# forest: EU forest mean 0.00116; crop: EU arable mean 0.233; bare (sparsely vegetated) 0.2651
-# (Panagos et al. 2015, Land Use Policy 48, 38-50, abstract on the ESDAC page; secondary).
+# forest: EU forest mean 0.00116; crop: EU arable mean 0.233 (Panagos et al. 2015, Land Use Policy
+# 48, 38-50, abstract on the ESDAC page; secondary).
 forest = 0.00116
 crop = 0.233
-bare = 0.2651
-# grass: natural grassland 0.01 to 0.08 and pastures 0.05 to 0.15 in the CORINE table of Panagos et
-# al. 2015 (recollection, not read); 0.04 chosen (estimate). shrub: transitional woodland-shrub
-# 0.003 to 0.05 (same table, recollection); 0.02 (estimate).
-grass = 0.04
+# bare: the land-cover group "bare / sparse vegetation" is mostly rock and scree in the Alps; bare
+# rock has C = 0 and sparsely vegetated land 0.1 to 0.45 (EU mean 0.2651) in Panagos et al. 2015
+# (secondary); the low end 0.1 is taken for the mix (estimate).
+bare = 0.1
+# grass: calibrated, 0.008: with it the grassland of the Austrian units below 1000 m mean elevation
+# loses 1.15 t/ha/yr in 2008-2023, against 1.1 t/ha/yr on agricultural grassland in the national
+# RUSLE assessment of the Federal Agency for Water Management (Schmaltz et al. 2020, EGU2020-21695,
+# presentation read; cropland 5.8, all farmland 3.9). The ranges recalled from Panagos et al. 2015
+# (natural grassland 0.01 to 0.08, pastures 0.05 to 0.15) are higher; Alpine meadows are dense.
+grass = 0.008
+# shrub: transitional woodland-shrub 0.003 to 0.05 (Panagos et al. 2015, recollection); 0.02 (estimate).
 shrub = 0.02
 # Sealed, flooded or frozen ground: no soil loss.
 wetland = 0.0
@@ -80,20 +86,26 @@ compaction_classes = 2.0
 karst_retention = 1.0
 # Share of the sediment in water draining through a wetland that settles there (estimate).
 wetland_trap = 0.7
-# Suspended sediment of glacier runoff, mg/L (0: off).
-glacier_ssc_mg_l = 0.0
+# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 4000, with the transport
+# below against the eHYD suspended loads 2008-2023 (docs/validation/, sediment entry); the Rofenache
+# at Vent (48 percent glacier) carries 3058 t/km2/yr.
+glacier_ssc_mg_l = 4000.0
 
 [transport]
 # c_max = c_sp v^sp_exp, t/m3 at the peak velocity (SWAT2009 Theoretical Documentation, eqs. 7:2.2.1
 # to 7:2.2.5; SPCON 0.0001 to 0.01, default 0.0001; SPEXP 1 to 2, 1.5 in the original Bagnold;
 # verified).
-c_sp = 0.0001
+# Calibrated: 0.002 (with glacier_ssc_mg_l and channel_erodibility; scan of docs/validation/).
+c_sp = 0.002
 sp_exp = 1.5
 # At-a-station exponent of velocity on discharge, Leopold and Maddock 1953 (USGS PP 252; mean of the
 # rivers studied, recollection).
 velocity_exponent = 0.34
-# SWAT K_CH C_CH (0 to 1, verified range): share of the unused capacity taken from the channel itself.
-channel_erodibility = 0.0
+# SWAT K_CH C_CH (0 to 1, verified range): share of the unused capacity taken from the channel itself
+# in a reach of the reference gradient, scaled by the reach gradient (the slope in the bed shear
+# stress; estimate). Calibrated: 0.003 at 1 percent.
+channel_erodibility = 0.003
+reference_slope = 0.01
 # Start of the running mean flow, mm per day over the upstream area (estimate; it follows the flow).
 start_runoff_mm_day = 1.5
 mean_flow_days = 365.0
