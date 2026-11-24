@@ -6,6 +6,10 @@
 //! them. Each output entry is computed from its own inputs only, with every sum taken in day
 //! order, so the results do not depend on the number of threads and equal those of the plain
 //! double loops they replace bit for bit.
+//!
+//! [`PairStatistics`] puts these stages behind one interface: [`CpuPairs`] runs the functions of
+//! this module, and the crate `upstream-gpu` runs them as GPU kernels (f32 with compensated sums;
+//! results within about 1e-6 of these, see `docs/research/gpu-compute.md`).
 
 use rayon::prelude::*;
 
@@ -162,6 +166,71 @@ pub fn cross_products(rows: &[f64], n: usize, len: usize, out: &mut [f64]) {
             }
         });
     mirror_upper(out, n);
+}
+
+/// The pair stages of the fit, with the arguments and results of the functions of this module.
+pub trait PairStatistics: Sync {
+    /// Short description (implementation and device) for logs.
+    fn describe(&self) -> String;
+    /// See [`joint_counts`].
+    fn joint_counts(&self, bits: &[u64], units: usize, words: usize) -> Vec<u32>;
+    /// See [`tetrachoric_matrix`].
+    fn tetrachoric_matrix(
+        &self,
+        t: &[f64],
+        p_both: &[f64],
+        units: usize,
+        rule: &(Vec<f64>, Vec<f64>),
+    ) -> Vec<f64>;
+    /// See [`masked_correlation`].
+    fn masked_correlation(
+        &self,
+        scores: &[f32],
+        units: usize,
+        days: usize,
+        min_count: usize,
+    ) -> Vec<f64>;
+    /// See [`cross_products`].
+    fn cross_products(&self, rows: &[f64], n: usize, len: usize, out: &mut [f64]);
+}
+
+/// The CPU implementation: the functions of this module (rayon, bit-identical for any number of
+/// threads). The reference for every other implementation.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct CpuPairs;
+
+impl PairStatistics for CpuPairs {
+    fn describe(&self) -> String {
+        format!("CPU (f64, {} threads)", rayon::current_num_threads())
+    }
+
+    fn joint_counts(&self, bits: &[u64], units: usize, words: usize) -> Vec<u32> {
+        joint_counts(bits, units, words)
+    }
+
+    fn tetrachoric_matrix(
+        &self,
+        t: &[f64],
+        p_both: &[f64],
+        units: usize,
+        rule: &(Vec<f64>, Vec<f64>),
+    ) -> Vec<f64> {
+        tetrachoric_matrix(t, p_both, units, rule)
+    }
+
+    fn masked_correlation(
+        &self,
+        scores: &[f32],
+        units: usize,
+        days: usize,
+        min_count: usize,
+    ) -> Vec<f64> {
+        masked_correlation(scores, units, days, min_count)
+    }
+
+    fn cross_products(&self, rows: &[f64], n: usize, len: usize, out: &mut [f64]) {
+        cross_products(rows, n, len, out);
+    }
 }
 
 /// Copies the upper triangle of a square `n x n` matrix to the lower one.

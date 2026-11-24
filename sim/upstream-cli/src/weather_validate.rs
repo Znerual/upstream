@@ -2,8 +2,11 @@
 //! including the hydrological response of the basin model.
 //!
 //! `upstream-cli weather validate <forcing_dir> --out DIR [--train 1961-1999] [--test 2000-2023]
-//! [--members 100] [--seed 1] [--calibrate-years 120] [--units DIR --discharge FILE
-//! --basin-args "..." [--hydro-members 100]]`
+//! [--members 100] [--seed 1] [--calibrate-years 120] [--threads N] [--gpu [--gpu-adapter A]]
+//! [--units DIR --discharge FILE --basin-args "..." [--hydro-members 100]]`
+//!
+//! `--threads`, `--gpu` and `--gpu-adapter` as for `weather fit`; the threads apply to the whole
+//! validation.
 //!
 //! Procedure: train on the training years; generate `members` independent realisations of the test
 //! years, each continuing from the observed state at the end of the training period (the way the game
@@ -23,7 +26,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use upstream_sim::pgw::PgwPattern;
 use upstream_sim::weather::calendar::{days_from_civil, year_of};
 use upstream_sim::weather::change::ClimateChange;
-use upstream_sim::weather::fit::{FitOptions, TrainingData, fit};
+use upstream_sim::weather::fit::{FitOptions, TrainingData, fit_with};
 use upstream_sim::weather::generator::{GenerateOptions, Generator};
 use upstream_sim::weather::params::{DETREND, VARS, WeatherParams};
 use upstream_sim::weather::stats::{
@@ -411,8 +414,9 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         ),
         None => None,
     };
+    let pair_stats = crate::weather_cmd::pair_statistics(options)?;
     let started = std::time::Instant::now();
-    let params = fit(
+    let params = fit_with(
         &TrainingData {
             first_day: package.first_day,
             units: u,
@@ -426,6 +430,7 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
             verbose: false,
             ..Default::default()
         },
+        pair_stats.as_ref(),
     )?;
     fs::write(format!("{out}/params.txt"), params.to_text()).map_err(|e| e.to_string())?;
     println!(

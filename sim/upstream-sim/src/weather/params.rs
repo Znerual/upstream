@@ -183,7 +183,8 @@ impl WeatherParams {
 
     /// Every field in text-file order, vectors borrowed (no copy of the large correlation
     /// matrices).
-    fn fields(&self) -> Vec<(&'static str, Cow<'_, [f64]>)> {
+    /// Every parameter field with its name, in the order of the text form.
+    pub fn fields(&self) -> Vec<(&'static str, Cow<'_, [f64]>)> {
         vec![
             ("units", Cow::Owned(vec![self.units as f64])),
             ("reference_year", Cow::Owned(vec![self.reference_year])),

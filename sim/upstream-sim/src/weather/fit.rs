@@ -105,6 +105,17 @@ fn circular_distance(a: f64, b: f64) -> f64 {
 
 /// Fits the generator parameters.
 pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, String> {
+    fit_with(data, opt, &pairs::CpuPairs)
+}
+
+/// [`fit`] with the pair stages (co-occurrence, tetrachoric and amount correlations, residual
+/// cross products) computed by `pair_stats`, for example on a GPU (crate `upstream-gpu`).
+/// With [`pairs::CpuPairs`] the result equals [`fit`] bit for bit.
+pub fn fit_with(
+    data: &TrainingData<'_>,
+    opt: &FitOptions,
+    pair_stats: &dyn pairs::PairStatistics,
+) -> Result<WeatherParams, String> {
     let u = data.units;
     if u == 0 || !data.values.len().is_multiple_of(u * VARS) {
         return Err("training data size does not match units x 6".into());
@@ -129,6 +140,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
             eprintln!("fit: [{:8.1} s] {msg}", started.elapsed().as_secs_f64());
         }
     };
+    say(&format!("pair statistics: {}", pair_stats.describe()));
 
     // Calendar of the training days.
     let pos: Vec<f64> = (0..nd)
@@ -319,9 +331,9 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         let dry = pairs::pack_flags(u, days.len(), |unit, i| {
             f64::from(xv(days[i], unit, 0)) < w0
         });
-        let counts = pairs::joint_counts(&dry, u, pairs::words(days.len()));
+        let counts = pair_stats.joint_counts(&dry, u, pairs::words(days.len()));
         let p_both: Vec<f64> = counts.iter().map(|&c| f64::from(c) / n).collect();
-        p_corr_raw.push(pairs::tetrachoric_matrix(&t, &p_both, u, &rule));
+        p_corr_raw.push(pair_stats.tetrachoric_matrix(&t, &p_both, u, &rule));
         // Lag 1.
         let per_unit: Vec<f64> = (0..u)
             .into_par_iter()
@@ -372,7 +384,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                     *c = n_score[d * u + unit];
                 }
             });
-        let mut r = pairs::masked_correlation(&cols, u, days.len(), 30);
+        let mut r = pair_stats.masked_correlation(&cols, u, days.len(), 30);
         // Pairs with too few common wet days get the mean of the others (in pair order).
         let mut fallback = (0.0, 0usize);
         for i in 0..u {
@@ -664,7 +676,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
             }
             // Correlation of the residuals, written in place into the parameters.
             let corr = &mut p.other_ceps[m * n * n..(m + 1) * n * n];
-            pairs::cross_products(&resid, n, len, corr);
+            pair_stats.cross_products(&resid, n, len, corr);
             corr.par_iter_mut().for_each(|c| *c /= nn);
             let sdv: Vec<f64> = (0..n).map(|i| corr[i * n + i].max(1e-12).sqrt()).collect();
             corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {

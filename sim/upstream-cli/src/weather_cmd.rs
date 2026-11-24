@@ -1,10 +1,19 @@
 //! `weather` subcommands: train, run and validate the stochastic weather generator.
 //!
 //! - `weather fit <forcing_dir> --out DIR [--train Y0-Y1] [--calibrate-years N] [--seed N]
-//!   [--tau-long DAYS] [--threads N] [--quiet 1]`: trains on a forcing package (`forcing.bin`,
-//!   `dates.txt`, `forcing.json` from `upstream-cli forcing`) and writes `DIR/params.txt` and
-//!   `DIR/fit.json`. `--threads` defaults to `RAYON_NUM_THREADS` if set, else all cores but one;
-//!   the parameters do not depend on it.
+//!   [--tau-long DAYS] [--threads N] [--gpu [--gpu-adapter nvidia|intel|amd|INDEX]] [--quiet 1]`:
+//!   trains on a forcing package (`forcing.bin`, `dates.txt`, `forcing.json` from
+//!   `upstream-cli forcing`) and writes `DIR/params.txt` and `DIR/fit.json`. `--threads` defaults
+//!   to `RAYON_NUM_THREADS` if set, else all cores but one; the parameters do not depend on it.
+//!   `--gpu` computes the pair statistics (co-occurrence, tetrachoric and amount correlations,
+//!   residual cross products) on a GPU through `wgpu` (Vulkan, Metal, DX12; crate `upstream-gpu`),
+//!   by default the first discrete GPU, else the first integrated one; `--gpu-adapter` picks one
+//!   (and implies `--gpu`; indices from `upstream-cli weather gpus`). Without a usable adapter the
+//!   fit runs on the CPU. The GPU kernels work in f32, so the parameters differ from the CPU fit
+//!   within a stated tolerance: correlation matrices 1e-5, `alpha`, `beta` and `amount_coupling`
+//!   1e-3, every other parameter identical (`upstream_gpu::compare`); they are identical run to
+//!   run on the same GPU and driver.
+//! - `weather gpus`: lists the GPU adapters with their indices.
 //!   The default training period starts in the year of `gridded_from` in `forcing.json` (the
 //!   first year with observed precipitation and temperature) and ends with the package.
 //! - `weather generate <forcing_dir> --params FILE --years Y0-Y1 --out DIR [--seed N]
@@ -18,11 +27,13 @@
 
 use std::fs;
 
+use upstream_gpu::{AdapterChoice, GpuOptions, GpuPairs};
 use upstream_sim::pgw::PgwPattern;
 use upstream_sim::weather::calendar::{Season, format_date, parse_date, year_of};
 use upstream_sim::weather::change::ClimateChange;
-use upstream_sim::weather::fit::{FitOptions, TrainingData, fit};
+use upstream_sim::weather::fit::{FitOptions, TrainingData, fit_with};
 use upstream_sim::weather::generator::{GenerateOptions, Generator};
+use upstream_sim::weather::pairs::{CpuPairs, PairStatistics};
 use upstream_sim::weather::params::{VARIABLES, VARS, WeatherParams};
 
 use crate::{Options, read_f32};
@@ -110,10 +121,24 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
         }
         "validate" => {
             let (dir, opts) = split_dir(rest)?;
-            crate::weather_validate::run(&dir, &opts)
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(fit_threads(&opts)?)
+                .build()
+                .map_err(|e| e.to_string())?;
+            pool.install(|| crate::weather_validate::run(&dir, &opts))
+        }
+        "gpus" => {
+            let list = upstream_gpu::list_adapters();
+            if list.is_empty() {
+                println!("no GPU adapter found");
+            }
+            for line in list {
+                println!("{line}");
+            }
+            Ok(())
         }
         other => Err(format!(
-            "unknown weather subcommand {other:?} (fit, generate, validate)"
+            "unknown weather subcommand {other:?} (fit, generate, validate, gpus)"
         )),
     }
 }
@@ -122,11 +147,38 @@ fn split_dir(rest: &[String]) -> Result<(String, Options), String> {
     let (dir, options) = rest
         .split_first()
         .ok_or("weather needs a forcing directory")?;
-    Ok((dir.clone(), Options::parse(options)?))
+    // `--gpu` may stand alone (a flag); every other option takes a value.
+    let mut args = Vec::with_capacity(options.len() + 1);
+    for (i, a) in options.iter().enumerate() {
+        args.push(a.clone());
+        let next_is_option = options.get(i + 1).is_none_or(|n| n.starts_with("--"));
+        if a == "--gpu" && next_is_option {
+            args.push("1".into());
+        }
+    }
+    Ok((dir.clone(), Options::parse(&args)?))
+}
+
+/// The pair statistics of the fit: on a GPU with `--gpu` (or `--gpu-adapter`), falling back to
+/// the CPU when no adapter is usable; otherwise the CPU.
+pub(crate) fn pair_statistics(options: &Options) -> Result<Box<dyn PairStatistics>, String> {
+    let adapter = options.0.get("gpu-adapter");
+    let wanted = adapter.is_some() || options.get::<u8>("gpu", 0)? == 1;
+    if !wanted {
+        return Ok(Box::new(CpuPairs));
+    }
+    let choice: AdapterChoice = adapter.map_or("auto", |a| a.as_str()).parse()?;
+    Ok(match GpuPairs::new(&choice, GpuOptions::default()) {
+        Ok(g) => Box::new(g),
+        Err(e) => {
+            eprintln!("weather fit: {e}; the pair statistics run on the CPU");
+            Box::new(CpuPairs)
+        }
+    })
 }
 
 /// Number of worker threads: `--threads N`, else `RAYON_NUM_THREADS`, else all cores but one.
-fn fit_threads(options: &Options) -> Result<usize, String> {
+pub(crate) fn fit_threads(options: &Options) -> Result<usize, String> {
     let from_env = std::env::var("RAYON_NUM_THREADS")
         .ok()
         .and_then(|v| v.parse::<usize>().ok())
@@ -177,14 +229,16 @@ fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> R
     )?;
     opt.train_from = upstream_sim::weather::calendar::days_from_civil(i64::from(y0), 1, 1);
     opt.train_to = upstream_sim::weather::calendar::days_from_civil(i64::from(y1), 12, 31);
+    let pair_stats = pair_statistics(options)?;
     let started = std::time::Instant::now();
-    let params = fit(
+    let params = fit_with(
         &TrainingData {
             first_day: package.first_day,
             units: package.units,
             values: &package.values,
         },
         &opt,
+        pair_stats.as_ref(),
     )?;
     let fit_seconds = started.elapsed().as_secs_f64();
     fs::create_dir_all(out).map_err(|e| e.to_string())?;
@@ -203,6 +257,7 @@ fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> R
         "params_digest": format!("{:016x}", params.digest()),
         "fit_seconds": fit_seconds,
         "threads": threads,
+        "pair_statistics": pair_stats.describe(),
     });
     fs::write(
         format!("{out}/fit.json"),

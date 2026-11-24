@@ -57,7 +57,7 @@ from the climate-layer integration: per-unit patterns and the warming series; no
 ## Commands
 
 ```sh
-upstream-cli weather fit <forcing_dir> --out data/processed/<c>/weather [--train 1961-2023]
+upstream-cli weather fit <forcing_dir> --out data/processed/<c>/weather [--train 1961-2023] [--threads N] [--gpu]
 upstream-cli weather generate <forcing_dir> --params <c>/weather/params.txt --years 2024-2060 \
     --out DIR [--seed N] [--members N] [--warming-k K | --warming-per-decade K]
 upstream-cli weather validate <forcing_dir> --out DIR --members 100 --units <units_dir> \
@@ -124,6 +124,25 @@ residual covariance 373 s, sharing the threads with the eigenvalue clipping, whi
 ended 150 s after them (523 s; the residual factor was computed in that time); slow calibration 618 s (three
 rounds of two concurrent 120-year probes); coupling search 378 s. The Jacobi clipping (serial per matrix,
 24 matrices of 1,216 x 1,216) and the probes are now the largest parts.
+
+### Pair statistics on the GPU
+
+`weather fit --gpu [--gpu-adapter nvidia|intel|amd|INDEX]` (also `weather validate`) computes the pair
+statistics (dry-day co-occurrence, tetrachoric and amount correlations, residual cross products) with
+`wgpu` compute shaders (crate `upstream-gpu`; Vulkan, Metal or DX12, no vendor toolkit); `weather gpus`
+lists the adapters. Without a usable adapter the fit runs on the CPU. The kernels work in f32 with
+compensated sums, so the parameters are not bit-identical to the CPU fit; the tolerance
+(`upstream_gpu::compare`, checked by `cargo test -p upstream-gpu` on every GPU present) is 1e-5 on
+`p_corr`, `amount_corr` and `other_ceps`, 1e-3 on `alpha`, `beta` and `amount_coupling`, and every
+other parameter identical. Runs on the same GPU and driver are bit-identical. Compare two parameter files
+with `cargo run --release -p upstream-gpu --example compare_params -- A/params.txt B/params.txt`.
+On the country network (1,216 units, 10 threads, NVIDIA laptop GPU) the GPU cut the pair stages from
+122 s to 26 s, but the fit took 576 s against 474 s on the CPU alone in a run right after it: the Jacobi
+clipping, which runs alongside the pair stages, and the calibration probes set the time; the parameters
+were within the tolerance (largest correlation difference 1.2e-6, `alpha` and `beta` 3e-8). For the fit as
+it is, `--gpu` does not pay off; it is there for regions where the pair stages dominate and as the base for
+further GPU work.
+Background, options and measurements: `docs/research/gpu-compute.md`.
 
 The serial extrapolation to 1,216 units uses the 600-unit profile: statistics 313 s (growing with
 `units^2` to `units^3`), 16 x 12 serial Cholesky factors of the `5 units` residual field about 960 s
