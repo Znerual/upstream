@@ -10,7 +10,9 @@ Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, cou
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), regionalise (donor of every unit),
 validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population (population rasters
-on the grid and the demand tables per unit of the package years), display (the game
+on the grid and the demand tables per unit of the package years), wetlands (present extent and restoration potential
+per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
+a stand-in until national patterns are fitted), weather (the weather generator trained on the country forcing), display (the game
 package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing, boundary inflows).
 Outputs in data/processed/<name>/.
 """
@@ -28,7 +30,7 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "validate", "population",
-         "display"]
+         "wetlands", "climate_patterns", "weather", "display"]
 
 
 class Country:
@@ -281,6 +283,39 @@ class Country:
                 br.run(CLI, "demand", self.units(), "--population", self.dir / "population", "--water-use", water_use,
                        "--year", year, "--out", out)
 
+    def as_catchment(self):
+        """The attributes the catchment steps of build_region.py read, for reusing them on the country grid."""
+        import types
+        adapter = types.SimpleNamespace(dir=self.dir, force=self.force, country=self.region, name=self.name,
+                                        config={"grid": {"unit_blocks": [self.config["grid"]["unit_blocks"]]},
+                                                "wetlands": self.config.get("wetlands", {})},
+                                        missing=self.missing)
+        adapter.wetland_present_raster = lambda out: br.Catchment.wetland_present_raster(adapter, out)
+        return adapter
+
+    def wetlands(self):
+        br.Catchment.wetlands(self.as_catchment())
+
+    def climate_patterns(self):
+        """Pattern scaling of the climate layer (docs/modules/climate-layer.md) copied from the catchment named by
+        `[climate] patterns_from`: a stand-in for the country until patterns are fitted over the country's box."""
+        donor = self.config["climate"].get("patterns_from")
+        if not donor:
+            print("climate_patterns: no patterns_from, the package gets no climate files")
+            return
+        source = ROOT / "data/processed" / donor / "climate"
+        out = self.dir / "climate"
+        out.mkdir(parents=True, exist_ok=True)
+        for name in ("patterns.csv", "patterns-monthly.csv", "patterns-monthly-cordex.csv"):
+            if (source / name).exists() and (self.force or not (out / name).exists()):
+                br.shutil.copyfile(source / name, out / name)
+        (out / "patterns-source.txt").write_text(f"copied from {br.repo_path(source)} (stand-in for the country)\n")
+
+    def weather(self):
+        """Weather generator trained on the country forcing (docs/modules/weather-generator.md)."""
+        if self.missing("weather/params.txt"):
+            br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather")
+
     def display(self):
         d = self.config.get("display", {})
         out = ROOT / "data/export" / self.name
@@ -310,12 +345,21 @@ class Country:
         if (self.dir / f"population/{units.name}").is_dir():
             br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
                    "--catchment", self.dir, "--water-use", water_use, "--units", blocks, "--out", out)
+        if (self.dir / "climate/patterns.csv").exists():
+            br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_climate", "--",
+                   "--catchment", self.dir, "--regions", ROOT / "regions", "--region", self.config["country"],
+                   "--emissions", ROOT / "data/processed/emissions", "--out", out)
         landscape = []
+        wetlands = self.dir / f"wetlands/{units.name}"
+        if (wetlands / "present.csv").exists():
+            landscape += ["--wetlands", wetlands / "present.csv", "--wetland-params", ROOT / "regions/common/wetlands.toml",
+                          "--wetland-potential", wetlands / "potential.csv"]
         bands = self.glacier_bands()
         if bands is not None and bands.exists():
             landscape += ["--glacier-bands", bands]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--",
                "--catchment", self.dir, "--units", blocks, "--out", out, *landscape)
+        br.Catchment.display_sites(self.as_catchment(), out)
         inputs = [ROOT / "regions" / self.config["country"] / "country.toml", self.dir / "dem.tif",
                   units / "labels.bin", units / "units.csv"]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)

@@ -590,6 +590,37 @@ mod tests {
         assert_eq!(acc.data[snapped], target);
     }
 
+    /// A mask with two exits in one block (a country draining through two rivers): the second
+    /// river gets its own outlet unit, and every masked cell belongs to a unit.
+    #[test]
+    fn several_exits_in_one_block_each_get_a_unit() {
+        // West half drains south along column 2, east half drains north along column 7.
+        let (rows, cols) = (10usize, 10usize);
+        let data = (0..rows * cols)
+            .map(|i| {
+                let (r, c) = (i / cols, i % cols);
+                if c < 5 {
+                    5.0 * (c as f64 - 2.0).abs() + (rows - r) as f64
+                } else {
+                    5.0 * (c as f64 - 7.0).abs() + r as f64
+                }
+            })
+            .collect();
+        let dem = Grid::new(rows, cols, data);
+        let dirs = flow_directions(&fill_depressions(&dem));
+        let acc = accumulation(&dirs);
+        let mask = vec![true; rows * cols];
+        let net = unit_catchments(&dirs, &acc, 10, 5, &mask);
+        assert!(net.units.len() >= 2, "one unit per exit: {:?}", net.units);
+        assert!(net.units.iter().all(|u| u.downstream.is_none()));
+        assert!(
+            net.label.iter().all(|&l| l < net.units.len()),
+            "unlabelled cells"
+        );
+        let cells: usize = net.units.iter().map(|u| u.cells).sum();
+        assert_eq!(cells, rows * cols);
+    }
+
     #[test]
     fn unit_catchments_partition_the_catchment_and_form_a_tree() {
         let dem = valley(16, 12);

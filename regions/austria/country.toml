@@ -25,6 +25,9 @@ reanalysis_lattice = [0.2, 0.3]
 # Units with less than this share of their area covered by the gridded data (abroad, some border units) use
 # the reanalysis throughout, scaled like the nearest unit with gridded data.
 min_gridded_coverage = 0.5
+# Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
+# monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
+patterns_from = "ybbs-greimpersdorf"
 
 # Cut points: the river leaves the model here and its water re-enters as a boundary inflow with the
 # neighbour id of regions/austria/society.toml. A point is an eHYD gauge (`hzb`) or coordinates (`lat`,

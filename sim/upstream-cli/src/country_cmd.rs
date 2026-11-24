@@ -13,7 +13,7 @@
 //!   standard boundary table (`country_model.rs`).
 //! - `regionalise <units_dir> --forcing <pkg> --latitude-raster <lat.bin> --lithology <prefix>
 //!   --karst-table <csv> --donors <donors.csv> [--length-km 100] [--years 1961-2023]
-//!   [--basin-params <donor>] --out <csv>`: the donor of every unit and the parameter zones of the
+//!   [--basin-params <donor>] [--method similarity|proximity] --out <csv>`: the donor of every unit and the parameter zones of the
 //!   units folder (`country_model.rs`).
 //! - `run <units_dir> --forcing <pkg> --latitude-raster ... --lithology ... --karst-table ...
 //!   [--aquifer-table <csv>] --donors <donors.csv> --unit-donors <csv> [--boundaries <csv>]

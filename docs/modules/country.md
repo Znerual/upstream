@@ -16,7 +16,7 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
 
 ### 1.1 Domain and partition
 
-- **Terrain.** One country grid: Copernicus DEM GLO-90 (free for any use with attribution,
+- **Terrain.** One country grid: Copernicus DEM GLO-90 (free licence with attribution, commercial use to be checked: `docs/verification.md` 12;
   `pipeline/dem_copernicus.py`), averaged to 200 m cells in EPSG:3035 over 46.15 to 49.25 N, 9.3 to 17.4 E
   (3128 x 1858 cells). The national BEV model (25 m, the catchment packages) ends at the border; the country
   model needs the foreign headwaters of rivers that enter Austria, and 25 m over the country (134 million
@@ -100,8 +100,8 @@ Water Resources Research 44, W03413) found the same for 913 French catchments. W
 method is **similarity by attributes with proximity as tie-break**: every unit takes the parameter set of the
 donor whose attribute vector is closest (standardised distance over mean elevation, karst share, mean annual
 precipitation and aridity index PET/P of the unit), with the centroid distance as a small additional term so
-neighbouring units with similar attributes share a donor. Glacier units take the Oetztal set. The donor of
-each unit is written to the unit table; the validation (stage 3) scores every gauge with the regionalised
+neighbouring units with similar attributes share a donor. The glacier layer is basin-wide and takes the melt
+parameters of the only glacier calibration (Oetztal). The donor of each unit is written to the unit table; the validation (stage 3) scores every gauge with the regionalised
 sets and reports the donor mix.
 
 The donors' land parameters include the precipitation corrections (`snow_correction`, `rain_correction`),
@@ -127,17 +127,19 @@ the regionalisation and shows in the water balance of the validation gauges.
 
 ### 1.5 Game side
 
-- **One package** `data/export/austria/` with the country units (one `Basin`, per-unit parameter table
-  `unit_params.csv` beside the basin-wide `params.txt`, boundary inflows with neighbour ids, several outlets).
+- **One package** `data/export/austria/` with the country units (one `Basin`, parameter zones `zones.csv` and
+  `unit_zones.csv` beside the basin-wide `params.txt`, boundary inflows with neighbour ids, several outlets).
 - **Map.** Display grid of 1 km (about 600 x 330 cells) instead of 250 m; elevation bands, rivers and
   units as in the catchment packages. Settlements from the population grids aggregated to the larger cells.
 - **Performance budget.** A season (about 90 days) of 1,000 units must step in under 0.5 s on the desktop;
   the catchment model with aquifer and karst needs about 0.1 microseconds per unit-day (the 38-unit
-  Greimpersdorf model runs 27,027 days in 0.1 s), so the hydrology of a country season is about 10 ms. Layers that scale with units (quality, water use) are measured in stage 4.
+  Greimpersdorf model runs 27,027 days in 0.1 s), so the hydrology of a country season is about 10 ms; measured
+  with glaciers and the four boundary inflows: 36 ms per season of 909 units (`country run`).
 - **National versus per unit.** Budget, laws, approval, diplomacy, research and the climate state are
   national already (society module). Demand, settlements, wells, health, wetlands, glaciers, land cover and
   water quality stay per unit. Climate patterns (the CMIP6 and EURO-CORDEX scaling) are fitted per catchment
-  so far; the country package takes one national pattern (area mean) until patterns per region are fitted.
+  so far; the country package takes the patterns of one catchment (the Ybbs at Greimpersdorf) as a stand-in
+  until patterns are fitted over the country's box.
 
 ## 2. Stages
 
@@ -188,7 +190,33 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    (within 20 %, and on the gauge's own flow path); KGE per gauge for 1963-1992 and 1993-2023.
 9. **population**, **display**: the population rasters and demand tables per unit, and the game package (stage 4).
 
-## 4. Tests
+## 4. Game package (stage 4)
+
+`build_country.py --steps population,wetlands,climate_patterns,weather,display` writes `data/export/austria/`:
+
+- the display terrain at 1 km (594 x 322 cells, `terrain_export.py --block 5`, rivers from 150 km2), the units
+  with their parameter zones (`zones.csv`, `unit_zones.csv`, `zones/<donor>.txt`; `params.txt` holds the glacier
+  donor's set, which the basin-wide glacier layer and the frozen-ground switch read), the forcing package (591 MB:
+  909 units x 27,027 days x 6 float32), the observed Danube at Thebnerstrassl as the outlet record;
+- the landscape components the country has data for: the four cut inflows (`landscape/boundaries`, with their
+  neighbour ids), the glaciers of the 1969 inventory, the wetlands (present CORINE 1990 extent, GLWD v2 potential);
+- the demand tables of 1951, 1971, 1991, 2011 and 2023 from the population rasters (GHS-POP tiles R4_C19 and
+  R4_C20, scaled to the municipal censuses), and the settlements and industry (`export_sites`);
+- the climate files (`export_climate`): the patterns of the Ybbs at Greimpersdorf as a stand-in
+  (`[climate] patterns_from`), the heavy-day shares and land parameters per unit from the package, and the
+  weather generator trained on the country forcing.
+
+Not yet in the country package (the catchment packages have them): land cover (needs ESA WorldCover and HILDA+
+over the country), water bodies (HydroLAKES and GDW candidates on the country units), the water-quality loads and
+the irrigation fields. The game runs without them (the landscape checks skip missing components).
+
+Game changes: parameter zones in `package.rs` and `game.rs` (land, velocity, aquifer, karst, initial soil, PET
+method per zone; a test checks that zones with the package's own parameters change nothing and that other zones
+keep the balance closed), several outlets (the package outlet is the largest river; the season balance counts the
+water leaving through the others, `SeasonReport::other_outlets_mm`), and a camera that zooms out to fit the
+country map (`main.gd`).
+
+## 5. Tests
 
 `assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,
 different land, velocity, aquifer and karst parameters per member, to 1e-9 relative); the water balance of

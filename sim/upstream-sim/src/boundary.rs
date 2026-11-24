@@ -125,6 +125,19 @@ pub fn combine_series(plus: &[Vec<f64>], minus: &[Vec<f64>]) -> Vec<f64> {
         .collect()
 }
 
+/// Takes `fallback[k]` where `series[k]` is a gap (an older or neighbouring gauge pair for the
+/// same flow, `docs/modules/country.md`); returns the number of days taken from it.
+pub fn fill_from(series: &mut [f64], fallback: &[f64]) -> usize {
+    let mut taken = 0;
+    for (v, f) in series.iter_mut().zip(fallback) {
+        if v.is_nan() && f.is_finite() {
+            *v = *f;
+            taken += 1;
+        }
+    }
+    taken
+}
+
 /// Fills gaps; returns the series and the number of filled entries. `day_of_year[k]` is the
 /// calendar day (1 to 366, 366 counts as 365) of entry `k`.
 fn fill_gaps(series: &[f64], day_of_year: &[u32]) -> (Vec<f64>, usize) {
@@ -318,6 +331,14 @@ mod tests {
         assert_eq!(s[..2], [6.0, 10.0]);
         assert!(s[2].is_nan());
         assert_eq!(s[3], 0.0, "negative difference set to zero");
+    }
+
+    #[test]
+    fn fallback_fills_only_gaps() {
+        let mut s = vec![1.0, f64::NAN, 3.0, f64::NAN];
+        assert_eq!(fill_from(&mut s, &[9.0, 2.0, 9.0, f64::NAN]), 1);
+        assert_eq!(s[..3], [1.0, 2.0, 3.0]);
+        assert!(s[3].is_nan());
     }
 
     #[test]

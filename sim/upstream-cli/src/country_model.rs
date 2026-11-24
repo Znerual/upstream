@@ -338,7 +338,22 @@ pub fn regionalise(units_dir: &str, options: &Options) -> Result<(), String> {
         });
     }
     let length_km: f64 = options.get("length-km", 100.0)?;
-    let assigned = country::assign_donors(&attributes, &centres, &list, length_km);
+    // `--method proximity`: the nearest donor catchment only (the attributes left out), for
+    // comparison with the similarity method.
+    let assigned = match options.0.get("method").map_or("similarity", String::as_str) {
+        "similarity" => country::assign_donors(&attributes, &centres, &list, length_km),
+        "proximity" => {
+            let blank: Vec<country::Donor> = list
+                .iter()
+                .map(|d| country::Donor {
+                    attributes: Vec::new(),
+                    ..d.clone()
+                })
+                .collect();
+            country::assign_donors(&vec![Vec::new(); n], &centres, &blank, length_km)
+        }
+        other => return Err(format!("unknown --method {other:?}")),
+    };
     let total: f64 = net.reaches.iter().map(|r| r.area_km2).sum();
     for (k, d) in donors.iter().enumerate() {
         let area: f64 = (0..n)
@@ -457,16 +472,12 @@ pub fn boundaries(options: &Options) -> Result<(), String> {
         }
         let mut series = boundary::combine_series(&plus, &files("minus")?);
         let fallback_plus = files("fallback_plus")?;
-        let mut from_fallback = 0;
-        if !fallback_plus.is_empty() {
+        let from_fallback = if fallback_plus.is_empty() {
+            0
+        } else {
             let fallback = boundary::combine_series(&fallback_plus, &files("fallback_minus")?);
-            for (v, f) in series.iter_mut().zip(fallback) {
-                if v.is_nan() && f.is_finite() {
-                    *v = f;
-                    from_fallback += 1;
-                }
-            }
-        }
+            boundary::fill_from(&mut series, &fallback)
+        };
         let name = text("name");
         let mut csv = String::from("date,q_m3s\n");
         for (d, v) in dates.iter().zip(&series) {

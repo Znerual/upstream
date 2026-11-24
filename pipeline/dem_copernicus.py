@@ -4,10 +4,11 @@ The country model (docs/modules/country.md) needs terrain beyond the national bo
 that enter Austria (Inn from the Engadin, the Bavarian Inn below Kufstein, the upper Drau) carry
 foreign headwaters, and the national BEV terrain model ends at the border. GLO-90 (about 90 m,
 1 x 1 degree Cloud Optimized GeoTIFF tiles on the AWS open data registry,
-https://registry.opendata.aws/copernicus-dem/) covers the whole continent. Licence: free of charge
-for any use, including commercial, with the attribution "produced using Copernicus WorldDEM-90
+https://registry.opendata.aws/copernicus-dem/) covers the whole continent. Licence: "available
+worldwide with a free license", attribution for adapted data "produced using Copernicus WorldDEM-90
 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by
-the European Union and ESA; all rights reserved" (Copernicus DEM licence, GLO-90 public instance).
+the European Union and ESA; all rights reserved"; commercial use still to be checked in the ESA licence
+(docs/verification.md, section 12).
 
 Format conversion only: the tiles are mosaicked and resampled (average of the GLO-90 cells) onto a
 grid in EPSG:3035 (the BEV grid's CRS) at the given resolution; no hydrological processing (that is

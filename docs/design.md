@@ -320,8 +320,10 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    perturbed by the same chain as the offline experiments; emulator sidecar and downscaling stay optional
    (`docs/research/weather-generator.md`).
 10. Society (done): budget, interest groups, laws, health, diplomacy, AI neighbours (`docs/modules/society.md`).
-11. Next: the whole-country model (Austria as one connected model assembled from catchments), after the
-    open branches are merged.
+11. Whole-country model (in progress, branch `sim/whole-country`): Austria as one connected model on a 200 m
+    country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
+    Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
+    and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`).
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
