@@ -71,9 +71,6 @@ const RARE: usize = 4;
 const SOME: usize = 5;
 const OFTEN: usize = 6;
 
-/// Hectares of one display cell (250 m x 250 m).
-const CELL_HA: f64 = 6.25;
-
 /// Whether `id` is the view built here.
 pub fn builds(id: &str) -> bool {
     id == VIEW_ID
@@ -85,8 +82,11 @@ pub struct UnitFloodplain {
     pub area_km2: f64,
     pub reconnected_ha: f64,
     pub polder_ha: f64,
-    /// Restorable floodplain of the unit in all (the strip along its river).
+    /// Restorable floodplain of the unit in all (the strip along its river; 0 abroad, where the
+    /// player cannot reconnect it).
     pub potential_ha: f64,
+    /// Whether the player governs the unit (false abroad).
+    pub governed: bool,
     /// Days with water on the reconnected floodplain and days since it was reconnected.
     pub flooded_days: u32,
     pub days: u32,
@@ -116,7 +116,12 @@ pub fn unit_floodplain(game: &Game, unit: usize) -> Option<UnitFloodplain> {
     let river = &game.basin().river;
     let plain = river.floodplain(unit);
     let polder = river.polder(unit);
-    let potential = game.facts.floodplain_potential_ha.get(unit).copied();
+    let governed = game.facts.governed.get(unit).copied().unwrap_or(true);
+    let potential = game
+        .facts
+        .floodplain_potential_ha
+        .get(unit)
+        .map(|h| if governed { *h } else { 0.0 });
     if potential.is_none() && plain.is_none() && polder.is_none() {
         return None;
     }
@@ -128,6 +133,7 @@ pub fn unit_floodplain(game: &Game, unit: usize) -> Option<UnitFloodplain> {
         reconnected_ha: ha(plain),
         polder_ha: ha(polder),
         potential_ha: potential.unwrap_or(0.0),
+        governed,
         flooded_days: plain.map_or(0, |f| f.flooded_days),
         days: plain.map_or(0, |f| f.days),
         flooded_per_year: plain.and_then(|f| f.flooded_days_per_year()),
@@ -153,13 +159,14 @@ fn frequency_class(per_year: Option<f64>) -> usize {
     }
 }
 
-/// Number of display cells for `ha` in a unit with `n` cells; any area above zero gets at least
-/// one cell so that small floodplains stay visible.
-fn cells_for(ha: f64, n: usize) -> usize {
-    if ha <= 0.0 || n == 0 {
+/// Number of display cells for `ha` in a unit of `unit_ha` with `n` cells (the cell size follows
+/// the grid of the package); any area above zero gets at least one cell so that small
+/// floodplains stay visible.
+fn cells_for(ha: f64, unit_ha: f64, n: usize) -> usize {
+    if ha <= 0.0 || n == 0 || unit_ha <= 0.0 {
         0
     } else {
-        ((ha / CELL_HA).round() as usize).clamp(1, n)
+        ((ha / unit_ha * n as f64).round() as usize).clamp(1, n)
     }
 }
 
@@ -243,7 +250,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
             (f.polder_ha, POLDER),
             (f.restorable_ha(), RESTORABLE),
         ] {
-            let count = cells_for(ha, n.saturating_sub(k));
+            let count = cells_for(ha, f.area_km2 * 100.0, n).min(n.saturating_sub(k));
             for &i in cells.iter().skip(k).take(count) {
                 frame.cells[i] = [class as f32, 0.0, Kind::Static.code(), 1.0];
                 present[class] = true;
@@ -319,11 +326,15 @@ pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(St
     }
     rows.push((
         "Restorable".into(),
-        format!(
-            "{:.0} ha still diked, of {:.0} ha along the river (a strip by river size, not a floodplain map)",
-            f.restorable_ha(),
-            f.potential_ha
-        ),
+        if f.governed {
+            format!(
+                "{:.0} ha still diked, of {:.0} ha along the river (a strip by river size, not a floodplain map)",
+                f.restorable_ha(),
+                f.potential_ha
+            )
+        } else {
+            "abroad: the neighbour's river, which you cannot reconnect".into()
+        },
     ));
     if level >= 2 && f.reconnected_ha > 0.0 {
         rows.push((
@@ -367,6 +378,7 @@ mod tests {
             reconnected_ha: reconnected,
             polder_ha: 20.0,
             potential_ha: 150.0,
+            governed: true,
             flooded_days: 30,
             days: 365,
             flooded_per_year: per_year,
@@ -398,10 +410,11 @@ mod tests {
 
     #[test]
     fn small_areas_get_one_cell_and_large_ones_their_share() {
-        assert_eq!(cells_for(0.0, 10), 0);
-        assert_eq!(cells_for(0.5, 10), 1);
-        assert_eq!(cells_for(25.0, 10), 4);
-        assert_eq!(cells_for(1000.0, 10), 10);
-        assert_eq!(cells_for(5.0, 0), 0);
+        // A unit of 100 ha in 10 cells: 10 ha a cell.
+        assert_eq!(cells_for(0.0, 100.0, 10), 0);
+        assert_eq!(cells_for(0.5, 100.0, 10), 1);
+        assert_eq!(cells_for(25.0, 100.0, 10), 3);
+        assert_eq!(cells_for(1000.0, 100.0, 10), 10);
+        assert_eq!(cells_for(5.0, 100.0, 0), 0);
     }
 }

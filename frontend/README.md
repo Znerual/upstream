@@ -192,11 +192,13 @@ climate and map views, and drawing the map (main thread). The Rust side reports 
 country load); the screen polls it once a frame at 20 frames per second. Load times of the 909-unit country package
 (`data/export/austria`, 16-core machine shared with other jobs; `scripts/load_timing.gd`, median of three):
 
-| | Blocking load (before) | Threaded load with progress |
+| | Blocking load (before) | Threaded load with the loading screen |
 |---|---|---|
-| Package load (Rust) | 15.5 s | 13.8 s (same work; the spread between runs is about 2 s) |
+| Package load (Rust, `load_timing.gd`, alternating, median of 3) | 15.5 s | 13.8 s (same work; runs spread by about 2 s) |
 | Stages of the threaded load | | reading 0.5 s, basin 0.05 s, spin-up 0.25 s, landscape 0.15 s, flood record 12.2 to 14.9 s, views 0.01 s |
-| Start to first game frame (xvfb) | 20.2 s | see the final report of the branch |
+| Start to the first game screenshot (xvfb, game before and after this change alternating, median of 3) | 14.9 s | 14.2 s (package 10.6 s, map 1.1 s) |
+
+The loading screen does not make the start slower; the differences are within the spread of the shared machine.
 
 The flood record is about 90 % of the load: `Game::simulated_annual_maxima` runs the basin over the whole record
 (`[flood] record_years` = 80 of `regions/common/actions.toml`) at every start.

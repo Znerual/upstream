@@ -99,7 +99,8 @@ a decade and are farmed in between. The interest-group approval of reconnection 
 habitat on the game.
 
 There is no floodplain map: the cells are drawn on the lowest display cells of the unit (the valley floor beside the
-river), as in the Wetlands view. The restorable floodplain is known with player actions (it needs the flood
+river), as many as the area's share of the unit (at least one), as in the Wetlands view. Units abroad show no
+restorable floodplain (the player cannot reconnect a neighbour's river); their own stores would still show. The restorable floodplain is known with player actions (it needs the flood
 statistics); a landscape-only package has no Floodplains view. Inspector rows: reconnected area and its share of the
 unit, polder, restorable area (still diked, of the whole strip), and at level 2 the flooded days (mean a year, days
 counted) and the habitat indicator.
