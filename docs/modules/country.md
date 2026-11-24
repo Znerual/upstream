@@ -239,12 +239,15 @@ the regionalisation and shows in the water balance of the validation gauges.
    poor on the crystalline south and east and the northern molasse, for which no donor existed. With seven new
    donors and the layered soil (2026-11-24): 0.61 and 0.56, 68 % and 61 % of the gauges above 0.5. On the extended domain
    of 1,216 units with twelve donors and the two parameter zones (2026-11-24): 0.65 and 0.62, 72 % and 68 % above 0.5;
-   the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90.
+   the Austrian Danube 0.61 to 0.81, the Bavarian Danube 0.79 to 0.90. With HYRAS-DE for the German units, the donor
+   catchment's aquifer level, the downstream velocity and the recalibrated zones (round 2, 2026-11-24): 0.63 and 0.60;
+   the Austrian Danube 0.70 to 0.81 with r 0.84 (0.77 before), the Bavarian Danube 0.84 to 0.90; Burgenland lower under
+   the decided aquifer rule (`docs/validation/`, "HYRAS-DE forcing abroad, aquifer levels of the donors").
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
    spin-up starts the aquifer from a steady state (`docs/modules/groundwater.md`); the package with the twelve donors and
-   the zones converges in 4 cycles.
+   the zones converges in 4 cycles, after round 2 in 9 (the same as the country run).
 
 ## 3. Implementation (stage 3)
 

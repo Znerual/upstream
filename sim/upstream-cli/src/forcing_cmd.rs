@@ -24,6 +24,14 @@
 //! failing the guard; they take the monthly scaling of the nearest unit (by centroid) that has
 //! gridded data, the best local estimate of the reanalysis bias. They are listed in `forcing.json`
 //! (`reanalysis_units`).
+//!
+//! A second gridded source (`--gridded-2 DIR`, the same export format with the header `hyras.json`:
+//! DWD HYRAS-DE for the German units, `pipeline/export_hyras.py`) covers units outside the first:
+//! a unit takes the first source that covers at least `--reanalysis-below` of its area. Where the
+//! second source has relative humidity (`HURS.bin`, %) and global radiation (`RSDS.bin`, W m-2),
+//! they replace the reanalysis (vapour pressure by FAO-56 equation 19); the reanalysis is scaled
+//! to the unit's own source and fills its gaps (HYRAS-DE: 1950, radiation after 2020). The units
+//! are listed in `forcing.json` (`second_gridded_units`).
 
 use std::collections::BTreeMap;
 use std::fs;
