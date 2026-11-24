@@ -37,6 +37,9 @@ pub struct GlacierSetup {
     /// Upper bound of the relative precipitation gradient on the calibration vector, per m
     /// (`--glacier-gradient-max`).
     pub gradient_max: f64,
+    /// Lower bound of the temperature factor of the radiation model on the calibration vector,
+    /// mm K-1 day-1 (`--glacier-temp-factor-min`, default 0).
+    pub temp_factor_min: f64,
     /// Observed late-summer bare-ice albedo per outline and year (`--glacier-albedo FILE`, the
     /// `ice-albedo.csv` of `upstream-cli glacier albedo`; rows of glacier `all` are the fallback
     /// for outlines without their own series). Before the first year: `--glacier-albedo-before
@@ -205,6 +208,7 @@ impl GlacierSetup {
             rows,
             config,
             gradient_max: options.get("glacier-gradient-max", 0.001)?,
+            temp_factor_min: options.get("glacier-temp-factor-min", 0.0)?,
             ice_albedo,
             glaciers: std::sync::OnceLock::new(),
         }))
@@ -218,7 +222,14 @@ impl GlacierSetup {
     /// Glacier parameters on the calibration vector: (name, lower, upper, start); see
     /// [`GlacierConfig::bounds`].
     pub fn bounds(&self) -> Vec<(&'static str, f64, f64, f64)> {
-        self.config.bounds(self.gradient_max)
+        let mut b = self.config.bounds(self.gradient_max);
+        for (name, lo, hi, start) in &mut b {
+            if *name == "ice_temp_factor" && self.temp_factor_min > *lo {
+                *lo = self.temp_factor_min.min(*hi);
+                *start = start.max(*lo);
+            }
+        }
+        b
     }
 
     /// The configuration with the values `v` of the calibration vector (as in [`Self::bounds`]).
@@ -581,6 +592,10 @@ pub struct BalanceTarget {
     /// Adds the variability term (ratio of the standard deviations) to the objective term,
     /// objective suffix `-balance-var`.
     pub variability: bool,
+    /// Adds the change term (change of the mean balance from the first to the second half of
+    /// the balance years) to the objective term, objective suffix `-balance-trend` (with the
+    /// variability term).
+    pub change: bool,
 }
 
 /// Hydrological year closed by a year-end update on `date`: a start in the second half of the
@@ -629,6 +644,7 @@ impl BalanceTarget {
         Ok(Some(Self {
             series,
             variability: false,
+            change: false,
         }))
     }
 
@@ -692,6 +708,7 @@ impl BalanceTarget {
                     first,
                     last,
                     self.variability,
+                    self.change,
                 )
             })
             .sum::<f64>()
@@ -718,17 +735,21 @@ fn pairs(
 /// the standard deviation of the observed annual balances in those years (at least
 /// 300 mm w.e.; the term is floored at -4 for large errors), (b) the correlation of the annual
 /// balances, which asks the model to follow the year-to-year variability and not only the
-/// mean, and with `variability` (c) `1 - |s_sim / s_obs - 1|` (floored at -1), the variability
+/// mean, with `variability` (c) `1 - |s_sim / s_obs - 1|` (floored at -1), the variability
 /// ratio of the KGE (Gupta et al. 2009, J. Hydrol. 377, 80-91, eq. 9): without it the
 /// correlation lets a model with half the observed sensitivity to climate score as well as a
-/// right one. All are at most 1. Without three common years the term is the bias term alone,
-/// without any common year 0.
+/// right one, and with `change` (d) `1 - |dB_sim - dB_obs| / scale` (floored at -4), with `dB`
+/// the change of the mean balance from the first half of the years (up to their midpoint) to the
+/// second: the response to the slow warming inside the calibration years, which neither the
+/// mean nor the year-to-year terms see (my formulation). All are at most 1. Without three common
+/// years the term is the bias term alone, without any common year 0.
 pub fn series_score(
     observed: &[(i32, f64)],
     modelled: &[(i32, f64)],
     first: i32,
     last: i32,
     variability: bool,
+    change: bool,
 ) -> f64 {
     let pairs = pairs(observed, modelled, first, last);
     if pairs.is_empty() {
@@ -750,12 +771,40 @@ pub fn series_score(
     }
     let cov = pairs.iter().map(|p| (p.0 - mm) * (p.1 - mo)).sum::<f64>() / n;
     let corr = cov / (vm.sqrt() * vo.sqrt());
+    let mut terms = vec![bias, corr];
     if variability {
-        let ratio = (1.0 - (vm.sqrt() / vo.sqrt() - 1.0).abs()).max(-1.0);
-        (bias + corr + ratio) / 3.0
-    } else {
-        0.5 * (bias + corr)
+        terms.push((1.0 - (vm.sqrt() / vo.sqrt() - 1.0).abs()).max(-1.0));
     }
+    if change {
+        // Mean of each half of the years of the series (with their modelled counterparts).
+        let mid = 0.5 * f64::from(first + last);
+        let years: Vec<i32> = observed
+            .iter()
+            .filter(|(y, _)| (first..=last).contains(y))
+            .filter(|(y, _)| modelled.iter().any(|m| m.0 == *y))
+            .map(|(y, _)| *y)
+            .collect();
+        let half = |early: bool| {
+            let p: Vec<&(f64, f64)> = pairs
+                .iter()
+                .zip(&years)
+                .filter(|(_, y)| (f64::from(**y) <= mid) == early)
+                .map(|(p, _)| p)
+                .collect();
+            let k = p.len().max(1) as f64;
+            (
+                p.iter().map(|x| x.0).sum::<f64>() / k,
+                p.iter().map(|x| x.1).sum::<f64>() / k,
+                p.len(),
+            )
+        };
+        let (a, b) = (half(true), half(false));
+        if a.2 > 0 && b.2 > 0 {
+            let (dm, d_o) = (b.0 - a.0, b.1 - a.1);
+            terms.push(1.0 - ((dm - d_o).abs() / scale).min(5.0));
+        }
+    }
+    terms.iter().sum::<f64>() / terms.len() as f64
 }
 
 #[cfg(test)]
@@ -794,6 +843,7 @@ mod tests {
                 outline: None,
             }],
             variability: false,
+            change: false,
         }
     }
 
@@ -836,6 +886,32 @@ mod tests {
             2002,
         );
         assert!(b > a);
+    }
+
+    #[test]
+    fn change_term_separates_a_flat_model_from_one_that_follows_the_warming() {
+        // Observed: 0 in the first half, -600 in the second, with year-to-year noise. A model with
+        // the right mean, variance and correlation but no change scores lower than the right one.
+        let years: Vec<i32> = (1963..=1992).collect();
+        let noise = |y: i32| 150.0 * (f64::from(y) * 1.7).sin();
+        let obs: Vec<(i32, f64)> = years
+            .iter()
+            .map(|&y| (y, if y <= 1977 { 0.0 } else { -600.0 } + noise(y)))
+            .collect();
+        let flat: Vec<(i32, f64)> = years
+            .iter()
+            .map(|&y| (y, -300.0 + 1.9 * noise(y)))
+            .collect();
+        let right = obs.clone();
+        let score = |m: &[(i32, f64)], change| series_score(&obs, m, 1963, 1992, true, change);
+        assert!((score(&right, true) - 1.0).abs() < 1e-12);
+        let (with, without) = (score(&flat, true), score(&flat, false));
+        assert!(
+            with < without,
+            "change term must penalise the flat model: {with} {without}"
+        );
+        // The midpoint splits 1963-1977 from 1978-1992.
+        assert!(score(&right, false) > 0.999);
     }
 
     #[test]

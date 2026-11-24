@@ -1969,20 +1969,28 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
     // --glacier-balance); the base name selects the discharge terms.
     // `-balance-var` adds the variability ratio of the balance series; `--balance-years Y0-Y1`
     // sets the years of the balance term (default: the calibration years).
-    let (objective_base, with_balance, balance_variability) =
-        match objective_name.strip_suffix("-balance-var") {
-            Some(base) => (base.to_string(), true, true),
+    // `-balance-trend` adds to it the change of the mean balance between the halves of the years.
+    let (objective_base, with_balance, balance_variability, balance_change) = match objective_name
+        .strip_suffix("-balance-trend")
+    {
+        Some(base) => (base.to_string(), true, true, true),
+        None => match objective_name.strip_suffix("-balance-var") {
+            Some(base) => (base.to_string(), true, true, false),
             None => match objective_name.strip_suffix("-balance") {
-                Some(base) => (base.to_string(), true, false),
+                Some(base) => (base.to_string(), true, false, false),
                 // `balance` and `balance-var` alone: the glacier term without discharge, to
                 // separate the glacier physics from the basin calibration.
-                None if objective_name == "balance" => ("balance".to_string(), true, false),
-                None if objective_name == "balance-var" => ("balance".to_string(), true, true),
-                None => (objective_name.clone(), false, false),
+                None if objective_name == "balance" => ("balance".to_string(), true, false, false),
+                None if objective_name == "balance-var" => {
+                    ("balance".to_string(), true, true, false)
+                }
+                None => (objective_name.clone(), false, false, false),
             },
-        };
+        },
+    };
     if let Some(t) = &mut balance_target {
         t.variability = balance_variability;
+        t.change = balance_change;
     }
     let (bal0, bal1) = options.years("balance-years", (cal0, cal1))?;
     let balance_end = period_of(&data.dates, bal0, bal1).end.max(cal.end);
