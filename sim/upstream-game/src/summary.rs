@@ -90,6 +90,94 @@ pub struct BorderObs {
     pub joint_release_share: f64,
 }
 
+/// Gumbel (EV1) distribution of the annual maximum daily flow of a river reach, m3/s.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Gumbel {
+    /// Location (mode), m3/s.
+    pub loc: f64,
+    /// Scale, m3/s.
+    pub scale: f64,
+}
+
+impl Gumbel {
+    /// Fit by the method of moments (scale `s sqrt(6) / pi`, location `mean - 0.5772 scale`;
+    /// Gumbel 1958, e.g. Chow, Maidment and Mays 1988, eq. 12.2.2). Needs two maxima or more.
+    pub fn fit_moments(maxima: &[f64]) -> Option<Gumbel> {
+        let n = maxima.len();
+        if n < 2 {
+            return None;
+        }
+        let mean = maxima.iter().sum::<f64>() / n as f64;
+        let var = maxima.iter().map(|q| (q - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
+        let scale = var.sqrt() * 6f64.sqrt() / std::f64::consts::PI;
+        (scale > 0.0).then_some(Gumbel {
+            loc: mean - std::f64::consts::EULER_GAMMA * scale,
+            scale,
+        })
+    }
+
+    /// Flow with return period `years` (exceeded on average once in `years` years).
+    pub fn quantile(&self, years: f64) -> f64 {
+        let p = 1.0 - 1.0 / years.max(1.000_001);
+        self.loc - self.scale * (-p.ln()).ln()
+    }
+
+    /// Return period of the flow `q`, years (at least 1).
+    pub fn return_period(&self, q: f64) -> f64 {
+        if self.scale <= 0.0 {
+            return 1.0;
+        }
+        let cdf = (-(-(q - self.loc) / self.scale).exp()).exp();
+        if cdf >= 1.0 {
+            f64::INFINITY
+        } else {
+            (1.0 / (1.0 - cdf)).max(1.0)
+        }
+    }
+
+    /// The distribution with every flow multiplied by `factor` (index-flood transfer to a reach
+    /// of another area: `factor = (A / A_gauge)^b`).
+    pub fn scaled(&self, factor: f64) -> Gumbel {
+        Gumbel {
+            loc: self.loc * factor,
+            scale: self.scale * factor,
+        }
+    }
+}
+
+/// Flood exposure of one unit in the season, filled by the adapter.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FloodSite {
+    pub unit: usize,
+    /// Highest daily flow of the season at the unit's reach, after reservoirs (and, later,
+    /// retention areas), m3/s.
+    pub peak_m3s: f64,
+    /// Annual maximum daily flow of the reach from the long-run record.
+    pub annual_max: Gumbel,
+    /// Flow up to which the settlements of the unit are protected, m3/s.
+    pub protection_m3s: f64,
+    /// People of the unit, at country scale (`mandatory::flood_scale`).
+    pub people: f64,
+}
+
+/// What the recurring costs of the water fund depend on besides the water balance, filled by
+/// the adapter (`mandatory.rs`). Persons at country scale.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CostDrivers {
+    /// Persons connected to the public water supply and to public sewers.
+    pub supply_connected: f64,
+    pub sewer_connected: f64,
+    /// Stations of the monitoring network: type id, number at country scale.
+    pub stations: Vec<(String, f64)>,
+    /// Owned knowledge nodes: id and tier.
+    pub research_nodes: Vec<(String, u32)>,
+    /// Diarrhoea cases (cholera excluded) of the people whose tap water failed the microbial
+    /// check: the cases of every node times its share of failing days.
+    pub waterborne_cases: f64,
+    /// Flood exposure of every unit.
+    pub floods: Vec<FloodSite>,
+}
+
 /// Summary of one simulated season.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SeasonSummary {
@@ -109,6 +197,8 @@ pub struct SeasonSummary {
     /// Greenhouse-gas emissions relative to the campaign start (1 = start).
     pub emissions_index: f64,
     pub borders: Vec<BorderObs>,
+    /// Drivers of the recurring costs (connections, stations, research, floods).
+    pub costs: CostDrivers,
 }
 
 impl SeasonSummary {
@@ -137,7 +227,13 @@ impl SeasonSummary {
             ecology_index: 0.8,
             emissions_index: 1.0,
             borders: Vec::new(),
+            costs: CostDrivers::default(),
         }
+    }
+
+    /// Water billed through the public network: delivered household and industry water, m3.
+    pub fn billed_m3(&self) -> f64 {
+        self.delivered_m3[Sector::Household as usize] + self.delivered_m3[Sector::Industry as usize]
     }
 
     /// Unserved share of a sector, 0 to 1 (0 when nothing was requested).
@@ -330,6 +426,7 @@ impl SummaryBuilder {
             ecology_index,
             emissions_index,
             borders,
+            costs: CostDrivers::default(),
         }
     }
 }

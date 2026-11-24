@@ -20,6 +20,7 @@ const KIND_COLORS := {
 	"station": Color(0.55, 0.30, 0.75),
 	"land_use": Color(0.35, 0.70, 0.25),
 	"wastewater_plant": Color(0.62, 0.45, 0.20),
+	"flood_protection": Color(0.45, 0.50, 0.55),
 }
 
 var controller

@@ -240,6 +240,33 @@ text = "{value} of GDP, about {money} a year, go to the water fund"
 off = "Usual levy: {value} of GDP, about {money} a year"
 
 [[policy]]
+id = "municipal_grants"
+name = "Grants to municipalities"
+kind = "grants"
+unit = "change of the grant rate (share of the eligible municipal investment in water mains and sewers that the water fund pays) against the country's statutory rate"
+min = -0.1
+max = 0.3
+default = 0.0
+capital_cost = 10.0
+money_cost_meur = 0.1
+enforcement_cost_meur = 0.0
+delay_seasons = 2
+compliance_floor = 1.0
+effect_scale = 0.0
+supporters = [{ group = "rural", weight = 12.0 }, { group = "households", weight = 6.0 }, { group = "utilities", weight = 12.0 }, { group = "environmentalists", weight = 8.0 }]
+opponents = [{ group = "industry", weight = 4.0 }]
+status = "estimated"
+source = "Mechanism after the Austrian Wasserwirtschaftsfonds (1959) and the Umweltfoerderungsgesetz 1993: the federal fund pays a share of the eligible municipal investment, set per scheme (2024: 10 to 35 % for sewerage, 10 to 20 % for water supply, Tirol federal rates via a search summary), as financing grants paid over about 25 to 28 years (KPC annual report 2017/18, search summary; BMLUK: several partial instalments). Range of the change (-10 to +30 points), capital cost and stances: game design."
+
+[policy.display]
+explain = "The water fund pays a share of what towns and villages invest in water mains and sewers. Higher grants connect people to safe tap water and sewers sooner; lower grants save money and slow the programme. Each grant is paid over 25 years."
+format = "percent"
+decimals = 0
+text = "Grant rate {value} against the statutory share of the investment"
+off = "Statutory grant rate of the country"
+steps = [{ from = -0.1, name = "Cut" }, { from = 0.001, name = "Raised" }]
+
+[[policy]]
 id = "energy_transition"
 name = "Energy and transport transition"
 kind = "energy_transition"

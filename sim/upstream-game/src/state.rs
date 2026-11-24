@@ -159,6 +159,27 @@ pub struct ScoreState {
     pub last_total: f64,
 }
 
+/// Grants to municipal supply and sewer schemes (`mandatory::step_grants`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GrantState {
+    /// Lead of the connection programme over the calendar, years: the connection shares of the
+    /// historic series are those of `calendar year + lead` (negative: behind history).
+    pub lead_years: f64,
+    /// Payouts of the commitments made so far, million EUR, one per coming season (index 0 is
+    /// paid in the next turn).
+    pub schedule: Vec<f64>,
+    /// Persons connected to the supply and to sewers at the last turn (0 before the first).
+    pub supply_connected: f64,
+    pub sewer_connected: f64,
+}
+
+impl GrantState {
+    /// Commitments still to be paid, million EUR.
+    pub fn outstanding_meur(&self) -> f64 {
+        self.schedule.iter().sum()
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct CountryState {
     /// Seasons since the campaign start; the next season to simulate.
@@ -198,6 +219,8 @@ pub struct CountryState {
     pub status: GameStatus,
     /// Historic world events that have happened (`world_events.rs`).
     pub world_events: Vec<crate::world_events::Fired>,
+    /// Grants to municipalities: programme lead and commitments.
+    pub grants: GrantState,
 }
 
 impl CountryState {
@@ -241,14 +264,19 @@ impl CountryState {
                     .map_or(0.0, |(_, s)| *s),
             })
             .collect();
+        // A historic series gives the level of the season before the first (so that the first
+        // season grows like the others); else the country's value.
+        let start_gdp = cfg.gdp.as_ref().map_or(c.country.gdp_meur_year, |g| {
+            g.at(f64::from(c.country.start_year) - 0.125)
+        });
         let mut s = CountryState {
             season: 0,
             start_year: c.country.start_year,
             rng: seed,
             population: c.country.population,
             served_share: 1.0,
-            gdp_meur_year: c.country.gdp_meur_year,
-            potential_gdp_meur_year: c.country.gdp_meur_year,
+            gdp_meur_year: start_gdp,
+            potential_gdp_meur_year: start_gdp,
             debt_meur: c.country.debt_meur,
             groups,
             political_capital: cfg.rules.capital.start,
@@ -284,6 +312,7 @@ impl CountryState {
             score: ScoreState::default(),
             status: GameStatus::Running,
             world_events: Vec::new(),
+            grants: GrantState::default(),
         };
         s.next_election_season =
             (cfg.election_interval(c.country.start_year) as u32) * SEASONS_PER_YEAR;
