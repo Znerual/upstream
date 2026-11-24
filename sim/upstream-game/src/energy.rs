@@ -306,6 +306,9 @@ impl EnergyConfig {
 pub struct EnergySummary {
     /// Season of the year: 0 winter, 1 spring, 2 summer, 3 autumn.
     pub season_in_year: usize,
+    /// Label year of the season (winter counts to the year of its January); 0 = the state's
+    /// year.
+    pub year: i32,
     /// National hydropower generation of the season with the player's levers, GWh.
     pub hydro_gwh: f64,
     /// The same without the levers (historic plants, no laws), GWh.
@@ -524,10 +527,15 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Se
     let e = cfg.energy.as_ref()?;
     let level = crate::policy::effective_by_kind(cfg, st, PolicyKind::Renewables).clamp(0.0, 1.0);
     st.energy.programme_gwh_year += level * e.params.renewables_gwh_per_year / Q;
+    let year = if s.energy.year != 0 {
+        s.energy.year
+    } else {
+        st.year()
+    };
     let mix = season_mix(
         cfg,
         e,
-        st.year(),
+        year,
         &s.energy,
         carbon_price(cfg, st),
         st.energy.programme_gwh_year,

@@ -46,7 +46,8 @@ sends there what the society crate cannot see, for example the wetlands drained 
 the start (`docs/modules/wetlands.md`); sent every season, such a shock acts like a standing stance.
 Historic world events (`docs/modules/events.md`) add their own labelled shocks while they are active.
 
-Driver unit values: unserved share of household, rural-household, farm (agriculture plus
+Energy drivers (`energy.rs`, `docs/modules/hydropower.md`): electricity price index above 1, river stress below the
+hydropower plants, share of the hydropower lost to the laws, net import share of the consumption. Driver unit values: unserved share of household, rural-household, farm (agriculture plus
 livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1
 (floor -0.5, cap 3); ecology = ecology index minus 0.5; prosperity = annual GDP growth minus
 trend; debt = max(0, debt in years of revenue - 1), cap 5; condition = capex-weighted asset
@@ -68,7 +69,7 @@ generator. A lost election ends the run.
 ## Policies and laws
 
 Kinds: tariff, allocation, env_flow, pumping_quota, fertiliser_limit, building_code,
-road_salt_limit, tax, energy_transition, public_health, grants, soil_protection. Each has a level range with default (= not in force) or choices
+road_salt_limit, tax, carbon_price, residual_flow, peaking_limit, renewables, public_health, grants, soil_protection. Each has a level range with default (= not in force) or choices
 (allocation), capital cost, one-off money cost, enforcement cost per season, delay, voluntary
 compliance floor, effect scale, and supporters and opponents with weights (stance at the
 maximum level, scaled by position between default and bound).
@@ -85,7 +86,8 @@ allocation choices carry an `explain` sentence each. `Config::validate` rejects 
 these texts.
 
 Sections of the Law window (`frontend/scripts/action_panels.gd`; flags of `UpstreamActions.policies`): the
-water laws (allocation, environmental flow, pumping quota, tariff, energy transition, municipal grants),
+water laws (allocation, environmental flow, pumping quota, tariff, municipal grants), "Energy and hydropower" (carbon
+price, residual flow, peaking limit, wind and solar programme; `docs/modules/hydropower.md`),
 "Towns and buildings" (the water-saving building code), "Public health" (public-health law) and "Land, fields
 and roads" (soil protection, fertiliser and road-salt limits). Every law row has the explanation and level
 sentence of `[policy.display]`, the setting in force and a coming change, the slider with the quote (political
@@ -115,6 +117,8 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
 | public_health q | `public_health_multiplier = 1 - 0.8 q_eff` on the dose and direct route of waterborne pathogens (boil-water notices, hygiene), `quality::supply::PublicHealth::exposure_multiplier` |
+| carbon_price c, renewables q | the energy mix of `energy.rs` (`docs/modules/hydropower.md`): fuel switch, imports, the rest of the economy, the programme; `SimInputs::energy_emissions` for the climate layer |
+| residual_flow q, peaking_limit q | `SimInputs::residual_flow_level`, `peaking_limit_level`; the game maps them to the plants' operation (`hydro.rs`) |
 | soil_protection q | `compaction_multiplier = 1 - 0.4 q_eff` on the target compaction of the fields of the player's units (`docs/modules/soil.md`, Game levers) |
 | grants (municipal_grants) level g | grant rate = statutory rate of the year + g_eff; pace of the connection programme `1 + 4 (rate - statutory)` (0.5 to 2); the adapter shifts the connected share of the demand rows and the sewer share of the quality chain by the lead (`mandatory.rs`, Mandatory costs) |
 

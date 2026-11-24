@@ -217,7 +217,6 @@ pub fn close_budget(
     let (sales, programme) = st
         .energy
         .last()
-        .filter(|m| m.year == st.year())
         .map_or((0.0, 0.0), |m| (m.sales_meur, m.programme_meur));
     let mut r = BudgetReport {
         tax_revenue: tax_level * gdp_meur_year / q,

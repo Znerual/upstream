@@ -2207,6 +2207,7 @@ impl Campaign {
         if let Some(hs) = &hydro_season {
             summary.energy = upstream_game::energy::EnergySummary {
                 season_in_year: date.season().index(),
+                year: date.season_year(),
                 hydro_gwh: hs.national_gwh,
                 hydro_ref_gwh: hs.national_ref_gwh,
                 player_plants_gwh: hs.player_gwh,

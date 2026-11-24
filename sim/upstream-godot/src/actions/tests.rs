@@ -1675,6 +1675,16 @@ fn real_campaign_energy_mix_and_levers() {
         mix.power_mt
     );
     assert!(mix.hydro_gwh > 500.0, "national hydropower in the 1950s");
+    // The history runs forward in time, one entry per season.
+    let t: Vec<f64> = c
+        .energy_history()
+        .iter()
+        .map(|m| f64::from(m.year) + m.season_in_year as f64 / 4.0)
+        .collect();
+    assert!(
+        t.windows(2).all(|w| (w[1] - w[0] - 0.25).abs() < 1e-9),
+        "{t:?}"
+    );
     assert_eq!(c.inputs().energy_emissions.multiplier(10.0), 1.0);
     // A carbon price and the strict residual-flow law.
     c.plan_policy("carbon_price", 100.0, None).unwrap();
