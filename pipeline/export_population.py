@@ -139,7 +139,7 @@ def main() -> None:
     plans = {}
     geoms = near.to_crs(MOLLWEIDE)
     for epoch, archives in tiles.items():
-        grid = np.zeros(len(sx), dtype="float64")
+        grid = np.zeros(np.shape(sx), dtype="float64")
         totals = np.zeros(len(near), dtype="float64")
         for archive in archives:
             with zipfile.ZipFile(archive) as zf:
