@@ -43,6 +43,10 @@ the margin folder and rebuilds `spartacus-raw/` and both forcing packages; `--fo
 or copy the three folders of `margin0.05/` into place. Until then `build_region.py` warns that `spartacus-raw/` was converted from a
 download without the margin.
 
+Switched on 2026-11-24: ybbs-greimpersdorf uses the three folders of `margin0.05/` (old ones in `pre-margin-backup/`), and
+ybbs-greimpersdorf-below-opponitz was rebuilt with `--steps climate` from the same margin download (all 19 and 497 units at 100 %
+gridded coverage). The calibrated parameters are kept.
+
 ## 2026-11-23: the corrected chain in the game, campaign to 2100 (Ybbs at Opponitz)
 
 The game's post-2023 weather and the previews use the chain of the offline climate-response experiments
