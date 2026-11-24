@@ -126,7 +126,14 @@ fainter halo. The widths are in screen pixels at every zoom.
 
 ## Charts
 
-Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same:
+Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same
+(look: `docs/ui-design.md`, "Charts"):
+
+- **Enlarge and zoom.** A click on a chart opens a copy in an overlay (about 80 % of the window, up to 9 y ticks).
+  There the mouse wheel zooms the time axis around the pointer, a drag moves it, a double click or Reset zoom shows
+  the whole range, and the y range follows the values in view; Escape or a click beside it closes it. Box charts
+  enlarge without zoom. The key figures of the season report open their history over the seasons played the same
+  way (`hud.gd open_figure`).
 
 - **Axes.** The x-axis carries time labels and a title: years at round steps (1, 2, 5, 10, 20, 25, 50, 100), the
   first day of the months for a span under a year and a half, or the categories of a box chart (the seasons ahead

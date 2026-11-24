@@ -43,7 +43,9 @@ fi
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
+step theme "THEME OK" "$godot" --headless --path "$here" -s res://scripts/make_theme.gd -- --check
 step charts "CHARTS OK" "$godot" --headless --path "$here" -s res://scripts/chart_checks.gd
+step theme_checks "THEME CHECK OK" "$godot" --headless --path "$here" -s res://scripts/theme_checks.gd
 step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small

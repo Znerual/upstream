@@ -9,8 +9,9 @@ extends RefCounted
 ## UPSTREAM_FLOOD_HA=H the hectares, UPSTREAM_STORM_MEASURE=retention|unsealing|separation the
 ## storm-water measure and UPSTREAM_STORM_SHARE=P its share in percent.
 
-const DIM := Color(0.66, 0.72, 0.80)
-const TEXT := Color(0.92, 0.94, 0.97)
+const Style := preload("res://scripts/style.gd")
+const DIM := Style.INK_2
+const TEXT := Style.INK
 const MODES := [["floodplain", "Reconnect floodplain"], ["polder", "Retention polder"]]
 const MEASURES := [
 	["retention", "Retention basins", "Basins catch the runoff of roofs and streets, release it slowly and let part of it soak away."],
@@ -198,7 +199,7 @@ func _update_labels() -> void:
 			_state_label.text = text + "."
 			if not _info["layered_soil"]:
 				_note.text = "No effect on the water here: this package simulates the soil as one store, which does not respond to compaction."
-				_note.add_theme_color_override("font_color", Color(0.98, 0.76, 0.35))
+				_note.add_theme_color_override("font_color", Style.CAUTION)
 			else:
 				_note.text = "Fixed wheel lanes, lighter machines and cover crops: the fields loosen over years and take up more of a heavy rain."
 				_note.add_theme_color_override("font_color", DIM)

@@ -10,9 +10,10 @@ extends Node
 ## file, so the dismissal is not remembered between runs; the About window (status line) opens it
 ## again.
 
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const ACCENT := Color(0.62, 0.80, 0.98)
+const Style := preload("res://scripts/style.gd")
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const ACCENT := Style.INK_2
 
 var layout  # layout.gd
 var _window: PanelContainer
@@ -29,13 +30,14 @@ static func wanted() -> bool:
 
 func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	layout = p_layout
-	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Color(0.09, 0.115, 0.16, 0.985))
+	_window = layout.add_window(Vector2(640, 520 if has_actions else 380), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 8)
 	_window.add_child(outer)
 	var title := Label.new()
 	title.text = "Welcome to Upstream"
 	title.add_theme_font_size_override("font_size", 22)
+	title.add_theme_font_override("font", Style.font("hand_bold"))
 	title.add_theme_color_override("font_color", TEXT)
 	outer.add_child(title)
 	var scroll := ScrollContainer.new()
@@ -59,7 +61,7 @@ func setup(p_layout, catchment: String, has_actions: bool) -> void:
 	buttons.add_child(skip)
 	var start := Button.new()
 	start.text = "Start playing"
-	start.add_theme_font_size_override("font_size", 15)
+	start.theme_type_variation = "PrimaryButton"
 	start.custom_minimum_size = Vector2(150, 34)
 	start.pressed.connect(close)
 	buttons.add_child(start)
@@ -88,7 +90,8 @@ func _paragraph(heading: String, text: String) -> void:
 	_body.add_child(box)
 	var h := Label.new()
 	h.text = heading
-	h.add_theme_font_size_override("font_size", 15)
+	h.add_theme_font_size_override("font_size", 19)
+	h.add_theme_font_override("font", Style.font("hand_bold"))
 	h.add_theme_color_override("font_color", ACCENT)
 	box.add_child(h)
 	var t := Label.new()

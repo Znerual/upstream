@@ -11,6 +11,11 @@ extends Node
 ##   UPSTREAM_INSPECT=N    unit shown in the inspector at start
 ##   UPSTREAM_INSPECT_SITE=town:N or works:N   settlement or industrial site shown in the inspector
 ##
+## Focus (`set_focus`, docs/ui-design.md "Attention"): the units a story is about, or the unit
+## in the inspector, stay in full colour with an ink outline while the rest of the map fades and
+## desaturates (terrain and river shaders); a callout with a leader line names the place.
+##   UPSTREAM_FOCUS_UNITS=a,b  focus these units at start (screenshots)
+##
 ## Foreign units (a country package with stretches abroad, `owners.csv`) are simulated, not
 ## governed: the map draws them greyed out and hatched (`foreign_units` of the terrain shader) and
 ## the inspector names the neighbour they belong to (`set_owners`).
@@ -20,18 +25,19 @@ extends Node
 ## The unit under the mouse changed (-1: none); hud.gd shows it in the status line.
 signal hover_changed(unit: int)
 
+const Style := preload("res://scripts/style.gd")
+const DataPaths := preload("res://scripts/data_paths.gd")
 const Chart := preload("res://scripts/chart.gd")
-
-const PANEL_BG := Color(0.10, 0.13, 0.18, 0.84)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const LOCKED_TEXT := Color(0.55, 0.58, 0.64)
-const FOREIGN_TEXT := Color(0.86, 0.80, 0.66)
+const PANEL_BG := Style.PAPER_PANEL
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const LOCKED_TEXT := Style.INK_3
+const FOREIGN_TEXT := Style.INK_2
 const KIND_COLORS := {
-	"measured": Color(0.55, 0.9, 0.6),
-	"estimated": Color(0.95, 0.8, 0.45),
-	"model estimate": Color(0.95, 0.8, 0.45),
-	"not known": Color(0.75, 0.75, 0.78),
+	"measured": Style.INK,
+	"estimated": Style.INK_2,
+	"model estimate": Style.INK_2,
+	"not known": Style.INK_3,
 }
 
 var sim
@@ -54,7 +60,10 @@ var _legend_title: Label
 var _legend_level: Label
 var _legend_statement: Label
 var _legend_body: VBoxContainer
+var _inspector_kicker: Label
 var _inspector_title: Label
+var _inspector_deck: Label
+var _inspector_lead: VBoxContainer  # the main value of the view: label, figure, source badge
 var _inspector_rows: VBoxContainer
 var _inspector_source: Label
 var _markers: Node3D
@@ -69,6 +78,15 @@ var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
 var _hover_dirty := false
 var hover_unit := -1
+## Units in focus (set_focus); empty for none.
+var focus_units := PackedInt32Array()
+var _focus_caption := ["", ""]  # kicker and line of the callout
+var _focus_amount := 0.0
+var _focus_tween: Tween
+var _callout: Callout
+var _unit_bytes := PackedByteArray()  # unit.u16 of the package (focus outline and callout)
+var _unit_grid := Vector2i.ZERO
+var _points := {}  # str(units) -> focus_point
 
 
 ## Population of a town over the table years (the shared chart, chart.gd): thousands from 10,000
@@ -107,12 +125,63 @@ class Swatch:
 	func _draw() -> void:
 		draw_rect(Rect2(Vector2.ZERO, size), color)
 		if hatch > 0.0:
-			var dark := color * 0.55
+			var dark := color * 0.6
 			dark.a = 1.0
 			var x := -size.y
 			while x < size.x:
-				draw_line(Vector2(x, size.y), Vector2(x + size.y, 0), dark, 2.0 * hatch + 0.5)
+				draw_line(Vector2(x, size.y), Vector2(x + size.y, 0), dark, 1.0 + hatch)
 				x += 6.0
+		draw_rect(Rect2(Vector2.ZERO, size), Style.RULE, false, 1.0)
+
+
+## Callout of the focus on the map: an ink dot on the place, a leader line and a paper label with
+## a kicker and one line, kept inside the free map area.
+class Callout:
+	extends Control
+
+	var anchor := Vector2.ZERO
+	var _box: PanelContainer
+	var _kicker: Label
+	var _line: Label
+
+	func _init() -> void:
+		set_anchors_preset(Control.PRESET_FULL_RECT)
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_box = PanelContainer.new()
+		_box.add_theme_stylebox_override("panel", Style.panel_box(Style.PAPER, Style.SPACE_2, true, Style.INK))
+		_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(_box)
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 0)
+		_box.add_child(v)
+		_kicker = Style.text(v, "", "kicker")
+		_line = Style.text(v, "", "data")
+
+	func set_text(kicker: String, line: String) -> void:
+		_kicker.text = kicker.to_upper()
+		_kicker.visible = kicker != ""
+		_line.text = line
+		_box.reset_size()
+
+	## Puts the label up and to the right of the place (flipped near the edges of `free`).
+	func place(p_anchor: Vector2, free: Rect2) -> void:
+		anchor = p_anchor
+		var box_size := _box.get_combined_minimum_size()
+		var pos := anchor + Vector2(28, -box_size.y - 26)
+		if pos.x + box_size.x > free.end.x - 8:
+			pos.x = anchor.x - 28 - box_size.x
+		if pos.y < free.position.y + 8:
+			pos.y = anchor.y + 26
+		_box.position = pos
+		_box.size = box_size
+		queue_redraw()
+
+	func _draw() -> void:
+		var r := Rect2(_box.position, _box.size)
+		var target := Vector2(clampf(anchor.x, r.position.x, r.end.x), r.end.y if anchor.y > r.end.y else r.position.y)
+		draw_line(anchor, target, Style.INK, 1.5, true)
+		draw_circle(anchor, 4.5, Style.PAPER)
+		draw_circle(anchor, 3.5, Style.INK)
 
 
 func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMaterial, p_river_material: ShaderMaterial, p_layout) -> void:
@@ -136,9 +205,20 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMater
 	_lakes.name = "LakeSurfaces"
 	add_child(_lakes)
 	_build_ui()
+	var notes := CanvasLayer.new()
+	notes.layer = Style.LAYER_MAP_NOTES
+	add_child(notes)
+	_callout = Callout.new()
+	_callout.visible = false
+	notes.add_child(_callout)
+	_load_unit_cells()
 	if selected_unit >= 0:
 		layout.show_page("Inspector")
+		_focus_selection()
 	refresh()
+	var wanted_focus := OS.get_environment("UPSTREAM_FOCUS_UNITS")
+	if wanted_focus != "":
+		set_focus(PackedInt32Array(Array(wanted_focus.split(",", false)).map(func(x): return int(x))))
 
 
 ## Sets the owner of every unit (`UpstreamActions.unit_owners`, or the neighbour ids of
@@ -150,7 +230,7 @@ func set_owners(names: PackedStringArray) -> void:
 	var image := Image.create(maxi(names.size(), 1), 1, false, Image.FORMAT_RF)
 	for u in names.size():
 		if names[u] != "":
-			image.set_pixel(u, 0, Color(1, 0, 0))
+			image.set_pixel(u, 0, Color.RED)  # data: the unit is foreign / in focus
 			foreign += 1
 	terrain_material.set_shader_parameter("foreign_units", ImageTexture.create_from_image(image))
 	terrain_material.set_shader_parameter("has_foreign", foreign > 0)
@@ -176,16 +256,8 @@ func _add_owner_banner(unit: int) -> void:
 
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _build_ui() -> void:
@@ -195,17 +267,27 @@ func _build_ui() -> void:
 	var legend: Array = layout.add_region_panel(true, 480, 0.5)
 	_legend_panel = legend[0]
 	var legend_box: VBoxContainer = legend[1]
-	_legend_title = _label(legend_box, "", 15)
-	_legend_level = _label(legend_box, "", 12, DIM_TEXT)
-	_legend_statement = _label(legend_box, "", 12, DIM_TEXT, true)
+	_legend_level = Style.text(legend_box, "", "kicker")
+	_legend_title = Style.text(legend_box, "", "title")
+	_legend_statement = Style.text(legend_box, "", "small", true)
 	_legend_body = VBoxContainer.new()
 	legend_box.add_child(_legend_body)
 	# Inspector: third tab of the right dock.
+	# Inspector: third tab of the right dock. Kicker (view and unit), the place as headline, a deck
+	# line, the main value of the view as a figure with its source badge, then a ruled table.
 	var inspector: VBoxContainer = layout.add_page("Inspector")
-	_inspector_title = _label(inspector, "Inspector", 15)
+	inspector.add_theme_constant_override("separation", Style.SPACE_1)
+	_inspector_kicker = Style.text(inspector, "", "kicker")
+	_inspector_title = Style.text(inspector, "Inspector", "headline", true)
+	_inspector_deck = Style.text(inspector, "", "small", true)
+	Style.rule(inspector, Style.HAIRLINE, Style.INK)
+	_inspector_lead = VBoxContainer.new()
+	_inspector_lead.add_theme_constant_override("separation", 0)
+	inspector.add_child(_inspector_lead)
 	_inspector_rows = VBoxContainer.new()
+	_inspector_rows.add_theme_constant_override("separation", 0)
 	inspector.add_child(_inspector_rows)
-	_inspector_source = _label(inspector, "", 13, TEXT, true)
+	_inspector_source = Style.text(inspector, "", "caption", true)
 
 
 ## Updates everything that depends on the player's knowledge or the season.
@@ -303,18 +385,18 @@ func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonG
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.clip_text = true
-	button.add_theme_font_size_override("font_size", 15)
+	button.theme_type_variation = "QuietButton"
 	button.tooltip_text = _tooltip(info)
 	button.pressed.connect(select_view.bind(id))
 	line.add_child(button)
-	var pips := _label(line, _pips(info["level"], info["max_level"]), 12, LOCKED_TEXT if info["locked"] else TEXT)
+	var pips := _label(line, _pips(info["level"], info["max_level"]), 11, LOCKED_TEXT if info["locked"] else DIM_TEXT)
 	# A fixed width keeps the view buttons aligned whatever the number of levels.
 	pips.custom_minimum_size = Vector2(36, 0)
 	pips.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	pips.tooltip_text = _tooltip(info)
 	pips.mouse_filter = Control.MOUSE_FILTER_STOP
 	if info["locked"]:
-		_label(row, "  " + info["needs"], 11, LOCKED_TEXT, true)
+		_label(row, "  " + info["needs"], 12, LOCKED_TEXT, true)
 	_buttons[id] = button
 
 
@@ -339,8 +421,11 @@ func _apply_frame() -> void:
 	if palette.size() == 256 * 3:
 		var image := Image.create_from_data(256, 1, false, Image.FORMAT_RGBF, palette.to_byte_array())
 		terrain_material.set_shader_parameter("palette", ImageTexture.create_from_image(image))
-	var legend: Dictionary = frame["legend"]
-	var ramp: PackedColorArray = legend["ramp"]
+	# The ramp of the design palette (style.gd VIEW_RAMPS) for both the map and the legend.
+	var legend: Dictionary = (frame["legend"] as Dictionary).duplicate()
+	var ramp: PackedColorArray = Style.view_ramp(current, legend["ramp"])
+	legend["ramp"] = ramp
+	frame["legend"] = legend
 	var mode := 0
 	if current == "snow" and frame["level"] == 1:
 		mode = 3
@@ -404,7 +489,7 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 	var legend: Dictionary = frame["legend"]
 	_legend_title.text = legend["title"]
 	if info["level"] > 0:
-		_legend_level.text = "Detail level %d of %d: %s" % [info["level"], info["max_level"], info["level_name"]]
+		_legend_level.text = ("Map view · detail %d of %d: %s" % [info["level"], info["max_level"], info["level_name"]]).to_upper()
 	else:
 		_legend_level.text = ""
 	var statement: String = frame["statement"]
@@ -444,7 +529,7 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		for entry in classes:
 			var row := HBoxContainer.new()
 			flow.add_child(row)
-			row.add_child(Swatch.new(entry["color"], 0.0))
+			row.add_child(Swatch.new(Style.class_color(entry["color"]), 0.0))
 			_label(row, entry["name"], 11)
 	# Key: the view's own key, else measured, estimated, unknown.
 	var own_key: Array = legend.get("key", [])
@@ -452,21 +537,21 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		var key := HFlowContainer.new()
 		key.add_theme_constant_override("h_separation", 6)
 		_legend_body.add_child(key)
-		var mid: Color = ramp[1] if ramp.size() == 3 else Color(0.6, 0.65, 0.7)
+		var mid: Color = ramp[1] if ramp.size() == 3 else Style.INK_3
 		for entry in own_key:
 			var hatch := float(entry["hatch"])
-			key.add_child(Swatch.new(mid.lerp(Color(0.6, 0.6, 0.6), 0.6 * hatch), hatch))
+			key.add_child(Swatch.new(mid.lerp(Style.PAPER_DEEP, 0.6 * hatch), hatch))
 			_label(key, entry["label"], 12)
 	elif info["source"] in ["stations", "model", "qualitative"]:
 		var key := HFlowContainer.new()
 		key.add_theme_constant_override("h_separation", 6)
 		_legend_body.add_child(key)
-		var mid: Color = ramp[1] if ramp.size() == 3 else Color(0.6, 0.65, 0.7)
+		var mid: Color = ramp[1] if ramp.size() == 3 else Style.INK_3
 		key.add_child(Swatch.new(mid, 0.0))
 		_label(key, "measured", 12)
-		key.add_child(Swatch.new(mid.lerp(Color(0.6, 0.6, 0.6), 0.5), 0.8))
+		key.add_child(Swatch.new(mid.lerp(Style.PAPER_DEEP, 0.5), 0.8))
 		_label(key, "estimated (hatching grows with the uncertainty)", 12)
-		key.add_child(Swatch.new(Color(0.62, 0.64, 0.68), 1.0))
+		key.add_child(Swatch.new(Style.UNKNOWN, 1.0))
 		_label(key, "unknown", 12)
 	# The history control of the settlements and industry (sites.gd) in the water use view.
 	if history != null and current == "water_use":
@@ -489,7 +574,7 @@ func _refresh_markers() -> void:
 		marker.mesh = shape
 		var material := StandardMaterial3D.new()
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		material.albedo_color = Color(0.85, 0.25, 0.2) if s["failed"] else Color(0.12, 0.2, 0.45)
+		material.albedo_color = Style.ALERT if s["failed"] else Style.INK
 		marker.material_override = material
 		marker.position = Vector3(s["x"], s["y"] + 1.2, s["z"])
 		marker.name = "Station%d" % s["id"]
@@ -507,7 +592,7 @@ func _refresh_lakes() -> void:
 		mesh.height = 0.15
 		disc.mesh = mesh
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.25, 0.5, 0.78, 0.9)
+		material.albedo_color = Color(Style.RAMP_WATER[1], 0.9)
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		disc.material_override = material
@@ -516,40 +601,127 @@ func _refresh_lakes() -> void:
 
 
 func _refresh_inspector() -> void:
-	for child in _inspector_rows.get_children():
-		_inspector_rows.remove_child(child)
-		child.queue_free()
+	for box in [_inspector_rows, _inspector_lead]:
+		for child in box.get_children():
+			box.remove_child(child)
+			child.queue_free()
 	terrain_material.set_shader_parameter("selected_unit", selected_unit)
 	if not selected_site.is_empty() and sites != null:
 		_refresh_site_inspector()
 		return
 	if selected_unit < 0:
-		_inspector_title.text = "Inspector"
-		_label(_inspector_rows, "Click a unit, a town or a factory on the map.", 12, DIM_TEXT)
+		_inspector_kicker.text = "INSPECTOR"
+		_inspector_title.text = "Nothing selected"
+		_inspector_deck.text = "Click a unit, a town or a factory on the map."
 		_inspector_source.text = ""
 		return
 	var info: Dictionary = sim.view_inspect(current, selected_unit)
 	if info.is_empty():
 		return
-	_inspector_title.text = "%s, unit %d" % [info["title"], selected_unit]
-	if owner_of(selected_unit) != "":
-		_inspector_title.text += " (%s)" % owner_of(selected_unit)
+	var rows: Array = info["rows"]
+	_inspector_kicker.text = ("%s · unit %d" % [info["title"], selected_unit]).to_upper()
+	_inspector_title.text = _place_title(selected_unit)
+	# The first row describes the unit (number, area, elevation): the deck under the headline.
+	var first := 0
+	_inspector_deck.text = ""
+	if not rows.is_empty() and rows[0][0] == "Unit":
+		# "3, 18 km2, mean elevation 845 m": the number is in the kicker already.
+		var described := _plain(rows[0][1])
+		var comma := described.find(", ")
+		_inspector_deck.text = described.substr(comma + 2) if comma > 0 and described.left(comma).is_valid_int() else described
+		first = 1
 	_add_owner_banner(selected_unit)
-	_add_rows(info["rows"])
-	var source: String = info["source"]
-	_inspector_source.text = "Source: " + source
-	var tint: Color = KIND_COLORS.get(info["kind"], TEXT)
-	_inspector_source.add_theme_color_override("font_color", tint)
+	# The value of the view leads, as a figure with its source; terrain has none.
+	if rows.size() > first and current != "terrain":
+		_add_lead(_inspector_lead, rows[first][0], rows[first][1], info["kind"])
+		first += 1
+	_add_rows(rows.slice(first))
+	_inspector_source.text = "Source: " + _plain(info["source"])
 
 
+## Headline of a unit: its largest settlement (the inspector of the map names places, not
+## numbers), else "Unit N"; a foreign unit adds its country.
+func _place_title(unit: int) -> String:
+	var place: String = sites.place_of(unit) if sites != null else ""
+	var title := "Unit %d" % unit
+	if place.begins_with("near "):
+		title += " " + place
+	elif place != "":
+		title = place
+	if owner_of(unit) != "":
+		title += ", %s" % owner_of(unit)
+	return title
+
+
+## Text for display: the plus-minus sign instead of "+-".
+static func _plain(text: String) -> String:
+	return text.replace(" +- ", " ± ").replace("+-", "±")
+
+
+## The main value of the view: kicker with its name, the value as a figure (the uncertainty and
+## any note after it in small type) and a badge with its source kind.
+func _add_lead(parent: Control, name: String, value: String, kind: String) -> void:
+	Style.gap(parent, Style.SPACE_1)
+	Style.text(parent, name, "kicker")
+	var v := _plain(value)
+	var main := v
+	var rest := ""
+	var paren := v.find(" (")
+	if paren > 0:
+		rest = v.substr(paren + 1)
+		main = v.substr(0, paren)
+	var pm := main.find(" ±")
+	if pm > 0:
+		rest = (main.substr(pm + 1) + " " + rest).strip_edges()
+		main = main.substr(0, pm)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", Style.SPACE_2)
+	parent.add_child(line)
+	# Numbers stay in the readable face; a long value in a smaller size.
+	var figure := Style.text(line, main, "figure", true)
+	if main.length() > 18:
+		figure.add_theme_font_size_override("font_size", 19)
+	figure.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var badge := _badge(kind)
+	if badge != null:
+		badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(badge)
+	if rest != "":
+		Style.text(parent, rest, "small", true)
+	Style.gap(parent, Style.SPACE_2)
+
+
+## Source badge of a value: measured is printed solid, an estimate outlined, unknown faint.
+static func _badge(kind: String) -> Control:
+	var words := {"measured": "MEASURED", "estimated": "ESTIMATE", "model estimate": "MODEL", "not known": "NOT KNOWN"}
+	if not words.has(kind):
+		return null
+	var panel := PanelContainer.new()
+	var color := Style.PAPER
+	var box: StyleBox
+	if kind == "measured":
+		box = Style.ink_box(Style.INK, Style.INK, 1.0, Style.InkBox.Edge.ALL, 3, true)
+	else:
+		color = Style.INK_2 if kind != "not known" else Style.INK_3
+		box = Style.ink_box(Color.TRANSPARENT, color, 1.0, Style.InkBox.Edge.ALL, 3)
+	box.content_margin_left = 6
+	box.content_margin_right = 6
+	panel.add_theme_stylebox_override("panel", box)
+	Style.text(panel, words[kind], "kicker", false, color)
+	return panel
+
+
+## Ruled table of [name, value] rows.
 func _add_rows(rows: Array) -> void:
 	for pair in rows:
 		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", Style.SPACE_2)
 		_inspector_rows.add_child(row)
-		var name_label := _label(row, pair[0], 12, DIM_TEXT)
-		name_label.custom_minimum_size = Vector2(110, 0)
+		var name_label := Style.text(row, pair[0], "label")
+		name_label.custom_minimum_size = Vector2(118, 0)
 		name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		_label(row, pair[1], 12, TEXT, true)
+		Style.text(row, _plain(str(pair[1])), "body", true)
+		Style.rule(_inspector_rows)
 
 
 ## A settlement or an industrial site: its register data, then what the active view shows of
@@ -559,24 +731,35 @@ func _refresh_site_inspector() -> void:
 	var site: Dictionary = sites.describe(selected_site)
 	if site["title"] == "":
 		return
+	var rows: Array = site["rows"]
+	var unit: int = site["unit"]
+	var first := 0
+	var kind := "Site"
+	if not rows.is_empty() and rows[0][0] == "Kind":
+		kind = str(rows[0][1])
+		first = 1
+	_inspector_kicker.text = ("%s · unit %d" % [kind, unit]).to_upper()
 	_inspector_title.text = site["title"]
-	_add_owner_banner(int(site["unit"]))
-	_add_rows(site["rows"])
+	_inspector_deck.text = ""
+	_add_owner_banner(unit)
+	if rows.size() > first:
+		_add_lead(_inspector_lead, rows[first][0], str(rows[first][1]), "")
+		first += 1
+	_add_rows(rows.slice(first))
 	if site.has("sparkline"):
 		var line: Dictionary = site["sparkline"]
 		_inspector_rows.add_child(population_chart(line["years"], line["values"], line["year"]))
-	var source := "Source: " + str(site["source"])
-	var unit: int = site["unit"]
+	var source := "Source: " + _plain(str(site["source"]))
 	var view_info: Dictionary = sim.view_info(current)
 	if unit >= 0 and current != "terrain" and not view_info.is_empty() and not view_info["locked"]:
 		var unit_info: Dictionary = sim.view_inspect(current, unit)
 		if not unit_info.is_empty():
-			var heading := _label(_inspector_rows, "%s, unit %d" % [view_info["name"], unit], 13, TEXT)
-			heading.add_theme_constant_override("line_spacing", 4)
+			Style.gap(_inspector_rows, Style.SPACE_3)
+			Style.text(_inspector_rows, "%s · unit %d" % [view_info["name"], unit], "kicker")
+			Style.rule(_inspector_rows, Style.HAIRLINE, Style.INK)
 			_add_rows(unit_info["rows"])
-			source += "\n%s: %s" % [view_info["name"], unit_info["source"]]
+			source += "\n%s: %s" % [view_info["name"], _plain(unit_info["source"])]
 	_inspector_source.text = source
-	_inspector_source.add_theme_color_override("font_color", TEXT)
 
 
 ## Opens the inspector on a settlement or industrial site (`{kind, index}` from sites.gd).
@@ -588,6 +771,7 @@ func select_site(hit: Dictionary) -> void:
 		selected_unit = sites.describe(hit)["unit"]
 		layout.show_page("Inspector")
 	terrain_material.set_shader_parameter("selected_unit", selected_unit)
+	_focus_selection()
 	_refresh_inspector()
 
 
@@ -598,7 +782,98 @@ func select_unit(unit: int) -> void:
 	selected_unit = unit
 	if unit >= 0:
 		layout.show_page("Inspector")
+	_focus_selection()
 	_refresh_inspector()
+
+
+# ---------------------------------------------------------------------------------------------
+# Focus
+# ---------------------------------------------------------------------------------------------
+
+## Puts `units` in focus (empty: none): the rest of the map fades by `strength` (style.gd
+## FOCUS_DIM for a story, less for the selected unit), the focus units get an ink outline, and
+## with a `line` a callout names the place. The fade runs once, when the focus changes.
+func set_focus(units: PackedInt32Array, kicker := "", line := "", strength := Style.FOCUS_DIM) -> void:
+	focus_units = units
+	_focus_caption = [kicker, line]
+	var n: int = sim.unit_count()
+	var image := Image.create(maxi(n, 1), 1, false, Image.FORMAT_RF)
+	for u in units:
+		if u >= 0 and u < n:
+			image.set_pixel(u, 0, Color.RED)  # data: the unit is foreign / in focus
+	var texture := ImageTexture.create_from_image(image)
+	for m in [terrain_material, river_material]:
+		m.set_shader_parameter("focus_units", texture)
+		m.set_shader_parameter("has_focus", not units.is_empty())
+	var target := 0.0 if units.is_empty() else strength
+	if _focus_tween != null:
+		_focus_tween.kill()
+	if OS.get_environment("UPSTREAM_SCREENSHOT") != "" or units.is_empty():
+		_set_focus_amount(target)
+	else:
+		_set_focus_amount(0.0)
+		_focus_tween = create_tween()
+		_focus_tween.tween_method(_set_focus_amount, 0.0, target, 0.35).set_trans(Tween.TRANS_SINE)
+	_callout.set_text(kicker, line)
+	_callout.visible = not units.is_empty() and line != ""
+
+
+func clear_focus() -> void:
+	set_focus(PackedInt32Array())
+
+
+func _set_focus_amount(amount: float) -> void:
+	_focus_amount = amount
+	terrain_material.set_shader_parameter("focus_dim", amount)
+	river_material.set_shader_parameter("focus_dim", amount)
+
+
+## The selected unit is the focus while nothing else is (a light fade, no callout).
+func _focus_selection() -> void:
+	if selected_unit >= 0:
+		set_focus(PackedInt32Array([selected_unit]), "", "", Style.FOCUS_DIM * 0.55)
+	else:
+		clear_focus()
+
+
+## The unit of every display cell (`unit.u16` of the package) for the focus outline.
+func _load_unit_cells() -> void:
+	var grid := Vector2i(terrain.grid_size())
+	var bytes := FileAccess.get_file_as_bytes(DataPaths.package_dir().path_join("unit.u16"))
+	if bytes.size() != grid.x * grid.y * 2:
+		return
+	_unit_bytes = bytes
+	_unit_grid = grid
+	var image := Image.create_from_data(grid.x, grid.y, false, Image.FORMAT_RG8, bytes)
+	terrain_material.set_shader_parameter("unit_cells", ImageTexture.create_from_image(image))
+	terrain_material.set_shader_parameter("has_unit_cells", true)
+
+
+## Middle of the display cells of `units` on the ground (sampled on a coarse lattice for large
+## grids); `Vector3(INF, ...)` when unknown.
+func focus_point(units: PackedInt32Array) -> Vector3:
+	if _unit_bytes.is_empty() or units.is_empty():
+		return Vector3(INF, INF, INF)
+	var key := str(units)
+	if _points.has(key):
+		return _points[key]
+	var wanted := {}
+	for u in units:
+		wanted[u] = true
+	var stride := maxi(1, int(sqrt(float(_unit_grid.x * _unit_grid.y) / 200000.0)))
+	var sum := Vector2.ZERO
+	var count := 0
+	for z in range(0, _unit_grid.y, stride):
+		for x in range(0, _unit_grid.x, stride):
+			if wanted.has(_unit_bytes.decode_u16((z * _unit_grid.x + x) * 2)):
+				sum += Vector2(x + 0.5, z + 0.5)
+				count += 1
+	var point := Vector3(INF, INF, INF)
+	if count > 0:
+		var c := sum / count
+		point = Vector3(c.x, sim.ground_height(c.x, c.y), c.y)
+	_points[key] = point
+	return point
 
 
 func _process(_delta: float) -> void:
@@ -608,6 +883,11 @@ func _process(_delta: float) -> void:
 		if unit != hover_unit:
 			hover_unit = unit
 			hover_changed.emit(unit)
+	if _callout != null and _callout.visible and camera != null:
+		# The callout points at the first unit of the focus (the worst or largest one).
+		var p := focus_point(focus_units.slice(0, 1))
+		if p.is_finite() and not camera.is_position_behind(p):
+			_callout.place(camera.unproject_position(p), layout.free_rect())
 
 
 func _unhandled_input(event: InputEvent) -> void:

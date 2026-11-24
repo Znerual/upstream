@@ -1,0 +1,173 @@
+extends SceneTree
+## Check that the whole interface uses the design system (docs/ui-design.md, style.gd). Prints
+## THEME CHECK OK; frontend/check.sh fails on THEME CHECK FAIL.
+##   godot --headless --path frontend -s res://scripts/theme_checks.gd
+##
+## 1. Scripts: no colour literal (`Color(0.1, ...)`, `Color("#...")`), no `StyleBoxFlat.new()` and no
+##    `ThemeDB.fallback_font` in the interface scripts; colours, boxes and fonts come from style.gd.
+##    A line that needs a literal for data (not for looks) carries the comment `# ink: data`.
+## 2. The running game: the default package is loaded with the main scene, two seasons are played,
+##    and in every state (the map, each window, the build panel of every tool, the newspaper, the
+##    About window, the introduction, an enlarged chart) every visible control is walked. A colour
+##    override must be a token of the palette, a font override one of the design's fonts, a box
+##    override an ink box (ink_box.gd) or empty. A window or panel with a box of its own that is
+##    not from style.gd fails here.
+
+const Style := preload("res://scripts/style.gd")
+const InkBox := preload("res://scripts/ink_box.gd")
+
+## Scripts that are not interface code (checks, tools) or that define the design itself.
+const EXEMPT := ["style.gd", "ink_box.gd", "make_theme.gd", "theme_checks.gd", "check_scripts.gd",
+	"check_package.gd", "load_timing.gd"]
+const COLOR_NAMES := ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color",
+	"font_disabled_color", "font_hover_pressed_color", "default_color", "font_selected_color",
+	"font_unselected_color", "font_outline_color"]
+const BOX_NAMES := ["panel", "normal", "hover", "pressed", "hover_pressed", "disabled", "focus", "fill",
+	"background", "slider", "grabber_area", "grabber_area_highlight", "tab_selected", "tab_unselected",
+	"tab_hovered", "scroll", "grabber"]
+
+var failures := PackedStringArray()
+var _fonts := {}
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_check_scripts()
+	for f in Style.all_fonts():
+		_fonts[_font_key(f)] = true
+	# Automated, without screenshot: the game neither asks about a stale package nor quits.
+	OS.set_environment("UPSTREAM_THEME_CHECK", "1")
+	OS.set_environment("UPSTREAM_INTRO", "0")
+	var main: Node = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	var ready := false
+	for i in 6000:
+		await process_frame
+		if main.get("intro") != null:
+			ready = true
+			break
+	if not ready:
+		_finish("the game did not start")
+		return
+	await _walk(main, "map")
+	for s in 2:
+		main._advance()
+	await _walk(main, "after two seasons")
+	if main.hud != null:
+		main.hud.show_summary()
+		await _walk(main, "season summary")
+	var panels = main.action_panels
+	if panels != null:
+		for id in ["research", "law", "supply", "budget", "health"]:
+			panels.open_window(id)
+			await _walk(main, "window " + id)
+		panels._close_window()
+		for tool in main.actions.TOOLS:
+			main.actions.select_tool(tool["id"])
+			await _walk(main, "tool " + tool["id"])
+		main.actions.select_tool("")
+	if main.climate_panel != null and main.climate_panel.available():
+		main.climate_panel.open()
+		await _walk(main, "climate window")
+		main.climate_panel.toggle()
+	main.hud.toggle_about()
+	await _walk(main, "About window")
+	main.hud.toggle_about()
+	if main.news != null and main.actions.api.news_count() > 0:
+		main.news.open_page(-1)
+		await _walk(main, "newspaper")
+		main.news.open_archive()
+		await _walk(main, "newspaper archive")
+		main.news.close()
+	main.intro.open()
+	await _walk(main, "introduction")
+	main.intro.close()
+	# An enlarged chart (the first chart of the season report).
+	var charts := root.find_children("*", "Control", true, false).filter(func(c): return c.has_method("open_enlarged") and c.is_visible_in_tree())
+	if not charts.is_empty():
+		charts[0].open_enlarged()
+		await _walk(main, "enlarged chart")
+	_finish("")
+
+
+func _finish(problem: String) -> void:
+	if problem != "":
+		failures.append(problem)
+	# Free the game before quitting, so nothing leaks at exit.
+	for child in root.get_children():
+		child.queue_free()
+	for i in 4:
+		await process_frame
+	if failures.is_empty():
+		print("THEME CHECK OK")
+		quit(0)
+	else:
+		printerr("THEME CHECK FAIL:\n" + "\n".join(failures.slice(0, 40)) + ("\n... %d more" % (failures.size() - 40) if failures.size() > 40 else ""))
+		quit(1)
+
+
+## Static part: the scripts of the interface use no literals for looks.
+func _check_scripts() -> void:
+	var literal := RegEx.create_from_string("Color\\(\\s*([0-9.]|\"#)|StyleBoxFlat\\.new\\(\\)|ThemeDB\\.fallback_font")
+	for file in DirAccess.get_files_at("res://scripts"):
+		if not file.ends_with(".gd") or file in EXEMPT or file.ends_with("_checks.gd") or file.begins_with("smoke"):
+			continue
+		var lines := FileAccess.get_file_as_string("res://scripts/" + file).split("\n")
+		for i in lines.size():
+			var line: String = lines[i]
+			if line.strip_edges().begins_with("#") or "# ink: data" in line:
+				continue
+			if literal.search(line) != null:
+				failures.append("%s:%d: a literal colour, box or font instead of a style.gd token: %s" % [file, i + 1, line.strip_edges()])
+
+
+## Runtime part: every visible control of the tree after a few frames.
+func _walk(main: Node, state: String) -> void:
+	for i in 3:
+		await process_frame
+	var seen := {}
+	for node in root.find_children("*", "Control", true, false):
+		var c := node as Control
+		if not c.is_visible_in_tree():
+			continue
+		var where := "%s: %s" % [state, _short_path(c)]
+		for name in COLOR_NAMES:
+			if c.has_theme_color_override(name) and not Style.is_token(c.get_theme_color(name)):
+				_fail(seen, where, "colour %s %s is not a token" % [name, c.get_theme_color(name).to_html()])
+		if c.has_theme_font_override("font") and not _fonts.has(_font_key(c.get_theme_font("font"))):
+			_fail(seen, where, "font override outside the design's fonts")
+		for name in BOX_NAMES:
+			if c.has_theme_stylebox_override(name):
+				var box := c.get_theme_stylebox(name)
+				if not (box is StyleBoxEmpty or box.get_script() == InkBox or box is StyleBoxTexture):
+					_fail(seen, where, "box %s is a %s, not an ink box of style.gd" % [name, box.get_class()])
+
+
+func _fail(seen: Dictionary, where: String, what: String) -> void:
+	var key := where.get_slice(": ", 1) + what
+	if seen.has(key):
+		return
+	seen[key] = true
+	failures.append("%s: %s" % [where, what])
+
+
+func _short_path(c: Control) -> String:
+	var parts := PackedStringArray()
+	var n: Node = c
+	while n != null and n != root and parts.size() < 4:
+		parts.insert(0, "%s(%s)" % [n.name, n.get_class()] if n == c else str(n.name))
+		n = n.get_parent()
+	if c is Label or c is Button:
+		parts.append("\"%s\"" % str(c.get("text")).left(30))
+	return "/".join(parts)
+
+
+static func _font_key(f: Font) -> String:
+	if f == null:
+		return ""
+	if f is FontVariation:
+		return "variation:" + _font_key((f as FontVariation).base_font) + ":%d" % (f as FontVariation).spacing_glyph
+	return f.resource_path

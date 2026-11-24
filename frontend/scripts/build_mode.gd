@@ -7,20 +7,21 @@ extends Node3D
 signal hovered(unit: int)
 signal clicked(unit: int)
 
+const Style := preload("res://scripts/style.gd")
 const CLICK_SLOP_PX := 6.0
-const VALID_COLOR := Color(0.25, 0.85, 0.40)
-const INVALID_COLOR := Color(0.92, 0.28, 0.25)
-const NEUTRAL_COLOR := Color(1.0, 0.95, 0.45)
+const VALID_COLOR := Style.FOCUS
+const INVALID_COLOR := Style.ALERT
+const NEUTRAL_COLOR := Style.SERIES_MODEL
 const KIND_COLORS := {
-	"reservoir": Color(0.20, 0.45, 0.85),
-	"well": Color(0.55, 0.40, 0.25),
-	"treatment_plant": Color(0.20, 0.65, 0.55),
-	"pipeline": Color(0.85, 0.55, 0.15),
-	"monitoring": Color(0.55, 0.30, 0.75),
-	"station": Color(0.55, 0.30, 0.75),
-	"land_use": Color(0.35, 0.70, 0.25),
-	"wastewater_plant": Color(0.62, 0.45, 0.20),
-	"flood_protection": Color(0.45, 0.50, 0.55),
+	"reservoir": Style.SERIES_MODEL,
+	"well": Style.SERIES_WARM,
+	"treatment_plant": Style.SERIES_EXTRA,
+	"pipeline": Style.INK_2,
+	"monitoring": Style.INK,
+	"station": Style.INK,
+	"land_use": Style.SERIES_EXTRA,
+	"wastewater_plant": Style.SERIES_WARM,
+	"flood_protection": Style.INK_3,
 }
 
 var controller
@@ -157,7 +158,7 @@ func refresh() -> void:
 		cyl.radial_segments = 24
 		disc.mesh = cyl
 		var material := StandardMaterial3D.new()
-		material.albedo_color = Color(0.16, 0.42, 0.80, 0.85)
+		material.albedo_color = Color(Style.SERIES_MODEL, 0.85)
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		disc.material_override = material

@@ -5,25 +5,26 @@ extends CanvasLayer
 ## report of hud.gd.
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
+const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
 
-const PANEL_BG := Color(0.10, 0.13, 0.18, 0.88)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const GOOD := Color(0.45, 0.85, 0.55)
-const BAD := Color(0.95, 0.42, 0.38)
-const WARN := Color(0.98, 0.76, 0.35)
-const WITH_COLOR := Color(0.36, 0.67, 1.0)
-const WITHOUT_COLOR := Color(0.70, 0.72, 0.76)
+const PANEL_BG := Style.PAPER_PANEL
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const GOOD := Style.INK
+const BAD := Style.ALERT
+const WARN := Style.CAUTION
+const WITH_COLOR := Style.SERIES_MODEL
+const WITHOUT_COLOR := Style.SERIES_COMPARE
 const KIND_COLORS := {
-	"shortage": Color(0.98, 0.62, 0.35), "day_zero": Color(1.0, 0.40, 0.38),
-	"finished": Color(0.45, 0.85, 0.55), "research": Color(0.55, 0.75, 1.0),
-	"law": Color(0.78, 0.62, 0.98), "politics": Color(0.98, 0.85, 0.40),
-	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
-	"wetland": Color(0.40, 0.80, 0.78),
-	"health": Color(1.0, 0.56, 0.60),
-	"flood": Color(0.45, 0.70, 1.0),
+	"shortage": Style.CAUTION, "day_zero": Style.ALERT,
+	"finished": Style.INK, "research": Style.INK,
+	"law": Style.INK, "politics": Style.INK,
+	"rejected": Style.INK_3, "info": Style.INK_2,
+	"wetland": Style.INK,
+	"health": Style.ALERT,
+	"flood": Style.CAUTION,
 }
 
 var controller
@@ -32,6 +33,8 @@ var build_mode
 var layout  # layout.gd
 
 var _bar_buttons := {}
+var _build_toggle: Button  # folds the build tools of the top bar
+var _tools_row: HBoxContainer
 var _window_buttons := {}
 var _readout: Label
 var _tool_panel: PanelContainer
@@ -98,16 +101,8 @@ func setup(p_controller, p_build_mode, p_layout) -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _button(parent: Control, text: String, callback: Callable, toggle := false) -> Button:
@@ -133,19 +128,38 @@ func _build_bar() -> void:
 	_readout = _label(resources, "", 13)
 	_readout.tooltip_text = "Debt (or reserve), political capital, approval and number of stations."
 	_readout.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Progressive disclosure: the build tools fold behind one "Build" button, so the bar is calm
+	# until the player wants to build; it opens by itself while a tool is active.
 	var tools: HBoxContainer = layout.add_top_group(4)
-	_label(tools, "Build", 12, DIM_TEXT)
+	_build_toggle = Button.new()
+	_build_toggle.theme_type_variation = "QuietButton"
+	_build_toggle.focus_mode = Control.FOCUS_NONE
+	_build_toggle.tooltip_text = "Show or hide the build tools: reservoirs, wells, pipelines, plants, stations, land and floodplains."
+	_build_toggle.pressed.connect(func(): _set_tools_open(not _tools_row.visible))
+	tools.add_child(_build_toggle)
+	_tools_row = HBoxContainer.new()
+	_tools_row.add_theme_constant_override("separation", 4)
+	tools.add_child(_tools_row)
 	for t in controller.TOOLS:
 		var id: String = t["id"]
 		if not controller.tool_available(id):
 			continue
-		var b := _button(tools, t["name"], func(): _on_tool_pressed(id), true)
+		var b := _button(_tools_row, t["name"], func(): _on_tool_pressed(id), true)
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
+	_set_tools_open(false)
+	controller.tool_changed.connect(func():
+		if controller.tool != "":
+			_set_tools_open(true))
 	var windows: HBoxContainer = layout.add_top_group(4)
 	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
+
+
+func _set_tools_open(open: bool) -> void:
+	_tools_row.visible = open
+	_build_toggle.text = "Build ▾" if open else "Build ▸"
 
 
 func _build_tool_panel() -> void:
@@ -190,7 +204,7 @@ func _build_queue() -> void:
 
 
 func _build_window() -> void:
-	_window = layout.add_window(Vector2(820, 640), Color(0.09, 0.115, 0.16, 0.985))
+	_window = layout.add_window(Vector2(820, 640), Style.PAPER)
 	var outer := VBoxContainer.new()
 	outer.add_theme_constant_override("separation", 5)
 	_window.add_child(outer)
@@ -243,7 +257,7 @@ func _refresh_queue() -> void:
 	_clear(_queue_box)
 	var list: Array = api.projects()
 	layout.set_page_title("Projects", "Projects (%d)" % list.size() if not list.is_empty() else "Projects")
-	_label(_queue_box, "Projects", 14)
+	_label(_queue_box, "Projects", 15)
 	if list.is_empty():
 		_label(_queue_box, "Nothing ordered. Pick a tool in the action bar and click a unit.", 12, DIM_TEXT)
 	var shown := 0
@@ -611,12 +625,9 @@ func _meter(value: float, full: float, color: Color, width: float) -> ProgressBa
 	bar.show_percentage = false
 	bar.custom_minimum_size = Vector2(width, 10)
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = color
-	fill.set_corner_radius_all(4)
-	var back := StyleBoxFlat.new()
-	back.bg_color = Color(1, 1, 1, 0.10)
-	back.set_corner_radius_all(4)
+	# An ink wash in a hand-drawn outline (style.gd).
+	var fill := Style.ink_box(Color(color, 0.45), Color.TRANSPARENT, 0.0, Style.InkBox.Edge.NONE, 0, true)
+	var back := Style.ink_box(Style.PAPER_SUNK, Style.INK_3, 0.8, Style.InkBox.Edge.ALL, 0)
 	bar.add_theme_stylebox_override("fill", fill)
 	bar.add_theme_stylebox_override("background", back)
 	return bar
@@ -702,19 +713,17 @@ func _research_shown(e: Dictionary) -> bool:
 func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: Dictionary) -> void:
 	var available: bool = e["blocked"] == "" and not e["owned"] and not e["in_progress"] and not e["planned"]
 	var card := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(1, 1, 1, 0.06 if available else 0.03)
-	style.set_corner_radius_all(6)
-	style.set_content_margin_all(7)
-	style.border_width_left = 3
-	style.border_color = GOOD if e["owned"] else (WITH_COLOR if (available or e["in_progress"] or e["planned"]) else Color(1, 1, 1, 0.12))
+	# A card: a pale wash with a pen line on the left; ink for what is owned, the model blue for
+	# what can be bought or is under way, a faint line for the rest.
+	var line_color: Color = Style.INK if e["owned"] else (WITH_COLOR if (available or e["in_progress"] or e["planned"]) else Style.RULE)
+	var style := Style.ink_box(Style.PAPER_SUNK if available else Color(Style.PAPER_SUNK, 0.5), line_color, 2.2, Style.InkBox.Edge.LEFT, 7, true)
 	card.add_theme_stylebox_override("panel", style)
 	_window_body.add_child(card)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 2)
 	card.add_child(box)
 	var top := _row(box)
-	var title := _label(top, e["name"], 14, TEXT if (available or e["owned"]) else Color(0.80, 0.83, 0.88))
+	var title := _label(top, e["name"], 14, TEXT if (available or e["owned"]) else Style.INK_2)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.custom_minimum_size = Vector2(160, 0)
@@ -812,7 +821,7 @@ func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: D
 		var k := _label(grid, line[0], 12, DIM_TEXT)
 		k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		k.mouse_filter = Control.MOUSE_FILTER_PASS
-		var v := _label(grid, line[1], 12, Color(0.80, 0.85, 0.92), true)
+		var v := _label(grid, line[1], 12, Style.INK, true)
 		v.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
@@ -988,7 +997,7 @@ func _fill_supply() -> void:
 	var cap: Dictionary = o["capital"]
 	var box := VBoxContainer.new()
 	_window_body.add_child(box)
-	_label(box, "Largest town (unit %d, %.0f people)" % [cap["unit"], cap["population"]], 14)
+	_label(box, "Largest town (unit %d, %.0f people)" % [cap["unit"], cap["population"]], 15)
 	_label(box, "Stored water it can fall back on: %s (reservoirs above it and usable groundwater)." % _volume(cap["reserve_m3"]), 12, DIM_TEXT, true)
 	if cap["countdown_days"] >= 0.0:
 		_label(box, "Day Zero countdown: about %s until that store is empty at the present rate of decline." % _duration(cap["countdown_days"]), 14, BAD, true)
@@ -997,7 +1006,7 @@ func _fill_supply() -> void:
 	else:
 		_label(box, "The store is stable or growing: no Day Zero risk now.", 12, GOOD, true)
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "By sector: why the demand was not met", 14)
+	_label(_window_body, "By sector: why the demand was not met", 15)
 	for s in o["sectors"]:
 		var row := _row(_window_body)
 		_cell(row, s["name"], 170)
@@ -1013,7 +1022,7 @@ func _fill_supply() -> void:
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "By unit (worst first)", 14)
+	_label(_window_body, "By unit (worst first)", 15)
 	var units: Array = o["units"].duplicate()
 	units.sort_custom(func(a, b): return a["reliability"] < b["reliability"])
 	if units.filter(func(u): return u["requested_m3"] > 0.0 and u["reliability"] < 0.9995).is_empty():
@@ -1038,7 +1047,7 @@ func _fill_abroad() -> void:
 	if shares.is_empty():
 		return
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "Abroad on the map (simulated, not governed; not in your figures)", 14)
+	_label(_window_body, "Abroad on the map (simulated, not governed; not in your figures)", 15)
 	for n in shares:
 		var row := _row(_window_body)
 		_cell(row, n["name"], 120)
@@ -1061,7 +1070,7 @@ func _fill_budget() -> void:
 	if o.is_empty():
 		return
 	var b: Dictionary = o["budget"]
-	_label(_window_body, "Last season's budget", 14)
+	_label(_window_body, "Last season's budget", 15)
 	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""]])
 	_label(_window_body, "Mandatory costs (paid every season)", 13, DIM_TEXT)
 	_budget_rows(mandatory_lines(b, t))
@@ -1079,7 +1088,7 @@ func _fill_budget() -> void:
 		100.0 * t["grant_rate"], 100.0 * t["grant_statutory"], controller.meur(t["grants_outstanding_meur"])], 11, DIM_TEXT, true)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]
-	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 14)
+	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 15)
 	var causes: Array = w["causes"].filter(func(c): return absf(c["points"]) >= 0.005)
 	causes.sort_custom(func(a, b): return absf(a["points"]) > absf(b["points"]))
 	for c in causes:
@@ -1089,7 +1098,7 @@ func _fill_budget() -> void:
 	if causes.is_empty():
 		_label(_window_body, "Nothing moved the approval this season.", 12, DIM_TEXT)
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "Approval by group", 14)
+	_label(_window_body, "Approval by group", 15)
 	for g in t["groups"]:
 		var row := _row(_window_body)
 		_cell(row, g["name"], 220)

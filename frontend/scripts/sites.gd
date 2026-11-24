@@ -41,18 +41,19 @@ extends Node3D
 ## saves the plate mask as a PNG to P; UPSTREAM_SITES_YEAR=Y previews the settlements and industry
 ## of year Y (the history control).
 
+const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 
 const QUALITY_VIEWS := ["quality", "nitrate", "bacteria", "watertemp"]
 const WATER_VIEWS := ["water_use"]
-const UNKNOWN_COLOR := Color(0.62, 0.64, 0.68)
-const LABEL_COLOR := Color(0.12, 0.15, 0.22)
-const HAMLET_COLOR := Color(0.26, 0.30, 0.38)
-const FOREIGN_LABEL_COLOR := Color(0.42, 0.43, 0.46)
+const UNKNOWN_COLOR := Style.UNKNOWN
+const LABEL_COLOR := Style.INK
+const HAMLET_COLOR := Style.INK_2
+const FOREIGN_LABEL_COLOR := Style.INK_3
 ## Greying of the models of foreign towns and works (0 to 1).
 const FOREIGN_DIM := 0.7
-const PLATE_COLOR := Color(0.13, 0.16, 0.21)
+const PLATE_COLOR := Style.INK_2
 const PLATE_STRENGTH := 0.58
 ## Screen pixels per font pixel of the map labels (they keep their size on the screen).
 const LABEL_SCALE := 0.55
@@ -69,8 +70,8 @@ const CLUSTER_CELLS := 24.0
 const GROW_SECONDS := 1.6
 ## The preview of the history control follows the slider after this pause, seconds.
 const PREVIEW_DELAY := 0.15
-const HISTORY_TEXT := Color(0.92, 0.94, 0.97)
-const HISTORY_DIM := Color(0.66, 0.72, 0.80)
+const HISTORY_TEXT := Style.INK
+const HISTORY_DIM := Style.INK_2
 
 var sim
 var terrain
@@ -100,6 +101,8 @@ var _history_slider: HSlider
 var _history_label: Label
 var _history_note: Label
 var _history_now: Button
+var _places := {}  # unit -> name of its largest main settlement (place_of)
+var _places_year := -1
 var _preview_wanted := -1
 var _preview_wait := 0.0
 
@@ -175,8 +178,10 @@ func _make_label(text: String, size_px := 26) -> Label3D:
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.modulate = LABEL_COLOR
+	# Hand lettering: place names in the handwriting of the headings, on a paper halo.
+	label.font = Style.font("hand_bold")
 	label.outline_size = 8
-	label.outline_modulate = Color(1, 1, 1, 0.9)
+	label.outline_modulate = Color(Style.PAPER, 0.92)
 	label.no_depth_test = true
 	# Labels lie above the markers and models that skip the depth test.
 	label.render_priority = 20
@@ -217,19 +222,41 @@ func _build() -> void:
 		_works.append({"node": node, "label": label, "material": material, "marker": marker, "tag": _tag("", 0.0, 0.0)})
 
 
+## Name of the largest main settlement of `unit` in the year of the map; for a unit with only
+## outlying settlements "near <name of their municipality's main settlement>"; "" when it has none.
+## The inspector and the focus callout of the map name a unit by it.
+func place_of(unit: int) -> String:
+	var year := current_year()
+	if _places_year != year:
+		_places.clear()
+		var most := {}
+		for i in data.settlement_count():
+			var info: Dictionary = data.settlement_info(i, year)
+			if info.is_empty():
+				continue
+			var u: int = info["unit"]
+			# Main settlements outrank outlying ones whatever their size.
+			var weight := float(info["population"]) + (1e9 if info.get("main", false) else 0.0)
+			if weight > float(most.get(u, -1.0)):
+				most[u] = weight
+				_places[u] = info["name"] if info.get("main", false) else "near " + str(info["name"])
+		_places_year = year
+	return _places.get(unit, "")
+
+
 ## Marker of the discharge point: a flat disc on the river and a pin above it, each with a dark
 ## rim so that it shows on any view colour. `set_meta("fill")` is the material to colour.
 func _make_marker() -> Node3D:
 	var root := Node3D.new()
 	var rim := StandardMaterial3D.new()
 	rim.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rim.albedo_color = Color(0.12, 0.14, 0.2)
+	rim.albedo_color = Style.INK
 	rim.no_depth_test = true
 	rim.render_priority = 5
 	rim.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var fill := StandardMaterial3D.new()
 	fill.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	fill.albedo_color = Color(1, 1, 1)
+	fill.albedo_color = Style.PAPER
 	fill.no_depth_test = true
 	fill.render_priority = 6
 	fill.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -610,6 +637,8 @@ func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: floa
 	tag["zoom_max"] = zoom_max
 	var label: Label3D = entry["label"]
 	label.text = text
+	# Names are lettered by hand; a label with figures (its second line) is set in the readable face.
+	label.font = Style.font("sans_semibold") if "\n" in text else Style.font("hand_bold")
 	label.font_size = 26 if main else 20
 	label.modulate = FOREIGN_LABEL_COLOR if foreign else (LABEL_COLOR if main else HAMLET_COLOR)
 
@@ -696,7 +725,7 @@ func _apply_plates(plates: Array, strength: float, frame: Dictionary) -> void:
 ## the projected anchor.
 func _label_rect(label: Label3D, tag: Dictionary) -> Rect2:
 	if tag["measured"] != label.text + str(label.font_size):
-		var font: Font = label.font if label.font != null else ThemeDB.fallback_font
+		var font: Font = label.font if label.font != null else Style.font("hand_bold")
 		tag["size"] = font.get_multiline_string_size(label.text, HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
 		tag["measured"] = label.text + str(label.font_size)
 	var size: Vector2 = (tag["size"] + Vector2(label.outline_size, label.outline_size)) * LABEL_SCALE

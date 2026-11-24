@@ -18,11 +18,13 @@ extends Node
 ##   UPSTREAM_NEWS=archive   the archive
 ##   UPSTREAM_NEWS_PAGE=N    front page N of the archive (0 = oldest, -1 = latest)
 
-const PAPER := Color(0.945, 0.918, 0.85)
-const PAPER_DARK := Color(0.90, 0.87, 0.79)
-const INK := Color(0.11, 0.10, 0.09)
-const INK_DIM := Color(0.36, 0.33, 0.29)
-const ACCENT := Color(0.55, 0.12, 0.10)
+const Style := preload("res://scripts/style.gd")
+# The paper keeps its printed faces, in the colours and pen lines of the interface (style.gd).
+const PAPER := Style.PAPER
+const PAPER_DARK := Style.PAPER_SUNK
+const INK := Style.INK
+const INK_DIM := Style.INK_2
+const ACCENT := Style.ALERT
 const MASTHEAD := "The Upstream Chronicle"
 const MOTTO := "Water, weather and the wide world, every season since 1950"
 const IMAGE_DIR := "res://assets/news/"
@@ -76,8 +78,8 @@ class FoldedPaper:
 		_close.flat = true
 		_close.focus_mode = Control.FOCUS_NONE
 		_close.tooltip_text = "Put the paper away (the Newspaper button of the top bar opens it again)"
-		_close.add_theme_color_override("font_color", Color(0.35, 0.3, 0.26))
-		_close.add_theme_color_override("font_hover_color", Color(0.6, 0.1, 0.08))
+		_close.add_theme_color_override("font_color", INK_DIM)
+		_close.add_theme_color_override("font_hover_color", ACCENT)
 		_close.add_theme_font_size_override("font_size", 13)
 		_close.position = Vector2(size.x - 22, -2)
 		_close.size = Vector2(20, 20)
@@ -100,11 +102,11 @@ class FoldedPaper:
 		var w := size.x
 		var h := size.y
 		# Shadow, then the paper with its fold: the right half lies a little lower.
-		draw_rect(Rect2(Vector2(5, 6), size), Color(0, 0, 0, 0.28))
+		draw_rect(Rect2(Vector2(5, 6), size), Color(Style.INK, 0.25))
 		draw_rect(Rect2(Vector2.ZERO, size), PAPER)
 		draw_rect(Rect2(Vector2(w * 0.62, 0), Vector2(w * 0.38, h)), PAPER_DARK)
-		draw_line(Vector2(w * 0.62, 0), Vector2(w * 0.62, h), Color(0.62, 0.58, 0.5), 1.0)
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.5, 0.42), false, 1.0)
+		draw_line(Vector2(w * 0.62, 0), Vector2(w * 0.62, h), Style.RULE, 1.0)
+		draw_rect(Rect2(Vector2.ZERO, size), Style.INK_3, false, 1.0)
 		var black: Font = fonts.get("masthead")
 		var bold: Font = fonts.get("bold")
 		var regular: Font = fonts.get("regular")
@@ -119,11 +121,11 @@ class FoldedPaper:
 		# Columns of type and a picture block on the folded half.
 		for i in 5:
 			var y := 92.0 + i * 5.0
-			draw_line(Vector2(8, y), Vector2(w * 0.62 - 8, y), Color(0.5, 0.47, 0.42), 1.0)
-		draw_rect(Rect2(Vector2(w * 0.62 + 6, 48), Vector2(w * 0.38 - 12, 30)), Color(0.55, 0.52, 0.47))
+			draw_line(Vector2(8, y), Vector2(w * 0.62 - 8, y), Style.INK_3, 1.0)
+		draw_rect(Rect2(Vector2(w * 0.62 + 6, 48), Vector2(w * 0.38 - 12, 30)), Style.INK_3)
 		for i in 6:
 			var y := 84.0 + i * 5.0
-			draw_line(Vector2(w * 0.62 + 6, y), Vector2(w - 6, y), Color(0.55, 0.52, 0.47), 1.0)
+			draw_line(Vector2(w * 0.62 + 6, y), Vector2(w - 6, y), Style.INK_3, 1.0)
 		if more > 0 and regular != null:
 			draw_string(regular, Vector2(w * 0.62 + 6, h - 4), "+%d more" % more, HORIZONTAL_ALIGNMENT_LEFT, w * 0.38 - 8, 8, ACCENT)
 
@@ -155,16 +157,8 @@ func setup(p_api, p_layout) -> void:
 
 
 func _load_fonts() -> void:
-	for pair in [["masthead", "UnifrakturMaguntia-Book.ttf"], ["regular", "OldStandard-Regular.ttf"],
-			["italic", "OldStandard-Italic.ttf"], ["bold", "OldStandard-Bold.ttf"]]:
-		var path: String = FONT_DIR + pair[1]
-		var font: Font = null
-		if ResourceLoader.exists(path):
-			font = load(path)
-		else:
-			var file := FontFile.new()
-			if file.load_dynamic_font(ProjectSettings.globalize_path(path)) == OK:
-				font = file
+	for pair in [["masthead", "masthead"], ["regular", "serif"], ["italic", "serif_italic"], ["bold", "serif_bold"]]:
+		var font: Font = Style.font(pair[1])
 		if font != null:
 			fonts[pair[0]] = font
 
@@ -222,13 +216,7 @@ func close() -> void:
 
 func _build_window() -> void:
 	_window = layout.add_window(Vector2(1020, 760), PAPER)
-	var frame := StyleBoxFlat.new()
-	frame.bg_color = PAPER
-	frame.border_color = Color(0.45, 0.4, 0.33)
-	frame.set_border_width_all(1)
-	frame.shadow_color = Color(0, 0, 0, 0.45)
-	frame.shadow_size = 10
-	frame.set_content_margin_all(18)
+	var frame := Style.ink_box(PAPER, INK, 1.4, Style.InkBox.Edge.ALL, 18, false, true)
 	frame.content_margin_top = 10
 	_window.add_theme_stylebox_override("panel", frame)
 	var outer := VBoxContainer.new()
@@ -254,28 +242,11 @@ func _build_window() -> void:
 
 
 func _paper_button(parent: Control, text: String, callback: Callable) -> Button:
+	# The buttons of the interface (theme); on the page itself (archive entries) a link in the
+	# paper's face.
 	var b := Button.new()
 	b.text = text
 	b.focus_mode = Control.FOCUS_NONE
-	var normal := StyleBoxFlat.new()
-	normal.bg_color = Color(0, 0, 0, 0)
-	normal.border_color = INK_DIM
-	normal.set_border_width_all(1)
-	normal.set_content_margin_all(4)
-	normal.content_margin_left = 10
-	normal.content_margin_right = 10
-	var hover := normal.duplicate()
-	hover.bg_color = PAPER_DARK
-	b.add_theme_stylebox_override("normal", normal)
-	b.add_theme_stylebox_override("hover", hover)
-	b.add_theme_stylebox_override("pressed", hover)
-	b.add_theme_stylebox_override("disabled", normal)
-	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		b.add_theme_color_override(key, INK)
-	b.add_theme_color_override("font_disabled_color", Color(0.7, 0.66, 0.6))
-	if fonts.has("regular"):
-		b.add_theme_font_override("font", fonts["regular"])
-	b.add_theme_font_size_override("font_size", 14)
 	b.pressed.connect(callback)
 	parent.add_child(b)
 	return b
@@ -297,16 +268,11 @@ func _text(parent: Control, text: String, face: String, font_size: int, color :=
 
 
 func _rule(parent: Control, thickness := 1.0, vertical := false) -> void:
-	var r := ColorRect.new()
-	r.color = INK
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Pen lines of the interface (style.gd).
 	if vertical:
-		r.custom_minimum_size = Vector2(thickness, 0)
-		r.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		Style.vrule(parent, INK)
 	else:
-		r.custom_minimum_size = Vector2(0, thickness)
-		r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(r)
+		Style.rule(parent, int(thickness), INK)
 
 
 func _clear() -> void:
@@ -419,13 +385,7 @@ func _story(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 ## The box with what a story does in the game.
 func _effects(box: VBoxContainer, s: Dictionary, lead: bool) -> void:
 	var effect := PanelContainer.new()
-	var style := StyleBoxFlat.new()
-	style.bg_color = PAPER_DARK
-	style.border_color = INK
-	style.set_border_width_all(1)
-	style.border_width_left = 3
-	style.set_content_margin_all(8)
-	effect.add_theme_stylebox_override("panel", style)
+	effect.add_theme_stylebox_override("panel", Style.story_box(Style.Level.NOTICE))
 	box.add_child(effect)
 	var lines := VBoxContainer.new()
 	lines.add_theme_constant_override("separation", 2)
@@ -513,6 +473,10 @@ func _archive_entry(parent: Control, entry: Dictionary, font_size: int) -> void:
 	var heads: PackedStringArray = entry["headlines"]
 	var title := _season_name(entry)
 	var b := _paper_button(box, title, open_page.bind(int(entry["index"])))
+	b.theme_type_variation = "LinkLikeButton"
+	if fonts.has("regular"):
+		b.add_theme_font_override("font", fonts["regular"])
+	b.add_theme_font_size_override("font_size", 15)
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	for h in heads:

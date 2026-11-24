@@ -6,6 +6,7 @@ extends RefCounted
 ## fills the controls from `UpstreamActions.land_use_groups`, `wastewater_info` and
 ## `treatment_trains` and adds the chosen values to the parameters of the order.
 
+const Style := preload("res://scripts/style.gd")
 const GROUPS := ["forest", "wetland", "crop", "built"]
 const WetlandTool := preload("res://scripts/wetland_tool.gd")
 const FloodTool := preload("res://scripts/flood_tool.gd")
@@ -129,7 +130,7 @@ func _build_land_use(box: VBoxContainer) -> void:
 		_labels[g] = [label, e[1]]
 	_rest_label = Label.new()
 	_rest_label.add_theme_font_size_override("font_size", 12)
-	_rest_label.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
+	_rest_label.add_theme_color_override("font_color", Style.INK_2)
 	box.add_child(_rest_label)
 	_refresh_sliders()
 
@@ -155,46 +156,53 @@ func _update_labels() -> void:
 
 func _build_wastewater(box: VBoxContainer) -> void:
 	var info: Dictionary = api.wastewater_info(maxi(_unit, 0))
-	var label := Label.new()
-	label.add_theme_font_size_override("font_size", 12)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.custom_minimum_size = Vector2(300, 0)
-	box.add_child(label)
-	var options := OptionButton.new()
-	box.add_child(options)
-	var fill := func(unit: int):
-		var i: Dictionary = api.wastewater_info(unit)
-		options.clear()
-		if i.is_empty() or i.get("plants", 0) == 0:
-			label.text = "Move over a unit with a wastewater plant (marked in the Nitrate view), then click it."
-			level = ""
-			return
-		label.text = "%d plant(s), %.0f people served, now %s treatment." % [i["plants"], i["persons"], i["level"]]
-		for l in i["upgrades"]:
-			options.add_item(LEVEL_TEXT.get(l, l))
-			options.set_item_metadata(options.item_count - 1, l)
-		if options.item_count > 0:
-			options.select(options.item_count - 1)
-			level = options.get_item_metadata(options.item_count - 1)
-		else:
-			level = ""
-	options.item_selected.connect(func(i: int):
-		level = options.get_item_metadata(i)
-		controller.selection_changed.emit())
-	_wastewater_fill = fill
-	fill.call(maxi(_unit, 0))
+	_ww_label = Style.text(box, "", "small", true)
+	_ww_label.custom_minimum_size = Vector2(300, 0)
+	_ww_options = OptionButton.new()
+	box.add_child(_ww_options)
+	# A bound method, not a lambda kept in a member: a lambda that captures this object and is
+	# stored in it would keep it alive (it leaked at exit after the Sewage tool).
+	_ww_options.item_selected.connect(_on_wastewater_selected)
+	_fill_wastewater(maxi(_unit, 0))
 	if info.is_empty():
-		label.text = "No water-quality data in this package."
+		_ww_label.text = "No water-quality data in this package."
 
 
-var _wastewater_fill: Callable
+func _on_wastewater_selected(i: int) -> void:
+	level = _ww_options.get_item_metadata(i)
+	controller.selection_changed.emit()
+
+
+## Plants and upgrade choices of `unit` in the wastewater controls.
+func _fill_wastewater(unit: int) -> void:
+	if not is_instance_valid(_ww_options):
+		return
+	var i: Dictionary = api.wastewater_info(unit)
+	_ww_options.clear()
+	if i.is_empty() or i.get("plants", 0) == 0:
+		_ww_label.text = "Move over a unit with a wastewater plant (marked in the Nitrate view), then click it."
+		level = ""
+		return
+	_ww_label.text = "%d plant(s), %.0f people served, now %s treatment." % [i["plants"], i["persons"], i["level"]]
+	for l in i["upgrades"]:
+		_ww_options.add_item(LEVEL_TEXT.get(l, l))
+		_ww_options.set_item_metadata(_ww_options.item_count - 1, l)
+	if _ww_options.item_count > 0:
+		_ww_options.select(_ww_options.item_count - 1)
+		level = _ww_options.get_item_metadata(_ww_options.item_count - 1)
+	else:
+		level = ""
+
+
+var _ww_label: Label
+var _ww_options: OptionButton
 
 
 func _build_trains(box: VBoxContainer) -> void:
 	var trains: Array = api.treatment_trains()
 	var note := Label.new()
 	note.add_theme_font_size_override("font_size", 11)
-	note.add_theme_color_override("font_color", Color(0.66, 0.72, 0.80))
+	note.add_theme_color_override("font_color", Style.INK_2)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.custom_minimum_size = Vector2(300, 0)
 	var options := OptionButton.new()
@@ -222,6 +230,6 @@ func on_unit(tool: String, unit: int) -> void:
 		wetland.follow_unit(unit)
 	elif tool in ["floodplain", "storm_water", "soil_care"]:
 		flood.follow_unit(unit)
-	elif tool == "wastewater" and _wastewater_fill.is_valid() and unit >= 0 and unit != _unit:
+	elif tool == "wastewater" and is_instance_valid(_ww_options) and unit >= 0 and unit != _unit:
 		_unit = unit
-		_wastewater_fill.call(unit)
+		_fill_wastewater(unit)

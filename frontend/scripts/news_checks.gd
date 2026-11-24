@@ -55,7 +55,8 @@ func _check_credits() -> int:
 		bytes += FileAccess.get_file_as_bytes(path).size()
 	if bytes > 4 * 1024 * 1024:
 		return _fail("pictures take %d bytes, more than 4 MB" % bytes)
-	for f in ["UnifrakturMaguntia-Book.ttf", "OldStandard-Regular.ttf", "OldStandard-Italic.ttf", "OldStandard-Bold.ttf"]:
+	for f in ["UnifrakturMaguntia-Book.ttf", "OldStandard-Regular.ttf", "OldStandard-Italic.ttf", "OldStandard-Bold.ttf",
+			"SourceSans3-Regular.ttf", "SourceSans3-It.ttf", "SourceSans3-Semibold.ttf", "SourceSans3-Bold.ttf"]:
 		var font := FontFile.new()
 		if font.load_dynamic_font(ProjectSettings.globalize_path(FONT_DIR + f)) != OK:
 			return _fail("font %s does not load" % f)

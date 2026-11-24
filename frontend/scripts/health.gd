@@ -5,14 +5,15 @@ extends Node3D
 ## (`UpstreamSim.health_markers`, `UpstreamActions.health_status`); the rules are in Rust
 ## (`sim/upstream-godot/src/health_view.rs`, `actions/health.rs`).
 
+const Style := preload("res://scripts/style.gd")
 const VIEW := "health"
-const MARKER_COLOR := Color(0.86, 0.12, 0.14)
-const RING_COLOR := Color(1.0, 0.97, 0.95)
-const TEXT := Color(0.92, 0.94, 0.97)
-const DIM_TEXT := Color(0.66, 0.72, 0.80)
-const GOOD := Color(0.45, 0.85, 0.55)
-const BAD := Color(0.95, 0.42, 0.38)
-const WARN := Color(0.98, 0.76, 0.35)
+const MARKER_COLOR := Style.ALERT
+const RING_COLOR := Style.PAPER
+const TEXT := Style.INK
+const DIM_TEXT := Style.INK_2
+const GOOD := Style.INK
+const BAD := Style.ALERT
+const WARN := Style.CAUTION
 
 var sim  # UpstreamSim
 var api  # UpstreamActions or null
@@ -74,16 +75,8 @@ func refresh() -> void:
 
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := true) -> Label:
-	var label := Label.new()
-	label.text = text
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	if wrap:
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size = Vector2(100, 0)
-		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	parent.add_child(label)
-	return label
+	# The type roles of the design system (style.gd): headings in the handwriting, text in the sans.
+	return Style.label_sized(parent, text, font_size, color, wrap)
 
 
 func _row(parent: Control) -> HBoxContainer:
