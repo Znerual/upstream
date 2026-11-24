@@ -52,6 +52,7 @@ var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
+var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
 var _tool_header: HBoxContainer
@@ -584,7 +585,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules, public health and soil")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -877,6 +878,15 @@ func _fill_law() -> void:
 		if not p["water"]:
 			continue
 		_law_row(p)
+	# Towns and buildings: the water-saving building code cuts the household demand of the
+	# player's units (not abroad; docs/modules/society.md, Rules stop at the border).
+	var building_laws: Array = api.policies().filter(func(p): return p.get("buildings", false))
+	_law_buildings_anchor = null
+	if not building_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_buildings_anchor = _label(_window_body, "Towns and buildings", 15)
+		for p in building_laws:
+			_law_row(p)
 	# Public health: boil-water notices and hygiene against waterborne epidemics; each law
 	# explains itself (policies.toml, [policy.display]).
 	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
@@ -1162,11 +1172,17 @@ func show_law_land() -> void:
 	await _show_law_section("land")
 
 
+## Opens the law window scrolled to its Towns and buildings section (UPSTREAM_PANEL=law_buildings).
+func show_law_buildings() -> void:
+	await _show_law_section("buildings")
+
+
 func _show_law_section(section: String) -> void:
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var anchor: Control = _law_health_anchor if section == "health" else _law_land_anchor
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor}
+	var anchor: Control = anchors.get(section)
 	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")
 		scroll.scroll_vertical = int(anchor.position.y) - 8

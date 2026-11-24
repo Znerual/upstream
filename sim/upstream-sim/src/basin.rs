@@ -41,6 +41,17 @@ use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::wetland::WetlandLayer;
 
 /// Parameters of the basin model.
+/// One step of [`Basin::spin_up_observed`]: `day` of `days` of cycle `cycle` (1-based) done;
+/// at the end of a cycle `change` is the relative change of the active storage against the
+/// previous cycle (the spin-up stops when it falls to the tolerance).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SpinUpStep {
+    pub cycle: usize,
+    pub day: usize,
+    pub days: usize,
+    pub change: Option<f64>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct BasinParams {
     pub land: Params,
@@ -1046,6 +1057,18 @@ impl Basin {
         tolerance: f64,
         max_cycles: usize,
     ) -> usize {
+        self.spin_up_observed(forcing, tolerance, max_cycles, &mut |_| {})
+    }
+
+    /// [`Basin::spin_up`] that reports every simulated day and the relative storage change at
+    /// the end of every cycle to `observer` (a loading screen); the results are the same.
+    pub fn spin_up_observed(
+        &mut self,
+        forcing: &[Vec<Forcing>],
+        tolerance: f64,
+        max_cycles: usize,
+        observer: &mut dyn FnMut(SpinUpStep),
+    ) -> usize {
         let start_day = self.day_of_year;
         let active = |b: &Basin| {
             let fixed = b.aquifer.as_ref().map_or(0.0, |a| {
@@ -1057,12 +1080,26 @@ impl Basin {
             b.storage_mm() - fixed
         };
         let mut previous = active(self);
+        let days = forcing.len();
         for cycle in 1..=max_cycles {
             self.day_of_year = start_day;
-            for day in forcing {
+            for (i, day) in forcing.iter().enumerate() {
                 self.step(day);
+                observer(SpinUpStep {
+                    cycle,
+                    day: i + 1,
+                    days,
+                    change: None,
+                });
             }
             let now = active(self);
+            let change = (now - previous).abs() / now.abs().max(1e-9);
+            observer(SpinUpStep {
+                cycle,
+                day: days,
+                days,
+                change: Some(change),
+            });
             if (now - previous).abs() <= tolerance * now.abs().max(1e-9) {
                 self.day_of_year = start_day;
                 return cycle;
@@ -1850,6 +1887,50 @@ mod tests {
         }
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    /// The observed spin-up runs the same cycles as the plain one, reports every day of every
+    /// cycle and, at the end of each, the relative storage change that decides convergence.
+    #[test]
+    fn observed_spin_up_reports_days_and_cycles_and_changes_nothing() {
+        let make = || {
+            Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 5.0,
+                    ..State::default()
+                },
+            )
+        };
+        let cycle: Vec<Vec<Forcing>> = (0..120)
+            .map(|day| {
+                (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 5) as f64 * 2.0,
+                        temperature: 8.0,
+                        pet: 1.2,
+                    })
+                    .collect()
+            })
+            .collect();
+        let mut plain = make();
+        let n = plain.spin_up(&cycle, 0.01, 40);
+        let mut observed = make();
+        let mut steps = Vec::new();
+        let m = observed.spin_up_observed(&cycle, 0.01, 40, &mut |s| steps.push(s));
+        assert_eq!(n, m);
+        assert!(n > 1, "the test needs several cycles, got {n}");
+        assert_eq!(plain.storage_mm(), observed.storage_mm());
+        assert_eq!(steps.len(), n * (cycle.len() + 1));
+        let ends: Vec<f64> = steps.iter().filter_map(|s| s.change).collect();
+        assert_eq!(ends.len(), n);
+        assert!(*ends.last().unwrap() <= 0.01);
+        assert!(ends[..n - 1].iter().all(|c| *c > 0.01));
+        assert!(steps.iter().all(|s| s.days == cycle.len() && s.day >= 1));
     }
 
     /// Frozen ground in a basin: the switch changes the outflow when the ground freezes, the

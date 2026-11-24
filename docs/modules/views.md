@@ -39,6 +39,7 @@ checks every id against the knowledge tree, the station types and the measurands
 | Health | death registry: cholera deaths per 100,000 per unit, one season late, no cases (always) | cholera cases per 100,000 of the last season with the deaths (health_surveillance); units at the declaration threshold of `rules.toml [cholera]` get an epidemic marker (`sim/upstream-godot/src/health_view.rs`, `frontend/scripts/health.gd`) | | |
 | Water use | water use of the settlements per unit, public supply (census and supply statistics, solid) plus household wells (estimated, hatched by their uncertainty), always; the towns are drawn and coloured by it (`docs/modules/sites.md`) | | | |
 | Wetlands | wetlands of the land-cover map and the player's drained and restored area (always) | plus the restoration potential (nmhs or surface_water_mapping) | storage state of the wetland cells, model estimate (plus hydrological_model) | |
+| Floodplains | reconnected floodplain, retention polders and the restorable floodplain still diked (always, with player actions) | how often the reconnected floodplain floods (flooded days a year in three classes) and the habitat indicator, reconnected ha times flooded days a year (surface_water_mapping or hydrological_model) | | |
 
 The settlement and industry models (`docs/modules/sites.md`) are drawn in every view; the quality views
 emphasise the industry and colour it by the value of the view at its discharge point, so what the player
@@ -54,7 +55,19 @@ unit, as a measurement with that station type's error and counted over its sampl
 row says "not measured".
 
 The Soil frost view and its data are described in `docs/modules/soil-frost.md`, the Wetlands view in
-`docs/modules/wetlands.md`.
+`docs/modules/wetlands.md`, the Floodplains view in `docs/modules/floodplains.md` (section 5).
+
+The Floodplains view (`floodplain_views.rs`) is a class map like the Wetlands view: the floodplain cells lie on the
+lowest display cells of a unit, because the package has no floodplain map. Its habitat indicator is a game
+indicator, not a habitat model: reconnected hectares times the flooded days a year of the floodplain store, in
+hectare-days a year; the legend statement and the inspector say so. The restorable floodplain comes from the flood
+statistics of the player actions (`Game::facts`, filled by `Campaign::publish_facts`); a landscape-only package gets
+it from the same rules at load (`UpstreamSim.start_load(dir, regions)`). Without either the view is left out
+(`view_info(...)["available"]`).
+
+The inspector of the water use view also has a "Building code" row: the water-saving building code in force, its
+compliance and cut, the household demand of the unit after the laws, and for a unit abroad that the law does not
+apply (`landscape_views::building_code_row`, `docs/modules/society.md`).
 
 Sources of a level: `visible` (no numbers), `static` (region data), `qualitative` (basin statement),
 `stations` (observation readings only), `model` (readings where stations stand; elsewhere the
@@ -124,4 +137,5 @@ Environment variables read when the package loads: `UPSTREAM_SEED`, `UPSTREAM_DE
 (`[dev.preset.*]` of `views.toml`: `none`, `frost`, `gauges`, `wells`, `survey`, `groundwater_model`,
 `groundwater_full`, `geology_survey`, `weather`, `satellites`, `wetlands`, `springs`, `health`, `all`),
 `UPSTREAM_DEV_NODES=id,id`, `UPSTREAM_DEV_STATIONS=type@unit|outlet|basin|spread:N`. Screen:
-`UPSTREAM_VIEW=id`, `UPSTREAM_INSPECT=unit`.
+`UPSTREAM_VIEW=id`, `UPSTREAM_INSPECT=unit`. The Floodplains view shows the flooding with `UPSTREAM_DEV_PRESET=satellites`
+(or `wetlands`, `all`).

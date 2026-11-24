@@ -157,7 +157,7 @@ outdated library cannot cause a parse error. An exported game without `sim/` ski
 
 `frontend/check.sh` builds the library, imports the project, parse-checks every script, checks the
 package (`check_package.gd`: manifest current, every exporter of the display step recorded, the climate,
-landscape and site tables present), runs the smoke tests and starts the game under xvfb; it fails on any
+landscape and site tables present), runs the smoke tests and the loading check (`load_timing.gd`) and starts the game under xvfb; it fails on any
 script error and on a run that does not exit cleanly (leaked objects or resources at exit). Run it
 after every merge or change that touches `sim/` or `frontend/`.
 
@@ -180,6 +180,32 @@ antecedent conditions; on the 5 km package it converges after 6 cycles and leave
 330 mm of snow on 1 March. The method is described in the module documentation of
 `sim/upstream-godot/src/game.rs`. The observed discharge starts in 1951, so the first
 three seasons have no observation.
+
+Loading screen: the game loads the package on a worker thread (`UpstreamActions.start_load`, or
+`UpstreamSim.start_load` for a package without player actions; `sim/upstream-godot/src/load_thread.rs`) and
+`scripts/loading.gd` shows the catchment title, the number of units and the weather years, a bar and the stages
+with the seconds of the finished ones: reading the tables, building the basin, spin-up cycles (cycle number and
+storage change against the 1 % tolerance), landscape layers (quality chain and the days to the campaign start),
+flood record (the hydrology alone over the record for the flood statistics of the player actions, year by year),
+climate and map views, and drawing the map (main thread). The Rust side reports through a shared
+`load_progress::Progress` (stage, detail, fraction never falling; the stages are weighted by their share of the
+country load); the screen polls it once a frame at 20 frames per second. Load times of the 909-unit country package
+(`data/export/austria`, 16-core machine shared with other jobs; `scripts/load_timing.gd`, median of three):
+
+| | Blocking load (before) | Threaded load with the loading screen |
+|---|---|---|
+| Package load (Rust, `load_timing.gd`, alternating, median of 3) | 15.5 s | 13.8 s (same work; runs spread by about 2 s) |
+| Stages of the threaded load | | reading 0.5 s, basin 0.05 s, spin-up 0.25 s, landscape 0.15 s, flood record 12.2 to 14.9 s, views 0.01 s |
+| Start to the first game screenshot (xvfb, game before and after this change alternating, median of 3) | 14.9 s | 14.2 s (package 10.6 s, map 1.1 s) |
+
+The loading screen does not make the start slower; the differences are within the spread of the shared machine.
+
+The flood record is about 90 % of a first load: `Game::simulated_annual_maxima` runs the basin over the whole record
+(`[flood] record_years` = 80 of `regions/common/actions.toml`). Its result is cached in the package
+(`cache/flood_record.bin`, `sim/upstream-godot/src/flood_cache.rs`) under a key of the library sources, the record
+years and the path, size and modification time of every package file; a re-export, an edited package file or a new
+library simulates it again. With the cache the country package loads in 0.85 s (`load_timing.gd`: 9.8 s without it
+in the same run, same game) and the game shows its first screenshot after 4.5 s (median of three).
 
 First seasons after the model update (simulated against observed outlet runoff as depth
 over the basin, 5 km package): spring 1950 398 mm (no observation), spring 1963 502 mm
@@ -210,7 +236,7 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 
 # Screenshot under a virtual display (N seasons are advanced first). UPSTREAM_VIEW is one of
 # terrain, rivers, snow, soil, geology, groundwater, lakes, springs, quality, nitrate, bacteria,
-# watertemp, landcover, water_use, glaciers, wetlands, health; knowledge nodes and
+# watertemp, landcover, water_use, glaciers, wetlands, floodplains, health; knowledge nodes and
 # stations come from the development presets of regions/common/views.toml (UPSTREAM_DEV_PRESET =
 # none, gauges, wells, survey, groundwater_model, groundwater_full, geology_survey, weather,
 # satellites, wetlands, springs, quality, health, all; also UPSTREAM_DEV_NODES, UPSTREAM_DEV_STATIONS, UPSTREAM_SEED);
@@ -225,6 +251,14 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # the latest front page or the archive of world news, UPSTREAM_NEWS_PAGE=N front page N (0 oldest, -1
 # latest; automated runs hide the paper otherwise). Add --resolution 1280x720 (or 1920x1080) to the Godot
 # arguments for other window sizes.
+# Loading: the blocking and the threaded load of the package give the same game, the threaded one
+# reports every stage in order with a fraction that never falls, and a last load from the flood-record
+# cache gives the same game too; prints the times and LOADING OK
+# (UPSTREAM_LOAD_REPEAT=N alternates N loads of each for timing a large package).
+godot --headless --path frontend -s res://scripts/load_timing.gd
+# Screenshots of the loading screen: UPSTREAM_LOADING_SHOTS=DIR saves DIR/loading-<n>-<stage>.png at the
+# start of every stage and in the middle of the flood record, during a normal (screenshot) run.
+
 UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_INSPECT=3 \
   UPSTREAM_SCREENSHOT=$PWD/screenshots/map.png \
   xvfb-run -a -s "-screen 0 1440x810x24" godot --path frontend --rendering-driver opengl3
@@ -236,7 +270,9 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 |---|---|
 | `project.godot`, `upstream.gdextension` | Project settings; extension manifest pointing at `bin/libupstream_godot.so` |
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
-| `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop |
+| `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
+| `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
+| `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, build tools, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector, station markers, lake surfaces |
 | `scripts/hud.gd` | Season header and Next season button; Season tab with the season report (supply, money, approval and its main causes, the player's measurements with what would measure them, the events, the measured discharge chart; the simulated season for a landscape-only package); the end-of-season summary at the top of the map (dismissible, never blocking); the status line (catchment name from `regions/<region>/catchment_titles.toml`, area, hovered unit); the About window with the technical details of the map and model; the top-bar note of a landscape-only package |
@@ -255,6 +291,12 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 
 ## Extension API (classes in `sim/upstream-godot/src/lib.rs`)
 
+- Loading on a worker thread: `UpstreamSim.start_load(dir, regions)` (`regions` gives the flood rules of the
+  Floodplains view of a landscape-only package, "" none) or `UpstreamActions.start_load(sim, dir, regions, region,
+  seed, stress)` start it, `load_progress()` returns `stage`, `stage_index`, `stage_count`, `label`, `labels`,
+  `detail`, `fraction` (0 to 1, never falling), `elapsed_s`, `stage_seconds` (label to seconds) and `finished`,
+  and `finish_load()` installs the result ("" or the error). The blocking `load` runs the same code
+  (`load_thread::load`).
 - `UpstreamSim`: `load(dir)` (runs the spin-up), `spinup()` (cycles, converged, storage), `advance_season()`,
   `can_advance()`, `current_date()`, `current_season()`, `current_year()`, `has_report()`,
   `last_season()` (dictionary: precipitation, rain, snowfall, melt, recharge, evapotranspiration, generated_runoff, discharge,
@@ -315,7 +357,7 @@ tables in the package: `cargo run --release -p upstream-godot --bin export_deman
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
-`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health`, `law_health` and `law_land` (the Law window scrolled to Public health or to Land, fields and roads: soil protection, fertiliser limit, road-salt limit). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force); `UPSTREAM_LAW_SLIDER=id=level` moves the slider of one law in the law window, so its quote (capital, delay, money, enforcement, target approval) shows. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
+`UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health`, `law_health`, `law_land` and `law_buildings` (the Law window scrolled to Public health, to Land, fields and roads: soil protection, fertiliser limit, road-salt limit, or to Towns and buildings: the water-saving building code, whose effect on the household demand of a unit the inspector of the water use view shows). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force); `UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]` orders floodplain reconnections before the first season (the Floodplains view after their build time); `UPSTREAM_LAW_SLIDER=id=level` moves the slider of one law in the law window, so its quote (capital, delay, money, enforcement, target approval) shows. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,
 farmland and town of a unit), `wastewater` (upgrade of the plants of a unit) and `wetland` (drain or restore the
 wetland of a unit; `UPSTREAM_WETLAND_SHARE=P` sets the target to P percent of the unit; the tool is shown only for
 packages with a wetland layer, `docs/modules/wetlands.md`), `floodplain` (`UPSTREAM_FLOOD_MODE=polder`,

@@ -286,10 +286,11 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     Some(frame)
 }
 
-/// The rows of the common inspector that the view keeps: for the Wetlands view only the unit
-/// line (the class-map rows of the geology are not about wetlands), for other views all.
+/// The rows of the common inspector that the view keeps: for the Wetlands and Floodplains views
+/// only the unit line (the class-map rows of the geology are not about them), for other views
+/// all.
 pub fn base_rows<'a>(view_id: &str, rows: &'a [(String, String)]) -> &'a [(String, String)] {
-    if builds(view_id) {
+    if builds(view_id) || crate::floodplain_views::builds(view_id) {
         &rows[..rows.len().min(1)]
     } else {
         rows

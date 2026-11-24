@@ -241,3 +241,71 @@ fn the_connection_lead_skips_foreign_units() {
         "the lead moves the player's units"
     );
 }
+
+/// The water-saving building code through the game: the quote names its supporters and opponents
+/// with an enforcement cost; the law is pending for its delay and then cuts the household demand
+/// of the player's units, which the inspector row of the water use view reports, while the units
+/// abroad keep the demand of the table and their row says that the law does not apply there.
+#[test]
+fn the_building_code_cuts_household_demand_at_home_only() {
+    let (mut c, mut g, _) = campaign_owned(&[2], true);
+    let row = |g: &Game, u: usize| crate::landscape_views::building_code_row(g, u);
+    let off = row(&g, 0);
+    assert_eq!(off[0].0, "Building code");
+    assert!(off[0].1.contains("No water-saving rules"), "{off:?}");
+    assert!(row(&g, 2)[0].1.contains("do not apply abroad"));
+    let (approval, enforcement) = c.policy_effects("building_code", 1.0, None);
+    let points = |name: &str| approval.iter().find(|a| a.0 == name).map(|a| a.1);
+    assert!(
+        points("Environmental groups").is_some_and(|p| p > 10.0),
+        "{approval:?}"
+    );
+    assert!(points("Water utilities").is_some_and(|p| p > 5.0));
+    assert!(points("Industry and energy producers").is_some_and(|p| p < -5.0));
+    assert!(points("Households and cities").is_some_and(|p| p < 0.0));
+    assert!(enforcement > 0.0);
+    c.state.political_capital = 100.0;
+    c.plan_policy("building_code", 1.0, None).unwrap();
+    c.advance(&mut g).unwrap();
+    let pending = row(&g, 0);
+    assert!(pending[0].1.contains("Coming in"), "{pending:?}");
+    for _ in 0..12 {
+        c.advance(&mut g).unwrap();
+    }
+    let f = &g.facts;
+    let code = f.building_code.as_ref().unwrap();
+    assert!(code.in_force && code.pending.is_none());
+    // Effect scale 0.15 at full strictness, times the compliance.
+    assert!(
+        (code.target_cut - 0.15 * code.compliance).abs() < 1e-9,
+        "{code:?}"
+    );
+    assert!(code.household_multiplier < 1.0 - 0.5 * code.target_cut);
+    for u in [0, 1, 3] {
+        let ratio = f.household_now_m3d[u] / f.household_table_m3d[u];
+        assert!(
+            (ratio - code.household_multiplier).abs() < 1e-12,
+            "unit {u}: {ratio}"
+        );
+    }
+    assert_eq!(f.household_now_m3d[2], f.household_table_m3d[2]);
+    let home = row(&g, 0);
+    assert!(
+        home[0].1.contains("In force") && home[0].1.contains("below the demand table"),
+        "{home:?}"
+    );
+    assert!(row(&g, 2)[0].1.contains("do not apply abroad"));
+    // The water system: the household claims of the season just played (same seasonal cycle in
+    // every unit) are cut at home, not abroad.
+    let water = g.basin().water.as_ref().unwrap();
+    let household = |u: usize| -> f64 {
+        water.nodes[u]
+            .demands
+            .iter()
+            .filter(|d| d.sector == upstream_sim::water_use::Sector::Household)
+            .map(|d| d.demand_m3d)
+            .sum()
+    };
+    let share = |u: usize| household(u) / f.household_table_m3d[u];
+    assert!(share(0) < 0.97 * share(2), "{} {}", share(0), share(2));
+}

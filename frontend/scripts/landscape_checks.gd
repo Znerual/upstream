@@ -343,6 +343,32 @@ func _flood_land(dir: String) -> int:
 	for u in [river, town]:
 		if u >= 0:
 			print("land-cover inspector of unit %d: %s" % [u, sim.view_inspect("landcover", u)["rows"]])
+	if river >= 0 and best[0] >= 20.0:
+		return _floodplain_view(sim, river)
+	return 0
+
+
+## The Floodplains view after the reconnection: available, the reconnected class on the map, the
+## habitat indicator with flood mapping (level 2) in the legend statement and the inspector.
+func _floodplain_view(sim, river: int) -> int:
+	if not sim.view_info("floodplains").get("available", false):
+		return _fail("the Floodplains view is not available with player actions")
+	sim.grant_node("surface_water_mapping")
+	var frame: Dictionary = sim.view_frame("floodplains")
+	var classes := PackedStringArray()
+	for c in frame["legend"]["classes"]:
+		classes.append(c["name"])
+	print("floodplains view level %d: %s; %s" % [frame["level"], ", ".join(classes), frame["statement"]])
+	if frame["level"] < 2 or not ", ".join(classes).contains("Reconnected, flooded"):
+		return _fail("the Floodplains view shows no flooding of the reconnected floodplain")
+	if not frame["statement"].contains("not a habitat model"):
+		return _fail("the Floodplains legend does not call the indicator a game indicator")
+	var rows: Array = sim.view_inspect("floodplains", river)["rows"]
+	print("floodplains inspector of unit %d: %s" % [river, rows])
+	var labels := rows.map(func(r): return r[0])
+	for l in ["Reconnected", "Restorable", "Flooded", "Habitat indicator"]:
+		if not l in labels:
+			return _fail("the Floodplains inspector lacks the row %s" % l)
 	return 0
 
 
@@ -405,4 +431,33 @@ func _land_laws(dir: String) -> int:
 	for r in sim.view_inspect("quality", unit)["rows"]:
 		if r[0] == "Road-salt limit":
 			print("water-quality inspector of unit %d: %s" % [unit, r[1]])
+	return _building_code(sim, actions, unit)
+
+
+## The water-saving building code in the Towns and buildings section: its quote, the order, the
+## law in force after its delay and the Building code row of the water use inspector.
+func _building_code(sim, actions, unit: int) -> int:
+	var code := {}
+	for p in actions.policies():
+		if p.get("buildings", false):
+			code = p
+	if code.get("id", "") != "building_code":
+		return _fail("the building code is not in the Towns and buildings section")
+	var q: Dictionary = actions.quote_policy("building_code", 0.67, "")
+	if not q["ok"] or q["approval"].is_empty() or q["enforcement_meur_year"] <= 0.0:
+		return _fail("building code quote: %s" % [q])
+	print("building_code at 0.67: %s; capital %.1f, enforcement %.2f M EUR/yr, approval %s" % [actions.policy_level_text("building_code", 0.67), q["capital"], q["enforcement_meur_year"], q["approval"]])
+	var e: String = actions.plan_policy("building_code", 0.67, "")
+	if e != "":
+		return _fail("building code: " + e)
+	for i in 10:
+		if not actions.advance_season():
+			return _fail("advance: " + actions.last_error())
+	var row := ""
+	for r in sim.view_inspect("water_use", unit)["rows"]:
+		if r[0] == "Building code":
+			row = r[1]
+	print("water use inspector of unit %d: %s" % [unit, row])
+	if not row.contains("In force") or not row.contains("below the demand table"):
+		return _fail("the water use inspector shows no building code in force: '%s'" % row)
 	return 0

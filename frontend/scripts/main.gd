@@ -6,6 +6,8 @@ extends Node3D
 ## Environment variables for automated runs:
 ##   UPSTREAM_SEASONS=N     advance N seasons before the screenshot
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
+##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
+##                          (built after 8 seasons; screenshots of the Floodplains view)
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
 ##                          wetland, floodplain, storm_water, soil_care; UPSTREAM_WETLAND_SHARE=P sets the wetland
@@ -14,7 +16,8 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health and law_land: the law window at its Public health or Land, fields and roads section)
+##                          law_health, law_land and law_buildings: the law window at its Public health, Land, fields
+##                          and roads or Towns and buildings section)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -29,6 +32,7 @@ extends Node3D
 ##                          water use view; the game year is unchanged, see sites.gd)
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
+##   UPSTREAM_LOADING_SHOTS=DIR  save screenshots of the loading screen at every stage (loading.gd)
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
@@ -45,6 +49,7 @@ const Native := preload("res://scripts/native.gd")
 const Sites := preload("res://scripts/sites.gd")
 const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
+const Loading := preload("res://scripts/loading.gd")
 
 const MAX_SIZE := 260.0  # largest orthographic size (zoomed out) of a catchment map
 var max_size := MAX_SIZE  # raised by _fit_camera for larger maps (a country package)
@@ -97,13 +102,25 @@ func _ready() -> void:
 	if err != "":
 		push_error("terrain: " + err)
 		return
+	# The package loads on a worker thread behind the loading screen (loading.gd).
+	var loading = Loading.new()
+	add_child(loading)
+	loading.setup(DataPaths.catchment_title(dir), dir)
+	var load_started := Time.get_ticks_msec()
 	sim = Native.make("UpstreamSim")
-	actions = Actions.attach(sim, dir)
+	actions = await Actions.attach_threaded(sim, dir, loading)
 	if actions == null:
-		err = sim.load(dir)
+		# The regions give the flood rules of the Floodplains view ("" in an exported game without them).
+		var regions: String = Actions.regions_dir()
+		err = sim.start_load(dir, regions if DirAccess.dir_exists_absolute(regions) else "")
+		if err == "":
+			err = await loading.run(sim)
 		if err != "":
+			loading.show_error(err)
 			push_error("simulation: " + err)
 			return
+	var loaded_ms := Time.get_ticks_msec() - load_started
+	await loading.start_map()
 
 	_build_environment()
 	_build_map()
@@ -148,6 +165,8 @@ func _ready() -> void:
 	if sites != null:
 		sites.set_reference_zoom(camera.size)
 	_dev_camera()
+	print("upstream: package loaded in %.1f s, map built in %.1f s" % [loaded_ms / 1000.0, loading.map_ms() / 1000.0])
+	loading.close()
 
 	intro = Intro.new()
 	add_child(intro)
@@ -468,6 +487,12 @@ func _screenshot_run(path: String) -> void:
 			var err: String = actions.api.plan_policy(parts[0], float(parts[1]), "") if parts.size() == 2 else "expected id=level"
 			if err != "":
 				push_warning("UPSTREAM_PLAN_LAW %s: %s" % [entry, err])
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_FLOODPLAIN") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_FLOODPLAIN").split(",", false):
+			var parts := entry.split("=")
+			var err: String = actions.api.plan("floodplain", {"unit": int(parts[0]), "hectares": float(parts[1])}) if parts.size() == 2 else "expected unit=hectares"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_FLOODPLAIN %s: %s" % [entry, err])
 	for i in seasons:
 		_advance(i == seasons - 1)
 	if action_panels != null:
@@ -522,5 +547,7 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_health()
 	elif panel == "law_land":
 		action_panels.show_law_land()
+	elif panel == "law_buildings":
+		action_panels.show_law_buildings()
 	elif panel != "":
 		action_panels.open_window(panel)

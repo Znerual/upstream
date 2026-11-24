@@ -1,0 +1,68 @@
+//! What the campaign hands to the map views and the inspector ([`CampaignFacts`] on the
+//! [`Game`]): the restorable floodplain of every unit (Floodplains view) and the household
+//! demand with the water-saving building code (inspector of the water use view).
+
+use upstream_game::data::PolicyKind;
+use upstream_game::policy;
+use upstream_sim::water_use::Sector;
+
+use super::Campaign;
+use crate::game::{BuildingCodeFacts, CampaignFacts, Game};
+
+impl Campaign {
+    /// Writes the facts of the coming season into `game.facts`.
+    pub fn publish_facts(&self, game: &mut Game) {
+        let rows = self.demand_now(game);
+        let governed: Vec<bool> = (0..self.units).map(|u| self.owners.is_own(u)).collect();
+        let hh = self.inputs.demand_multiplier[Sector::Household as usize];
+        let table: Vec<f64> = rows
+            .iter()
+            .map(|r| r.household_public + r.household_self)
+            .collect();
+        let now = table
+            .iter()
+            .zip(&governed)
+            .map(|(m3d, own)| if *own { m3d * hh } else { *m3d })
+            .collect();
+        let potential = (0..self.units)
+            .map(|u| self.floodplain_potential_ha(game, u).unwrap_or(0.0))
+            .collect();
+        game.facts = CampaignFacts {
+            floodplain_potential_ha: potential,
+            household_table_m3d: table,
+            household_now_m3d: now,
+            governed,
+            building_code: self.building_code_facts(hh),
+        };
+    }
+
+    /// The building code in force, its compliance and cut, and a pending change.
+    fn building_code_facts(&self, household_multiplier: f64) -> Option<BuildingCodeFacts> {
+        let def = self
+            .cfg
+            .policies
+            .iter()
+            .find(|d| d.kind == PolicyKind::BuildingCode)?;
+        let ps = self.state.policy(&def.id)?;
+        let corruption = self.cfg.country.country.corruption;
+        let effective = policy::effective_level(def, ps, corruption);
+        let pending = ps.pending.as_ref().map(|p| {
+            (
+                self.policy_level_text(&def.id, p.level).unwrap_or_default(),
+                p.seasons_left,
+            )
+        });
+        Some(BuildingCodeFacts {
+            name: def.name.clone(),
+            level_text: self
+                .policy_level_text(&def.id, ps.level)
+                .unwrap_or_default(),
+            in_force: ps.in_force(def),
+            compliance: policy::compliance(def, ps.enforcement, corruption),
+            target_cut: (def.effect_scale * (effective - def.default)).clamp(0.0, 1.0),
+            pending,
+            household_multiplier,
+            adjustment: self.cfg.rules.elasticity.adjustment,
+        })
+    }
+}

@@ -84,6 +84,18 @@ GDP with the levy in million EUR per year at the current GDP). A sentence for th
 allocation choices carry an `explain` sentence each. `Config::validate` rejects a policy without
 these texts.
 
+Sections of the Law window (`frontend/scripts/action_panels.gd`; flags of `UpstreamActions.policies`): the
+water laws (allocation, environmental flow, pumping quota, tariff, energy transition, municipal grants),
+"Towns and buildings" (the water-saving building code), "Public health" (public-health law) and "Land, fields
+and roads" (soil protection, fertiliser and road-salt limits). Every law row has the explanation and level
+sentence of `[policy.display]`, the setting in force and a coming change, the slider with the quote (political
+capital, delay, one-off cost, enforcement per year at full enforcement, change of every group's target
+approval; `Campaign::policy_effects`), preview, enact, cancel and repeal. The inspector of the water use view
+shows the building code for the unit (`landscape_views::building_code_row`, from `Game::facts` which
+`Campaign::publish_facts` fills after loading and after every season): the level in force, its compliance and
+the cut once the buildings follow, the household demand of the unit after the laws against the demand table,
+a coming change, and abroad that the law does not apply.
+
 Compliance `= (1 - corruption) * (floor + (1 - floor) * enforcement)`; the effective level of a
 law is `default + compliance * (level - default)`. Allocation rules apply only when compliance is
 at least 0.5. Delay: a decision after season s with delay d is in force for season s + 1 + d.
@@ -98,7 +110,7 @@ Explicit mappings to the simulation (`policy.rs`, all tested):
 | env_flow level f | `EnvFlow::FractionOfMean(f_eff)` (`Off` at 0); range from Tennant 1976 |
 | pumping_quota strictness q | `Law::enforce_permits = q_eff > 0`; `SimInputs::permit_scale = 1 - 0.6 q_eff` |
 | tariff price ratio r | demand multiplier `r^e` per sector, constant elasticity e (rules.toml), closing `adjustment` of the gap per season |
-| building_code q | household demand times `1 - 0.15 q_eff` |
+| building_code q | household demand times `1 - 0.15 q_eff` (the player's units only; the demand multiplier closes `adjustment` of the gap to its target each season) |
 | fertiliser_limit q | `fertiliser_surplus_multiplier = 1 - 0.5 q_eff` |
 | road_salt_limit q | `road_salt_multiplier = 1 - 0.5 q_eff` |
 | tax level | revenue `level_eff * GDP / 4` |
@@ -221,7 +233,10 @@ now holds the pipes only, so the renewal of the works (about 25 MEUR a year of e
 **Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
 (after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
 run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
-observed gauge record transferred with `Q ~ A^0.75` as fallback). The model's daily peaks at the
+observed gauge record transferred with `Q ~ A^0.75` as fallback; `costs::unit_flood_statistics`). The annual maxima
+are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
+record years and the path, size and modification time of every package file, so a later start reads them instead
+of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the
 Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
 never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
 `Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:
@@ -324,7 +339,7 @@ downstream, climate, land-use weather effects, the river itself). Each lever bel
 | Prior appropriation along the river (the call) | rule | the call acts between the player's reaches only: a right abroad neither calls nor is called; a call of the player passes through a stretch abroad | `water_use::river_call` (`calling_path`) |
 | Environmental flow (env_flow) | rule | not reserved at the river sources of units abroad | `allocate` (`governed_sources`) |
 | Permits and the pumping quota (pumping_quota) | rule | claims abroad are not capped; the permit scale does not change their permits | `allocate`, `Campaign::set_season` |
-| Tariff and building code (demand multipliers) | rule | demand abroad is that of the table | `Campaign::set_season` |
+| Tariff and building code (demand multipliers) | rule | demand abroad is that of the table (the inspector row of the building code says so) | `Campaign::set_season`; test `ownership_tests::the_building_code_cuts_household_demand_at_home_only` |
 | Fertiliser limit (fertiliser_limit) | rule | the N surplus of farmland abroad is that of no law (`UnitSources::n_surplus_multiplier` 1) | `SupplyQuality::set_governed` |
 | Road-salt limit (road_salt_limit) | rule | salted road length abroad unchanged | `SupplyQuality::set_governed` |
 | Municipal grants (connection lead) | rule | connection and sewer share abroad follow the calendar year, not `year + lead` | `Campaign::demand_now`, `SupplyQuality` |
