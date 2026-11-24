@@ -1,7 +1,9 @@
 # Whole-country model (Austria as one connected model)
 
-Roadmap item 11 (`docs/design.md`, section 9). Design and stage plan; the code follows stage by stage.
-Units: m3/s, mm, km2, days.
+Roadmap item 11 (`docs/design.md`, section 9). Code: `sim/upstream-sim/src/assembly.rs` (assembly of member
+models), per-unit parameters in `basin.rs` (`Basin::unit_land`, `Karst::unit_params`) and `river.rs`
+(`RiverNetwork::reach_velocity_ms`), CLI `upstream-cli assemble` (`sim/upstream-cli/src/assemble_cmd.rs`);
+country network, forcing and regionalisation: see the stages below. Units: m3/s, mm, km2, days.
 
 So far every game package is one catchment above one gauge (Ybbs, Traun, Oetztaler Ache). The player leads a
 country, so the model has to cover the country: every river, every town, one budget and one set of laws. This
@@ -127,10 +129,19 @@ the regionalisation and shows in the water balance of the validation gauges.
 ## 2. Stages
 
 1. **Design** (this page). Done.
-2. **Assembly mechanism with a strict test.** Per-unit parameters in the basin, `assembly::assemble`,
+2. **Assembly mechanism with a strict test.** Done: per-unit parameters in the basin, `assembly::assemble`,
    `upstream-cli assemble`; the Ybbs at Greimpersdorf assembled from Ybbs above Opponitz and Ybbs between
-   Opponitz and Greimpersdorf against the monolithic Greimpersdorf model.
+   Opponitz and Greimpersdorf against the monolithic Greimpersdorf model (`docs/validation.md`,
+   "Ybbs at Greimpersdorf assembled from two catchment models"): the join reproduces the monolithic model
+   to NSE 0.999 with one parameter set; the donor parameter sets move the series more than the partition.
 3. **Austria-wide network and units**, forcing for all units, regionalised parameters, boundary inflows;
    KGE per eHYD gauge in `docs/validation.md`.
 4. **Country game package** and loading in the game, `frontend/check.sh` with the default package
    unchanged, smoke run of the country package.
+
+## 3. Tests
+
+`assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,
+different land, velocity, aquifer and karst parameters per member, to 1e-9 relative); the water balance of
+an assembled model with an aquifer link across members closes; one member assembled alone gives its own
+result bit for bit; outlets, boundary names and cycles are checked.

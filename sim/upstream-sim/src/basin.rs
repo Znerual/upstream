@@ -107,6 +107,9 @@ pub struct Karst {
     pub fraction: Vec<f64>,
     /// Store of every unit, mm over the unit's karst area.
     pub states: Vec<KarstState>,
+    /// Parameters of every unit when the units carry different sets (a model assembled from
+    /// catchments, [`crate::assembly`]); `None` uses `params` everywhere.
+    pub unit_params: Option<Vec<KarstParams>>,
 }
 
 impl Karst {
@@ -116,6 +119,7 @@ impl Karst {
             params,
             fraction,
             states,
+            unit_params: None,
         }
     }
 }
@@ -512,6 +516,12 @@ pub struct BasinDay {
 #[derive(Clone, Debug)]
 pub struct Basin {
     pub params: BasinParams,
+    /// Land parameters of every unit when the units carry different sets: a model assembled
+    /// from catchments with their own calibrated or regionalised parameters
+    /// ([`crate::assembly`], `docs/modules/country.md`). `None` uses `params.land` for every
+    /// unit. The frozen-ground switch (`params.land.frost`) and the snow and land-cover layers'
+    /// own parameters stay basin-wide.
+    pub unit_land: Option<Vec<Params>>,
     pub columns: Vec<State>,
     pub river: RiverNetwork,
     pub aquifer: Option<Aquifer>,
@@ -548,6 +558,7 @@ impl Basin {
         let columns = vec![initial; reaches.len()];
         Self {
             params,
+            unit_land: None,
             columns,
             river: RiverNetwork::new(reaches),
             aquifer: None,
@@ -719,6 +730,13 @@ impl Basin {
         let m3 = to_reach_mm * area_km2 * 1000.0;
         self.river.storage[unit] += m3;
         m3
+    }
+
+    /// Sets the land share of every unit (a model assembled from members keeps the members'
+    /// shares, see [`crate::assembly`]).
+    pub(crate) fn set_land_fractions(&mut self, fractions: Vec<f64>) {
+        assert_eq!(fractions.len(), self.columns.len(), "one share per unit");
+        self.land_fraction = fractions;
     }
 
     /// Land share of a unit (1 without a water body).
@@ -939,10 +957,11 @@ impl Basin {
             .zip(&self.land_fraction)
             .enumerate()
         {
+            let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
             let flux = match (&mut self.landcover, &mut self.snow, weather) {
                 (Some(cover), layer, w) => land_step_with_cover(
                     cover,
-                    &self.params.land,
+                    p,
                     layer.as_mut().zip(w),
                     i,
                     state,
@@ -950,17 +969,10 @@ impl Basin {
                     day_of_year,
                     lower_zone,
                 ),
-                (None, Some(layer), Some(w)) => land_step_with_snow(
-                    &self.params.land,
-                    layer,
-                    i,
-                    state,
-                    f,
-                    &w[i],
-                    day_of_year,
-                    lower_zone,
-                ),
-                _ => land::step_with(&self.params.land, state, *f, lower_zone),
+                (None, Some(layer), Some(w)) => {
+                    land_step_with_snow(p, layer, i, state, f, &w[i], day_of_year, lower_zone)
+                }
+                _ => land::step_with(p, state, *f, lower_zone),
             };
             // Glacier-covered area is not land: the column covers the rest.
             let land = land * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
@@ -972,8 +984,7 @@ impl Basin {
             day.runoff += w * flux.runoff();
             day.snow += w * state.snow;
             if self.params.land.frost.is_some() {
-                day.frozen_fraction
-                    .push(land::frozen_fraction(&self.params.land, state));
+                day.frozen_fraction.push(land::frozen_fraction(p, state));
                 day.frost_index.push(state.frost);
             } else if let Some(diagnostic) = self.frost_diagnostic.as_mut() {
                 let (index, fraction) = diagnostic.advance(i, f.temperature, state.snow);
@@ -1001,7 +1012,8 @@ impl Basin {
                 // of running off: fast runoff, interflow and percolation all feed the karst.
                 let input = runoff[i] + *r;
                 let spring = if share > 0.0 {
-                    karst::step(&k.params, &mut k.states[i], input)
+                    let p = k.unit_params.as_ref().map_or(&k.params, |v| &v[i]);
+                    karst::step(p, &mut k.states[i], input)
                 } else {
                     0.0
                 };

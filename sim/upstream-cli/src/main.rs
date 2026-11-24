@@ -47,6 +47,7 @@
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod albedo_cmd;
+mod assemble_cmd;
 mod climate_cmd;
 mod co2_pet;
 mod demand_cmd;
@@ -1600,42 +1601,14 @@ fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
         .collect()
 }
 
-fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
-    let [spartacus, discharge, lat, options @ ..] = rest else {
-        return Err("basin needs <spartacus_dir> <discharge.csv> <latitude_deg>".into());
-    };
-    let latitude: f64 = lat.parse().map_err(|_| format!("bad latitude {lat:?}"))?;
-    let options = Options::parse(options)?;
-    let groundwater = options.get("groundwater", 0u8)? == 1;
-    let started = std::time::Instant::now();
-    let snow = snow_model(&options)?;
-    let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
-    let load = LoadOptions {
-        hargreaves: match options.0.get("pet").map(String::as_str) {
-            None | Some("pm") => false,
-            Some("hargreaves") => true,
-            Some(other) => return Err(format!("unknown --pet {other:?}")),
-        },
-        from_year: options.get("from-year", 0)?,
-    };
-    let mut data = load_basin_with(
-        units_dir,
-        spartacus,
-        discharge,
-        latitude,
-        options.0.get("latitude-raster").map(String::as_str),
-        snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation),
-        &load,
-    )?;
-    if data.weather.is_empty() && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation))
-    {
-        return Err(
-            "--snow and the radiation glacier model need a forcing package (upstream-cli forcing)"
-                .into(),
-        );
-    }
-    data.glaciers = glaciers;
-    data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
+/// Spatial inputs of the distributed model from the options: the karst share per unit
+/// (`--lithology` with `--karst-table`, returned) and the aquifer pattern (`--aquifer-raster`
+/// or `--aquifer-table`, stored in `data`).
+fn spatial_inputs(
+    options: &Options,
+    data: &mut BasinData,
+    groundwater: bool,
+) -> Result<Option<Vec<f64>>, String> {
     // Karst share per unit from a lithology raster (same grid as the unit labels) and the
     // region's class table.
     let karst_share: Option<Vec<f64>> =
@@ -1754,6 +1727,46 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         println!("aquifer pattern: log10 K {lo:.2} to {hi:.2} across units");
         data.aquifer_pattern = Some(pattern);
     }
+    Ok(karst_share)
+}
+
+fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
+    let [spartacus, discharge, lat, options @ ..] = rest else {
+        return Err("basin needs <spartacus_dir> <discharge.csv> <latitude_deg>".into());
+    };
+    let latitude: f64 = lat.parse().map_err(|_| format!("bad latitude {lat:?}"))?;
+    let options = Options::parse(options)?;
+    let groundwater = options.get("groundwater", 0u8)? == 1;
+    let started = std::time::Instant::now();
+    let snow = snow_model(&options)?;
+    let glaciers = glacier_cmd::GlacierSetup::from_options(&options)?;
+    let load = LoadOptions {
+        hargreaves: match options.0.get("pet").map(String::as_str) {
+            None | Some("pm") => false,
+            Some("hargreaves") => true,
+            Some(other) => return Err(format!("unknown --pet {other:?}")),
+        },
+        from_year: options.get("from-year", 0)?,
+    };
+    let mut data = load_basin_with(
+        units_dir,
+        spartacus,
+        discharge,
+        latitude,
+        options.0.get("latitude-raster").map(String::as_str),
+        snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation),
+        &load,
+    )?;
+    if data.weather.is_empty() && (snow.is_some() || glaciers.as_ref().is_some_and(|g| g.radiation))
+    {
+        return Err(
+            "--snow and the radiation glacier model need a forcing package (upstream-cli forcing)"
+                .into(),
+        );
+    }
+    data.glaciers = glaciers;
+    data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
+    let karst_share = spatial_inputs(&options, &mut data, groundwater)?;
     println!(
         "{} units, {} links, {} days, inputs prepared in {:.1} s; groundwater model: {}",
         data.reaches.len(),
@@ -2252,6 +2265,7 @@ fn usage() -> ! {
     eprintln!(
         "       upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE] --out CSV [--radius N]"
     );
+    eprintln!("       upstream-cli assemble <spec.toml>   (one model from catchment models)");
     eprintln!(
         "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
     );
@@ -2271,6 +2285,7 @@ fn main() {
         (Some("bands"), Some(dir)) => latitude().and_then(|lat| run_bands(dir, lat, &options()?)),
         (Some("basin"), Some(dir)) => run_basin(dir, args.get(3..).unwrap_or(&[])),
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("assemble"), Some(spec)) => assemble_cmd::run(spec),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("glacier"), Some(sub)) if sub == "albedo" => {
