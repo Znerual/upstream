@@ -309,6 +309,15 @@ hzb = 208058
 params = "data/processed/goellersbach-obermallebarn/units-200/params-basin-karst.txt"
 pet = "pm"
 
+# Donor for the western flysch zone (2026-11-24): the Bregenzerach above Au, Rhenodanubian flysch of the Bregenzerwald
+# with Helvetic limestones (regions/austria/catchments/bregenzerach-au.toml). Before, Vorarlberg took the Oetztal and Traun
+# sets.
+[[donor]]
+name = "bregenzerach-au"
+hzb = 200253
+params = "data/processed/bregenzerach-au/units-200/params-basin-karst.txt"
+pet = "pm"
+
 # Glaciers: band tables from the outlines of this Austrian Glacier Inventory year (the game starts in 1950; the
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
 [glaciers]
