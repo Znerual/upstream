@@ -356,7 +356,7 @@ fn with_aquifer(b: Basin) -> Basin {
 /// Storm days every 30 days on the shared forcing.
 fn stormy(day: usize) -> Vec<Forcing> {
     let mut f = forcing(day);
-    if day % 30 == 0 {
+    if day.is_multiple_of(30) {
         for x in &mut f {
             x.precipitation += 70.0;
             x.temperature = x.temperature.max(12.0);
@@ -383,6 +383,14 @@ fn floodplains_and_storm_water_conserve_water_in_both_groundwater_modes() {
                 100 => {
                     basin.set_floodplain(0, Some(plain_params(1.5e6, 0.3)));
                     basin.set_floodplain(2, Some(plain_params(1.0e6, 0.6)));
+                    basin.set_polder(
+                        2,
+                        Some(crate::floodplain::FloodplainParams {
+                            inflow_share: 1.0,
+                            max_depth_m: 3.0,
+                            ..plain_params(0.5e6, 1.2)
+                        }),
+                    );
                     basin.set_storm_basin(1, 20_000.0, 8_000.0, 1.0, 200.0);
                     basin.set_disconnected(1, 0.5);
                     basin.set_compaction(0, 0.1);
@@ -391,6 +399,7 @@ fn floodplains_and_storm_water_conserve_water_in_both_groundwater_modes() {
                     // A smaller floodplain, a removed one, a smaller basin.
                     basin.set_floodplain(0, Some(plain_params(0.4e6, 0.3)));
                     basin.set_floodplain(2, None);
+                    basin.set_polder(2, None);
                     basin.set_storm_basin(1, 2_000.0, 800.0, 1.0, 200.0);
                 }
                 900 => basin.set_storm_basin(1, 0.0, 0.0, 1.0, 0.0),
@@ -475,12 +484,10 @@ fn storm_water_measures_lower_the_urban_runoff_of_a_storm() {
 /// fields do; against a compaction reference a loose field sheds less than the calibrated one.
 #[test]
 fn compaction_acts_on_the_exposed_classes_and_against_the_reference() {
-    let table = COMMON.replace(
-        "infiltration_factor = 3.0",
-        "infiltration_factor = 3.0\ncompaction_exposure = 0.0",
-    );
+    // The shipped table gives forests no exposure and cropland full exposure.
+    let table = COMMON;
     let storm = |forest: f64, compaction: f64, reference: f64| {
-        let tbl = ClassTable::parse(&table).unwrap();
+        let tbl = ClassTable::parse(table).unwrap();
         let areas: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
         let mut p = params();
         p.land.layers = Some(crate::soil::SoilLayers {

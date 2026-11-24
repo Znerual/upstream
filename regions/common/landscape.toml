@@ -58,6 +58,144 @@ points_per_percent = -5.0
 group = "environmentalists"
 points_per_percent = 8.0
 
+[floodplain]
+# Floodplain reconnection and levee setback (sim/upstream-sim/src/floodplain.rs, game rules in
+# sim/upstream-godot/src/flood_land.rs, docs/modules/floodplains.md). The order names the hectares
+# of former floodplain that are reconnected to the river of a unit (levees removed or set back,
+# side channels opened); the river floods them above the bankfull flow. Project
+# `floodplain_restoration` (projects.toml), one unit per hectare.
+project = "floodplain_restoration"
+# Restorable floodplain of a unit: a strip along its reach whose width grows with the square root
+# of the mean annual flood (downstream hydraulic geometry: channel width ~ Q^0.5, Leopold and
+# Maddock 1953, USGS Professional Paper 252), width_m = width_per_sqrt_flow * sqrt(mean annual
+# maximum daily flow in m3/s), capped at max_unit_share of the unit area. The coefficient is a game
+# value: 15 gives about 210 m for a river with a 200 m3/s mean annual flood and 30 m for a brook
+# with 4 m3/s, a few channel widths (no floodplain map in the package; status estimated).
+width_per_sqrt_flow = 15.0
+max_unit_share = 0.08
+# Smallest order, ha.
+min_hectares = 5.0
+# Mean depth of the flooded floodplain at full storage, m: modelled floodplain water levels rise
+# 0.5 to 1.6 m on a reconnected reach (Acreman, Riddington and Booker 2003, Hydrology and Earth
+# System Sciences 7, 75-85); 1 m average depth is the order Acreman et al. quote from Hooijer
+# (1996) for the Shannon callows. status: derived.
+depth_m = 1.0
+# The river spills onto the floodplain above the bankfull flow, taken as the flow of this return
+# period of the unit's annual maximum series (about 1.5 years: Leopold, Wolman and Miller 1964;
+# Williams 1978, Water Resources Research 14, 1141-1154, found a wide spread). status: literature
+# value, not checked against the primary source.
+bankfull_return_years = 1.5
+# Share of the overbank flow held as still water on the floodplain (the rest is conveyed over it).
+# Game value, set so that a fully reconnected reach cuts its own peak by about 10 to 15 percent
+# (Acreman et al. 2003, table 1: -10 to -16 percent peak flow after restoring the channel to its
+# pre-engineered size; Eder et al. 2024, Natural Hazards 121, 623-660: active Danube floodplains up
+# to -17 percent for a 100-year flood). status: estimated.
+inflow_share = 0.5
+# Return of the water to the river after the flood, time constant in days. status: estimated.
+release_days = 5.0
+# Seepage through the flooded floodplain to the groundwater, mm per day over the flooded area. No
+# primary field value was found; clogging and soil type control it (Doble et al. 2011, MODSIM);
+# 10 mm/day is a silty floodplain soil (game value). status: estimated.
+seepage_mm_day = 10.0
+
+# Interest groups: reconnected floodplain in percent of the area of the player's units (target
+# approval per percent, every season while it lasts, as the wetland orders). Floodplain forests and
+# side arms are what environmental groups campaign for (Hainburg 1984); the land leaves farming.
+# status: estimated (game design).
+[[floodplain.approval]]
+group = "environmentalists"
+points_per_percent = 10.0
+[[floodplain.approval]]
+group = "farmers"
+points_per_percent = -4.0
+
+[polder]
+# Controlled retention polder: a diked basin on the floodplain whose inlet opens only for large
+# floods. Project `retention_polder`, one unit per Mm3. It takes floodplain land of the same unit
+# (restorable floodplain shared with the reconnection order).
+project = "retention_polder"
+# Mean depth when full, m: Altenheim polders on the Upper Rhine hold about 17.6 Mm3 on 520 ha
+# (3.4 m; OiEau case page, secondary). status: estimated.
+depth_m = 3.0
+min_hectares = 10.0
+# The inlet opens above the flow of this return period (the Altenheim polders are used about every
+# ten years, secondary); the whole flow above it enters while there is room.
+open_return_years = 10.0
+inflow_share = 1.0
+# Controlled emptying after the flood, days, and seepage as the floodplain. status: estimated.
+release_days = 3.0
+seepage_mm_day = 10.0
+# Flooded fields are compensated, but farmers object to polders on their land. status: estimated.
+[[polder.approval]]
+group = "farmers"
+points_per_percent = -3.0
+
+[storm_water]
+# Storm-water measures in the towns of a unit (sim/upstream-sim/src/stormwater.rs, the soakaways of
+# the land-cover tiles, the overflow factor of the quality sources; docs/modules/stormwater.md).
+# Every order raises the share of the unit's sealed area (impervious share of its land cover) that
+# a measure covers by `share`, at most `max_step` per order and `max_share` in total.
+max_step = 0.25
+# Retention: open retention and infiltration basins (storage tanks in combined systems) for the
+# sealed area served. Design volume per hectare of sealed area, m3: DWA-A 117 sizing gives about
+# 180 to 360 m3/ha for throttles of 20 down to 3 l/(s ha) (worked examples of the Bavarian LfU
+# Merkblatt 4.3/9, secondary); combined-sewer storage needs at least about 15 m3/ha (OEWAV RB 19,
+# secondary). status: derived.
+retention_m3_per_ha = 200.0
+# Mean depth of a basin (floor area = volume / depth), m; floor infiltration, mm per day (a
+# partly clogged infiltration basin, about 2e-6 m/s); emptying time constant of the throttle, days
+# (a basin should be empty within about a day). status: estimated.
+retention_depth_m = 1.5
+retention_seepage_mm_day = 200.0
+retention_release_days = 1.0
+# Share of the overflow load that storage removes at full cover of the sealed area. The Austrian
+# KARL study: above a hydraulic efficiency of 60 percent the overflow target of RB 19 is met; the
+# RB 19 minimum design brings 40 to 60 percent of the annual rain runoff to the plant (BMLUK).
+# status: estimated (game value).
+retention_overflow_cut = 0.5
+retention_max_share = 1.0
+# Unsealing and disconnection: roofs and yards drained to soakaways, swales, green roofs, permeable
+# paving. Green roofs keep 27 to 81 percent of the annual rain (Mentens et al. 2006, Landscape and
+# Urban Planning 77, 217-226, secondary); soakaways take nearly all of it. At most this share of
+# the sealed area can be disconnected (streets and dense centres stay connected). status: estimated.
+unsealing_max_share = 0.6
+# Separation of combined sewers: storm water gets its own sewer to the river, the overflows of the
+# separated share end. Needs a wastewater plant in the unit (a combined system). Austria: about 26
+# percent of the sewer network is combined (BMLUK UWWTD report; secondary). status: estimated.
+separation_max_share = 1.0
+
+[soil_care]
+# Soil-care programme on the farmland of one unit: controlled-traffic farming (fixed wheel lanes),
+# lighter machinery with low tyre pressure, cover crops; paid per hectare and year (project
+# `soil_care`, unit 100 ha of farmland = crop plus grass of the unit). Cut of the unit's field
+# compaction while the programme runs. Controlled traffic lowered runoff by 36 percent against
+# wheeled plots in Queensland (Li et al. 2007, Soil and Tillage Research 97, 282-292, secondary);
+# the cut is a game value. status: estimated.
+compaction_cut = 0.6
+# Farmers take the payments: target approval per percent of the player's farmland enrolled.
+[[soil_care.approval]]
+group = "farmers"
+points_per_percent = 0.15
+
+[compaction]
+# Compacted share of the field surface (cropland exposure 1, grassland and other classes by
+# `compaction_exposure` in landcover.toml), by year, interpolated, constant outside. Combine
+# harvesters grew from about 4 t (1958) to about 36 t (2020) and their front wheel loads from 1.5 to
+# 12.5 t (Keller and Or 2022, PNAS 119, e2117699119, read); about 36 percent of European cropland
+# subsoils are compacted (Harbo et al. 2025, European Journal of Soil Science, secondary). The
+# path follows the machinery weights to a third of the field surface; the shares are game values.
+# status: estimated.
+path = [[1950, 0.05], [1960, 0.08], [1970, 0.14], [1980, 0.20], [1990, 0.26], [2000, 0.30], [2010, 0.33], [2020, 0.35]]
+# Years of the calibration of the donors (most donors 1963-1992): the calibrated infiltration
+# capacity refers to the mean compaction of the path over them.
+reference_years = [1963, 1992]
+# Compaction follows its target with a time constant, years: it builds up within a few years of
+# heavier traffic and recovers slowly, because compacted soil "may persist for decades" (Keller
+# et al. 2021, Soil Science Society of America Journal 85, 1002-1020, abstract read). status:
+# estimated.
+build_up_years = 2.0
+recovery_years = 10.0
+
 [wastewater]
 # Design flow per person served: about 200 litres per person and day of wastewater (typical
 # 150 to 300 for central Europe; ATV-DVWK A 198 uses a similar order). status: estimated.

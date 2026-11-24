@@ -137,6 +137,26 @@ pub enum Action {
     /// Levees and walls protecting the people of `unit` in the flood zone of the design return
     /// period (`persons`, set by [`Campaign::plan`] and [`Campaign::quote`]).
     FloodProtection { unit: usize, persons: f64 },
+    /// Floodplain works along the river of `unit`: `hectares` of former floodplain reconnected
+    /// (levees removed or set back) or, with `polder`, diked as a controlled retention polder
+    /// (`flood_land.rs`).
+    Floodplain {
+        unit: usize,
+        hectares: f64,
+        polder: bool,
+    },
+    /// Storm-water measure in the towns of `unit`: `measure` is `retention`, `unsealing` or
+    /// `separation`, `share` the share of the unit's sealed area the order adds; `units` as for
+    /// land use.
+    StormWater {
+        unit: usize,
+        measure: String,
+        share: f64,
+        units: f64,
+    },
+    /// Soil-care programme (controlled traffic, cover crops) on the farmland of `unit`; `units`
+    /// (100 ha of farmland) as for land use.
+    SoilCare { unit: usize, units: f64 },
 }
 
 impl Action {
@@ -151,6 +171,14 @@ impl Action {
             Self::Wastewater { .. } => "wastewater_plant",
             Self::Station { .. } => "monitoring",
             Self::FloodProtection { .. } => "flood_protection",
+            Self::Floodplain { polder: true, .. } => "retention_polder",
+            Self::Floodplain { .. } => "floodplain_restoration",
+            Self::StormWater { measure, .. } => match measure.as_str() {
+                "retention" => "storm_retention",
+                "unsealing" => "storm_unsealing",
+                _ => "sewer_separation",
+            },
+            Self::SoilCare { .. } => "soil_care",
         }
     }
 
@@ -201,6 +229,30 @@ impl Action {
             Self::FloodProtection { unit, persons } => {
                 format!("Flood protection at unit {unit} for {persons:.0} people")
             }
+            Self::Floodplain {
+                unit,
+                hectares,
+                polder,
+            } => {
+                if *polder {
+                    format!("Retention polder of {hectares:.0} ha at unit {unit}")
+                } else {
+                    format!("Floodplain of {hectares:.0} ha reconnected at unit {unit}")
+                }
+            }
+            Self::StormWater {
+                unit,
+                measure,
+                share,
+                ..
+            } => format!(
+                "{} for {:.0} percent of the sealed area of unit {unit}",
+                flood_land::measure_name(measure),
+                100.0 * share
+            ),
+            Self::SoilCare { unit, .. } => {
+                format!("Soil-care programme on the farmland of unit {unit}")
+            }
         }
     }
 
@@ -221,7 +273,10 @@ impl Action {
             | Self::LandUse { unit, .. }
             | Self::Wetland { unit, .. }
             | Self::Wastewater { unit, .. }
-            | Self::FloodProtection { unit, .. } => Some(*unit),
+            | Self::FloodProtection { unit, .. }
+            | Self::Floodplain { unit, .. }
+            | Self::StormWater { unit, .. }
+            | Self::SoilCare { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -241,6 +296,15 @@ impl Action {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
             Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
+            Self::Floodplain {
+                hectares, polder, ..
+            } => {
+                if *polder {
+                    hectares * 1.0e4 * LandscapeRules::shared().polder.depth_m
+                } else {
+                    *hectares
+                }
+            }
             Self::Treatment {
                 capacity_m3d,
                 train,
@@ -254,7 +318,9 @@ impl Action {
             }
             Self::LandUse { units, .. }
             | Self::Wetland { units, .. }
-            | Self::Wastewater { units, .. } => {
+            | Self::Wastewater { units, .. }
+            | Self::StormWater { units, .. }
+            | Self::SoilCare { units, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
                     units: *units,
@@ -530,6 +596,8 @@ pub struct Campaign {
     owners: Ownership,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
+    /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
+    flood_land: flood_land::FloodLand,
 }
 
 impl Campaign {
@@ -610,7 +678,8 @@ impl Campaign {
                 reference_population: reference.iter().map(|r| r.population).collect(),
             }
         });
-        let game = Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
+        let mut game =
+            Game::with_landscape(package, crate::game::DEFAULT_WARMUP_YEARS, water, setup)?;
         // Flood statistics from the game's own hydrology; the gauge record where the run is
         // too short.
         let simulated = costs::fit_annual_maxima(
@@ -663,7 +732,10 @@ impl Campaign {
             news: Vec::new(),
             owners,
             flood_stats,
+            flood_land: flood_land::FloodLand::default(),
         };
+        let mut campaign = campaign;
+        campaign.init_flood_land(&mut game);
         Ok((campaign, game))
     }
 
@@ -852,7 +924,10 @@ impl Campaign {
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
                 | Action::Wastewater { .. }
-                | Action::FloodProtection { .. } => {}
+                | Action::FloodProtection { .. }
+                | Action::Floodplain { .. }
+                | Action::StormWater { .. }
+                | Action::SoilCare { .. } => {}
             }
         }
         infra
@@ -1131,6 +1206,12 @@ impl Campaign {
                     g.quantile(base)
                 )
             }
+            Action::Floodplain { .. } | Action::StormWater { .. } | Action::SoilCare { .. } => {
+                let (effect, units) =
+                    self.quote_flood_land(game, action, &committed, &mut warnings)?;
+                priced_units = units;
+                effect
+            }
             Action::Station { type_id, unit } => {
                 let t = game
                     .knowledge
@@ -1205,6 +1286,13 @@ impl Campaign {
     /// Queues a build order for the end of the season. Returns its index in the plan.
     pub fn plan(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
         self.quote(game, &action)?;
+        let flood_units = match &action {
+            Action::StormWater { .. } | Action::SoilCare { .. } => self
+                .quote_flood_land(game, &action, &self.committed(), &mut Vec::new())?
+                .1
+                .unwrap_or(0.0),
+            _ => 0.0,
+        };
         // Land-use and wastewater orders carry their cost weight (what the quote priced).
         match &mut action {
             Action::LandUse {
@@ -1220,6 +1308,9 @@ impl Campaign {
             }
             Action::FloodProtection { unit, persons } => {
                 *persons = self.flood_zone_people(&self.demand_now(game), *unit);
+            }
+            Action::StormWater { units, .. } | Action::SoilCare { units, .. } => {
+                *units = flood_units;
             }
             _ => {}
         }
@@ -1523,6 +1614,8 @@ impl Campaign {
             climate.set_multiplier(self.inputs.emissions_multiplier);
         }
         self.prepare_landscape(game, &rows);
+        // Floodplains, polders, storm water and the compaction of the fields.
+        self.apply_flood_land(game);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -1958,7 +2051,11 @@ impl Campaign {
             policies: std::mem::take(&mut self.plan_policies),
             maintenance_level: self.plan_maintenance.take(),
             // Interest groups and the land: wetlands drained or restored so far.
-            shocks: self.scape.wetland_shocks(game),
+            shocks: {
+                let mut v = self.scape.wetland_shocks(game);
+                v.extend(self.flood_land_shocks(game));
+                v
+            },
             diplomacy: std::mem::take(&mut self.plan_diplomacy),
             ..Decisions::default()
         };
@@ -2223,9 +2320,14 @@ impl Campaign {
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
                 | Action::Wastewater { .. }
-                | Action::FloodProtection { .. } => {}
+                | Action::FloodProtection { .. }
+                | Action::Floodplain { .. }
+                | Action::StormWater { .. }
+                | Action::SoilCare { .. } => {}
             }
         }
+        // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.
+        self.scenario_flood_land(game, &mut basin, extra, inputs);
         // The quality chain does not feed back into the water balance and costs time in an
         // ensemble of many seasons: the previews run without it.
         basin.quality = None;
@@ -2378,7 +2480,10 @@ impl Campaign {
         let extra = match action {
             Action::Reservoir { unit, .. } => Some((*unit, PreviewStore::Reservoir)),
             Action::Wells { unit, .. } => Some((*unit, PreviewStore::Aquifer)),
-            Action::Wetland { unit, .. } => Some((*unit, PreviewStore::River)),
+            Action::Wetland { unit, .. }
+            | Action::Floodplain { unit, .. }
+            | Action::StormWater { unit, .. }
+            | Action::SoilCare { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
         self.run_preview(game, (with, extra), without, &action.label())
@@ -2789,6 +2894,9 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 }
 
 mod costs;
+pub mod flood_land;
+#[cfg(test)]
+mod flood_land_tests;
 mod health;
 #[cfg(test)]
 mod landscape_tests;

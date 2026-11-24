@@ -109,10 +109,112 @@ impl TrainDef {
     }
 }
 
+/// Floodplain reconnection (`[floodplain]` of `landscape.toml`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct FloodplainRules {
+    pub project: String,
+    /// Width of the restorable floodplain per square root of the mean annual flood, m per
+    /// (m3/s)^0.5, and its cap as a share of the unit area.
+    pub width_per_sqrt_flow: f64,
+    pub max_unit_share: f64,
+    pub min_hectares: f64,
+    /// Depth at full storage, m.
+    pub depth_m: f64,
+    /// Return period of the bankfull flow, years.
+    pub bankfull_return_years: f64,
+    pub inflow_share: f64,
+    pub release_days: f64,
+    pub seepage_mm_day: f64,
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+/// Controlled retention polder (`[polder]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct PolderRules {
+    pub project: String,
+    pub depth_m: f64,
+    pub min_hectares: f64,
+    /// Return period of the flow at which the inlet opens, years.
+    pub open_return_years: f64,
+    pub inflow_share: f64,
+    pub release_days: f64,
+    pub seepage_mm_day: f64,
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+/// Storm-water measures (`[storm_water]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct StormWaterRules {
+    /// Largest share of the sealed area one order may add.
+    pub max_step: f64,
+    pub retention_m3_per_ha: f64,
+    pub retention_depth_m: f64,
+    pub retention_seepage_mm_day: f64,
+    pub retention_release_days: f64,
+    pub retention_overflow_cut: f64,
+    pub retention_max_share: f64,
+    pub unsealing_max_share: f64,
+    pub separation_max_share: f64,
+}
+
+/// Soil-care programme (`[soil_care]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct SoilCareRules {
+    /// Cut of the unit's field compaction while the programme runs (0 to 1).
+    pub compaction_cut: f64,
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+/// Baseline compaction of the fields (`[compaction]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct CompactionRules {
+    /// `[year, compacted share of the field surface]`, increasing years.
+    pub path: Vec<[f64; 2]>,
+    /// First and last year of the calibration the infiltration capacity refers to.
+    pub reference_years: [i32; 2],
+    /// Time constants of the approach to the target, years: rising and falling.
+    pub build_up_years: f64,
+    pub recovery_years: f64,
+}
+
+impl CompactionRules {
+    /// Compacted share of the field surface in `year` (linear between the points, constant
+    /// outside).
+    pub fn at(&self, year: f64) -> f64 {
+        let p = &self.path;
+        match p.iter().position(|q| q[0] > year) {
+            None => p.last().map_or(0.0, |q| q[1]),
+            Some(0) => p[0][1],
+            Some(i) => {
+                let (a, b) = (p[i - 1], p[i]);
+                a[1] + (b[1] - a[1]) * (year - a[0]) / (b[0] - a[0])
+            }
+        }
+    }
+
+    /// Mean compaction of the calibration years (the reference of the calibrated soil).
+    pub fn reference(&self) -> f64 {
+        let [a, b] = self.reference_years;
+        let n = (b - a + 1).max(1);
+        (a..=b.max(a))
+            .map(|y| self.at(f64::from(y) + 0.5))
+            .sum::<f64>()
+            / f64::from(n)
+    }
+}
+
 #[derive(Clone, Debug, Deserialize)]
 pub struct LandscapeRules {
     pub land_use: LandUseRules,
     pub wetland: WetlandRules,
+    pub floodplain: FloodplainRules,
+    pub polder: PolderRules,
+    pub storm_water: StormWaterRules,
+    pub soil_care: SoilCareRules,
+    pub compaction: CompactionRules,
     pub wastewater: WastewaterRules,
     #[serde(rename = "treatment_train")]
     pub trains: Vec<TrainDef>,
@@ -128,6 +230,19 @@ impl LandscapeRules {
         }
         if rules.trains.is_empty() {
             return Err("landscape.toml has no treatment train".into());
+        }
+        if rules.compaction.path.is_empty()
+            || rules.compaction.path.windows(2).any(|w| w[1][0] <= w[0][0])
+            || rules
+                .compaction
+                .path
+                .iter()
+                .any(|p| !(0.0..=1.0).contains(&p[1]))
+        {
+            return Err(
+                "landscape.toml: [compaction] path needs increasing years and shares in 0..1"
+                    .into(),
+            );
         }
         Ok(rules)
     }
@@ -627,6 +742,22 @@ mod tests {
             assert_eq!(t.train().stages.len(), t.stages.len(), "{}", t.id);
         }
         assert!(r.land_use.cost_factor.contains_key("built"));
+    }
+
+    #[test]
+    fn the_compaction_path_interpolates_and_its_reference_is_the_calibration_mean() {
+        let c = LandscapeRules::default_rules().compaction;
+        assert!((c.at(1900.0) - c.path[0][1]).abs() < 1e-12);
+        assert!((c.at(2100.0) - c.path.last().unwrap()[1]).abs() < 1e-12);
+        let mid = 0.5 * (c.path[0][0] + c.path[1][0]);
+        assert!((c.at(mid) - 0.5 * (c.path[0][1] + c.path[1][1])).abs() < 1e-12);
+        // The path rises, so the reference lies between its value at the two ends.
+        let [a, b] = c.reference_years;
+        let r = c.reference();
+        assert!(
+            r > c.at(f64::from(a)) && r < c.at(f64::from(b) + 1.0),
+            "{r}"
+        );
     }
 
     #[test]

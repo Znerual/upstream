@@ -41,8 +41,11 @@ pub struct RiverNetwork {
     /// [`RiverNetwork::step_with`] for all reaches. A model assembled from catchments with
     /// different calibrated velocities sets it ([`crate::assembly`]).
     pub reach_velocity_ms: Option<Vec<f64>>,
-    /// Floodplain or polder beside each reach, if any ([`crate::floodplain`]). Empty: none.
+    /// Floodplain beside each reach, if any ([`crate::floodplain`]). Empty: none.
     pub floodplains: Vec<Option<Floodplain>>,
+    /// Controlled retention polder beside each reach, if any (the same store with a higher
+    /// threshold, stepped after the floodplain). Empty: none.
+    pub polders: Vec<Option<Floodplain>>,
     order: Vec<usize>,
 }
 
@@ -84,7 +87,7 @@ pub struct RiverDay {
     pub body_inflow_m3: Vec<f64>,
     pub body_storage_start_m3: Vec<f64>,
     pub body_storage_end_m3: Vec<f64>,
-    /// Floodplain exchanges per reach (zeros without one), m3: taken from the river, given back,
+    /// Floodplain and polder exchanges per reach (zeros without one), m3: taken from the river, given back,
     /// evaporated and seeped to the groundwater. `storage_*_m3` do not include the floodplain;
     /// the reach's routed outflow is `outflow (or body inflow) + floodplain_inflow -
     /// floodplain_release`.
@@ -124,6 +127,7 @@ impl RiverNetwork {
             storage: vec![0.0; n],
             reach_velocity_ms: None,
             floodplains: Vec::new(),
+            polders: Vec::new(),
             reaches,
             order,
         }
@@ -140,6 +144,7 @@ impl RiverNetwork {
         let plains: f64 = self
             .floodplains
             .iter()
+            .chain(&self.polders)
             .flatten()
             .map(Floodplain::water_m3)
             .sum();
@@ -151,6 +156,11 @@ impl RiverNetwork {
         self.floodplains.get(reach).and_then(Option::as_ref)
     }
 
+    /// Polder of `reach`, if any.
+    pub fn polder(&self, reach: usize) -> Option<&Floodplain> {
+        self.polders.get(reach).and_then(Option::as_ref)
+    }
+
     /// Sets the floodplain of `reach` (`None` removes it). An existing floodplain keeps its
     /// water up to the new capacity; water above it, and all water of a removed floodplain,
     /// goes back into the reach.
@@ -159,30 +169,55 @@ impl RiverNetwork {
         reach: usize,
         params: Option<crate::floodplain::FloodplainParams>,
     ) {
-        if self.floodplains.len() != self.reaches.len() {
-            self.floodplains = vec![None; self.reaches.len()];
+        let n = self.reaches.len();
+        Self::set_store(&mut self.floodplains, &mut self.storage, n, reach, params);
+    }
+
+    /// Sets the retention polder of `reach` (`None` removes it), as [`Self::set_floodplain`].
+    pub fn set_polder(
+        &mut self,
+        reach: usize,
+        params: Option<crate::floodplain::FloodplainParams>,
+    ) {
+        let n = self.reaches.len();
+        Self::set_store(&mut self.polders, &mut self.storage, n, reach, params);
+    }
+
+    fn set_store(
+        stores: &mut Vec<Option<Floodplain>>,
+        storage: &mut [f64],
+        n: usize,
+        reach: usize,
+        params: Option<crate::floodplain::FloodplainParams>,
+    ) {
+        if stores.len() != n {
+            *stores = vec![None; n];
         }
-        match (params, self.floodplains[reach].as_mut()) {
-            (Some(p), Some(f)) => self.storage[reach] += f.set_params(p),
-            (Some(p), None) => self.floodplains[reach] = Some(Floodplain::new(p)),
+        match (params, stores[reach].as_mut()) {
+            (Some(p), Some(f)) => storage[reach] += f.set_params(p),
+            (Some(p), None) => stores[reach] = Some(Floodplain::new(p)),
             (None, _) => {
-                if let Some(f) = self.floodplains[reach].take() {
-                    self.storage[reach] += f.water_m3();
+                if let Some(f) = stores[reach].take() {
+                    storage[reach] += f.water_m3();
                 }
             }
         }
     }
 
-    /// Hands over the pending floodplain seepage of every reach, m3 (empty without
-    /// floodplains).
+    /// Hands over the pending seepage of the floodplains and polders of every reach, m3 (empty
+    /// without either).
     pub fn take_floodplain_seepage(&mut self) -> Vec<f64> {
-        if self.floodplains.is_empty() {
+        if self.floodplains.is_empty() && self.polders.is_empty() {
             return Vec::new();
         }
-        self.floodplains
-            .iter_mut()
-            .map(|f| f.as_mut().map_or(0.0, Floodplain::take_seepage))
-            .collect()
+        let n = self.reaches.len();
+        let mut out = vec![0.0; n];
+        for stores in [&mut self.floodplains, &mut self.polders] {
+            for (o, f) in out.iter_mut().zip(stores.iter_mut()) {
+                *o += f.as_mut().map_or(0.0, Floodplain::take_seepage);
+            }
+        }
+        out
     }
 
     /// Places a lake or reservoir at the outlet of `reach` (for example when the player
@@ -265,13 +300,15 @@ impl RiverNetwork {
             let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
             let mut out_volume = (s0 + inflow_volume - s1).max(0.0);
             self.storage[i] = s0 + inflow_volume - out_volume;
-            if let Some(plain) = self.floodplains.get_mut(i).and_then(Option::as_mut) {
-                let (out, fd) = plain.step(out_volume, input.evaporation_mm);
-                out_volume = out;
-                day.floodplain_inflow_m3[i] = fd.inflow_m3;
-                day.floodplain_release_m3[i] = fd.release_m3;
-                day.floodplain_evaporation_m3[i] = fd.evaporation_m3;
-                day.floodplain_seepage_m3[i] = fd.seepage_m3;
+            for store in [self.floodplains.get_mut(i), self.polders.get_mut(i)] {
+                if let Some(plain) = store.and_then(Option::as_mut) {
+                    let (out, fd) = plain.step(out_volume, input.evaporation_mm);
+                    out_volume = out;
+                    day.floodplain_inflow_m3[i] += fd.inflow_m3;
+                    day.floodplain_release_m3[i] += fd.release_m3;
+                    day.floodplain_evaporation_m3[i] += fd.evaporation_m3;
+                    day.floodplain_seepage_m3[i] += fd.seepage_m3;
+                }
             }
             if let Some(body) = self.waterbodies[i].as_mut() {
                 day.body_inflow_m3[i] = out_volume;

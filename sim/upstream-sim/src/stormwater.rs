@@ -98,8 +98,8 @@ mod tests {
     fn water_is_conserved_and_the_basin_stays_within_its_volume() {
         let mut b = DetentionBasin::new(5_000.0, 2_500.0, 1.0, 50.0);
         let (mut input, mut output) = (0.0, 0.0);
-        for d in 0..300 {
-            let q = if d % 9 == 0 {
+        for d in 0..300u32 {
+            let q = if d.is_multiple_of(9) {
                 20_000.0
             } else {
                 500.0 * (d % 4) as f64

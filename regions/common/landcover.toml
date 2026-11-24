@@ -50,6 +50,10 @@
 #                       sclerophyllous shrubs 0.964, temperate grassland 0.943, crops 0.961,
 #                       tundra 0.914 (for bare alpine ground); wetland and urban green take the
 #                       grassland value (estimate).
+#   compaction_exposure share of the unit's field compaction that the class takes (0 to 1; the
+#                       game sets the compacted share of the fields, docs/modules/soil.md):
+#                       cropland 1, grassland 0.5 (silage traffic and grazing), all other classes
+#                       0. Estimates.
 # kind = "land" classes run a land column; "other" classes (open water, permanent ice) are
 # handled by the water-body and glacier modules and excluded here.
 
@@ -84,6 +88,7 @@ melt_scale = 0.60
 impervious = 0.0
 co2_sensitivity = 1.0
 infiltration_factor = 3.0
+compaction_exposure = 0.0
 root_beta = 0.976
 status = "estimate"
 
@@ -104,6 +109,7 @@ melt_scale = 0.75
 impervious = 0.0
 co2_sensitivity = 1.0
 infiltration_factor = 3.0
+compaction_exposure = 0.0
 root_beta = 0.966
 status = "estimate"
 
@@ -124,6 +130,7 @@ melt_scale = 0.90
 impervious = 0.0
 co2_sensitivity = 1.0
 infiltration_factor = 2.0
+compaction_exposure = 0.0
 root_beta = 0.964
 status = "estimate"
 
@@ -144,6 +151,7 @@ melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 1.0
 infiltration_factor = 1.0
+compaction_exposure = 0.5
 root_beta = 0.943
 status = "estimate"
 
@@ -164,6 +172,7 @@ melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 0.8
 infiltration_factor = 0.6
+compaction_exposure = 1.0
 root_beta = 0.961
 status = "estimate"
 
@@ -184,6 +193,7 @@ melt_scale = 1.00
 impervious = 0.0
 co2_sensitivity = 1.0
 infiltration_factor = 1.0
+compaction_exposure = 0.0
 root_beta = 0.943
 status = "estimate"
 
@@ -204,6 +214,7 @@ melt_scale = 1.10
 impervious = 0.60
 co2_sensitivity = 1.0
 infiltration_factor = 0.5
+compaction_exposure = 0.0
 root_beta = 0.943
 status = "estimate"
 
@@ -224,6 +235,7 @@ melt_scale = 1.00
 impervious = 0.20
 co2_sensitivity = 0.0
 infiltration_factor = 0.5
+compaction_exposure = 0.0
 root_beta = 0.914
 status = "estimate"
 

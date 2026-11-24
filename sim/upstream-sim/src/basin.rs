@@ -671,6 +671,12 @@ impl Basin {
         self.river.set_floodplain(unit, params);
     }
 
+    /// Sets the controlled retention polder of the reach of `unit` (a second store with a
+    /// higher threshold, stepped after the floodplain); `None` removes it.
+    pub fn set_polder(&mut self, unit: usize, params: Option<FloodplainParams>) {
+        self.river.set_polder(unit, params);
+    }
+
     /// Sets the storm-water basin of the towns of `unit` (`capacity_m3`, floor area for
     /// infiltration, emptying time constant in days, floor infiltration in mm/day); a capacity of
     /// 0 removes it. A smaller or removed basin hands its water to the unit's reach.

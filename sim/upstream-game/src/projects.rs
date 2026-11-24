@@ -194,6 +194,7 @@ pub fn capacity_totals(cfg: &Config, st: &CountryState) -> CapacityTotals {
             ProjectKind::Pipeline => t.pipeline_m3d += cap,
             ProjectKind::Desalination => t.desalination_m3d += cap,
             ProjectKind::FloodProtection => t.protected_persons += cap,
+            ProjectKind::Landscape => {}
             ProjectKind::Monitoring => {
                 t.monitoring_stations += cap;
                 if p.condition > 0.3 && !t.monitored_sites.contains(&p.site) {

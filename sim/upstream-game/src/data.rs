@@ -105,6 +105,10 @@ pub enum PolicyKind {
     /// country; a higher rate speeds up connection to the public supply and sewers
     /// (`mandatory.rs`).
     Grants,
+    /// Soil-protection rules for field traffic (axle loads, tyre pressure, no traffic on wet
+    /// soil): strictness `q` multiplies the compaction of the fields by `1 - effect_scale q` (see
+    /// `policy::SimInputs::compaction_multiplier`).
+    SoilProtection,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -218,6 +222,9 @@ pub enum ProjectKind {
     /// Levees, dykes and walls of one unit: raise the return period the settlements of the
     /// unit are protected against (`mandatory::flood_damage`); capacity is protected persons.
     FloodProtection,
+    /// Works on the land and in the towns whose effect the game applies to the basin
+    /// (floodplains, polders, storm water, soil care); no capacity total.
+    Landscape,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -1129,7 +1136,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 9);
+        assert_eq!(c.projects.len(), 15);
     }
 
     #[test]

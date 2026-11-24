@@ -397,6 +397,8 @@ pub struct SimInputs {
     pub public_health_multiplier: f64,
     /// Infected persons entering the country in the next season (cholera introduction).
     pub cholera_imports: f64,
+    /// Factor on the compaction of the fields (soil-protection law), 1 = no law.
+    pub compaction_multiplier: f64,
 }
 
 fn strict_mult(cfg: &Config, st: &CountryState, kind: PolicyKind) -> f64 {
@@ -422,6 +424,7 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
         public_health_multiplier: strict_mult(cfg, st, PolicyKind::PublicHealth),
         cholera_imports: st.epidemic.imports_next,
+        compaction_multiplier: strict_mult(cfg, st, PolicyKind::SoilProtection),
     }
 }
 
