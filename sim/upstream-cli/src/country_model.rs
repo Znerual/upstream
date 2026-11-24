@@ -1500,6 +1500,38 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     spin_up(&mut model, options)?;
+    // Soil erosion and sediment (`--sediment DIR`, docs/modules/sediment.md): attached after the
+    // spin-up, compared with the suspended loads of `--sediment-gauges` from `--sediment-from` on.
+    let sediment = crate::sediment_cmd::Settings::load(options)?;
+    let (mut sed_gauges, mut recorder) = (Vec::new(), None);
+    let sed_from: i32 = options.get("sediment-from", 2008)?;
+    if let Some(s) = &sediment {
+        s.attach_to(&mut model.basin)?;
+        if let Some(path) = options.0.get("sediment-gauges") {
+            let (g, rejected) = place_gauges(
+                units_dir,
+                &net,
+                path,
+                &model.dates,
+                options.get("sediment-tolerance", 0.3)?,
+            )?;
+            println!("sediment: {} gauges placed, {rejected} not placed", g.len());
+            sed_gauges = g;
+        }
+        let mut rec = crate::sediment_cmd::Recorder::new(net.reaches.len(), 0, sed_from);
+        if let Some(owner) = options.0.get("sediment-owner") {
+            let mut mask = vec![false; net.reaches.len()];
+            for r in crate::read_csv(&format!("{units_dir}/owners.csv"))? {
+                let u = crate::field(&r, "unit")? as usize;
+                if u < mask.len() && r.get("owner").is_some_and(|o| o == owner) {
+                    mask[u] = true;
+                }
+            }
+            rec = rec.with_mask(mask);
+        }
+        recorder = Some(rec);
+    }
+    let mut sed_sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); sed_gauges.len()];
     let started = std::time::Instant::now();
     let watched: Vec<usize> = gauges.iter().map(|g| g.unit).collect();
     let mut sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); gauges.len()];
@@ -1518,6 +1550,12 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         let d = model.basin.step(day);
         for (s, &u) in sim.iter_mut().zip(&watched) {
             s.push(d.outflow[u]);
+        }
+        if let Some(rec) = recorder.as_mut() {
+            rec.day(date, &model.basin, &d);
+            for (s, g) in sed_sim.iter_mut().zip(&sed_gauges) {
+                s.push(d.sediment.as_ref().map_or(0.0, |x| x.outflow_t[g.unit]));
+            }
         }
         outlet.push(d.outflow[main_outlet]);
     }
@@ -1603,6 +1641,17 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         csv.push_str(&format!("{d},{q:.2}\n"));
     }
     fs::write(format!("{out}/main_outlet.csv"), csv).map_err(|e| e.to_string())?;
+    if let Some(rec) = recorder {
+        rec.write(&format!("{out}/sediment"), &model.basin)?;
+        crate::sediment_cmd::compare_gauges(
+            &sed_gauges,
+            &sed_sim,
+            &model.dates,
+            &net.upstream_km2,
+            sed_from,
+            &format!("{out}/sediment/sediment-gauges.csv"),
+        )?;
+    }
     println!("wrote {out}/validation.csv");
     Ok(())
 }

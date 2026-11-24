@@ -1,0 +1,327 @@
+use super::*;
+use crate::lakes::{Bathymetry, ReleasePolicy, Reservoir, ReservoirParams, RuleCurve};
+use crate::river::{Reach, ReachInput};
+
+/// Deterministic pseudo-random numbers in [0, 1).
+struct Lcg(u64);
+impl Lcg {
+    fn next(&mut self) -> f64 {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (self.0 >> 11) as f64 / (1u64 << 53) as f64
+    }
+}
+
+/// Two headwater reaches joining into an outlet reach.
+fn y_network() -> RiverNetwork {
+    RiverNetwork::new(vec![
+        Reach {
+            downstream: Some(2),
+            area_km2: 40.0,
+            length_km: 6.0,
+        },
+        Reach {
+            downstream: Some(2),
+            area_km2: 60.0,
+            length_km: 8.0,
+        },
+        Reach {
+            downstream: None,
+            area_km2: 50.0,
+            length_km: 10.0,
+        },
+    ])
+}
+
+fn factors(crop_share: f64) -> UnitFactors {
+    let mut groups = BTreeMap::new();
+    groups.insert(
+        "crop".to_string(),
+        GroupRow {
+            share: crop_share,
+            kls: 0.04,
+            klsd: 0.01,
+        },
+    );
+    groups.insert(
+        "forest".to_string(),
+        GroupRow {
+            share: 1.0 - crop_share,
+            kls: 0.12,
+            klsd: 0.02,
+        },
+    );
+    UnitFactors {
+        groups,
+        all: GroupRow {
+            share: 1.0,
+            kls: 0.08,
+            klsd: 0.015,
+        },
+        k: 0.035,
+    }
+}
+
+fn reservoir() -> Reservoir {
+    Reservoir::new(
+        ReservoirParams {
+            capacity_m3: 20.0e6,
+            dead_storage_m3: 2.0e6,
+            bathymetry: Bathymetry::from_volume_area(20.0e6, 2.0e6, 1.5),
+            min_release_m3s: 0.2,
+            max_release_m3s: 50.0,
+            sedimentation_per_year: 0.0,
+            policy: ReleasePolicy::RuleCurve {
+                curve: RuleCurve::constant(0.8),
+                flood_release_days: 10.0,
+                hedging_exponent: 1.0,
+            },
+        },
+        15.0e6,
+    )
+}
+
+fn input(n: usize, rain: f64) -> UnitInput {
+    UnitInput {
+        rain_mm: vec![rain; n],
+        snow_mm: vec![0.0; n],
+        land_share: vec![1.0; n],
+        karst_share: vec![0.0; n],
+        wetland_capture: vec![0.0; n],
+        glacier_runoff_m3: vec![0.0; n],
+        compaction: vec![0.0; n],
+        compaction_reference: 0.0,
+    }
+}
+
+#[test]
+fn soil_loss_is_the_product_of_the_factors() {
+    let net = y_network();
+    let p = SedimentParams::default();
+    let layer = SedimentLayer::new(p.clone(), vec![factors(0.4); 3], &net);
+    let r = 300.0;
+    let (gross, net_t) = layer.soil_loss_t_ha(0, r, 0.0, 0.0, None);
+    let c_crop = p.cover["crop"];
+    let c_forest = p.cover["forest"];
+    let expected = r * (0.4 * c_crop * 0.04 + 0.6 * c_forest * 0.12);
+    assert!((gross - expected).abs() < 1e-12);
+    let expected_net = r * (0.4 * c_crop * 0.01 + 0.6 * c_forest * 0.02);
+    assert!((net_t - expected_net).abs() < 1e-12);
+    // More fields, more erosion; soil care lowers it; compaction raises it.
+    let more = SedimentLayer::new(p.clone(), vec![factors(0.8); 3], &net);
+    assert!(more.soil_loss_t_ha(0, r, 0.0, 0.0, None).0 > gross);
+    let mut cared = SedimentLayer::new(p.clone(), vec![factors(0.4); 3], &net);
+    cared.soil_care[0] = 1.0;
+    let with_care = cared.soil_loss_t_ha(0, r, 0.0, 0.0, None).0;
+    let crop_part = r * 0.4 * c_crop * 0.04;
+    assert!((gross - with_care - crop_part * (1.0 - p.care_cover_factor)).abs() < 1e-12);
+    let compacted = layer.soil_loss_t_ha(0, r, 0.35, 0.19, None).0;
+    let dk = rusle::permeability_k_shift(p.compaction_classes * 0.16);
+    assert!((compacted - gross - crop_part * dk / 0.035).abs() < 1e-12);
+}
+
+#[test]
+fn snow_cover_and_light_rain_do_not_erode() {
+    let mut net = y_network();
+    let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let river = net.step_with(&[1.0, 1.0, 1.0], 1.0, &[ReachInput::default(); 3], 200);
+    let d = layer.step(&input(3, 5.0), None, &river, &mut net, 1.0, 200);
+    assert!(d.eroded_t.iter().all(|&x| x == 0.0));
+    let mut snowy = input(3, 40.0);
+    snowy.snow_mm = vec![50.0; 3];
+    let river = net.step_with(&[1.0, 1.0, 1.0], 1.0, &[ReachInput::default(); 3], 201);
+    let d = layer.step(&snowy, None, &river, &mut net, 1.0, 201);
+    assert!(d.eroded_t.iter().all(|&x| x == 0.0));
+    let river = net.step_with(&[1.0, 1.0, 1.0], 1.0, &[ReachInput::default(); 3], 202);
+    let d = layer.step(&input(3, 40.0), None, &river, &mut net, 1.0, 202);
+    assert!(d.eroded_t.iter().all(|&x| x > 0.0));
+}
+
+/// Budget: sources (delivered, glacier, channel) = exported + withdrawn + floodplain + lake
+/// deposits + change of the stored sediment; stores stay non-negative.
+#[test]
+fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
+    let mut net = y_network();
+    net.set_waterbody(1, Waterbody::Reservoir(reservoir()));
+    let p = SedimentParams {
+        glacier_ssc_mg_l: 500.0,
+        transport: TransportParams {
+            channel_erodibility: 0.2,
+            ..TransportParams::default()
+        },
+        ..SedimentParams::default()
+    };
+    let mut layer = SedimentLayer::new(p, vec![factors(0.5); 3], &net);
+    let mut rng = Lcg(7);
+    for day in 0..3000u32 {
+        let wet = rng.next() < 0.3;
+        let rain = if wet { 60.0 * rng.next() } else { 0.0 };
+        let runoff: Vec<f64> = (0..3)
+            .map(|_| if wet { rain * 0.5 } else { 0.5 * rng.next() })
+            .collect();
+        let mut inputs = [ReachInput::default(); 3];
+        inputs[1].withdrawal_m3 = 2.0e4;
+        inputs[2].withdrawal_m3 = 1.0e4 * rng.next();
+        let river = net.step_with(&runoff, 1.0, &inputs, day % 365 + 1);
+        let mut inp = input(3, rain);
+        inp.glacier_runoff_m3 = vec![1.0e4 * rng.next(), 0.0, 0.0];
+        let before =
+            layer.stored_t() - layer.budget.delivered - layer.budget.glacier - layer.budget.channel
+                + layer.budget.exported
+                + layer.budget.withdrawn
+                + layer.budget.floodplain
+                + layer.budget.lake_deposit;
+        layer.step(&inp, None, &river, &mut net, 1.0, day % 365 + 1);
+        let after =
+            layer.stored_t() - layer.budget.delivered - layer.budget.glacier - layer.budget.channel
+                + layer.budget.exported
+                + layer.budget.withdrawn
+                + layer.budget.floodplain
+                + layer.budget.lake_deposit;
+        let scale = 1.0 + layer.budget.delivered + layer.budget.glacier + layer.budget.channel;
+        assert!(
+            (after - before).abs() < 1e-9 * scale,
+            "day {day}: {before} {after}"
+        );
+        assert!(
+            layer
+                .reach_t
+                .iter()
+                .chain(&layer.bed_t)
+                .chain(&layer.lake_t)
+                .all(|&x| x >= 0.0)
+        );
+    }
+    let b = layer.budget;
+    assert!(b.eroded > b.hillslope_delivered && b.hillslope_delivered > 0.0);
+    assert!(b.lake_deposit > 0.0 && b.withdrawn > 0.0 && b.exported > 0.0);
+    // The reservoir lost the deposited volume.
+    let Some(Waterbody::Reservoir(r)) = &net.waterbodies[1] else {
+        panic!()
+    };
+    assert!((r.sediment_m3 - b.reservoir_fill_m3).abs() < 1e-6);
+    assert!(
+        (b.reservoir_fill_m3 - b.lake_deposit / layer.params.deposit_density_t_m3).abs() < 1e-6
+    );
+}
+
+/// At a steady inflow and load the reservoir keeps the share of the Brune curve in the form of
+/// Voeroesmarty et al. (1997): 1 - 0.05 / sqrt(tau) for its residence time tau in years.
+#[test]
+fn reservoir_keeps_the_brune_share_at_steady_state() {
+    let mut net = RiverNetwork::new(vec![Reach {
+        downstream: None,
+        area_km2: 100.0,
+        length_km: 5.0,
+    }]);
+    let mut res = reservoir();
+    res.params.policy = ReleasePolicy::RuleCurve {
+        curve: RuleCurve::constant(0.5),
+        flood_release_days: 1.0,
+        hedging_exponent: 1.0,
+    };
+    net.set_waterbody(0, Waterbody::Reservoir(res));
+    let p = SedimentParams {
+        transport: TransportParams {
+            // A capacity far above the load: nothing settles in the reach itself.
+            c_sp: 1.0,
+            ..TransportParams::default()
+        },
+        ..SedimentParams::default()
+    };
+    let mut layer = SedimentLayer::new(p, vec![factors(0.5); 1], &net);
+    // 1 mm/day over 100 km2 = 1e5 m3/day; capacity 20e6 m3: tau about 200 days.
+    let runoff = [1.0];
+    for day in 0..4000u32 {
+        let river = net.step_with(&runoff, 1.0, &[ReachInput::default()], day % 365 + 1);
+        layer.step(&input(1, 30.0), None, &river, &mut net, 1.0, 200);
+    }
+    layer.reset_budget();
+    let mut load = 0.0;
+    let mut kept = 0.0;
+    for day in 0..365u32 {
+        let river = net.step_with(&runoff, 1.0, &[ReachInput::default()], day % 365 + 1);
+        let d = layer.step(&input(1, 30.0), None, &river, &mut net, 1.0, 200);
+        load += d.delivered_t[0];
+        kept += d.lake_deposit_t[0];
+    }
+    let cap = match &net.waterbodies[0] {
+        Some(Waterbody::Reservoir(r)) => r.capacity_m3(),
+        _ => unreachable!(),
+    };
+    let tau = 0.67 * cap / 1.0e5 / 365.0;
+    let te = 1.0 - 0.05 / tau.sqrt();
+    assert!(
+        (kept / load - te).abs() < 0.01,
+        "kept {} expected {te}",
+        kept / load
+    );
+}
+
+#[test]
+fn floods_take_up_the_bed_and_low_flow_deposits() {
+    let mut net = RiverNetwork::new(vec![Reach {
+        downstream: None,
+        area_km2: 100.0,
+        length_km: 5.0,
+    }]);
+    let p = SedimentParams {
+        transport: TransportParams {
+            c_sp: 1.0e-4,
+            sp_exp: 1.5,
+            ..TransportParams::default()
+        },
+        ..SedimentParams::default()
+    };
+    let mut layer = SedimentLayer::new(p, vec![factors(0.5); 1], &net);
+    // Low flow with a large load: deposition.
+    for day in 0..30 {
+        let river = net.step_with(&[0.2], 1.0, &[ReachInput::default()], day + 1);
+        layer.step(&input(1, 60.0), None, &river, &mut net, 1.0, 200);
+    }
+    let bed = layer.bed_t[0];
+    assert!(bed > 0.0);
+    // A dry flood (no erosive rain): the bed is taken up and the water carries it out.
+    let river = net.step_with(&[40.0], 1.0, &[ReachInput::default()], 31);
+    let d = layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+    assert!(layer.bed_t[0] < bed);
+    assert!(d.outflow_t[0] > 0.0 && d.ssc_mg_l[0] > 0.0);
+}
+
+#[test]
+fn karst_and_wetlands_keep_sediment_from_the_reach() {
+    let mut net = y_network();
+    let mut a = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let mut b = a.clone();
+    let river = net.step_with(&[5.0, 5.0, 5.0], 1.0, &[ReachInput::default(); 3], 200);
+    let plain = a.step(&input(3, 50.0), None, &river, &mut net.clone(), 1.0, 200);
+    let mut inp = input(3, 50.0);
+    inp.karst_share = vec![0.5, 0.0, 0.0];
+    inp.wetland_capture = vec![0.0, 1.0, 0.0];
+    let kept = b.step(&inp, None, &river, &mut net, 1.0, 200);
+    assert!((kept.delivered_t[0] - 0.5 * plain.delivered_t[0]).abs() < 1e-9);
+    let trap = b.params.wetland_trap;
+    assert!((kept.delivered_t[1] - (1.0 - trap) * plain.delivered_t[1]).abs() < 1e-9);
+    assert_eq!(kept.eroded_t, plain.eroded_t);
+}
+
+#[test]
+fn unit_table_and_parameters_parse() {
+    let text = "unit,group,share,kls,klsd,k\n0,all,1,0.08,0.01,0.035\n0,crop,0.3,0.05,0.008,0.035\n1,all,1,0.1,0.02,0.03\n";
+    let u = parse_units(text, 2).unwrap();
+    assert_eq!(u[0].groups["crop"].share, 0.3);
+    assert_eq!(u[0].row("forest").kls, 0.08);
+    assert_eq!(u[1].k, 0.03);
+    assert!(parse_units("unit,group,share,kls,klsd,k\n5,all,1,0,0,0\n", 2).is_err());
+    let p = SedimentParams::from_toml(
+        "[erosivity]\nalpha_warm = 0.3\n[cover]\ncrop = 0.2\n[transport]\nc_sp = 0.001\n",
+    )
+    .unwrap();
+    assert_eq!(p.erosivity.alpha_warm, 0.3);
+    assert_eq!(p.cover["crop"], 0.2);
+    assert_eq!(p.cover["forest"], SedimentParams::default().cover["forest"]);
+    assert_eq!(p.transport.c_sp, 0.001);
+    assert!(SedimentParams::from_toml("[cover]\ncrop = 2\n").is_err());
+}
