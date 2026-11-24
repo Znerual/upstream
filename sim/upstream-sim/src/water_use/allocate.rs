@@ -24,6 +24,17 @@
 //!   equal seniority pro rata: first in time, first in right of prior appropriation law.
 //!
 //! Permit quotas (`Law::enforce_permits`) cap every claim at its `permit_m3d` before ranking.
+//!
+//! Nodes outside the law ([`Node::governed`] false: units abroad in a country model, simulated
+//! but not governed by the player) are allocated as with no law in force: their claims are not
+//! capped by permits, the environmental flow is not reserved at sources only they draw on, and
+//! they share their water pro rata in one group of their own that is filled before the ranked
+//! groups of the governed nodes (it shares no source with them; under [`Model::Proportional`]
+//! all claims stay one group). Along a river ([`super::river_call`]) the call of the law acts
+//! only between governed reaches: a governed senior right downstream does not curtail an
+//! ungoverned user upstream, an ungoverned user downstream does not curtail a governed one, and
+//! an ungoverned user is limited only by the water at its own reach. Water itself crosses the
+//! border: what an upstream user takes is missing downstream.
 //! The minimum environmental flow reserves part of river sources; the rule of thumb of
 //! Tennant (1976, Fisheries 1(4), 6-10; text of the 1975 Montana report, figs. 4 and 5) is
 //! 10 % of the average flow as the minimum instantaneous flow that sustains short-term
@@ -184,6 +195,9 @@ pub struct Node {
     /// Share of network leakage that reaches the aquifer (the rest evaporates or is lost
     /// otherwise), dimensionless.
     pub leak_aquifer_share: f64,
+    /// Whether the law applies to the node (true by default). False for a node the player
+    /// does not govern (a unit abroad): see the module documentation.
+    pub governed: bool,
 }
 
 impl Node {
@@ -199,8 +213,29 @@ impl Node {
             return_cell: None,
             agri_aquifer_share: 0.0,
             leak_aquifer_share: 0.0,
+            governed: true,
         }
     }
+}
+
+/// Per source: whether the law applies to it, that is whether a governed node draws on it (a
+/// source without any link counts as governed).
+pub(crate) fn governed_sources(n_sources: usize, nodes: &[Node]) -> Vec<bool> {
+    let mut linked = vec![false; n_sources];
+    let mut governed = vec![false; n_sources];
+    for n in nodes {
+        for l in &n.links {
+            if l.source < n_sources {
+                linked[l.source] = true;
+                governed[l.source] |= n.governed;
+            }
+        }
+    }
+    linked
+        .iter()
+        .zip(&governed)
+        .map(|(&l, &g)| !l || g)
+        .collect()
 }
 
 /// Why a claim received less than it asked. The list in [`ClaimResult::reasons`] is in the
@@ -440,9 +475,13 @@ pub(super) fn allocate_inner(
     graph: Option<&RiverGraph>,
 ) -> (Allocation, Option<CallState>) {
     // Usable water per source: available minus reserve (and environmental flow), capped by capacity.
+    // The environmental flow of the law is kept only at sources of governed nodes.
+    let governed_src = governed_sources(sources.len(), nodes);
     let env: Vec<f64> = sources
         .iter()
-        .map(|s| match (s.kind, law.env_flow) {
+        .zip(&governed_src)
+        .map(|(s, &governed)| match (s.kind, law.env_flow) {
+            _ if !governed => 0.0,
             (SourceKind::River { .. }, EnvFlow::Fixed(q)) => q.max(0.0),
             (SourceKind::River { .. }, EnvFlow::FractionOfMean(f)) => {
                 f.clamp(0.0, 1.0) * s.mean_flow_m3d.max(0.0)
@@ -460,7 +499,7 @@ pub(super) fn allocate_inner(
         })
         .collect();
     // River-aware sweep: river sources of one river limit each other (river_call.rs).
-    let mut net = graph.map(|g| CallState::new(sources, &env, g));
+    let mut net = graph.map(|g| CallState::new(sources, &env, g, &governed_src));
     if let Some(n) = &net {
         n.refresh(&mut src_left);
     }
@@ -495,6 +534,7 @@ pub(super) fn allocate_inner(
             let mut need = requested;
             let mut permit_cut = None;
             if law.enforce_permits
+                && n.governed
                 && let Some(p) = d.permit_m3d
                 && need > p.max(0.0) + EPS
             {
@@ -521,8 +561,15 @@ pub(super) fn allocate_inner(
         }
     }
 
-    // Ranking groups: lists of claim indices.
-    let groups: Vec<Vec<usize>> = match &law.model {
+    // Ranking groups: lists of claim indices. Claims of ungoverned nodes form one pro-rata
+    // group of their own, filled first; the law ranks the claims of the governed nodes.
+    let ruled: Vec<usize> = (0..claims.len())
+        .filter(|&i| nodes[claims[i].node].governed)
+        .collect();
+    let free: Vec<usize> = (0..claims.len())
+        .filter(|&i| !nodes[claims[i].node].governed)
+        .collect();
+    let mut groups: Vec<Vec<usize>> = match &law.model {
         Model::Proportional => vec![(0..claims.len()).collect()],
         Model::SectorPriority(order) => {
             let mut ranked: Vec<Sector> = order.clone();
@@ -534,23 +581,27 @@ pub(super) fn allocate_inner(
             ranked
                 .iter()
                 .map(|s| {
-                    (0..claims.len())
+                    ruled
+                        .iter()
+                        .copied()
                         .filter(|&i| claims[i].sector == *s)
                         .collect()
                 })
                 .collect()
         }
         Model::Seniority => {
-            let mut ranks: Vec<u32> = claims
+            let mut ranks: Vec<u32> = ruled
                 .iter()
-                .map(|c| nodes[c.node].demands[c.demand].seniority)
+                .map(|&i| nodes[claims[i].node].demands[claims[i].demand].seniority)
                 .collect();
             ranks.sort_unstable();
             ranks.dedup();
             ranks
                 .iter()
                 .map(|r| {
-                    (0..claims.len())
+                    ruled
+                        .iter()
+                        .copied()
                         .filter(|&i| {
                             nodes[claims[i].node].demands[claims[i].demand].seniority == *r
                         })
@@ -559,6 +610,9 @@ pub(super) fn allocate_inner(
                 .collect()
         }
     };
+    if law.model != Model::Proportional && !free.is_empty() {
+        groups.insert(0, free);
+    }
 
     for group in &groups {
         for &ci in group {
@@ -1048,6 +1102,86 @@ mod tests {
         // Aquifer sources are not subject to the river rule.
         s[0].kind = SourceKind::Aquifer { cell: 0 };
         close(allocate(&s, &n, &l).claims[0].delivered_m3d, 100.0);
+    }
+
+    /// Two nodes on their own river sources; the second is outside the law (a unit abroad).
+    fn governed_and_foreign() -> ([Source; 2], [Node; 2]) {
+        let mut s = [river(100.0), river(100.0)];
+        s[1].kind = SourceKind::River { reach: 1 };
+        for src in &mut s {
+            src.mean_flow_m3d = 200.0;
+        }
+        let node = |source: usize| {
+            let mut farm = demand(Sector::Agriculture, 80.0);
+            farm.permit_m3d = Some(30.0);
+            let mut home = demand(Sector::Household, 50.0);
+            home.permit_m3d = Some(30.0);
+            Node::new(vec![farm, home], vec![link(source)])
+        };
+        let mut n = [node(0), node(1)];
+        n[1].governed = false;
+        (s, n)
+    }
+
+    #[test]
+    fn the_law_leaves_ungoverned_nodes_as_without_a_law() {
+        let (s, n) = governed_and_foreign();
+        let none = allocate(&s, &n, &law(Model::Proportional));
+        let foreign = |a: &Allocation| -> Vec<f64> {
+            a.claims
+                .iter()
+                .filter(|c| c.node == 1)
+                .map(|c| c.delivered_m3d)
+                .collect()
+        };
+        let strict = Law {
+            model: Model::SectorPriority(vec![Sector::Household]),
+            enforce_permits: true,
+            env_flow: EnvFlow::FractionOfMean(0.25),
+        };
+        let a = allocate(&s, &n, &strict);
+        // The governed node: permits cap both claims at 30, the environmental flow keeps 50 of
+        // the 100 in the river; household first.
+        close(a.source_withdrawal_m3d[0], 50.0);
+        close(a.claims[1].delivered_m3d, 30.0);
+        close(a.claims[0].delivered_m3d, 20.0);
+        // The node abroad: no permit cap, no environmental flow, pro rata as with no law.
+        assert_eq!(foreign(&a), foreign(&none));
+        close(a.source_withdrawal_m3d[1], 100.0);
+        assert!(a.claims.iter().filter(|c| c.node == 1).all(|c| {
+            !c.reasons.iter().any(|r| {
+                matches!(
+                    r,
+                    ShortageReason::PermitCap { .. } | ShortageReason::EnvironmentalFlow { .. }
+                )
+            })
+        }));
+        for model in [
+            Model::Seniority,
+            Model::SectorPriority(vec![Sector::Agriculture]),
+        ] {
+            let l = Law {
+                model,
+                enforce_permits: true,
+                env_flow: EnvFlow::Fixed(60.0),
+            };
+            assert_eq!(foreign(&allocate(&s, &n, &l)), foreign(&none));
+        }
+        assert!(a.balance_residual_m3d().abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_source_shared_with_a_governed_node_keeps_the_law() {
+        let (s, mut n) = governed_and_foreign();
+        n[1].links = vec![link(0)];
+        assert_eq!(governed_sources(2, &n), vec![true, true]);
+        // Source 0 drawn on only from abroad, source 1 by nobody.
+        n[0].links.clear();
+        assert_eq!(governed_sources(2, &n), vec![false, true]);
+        let mut l = law(Model::Proportional);
+        l.env_flow = EnvFlow::Fixed(60.0);
+        // Only the node abroad draws on source 0: no environmental flow is kept there.
+        close(allocate(&s, &n, &l).source_withdrawal_m3d[0], 100.0);
     }
 
     #[test]

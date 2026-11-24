@@ -759,11 +759,14 @@ impl Campaign {
         let mut rows = self.demand.at(year);
         // Grants to municipalities move the connection programme ahead of (or behind) the
         // historic series (`upstream_game::mandatory::step_grants`).
+        // The programme is the player's: units abroad keep the connection of the calendar year.
         let lead = self.state.grants.lead_years;
         if lead.abs() > 1e-9 {
             let led = self.demand.at(year + lead);
-            for (r, l) in rows.iter_mut().zip(&led) {
-                *r = r.with_connection_share(l.connected_share());
+            for (u, (r, l)) in rows.iter_mut().zip(&led).enumerate() {
+                if self.owners.is_own(u) {
+                    *r = r.with_connection_share(l.connected_share());
+                }
             }
         }
         if (self.stress - 1.0).abs() < 1e-12 {
@@ -1533,7 +1536,8 @@ impl Campaign {
 
     /// Sets the demands, permits and law of the coming season ([`WaterModel::set_season`]); the
     /// player's demand multipliers and permit scale apply to the player's units only, foreign
-    /// units keep the demand of the table.
+    /// units keep the demand of the table, and the law (allocation rule, permits, environmental
+    /// flow) does not apply to their nodes (`Node::governed`, `upstream_sim::water_use::allocate`).
     fn set_season(
         &self,
         model: &WaterModel,
@@ -1543,6 +1547,9 @@ impl Campaign {
         inputs: &SimInputs,
     ) {
         let setup = SeasonSetup::new(rows, season, inputs);
+        for (u, node) in water.nodes.iter_mut().enumerate() {
+            node.governed = self.owners.is_own(u);
+        }
         if !self.owners.has_foreign() {
             model.set_season(water, &setup, &self.params);
             return;
@@ -1647,6 +1654,10 @@ impl Campaign {
                 self.inputs.fertiliser_surplus_multiplier,
                 self.inputs.road_salt_multiplier,
             );
+            // The laws and the connection lead act on the player's units only.
+            if self.owners.has_foreign() {
+                q.set_governed(&self.owners.own_mask());
+            }
         }
         // Public health of the coming season: healthcare level from the knowledge tree, the
         // public-health law, and the cholera cases that enter the country.
@@ -1667,6 +1678,17 @@ impl Campaign {
         if let Some(s) = basin.quality.as_mut().and_then(|q| q.supply.as_mut()) {
             s.node_trains = trains;
             s.measures = measures;
+            // Units abroad: no public-health law and the base care level of the rules (the
+            // player's research does not reach their hospitals); the imports enter the player's
+            // country only.
+            if self.owners.has_foreign() {
+                s.governed = self.owners.own_mask();
+                s.foreign_measures = PublicHealth {
+                    care_level: rules.care_base,
+                    exposure_multiplier: 1.0,
+                    scale: measures.scale,
+                };
+            }
             s.introduce_cholera(imports);
         }
         game.landscape = Some(ls);

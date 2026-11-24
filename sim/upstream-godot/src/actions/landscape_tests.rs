@@ -1140,3 +1140,62 @@ fn the_water_use_view_adds_the_wells_as_an_estimate() {
     let rows = crate::landscape_views::extra_rows(&g, "water_use", 1, 0, Some(&sites));
     assert!(rows[0].1.contains("wells about 10"), "{rows:?}");
 }
+
+/// The fertiliser and road-salt laws, the connection lead of the grants and the public-health
+/// law and care level are the player's rules: in a unit abroad (unit 2, the farm unit) the
+/// quality chain keeps the sources and the measures of no law; the player's farm unit 3 follows
+/// them.
+#[test]
+fn the_rules_of_the_quality_chain_skip_foreign_units() {
+    let f = Fixture::new("foreign-rules", &["quality", "landcover"]);
+    let cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    let neighbour = cfg.country.neighbour[0].id.clone();
+    let owned = || {
+        let mut pack = package(8);
+        pack.owners = Some(crate::package::Owners {
+            country: vec!["A".into(), "A".into(), "B".into(), "A".into()],
+            neighbour: vec![None, None, Some(neighbour.clone()), None],
+        });
+        pack
+    };
+    let run = |laws: bool| {
+        let (mut c, mut g) = campaign_with_package(&f, 1.0, owned());
+        if laws {
+            c.inputs.fertiliser_surplus_multiplier = 0.5;
+            c.inputs.road_salt_multiplier = 0.5;
+            c.inputs.public_health_multiplier = 0.3;
+            c.state.grants.lead_years = 20.0;
+        }
+        c.advance(&mut g).unwrap();
+        let basin = g.basin();
+        let loads: Vec<f64> = basin
+            .quality
+            .as_ref()
+            .unwrap()
+            .loads
+            .iter()
+            .map(|l| l.n_g)
+            .collect();
+        let supply = basin.quality.as_ref().unwrap().supply.as_ref().unwrap();
+        let measures = (supply.measures_of(2), supply.measures_of(3));
+        let q = g.landscape.as_ref().unwrap().quality.as_ref().unwrap();
+        let sources = (
+            q.unit_sources(2).unwrap().clone(),
+            q.unit_sources(3).unwrap().clone(),
+        );
+        (loads, measures, sources)
+    };
+    let (loads0, _, (foreign0, own0)) = run(false);
+    let (loads1, (m_foreign, m_own), (foreign1, own1)) = run(true);
+    // Abroad: the sources and loads of no law.
+    assert_eq!(foreign1, foreign0);
+    assert_eq!(loads1[2], loads0[2]);
+    assert_eq!(m_foreign.exposure_multiplier, 1.0);
+    assert_eq!(m_foreign.care_level, cfg.rules.cholera.care_base);
+    // At home: half the fertiliser surplus and salted roads, the law's exposure.
+    assert_eq!(own1.n_surplus_multiplier, 0.5);
+    assert!((own1.salted_road_km - 0.5 * own0.salted_road_km).abs() < 1e-9);
+    assert!(own1.sewer_connection >= own0.sewer_connection);
+    assert!(loads1[3] < loads0[3], "{} -> {}", loads0[3], loads1[3]);
+    assert!((m_own.exposure_multiplier - 0.3).abs() < 1e-12);
+}

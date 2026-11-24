@@ -211,6 +211,10 @@ pub struct SupplyQuality {
     damping: f64,
     fertiliser_multiplier: f64,
     road_salt_multiplier: f64,
+    /// Per unit: governed by the player (empty: every unit). The fertiliser and road-salt laws
+    /// and the lead of the connection programme act only on governed units; a unit abroad keeps
+    /// the loads of no law and the sewer share of the calendar year.
+    governed: Vec<bool>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -377,6 +381,7 @@ impl SupplyQuality {
             air_ema: vec![8.0; units],
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
+            governed: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -410,6 +415,19 @@ impl SupplyQuality {
         }
     }
 
+    /// Which units the player governs (`crate::ownership`); empty: all. The laws above and the
+    /// connection lead skip the others.
+    pub fn set_governed(&mut self, governed: &[bool]) {
+        if self.governed != governed {
+            self.governed = governed.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    fn is_governed(&self, u: usize) -> bool {
+        self.governed.get(u).copied().unwrap_or(true)
+    }
+
     /// Land use of the units from the land-cover layer (crop, grass, other shares of the unit
     /// area); without it the area table of the package (`landuse-units.csv`) is used.
     pub fn set_land_shares(&mut self, shares: Vec<[f64; 3]>) {
@@ -435,6 +453,12 @@ impl SupplyQuality {
         Some((p.iter().map(|p| p.people).sum(), lowest))
     }
 
+    /// Sources of unit `u` as last computed (people, sewer share, loads, land, roads, the
+    /// laws' factors).
+    pub fn unit_sources(&self, u: usize) -> Option<&UnitSources> {
+        self.unit_sources.get(u)
+    }
+
     /// Mean flow of every reach found by the first pass, m3/s.
     pub fn mean_outflow_m3s(&self) -> &[f64] {
         &self.mean_outflow_m3s
@@ -453,7 +477,8 @@ impl SupplyQuality {
     fn refresh(&mut self, year: i32) {
         let t = f64::from(year) + 0.5;
         let rate = interp(&self.sewer, t + self.sewer_lead_years).clamp(0.0, 1.0);
-        let n_scale = self.scale_at(t, |s| s.1, self.n_ref) * self.fertiliser_multiplier;
+        let calendar_rate = interp(&self.sewer, t).clamp(0.0, 1.0);
+        let n_scale = self.scale_at(t, |s| s.1, self.n_ref);
         let p_scale = self.scale_at(t, |s| s.2, self.p_ref);
         self.params.crop_n_surplus = self.base.crop_n_surplus * n_scale;
         self.params.grass_n_surplus = self.base.grass_n_surplus * n_scale;
@@ -474,9 +499,15 @@ impl SupplyQuality {
                 ),
             };
             let reference = self.pop_ref.get(u).copied().unwrap_or(0.0);
+            // The player's laws act on the governed units only.
+            let (fertiliser, road_salt, sewer) = if self.is_governed(u) {
+                (self.fertiliser_multiplier, self.road_salt_multiplier, rate)
+            } else {
+                (1.0, 1.0, calendar_rate)
+            };
             self.unit_sources[u] = UnitSources {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
-                sewer_connection: rate,
+                sewer_connection: sewer,
                 plants: self.plants[u].clone(),
                 industry: industrial[u],
                 plant_scale: if reference > 0.0 {
@@ -487,7 +518,8 @@ impl SupplyQuality {
                 cropland_ha: crop,
                 grassland_ha: grass,
                 other_land_ha: other,
-                salted_road_km: self.roads_km[u] * self.road_salt_multiplier,
+                salted_road_km: self.roads_km[u] * road_salt,
+                n_surplus_multiplier: fertiliser,
             };
         }
         self.year = year;
