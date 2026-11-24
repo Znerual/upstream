@@ -33,6 +33,9 @@
 //! - `upstream-cli glaciers <units_dir> --dem PREFIX --glacier-grid PREFIX --out DIR`: glacier
 //!   band table per unit; `basin --glaciers FILE` couples glaciers into the run (see
 //!   glacier_cmd.rs).
+//! - `upstream-cli glacier albedo --scenes DIR --dem PREFIX --outlines PREFIX --out DIR`: glacier
+//!   surface albedo, bare-ice albedo per glacier and year and the transient snowline from
+//!   Landsat and Sentinel-2 scenes (see albedo_cmd.rs).
 //! - `upstream-cli modflow <catchment_dir> domain|calibrate|validate [options]`: MODFLOW 6 valley
 //!   aquifer next to the fast aquifer (see modflow_cmd.rs and docs/modules/modflow.md).
 //! - `upstream-cli climate patterns|gmt|perturb ...`: climate layer tools (see climate_cmd.rs).
@@ -43,6 +46,7 @@
 //! wind), `--params FILE`, `--from YEAR` (first simulated year), `--cal Y0-Y1`,
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
+mod albedo_cmd;
 mod climate_cmd;
 mod co2_pet;
 mod demand_cmd;
@@ -1230,7 +1234,7 @@ fn simulate_basin(
             landcover_cmd::apply_year(&mut model, data, d);
             if model.glaciers.is_some() {
                 // Glacier year-end and radiation follow the calendar, leap days included.
-                model.day_of_year = glacier_cmd::calendar_day(&data.dates[d]);
+                glacier_cmd::set_date(&mut model, &data.dates[d]);
             }
             if !data.weather.is_empty() {
                 model
@@ -1975,6 +1979,17 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
                 u8::from(g.firn),
                 u8::from(g.radiation)
             ));
+            // Observed ice albedo and albedo-dependent snow melt (recorded only when used; the
+            // albedo table itself is passed again with --glacier-albedo).
+            if g.ice_albedo.is_some() {
+                text.push_str(&format!("glacier_albedo_weight = {}\n", g.albedo_weight));
+            }
+            if let Some(r) = g.snow_albedo_reference {
+                text.push_str(&format!("glacier_snow_albedo = {r}\n"));
+            }
+            if g.snow_albedo_brock {
+                text.push_str("glacier_snow_albedo_brock = 1\n");
+            }
         }
         let path = options.0.get("params-out").cloned().unwrap_or_else(|| {
             format!(
@@ -2258,6 +2273,12 @@ fn main() {
         (Some("forcing"), Some(dir)) => forcing_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("frost"), Some(sub)) => frost_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("glaciers"), Some(dir)) => glacier_cmd::run(dir, args.get(3..).unwrap_or(&[])),
+        (Some("glacier"), Some(sub)) if sub == "albedo" => {
+            albedo_cmd::run(args.get(3..).unwrap_or(&[]))
+        }
+        (Some("glacier"), Some(sub)) if sub == "albedo-check" => {
+            albedo_cmd::run_check(args.get(3..).unwrap_or(&[]))
+        }
         (Some("climate"), Some(sub)) => climate_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("waterbodies"), Some(prefix)) => {
             waterbodies_cmd::run(prefix, args.get(3..).unwrap_or(&[]))

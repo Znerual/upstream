@@ -384,7 +384,7 @@ ramp = ["#e3eef7", "#5b9bd5", "#1b3f7a"]
 [[view]]
 id = "glaciers"
 name = "Glaciers"
-description = "Glacier area of the units; ice volume with an inventory."
+description = "Glacier area of the units; ice volume with an inventory; bare-ice albedo from satellite images."
 unit = "% of unit"
 range = [0.0, 20.0]
 scale = "linear"
@@ -400,6 +400,12 @@ ramp = ["#eef4fa", "#8fb8e0", "#1d4e89"]
   note = "An inventory of the glaciers adds the ice volume and the thickness estimate."
   source = "static"
   nodes = ["nmhs"]
+  [[view.level]]
+  level = 3
+  name = "Glacier darkening"
+  note = "Landsat and Sentinel images show the albedo of the bare ice at the end of summer: dark ice melts faster."
+  source = "static"
+  nodes = ["nmhs", "surface_water_mapping"]
 
 [[view]]
 id = "wetlands"

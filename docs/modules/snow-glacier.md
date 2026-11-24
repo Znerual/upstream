@@ -213,8 +213,117 @@ Result, Oetztaler Ache at Tumpen (`docs/validation.md`, "glacier physics"): with
 factor of 6.8 (calibrated, inside 5 to 10) and the firn surface type, the validation balance is -843 (Vernagtferner) and -940
 (Hintereisferner) against -875 and -1137 mm w.e., validation KGE 0.927, MAM7 4.24 against 3.78 m3/s. Which physics was
 tested and what each added: the surface type feedback and the radiation model both move the balance by far less than
-the calibration ridge of the ice factor does; refreezing is a small term; albedo decay and darkening were not
-implemented (no albedo data in the repository).
+the calibration ridge of the ice factor does; refreezing is a small term. Observed albedo from Landsat and Sentinel-2
+was added later (section "Glacier albedo from satellite imagery", `docs/validation.md` "glacier albedo"): the bare ice
+of the catchment has a late-summer albedo of 0.23 with no trend since 1985, and no albedo variant improved the HEF
+balance or the retreat timing beyond a plain recalibration, so the final model keeps the constant albedo.
+
+### Glacier albedo from satellite imagery
+
+Observed surface albedo as model input and as a check of the mass-balance gradient (`docs/validation.md`,
+"glacier albedo"). Python only downloads and converts; every value is computed in Rust
+(`upstream_sim::glacier_albedo`, `upstream-cli glacier albedo`).
+
+Data (licences in `docs/verification.md`, section 11):
+
+1. `pipeline/satellite_albedo_download.py`: Landsat 4/5/7/8/9 Collection 2 Level-2 surface reflectance
+   (`landsat-c2-l2`, 30 m, 1984 on, USGS public domain) and Sentinel-2 Level-2A (`sentinel-2-l2a`, 10 to 20 m,
+   2015 on, Copernicus Sentinel data terms) from the Microsoft Planetary Computer STAC API, anonymous (the
+   assets are signed with the anonymous SAS token endpoint). Only the window around the glaciers is read from the
+   cloud-optimised GeoTIFFs; the bands (blue, green, red, near infrared, the two shortwave infrared bands and the
+   quality band: Landsat QA_PIXEL, Sentinel-2 SCL) are resampled onto the 25 m terrain grid and stored as the
+   product's digital numbers for the cells of a mask (glacier in any inventory or RGI, plus 200 m, plus 5 x 5 cells
+   around two weather stations): `data/raw/satellite-albedo/<catchment>/cells.bin` and one `.bin/.json` pair per
+   acquisition (sun elevation and azimuth from the STAC item, scale and offset). Landsat: May to October 1984 to
+   2025, scene cloud cover below 80 %; Sentinel-2: June to September 2015 to 2025, below 60 %, the two MGRS tiles
+   of a datatake merged, the newest processing baseline kept. An acquisition is skipped when less than a quarter of
+   the mask is clear in its own quality band.
+2. `pipeline/pangaea_radiation.py`: incoming and reflected shortwave (10 min) of the PANGAEA weather stations
+   Vernagtbach (2640 m, 2002 to 2012, Escher-Vetter et al. 2014) and Hintereis (3026 m, on rock next to the glacier,
+   2010 to 2012, Stocker-Waldhuber et al. 2013), CC BY 3.0. No on-glacier radiation record is downloadable without
+   a request: the University of Innsbruck stations on Hintereisferner (2014 to 2018, 2021 on) are delivered by
+   e-mail after a form, the Vernagtferner AWS of the Bavarian Academy of Sciences (2017 on) only as plots.
+3. `pipeline/wgms_balance.py --field ela`: WGMS equilibrium-line altitude (Vernagtferner, Hintereisferner,
+   Kesselwandferner).
+
+Processing per cell and scene (`upstream-cli glacier albedo`):
+
+- Quality mask: Landsat QA_PIXEL bits 0 to 4 (fill, dilated cloud, cirrus, cloud, cloud shadow) must be 0
+  (USGS Landsat Collection 2 Level-2 science product guide LSDS-1619, table 6-2 and the QA band page);
+  Sentinel-2 SCL classes 0 (no data), 1 (saturated), 2 (dark area or topographic shadow), 3 (cloud shadow), 8 to 10
+  (clouds, cirrus) are dropped. Reflectance `rho = DN scale + offset`: Landsat 2.75e-5 and -0.2; Sentinel-2 1e-4 and,
+  for processing baseline 04.00 and later, -0.1 (BOA_ADD_OFFSET -1000). A cell with a band above 1 (saturated) is
+  dropped; roll-over saturation of the Landsat TM/ETM+ visible bands over fresh snow is not detected (QA_RADSAT is not
+  downloaded), so TM/ETM+ snow albedo can be low.
+- Illumination: slope `s` and aspect `a` of the terrain model (Horn 1981, third-order differences), solar incidence
+  `cos i = cos Z cos s + sin Z sin s cos(phi - a)`. Cells with `cos i` below 0.3 (incidence above 72.5 degrees; Klok
+  et al. 2003 used 66 degrees, which leaves too few cells on the north-facing Oetztal glaciers in late summer, with no
+  change of the results) or in the cast shadow of the terrain model (ray marching towards the sun, 10 km) are not used.
+  The Level-2 reflectance assumes a horizontal surface; the slope reflectance is
+  `rho_s = rho_h ((1 - d) cos Z + d) / ((1 - d) cos i + d (1 + cos s) / 2)` with diffuse fraction `d` = 0.15, the
+  direct/diffuse form of Klok et al. (2003, J. Glaciol. 49(167), 491-502, eq. 3) without their terrain-reflected term
+  (the diffuse fraction is an assumption for clear skies at 3000 m; Klok et al. take it from 6S). The surface is
+  treated as Lambertian (no anisotropy correction). The terrain model is Austrian only (BEV ALS DTM), so Italian
+  ridges cast no shadow; the grid convergence of EPSG:3035 (under 1 degree) is ignored.
+- Broadband albedo (narrow-to-broadband conversion): Landsat TM/ETM+ Liang (2001, Remote Sens. Environ. 76, 213-238,
+  eq. 11) `alpha = 0.356 b1 + 0.130 b3 + 0.373 b4 + 0.085 b5 + 0.072 b7 - 0.0018`; OLI the same weights on bands 2, 4,
+  5, 6, 7 (Naegeli et al. 2017, Remote Sens. 9, 110, eq. 4; Naegeli et al. 2019, The Cryosphere 13, 397-412, eq. 1);
+  Sentinel-2 MSI the snow-free shortwave coefficients of Li et al. (2018, Remote Sens. Environ. 217, 352-365)
+  `alpha = 0.2688 b2 + 0.0362 b3 + 0.1501 b4 + 0.3045 b8A + 0.1644 b11 + 0.0356 b12 - 0.0049` (taken from the
+  Copernicus HR-Albedo ATBD, eqs. 14 to 16, which prints a sign typo on b2; the paper itself was not reachable), or
+  with `--msi-formula liang` Liang's weights on bands 2, 4, 8A, 11, 12. Values outside 0.05 to 1 are not used
+  (Naegeli et al. 2019).
+- Classes: NDSI `(green - swir1) / (green + swir1)` (Hall et al. 1995) below 0.4 is neither snow nor ice (debris,
+  rock, outline error); otherwise snow or firn at albedo 0.4 and above, bare ice below. 0.4 lies between the ice and
+  firn albedos of Oerlemans and Knap (1998, 0.34 and 0.53) and was chosen against the WGMS ELA: with Klok et al.'s
+  (2003) 0.5 the exposed firn counts as ice and the end-of-summer snowline lies 130 to 240 m above the ELA, with 0.4 the
+  mean differences are +45 to +70 m (`docs/validation.md`, "glacier albedo"). Naegeli et al. (2019) call albedo above
+  0.55 certainly snow and below 0.25 certainly ice and resolve the band between per scene.
+- A cell is glacier in a scene when it is glacier in the latest Austrian inventory not after the scene (1969, 1998,
+  2006, 2015); it is named by its outline in the 1969 inventory, the band table of the model run.
+
+Outputs (`data/processed/<catchment>/albedo/`):
+
+- `glacier-scenes.csv` per scene and glacier (outlines of at least 1 km2 and `all`): illuminated, clear, ice, snow
+  and other cells, median and mean bare-ice albedo, mean snow albedo and the transient snowline altitude (`at`;
+  `below` when all is snow, `above` when no snow is left), the elevation that minimises snow cells below plus ice
+  cells above (my formulation of a best-separating line; Naegeli et al. 2019 use the steepest albedo gradient). A
+  glacier counts in a scene when at least 30 % of its illuminated cells are clear and a fifth of it is illuminated.
+- `ice-albedo.csv`, the model input: late-summer bare-ice albedo per glacier and year, the mean over the scenes of
+  1 August to 30 September with at least 20 ice cells of the per-scene median; `landsat` and `sentinel2` columns
+  give the two sensor families separately.
+- `snowline.csv` and `snowline-ela-<glacier>.csv`: highest late-summer snowline per glacier and year, against the WGMS
+  ELA (end-of-summer snowline approximates the ELA on Alpine glaciers, Rabatel et al. 2005).
+- `snow-albedo-season.csv`: snow albedo of all glaciers by half month and sensor; `stations.csv`: satellite albedo of
+  the 3 x 3 cells around a station against the station's daily albedo (sum of reflected over sum of incoming
+  shortwave, days with at least 80 % of the records and a mean incoming shortwave of 50 W m-2).
+
+Model coupling (all off by default; off is bit-identical, test
+`observed_ice_albedo_off_is_bit_identical_and_dark_ice_melts_more`, and the CLI output of the final parameters is
+byte-identical to the code before the change):
+
+- `basin --glacier-albedo albedo/ice-albedo.csv` (`glacier_albedo` in `[calibration]`): every band gets the observed
+  albedo of its outline for the calendar year (`GlacierLayer::set_year`; outlines without their own series take the
+  `all` series), linearly interpolated between observed years, held at the last value afterwards and, before the
+  first, the first value (`--glacier-albedo-before first`) or the least-squares trend of the observed years
+  (`trend`), limited to 0.05 to 0.6.
+- Radiation model (`--glacier-model radiation`): the observed value replaces the ice albedo 0.34 in
+  `M = TF T + SRF (1 - alpha) G` (Pellicciotti et al. 2005 eq. 3).
+- Temperature-index model: the ice degree-day factor becomes `f ((1 - w) + w (1 - alpha_obs) / (1 - alpha_ref))`
+  with `alpha_ref` = 0.34 (Oerlemans and Knap 1998), so the calibrated `f` is the factor of ice of albedo 0.34, and
+  `w` = 1 by default (`--glacier-albedo-weight`): melt proportional to the absorbed shortwave share. This is my
+  simplification; in a degree-day factor only the radiative part of the melt energy follows the albedo.
+- Snow on the glacier: `--glacier-snow-albedo 0.53` (`glacier_snow_albedo`) scales the snow degree-day factor by
+  `(1 - alpha) / (1 - 0.53)` with the albedo of the snow layer's scheme: decay after snowfall
+  `alpha = alpha_firn + (alpha_fresh - alpha_firn) exp(-t / t*)` (Oerlemans and Knap 1998, eq. 4: 0.75, 0.53,
+  t* = 21.9 days, table 2), reset by snowfall, thin-pack blending towards the (observed) ice albedo (their eq. 5).
+  `--glacier-snow-albedo-aging brock` uses Brock et al. (2000, J. Glaciol. 46(155), 675-688, eq. 2)
+  `alpha = 0.713 - 0.112 log10(T_acc)` instead, with `T_acc` the sum of positive daily mean temperatures since snowfall
+  (they sum daily maxima; the forcing has means only), limited to 0.85 and the firn albedo.
+  `--glacier-snow-albedo-days` changes `t*`. `glacier albedo-check` compares the modelled snow albedo with the
+  satellite snow albedo on the scene dates.
+- Game: the glacier view shows the observed bare-ice albedo at level 3 (`docs/modules/views.md`); it does not change
+  the game's simulation.
 
 ### Start geometry
 

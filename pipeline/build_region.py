@@ -247,6 +247,11 @@ class Catchment:
         self.frost_band = None
         self.seed = None
         self.evaluations = None
+        # Folder of the variant outputs (`--variant-root`, default frost) and overrides of
+        # [calibration] keys (`--set key=value`, for example the glacier albedo variants of
+        # docs/modules/snow-glacier.md).
+        self.variant_root = "frost"
+        self.overrides = {}
         self.dir.mkdir(parents=True, exist_ok=True)
         self.state_file = self.dir / "build.json"
         self.state = json.loads(self.state_file.read_text()) if self.state_file.exists() else {}
@@ -672,7 +677,7 @@ class Catchment:
             "--out", out)
 
     def calibrate(self):
-        k = self.config["calibration"]
+        k = {**self.config["calibration"], **self.overrides}
         units = self.dir / f"units-{k['units']}"
         (c0, c1), (v0, v1) = k["calibration_years"], k["validation_years"]
         args = [CLI, "basin", units, units / "forcing", self.dir / "discharge.csv", "0",
@@ -715,6 +720,18 @@ class Catchment:
                 args += ["--glacier-model", k["glacier_model"]]
             if k.get("glacier_firn"):  # surface type feedback (docs/modules/snow-glacier.md)
                 args += ["--glacier-firn", "on"]
+            # Observed bare-ice albedo per outline and year (`upstream-cli glacier albedo`, path
+            # relative to the catchment folder) and the albedo-dependent snow melt.
+            if k.get("glacier_albedo"):
+                args += ["--glacier-albedo", self.dir / k["glacier_albedo"]]
+                if "glacier_albedo_before" in k:
+                    args += ["--glacier-albedo-before", k["glacier_albedo_before"]]
+                if "glacier_albedo_weight" in k:
+                    args += ["--glacier-albedo-weight", k["glacier_albedo_weight"]]
+            if k.get("glacier_snow_albedo"):
+                args += ["--glacier-snow-albedo", k["glacier_snow_albedo"]]
+                if "glacier_snow_albedo_days" in k:  # e-folding time of the snow albedo decay
+                    args += ["--glacier-snow-albedo-days", k["glacier_snow_albedo_days"]]
             if "glacier_balance" in k:
                 names = k["glacier_balance"] if isinstance(k["glacier_balance"], list) else [k["glacier_balance"]]
                 args += ["--glacier-balance",
@@ -730,7 +747,7 @@ class Catchment:
         if (self.dir / "boundaries/boundaries.csv").exists():
             args += ["--boundaries", self.dir / "boundaries/boundaries.csv"]
         if self.variant:
-            out = self.dir / "frost" / self.variant
+            out = self.dir / self.variant_root / self.variant
             out.mkdir(parents=True, exist_ok=True)
             for flag, name in (("--params-out", "params.txt"), ("--simulated", "simulated.csv"),
                                ("--waterbody-series", "series.csv")):
@@ -740,7 +757,7 @@ class Catchment:
                     args += [flag, out / name]
         text = run(*args)
         if self.variant:
-            (self.dir / "frost" / self.variant / "log.txt").write_text(text)
+            (self.dir / self.variant_root / self.variant / "log.txt").write_text(text)
 
 
     def emissions(self):
@@ -1113,6 +1130,10 @@ def main() -> None:
     parser.add_argument("--variant", help="write calibration outputs to <catchment>/frost/<variant>/")
     parser.add_argument("--soil-frost", type=int, choices=[0, 1], help="override [calibration] soil_frost")
     parser.add_argument("--evaluations", type=int, help="override [calibration] evaluations")
+    parser.add_argument("--variant-root", default="frost",
+                        help="folder of --variant under the catchment (default frost; albedo/runs for the albedo variants)")
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
+                        help="override a [calibration] key (TOML value, else a string)")
     parser.add_argument("--seed", type=int, help="override [calibration] seed")
     parser.add_argument("--frost-band", help="override [calibration] soil_frost_band, as LO,HI")
     parser.add_argument("--out", type=pathlib.Path,
@@ -1127,6 +1148,13 @@ def main() -> None:
     if args.out:
         catchment.out = pathlib.Path(os.path.abspath(args.out))
     catchment.variant, catchment.soil_frost, catchment.evaluations = args.variant, args.soil_frost, args.evaluations
+    catchment.variant_root = args.variant_root
+    for item in args.set:
+        key, _, value = item.partition("=")
+        try:
+            catchment.overrides[key] = tomllib.loads(f"v = {value}")["v"]
+        except tomllib.TOMLDecodeError:
+            catchment.overrides[key] = value
     catchment.seed = args.seed
     catchment.frost_band = [float(v) for v in args.frost_band.split(",")] if args.frost_band else None
     # The optional steps feed the display step (patterns, weather generator, quality), so

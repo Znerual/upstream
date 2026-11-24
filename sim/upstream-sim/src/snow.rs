@@ -29,8 +29,8 @@
 //! - Albedo: exponential decay towards an aged value with e-folding time `tau`, reset
 //!   towards a fresh-snow value by snowfall, and blending towards the underlying surface
 //!   albedo for thin packs, after Oerlemans and Knap (1998, Journal of Glaciology 44(147),
-//!   231-238, eqs. 1-3; their `alpha_firn` 0.53, `alpha_frsnow` 0.75, `t*` 21.9 d,
-//!   `d*` 3 cm). Here the reset is proportional to the snowfall and the thin-pack depth is
+//!   231-238, eqs. 4 and 5 and table 2; their `alpha_firn` 0.53, `alpha_frsnow` 0.75, `t*` 21.9 d,
+//!   `d*` 3.2 cm). Here the reset is proportional to the snowfall and the thin-pack depth is
 //!   in mm of water equivalent; both are my adaptations.
 //! - Liquid water: melt water stays in the pack up to a fraction `holding` of the solid
 //!   water equivalent (Tarboton and Luce 1996 use 0.05 to 0.1), the rest drains. Temperature-
@@ -156,6 +156,21 @@ pub struct AlbedoParams {
     /// Depth scale of the blending with the underlying surface, mm w.e. (3 cm of
     /// snow at about 300 kg m-3 is 9 mm).
     pub thin_pack_mm: f64,
+    /// Albedo-dependent degree-day melt: `Some(alpha_ref)` multiplies the degree-day factor of
+    /// [`MeltModel::DegreeDay`] by the absorbed shortwave share relative to the reference,
+    /// `(1 - alpha) / (1 - alpha_ref)`, with `alpha` the surface albedo of the day (aging,
+    /// snowfall reset, thin-pack blending). Fresh snow then melts slower than old snow, and the
+    /// decay after snowfall (Oerlemans and Knap 1998) acts on the melt. `None` (default) keeps the
+    /// constant factor. The refreezing factor stays unscaled.
+    pub degree_day_reference: Option<f64>,
+    /// Aging by accumulated temperature instead of time: `Some((p1, p2))` sets the snow albedo
+    /// to `p1 - p2 log10(T_acc)` (Brock et al. 2000, Journal of Glaciology 46(155), 675-688,
+    /// eq. 2, deep snow: 0.713 and 0.112), with `T_acc` the sum of positive temperatures since
+    /// the last snowfall (degree days, at least 1), limited to 0.85 (their upper limit) and to
+    /// `aged` from below. Brock et al. sum daily maximum temperatures; the daily forcing here has
+    /// the daily mean only, which ages the snow more slowly. Snowfall resets `T_acc` in
+    /// proportion to `reset_mm`. `None` (default): exponential decay in time.
+    pub brock: Option<(f64, f64)>,
 }
 
 impl Default for AlbedoParams {
@@ -166,6 +181,8 @@ impl Default for AlbedoParams {
             decay_days: 21.9,
             reset_mm: 3.0,
             thin_pack_mm: 9.0,
+            degree_day_reference: None,
+            brock: None,
         }
     }
 }
@@ -331,6 +348,9 @@ pub struct Snowpack {
     pub cold_content: f64,
     /// Albedo of the snow surface before the thin-pack blending, dimensionless.
     pub albedo: f64,
+    /// Accumulated positive air temperature since the last snowfall, degree days (state of the
+    /// Brock et al. 2000 aging, [`AlbedoParams::brock`]).
+    pub t_acc: f64,
 }
 
 impl Default for Snowpack {
@@ -340,6 +360,7 @@ impl Default for Snowpack {
             liquid: 0.0,
             cold_content: 0.0,
             albedo: AlbedoParams::default().fresh,
+            t_acc: 0.0,
         }
     }
 }
@@ -377,13 +398,24 @@ impl Snowpack {
 
         // Albedo: aging, then reset by snowfall (fresh snow on a bare surface starts fresh).
         let a = &p.albedo;
-        if self.swe <= 0.0 && self.liquid <= 0.0 {
-            self.albedo = a.fresh;
-        } else {
-            self.albedo = a.aged + (self.albedo - a.aged) * (-1.0 / a.decay_days.max(1e-6)).exp();
-        }
         let reset = (f.snowfall / a.reset_mm.max(1e-6)).min(1.0);
-        self.albedo += (a.fresh - self.albedo) * reset;
+        if let Some((p1, p2)) = a.brock {
+            if self.swe <= 0.0 && self.liquid <= 0.0 {
+                self.t_acc = 0.0;
+            } else {
+                self.t_acc += t.max(0.0);
+            }
+            self.t_acc *= 1.0 - reset;
+            self.albedo = (p1 - p2 * self.t_acc.max(1.0).log10()).clamp(a.aged, 0.85);
+        } else {
+            if self.swe <= 0.0 && self.liquid <= 0.0 {
+                self.albedo = a.fresh;
+            } else {
+                self.albedo =
+                    a.aged + (self.albedo - a.aged) * (-1.0 / a.decay_days.max(1e-6)).exp();
+            }
+            self.albedo += (a.fresh - self.albedo) * reset;
+        }
         self.swe += f.snowfall;
         self.liquid += f.rain;
         let thin = (-self.swe / a.thin_pack_mm.max(1e-6)).exp();
@@ -422,7 +454,11 @@ impl Snowpack {
         let t = input.temperature_c;
         let (potential, factor, t_melt) = match *model {
             MeltModel::DegreeDay { factor, t_melt } => {
-                (factor * (t - t_melt).max(0.0), factor, t_melt)
+                let scale = p
+                    .albedo
+                    .degree_day_reference
+                    .map_or(1.0, |r| (1.0 - f.albedo) / (1.0 - r));
+                (factor * scale * (t - t_melt).max(0.0), factor, t_melt)
             }
             MeltModel::Hock {
                 melt_factor,
@@ -831,6 +867,77 @@ mod tests {
         assert!(pack.albedo < fresh - 0.05);
         pack.step(&p, &input(10.0, -5.0, 5.0));
         assert!(pack.albedo > fresh - 0.01);
+    }
+
+    /// With an albedo reference the degree-day factor follows the absorbed shortwave share:
+    /// fresh snow (0.75) melts at (1 - 0.75) / (1 - 0.53) of the factor, aged snow at the full
+    /// factor once it has decayed to the reference; without a reference nothing changes. Mass
+    /// stays closed.
+    #[test]
+    fn albedo_dependent_degree_day_melt() {
+        let base = SnowParams {
+            holding: 0.0,
+            ..SnowParams::default()
+        };
+        let mut scaled = base.clone();
+        scaled.albedo.degree_day_reference = Some(0.53);
+        let melt_after_fall = |p: &SnowParams| {
+            let mut pack = Snowpack::default();
+            pack.step(p, &input(100.0, -5.0, 5.0));
+            pack.step(p, &input(0.0, 4.0, 5.0)).melt
+        };
+        let (m0, m1) = (melt_after_fall(&base), melt_after_fall(&scaled));
+        assert!((m0 - 2.5 * 4.0).abs() < 1e-9);
+        // One day of aging: albedo 0.53 + 0.22 exp(-1 / 21.9) on the melt day (the thin-pack
+        // blending adds about 1e-5).
+        let alpha = 0.53 + 0.22 * (-1.0f64 / 21.9).exp();
+        assert!((m1 - 2.5 * 4.0 * (1.0 - alpha) / 0.47).abs() < 1e-3, "{m1}");
+        // Long after the snowfall the factor returns to the reference.
+        let mut pack = Snowpack::default();
+        pack.step(&scaled, &input(500.0, -5.0, 5.0));
+        for _ in 0..400 {
+            pack.step(&scaled, &input(0.0, -5.0, 5.0));
+        }
+        let late = pack.step(&scaled, &input(0.0, 4.0, 5.0)).melt;
+        assert!((late - 10.0).abs() < 1e-6, "{late}");
+        // Mass balance over a season.
+        let mut pack = Snowpack::default();
+        let (mut inp, mut out) = (0.0, 0.0);
+        for day in 0..200 {
+            let t = -8.0 + 0.1 * day as f64;
+            let f = pack.step(
+                &scaled,
+                &input(if day % 7 == 0 { 15.0 } else { 0.0 }, t, 5.0),
+            );
+            inp += f.rain + f.snowfall;
+            out += f.outflow - f.vapour;
+        }
+        assert!((inp - out - pack.water()).abs() < 1e-9);
+    }
+
+    /// Brock et al. (2000) eq. 2: albedo 0.713 - 0.112 log10(T_acc); cold days do not age the
+    /// snow, warm days do, snowfall resets.
+    #[test]
+    fn brock_aging_follows_accumulated_temperature() {
+        let mut p = SnowParams::default();
+        p.albedo.brock = Some((0.713, 0.112));
+        let mut pack = Snowpack::default();
+        pack.step(&p, &input(1000.0, -5.0, 5.0));
+        assert!((pack.albedo - 0.713).abs() < 1e-12);
+        for _ in 0..30 {
+            pack.step(&p, &input(0.0, -5.0, 5.0));
+        }
+        assert!((pack.albedo - 0.713).abs() < 1e-12, "cold days do not age");
+        for _ in 0..20 {
+            pack.step(&p, &input(0.0, 4.0, 5.0));
+        }
+        // 80 degree days: 0.713 - 0.112 log10(80) = 0.50, limited by `aged` (0.53).
+        assert!((pack.albedo - 0.53).abs() < 1e-12, "{}", pack.albedo);
+        pack.t_acc = 10.0;
+        pack.step(&p, &input(0.0, 0.0, 5.0));
+        assert!((pack.albedo - (0.713 - 0.112)).abs() < 1e-12);
+        pack.step(&p, &input(10.0, -2.0, 5.0));
+        assert!((pack.albedo - 0.713).abs() < 1e-12, "snowfall resets");
     }
 
     #[test]

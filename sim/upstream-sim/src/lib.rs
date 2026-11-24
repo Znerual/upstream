@@ -21,6 +21,7 @@
 //! - [`quality`]: water quality of rivers, lakes and aquifers, drinking-water treatment, health.
 //! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
 //! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
+//! - [`glacier_albedo`]: glacier surface albedo from satellite reflectance, observed ice albedo as model input.
 //! - [`glacier_layer`]: glaciers coupled into the basin (per-unit state, year-end update, band tables).
 //! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
@@ -47,6 +48,7 @@ pub mod fair_fit;
 pub mod forcing;
 pub mod frost_validation;
 pub mod glacier;
+pub mod glacier_albedo;
 pub mod glacier_layer;
 pub mod groundwater;
 pub mod karst;

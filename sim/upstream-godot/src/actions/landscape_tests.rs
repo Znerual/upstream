@@ -123,6 +123,10 @@ impl Fixture {
                 "glaciers/glaciers.json",
                 "{\"hydrological_year_start\": \"10-01\"}",
             );
+            write(
+                "glaciers/ice-albedo.csv",
+                "glacier,year,albedo,scenes\ng1,1990,0.25,2\ng1,2000,0.25,3\nall,1990,0.3,5\n",
+            );
         }
         if components.contains(&"boundaries") {
             write(
@@ -666,6 +670,19 @@ fn the_land_cover_view_has_a_class_for_every_cell_and_the_glacier_view_names_the
     assert!(rows.iter().any(|r| r.0 == "forest" || r.0 == "grass"));
     let rows = crate::landscape_views::extra_rows(&g, "glaciers", 2, 0, None);
     assert!(rows.iter().any(|r| r.0 == "Ice volume"));
+    assert!(!rows.iter().any(|r| r.0 == "Bare-ice albedo"));
+    // Level 3 (glacier darkening): the observed bare-ice albedo of the outline.
+    let dark =
+        crate::landscape_views::build(table.view("glaciers").unwrap(), 3, &g, &grid, None).unwrap();
+    assert!(
+        (dark.unit_value[0] - 0.25).abs() < 1e-12,
+        "{:?}",
+        dark.unit_value
+    );
+    assert!(dark.unit_value[1].is_nan());
+    assert!(dark.statement.contains("albedo"), "{}", dark.statement);
+    let rows = crate::landscape_views::extra_rows(&g, "glaciers", 3, 0, None);
+    assert!(rows.iter().any(|r| r.0 == "Bare-ice albedo"), "{rows:?}");
 }
 
 #[test]

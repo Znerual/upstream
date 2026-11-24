@@ -63,6 +63,11 @@ pub struct GlacierLayer {
     /// Identifier of every outline, indexed by [`GlacierBand::outline`] (empty when the bands
     /// are not split into outlines).
     pub outline_ids: Vec<String>,
+    /// Observed bare-ice albedo per outline and year (optional; `None` keeps the ice albedo
+    /// and degree-day factor of the parameters). Applied by [`GlacierLayer::set_year`].
+    pub ice_albedo: Option<crate::glacier_albedo::IceAlbedoSeries>,
+    /// Year the band albedos were last set for.
+    albedo_year: Option<i32>,
     unit_area_km2: Vec<f64>,
 }
 
@@ -115,6 +120,8 @@ impl GlacierLayer {
             share: vec![0.0; n],
             last_year: vec![None; n],
             outline_ids: Vec::new(),
+            ice_albedo: None,
+            albedo_year: None,
             unit_area_km2,
         };
         layer.refresh_shares();
@@ -129,6 +136,55 @@ impl GlacierLayer {
             self.share[i] = (area / self.unit_area_km2[i]).clamp(0.0, 1.0);
         }
         old
+    }
+
+    /// Sets the observed ice albedo of every band for calendar year `year` (the melt season of
+    /// that year) from [`GlacierLayer::ice_albedo`]; does nothing without a series or when the
+    /// year has not changed. Drivers call it with the date of the day before stepping.
+    pub fn set_year(&mut self, year: i32) {
+        let Some(series) = &self.ice_albedo else {
+            return;
+        };
+        if self.albedo_year == Some(year) {
+            return;
+        }
+        self.albedo_year = Some(year);
+        for g in self.glaciers.iter_mut().flatten() {
+            for b in &mut g.bands {
+                let id = self
+                    .outline_ids
+                    .get(b.outline as usize)
+                    .map_or_else(|| b.outline.to_string(), Clone::clone);
+                b.ice_albedo = series.value(&id, year);
+            }
+        }
+    }
+
+    /// Snow albedo per outline: area-weighted albedo state of the snowpack over the bands with at
+    /// least `min_swe_mm` of snow, and the share of the outline's area they cover. For checks of
+    /// the albedo scheme against satellite snow albedo.
+    pub fn snow_albedo_by_outline(&self, min_swe_mm: f64) -> Vec<(String, f64, f64)> {
+        let mut acc: std::collections::BTreeMap<u32, (f64, f64, f64)> = Default::default();
+        for g in self.glaciers.iter().flatten() {
+            for b in g.bands.iter().filter(|b| b.area_km2 > 0.0) {
+                let e = acc.entry(b.outline).or_default();
+                e.2 += b.area_km2;
+                if b.snow.swe >= min_swe_mm {
+                    e.0 += b.area_km2 * b.snow.albedo;
+                    e.1 += b.area_km2;
+                }
+            }
+        }
+        acc.into_iter()
+            .map(|(k, (sum, snow, total))| {
+                let id = self
+                    .outline_ids
+                    .get(k as usize)
+                    .map_or_else(|| k.to_string(), Clone::clone);
+                let albedo = if snow > 0.0 { sum / snow } else { f64::NAN };
+                (id, albedo, snow / total)
+            })
+            .collect()
     }
 
     /// Glacier share of unit `i`, 0 to 1.
@@ -709,6 +765,57 @@ mod tests {
                     g.area_km2()
                 );
             }
+        }
+    }
+
+    /// Observed ice albedo off (no series) and a series equal to the reference albedo give
+    /// bit-identical runs in both melt models; darker observed ice melts more and the basin water
+    /// balance still closes.
+    #[test]
+    fn observed_ice_albedo_off_is_bit_identical_and_dark_ice_melts_more() {
+        use crate::glacier_albedo::{Before, IceAlbedoSeries};
+        let series = |a: f64| {
+            IceAlbedoSeries::parse(
+                &format!("glacier,year,albedo\nall,1990,{a}\nall,1995,{a}\n"),
+                "all",
+                Before::First,
+            )
+            .unwrap()
+        };
+        let run = |albedo: Option<f64>, radiation: bool| {
+            let mut l = layer(Retreat::DeltaH(DeltaHClass::Small), 1.0, radiation);
+            l.ice_albedo = albedo.map(series);
+            let mut b = basin(l);
+            let start = b.storage_mm();
+            let (mut p, mut et, mut q) = (0.0, 0.0, 0.0);
+            let mut outflow = Vec::new();
+            let mut ice_melt = 0.0;
+            for day in 0..6 * 365 {
+                b.glaciers
+                    .as_mut()
+                    .unwrap()
+                    .set_year(1988 + (day / 365) as i32);
+                let (f, w): (Vec<_>, Vec<_>) = (0..3).map(|u| day_inputs(day, u, 3.0)).unzip();
+                let d = if radiation {
+                    b.step_weather(&f, Some(&w))
+                } else {
+                    b.step(&f)
+                };
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                ice_melt += d.glacier_melt;
+                outflow.push(d.outflow[2]);
+            }
+            (outflow, ice_melt, start + p - et - q - b.storage_mm())
+        };
+        for radiation in [true, false] {
+            let (off, melt_off, _) = run(None, radiation);
+            let (same, _, _) = run(Some(0.34), radiation);
+            assert!(off == same, "radiation {radiation}: not bit-identical");
+            let (_, melt_dark, error) = run(Some(0.2), radiation);
+            assert!(melt_dark > melt_off * 1.05, "{melt_dark} vs {melt_off}");
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
         }
     }
 
