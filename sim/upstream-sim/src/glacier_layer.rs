@@ -69,6 +69,13 @@ pub struct GlacierLayer {
     /// Year the band albedos were last set for.
     albedo_year: Option<i32>,
     unit_area_km2: Vec<f64>,
+    /// Weather of the current day for the units with ice, handed over by a driver that does not
+    /// pass weather to the whole basin ([`GlacierLayer::set_day_weather`]); used once and cleared.
+    day_weather: Vec<Option<DailyWeather>>,
+    /// Mean weather per unit and day of the 365-day calendar (`[unit][day - 1]`, empty for units
+    /// without ice), the radiation of the days no weather is given for
+    /// ([`GlacierLayer::fit_climatology`]). Shared between clones (previews copy the basin).
+    climatology: Option<std::sync::Arc<Vec<Vec<DailyWeather>>>>,
 }
 
 /// Summary of one year-end update over all glaciers of the basin.
@@ -123,6 +130,8 @@ impl GlacierLayer {
             ice_albedo: None,
             albedo_year: None,
             unit_area_km2,
+            day_weather: vec![None; n],
+            climatology: None,
         };
         layer.refresh_shares();
         layer
@@ -231,9 +240,102 @@ impl GlacierLayer {
         })
     }
 
+    /// Hands over the weather of the current day for every unit with ice (`weather(i)` of unit
+    /// `i`, as built by [`unit_weather`]), for drivers that step the basin without weather (the
+    /// game, the country model). [`GlacierLayer::step_unit`] uses it once; the next day needs a
+    /// new call, else the climatology (or, without one, the temperature-index set) applies.
+    pub fn set_day_weather(&mut self, weather: impl Fn(usize) -> DailyWeather) {
+        for (i, g) in self.glaciers.iter().enumerate() {
+            self.day_weather[i] = g.as_ref().map(|_| weather(i));
+        }
+    }
+
+    /// Whether weather of the current day was handed over and not yet used.
+    pub fn has_day_weather(&self) -> bool {
+        self.day_weather.iter().any(Option::is_some)
+    }
+
+    /// Clears weather handed over by [`GlacierLayer::set_day_weather`] and not used.
+    pub(crate) fn clear_day_weather(&mut self) {
+        self.day_weather.iter_mut().for_each(|w| *w = None);
+    }
+
+    /// Fits the weather climatology of the units with ice: the mean of `weather(day, unit)` over
+    /// the `days` days by day of the 365-day calendar `day_of_year(day)` (1 to 365). Days of the
+    /// calendar without data take the nearest earlier day with data. The radiation model uses it
+    /// on days without weather (spin-up, previews and ensembles of the game), so it stays the
+    /// radiation model there instead of falling back to the temperature-index set.
+    pub fn fit_climatology(
+        &mut self,
+        days: usize,
+        day_of_year: impl Fn(usize) -> u32,
+        weather: impl Fn(usize, usize) -> DailyWeather,
+    ) {
+        let units: Vec<usize> = (0..self.glaciers.len())
+            .filter(|&i| self.glaciers[i].is_some())
+            .collect();
+        let mut sum = vec![vec![DailyWeather::default(); 365]; self.glaciers.len()];
+        let mut count = [0usize; 365];
+        for d in 0..days {
+            let k = (day_of_year(d).clamp(1, 365) - 1) as usize;
+            count[k] += 1;
+            for &u in &units {
+                let w = weather(d, u);
+                let s = &mut sum[u][k];
+                s.precipitation_mm += w.precipitation_mm;
+                s.t_min_c += w.t_min_c;
+                s.t_max_c += w.t_max_c;
+                s.vapour_pressure_kpa += w.vapour_pressure_kpa;
+                s.solar_radiation_mj += w.solar_radiation_mj;
+                s.wind_2m_ms += w.wind_2m_ms;
+                s.pressure_kpa += w.pressure_kpa;
+            }
+        }
+        if count.iter().all(|&c| c == 0) {
+            return;
+        }
+        let mut table = vec![Vec::new(); self.glaciers.len()];
+        for &u in &units {
+            let mut days: Vec<DailyWeather> = Vec::with_capacity(365);
+            for k in 0..365 {
+                let n = count[k] as f64;
+                let s = sum[u][k];
+                days.push(if count[k] > 0 {
+                    DailyWeather {
+                        precipitation_mm: s.precipitation_mm / n,
+                        t_min_c: s.t_min_c / n,
+                        t_max_c: s.t_max_c / n,
+                        vapour_pressure_kpa: s.vapour_pressure_kpa / n,
+                        solar_radiation_mj: s.solar_radiation_mj / n,
+                        wind_2m_ms: s.wind_2m_ms / n,
+                        pressure_kpa: s.pressure_kpa / n,
+                    }
+                } else {
+                    DailyWeather::default()
+                });
+            }
+            // Fill calendar days without data from the nearest earlier day with data (cyclic).
+            let first = (0..365).find(|&k| count[k] > 0).expect("some day has data");
+            for j in 1..=365 {
+                let k = (first + j) % 365;
+                if count[k] == 0 {
+                    days[k] = days[(k + 364) % 365];
+                }
+            }
+            table[u] = days;
+        }
+        self.climatology = Some(std::sync::Arc::new(table));
+    }
+
+    /// Whether a weather climatology is set ([`GlacierLayer::fit_climatology`]).
+    pub fn has_climatology(&self) -> bool {
+        self.climatology.is_some()
+    }
+
     /// One day of the glacier of unit `i`; `None` without ice. `weather` is the unit's daily
-    /// weather (if available), `forcing` the corrected-precipitation and temperature forcing
-    /// of the unit (authoritative for both, as for the snow layer).
+    /// weather (if available; else the weather handed over by [`GlacierLayer::set_day_weather`],
+    /// else the climatology of the day), `forcing` the corrected-precipitation and temperature
+    /// forcing of the unit (authoritative for both, as for the snow layer).
     pub fn step_unit(
         &mut self,
         i: usize,
@@ -242,11 +344,19 @@ impl GlacierLayer {
         day_of_year: u32,
     ) -> Option<GlacierFluxes> {
         let reference = self.elevation_m[i];
+        let handed = self.day_weather.get_mut(i).and_then(Option::take);
+        let weather = weather.copied().or(handed).or_else(|| {
+            self.climatology
+                .as_ref()
+                .and_then(|c| c.get(i))
+                .and_then(|days| days.get((day_of_year.clamp(1, 365) - 1) as usize))
+                .copied()
+        });
         let radiation = self.use_weather && weather.is_some();
         let (params, input) = match (radiation, weather) {
             (true, Some(w)) => {
                 let mut input = SnowInput::from_weather(
-                    w,
+                    &w,
                     self.latitude_deg[i],
                     day_of_year,
                     reference,
@@ -272,7 +382,7 @@ impl GlacierLayer {
             ),
         };
         let g = self.glaciers[i].as_mut()?;
-        Some(g.step(params, &input, reference))
+        Some(g.step_on_day(params, &input, reference, Some(day_of_year)))
     }
 
     /// Closes the hydrological year for every glacier and refreshes the area shares.
@@ -362,6 +472,69 @@ pub struct BandRow {
     pub outline_area_km2: f64,
     /// Measured or modelled mean ice thickness, m; `None` uses the volume-area default.
     pub thickness_m: Option<f64>,
+    /// Mean surface slope of the band's cells, degrees (optional column `slope_deg`).
+    pub slope_deg: Option<f64>,
+    /// Terrain factor of the shortwave radiation on the band for the 15th of every month
+    /// (optional columns `radiation_01` to `radiation_12`, [`crate::glacier_terrain`]).
+    pub radiation: Option<[f64; 12]>,
+}
+
+/// Daily weather of a unit from the six values of one forcing-package day (precipitation mm,
+/// minimum and maximum temperature degrees C, vapour pressure kPa, solar radiation MJ m-2, wind at
+/// 2 m m s-1, the order of `upstream-cli forcing` and of the game package) and the unit's mean
+/// elevation (pressure of the standard atmosphere). Every driver of the radiation glacier model
+/// (calibration, country model, game) builds the glacier weather with it.
+pub fn unit_weather(values: [f64; 6], elevation_m: f64) -> DailyWeather {
+    DailyWeather {
+        precipitation_mm: values[0],
+        t_min_c: values[1],
+        t_max_c: values[2],
+        vapour_pressure_kpa: values[3],
+        solar_radiation_mj: values[4],
+        wind_2m_ms: values[5],
+        pressure_kpa: pressure_from_elevation(elevation_m),
+    }
+}
+
+/// Distribution of the initial ice volume of an outline over its bands. The volume itself is
+/// always the volume-area scaling of the whole outline (Bahr et al. 1997).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ThicknessShape {
+    /// Perfect-plastic profile over the elevation range ([`volume_area_thickness`]).
+    #[default]
+    Plastic,
+    /// Thickness inversely proportional to the sine of the band's mean surface slope, the shape
+    /// of the perfect-plastic shallow-ice relation `h = tau / (f rho g sin alpha)` (Haeberli and
+    /// Hoelzle 1995, Annals of Glaciology 21, 206-212, with one basal shear stress per glacier;
+    /// Linsbauer et al. 2012, J. Geophys. Res. 117, F03007, apply it band-wise along the
+    /// flow lines), slopes below [`MIN_SLOPE_DEG`] taken as that slope ([`slope_thickness`]).
+    /// Flat tongues hold thick ice, steep upper slopes thin ice. Needs the `slope_deg` column.
+    Slope,
+}
+
+/// Lower limit of the band slope of [`ThicknessShape::Slope`], degrees (my choice: below about 5
+/// degrees the band mean of a 25 m terrain model no longer describes the ice surface slope).
+pub const MIN_SLOPE_DEG: f64 = 5.0;
+
+/// Mean ice thickness per band for one outline with [`ThicknessShape::Slope`]: `bands` are
+/// (slope degrees, area km2) inside the catchment, `outline_area_km2` the whole outline. The
+/// area-weighted mean equals the volume-area mean of the whole outline, as in
+/// [`volume_area_thickness`].
+pub fn slope_thickness(bands: &[(f64, f64)], outline_area_km2: f64) -> Vec<f64> {
+    let area: f64 = bands.iter().map(|b| b.1).sum();
+    if area <= 0.0 || outline_area_km2 <= 0.0 {
+        return vec![0.0; bands.len()];
+    }
+    let mean_thickness_m = glacier::bahr_volume_km3(outline_area_km2) / outline_area_km2 * 1000.0;
+    let shape: Vec<f64> = bands
+        .iter()
+        .map(|b| 1.0 / b.0.max(MIN_SLOPE_DEG).to_radians().sin())
+        .collect();
+    let mean_shape = shape.iter().zip(bands).map(|(s, b)| s * b.1).sum::<f64>() / area;
+    shape
+        .iter()
+        .map(|s| mean_thickness_m * s / mean_shape)
+        .collect()
 }
 
 /// Mean ice thickness per band from volume-area scaling for one outline.
@@ -402,6 +575,20 @@ pub fn outline_ids(rows: &[BandRow]) -> Vec<String> {
 /// Builds the per-unit glaciers from a band table. Thickness is taken from the row when given,
 /// else from [`volume_area_thickness`] over all rows of the same outline.
 pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacier>> {
+    glaciers_from_rows_with(rows, n_units, ThicknessShape::Plastic, false)
+        .expect("the plastic shape needs no terrain columns")
+}
+
+/// [`glaciers_from_rows`] with the thickness shape `shape` and, with `terrain`, the terrain
+/// factor of the radiation of every band (daily values from the monthly columns,
+/// [`crate::glacier_terrain::daily_from_monthly`]). Errors when the shape or the terrain factor
+/// need columns the table lacks.
+pub fn glaciers_from_rows_with(
+    rows: &[BandRow],
+    n_units: usize,
+    shape: ThicknessShape,
+    terrain: bool,
+) -> Result<Vec<Option<Glacier>>, String> {
     let ids = outline_ids(rows);
     let mut by_outline: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
     for (k, r) in rows.iter().enumerate() {
@@ -409,11 +596,28 @@ pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacie
     }
     let mut thickness = vec![0.0; rows.len()];
     for idx in by_outline.values() {
-        let bands: Vec<(f64, f64)> = idx
-            .iter()
-            .map(|&k| (rows[k].elevation_m, rows[k].area_km2))
-            .collect();
-        let default = volume_area_thickness(&bands, rows[idx[0]].outline_area_km2);
+        let outline_area = rows[idx[0]].outline_area_km2;
+        let default = match shape {
+            ThicknessShape::Plastic => {
+                let bands: Vec<(f64, f64)> = idx
+                    .iter()
+                    .map(|&k| (rows[k].elevation_m, rows[k].area_km2))
+                    .collect();
+                volume_area_thickness(&bands, outline_area)
+            }
+            ThicknessShape::Slope => {
+                let bands = idx
+                    .iter()
+                    .map(|&k| {
+                        let slope = rows[k].slope_deg.ok_or(
+                            "the slope thickness shape needs the slope_deg column of the band table",
+                        )?;
+                        Ok((slope, rows[k].area_km2))
+                    })
+                    .collect::<Result<Vec<_>, String>>()?;
+                slope_thickness(&bands, outline_area)
+            }
+        };
         for (&k, d) in idx.iter().zip(default) {
             thickness[k] = rows[k].thickness_m.unwrap_or(d);
         }
@@ -422,16 +626,23 @@ pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacie
     for (r, &h) in rows.iter().zip(&thickness) {
         if r.unit < n_units && r.area_km2 > 0.0 && h > 0.0 {
             let outline = ids.iter().position(|id| *id == r.glacier).unwrap_or(0) as u32;
-            bands[r.unit].push(
-                GlacierBand::new(r.elevation_m, r.area_km2, h)
-                    .with_outline(outline, r.outline_area_km2),
-            );
+            let mut band = GlacierBand::new(r.elevation_m, r.area_km2, h)
+                .with_outline(outline, r.outline_area_km2);
+            if terrain {
+                let monthly = r.radiation.ok_or(
+                    "the terrain factor of the radiation needs the radiation_01 to radiation_12 \
+                     columns of the band table (upstream-cli glaciers --latitude)",
+                )?;
+                band.radiation_factor =
+                    Some(crate::glacier_terrain::daily_from_monthly(&monthly).into());
+            }
+            bands[r.unit].push(band);
         }
     }
-    bands
+    Ok(bands
         .into_iter()
         .map(|b| (!b.is_empty()).then(|| Glacier::new(b)))
-        .collect()
+        .collect())
 }
 
 /// Glacierised cells aggregated to (unit, outline, elevation band): one entry per combination.
@@ -443,6 +654,20 @@ pub struct CellBand {
     /// Mean elevation of the cells in the band, m.
     pub elevation_m: f64,
     pub area_km2: f64,
+    /// Mean slope (degrees) of the band's cells with a gradient and the monthly terrain factors
+    /// of the radiation ([`crate::glacier_terrain::BandRadiation`]); `None` without terrain or
+    /// when no cell has a gradient.
+    pub terrain: Option<(f64, [f64; 12])>,
+}
+
+/// Terrain of one glacier cell for [`aggregate_cells_terrain`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct CellTerrain {
+    /// Elevation gradient towards east and north, m per m (Horn 1981).
+    pub gradient: (f64, f64),
+    pub latitude_deg: f64,
+    /// Horizon elevation angles, radians ([`crate::glacier_terrain::horizon`]).
+    pub horizon: Vec<f64>,
 }
 
 /// Intersects a glacier raster with the unit labels and cuts every (unit, outline) into
@@ -459,30 +684,65 @@ pub fn aggregate_cells(
     cell_area_km2: f64,
     band_m: f64,
 ) -> Vec<CellBand> {
+    aggregate_cells_terrain(label, glacier, elevation, None, cell_area_km2, band_m)
+}
+
+/// Terrain of a glacier cell by its index (`None` where unknown, for example at the grid edge).
+pub type TerrainOf<'a> = &'a dyn Fn(usize) -> Option<CellTerrain>;
+
+/// [`aggregate_cells`] that also averages the terrain of the band: `terrain(k)` of every
+/// glacier cell `k` gives its gradient, latitude and horizon, from which the band's mean slope and
+/// monthly terrain factors follow.
+pub fn aggregate_cells_terrain(
+    label: &[usize],
+    glacier: &[u32],
+    elevation: &[f64],
+    terrain: Option<TerrainOf>,
+    cell_area_km2: f64,
+    band_m: f64,
+) -> Vec<CellBand> {
+    use crate::glacier_terrain::BandRadiation;
     assert!(label.len() == glacier.len() && label.len() == elevation.len());
-    let mut acc: std::collections::BTreeMap<(usize, u32, i64), (f64, usize)> = Default::default();
-    for ((&u, &g), &z) in label.iter().zip(glacier).zip(elevation) {
+    // (sum of elevations, cells, sum of slopes, radiation of the cells with terrain, their count)
+    type Acc = (f64, usize, f64, BandRadiation, usize);
+    let mut acc: std::collections::BTreeMap<(usize, u32, i64), Acc> = Default::default();
+    for (k, ((&u, &g), &z)) in label.iter().zip(glacier).zip(elevation).enumerate() {
         if g == 0 || u == usize::MAX || !z.is_finite() {
             continue;
         }
-        let e = acc
-            .entry((u, g, (z / band_m).floor() as i64))
-            .or_insert((0.0, 0));
+        let e = acc.entry((u, g, (z / band_m).floor() as i64)).or_insert((
+            0.0,
+            0,
+            0.0,
+            BandRadiation::default(),
+            0,
+        ));
         e.0 += z;
         e.1 += 1;
+        if let Some(t) = terrain.and_then(|f| f(k)) {
+            let (gx, gy) = t.gradient;
+            e.2 += gx.hypot(gy).atan().to_degrees();
+            e.3.add(t.latitude_deg, t.gradient, &t.horizon);
+            e.4 += 1;
+        }
     }
     acc.into_iter()
-        .map(|((unit, glacier, _), (sum, n))| CellBand {
-            unit,
-            glacier,
-            elevation_m: sum / n as f64,
-            area_km2: n as f64 * cell_area_km2,
-        })
+        .map(
+            |((unit, glacier, _), (sum, n, slope, radiation, m))| CellBand {
+                unit,
+                glacier,
+                elevation_m: sum / n as f64,
+                area_km2: n as f64 * cell_area_km2,
+                terrain: radiation
+                    .factors(glacier::TERRAIN_DIFFUSE_FRACTION)
+                    .map(|f| (slope / m as f64, f)),
+            },
+        )
         .collect()
 }
 
 /// Parses a band table with the header
-/// `unit,glacier,elevation_m,area_km2,outline_area_km2[,thickness_m]`.
+/// `unit,glacier,elevation_m,area_km2,outline_area_km2[,thickness_m][,slope_deg][,radiation_01..radiation_12]`.
 pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
     let header: Vec<&str> = lines
@@ -500,6 +760,10 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
         need("outline_area_km2")?,
     );
     let ct = col("thickness_m");
+    let cs = col("slope_deg");
+    let cr: Vec<Option<usize>> = (1..=12)
+        .map(|m| col(&format!("radiation_{m:02}")))
+        .collect();
     lines
         .map(|line| {
             let f: Vec<&str> = line.split(',').collect();
@@ -509,6 +773,15 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
                     .trim()
                     .parse::<f64>()
                     .map_err(|e| format!("{line:?}: {e}"))
+            };
+            let optional = |k: Option<usize>| -> Result<Option<f64>, String> {
+                match k.and_then(|k| f.get(k)).map(|t| t.trim()) {
+                    Some(t) if !t.is_empty() => t
+                        .parse::<f64>()
+                        .map(Some)
+                        .map_err(|e| format!("{line:?}: {e}")),
+                    _ => Ok(None),
+                }
             };
             Ok(BandRow {
                 unit: num(cu)? as usize,
@@ -523,6 +796,18 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
                             .map_err(|e| format!("{line:?}: {e}"))?,
                     ),
                     _ => None,
+                },
+                slope_deg: optional(cs)?,
+                radiation: {
+                    let v = cr
+                        .iter()
+                        .map(|&k| optional(k))
+                        .collect::<Result<Vec<_>, _>>()?;
+                    if v.iter().all(Option::is_some) {
+                        Some(std::array::from_fn(|m| v[m].expect("checked")))
+                    } else {
+                        None
+                    }
                 },
             })
         })
@@ -560,6 +845,61 @@ mod tests {
         let h = volume_area_thickness(&[(3000.0, 2.0)], 8.0);
         let mean = glacier::bahr_volume_km3(8.0) / 8.0 * 1000.0;
         assert!((h[0] - mean).abs() < 1e-9);
+    }
+
+    #[test]
+    fn slope_thickness_keeps_the_bahr_volume_and_thickens_flat_bands() {
+        // Haeberli and Hoelzle 1995: h proportional to 1 / sin(slope); the volume stays Bahr's.
+        let bands = [(6.0, 1.0), (15.0, 2.0), (35.0, 1.0), (2.0, 0.5)];
+        let area: f64 = bands.iter().map(|b| b.1).sum();
+        let h = slope_thickness(&bands, area);
+        let volume: f64 = bands.iter().zip(&h).map(|(b, h)| b.1 * h / 1000.0).sum();
+        assert!((volume - glacier::bahr_volume_km3(area)).abs() < 1e-9);
+        let expected = 35f64.to_radians().sin() / 6f64.to_radians().sin();
+        assert!((h[0] / h[2] - expected).abs() < 1e-9);
+        // Below the minimum slope the band takes the minimum slope.
+        let at_min = 35f64.to_radians().sin() / MIN_SLOPE_DEG.to_radians().sin();
+        assert!((h[3] / h[2] - at_min).abs() < 1e-9);
+    }
+
+    #[test]
+    fn cells_aggregate_slope_and_radiation_per_band() {
+        let label = [0, 0, 0];
+        let glacier = [1, 1, 1];
+        let elevation = [3010.0, 3020.0, 3030.0];
+        let gradient = [(0.0, 0.1), (0.1, 0.0)];
+        let terrain = |k: usize| {
+            gradient.get(k).map(|&g| CellTerrain {
+                gradient: g,
+                latitude_deg: 47.0,
+                horizon: vec![0.0; crate::glacier_terrain::DIRECTIONS],
+            })
+        };
+        let bands =
+            aggregate_cells_terrain(&label, &glacier, &elevation, Some(&terrain), 0.000625, 50.0);
+        assert_eq!(bands.len(), 1);
+        let (slope, radiation) = bands[0].terrain.unwrap();
+        assert!((slope - 0.1f64.atan().to_degrees()).abs() < 1e-12);
+        // A south and an east slope: more than flat in December, about flat in June.
+        assert!(
+            radiation[11] > 1.0 && (radiation[5] - 1.0).abs() < 0.03,
+            "{radiation:?}"
+        );
+        assert!((bands[0].area_km2 - 3.0 * 0.000625).abs() < 1e-15);
+        let mut header =
+            String::from("unit,glacier,elevation_m,area_km2,outline_area_km2,slope_deg");
+        let mut full = String::from("0,a,3000,1.0,1.0,12.5");
+        for m in 1..=12 {
+            header.push_str(&format!(",radiation_{m:02}"));
+            full.push_str(&format!(",{}", 0.5 + 0.05 * m as f64));
+        }
+        let text = format!("{header}\n{full}\n0,a,3050,1.0,1.0{}\n", ",".repeat(13));
+        let rows = parse_band_rows(&text).unwrap();
+        assert_eq!(rows[0].slope_deg, Some(12.5));
+        assert!((rows[0].radiation.unwrap()[11] - 1.1).abs() < 1e-12);
+        assert_eq!((rows[1].slope_deg, rows[1].radiation), (None, None));
+        // The terrain factor needs the monthly factors of every band.
+        assert!(glaciers_from_rows_with(&rows, 1, ThicknessShape::Plastic, true).is_err());
     }
 
     #[test]

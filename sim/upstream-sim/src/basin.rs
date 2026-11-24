@@ -1234,6 +1234,7 @@ impl Basin {
                 // Glacier runoff skips soil, karst and aquifer.
                 runoff[i] += share * gf.runoff;
             }
+            layer.clear_day_weather();
             day.ice_volume_km3 = layer.ice_volume_km3();
             day.glacier_area_km2 = layer.area_km2();
         }

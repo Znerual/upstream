@@ -183,6 +183,9 @@ pub struct Options {
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
     pub out: String,
+    /// Parameter file of the package when it is not the calibration output in `units-<n>/` (a
+    /// calibration kept in its own folder, `[calibration] package_params` of the catchment).
+    pub params: Option<String>,
 }
 
 /// What [`export`] wrote.
@@ -306,21 +309,28 @@ pub fn export(options: &Options) -> Result<Summary, String> {
     let links_text = read_text(&format!("{units_dir}/links.csv"))?;
     package::parse_links(&links_text, units)?;
     // A glacier calibration (`calibrate` with a band table) writes the glacier parameters too.
-    let params_file = [
-        "params-basin-karst-glacier.txt",
-        "params-basin-karst.txt",
-        "params-basin-gw.txt",
-        "params-basin.txt",
-    ]
-    .into_iter()
-    .find(|f| {
-        let path = format!("{units_dir}/{f}");
-        // A preferred file that is absent now makes the package stale when it appears.
-        package_manifest::note_absent(Path::new(&path));
-        Path::new(&path).exists()
-    })
-    .ok_or("no parameter file params-basin-karst.txt, params-basin-gw.txt or params-basin.txt")?;
-    let params_text = read_text(&format!("{units_dir}/{params_file}"))?;
+    let params_text = match &options.params {
+        Some(path) => read_text(path)?,
+        None => {
+            let params_file = [
+                "params-basin-karst-glacier.txt",
+                "params-basin-karst.txt",
+                "params-basin-gw.txt",
+                "params-basin.txt",
+            ]
+            .into_iter()
+            .find(|f| {
+                let path = format!("{units_dir}/{f}");
+                // A preferred file that is absent now makes the package stale when it appears.
+                package_manifest::note_absent(Path::new(&path));
+                Path::new(&path).exists()
+            })
+            .ok_or(
+                "no parameter file params-basin-karst.txt, params-basin-gw.txt or params-basin.txt",
+            )?;
+            read_text(&format!("{units_dir}/{params_file}"))?
+        }
+    };
     package::parse_params(&params_text)?;
     // Parameter zones of a country model (`zones.csv`, `unit_zones.csv`, the zone files they name),
     // checked and copied unchanged.

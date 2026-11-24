@@ -143,6 +143,8 @@ class Country:
         g = self.config.get("glaciers")
         if not g:
             return None
+        if "bands" in g:  # a band table built elsewhere (path from the repository root)
+            return ROOT / g["bands"]
         return self.dir / f"glaciers/inventory-{g['start_inventory']}/{self.units().name}/glacier-bands.csv"
 
     def glaciers(self):
@@ -165,7 +167,8 @@ class Country:
         bands = self.glacier_bands()
         if self.force or not bands.exists():
             br.run(CLI, "glaciers", self.units(), "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
-                   "--band-m", settings.get("band_m", 50), "--out", bands.parent)
+                   "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin",
+                   "--out", bands.parent)
         (bands.parent / "glaciers.json").write_text(json.dumps({
             "source": inv["name"], "year": inv["year"],
             "hydrological_year_start": settings.get("hydrological_year_start", "10-01")}, indent=1))

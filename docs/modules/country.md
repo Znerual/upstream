@@ -123,7 +123,7 @@ method is **similarity by attributes with proximity as tie-break**: every unit t
 donor whose attribute vector is closest (standardised distance over mean elevation, karst share, mean annual
 precipitation and aridity index PET/P of the unit), with the centroid distance as a small additional term so
 neighbouring units with similar attributes share a donor. The glacier layer is basin-wide and takes the melt
-parameters of the only glacier calibration (Oetztal). The donor of each unit is written to the unit table; the validation (stage 3) scores every gauge with the regionalised
+parameters and the glacier model (temperature index or radiation, `GlacierConfig`, `docs/modules/snow-glacier.md`) of the only glacier calibration (Oetztal). The donor of each unit is written to the unit table; the validation (stage 3) scores every gauge with the regionalised
 sets and reports the donor mix.
 
 The donors' land parameters include the precipitation corrections (`snow_correction`, `rain_correction`),

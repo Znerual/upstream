@@ -674,6 +674,63 @@ fn glaciers_run_in_the_season_loop_with_their_year_end() {
 }
 
 #[test]
+fn radiation_glaciers_take_the_package_weather_every_day() {
+    // Parameter file of the radiation model with the snow radiation melt and the slope thickness
+    // (the fixture's band table has no terrain columns, so no terrain factor).
+    let run = |params: Option<&str>| {
+        let f = Fixture::new(
+            if params.is_some() {
+                "glaciers-radiation"
+            } else {
+                "glaciers-index"
+            },
+            &["glaciers"],
+        );
+        if let Some(text) = params {
+            std::fs::write(f.path().join("params.txt"), text).unwrap();
+        }
+        let (mut c, mut g) = campaign_with_landscape(&f, 1.0);
+        let layer = g.basin().glaciers.as_ref().unwrap();
+        assert_eq!(layer.use_weather, params.is_some());
+        assert_eq!(layer.has_climatology(), params.is_some());
+        // The landscape hands the day's package weather to the radiation layer before each day.
+        let mut basin = g.basin().clone();
+        let forcing = g.package().forcing(0);
+        let mut landscape = g.landscape.take().unwrap();
+        landscape.before_day(&mut basin, g.package(), 0, &forcing);
+        g.landscape = Some(landscape);
+        assert_eq!(
+            basin.glaciers.as_ref().unwrap().has_day_weather(),
+            params.is_some()
+        );
+        let volume0 = g.basin().glaciers.as_ref().unwrap().ice_volume_km3();
+        let mut worst: f64 = 0.0;
+        for _ in 0..16 {
+            let out = c.advance(&mut g).unwrap();
+            worst = worst.max(out.report.balance_error_mm().abs());
+        }
+        assert!(worst < 1e-3, "balance error {worst} mm");
+        let layer = g.basin().glaciers.as_ref().unwrap();
+        assert!(!layer.has_day_weather(), "weather left over after the day");
+        (volume0, layer.ice_volume_km3())
+    };
+    let radiation = run(Some(
+        "glacier_radiation = 1\nglacier_firn = 1\nglacier_snow_radiation = 1\n\
+         glacier_thickness_slope = 0\nglacier_ice_albedo = 0.23\nice_temp_factor = 2.0\n\
+         ice_shortwave_factor = 2.5\nglacier_precip_gradient = 0.0002\n",
+    ));
+    let index = run(None);
+    assert!(
+        radiation.1 < radiation.0,
+        "radiation: no ice lost {radiation:?}"
+    );
+    assert!(
+        radiation.1 != index.1,
+        "the radiation layer must differ from the degree-day one"
+    );
+}
+
+#[test]
 fn the_seniority_law_runs_the_river_aware_allocation_and_the_water_balance_closes() {
     use upstream_sim::water_use::allocate::Model;
     let f = Fixture::new("seniority", &["landcover", "quality"]);

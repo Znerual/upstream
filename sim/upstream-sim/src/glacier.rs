@@ -122,6 +122,11 @@ impl DeltaHClass {
     }
 }
 
+/// Diffuse share of the global radiation in the terrain factor of a band
+/// ([`crate::glacier_terrain`]): 0.15, the clear-sky value of the satellite albedo processing
+/// (`docs/modules/snow-glacier.md`); an assumption, not a fitted value.
+pub const TERRAIN_DIFFUSE_FRACTION: f64 = 0.15;
+
 /// How glacier geometry follows the mass balance.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Retreat {
@@ -239,6 +244,11 @@ pub struct GlacierBand {
     /// temperature-index model (shortwave factor 0) it scales the ice degree-day factor, see
     /// [`IceParams::albedo_weight`].
     pub ice_albedo: Option<f64>,
+    /// Terrain factor of the shortwave radiation on the band, one value per day of the 365-day
+    /// calendar (index `day - 1`): the radiation the band's mean surface receives per unit of
+    /// map area over that of an open horizontal surface ([`crate::glacier_terrain`]). `None`: flat
+    /// (factor 1). Used by [`Glacier::step_on_day`] when the day is known.
+    pub radiation_factor: Option<std::sync::Arc<[f32]>>,
 }
 
 impl GlacierBand {
@@ -257,6 +267,7 @@ impl GlacierBand {
             outline_area_km2: 0.0,
             outline: 0,
             ice_albedo: None,
+            radiation_factor: None,
         }
     }
 
@@ -360,6 +371,19 @@ impl Glacier {
         input: &SnowInput,
         reference_elevation_m: f64,
     ) -> GlacierFluxes {
+        self.step_on_day(params, input, reference_elevation_m, None)
+    }
+
+    /// [`Glacier::step`] on day `day_of_year` of the 365-day calendar: bands with a
+    /// [`GlacierBand::radiation_factor`] get the shortwave (and clear-sky) radiation of `input`
+    /// times their factor of that day. Without a day every band takes the radiation as given.
+    pub fn step_on_day(
+        &mut self,
+        params: &GlacierParams,
+        input: &SnowInput,
+        reference_elevation_m: f64,
+        day_of_year: Option<u32>,
+    ) -> GlacierFluxes {
         let total_area = self.area_km2();
         let mut out = GlacierFluxes {
             area_km2: total_area,
@@ -380,6 +404,11 @@ impl Glacier {
                 / saturation_vapour_pressure(input.temperature_c);
             bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
                 / pressure_from_elevation(reference_elevation_m);
+            if let (Some(factor), Some(day)) = (&band.radiation_factor, day_of_year) {
+                let k = f64::from(factor[(day.clamp(1, 365) - 1) as usize]);
+                bi.shortwave_mj *= k;
+                bi.clear_sky_mj *= k;
+            }
             let ice_albedo = band.ice_albedo.unwrap_or(params.ice.albedo);
             bi.underlying_albedo = if band.firn && params.ice.firn_melt_ratio.is_some() {
                 params.ice.firn_albedo
@@ -405,7 +434,7 @@ impl Glacier {
                 _ => (ice_factor, ice_albedo),
             };
             let potential = if t > ice.t_threshold {
-                temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * input.shortwave_mj
+                temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * bi.shortwave_mj
             } else {
                 0.0
             };
@@ -1104,5 +1133,41 @@ mod tests {
         assert!((zs - zl).abs() > 1e-6, "{zs} {zl}");
         let v = |g: &Glacier| g.ice_volume_km3();
         assert!((v(&small) - v(&large)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn band_radiation_factor_scales_the_shortwave_of_ice_melt() {
+        // Pellicciotti et al. 2005 eq. 3 with the band's terrain factor: M = TF T + SRF (1 - a) k G.
+        let p = GlacierParams {
+            snow: SnowParams {
+                t_rain: 0.0,
+                t_snow: -1.0,
+                ..SnowParams::default()
+            },
+            ..GlacierParams::default()
+        };
+        let input = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 4.0,
+            shortwave_mj: 25.0,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.5,
+            wind_ms: 2.0,
+            pressure_kpa: 80.0,
+            underlying_albedo: 0.34,
+        };
+        let melt = |factor: Option<f32>, day: Option<u32>| {
+            let mut band = GlacierBand::new(2000.0, 1.0, 100.0);
+            band.radiation_factor = factor.map(|k| vec![k; 365].into());
+            let mut g = Glacier::new(vec![band]);
+            g.step_on_day(&p, &input, 2000.0, day).ice_melt
+        };
+        let i = &p.ice;
+        let expected =
+            |k: f64| i.temp_factor * 4.0 + i.shortwave_factor * (1.0 - i.albedo) * k * 25.0;
+        assert!((melt(None, Some(180)) - expected(1.0)).abs() < 1e-9);
+        assert!((melt(Some(0.5), Some(180)) - expected(0.5)).abs() < 1e-6);
+        // Without the day the factor is not applied.
+        assert!((melt(Some(0.5), None) - expected(1.0)).abs() < 1e-9);
     }
 }

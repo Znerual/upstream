@@ -314,6 +314,9 @@ pet = "pm"
 [glaciers]
 start_inventory = 1969
 donor = "oetztaler-ache-tumpen"
+# The donor's parameter file decides the glacier model (temperature index or radiation, docs/modules/snow-glacier.md). A
+# radiation donor with the terrain factor needs band tables with terrain columns (upstream-cli glaciers --latitude), for
+# example bands = "data/processed/glacier-radiation/austria/inventory-1969/units-50/glacier-bands.csv".
 
 # Landscape layers of the package (pipeline/build_country.py, steps landcover to irrigation; docs/modules/country.md 5).
 [layers]

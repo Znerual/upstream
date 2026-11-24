@@ -954,3 +954,72 @@ fn measure_the_levers() {
     let base = load(1.0);
     let _ = base;
 }
+
+/// Glacier area, ice volume, discharge and precipitation of a campaign without player action from 1950
+/// to 2100 under the default scenario, one line per hydrological year (`docs/validation.md`, radiation
+/// glacier model): `UPSTREAM_DATA=data/export/oetztaler-ache-tumpen UPSTREAM_GLACIER_OUT=out.csv
+/// cargo test --release -p upstream-godot glacier_campaign_to_2100 -- --ignored --nocapture`.
+#[test]
+#[ignore = "needs a package with glaciers and climate files (UPSTREAM_DATA)"]
+fn glacier_campaign_to_2100() {
+    let dir = std::path::PathBuf::from(std::env::var("UPSTREAM_DATA").expect("set UPSTREAM_DATA"));
+    let until: i32 = std::env::var("UPSTREAM_SMOKE_UNTIL")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2100);
+    let package = crate::package::Package::load(&dir).unwrap();
+    let landscape = crate::landscape::Landscape::load(&dir, &package)
+        .unwrap()
+        .expect("the package has a landscape");
+    let mut game = crate::game::Game::with_landscape_only(
+        package,
+        crate::game::DEFAULT_WARMUP_YEARS,
+        landscape,
+    )
+    .unwrap();
+    crate::climate_game::attach(&mut game, &dir).unwrap();
+    let mut out = String::from(
+        "year,glacier_area_km2,ice_volume_km3,discharge_mm,precipitation_mm,temperature_k\n",
+    );
+    let (mut discharge, mut precipitation) = (0.0, 0.0);
+    let mut year = None;
+    while let Some(r) = game.advance_season() {
+        if r.year > until {
+            break;
+        }
+        assert!(
+            r.balance_error_mm().abs() < 1e-6,
+            "balance {}",
+            r.balance_error_mm()
+        );
+        discharge += r.discharge_mm;
+        precipitation += r.precipitation_mm;
+        // Area and volume after the glacier year end of 1 October (autumn season); sums over the
+        // four seasons up to it.
+        if r.season == crate::calendar::Season::Autumn {
+            let layer = game.basin().glaciers.as_ref().expect("glaciers");
+            let t = game
+                .climate
+                .as_ref()
+                .and_then(|c| c.records().iter().find(|x| x.year == r.year))
+                .map_or(f64::NAN, |x| x.temperature_k);
+            let line = format!(
+                "{},{:.2},{:.4},{discharge:.0},{precipitation:.0},{t:.2}\n",
+                r.year,
+                layer.area_km2(),
+                layer.ice_volume_km3()
+            );
+            print!("{line}");
+            out.push_str(&line);
+            (discharge, precipitation) = (0.0, 0.0);
+            year = Some(r.year);
+        }
+    }
+    assert!(
+        year.is_some_and(|y| y >= until.min(2030)),
+        "campaign stopped at {year:?}"
+    );
+    if let Ok(path) = std::env::var("UPSTREAM_GLACIER_OUT") {
+        std::fs::write(path, out).unwrap();
+    }
+}
