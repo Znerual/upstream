@@ -52,6 +52,7 @@ mod climate_cmd;
 mod co2_pet;
 mod country_cmd;
 mod country_model;
+mod country_zone;
 mod demand_cmd;
 mod forcing_cmd;
 mod frost_cmd;
