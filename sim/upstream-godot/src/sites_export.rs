@@ -753,7 +753,7 @@ pub fn industry(
             .facilities
             .iter()
             .map(|(_, f)| f.population_equivalent(&emission))
-            .sum();
+            .fold(0.0, |a, b| a + b);
         let size = 1
             + u8::from(ha >= params.factory_size_area_ha[0] || pe >= params.plant_size_persons[0])
             + u8::from(ha >= params.factory_size_area_ha[1] || pe >= params.plant_size_persons[1]);
