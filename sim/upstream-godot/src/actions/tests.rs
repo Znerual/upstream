@@ -949,7 +949,10 @@ fn cholera_dir(name: &str) -> std::path::PathBuf {
 
 /// Failure scenario of the plausibility plan: the supply of the package has no treatment (the
 /// package `ybbs-opponitz-cholera` is the Ybbs-Opponitz export with empty trains in
-/// `landscape/quality/quality-region.toml` and the current common quality table), cholera is
+/// `landscape/quality/quality-region.toml` and the current common quality table; with the
+/// calibrated water route of docs/modules/quality.md the groundwater must be contaminated by
+/// sewage, `spring_fc_base` 3,000 and `aquifer_fc_base` 1,000 per 100 mL as in the package
+/// `ybbs-opponitz-cholera-health2`; at 300 and 100 the route stays below R0 = 1), cholera is
 /// introduced in several seasons, and the campaign plays through floods. Deaths over the
 /// run per 100,000 must lie between the Haiti 2010 national rate (about 100) and Hamburg
 /// 1892 (about 1,300); disinfection plants (the player's lever) contain it. Run with

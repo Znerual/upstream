@@ -90,10 +90,16 @@ pub struct CholeraParams {
     pub acid_barrier: f64,
     /// Share of infections that are severe, treatment-seeking cases (reported cases).
     pub severe_share: f64,
+    /// Mean incubation period, days (1/kappa): infected persons are exposed (not yet shedding,
+    /// no symptoms) for this mean time before they become infectious and cases.
+    pub incubation_days: f64,
     /// Mean duration of infectiousness, days (1/gamma).
     pub infectious_days: f64,
     /// Environmental decay rate of the load `w`, per day (xi).
     pub env_decay_per_day: f64,
+    /// Loss rate of Vibrio in the rivers relative to the faecal-coliform loss rate of the
+    /// reach (1: the same kinetics), for the transport down the network.
+    pub river_decay_factor: f64,
     /// Rate of loss of immunity, per day (omega).
     pub immunity_loss_per_day: f64,
     /// Direct reproduction number without sanitation or hygiene.
@@ -111,11 +117,13 @@ impl Default for CholeraParams {
             drinking_ml_per_day: 2000.0,
             alpha: 0.25,
             n50: 243.0,
-            vibrio_per_fc: 10.0,
-            acid_barrier: 1.0e-3,
+            vibrio_per_fc: 1.4,
+            acid_barrier: 3.0e-4,
             severe_share: 0.05,
+            incubation_days: 1.8,
             infectious_days: 5.0,
             env_decay_per_day: 0.2,
+            river_decay_factor: 1.0,
             immunity_loss_per_day: 1.0 / (5.0 * 365.0),
             direct_r0: 0.8,
             cfr_treated: 0.01,
@@ -176,6 +184,13 @@ pub struct Exposure {
     /// Faecal indicator of the tap water and of the private water, per 100 mL.
     pub tap_fc: f64,
     pub private_fc: f64,
+    /// Share of the faecal indicator of the tap water and of the private water that comes
+    /// from infected people (the `w` of eq. 5 for that water). `None`: the node's own
+    /// environmental load `w` (eq. 4), the local route. The drinking-water chain sets it
+    /// from the river transport of [`super::river::RiverQuality::route_tracer`] for river
+    /// and reservoir sources.
+    pub tap_share: Option<f64>,
+    pub private_share: Option<f64>,
     /// Multiplier of dose and direct route from the player's public-health measures (1 = none).
     pub multiplier: f64,
     /// Relative risk of the direct route from sanitation and hand washing (1 = none).
@@ -193,6 +208,8 @@ impl Default for Exposure {
             private: 0.0,
             tap_fc: 0.0,
             private_fc: 0.0,
+            tap_share: None,
+            private_share: None,
             multiplier: 1.0,
             direct_rr: 1.0,
             care: 1.0,
@@ -204,7 +221,8 @@ impl Default for Exposure {
 /// Result of one day.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CholeraDay {
-    /// New infections, severe cases and deaths, persons.
+    /// New infections, severe cases (at the onset of symptoms, after the incubation) and
+    /// deaths, persons.
     pub infections: f64,
     pub cases: f64,
     pub deaths: f64,
@@ -212,10 +230,12 @@ pub struct CholeraDay {
     pub infected: f64,
 }
 
-/// Compartments of one node (fractions of its people).
+/// Compartments of one node (fractions of its people): SEIWR.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CholeraState {
     pub s: f64,
+    /// Exposed: infected, in the incubation period, not yet shedding.
+    pub e: f64,
     pub i: f64,
     pub r: f64,
     pub w: f64,
@@ -225,6 +245,7 @@ impl Default for CholeraState {
     fn default() -> Self {
         Self {
             s: 1.0,
+            e: 0.0,
             i: 0.0,
             r: 0.0,
             w: 0.0,
@@ -233,7 +254,8 @@ impl Default for CholeraState {
 }
 
 impl CholeraState {
-    /// Introduces `persons` infected people (node persons, not scaled) into a node of `people`.
+    /// Introduces `persons` infected people (node persons, not scaled) into a node of
+    /// `people`. Travellers arrive shedding, so they enter the infectious compartment.
     pub fn seed(&mut self, persons: f64, people: f64) {
         if people <= 0.0 || persons <= 0.0 {
             return;
@@ -243,48 +265,230 @@ impl CholeraState {
         self.i += f;
     }
 
-    /// Infected persons of the node.
+    /// Infected persons of the node (incubating and shedding).
     pub fn infected_persons(&self, people: f64) -> f64 {
-        self.i * people
+        (self.e + self.i) * people
     }
 
-    /// Advances one day.
+    /// True while somebody in the node carries the infection.
+    pub fn active(&self) -> bool {
+        self.e > 0.0 || self.i > 0.0
+    }
+
+    /// Hazard of infection through drinking water at this node, per day: `-ln(1 - Pbar)` of
+    /// eq. 8, with `Pbar` the beta-Poisson probability (eq. 7) averaged over the public and
+    /// private people of the node.
+    pub fn water_hazard(&self, p: &CholeraParams, e: &Exposure) -> f64 {
+        let people = e.public + e.private;
+        if people <= 0.0 {
+            return 0.0;
+        }
+        let dose = |fc: f64, share: Option<f64>| {
+            p.drinking_ml_per_day
+                * p.acid_barrier
+                * p.vibrio_per_ml(share.unwrap_or(self.w), fc)
+                * e.multiplier
+        };
+        let p_water = (e.public * p.infection_probability(dose(e.tap_fc, e.tap_share))
+            + e.private * p.infection_probability(dose(e.private_fc, e.private_share)))
+            / people;
+        -(1.0 - p_water.clamp(0.0, 1.0 - 1e-12)).ln()
+    }
+
+    /// Direct transmission rate `beta_I` of the node, per day and infected share present.
+    pub fn direct_beta(p: &CholeraParams, e: &Exposure) -> f64 {
+        p.direct_r0 * e.direct_rr * e.multiplier / p.infectious_days.max(1e-9)
+    }
+
+    /// Advances one day of a single node without mobility: the hazard is the water route of
+    /// the node plus the direct route of its own infected people.
     pub fn step(&mut self, p: &CholeraParams, e: &Exposure) -> CholeraDay {
+        let lambda = self.water_hazard(p, e) + Self::direct_beta(p, e) * self.i;
+        self.advance(p, e, lambda)
+    }
+
+    /// Advances one day with the force of infection `lambda` (per day; from [`Self::step`] or
+    /// from the mobility of [`Mixing`]). Each transition is solved exactly per day
+    /// (`new = s (1 - exp(-lambda))`, onsets `e (1 - exp(-kappa))`, recoveries
+    /// `i (1 - exp(-gamma))`), so the compartments stay in `[0, 1]` and sum to one.
+    pub fn advance(&mut self, p: &CholeraParams, e: &Exposure, lambda: f64) -> CholeraDay {
         let people = e.public + e.private;
         if people <= 0.0 {
             return CholeraDay::default();
         }
         let gamma = 1.0 / p.infectious_days.max(1e-9);
-        // Water route: probability of infection averaged over the two groups.
-        let dose = |fc: f64| {
-            p.drinking_ml_per_day * p.acid_barrier * p.vibrio_per_ml(self.w, fc) * e.multiplier
-        };
-        let p_water = (e.public * p.infection_probability(dose(e.tap_fc))
-            + e.private * p.infection_probability(dose(e.private_fc)))
-            / people;
-        let beta_i = gamma * p.direct_r0 * e.direct_rr * e.multiplier;
-        let lambda = -(1.0 - p_water.clamp(0.0, 1.0 - 1e-12)).ln() + beta_i * self.i;
-        let new = self.s * (-(-lambda).exp_m1());
+        let kappa = 1.0 / p.incubation_days.max(1e-9);
+        let new = self.s * (-(-lambda.max(0.0)).exp_m1());
+        let onset = self.e * (-(-kappa).exp_m1());
         let recovered = self.i * (-(-gamma).exp_m1());
         let lost = self.r * (-(-p.immunity_loss_per_day).exp_m1());
         self.s += lost - new;
-        self.i += new - recovered;
+        self.e += new - onset;
+        self.i += onset - recovered;
         self.r += recovered - lost;
         // Environmental load relaxes to the infected share (exact step of eq. 4).
         self.w = self.i + (self.w - self.i) * (-p.env_decay_per_day).exp();
         // Fade-out below one infected person.
-        if self.i * people * e.scale < p.min_infectious {
-            self.r += self.i;
+        if (self.e + self.i) * people * e.scale < p.min_infectious {
+            self.r += self.e + self.i;
+            self.e = 0.0;
             self.i = 0.0;
         }
-        let infections = new * people;
-        let cases = infections * p.severe_share;
+        let cases = onset * people * p.severe_share;
         CholeraDay {
-            infections,
+            infections: new * people,
             cases,
             deaths: cases * p.case_fatality(e.care),
             infected: self.i,
         }
+    }
+}
+
+/// Mobility of people between the nodes (Sattenspiel and Dietz 1995): `share[k][j]` is the
+/// share of the time the residents of node `k` spend in node `j`; every row sums to one.
+/// Residents of `k` meet the infected people present in `j` and drink its water there:
+///
+/// ```text
+/// (11) i~_j = sum_l M_lj N_l i_l / sum_l M_lj N_l          infected share present in j
+/// (12) lambda_k = sum_j M_kj (H_j + beta_I,j i~_j)        H_j water hazard of node j
+/// ```
+///
+/// With `M` the identity this is the single-node hazard of eq. 8.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mixing {
+    pub share: Vec<Vec<f64>>,
+}
+
+/// Gravity model of the trips between units (region-independent parameters).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MobilityParams {
+    /// Share of a person's time away from home (work, school, shopping), 0..1.
+    pub away_share: f64,
+    /// Exponent of the destination population (Balcan et al. 2009, gamma).
+    pub destination_exponent: f64,
+    /// Distance scale of the exponential distance kernel, km (Balcan et al. 2009, r).
+    pub distance_km: f64,
+}
+
+impl Default for MobilityParams {
+    fn default() -> Self {
+        Self {
+            away_share: 0.1,
+            destination_exponent: 0.64,
+            distance_km: 82.0,
+        }
+    }
+}
+
+/// Distances between the units of a river network, km: along the network between the reach
+/// midpoints (valleys carry the roads in a river catchment), and within a unit the mean
+/// distance of two random points of a square of the unit's area (0.5214 sqrt(A)).
+pub fn network_distances_km(reaches: &[crate::river::Reach]) -> Vec<Vec<f64>> {
+    let n = reaches.len();
+    // Downstream path of every reach (itself first) and the distance of its midpoint from
+    // the midpoint of each reach on that path.
+    let path = |k: usize| {
+        let mut out = vec![(k, 0.0)];
+        let mut d = 0.5 * reaches[k].length_km.max(0.0);
+        let mut at = k;
+        while let Some(next) = reaches[at].downstream {
+            if next >= n || out.iter().any(|(r, _)| *r == next) {
+                break;
+            }
+            d += 0.5 * reaches[next].length_km.max(0.0);
+            out.push((next, d));
+            d += 0.5 * reaches[next].length_km.max(0.0);
+            at = next;
+        }
+        out
+    };
+    let paths: Vec<Vec<(usize, f64)>> = (0..n).map(path).collect();
+    let mut dist = vec![vec![f64::INFINITY; n]; n];
+    for k in 0..n {
+        for j in 0..n {
+            if k == j {
+                dist[k][j] = 0.5214 * reaches[k].area_km2.max(0.0).sqrt();
+                continue;
+            }
+            // First common reach of the two downstream paths.
+            for &(m, dk) in &paths[k] {
+                if let Some(&(_, dj)) = paths[j].iter().find(|(r, _)| *r == m) {
+                    dist[k][j] = dk + dj;
+                    break;
+                }
+            }
+        }
+    }
+    dist
+}
+
+impl Mixing {
+    /// Gravity mixing (Balcan et al. 2009, PNAS 106, 21484, eq. 1 with the exponential
+    /// kernel): trips from `k` to `j` in proportion to `N_j^gamma exp(-d_kj / r)`, the home
+    /// unit included with its internal distance; a share `away_share` of the time is spent
+    /// on these trips, the rest at home. `people` per node, `distance_km` from
+    /// [`network_distances_km`] (infinite: no trips).
+    pub fn gravity(people: &[f64], distance_km: &[Vec<f64>], m: &MobilityParams) -> Self {
+        let n = people.len();
+        let h = m.away_share.clamp(0.0, 1.0);
+        let r = m.distance_km.max(1e-6);
+        let share = (0..n)
+            .map(|k| {
+                let weight: Vec<f64> = (0..n)
+                    .map(|j| {
+                        let d = distance_km.get(k).and_then(|row| row.get(j)).copied();
+                        match d {
+                            Some(d) if d.is_finite() && people[j] > 0.0 => {
+                                people[j].powf(m.destination_exponent) * (-d / r).exp()
+                            }
+                            _ => 0.0,
+                        }
+                    })
+                    .collect();
+                let total: f64 = weight.iter().sum();
+                (0..n)
+                    .map(|j| {
+                        let home = if j == k { 1.0 - h } else { 0.0 };
+                        if total > 0.0 {
+                            home + h * weight[j] / total
+                        } else if j == k {
+                            1.0
+                        } else {
+                            0.0
+                        }
+                    })
+                    .collect()
+            })
+            .collect();
+        Self { share }
+    }
+
+    /// Force of infection of every node (eq. 11 and 12) from the water hazard `water[j]`,
+    /// the direct rate `beta[j]`, the infected share `infected[l]` and the people of the
+    /// nodes. Without a matrix (or a wrong size) each node keeps its own hazard.
+    pub fn force(&self, water: &[f64], beta: &[f64], infected: &[f64], people: &[f64]) -> Vec<f64> {
+        let n = water.len();
+        if self.share.len() != n {
+            return (0..n).map(|k| water[k] + beta[k] * infected[k]).collect();
+        }
+        let present: Vec<f64> = (0..n)
+            .map(|j| {
+                let (mut num, mut den) = (0.0, 0.0);
+                for l in 0..n {
+                    let m = self.share[l][j] * people[l];
+                    num += m * infected[l];
+                    den += m;
+                }
+                if den > 0.0 { num / den } else { 0.0 }
+            })
+            .collect();
+        (0..n)
+            .map(|k| {
+                (0..n)
+                    .map(|j| self.share[k][j] * (water[j] + beta[j] * present[j]))
+                    .sum()
+            })
+            .collect()
     }
 }
 
@@ -328,8 +532,8 @@ mod tests {
         st.seed(5.0, 10_000.0);
         for _ in 0..200 {
             st.step(&p, &exposure(1000.0));
-            assert!((st.s + st.i + st.r - 1.0).abs() < 1e-9);
-            assert!(st.s >= -1e-12 && st.i >= 0.0 && st.r >= -1e-12 && st.w >= 0.0);
+            assert!((st.s + st.e + st.i + st.r - 1.0).abs() < 1e-9);
+            assert!(st.s >= -1e-12 && st.e >= 0.0 && st.i >= 0.0 && st.r >= -1e-12 && st.w >= 0.0);
         }
     }
 
@@ -352,7 +556,7 @@ mod tests {
         let p = CholeraParams::default();
         let (direct, m) = (0.7, 1.0);
         let good = p.r0(0.01, direct, m);
-        let bad = p.r0(1000.0, direct, m);
+        let bad = p.r0(10_000.0, direct, m);
         assert!(good < 1.0 && bad > 1.0, "{good} {bad}");
         let run = |fc: f64| {
             let mut st = CholeraState::default();
@@ -370,7 +574,7 @@ mod tests {
             cases
         };
         assert!(run(0.01) < 60.0, "{}", run(0.01));
-        assert!(run(1000.0) > 2000.0, "{}", run(1000.0));
+        assert!(run(10_000.0) > 2000.0, "{}", run(10_000.0));
     }
 
     /// Exposure multiplier (boil-water notice) and care reduce the burden.
@@ -403,5 +607,251 @@ mod tests {
             st.step(&p, &exposure(0.0));
         }
         assert_eq!(st.i, 0.0);
+    }
+
+    /// Cases start after the incubation: none on the day of infection, a mean delay of about
+    /// the incubation period (one-day steps, so a little longer).
+    #[test]
+    fn incubation_delays_the_cases() {
+        let p = CholeraParams::default();
+        let mut st = CholeraState::default();
+        let e = Exposure {
+            public: 1.0e5,
+            tap_fc: 1.0e6,
+            tap_share: Some(1.0),
+            ..Exposure::default()
+        };
+        let first = st.step(&p, &e);
+        assert!(first.infections > 100.0, "{first:?}");
+        assert_eq!(first.cases, 0.0);
+        // A cohort infected on one day: mean delay to the onset.
+        let mut c = CholeraState {
+            s: 0.0,
+            e: 1.0,
+            ..CholeraState::default()
+        };
+        let quiet = Exposure {
+            public: 1.0e5,
+            ..Exposure::default()
+        };
+        let mut mean = 0.0;
+        for day in 1..60 {
+            let d = c.advance(&p, &quiet, 0.0);
+            mean += f64::from(day) * d.cases / (1.0e5 * p.severe_share);
+        }
+        assert!((1.5..2.6).contains(&mean), "{mean}");
+    }
+
+    #[test]
+    fn network_distances_follow_the_river() {
+        use crate::river::Reach;
+        let r = |downstream, length_km| Reach {
+            downstream,
+            area_km2: 25.0,
+            length_km,
+        };
+        // Y network: 0 and 1 join in 2.
+        let d = network_distances_km(&[r(Some(2), 4.0), r(Some(2), 6.0), r(None, 2.0)]);
+        assert!((d[0][2] - 3.0).abs() < 1e-12);
+        assert!((d[0][1] - 7.0).abs() < 1e-12);
+        assert!((d[1][0] - 7.0).abs() < 1e-12);
+        assert!((d[2][2] - 0.5214 * 5.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn gravity_mixing_rows_sum_to_one() {
+        let dist = vec![
+            vec![2.0, 5.0, 40.0],
+            vec![5.0, 2.0, 35.0],
+            vec![40.0, 35.0, 2.0],
+        ];
+        let m = Mixing::gravity(&[1.0e4, 2.0e3, 5.0e4], &dist, &MobilityParams::default());
+        for row in &m.share {
+            assert!((row.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+            assert!(row.iter().all(|x| *x >= 0.0));
+        }
+        // Home weight at least 1 - away share; the big town draws more than the small one.
+        assert!(m.share[1][1] >= 0.8 && m.share[1][2] > m.share[1][0]);
+        // Without mobility the force is the single-node hazard of eq. 8.
+        let none = Mixing::default();
+        let f = none.force(&[0.1, 0.0], &[0.2, 0.3], &[0.5, 0.0], &[1.0, 1.0]);
+        assert!((f[0] - 0.2).abs() < 1e-12 && f[1] == 0.0);
+    }
+
+    /// Mobility carries cholera from a town with bad water into a town with clean water:
+    /// without it the clean town stays free.
+    #[test]
+    fn mobility_carries_the_epidemic() {
+        let p = CholeraParams::default();
+        let run = |mixing: &Mixing| {
+            let mut st = [CholeraState::default(); 2];
+            st[0].seed(20.0, 1.0e5);
+            let ex = [
+                Exposure {
+                    public: 1.0e5,
+                    tap_fc: 1.0e4,
+                    direct_rr: 0.53,
+                    ..Exposure::default()
+                },
+                Exposure {
+                    public: 1.0e5,
+                    tap_fc: 0.1,
+                    direct_rr: 0.53,
+                    ..Exposure::default()
+                },
+            ];
+            let mut cases = [0.0; 2];
+            for _ in 0..200 {
+                let water: Vec<f64> = (0..2).map(|k| st[k].water_hazard(&p, &ex[k])).collect();
+                let beta: Vec<f64> = ex
+                    .iter()
+                    .map(|e| CholeraState::direct_beta(&p, e))
+                    .collect();
+                let lambda = mixing.force(&water, &beta, &[st[0].i, st[1].i], &[1.0e5, 1.0e5]);
+                for k in 0..2 {
+                    cases[k] += st[k].advance(&p, &ex[k], lambda[k]).cases;
+                }
+            }
+            cases
+        };
+        let alone = run(&Mixing::default());
+        let dist = vec![vec![2.0, 10.0], vec![10.0, 2.0]];
+        let mixed = run(&Mixing::gravity(
+            &[1.0e5, 1.0e5],
+            &dist,
+            &MobilityParams::default(),
+        ));
+        assert!(alone[0] > 1000.0 && alone[1] == 0.0, "{alone:?}");
+        assert!(mixed[1] > 0.05 * mixed[0], "{mixed:?}");
+    }
+
+    /// Hamburg and Altona in 1892 (docs/modules/quality.md, Calibration). Hamburg drank
+    /// unfiltered Elbe water, Altona sand-filtered Elbe water taken below Hamburg; their
+    /// people mixed. Observed deaths per 100,000: Hamburg 1,344 (8,605 of 640,000), Altona
+    /// 229 (328 of 143,000), a ratio of 0.17 (history of sanitation table, tekniskkulturarv.dk;
+    /// secondary). Inputs: Hamburg's tap water 3,200 indicator per 100 mL (the middle of the
+    /// estimate 1e3 to 1e4 from the city's sewage in the Elbe), Altona's raw water three
+    /// times that, filtered by 2 log; sewers without hand washing (0.53); no rehydration.
+    #[test]
+    fn hamburg_and_altona_1892() {
+        let p = CholeraParams::default();
+        let (n_h, n_a) = (640_000.0, 143_000.0);
+        let ex = [
+            Exposure {
+                public: n_h,
+                tap_fc: 3200.0,
+                direct_rr: 0.53,
+                care: 0.0,
+                ..Exposure::default()
+            },
+            Exposure {
+                public: n_a,
+                tap_fc: 3.0 * 3200.0 * 10f64.powf(-2.5),
+                direct_rr: 0.53,
+                care: 0.0,
+                ..Exposure::default()
+            },
+        ];
+        let dist = vec![vec![4.0, 4.0], vec![4.0, 3.0]];
+        let mixing = Mixing::gravity(&[n_h, n_a], &dist, &MobilityParams::default());
+        let mut st = [CholeraState::default(); 2];
+        let mut deaths = [0.0; 2];
+        let mut cases_h = 0.0;
+        let mut by_day = Vec::new();
+        for day in 0..120 {
+            // Introduction through the water: for one week 2 % of the faecal indicator at
+            // Hamburg's intake comes from cholera patients (ships and the port; a point
+            // source, assumed: the speed of the outbreak needs one at this R0).
+            let mut ex = ex;
+            if day < 7 {
+                ex[0].tap_share = Some(2.0e-2);
+            }
+            let water: Vec<f64> = (0..2).map(|k| st[k].water_hazard(&p, &ex[k])).collect();
+            let beta: Vec<f64> = ex
+                .iter()
+                .map(|e| CholeraState::direct_beta(&p, e))
+                .collect();
+            let lambda = mixing.force(&water, &beta, &[st[0].i, st[1].i], &[n_h, n_a]);
+            for k in 0..2 {
+                let d = st[k].advance(&p, &ex[k], lambda[k]);
+                deaths[k] += d.deaths;
+                if k == 0 {
+                    cases_h += d.cases;
+                    by_day.push(cases_h);
+                }
+            }
+        }
+        // Days from the first case to 41 % and 76 % of the cases (observed about 15 and 25:
+        // more than 7,000 cases by the end of August and 13,000 by 10 September after the
+        // first death on 16 August, of about 17,000; Deutsches Aerzteblatt 2017).
+        let first = by_day.iter().position(|c| *c >= 1.0).unwrap_or(0);
+        let reach = |f: f64| by_day.iter().position(|c| *c >= f * cases_h).unwrap_or(0) - first;
+        let (d41, d76) = (reach(0.41), reach(0.76));
+        let per = |x: f64, n: f64| x / n * 1.0e5;
+        let (h, a) = (per(deaths[0], n_h), per(deaths[1], n_a));
+        println!(
+            "Hamburg {:.0} cases and {h:.0} deaths per 100,000, Altona {a:.0}, ratio {:.2}; R0 {:.2}; 41 % after {d41} d, 76 % after {d76} d",
+            per(cases_h, n_h),
+            a / h,
+            p.r0(3200.0, 0.53, 1.0)
+        );
+        assert!((700.0..2000.0).contains(&h), "{h}");
+        assert!((0.05..0.5).contains(&(a / h)), "{}", a / h);
+        assert!(d41 < 40 && d76 < 60, "{d41} {d76}");
+    }
+
+    /// Calibration scan (docs/modules/quality.md, Calibration): Hamburg 1892 for a range of
+    /// rho * a and tap-water indicator; prints the days to 41 % and 76 % of the cases and the
+    /// cases and deaths per 100,000. `cargo test -p upstream-sim hamburg_scan -- --ignored
+    /// --nocapture`.
+    #[test]
+    #[ignore]
+    fn hamburg_scan() {
+        for kappa in [
+            3.0e-5, 1.0e-4, 1.8e-4, 3.0e-4, 6.0e-4, 1.0e-3, 3.0e-3, 1.0e-2,
+        ] {
+            for c in [1000.0, 3200.0, 10_000.0] {
+                let p = CholeraParams {
+                    vibrio_per_fc: kappa / 3.0e-4,
+                    acid_barrier: 3.0e-4,
+                    ..CholeraParams::default()
+                };
+                let e = Exposure {
+                    public: 640_000.0,
+                    tap_fc: c,
+                    direct_rr: 0.53,
+                    care: 0.0,
+                    ..Exposure::default()
+                };
+                let mut st = CholeraState::default();
+                st.seed(10.0, 640_000.0);
+                let mut daily = Vec::new();
+                for _ in 0..120 {
+                    daily.push(st.step(&p, &e));
+                }
+                let total: f64 = daily.iter().map(|d| d.cases).sum();
+                let deaths: f64 = daily.iter().map(|d| d.deaths).sum();
+                let first = daily.iter().position(|d| d.cases >= 1.0).unwrap_or(0);
+                let mut cum = 0.0;
+                let (mut d41, mut d76) = (None, None);
+                for (k, d) in daily.iter().enumerate() {
+                    cum += d.cases;
+                    if d41.is_none() && cum >= 0.41 * total {
+                        d41 = Some(k - first);
+                    }
+                    if d76.is_none() && cum >= 0.76 * total {
+                        d76 = Some(k - first);
+                    }
+                }
+                println!(
+                    "kappa {kappa:.1e} c {c:>6.0} R0 {:>6.2}: 41 % after {:?} d, 76 % after {:?} d, {:.0} cases, {:.0} deaths per 100k",
+                    p.r0(c, 0.53, 1.0),
+                    d41,
+                    d76,
+                    total / 6.4,
+                    deaths / 6.4
+                );
+            }
+        }
     }
 }

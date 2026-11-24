@@ -20,6 +20,7 @@ const KIND_COLORS := {
 	"law": Color(0.78, 0.62, 0.98), "politics": Color(0.98, 0.85, 0.40),
 	"rejected": Color(0.75, 0.75, 0.75), "info": Color(0.92, 0.94, 0.97),
 	"wetland": Color(0.40, 0.80, 0.78),
+	"health": Color(1.0, 0.56, 0.60),
 }
 
 var controller
@@ -46,6 +47,8 @@ var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
 var _law_preview_box: VBoxContainer
+var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
+var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _preview_col: VBoxContainer
 
 
@@ -176,7 +179,7 @@ func _build_bar() -> void:
 		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
 		_bar_buttons[id] = b
 	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"]]:
+	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
 
@@ -528,6 +531,10 @@ func _fill_window() -> void:
 		"budget":
 			_window_title.text = "Budget and approval"
 			_fill_budget()
+		"health":
+			_window_title.text = "Public health"
+			if health_panel != null:
+				health_panel.fill(self, _window_body)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -591,6 +598,15 @@ func _fill_law() -> void:
 		if not p["water"]:
 			continue
 		_law_row(p)
+	# Public health: boil-water notices and hygiene against waterborne epidemics.
+	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
+	_law_health_anchor = null
+	if not health_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_health_anchor = _label(_window_body, "Public health", 15)
+		_label(_window_body, "Boil-water notices and hygiene promotion cut the exposure to waterborne pathogens (cholera: the dose from the tap and the spread between people). Strictness 1 cuts it by 80 % at full compliance.", 12, DIM_TEXT, true)
+		for p in health_laws:
+			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
@@ -787,3 +803,13 @@ func _fill_budget() -> void:
 	slider.value_changed.connect(func(v: float): api.plan_maintenance(v))
 	m.add_child(slider)
 	_label(_window_body, "Full maintenance holds the condition of projects, at a cost; it is set when the season ends.", 11, DIM_TEXT, true)
+
+
+## Opens the law window scrolled to its Public health section (screenshots: UPSTREAM_PANEL=law_health).
+func show_law_health() -> void:
+	open_window("law")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if _law_health_anchor != null and is_instance_valid(_law_health_anchor):
+		var scroll: ScrollContainer = _window.get_meta("scroll")
+		scroll.scroll_vertical = int(_law_health_anchor.position.y) - 8

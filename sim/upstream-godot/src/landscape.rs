@@ -129,6 +129,8 @@ pub struct Landscape {
     pub quality: Option<SupplyQuality>,
     /// Season reports of the demand nodes of the last season (set by the campaign).
     pub last_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
+    /// The same reports one season earlier (deaths reach the registry one season late).
+    pub prev_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
     irrigation: Option<Irrigation>,
     /// Units whose land use the player has changed.
     player_changed: Vec<bool>,
@@ -214,6 +216,7 @@ impl Landscape {
             boundary: None,
             quality: None,
             last_nodes: Vec::new(),
+            prev_nodes: Vec::new(),
             irrigation: None,
             player_changed: vec![false; units],
             applied_year: i32::MIN,

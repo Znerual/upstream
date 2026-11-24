@@ -191,6 +191,10 @@ func _run_actions(dir: String) -> int:
 	var sim = Native.make("UpstreamSim")
 	var actions = Native.make("UpstreamActions")
 	var regions := ProjectSettings.globalize_path("res://../regions").simplify_path()
+	# The stressed sandbox puts households with their own wells on a polluted small river, where
+	# an imported cholera case can start an epidemic (docs/modules/quality.md, Severe epidemics);
+	# the smoke test checks the mechanics, so the game is not ended by it.
+	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
 	var err: String = actions.load(sim, dir, regions, "austria", 1, 3.0)
 	if err != "":
 		return _fail("actions: " + err)

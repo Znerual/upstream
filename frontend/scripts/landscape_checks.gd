@@ -45,6 +45,15 @@ func run(dir: String) -> int:
 	print("landscape: ", info)
 	if info.is_empty() or not info["land_cover"] or not info["quality"]:
 		return _fail("the package has no land cover or quality data")
+	# Public health: the Health view, its markers and the Health window data.
+	if not ("health" in sim.view_ids()):
+		return _fail("no health view")
+	if sim.view_frame("health").is_empty() or not (sim.health_markers() is Array):
+		return _fail("the health view has no frame")
+	var h: Dictionary = actions.health_status()
+	if h.is_empty() or h["neighbours"].is_empty() or h["treaty"] == "":
+		return _fail("health status incomplete: %s" % h)
+	print("health: law ", h["law_id"], ", nodes ", h["nodes"], ", care ", h["care_level"])
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")

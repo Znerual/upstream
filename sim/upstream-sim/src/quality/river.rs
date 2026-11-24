@@ -96,6 +96,17 @@ impl Default for RiverParams {
     }
 }
 
+impl RiverParams {
+    /// Faecal-coliform loss rate, 1/day, at water temperature `temp_c`, mean solar radiation
+    /// `solar_w_m2` and depth `depth_m`: dark inactivation, sunlight inactivation averaged
+    /// over the depth, and settling (DynQual, Jones et al. 2023, eq. 5).
+    pub fn fc_rate(&self, temp_c: f64, solar_w_m2: f64, depth_m: f64) -> f64 {
+        let h = depth_m.max(0.05);
+        let light = self.fc_ks * solar_w_m2.max(0.0) * phi(self.fc_ke * h);
+        arrhenius(self.fc_kd20, self.fc_theta, temp_c) + light + self.fc_settling / h
+    }
+}
+
 /// Prognostic state of one reach: heat and constituent masses.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ReachQuality {
@@ -323,8 +334,7 @@ impl RiverQuality {
 
             // Rates at the new temperature.
             let k_bod = arrhenius(p.bod_k20, p.bod_theta, t1);
-            let light = p.fc_ks * wx.solar_w_m2.max(0.0) * phi(p.fc_ke * h);
-            let k_fc = arrhenius(p.fc_kd20, p.fc_theta, t1) + light + p.fc_settling / h;
+            let k_fc = p.fc_rate(t1, wx.solar_w_m2, h);
             let k_n = arrhenius(p.n_velocity / h, p.n_theta, t1);
             let k_p = p.p_velocity / h;
 
@@ -392,6 +402,63 @@ impl RiverQuality {
             }
         }
         days
+    }
+}
+
+impl RiverQuality {
+    /// Routes a passive tracer that decays like the faecal coliforms (the pathogen carried by
+    /// the faecal contamination: Vibrio cholerae shed by infected people, see
+    /// [`super::epidemic`]) through the reach network with the mixed box of every reach.
+    /// `mass[i]` is the tracer in reach `i` (state, any unit), `local[i]` the load of the
+    /// day, `water` the fluxes of the whole reach including a water body at its outlet (the
+    /// tracer has no separate lake box) and `factor` multiplies the faecal-coliform loss rate
+    /// (1: the same kinetics). The water temperature is the reach state after
+    /// [`RiverQuality::step`] of the same day. Returns the balances per reach; each closes
+    /// like the other constituents.
+    pub fn route_tracer(
+        &self,
+        water: &[ReachWater],
+        weather: &[ReachWeather],
+        local: &[f64],
+        factor: f64,
+        mass: &mut [f64],
+    ) -> Vec<ConstituentBalance> {
+        let n = self.state.len();
+        assert!(
+            water.len() == n && weather.len() == n && local.len() == n && mass.len() == n,
+            "one entry per reach"
+        );
+        let mut up = vec![0.0; n];
+        let mut out = vec![ConstituentBalance::default(); n];
+        for &i in &self.order {
+            let w = &water[i];
+            let v_mean = (0.5 * (w.storage_start + w.storage_end)).max(1.0);
+            let k = factor.max(0.0)
+                * self
+                    .params
+                    .fc_rate(self.state[i].temp_c, weather[i].solar_w_m2, self.depth_m[i]);
+            let total_out = w.outflow.max(0.0) + w.abstraction.max(0.0);
+            let m0 = mass[i];
+            let st = mixed_box_step(m0, up[i] + local[i].max(0.0), v_mean, total_out, k, 1.0);
+            let downstream_share = if total_out > 0.0 {
+                w.outflow.max(0.0) / total_out
+            } else {
+                1.0
+            };
+            mass[i] = st.mass;
+            out[i] = ConstituentBalance {
+                from_upstream: up[i],
+                local_load: local[i].max(0.0),
+                outflow: st.out,
+                abstracted: st.out * (1.0 - downstream_share),
+                decay: st.decay,
+                storage_change: st.mass - m0,
+            };
+            if let Some(d) = self.downstream[i] {
+                up[d] += st.out * downstream_share;
+            }
+        }
+        out
     }
 }
 
@@ -735,5 +802,40 @@ mod tests {
         assert!(flowing < 9.0 && flowing > 8.0 - 1e-9);
         let moderate = run(20_000.0);
         assert!(moderate > flowing && moderate < closed);
+    }
+
+    /// The pathogen tracer closes its balance in every reach, reaches the outlet from an
+    /// upstream load only, and decays like the faecal coliforms (factor 1) or faster.
+    #[test]
+    fn tracer_is_routed_downstream_and_conserved() {
+        let q = y_network();
+        let w = |storage: f64, outflow: f64| ReachWater {
+            storage_start: storage,
+            storage_end: storage,
+            outflow,
+            local_inflow: outflow,
+            abstraction: 0.0,
+        };
+        let water = vec![w(5.0e4, 1.0e5), w(5.0e4, 1.0e5), w(2.0e5, 2.0e5)];
+        let wx = weather(15.0);
+        let local = vec![1.0e12, 0.0, 0.0];
+        let mut mass = vec![0.0; 3];
+        let mut out = 0.0;
+        for _ in 0..30 {
+            let b = q.route_tracer(&water, &wx, &local, 1.0, &mut mass);
+            for d in &b {
+                assert!(d.residual().abs() <= 1e-9 * 1.0e12, "{d:?}");
+            }
+            assert_eq!(b[1].from_upstream + b[1].local_load, 0.0);
+            out = b[2].outflow;
+        }
+        assert!(mass[2] > 0.0 && out > 0.0 && mass[1] == 0.0);
+        // Faster loss, less at the outlet.
+        let mut fast = vec![0.0; 3];
+        let mut out_fast = 0.0;
+        for _ in 0..30 {
+            out_fast = q.route_tracer(&water, &wx, &local, 3.0, &mut fast)[2].outflow;
+        }
+        assert!(out_fast < out);
     }
 }

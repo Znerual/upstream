@@ -429,6 +429,26 @@ unit = "% of unit"
   nodes = ["hydrological_model"]
   nodes_any = ["nmhs", "surface_water_mapping"]
 
+[[view]]
+id = "health"
+name = "Health"
+description = "Cholera per unit: deaths from the registry, one season late; cases with health surveillance. Units above the declaration threshold are marked."
+unit = "per 100,000"
+range = [0.1, 10000.0]
+scale = "log"
+ramp = ["#fbefe3", "#ef8a4c", "#a3171b"]
+  [[view.level]]
+  level = 1
+  name = "Death registry"
+  note = "Cholera deaths per 100,000 per unit, reported one season late; the number of cases is not known."
+  source = "static"
+  [[view.level]]
+  level = 2
+  name = "Health surveillance"
+  note = "Laboratory-confirmed cholera cases per 100,000 per unit in the season they happen, with the deaths."
+  source = "static"
+  nodes = ["health_surveillance"]
+
 [dev.preset.none]
 
 [dev.preset.gauges]
@@ -475,6 +495,9 @@ stations = [{ type = "spring_gauge", at = "spread:3" }]
 [dev.preset.quality]
 nodes = ["water_quality_lab", "stream_gauges", "nmhs"]
 stations = [{ type = "water_quality_lab", at = "spread:6" }, { type = "water_quality_lab", at = "outlet" }]
+
+[dev.preset.health]
+nodes = ["water_quality_lab", "health_surveillance"]
 
 [dev.preset.all]
 nodes = [

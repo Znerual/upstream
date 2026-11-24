@@ -192,7 +192,7 @@ source = "Game design: the climate lever of the player's country (emissions inde
 
 [[policy]]
 id = "public_health"
-name = "Public-health law (boil-water notices and hygiene)"
+name = "Boil-water notices and hygiene"
 kind = "public_health"
 unit = "strictness, 0 = none, 1 = exposure to waterborne pathogens cut by effect_scale (boil-water orders, hygiene promotion, emergency chlorination orders)"
 min = 0.0

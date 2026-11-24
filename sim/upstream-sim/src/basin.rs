@@ -312,8 +312,27 @@ pub struct QualityLayer {
     pub lakes: Vec<Option<LakeReach>>,
     pub groundwater: Option<GroundwaterQuality>,
     pub supply: Option<SupplySystem>,
+    /// Transport of cholera down the river network (used only with `supply`).
+    pub pathogen: PathogenTransport,
     /// Groundwater volumes and flows of the last day, per unit.
     gw_water: Vec<UnitGroundwater>,
+}
+
+/// Vibrio cholerae shed by infected people, carried down the river network.
+///
+/// The tracer is the faecal indicator of infected people: every day reach `r` receives
+/// `domestic_fc_cfu[r]` (the domestic part of its faecal-coliform load after wastewater
+/// treatment, set by the caller with the loads) times the infected share of the people of the
+/// demand nodes whose wastewater goes to `r` (`Node::return_reach`). It is routed with the
+/// faecal-coliform kinetics of the reaches ([`RiverQuality::route_tracer`], loss rate times
+/// `decay_factor`) and gives the river and reservoir sources of the drinking-water chain
+/// their infected indicator (`SourceWater::infected_fc_per_100ml`). Units: CFU (mass), CFU
+/// per day (loads).
+#[derive(Clone, Debug, Default)]
+pub struct PathogenTransport {
+    pub domestic_fc_cfu: Vec<f64>,
+    pub mass: Vec<f64>,
+    pub decay_factor: f64,
 }
 
 impl QualityLayer {
@@ -326,6 +345,11 @@ impl QualityLayer {
             lakes: vec![None; n],
             groundwater: None,
             supply: None,
+            pathogen: PathogenTransport {
+                domestic_fc_cfu: vec![0.0; n],
+                mass: vec![0.0; n],
+                decay_factor: 1.0,
+            },
             gw_water: vec![UnitGroundwater::default(); n],
         }
     }
@@ -1201,6 +1225,7 @@ impl Basin {
                 lakes,
                 groundwater,
                 supply,
+                pathogen,
                 gw_water,
             } = q;
             // Groundwater: nitrate and solids carried by the drain and the springs.
@@ -1273,12 +1298,55 @@ impl Basin {
                 self.water.as_ref(),
                 day.allocation.as_ref(),
             ) {
+                // Cholera carried down the rivers: the infected people's share of the domestic
+                // load of every reach, routed with the faecal-coliform kinetics.
+                let infected = sys.infected_share_by_reach(&ws.nodes, n);
+                let active =
+                    infected.iter().any(|x| *x > 0.0) || pathogen.mass.iter().any(|m| *m > 0.0);
+                let mut tracer_storage = vec![1.0; n];
+                if active && pathogen.mass.len() == n && pathogen.domestic_fc_cfu.len() == n {
+                    let local: Vec<f64> = (0..n)
+                        .map(|i| pathogen.domestic_fc_cfu[i] * infected[i])
+                        .collect();
+                    let whole: Vec<ReachWater> = (0..n)
+                        .map(|i| ReachWater {
+                            storage_start: river.storage_start_m3[i],
+                            storage_end: river.storage_end_m3[i],
+                            outflow: river.outflow[i] * 86_400.0,
+                            local_inflow: river.local_inflow_m3[i],
+                            abstraction: river.withdrawn_m3[i],
+                        })
+                        .collect();
+                    rq.route_tracer(
+                        &whole,
+                        &weather,
+                        &local,
+                        pathogen.decay_factor,
+                        &mut pathogen.mass,
+                    );
+                    for (i, v) in tracer_storage.iter_mut().enumerate() {
+                        *v = (0.5 * (river.storage_start_m3[i] + river.storage_end_m3[i])).max(1.0);
+                    }
+                    // Fade-out of the trace (less than one cell in the reach).
+                    for m in &mut pathogen.mass {
+                        if *m < 1.0 {
+                            *m = 0.0;
+                        }
+                    }
+                }
+                let carried = |i: usize| {
+                    pathogen
+                        .mass
+                        .get(i)
+                        .map(|m| m / tracer_storage[i] / crate::quality::PER_100ML_PER_M3)
+                };
                 let reach_water = |i: usize| {
                     let c = rq.concentration(i, self.river.storage[i].max(1.0));
                     SourceWater {
                         fc_per_100ml: c.fc_per_100ml,
                         nitrate_n_mg_l: c.n,
                         tds_mg_l: c.tds,
+                        infected_fc_per_100ml: carried(i),
                         ..SourceWater::default()
                     }
                 };
@@ -1298,6 +1366,7 @@ impl Basin {
                                         tds_mg_l: c.tds,
                                         chl_ug_l: l.state.chl,
                                         bloom_risk: l.state.bloom_risk,
+                                        infected_fc_per_100ml: carried(reach),
                                     }
                                 }
                                 None => reach_water(reach),

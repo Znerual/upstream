@@ -937,6 +937,7 @@ impl UpstreamActions {
                 d.set("delay_seasons", i64::from(p.delay_seasons));
                 d.set("capital_cost", p.capital_cost);
                 d.set("planned", p.planned);
+                d.set("health", matches!(p.kind, PolicyKind::PublicHealth));
                 d.set(
                     "water",
                     matches!(
