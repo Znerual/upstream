@@ -115,7 +115,9 @@ func _ready() -> void:
 	views = Views.new()
 	add_child(views)
 	views.setup(sim, terrain, camera, terrain_material, river_material, layout)
-	views.hover_changed.connect(func(unit: int): hud.set_hover(unit, views.current))
+	# Foreign units (owners.csv of a country package): simulated, not governed.
+	views.set_owners(actions.api.unit_owners() if actions != null else sim.unit_owner_ids())
+	views.hover_changed.connect(func(unit: int): hud.set_hover(unit, views.current, views.owner_of(unit)))
 	sites = Sites.new()
 	add_child(sites)
 	if sites.setup(sim, terrain, camera, views, dir):
@@ -476,7 +478,8 @@ func _screenshot_run(path: String) -> void:
 	if OS.get_environment("UPSTREAM_ABOUT") == "1":
 		hud.toggle_about()
 	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
-		hud.set_hover(int(OS.get_environment("UPSTREAM_HOVER_UNIT")), views.current)
+		var hovered := int(OS.get_environment("UPSTREAM_HOVER_UNIT"))
+		hud.set_hover(hovered, views.current, views.owner_of(hovered))
 	for i in 6:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

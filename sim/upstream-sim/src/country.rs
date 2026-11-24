@@ -18,7 +18,10 @@
 //! catchment, so the gauge's published area cannot be matched (the Danube at Passau, the Rhine
 //! above Lake Constance); otherwise the area match of [`crate::terrain::snap_outlet`] is used.
 //!
-//! [`unit_shares`] gives every unit its share of country cells (1 = governed by the player).
+//! [`unit_shares`] gives every unit its share of country cells (1 = governed by the player), and
+//! [`unit_owners`] the country that holds most of its cells (from an owner grid of country codes):
+//! the player governs the units of its own country; foreign units are simulated (hydrology, demand)
+//! but belong to the neighbour (`docs/modules/country.md`, 1.5).
 //!
 //! [`assign_donors`] regionalises the parameters: every unit takes the parameter set of one donor
 //! (a calibrated catchment). Units inside a donor's own catchment take that donor; every other
@@ -103,6 +106,29 @@ pub fn unit_shares(label: &[usize], country: &[bool], units: usize) -> Vec<f64> 
     inside
         .into_iter()
         .map(|(a, b)| a as f64 / b.max(1) as f64)
+        .collect()
+}
+
+/// Owner code of every unit: the code held by most of its cells (`owner[i]` per cell, 0 = no
+/// country). Ties go to the smaller code; a unit whose cells all have code 0 gets 0.
+pub fn unit_owners(label: &[usize], owner: &[u8], units: usize) -> Vec<u8> {
+    assert_eq!(label.len(), owner.len(), "owner grid size");
+    let mut counts = vec![[0usize; 256]; units];
+    for (&l, &o) in label.iter().zip(owner) {
+        if l < units {
+            counts[l][o as usize] += 1;
+        }
+    }
+    counts
+        .iter()
+        .map(|c| {
+            // Cells without a country (code 0) count only when no country holds any cell.
+            let best = (1..256).max_by(|&a, &b| c[a].cmp(&c[b]).then(b.cmp(&a)));
+            match best {
+                Some(k) if c[k] > 0 => k as u8,
+                _ => 0,
+            }
+        })
         .collect()
 }
 
@@ -280,6 +306,15 @@ mod tests {
         assert_eq!(&d[..2], &[0, 1], "own catchments");
         assert_eq!(&d[2..4], &[1, 0], "similarity wins over proximity");
         assert_eq!(&d[4..], &[0, 1], "equal similarity: the nearer donor");
+    }
+
+    #[test]
+    fn owners_take_the_majority_and_ignore_cells_without_a_country() {
+        let label = vec![0, 0, 0, 1, 1, 1, 2, 2, usize::MAX];
+        let owner = vec![1, 2, 2, 0, 0, 3, 0, 0, 3];
+        assert_eq!(unit_owners(&label, &owner, 3), vec![2, 3, 0]);
+        // A tie goes to the smaller code.
+        assert_eq!(unit_owners(&[0, 0], &[4, 2], 1), vec![2]);
     }
 
     #[test]

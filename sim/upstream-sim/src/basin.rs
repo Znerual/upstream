@@ -590,6 +590,10 @@ pub struct Basin {
     pub open_water_kc: f64,
     /// Day of year used by reservoir rule curves; advanced by [`Basin::step`].
     pub day_of_year: u32,
+    /// Compacted share of the soil surface of every unit, 0 to 1 (a land-use lever of the game;
+    /// see [`Basin::set_compaction`]). Empty: no compaction anywhere. Acts only on the layered
+    /// soil ([`crate::soil`]), whose infiltration capacity it lowers.
+    pub compaction: Vec<f64>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -618,9 +622,27 @@ impl Basin {
             frost_diagnostic: None,
             open_water_kc: 1.05,
             day_of_year: 1,
+            compaction: Vec::new(),
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
+    }
+
+    /// Sets the compacted share of a unit's soil surface (0 to 1): machinery traffic, grazing or
+    /// sealing crusts lower the infiltration capacity of the layered soil by up to
+    /// `compaction_decades` orders of magnitude at full compaction ([`crate::soil`]), so the
+    /// same storm sheds more fast runoff. Has no effect on the single-store soil. Returns the
+    /// share in force before.
+    pub fn set_compaction(&mut self, unit: usize, share: f64) -> f64 {
+        if self.compaction.len() != self.columns.len() {
+            self.compaction = vec![0.0; self.columns.len()];
+        }
+        std::mem::replace(&mut self.compaction[unit], share.clamp(0.0, 1.0))
+    }
+
+    /// Compacted share of a unit's soil surface, 0 to 1.
+    pub fn compaction(&self, unit: usize) -> f64 {
+        self.compaction.get(unit).copied().unwrap_or(0.0)
     }
 
     /// Computes the frost index beside the hydrology (see [`FrostDiagnostic`]); the results of
@@ -1010,6 +1032,19 @@ impl Basin {
             .enumerate()
         {
             let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
+            // A compacted unit runs its layered soil with the lower infiltration capacity.
+            let compacted;
+            let p = match (self.compaction.get(i), &p.layers) {
+                (Some(&c), Some(_)) if c > 0.0 => {
+                    let mut q = p.clone();
+                    if let Some(l) = q.layers.as_mut() {
+                        l.compaction = c;
+                    }
+                    compacted = q;
+                    &compacted
+                }
+                _ => p,
+            };
             let flux = match (&mut self.landcover, &mut self.snow, weather) {
                 (Some(cover), layer, w) => land_step_with_cover(
                     cover,
@@ -1581,6 +1616,7 @@ pub fn simulate_with(mut basin: Basin, forcing: &[Vec<Forcing>], gauge: usize) -
 fn scale_state(state: &mut State, factor: f64) {
     state.snow *= factor;
     state.soil *= factor;
+    state.subsoil *= factor;
     state.upper *= factor;
     state.lower *= factor;
 }

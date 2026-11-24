@@ -670,7 +670,11 @@ class Catchment:
         y0, y1 = c["gridded_years"]
         margin = spartacus_margin(c)
         raw = spartacus_raw_dir(self.name, margin)
-        python("spartacus_download.py", raw, "--bbox", self.bbox(), "--years", f"{y0}-{y1}", "--margin-deg", margin)
+        # `[climate] spartacus_national`: cut the box from the national yearly files (spartacus_download.py
+        # --full) instead of asking the dataset API, which limits the request rate.
+        national = ["--national", ROOT / c["spartacus_national"]] if "spartacus_national" in c else []
+        python("spartacus_download.py", raw, "--bbox", self.bbox(), "--years", f"{y0}-{y1}", "--margin-deg", margin,
+               *national)
         if self.missing("spartacus-raw/spartacus.json"):
             python("export_spartacus.py", raw, self.dir / "grid/dem", self.dir / "spartacus-raw")
         else:
@@ -678,9 +682,12 @@ class Catchment:
         finest = min(self.config["grid"]["unit_blocks"])
         labels = self.dir / f"units-{finest}/labels"
         cache = ROOT / "data/raw/era5land/nodes"
-        python("era5land_points.py", labels, cache, "--dates", c["reanalysis_dates"])
+        # `[climate] reanalysis_lattice = [lat, lon]`: the nodes of the country model's coarse lattice
+        # (docs/modules/country.md, 1.4) instead of every 0.1 degree node of the catchment.
+        lattice = ["--lattice", ",".join(str(v) for v in c["reanalysis_lattice"])] if "reanalysis_lattice" in c else []
+        python("era5land_points.py", labels, cache, "--dates", c["reanalysis_dates"], *lattice)
         if self.missing("era5land-raw/era5land.json"):
-            python("export_era5land.py", cache, labels, self.dir / "era5land-raw")
+            python("export_era5land.py", cache, labels, self.dir / "era5land-raw", *lattice)
         o0, o1 = c["overlap_years"]
         # Coverage guard: `upstream-cli forcing` fails if a unit is covered by valid gridded cells
         # below this share and writes the coverage per unit to forcing.json (forcing.rs).
@@ -745,7 +752,7 @@ class Catchment:
         args = [CLI, "basin", units, units / "forcing", self.dir / "discharge.csv", "0",
                 "--latitude-raster", self.dir / "grid/dem_lat.bin", "--groundwater", "1",
                 "--cal", f"{c0}-{c1}", "--val", f"{v0}-{v1}",
-                "--calibrate", self.evaluations or k["evaluations"],
+                "--calibrate", k["evaluations"] if self.evaluations is None else self.evaluations,
                 "--objective", k.get("objective", "kge")]
         soil_frost = k.get("soil_frost", False) if self.soil_frost is None else self.soil_frost
         if soil_frost:
@@ -754,6 +761,16 @@ class Catchment:
             band = self.frost_band or k.get("soil_frost_band")
             if band:
                 args += ["--frost-thresholds", f"{band[0]},{band[1]}"]
+        # Layered soil (docs/modules/soil.md): `soil_layers = true` adds its calibrated block.
+        if k.get("soil_layers"):
+            args += ["--soil-layers", "1"]
+        # CO2 stomatal effect on the reference evapotranspiration during calibration (observed series,
+        # `pet_co2 = "regions/common/co2_observed.csv"`; docs/modules/climate-game.md).
+        if k.get("pet_co2"):
+            args += ["--pet-co2", ROOT / k["pet_co2"]]
+        # Start values from a parameter file (with `--evaluations 0`: score that file unchanged).
+        if k.get("params"):
+            args += ["--params", ROOT / k["params"]]
         if self.seed is not None:
             args += ["--seed", self.seed]
         elif "seed" in k:

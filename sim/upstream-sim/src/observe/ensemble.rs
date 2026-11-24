@@ -213,6 +213,7 @@ fn perturb(basin: &mut Basin, cfg: &EnsembleConfig, rng: &mut Rng) {
     let zones = lognormal(rng, cfg.state_rel_sigma);
     for c in &mut basin.columns {
         c.soil *= soil;
+        c.subsoil *= soil;
         c.upper *= zones;
         c.lower *= zones;
     }

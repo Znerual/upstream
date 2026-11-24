@@ -24,6 +24,7 @@ mod landscape_api;
 pub mod landscape_export;
 pub mod landscape_views;
 mod news_api;
+pub mod ownership;
 pub mod package;
 mod package_api;
 pub mod package_manifest;
@@ -170,6 +171,39 @@ impl UpstreamSim {
     #[func]
     fn unit_count(&self) -> i64 {
         self.game.as_ref().map_or(0, |g| g.package().units() as i64)
+    }
+
+    /// Neighbour id of every unit from the package's `owners.csv` ("" for the player's units;
+    /// empty array without the file). `UpstreamActions.unit_owners` gives the display names.
+    #[func]
+    fn unit_owner_ids(&self) -> PackedStringArray {
+        self.game
+            .as_ref()
+            .and_then(|g| g.package().owners.as_ref())
+            .map_or_else(PackedStringArray::new, |o| {
+                o.neighbour
+                    .iter()
+                    .map(|n| GString::from(n.as_deref().unwrap_or("")))
+                    .collect()
+            })
+    }
+
+    /// Area of the player's own units, km2 (the whole basin without `owners.csv`).
+    #[func]
+    fn own_area_km2(&self) -> f64 {
+        self.game.as_ref().map_or(0.0, |g| {
+            let p = g.package();
+            p.reaches
+                .iter()
+                .enumerate()
+                .filter(|(u, _)| {
+                    p.owners
+                        .as_ref()
+                        .is_none_or(|o| o.neighbour.get(*u).is_none_or(Option::is_none))
+                })
+                .map(|(_, r)| r.area_km2)
+                .sum()
+        })
     }
 
     /// Index of the unit at the outlet (the gauge).
@@ -356,13 +390,33 @@ impl UpstreamSim {
         )
     }
 
-    /// Soil moisture of each unit, mm.
+    /// Soil moisture of each unit (both layers of a layered soil), mm.
     #[func]
     fn unit_soil(&self) -> PackedFloat32Array {
         floats(
             self.game
                 .iter()
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.soil_total())),
+        )
+    }
+
+    /// Topsoil moisture of each unit, mm (the whole soil when the package has a single store).
+    #[func]
+    fn unit_topsoil(&self) -> PackedFloat32Array {
+        floats(
+            self.game
+                .iter()
                 .flat_map(|g| g.basin().columns.iter().map(|s| s.soil)),
+        )
+    }
+
+    /// Subsoil moisture of each unit, mm (0 when the package has a single soil store).
+    #[func]
+    fn unit_subsoil(&self) -> PackedFloat32Array {
+        floats(
+            self.game
+                .iter()
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.subsoil)),
         )
     }
 
@@ -401,7 +455,7 @@ impl UpstreamSim {
         self.weighted(|u| {
             self.game
                 .as_ref()
-                .map_or(0.0, |g| g.basin().columns[u].soil)
+                .map_or(0.0, |g| g.basin().columns[u].soil_total())
         })
     }
 

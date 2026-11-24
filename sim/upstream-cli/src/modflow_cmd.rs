@@ -203,7 +203,8 @@ fn prepare(dir: &str, options: &Options) -> Result<Inputs, String> {
         .get("params")
         .cloned()
         .unwrap_or(format!("{units_dir}/params-basin-karst.txt"));
-    let x = basin_vector(&params)?;
+    let mut x = basin_vector(&params)?;
+    crate::attach_soil_layers(&mut data, &mut x, &params)?;
     let karst_share = lithology_inputs(
         &mut data,
         &format!("{dir}/grid/lithology"),

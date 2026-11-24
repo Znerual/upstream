@@ -61,7 +61,19 @@ pub fn apply(data: &mut BasinData, forcing_dir: &str, options: &Options) -> Resu
     let vars = forcing_cmd::VARIABLES.len();
     let values = read_f32(&format!("{forcing_dir}/forcing.bin"))?;
     let units = data.reaches.len();
-    if values.len() != data.dates.len() * units * vars {
+    // A run that starts later than the package (`--from-year`) reads the package from its first day.
+    let package_dates: Vec<String> = fs::read_to_string(format!("{forcing_dir}/dates.txt"))
+        .map_err(|e| format!("{forcing_dir}/dates.txt: {e}"))?
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let offset = package_dates
+        .iter()
+        .position(|d| Some(d) == data.dates.first())
+        .unwrap_or(0);
+    if values.len() != package_dates.len() * units * vars
+        || package_dates.get(offset..offset + data.dates.len()) != Some(&data.dates[..])
+    {
         return Err("--pet-co2 needs a forcing package that matches the run".into());
     }
     let pressure: Vec<f64> = data
@@ -72,7 +84,7 @@ pub fn apply(data: &mut BasinData, forcing_dir: &str, options: &Options) -> Resu
     for (d, date) in data.dates.iter().enumerate() {
         let ppm = concentration(&series, year_of(date));
         for u in 0..units {
-            let wind = f64::from(values[(d * units + u) * vars + 5]);
+            let wind = f64::from(values[((offset + d) * units + u) * vars + 5]);
             let f = &mut data.forcing[d][u];
             f.pet *= pet::co2_resistance_ratio(
                 f.temperature,

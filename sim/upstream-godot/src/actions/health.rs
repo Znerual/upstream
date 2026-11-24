@@ -82,20 +82,31 @@ impl Campaign {
             .iter()
             .filter_map(|f| feature_node(f))
             .collect();
-        // Season figures of the drinking-water chain, scaled to the country as the summary is.
+        // Season figures of the drinking-water chain, scaled to the country as the summary is;
+        // the player's units only (foreign units are simulated, not governed).
+        let own = |u: &usize| self.owners.is_own(*u);
         let per_100k = |nodes: &[upstream_sim::quality::supply::NodeSeason], deaths: bool| {
             let people: f64 = game
                 .basin()
                 .quality
                 .as_ref()
                 .and_then(|q| q.supply.as_ref())
-                .map_or(0.0, |s| s.people.iter().map(|p| p.public + p.private).sum());
+                .map_or(0.0, |s| {
+                    s.people
+                        .iter()
+                        .enumerate()
+                        .filter(|(u, _)| own(u))
+                        .map(|(_, p)| p.public + p.private)
+                        .sum()
+                });
             if nodes.is_empty() || people <= 0.0 {
                 return None;
             }
             let x: f64 = nodes
                 .iter()
-                .map(|n| {
+                .enumerate()
+                .filter(|(u, _)| own(u))
+                .map(|(_, n)| {
                     if deaths {
                         n.cholera_deaths
                     } else {

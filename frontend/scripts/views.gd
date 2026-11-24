@@ -10,6 +10,10 @@ extends Node
 ##                         groundwater, lakes, springs, frost, quality)
 ##   UPSTREAM_INSPECT=N    unit shown in the inspector at start
 ##   UPSTREAM_INSPECT_SITE=town:N or works:N   settlement or industrial site shown in the inspector
+##
+## Foreign units (a country package with stretches abroad, `owners.csv`) are simulated, not
+## governed: the map draws them greyed out and hatched (`foreign_units` of the terrain shader) and
+## the inspector names the neighbour they belong to (`set_owners`).
 ## The knowledge of the player is set up by the extension (UPSTREAM_DEV_PRESET, see
 ## sim/upstream-godot/src/views_godot.rs).
 
@@ -20,6 +24,7 @@ const PANEL_BG := Color(0.10, 0.13, 0.18, 0.84)
 const TEXT := Color(0.92, 0.94, 0.97)
 const DIM_TEXT := Color(0.66, 0.72, 0.80)
 const LOCKED_TEXT := Color(0.55, 0.58, 0.64)
+const FOREIGN_TEXT := Color(0.86, 0.80, 0.66)
 const KIND_COLORS := {
 	"measured": Color(0.55, 0.9, 0.6),
 	"estimated": Color(0.95, 0.8, 0.45),
@@ -36,6 +41,8 @@ var current := "terrain"
 var selected_unit := -1
 var sites  # settlements and industry (sites.gd) or null
 var selected_site := {}  # {kind, index} of the clicked settlement or industrial site
+## Owner of every unit: the neighbour's display name for a foreign unit, "" for the player's.
+var owners := PackedStringArray()
 
 var _ids: PackedStringArray
 var _selector: VBoxContainer
@@ -166,6 +173,40 @@ func setup(p_sim, p_terrain, p_camera: Camera3D, p_terrain_material: ShaderMater
 	if selected_unit >= 0:
 		layout.show_page("Inspector")
 	refresh()
+
+
+## Sets the owner of every unit (`UpstreamActions.unit_owners`, or the neighbour ids of
+## `UpstreamSim.unit_owner_ids` without player actions): foreign units are greyed out and hatched
+## on the map and named in the inspector.
+func set_owners(names: PackedStringArray) -> void:
+	owners = names
+	var foreign := 0
+	var image := Image.create(maxi(names.size(), 1), 1, false, Image.FORMAT_RF)
+	for u in names.size():
+		if names[u] != "":
+			image.set_pixel(u, 0, Color(1, 0, 0))
+			foreign += 1
+	terrain_material.set_shader_parameter("foreign_units", ImageTexture.create_from_image(image))
+	terrain_material.set_shader_parameter("has_foreign", foreign > 0)
+	_refresh_inspector()
+
+
+## Display name of the neighbour that owns `unit`, "" for the player's own units.
+func owner_of(unit: int) -> String:
+	return owners[unit] if unit >= 0 and unit < owners.size() else ""
+
+
+## Line on a foreign unit for the inspector and the hover texts.
+static func foreign_note(country: String) -> String:
+	return "%s: simulated, not governed. Its water, towns and rivers run in the model, but you cannot build, legislate or spend there, and it does not count in your budget, approval or national figures." % country
+
+
+func _add_owner_banner(unit: int) -> void:
+	var country := owner_of(unit)
+	if country == "":
+		return
+	var banner := _label(_inspector_rows, foreign_note(country), 12, FOREIGN_TEXT, true)
+	banner.custom_minimum_size = Vector2(240, 0)
 
 
 func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap := false) -> Label:
@@ -525,6 +566,9 @@ func _refresh_inspector() -> void:
 	if info.is_empty():
 		return
 	_inspector_title.text = "%s, unit %d" % [info["title"], selected_unit]
+	if owner_of(selected_unit) != "":
+		_inspector_title.text += " (%s)" % owner_of(selected_unit)
+	_add_owner_banner(selected_unit)
 	_add_rows(info["rows"])
 	var source: String = info["source"]
 	_inspector_source.text = "Source: " + source
@@ -550,6 +594,7 @@ func _refresh_site_inspector() -> void:
 	if site["title"] == "":
 		return
 	_inspector_title.text = site["title"]
+	_add_owner_banner(int(site["unit"]))
 	_add_rows(site["rows"])
 	if site.has("sparkline"):
 		var line: Dictionary = site["sparkline"]

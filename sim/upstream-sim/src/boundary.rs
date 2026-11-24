@@ -138,6 +138,22 @@ pub fn fill_from(series: &mut [f64], fallback: &[f64]) -> usize {
     taken
 }
 
+/// Ratio of `series` to `fallback` over the days where both have a value (sum over sum), for a
+/// fallback gauge pair that measures a larger or smaller river section than the series (the March
+/// at Hohenau for the March above the Thaya, `docs/modules/country.md`); `None` without common days
+/// or with a zero fallback sum.
+pub fn fit_scale(series: &[f64], fallback: &[f64]) -> Option<f64> {
+    let (mut a, mut b, mut n) = (0.0, 0.0, 0usize);
+    for (&s, &f) in series.iter().zip(fallback) {
+        if s.is_finite() && f.is_finite() {
+            a += s;
+            b += f;
+            n += 1;
+        }
+    }
+    (n > 0 && b > 0.0).then(|| a / b)
+}
+
 /// Fills gaps; returns the series and the number of filled entries. `day_of_year[k]` is the
 /// calendar day (1 to 366, 366 counts as 365) of entry `k`.
 fn fill_gaps(series: &[f64], day_of_year: &[u32]) -> (Vec<f64>, usize) {
@@ -282,6 +298,15 @@ pub struct TableRow {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fitted_scale_uses_only_common_days() {
+        let series = [2.0, f64::NAN, 4.0, f64::NAN];
+        let fallback = [4.0, 10.0, 8.0, f64::NAN];
+        assert_eq!(fit_scale(&series, &fallback), Some(0.5));
+        assert_eq!(fit_scale(&[f64::NAN], &[1.0]), None);
+        assert_eq!(fit_scale(&[1.0], &[0.0]), None);
+    }
 
     #[test]
     fn gaps_are_filled_with_the_day_of_year_mean() {

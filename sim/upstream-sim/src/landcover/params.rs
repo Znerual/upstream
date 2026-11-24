@@ -34,6 +34,12 @@ pub struct ClassParams {
     pub impervious: f64,
     /// Share of the stomatal CO2 response that applies, 0 to 1.
     pub co2_sensitivity: f64,
+    /// Infiltration capacity of the class's surface relative to the reference surface of the
+    /// layered soil ([`crate::soil`]); optional in the table, default 1.
+    pub infiltration_factor: f64,
+    /// Root distribution coefficient `b` of `1 - b^d` (Jackson et al. 1996) for the layered
+    /// soil; optional in the table, default 0.966 (all biomes).
+    pub root_beta: f64,
 }
 
 /// All classes plus the global phenology and CO2 constants.
@@ -103,6 +109,8 @@ impl ClassTable {
                 melt_scale: 1.0,
                 impervious: 0.0,
                 co2_sensitivity: 1.0,
+                infiltration_factor: 1.0,
+                root_beta: crate::soil::SoilLayers::default().root_beta,
             };
             if land {
                 let n = |key: &str| number(t, key, &name);
@@ -118,6 +126,18 @@ impl ClassTable {
                 p.melt_scale = n("melt_scale")?;
                 p.impervious = n("impervious")?;
                 p.co2_sensitivity = n("co2_sensitivity")?;
+                // Layered-soil columns, optional so that older region tables still parse.
+                if t.contains_key("infiltration_factor") {
+                    p.infiltration_factor = n("infiltration_factor")?;
+                }
+                if t.contains_key("root_beta") {
+                    p.root_beta = n("root_beta")?;
+                }
+                if p.infiltration_factor < 0.0 || !(0.0..1.0).contains(&p.root_beta) {
+                    return Err(format!(
+                        "landcover table: class {name}: infiltration_factor must be >= 0 and root_beta in 0..1"
+                    ));
+                }
                 if p.root_depth_m <= 0.0 || p.melt_scale <= 0.0 {
                     return Err(format!(
                         "landcover table: class {name}: root depth and melt scale must be positive"

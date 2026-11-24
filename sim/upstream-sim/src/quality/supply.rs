@@ -562,10 +562,27 @@ impl SupplySystem {
             tap_inf += fc * w_local;
         }
         day.volume_m3 = public_m3;
-        let ptotal: f64 = private.iter().map(|e| e.1).sum();
+        // Households on their own wells and springs drink groundwater. When the groundwater of a
+        // node cannot cover their claim (low yield, demand stress) the allocation tops it up from
+        // the river; that water is used for garden, washing and stock, not drunk raw, so only the
+        // groundwater share counts for drinking and health. A node without a groundwater link
+        // keeps all its sources.
+        let is_ground = |s: usize| {
+            matches!(
+                alloc.source_kind[s],
+                SourceKind::Spring(_) | SourceKind::Aquifer { .. }
+            )
+        };
+        let has_ground_link = node.links.iter().any(|l| is_ground(l.source));
+        let drunk = |s: usize| !has_ground_link || is_ground(s);
+        let ptotal: f64 = private
+            .iter()
+            .filter(|(s, _)| drunk(*s))
+            .map(|(_, v)| v)
+            .sum();
         let mut private_inf = 0.0;
         if ptotal > 0.0 {
-            for &(s, v) in private.iter().filter(|(_, v)| *v > 0.0) {
+            for &(s, v) in private.iter().filter(|(s, v)| *v > 0.0 && drunk(*s)) {
                 let sw = sources.get(s).copied().unwrap_or_default();
                 let raw = self.raw_water(class_of(s), &sw, rain);
                 private_inf += v / ptotal * raw.bacteria * infected_share(&sw, raw.bacteria);
@@ -833,6 +850,29 @@ mod tests {
         assert!(wet[0].cases > dry[0].cases);
         // Own untreated wells are hit directly.
         assert!(wet[0].private.bacteria > dry[0].private.bacteria);
+    }
+
+    /// A household claim on its own wells that the allocation tops up from a polluted river
+    /// drinks only the groundwater share.
+    #[test]
+    fn own_wells_topped_up_from_the_river_drink_groundwater() {
+        let mut a = alloc(300.0, 0.0, 100.0);
+        a.claims[1].withdrawals.push((1, 100.0));
+        a.source_withdrawal_m3d[1] += 100.0;
+        let mut s = system();
+        let d = s.day(&a, &[node()], &sources(2000.0, 1.0), 1.0);
+        let clean = {
+            let mut s = system();
+            s.day(
+                &alloc(300.0, 0.0, 100.0),
+                &[node()],
+                &sources(2000.0, 1.0),
+                1.0,
+            )
+        };
+        assert!(d[0].private.bacteria < 10.0, "{}", d[0].private.bacteria);
+        assert!((d[0].private.bacteria - clean[0].private.bacteria).abs() < 1e-9);
+        assert!((d[0].deaths - clean[0].deaths).abs() < 1e-12);
     }
 
     #[test]

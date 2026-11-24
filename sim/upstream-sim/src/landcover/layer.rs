@@ -208,12 +208,25 @@ impl LandCover {
     }
 
     /// Land parameters of a class tile: field capacity scaled by the rooting depth relative
-    /// to the reference mix.
+    /// to the reference mix; with the layered soil also the class's rooting depth, root
+    /// distribution and surface infiltration factor (the topsoil stays the reference
+    /// topsoil, see [`crate::soil::SoilLayers::capacities`]).
     fn tile_params(&self, base: &land::Params, class: &ClassParams) -> land::Params {
         let mut p = base.clone();
         p.field_capacity =
             (base.field_capacity * class.root_depth_m / self.reference_root_m).max(1.0);
+        if let Some(layers) = p.layers.as_mut() {
+            layers.root_depth_m = class.root_depth_m;
+            layers.reference_root_depth_m = self.reference_root_m;
+            layers.root_beta = class.root_beta;
+            layers.infiltration_factor = class.infiltration_factor;
+        }
         p
+    }
+
+    /// Rooting depth of the reference mix, m: the depth the calibrated field capacity refers to.
+    pub fn reference_root_m(&self) -> f64 {
+        self.reference_root_m
     }
 
     /// The unit's state as the share-weighted mean of its tiles: snow over the unit, the soil
@@ -229,6 +242,7 @@ impl LandCover {
             out.snow += share * tile.snow;
             out.frost += share * tile.frost;
             out.soil += w * tile.soil;
+            out.subsoil += w * tile.subsoil;
             out.upper += w * tile.upper;
             out.lower += w * tile.lower;
         }
@@ -241,13 +255,14 @@ impl LandCover {
     pub fn sync_to_column(&mut self, unit: usize, column: &State) {
         let now = self.aggregate(unit);
         let ratio = |want: f64, have: f64| if have > 1e-12 { want / have } else { 1.0 };
-        let (r_snow, r_soil, r_up, r_low) = (
+        let (r_snow, r_soil, r_sub, r_up, r_low) = (
             ratio(column.snow, now.snow),
             ratio(column.soil, now.soil),
+            ratio(column.subsoil, now.subsoil),
             ratio(column.upper, now.upper),
             ratio(column.lower, now.lower),
         );
-        if [r_snow, r_soil, r_up, r_low]
+        if [r_snow, r_soil, r_sub, r_up, r_low]
             .iter()
             .all(|r| (r - 1.0).abs() < 1e-12)
         {
@@ -256,6 +271,7 @@ impl LandCover {
         for t in &mut self.tiles[unit] {
             t.snow *= r_snow;
             t.soil *= r_soil;
+            t.subsoil *= r_sub;
             t.upper *= r_up;
             t.lower *= r_low;
         }
@@ -376,7 +392,7 @@ impl LandCover {
         let w_snow = |s: &[f64], k: usize| s[k];
         let w_soil = |s: &[f64], k: usize, c: &[ClassParams]| s[k] * (1.0 - c[k].impervious);
         let mut released = 0.0;
-        for store in 0..4 {
+        for store in 0..5 {
             let weight = |s: &[f64], k: usize| {
                 if store == 0 {
                     w_snow(s, k)
@@ -388,7 +404,8 @@ impl LandCover {
                 0 => t.snow,
                 1 => t.soil,
                 2 => t.upper,
-                _ => t.lower,
+                3 => t.lower,
+                _ => t.subsoil,
             };
             let mut pool = 0.0;
             let mut loss_total = 0.0;
@@ -436,7 +453,8 @@ impl LandCover {
                     0 => t.snow = r,
                     1 => t.soil = r,
                     2 => t.upper = r,
-                    _ => t.lower = r,
+                    3 => t.lower = r,
+                    _ => t.subsoil = r,
                 }
             }
         }

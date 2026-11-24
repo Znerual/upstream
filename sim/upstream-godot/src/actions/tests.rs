@@ -103,6 +103,7 @@ pub(super) fn package(years: i32) -> Package {
         karst_share: vec![0.6, 0.3, 0.0, 0.0],
         observed_m3s: obs,
         zones: None,
+        owners: None,
         pet_co2_rise: None,
     }
 }
@@ -134,6 +135,21 @@ pub(super) fn demand(growth: f64) -> DemandTable {
 }
 
 pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game) {
+    campaign_with_water_use(growth, fast_projects, WATER_USE)
+}
+
+/// [`campaign_with`] with the intakes fixed at the start (the municipal works do not follow the
+/// demand), so that growing demand runs into the intake capacity.
+fn campaign_with_fixed_intakes(growth: f64) -> (Campaign, Game) {
+    let fixed = WATER_USE.replace("follow_demand = true", "follow_demand = false");
+    assert_ne!(
+        fixed, WATER_USE,
+        "the water-use table switches the municipal works on"
+    );
+    campaign_with_water_use(growth, true, &fixed)
+}
+
+fn campaign_with_water_use(growth: f64, fast_projects: bool, water_use: &str) -> (Campaign, Game) {
     let mut cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
     if fast_projects {
         for p in &mut cfg.projects {
@@ -148,7 +164,7 @@ pub(super) fn campaign_with(growth: f64, fast_projects: bool) -> (Campaign, Game
         cfg,
         params,
         demand(growth),
-        WATER_USE,
+        water_use,
         centroids,
         11,
     )
@@ -450,7 +466,7 @@ fn water_balance_closes_with_water_use_pipelines_and_wells() {
 
 #[test]
 fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
-    let (mut c, mut g) = campaign_with(10.0, true);
+    let (mut c, mut g) = campaign_with_fixed_intakes(10.0);
     let mut worst = 1.0f64;
     let mut reasons = Vec::new();
     for i in 0..16 {
@@ -482,10 +498,24 @@ fn growing_demand_runs_out_of_intake_and_the_why_panel_names_the_cause() {
     assert!(msgs.contains(&"shortage"), "{msgs:?}");
 }
 
+/// With the municipal works following the demand (the region's table), the same growth is served.
+#[test]
+fn municipal_works_keep_up_with_growing_demand() {
+    let (mut c, mut g) = campaign_with(10.0, true);
+    let mut worst = 1.0f64;
+    for _ in 0..16 {
+        if c.state().status != GameStatus::Running {
+            break;
+        }
+        worst = worst.min(c.advance(&mut g).unwrap().supply.reliability());
+    }
+    assert!(worst > 0.95, "demand not met ({worst})");
+}
+
 #[test]
 fn wells_relieve_a_capacity_shortage() {
     let run = |wells: bool| {
-        let (mut c, mut g) = campaign_with(5.0, true);
+        let (mut c, mut g) = campaign_with_fixed_intakes(5.0);
         if wells {
             c.plan(
                 &g,

@@ -249,20 +249,26 @@ func _show_landscape_note() -> void:
 # ---------------------------------------------------------------------------------------------
 
 ## The unit under the mouse (views.gd), -1 for none: its line in the status bar.
-func set_hover(unit: int, view_id: String) -> void:
+## Status line of the hovered unit; `country` is the neighbour that owns a foreign unit ("" for
+## the player's own units).
+func set_hover(unit: int, view_id: String, country := "") -> void:
 	_hover_text = ""
 	if unit >= 0:
 		var info: Dictionary = sim.view_inspect(view_id, unit)
 		var rows: Array = info.get("rows", [])
 		if not rows.is_empty():
 			_hover_text = "Unit %s" % rows[0][1]
+			if country != "":
+				_hover_text += " (%s, simulated, not governed)" % country
 			if rows.size() > 1 and view_id != "terrain":
 				_hover_text += "  |  %s: %s" % [rows[1][0], rows[1][1]]
 	_update_status()
 
 
 func _update_status() -> void:
-	var text := "%s, %.0f km2" % [catchment, sim.area_km2()]
+	var text := "%s, %.0f km2" % [catchment, sim.own_area_km2()]
+	if sim.own_area_km2() < sim.area_km2() - 0.5:
+		text += " (map %.0f km2 with the foreign rivers)" % sim.area_km2()
 	if _hover_text != "":
 		text += "  |  " + _hover_text
 	layout.set_status(text)
@@ -283,7 +289,7 @@ func _fill_about() -> void:
 		period = "%s to %s" % [basin.get("first_date", "?"), basin.get("last_date", "?")]
 	_label(_about_body, catchment, 15)
 	var rows := [
-		["Area", "%.0f km2 in %d unit catchments" % [sim.area_km2(), sim.unit_count()]],
+		["Area", "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player" % [sim.area_km2(), sim.unit_count(), sim.own_area_km2()]],
 		["Weather record", period + "; simulated weather after it where the package has a climate layer"],
 		["Evaporation", "%s, per unit from the daily forcing" % sim.pet_method()],
 		["Model parameters", sim.params_source()],

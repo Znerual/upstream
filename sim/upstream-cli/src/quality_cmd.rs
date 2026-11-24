@@ -442,7 +442,10 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         false,
     )?;
     let karst_share = lithology_inputs(&mut data, &options)?;
-    let x = parameter_vector(&options, karst_share.is_some())?;
+    let mut x = parameter_vector(&options, karst_share.is_some())?;
+    if let Some(path) = options.0.get("params") {
+        crate::attach_soil_layers(&mut data, &mut x, path)?;
+    }
     let n = data.reaches.len();
     let run_days = period_of(&data.dates, from, eval1);
     let eval_days = period_of(&data.dates, eval0, eval1);

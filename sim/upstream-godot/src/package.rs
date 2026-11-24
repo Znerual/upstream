@@ -24,6 +24,12 @@
 //!   zone's parameter file in the package and its reference evapotranspiration, `pm` or
 //!   `hargreaves`) and `unit_zones.csv` (`unit,zone`). `params.txt` then holds the basin-wide
 //!   values (frozen ground, glacier layer) and stands for the zone of most units.
+//! - optional `owners.csv` (`unit,owner,neighbour`, from the country mask of the pipeline,
+//!   `pipeline/country_mask.py`): per unit the ISO 3166 alpha-3 code of the country that holds
+//!   most of its cells and, for a unit outside the player's country, the id of the neighbour of
+//!   the region's `society.toml` it belongs to (empty for the player's own units). Foreign units
+//!   are simulated but not governed ([`crate::ownership`]). Without the file every unit belongs to
+//!   the player.
 //!
 //! A network may have several outlets (a country drains through several rivers); the outlet of
 //! the package is the one with the largest upstream area.
@@ -251,6 +257,63 @@ pub fn parse_zones(
     Ok(Some(zones))
 }
 
+/// Owners of the units of a package (`owners.csv`, see the module documentation).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Owners {
+    /// ISO 3166 alpha-3 code of the country that holds most of the unit's cells, per unit
+    /// (empty when the file leaves it open).
+    pub country: Vec<String>,
+    /// Neighbour id of a foreign unit (`[[neighbour]] id` of `regions/<region>/society.toml`);
+    /// `None` for a unit of the player's country.
+    pub neighbour: Vec<Option<String>>,
+}
+
+impl Owners {
+    /// Whether any unit belongs to a neighbour.
+    pub fn has_foreign(&self) -> bool {
+        self.neighbour.iter().any(Option::is_some)
+    }
+}
+
+/// Reads `owners.csv` (columns `unit`, `owner`, `neighbour`); every unit of `0..units` exactly once.
+/// The neighbour ids are checked against the society configuration by
+/// [`crate::ownership::Ownership::new`], which knows it.
+pub fn parse_owners(text: &str, units: usize) -> Result<Owners, String> {
+    let table = Table::parse(text, "owners.csv")?;
+    let (cu, co, cn) = (
+        table.column("unit")?,
+        table.column("owner")?,
+        table.column("neighbour")?,
+    );
+    let mut seen = vec![false; units];
+    let mut owners = Owners {
+        country: vec![String::new(); units],
+        neighbour: vec![None; units],
+    };
+    for k in 0..table.len() {
+        let u: usize = table
+            .cell(k, cu)
+            .parse()
+            .map_err(|_| format!("owners.csv row {}: bad unit {:?}", k + 2, table.cell(k, cu)))?;
+        if u >= units {
+            return Err(format!(
+                "owners.csv row {}: unit {u} out of range (the package has {units} units)",
+                k + 2
+            ));
+        }
+        if std::mem::replace(&mut seen[u], true) {
+            return Err(format!("owners.csv row {}: unit {u} listed twice", k + 2));
+        }
+        owners.country[u] = table.cell(k, co).to_string();
+        let n = table.cell(k, cn);
+        owners.neighbour[u] = (!n.is_empty()).then(|| n.to_string());
+    }
+    if let Some(u) = seen.iter().position(|s| !s) {
+        return Err(format!("owners.csv does not list unit {u}"));
+    }
+    Ok(owners)
+}
+
 /// Aquifer links of `links.csv`; `units` is the unit count for range checks.
 pub fn parse_links(text: &str, units: usize) -> Result<Vec<Link>, String> {
     let table = Table::parse(text, "links.csv")?;
@@ -339,6 +402,10 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             .contains(&name)
             || karst::KARST_BOUNDS.iter().any(|(n, _, _)| *n == name)
             || land::PARAM_BOUNDS.iter().any(|(n, _, _)| *n == name)
+            || name == upstream_sim::soil::SWITCH
+            || upstream_sim::soil::LAYER_BOUNDS
+                .iter()
+                .any(|(n, _, _)| *n == name)
     };
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
         return Err(format!("params: unknown name {unknown}"));
@@ -359,6 +426,9 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
         }
     }
     let mut land = land::Params::from_vec(&vector);
+    // Layered soil (`soil_layers = 1` and its calibrated values, docs/modules/soil.md); without
+    // the switch the package keeps the single soil store it was calibrated with.
+    land.layers = upstream_sim::soil::SoilLayers::from_named(|n| given.get(n).copied());
     if given.get("soil_frost").is_some_and(|&v| v > 0.5) {
         let mut frost = land::FrostParams::default();
         // Frozen band in degrees C days; both values or none (default 56 / 83).
@@ -472,6 +542,8 @@ pub struct Package {
     /// Parameter zones (a country model, see the module documentation); `None`: every unit uses
     /// `params`, `aquifer` and `karst`.
     pub zones: Option<Zones>,
+    /// Owner of every unit (`owners.csv`); `None`: every unit belongs to the player.
+    pub owners: Option<Owners>,
     pub dates: Vec<Date>,
     /// Daily forcing, `[(day * units + unit) * VARIABLES + variable]`: precipitation (mm),
     /// t_min, t_max (degrees C), vapour pressure (kPa), solar radiation (MJ m-2) and
@@ -520,6 +592,11 @@ impl Package {
         {
             return Err("zones.csv: the zones and params.txt need the same model parts".into());
         }
+        let owners = if dir.join("owners.csv").exists() {
+            Some(parse_owners(&text("owners.csv")?, units)?)
+        } else {
+            None
+        };
         let forcing =
             f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
         if forcing.len() != dates.len() * units * VARIABLES {
@@ -561,6 +638,7 @@ impl Package {
             aquifer: parameters.aquifer,
             karst: parameters.karst,
             zones,
+            owners,
             dates,
             forcing,
             elevation_m,
@@ -813,6 +891,27 @@ mod tests {
         assert!(parse_zones(&text, &|_| false, 2).unwrap().is_none());
     }
 
+    #[test]
+    fn owners_mark_foreign_units_and_are_checked() {
+        let o = parse_owners("unit,owner,neighbour\n1,DEU,germany\n0,AUT,\n", 2).unwrap();
+        assert_eq!(o.neighbour, vec![None, Some("germany".to_string())]);
+        assert_eq!(o.country, vec!["AUT".to_string(), "DEU".to_string()]);
+        assert!(o.has_foreign());
+        // Out of range, twice, missing, bad number, missing column.
+        let err = |t: &str| parse_owners(t, 2).unwrap_err();
+        assert!(err("unit,owner,neighbour\n0,AUT,\n2,DEU,germany\n").contains("out of range"));
+        assert!(err("unit,owner,neighbour\n0,AUT,\n0,AUT,\n").contains("twice"));
+        assert!(err("unit,owner,neighbour\n0,AUT,\n").contains("does not list unit 1"));
+        assert!(err("unit,owner,neighbour\nx,AUT,\n1,AUT,\n").contains("bad unit"));
+        assert!(err("unit,owner\n0,AUT\n1,AUT\n").contains("neighbour"));
+        // Only own units: nothing foreign.
+        assert!(
+            !parse_owners("unit,owner,neighbour\n0,AUT,\n1,AUT,\n", 2)
+                .unwrap()
+                .has_foreign()
+        );
+    }
+
     /// Two-unit package with six forcing variables for one day; unit 1 is higher and
     /// further north than unit 0.
     fn small_package() -> Package {
@@ -836,6 +935,7 @@ mod tests {
             karst_share: vec![0.0, 0.5],
             observed_m3s: vec![5.0],
             zones: None,
+            owners: None,
             pet_co2_rise: None,
         }
     }
@@ -944,6 +1044,24 @@ mod tests {
         assert!(
             parse_params("soil_frost = 1\nsoil_frost_band_lo = 50\nsoil_frost_band_hi = 40\n")
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn soil_layers_switch_in_the_params_file() {
+        // Without the switch the calibrated values alone change nothing: the single store stays.
+        let off = parse_params("velocity_ms = 1.0\ntopsoil_share = 0.2\n").unwrap();
+        assert!(off.basin.land.layers.is_none());
+        let on = parse_params(
+            "velocity_ms = 1.0\nsoil_layers = 1\ntopsoil_share = 0.2\ninfiltration_capacity_mm = 80\n",
+        )
+        .unwrap();
+        let layers = on.basin.land.layers.unwrap();
+        assert_eq!(layers.topsoil_share, 0.2);
+        assert_eq!(layers.infiltration_capacity_mm, 80.0);
+        assert_eq!(
+            layers.uptake_critical,
+            upstream_sim::soil::SoilLayers::default().uptake_critical
         );
     }
 

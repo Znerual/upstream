@@ -143,7 +143,14 @@ impl Campaign {
 
     /// Stations of the player's network by type at country scale.
     pub fn station_counts(&self, game: &Game) -> Vec<(String, f64)> {
-        let area: f64 = game.package().reaches.iter().map(|r| r.area_km2).sum();
+        let area: f64 = game
+            .package()
+            .reaches
+            .iter()
+            .enumerate()
+            .filter(|(u, _)| self.owners.is_own(*u))
+            .map(|(_, r)| r.area_km2)
+            .sum();
         let point_scale = if area > 0.0 {
             (self.cfg.country.country.area_km2 / area).max(1.0)
         } else {
@@ -192,11 +199,12 @@ impl Campaign {
         nodes: &[NodeSeason],
         k: f64,
     ) -> CostDrivers {
-        let connected: f64 = rows
-            .iter()
-            .map(|r| r.connected_population.min(r.population))
+        // Foreign units (simulated, not governed) cost the player nothing.
+        let connected: f64 = self
+            .own_rows(rows)
+            .map(|(_, r)| r.connected_population.min(r.population))
             .sum();
-        let people: f64 = rows.iter().map(|r| r.population).sum();
+        let people: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
         let sewer = game
             .landscape
             .as_ref()
@@ -204,7 +212,9 @@ impl Campaign {
             .map_or(0.0, |q| q.sewer_share_now());
         let waterborne: f64 = nodes
             .iter()
-            .map(|n| {
+            .enumerate()
+            .filter(|(u, _)| self.owners.is_own(*u))
+            .map(|(_, n)| {
                 let fail = f64::from(n.days_microbial_fail) / f64::from(n.days.max(1));
                 (n.cases - n.cholera_cases).max(0.0) * fail
             })
@@ -218,6 +228,7 @@ impl Campaign {
         let protection = self.protection_m3s(rows);
         let fk = mandatory::flood_scale(&self.cfg, k);
         let floods = (0..self.units)
+            .filter(|&u| self.owners.is_own(u))
             .filter_map(|u| {
                 let g = self.flood_statistics(u)?;
                 Some(FloodSite {

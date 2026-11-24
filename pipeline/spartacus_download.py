@@ -13,6 +13,12 @@ NetCDF per variable and year, the whole SPARTACUS grid, about 85 MB per year for
 dataset API refuses requests above 10 million values, so a country-wide grid (about 191,000 cells)
 would need some 1,400 box requests; the files are the same data. They land in OUT_DIR/<VAR>/.
 
+`--national DIR` cuts the box out of the national yearly files of `--full` in DIR instead of asking the
+dataset API (which answers many box requests with HTTP 429). The cut is the smallest rectangle of the grid
+that holds every cell whose centre (`lat`, `lon` of the files) lies in the box. That is the API's window for the
+Ybbs box (checked cell for cell), but not always (the API returned one more row and column for a Weinviertel box),
+so when the folder already holds files, the cut takes their exact `x` and `y` and the years fit together.
+
 `--margin-deg` widens the box by M degrees on every side before the request. The catchment box
 touches the catchment boundary, so without a margin the 1 km cells whose centres lie just outside
 it are cut off and the border units of a fine unit set lose cells (or all of them). The requested
@@ -80,6 +86,43 @@ def download_year(out_dir: pathlib.Path, bbox: str, year: int) -> None:
     raise SystemExit(f"{year}: giving up")
 
 
+def cut_year(national: pathlib.Path, out_dir: pathlib.Path, bbox: str, year: int) -> None:
+    """Writes OUT_DIR/spartacus-YEAR.nc with RR, TN and TX of the box, cut from the national files."""
+    import numpy as np
+    import xarray as xr
+
+    target = out_dir / f"spartacus-{year}.nc"
+    if target.exists():
+        return
+    s, w, n, e = (float(v) for v in bbox.split(","))
+    # The window of the files already in the folder (API downloads or earlier cuts), if any.
+    earlier = sorted(out_dir.glob("spartacus-*.nc"))
+    window = None
+    if earlier:
+        with xr.open_dataset(earlier[0]) as ds:
+            window = (ds.x.values.copy(), ds.y.values.copy())
+    parts = []
+    for var in ("RR", "TN", "TX"):
+        path = national / var / f"SPARTACUS2-DAILY_{var}_{year}.nc"
+        if not path.exists():
+            raise SystemExit(f"missing national file {path}: run with --full first")
+        ds = xr.open_dataset(path)
+        if window is not None:
+            parts.append(ds.sel(x=window[0], y=window[1]).load())
+        else:
+            inside = (ds.lat.values >= s) & (ds.lat.values <= n) & (ds.lon.values >= w) & (ds.lon.values <= e)
+            rows, cols = np.where(inside.any(axis=1))[0], np.where(inside.any(axis=0))[0]
+            if rows.size == 0:
+                raise SystemExit(f"the box {bbox} holds no SPARTACUS cell")
+            parts.append(ds.isel(y=slice(rows[0], rows[-1] + 1), x=slice(cols[0], cols[-1] + 1)).load())
+        ds.close()
+    cut = xr.merge(parts, compat="override", join="exact", combine_attrs="override")
+    partial = target.with_suffix(".part")
+    cut.to_netcdf(partial, format="NETCDF4")
+    partial.rename(target)
+    print(f"{year}: {target.stat().st_size / 1e6:.1f} MB cut from the national files", flush=True)
+
+
 def widen(bbox: str, margin_deg: float) -> str:
     """The box LAT_MIN,LON_MIN,LAT_MAX,LON_MAX widened by `margin_deg` on every side."""
     s, w, n, e = (float(v) for v in bbox.split(","))
@@ -108,6 +151,7 @@ def main() -> None:
     parser.add_argument("--full", action="store_true", help="national yearly files instead of a box")
     parser.add_argument("--years", required=True)
     parser.add_argument("--margin-deg", type=float, default=0.0)
+    parser.add_argument("--national", type=pathlib.Path, help="cut the box from the national files of --full in this folder")
     args = parser.parse_args()
     first, last = (int(y) for y in args.years.split("-"))
     if args.full:
@@ -121,7 +165,10 @@ def main() -> None:
     args.out_dir.mkdir(parents=True, exist_ok=True)
     check_request(args.out_dir, bbox)
     for year in range(first, last + 1):
-        download_year(args.out_dir, bbox, year)
+        if args.national:
+            cut_year(args.national, args.out_dir, bbox, year)
+        else:
+            download_year(args.out_dir, bbox, year)
 
 
 if __name__ == "__main__":

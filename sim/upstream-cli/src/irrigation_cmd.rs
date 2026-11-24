@@ -366,6 +366,7 @@ fn point(forcing_csv: &str, latitude: f64, options: &Options) -> Result<(), Stri
         extras: Default::default(),
         soil_frost: false,
         frost_params: upstream_sim::land::FrostParams::default(),
+        soil_layers: None,
     };
     let first = year_of(&data.dates[0]);
     let last = year_of(data.dates.last().ok_or("empty forcing")?);
@@ -415,8 +416,10 @@ fn call_demo(
             x[i] = *v;
         }
     }
+    let mut land = land::Params::from_vec(&x);
+    land.layers = crate::soil_layers_of(params_path)?;
     let params = BasinParams {
-        land: land::Params::from_vec(&x),
+        land,
         velocity_ms: given.get("velocity_ms").copied().unwrap_or(1.0),
     };
     // Units: senior at the outlet unless given; junior upstream of it.

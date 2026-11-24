@@ -232,3 +232,102 @@ fn land_use_change_next_to_a_wetland_conserves_storage() {
     let after = basin.storage_mm();
     assert!((after - before).abs() < 1e-9, "storage {before} -> {after}");
 }
+
+/// Basin with the layered soil ([`crate::soil`]) and the common class table.
+fn layered_basin(shares: Vec<Vec<f64>>) -> Basin {
+    let table = ClassTable::parse(COMMON).unwrap();
+    let areas: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
+    let mut p = params();
+    p.land.layers = Some(crate::soil::SoilLayers {
+        infiltration_capacity_mm: 60.0,
+        ..crate::soil::SoilLayers::default()
+    });
+    let initial = p.land.initial_state(0.5, 0.0);
+    let layer = LandCover::new(
+        &table,
+        LandCoverParams::default(),
+        &shares,
+        &shares,
+        &areas,
+        &[600.0, 700.0, 500.0],
+        &initial,
+    );
+    Basin::new(reaches(), p, initial).with_landcover(layer)
+}
+
+#[test]
+fn layered_soil_conserves_water_through_land_use_and_compaction_changes() {
+    let mut basin = layered_basin(shares(0.5));
+    let initial = basin.storage_mm();
+    let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+    for day in 0..1500 {
+        if day == 500 {
+            let mut s = basin.landcover.as_ref().unwrap().shares(1).to_vec();
+            s[0] += s[4];
+            s[4] = 0.0;
+            basin.change_land_use(1, &s);
+        }
+        if day == 700 {
+            basin.set_compaction(0, 0.8);
+        }
+        let mut f = forcing(day);
+        if day % 50 == 0 {
+            for x in &mut f {
+                x.precipitation += 60.0;
+            }
+        }
+        let d = basin.step(&f);
+        p += d.precipitation;
+        et += d.evapotranspiration;
+        q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+        assert!(
+            basin
+                .columns
+                .iter()
+                .all(|c| c.soil >= 0.0 && c.subsoil >= 0.0)
+        );
+    }
+    let error = initial + p - et - q_out - basin.storage_mm();
+    assert!(error.abs() < 1e-6, "balance error {error} mm");
+}
+
+/// The game levers on the layered soil: turning fields into forest lets more of a storm
+/// infiltrate, compacting the surface sheds more as fast runoff.
+#[test]
+fn land_use_and_compaction_change_the_infiltration_of_a_storm() {
+    let storm_runoff = |forest: f64, compaction: f64| {
+        let mut b = layered_basin(shares(forest));
+        for u in 0..3 {
+            b.set_compaction(u, compaction);
+        }
+        for day in 0..200 {
+            b.step(&forcing(day));
+        }
+        let storm: Vec<Forcing> = (0..3)
+            .map(|_| Forcing {
+                precipitation: 50.0,
+                temperature: 18.0,
+                pet: 2.0,
+            })
+            .collect();
+        b.step(&storm).runoff
+    };
+    let fields = storm_runoff(0.1, 0.0);
+    let forest = storm_runoff(0.9, 0.0);
+    let compacted = storm_runoff(0.1, 0.7);
+    assert!(forest < fields - 0.5, "forest {forest} fields {fields}");
+    assert!(
+        compacted > fields + 1.0,
+        "compacted {compacted} fields {fields}"
+    );
+    // The single-store soil ignores compaction.
+    let mut plain = basin_with(COMMON, shares(0.1));
+    let mut packed = basin_with(COMMON, shares(0.1));
+    packed.set_compaction(0, 1.0);
+    for day in 0..100 {
+        assert_eq!(
+            plain.step(&forcing(day)).runoff,
+            packed.step(&forcing(day)).runoff
+        );
+    }
+}

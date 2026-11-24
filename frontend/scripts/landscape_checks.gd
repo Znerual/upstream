@@ -7,15 +7,15 @@ const Native := preload("res://scripts/native.gd")
 
 const SEASONS_BASE := 14
 
+## Units of the orders: a unit whose plants can be upgraded and a unit with room for more built-up
+## land. Unit 8 and 13 for Opponitz; other packages (Greimpersdorf) take the first fitting unit.
+var _ww_unit := 8
+var _land_unit := 13
+
 
 func _fail(message: String) -> int:
 	printerr("SMOKE FAIL: landscape: ", message)
 	return 1
-
-
-## Unit of the wastewater order: unit 8 (the catchment packages) when its plants can be upgraded to
-## advanced treatment, else the first unit whose plants can (a country package; set by run()).
-var ww_unit := 8
 
 
 func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Array:
@@ -26,22 +26,37 @@ func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Arr
 	if err != "":
 		return [null, null, err]
 	if order_wastewater:
-		var e: String = actions.plan("wastewater", {"unit": ww_unit, "level": "advanced"})
+		var e: String = actions.plan("wastewater", {"unit": _ww_unit, "level": "advanced"})
 		if e != "":
 			return [null, null, "wastewater order: " + e]
 	if order_land_use:
-		# Ten points of the unit's forest (or, without forest, of its farmland) become town: a change
-		# the order rules allow in any package.
-		var now := {}
-		for g in actions.land_use_groups(13):
-			now[g["group"]] = g["share"]
-		var from := "forest" if now.get("forest", 0.0) >= 0.1 else "crop"
-		var order := {"unit": 13, "built": now.get("built", 0.0) + 0.1}
-		order[from] = maxf(now.get(from, 0.0) - 0.1, 0.0)
-		var e: String = actions.plan("land_use", order)
+		var e: String = actions.plan("land_use", {"unit": _land_unit, "forest": 0.4, "built": 0.2, "crop": 0.1})
 		if e != "":
 			return [null, null, "land-use order: " + e]
 	return [sim, actions, ""]
+
+
+func _built_share(actions, unit: int) -> float:
+	for e in actions.land_use_groups(unit):
+		if e["group"] == "built":
+			return e["share"]
+	return 1.0
+
+
+func _pick_units(sim, actions) -> void:
+	var ww_ok := func(u: int) -> bool:
+		return not actions.wastewater_info(u).get("upgrades", PackedStringArray()).is_empty()
+	var land_ok := func(u: int) -> bool:
+		return _built_share(actions, u) < 0.5
+	_ww_unit = -1
+	_land_unit = -1
+	for u in [8] + range(sim.unit_count()):
+		if _ww_unit < 0 and u < sim.unit_count() and ww_ok.call(u):
+			_ww_unit = u
+	for u in [13] + range(sim.unit_count()):
+		if _land_unit < 0 and u < sim.unit_count() and land_ok.call(u):
+			_land_unit = u
+	print("order units: wastewater ", _ww_unit, ", land use ", _land_unit)
 
 
 func _mean_p(actions, unit: int) -> float:
@@ -54,19 +69,11 @@ func run(dir: String) -> int:
 		return _fail(base[2])
 	var sim = base[0]
 	var actions = base[1]
+	_pick_units(sim, actions)
 	var info: Dictionary = actions.landscape_info()
 	print("landscape: ", info)
 	if info.is_empty():
 		return _fail("the package has no landscape data")
-	if info["quality"]:
-		var candidates := [8]
-		candidates.append_array(range(sim.unit_count()))
-		for u in candidates:
-			var w: Dictionary = actions.wastewater_info(u)
-			if w.get("plants", 0) > 0 and "advanced" in w.get("upgrades", PackedStringArray()):
-				ww_unit = u
-				break
-		print("wastewater order at unit %d" % ww_unit)
 	# Public health: the Health view, its markers and the Health window data.
 	if not ("health" in sim.view_ids()):
 		return _fail("no health view")
@@ -76,6 +83,9 @@ func run(dir: String) -> int:
 	if h.is_empty() or h["neighbours"].is_empty() or h["treaty"] == "":
 		return _fail("health status incomplete: %s" % h)
 	print("health: law ", h["law_id"], ", nodes ", h["nodes"], ", care ", h["care_level"])
+	var owner_error := _owners(sim, actions)
+	if owner_error != "":
+		return _fail(owner_error)
 	# A package without land cover and quality loads (the country package so far,
 	# docs/modules/country.md) skips their checks; its wetlands are still checked.
 	if not info["land_cover"] or not info["quality"]:
@@ -84,10 +94,11 @@ func run(dir: String) -> int:
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")
-	# Lake from data: the Lunzer See.
+	# Lake from data: the Lunzer See. A package of a catchment without a modelled water body
+	# (Greimpersdorf) is checked with UPSTREAM_SMOKE_NO_LAKE=1.
 	var lakes: Array = sim.lake_surfaces()
 	print("lake surfaces: ", lakes)
-	if lakes.is_empty():
+	if lakes.is_empty() and OS.get_environment("UPSTREAM_SMOKE_NO_LAKE") != "1":
 		return _fail("the water body of the data is missing")
 	# Land cover view: classes in the legend, every inside cell has a class.
 	var lc: Dictionary = sim.view_frame("landcover")
@@ -99,7 +110,7 @@ func run(dir: String) -> int:
 	# Quality views need a laboratory.
 	sim.grant_node("stream_gauges")
 	sim.grant_node("water_quality_lab")
-	for u in [sim.outlet_unit(), 0, 8, 13]:
+	for u in [sim.outlet_unit(), 0, _ww_unit, _land_unit]:
 		var err: String = sim.add_station("water_quality_lab", u)
 		if err != "":
 			return _fail("station: " + err)
@@ -125,13 +136,13 @@ func run(dir: String) -> int:
 	if tap.is_empty():
 		return _fail("no tap-water report")
 	print("tap water, unit %d: nitrate %.1f mg/L, %d of %d days compliant" % [tap[0]["unit"], tap[0]["nitrate_mean"], tap[0]["compliant_days"], tap[0]["days"]])
-	var insp: Dictionary = sim.view_inspect("lakes", 8)
+	var insp: Dictionary = sim.view_inspect("lakes", _ww_unit)
 	print("lake inspector: ", insp["rows"])
 	# Baseline for the comparison: the same seasons without orders.
 	for i in SEASONS_BASE - 4:
 		actions.advance_season()
-	var p_base := _mean_p(actions, ww_unit)
-	var groups_base: Array = actions.land_use_groups(13)
+	var p_base := _mean_p(actions, _ww_unit)
+	var groups_base: Array = actions.land_use_groups(_land_unit)
 
 	# Orders: wastewater plant upgrade and a land-use change; same weather, same seasons.
 	var ordered := _campaign(dir, true, true)
@@ -146,12 +157,12 @@ func run(dir: String) -> int:
 	print("construction paid: %.2f M EUR" % cost)
 	if cost <= 0.0:
 		return _fail("the orders were not paid for")
-	var p_new := _mean_p(a2, ww_unit)
-	print("phosphorus at unit %d: %.2f ug/L without, %.2f ug/L with the upgrade" % [ww_unit, p_base, p_new])
+	var p_new := _mean_p(a2, _ww_unit)
+	print("phosphorus at unit %d: %.2f ug/L without, %.2f ug/L with the upgrade" % [_ww_unit, p_base, p_new])
 	if not (p_new < p_base):
 		return _fail("the wastewater upgrade did not lower phosphorus")
-	var ww: Dictionary = a2.wastewater_info(ww_unit)
-	print("plants of unit %d now: " % ww_unit, ww)
+	var ww: Dictionary = a2.wastewater_info(_ww_unit)
+	print("plants of unit 8 now: ", ww)
 	if ww["level"] != "advanced":
 		return _fail("plants not upgraded")
 	var built_before := 0.0
@@ -159,10 +170,10 @@ func run(dir: String) -> int:
 	for e in groups_base:
 		if e["group"] == "built":
 			built_before = e["share"]
-	for e in a2.land_use_groups(13):
+	for e in a2.land_use_groups(_land_unit):
 		if e["group"] == "built":
 			built_after = e["share"]
-	print("built share of unit 13: %.3f -> %.3f" % [built_before, built_after])
+	print("built share of unit %d: %.3f -> %.3f" % [_land_unit, built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
 	return _wetlands(dir)
@@ -171,6 +182,33 @@ func run(dir: String) -> int:
 ## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
 ## restore order goes through the budget and changes the share. Skipped for a package without
 ## the layer.
+## Foreign units of a country package (owners.csv): simulated, not governed. The build tools refuse
+## them with the reason, they have a neighbour, and their figures are attributed to it.
+func _owners(sim, actions) -> String:
+	var owners: PackedStringArray = actions.unit_owners()
+	if owners.size() != sim.unit_count():
+		return "unit_owners has %d entries for %d units" % [owners.size(), sim.unit_count()]
+	var foreign := -1
+	var count := 0
+	for u in owners.size():
+		if owners[u] != "":
+			count += 1
+			if foreign < 0:
+				foreign = u
+	if foreign < 0:
+		if not actions.neighbour_shares().is_empty():
+			return "neighbour shares without foreign units"
+		print("owners: every unit is the player's")
+		return ""
+	var q: Dictionary = actions.quote("wells", {"unit": foreign, "capacity_m3d": 1000.0})
+	if q["ok"] or not ("simulated, not governed" in str(q["error"])):
+		return "a foreign unit was not refused: %s" % q
+	if not actions.unit_info(foreign)["foreign"] or actions.neighbour_shares().is_empty():
+		return "foreign unit %d has no owner in unit_info or neighbour_shares" % foreign
+	print("owners: %d foreign units; unit %d refused: %s" % [count, foreign, q["error"]])
+	return ""
+
+
 func _wetlands(dir: String) -> int:
 	var c := _campaign(dir, false, false)
 	if c[2] != "":
@@ -187,7 +225,10 @@ func _wetlands(dir: String) -> int:
 	# The unit with the largest room for restoration.
 	var best := -1
 	var room := 0.0
+	var owners: PackedStringArray = actions.unit_owners()
 	for u in sim.unit_count():
+		if u < owners.size() and owners[u] != "":
+			continue  # foreign units are not governed
 		var i: Dictionary = actions.wetland_info(u)
 		if not i.is_empty() and i["max_share"] - i["share"] > room:
 			room = i["max_share"] - i["share"]

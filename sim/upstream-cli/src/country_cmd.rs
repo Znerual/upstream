@@ -7,7 +7,9 @@
 //!   whose upstream area matches `target_km2`, or `min`: the nearest cell with at least
 //!   `target_km2`). Writes the usual units folder (`units.csv`, `links.csv`, `labels.bin`), plus
 //!   `cuts.csv` (`name,reach,row,col,snapped_km2`: the unit that receives each cut's inflow) and
-//!   `country.csv` (`unit,country_share,centroid_row,centroid_col`), `upstream_km2.bin` (float32 upstream
+//!   `country.csv` (`unit,country_share,owner,centroid_row,centroid_col`; `owner` is the code, from the
+//!   `owners` list of the mask header, of the country holding most of the unit's cells, read from the
+//!   mask's owner grid when the header names one), `upstream_km2.bin` (float32 upstream
 //!   area of every cell) and `d8.bin` (D8 direction codes of `upstream_sim::terrain`).
 //! - `boundaries --cuts <csv> --dates <dates.txt> --out <dir>`: the cut inflow series and the
 //!   standard boundary table (`country_model.rs`).
@@ -133,7 +135,44 @@ fn network(prefix: &str, options: &Options) -> Result<(), String> {
     }
     let cells: Vec<usize> = cuts.iter().map(|c| c.cell).collect();
     let domain = country::domain(&dirs, &country, &cells);
-    let net = terrain::unit_catchments(&dirs, &acc, factor, factor * factor / 4, &domain);
+    let mut net = terrain::unit_catchments(&dirs, &acc, factor, factor * factor / 4, &domain);
+    // The unit that receives each cut's inflow: the one holding the first domain cell below it.
+    let mut receiving = Vec::new();
+    for cut in &cuts {
+        let mut entry = terrain::downstream(&dirs, cut.cell);
+        while let Some(e) = entry
+            && net.label[e] == usize::MAX
+        {
+            entry = terrain::downstream(&dirs, e);
+        }
+        let unit = entry.map(|e| net.label[e]).ok_or(format!(
+            "cut {}: its water never enters the model",
+            cut.name
+        ))?;
+        receiving.push(unit);
+    }
+    // Country cells above a cut (a border river above the cut point) drain into the cut: their unit
+    // joins the reach that receives the cut's inflow, so their water and the player's actions there
+    // reach the river below. The observed series at the cut holds this water too; the double count
+    // is the area above the cut, reported here.
+    let cell_of_cut: std::collections::HashMap<usize, usize> =
+        cuts.iter().enumerate().map(|(k, c)| (c.cell, k)).collect();
+    for k in 0..net.units.len() {
+        if net.units[k].downstream.is_some() {
+            continue;
+        }
+        if let Some(&c) = terrain::downstream(&dirs, net.units[k].outlet)
+            .and_then(|below| cell_of_cut.get(&below))
+        {
+            net.units[k].downstream = Some(receiving[c]);
+            println!(
+                "unit {k} ({:.1} km2 of its own) drains into cut {}: joined to unit {}",
+                net.units[k].cells as f64 * cell_km2,
+                cuts[c].name,
+                receiving[c]
+            );
+        }
+    }
     let units = net.units.len();
     let inside = domain.iter().filter(|&&d| d).count() as f64 * cell_km2;
     let in_country = domain
@@ -211,19 +250,8 @@ fn network(prefix: &str, options: &Options) -> Result<(), String> {
     header["nodata"] = u32::MAX.into();
     fs::write(format!("{out}/labels.json"), header.to_string()).map_err(|e| e.to_string())?;
 
-    // The unit that receives each cut's inflow: the one holding the first domain cell below it.
     let mut text = String::from("name,reach,row,col,snapped_km2\n");
-    for cut in &cuts {
-        let mut entry = terrain::downstream(&dirs, cut.cell);
-        while let Some(e) = entry
-            && net.label[e] == usize::MAX
-        {
-            entry = terrain::downstream(&dirs, e);
-        }
-        let unit = entry.map(|e| net.label[e]).ok_or(format!(
-            "cut {}: its water never enters the model",
-            cut.name
-        ))?;
+    for (cut, unit) in cuts.iter().zip(&receiving) {
         let (r, c) = dem.row_col(cut.cell);
         text.push_str(&format!(
             "{},{unit},{r},{c},{:.2}\n",
@@ -235,15 +263,61 @@ fn network(prefix: &str, options: &Options) -> Result<(), String> {
 
     let shares = country::unit_shares(&net.label, &country, units);
     let centroids = terrain::unit_centroids(&net.label, dem.cols, units);
-    let mut text = String::from("unit,country_share,centroid_row,centroid_col\n");
+    let owners = unit_owner_codes(&mask, &need("country")?, &net.label, units)?;
+    let mut text = String::from("unit,country_share,owner,centroid_row,centroid_col\n");
     for (k, (s, (r, c))) in shares.iter().zip(&centroids).enumerate() {
-        text.push_str(&format!("{k},{s:.4},{r:.1},{c:.1}\n"));
+        text.push_str(&format!("{k},{s:.4},{},{r:.1},{c:.1}\n", owners[k]));
     }
     fs::write(format!("{out}/country.csv"), text).map_err(|e| e.to_string())?;
     let governed = shares.iter().filter(|&&s| s >= 0.5).count();
+    let mut by_owner = std::collections::BTreeMap::<&str, usize>::new();
+    for o in &owners {
+        *by_owner.entry(o.as_str()).or_default() += 1;
+    }
     println!(
-        "{governed} units mostly in the country, {} mostly abroad; wrote {out}",
-        units - governed
+        "{governed} units mostly in the country, {} mostly abroad; units by owner: {}; wrote {out}",
+        units - governed,
+        by_owner
+            .iter()
+            .map(|(o, n)| format!("{} {n}", if o.is_empty() { "none" } else { o }))
+            .collect::<Vec<_>>()
+            .join(", ")
     );
     Ok(())
+}
+
+/// Owner (country code of the mask header's `owners` list) of every unit, from the owner grid the
+/// mask header names (`owner_grid`, uint8 indices into `owners`); empty codes without one.
+fn unit_owner_codes(
+    mask: &RawGrid,
+    mask_prefix: &str,
+    label: &[usize],
+    units: usize,
+) -> Result<Vec<String>, String> {
+    let (Some(list), Some(file)) = (
+        mask.header["owners"].as_array(),
+        mask.header["owner_grid"].as_str(),
+    ) else {
+        return Ok(vec![String::new(); units]);
+    };
+    let codes: Vec<String> = list
+        .iter()
+        .map(|v| v.as_str().unwrap_or_default().to_string())
+        .collect();
+    let dir = std::path::Path::new(mask_prefix)
+        .parent()
+        .unwrap_or(std::path::Path::new("."));
+    let grid = fs::read(dir.join(file)).map_err(|e| format!("{file}: {e}"))?;
+    if grid.len() != label.len() {
+        return Err(format!("{file} does not match the terrain grid"));
+    }
+    country::unit_owners(label, &grid, units)
+        .into_iter()
+        .map(|k| {
+            codes
+                .get(k as usize)
+                .cloned()
+                .ok_or(format!("{file}: owner index {k} beyond the owners list"))
+        })
+        .collect()
 }

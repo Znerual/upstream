@@ -210,6 +210,9 @@ pub struct LandscapeActions {
     applied: BTreeSet<u32>,
     /// Season reports of the demand nodes of the last season (empty without the supply chain).
     pub nodes: Vec<NodeSeason>,
+    /// Per unit: whether it belongs to the player (`crate::ownership`); empty: every unit does.
+    /// The national wetland balance counts only the player's units.
+    pub own: Vec<bool>,
 }
 
 impl LandscapeActions {
@@ -218,6 +221,7 @@ impl LandscapeActions {
             rules: LandscapeRules::default_rules(),
             applied: BTreeSet::new(),
             nodes: Vec::new(),
+            own: Vec::new(),
         }
     }
 
@@ -322,18 +326,25 @@ impl LandscapeActions {
     }
 
     /// Net change of the wetland area against the start of the game, percent of the basin
-    /// area (positive: restored, negative: drained). With `order` the share of one unit is
-    /// replaced by the share the order reaches.
+    /// area of the player's units (positive: restored, negative: drained). With `order` the
+    /// share of one unit is replaced by the share the order reaches.
     pub fn wetland_net_percent(&self, game: &Game, order: Option<(usize, f64)>) -> f64 {
         let (Some(layer), Some(ls)) = (game.basin().wetlands.as_ref(), game.landscape.as_ref())
         else {
             return 0.0;
         };
+        let own = |u: usize| self.own.get(u).copied().unwrap_or(true);
         let reaches = &game.package().reaches;
-        let total: f64 = reaches.iter().map(|r| r.area_km2).sum();
+        let total: f64 = reaches
+            .iter()
+            .enumerate()
+            .filter(|(u, _)| own(*u))
+            .map(|(_, r)| r.area_km2)
+            .sum();
         let changed: f64 = reaches
             .iter()
             .enumerate()
+            .filter(|(u, _)| own(*u))
             .map(|(u, r)| {
                 let now = match order {
                     Some((ou, share)) if ou == u => share,
