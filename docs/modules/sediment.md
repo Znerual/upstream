@@ -52,7 +52,10 @@ Per unit and day, after the river step of the basin:
    there; glacier runoff carries glacial flour at 4000 mg/L (calibrated).
 3. **Transport** through the reaches, upstream first: each reach is a mixed box of suspended mass. The transport
    capacity is the simplified Bagnold form of SWAT, `c_max = c_sp v^1.5` (SWAT 2009, eqs. 7:2.2.1 to 7:2.2.5) with the
-   velocity of the reach at the day's flow, `v = v_reach (Q / Q_mean)^0.34` (Leopold and Maddock 1953). Above the
+   velocity at the day's flow `v = v_mean (Q / Q_mean)^0.34` (Leopold and Maddock 1953), `v_mean = Q_mean / (W d)` from
+   the downstream hydraulic geometry `W = 7.2 Q^0.5`, `d = 0.27 Q^0.39` (Moody and Troutman 2002, as in
+   `channel.rs`) at the running mean flow; the routing velocities of the hydrology are effective parameters of the
+   donor calibrations and are not used. Above the
    capacity the excess settles on the bed; below it the water takes up the bed deposits, and above a critical flow
    (twice the running mean) the channel itself erodes by the SWAT channel erodibility, scaled by the reach gradient
    (the slope in the bed shear stress), the excess shear stress `(Q / Q_c)^0.4 - 1` and the **sediment supply of the

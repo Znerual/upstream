@@ -771,12 +771,16 @@ pub struct Recorder {
     unit_eroded: Vec<f64>,
     unit_delivered: Vec<f64>,
     unit_erosivity: Vec<f64>,
+    /// Sediment leaving each reach, t (summed over the recorded days).
+    unit_outflow: Vec<f64>,
     groups: BTreeMap<String, (f64, f64, f64)>,
     daily: String,
     days: usize,
     first_year: i32,
     /// Units counted in the group and basin sums (`None`: all).
     mask: Option<Vec<bool>>,
+    /// Budget of the layer at the first recorded day.
+    start: Option<upstream_sim::sediment::Budget>,
 }
 
 impl Recorder {
@@ -801,11 +805,13 @@ impl Recorder {
             unit_eroded: vec![0.0; units],
             unit_delivered: vec![0.0; units],
             unit_erosivity: vec![0.0; units],
+            unit_outflow: vec![0.0; units],
             groups: BTreeMap::new(),
             daily: String::from("date,q_m3s,ssc_mg_l,load_t\n"),
             days: 0,
             first_year,
             mask: None,
+            start: None,
         }
     }
 
@@ -816,6 +822,10 @@ impl Recorder {
         let year: i32 = date[..4].parse().unwrap_or(0);
         if year < self.first_year {
             return;
+        }
+        if self.start.is_none() {
+            // The budget after the first recorded day (the sums start one day late).
+            self.start = Some(layer.budget);
         }
         self.days += 1;
         self.years.entry(year).or_default().days += 1;
@@ -855,6 +865,9 @@ impl Recorder {
             }
         }
         y.outlet_t += s.outflow_t[self.outlet];
+        for (sum, t) in self.unit_outflow.iter_mut().zip(&s.outflow_t) {
+            *sum += t;
+        }
         y.reservoir_m3 = layer.budget.reservoir_fill_m3;
         self.daily.push_str(&format!(
             "{date},{:.3},{:.2},{:.3}\n",
@@ -901,16 +914,18 @@ impl Recorder {
         }
         fs::write(format!("{dir}/years.csv"), text).map_err(|e| e.to_string())?;
         let mut text = String::from(
-            "unit,area_km2,erosivity_mj_mm_ha_h_yr,soil_loss_t_ha_yr,yield_t_km2_yr\n",
+            "unit,area_km2,erosivity_mj_mm_ha_h_yr,soil_loss_t_ha_yr,yield_t_km2_yr,outflow_t_yr,outlet\n",
         );
         for (u, r) in basin.river.reaches.iter().enumerate() {
             let land_ha = r.area_km2 * 100.0 * basin.land_fraction(u);
             text.push_str(&format!(
-                "{u},{:.2},{:.1},{:.3},{:.2}\n",
+                "{u},{:.2},{:.1},{:.3},{:.2},{:.0},{}\n",
                 r.area_km2,
                 self.unit_erosivity[u] / years.max(1e-9),
                 self.unit_eroded[u] / land_ha.max(1e-9) / years.max(1e-9),
-                self.unit_delivered[u] / r.area_km2.max(1e-9) / years.max(1e-9)
+                self.unit_delivered[u] / r.area_km2.max(1e-9) / years.max(1e-9),
+                self.unit_outflow[u] / years.max(1e-9),
+                u8::from(r.downstream.is_none())
             ));
         }
         fs::write(format!("{dir}/units.csv"), text).map_err(|e| e.to_string())?;
@@ -923,11 +938,21 @@ impl Recorder {
         }
         fs::write(format!("{dir}/groups.csv"), text).map_err(|e| e.to_string())?;
         fs::write(format!("{dir}/outlet.csv"), &self.daily).map_err(|e| e.to_string())?;
-        let b = basin
+        let end = basin
             .sediment
             .as_ref()
             .map(|s| s.budget)
             .unwrap_or_default();
+        let s0 = self.start.unwrap_or_default();
+        let b = upstream_sim::sediment::Budget {
+            eroded: end.eroded - s0.eroded,
+            delivered: end.delivered - s0.delivered,
+            karst_retained: end.karst_retained - s0.karst_retained,
+            wetland_trapped: end.wetland_trapped - s0.wetland_trapped,
+            exported: end.exported - s0.exported,
+            lake_deposit: end.lake_deposit - s0.lake_deposit,
+            ..end
+        };
         println!(
             "sediment ({years:.1} years recorded): eroded {:.0} t/yr, delivered to the reaches {:.0} t/yr (karst {:.0}, wetlands {:.0}), outlet {:.0} t/yr, lakes {:.0} t/yr; wrote {dir}",
             b.eroded / years.max(1e-9),
