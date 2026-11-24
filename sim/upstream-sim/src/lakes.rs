@@ -528,6 +528,16 @@ impl Reservoir {
             .area_at_volume(self.storage_m3 + self.sediment_m3)
     }
 
+    /// Adds `volume_m3` of settled sediment (from the catchment, `crate::sediment`); the deposits
+    /// never fill more than 99.9 percent of the original capacity. Returns the volume added. Water
+    /// above the shrunken capacity spills on the next day.
+    pub fn deposit_sediment(&mut self, volume_m3: f64) -> f64 {
+        let room = (self.params.capacity_m3 * 0.999 - self.sediment_m3).max(0.0);
+        let v = volume_m3.max(0.0).min(room);
+        self.sediment_m3 += v;
+        v
+    }
+
     /// Removes `volume_m3` of sediment (dredging); returns the volume removed.
     pub fn dredge(&mut self, volume_m3: f64) -> f64 {
         let v = volume_m3.clamp(0.0, self.sediment_m3);

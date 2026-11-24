@@ -1,0 +1,138 @@
+# Soil erosion and sediment (sim/upstream-sim/src/sediment/, docs/modules/sediment.md).
+# Region independent defaults; a region may copy the file and point its package at the copy.
+# Every number carries its source and status in the comment above it: "verified" (read in the
+# primary source), "secondary" (quoted from a citing source), "estimate" (game value or own choice),
+# "calibrated" (fitted to the observations named; docs/validation/).
+
+[erosivity]
+# Daily erosivity EI30 = a P^b for P >= threshold (MJ mm ha-1 h-1, P in mm), Richardson, Foster and
+# Wright 1983 (Transactions of the ASAE 26, 153-157): b = 1.81, a = 0.41 May to September and 0.18
+# October to April, 11 US stations. Secondary: values as restated by Xie et al. 2016 (Journal of
+# Hydrology 535, 547-558, eq. 11); the 1983 paper was not opened. Calibrated scale: with a = 0.41 and
+# 0.18 the unit rain of the country forcing (SPARTACUS 1 km in 10 km units, Austrian units, 1995-2015)
+# gives a May-October mean of 2436 against 1085 MJ mm ha-1 h-1 from 15-minute data at 159 Austrian
+# stations in 1995-2015 (Mitrovits et al. 2019, EGU2019-13410, abstract; read), so both scales are
+# multiplied by 0.445 (`upstream-cli sediment erosivity --target-summer 1085`; docs/validation/).
+alpha_warm = 0.182
+alpha_cool = 0.080
+warm_start_doy = 121
+warm_end_doy = 273
+beta = 1.81
+# Erosive event criterion 12.7 mm (0.5 inch), Renard et al. 1997, AH 703 (secondary, via
+# Meusburger et al. 2012, HESS 16, 167-177).
+threshold_mm = 12.7
+# Snow water equivalent above which the ground does not erode, mm (estimate).
+snow_cover_mm = 5.0
+
+[terrain]
+# Upper bound of the slope length entering L, m: 1000 ft, the longest plots behind the USLE slope
+# length factor (Wischmeier and Smith 1978, AH 537; recollection, estimate). InVEST caps L itself at
+# 122 to 333 (secondary).
+max_slope_length_m = 305.0
+# Upstream area where a hillslope path ends in a channel, km2 (estimate; streams of the delivery ratio).
+channel_area_km2 = 1.0
+# Bounds of the connectivity terms: slope 0.005 to 1, weight (C) at least 0.001 (InVEST sediment
+# delivery model user guide, eqs. 73-78; verified).
+min_gradient = 0.005
+max_gradient = 1.0
+min_weight = 0.001
+# SDR = sdr_max / (1 + exp((ic0 - IC) / k)): InVEST defaults IC0 = 0.5, k = 2, SDR_max = 0.8
+# (verified in the InVEST guide; after Vigiak et al. 2012, Geomorphology 138, 74-88, secondary).
+sdr_max = 0.8
+ic0 = 0.5
+k = 2.0
+
+[cover]
+# Cover-management factor C per land-cover group.
+# forest: EU forest mean 0.00116; crop: EU arable mean 0.233 (Panagos et al. 2015, Land Use Policy
+# 48, 38-50, abstract on the ESDAC page; secondary).
+forest = 0.00116
+crop = 0.233
+# bare: the land-cover group "bare / sparse vegetation" is mostly rock and scree in the Alps; bare
+# rock has C = 0 and sparsely vegetated land 0.1 to 0.45 (EU mean 0.2651) in Panagos et al. 2015
+# (secondary); the low end 0.1 is taken for the mix (estimate).
+bare = 0.1
+# grass: calibrated, 0.008: with it the grassland of the Austrian units below 1000 m mean elevation
+# loses 1.15 t/ha/yr in 2008-2023, against 1.1 t/ha/yr on agricultural grassland in the national
+# RUSLE assessment of the Federal Agency for Water Management (Schmaltz et al. 2020, EGU2020-21695,
+# presentation read; cropland 5.8, all farmland 3.9). The ranges recalled from Panagos et al. 2015
+# (natural grassland 0.01 to 0.08, pastures 0.05 to 0.15) are higher; Alpine meadows are dense.
+grass = 0.008
+# shrub: transitional woodland-shrub 0.003 to 0.05 (Panagos et al. 2015, recollection); 0.02 (estimate).
+shrub = 0.02
+# Sealed, flooded or frozen ground: no soil loss.
+wetland = 0.0
+built = 0.0
+water = 0.0
+ice = 0.0
+
+[practice]
+# Support-practice factor P of Austria 0.9883 (contouring 1, stone walls 0.9996, grass margins
+# 0.9887; Panagos et al. 2015, Environmental Science and Policy 51, 23-34, table 6; verified).
+crop = 0.9883
+
+[soil]
+# Group whose C the soil-care programme lowers, and the factor on its C at full enrolment: cover
+# crops lower C by about 20 percent (Wall 2002, Bazzoffi 2007, as used in JRC EUR 30090; secondary).
+care_group = "crop"
+care_cover_factor = 0.8
+# Permeability classes of the erodibility nomograph per unit of compaction: one order of magnitude
+# of conductivity at full compaction (docs/modules/soil.md) is about two classes of the six-class
+# scale (estimate).
+compaction_classes = 2.0
+
+[delivery]
+# Share of the sediment of the karst part of a unit that stays underground (estimate).
+karst_retention = 1.0
+# Share of the sediment in water draining through a wetland that settles there (estimate).
+wetland_trap = 0.7
+# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 1500, with the transport
+# below against the eHYD suspended loads 2008-2023 (docs/validation/, sediment entry); the Rofenache
+# at Vent (48 percent glacier) carries 3058 t/km2/yr.
+glacier_ssc_mg_l = 1500.0
+
+[transport]
+# c_max = c_sp v^sp_exp, t/m3 at the peak velocity (SWAT2009 Theoretical Documentation, eqs. 7:2.2.1
+# to 7:2.2.5; SPCON 0.0001 to 0.01, default 0.0001; SPEXP 1 to 2, 1.5 in the original Bagnold;
+# verified).
+# Calibrated: 0.004 (with glacier_ssc_mg_l and channel_erodibility on half of the eHYD gauges, validated on
+# the other half; docs/validation/, entry 2026-11-25-02).
+c_sp = 0.004
+sp_exp = 1.5
+# At-a-station exponent of velocity on discharge, Leopold and Maddock 1953 (USGS PP 252; mean of the
+# rivers studied, recollection).
+velocity_exponent = 0.34
+# SWAT K_CH C_CH (0 to 1, verified range): share of the unused capacity taken from the channel itself
+# in a reach of the reference gradient, scaled by the reach gradient (the slope in the bed shear
+# stress; estimate) and by the excess shear stress (Q / Q_c)^0.4 - 1 above the critical flow
+# Q_c = critical_flow_ratio times the mean flow (estimate: the bed moves in floods, low flow is
+# clear). Calibrated: 0.04 at 1 percent, times the lithology factor of the unit (split-sample scan,
+# docs/validation/, entry 2026-11-25-02).
+channel_erodibility = 0.04
+reference_slope = 0.01
+critical_flow_ratio = 2.0
+# Start of the running mean flow, mm per day over the upstream area (estimate; it follows the flow).
+start_runoff_mm_day = 1.5
+mean_flow_days = 365.0
+
+[deposits]
+# Dry bulk density of lake and reservoir deposits, t/m3: initial weight of silt in a submerged
+# reservoir, 1120 kg/m3 (Lara and Pemberton 1965; recollection, not verified).
+density_t_m3 = 1.1
+# Utilised share of the capacity in the residence time of the trap efficiency (Voeroesmarty et al.
+# 1997, IAHS Publ. 245, 261-273; verified).
+reservoir_volume_factor = 0.67
+# Suspended sediment per turbidity unit, mg/L per NTU: SSC = a T^b with b about 1 at Swiss Alpine
+# stations, a = 1.549, b = 1.027 at Porte du Scex (van Hamel et al. 2025, HESS 29, 2975-2995 and
+# supplement; verified). Station fits range from 0.43 to 9.07.
+ssc_per_ntu = 1.5
+
+[karst_springs]
+# Event turbidity of karst springs: NTU = base_ntu + per_excess_ntu * max(0, Q / Q_mean - threshold), at most
+# max_ntu, Q the spring discharge and Q_mean its running mean. Anchors: a Jura karst spring rose from 0.3 NTU to a
+# primary peak of 35 NTU with the step rise of discharge after a 21 to 48 mm storm (Pronk, Goldscheider and Zopfi
+# 2006, Hydrogeology Journal 14, 473-484; read). Form and values are estimates.
+base_ntu = 0.1
+threshold = 2.0
+per_excess_ntu = 2.0
+max_ntu = 50.0

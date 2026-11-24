@@ -78,6 +78,14 @@ geofabrik_url = "https://download.geofabrik.de/europe/austria-latest.osm.pbf"
 table = "regions/austria/quality.toml"
 reference = "regions/austria/quality_reference.toml"
 
+[sediment]
+# Soil erosion and sediment (docs/modules/sediment.md, pipeline step sediment of build_region.py and build_country.py):
+# the parameter table, the sediment supply factor per lithology class (BQART lithology factor) and the sediment ratings
+# of the boundary inflows of the country model.
+table = "regions/common/sediment.toml"
+lithology_table = "regions/austria/lithology_sediment.csv"
+boundary_ratings = "regions/austria/sediment_boundaries.csv"
+
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"

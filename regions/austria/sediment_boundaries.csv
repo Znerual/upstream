@@ -1,0 +1,22 @@
+# Suspended sediment of the boundary inflows of the country model (docs/modules/sediment.md): rating
+# C = a_mg_l (Q / Q_mean)^b; an empty q_mean_m3s takes the mean of the cut's discharge series. Fitted with
+# `upstream-cli sediment rating` on the eHYD daily suspended loads 2008-2023 (CC BY 4.0) with Duan smearing.
+# Bavarian GKD suspended-sediment stations (CC BY 4.0, gkd.bayern.de) would give observed ratings for the
+# German cuts; until they are read, the German and Czech cuts take the rating of the Danube at Hainburg.
+name,a_mg_l,b,q_mean_m3s,source
+rhine-bangs,166.77,1.8206,153.99,fit to Lustenau (eHYD 200196) minus Gisingen (Ill 200147) loads against the cut discharge
+inn-martina,110.26,2.1947,,rating of the Inn at Innsbruck (eHYD 201525) at the cut's mean flow
+danube-neu-ulm,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+woernitz-harburg,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+altmuehl-beilngries,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+naab-heitzenhofen,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+regen-marienthal,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+amper-inkofen,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+mindel-offingen,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+guenz-nattenhausen,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+zusam-pfaffenhofen,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+schwarze-laber-deuerling,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+grosse-laber-schoenach,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+vils-grafenmuehle,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+ilz-kalteneck,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow
+march-above-thaya,39.456,2.2169,,rating of the Danube at Hainburg (eHYD 207480; discharge Wildungsmauer 207373) at the cut's mean flow

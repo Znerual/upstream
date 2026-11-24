@@ -21,7 +21,8 @@ forcing), display (the game package in data/export/<name>/ or --out: 1 km displa
 their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
-(UTrack moisture-recycling links of the units), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
+(UTrack moisture-recycling links of the units), sediment (soil-erosion factors, lithology supply factors and boundary
+sediment ratings of the units, docs/modules/sediment.md), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
 loads (inputs of the water-quality sources: plants of the domain, land use, nutrient surplus, roads, river-temperature
 gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units), supply (the existing
 long-distance supply lines of regions/<country>/supply.toml on the units). They read the
@@ -45,7 +46,7 @@ GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "regionalise", "zones", "seeds",
          "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation", "supply",
-         "wetlands", "climate_patterns", "weather", "display"]
+         "wetlands", "sediment", "climate_patterns", "weather", "display"]
 
 
 class Country:
@@ -707,6 +708,11 @@ class Country:
         """Lakes and reservoirs of the country's box snapped to the units (build_region.py waterbodies)."""
         br.Catchment.waterbodies(self.layers())
 
+    def sediment(self):
+        """Soil erosion factors of the units, the lithology supply factors and the boundary-inflow ratings
+        (build_region.py sediment; docs/modules/sediment.md)."""
+        br.Catchment.sediment(self.layers())
+
     def hydropower(self):
         """Hydropower plants of the country's plant databases snapped to the units (build_region.py hydropower)."""
         br.Catchment.hydropower(self.layers())
@@ -849,6 +855,8 @@ class Country:
         if "crop_table" in irrigation:
             args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
                      "--irrigation-region", ROOT / irrigation["region_table"]]
+        if (self.dir / f"sediment/{self.units().name}/units.csv").exists():
+            args += ["--sediment-params", ROOT / self.region.get("sediment", {}).get("table", "regions/common/sediment.toml")]
         return args
 
 

@@ -1,0 +1,49 @@
+# Sediment supply factor per lithology class of the GeoSphere Austria map 1:500,000 (classes of
+# grid/lithology.json): the lithology factor L of the BQART model (Syvitski and Milliman 2007, Journal of
+# Geology 115, 1-19, section "Lithology Factor"; read): 0.5 hard acid plutonic or high-grade metamorphic,
+# 0.75 mixed mostly hard, 1 volcanic, carbonate or mixed hard and soft (the global mean), 1.5 softer
+# lithologies predominate, 2 sedimentary rocks, unconsolidated cover or alluvium, 3 exceptionally weak
+# (loess, crushed rock). The assignment of the Austrian classes to these categories is our judgement.
+# Classes not listed and cells without a class (abroad) count 1. Multiplies the channel erosion.
+class,factor
+granitoid,0.5
+orthogneiss,0.5
+paragneiss,0.5
+migmatite,0.5
+"migmatite, anatexite, migmatitic paragneiss",0.5
+granulite,0.5
+eclogite,0.5
+tonalite,0.5
+crystalline,0.5
+amphibolite,0.5
+"paragneiss, micaschist",0.75
+"greenschists, prasinite, serpentinite",0.75
+ophiolite,0.75
+ultrabasic rock,0.75
+marble,0.75
+"marble, calcsilicaschist",0.75
+porphyroid,0.75
+dyke,0.75
+carbonatic rock,1.0
+"limestone, pelitic rock",1.0
+clastic rock and carbonate rock,1.0
+"andesite, dacite, trachyte",1.0
+"basalt, basenite, nephelinite, tuff",1.0
+volcanic rock,1.0
+quartzphyllite,1.5
+phyllite,1.5
+"phyllite, metaclastic rock, metavolcanic rock",1.5
+metasediment,1.5
+"metasediment, metavolcanic rock",1.5
+oceanic metasediment,1.5
+continental margin sediment,1.5
+"Penninic Units: tectonic melange of austroalpine and penninic rocks; Permo-Mesozoic",1.5
+"Helvetic Zone i.g.: Liebenstein and Feuerstätter nappe (not differentiated); Liassic - Eocene",1.5
+"Tertiary Basins: Upper Jurasic-Paleogene klippen",1.5
+"Penninic Units: Rhenodanubian Flysch; Lower Cretaceous - Eocene",2.0
+"Tertiary Basins: Molasse-Zone; late Eocene - Miocene; intramontane basins; Neogene",2.0
+"Tertiary Basins: allochthonous and parautochthonous molasse; late Eocene - Miocene",2.0
+clastic rock,2.0
+siliciclastic rock,2.0
+pelitic-psammitic sediment,2.0
+"Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)",2.0

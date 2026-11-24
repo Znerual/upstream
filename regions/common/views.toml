@@ -337,6 +337,24 @@ prior_rel_sigma = 1.0
   stations_any = ["water_quality_lab"]
 
 [[view]]
+id = "sediment"
+name = "Sediment and turbidity"
+description = "Season mean suspended sediment of the river water, mg/L (turbid above about 15 mg/L, 10 NTU); the inspector adds the soil eroded and washed off the land of the unit and the capacity its reservoir has lost."
+measurand = "suspended_sediment"
+quantity = "quality"
+unit = "mg/L"
+range = [1.0, 1000.0]
+scale = "log"
+ramp = ["#f3ebc6", "#d9983c", "#7c2f10"]
+prior_rel_sigma = 1.0
+  [[view.level]]
+  level = 1
+  name = "Laboratory samples"
+  note = "Suspended sediment where a laboratory samples (grab samples and a turbidity probe), estimated along the network elsewhere; floods carry most of it in a few days."
+  source = "stations"
+  stations_any = ["water_quality_lab"]
+
+[[view]]
 id = "watertemp"
 name = "River temperature"
 description = "Season mean temperature of the river water."

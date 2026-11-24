@@ -189,6 +189,11 @@ impl RiverNetwork {
         }
     }
 
+    /// Reach indices in upstream-first order (every reach before its downstream reach).
+    pub fn order(&self) -> &[usize] {
+        &self.order
+    }
+
     /// Total water in the river network, m3.
     pub fn total_storage(&self) -> f64 {
         let bodies: f64 = self

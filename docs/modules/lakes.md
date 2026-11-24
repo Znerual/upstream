@@ -36,7 +36,9 @@ present.
 - Sedimentation: `sedimentation_per_year` as a fraction of the original capacity
   (Wisser et al. 2013: 0.5-1 %/yr for most reservoirs). Sediment fills the dead pool first
   and then the live pool; `Reservoir::dredge` removes it (game lever). If storage exceeds
-  the shrunken capacity the excess is spilled and counted in `spill_m3`.
+  the shrunken capacity the excess is spilled and counted in `spill_m3`. With the sediment layer
+  (`docs/modules/sediment.md`) the fixed rate is zero and `Reservoir::deposit_sediment` adds the
+  sediment that settles from the catchment's load (Brune trap efficiency, dry bulk density 1.1 t/m3).
 - `open_water_evaporation_mm(et0, kc)`: lake coefficient on FAO-56 ET0 (Kc 1.05 shallow, FAO-56 table 12; deep water 0.65 mid and 1.25 end).
 - `Waterbody` enum (`Lake` or `Reservoir`) with one `step(&Forcing, day_of_year)`.
 

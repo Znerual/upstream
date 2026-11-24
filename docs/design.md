@@ -361,10 +361,17 @@ then 19-22):
     conflict with ecology and fishing, and the player's energy levers of section 3.5 (generation mix and a
     carbon price) replacing the single energy-transition multiplier; hydropower makes about 60 percent of
     Austria's electricity, so it is the main energy-water-ecology trade-off of the country.
-16. Erosion and sediment: soil erosion by land use, slope, rain intensity and cover (a published rainfall-
-    erosivity and soil-loss approach), sediment delivery and transport along the reaches, turbidity at
-    drinking-water intakes and in the quality chain, and reservoir sedimentation driven by the catchment instead
-    of the fixed input rate of `lakes.rs`; gives land-use levers a visible effect on water quality.
+16. Erosion and sediment (done 2026-11-25, `docs/modules/sediment.md`): daily RUSLE (Richardson erosivity calibrated to
+    the Austrian erosivity, EPIC K from SoilGrids, Desmet-Govers LS, C by land-cover group, P), connectivity-based
+    delivery (Borselli IC, Vigiak SDR), reach transport with the SWAT simplified Bagnold capacity, excess-shear channel
+    erosion and glacial flour, Brune trap efficiency in lakes and reservoirs whose settled sediment fills the reservoirs
+    instead of the fixed rate of `lakes.rs`, turbidity through the treatment stages (disinfection shielding, cost
+    elasticity), karst spring turbidity after storms, channel supply by the BQART lithology factor, sediment ratings of
+    the boundary inflows, the Sediment and turbidity view, inspector rows and charts, season messages, a `sediment` step
+    in both pipelines. Split-sample calibration against the eHYD suspended loads of 30 gauges on the calibrated country
+    set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
+    loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
+    ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat: a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so

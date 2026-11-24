@@ -15,6 +15,7 @@
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
 //! | `quality` | `landuse-units.csv`, `plants.csv`, `surplus.csv`, optional `roads-units.csv` and `industry.csv`, `quality-common.toml`, `quality-region.toml` | `loads/` and the tables passed as arguments |
 //! | `irrigation` | `class_areas.csv` (unit, class, ha), `crops.toml`, `irrigation.toml` | `irrigation/crops.bin` with the unit labels and the tables passed as arguments |
+//! | `sediment` | `units.csv` (unit, group, share, kls, klsd, k, channel_slope, lithology_factor), `sediment.toml`, optional `boundaries.csv` (sediment ratings of the boundary inflows) | `sediment/units-<n>/` (`upstream-cli sediment prepare`) and the table passed as argument |
 //!
 //! Every table is parsed with the loader the game uses before it is copied, so a bad file
 //! fails here and not in the game.
@@ -26,6 +27,7 @@ use upstream_sim::{
     boundary, glacier_layer,
     landcover::{ClassTable, history::ShareHistory},
     moisture::{MoistureLinks, UnitCells},
+    sediment::{SedimentParams, parse_units},
     water_use::irrigation::{RegionIrrigation, unit_class_area_ha},
     waterbodies::Record,
     wetland::{WetlandParams, parse_shares},
@@ -50,6 +52,8 @@ pub struct Tables {
     /// Glacier band table of the start geometry (`glaciers/inventory-<year>/units-<n>/`), when the
     /// calibration starts from a dated inventory; default `glaciers/units-<n>/glacier-bands.csv`.
     pub glacier_bands: Option<PathBuf>,
+    /// Parameter table of the sediment layer (`regions/common/sediment.toml`).
+    pub sediment_params: Option<PathBuf>,
 }
 
 fn read(path: &Path) -> Result<String, String> {
@@ -203,6 +207,34 @@ pub fn export_landscape(
             }
             parts.push("wetlands".into());
         }
+    }
+
+    // Soil erosion and sediment: the static factors of the units and the parameter table.
+    let factors = catchment.join(format!("sediment/units-{units_n}/units.csv"));
+    if let Some(params_path) = &tables.sediment_params
+        && present(&factors)
+    {
+        let text = read(&factors)?;
+        let units = text
+            .lines()
+            .skip(1)
+            .filter_map(|l| l.split(',').next()?.trim().parse::<usize>().ok())
+            .max()
+            .map_or(0, |m| m + 1);
+        parse_units(&text, units)?;
+        let params_text = read(params_path)?;
+        SedimentParams::from_toml(&params_text)?;
+        let dir = root.join("sediment");
+        write(&dir.join("units.csv"), &text)?;
+        write(&dir.join("sediment.toml"), &params_text)?;
+        // Sediment ratings of the boundary inflows (country packages).
+        let ratings = catchment.join(format!("sediment/units-{units_n}/boundaries.csv"));
+        if present(&ratings) {
+            let rtext = read(&ratings)?;
+            upstream_sim::sediment::parse_boundary_ratings(&rtext, units)?;
+            write(&dir.join("boundaries.csv"), &rtext)?;
+        }
+        parts.push("sediment".into());
     }
 
     // Glaciers.

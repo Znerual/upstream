@@ -34,6 +34,7 @@ use crate::quality::river::{
 use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySystem};
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
+use crate::sediment::{SedimentDay, SedimentLayer, UnitInput as SedimentInput};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::stormwater::DetentionBasin;
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
@@ -634,6 +635,8 @@ pub struct BasinDay {
     /// Runoff entering every unit's reach (land runoff, springs and aquifer drain), mm over
     /// the unit; the runoff that drives diffuse loads.
     pub unit_runoff_mm: Vec<f64>,
+    /// Erosion, delivery and suspended sediment of the day (without a sediment layer: `None`).
+    pub sediment: Option<SedimentDay>,
 }
 
 /// Basin state.
@@ -679,6 +682,9 @@ pub struct Basin {
     pub compaction_reference: f64,
     /// Storm-water basins of the towns of every unit ([`crate::stormwater`]); empty: none.
     pub storm_basins: Vec<Option<DetentionBasin>>,
+    /// Soil erosion and sediment ([`crate::sediment`]); `None` leaves everything else unchanged.
+    /// With it, reservoirs fill with the settled sediment instead of their fixed rate.
+    pub sediment: Option<SedimentLayer>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -710,6 +716,7 @@ impl Basin {
             compaction: Vec::new(),
             compaction_reference: 0.0,
             storm_basins: Vec::new(),
+            sediment: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -854,7 +861,11 @@ impl Basin {
     /// of the unit's land. Water stored on the flooded land moves into the reach. The water
     /// body's own storage enters the basin as an initial condition: a reservoir built during
     /// a game should start empty and fill from its inflow (returns the water added, m3).
-    pub fn set_waterbody(&mut self, reach: usize, body: lakes::Waterbody) -> f64 {
+    pub fn set_waterbody(&mut self, reach: usize, mut body: lakes::Waterbody) -> f64 {
+        // With a sediment layer the deposits come from the catchment, not from a fixed rate.
+        if let (Some(_), lakes::Waterbody::Reservoir(r)) = (&self.sediment, &mut body) {
+            r.params.sedimentation_per_year = 0.0;
+        }
         let added = body.storage_m3();
         let area_m2 = self.river.reaches[reach].area_km2 * 1e6;
         let new_fraction = (1.0 - body.reference_area_m2() / area_m2).clamp(0.05, 1.0);
@@ -868,6 +879,38 @@ impl Basin {
         self.land_fraction[reach] = new_fraction;
         self.river.set_waterbody(reach, body);
         added
+    }
+
+    /// Attaches the sediment layer ([`crate::sediment`]): reservoirs already in place stop their
+    /// fixed sedimentation rate and fill with the sediment that settles in them.
+    pub fn with_sediment(mut self, layer: SedimentLayer) -> Self {
+        self.set_sediment(layer);
+        self
+    }
+
+    /// [`Basin::with_sediment`] on a basin in place.
+    pub fn set_sediment(&mut self, layer: SedimentLayer) {
+        assert_eq!(
+            layer.units.len(),
+            self.columns.len(),
+            "one row of factors per unit"
+        );
+        for body in self.river.waterbodies.iter_mut().flatten() {
+            if let lakes::Waterbody::Reservoir(r) = body {
+                r.params.sedimentation_per_year = 0.0;
+            }
+        }
+        self.sediment = Some(layer);
+    }
+
+    /// Share of the cropland of `unit` under the soil-care programme (cover crops lower its
+    /// cover factor, [`crate::sediment`]); no effect without a sediment layer.
+    pub fn set_soil_care(&mut self, unit: usize, share: f64) {
+        if let Some(s) = self.sediment.as_mut()
+            && let Some(x) = s.soil_care.get_mut(unit)
+        {
+            *x = share.clamp(0.0, 1.0);
+        }
     }
 
     /// Removes the water body at `reach`: its water is released into the reach and the land
@@ -1286,6 +1329,10 @@ impl Basin {
         }
         let mut runoff = Vec::with_capacity(forcing.len());
         let mut recharge = Vec::with_capacity(forcing.len());
+        let mut erosion = self.sediment.as_ref().map(|_| SedimentInput {
+            compaction_reference: self.compaction_reference,
+            ..SedimentInput::default()
+        });
         let lower_zone = self.aquifer.is_none();
         let day_of_year = self.day_of_year;
         for (i, (((state, f), reach), &land)) in self
@@ -1351,6 +1398,14 @@ impl Basin {
             day.snowfall += w * flux.snowfall;
             day.melt += w * flux.melt;
             day.recharge += w * flux.percolation;
+            if let Some(e) = erosion.as_mut() {
+                // Erosivity from the measured rain: the calibrated gauge-catch correction of the
+                // water balance is taken out again (the erosivity law was fitted to gauge rain).
+                e.rain_mm.push(flux.rain / p.rain_correction.max(1e-6));
+                e.snow_mm.push(state.snow);
+                e.land_share.push(land);
+                e.compaction.push(c);
+            }
             runoff.push(land * flux.runoff());
             recharge.push(if lower_zone {
                 0.0
@@ -1423,12 +1478,24 @@ impl Basin {
                 day.glacier_runoff += w * gf.runoff;
                 // Glacier runoff skips soil, karst and aquifer.
                 runoff[i] += share * gf.runoff;
+                if let Some(e) = erosion.as_mut() {
+                    e.glacier_runoff_m3.resize(n_units, 0.0);
+                    e.glacier_runoff_m3[i] = share * gf.runoff * reach.area_km2 * 1000.0;
+                }
             }
             layer.clear_day_weather();
             day.ice_volume_km3 = layer.ice_volume_km3();
             day.glacier_area_km2 = layer.area_km2();
         }
         let n = runoff.len();
+        if let Some(e) = erosion.as_mut() {
+            e.karst_share = (0..n)
+                .map(|i| self.karst.as_ref().map_or(0.0, |k| k.fraction[i]))
+                .collect();
+            e.wetland_capture = (0..n)
+                .map(|i| self.wetlands.as_ref().map_or(0.0, |w| w.draining_share(i)))
+                .collect();
+        }
         let mut inputs: Vec<ReachInput> = forcing
             .iter()
             .map(|f| ReachInput {
@@ -1442,6 +1509,10 @@ impl Basin {
                 input.boundary_m3 = m3;
                 day.boundary_inflow_m3 += m3;
             }
+        }
+        if let Some(e) = erosion.as_mut() {
+            e.boundary_m3 = inputs.iter().map(|i| i.boundary_m3).collect();
+            e.spring_mm = day.spring_mm.clone();
         }
         let mut pumping = vec![0.0; n];
         let mut pumped_actual = 0.0;
@@ -1625,10 +1696,34 @@ impl Basin {
             river.floodplain_evaporation_m3.iter().sum::<f64>() / (self.total_area_km2 * 1000.0);
         let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
         day.withdrawn_m3 += river_withdrawn;
+        if let (Some(layer), Some(e)) = (self.sediment.as_mut(), erosion.as_ref()) {
+            day.sediment = Some(layer.step(
+                e,
+                self.landcover.as_ref(),
+                &river,
+                &mut self.river,
+                self.params.velocity_ms,
+                self.day_of_year,
+            ));
+        }
         let pumped_requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
         let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
         day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
+        // Turbidity of every reach (its lake where there is one) from the suspended sediment, and
+        // of the karst springs after storms.
+        let turbidity: Vec<f64> = match (&day.sediment, &self.sediment) {
+            (Some(d), Some(layer)) => d
+                .ssc_mg_l
+                .iter()
+                .map(|c| c / layer.params.ssc_per_ntu)
+                .collect(),
+            _ => vec![0.0; n],
+        };
+        let spring_turbidity: Vec<f64> = day
+            .sediment
+            .as_ref()
+            .map_or(vec![0.0; n], |d| d.spring_ntu.clone());
         if let Some(q) = &mut self.quality {
             let QualityLayer {
                 river: rq,
@@ -1762,6 +1857,7 @@ impl Basin {
                         fc_per_100ml: c.fc_per_100ml,
                         nitrate_n_mg_l: c.n,
                         tds_mg_l: c.tds,
+                        turbidity_ntu: turbidity[i],
                         infected_fc_per_100ml: carried(i),
                         ..SourceWater::default()
                     }
@@ -1782,6 +1878,7 @@ impl Basin {
                                         tds_mg_l: c.tds,
                                         chl_ug_l: l.state.chl,
                                         bloom_risk: l.state.bloom_risk,
+                                        turbidity_ntu: turbidity[reach],
                                         infected_fc_per_100ml: carried(reach),
                                     }
                                 }
@@ -1794,6 +1891,7 @@ impl Basin {
                                 SourceWater {
                                     nitrate_n_mg_l: n,
                                     tds_mg_l: t,
+                                    turbidity_ntu: spring_turbidity.get(u).copied().unwrap_or(0.0),
                                     ..SourceWater::default()
                                 }
                             })

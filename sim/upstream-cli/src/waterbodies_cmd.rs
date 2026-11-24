@@ -259,6 +259,7 @@ pub struct Extras {
     years: Vec<i32>,
     day_of_year: Vec<u32>,
     wetlands: Option<crate::wetland_cmd::Settings>,
+    sediment: Option<crate::sediment_cmd::Settings>,
 }
 
 /// Reads a `date,value` CSV (value is the second column) aligned to `dates`; missing days
@@ -295,6 +296,7 @@ impl Extras {
             ..Default::default()
         };
         extras.wetlands = crate::wetland_cmd::Settings::load(options)?;
+        extras.sediment = crate::sediment_cmd::Settings::load(options)?;
         if let Some(path) = options.0.get("waterbodies") {
             let records = Record::parse_table(
                 &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
@@ -364,6 +366,11 @@ impl Extras {
         }
         if let Some(b) = &self.boundaries {
             basin = basin.with_boundary(b.clone());
+        }
+        if let Some(s) = &self.sediment {
+            basin = s
+                .attach(basin)
+                .expect("sediment table does not fit the basin");
         }
         (
             basin,

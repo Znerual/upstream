@@ -168,6 +168,13 @@ systematic_rel_sigma = 0.05
 measurand = "faecal_coliform"
 rel_sigma = 0.5
 systematic_rel_sigma = 0.1
+# Suspended sediment from grab samples and a turbidity probe converted with a station fit (SSC = a T^b;
+# a ranges from 0.43 to 9.07 at Alpine stations, van Hamel et al. 2025, HESS 29, 2975-2995): a large
+# persistent error; the random part is the sampling of short events (game values).
+[[station_type.channel]]
+measurand = "suspended_sediment"
+rel_sigma = 0.4
+systematic_rel_sigma = 0.3
 [[station_type.channel]]
 measurand = "water_temperature"
 abs_sigma = 0.2

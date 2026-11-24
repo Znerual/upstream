@@ -595,6 +595,9 @@ impl Campaign {
                     sw.retention_seepage_mm_day,
                 );
             }
+            // Cover crops of the soil-care programme lower the cover factor of the fields
+            // (sediment layer; no effect without it).
+            basin.set_soil_care(u, w.soil_care);
             if w.unsealing > 0.0
                 || basin
                     .landcover

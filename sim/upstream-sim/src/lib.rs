@@ -20,6 +20,7 @@
 //! - [`hydropower`]: hydropower plants (run of river, storage, pumped storage), residual flow, hydropeaking.
 //! - [`river`]: linear-reservoir routing through a reach network.
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
+//! - [`sediment`]: soil erosion (daily RUSLE), sediment delivery and transport, reservoir sedimentation.
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
 //! - [`stormwater`]: storm-water basins of the towns (throttled release, infiltration).
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
@@ -77,6 +78,7 @@ pub mod pgw;
 pub mod population;
 pub mod quality;
 pub mod river;
+pub mod sediment;
 pub mod snow;
 pub mod soil;
 pub mod stormwater;
