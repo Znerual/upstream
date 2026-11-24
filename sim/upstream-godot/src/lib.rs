@@ -188,6 +188,24 @@ impl UpstreamSim {
             })
     }
 
+    /// Area of the player's own units, km2 (the whole basin without `owners.csv`).
+    #[func]
+    fn own_area_km2(&self) -> f64 {
+        self.game.as_ref().map_or(0.0, |g| {
+            let p = g.package();
+            p.reaches
+                .iter()
+                .enumerate()
+                .filter(|(u, _)| {
+                    p.owners
+                        .as_ref()
+                        .is_none_or(|o| o.neighbour.get(*u).is_none_or(Option::is_none))
+                })
+                .map(|(_, r)| r.area_km2)
+                .sum()
+        })
+    }
+
     /// Index of the unit at the outlet (the gauge).
     #[func]
     fn outlet_unit(&self) -> i64 {

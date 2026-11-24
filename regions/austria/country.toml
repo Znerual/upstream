@@ -116,6 +116,85 @@ radius = 4
 neighbour = "germany"
 plus = ["gkd:15207507"]
 
+# Smaller tributaries of the Bavarian Danube and the Isar without Austrian water, cut at their gauges near the mouth
+# so that observed water replaces the simulated foreign land (regionalised parameters do poorly on the Bavarian
+# molasse and Jura). Left simulated: the Abens (record from 2021), the Paar and the Schmutter (the 200 m terrain
+# routes them away from their gauges), the Brenz, Kammel and the smaller streams.
+[[cut]]
+name = "amper-inkofen"
+gkd = 16607001            # Amper at Inkofen above the Isar (Ammer, Ammersee, Wuerm), from 1925
+snap = "min"
+min_km2 = 2000
+radius = 2
+neighbour = "germany"
+plus = ["gkd:16607001"]
+
+[[cut]]
+name = "mindel-offingen"
+gkd = 11609000            # Mindel at Offingen, from 1940
+snap = "min"
+min_km2 = 600
+radius = 2
+neighbour = "germany"
+plus = ["gkd:11609000"]
+
+[[cut]]
+name = "guenz-nattenhausen"
+gkd = 11583303            # Guenz at Nattenhausen, from November 1974
+snap = "min"
+min_km2 = 300
+radius = 2
+neighbour = "germany"
+plus = ["gkd:11583303"]
+[[cut.fallback]]          # before: the neighbouring Mindel at Offingen, scaled
+plus = ["gkd:11609000"]
+scale = "fit"
+
+[[cut]]
+name = "zusam-pfaffenhofen"
+gkd = 11924007            # Zusam at Pfaffenhofen, from 1931
+snap = "min"
+min_km2 = 300
+radius = 2
+neighbour = "germany"
+plus = ["gkd:11924007"]
+
+[[cut]]
+name = "schwarze-laber-deuerling"
+gkd = 13926207            # Schwarze Laber at Deuerling (Franconian Jura), from November 1954
+snap = "min"
+min_km2 = 300
+radius = 2
+neighbour = "germany"
+plus = ["gkd:13926207"]
+
+[[cut]]
+name = "grosse-laber-schoenach"
+gkd = 15408000            # Grosse Laber at Schoenach, from November 1953
+snap = "min"
+min_km2 = 300
+radius = 3
+neighbour = "germany"
+plus = ["gkd:15408000"]
+
+[[cut]]
+name = "vils-grafenmuehle"
+gkd = 17207508            # Vils (Lower Bavaria) at Grafenmuehle above the Danube, from 1939
+snap = "min"
+min_km2 = 1000
+radius = 2
+neighbour = "germany"
+plus = ["gkd:17207508"]
+
+[[cut]]
+name = "ilz-kalteneck"
+gkd = 17406005            # Ilz at Kalteneck (Bavarian Forest), from 1900
+snap = "min"
+min_km2 = 600
+radius = 2
+neighbour = "germany"
+plus = ["gkd:17406005"]
+
 [[cut]]
 name = "inn-martina"
 hzb = 201178              # Inn at Kajetansbruecke, 2,162 km2 (Engadin, a few km2 of Austria)

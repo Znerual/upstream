@@ -22,42 +22,60 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
   model needs the foreign headwaters of rivers that enter Austria, and 25 m over the country (134 million
   cells) is far beyond what a coarse country model needs. Terrain analysis (depression filling, D8,
   accumulation, units) is the existing Rust code (`terrain.rs`), run once on the country grid.
-- **Country mask.** The country's territory rasterised on the grid (Natural Earth admin-0, public domain,
-  selected by the ISO code of `region.toml`). It decides which units the player governs, not the hydrology.
+- **Country mask and owners.** The country's territory rasterised on the grid (Natural Earth admin-0, public domain,
+  selected by the ISO code of `region.toml`), and an owner grid with the country of every cell
+  (`pipeline/country_mask.py`). The mask decides which foreign cells belong to the domain; the owner grid gives each
+  unit the country that holds most of its cells (`country::unit_owners`), mapped to the neighbour ids of the society
+  module by `[owners]` of the region table (`owners.csv` of the units folder and the game package). It decides who
+  governs a unit, not the hydrology (1.5).
 - **Domain.** All cells in the country plus every foreign cell whose water reaches a country cell, minus
-  everything that drains through a **cut point**. Cut points are listed in the region table
-  (`regions/austria/country.toml`); at each one the river leaves the model and its water re-enters as a
+  everything that drains through a **cut point**. A foreign river that carries the country's water and comes back
+  (or joins a river that comes back) therefore stays in the model down to where it returns, with all its tributaries
+  that are not cut. Cut points sit only on foreign rivers above the place where they meet the country's water
+  (decision of 2026-11-24: player actions on every river must reach the rivers downstream). They are listed in the
+  region table (`regions/austria/country.toml`); at each one the river leaves the model and its water re-enters as a
   boundary inflow (`docs/modules/boundaries.md`) with the neighbour id of the society module, so the
   diplomacy factor `border_flow_factor` acts on it:
 
-  | Cut point | Why | Inflow series (eHYD) | Neighbour |
+  | Cut point | Why | Inflow series | Neighbour |
   |---|---|---|---|
-  | Danube at Passau, above the Inn | 47,000 km2 of Bavaria and Baden-Wuerttemberg | Achleiten minus Schaerding (Inn) from 2000; Aschach minus Schaerding 1977-1999 | germany |
-  | Ilz at Passau | Bavarian Forest, joins the Danube at Passau | none: inside the Danube series | |
-  | Inn at Kajetansbruecke (Martina) | Engadin, 2,160 km2 | Kajetansbruecke, 1951-2023 | switzerland |
-  | Alpenrhein at Bangs, above the Ill | Swiss and Liechtenstein Rhine, 4,650 km2 | Bangs from 1996; Lustenau minus Gisingen (Ill) 1951-1995 | switzerland |
-  | March at Hohenau, below the Thaya | Moravia and the Thaya, 24,100 km2 | Hohenau from 1986; Angern 1977-1985 | czechia |
+  | Danube at Neu-Ulm, above the Iller | the Danube from the Black Forest and the Swabian Jura (7,578 km2; the box holds 3,405 km2 of it) | GKD Neu-Ulm from November 1953; before, Guenzburg scaled to Neu-Ulm | germany |
+  | Woernitz at Harburg | Franconian Jura, no Austrian water | GKD Harburg from 1939 | germany |
+  | Altmuehl at Beilngries | Franconian Jura | GKD Beilngries from November 1984; Eichstaett scaled before | germany |
+  | Naab at Heitzenhofen | Upper Palatinate, 5,426 km2 | GKD Heitzenhofen from 1920 | germany |
+  | Regen at Marienthal | Bavarian Forest, 2,621 km2 | GKD Marienthal from 1900 | germany |
+  | Amper at Inkofen | Ammer, Ammersee, Wuerm above the Isar, 2,753 km2 | GKD Inkofen from 1925 | germany |
+  | Mindel at Offingen, Guenz at Nattenhausen, Zusam at Pfaffenhofen | Swabian molasse | GKD from 1940, 1974 (before: Mindel scaled), 1931 | germany |
+  | Schwarze Laber at Deuerling, Grosse Laber at Schoenach, Vils at Grafenmuehle, Ilz at Kalteneck | Jura, Lower Bavarian hills, Bavarian Forest | GKD from 1954, 1953, 1939, 1900 | germany |
+  | Inn at Kajetansbruecke (Martina) | Engadin, 2,160 km2 | eHYD Kajetansbruecke, 1951-2023 | switzerland |
+  | Alpenrhein at Bangs, above the Ill | Swiss and Liechtenstein Rhine, 4,650 km2 | eHYD Bangs from 1996; Lustenau minus Gisingen (Ill) 1951-1995 | switzerland |
+  | March (Morava) above the Thaya | Moravia, 11,500 km2 (the box holds 7,782 km2) | eHYD Hohenau minus Bernhardsthal (Thaya) from 1999; Hohenau scaled 1986-1998; Angern scaled 1977-1985 | czechia |
 
-  Days without any gauge pair (the Danube and the March before 1977) get the mean of the same day of year
-  (`docs/modules/boundaries.md`). The 200 m terrain joins the Thaya and the March in their flat floodplain above the
-  real confluence, so one cut below both is used. Smaller foreign headwaters stay in the model and are simulated
-  like the rest: the Bavarian Inn between Kufstein and Passau (Mangfall, Alz with the Chiemsee, Rott; the Inn is a
-  border river below the Salzach), the Saalach and the Berchtesgaden Ache in Bavaria, the upper Drau in Italy, small
-  Swiss, Slovenian and Hungarian border areas. Their units belong to the neighbour (`country.csv`, the country share
-  of every unit), not to the player.
+  GKD is the Gewaesserkundlicher Dienst Bayern (Bayerisches Landesamt fuer Umwelt, CC BY 4.0,
+  `pipeline/gkd_download.py`). A scaled fallback is the fallback gauge's series times the ratio of the means over
+  the days both have (`boundary::fit_scale`): Hohenau times 0.47 for the March above the Thaya, for example. Days
+  without any series (the March before 1977) get the mean of the same day of year (`docs/modules/boundaries.md`).
+- **Foreign stretches in the domain.** The Bavarian Danube from Neu-Ulm to Passau with the Iller (Breitach water of
+  the Kleinwalsertal), the Lech with the Wertach (Tyrolean Lech and Vils), the Isar without the Amper (Scharnitz,
+  Leutasch, Loisach from Ehrwald, the Karwendel valleys) and the tributaries without a usable gauge near the mouth
+  (Brenz, Kammel, Schmutter, Paar, Ilm, Abens, Kleine Laber and the smaller streams). The smaller gauged tributaries
+  are cut as well (table above): the regionalised parameters do poorly on the Bavarian molasse and Jura (validation),
+  and observed water there improves the Danube; the Czech Thaya (Dyje) from the Austrian border through the Vranov and Nove Mlyny reservoirs with the
+  Jihlava, Svratka and Svitava to the March; as before the Bavarian Inn between Kufstein and Passau (Mangfall, Alz
+  with the Chiemsee, Rott), the Saalach and the Berchtesgaden Ache, the upper Drau in Italy and small Swiss,
+  Slovenian and Hungarian border areas. The 200 m terrain joins the Thaya and the March in their floodplain about
+  12 km above the real confluence; the March cut sits above that junction. In the flat Lechfeld the terrain routes
+  the Wertach to the Danube beside the Lech instead of into it at Augsburg; both reach the Danube within 15 km.
 - **Domain rule.** Country cells are always in the domain; a foreign cell is in it when its water reaches a country
-  cell and passes no cut. Foreign water that ends in a cut is in the cut's observed series already, and border
-  rivers above a cut would otherwise pull whole foreign basins in (the Czech Thaya and March above the Austrian
-  border reaches).
-- **Exits.** Rivers that leave the domain (Danube at Wolfsthal, Mur, Drau, Raab, Leitha, Lainsitz, Lech, Isar,
-  the Austrian Thaya into Czechia) end in outlet units. The network is a forest with several outlets; the
-  main outlet (the Danube exit) is the package's gauge unit.
-- **Water that leaves and comes back.** Austrian water that drains through a cut point (the Thaya and
-  the Austrian March tributaries above Hohenau, the Tyrolean Lech and Isar into the Danube above Passau, the
-  Austrian side valleys above Kajetansbruecke and Bangs)
-  is simulated up to the border, leaves the model there and is contained in the observed inflow at the cut.
-  Hindcasts are right; a player action on those rivers does not reach the lower March or the Danube.
-  Accepted limit of the cut points (open: show it in the game).
+  cell and passes no cut. Country cells above a cut (a border river above the cut point: 19 km2 above Bangs, 4 km2
+  above Martina) drain into the reach that receives the cut's inflow; the observed series holds their water too, a
+  double count of 23 km2 accepted so that actions there reach the river below.
+- **Exits.** Rivers that leave the domain for good end in outlet units: the Danube at Wolfsthal with the March, the
+  Rhine into Lake Constance, the Lainsitz (to the Vltava), the Leitha, Raab, Lafnitz and the Rabnitz (to the
+  Hungarian Danube), the Mur and the Drau (Slovenia), and small border streams. Result: 130,784 km2 (the 83,995 km2
+  of the country and 46,789 km2 abroad), 1,216 units, 36 outlets; owners 789 units Austria, 285 Germany, 104 Czechia,
+  19 Slovakia, 9 Hungary, 5 Italy, 3 Switzerland, 2 Slovenia. The network is a forest with several
+  outlets; the main outlet (the Danube exit) is the package's gauge unit. No exit carries water that comes back.
 - **Units.** 50 x 50 cells of 200 m (10 km, about 100 km2) with slivers merged, about 1,000 units. The design
   draft sized the player country at 5 km cells (3,400); 10 km keeps the forcing package of the game below
   1 GB (units x 27,027 days x 6 float32) and a season step well below a second. The per-catchment packages
@@ -114,13 +132,14 @@ the regionalisation and shows in the water balance of the validation gauges.
   yearly files of the data hub are downloaded once (`spartacus_download.py --full`, 5.4 GB for 1961-2023)
   instead of about 1,400 box requests (the API refuses requests over 10 million values).
 - ERA5-Land point series (`era5land_points.py`) on a coarse lattice (0.2 degrees latitude by 0.3 degrees
-  longitude, 242 nodes over the domain) supply humidity, radiation and wind for Penman-Monteith and the years
+  longitude, 337 nodes over the domain since the extension of 2026-11-24, 242 before) supply humidity, radiation and wind for Penman-Monteith and the years
   1950 to 1960; each cell takes the nearest lattice node. A full 0.1 degree set would need about 1,300 nodes at
   2.5 minutes each.
 - Units with less than half their area covered by SPARTACUS (foreign units and some border units) use
   the reanalysis for the whole period, with the monthly linear scaling of the nearest unit that has
   SPARTACUS coverage (ERA5-Land overestimates Alpine precipitation; the neighbour's correction is the
-  best local estimate).
+  best local estimate). Since the extension of 2026-11-24 the nearest gridded unit lies up to about 150 km away (the
+  Bavarian Danube, the Svratka); the scaling there is the Austrian border's, a known weakness.
 - The country grid is too large for the full SPARTACUS cube in memory (191,000 cells x 23,000 days x 3
   variables = 53 GB). The forcing is aggregated per year in Rust (unit means per day, streamed year by
   year), then merged with the reanalysis as for the catchments.
@@ -134,7 +153,21 @@ the regionalisation and shows in the water balance of the validation gauges.
 - **Performance budget.** A season (about 90 days) of 1,000 units must step in under 0.5 s on the desktop;
   the catchment model with aquifer and karst needs about 0.1 microseconds per unit-day (the 38-unit
   Greimpersdorf model runs 27,027 days in 0.1 s), so the hydrology of a country season is about 10 ms; measured
-  with glaciers and the four boundary inflows: 36 ms per season of 909 units (`country run`).
+  with glaciers and the sixteen boundary inflows: 40 ms per season of 1,216 units (`country run`).
+- **Foreign units.** The package carries `owners.csv` (`unit,owner,neighbour`; owner = ISO 3166 alpha-3 code of the
+  country holding most of the unit's cells in the owner grid of `pipeline/country_mask.py`; neighbour = `[[neighbour]]
+  id` of `regions/<region>/society.toml` for a unit abroad, empty for the player's own units). `export_package` copies
+  it, the loader reads it optionally (without it every unit is the player's), and the game rejects a neighbour id the
+  society configuration lacks. Foreign units are simulated, not governed (`sim/upstream-godot/src/ownership.rs`):
+  hydrology, demand, towns and water quality run, but every player action on them is refused with the owner's name
+  ("unit N belongs to Germany: foreign units are simulated, not governed"), the player's demand multipliers and
+  permit scale do not act on them, and the national figures (country scale for revenue and debt, capital, supply by
+  sector, served and safe-water share, population, health, ecology index, wetland approval balance) count only the
+  player's units; their units, area, people and demand are attributed to the neighbour (`Campaign::neighbour_shares`,
+  shown in the Supply window). The map draws them greyed out and hatched, with the neighbour's name in the inspector,
+  the status line and the labels of foreign towns. Still national for all units: the allocation law and the
+  fertiliser, road-salt and public-health multipliers of the quality chain; the neighbour figures do not yet feed the
+  diplomacy AI or the border observations.
 - **National versus per unit.** Budget, laws, approval, diplomacy, research and the climate state are
   national already (society module). Demand, settlements, wells, health, wetlands, glaciers, land cover and
   water quality stay per unit. Climate patterns (the CMIP6 and EURO-CORDEX scaling) are fitted per catchment
@@ -169,17 +202,22 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    (`country::domain`); the units (`terrain::unit_catchments`). Rivers that leave the domain inside a block whose
    largest river is another one get their own outlet unit, and slivers that drain out of the domain through no
    outlet join a neighbouring unit (both new in `unit_catchments`; a single catchment has neither, its unit
-   networks are unchanged, checked bit for bit on ybbs-opponitz). Result: 96,184 km2 (the 83,995 km2 of the country
-   and 12,190 km2 abroad), 909 units, 59 outlets; 795 units lie mostly in Austria.
+   networks are unchanged, checked bit for bit on ybbs-opponitz). Units whose outlet drains into a cut join the reach
+   that receives the cut's inflow. Result (extended domain of 2026-11-24): 130,784 km2 (the 83,995 km2 of the country
+   and 46,789 km2 abroad), 1,216 units, 36 outlets; 789 units belong to Austria (`owners.csv`). Before the extension:
+   96,184 km2, 909 units, 59 outlets (the Lech, Isar, Breitach and Thaya left the domain at the border).
 3. **glaciers**: the Austrian Glacier Inventory 1969 (GI 1, 803 outlines, 544 km2) on the grid and the band tables
    per unit (`upstream-cli glaciers`), the start geometry of the 1950 game as for the Oetztal.
-4. **gauges**: every eHYD discharge gauge with a daily series and at least 100 km2 (372 gauges).
+4. **gauges**: every eHYD discharge gauge with a daily series and at least 100 km2 (372 gauges), plus the GKD gauges of
+   `[[validation.gauge]]` on the foreign rivers (Danube at Donauwoerth, Kelheim, Schwabelweis and Hofkirchen, Isar at
+   Munich and Plattling), with their upstream area on the terrain grid.
 5. **climate**: the national SPARTACUS files (`spartacus_download.py --full`), exported per year with only the
    83,891 cells that hold data (`export_spartacus.py --national`, 22 GB as float32), the ERA5-Land nodes of the
-   0.2 x 0.3 degree lattice (242 nodes, `era5land_points.py --lattice 0.2,0.3 --workers 12`), and the forcing package
-   (`upstream-cli forcing` reads the years one after the other; `--reanalysis-below 0.5`: 123 units with less than
+   0.2 x 0.3 degree lattice (337 nodes in `[climate] reanalysis_cache`, `era5land_points.py --lattice 0.2,0.3
+   --workers 8`; the 95 nodes of the extension took 90 minutes), and the forcing package
+   (`upstream-cli forcing` reads the years one after the other; `--reanalysis-below 0.5`: 441 units with less than
    half their area in SPARTACUS take the scaled reanalysis on every day, with the monthly scaling of the nearest
-   unit that has SPARTACUS). 49 s for 909 units and 27,027 days.
+   unit that has SPARTACUS). About a minute for 1,216 units and 27,027 days.
 6. **boundaries** (`upstream-cli country boundaries`): the cut series as gauge sums and differences with fallback
    pairs (`boundary::combine_series`) and the standard boundary table, so the catchment tools and the game package
    read the cuts like any other boundary inflow.
@@ -189,7 +227,7 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
 8. **validate** (`upstream-cli country run`): the model with every unit's donor land, velocity, aquifer and karst
    parameters (`build_aquifer_zoned`: each zone's aquifer level with the lithology pattern of the zone), the
    reference evapotranspiration each donor was calibrated with, the glaciers with the Oetztal melt parameters, and
-   the four cut inflows; gauges are placed on the unit outlet whose upstream area is closest to the published one
+   the cut inflows; gauges are placed on the unit outlet whose upstream area is closest to the published one
    (within 20 %, and on the gauge's own flow path); KGE per gauge for 1963-1992 and 1993-2023.
 9. **population**, **display**: the population rasters and demand tables per unit, and the game package (stage 4).
 

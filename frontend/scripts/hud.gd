@@ -266,7 +266,9 @@ func set_hover(unit: int, view_id: String, country := "") -> void:
 
 
 func _update_status() -> void:
-	var text := "%s, %.0f km2" % [catchment, sim.area_km2()]
+	var text := "%s, %.0f km2" % [catchment, sim.own_area_km2()]
+	if sim.own_area_km2() < sim.area_km2() - 0.5:
+		text += " (map %.0f km2 with the foreign rivers)" % sim.area_km2()
 	if _hover_text != "":
 		text += "  |  " + _hover_text
 	layout.set_status(text)
@@ -287,7 +289,7 @@ func _fill_about() -> void:
 		period = "%s to %s" % [basin.get("first_date", "?"), basin.get("last_date", "?")]
 	_label(_about_body, catchment, 15)
 	var rows := [
-		["Area", "%.0f km2 in %d unit catchments" % [sim.area_km2(), sim.unit_count()]],
+		["Area", "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player" % [sim.area_km2(), sim.unit_count(), sim.own_area_km2()]],
 		["Weather record", period + "; simulated weather after it where the package has a climate layer"],
 		["Evaporation", "%s, per unit from the daily forcing" % sim.pet_method()],
 		["Model parameters", sim.params_source()],
