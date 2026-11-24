@@ -21,6 +21,11 @@
 //!    annual means match the training period.
 //!
 //! Units of the input are those of the forcing package.
+//!
+//! The fit runs on the current rayon thread pool (months, units, unit pairs and matrix rows in
+//! parallel; the pair stages are the plain-array functions of [`super::pairs`]). Every value is
+//! computed with the operations and summation order of a serial loop, so the parameters are
+//! bit-identical for any number of threads ([`WeatherParams::digest`]).
 
 use crate::calibrate::Rng;
 
