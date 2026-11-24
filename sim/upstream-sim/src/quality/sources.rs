@@ -17,7 +17,9 @@
 //!   Plants are point sources with the population they serve (HydroWASTE, Ehalt Macedo et al.
 //!   2022, ESSD 14, 559). The unsewered population is treated by the on-site removal. A share
 //!   of the plant load bypasses treatment on days with heavy runoff (combined sewer overflow,
-//!   a heuristic; the share and the runoff threshold are inputs).
+//!   a heuristic; the share and the runoff threshold are inputs). A unit's `overflow_factor`
+//!   scales that share: storm-water measures of the game (separated sewers, storage tanks,
+//!   disconnected roofs) lower it.
 //! - Diffuse nutrients: the soil surplus (inputs minus crop removal; the Eurostat/OECD gross
 //!   nutrient balance) splits into a leaching part, which reaches the aquifer and the springs
 //!   through the vadose zone ([`super::aquifer::Vadose`]), and a surface delivery part that
@@ -91,6 +93,9 @@ pub struct UnitSources {
     pub other_land_ha: f64,
     /// Length of salted roads, km.
     pub salted_road_km: f64,
+    /// Factor on the overflow share of the plant load on heavy-runoff days (storm-water
+    /// measures), 0 to 1; 1 keeps the regional share.
+    pub overflow_factor: f64,
 }
 
 impl Default for UnitSources {
@@ -105,6 +110,7 @@ impl Default for UnitSources {
             grassland_ha: 0.0,
             other_land_ha: 0.0,
             salted_road_km: 0.0,
+            overflow_factor: 1.0,
         }
     }
 }
@@ -208,7 +214,7 @@ pub fn unit_day(
 ) -> UnitDay {
     let heavy = mean_runoff_mm > 0.0 && runoff_mm > p.bypass_runoff_ratio * mean_runoff_mm;
     let bypass = if heavy {
-        p.bypass_share.clamp(0.0, 1.0)
+        p.bypass_share.clamp(0.0, 1.0) * u.overflow_factor.clamp(0.0, 1.0)
     } else {
         0.0
     };
@@ -388,6 +394,19 @@ mod tests {
         let calm = unit_day(&u, &p, 2.0, 2.0, 10.0).to_river;
         let storm = unit_day(&u, &p, 30.0, 2.0, 10.0).to_river;
         assert!(storm.fc_cfu > 5.0 * calm.fc_cfu);
+        // Storm-water measures scale the overflow: none left, the storm day is as calm.
+        let separated = UnitSources {
+            overflow_factor: 0.0,
+            ..u.clone()
+        };
+        let sep = unit_day(&separated, &p, 30.0, 2.0, 10.0).to_river;
+        assert!((sep.fc_cfu - calm.fc_cfu).abs() < 1e-6 * calm.fc_cfu.max(1.0));
+        let half = UnitSources {
+            overflow_factor: 0.5,
+            ..u.clone()
+        };
+        let h = unit_day(&half, &p, 30.0, 2.0, 10.0).to_river.fc_cfu;
+        assert!((h - 0.5 * (storm.fc_cfu + calm.fc_cfu)).abs() < 1e-6 * storm.fc_cfu);
     }
 
     #[test]

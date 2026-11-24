@@ -40,6 +40,10 @@ pub struct ClassParams {
     /// Root distribution coefficient `b` of `1 - b^d` (Jackson et al. 1996) for the layered
     /// soil; optional in the table, default 0.966 (all biomes).
     pub root_beta: f64,
+    /// Exposure of the class to the unit's compaction, 0 to 1: the class's compacted share is
+    /// the unit's compaction (the compacted share of the fields) times this factor. Optional in
+    /// the table, default 1 (every class takes the unit's compaction, as before the column).
+    pub compaction_exposure: f64,
 }
 
 /// All classes plus the global phenology and CO2 constants.
@@ -111,6 +115,7 @@ impl ClassTable {
                 co2_sensitivity: 1.0,
                 infiltration_factor: 1.0,
                 root_beta: crate::soil::SoilLayers::default().root_beta,
+                compaction_exposure: 1.0,
             };
             if land {
                 let n = |key: &str| number(t, key, &name);
@@ -132,6 +137,14 @@ impl ClassTable {
                 }
                 if t.contains_key("root_beta") {
                     p.root_beta = n("root_beta")?;
+                }
+                if t.contains_key("compaction_exposure") {
+                    p.compaction_exposure = n("compaction_exposure")?;
+                    if !(0.0..=1.0).contains(&p.compaction_exposure) {
+                        return Err(format!(
+                            "landcover table: class {name}: compaction_exposure not in 0..1"
+                        ));
+                    }
                 }
                 if p.infiltration_factor < 0.0 || !(0.0..1.0).contains(&p.root_beta) {
                     return Err(format!(

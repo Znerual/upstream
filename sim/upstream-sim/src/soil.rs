@@ -83,6 +83,11 @@ pub struct SoilLayers {
     pub infiltration_factor: f64,
     /// Compacted share of the surface, 0 (none) to 1 (fully compacted); a game lever.
     pub compaction: f64,
+    /// Compacted share that the calibrated capacity refers to (the compaction of the calibration
+    /// period), 0 to 1; the capacity is scaled by `10^(-d (compaction - compaction_reference))`,
+    /// so a surface less compacted than in the calibration period infiltrates more. 0 (default)
+    /// keeps the absolute reading.
+    pub compaction_reference: f64,
     /// Orders of magnitude by which full compaction lowers the infiltration capacity.
     pub compaction_decades: f64,
     /// Largest relative loss of infiltration capacity of a dry, water-repellent topsoil, 0 to 1.
@@ -108,6 +113,7 @@ impl Default for SoilLayers {
             root_beta: 0.966,
             infiltration_factor: 1.0,
             compaction: 0.0,
+            compaction_reference: 0.0,
             compaction_decades: 1.0,
             repellency: 0.5,
             repellency_wetness: 0.4,
@@ -192,7 +198,10 @@ impl SoilLayers {
         } else {
             0.0
         };
-        let compaction = 10f64.powf(-self.compaction_decades * self.compaction.clamp(0.0, 1.0));
+        let compaction = 10f64.powf(
+            -self.compaction_decades
+                * (self.compaction.clamp(0.0, 1.0) - self.compaction_reference.clamp(0.0, 1.0)),
+        );
         (self.infiltration_capacity_mm
             * self.infiltration_factor
             * compaction
@@ -377,6 +386,23 @@ mod tests {
         };
         let ratio = packed.infiltration_capacity(0.8) / open.infiltration_capacity(0.8);
         assert!((ratio - 0.1).abs() < 1e-12, "{ratio}");
+        // Against a calibration period with 30 percent compaction, a loose surface infiltrates
+        // 10^0.3 times the calibrated capacity and the reference compaction exactly it.
+        let calibrated = SoilLayers {
+            compaction: 0.3,
+            compaction_reference: 0.3,
+            ..SoilLayers::default()
+        };
+        let loose = SoilLayers {
+            compaction_reference: 0.3,
+            ..SoilLayers::default()
+        };
+        assert!(
+            (calibrated.infiltration_capacity(0.8) / open.infiltration_capacity(0.8) - 1.0).abs()
+                < 1e-12
+        );
+        let gain = loose.infiltration_capacity(0.8) / open.infiltration_capacity(0.8);
+        assert!((gain - 10f64.powf(0.3)).abs() < 1e-12, "{gain}");
         // A dry topsoil turns repellent: half the capacity when completely dry.
         assert!(
             (open.infiltration_capacity(0.0) / open.infiltration_capacity(0.8) - 0.5).abs() < 1e-12

@@ -306,3 +306,224 @@ fn land_use_and_compaction_change_the_infiltration_of_a_storm() {
         );
     }
 }
+
+// ----- floodplains, storm water and compaction (game levers of roadmap item 14) -----------
+
+fn plain_params(area_m2: f64, threshold_m3s: f64) -> crate::floodplain::FloodplainParams {
+    crate::floodplain::FloodplainParams {
+        area_m2,
+        max_depth_m: 1.0,
+        threshold_m3s,
+        inflow_share: 0.5,
+        release_days: 5.0,
+        seepage_mm_day: 10.0,
+    }
+}
+
+fn with_aquifer(b: Basin) -> Basin {
+    use crate::basin::{AquiferParams, UnitGeometry, build_aquifer};
+    use crate::groundwater::Link;
+    let geometry: Vec<UnitGeometry> = [(900.0, 600.0), (850.0, 600.0), (650.0, 500.0)]
+        .iter()
+        .map(|&(m, o)| UnitGeometry {
+            mean_elevation_m: m,
+            outlet_elevation_m: o,
+        })
+        .collect();
+    let links = vec![
+        Link {
+            a: 0,
+            b: 2,
+            width_m: 3000.0,
+            distance_m: 4000.0,
+        },
+        Link {
+            a: 1,
+            b: 2,
+            width_m: 2000.0,
+            distance_m: 3500.0,
+        },
+    ];
+    let aq = AquiferParams {
+        conductivity_ms: 1e-4,
+        specific_yield: 0.05,
+        thickness_m: 50.0,
+        drain_time_days: 60.0,
+    };
+    b.with_aquifer(build_aquifer(&reaches(), &geometry, links, &aq))
+}
+
+/// Storm days every 30 days on the shared forcing.
+fn stormy(day: usize) -> Vec<Forcing> {
+    let mut f = forcing(day);
+    if day % 30 == 0 {
+        for x in &mut f {
+            x.precipitation += 70.0;
+            x.temperature = x.temperature.max(12.0);
+        }
+    }
+    f
+}
+
+/// Water balance of the basin with a floodplain, a storm-water basin with an infiltrating
+/// floor, disconnected roofs and a compaction path, with the conceptual lower zone and with an
+/// aquifer; the stores are changed during the run.
+#[test]
+fn floodplains_and_storm_water_conserve_water_in_both_groundwater_modes() {
+    for aquifer in [false, true] {
+        let mut basin = layered_basin(shares(0.3));
+        if aquifer {
+            basin = with_aquifer(basin);
+        }
+        basin.compaction_reference = 0.3;
+        let initial = basin.storage_mm();
+        let (mut p, mut et, mut q_out) = (0.0, 0.0, 0.0);
+        for day in 0..1200 {
+            match day {
+                100 => {
+                    basin.set_floodplain(0, Some(plain_params(1.5e6, 0.3)));
+                    basin.set_floodplain(2, Some(plain_params(1.0e6, 0.6)));
+                    basin.set_storm_basin(1, 20_000.0, 8_000.0, 1.0, 200.0);
+                    basin.set_disconnected(1, 0.5);
+                    basin.set_compaction(0, 0.1);
+                }
+                600 => {
+                    // A smaller floodplain, a removed one, a smaller basin.
+                    basin.set_floodplain(0, Some(plain_params(0.4e6, 0.3)));
+                    basin.set_floodplain(2, None);
+                    basin.set_storm_basin(1, 2_000.0, 800.0, 1.0, 200.0);
+                }
+                900 => basin.set_storm_basin(1, 0.0, 0.0, 1.0, 0.0),
+                _ => {}
+            }
+            let d = basin.step(&stormy(day));
+            p += d.precipitation;
+            et += d.evapotranspiration;
+            q_out += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+        }
+        let error = initial + p - et - q_out - basin.storage_mm();
+        assert!(
+            error.abs() < 1e-6,
+            "aquifer {aquifer}: balance error {error} mm"
+        );
+    }
+}
+
+/// A reconnected floodplain on the headwater lowers the highest daily flow at the outlet and
+/// adds recharge to the aquifer below it.
+#[test]
+fn a_floodplain_lowers_the_outlet_peak_and_recharges_the_aquifer() {
+    let run = |plain: bool| {
+        let mut b = with_aquifer(layered_basin(shares(0.3)));
+        for day in 0..200 {
+            b.step(&forcing(day));
+        }
+        if plain {
+            b.set_floodplain(0, Some(plain_params(2.0e6, 0.4)));
+        }
+        let (mut peak, mut recharge) = (0.0f64, 0.0);
+        for day in 200..800 {
+            let d = b.step(&stormy(day));
+            peak = peak.max(d.outflow[2]);
+            recharge += d.aquifer_recharge_mm[0];
+        }
+        (peak, recharge)
+    };
+    let (open, r_open) = run(false);
+    let (with, r_with) = run(true);
+    assert!(with < 0.97 * open, "peak {with} vs {open}");
+    assert!(r_with > r_open, "recharge {r_with} vs {r_open}");
+}
+
+/// Storm water: disconnecting roofs sends a storm's urban runoff into the ground (less runoff on
+/// the storm day, more water in the ground), a retention basin moves part of it to the next day.
+#[test]
+fn storm_water_measures_lower_the_urban_runoff_of_a_storm() {
+    // A town-heavy unit: half of the land built.
+    let town = vec![vec![0.1, 0.1, 0.0, 0.2, 0.1, 0.0, 0.5, 0.0]; 3];
+    let storm_day = |disconnected: f64, basin_m3: f64| {
+        let mut b = layered_basin(town.clone());
+        for day in 0..200 {
+            b.step(&forcing(day));
+        }
+        for u in 0..3 {
+            b.set_disconnected(u, disconnected);
+            if basin_m3 > 0.0 {
+                b.set_storm_basin(u, basin_m3, 0.0, 1.0, 0.0);
+            }
+        }
+        let storm: Vec<Forcing> = (0..3)
+            .map(|_| Forcing {
+                precipitation: 40.0,
+                temperature: 15.0,
+                pet: 2.0,
+            })
+            .collect();
+        let d = b.step(&storm);
+        (d.runoff, b.storage_mm())
+    };
+    let (open, stored_open) = storm_day(0.0, 0.0);
+    let (soaked, stored_soaked) = storm_day(0.5, 0.0);
+    let (held, _) = storm_day(0.0, 200_000.0);
+    assert!(soaked < open - 2.0, "soakaways {soaked} vs {open}");
+    // What the soakaways took stays in the ground (upper zone, then interflow or percolation).
+    assert!(stored_soaked > stored_open + 2.0);
+    assert!(held < open - 2.0, "basin {held} vs {open}");
+}
+
+/// Compaction acts through the class exposure: a forest unit with no exposure does not respond,
+/// fields do; against a compaction reference a loose field sheds less than the calibrated one.
+#[test]
+fn compaction_acts_on_the_exposed_classes_and_against_the_reference() {
+    let table = COMMON.replace(
+        "infiltration_factor = 3.0",
+        "infiltration_factor = 3.0\ncompaction_exposure = 0.0",
+    );
+    let storm = |forest: f64, compaction: f64, reference: f64| {
+        let tbl = ClassTable::parse(&table).unwrap();
+        let areas: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
+        let mut p = params();
+        p.land.layers = Some(crate::soil::SoilLayers {
+            infiltration_capacity_mm: 60.0,
+            ..crate::soil::SoilLayers::default()
+        });
+        let initial = p.land.initial_state(0.5, 0.0);
+        let s = if forest >= 1.0 {
+            vec![vec![0.6, 0.4, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]; 3]
+        } else {
+            shares(forest)
+        };
+        let layer = LandCover::new(
+            &tbl,
+            LandCoverParams::default(),
+            &s,
+            &s,
+            &areas,
+            &[600.0, 700.0, 500.0],
+            &initial,
+        );
+        let mut b = Basin::new(reaches(), p, initial).with_landcover(layer);
+        b.compaction_reference = reference;
+        for u in 0..3 {
+            b.set_compaction(u, compaction);
+        }
+        for day in 0..200 {
+            b.step(&forcing(day));
+        }
+        let wet: Vec<Forcing> = (0..3)
+            .map(|_| Forcing {
+                precipitation: 50.0,
+                temperature: 18.0,
+                pet: 2.0,
+            })
+            .collect();
+        b.step(&wet).runoff
+    };
+    assert_eq!(storm(1.0, 0.0, 0.0), storm(1.0, 0.8, 0.0));
+    assert!(storm(0.1, 0.8, 0.0) > storm(0.1, 0.0, 0.0) + 1.0);
+    // Calibrated at 30 percent compaction: the reference compaction reproduces the absolute run
+    // without compaction, a looser field sheds less.
+    let calibrated = storm(0.1, 0.3, 0.3);
+    assert!((calibrated - storm(0.1, 0.0, 0.0)).abs() < 1e-9);
+    assert!(storm(0.1, 0.05, 0.3) < calibrated - 0.5);
+}
