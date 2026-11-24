@@ -304,3 +304,17 @@ depends on them).
 | Plants not found | Graz-Goessendorf (only the 2001 expansion), St. Poelten (Traismauer), Wels, Leoben, Wiener Neustadt, Dornbirn, Hofsteig, Feldkirch, Krems, Amstetten, Lunz am See, Hollenstein, Goestling, Ybbsitz, Lackenhof | dated by the national share (estimated) | search of 2026-11-24 |
 | Historic industrial works (112) | opening and closing years, size classes and positions per works with the pages read; about a quarter of the rows high confidence (both years read), most sizes estimated, a dozen and more positions are town points (`match_m` 2500 for them) | per row (`confidence`) | `regions/austria/industry_history.csv`, column `source` (Wikipedia and German Wikipedia with references, company histories, Austria-Forum, regional news, the Wikipedia list of fossil-thermal power stations in Austria) |
 | Works asked for but not verified | Hoenigsberg and Krieglach works, Pernegg power station, Leoben-Goess and Lambach paper, Herrburger and Rhomberg (Dornbirn), Ganahl (Feldkirch), Hirtenberger, dairies; Lend aluminium closure 1992 (smelting end, not read); Bad Ischl salt closure 1965 and Huettenberg years (from memory, low) | rows left out or marked low | search of 2026-11-24 |
+
+## 14. Towns and industry abroad on the country map (2026-11-24)
+
+Module page: `docs/modules/sites.md`, section Sites abroad. Display inputs only (no simulation result depends on
+them).
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| GeoNames `cities500` (places with at least 500 inhabitants) | "This work is licensed under a Creative Commons Attribution 4.0 License" (readme of the dump); credit GeoNames | verified 2026-11-24 in readme.txt | https://download.geonames.org/export/dump/readme.txt |
+| GHSL GHS-BUILT-S R2023A, non-residential built-up surface (`GHS_BUILT_S_NRES`), 100 m, 1975 to 2020, tiles R4_C19 and R4_C20 | Terms of use of the GHSL Data Package 2023 (in every tile archive): "provided free-of-charge (c) European Union, 2023. Reuse is authorised, provided the source is acknowledged" (Commission Decision 2011/833/EU); the JRC catalogue lists the licence COM_REUSE; the data package report itself is CC BY 4.0. Commercial use allowed with acknowledgement. Citation: Pesaresi, Politis (2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA | verified 2026-11-24 (PDF of the tile archive and data.jrc.ec.europa.eu record read) | https://jeodpp.jrc.ec.europa.eu/ftp/jrc-opendata/GHSL/GHS_BUILT_S_GLOBE_R2023A/ |
+| Natural Earth populated places | public domain, but about 7,000 places worldwide: too few for the towns of 2,000 people | not used | https://www.naturalearthdata.com |
+| CORINE Land Cover over the neighbours | the pan-European product needs an EU Login at land.copernicus.eu, and the EEA image services (image.discomap.eea.europa.eu) did not answer on 2026-11-24; the German CLC5 of the BKG (dl-de/by-2-0) covers only Germany | not used: the GHSL non-residential surface covers every neighbour with one method | as named |
+| OpenStreetMap landuse=industrial | ODbL share-alike | not used (as in section 10) | https://www.openstreetmap.org/copyright |
+

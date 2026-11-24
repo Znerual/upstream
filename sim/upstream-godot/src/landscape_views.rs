@@ -311,6 +311,10 @@ fn water_use(
     let year = game.current_date().map_or(2000, |d| d.year);
     let (mut public, mut own) = (0.0, 0.0);
     let mut towns = 0;
+    // Towns in units abroad (owners.csv) are drawn but not counted in the country's statement.
+    let owners = game.package().owners.as_ref();
+    let abroad = |u: usize| owners.is_some_and(|o| o.neighbour.get(u).is_some_and(Option::is_some));
+    let (mut abroad_towns, mut abroad_m3d) = (0, 0.0);
     let units = frame.unit_value.len();
     let mut unit_own = vec![0.0; units];
     if let Some(sites) = sites {
@@ -325,6 +329,11 @@ fn water_use(
                 };
                 unit_own[s.unit] += w.self_m3d;
                 frame.unit_kind[s.unit] = Kind::Static;
+                if abroad(s.unit) {
+                    abroad_towns += 1;
+                    abroad_m3d += w.total_m3d();
+                    continue;
+                }
                 public += w.public_m3d;
                 own += w.self_m3d;
                 towns += 1;
@@ -362,7 +371,7 @@ fn water_use(
             texel(0.0, 0.0, Kind::NotApplicable)
         };
     }
-    frame.statement = if towns == 0 {
+    frame.statement = if towns == 0 && abroad_towns == 0 {
         "The package has no settlement table.".into()
     } else if own > 0.0 {
         format!(
@@ -372,6 +381,11 @@ fn water_use(
     } else {
         format!("{towns} settlements use {public:.0} m3/day of public water in {year}.")
     };
+    if abroad_towns > 0 {
+        frame.statement.push_str(&format!(
+            " Abroad (not counted): {abroad_towns} towns, about {abroad_m3d:.0} m3/day (model estimate)."
+        ));
+    }
     let estimated = frame
         .unit_kind
         .iter()

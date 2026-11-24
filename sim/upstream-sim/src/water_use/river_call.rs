@@ -37,6 +37,12 @@
 //!   because the reach graph conserves water; losses along the river are not modelled.
 //! - Return flows reach the river on the next day (basin coupling), so the sweep treats them
 //!   as part of the natural flow of that day.
+//! - Ungoverned nodes ([`Node::governed`] false, units abroad): the call is the player's law and
+//!   acts only between governed reaches (a reach is governed when a governed node draws on its
+//!   river source). A governed right is limited by the slack of the governed reaches on its path
+//!   (a stretch abroad in between does not call it); an ungoverned user is limited by the slack
+//!   of its own reach only and is never called. Its diversions still lower the slack downstream,
+//!   since that water is physically gone. Without ungoverned nodes nothing changes.
 
 use super::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 
@@ -113,6 +119,11 @@ pub(crate) struct CallState {
     graph: RiverGraph,
     /// Reach of each source (`None` for non-river sources).
     reach_of: Vec<Option<usize>>,
+    /// Per source: under the law (drawn on by a governed node).
+    governed_source: Vec<bool>,
+    /// Per reach: its slack can call governed users upstream (a governed source sits there, or
+    /// no river source at all).
+    governed_reach: Vec<bool>,
     /// Slack per reach, m3/day; infinite where no river source constrains the reach.
     slack: Vec<f64>,
     /// Remaining intake capacity per source, m3/day.
@@ -120,12 +131,23 @@ pub(crate) struct CallState {
 }
 
 impl CallState {
-    /// `env[k]` is the environmental flow reserved at source `k` (0 for non-river sources).
-    pub(crate) fn new(sources: &[Source], env: &[f64], graph: &RiverGraph) -> Self {
+    /// `env[k]` is the environmental flow reserved at source `k` (0 for non-river sources),
+    /// `governed[k]` whether source `k` is under the law (see the module documentation).
+    pub(crate) fn new(
+        sources: &[Source],
+        env: &[f64],
+        graph: &RiverGraph,
+        governed: &[bool],
+    ) -> Self {
         let n = graph.len();
         let mut flow = vec![f64::NEG_INFINITY; n];
         let mut keep = vec![0.0_f64; n];
         let mut reach_of = Vec::with_capacity(sources.len());
+        let mut river_here = vec![false; n];
+        let mut governed_reach = vec![false; n];
+        let governed_source: Vec<bool> = (0..sources.len())
+            .map(|k| governed.get(k).copied().unwrap_or(true))
+            .collect();
         for (k, s) in sources.iter().enumerate() {
             match s.kind {
                 SourceKind::River { reach } => {
@@ -133,9 +155,14 @@ impl CallState {
                     flow[reach] = flow[reach].max(s.available_m3d);
                     keep[reach] = keep[reach].max(s.reserved_m3d.max(0.0) + env[k]);
                     reach_of.push(Some(reach));
+                    river_here[reach] = true;
+                    governed_reach[reach] |= governed_source[k];
                 }
                 _ => reach_of.push(None),
             }
+        }
+        for (g, here) in governed_reach.iter_mut().zip(&river_here) {
+            *g |= !here;
         }
         let slack = (0..n)
             .map(|p| {
@@ -149,21 +176,32 @@ impl CallState {
         Self {
             graph: graph.clone(),
             reach_of,
+            governed_source,
+            governed_reach,
             slack,
             cap_left: sources.iter().map(|s| s.capacity_m3d.max(0.0)).collect(),
         }
     }
 
-    /// Water source `k` may still take: capacity left and the smallest slack on its path.
+    /// Water source `k` may still take: capacity left and the smallest slack on its path (a
+    /// governed source: the governed reaches of the path; an ungoverned one: its own reach).
     pub(crate) fn limit(&self, k: usize) -> f64 {
         match self.reach_of[k] {
             Some(r) => self
-                .graph
-                .path(r)
+                .calling_path(k, r)
                 .map(|p| self.slack[p])
                 .fold(self.cap_left[k], f64::min),
             None => f64::INFINITY,
         }
+    }
+
+    /// Reaches whose slack limits source `k` at reach `r`: `r` itself and, for a governed
+    /// source, the governed reaches downstream.
+    fn calling_path(&self, k: usize, r: usize) -> impl Iterator<Item = usize> + '_ {
+        let governed = self.governed_source[k];
+        self.graph
+            .path(r)
+            .filter(move |&p| p == r || (governed && self.governed_reach[p]))
     }
 
     /// Records a diversion of `m3d` at source `k`.
@@ -194,7 +232,7 @@ impl CallState {
         let r = self.reach_of[k]?;
         let own = self.slack[r].min(self.cap_left[k]);
         let (mut at, mut worst) = (r, self.slack[r]);
-        for p in self.graph.path(r) {
+        for p in self.calling_path(k, r) {
             if self.slack[p] < worst - EPS {
                 worst = self.slack[p];
                 at = p;
@@ -540,5 +578,73 @@ mod tests {
         let a = allocate_on_river(&sources, &nodes, &l, &chain());
         let b = allocate_on_river(&sources, &nodes, &l, &chain());
         assert_eq!(a, b);
+    }
+
+    /// `user` outside the law (a unit abroad).
+    fn foreign(source: usize, demand: f64, seniority: u32) -> Node {
+        let mut n = user(source, demand, seniority);
+        n.governed = false;
+        n
+    }
+
+    #[test]
+    fn the_law_does_not_call_an_ungoverned_user_upstream() {
+        // The textbook case with the junior user abroad: it is not curtailed; the senior right
+        // downstream gets what physically arrives after the upstream diversion.
+        let sources = [river(0, 100.0), river(2, 120.0)];
+        let nodes = [foreign(0, 100.0, 1900), user(1, 110.0, 1850)];
+        let l = law(Model::Seniority, EnvFlow::Off);
+        let out = allocate_on_river(&sources, &nodes, &l, &chain());
+        let a = &out.allocation;
+        close(a.claims[0].delivered_m3d, 100.0);
+        close(a.claims[1].delivered_m3d, 20.0);
+        assert!(out.calls.is_empty());
+        assert!(a.balance_residual_m3d().abs() < 1e-9);
+    }
+
+    #[test]
+    fn an_ungoverned_senior_downstream_does_not_call_a_governed_user() {
+        // The senior right abroad downstream has no say over the junior governed user upstream:
+        // both take what their own reach offers.
+        let sources = [river(0, 100.0), river(2, 120.0)];
+        let nodes = [user(0, 100.0, 1900), foreign(1, 110.0, 1850)];
+        let l = law(Model::Seniority, EnvFlow::Off);
+        let out = allocate_on_river(&sources, &nodes, &l, &chain());
+        close(out.allocation.claims[0].delivered_m3d, 100.0);
+        close(out.allocation.claims[1].delivered_m3d, 110.0);
+        assert!(out.calls.is_empty());
+    }
+
+    #[test]
+    fn the_call_passes_through_a_stretch_abroad() {
+        // Governed junior at reach 0, a user abroad at reach 1, governed senior at reach 2: the
+        // senior right still calls the junior one through the foreign stretch, which is itself
+        // neither called nor calling.
+        let sources = [river(0, 100.0), river(1, 110.0), river(2, 120.0)];
+        let nodes = [
+            user(0, 100.0, 1900),
+            foreign(1, 5.0, 1800),
+            user(2, 110.0, 1850),
+        ];
+        let l = law(Model::Seniority, EnvFlow::Off);
+        let out = allocate_on_river(&sources, &nodes, &l, &chain());
+        let a = &out.allocation;
+        close(a.claims[1].delivered_m3d, 5.0);
+        close(a.claims[2].delivered_m3d, 110.0);
+        // 120 arrive at reach 2, 5 were taken abroad, 110 go to the senior right: 5 are left.
+        close(a.claims[0].delivered_m3d, 5.0);
+        assert_eq!(out.calls.len(), 1);
+        assert_eq!((out.calls[0].reach, out.calls[0].caller_reach), (0, 2));
+    }
+
+    #[test]
+    fn without_ungoverned_nodes_nothing_changes() {
+        let sources = [river(0, 100.0), river(2, 120.0)];
+        let nodes = [user(0, 100.0, 1900), user(1, 110.0, 1850)];
+        let l = law(Model::Seniority, EnvFlow::FractionOfMean(0.1));
+        let a = allocate_on_river(&sources, &nodes, &l, &chain());
+        // Hand computation: slack at reach 2 is 120 - 12 = 108 for the senior right, leaving 0.
+        close(a.allocation.claims[1].delivered_m3d, 108.0);
+        close(a.allocation.claims[0].delivered_m3d, 0.0);
     }
 }

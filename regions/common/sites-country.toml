@@ -1,8 +1,9 @@
 # Display parameters of the settlement and industry layers of a country map (1 km display cells, 200 m
 # population grid; docs/modules/country.md): as sites.toml, with blocks of one 200 m cell, the same density
 # a higher density threshold (40 persons per 200 m block, 1,000 per km2: at 300 per km2 the settled Danube and
-# Alpine valleys join into clusters of a million), only towns of 2,000 persons or more, and none outside the
-# municipalities of the population tables (abroad).
+# Alpine valleys join into clusters of a million), only towns of 2,000 persons or more; abroad (outside the
+# municipalities of the population tables) only towns that a place name of GeoNames names, and industrial estates
+# from the GHSL non-residential built-up surface.
 # Display parameters of the settlement and industry layers of the map (region independent),
 # read by `export_sites` (sim/upstream-godot/src/sites_export.rs). They only decide how the
 # population grid and the candidate site list are turned into map sites; they change no
@@ -20,8 +21,15 @@ min_block_persons = 40.0
 gap_blocks = 1
 # Settlements with fewer persons than this in every campaign year are not drawn.
 min_population = 2000.0
-# Settlements outside every municipality of the population tables (abroad) are not drawn.
+# Settlements outside every municipality of the population tables (abroad) are drawn only when a place of
+# population/places.csv (GeoNames, pipeline/sites_abroad.py) names them: the most populous place inside their
+# blocks, else the most populous within place_radius_m of the centre. Their population is the GHS-POP grid without
+# census scaling, as in the demand tables of those units.
 only_named = true
+place_radius_m = 3000.0
+# GeoNames feature codes that never name a town (sections of a place, historical, abandoned, destroyed places,
+# religious centres).
+places_skip = ["PPLX", "PPLH", "PPLQ", "PPLW", "PPLCH"]
 
 [industry]
 # Candidate polygons of different survey years closer than this, m, are one site.
@@ -38,3 +46,15 @@ plant_size_persons = [2500.0, 6000.0]
 min_plant_persons = 10000.0
 # A site discharges into a river if the river lies within this many display cells of it; the outflow pipe ends at the nearest river point.
 river_reach_cells = 4.0
+
+# Industrial sites abroad, where the CORINE extract of the country ends (docs/modules/sites.md, Sites abroad): blocks
+# outside every municipality whose non-residential built-up surface (GHS-BUILT-S NRES, population/nres-<epoch>.bin)
+# covers at least min_share of the block and that hold at most max_persons_per_m2 residents per m2 of it (estates,
+# not town centres); connected blocks of at least min_area_ha in a GHSL epoch are a site (CORINE maps 25 ha and more;
+# 40 ha keeps the larger estates: about 150 sites in the units abroad). Named after the most populous place within
+# name_radius_m.
+[industry_abroad]
+min_share = 0.15
+max_persons_per_m2 = 0.02
+min_area_ha = 40.0
+name_radius_m = 5000.0

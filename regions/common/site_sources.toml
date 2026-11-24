@@ -7,3 +7,4 @@
 hydrowaste = "HydroWASTE v1.0 database of wastewater treatment plants (CC BY 4.0)"
 eprtr = "EEA Industrial Reporting database, IED and E-PRTR: facilities reporting direct releases to water (European Environment Agency, CC BY 4.0)"
 history = "Region table of historic industrial works (regions/<region>/industry_history.csv): opening and closing years and size from company histories, encyclopaedias and regional histories, see the dates reference; position merged with the CORINE industrial area where one lies near"
+"ghsl-nres" = "GHSL GHS-BUILT-S R2023A, non-residential built-up surface 1975 to 2020 (European Commission, Joint Research Centre; reuse authorised with acknowledgement, Decision 2011/833/EU): an industrial or commercial estate abroad, named after the nearest large place of GeoNames (CC BY 4.0)"

@@ -33,7 +33,9 @@ let alloc: Allocation = allocate(&sources, &nodes, &law);
   `Aquifer{cell}`, `Spring`, `Reservoir`, `Transfer`, `Desalination`, `Reuse`.
 - `Node { demands: Vec<NodeDemand>, links: Vec<Link> (preference order, each with a pipe/pump
   limit), treatment_capacity_m3d, treatment_loss_fraction, network_loss_fraction, return_reach,
-  return_cell, agri_aquifer_share, leak_aquifer_share }`.
+  return_cell, agri_aquifer_share, leak_aquifer_share, governed }`. `governed` (default true) is
+  false for a unit abroad that the player does not govern: the law does not apply to its claims
+  (below).
 - `NodeDemand { sector, demand_m3d, consumptive_fraction, public, permit_m3d, seniority }`.
 - `Law { model: Proportional | SectorPriority(order) | Seniority, enforce_permits, env_flow:
   Off | Fixed(m3d) | FractionOfMean(f) }`.
@@ -105,6 +107,14 @@ two-pass form (first pass on natural flow to find the calls, second pass with th
 upstream withdrawals) and needs one pass. Intakes at one reach share one pool; each keeps its own
 capacity. Equal seniority shares by progressive filling as before; where equally senior users
 compete for one downstream constraint, the lower claim index goes first.
+
+Ungoverned nodes (units abroad in a country package, `docs/modules/society.md`, "Rules stop at
+the border"): no permit cap, no environmental flow at sources only they draw on, one pro-rata
+group of their own before the ranked groups (under Proportional one group with all claims). The
+call acts only between governed reaches: a governed right is limited by the slack of its own reach
+and of the governed reaches downstream, so a call passes through a stretch abroad; an ungoverned
+user is limited by its own reach only and never called, but its diversions lower the slack
+downstream. Without ungoverned nodes the results are unchanged.
 
 Interface: `RiverGraph::new(downstream)`, `RiverGraph::accumulate_upstream`, `allocate_on_river`
 returns `RiverAllocation { allocation, calls }` with `RiverCall { source, reach, caller_reach,

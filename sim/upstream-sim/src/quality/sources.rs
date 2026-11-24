@@ -96,6 +96,9 @@ pub struct UnitSources {
     /// Factor on the overflow share of the plant load on heavy-runoff days (storm-water
     /// measures), 0 to 1; 1 keeps the regional share.
     pub overflow_factor: f64,
+    /// Factor on the nitrogen surplus of the unit's crop and grassland (a fertiliser law in
+    /// force there), dimensionless; 1 = none.
+    pub n_surplus_multiplier: f64,
 }
 
 impl Default for UnitSources {
@@ -111,6 +114,7 @@ impl Default for UnitSources {
             other_land_ha: 0.0,
             salted_road_km: 0.0,
             overflow_factor: 1.0,
+            n_surplus_multiplier: 1.0,
         }
     }
 }
@@ -229,7 +233,8 @@ pub fn unit_day(
 
     let surplus =
         |crop: f64, grass: f64| crop.max(0.0) * u.cropland_ha + grass.max(0.0) * u.grassland_ha;
-    let n_surplus_kg = surplus(p.crop_n_surplus, p.grass_n_surplus);
+    let n_surplus_kg =
+        surplus(p.crop_n_surplus, p.grass_n_surplus) * u.n_surplus_multiplier.max(0.0);
     let p_surplus_kg = surplus(p.crop_p_surplus, p.grass_p_surplus);
     // `diffuse_agri_load` takes kg/ha and ha; pass the area-weighted total as one block.
     let n_surface = diffuse_agri_load(
@@ -323,6 +328,22 @@ mod tests {
         assert!((after.to_river.bod_g - before.to_river.bod_g - 1000.0).abs() < 1e-9);
         assert!((after.to_river.n_g - before.to_river.n_g - 200.0).abs() < 1e-9);
         assert!((after.to_river.p_g - before.to_river.p_g - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn the_n_surplus_multiplier_scales_only_the_farm_nitrogen() {
+        let p = SourceParams::default();
+        let mut u = unit();
+        let full = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        u.n_surplus_multiplier = 0.5;
+        let half = unit_day(&u, &p, 2.0, 2.0, 10.0);
+        // Leaching is proportional to the surplus; deposition and domestic loads stay.
+        assert!(half.leaching_n_g < full.leaching_n_g);
+        assert!(half.to_river.n_g < full.to_river.n_g);
+        assert_eq!(half.domestic, full.domestic);
+        assert_eq!(half.to_river.p_g, full.to_river.p_g);
+        u.n_surplus_multiplier = 1.0;
+        assert_eq!(unit_day(&u, &p, 2.0, 2.0, 10.0).to_river, full.to_river);
     }
 
     #[test]

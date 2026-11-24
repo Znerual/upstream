@@ -287,8 +287,48 @@ governed"), the player's demand multipliers and permit scale do not act on them,
 the capital and rural roles, the wetland approval balance and the national reports count only the
 player's units. Their units, area, people and demand are attributed to the neighbour
 (`Campaign::neighbour_shares`, the supply window). Without `owners.csv` every unit is the player's.
-Still national for all units: the allocation law of the water system and the fertiliser,
-road-salt and public-health multipliers of the quality chain (single values there).
+
+#### Rules stop at the border, physics does not
+
+Decision of 2026-11-24: laws, permits, quotas and every other player policy or rule act on the
+player's units only; environmental and physical effects cross the border (pollution travels
+downstream, climate, land-use weather effects, the river itself). Each lever below is either a
+**rule** (Austria only: units abroad behave as with no law of the player in force) or a
+**physical** effect (all units). The adapter passes the owner mask on every season
+(`Campaign::set_season`, `prepare_landscape`).
+
+| Lever | Kind | What happens abroad | Code |
+|---|---|---|---|
+| Allocation rule (proportional, sector priority, seniority) | rule | the claims of a unit abroad share its water pro rata in a group of their own (`Node::governed` false) | `water_use::allocate` |
+| Prior appropriation along the river (the call) | rule | the call acts between the player's reaches only: a right abroad neither calls nor is called; a call of the player passes through a stretch abroad | `water_use::river_call` (`calling_path`) |
+| Environmental flow (env_flow) | rule | not reserved at the river sources of units abroad | `allocate` (`governed_sources`) |
+| Permits and the pumping quota (pumping_quota) | rule | claims abroad are not capped; the permit scale does not change their permits | `allocate`, `Campaign::set_season` |
+| Tariff and building code (demand multipliers) | rule | demand abroad is that of the table | `Campaign::set_season` |
+| Fertiliser limit (fertiliser_limit) | rule | the N surplus of farmland abroad is that of no law (`UnitSources::n_surplus_multiplier` 1) | `SupplyQuality::set_governed` |
+| Road-salt limit (road_salt_limit) | rule | salted road length abroad unchanged | `SupplyQuality::set_governed` |
+| Municipal grants (connection lead) | rule | connection and sewer share abroad follow the calendar year, not `year + lead` | `Campaign::demand_now`, `SupplyQuality` |
+| Public-health law (public_health) | rule | exposure multiplier 1 abroad (`SupplySystem::foreign_measures`) | `quality::supply` |
+| Care level from research (oral rehydration) | rule (the player's health system) | the base care level of the rules abroad | `prepare_landscape` |
+| Cholera imports and the health-checks treaty | rule (they enter the player's country) | no imports seeded abroad; screening acts on the player's imports | `SupplySystem::introduce_cholera` |
+| Projects (wells, reservoirs, plants, pipelines, treatment trains, wastewater upgrades, levees, land use, wetlands, stations) | rule (the player builds at home) | refused abroad with the owner's name | `Ownership::guard`, `Campaign::quote` |
+| Water tax, budget, debt, mandatory costs, approval, score | rule | count only the player's units | `SeasonSummary`, `costs.rs` |
+| Pollution carried downstream (nutrients, bacteria, salt, cholera in the river) | physical | crosses the border both ways with the river | `quality::river`, `quality::coupling` |
+| Water taken upstream, released from reservoirs, held by an environmental flow | physical | reaches the units downstream, abroad or at home | `basin` routing |
+| Cholera mobility between units (travel) | physical | between all units | `quality::epidemic` |
+| Energy transition (emissions multiplier) | rule on the player's emissions, physical effect | the player's emissions change the global climate, which acts on every unit | `climate_game` |
+| Climate (pattern scaling, weather generator), land-cover weather effects | physical | all units | `climate_game`, `landcover` |
+| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut; not a player rule | `Landscape::set_border_factors` |
+
+The effects of a rule still reach units abroad through physics: a fertiliser law at home lowers
+the nitrate the river carries into Bavaria, and an environmental flow upstream leaves more water
+for the users below the border. Tests: `allocate::tests::the_law_leaves_ungoverned_nodes_as_without_a_law`,
+`river_call::tests::the_law_does_not_call_an_ungoverned_user_upstream`,
+`an_ungoverned_senior_downstream_does_not_call_a_governed_user`, `the_call_passes_through_a_stretch_abroad`,
+`supply::tests::cholera_scenarios::measures_and_imports_skip_ungoverned_nodes`,
+`sources::tests::the_n_surplus_multiplier_scales_only_the_farm_nitrogen`, and in the campaign
+`ownership_tests::the_allocation_law_skips_foreign_nodes`, `the_connection_lead_skips_foreign_units`,
+`landscape_tests::the_rules_of_the_quality_chain_skip_foreign_units` (each compares a unit abroad
+with and without the rule and the player's unit with it).
 
 ## Cholera: introduction, declaration and fog (`epidemic.rs`)
 

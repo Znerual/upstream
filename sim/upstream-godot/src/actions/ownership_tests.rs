@@ -146,3 +146,98 @@ fn an_owner_table_without_foreign_units_changes_nothing() {
     assert_eq!(a.state().population, b.state().population);
     assert_eq!(a.capital_unit(), b.capital_unit());
 }
+
+/// The allocation law of the player (rule, permits, environmental flow) leaves the claims of a
+/// foreign unit as with no law in force; the player's units follow it. Unit 1 is a headwater
+/// abroad, so no physical effect of the law upstream reaches it.
+#[test]
+fn the_allocation_law_skips_foreign_nodes() {
+    use upstream_sim::water_use::allocate::{EnvFlow, Law, Model, Sector, SourceKind, allocate};
+    use upstream_sim::water_use::river_call::{RiverGraph, allocate_on_river};
+    let (c, g, _) = campaign_owned(&[1], true);
+    let rows = c.demand_now(&g);
+    let graph = RiverGraph::new(
+        g.basin()
+            .river
+            .reaches
+            .iter()
+            .map(|r| r.downstream)
+            .collect(),
+    );
+    let deliveries = |law: Law, permit_scale: f64| {
+        let mut water = g.basin().water.clone().unwrap();
+        let mut inputs = c.inputs().clone();
+        inputs.law = law;
+        inputs.permit_scale = permit_scale;
+        c.set_season(&c.model, &mut water, &rows, Season::Summer, &inputs);
+        assert!(water.nodes[0].governed && !water.nodes[1].governed);
+        // Scarce water: every source gives 40 % of its unit's demand, the mean flow twice that.
+        for s in &mut water.sources {
+            let u = match s.kind {
+                SourceKind::River { reach } => reach,
+                SourceKind::Aquifer { cell } => cell,
+                SourceKind::Spring(u) => u,
+                _ => continue,
+            };
+            let demand: f64 = water.nodes[u].demands.iter().map(|d| d.demand_m3d).sum();
+            s.available_m3d = 0.4 * demand;
+            s.mean_flow_m3d = 0.8 * demand;
+        }
+        let a = if water.law.model == Model::Seniority {
+            allocate_on_river(&water.sources, &water.nodes, &water.law, &graph).allocation
+        } else {
+            allocate(&water.sources, &water.nodes, &water.law)
+        };
+        let of = |u: usize| -> Vec<f64> {
+            a.claims
+                .iter()
+                .filter(|c| c.node == u)
+                .map(|c| c.delivered_m3d)
+                .collect()
+        };
+        (of(0), of(1))
+    };
+    let none = Law {
+        model: Model::Proportional,
+        enforce_permits: false,
+        env_flow: EnvFlow::Off,
+    };
+    let (own0, foreign0) = deliveries(none, 1.0);
+    for model in [
+        Model::SectorPriority(vec![Sector::Agriculture]),
+        Model::Seniority,
+        Model::Proportional,
+    ] {
+        let strict = Law {
+            model: model.clone(),
+            enforce_permits: true,
+            env_flow: EnvFlow::FractionOfMean(0.4),
+        };
+        let (own, foreign) = deliveries(strict, 0.3);
+        assert_eq!(foreign, foreign0, "{model:?}");
+        assert_ne!(own, own0, "{model:?}");
+    }
+}
+
+/// The connection programme of the grants law moves the connection of the player's units
+/// only.
+#[test]
+fn the_connection_lead_skips_foreign_units() {
+    let (mut c, g, _) = campaign_owned(&[1], true);
+    // A table whose connection rises from half to the full share over ten years.
+    let year = c.game_year(&g);
+    let now = c.demand.at(f64::from(year));
+    let early: Vec<DemandRow> = now.iter().map(|r| r.with_connection_share(0.5)).collect();
+    let late: Vec<DemandRow> = now.iter().map(|r| r.with_connection_share(1.0)).collect();
+    c.demand = DemandTable::from_years(vec![(year, early), (year + 10, late)]).unwrap();
+    let before = c.demand_now(&g);
+    c.state.grants.lead_years = 30.0;
+    let after = c.demand_now(&g);
+    assert_eq!(after[1], before[1]);
+    assert!(
+        (0..4)
+            .filter(|&u| u != 1)
+            .any(|u| after[u].connected_share() != before[u].connected_share()),
+        "the lead moves the player's units"
+    );
+}
