@@ -333,6 +333,69 @@ byte-identical to the code before the change):
   shows the plain terrain, and retreats uphill as the modelled glaciers shrink (`views/ice.rs`,
   `docs/modules/views.md`, Glacier ice).
 
+### One glacier model in every driver (calibration, country model, game)
+
+`upstream_sim::glacier_config::GlacierConfig` holds the structure of the glacier layer and its fitted values, and builds the
+`GlacierLayer` (`GlacierConfig::layer`, or `glaciers` once plus `layer_from` per evaluation in a calibration). The calibration
+(`upstream-cli basin --glaciers`, `GlacierSetup`), the country model (`upstream-cli country run`) and the game
+(`sim/upstream-godot/src/landscape.rs`) all build their layer with it from the same parameter file, so the temperature-index and
+the radiation model run identically everywhere. The parameter file stores the fitted values (names of `GlacierConfig::bounds`) and
+the structure (`GlacierConfig::structure_lines`, names in `glacier_config::NAMES`):
+
+| Name | Meaning |
+|---|---|
+| `glacier_radiation` | 1: radiation model (Pellicciotti et al. 2005 eq. 3 for ice), 0: temperature index |
+| `glacier_firn` | surface type feedback (Huss and Hock 2015) |
+| `glacier_snow_radiation` | 1: snow on the glacier melts by the same equation and factors as ice with the albedo of the snow layer (Oerlemans and Knap 1998 decay, firn 0.53, thin-pack blending); 0: glacier snow degree-day factor |
+| `glacier_terrain` | 1: shortwave radiation of every band times its terrain factor (below) |
+| `glacier_thickness_slope` | 1: initial thickness shaped by the band slope (below), else the plastic profile |
+| `glacier_ice_albedo` | constant bare-ice albedo of the radiation model (default 0.34, Oerlemans and Knap 1998) |
+| `glacier_albedo_weight` | the fit used an observed ice albedo series (`--glacier-albedo`; the game reads the package's `glaciers/ice-albedo.csv`, the country model `--glacier-albedo`; refused when missing) |
+| `glacier_snow_albedo`, `glacier_snow_albedo_days`, `glacier_snow_albedo_brock`, `glacier_holding`, `glacier_refreeze` | options of the albedo work and of the glacier snow, as the CLI options of the same name |
+
+Weather. The radiation model needs the daily shortwave radiation (and, for the energy balance snow model, humidity, wind and
+pressure) of each unit. All drivers build it from the six values of the forcing package with `glacier_layer::unit_weather`
+(precipitation, minimum and maximum temperature, vapour pressure, solar radiation, wind at 2 m; pressure of the standard
+atmosphere at the unit's mean elevation); precipitation and temperature stay those of the unit forcing. The calibration passes it to
+`Basin::step_weather`; the game and the country model hand it to the layer alone (`GlacierLayer::set_day_weather`, used once and
+cleared after the day), so the other layers (quality, land cover) see the same inputs as before. The game hands over the package's
+values of the day in `Landscape::before_day`, which are the record, the warmed record or the generated weather of the campaign. Days
+stepped without weather (the spin-up, the preview ensembles, the annual maxima of the flood statistics) take the mean weather of
+the calendar day over the package record (`GlacierLayer::fit_climatology`), so the radiation model never falls back to the
+temperature-index set there. The temperature-index layer ignores weather and climatology (tested bit for bit).
+
+### Terrain factor of the radiation
+
+The forcing radiation (ERA5-Land, about 9 km) belongs to an open horizontal surface. `upstream_sim::glacier_terrain` computes per
+band the radiation its cells receive per unit of map area over that of an open horizontal surface, for the 15th of every month,
+from the 25 m terrain model (`upstream-cli glaciers --latitude grid/dem_lat.bin` writes `slope_deg` and `radiation_01` to
+`radiation_12` into the band table; the daily factor is interpolated linearly):
+
+- direct radiation per map area `S (s_up - g_e s_e - g_n s_n)` for the sun vector `s` (declination of FAO-56 eq. 24) and the cell's
+  Horn (1981) gradient `g`, which is `cos i / cos(slope)`; zero when the sun is behind the slope or below the cell's horizon;
+- horizon: highest elevation angle in 32 directions up to 10 km (steps of one cell, beyond 50 cells 2 % of the distance);
+- the day integrated in 144 hour-angle steps, summed over the band's cells, divided by the sum of an open horizontal surface
+  (extraterrestrial geometry, as the daily `R_b` of Klein 1977, Solar Energy 19, 325-329, which the test reproduces within 1 %
+  for a 30 degree equator-facing slope);
+- diffuse share `d` = 0.15 (the clear-sky value of the albedo processing; an assumption), isotropic, reduced by the sky-view factor
+  of a horizontal surface `mean cos^2(h)` over the horizon directions (Dozier and Frew 1990, IEEE TGRS 28(5), 963-969);
+  factor `(1 - d) R_b + d V`.
+
+On the Oetztal glaciers (1969 outlines) the area mean is 0.64 in January, 0.95 in June and 0.90 in August (most glaciers face north);
+Hintereisferner 0.96 and 0.94 in June and August, Vernagtferner 0.98 and 1.01. Simplifications: one diffuse share for all days (on
+overcast days the terrain matters less than the factor says, but they bring little melt), no radiation reflected by the
+surrounding terrain, no change of the atmospheric path with the sun's elevation; the Oetztal terrain model is Austrian only
+(BEV ALS DTM), so Italian ridges cast no shadow (the country model's Copernicus GLO-90 grid covers them).
+
+### Initial thickness shaped by the slope
+
+`ThicknessShape::Slope` (`glacier_thickness_slope = 1`, `--glacier-thickness slope`) spreads the volume-area volume of every outline
+(Bahr et al. 1997, unchanged) over its bands in proportion to `1 / sin(slope)`, the shape of the perfect-plastic shallow-ice relation
+`h = tau / (f rho g sin alpha)` (Haeberli and Hoelzle 1995, Annals of Glaciology 21, 206-212; applied band-wise along flow lines by
+Linsbauer et al. 2012, J. Geophys. Res. 117, F03007) with one basal shear stress per glacier; band slopes below 5 degrees count as
+5 degrees (my choice). Flat tongues get thick ice and steep upper slopes thin ice, where the plastic profile over the elevation
+range made the tongue thinnest.
+
 ### Start geometry
 
 The glacier state starts at the first simulated day, but outlines are of one date (RGI 7.0: about 2000). A run

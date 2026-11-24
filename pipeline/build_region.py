@@ -491,7 +491,7 @@ class Catchment:
             out = self.dir / f"glaciers/units-{f}"
             if self.missing(f"glaciers/units-{f}/glacier-bands.csv"):
                 run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
-                    "--band-m", settings.get("band_m", 50), "--out", out)
+                    "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin", "--out", out)
             if (out / "glacier-bands.csv").exists():
                 (out / "glaciers.json").write_text(json.dumps({
                     "source": source,
@@ -514,8 +514,11 @@ class Catchment:
                 for f in self.config["grid"]["unit_blocks"]:
                     out_gi = self.dir / f"glaciers/inventory-{inv['year']}/units-{f}"
                     if self.missing(f"glaciers/inventory-{inv['year']}/units-{f}/glacier-bands.csv"):
+                        # --latitude: band slope and monthly terrain factors of the radiation (slope,
+                        # aspect, horizon), docs/modules/snow-glacier.md.
                         run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem",
-                            "--glacier-grid", grid_gi, "--band-m", settings.get("band_m", 50), "--out", out_gi)
+                            "--glacier-grid", grid_gi, "--band-m", settings.get("band_m", 50),
+                            "--latitude", self.dir / "grid/dem_lat.bin", "--out", out_gi)
                     if (out_gi / "glacier-bands.csv").exists():
                         (out_gi / "glaciers.json").write_text(json.dumps({
                             "source": inv["name"], "year": inv["year"],
