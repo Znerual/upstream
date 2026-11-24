@@ -55,7 +55,7 @@ func refresh() -> void:
 	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paper.albedo_color = Style.PAPER
 	for m in markers:
-		var r := clampf(0.35 * sqrt(float(m["mw"])), 0.6, 6.0)
+		var r := clampf(0.45 * sqrt(float(m["mw"])), 0.9, 7.0)
 		var ink := StandardMaterial3D.new()
 		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		ink.albedo_color = CLASS_COLORS[clampi(int(m["class"]), 0, CLASS_COLORS.size() - 1)]
@@ -124,8 +124,9 @@ func _cell(row: Control, text: String, width: float, color := TEXT) -> Label:
 
 
 ## Whether the energy section belongs in the season report: the player moved the mix or the
-## rivers (a carbon price, a hydropower law, own plants, the programme), or a river below the
-## plants suffered (progressive disclosure: a passive season says nothing about energy).
+## rivers (a carbon price, a hydropower law, own plants, the programme). The historic state of the
+## rivers below the plants is not news (progressive disclosure: a passive season says nothing
+## about energy); it is in the Hydropower view and the Energy window.
 static func matters(e: Dictionary) -> bool:
 	if not e.get("available", false) or not e.has("mix"):
 		return false
@@ -133,7 +134,7 @@ static func matters(e: Dictionary) -> bool:
 	var h: Dictionary = e.get("hydro", {})
 	return absf(m["power"] - m["power_base"]) > 0.005 or m["carbon_price"] > 0.0 \
 		or h.get("player", 0.0) > 0.0 or h.get("loss_share", 0.0) > 0.0 \
-		or h.get("river_stress", 0.0) >= 0.2 or e.get("programme_gwh_year", 0.0) > 0.0
+		or e.get("programme_gwh_year", 0.0) > 0.0
 
 
 ## Briefs of the energy section of the season report: [kicker, headline, deck].
