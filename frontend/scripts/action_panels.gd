@@ -1,7 +1,8 @@
 extends CanvasLayer
 ## User interface of the player actions: action bar, build panel with the quote and the
-## preview ghost, project queue, event messages after each season, and the windows for
-## research, law, supply (the "why" panel with the Day Zero countdown) and budget.
+## preview ghost, project queue, and the windows for research, law, supply (the "why" panel with
+## the Day Zero countdown) and budget. The events of a season are shown by the season summary and
+## report of hud.gd.
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Native := preload("res://scripts/native.gd")
@@ -39,10 +40,10 @@ var _order_button: Button
 var _preview_box: VBoxContainer
 var _capacity_label: Label
 var _queue_box: VBoxContainer
-var _messages_panel: PanelContainer
-var _messages_box: VBoxContainer
+var hud  # hud.gd: its season summary gives way to the windows (set by main.gd)
 var _window: PanelContainer
 var _window_title: Label
+var _window_subtitle: Label
 var _window_body: VBoxContainer
 var _open_window := ""
 var _hover_unit := -1
@@ -56,6 +57,7 @@ var _tool_body: HBoxContainer
 var _collapse_button: Button
 var _tool_collapsed := false
 var _tool_hint := ""
+var _research_filter := "all"
 
 
 ## Band chart of one preview series: for every season the spread without the action (grey,
@@ -128,7 +130,6 @@ func setup(p_controller, p_build_mode, p_layout) -> void:
 	_build_bar()
 	_build_tool_panel()
 	_build_queue()
-	_build_messages()
 	_build_window()
 	controller.tool_changed.connect(_rebuild_tool)
 	controller.selection_changed.connect(_update_quote)
@@ -232,14 +233,6 @@ func _build_queue() -> void:
 	layout.move_page("Projects", 1)
 
 
-func _build_messages() -> void:
-	# Top centre of the map area.
-	var made: Array = layout.add_region_panel(false, 440, 0.6)
-	_messages_panel = made[0]
-	_messages_box = made[1]
-	_messages_panel.visible = false
-
-
 func _build_window() -> void:
 	_window = layout.add_window(Vector2(820, 640), Color(0.09, 0.115, 0.16, 0.985))
 	var outer := VBoxContainer.new()
@@ -247,8 +240,12 @@ func _build_window() -> void:
 	_window.add_child(outer)
 	var header := HBoxContainer.new()
 	outer.add_child(header)
-	_window_title = _label(header, "", 18)
-	_window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var titles := VBoxContainer.new()
+	titles.add_theme_constant_override("separation", 0)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(titles)
+	_window_title = _label(titles, "", 18)
+	_window_subtitle = _label(titles, "", 12, DIM_TEXT)
 	_button(header, "Close", func(): _toggle_window(_open_window))
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -271,8 +268,10 @@ func refresh() -> void:
 	var t: Dictionary = api.treasury()
 	if not t.is_empty():
 		var money := "Debt %s" % controller.meur(t["debt_meur"])
-		if t["debt_meur"] < 0.0:
+		if t["debt_meur"] < -0.005:
 			money = "Reserve %s" % controller.meur(-t["debt_meur"])
+		elif t["debt_meur"] < 0.005:
+			money = "No debt"
 		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d  %s" % [
 			money, t["political_capital"], t["approval"], t["stations"],
 			"" if api.status() == "running" else api.status()]
@@ -282,29 +281,6 @@ func refresh() -> void:
 		_fill_window()
 	if build_mode != null:
 		build_mode.refresh()
-
-
-## Shows the messages of the season that just ended.
-func show_messages() -> void:
-	_clear(_messages_box)
-	var outcome: Dictionary = api.outcome()
-	var messages: Array = outcome.get("messages", [])
-	if messages.is_empty():
-		_messages_panel.visible = false
-		return
-	_messages_panel.visible = true
-	var head := HBoxContainer.new()
-	_messages_box.add_child(head)
-	var title := _label(head, "%s %d: events" % [outcome["season"], outcome["year"]], 14)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_button(head, "Dismiss", func(): _messages_panel.visible = false)
-	var shown := 0
-	for m in messages:
-		if shown >= 7:
-			_label(_messages_box, "... %d more (see Supply and Budget)" % (messages.size() - shown), 12, DIM_TEXT)
-			break
-		_label(_messages_box, m["text"], 12, KIND_COLORS.get(m["kind"], TEXT), true)
-		shown += 1
 
 
 func _refresh_queue() -> void:
@@ -569,7 +545,8 @@ func _toggle_window(id: String) -> void:
 	if controller.tool != "":
 		controller.select_tool(controller.tool)
 	_open_window = id
-	_messages_panel.visible = false
+	if hud != null:
+		hud.hide_summary()
 	_window.visible = true
 	_fill_window()
 	for k in _window_buttons:
@@ -585,23 +562,74 @@ func _close_window() -> void:
 
 func _fill_window() -> void:
 	_clear(_window_body)
+	# Window titles are the names of their top-bar buttons; the subtitle says what the window is for.
 	match _open_window:
 		"research":
-			_window_title.text = "Research: the knowledge tree"
+			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_window_title.text = "Water law"
+			_set_title("Law", "Water allocation, environmental rules and public health")
 			_fill_law()
 		"supply":
-			_window_title.text = "Supply reliability and why"
+			_set_title("Supply", "Who received water last season, and why not")
 			_fill_supply()
 		"budget":
-			_window_title.text = "Budget and approval"
+			_set_title("Budget", "Money, approval and maintenance")
 			_fill_budget()
 		"health":
-			_window_title.text = "Public health"
+			_set_title("Health", "Waterborne disease and epidemics")
 			if health_panel != null:
 				health_panel.fill(self, _window_body)
+
+
+## "+1.25", "-0.40", "0.00" (never "-0.00").
+func _signed(v: float) -> String:
+	if absf(v) < 0.005:
+		return "0.00"
+	return "%+.2f" % v
+
+
+## A volume in m3 for the panels: "35,760 m3", "4.2 million m3".
+func _volume(m3: float) -> String:
+	if absf(m3) >= 1.0e6:
+		return "%.1f million m3" % (m3 / 1.0e6)
+	var digits := "%.0f" % m3
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return digits + out + " m3"
+
+
+## A duration in days for the panels: "40 days", "about 3 years".
+func _duration(days: float) -> String:
+	if days >= 730.0:
+		return "%.0f years" % (days / 365.25)
+	return "%.0f days" % days
+
+
+## A thin bar of `value` out of `full`, coloured.
+func _meter(value: float, full: float, color: Color, width: float) -> ProgressBar:
+	var bar := ProgressBar.new()
+	bar.max_value = full
+	bar.value = value
+	bar.show_percentage = false
+	bar.custom_minimum_size = Vector2(width, 10)
+	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = color
+	fill.set_corner_radius_all(4)
+	var back := StyleBoxFlat.new()
+	back.bg_color = Color(1, 1, 1, 0.10)
+	back.set_corner_radius_all(4)
+	bar.add_theme_stylebox_override("fill", fill)
+	bar.add_theme_stylebox_override("background", back)
+	return bar
+
+
+func _set_title(title: String, subtitle: String) -> void:
+	_window_title.text = title
+	_window_subtitle.text = subtitle
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -619,41 +647,174 @@ func _cell(row: Control, text: String, width: float, color := TEXT, size := 12) 
 
 
 func _fill_research() -> void:
-	var t: Dictionary = api.treasury()
-	_label(_window_body, "Each node is a real technology with the year it first existed. Buying takes money over its build time; prerequisites must be finished. Finished nodes narrow the preview bands and unlock stations.", 12, DIM_TEXT, true)
-	var head := _row(_window_body)
-	_cell(head, "Node", 240, DIM_TEXT)
-	_cell(head, "Tier", 30, DIM_TEXT)
-	_cell(head, "From", 40, DIM_TEXT)
-	_cell(head, "Cost", 72, DIM_TEXT)
-	_cell(head, "Seasons", 52, DIM_TEXT)
-	_cell(head, "Status", 280, DIM_TEXT)
+	_label(_window_body, "Each node is a real technology, available from the year it first existed. Buying it costs money over its build time and needs its prerequisites. Finished nodes unlock stations and map views and narrow the uncertainty of previews.", 12, DIM_TEXT, true)
+	# Filter: all nodes, the ones that can be bought now, the researched ones.
+	var filters := _row(_window_body)
+	_label(filters, "Show", 12, DIM_TEXT)
+	var group := ButtonGroup.new()
+	for f in [["all", "All"], ["available", "Can be bought now"], ["owned", "Researched"]]:
+		var id: String = f[0]
+		var pick := func():
+			_research_filter = id
+			_fill_window()
+		var b := _button(filters, f[1], pick, true)
+		b.button_group = group
+		b.set_pressed_no_signal(_research_filter == id)
 	var list: Array = api.research_list()
+	var info: Dictionary = controller.sim.research_info()
+	var names := {}
+	var owned := {}
 	for e in list:
-		var row := _row(_window_body)
-		_cell(row, e["name"], 240, TEXT if (e["blocked"] == "" or e["owned"]) else DIM_TEXT)
-		_cell(row, "%d" % e["tier"], 30, DIM_TEXT)
-		_cell(row, "%d" % e["earliest_year"], 40, DIM_TEXT)
-		_cell(row, controller.meur(e["cost_meur"]), 72, DIM_TEXT)
-		_cell(row, "%d" % e["build_seasons"], 52, DIM_TEXT)
-		var id: String = e["id"]
-		if e["owned"]:
-			_cell(row, "researched", 280, GOOD)
-		elif e["in_progress"]:
-			_cell(row, "in progress, %d seasons left" % e["seasons_left"], 280, WITH_COLOR)
-		elif e["planned"]:
-			_button(row, "Queued (cancel)", func():
-				api.unplan_research(id)
-				_fill_window())
-		elif e["blocked"] != "":
-			var l := _cell(row, e["blocked"], 280, DIM_TEXT, 11)
-			l.tooltip_text = e["blocked"]
-		else:
-			_button(row, "Buy", func():
-				var err: String = api.plan_research(id)
-				if err != "":
-					push_warning(err)
-				_fill_window())
+		names[e["id"]] = e["name"]
+		owned[e["id"]] = e["owned"]
+	var tiers := {}
+	for e in list:
+		if not tiers.has(e["tier"]):
+			tiers[e["tier"]] = []
+		tiers[e["tier"]].append(e)
+	var keys := tiers.keys()
+	keys.sort()
+	var shown := 0
+	for tier in keys:
+		var nodes: Array = tiers[tier].filter(func(e): return _research_shown(e))
+		if nodes.is_empty():
+			continue
+		var done: int = tiers[tier].filter(func(e): return e["owned"]).size()
+		var node_info: Dictionary = info.get(nodes[0]["id"], {})
+		var head := _row(_window_body)
+		var title := _label(head, "Tier %d: %s" % [tier, node_info.get("tier_name", "")], 15)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_label(head, "%d of %d researched" % [done, tiers[tier].size()], 12, DIM_TEXT)
+		for e in nodes:
+			_research_card(e, info.get(e["id"], {}), names, owned)
+			shown += 1
+	if shown == 0:
+		_label(_window_body, "No node matches this filter.", 12, DIM_TEXT)
+
+
+## Whether a node passes the filter of the research window.
+func _research_shown(e: Dictionary) -> bool:
+	match _research_filter:
+		"available":
+			return not e["owned"] and not e["in_progress"] and (e["blocked"] == "" or e["planned"])
+		"owned":
+			return e["owned"]
+	return true
+
+
+## One node of the research window: name, year, cost and the Buy button; its prerequisites with
+## their state; what it unlocks (research_info.rs).
+func _research_card(e: Dictionary, info: Dictionary, names: Dictionary, owned: Dictionary) -> void:
+	var available: bool = e["blocked"] == "" and not e["owned"] and not e["in_progress"] and not e["planned"]
+	var card := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(1, 1, 1, 0.06 if available else 0.03)
+	style.set_corner_radius_all(6)
+	style.set_content_margin_all(7)
+	style.border_width_left = 3
+	style.border_color = GOOD if e["owned"] else (WITH_COLOR if (available or e["in_progress"] or e["planned"]) else Color(1, 1, 1, 0.12))
+	card.add_theme_stylebox_override("panel", style)
+	_window_body.add_child(card)
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 2)
+	card.add_child(box)
+	var top := _row(box)
+	var title := _label(top, e["name"], 14, TEXT if (available or e["owned"]) else Color(0.80, 0.83, 0.88))
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.custom_minimum_size = Vector2(160, 0)
+	if not e["owned"]:
+		_label(top, "from %d  |  %s  |  %d season%s" % [e["earliest_year"], controller.meur(e["cost_meur"]), e["build_seasons"], "" if e["build_seasons"] == 1 else "s"], 12, DIM_TEXT)
+	var id: String = e["id"]
+	if e["owned"]:
+		_label(top, "Researched", 13, GOOD)
+	elif e["in_progress"]:
+		_label(top, "In progress, %d season%s left" % [e["seasons_left"], "" if e["seasons_left"] == 1 else "s"], 13, WITH_COLOR)
+	elif e["planned"]:
+		_button(top, "Queued (cancel)", func():
+			api.unplan_research(id)
+			_fill_window())
+	elif e["blocked"] != "":
+		var why := "Not before %d" % e["earliest_year"] if String(e["blocked"]).begins_with("does not exist") else "Locked"
+		var l := _label(top, why, 12, WARN if why.begins_with("Not") else DIM_TEXT)
+		l.tooltip_text = e["blocked"]
+		l.mouse_filter = Control.MOUSE_FILTER_STOP
+	else:
+		var buy := _button(top, "Buy", func():
+			var err: String = api.plan_research(id)
+			if err != "":
+				push_warning(err)
+			_fill_window())
+		buy.custom_minimum_size = Vector2(64, 0)
+		buy.tooltip_text = "Queue the research; it starts when the season ends."
+	# Prerequisites: done in green, missing in amber.
+	var prereq: PackedStringArray = info.get("prereq", PackedStringArray())
+	var any: PackedStringArray = info.get("prereq_any", PackedStringArray())
+	if not e["owned"] and (not prereq.is_empty() or not any.is_empty()):
+		var needs := HFlowContainer.new()
+		needs.add_theme_constant_override("h_separation", 10)
+		box.add_child(needs)
+		_label(needs, "Needs", 12, DIM_TEXT)
+		for p in prereq:
+			_label(needs, ("✓ " if owned.get(p, false) else "○ ") + names.get(p, p), 12, GOOD if owned.get(p, false) else WARN)
+		if not any.is_empty():
+			var met := false
+			for p in any:
+				met = met or owned.get(p, false)
+			var alternatives := PackedStringArray()
+			for p in any:
+				alternatives.append(names.get(p, p))
+			_label(needs, ("✓ " if met else "○ ") + "one of: " + ", ".join(alternatives), 12, GOOD if met else WARN)
+	# What it unlocks, compact: stations, map views with their levels, features, preview bands; the
+	# full lines (with what else a view level needs) are the tooltip.
+	var unlocks: Array = info.get("unlocks", [])
+	if unlocks.is_empty():
+		return
+	var stations := PackedStringArray()
+	var views := {}  # view name -> levels
+	var features := PackedStringArray()
+	var bands := PackedStringArray()
+	var full := PackedStringArray()
+	for u in unlocks:
+		full.append("•  " + u["text"])
+		match u["kind"]:
+			"station":
+				stations.append(u["subject"])
+			"view":
+				if not views.has(u["subject"]):
+					views[u["subject"]] = []
+				views[u["subject"]].append(u["level"])
+			"feature":
+				features.append(u["subject"])
+			"band":
+				bands.append(u["subject"])
+	var lines := []
+	if not stations.is_empty():
+		lines.append(["Stations", ", ".join(stations)])
+	if not views.is_empty():
+		var parts := PackedStringArray()
+		for v in views:
+			var levels: Array = views[v]
+			var numbers := PackedStringArray(levels.map(func(l): return str(l)))
+			parts.append("%s (level%s %s)" % [v, "s" if numbers.size() > 1 else "", ", ".join(numbers)])
+		lines.append(["Map views", ", ".join(parts)])
+	for f in features:
+		lines.append(["Unlocks", f])
+	if not bands.is_empty():
+		lines.append(["Previews", "narrower bands: " + ", ".join(bands)])
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 10)
+	grid.add_theme_constant_override("v_separation", 1)
+	grid.tooltip_text = "\n".join(full)
+	grid.mouse_filter = Control.MOUSE_FILTER_STOP
+	box.add_child(grid)
+	for line in lines:
+		var k := _label(grid, line[0], 12, DIM_TEXT)
+		k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+		k.mouse_filter = Control.MOUSE_FILTER_PASS
+		var v := _label(grid, line[1], 12, Color(0.80, 0.85, 0.92), true)
+		v.mouse_filter = Control.MOUSE_FILTER_PASS
 
 
 func _fill_law() -> void:
@@ -684,9 +845,13 @@ func _law_row(p: Dictionary) -> void:
 	_cell(head, p["name"], 260, TEXT, 14)
 	var state := ""
 	if p["kind"] == "Allocation":
-		state = "now: " + p["choice"]
+		var chosen: String = p["choice"]
+		for c in p["choices"]:
+			if c["id"] == p["choice"]:
+				chosen = c["name"]
+		state = "in force: " + chosen
 	else:
-		state = "now: %.2f" % p["level"]
+		state = "in force: %.2f" % p["level"]
 	if p["pending"]:
 		state += ", changes in %d seasons" % p["pending_seasons"]
 	if p["planned"]:
@@ -770,18 +935,19 @@ func _fill_supply() -> void:
 		_label(_window_body, "No season has been simulated yet. Press Next season.", 13, DIM_TEXT, true)
 		return
 	var rel: float = o["reliability"]
-	_label(_window_body, "%s %d: %.1f %% of the water demand was delivered. Safe drinking water for %.0f %% of the people." % [
-		o["season"], o["year"], 100.0 * rel, 100.0 * o["safe_share"]], 14, GOOD if rel > 0.99 else WARN, true)
+	var season: String = layout.season_name(o["season"], o["year"], controller.sim.last_season().get("start", ""))
+	_label(_window_body, "%s: %.1f %% of the water demand was delivered. Safe drinking water for %.0f %% of the people." % [
+		season, 100.0 * rel, 100.0 * o["safe_share"]], 14, GOOD if rel > 0.99 else WARN, true)
 	# Day Zero.
 	var cap: Dictionary = o["capital"]
 	var box := VBoxContainer.new()
 	_window_body.add_child(box)
 	_label(box, "Largest town (unit %d, %.0f people)" % [cap["unit"], cap["population"]], 14)
-	_label(box, "Stored water it can fall back on: %.0f m3 (reservoirs above it and usable groundwater)." % cap["reserve_m3"], 12, DIM_TEXT, true)
+	_label(box, "Stored water it can fall back on: %s (reservoirs above it and usable groundwater)." % _volume(cap["reserve_m3"]), 12, DIM_TEXT, true)
 	if cap["countdown_days"] >= 0.0:
-		_label(box, "Day Zero countdown: about %.0f days until that store is empty at the present rate of decline." % cap["countdown_days"], 14, BAD, true)
+		_label(box, "Day Zero countdown: about %s until that store is empty at the present rate of decline." % _duration(cap["countdown_days"]), 14, BAD, true)
 	elif cap["trend_days"] >= 0.0:
-		_label(box, "The store is falling; at this rate it would last about %.0f days (no warning yet)." % cap["trend_days"], 12, WARN, true)
+		_label(box, "The store is falling; at this rate it would last about %s (no warning yet)." % _duration(cap["trend_days"]), 12, WARN, true)
 	else:
 		_label(box, "The store is stable or growing: no Day Zero risk now.", 12, GOOD, true)
 	_window_body.add_child(HSeparator.new())
@@ -789,14 +955,11 @@ func _fill_supply() -> void:
 	for s in o["sectors"]:
 		var row := _row(_window_body)
 		_cell(row, s["name"], 170)
-		var bar := ProgressBar.new()
-		bar.max_value = 1.0
-		bar.value = s["reliability"]
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(150, 12)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(bar)
-		_cell(row, "%.1f %%  (%.0f of %.0f m3)" % [100.0 * s["reliability"], s["delivered_m3"], s["requested_m3"]], 250, GOOD if s["reliability"] > 0.99 else WARN)
+		if s["requested_m3"] <= 0.0:
+			_cell(row, "no demand this season", 250, DIM_TEXT)
+			continue
+		row.add_child(_meter(s["reliability"], 1.0, GOOD if s["reliability"] > 0.99 else WARN, 150))
+		_cell(row, "%.1f %%  (%s of %s)" % [100.0 * s["reliability"], _volume(s["delivered_m3"]), _volume(s["requested_m3"])], 280, GOOD if s["reliability"] > 0.99 else WARN)
 		if not s["reasons"].is_empty():
 			var reasons := PackedStringArray()
 			for r in s["reasons"].slice(0, 2):
@@ -806,6 +969,9 @@ func _fill_supply() -> void:
 	_label(_window_body, "By unit (worst first)", 14)
 	var units: Array = o["units"].duplicate()
 	units.sort_custom(func(a, b): return a["reliability"] < b["reliability"])
+	if units.filter(func(u): return u["requested_m3"] > 0.0 and u["reliability"] < 0.9995).is_empty():
+		_label(_window_body, "Every unit received all the water it asked for.", 12, GOOD)
+		return
 	var shown := 0
 	for u in units:
 		if u["requested_m3"] <= 0.0 or shown >= 8:
@@ -822,8 +988,15 @@ func _fill_supply() -> void:
 func _fill_budget() -> void:
 	var o: Dictionary = api.outcome()
 	var t: Dictionary = api.treasury()
-	_label(_window_body, "Money is in million EUR. The catchment stands for the country: volumes are scaled by %.0f for the society model. Debt %s, political capital %.0f, approval %.0f, credibility %.0f." % [
-		t["scale"], controller.meur(t["debt_meur"]), t["political_capital"], t["approval"], t["credibility"]], 12, DIM_TEXT, true)
+	var treasury := "no debt"
+	if t["debt_meur"] >= 0.005:
+		treasury = "debt " + controller.meur(t["debt_meur"])
+	elif t["debt_meur"] <= -0.005:
+		treasury = "reserve " + controller.meur(-t["debt_meur"])
+	_label(_window_body, "Treasury: %s. Political capital %.0f, approval %.0f, credibility %.0f. Amounts in million EUR." % [
+		treasury, t["political_capital"], t["approval"], t["credibility"]], 12, DIM_TEXT, true)
+	_window_body.get_child(_window_body.get_child_count() - 1).tooltip_text = "The catchment stands for the whole country: its water volumes are scaled by %.0f for the society model (budget, approval)." % t["scale"]
+	_window_body.get_child(_window_body.get_child_count() - 1).mouse_filter = Control.MOUSE_FILTER_STOP
 	if o.is_empty():
 		return
 	var b: Dictionary = o["budget"]
@@ -835,28 +1008,29 @@ func _fill_budget() -> void:
 		["Research", -b["research"]], ["New laws", -b["admin"]], ["Interest", -b["interest"]],
 	]:
 		var row := _row(_window_body)
-		_cell(row, entry[0], 280)
-		_cell(row, "%+.2f" % entry[1], 80, GOOD if entry[1] >= 0.0 else TEXT)
-	_label(_window_body, "Debt: %.1f to %.1f" % [b["debt_before"], b["debt_after"]], 12, DIM_TEXT)
+		_cell(row, entry[0], 280, TEXT if absf(entry[1]) >= 0.005 else DIM_TEXT)
+		_cell(row, _signed(entry[1]), 80, (GOOD if entry[1] > 0.0 else TEXT) if absf(entry[1]) >= 0.005 else DIM_TEXT)
+	var total: float = b["debt_before"] - b["debt_after"]
+	var total_row := _row(_window_body)
+	_cell(total_row, "Balance of the season", 280)
+	_cell(total_row, _signed(total), 80, GOOD if total >= 0.0 else WARN)
 	_window_body.add_child(HSeparator.new())
 	var w: Dictionary = o["why"]
 	_label(_window_body, "Why approval moved from %.1f to %.1f" % [w["before"], w["after"]], 14)
-	for c in w["causes"]:
+	var causes: Array = w["causes"].filter(func(c): return absf(c["points"]) >= 0.005)
+	causes.sort_custom(func(a, b): return absf(a["points"]) > absf(b["points"]))
+	for c in causes:
 		var row := _row(_window_body)
-		_cell(row, c["cause"], 300)
+		_cell(row, String(c["cause"]).substr(0, 1).to_upper() + String(c["cause"]).substr(1), 300)
 		_cell(row, "%+.2f points" % c["points"], 120, GOOD if c["points"] >= 0.0 else BAD)
+	if causes.is_empty():
+		_label(_window_body, "Nothing moved the approval this season.", 12, DIM_TEXT)
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "Approval by group", 14)
 	for g in t["groups"]:
 		var row := _row(_window_body)
-		_cell(row, g["id"], 180)
-		var bar := ProgressBar.new()
-		bar.max_value = 100.0
-		bar.value = g["approval"]
-		bar.show_percentage = false
-		bar.custom_minimum_size = Vector2(240, 10)
-		bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(bar)
+		_cell(row, String(g["id"]).substr(0, 1).to_upper() + String(g["id"]).substr(1), 180)
+		row.add_child(_meter(g["approval"], 100.0, GOOD if g["approval"] >= 50.0 else WARN, 240))
 		_cell(row, "%.0f" % g["approval"], 50, DIM_TEXT)
 	_window_body.add_child(HSeparator.new())
 	var m := _row(_window_body)

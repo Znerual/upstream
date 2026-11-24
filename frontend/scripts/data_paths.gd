@@ -10,3 +10,26 @@ static func package_dir() -> String:
 	if from_env != "":
 		return from_env
 	return ProjectSettings.globalize_path(DEFAULT_RELATIVE).simplify_path()
+
+
+## Name of the catchment for the player: its entry in `regions/<region>/catchment_titles.toml` of
+## the checkout (keyed by the catchment name, which is the file name of `catchment_toml` in the
+## package manifest, else the package's folder name), else that name in words ("ybbs-opponitz"
+## gives "Ybbs Opponitz"). An exported game without `regions/` uses the words.
+static func catchment_title(dir: String) -> String:
+	var name := dir.simplify_path().get_file()
+	var manifest_path := dir.path_join("manifest.json")
+	var manifest = JSON.parse_string(FileAccess.get_file_as_string(manifest_path)) if FileAccess.file_exists(manifest_path) else null
+	if manifest is Dictionary and manifest.get("catchment_toml") is String:
+		name = (manifest["catchment_toml"] as String).get_file().get_basename()
+	var regions := ProjectSettings.globalize_path("res://").path_join("../regions").simplify_path()
+	if DirAccess.dir_exists_absolute(regions):
+		var entry := RegEx.create_from_string("(?m)^\\s*\"?" + name + "\"?\\s*=\\s*\"([^\"]+)\"")
+		for region in DirAccess.get_directories_at(regions):
+			var path := regions.path_join(region).path_join("catchment_titles.toml")
+			if not FileAccess.file_exists(path):
+				continue
+			var found := entry.search(FileAccess.get_file_as_string(path))
+			if found != null:
+				return found.get_string(1)
+	return name.replace("-", " ").capitalize()

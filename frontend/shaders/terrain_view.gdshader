@@ -13,6 +13,9 @@
 //
 // Emphasised sites stand on a dark plate (`site_mask`, `site_plate`).
 //
+// Glacier ice (`ice_cells`, one texel per display cell, 0 to 1, views.gd `_apply_ice`) whitens the
+// plain terrain colour before the view is applied, so ice shows wherever a view draws the terrain.
+//
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
 shader_type spatial;
@@ -25,6 +28,9 @@ uniform vec3 ramp_mid : source_color = vec3(0.44, 0.69, 0.54);
 uniform vec3 ramp_high : source_color = vec3(0.12, 0.35, 0.54);
 uniform vec3 snow_color : source_color = vec3(0.96, 0.97, 1.0);
 uniform vec3 unknown_color : source_color = vec3(0.62, 0.64, 0.68);
+uniform sampler2D ice_cells : filter_nearest, repeat_disable;
+uniform bool has_ice = false;
+uniform vec3 ice_color : source_color = vec3(0.86, 0.93, 0.98);
 uniform float hatch_scale = 1.6;
 uniform int selected_unit = -1;
 // Build mode (build_mode.gd): the hovered unit is tinted with `hover_color` (green where the
@@ -53,9 +59,14 @@ void vertex() {
 
 void fragment() {
 	vec3 base = pow(COLOR.rgb, vec3(2.2));
-	vec3 col = base;
 	ivec2 size = textureSize(view_cells, 0);
 	ivec2 c = clamp(ivec2(floor(v_cell)), ivec2(0), size - ivec2(1));
+	if (has_ice) {
+		ivec2 isz = textureSize(ice_cells, 0);
+		float ice = texelFetch(ice_cells, clamp(ivec2(floor(v_cell)), ivec2(0), isz - ivec2(1)), 0).r;
+		base = mix(base, ice_color, clamp(ice, 0.0, 1.0) * 0.9);
+	}
+	vec3 col = base;
 	vec4 t = texelFetch(view_cells, c, 0);
 	int kind = int(t.b + 0.5);
 	if (mode != 0 && t.a > 0.5 && kind != 0) {

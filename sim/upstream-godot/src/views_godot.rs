@@ -75,6 +75,25 @@ impl Runtime {
         Ok(runtime)
     }
 
+    /// Whether the package has the layer a view shows: the water use view needs settlements, the
+    /// land-cover, wetland and glacier views their landscape layer (glaciers: at least one glacier
+    /// unit), the health view a drinking-water supply with people. Other views always have data.
+    fn has_layer(&self, view: &str, game: &Game) -> bool {
+        let landscape = game.landscape.as_ref();
+        match view {
+            "water_use" => self.sites.is_some(),
+            "landcover" => landscape.is_some_and(|l| l.has_landcover()),
+            "wetlands" => landscape.is_some_and(|l| l.has_wetlands()),
+            "glaciers" => landscape.is_some_and(|l| !l.glacier_units(game.basin()).is_empty()),
+            crate::health_view::VIEW => game
+                .basin()
+                .quality
+                .as_ref()
+                .is_some_and(|q| q.supply.is_some()),
+            _ => true,
+        }
+    }
+
     /// Presets, nodes and stations of the development environment variables.
     fn dev_setup(&self, game: &mut Game) -> Result<(), String> {
         let (units, outlet) = (game.package().units(), game.package().outlet);
@@ -203,8 +222,9 @@ impl UpstreamSim {
     }
 
     /// State of a view for the selector: `id`, `name`, `description`, `level` (0 locked),
-    /// `max_level`, `locked`, `level_name`, `level_note`, `needs` (what the next level
-    /// needs, "needs: ..."), `source`, `unit`, `categorical`.
+    /// `max_level`, `locked`, `available` (false when the package lacks the view's layer, see
+    /// `Runtime::has_layer`), `level_name`, `level_note`, `needs` (what the next level needs,
+    /// "needs: ..."), `source`, `unit`, `categorical`.
     #[func]
     fn view_info(&self, id: GString) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -227,6 +247,7 @@ impl UpstreamSim {
         d.set("level", i64::from(s.level));
         d.set("max_level", i64::from(s.max_level));
         d.set("locked", s.level == 0);
+        d.set("available", rt.has_layer(&view.id, game));
         d.set("needs", s.needs.as_str());
         d.set("unit", view.unit.as_str());
         d.set("categorical", view.categorical);

@@ -8,7 +8,8 @@ extends Node
 ##   right dock  tabs Season, Projects, Inspector (hud.gd, action_panels.gd, views.gd)
 ##   centre      free map area; the legend or the build panel at its bottom, event messages
 ##               at its top (added by their scripts)
-##   status      one line along the bottom edge
+##   status      one line along the bottom edge: what the player looks at (catchment, hovered
+##               unit) on the left, the navigation hint and the About button on the right
 ##   overlay     windows (research, law, supply, budget, climate), below the top bar
 ##
 ## The regions are Godot containers: the docks sit left and right of the map area in one
@@ -29,6 +30,8 @@ var top_slot: VBoxContainer  # top centre of the region
 var bottom_slot: VBoxContainer  # bottom centre of the region
 var overlay: Control  # windows
 var status_label: Label
+var hint_label: Label  # navigation hint, right of the status line
+var about_button: Button  # opens the About window (technical details of the map), hud.gd connects it
 
 var _built := false
 var _ui: CanvasLayer
@@ -139,13 +142,31 @@ func build() -> void:
 	_status_panel = PanelContainer.new()
 	_status_panel.add_theme_stylebox_override("panel", style(PANEL_BG, 5))
 	status_margin.add_child(_status_panel)
+	var status_row := HBoxContainer.new()
+	status_row.add_theme_constant_override("separation", 12)
+	_status_panel.add_child(status_row)
 	status_label = Label.new()
 	status_label.add_theme_font_size_override("font_size", 12)
-	status_label.add_theme_color_override("font_color", DIM_TEXT)
+	status_label.add_theme_color_override("font_color", TEXT)
 	status_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	status_label.clip_text = true
+	status_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status_label.mouse_filter = Control.MOUSE_FILTER_STOP
-	_status_panel.add_child(status_label)
+	status_row.add_child(status_label)
+	hint_label = Label.new()
+	hint_label.add_theme_font_size_override("font_size", 12)
+	hint_label.add_theme_color_override("font_color", DIM_TEXT)
+	hint_label.text = "Drag to pan, wheel to zoom, click to inspect"
+	status_row.add_child(hint_label)
+	about_button = Button.new()
+	about_button.text = "About this map"
+	about_button.flat = true
+	about_button.focus_mode = Control.FOCUS_NONE
+	about_button.add_theme_font_size_override("font_size", 12)
+	about_button.add_theme_color_override("font_color", DIM_TEXT)
+	about_button.add_theme_constant_override("v_separation", 0)
+	about_button.custom_minimum_size = Vector2(0, 16)
+	status_row.add_child(about_button)
 
 	# Windows lie in their own layer, under the top bar.
 	_overlay_layer = CanvasLayer.new()
@@ -316,6 +337,15 @@ func covered_rects() -> Array:
 			if child is Control and child.visible:
 				out.append(child.get_global_rect())
 	return out
+
+
+## "Summer 1950"; a season that starts in the year before the one it counts to (a winter from
+## December) is "Winter 1950/51". Shared by the panels that name seasons.
+static func season_name(season: String, year: int, start_date: String) -> String:
+	var start_year := int(start_date.substr(0, 4))
+	if start_year > 0 and start_year != year:
+		return "%s %d/%02d" % [season, start_year, year % 100]
+	return "%s %d" % [season, year]
 
 
 func set_status(text: String) -> void:

@@ -216,8 +216,12 @@ func _build_window() -> void:
 	_window.add_child(outer)
 	var header := HBoxContainer.new()
 	outer.add_child(header)
-	var title := _label(header, "Climate", 18)
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var titles := VBoxContainer.new()
+	titles.add_theme_constant_override("separation", 0)
+	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(titles)
+	_label(titles, "Climate", 18)
+	_label(titles, "Global warming, emissions and climate summits", 12, DIM_TEXT)
 	_button(header, "Close", toggle_off)
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
