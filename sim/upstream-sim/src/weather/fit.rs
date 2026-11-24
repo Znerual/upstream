@@ -406,19 +406,340 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     }
     p.amount_coupling = 0.8;
     // Nearest valid correlation matrices of both fields, one month and field per task (the
-    // eigen-decomposition is serial).
-    say("correlation matrices of precipitation (eigenvalue clipping)");
-    let clipped: Vec<Vec<f64>> = p_corr_raw
-        .into_par_iter()
-        .chain(amount_corr_raw)
-        .map(|r| {
-            if u > 1 {
-                clip_to_correlation(&r, u, 1e-4)
-            } else {
-                r
+    // eigen-decomposition is serial). They run alongside stages 3 and 4a, which do not use them.
+    say("eigenvalue clipping of the precipitation correlations, alongside the next stages");
+    let clip_all = move || -> Vec<Vec<f64>> {
+        p_corr_raw
+            .into_par_iter()
+            .chain(amount_corr_raw)
+            .map(|r| {
+                if u > 1 {
+                    clip_to_correlation(&r, u, 1e-4)
+                } else {
+                    r
+                }
+            })
+            .collect()
+    };
+    let (clipped, (basin_p, score_series)) = rayon::join(clip_all, || {
+        // 3a. Weather classes from the basin-mean precipitation, per month window.
+        let basin_p: Vec<f64> = (0..nd)
+            .into_par_iter()
+            .map(|d| (0..u).map(|unit| f64::from(xv(d, unit, 0))).sum::<f64>() / u as f64)
+            .collect();
+        p.class_dry_mm = 0.2;
+        let cuts = [0.25, 0.5, 0.75, 0.9];
+        for m in 0..12 {
+            let wet: Vec<f64> = win[m]
+                .iter()
+                .map(|&d| basin_p[d])
+                .filter(|&v| v >= p.class_dry_mm)
+                .collect();
+            for (k, &q) in cuts.iter().enumerate() {
+                p.class_thr[m * cuts.len() + k] = quantile(&wet, q);
             }
-        })
-        .collect();
+        }
+        let class_dry_mm = p.class_dry_mm;
+        let class_thr = p.class_thr.clone();
+        let class_of_day = |d: usize, m: usize| -> usize {
+            let v = basin_p[d];
+            if v < class_dry_mm {
+                0
+            } else {
+                1 + (0..cuts.len())
+                    .filter(|&k| v >= class_thr[m * cuts.len() + k])
+                    .count()
+            }
+        };
+
+        // 3b. Other variables: tables and normal scores, one (unit, variable) per task.
+        say("tables of the other variables");
+        let z_levels: Vec<f64> = Z_LEVELS.to_vec();
+        let mut e = vec![0.0f32; nd * VARS * u];
+        e.par_chunks_mut(VARS * u)
+            .enumerate()
+            .for_each(|(d, row)| row[..u].copy_from_slice(&z_precip[d * u..(d + 1) * u]));
+        drop(z_precip);
+        for m in 0..12 {
+            let month_days: Vec<usize> = (0..nd).filter(|&d| mon[d] == m).collect();
+            let win_class: Vec<usize> = win[m].iter().map(|&d| class_of_day(d, m)).collect();
+            let month_class: Vec<usize> = month_days.iter().map(|&d| class_of_day(d, m)).collect();
+            // Per (unit, variable): the tables of the six classes and the scores of the month's days.
+            let cells_out: Vec<(Vec<f64>, Vec<f32>)> = (0..u * OTHER)
+                .into_par_iter()
+                .map(|uk| {
+                    let (unit, k) = (uk / OTHER, uk % OTHER);
+                    let v = k + 1;
+                    let mut cells: Vec<Vec<f32>> = vec![Vec::new(); CLASSES];
+                    let mut all: Vec<f32> = Vec::with_capacity(win[m].len());
+                    for (i, &d) in win[m].iter().enumerate() {
+                        let val = xv(d, unit, v);
+                        cells[win_class[i]].push(val);
+                        all.push(val);
+                    }
+                    all.sort_by(f32::total_cmp);
+                    for c in cells.iter_mut() {
+                        c.sort_by(f32::total_cmp);
+                    }
+                    let mut tables = vec![0.0; CLASSES * Z_N];
+                    for c in 0..CLASSES {
+                        let sample = if cells[c].len() >= MIN_CELL {
+                            &cells[c]
+                        } else {
+                            &all
+                        };
+                        let tab = &mut tables[c * Z_N..(c + 1) * Z_N];
+                        for (i, &lvl) in z_levels.iter().enumerate() {
+                            tab[i] = quantile_sorted(sample, lvl);
+                        }
+                        for i in 1..Z_N {
+                            if tab[i] < tab[i - 1] {
+                                tab[i] = tab[i - 1];
+                            }
+                        }
+                    }
+                    let scores: Vec<f32> = month_days
+                        .iter()
+                        .zip(&month_class)
+                        .map(|(&d, &c)| {
+                            let sample = if cells[c].len() >= MIN_CELL {
+                                &cells[c]
+                            } else {
+                                &all
+                            };
+                            norm_inv(empirical_level(sample, xv(d, unit, v))) as f32
+                        })
+                        .collect();
+                    (tables, scores)
+                })
+                .collect();
+            for (uk, (tables, scores)) in cells_out.iter().enumerate() {
+                let (unit, k) = (uk / OTHER, uk % OTHER);
+                for c in 0..CLASSES {
+                    let base = p.table_index(unit, k, m, c);
+                    p.other_table[base..base + Z_N]
+                        .copy_from_slice(&tables[c * Z_N..(c + 1) * Z_N]);
+                }
+                for (&d, &score) in month_days.iter().zip(scores) {
+                    e[(d * VARS + k + 1) * u + unit] = score;
+                }
+            }
+        }
+
+        // 3c. Factor structure of the scores: basin-mean factor per variable, local residuals.
+        say("factors and residuals");
+        let n = OTHER * u;
+        for m in 0..12 {
+            let days = &win[m];
+            let nn = days.len() as f64;
+            // Basin-mean factor of each variable.
+            let mut bfac: Vec<Vec<f64>> = (0..OTHER)
+                .map(|k| {
+                    days.par_iter()
+                        .map(|&d| {
+                            (0..u)
+                                .map(|unit| f64::from(e[(d * VARS + k + 1) * u + unit]))
+                                .sum::<f64>()
+                                / u as f64
+                        })
+                        .collect()
+                })
+                .collect();
+            for (k, col) in bfac.iter_mut().enumerate() {
+                let mu = mean(col);
+                col.iter_mut().for_each(|v| *v -= mu);
+                let sdv = (col.iter().map(|v| v * v).sum::<f64>() / nn)
+                    .sqrt()
+                    .max(1e-6);
+                p.other_sigma_b[m * OTHER + k] = sdv;
+                col.iter_mut().for_each(|v| *v /= sdv);
+            }
+            let mut cb = vec![0.0; OTHER * OTHER];
+            for a in 0..OTHER {
+                for b in 0..OTHER {
+                    cb[a * OTHER + b] = bfac[a]
+                        .iter()
+                        .zip(&bfac[b])
+                        .map(|(x, y)| x * y)
+                        .sum::<f64>()
+                        / nn;
+                }
+            }
+            let cb = clip_to_correlation(&cb, OTHER, 1e-4);
+            p.other_cb[m * OTHER * OTHER..(m + 1) * OTHER * OTHER].copy_from_slice(&cb);
+            // Persistence of the basin factors: regression of today's factor on yesterday's factor
+            // on yesterday's weather class and on today's, so that the lag effect is not confounded with
+            // the class effect that the tables already carry.
+            for k in 0..OTHER {
+                // phi, one effect per class of yesterday, and an effect per wet class of today
+                let dim = 1 + CLASSES + (CLASSES - 1);
+                let mut ata = vec![0.0; dim * dim];
+                let mut atb = vec![0.0; dim];
+                let mut rows = Vec::new();
+                for i in 0..days.len() - 1 {
+                    if days[i + 1] == days[i] + 1 {
+                        let mut x = vec![0.0; dim];
+                        x[0] = bfac[k][i];
+                        x[1 + class_of_day(days[i], m)] = 1.0;
+                        let today = class_of_day(days[i + 1], m);
+                        if today > 0 {
+                            x[CLASSES + today] = 1.0;
+                        }
+                        for a in 0..dim {
+                            atb[a] += x[a] * bfac[k][i + 1];
+                            for b in 0..dim {
+                                ata[a * dim + b] += x[a] * x[b];
+                            }
+                        }
+                        rows.push((x, bfac[k][i + 1]));
+                    }
+                }
+                for a in 0..dim {
+                    ata[a * dim + a] += 1e-6 * rows.len() as f64; // ridge for empty classes
+                }
+                let coef = super::numeric::solve_linear(&ata, &atb, dim);
+                let phi = coef[0].clamp(0.0, 0.98);
+                let mut rss = 0.0;
+                for (x, y) in &rows {
+                    let pred: f64 = (0..dim).map(|a| coef[a] * x[a]).sum();
+                    rss += (y - pred).powi(2);
+                }
+                let res_var = rss / rows.len().max(1) as f64;
+                p.other_phi_b[m * OTHER + k] = phi;
+                p.other_resid_scale[m * OTHER + k] = (res_var / (1.0 - phi * phi).max(0.05))
+                    .sqrt()
+                    .clamp(0.2, 1.2);
+                for c in 0..CLASSES {
+                    p.other_delta[(m * OTHER + k) * CLASSES + c] =
+                        opt.class_lag_weight * coef[1 + c];
+                    p.other_gamma[(m * OTHER + k) * CLASSES + c] = if c > 0 {
+                        opt.class_lag_weight * coef[CLASSES + c]
+                    } else {
+                        0.0
+                    };
+                }
+            }
+            // Loadings and standardised residuals, `n x days` (row `k * u + unit`).
+            let len = days.len();
+            let mut resid = vec![0.0; n * len];
+            let betas: Vec<f64> = resid
+                .par_chunks_mut(len.max(1))
+                .enumerate()
+                .map(|(row, out)| {
+                    let (k, unit) = (row / u, row % u);
+                    let col: Vec<f64> = days
+                        .iter()
+                        .map(|&d| f64::from(e[(d * VARS + k + 1) * u + unit]))
+                        .collect();
+                    let mu = mean(&col);
+                    // Unit variance, so that loading and residual share are consistent.
+                    let col: Vec<f64> = {
+                        let sdv = (col.iter().map(|v| (v - mu).powi(2)).sum::<f64>() / nn)
+                            .sqrt()
+                            .max(1e-6);
+                        col.iter().map(|v| mu + (v - mu) / sdv).collect()
+                    };
+                    let beta = (col
+                        .iter()
+                        .zip(&bfac[k])
+                        .map(|(x, b)| (x - mu) * b)
+                        .sum::<f64>()
+                        / nn)
+                        .clamp(-0.9995, 0.9995);
+                    let s = (1.0 - beta * beta).sqrt();
+                    for ((o, x), b) in out.iter_mut().zip(&col).zip(&bfac[k]) {
+                        *o = (x - mu - beta * b) / s;
+                    }
+                    beta
+                })
+                .collect();
+            for (row, &beta) in betas.iter().enumerate() {
+                let (k, unit) = (row / u, row % u);
+                p.other_beta[(m * OTHER + k) * u + unit] = beta;
+            }
+            // Correlation of the residuals, written in place into the parameters.
+            let corr = &mut p.other_ceps[m * n * n..(m + 1) * n * n];
+            pairs::cross_products(&resid, n, len, corr);
+            corr.par_iter_mut().for_each(|c| *c /= nn);
+            let sdv: Vec<f64> = (0..n).map(|i| corr[i * n + i].max(1e-12).sqrt()).collect();
+            corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
+                for (j, c) in row.iter_mut().enumerate() {
+                    *c /= sdv[i] * sdv[j];
+                }
+            });
+            // Block averages per pair of variables (each summed in index order).
+            let block: Vec<f64> = (0..OTHER * OTHER)
+                .into_par_iter()
+                .map(|kk| {
+                    let (ka, kb) = (kk / OTHER, kk % OTHER);
+                    let (mut sum, mut cnt) = (0.0, 0usize);
+                    for i in 0..u {
+                        for j in 0..u {
+                            if ka == kb && i == j {
+                                continue;
+                            }
+                            sum += corr[(ka * u + i) * n + kb * u + j];
+                            cnt += 1;
+                        }
+                    }
+                    sum / cnt.max(1) as f64
+                })
+                .collect();
+            corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
+                for (j, c) in row.iter_mut().enumerate() {
+                    *c = if i == j {
+                        1.0
+                    } else {
+                        (1.0 - opt.shrink) * *c + opt.shrink * block[(i / u) * OTHER + j / u]
+                    };
+                }
+            });
+            let phis: Vec<f64> = (0..OTHER)
+                .into_par_iter()
+                .map(|k| {
+                    let (mut num, mut den) = (0.0, 0.0);
+                    for i in 0..len - 1 {
+                        if days[i + 1] == days[i] + 1 {
+                            for unit in 0..u {
+                                let r = &resid[(k * u + unit) * len..(k * u + unit + 1) * len];
+                                num += r[i] * r[i + 1];
+                                den += r[i].powi(2);
+                            }
+                        }
+                    }
+                    (num / den.max(1e-12)).clamp(0.0, 0.98)
+                })
+                .collect();
+            p.other_phi_eps[m * OTHER..(m + 1) * OTHER].copy_from_slice(&phis);
+        }
+
+        // 4a. Monthly climatology of the basin mean, and block statistics of the scores.
+        say("slow statistics");
+        for v in 0..VARS {
+            let series = basin_mean(&raw_x, u, VARS, v, None);
+            let table = period_table(first_day, &series, v == 0);
+            for m in 0..12 {
+                p.clim_mean[v * 12 + m] = table.month_means()[m];
+                p.clim_sd[v * 12 + m] = table.month_sds()[m];
+            }
+        }
+        let score_series: Vec<Vec<f64>> = (0..VARS)
+            .map(|v| {
+                (0..nd)
+                    .into_par_iter()
+                    .map(|d| {
+                        (0..u)
+                            .map(|unit| f64::from(e[(d * VARS + v) * u + unit]))
+                            .sum::<f64>()
+                            / u as f64
+                    })
+                    .collect()
+            })
+            .collect();
+        drop(e);
+        (basin_p, score_series)
+    });
+    say("precipitation correlations clipped");
     for (k, r) in clipped.iter().enumerate() {
         let m = k % 12;
         let target = if k < 12 {
@@ -429,320 +750,6 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         target[m * u * u..(m + 1) * u * u].copy_from_slice(r);
     }
     drop(clipped);
-
-    // 3a. Weather classes from the basin-mean precipitation, per month window.
-    let basin_p: Vec<f64> = (0..nd)
-        .into_par_iter()
-        .map(|d| (0..u).map(|unit| f64::from(xv(d, unit, 0))).sum::<f64>() / u as f64)
-        .collect();
-    p.class_dry_mm = 0.2;
-    let cuts = [0.25, 0.5, 0.75, 0.9];
-    for m in 0..12 {
-        let wet: Vec<f64> = win[m]
-            .iter()
-            .map(|&d| basin_p[d])
-            .filter(|&v| v >= p.class_dry_mm)
-            .collect();
-        for (k, &q) in cuts.iter().enumerate() {
-            p.class_thr[m * cuts.len() + k] = quantile(&wet, q);
-        }
-    }
-    let class_dry_mm = p.class_dry_mm;
-    let class_thr = p.class_thr.clone();
-    let class_of_day = |d: usize, m: usize| -> usize {
-        let v = basin_p[d];
-        if v < class_dry_mm {
-            0
-        } else {
-            1 + (0..cuts.len())
-                .filter(|&k| v >= class_thr[m * cuts.len() + k])
-                .count()
-        }
-    };
-
-    // 3b. Other variables: tables and normal scores, one (unit, variable) per task.
-    say("tables of the other variables");
-    let z_levels: Vec<f64> = Z_LEVELS.to_vec();
-    let mut e = vec![0.0f32; nd * VARS * u];
-    e.par_chunks_mut(VARS * u)
-        .enumerate()
-        .for_each(|(d, row)| row[..u].copy_from_slice(&z_precip[d * u..(d + 1) * u]));
-    drop(z_precip);
-    for m in 0..12 {
-        let month_days: Vec<usize> = (0..nd).filter(|&d| mon[d] == m).collect();
-        let win_class: Vec<usize> = win[m].iter().map(|&d| class_of_day(d, m)).collect();
-        let month_class: Vec<usize> = month_days.iter().map(|&d| class_of_day(d, m)).collect();
-        // Per (unit, variable): the tables of the six classes and the scores of the month's days.
-        let cells_out: Vec<(Vec<f64>, Vec<f32>)> = (0..u * OTHER)
-            .into_par_iter()
-            .map(|uk| {
-                let (unit, k) = (uk / OTHER, uk % OTHER);
-                let v = k + 1;
-                let mut cells: Vec<Vec<f32>> = vec![Vec::new(); CLASSES];
-                let mut all: Vec<f32> = Vec::with_capacity(win[m].len());
-                for (i, &d) in win[m].iter().enumerate() {
-                    let val = xv(d, unit, v);
-                    cells[win_class[i]].push(val);
-                    all.push(val);
-                }
-                all.sort_by(f32::total_cmp);
-                for c in cells.iter_mut() {
-                    c.sort_by(f32::total_cmp);
-                }
-                let mut tables = vec![0.0; CLASSES * Z_N];
-                for c in 0..CLASSES {
-                    let sample = if cells[c].len() >= MIN_CELL {
-                        &cells[c]
-                    } else {
-                        &all
-                    };
-                    let tab = &mut tables[c * Z_N..(c + 1) * Z_N];
-                    for (i, &lvl) in z_levels.iter().enumerate() {
-                        tab[i] = quantile_sorted(sample, lvl);
-                    }
-                    for i in 1..Z_N {
-                        if tab[i] < tab[i - 1] {
-                            tab[i] = tab[i - 1];
-                        }
-                    }
-                }
-                let scores: Vec<f32> = month_days
-                    .iter()
-                    .zip(&month_class)
-                    .map(|(&d, &c)| {
-                        let sample = if cells[c].len() >= MIN_CELL {
-                            &cells[c]
-                        } else {
-                            &all
-                        };
-                        norm_inv(empirical_level(sample, xv(d, unit, v))) as f32
-                    })
-                    .collect();
-                (tables, scores)
-            })
-            .collect();
-        for (uk, (tables, scores)) in cells_out.iter().enumerate() {
-            let (unit, k) = (uk / OTHER, uk % OTHER);
-            for c in 0..CLASSES {
-                let base = p.table_index(unit, k, m, c);
-                p.other_table[base..base + Z_N].copy_from_slice(&tables[c * Z_N..(c + 1) * Z_N]);
-            }
-            for (&d, &score) in month_days.iter().zip(scores) {
-                e[(d * VARS + k + 1) * u + unit] = score;
-            }
-        }
-    }
-
-    // 3c. Factor structure of the scores: basin-mean factor per variable, local residuals.
-    say("factors and residuals");
-    let n = OTHER * u;
-    for m in 0..12 {
-        let days = &win[m];
-        let nn = days.len() as f64;
-        // Basin-mean factor of each variable.
-        let mut bfac: Vec<Vec<f64>> = (0..OTHER)
-            .map(|k| {
-                days.par_iter()
-                    .map(|&d| {
-                        (0..u)
-                            .map(|unit| f64::from(e[(d * VARS + k + 1) * u + unit]))
-                            .sum::<f64>()
-                            / u as f64
-                    })
-                    .collect()
-            })
-            .collect();
-        for (k, col) in bfac.iter_mut().enumerate() {
-            let mu = mean(col);
-            col.iter_mut().for_each(|v| *v -= mu);
-            let sdv = (col.iter().map(|v| v * v).sum::<f64>() / nn)
-                .sqrt()
-                .max(1e-6);
-            p.other_sigma_b[m * OTHER + k] = sdv;
-            col.iter_mut().for_each(|v| *v /= sdv);
-        }
-        let mut cb = vec![0.0; OTHER * OTHER];
-        for a in 0..OTHER {
-            for b in 0..OTHER {
-                cb[a * OTHER + b] = bfac[a]
-                    .iter()
-                    .zip(&bfac[b])
-                    .map(|(x, y)| x * y)
-                    .sum::<f64>()
-                    / nn;
-            }
-        }
-        let cb = clip_to_correlation(&cb, OTHER, 1e-4);
-        p.other_cb[m * OTHER * OTHER..(m + 1) * OTHER * OTHER].copy_from_slice(&cb);
-        // Persistence of the basin factors: regression of today's factor on yesterday's factor
-        // on yesterday's weather class and on today's, so that the lag effect is not confounded with
-        // the class effect that the tables already carry.
-        for k in 0..OTHER {
-            // phi, one effect per class of yesterday, and an effect per wet class of today
-            let dim = 1 + CLASSES + (CLASSES - 1);
-            let mut ata = vec![0.0; dim * dim];
-            let mut atb = vec![0.0; dim];
-            let mut rows = Vec::new();
-            for i in 0..days.len() - 1 {
-                if days[i + 1] == days[i] + 1 {
-                    let mut x = vec![0.0; dim];
-                    x[0] = bfac[k][i];
-                    x[1 + class_of_day(days[i], m)] = 1.0;
-                    let today = class_of_day(days[i + 1], m);
-                    if today > 0 {
-                        x[CLASSES + today] = 1.0;
-                    }
-                    for a in 0..dim {
-                        atb[a] += x[a] * bfac[k][i + 1];
-                        for b in 0..dim {
-                            ata[a * dim + b] += x[a] * x[b];
-                        }
-                    }
-                    rows.push((x, bfac[k][i + 1]));
-                }
-            }
-            for a in 0..dim {
-                ata[a * dim + a] += 1e-6 * rows.len() as f64; // ridge for empty classes
-            }
-            let coef = super::numeric::solve_linear(&ata, &atb, dim);
-            let phi = coef[0].clamp(0.0, 0.98);
-            let mut rss = 0.0;
-            for (x, y) in &rows {
-                let pred: f64 = (0..dim).map(|a| coef[a] * x[a]).sum();
-                rss += (y - pred).powi(2);
-            }
-            let res_var = rss / rows.len().max(1) as f64;
-            p.other_phi_b[m * OTHER + k] = phi;
-            p.other_resid_scale[m * OTHER + k] = (res_var / (1.0 - phi * phi).max(0.05))
-                .sqrt()
-                .clamp(0.2, 1.2);
-            for c in 0..CLASSES {
-                p.other_delta[(m * OTHER + k) * CLASSES + c] = opt.class_lag_weight * coef[1 + c];
-                p.other_gamma[(m * OTHER + k) * CLASSES + c] = if c > 0 {
-                    opt.class_lag_weight * coef[CLASSES + c]
-                } else {
-                    0.0
-                };
-            }
-        }
-        // Loadings and standardised residuals, `n x days` (row `k * u + unit`).
-        let len = days.len();
-        let mut resid = vec![0.0; n * len];
-        let betas: Vec<f64> = resid
-            .par_chunks_mut(len.max(1))
-            .enumerate()
-            .map(|(row, out)| {
-                let (k, unit) = (row / u, row % u);
-                let col: Vec<f64> = days
-                    .iter()
-                    .map(|&d| f64::from(e[(d * VARS + k + 1) * u + unit]))
-                    .collect();
-                let mu = mean(&col);
-                // Unit variance, so that loading and residual share are consistent.
-                let col: Vec<f64> = {
-                    let sdv = (col.iter().map(|v| (v - mu).powi(2)).sum::<f64>() / nn)
-                        .sqrt()
-                        .max(1e-6);
-                    col.iter().map(|v| mu + (v - mu) / sdv).collect()
-                };
-                let beta = (col
-                    .iter()
-                    .zip(&bfac[k])
-                    .map(|(x, b)| (x - mu) * b)
-                    .sum::<f64>()
-                    / nn)
-                    .clamp(-0.9995, 0.9995);
-                let s = (1.0 - beta * beta).sqrt();
-                for ((o, x), b) in out.iter_mut().zip(&col).zip(&bfac[k]) {
-                    *o = (x - mu - beta * b) / s;
-                }
-                beta
-            })
-            .collect();
-        for (row, &beta) in betas.iter().enumerate() {
-            let (k, unit) = (row / u, row % u);
-            p.other_beta[(m * OTHER + k) * u + unit] = beta;
-        }
-        // Correlation of the residuals, written in place into the parameters.
-        let corr = &mut p.other_ceps[m * n * n..(m + 1) * n * n];
-        pairs::cross_products(&resid, n, len, corr);
-        corr.par_iter_mut().for_each(|c| *c /= nn);
-        let sdv: Vec<f64> = (0..n).map(|i| corr[i * n + i].max(1e-12).sqrt()).collect();
-        corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
-            for (j, c) in row.iter_mut().enumerate() {
-                *c /= sdv[i] * sdv[j];
-            }
-        });
-        // Block averages per pair of variables (each summed in index order).
-        let block: Vec<f64> = (0..OTHER * OTHER)
-            .into_par_iter()
-            .map(|kk| {
-                let (ka, kb) = (kk / OTHER, kk % OTHER);
-                let (mut sum, mut cnt) = (0.0, 0usize);
-                for i in 0..u {
-                    for j in 0..u {
-                        if ka == kb && i == j {
-                            continue;
-                        }
-                        sum += corr[(ka * u + i) * n + kb * u + j];
-                        cnt += 1;
-                    }
-                }
-                sum / cnt.max(1) as f64
-            })
-            .collect();
-        corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
-            for (j, c) in row.iter_mut().enumerate() {
-                *c = if i == j {
-                    1.0
-                } else {
-                    (1.0 - opt.shrink) * *c + opt.shrink * block[(i / u) * OTHER + j / u]
-                };
-            }
-        });
-        let phis: Vec<f64> = (0..OTHER)
-            .into_par_iter()
-            .map(|k| {
-                let (mut num, mut den) = (0.0, 0.0);
-                for i in 0..len - 1 {
-                    if days[i + 1] == days[i] + 1 {
-                        for unit in 0..u {
-                            let r = &resid[(k * u + unit) * len..(k * u + unit + 1) * len];
-                            num += r[i] * r[i + 1];
-                            den += r[i].powi(2);
-                        }
-                    }
-                }
-                (num / den.max(1e-12)).clamp(0.0, 0.98)
-            })
-            .collect();
-        p.other_phi_eps[m * OTHER..(m + 1) * OTHER].copy_from_slice(&phis);
-    }
-
-    // 4a. Monthly climatology of the basin mean, and block statistics of the scores.
-    say("slow statistics");
-    for v in 0..VARS {
-        let series = basin_mean(&raw_x, u, VARS, v, None);
-        let table = period_table(first_day, &series, v == 0);
-        for m in 0..12 {
-            p.clim_mean[v * 12 + m] = table.month_means()[m];
-            p.clim_sd[v * 12 + m] = table.month_sds()[m];
-        }
-    }
-    let score_series: Vec<Vec<f64>> = (0..VARS)
-        .map(|v| {
-            (0..nd)
-                .into_par_iter()
-                .map(|d| {
-                    (0..u)
-                        .map(|unit| f64::from(e[(d * VARS + v) * u + unit]))
-                        .sum::<f64>()
-                        / u as f64
-                })
-                .collect()
-        })
-        .collect();
-    drop(e);
     // Calendar-month means of the scores, standardised per month across years.
     let tables: Vec<_> = score_series
         .iter()
