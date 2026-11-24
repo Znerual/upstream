@@ -72,8 +72,10 @@ layer), so the fund pays the sewer connection grants of the national build-out (
 1990s, 1.04 bn EUR outstanding in 2020); the floods of 1965 (512 MEUR repairs), 1975 and 2002 (597 MEUR) are the
 largest single costs. The supply changes remove the drought emergency supply and raise the tariff revenue threefold.
 
-**Speed**: a campaign turn of the country package 151 ms before the layers, 1,255 ms with them before tuning, about
-300 ms after (sparse supply volumes, row-wise mixing, empty tiles skipped; `real_campaign_season_time`, 8 seasons).
+**Speed**: a campaign turn of the country package 151 ms before the layers, 1,255 ms with them before tuning (plus
+about 1 s from the irrigation fields), about 300 ms after (sparse supply volumes, row-wise mixing, empty tiles skipped,
+irrigation efficiency cached, rainfed fields not stepped in the game; `real_campaign_season_time`, 8 seasons; 340 ms
+measured at a load average of 25).
 ## 2026-11-24: layered soil and new donors (recalibration of all donors, country model)
 
 Roadmap item 12 (`docs/modules/soil.md`) and seven new donor catchments for the regions where the country model had no

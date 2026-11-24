@@ -513,7 +513,8 @@ impl Landscape {
                         .map_err(|_| "class_areas.csv: bad area")?;
                 }
             }
-            let system = IrrigationSystem::new(&table, &area, None);
+            // The game uses the demand of the irrigated fields only (rainfed fields ask for nothing).
+            let system = IrrigationSystem::new(&table, &area, None).irrigated_only();
             let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
             landscape.irrigation = Some(Irrigation {
                 system,

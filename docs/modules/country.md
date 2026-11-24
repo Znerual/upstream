@@ -327,9 +327,11 @@ files done), so the package keeps the Ybbs patterns as the stand-in. To finish: 
 ### 6.4 Speed
 
 A campaign turn of the country package (season, 909 units, with water use, quality and health chain and society):
-151 ms before the layers, 1,255 ms with them before tuning, about 300 ms after (`real_campaign_season_time`): the
-drinking-water chain keeps the volumes per node sparse, the cholera mixing runs row by row, land tiles without area
-are skipped. Loading and spin-up take 25 to 30 s (lakes and tiles slow the convergence of the spin-up; 9 s without the
+151 ms before the layers, 1,255 ms with them before tuning (and about 1 s more from the irrigation fields), about
+300 ms after (`real_campaign_season_time`; 280 to 470 ms on a machine under load): the drinking-water chain keeps the
+volumes per node sparse, the cholera mixing runs row by row, land tiles without area are skipped, the irrigation
+efficiency per unit is computed once instead of scanning all field groups every day, and the game steps the irrigated
+fields only (rainfed fields ask for no water). Loading and spin-up take 25 to 30 s (lakes and tiles slow the convergence of the spin-up; 9 s without the
 layers).
 
 ## 5. Tests
