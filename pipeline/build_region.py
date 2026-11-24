@@ -728,6 +728,8 @@ class Catchment:
                     args += ["--glacier-albedo-weight", k["glacier_albedo_weight"]]
             if k.get("glacier_snow_albedo"):
                 args += ["--glacier-snow-albedo", k["glacier_snow_albedo"]]
+                if "glacier_snow_albedo_days" in k:  # e-folding time of the snow albedo decay
+                    args += ["--glacier-snow-albedo-days", k["glacier_snow_albedo_days"]]
             if "glacier_balance" in k:
                 names = k["glacier_balance"] if isinstance(k["glacier_balance"], list) else [k["glacier_balance"]]
                 args += ["--glacier-balance",
