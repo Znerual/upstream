@@ -48,6 +48,7 @@
 //!   [`LocalKnowledge`] is the minimal implementation; implement the trait for the views
 //!   crate's state and pass it to [`Campaign::set_knowledge`].
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -72,13 +73,14 @@ use upstream_sim::{
         stations::Location,
     },
     quality::supply::{NodeSeason, PublicHealth},
-    water_use::allocate::Law,
+    water_use::allocate::{Allocation, Law},
 };
 
 use crate::calendar::Season;
 use crate::game::{Game, SeasonReport};
 use crate::landscape::Setup;
 use crate::landscape_actions::{LandscapeActions, LandscapeRules};
+use crate::ownership::{NeighbourShare, Ownership};
 use crate::water::{
     ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
     SeasonSetup, SupplyReport, TreatmentLevel, WaterModel, consumptive_fractions,
@@ -199,6 +201,14 @@ impl Action {
             Self::FloodProtection { unit, persons } => {
                 format!("Flood protection at unit {unit} for {persons:.0} people")
             }
+        }
+    }
+
+    /// Every unit the action touches (both ends of a pipeline).
+    pub fn units(&self) -> Vec<usize> {
+        match self {
+            Self::Pipeline { from, to, .. } => vec![*from, *to],
+            other => other.site_unit().into_iter().collect(),
         }
     }
 
@@ -516,6 +526,8 @@ pub struct Campaign {
     pub scape: LandscapeActions,
     /// Front pages of the seasons with historic world events (`news.rs`).
     news: Vec<news::FrontPage>,
+    /// Owner of every unit: the player's or a neighbour's (simulated, not governed).
+    owners: Ownership,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
 }
@@ -561,6 +573,7 @@ impl Campaign {
         landscape: Option<crate::landscape::Landscape>,
     ) -> Result<(Self, Game), String> {
         let units = package.units();
+        let owners = Ownership::new(package.owners.as_ref(), units, &cfg)?;
         if demand.units() != units {
             return Err(format!(
                 "demand table has {} units, the package {units}",
@@ -617,7 +630,11 @@ impl Campaign {
             upstream_game::world_events::record_past(&cfg, &mut state, (d.year, d.month, d.day));
         }
         let inputs = policy::sim_inputs(&cfg, &state);
-        let (capital, roles) = roles_of(&start, &params);
+        let (capital, roles) = roles_of(&start, &params, &owners);
+        let mut scape = LandscapeActions::new();
+        if owners.has_foreign() {
+            scape.own = owners.own_mask();
+        }
         let campaign = Self {
             cfg,
             params,
@@ -642,8 +659,9 @@ impl Campaign {
             history: None,
             units,
             stress: 1.0,
-            scape: LandscapeActions::new(),
+            scape,
             news: Vec::new(),
+            owners,
             flood_stats,
         };
         Ok((campaign, game))
@@ -711,6 +729,18 @@ impl Campaign {
         self.mean_outflow_m3s[unit]
     }
 
+    /// Owner of every unit (the player's or a neighbour's, [`Ownership`]).
+    pub fn ownership(&self) -> &Ownership {
+        &self.owners
+    }
+
+    /// Units, area, people and demand of every neighbour that owns units of the package, at the
+    /// date of the game.
+    pub fn neighbour_shares(&self, game: &Game) -> Vec<NeighbourShare> {
+        let area: Vec<f64> = game.package().reaches.iter().map(|r| r.area_km2).collect();
+        self.owners.neighbour_shares(&self.demand_now(game), &area)
+    }
+
     /// Sandbox lever: multiplies every water demand (not the population) by `factor`. The
     /// real upper Ybbs uses a few hundred m3/day against flows of m3/s, so without it
     /// shortage never happens there; the factor stands for a thirstier country or a smaller
@@ -750,14 +780,43 @@ impl Campaign {
             .map_or(self.state.year(), |d| d.season_year())
     }
 
-    /// Factor from catchment volumes to country volumes (see the module documentation).
+    /// Factor from catchment volumes to country volumes (see the module documentation); only
+    /// the player's units count.
     pub fn scale(&self, rows: &[DemandRow]) -> f64 {
-        let pop: f64 = rows.iter().map(|r| r.population).sum();
+        let pop: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
         if pop > 0.0 {
             self.cfg.country.country.population / pop
         } else {
             1.0
         }
+    }
+
+    /// The player's rows of `rows` (per unit) with their unit index; foreign units left out.
+    fn own_rows<'a>(
+        &'a self,
+        rows: &'a [DemandRow],
+    ) -> impl Iterator<Item = (usize, &'a DemandRow)> + 'a {
+        rows.iter()
+            .enumerate()
+            .filter(|(u, _)| self.owners.is_own(*u))
+    }
+
+    /// The daily allocations of a season with only the claims of the player's nodes (one node
+    /// per unit); the input of the national figures. Unchanged without foreign units.
+    fn own_allocations<'a>(&self, allocations: &'a [Allocation]) -> Cow<'a, [Allocation]> {
+        if !self.owners.has_foreign() {
+            return Cow::Borrowed(allocations);
+        }
+        Cow::Owned(
+            allocations
+                .iter()
+                .map(|a| {
+                    let mut a = a.clone();
+                    a.claims.retain(|c| self.owners.is_own(c.node));
+                    a
+                })
+                .collect(),
+        )
     }
 
     // ----- infrastructure ----------------------------------------------------------------
@@ -844,6 +903,12 @@ impl Campaign {
                 Err(format!("unit {u} does not exist"))
             }
         };
+        // Foreign units are simulated, not governed: no project, station or land order there
+        // (a pipeline neither takes from nor delivers to one).
+        for u in action.units() {
+            check_unit(u)?;
+            self.owners.guard(u)?;
+        }
         let rows = self.demand_now(game);
         let committed = self.committed();
         let mut warnings = Vec::new();
@@ -1462,11 +1527,39 @@ impl Campaign {
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
         if let Some(water) = basin.water.as_mut() {
-            self.model.set_season(
-                water,
-                &SeasonSetup::new(&rows, season, &self.inputs),
-                &self.params,
-            );
+            self.set_season(&self.model, water, &rows, season, &self.inputs);
+        }
+    }
+
+    /// Sets the demands, permits and law of the coming season ([`WaterModel::set_season`]); the
+    /// player's demand multipliers and permit scale apply to the player's units only, foreign
+    /// units keep the demand of the table.
+    fn set_season(
+        &self,
+        model: &WaterModel,
+        water: &mut upstream_sim::basin::WaterSystem,
+        rows: &[DemandRow],
+        season: Season,
+        inputs: &SimInputs,
+    ) {
+        let setup = SeasonSetup::new(rows, season, inputs);
+        if !self.owners.has_foreign() {
+            model.set_season(water, &setup, &self.params);
+            return;
+        }
+        let neutral = SeasonSetup {
+            multipliers: [1.0; 5],
+            permit_scale: 1.0,
+            ..SeasonSetup::new(rows, season, inputs)
+        };
+        model.set_season(water, &neutral, &self.params);
+        let foreign: Vec<(usize, Vec<_>)> = (0..rows.len().min(water.nodes.len()))
+            .filter(|u| !self.owners.is_own(*u))
+            .map(|u| (u, water.nodes[u].demands.clone()))
+            .collect();
+        model.set_season(water, &setup, &self.params);
+        for (u, demands) in foreign {
+            water.nodes[u].demands = demands;
         }
     }
 
@@ -1599,7 +1692,15 @@ impl Campaign {
         let report = game
             .advance_season()
             .ok_or("no full season left in the forcing")?;
-        let supply = SupplyReport::from_allocations(&report.allocations, &self.model);
+        // The sectors (national supply) count the player's units, the per-unit lines every unit.
+        let mut supply = SupplyReport::from_allocations(&report.allocations, &self.model);
+        if self.owners.has_foreign() {
+            supply.sectors = SupplyReport::from_allocations(
+                &self.own_allocations(&report.allocations),
+                &self.model,
+            )
+            .sectors;
+        }
         let nodes = game.basin_mut().season_report();
         self.scape.nodes.clone_from(&nodes);
         if let Some(l) = game.landscape.as_mut() {
@@ -1743,12 +1844,16 @@ impl Campaign {
         k: f64,
         nodes: &[NodeSeason],
     ) -> (SeasonSummary, f64) {
+        // National figures: only the player's units (foreign units are simulated, not governed).
         let mut b = SummaryBuilder::new();
-        for a in &report.allocations {
+        for a in self.own_allocations(&report.allocations).iter() {
             b.add_allocation(a, &self.roles, 1.0);
         }
-        let people: f64 = rows.iter().map(|r| r.population).sum();
-        let connected: f64 = rows.iter().map(|r| r.connected_population).sum();
+        let people: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
+        let connected: f64 = self
+            .own_rows(rows)
+            .map(|(_, r)| r.connected_population)
+            .sum();
         let emissions_index = game.climate.as_ref().map_or(1.0, |c| {
             c.emissions_index(
                 game.current_date()
@@ -1756,17 +1861,18 @@ impl Campaign {
             )
         });
         if !nodes.is_empty() {
-            // Real health outcome of the drinking-water chain of the quality module.
-            let pairs: Vec<(f64, f64)> = rows
-                .iter()
-                .map(|r| {
+            // Real health outcome of the drinking-water chain of the quality module, of the
+            // player's units.
+            let (own_nodes, pairs): (Vec<NodeSeason>, Vec<(f64, f64)>) = self
+                .own_rows(rows)
+                .filter_map(|(u, r)| {
                     let c = r.connected_population.min(r.population);
-                    (c, r.population - c)
+                    Some((*nodes.get(u)?, (c, r.population - c)))
                 })
-                .collect();
+                .unzip();
             self.scape.add_health(
                 &mut b,
-                nodes,
+                &own_nodes,
                 &pairs,
                 k,
                 self.params.treatment.untreated_safe_share,
@@ -1803,6 +1909,9 @@ impl Campaign {
         let (mut good, mut total) = (0usize, 0usize);
         for day in &report.daily_unit_outflow_m3s {
             for (u, q) in day.iter().enumerate() {
+                if !self.owners.is_own(u) {
+                    continue;
+                }
                 total += 1;
                 if *q >= 0.1 * self.mean_outflow_m3s[u] {
                     good += 1;
@@ -1817,7 +1926,7 @@ impl Campaign {
         // Safe water: people behind a working plant, plus the safe share of the untreated
         // supply (protected springs and groundwater).
         let mut safe = 0.0;
-        for (u, r) in rows.iter().enumerate() {
+        for (u, r) in self.own_rows(rows) {
             let share = if treatment[u] >= TreatmentLevel::Basic {
                 1.0
             } else {
@@ -1959,7 +2068,12 @@ impl Campaign {
                 text: format!("Project finished: {}.", action.label()),
             });
         }
-        for (_, text) in self.scape.quality_messages(&self.scape.nodes) {
+        for (_, text) in self
+            .scape
+            .quality_messages(&self.scape.nodes)
+            .into_iter()
+            .filter(|(u, _)| self.owners.is_own(*u))
+        {
             messages.push(Message {
                 kind: "quality".into(),
                 text,
@@ -2119,11 +2233,7 @@ impl Campaign {
         let season = game.current_date().map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
         if let Some(water) = basin.water.as_mut() {
-            model.set_season(
-                water,
-                &SeasonSetup::new(&rows, season, inputs),
-                &self.params,
-            );
+            self.set_season(&model, water, &rows, season, inputs);
         }
         (basin, model)
     }
@@ -2613,13 +2723,14 @@ fn upstream_units(reaches: &[upstream_sim::river::Reach], unit: usize) -> Vec<us
     out
 }
 
-/// Capital and rural roles from the start population: the largest unit is the capital of the
-/// game's catchment; units with less than `rural_population_ratio` of its population are
-/// rural.
-fn roles_of(rows: &[DemandRow], params: &ActionParams) -> (usize, NodeRoles) {
+/// Capital and rural roles from the start population: the largest of the player's units is the
+/// capital of the game's catchment; the player's units with less than `rural_population_ratio`
+/// of its population are rural (foreign units have no role, [`Ownership`]).
+fn roles_of(rows: &[DemandRow], params: &ActionParams, owners: &Ownership) -> (usize, NodeRoles) {
     let capital = rows
         .iter()
         .enumerate()
+        .filter(|(u, _)| owners.is_own(*u))
         .max_by(|a, b| a.1.population.total_cmp(&b.1.population))
         .map_or(0, |(u, _)| u);
     let top = rows[capital].population;
@@ -2627,7 +2738,9 @@ fn roles_of(rows: &[DemandRow], params: &ActionParams) -> (usize, NodeRoles) {
         .iter()
         .enumerate()
         .filter(|(u, r)| {
-            *u != capital && r.population < params.day_zero.rural_population_ratio * top
+            *u != capital
+                && owners.is_own(*u)
+                && r.population < params.day_zero.rural_population_ratio * top
         })
         .map(|(u, _)| u)
         .collect();
@@ -2680,5 +2793,7 @@ mod health;
 #[cfg(test)]
 mod landscape_tests;
 pub mod news;
+#[cfg(test)]
+mod ownership_tests;
 #[cfg(test)]
 mod tests;

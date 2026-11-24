@@ -872,6 +872,7 @@ mod tests {
             },
             observed_m3s: obs,
             zones: None,
+            owners: None,
             pet_co2_rise: None,
         }
     }

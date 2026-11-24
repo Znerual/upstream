@@ -83,6 +83,9 @@ func run(dir: String) -> int:
 	if h.is_empty() or h["neighbours"].is_empty() or h["treaty"] == "":
 		return _fail("health status incomplete: %s" % h)
 	print("health: law ", h["law_id"], ", nodes ", h["nodes"], ", care ", h["care_level"])
+	var owner_error := _owners(sim, actions)
+	if owner_error != "":
+		return _fail(owner_error)
 	# A package without land cover and quality loads (the country package so far,
 	# docs/modules/country.md) skips their checks; its wetlands are still checked.
 	if not info["land_cover"] or not info["quality"]:
@@ -179,6 +182,33 @@ func run(dir: String) -> int:
 ## Wetland layer (docs/modules/wetlands.md): the view draws, the tool's limits come from Rust, a
 ## restore order goes through the budget and changes the share. Skipped for a package without
 ## the layer.
+## Foreign units of a country package (owners.csv): simulated, not governed. The build tools refuse
+## them with the reason, they have a neighbour, and their figures are attributed to it.
+func _owners(sim, actions) -> String:
+	var owners: PackedStringArray = actions.unit_owners()
+	if owners.size() != sim.unit_count():
+		return "unit_owners has %d entries for %d units" % [owners.size(), sim.unit_count()]
+	var foreign := -1
+	var count := 0
+	for u in owners.size():
+		if owners[u] != "":
+			count += 1
+			if foreign < 0:
+				foreign = u
+	if foreign < 0:
+		if not actions.neighbour_shares().is_empty():
+			return "neighbour shares without foreign units"
+		print("owners: every unit is the player's")
+		return ""
+	var q: Dictionary = actions.quote("wells", {"unit": foreign, "capacity_m3d": 1000.0})
+	if q["ok"] or not ("simulated, not governed" in str(q["error"])):
+		return "a foreign unit was not refused: %s" % q
+	if not actions.unit_info(foreign)["foreign"] or actions.neighbour_shares().is_empty():
+		return "foreign unit %d has no owner in unit_info or neighbour_shares" % foreign
+	print("owners: %d foreign units; unit %d refused: %s" % [count, foreign, q["error"]])
+	return ""
+
+
 func _wetlands(dir: String) -> int:
 	var c := _campaign(dir, false, false)
 	if c[2] != "":
@@ -195,7 +225,10 @@ func _wetlands(dir: String) -> int:
 	# The unit with the largest room for restoration.
 	var best := -1
 	var room := 0.0
+	var owners: PackedStringArray = actions.unit_owners()
 	for u in sim.unit_count():
+		if u < owners.size() and owners[u] != "":
+			continue  # foreign units are not governed
 		var i: Dictionary = actions.wetland_info(u)
 		if not i.is_empty() and i["max_share"] - i["share"] > room:
 			room = i["max_share"] - i["share"]

@@ -270,6 +270,22 @@ Summits: every `interval_years` from `first_year`; the player pledges an emissio
 summit (no pledge costs reputation); at the next summit the achieved share of the pledged cut sets
 the reputation change.
 
+### Foreign units belong to the AI neighbour
+
+A country package may cover units abroad (river stretches that drain into the country or that its
+rivers cross). The package's `owners.csv` (`unit,owner,neighbour`, from the pipeline's country
+mask) names for each such unit the neighbour id of `[[neighbour]]` in `society.toml`; the game
+refuses an id the configuration lacks. Foreign units are simulated, not governed
+(`sim/upstream-godot/src/ownership.rs`): hydrology, demand, towns and the quality chain run, but every
+player action there is refused ("unit 812 belongs to Germany: foreign units are simulated, not
+governed"), the player's demand multipliers and permit scale do not act on them, and the
+`SeasonSummary` (supply, served share, population and country scale, safe water, health, ecology),
+the capital and rural roles, the wetland approval balance and the national reports count only the
+player's units. Their units, area, people and demand are attributed to the neighbour
+(`Campaign::neighbour_shares`, the supply window). Without `owners.csv` every unit is the player's.
+Still national for all units: the allocation law of the water system and the fertiliser,
+road-salt and public-health multipliers of the quality chain (single values there).
+
 ## Cholera: introduction, declaration and fog (`epidemic.rs`)
 
 The transmission model is in `upstream-sim` (`quality/epidemic.rs`, docs/modules/quality.md, Severe

@@ -1,0 +1,148 @@
+//! Foreign units in the campaign: simulated, not governed (`crate::ownership`).
+
+use super::tests::{WATER_USE, demand, package, regions};
+use super::*;
+use crate::package::Owners;
+
+/// Campaign of the four-unit test package; `foreign` units belong to the first neighbour of
+/// the society configuration, `owners` false: no owner table at all.
+fn campaign_owned(foreign: &[usize], owners: bool) -> (Campaign, Game, String) {
+    let cfg = Config::load(&regions().join("common"), &regions().join("austria")).unwrap();
+    let neighbour = cfg.country.neighbour[0].clone();
+    let params =
+        ActionParams::from_toml(include_str!("../../../../regions/common/actions.toml")).unwrap();
+    let mut p = package(8);
+    if owners {
+        p.owners = Some(Owners {
+            country: (0..4)
+                .map(|u| if foreign.contains(&u) { "XXX" } else { "YYY" }.to_string())
+                .collect(),
+            neighbour: (0..4)
+                .map(|u| foreign.contains(&u).then(|| neighbour.id.clone()))
+                .collect(),
+        });
+    }
+    let centroids = vec![(0.0, 0.0), (6.0, 0.0), (0.0, 8.0), (3.0, 4.0)];
+    let (c, g) = Campaign::new(p, cfg, params, demand(1.0), WATER_USE, centroids, 11).unwrap();
+    (c, g, neighbour.name)
+}
+
+#[test]
+fn actions_on_foreign_units_are_refused_with_the_owner() {
+    let (mut c, g, name) = campaign_owned(&[2], true);
+    let refused = format!("unit 2 belongs to {name}: foreign units are simulated, not governed");
+    let wells = Action::Wells {
+        unit: 2,
+        capacity_m3d: 500.0,
+    };
+    assert_eq!(c.quote(&g, &wells).unwrap_err(), refused);
+    assert_eq!(c.plan(&g, wells).unwrap_err(), refused);
+    // A pipeline may neither take from nor deliver to a foreign unit.
+    for (from, to) in [(2, 0), (0, 2)] {
+        let pipe = Action::Pipeline {
+            from,
+            to,
+            capacity_m3d: 500.0,
+        };
+        assert_eq!(c.quote(&g, &pipe).unwrap_err(), refused);
+    }
+    let land = Action::LandUse {
+        unit: 2,
+        targets: vec![("forest".into(), 0.5)],
+        units: 0.0,
+    };
+    assert_eq!(c.quote(&g, &land).unwrap_err(), refused);
+    // The player's units stay open.
+    assert!(
+        c.quote(
+            &g,
+            &Action::Wells {
+                unit: 0,
+                capacity_m3d: 500.0
+            }
+        )
+        .is_ok()
+    );
+    assert!(c.planned().is_empty());
+}
+
+#[test]
+fn national_figures_count_only_the_players_units() {
+    let (mut c, mut g, _) = campaign_owned(&[2], true);
+    let (mut all, mut ga, _) = campaign_owned(&[], false);
+    // The largest town (unit 2) is abroad: the capital is the largest of the player's units.
+    assert_eq!(all.capital_unit(), 2);
+    assert_eq!(c.capital_unit(), 0);
+    // The country scale divides by the player's people only.
+    let rows = c.demand_now(&g);
+    let own: f64 = [0, 1, 3].iter().map(|&u| rows[u].population).sum();
+    let country = c.config().country.country.population;
+    assert!((c.scale(&rows) - country / own).abs() < 1e-9 * country);
+    assert!(c.scale(&rows) > all.scale(&rows));
+
+    c.advance(&mut g).unwrap();
+    all.advance(&mut ga).unwrap();
+    let out = c.last().unwrap();
+    // Every unit is simulated: the foreign unit has its own supply line ...
+    let line = |u: usize| out.supply.unit(u).unwrap().requested_m3;
+    assert!(line(2) > 0.0);
+    // ... but the national supply is the sum of the player's units.
+    let own_requested = line(0) + line(1) + line(3);
+    let national = out.supply.requested_m3();
+    assert!(
+        (national - own_requested).abs() < 1e-6 * national,
+        "{national} vs {own_requested}"
+    );
+    assert!(national < all.last().unwrap().supply.requested_m3());
+    // Per-neighbour figures carry the foreign unit.
+    let shares = c.neighbour_shares(&g);
+    assert_eq!(shares.len(), 1);
+    assert_eq!(shares[0].units, 1);
+    assert_eq!(shares[0].population, c.demand_now(&g)[2].population);
+    assert!(all.neighbour_shares(&ga).is_empty());
+}
+
+#[test]
+fn the_players_laws_do_not_scale_foreign_demand() {
+    let (c, g, _) = campaign_owned(&[1], true);
+    let mut water = g.basin().water.clone().unwrap();
+    let rows = c.demand_now(&g);
+    let mut inputs = c.inputs().clone();
+    inputs.demand_multiplier = [1.0; 5];
+    inputs.permit_scale = 1.0;
+    c.set_season(&c.model, &mut water, &rows, Season::Summer, &inputs);
+    let base: Vec<Vec<f64>> = water
+        .nodes
+        .iter()
+        .map(|n| n.demands.iter().map(|d| d.demand_m3d).collect())
+        .collect();
+    inputs.demand_multiplier = [0.5; 5];
+    inputs.permit_scale = 0.5;
+    c.set_season(&c.model, &mut water, &rows, Season::Summer, &inputs);
+    let total = |u: usize| {
+        water.nodes[u]
+            .demands
+            .iter()
+            .map(|d| d.demand_m3d)
+            .sum::<f64>()
+    };
+    let base_total = |u: usize| base[u].iter().sum::<f64>();
+    assert!(total(0) < base_total(0));
+    assert_eq!(total(1), base_total(1));
+}
+
+#[test]
+fn an_owner_table_without_foreign_units_changes_nothing() {
+    let (mut a, mut ga, _) = campaign_owned(&[], false);
+    let (mut b, mut gb, _) = campaign_owned(&[], true);
+    for _ in 0..2 {
+        a.advance(&mut ga).unwrap();
+        b.advance(&mut gb).unwrap();
+    }
+    let (x, y) = (a.last().unwrap(), b.last().unwrap());
+    assert_eq!(x.supply, y.supply);
+    assert_eq!(x.safe_share, y.safe_share);
+    assert_eq!(x.turn.budget.debt_after, y.turn.budget.debt_after);
+    assert_eq!(a.state().population, b.state().population);
+    assert_eq!(a.capital_unit(), b.capital_unit());
+}
