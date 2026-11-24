@@ -96,6 +96,10 @@ pub struct RiverNetwork {
     /// Muskingum-Cunge routing of the large reaches ([`crate::channel`]); `None`: every reach is
     /// a linear reservoir.
     pub channel: Option<ChannelRouting>,
+    /// Share of the reach's routed outflow that passes through its water body, 0 to 1 (empty:
+    /// all of it). A lake or reservoir on a side stream of its unit takes only the share of its
+    /// own catchment ([`RiverNetwork::set_waterbody_share`]); the rest bypasses it.
+    pub waterbody_share: Vec<f64>,
     order: Vec<usize>,
 }
 
@@ -179,6 +183,7 @@ impl RiverNetwork {
             floodplains: Vec::new(),
             polders: Vec::new(),
             channel: None,
+            waterbody_share: Vec::new(),
             reaches,
             order,
         }
@@ -277,8 +282,22 @@ impl RiverNetwork {
         self.waterbodies[reach] = Some(body);
     }
 
+    /// Sets the share of the routed outflow of `reach` that passes through its water body
+    /// (clamped to 0..1; 1 for a body on the reach's main river). The water body sits at the
+    /// reach outlet; a body on a side stream receives the share of its own catchment, the
+    /// rest of the reach's water flows past it and joins its outflow.
+    pub fn set_waterbody_share(&mut self, reach: usize, share: f64) {
+        if self.waterbody_share.len() != self.reaches.len() {
+            self.waterbody_share = vec![1.0; self.reaches.len()];
+        }
+        self.waterbody_share[reach] = share.clamp(0.0, 1.0);
+    }
+
     /// Removes the water body at `reach` and returns the water it held, m3.
     pub fn remove_waterbody(&mut self, reach: usize) -> f64 {
+        if let Some(s) = self.waterbody_share.get_mut(reach) {
+            *s = 1.0;
+        }
         self.waterbodies[reach]
             .take()
             .map_or(0.0, |b| b.storage_m3())
@@ -402,11 +421,15 @@ impl RiverNetwork {
                 }
             }
             if let Some(body) = self.waterbodies[i].as_mut() {
+                // The outlet structure (water body and bypass) takes the reach's outflow; the
+                // quality boxes treat it as one outlet.
                 day.body_inflow_m3[i] = out_volume;
                 day.body_storage_start_m3[i] = body.storage_m3();
+                let share = self.waterbody_share.get(i).copied().unwrap_or(1.0);
+                let bypass = out_volume * (1.0 - share);
                 let o = body.step(
                     &lakes::Forcing {
-                        inflow_m3: out_volume,
+                        inflow_m3: out_volume - bypass,
                         precip_mm: input.precip_mm,
                         evaporation_mm: input.evaporation_mm,
                         withdrawal_m3: input.withdrawal_m3,
@@ -414,7 +437,7 @@ impl RiverNetwork {
                     },
                     day_of_year,
                 );
-                out_volume = o.outflow_m3;
+                out_volume = o.outflow_m3 + bypass;
                 day.withdrawn_m3[i] = o.withdrawal_m3;
                 day.evaporation_m3[i] = o.evaporation_m3;
                 day.precipitation_m3[i] = o.precipitation_m3;
@@ -764,5 +787,47 @@ mod tests {
         }
         let error = start + input - output - net.total_storage();
         assert!(error.abs() < 1e-6 * input, "balance error {error} m3");
+    }
+
+    /// A lake on a side stream of its reach takes only its share of the reach's water: the
+    /// balance closes, a share of 0 changes nothing and a smaller share attenuates less.
+    #[test]
+    fn a_side_stream_lake_takes_its_share_and_conserves_water() {
+        use crate::lakes::{Bathymetry, Lake, LakeParams};
+        let lake = || {
+            Waterbody::Lake(Lake::new(LakeParams {
+                bathymetry: Bathymetry::from_volume_area(4.0e6, 1.0e6, 1.5),
+                sill_level_m: 4.0,
+                weir_width_m: 2.0,
+                weir_coefficient: 1.8,
+            }))
+        };
+        let run = |share: Option<f64>| {
+            let mut net = y_network();
+            if let Some(f) = share {
+                net.set_waterbody(2, lake());
+                net.set_waterbody_share(2, f);
+            }
+            let start = net.total_storage();
+            let (mut input, mut output, mut peak) = (0.0, 0.0, 0.0_f64);
+            for day in 0..120 {
+                let runoff = [if day == 10 { 40.0 } else { 1.0 }, 1.0, 1.0];
+                input += runoff
+                    .iter()
+                    .zip(&net.reaches)
+                    .map(|(r, x)| r * x.area_km2 * 1000.0)
+                    .sum::<f64>();
+                let q = net.step(&runoff, 0.5)[2];
+                output += q * DAY_S;
+                peak = peak.max(q);
+            }
+            let error = start + input - output - net.total_storage();
+            assert!(error.abs() < 1e-6 * input, "balance error {error} m3");
+            peak
+        };
+        let none = run(None);
+        assert!((run(Some(0.0)) - none).abs() < 1e-9);
+        let (half, full) = (run(Some(0.5)), run(Some(1.0)));
+        assert!(full < half && half < none, "peaks {full} {half} {none}");
     }
 }

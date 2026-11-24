@@ -195,6 +195,25 @@ The alpha excess of the Inn, the Drau, the Salzach and the Austrian Danube (1.2 
 30-day means, not in the flood peaks (annual maxima 0.94 of the observed at Hainburg before this change); it points to
 seasonal storage the country model leaves out, the Alpine storage reservoirs and the lakes.
 
+**Lakes and reservoirs in the country runs (round 5, 2026-11-24).** The country runs place the region table of the
+`waterbodies` step (HydroLAKES, GDW, GLOBathy and the national volumes of `regions/austria/reservoirs.csv`; parameters in
+`docs/modules/lakes.md`) as the game does: the bodies that exist in the first forcing year before the spin-up, the later
+dams empty in their construction year (`--waterbodies`, `WaterbodySchedule`; the pipeline passes the table to the
+`validate` and `seeds` steps, and the step now runs before them). On the domain of 1,216 units: 189 bodies, among them
+the Salzkammergut lakes (Attersee, Traunsee, Mondsee, Hallstaetter See, Grundlsee, Irrsee; the Wolfgangsee on a side
+stream share), the Carinthian lakes, Neusiedl (a lake with its weir, as in the game), the Bavarian lakes in the domain
+(Chiemsee, Tegernsee, Walchensee, Waginger See; the Ammersee and Starnberger See lie above the Amper cut, whose observed
+inflow carries them), the Forggensee (Rosshaupten) and Sylvenstein, the Alpine storage reservoirs (Koelnbrein,
+Gepatsch, Schlegeis, Zillergruendl, Mooserboden, Durlassboden, Finstertal, Tauernmoos) and the run-of-river chains of
+the Lech, the Danube and the Drau. Operation by purpose (`regions/common/waterbodies.toml`): hydropower storage follows
+the seasonal rule curve that fills with the melt (25 % of the live storage in March and April, full in August and
+September) and draws down in winter; flood control, supply and run-of-river keep their curves. The hydropower agent
+(not yet merged) can replace the curves. Bodies on a side stream of their unit take the share of their catchment
+(`docs/modules/lakes.md`, "Share"). Open: the transfer tunnels of the storage plants (Kaunertal, Kaprun, Malta and
+Zillertal collect from neighbouring valleys) are not modelled, so the storage reservoirs see only their own catchment
+share; one body per unit drops the Wasserfallboden beside the Mooserboden; the zone calibrations and the seed choice of
+round 4 ran without water bodies.
+
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
@@ -295,7 +314,8 @@ the regionalisation and shows in the water balance of the validation gauges.
    snow sink): 0.644 and 0.608; Burgenland 0.57 / 0.47, the Austrian Danube 0.67 to 0.79, the Bavarian Danube 0.82 to 0.87.
    Round 4 (seed choice by calibration-period skill, Muskingum-Cunge routing of the reaches above 2500 km2): 0.645 and
    0.602; the Austrian Danube r 0.88 (0.82), its KGE 0.63 to 0.73 because alpha rose to 1.23 to 1.33; the Krems at
-   Imbach 0.29 (-0.12), the Mur 0.81 to 0.82 (0.76).
+   Imbach 0.29 (-0.12), the Mur 0.81 to 0.82 (0.76). Round 5 (lakes and reservoirs in the country runs): 0.662 and
+   0.609; the Austrian Danube 0.71 to 0.80 (alpha 1.15 to 1.25), the Inn at Schaerding 0.70, the Traun at Ebensee 0.70.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
