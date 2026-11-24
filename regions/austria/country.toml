@@ -37,6 +37,8 @@ overlap_years = [1961, 1990]
 # ERA5-Land nodes on a coarse lattice (degrees latitude, longitude): each unit takes the nearest node.
 # A full 0.1 degree set would need about 1,300 point requests of 2.5 minutes each.
 reanalysis_lattice = [0.2, 0.3]
+# Folder of the downloaded lattice nodes (era5land_points.py skips the nodes it holds).
+reanalysis_cache = "data/raw/era5land/nodes-country-domain"
 # Units with less than this share of their area covered by the gridded data (abroad, some border units) use
 # the reanalysis throughout, scaled like the nearest unit with gridded data.
 min_gridded_coverage = 0.5
@@ -199,6 +201,29 @@ min_area_km2 = 100
 # A gauge is scored when a unit outlet's upstream area lies within this share of the published area.
 area_tolerance = 0.2
 periods = "1963-1992,1993-2023"
+
+# Validation gauges on the foreign rivers of the domain (Bavarian GKD). `area_km2` is the upstream area on the terrain
+# grid at the gauge: the box holds the Danube only from 9.3 E, about 4,200 km2 less than the published areas. Gauges
+# where the 200 m terrain misroutes the rivers in the flat Lechfeld (Lech at Augsburg) or where the gauge position lies
+# off the grid's river (Ingolstadt, Landau, Guenzburg, the Iller at Wiblingen) are left out.
+[[validation.gauge]]
+gkd = 10039802            # Danube at Donauwoerth (published 15,037 km2)
+area_km2 = 12017
+[[validation.gauge]]
+gkd = 10053009            # Danube at Kelheim
+area_km2 = 20450
+[[validation.gauge]]
+gkd = 10062000            # Danube at Schwabelweis below Regensburg
+area_km2 = 32825
+[[validation.gauge]]
+gkd = 10088003            # Danube at Hofkirchen below the Isar (published 47,496 km2)
+area_km2 = 45132
+[[validation.gauge]]
+gkd = 16005701            # Isar at Munich
+area_km2 = 3220
+[[validation.gauge]]
+gkd = 16008506            # Isar at Plattling (published 8,839 km2)
+area_km2 = 9028
 
 # Game package (pipeline/build_country.py, step display): display cells of `block` terrain cells (5 x 200 m = 1 km),
 # rivers from `river_km2` upstream, the observed discharge of the package outlet (the Danube leaving the country,

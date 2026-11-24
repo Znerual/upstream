@@ -209,6 +209,13 @@ class Country:
             clean = lambda v: v.strip().replace(",", " ")
             selected.append({"hzb": hzb, "name": clean(r["mstnam02"]), "river": clean(r["gew03"]), "row": row,
                              "col": col, "area_km2": area, "series": br.repo_path(series)})
+        # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table.
+        for g in self.config.get("validation", {}).get("gauge", []):
+            meta = self.gkd_station(g["gkd"])
+            row, col = self.grid_cell(meta["x"], meta["y"], meta["epsg"])
+            selected.append({"hzb": f"gkd:{g['gkd']}", "name": meta["name"].replace(",", " "),
+                             "river": meta["river"].replace(",", " "), "row": row, "col": col,
+                             "area_km2": g["area_km2"], "series": br.repo_path(self.gauge_series(f"gkd:{g['gkd']}"))})
         with open(self.dir / "gauges.csv", "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(selected[0]))
             writer.writeheader()
@@ -222,11 +229,12 @@ class Country:
         y0, y1 = c["gridded_years"]
         raw = ROOT / "data/raw/spartacus" / f"{self.region['name']}-full"
         br.python("spartacus_download.py", raw, "--full", "--years", f"{y0}-{y1}")
-        if self.missing("spartacus-raw/years.txt"):
+        # spartacus.json is written last, with the cell index of this terrain grid (the year files do not depend on it).
+        if self.missing("spartacus-raw/spartacus.json"):
             br.python("export_spartacus.py", raw, self.dir / "grid/dem", self.dir / "spartacus-raw", "--national")
         lattice = ",".join(str(v) for v in c["reanalysis_lattice"])
         labels = self.units() / "labels"
-        cache = ROOT / "data/raw/era5land/nodes"
+        cache = ROOT / c.get("reanalysis_cache", "data/raw/era5land/nodes")
         br.python("era5land_points.py", labels, cache, "--dates", c["reanalysis_dates"], "--lattice", lattice,
                   "--workers", 12)
         if self.missing("era5land-raw/era5land.json"):
