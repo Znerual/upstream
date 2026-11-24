@@ -15,13 +15,16 @@
 //! - [`appearance`]: mapping of value, relative uncertainty and source kind to what the
 //!   shader draws (desaturation, hatching);
 //! - [`frame`]: the values of one view for one season (per unit and per display cell);
-//! - [`lakes`]: water surfaces from the reference area of the model's water bodies.
+//! - [`lakes`]: water surfaces from the reference area of the model's water bodies;
+//! - [`ice`]: glacier ice on the display grid (the highest cells of each glacier unit), drawn on
+//!   the plain terrain like snow cover, since ice is visible from the ground.
 //!
 //! The state of the player (owned nodes, monitoring network, last observation) is
 //! [`crate::knowledge_state::Knowledge`], held by the game.
 
 pub mod appearance;
 pub mod frame;
+pub mod ice;
 pub mod lakes;
 pub mod table;
 

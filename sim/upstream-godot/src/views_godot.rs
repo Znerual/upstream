@@ -401,6 +401,72 @@ impl UpstreamSim {
         out
     }
 
+    /// Glacier ice per display cell (0 to 1, row-major like the view frame), from the ice area of
+    /// every unit in the current model state (`views::ice`); empty without glaciers.
+    #[func]
+    fn ice_cover(&self) -> PackedFloat32Array {
+        let Some((game, rt)) = game_runtime(self) else {
+            return PackedFloat32Array::new();
+        };
+        let glaciers = game
+            .landscape
+            .as_ref()
+            .map(|l| l.glacier_units(game.basin()))
+            .unwrap_or_default();
+        if glaciers.is_empty() {
+            return PackedFloat32Array::new();
+        }
+        let reaches = &game.package().reaches;
+        let mut ice = vec![0.0; reaches.len()];
+        for (u, km2, _) in glaciers {
+            if u < ice.len() {
+                ice[u] = km2;
+            }
+        }
+        let area: Vec<f64> = reaches.iter().map(|r| r.area_km2).collect();
+        views::ice::ice_cover(&rt.grid, &ice, &area)
+            .into_iter()
+            .collect()
+    }
+
+    /// What every knowledge node gives the player (`research_info.rs`): dictionary by node id of
+    /// `{tier_name, unlocks: [{kind (station, view, feature, band), text, subject, level}], prereq,
+    /// prereq_any}`
+    /// (prerequisite node ids).
+    #[func]
+    fn research_info(&self) -> VarDictionary {
+        let mut out = VarDictionary::new();
+        let Some((game, rt)) = game_runtime(self) else {
+            return out;
+        };
+        let k = &game.knowledge;
+        for info in crate::research_info::node_infos(&k.tree, &k.network.types, &rt.table) {
+            let Some(node) = k.tree.node(&info.id) else {
+                continue;
+            };
+            let mut d = VarDictionary::new();
+            d.set("tier_name", info.tier_name.as_str());
+            let unlocks: VarArray = info
+                .unlocks
+                .iter()
+                .map(|u| {
+                    let mut e = VarDictionary::new();
+                    e.set("kind", u.kind);
+                    e.set("text", u.text.as_str());
+                    e.set("subject", u.subject.as_str());
+                    e.set("level", i64::from(u.level));
+                    e.to_variant()
+                })
+                .collect();
+            d.set("unlocks", &unlocks);
+            let ids = |v: &[String]| v.iter().map(GString::from).collect::<PackedStringArray>();
+            d.set("prereq", &ids(&node.prereq));
+            d.set("prereq_any", &ids(&node.prereq_any));
+            out.set(info.id.as_str(), &d);
+        }
+        out
+    }
+
     /// Stations of the monitoring network: array of `{id, type, name, unit (-1 for the
     /// basin), failed, x, y, z (world position, zero for wide-area stations)}`.
     #[func]

@@ -61,6 +61,13 @@ pub struct KnowledgeTree {
     pub nodes: Vec<Node>,
     /// Lower bound of every combined band width.
     pub band_floor: f64,
+    /// Player-facing name of every tier, by tier number (`[tree] tier_names`; may be shorter
+    /// than the number of tiers).
+    pub tier_names: Vec<String>,
+    /// Player-facing description of the feature tags the game implements (`[features]`, keyed
+    /// by the tag without the `feature:` prefix). Tags without an entry are design placeholders
+    /// and are not shown to the player.
+    pub features: BTreeMap<String, String>,
     index: BTreeMap<String, usize>,
 }
 
@@ -75,10 +82,19 @@ impl KnowledgeTree {
 
     pub fn from_toml(text: &str) -> Result<Self, String> {
         let doc: toml::Table = text.parse().map_err(|e| format!("knowledge tree: {e}"))?;
-        let band_floor = doc
-            .get("tree")
-            .and_then(toml::Value::as_table)
-            .map_or(Ok(0.15), |t| get_num(t, "band_floor", 0.15))?;
+        let head = doc.get("tree").and_then(toml::Value::as_table);
+        let band_floor = head.map_or(Ok(0.15), |t| get_num(t, "band_floor", 0.15))?;
+        let tier_names = head.map_or(Ok(Vec::new()), |t| get_strs(t, "tier_names"))?;
+        let mut features = BTreeMap::new();
+        if let Some(t) = doc.get("features") {
+            let t = t.as_table().ok_or("'features' must be a table")?;
+            for (tag, text) in t {
+                let text = text
+                    .as_str()
+                    .ok_or_else(|| format!("feature '{tag}': text must be a string"))?;
+                features.insert(tag.clone(), text.to_string());
+            }
+        }
         let mut nodes = Vec::new();
         for t in get_tables(&doc, "node")? {
             let id = get_str(t, "id")?.to_string();
@@ -127,6 +143,8 @@ impl KnowledgeTree {
         let tree = Self {
             nodes,
             band_floor,
+            tier_names,
+            features,
             index,
         };
         tree.check_acyclic()?;
@@ -154,6 +172,21 @@ impl KnowledgeTree {
                 return Err("prerequisites contain a cycle".into());
             }
         }
+    }
+
+    /// Player-facing name of a tier ("Tier N" when the table names none).
+    pub fn tier_name(&self, tier: u32) -> String {
+        self.tier_names
+            .get(tier as usize)
+            .cloned()
+            .unwrap_or_else(|| format!("Tier {tier}"))
+    }
+
+    /// Player-facing text of an unlock string `feature:<tag>`; `None` for other unlocks and
+    /// for tags without a description.
+    pub fn feature_text(&self, unlock: &str) -> Option<&str> {
+        let tag = unlock.strip_prefix("feature:")?;
+        self.features.get(tag).map(String::as_str)
     }
 
     pub fn node(&self, id: &str) -> Option<&Node> {

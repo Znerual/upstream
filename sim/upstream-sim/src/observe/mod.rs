@@ -86,6 +86,22 @@ impl Quantity {
             other => return Err(format!("unknown quantity '{other}'")),
         })
     }
+
+    /// Player-facing name (lower case) for panels.
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Rain => "rain",
+            Self::Temperature => "temperature",
+            Self::Flow => "river flow",
+            Self::Storage => "stored water",
+            Self::Groundwater => "groundwater",
+            Self::Evaporation => "evaporation",
+            Self::Quality => "water quality",
+            Self::SoilMoisture => "soil moisture",
+            Self::Flood => "flood risk",
+            Self::Shortage => "shortage risk",
+        }
+    }
 }
 
 /// Derives an independent random stream from a seed and a few integers (season, station,
