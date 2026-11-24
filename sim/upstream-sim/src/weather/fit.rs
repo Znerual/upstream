@@ -26,10 +26,13 @@ use crate::calibrate::Rng;
 
 use super::calendar::{days_from_civil, decimal_year, month_position, year_fraction};
 use super::generator::{GenerateOptions, Generator};
+use rayon::prelude::*;
+
 use super::numeric::{
     HARMONICS, clip_to_correlation, empirical_level, gauss_legendre, gpd_fit_pwm, harmonic_basis,
     norm_cdf, norm_inv, norm_pdf, quantile_sorted, solve_linear, tetrachoric,
 };
+use super::pairs;
 use super::params::{
     CLASSES, DETREND, OTHER, P_LEVELS, P_STEP, VARS, WeatherParams, Z_LEVELS, Z_N,
 };
@@ -145,6 +148,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     p.tau_long_days = opt.tau_long_days;
 
     // 1. Trend removal at the basin mean, per variable.
+    say("trend and seasonal cycle");
     let mut x: Vec<f32> = src.to_vec();
     let reference = tdec[nd - 1] + 0.5 / 365.25;
     p.reference_year = reference;
@@ -170,19 +174,22 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         }
         let slope = sxy / sxx;
         p.trend_per_year[v] = slope;
-        for d in 0..nd {
+        x.par_chunks_mut(u * VARS).enumerate().for_each(|(d, row)| {
+            let shift = (slope * (tdec[d] - reference)) as f32;
             for unit in 0..u {
-                x[(d * u + unit) * VARS + v] -= (slope * (tdec[d] - reference)) as f32;
+                row[unit * VARS + v] -= shift;
             }
-        }
+        });
     }
     // Smooth seasonal cycle of the other variables (annual harmonics, least squares per unit and
     // variable); the quantile tables then describe deviations from it.
     let basis: Vec<[f64; HARMONICS]> = (0..nd)
         .map(|d| harmonic_basis(year_fraction(first_day + d as i64)))
         .collect();
-    for unit in 0..u {
-        for k in 0..OTHER {
+    let coefs: Vec<Vec<f64>> = (0..u * OTHER)
+        .into_par_iter()
+        .map(|uk| {
+            let (unit, k) = (uk / OTHER, uk % OTHER);
             let mut ata = vec![0.0; HARMONICS * HARMONICS];
             let mut atb = vec![0.0; HARMONICS];
             for d in 0..nd {
@@ -194,32 +201,39 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                     }
                 }
             }
-            let coef = solve_linear(&ata, &atb, HARMONICS);
-            let base = (unit * OTHER + k) * HARMONICS;
-            p.seasonal_mean[base..base + HARMONICS].copy_from_slice(&coef);
-        }
+            solve_linear(&ata, &atb, HARMONICS)
+        })
+        .collect();
+    for (uk, coef) in coefs.iter().enumerate() {
+        let base = uk * HARMONICS;
+        p.seasonal_mean[base..base + HARMONICS].copy_from_slice(coef);
     }
     let raw_x = x.clone();
-    for d in 0..nd {
+    x.par_chunks_mut(u * VARS).enumerate().for_each(|(d, row)| {
         for unit in 0..u {
             for k in 0..OTHER {
                 let base = (unit * OTHER + k) * HARMONICS;
                 let mu: f64 = (0..HARMONICS)
                     .map(|a| p.seasonal_mean[base + a] * basis[d][a])
                     .sum();
-                x[(d * u + unit) * VARS + k + 1] -= mu as f32;
+                row[unit * VARS + k + 1] -= mu as f32;
             }
         }
-    }
+    });
     let xv = |d: usize, unit: usize, v: usize| x[(d * u + unit) * VARS + v];
 
-    // 2a. Precipitation tables.
+    // 2a. Precipitation tables, one (unit, month) row per task.
     say("precipitation tables");
-    let mut sorted_amounts: Vec<Vec<f32>> = vec![Vec::new(); u * 12];
-    let mut thr50 = vec![0.0f32; u * 12];
-    let mut thr85 = vec![0.0f32; u * 12];
-    for m in 0..12 {
-        for unit in 0..u {
+    struct PrecipRow {
+        dry: f64,
+        amount: Vec<f64>,
+        tail: (f64, f64),
+        sorted: Vec<f32>,
+    }
+    let rows: Vec<PrecipRow> = (0..u * 12)
+        .into_par_iter()
+        .map(|row| {
+            let (unit, m) = (row / 12, row % 12);
             let mut amounts: Vec<f32> = win[m]
                 .iter()
                 .map(|&d| xv(d, unit, 0))
@@ -231,95 +245,97 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                 amounts.push(w0 as f32);
             }
             amounts.sort_by(f32::total_cmp);
-            let row = unit * 12 + m;
-            p.p_dry[row] = dry;
-            for k in 0..P_LEVELS {
-                p.p_amount[row * P_LEVELS + k] =
-                    quantile_sorted(&amounts, k as f64 * P_STEP).max(w0);
-            }
+            let mut amount: Vec<f64> = (0..P_LEVELS)
+                .map(|k| quantile_sorted(&amounts, k as f64 * P_STEP).max(w0))
+                .collect();
             // Monotone by construction of the quantile function; make strictly non-decreasing.
             for k in 1..P_LEVELS {
-                let prev = p.p_amount[row * P_LEVELS + k - 1];
-                if p.p_amount[row * P_LEVELS + k] < prev {
-                    p.p_amount[row * P_LEVELS + k] = prev;
+                if amount[k] < amount[k - 1] {
+                    amount[k] = amount[k - 1];
                 }
             }
-            let thr = p.p_amount[row * P_LEVELS + P_LEVELS - 1];
+            let thr = amount[P_LEVELS - 1];
             let mut excess: Vec<f64> = amounts
                 .iter()
                 .map(|&v| f64::from(v) - thr)
                 .filter(|&e| e > 0.0)
                 .collect();
-            let (sigma, xi) = gpd_fit_pwm(&mut excess, 0.0, 0.35);
-            p.p_tail[row * 2] = sigma;
-            p.p_tail[row * 2 + 1] = xi;
-            thr50[row] = p.p_amount[row * P_LEVELS + 20] as f32;
-            thr85[row] = p.p_amount[row * P_LEVELS + 34] as f32;
-            sorted_amounts[row] = amounts;
-        }
+            let tail = gpd_fit_pwm(&mut excess, 0.0, 0.35);
+            PrecipRow {
+                dry,
+                amount,
+                tail,
+                sorted: amounts,
+            }
+        })
+        .collect();
+    let mut sorted_amounts: Vec<Vec<f32>> = Vec::with_capacity(u * 12);
+    for (row, r) in rows.into_iter().enumerate() {
+        p.p_dry[row] = r.dry;
+        p.p_amount[row * P_LEVELS..(row + 1) * P_LEVELS].copy_from_slice(&r.amount);
+        p.p_tail[row * 2] = r.tail.0;
+        p.p_tail[row * 2 + 1] = r.tail.1;
+        sorted_amounts.push(r.sorted);
     }
     let max_precip = (0..nd * u).map(|i| src[i * VARS]).fold(0.0f32, f32::max);
     p.precip_max_mm = 1.5 * f64::from(max_precip);
 
     // Latent precipitation score of every training day: [day][unit].
     let mut z_precip = vec![0.0f32; nd * u];
-    for d in 0..nd {
-        let m = mon[d];
-        for unit in 0..u {
-            let row = unit * 12 + m;
-            let v = xv(d, unit, 0);
-            let dry = p.p_dry[row];
-            z_precip[d * u + unit] = if f64::from(v) < w0 {
-                let t = norm_inv(dry);
-                (-norm_pdf(t) / norm_cdf(t).max(1e-12)) as f32
-            } else {
-                let q = empirical_level(&sorted_amounts[row], v);
-                norm_inv(dry + q * (1.0 - dry)) as f32
-            };
-        }
-    }
+    z_precip
+        .par_chunks_mut(u)
+        .enumerate()
+        .for_each(|(d, scores)| {
+            let m = mon[d];
+            for (unit, z) in scores.iter_mut().enumerate() {
+                let row = unit * 12 + m;
+                let v = xv(d, unit, 0);
+                let dry = p.p_dry[row];
+                *z = if f64::from(v) < w0 {
+                    let t = norm_inv(dry);
+                    (-norm_pdf(t) / norm_cdf(t).max(1e-12)) as f32
+                } else {
+                    let q = empirical_level(&sorted_amounts[row], v);
+                    norm_inv(dry + q * (1.0 - dry)) as f32
+                };
+            }
+        });
 
     // 2b. Latent correlation and persistence of precipitation.
     say("precipitation correlation");
     let rule = gauss_legendre(24);
+    let mut p_corr_raw: Vec<Vec<f64>> = Vec::with_capacity(12);
     for m in 0..12 {
-        let n = win[m].len() as f64;
+        let days = &win[m];
+        let n = days.len() as f64;
         let t: Vec<f64> = (0..u)
             .map(|unit| norm_inv(p.p_dry[unit * 12 + m]))
             .collect();
-        let dry_flags: Vec<Vec<bool>> = win[m]
-            .iter()
-            .map(|&d| (0..u).map(|unit| f64::from(xv(d, unit, 0)) < w0).collect())
-            .collect();
-        let mut r = vec![0.0; u * u];
-        for i in 0..u {
-            r[i * u + i] = 1.0;
-            for j in i + 1..u {
-                let both = dry_flags.iter().filter(|f| f[i] && f[j]).count() as f64 / n;
-                let rho = tetrachoric(t[i], t[j], both, &rule);
-                r[i * u + j] = rho;
-                r[j * u + i] = rho;
-            }
-        }
-        let r = if u > 1 {
-            clip_to_correlation(&r, u, 1e-4)
-        } else {
-            r
-        };
-        p.p_corr[m * u * u..(m + 1) * u * u].copy_from_slice(&r);
+        let dry = pairs::pack_flags(u, days.len(), |unit, i| {
+            f64::from(xv(days[i], unit, 0)) < w0
+        });
+        let counts = pairs::joint_counts(&dry, u, pairs::words(days.len()));
+        let p_both: Vec<f64> = counts.iter().map(|&c| f64::from(c) / n).collect();
+        p_corr_raw.push(pairs::tetrachoric_matrix(&t, &p_both, u, &rule));
         // Lag 1.
-        let mut phi = 0.0;
-        for unit in 0..u {
-            let (mut both, mut cnt) = (0usize, 0usize);
-            for &d in &win[m] {
-                if d + 1 < nd {
-                    cnt += 1;
-                    if f64::from(xv(d, unit, 0)) < w0 && f64::from(xv(d + 1, unit, 0)) < w0 {
-                        both += 1;
+        let per_unit: Vec<f64> = (0..u)
+            .into_par_iter()
+            .map(|unit| {
+                let (mut both, mut cnt) = (0usize, 0usize);
+                for &d in days {
+                    if d + 1 < nd {
+                        cnt += 1;
+                        if f64::from(xv(d, unit, 0)) < w0 && f64::from(xv(d + 1, unit, 0)) < w0 {
+                            both += 1;
+                        }
                     }
                 }
-            }
-            phi += tetrachoric(t[unit], t[unit], both as f64 / cnt.max(1) as f64, &rule);
+                tetrachoric(t[unit], t[unit], both as f64 / cnt.max(1) as f64, &rule)
+            })
+            .collect();
+        let mut phi = 0.0;
+        for v in per_unit {
+            phi += v;
         }
         p.p_phi[m] = (phi / u as f64).clamp(0.0, 0.95);
     }
@@ -327,44 +343,39 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     // 2c. Amount field: correlation of the normal scores of wet-day amounts between units.
     say("amount correlation");
     let mut n_score = vec![f32::NAN; nd * u];
-    for d in 0..nd {
-        let m = mon[d];
-        for unit in 0..u {
-            let v = xv(d, unit, 0);
-            if f64::from(v) >= w0 {
-                n_score[d * u + unit] =
-                    norm_inv(empirical_level(&sorted_amounts[unit * 12 + m], v)) as f32;
+    n_score
+        .par_chunks_mut(u)
+        .enumerate()
+        .for_each(|(d, scores)| {
+            let m = mon[d];
+            for (unit, score) in scores.iter_mut().enumerate() {
+                let v = xv(d, unit, 0);
+                if f64::from(v) >= w0 {
+                    *score = norm_inv(empirical_level(&sorted_amounts[unit * 12 + m], v)) as f32;
+                }
             }
-        }
-    }
+        });
+    let mut amount_corr_raw: Vec<Vec<f64>> = Vec::with_capacity(12);
     for m in 0..12 {
-        let mut r = vec![0.0; u * u];
-        for i in 0..u {
-            r[i * u + i] = 1.0;
-        }
+        let days = &win[m];
+        // Scores of the window, unit by day.
+        let mut cols = vec![0.0f32; u * days.len()];
+        cols.par_chunks_mut(days.len().max(1))
+            .enumerate()
+            .for_each(|(unit, col)| {
+                for (c, &d) in col.iter_mut().zip(days) {
+                    *c = n_score[d * u + unit];
+                }
+            });
+        let mut r = pairs::masked_correlation(&cols, u, days.len(), 30);
+        // Pairs with too few common wet days get the mean of the others (in pair order).
         let mut fallback = (0.0, 0usize);
-        let mut pending = Vec::new();
         for i in 0..u {
             for j in i + 1..u {
-                let (mut sab, mut saa, mut sbb, mut cnt) = (0.0, 0.0, 0.0, 0usize);
-                for &d in &win[m] {
-                    let (a, b) = (n_score[d * u + i], n_score[d * u + j]);
-                    if a.is_finite() && b.is_finite() {
-                        let (a, b) = (f64::from(a), f64::from(b));
-                        sab += a * b;
-                        saa += a * a;
-                        sbb += b * b;
-                        cnt += 1;
-                    }
-                }
-                if cnt >= 30 {
-                    let c = (sab / (saa * sbb).sqrt().max(1e-12)).clamp(-0.999, 0.999);
-                    r[i * u + j] = c;
-                    r[j * u + i] = c;
+                let c = r[i * u + j];
+                if !c.is_nan() {
                     fallback.0 += c;
                     fallback.1 += 1;
-                } else {
-                    pending.push((i, j));
                 }
             }
         }
@@ -373,18 +384,14 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         } else {
             0.5
         };
-        for (i, j) in pending {
-            r[i * u + j] = fill;
-            r[j * u + i] = fill;
+        for c in r.iter_mut() {
+            if c.is_nan() {
+                *c = fill;
+            }
         }
-        let r = if u > 1 {
-            clip_to_correlation(&r, u, 1e-4)
-        } else {
-            r
-        };
-        p.amount_corr[m * u * u..(m + 1) * u * u].copy_from_slice(&r);
+        amount_corr_raw.push(r);
         let (mut num, mut den) = (0.0, 0.0);
-        for &d in &win[m] {
+        for &d in days {
             if d + 1 < nd {
                 for unit in 0..u {
                     let (a, b) = (n_score[d * u + unit], n_score[(d + 1) * u + unit]);
@@ -398,9 +405,34 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         p.amount_phi[m] = (num / den.max(1e-12)).clamp(0.0, 0.95);
     }
     p.amount_coupling = 0.8;
+    // Nearest valid correlation matrices of both fields, one month and field per task (the
+    // eigen-decomposition is serial).
+    say("correlation matrices of precipitation (eigenvalue clipping)");
+    let clipped: Vec<Vec<f64>> = p_corr_raw
+        .into_par_iter()
+        .chain(amount_corr_raw)
+        .map(|r| {
+            if u > 1 {
+                clip_to_correlation(&r, u, 1e-4)
+            } else {
+                r
+            }
+        })
+        .collect();
+    for (k, r) in clipped.iter().enumerate() {
+        let m = k % 12;
+        let target = if k < 12 {
+            &mut p.p_corr
+        } else {
+            &mut p.amount_corr
+        };
+        target[m * u * u..(m + 1) * u * u].copy_from_slice(r);
+    }
+    drop(clipped);
 
     // 3a. Weather classes from the basin-mean precipitation, per month window.
     let basin_p: Vec<f64> = (0..nd)
+        .into_par_iter()
         .map(|d| (0..u).map(|unit| f64::from(xv(d, unit, 0))).sum::<f64>() / u as f64)
         .collect();
     p.class_dry_mm = 0.2;
@@ -415,31 +447,36 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
             p.class_thr[m * cuts.len() + k] = quantile(&wet, q);
         }
     }
+    let class_dry_mm = p.class_dry_mm;
+    let class_thr = p.class_thr.clone();
     let class_of_day = |d: usize, m: usize| -> usize {
         let v = basin_p[d];
-        if v < p.class_dry_mm {
+        if v < class_dry_mm {
             0
         } else {
             1 + (0..cuts.len())
-                .filter(|&k| v >= p.class_thr[m * cuts.len() + k])
+                .filter(|&k| v >= class_thr[m * cuts.len() + k])
                 .count()
         }
     };
 
-    // 3b. Other variables: tables and normal scores.
+    // 3b. Other variables: tables and normal scores, one (unit, variable) per task.
     say("tables of the other variables");
     let z_levels: Vec<f64> = Z_LEVELS.to_vec();
     let mut e = vec![0.0f32; nd * VARS * u];
-    for d in 0..nd {
-        for unit in 0..u {
-            e[(d * VARS) * u + unit] = z_precip[d * u + unit];
-        }
-    }
+    e.par_chunks_mut(VARS * u)
+        .enumerate()
+        .for_each(|(d, row)| row[..u].copy_from_slice(&z_precip[d * u..(d + 1) * u]));
+    drop(z_precip);
     for m in 0..12 {
         let month_days: Vec<usize> = (0..nd).filter(|&d| mon[d] == m).collect();
         let win_class: Vec<usize> = win[m].iter().map(|&d| class_of_day(d, m)).collect();
-        for unit in 0..u {
-            for k in 0..OTHER {
+        let month_class: Vec<usize> = month_days.iter().map(|&d| class_of_day(d, m)).collect();
+        // Per (unit, variable): the tables of the six classes and the scores of the month's days.
+        let cells_out: Vec<(Vec<f64>, Vec<f32>)> = (0..u * OTHER)
+            .into_par_iter()
+            .map(|uk| {
+                let (unit, k) = (uk / OTHER, uk % OTHER);
                 let v = k + 1;
                 let mut cells: Vec<Vec<f32>> = vec![Vec::new(); CLASSES];
                 let mut all: Vec<f32> = Vec::with_capacity(win[m].len());
@@ -452,32 +489,46 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                 for c in cells.iter_mut() {
                     c.sort_by(f32::total_cmp);
                 }
+                let mut tables = vec![0.0; CLASSES * Z_N];
                 for c in 0..CLASSES {
                     let sample = if cells[c].len() >= MIN_CELL {
                         &cells[c]
                     } else {
                         &all
                     };
-                    let base = p.table_index(unit, k, m, c);
+                    let tab = &mut tables[c * Z_N..(c + 1) * Z_N];
                     for (i, &lvl) in z_levels.iter().enumerate() {
-                        p.other_table[base + i] = quantile_sorted(sample, lvl);
+                        tab[i] = quantile_sorted(sample, lvl);
                     }
                     for i in 1..Z_N {
-                        if p.other_table[base + i] < p.other_table[base + i - 1] {
-                            p.other_table[base + i] = p.other_table[base + i - 1];
+                        if tab[i] < tab[i - 1] {
+                            tab[i] = tab[i - 1];
                         }
                     }
                 }
-                for &d in &month_days {
-                    let val = xv(d, unit, v);
-                    let c = class_of_day(d, m);
-                    let sample = if cells[c].len() >= MIN_CELL {
-                        &cells[c]
-                    } else {
-                        &all
-                    };
-                    e[(d * VARS + v) * u + unit] = norm_inv(empirical_level(sample, val)) as f32;
-                }
+                let scores: Vec<f32> = month_days
+                    .iter()
+                    .zip(&month_class)
+                    .map(|(&d, &c)| {
+                        let sample = if cells[c].len() >= MIN_CELL {
+                            &cells[c]
+                        } else {
+                            &all
+                        };
+                        norm_inv(empirical_level(sample, xv(d, unit, v))) as f32
+                    })
+                    .collect();
+                (tables, scores)
+            })
+            .collect();
+        for (uk, (tables, scores)) in cells_out.iter().enumerate() {
+            let (unit, k) = (uk / OTHER, uk % OTHER);
+            for c in 0..CLASSES {
+                let base = p.table_index(unit, k, m, c);
+                p.other_table[base..base + Z_N].copy_from_slice(&tables[c * Z_N..(c + 1) * Z_N]);
+            }
+            for (&d, &score) in month_days.iter().zip(scores) {
+                e[(d * VARS + k + 1) * u + unit] = score;
             }
         }
     }
@@ -491,7 +542,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
         // Basin-mean factor of each variable.
         let mut bfac: Vec<Vec<f64>> = (0..OTHER)
             .map(|k| {
-                days.iter()
+                days.par_iter()
                     .map(|&d| {
                         (0..u)
                             .map(|unit| f64::from(e[(d * VARS + k + 1) * u + unit]))
@@ -574,10 +625,14 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                 };
             }
         }
-        // Loadings and standardised residuals.
-        let mut resid: Vec<Vec<f64>> = Vec::with_capacity(n);
-        for k in 0..OTHER {
-            for unit in 0..u {
+        // Loadings and standardised residuals, `n x days` (row `k * u + unit`).
+        let len = days.len();
+        let mut resid = vec![0.0; n * len];
+        let betas: Vec<f64> = resid
+            .par_chunks_mut(len.max(1))
+            .enumerate()
+            .map(|(row, out)| {
+                let (k, unit) = (row / u, row % u);
                 let col: Vec<f64> = days
                     .iter()
                     .map(|&d| f64::from(e[(d * VARS + k + 1) * u + unit]))
@@ -597,36 +652,32 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                     .sum::<f64>()
                     / nn)
                     .clamp(-0.9995, 0.9995);
-                p.other_beta[(m * OTHER + k) * u + unit] = beta;
                 let s = (1.0 - beta * beta).sqrt();
-                resid.push(
-                    col.iter()
-                        .zip(&bfac[k])
-                        .map(|(x, b)| (x - mu - beta * b) / s)
-                        .collect(),
-                );
-            }
-        }
-        let mut cov = vec![0.0; n * n];
-        for i in 0..n {
-            for j in i..n {
-                let c: f64 = resid[i]
-                    .iter()
-                    .zip(&resid[j])
-                    .map(|(a, b)| a * b)
-                    .sum::<f64>()
-                    / nn;
-                cov[i * n + j] = c;
-                cov[j * n + i] = c;
-            }
-        }
-        let sdv: Vec<f64> = (0..n).map(|i| cov[i * n + i].max(1e-12).sqrt()).collect();
-        let mut corr: Vec<f64> = (0..n * n)
-            .map(|ij| cov[ij] / (sdv[ij / n] * sdv[ij % n]))
+                for ((o, x), b) in out.iter_mut().zip(&col).zip(&bfac[k]) {
+                    *o = (x - mu - beta * b) / s;
+                }
+                beta
+            })
             .collect();
-        let mut block = [[0.0; OTHER]; OTHER];
-        for ka in 0..OTHER {
-            for kb in 0..OTHER {
+        for (row, &beta) in betas.iter().enumerate() {
+            let (k, unit) = (row / u, row % u);
+            p.other_beta[(m * OTHER + k) * u + unit] = beta;
+        }
+        // Correlation of the residuals, written in place into the parameters.
+        let corr = &mut p.other_ceps[m * n * n..(m + 1) * n * n];
+        pairs::cross_products(&resid, n, len, corr);
+        corr.par_iter_mut().for_each(|c| *c /= nn);
+        let sdv: Vec<f64> = (0..n).map(|i| corr[i * n + i].max(1e-12).sqrt()).collect();
+        corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
+            for (j, c) in row.iter_mut().enumerate() {
+                *c /= sdv[i] * sdv[j];
+            }
+        });
+        // Block averages per pair of variables (each summed in index order).
+        let block: Vec<f64> = (0..OTHER * OTHER)
+            .into_par_iter()
+            .map(|kk| {
+                let (ka, kb) = (kk / OTHER, kk % OTHER);
                 let (mut sum, mut cnt) = (0.0, 0usize);
                 for i in 0..u {
                     for j in 0..u {
@@ -637,31 +688,35 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                         cnt += 1;
                     }
                 }
-                block[ka][kb] = sum / cnt.max(1) as f64;
-            }
-        }
-        for i in 0..n {
-            for j in 0..n {
-                corr[i * n + j] = if i == j {
+                sum / cnt.max(1) as f64
+            })
+            .collect();
+        corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
+            for (j, c) in row.iter_mut().enumerate() {
+                *c = if i == j {
                     1.0
                 } else {
-                    (1.0 - opt.shrink) * corr[i * n + j] + opt.shrink * block[i / u][j / u]
+                    (1.0 - opt.shrink) * *c + opt.shrink * block[(i / u) * OTHER + j / u]
                 };
             }
-        }
-        p.other_ceps[m * n * n..(m + 1) * n * n].copy_from_slice(&corr);
-        for k in 0..OTHER {
-            let (mut num, mut den) = (0.0, 0.0);
-            for i in 0..days.len() - 1 {
-                if days[i + 1] == days[i] + 1 {
-                    for unit in 0..u {
-                        num += resid[k * u + unit][i] * resid[k * u + unit][i + 1];
-                        den += resid[k * u + unit][i].powi(2);
+        });
+        let phis: Vec<f64> = (0..OTHER)
+            .into_par_iter()
+            .map(|k| {
+                let (mut num, mut den) = (0.0, 0.0);
+                for i in 0..len - 1 {
+                    if days[i + 1] == days[i] + 1 {
+                        for unit in 0..u {
+                            let r = &resid[(k * u + unit) * len..(k * u + unit + 1) * len];
+                            num += r[i] * r[i + 1];
+                            den += r[i].powi(2);
+                        }
                     }
                 }
-            }
-            p.other_phi_eps[m * OTHER + k] = (num / den.max(1e-12)).clamp(0.0, 0.98);
-        }
+                (num / den.max(1e-12)).clamp(0.0, 0.98)
+            })
+            .collect();
+        p.other_phi_eps[m * OTHER..(m + 1) * OTHER].copy_from_slice(&phis);
     }
 
     // 4a. Monthly climatology of the basin mean, and block statistics of the scores.
@@ -677,6 +732,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     let score_series: Vec<Vec<f64>> = (0..VARS)
         .map(|v| {
             (0..nd)
+                .into_par_iter()
                 .map(|d| {
                     (0..u)
                         .map(|unit| f64::from(e[(d * VARS + v) * u + unit]))
@@ -686,6 +742,7 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                 .collect()
         })
         .collect();
+    drop(e);
     // Calendar-month means of the scores, standardised per month across years.
     let tables: Vec<_> = score_series
         .iter()
@@ -742,9 +799,9 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
     }
     p.min_dtr_k = quantile(&dtr, 0.005).max(0.1);
 
-    // 4b. Slow amplitudes by simulation.
+    // 4b. Slow amplitudes by simulation. The targets come from the training data, which is
+    // dropped before the simulations (it is large for a large region).
     if opt.calibrate_years > 0 {
-        say("calibrating the slow components");
         let obs_annual: Vec<f64> = (0..VARS)
             .map(|v| {
                 sd(
@@ -753,29 +810,32 @@ pub fn fit(data: &TrainingData<'_>, opt: &FitOptions) -> Result<WeatherParams, S
                 )
             })
             .collect();
-        calibrate_slow(&mut p, &obs_annual, opt);
-        say("calibrating the amount coupling");
         let target = mean_site_correlation(&x, u, 0);
-        calibrate_coupling(&mut p, target, opt);
+        drop((x, raw_x, n_score, basin_p, sorted_amounts));
+        say("calibrating the slow components");
+        let mut generator = Generator::new(p);
+        calibrate_slow(&mut generator, &obs_annual, opt);
+        say("calibrating the amount coupling");
+        calibrate_coupling(&mut generator, target, opt);
         say("done");
+        p = generator.into_params();
     }
     p.check_sizes()?;
     Ok(p)
 }
 
-/// Simulates `years` years with the given parameters and returns, per variable, the ratio of
-/// simulated to observed variance of the monthly means (average over the 12 months) and of the
-/// annual means.
+/// Simulates `years` years with the generator and returns, per variable, the ratio of simulated
+/// to observed variance of the monthly means (average over the 12 months) and of the annual
+/// means.
 fn variance_ratios(
-    params: &WeatherParams,
+    gen_: &Generator,
     obs_annual_sd: &[f64],
     years: usize,
     seed: u64,
     verbose: bool,
 ) -> (Vec<f64>, Vec<f64>) {
     let t0 = std::time::Instant::now();
-    let gen_ = Generator::new(params.clone());
-    let t1 = std::time::Instant::now();
+    let params = &gen_.params;
     let start = days_from_civil(2001, 1, 1);
     let mut rng = Rng::new(seed);
     let mut state = gen_.stationary_state(start, &mut rng);
@@ -783,9 +843,8 @@ fn variance_ratios(
     let out = gen_.generate_until(&mut state, end, seed, 7, &GenerateOptions::default());
     if verbose {
         eprintln!(
-            "fit:   probe: generator setup {:.2} s, {years} years generated in {:.2} s",
-            (t1 - t0).as_secs_f64(),
-            t1.elapsed().as_secs_f64()
+            "fit:   probe: {years} years generated in {:.2} s",
+            t0.elapsed().as_secs_f64()
         );
     }
     let u = params.units;
@@ -805,7 +864,10 @@ fn variance_ratios(
     (monthly, annual)
 }
 
-fn calibrate_slow(p: &mut WeatherParams, obs_annual_sd: &[f64], opt: &FitOptions) {
+/// Finds the slow amplitudes (`alpha^2`) and long shares (`beta`) by simulation. The generator is
+/// built once; each probe only re-derives the parts that depend on the slow components
+/// ([`Generator::set_slow`]), which gives the same generator as building it anew.
+fn calibrate_slow(generator: &mut Generator, obs_annual_sd: &[f64], opt: &FitOptions) {
     let years = opt.calibrate_years;
     let seed = opt.seed;
     // Solve a linear relation ratio(x) = c0 + c1 x for ratio = 1 from two evaluations.
@@ -815,40 +877,37 @@ fn calibrate_slow(p: &mut WeatherParams, obs_annual_sd: &[f64], opt: &FitOptions
         }
         (x1 + (1.0 - r1) * (x2 - x1) / (r2 - r1)).clamp(lo, hi)
     };
-    let set = |p: &mut WeatherParams, a2: &[f64; VARS], beta: &[f64; VARS]| {
-        for v in 0..VARS {
-            p.alpha[v] = a2[v].sqrt();
-            p.beta[v] = beta[v];
-        }
+    let set = |g: &mut Generator, a2: &[f64; VARS], beta: &[f64; VARS]| {
+        g.set_slow(std::array::from_fn(|v| a2[v].sqrt()), *beta);
     };
     let mut a2 = [0.0; VARS];
     let mut beta = [0.3; VARS];
     // Stage 1: slow variance share from the monthly means.
-    let probe = |p: &mut WeatherParams, a2: &[f64; VARS], beta: &[f64; VARS]| {
-        set(p, a2, beta);
-        variance_ratios(p, obs_annual_sd, years, seed, opt.verbose)
+    let probe = |g: &mut Generator, a2: &[f64; VARS], beta: &[f64; VARS]| {
+        set(g, a2, beta);
+        variance_ratios(g, obs_annual_sd, years, seed, opt.verbose)
     };
-    let (m1, _) = probe(p, &[0.0; VARS], &beta);
-    let (m2, _) = probe(p, &[0.2; VARS], &beta);
+    let (m1, _) = probe(generator, &[0.0; VARS], &beta);
+    let (m2, _) = probe(generator, &[0.2; VARS], &beta);
     for v in 0..VARS {
         a2[v] = solve(0.0, m1[v], 0.2, m2[v], 0.0, 0.9);
     }
     // Stage 2: long-component share from the annual means.
-    let (_, y1) = probe(p, &a2, &[0.0; VARS]);
-    let (_, y2) = probe(p, &a2, &[0.6; VARS]);
+    let (_, y1) = probe(generator, &a2, &[0.0; VARS]);
+    let (_, y2) = probe(generator, &a2, &[0.6; VARS]);
     for v in 0..VARS {
         beta[v] = solve(0.0, y1[v], 0.6, y2[v], 0.0, 0.95);
     }
     // Stage 3: refine the share with the long component in place.
-    let (m3, _) = probe(p, &a2, &beta);
+    let (m3, _) = probe(generator, &a2, &beta);
     let bump: [f64; VARS] = std::array::from_fn(|v| (a2[v] + 0.1).min(0.9));
-    let (m4, _) = probe(p, &bump, &beta);
+    let (m4, _) = probe(generator, &bump, &beta);
     for v in 0..VARS {
         a2[v] = solve(a2[v], m3[v], bump[v], m4[v], 0.0, 0.9);
     }
-    set(p, &a2, &beta);
+    set(generator, &a2, &beta);
     if opt.verbose {
-        let (m, y) = variance_ratios(p, obs_annual_sd, years, seed, false);
+        let (m, y) = variance_ratios(generator, obs_annual_sd, years, seed, false);
         eprintln!(
             "fit: alpha^2 {a2:.3?}\nfit: beta {beta:.3?}\nfit: variance ratio sim/obs monthly {m:.2?} annual {y:.2?}"
         );
@@ -881,52 +940,49 @@ pub fn mean_site_correlation(values: &[f32], units: usize, v: usize) -> f64 {
 /// Bisection on the weight of the occurrence field in the amount score so that the simulated mean
 /// inter-unit correlation of daily precipitation matches the observed one (monotone: more weight,
 /// more coherent amounts).
-fn calibrate_coupling(p: &mut WeatherParams, target: f64, opt: &FitOptions) {
-    if p.units < 2 {
+fn calibrate_coupling(generator: &mut Generator, target: f64, opt: &FitOptions) {
+    if generator.units() < 2 {
         return;
     }
     let years = (opt.calibrate_years / 2).max(20);
     let start = days_from_civil(2001, 1, 1);
     let end = days_from_civil(2001 + years as i64, 1, 1);
-    let corr_at = |p: &mut WeatherParams, c: f64| -> f64 {
-        p.amount_coupling = c;
+    let corr_at = |g: &mut Generator, c: f64| -> f64 {
+        g.set_amount_coupling(c);
         let t0 = std::time::Instant::now();
-        let g = Generator::new(p.clone());
-        let t1 = std::time::Instant::now();
         let mut rng = Rng::new(opt.seed ^ 0x55);
         let mut state = g.stationary_state(start, &mut rng);
         let out = g.generate_until(&mut state, end, opt.seed, 11, &GenerateOptions::default());
         if opt.verbose {
             eprintln!(
-                "fit:   coupling probe: generator setup {:.2} s, {years} years generated in {:.2} s",
-                (t1 - t0).as_secs_f64(),
-                t1.elapsed().as_secs_f64()
+                "fit:   coupling probe: {years} years generated in {:.2} s",
+                t0.elapsed().as_secs_f64()
             );
         }
-        mean_site_correlation(&out.values, p.units, 0)
+        mean_site_correlation(&out.values, g.units(), 0)
     };
     let (mut lo, mut hi) = (0.1, 1.0);
-    if corr_at(p, hi) <= target {
-        p.amount_coupling = hi;
+    if corr_at(generator, hi) <= target {
+        generator.set_amount_coupling(hi);
         return;
     }
-    if corr_at(p, lo) >= target {
-        p.amount_coupling = lo;
+    if corr_at(generator, lo) >= target {
+        generator.set_amount_coupling(lo);
         return;
     }
     for _ in 0..7 {
         let mid = 0.5 * (lo + hi);
-        if corr_at(p, mid) < target {
+        if corr_at(generator, mid) < target {
             lo = mid;
         } else {
             hi = mid;
         }
     }
-    p.amount_coupling = 0.5 * (lo + hi);
+    generator.set_amount_coupling(0.5 * (lo + hi));
     if opt.verbose {
         eprintln!(
             "fit: amount coupling {:.2} (target mean site correlation {target:.3})",
-            p.amount_coupling
+            generator.params.amount_coupling
         );
     }
 }

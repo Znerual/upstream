@@ -56,6 +56,8 @@
 //! Units: precipitation mm per day, temperature degrees C, vapour pressure kPa, solar radiation
 //! MJ per m2 and day, wind at 2 m in m/s (the forcing package units).
 
+use rayon::prelude::*;
+
 use crate::calibrate::Rng;
 use crate::climate::DailyWeather;
 use crate::pet::saturation_vapour_pressure;
@@ -65,8 +67,8 @@ use super::calendar::{
 };
 use super::change::{ClimateChange, MonthConditioning};
 use super::numeric::{
-    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, norm_cdf, norm_inv,
-    norm_pdf,
+    cholesky_jittered, gpd_excess, gpd_survival, harmonic_basis, lower_mul, lower_mul_many_t,
+    norm_cdf, norm_inv, norm_pdf,
 };
 use super::params::{
     CLASSES, HARMONICS, OTHER, P_LEVELS, P_STEP, VARS, WeatherParams, Z_LEVELS, Z_N,
@@ -234,6 +236,77 @@ impl Generator {
         let n = OTHER * u;
         let phi_short = (-1.0 / params.tau_short_days).exp();
         let phi_long = (-1.0 / params.tau_long_days).exp();
+        // Parts that do not depend on the slow amplitudes: the amount field and the local
+        // residuals (the largest factor, (5 units)^2 per month). Months run one after the other
+        // (each factorisation is parallel inside), which bounds the memory to one month of
+        // temporaries.
+        type Month = (f64, Vec<f64>, [f64; OTHER], Vec<f64>);
+        let fixed: Vec<Month> = (0..12)
+            .map(|m| {
+                let phi_a = params.amount_phi[m].clamp(0.0, 0.98);
+                let l_a = cholesky_jittered(&params.amount_corr[m * u * u..(m + 1) * u * u], u);
+                let pe: [f64; OTHER] =
+                    std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
+                let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
+                let l_eps = cholesky_jittered(&innovation_matrix(ce, n, |i| pe[i / u]), n);
+                (phi_a, l_a, pe, l_eps)
+            })
+            .collect();
+        let mut phi_a = [0.0; 12];
+        let (mut l_a, mut l_eps, mut phi_eps) = (Vec::new(), Vec::new(), Vec::new());
+        for (m, (pa, la, pe, le)) in fixed.into_iter().enumerate() {
+            phi_a[m] = pa;
+            l_a.push(la);
+            phi_eps.push(pe);
+            l_eps.push(le);
+        }
+        let mut generator = Self {
+            params,
+            l_slow: Vec::new(),
+            phi_short,
+            phi_long,
+            g: [1.0; VARS],
+            phi_p: [0.0; 12],
+            l_p: Vec::new(),
+            phi_a,
+            l_a,
+            phi_bf: Vec::new(),
+            l_b: Vec::new(),
+            phi_eps,
+            l_eps,
+            zl: z_levels(),
+        };
+        generator.derive_slow_parts();
+        generator
+    }
+
+    /// Sets the slow amplitudes `alpha` and long shares `beta` and re-derives the parts of the
+    /// generator that depend on them. The result equals `Generator::new` of the changed
+    /// parameters, but the factor of the residual field (the expensive part, independent of
+    /// the slow components) is kept; the fit tries many amplitudes with one generator.
+    pub fn set_slow(&mut self, alpha: [f64; VARS], beta: [f64; VARS]) {
+        self.params.alpha = alpha;
+        self.params.beta = beta;
+        self.derive_slow_parts();
+    }
+
+    /// Sets the weight of the occurrence field in the amount score (read at every step; no
+    /// factor depends on it).
+    pub fn set_amount_coupling(&mut self, coupling: f64) {
+        self.params.amount_coupling = coupling;
+    }
+
+    /// The parameters, giving up the generator.
+    pub fn into_params(self) -> WeatherParams {
+        self.params
+    }
+
+    /// The parts that depend on the slow amplitudes and shares: the slow correlation factor, the
+    /// fast share `g` of every variable, the occurrence field and the basin factors.
+    fn derive_slow_parts(&mut self) {
+        let params = &self.params;
+        let u = params.units;
+        let (phi_short, phi_long) = (self.phi_short, self.phi_long);
         let l_slow = cholesky_jittered(&params.slow_corr, VARS);
         let g: [f64; VARS] =
             std::array::from_fn(|v| (1.0 - params.alpha[v].powi(2)).max(1e-6).sqrt());
@@ -243,79 +316,57 @@ impl Generator {
                 * (((1.0 - params.beta[a]) * (1.0 - params.beta[b])).sqrt()
                     + (params.beta[a] * params.beta[b]).sqrt())
         };
-
-        let mut phi_p = [0.0; 12];
-        let mut phi_a = [0.0; 12];
-        let (mut l_p, mut l_a, mut l_b, mut l_eps) =
-            (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        let (mut phi_bf, mut phi_eps) = (Vec::new(), Vec::new());
-        for m in 0..12 {
-            // Precipitation occurrence field.
-            let a2 = params.alpha[0].powi(2) * slow_cov(0, 0);
-            phi_p[m] = ((params.p_phi[m] - params.alpha[0].powi(2) * slow_lag(0)) / g[0].powi(2))
+        type Month = (f64, Vec<f64>, [f64; OTHER], Vec<f64>);
+        let months: Vec<Month> = (0..12)
+            .map(|m| {
+                // Precipitation occurrence field.
+                let a2 = params.alpha[0].powi(2) * slow_cov(0, 0);
+                let phi_p = ((params.p_phi[m] - params.alpha[0].powi(2) * slow_lag(0))
+                    / g[0].powi(2))
                 .clamp(0.0, 0.98);
-            let src = &params.p_corr[m * u * u..(m + 1) * u * u];
-            let mut r: Vec<f64> = src.iter().map(|c| (c - a2) / g[0].powi(2)).collect();
-            for i in 0..u {
-                r[i * u + i] = 1.0;
-            }
-            l_p.push(cholesky_jittered(&r, u));
-            // Amount field.
-            phi_a[m] = params.amount_phi[m].clamp(0.0, 0.98);
-            l_a.push(cholesky_jittered(
-                &params.amount_corr[m * u * u..(m + 1) * u * u],
-                u,
-            ));
-            // Basin factors of the other variables.
-            let phi_tot = &params.other_phi_b[m * OTHER..(m + 1) * OTHER];
-            let ph: [f64; OTHER] = std::array::from_fn(|k| {
-                ((phi_tot[k] - params.alpha[k + 1].powi(2) * slow_lag(k + 1)) / g[k + 1].powi(2))
-                    .clamp(0.0, 0.98)
-            });
-            let cb = &params.other_cb[m * OTHER * OTHER..(m + 1) * OTHER * OTHER];
-            let mut cf = vec![0.0; OTHER * OTHER];
-            for a in 0..OTHER {
-                for b in 0..OTHER {
-                    cf[a * OTHER + b] = if a == b {
-                        1.0
-                    } else {
-                        ((cb[a * OTHER + b]
-                            - params.alpha[a + 1] * params.alpha[b + 1] * slow_cov(a + 1, b + 1))
-                            / (g[a + 1] * g[b + 1]))
-                            .clamp(-0.999, 0.999)
-                    };
+                let src = &params.p_corr[m * u * u..(m + 1) * u * u];
+                let mut r: Vec<f64> = src.iter().map(|c| (c - a2) / g[0].powi(2)).collect();
+                for i in 0..u {
+                    r[i * u + i] = 1.0;
                 }
-            }
-            l_b.push(cholesky_jittered(
-                &innovation_matrix(&cf, OTHER, |i| ph[i]),
-                OTHER,
-            ));
-            phi_bf.push(ph);
-            // Local residuals.
-            let pe: [f64; OTHER] =
-                std::array::from_fn(|k| params.other_phi_eps[m * OTHER + k].clamp(0.0, 0.98));
-            let ce = &params.other_ceps[m * n * n..(m + 1) * n * n];
-            l_eps.push(cholesky_jittered(
-                &innovation_matrix(ce, n, |i| pe[i / u]),
-                n,
-            ));
-            phi_eps.push(pe);
-        }
-        Self {
-            params,
-            l_slow,
-            phi_short,
-            phi_long,
-            g,
-            phi_p,
-            l_p,
-            phi_a,
-            l_a,
-            phi_bf,
-            l_b,
-            phi_eps,
-            l_eps,
-            zl: z_levels(),
+                let l_p = cholesky_jittered(&r, u);
+                // Basin factors of the other variables.
+                let phi_tot = &params.other_phi_b[m * OTHER..(m + 1) * OTHER];
+                let ph: [f64; OTHER] = std::array::from_fn(|k| {
+                    ((phi_tot[k] - params.alpha[k + 1].powi(2) * slow_lag(k + 1))
+                        / g[k + 1].powi(2))
+                    .clamp(0.0, 0.98)
+                });
+                let cb = &params.other_cb[m * OTHER * OTHER..(m + 1) * OTHER * OTHER];
+                let mut cf = vec![0.0; OTHER * OTHER];
+                for a in 0..OTHER {
+                    for b in 0..OTHER {
+                        cf[a * OTHER + b] = if a == b {
+                            1.0
+                        } else {
+                            ((cb[a * OTHER + b]
+                                - params.alpha[a + 1]
+                                    * params.alpha[b + 1]
+                                    * slow_cov(a + 1, b + 1))
+                                / (g[a + 1] * g[b + 1]))
+                                .clamp(-0.999, 0.999)
+                        };
+                    }
+                }
+                let l_b = cholesky_jittered(&innovation_matrix(&cf, OTHER, |i| ph[i]), OTHER);
+                (phi_p, l_p, ph, l_b)
+            })
+            .collect();
+        self.l_slow = l_slow;
+        self.g = g;
+        self.l_p.clear();
+        self.phi_bf.clear();
+        self.l_b.clear();
+        for (m, (phi_p, l_p, ph, l_b)) in months.into_iter().enumerate() {
+            self.phi_p[m] = phi_p;
+            self.l_p.push(l_p);
+            self.phi_bf.push(ph);
+            self.l_b.push(l_b);
         }
     }
 
@@ -589,109 +640,179 @@ impl Generator {
         opts: &GenerateOptions<'_>,
         out: &mut [f32],
     ) {
+        let mut noise = DayNoise::new(self.units());
+        noise.draw(rng, 1);
+        noise.innovations(self, month_index(state.next_day));
+        self.apply_block(state, &mut noise, opts, out);
+    }
+
+    /// Advances the state over the days of `noise` (all in one calendar month, deviates drawn and
+    /// innovations computed) and writes `days x units x 6` values to `out`.
+    ///
+    /// The arithmetic of every value is that of a day-by-day loop; only the order of the work
+    /// changes, so that large regions need few synchronisations: the slow parts per day, then the
+    /// occurrence and amount fields and the precipitation per unit over all days of the block,
+    /// the residual field per element over all days, the basin factors per day (they need the
+    /// basin-mean precipitation), and finally the other variables per day and unit.
+    fn apply_block(
+        &self,
+        state: &mut WeatherState,
+        noise: &mut DayNoise,
+        opts: &GenerateOptions<'_>,
+        out: &mut [f32],
+    ) {
         let u = self.units();
         let n = OTHER * u;
-        let day = state.next_day;
-        let blend = month_blend(day);
-        let (_, month1, _) = civil_from_days(day);
-        let m = (month1 - 1) as usize;
+        let len = noise.days;
         let params = &self.params;
+        let parallel = u >= PARALLEL_UNITS;
+        let m = month_index(state.next_day);
 
-        // Slow parts.
-        for (phi, comp) in [
-            (self.phi_short, &mut state.slow_short),
-            (self.phi_long, &mut state.slow_long),
-        ] {
-            let z: [f64; VARS] = std::array::from_fn(|_| rng.normal());
-            let mut c = [0.0; VARS];
-            lower_mul(&self.l_slow, VARS, &z, &mut c);
-            let amp = (1.0 - phi * phi).sqrt();
-            for v in 0..VARS {
-                comp[v] = phi * comp[v] + amp * c[v];
-            }
+        // Calendar and slow parts, day by day.
+        struct Day {
+            blend: (usize, usize, f64),
+            month1: i64,
+            s: [f64; VARS],
+            g: [f64; VARS],
+            warming: f64,
+            pgw_wet: f64,
+            basis: [f64; HARMONICS],
+            class: usize,
+            factor: [f64; OTHER],
         }
-        let cond = MonthConditioning::lookup(opts.conditioning, day);
-        let mut g = self.g;
-        let mut s = [0.0; VARS];
-        for v in 0..VARS {
-            let own = params.alpha[v]
-                * ((1.0 - params.beta[v]).sqrt() * state.slow_short[v]
-                    + params.beta[v].sqrt() * state.slow_long[v]);
-            s[v] = match cond.and_then(|c| c[v]) {
-                Some(score) => {
-                    let x = (score * params.mean_std_30[v]).clamp(-0.95, 0.95);
-                    g[v] = (1.0 - x * x).max(0.05).sqrt();
-                    x
+        let mut days: Vec<Day> = Vec::with_capacity(len);
+        for b in 0..len {
+            let day = state.next_day + b as i64;
+            let (_, month1, _) = civil_from_days(day);
+            debug_assert_eq!((month1 - 1) as usize, m);
+            for (z, (phi, comp)) in noise.slow[b].iter().zip([
+                (self.phi_short, &mut state.slow_short),
+                (self.phi_long, &mut state.slow_long),
+            ]) {
+                let mut c = [0.0; VARS];
+                lower_mul(&self.l_slow, VARS, z, &mut c);
+                let amp = (1.0 - phi * phi).sqrt();
+                for v in 0..VARS {
+                    comp[v] = phi * comp[v] + amp * c[v];
                 }
-                None => own,
+            }
+            let cond = MonthConditioning::lookup(opts.conditioning, day);
+            let mut g = self.g;
+            let mut s = [0.0; VARS];
+            for v in 0..VARS {
+                let own = params.alpha[v]
+                    * ((1.0 - params.beta[v]).sqrt() * state.slow_short[v]
+                        + params.beta[v].sqrt() * state.slow_long[v]);
+                s[v] = match cond.and_then(|c| c[v]) {
+                    Some(score) => {
+                        let x = (score * params.mean_std_30[v]).clamp(-0.95, 0.95);
+                        g[v] = (1.0 - x * x).max(0.05).sqrt();
+                        x
+                    }
+                    None => own,
+                };
+            }
+            let (warming, pgw_wet) = match opts.climate {
+                Some(c) => (
+                    c.warming_at(day),
+                    c.wet_day_change_per_k[m] * c.warming_at(day),
+                ),
+                None => (0.0, 0.0),
             };
+            days.push(Day {
+                blend: month_blend(day),
+                month1,
+                s,
+                g,
+                warming,
+                pgw_wet,
+                basis: harmonic_basis(year_fraction(day)),
+                class: 0,
+                factor: [0.0; OTHER],
+            });
         }
 
-        // Fast fields: occurrence, amount, basin factors, local residuals.
-        let ar1 = |field: &mut [f64], l: &[f64], phi: &dyn Fn(usize) -> f64, rng: &mut Rng| {
-            let len = field.len();
-            let eps: Vec<f64> = (0..len).map(|_| rng.normal()).collect();
-            let mut inn = vec![0.0; len];
-            lower_mul(l, len, &eps, &mut inn);
-            for i in 0..len {
-                field[i] = phi(i) * field[i] + inn[i];
+        // Occurrence and amount fields (AR(1) whose innovations are scaled by sqrt(1 - phi^2),
+        // because the fields hold the correlation factor of the stationary field) and the
+        // precipitation of every unit, unit by unit over the days: `precip[unit * len + b]`.
+        let (phi_p, phi_a) = (self.phi_p[m], self.phi_a[m]);
+        let (amp_p, amp_a) = ((1.0 - phi_p * phi_p).sqrt(), (1.0 - phi_a * phi_a).sqrt());
+        let c = params.amount_coupling;
+        let mut precip = vec![0.0; u * len];
+        let precip_unit = |unit: usize,
+                           fp: &mut f64,
+                           fa: &mut f64,
+                           inn_p: &[f64],
+                           inn_a: &[f64],
+                           out: &mut [f64]| {
+            for (b, day) in days.iter().enumerate() {
+                *fp = phi_p * *fp + amp_p * inn_p[b];
+                *fa = phi_a * *fa + amp_a * inn_a[b];
+                let z = day.s[0] + day.g[0] * *fp;
+                let pz = norm_cdf(z);
+                let p_dry = self.dry_probability(unit, day.blend, day.pgw_wet);
+                out[b] = if pz > p_dry {
+                    let q = ((pz - p_dry) / (1.0 - p_dry)).clamp(1e-9, 1.0 - 1e-9);
+                    let n_score = c * norm_inv(q) + (1.0 - c * c).max(0.0).sqrt() * *fa;
+                    let q2 = norm_cdf(n_score).clamp(0.0, 1.0 - 1e-12);
+                    self.precip_quantile(unit, day.blend, q2)
+                        .max(params.wet_threshold_mm)
+                } else {
+                    0.0
+                };
             }
         };
-        // The occurrence and amount fields hold the correlation factor of the stationary field,
-        // so their innovations are scaled by sqrt(1 - phi^2).
-        for (field, l, phi) in [
-            (&mut state.fast_precip, &self.l_p[m], self.phi_p[m]),
-            (&mut state.fast_amount, &self.l_a[m], self.phi_a[m]),
-        ] {
-            let amp = (1.0 - phi * phi).sqrt();
-            let len = field.len();
-            let eps: Vec<f64> = (0..len).map(|_| rng.normal()).collect();
-            let mut inn = vec![0.0; len];
-            lower_mul(l, len, &eps, &mut inn);
-            for i in 0..len {
-                field[i] = phi * field[i] + amp * inn[i];
+        // Residual field, element by element over the days; afterwards `inn_r[i * len + b]` holds
+        // the field on day `b`.
+        let phi_eps = self.phi_eps[m];
+        let resid_element = |i: usize, f: &mut f64, inn: &mut [f64]| {
+            for v in inn.iter_mut() {
+                *f = phi_eps[i / u] * *f + *v;
+                *v = *f;
+            }
+        };
+        if parallel {
+            state
+                .fast_precip
+                .par_iter_mut()
+                .zip(state.fast_amount.par_iter_mut())
+                .zip(noise.inn_p.par_chunks(len))
+                .zip(noise.inn_a.par_chunks(len))
+                .zip(precip.par_chunks_mut(len))
+                .enumerate()
+                .for_each(|(unit, ((((fp, fa), ip), ia), out))| {
+                    precip_unit(unit, fp, fa, ip, ia, out)
+                });
+            state
+                .fast_resid
+                .par_iter_mut()
+                .zip(noise.inn_r.par_chunks_mut(len))
+                .enumerate()
+                .for_each(|(i, (f, inn))| resid_element(i, f, inn));
+        } else {
+            for unit in 0..u {
+                precip_unit(
+                    unit,
+                    &mut state.fast_precip[unit],
+                    &mut state.fast_amount[unit],
+                    &noise.inn_p[unit * len..(unit + 1) * len],
+                    &noise.inn_a[unit * len..(unit + 1) * len],
+                    &mut precip[unit * len..(unit + 1) * len],
+                );
+            }
+            for (i, f) in state.fast_resid.iter_mut().enumerate() {
+                resid_element(i, f, &mut noise.inn_r[i * len..(i + 1) * len]);
             }
         }
-        ar1(
-            &mut state.fast_resid,
-            &self.l_eps[m],
-            &|i| self.phi_eps[m][i / u],
-            rng,
-        );
         debug_assert_eq!(state.fast_resid.len(), n);
 
-        let (warming, pgw_wet) = match opts.climate {
-            Some(c) => (
-                c.warming_at(day),
-                c.wet_day_change_per_k[m] * c.warming_at(day),
-            ),
-            None => (0.0, 0.0),
-        };
-        // Precipitation of every unit.
-        let c = params.amount_coupling;
-        let mut precip = vec![0.0; u];
-        for unit in 0..u {
-            let z = s[0] + g[0] * state.fast_precip[unit];
-            let pz = norm_cdf(z);
-            let p_dry = self.dry_probability(unit, blend, pgw_wet);
-            if pz > p_dry {
-                let q = ((pz - p_dry) / (1.0 - p_dry)).clamp(1e-9, 1.0 - 1e-9);
-                let n_score =
-                    c * norm_inv(q) + (1.0 - c * c).max(0.0).sqrt() * state.fast_amount[unit];
-                let q2 = norm_cdf(n_score).clamp(0.0, 1.0 - 1e-12);
-                precip[unit] = self
-                    .precip_quantile(unit, blend, q2)
-                    .max(params.wet_threshold_mm);
-            }
-        }
-        let basin_mean = precip.iter().sum::<f64>() / u as f64;
-        let class = self.class_of(blend, basin_mean);
-
-        {
-            // Basin factors: AR(1) with the effect of yesterday's and today's weather class.
-            let eps: Vec<f64> = (0..OTHER).map(|_| rng.normal()).collect();
-            let mut inn = vec![0.0; OTHER];
-            lower_mul(&self.l_b[m], OTHER, &eps, &mut inn);
+        // Weather class and basin factors, day by day: AR(1) with the effect of yesterday's and
+        // today's weather class.
+        for (b, day) in days.iter_mut().enumerate() {
+            let basin_mean = (0..u).map(|unit| precip[unit * len + b]).sum::<f64>() / u as f64;
+            let class = self.class_of(day.blend, basin_mean);
+            let mut inn = [0.0; OTHER];
+            lower_mul(&self.l_b[m], OTHER, &noise.basin[b], &mut inn);
             for k in 0..OTHER {
                 let ix = (m * OTHER + k) * CLASSES;
                 let delta = (params.other_delta[ix + state.last_class]
@@ -701,19 +822,24 @@ impl Generator {
                     + delta
                     + params.other_resid_scale[m * OTHER + k] * inn[k];
             }
+            day.class = class;
+            day.factor = state.fast_factor;
+            state.last_class = class;
         }
 
-        let basis = harmonic_basis(year_fraction(day));
-        for unit in 0..u {
+        // The other variables of every unit and day.
+        let resid = &noise.inn_r;
+        let write_unit = |b: usize, unit: usize, o: &mut [f32; VARS]| {
+            let day = &days[b];
             let mut vals = [0.0; OTHER];
             for k in 0..OTHER {
-                let b = s[k + 1] + g[k + 1] * state.fast_factor[k];
-                let beta = self.loading(blend, k, unit);
-                let e =
-                    beta * b + (1.0 - beta * beta).max(0.0).sqrt() * state.fast_resid[k * u + unit];
-                let tab = self.other_table_blend(unit, k, blend, class);
-                vals[k] =
-                    table_value(&tab, &self.zl, e, k == RADIATION) + self.seasonal(unit, k, &basis);
+                let fb = day.s[k + 1] + day.g[k + 1] * day.factor[k];
+                let beta = self.loading(day.blend, k, unit);
+                let e = beta * fb
+                    + (1.0 - beta * beta).max(0.0).sqrt() * resid[(k * u + unit) * len + b];
+                let tab = self.other_table_blend(unit, k, day.blend, day.class);
+                vals[k] = table_value(&tab, &self.zl, e, k == RADIATION)
+                    + self.seasonal(unit, k, &day.basis);
             }
             let [mut t_min, mut t_max, mut ea, mut rs, mut wind] = vals;
             if t_max - t_min < params.min_dtr_k {
@@ -726,7 +852,7 @@ impl Generator {
             rs = rs.max(0.05);
             wind = wind.max(0.1);
             let mut w = DailyWeather {
-                precipitation_mm: precip[unit],
+                precipitation_mm: precip[unit * len + b],
                 t_min_c: t_min,
                 t_max_c: t_max,
                 vapour_pressure_kpa: ea,
@@ -735,20 +861,37 @@ impl Generator {
                 pressure_kpa: 0.0,
             };
             if let Some(cc) = opts.climate
-                && warming != 0.0
+                && day.warming != 0.0
             {
-                w = cc.pattern(unit).apply(&w, month1 as u8, warming);
+                w = cc.pattern(unit).apply(&w, day.month1 as u8, day.warming);
             }
-            let o = &mut out[unit * VARS..(unit + 1) * VARS];
             o[0] = w.precipitation_mm as f32;
             o[1] = w.t_min_c as f32;
             o[2] = w.t_max_c as f32;
             o[3] = w.vapour_pressure_kpa as f32;
             o[4] = w.solar_radiation_mj as f32;
             o[5] = w.wind_2m_ms as f32;
+        };
+        if parallel {
+            out.par_chunks_mut(u * VARS)
+                .enumerate()
+                .for_each(|(b, row)| {
+                    row.par_chunks_mut(UNIT_CHUNK * VARS)
+                        .enumerate()
+                        .for_each(|(chunk, cells)| {
+                            for (i, o) in cells.as_chunks_mut::<VARS>().0.iter_mut().enumerate() {
+                                write_unit(b, chunk * UNIT_CHUNK + i, o);
+                            }
+                        });
+                });
+        } else {
+            for (b, row) in out.chunks_mut(u * VARS).enumerate() {
+                for (unit, o) in row.as_chunks_mut::<VARS>().0.iter_mut().enumerate() {
+                    write_unit(b, unit, o);
+                }
+            }
         }
-        state.last_class = class;
-        state.next_day += 1;
+        state.next_day += len as i64;
     }
 
     /// Generates the days from `state.next_day` up to (excluding) `end_day` with a random stream
@@ -766,13 +909,30 @@ impl Generator {
         let u = self.units();
         let mut rng = Rng::new(mix_seed(seed, stream));
         let mut values = vec![0.0f32; days * u * VARS];
-        for d in 0..days {
-            self.step(
+        // Days are generated in blocks inside one calendar month: the deviates of the whole block
+        // are drawn first, in the order `step` draws them, and the innovations of the block are
+        // one product with each month's factor (read once per block instead of once per day).
+        // The result is identical to calling `step` day by day.
+        let mut noise = DayNoise::new(u);
+        let mut d = 0;
+        while d < days {
+            let m = month_index(state.next_day);
+            let mut len = 1;
+            while d + len < days
+                && len < NOISE_BLOCK_DAYS
+                && month_index(state.next_day + len as i64) == m
+            {
+                len += 1;
+            }
+            noise.draw(&mut rng, len);
+            noise.innovations(self, m);
+            self.apply_block(
                 state,
-                &mut rng,
+                &mut noise,
                 opts,
-                &mut values[d * u * VARS..(d + 1) * u * VARS],
+                &mut values[d * u * VARS..(d + len) * u * VARS],
             );
+            d += len;
         }
         Generated {
             first_day,
@@ -811,6 +971,126 @@ impl Generator {
             year as u64 * 4 + season.index() as u64,
             opts,
         ))
+    }
+}
+
+/// Number of units from which the per-unit work of a day runs in parallel, and the units per task.
+const PARALLEL_UNITS: usize = 128;
+const UNIT_CHUNK: usize = 32;
+
+/// Largest number of days whose deviates are drawn together in `generate_until`.
+const NOISE_BLOCK_DAYS: usize = 32;
+
+/// Calendar month (0-11) of a day, which selects the monthly factors.
+fn month_index(day: i64) -> usize {
+    let (_, month1, _) = civil_from_days(day);
+    (month1 - 1) as usize
+}
+
+/// Standard normal deviates of a block of days, in the order of one day's draws (slow short and
+/// long components, occurrence field, amount field, local residuals, basin factors), and the
+/// innovations of the three large fields computed from them.
+struct DayNoise {
+    units: usize,
+    days: usize,
+    slow: Vec<[[f64; VARS]; 2]>,
+    eps_p: Vec<f64>,
+    eps_a: Vec<f64>,
+    eps_r: Vec<f64>,
+    basin: Vec<[f64; OTHER]>,
+    inn_p: Vec<f64>,
+    inn_a: Vec<f64>,
+    inn_r: Vec<f64>,
+}
+
+impl DayNoise {
+    fn new(units: usize) -> Self {
+        Self {
+            units,
+            days: 0,
+            slow: Vec::new(),
+            eps_p: Vec::new(),
+            eps_a: Vec::new(),
+            eps_r: Vec::new(),
+            basin: Vec::new(),
+            inn_p: Vec::new(),
+            inn_a: Vec::new(),
+            inn_r: Vec::new(),
+        }
+    }
+
+    /// Draws the deviates of `days` days. Each day's deviates come from its own position in the
+    /// stream ([`Rng::skipped`]), so days can be drawn in parallel; the numbers are those of one
+    /// sequential stream, and `rng` ends after the last of them.
+    fn draw(&mut self, rng: &mut Rng, days: usize) {
+        let u = self.units;
+        let n = OTHER * u;
+        // Calls of `next_u64` per day: two per normal deviate.
+        let per_day = 2 * (2 * VARS + 2 * u + n + OTHER);
+        self.days = days;
+        self.slow.resize(days, [[0.0; VARS]; 2]);
+        self.basin.resize(days, [0.0; OTHER]);
+        self.eps_p.resize(days * u, 0.0);
+        self.eps_a.resize(days * u, 0.0);
+        self.eps_r.resize(days * n, 0.0);
+        let base = rng.clone();
+        let fill = |b: usize,
+                    slow: &mut [[f64; VARS]; 2],
+                    p: &mut [f64],
+                    a: &mut [f64],
+                    r: &mut [f64],
+                    basin: &mut [f64; OTHER]| {
+            let mut g = base.skipped((b * per_day) as u64);
+            for half in slow.iter_mut() {
+                for z in half.iter_mut() {
+                    *z = g.normal();
+                }
+            }
+            for buf in [p, a, r] {
+                for v in buf.iter_mut() {
+                    *v = g.normal();
+                }
+            }
+            for z in basin.iter_mut() {
+                *z = g.normal();
+            }
+        };
+        let (slow, basin) = (&mut self.slow[..days], &mut self.basin[..days]);
+        let (eps_p, eps_a, eps_r) = (&mut self.eps_p, &mut self.eps_a, &mut self.eps_r);
+        if u >= PARALLEL_UNITS {
+            slow.par_iter_mut()
+                .zip(basin.par_iter_mut())
+                .zip(eps_p.par_chunks_mut(u))
+                .zip(eps_a.par_chunks_mut(u))
+                .zip(eps_r.par_chunks_mut(n))
+                .enumerate()
+                .for_each(|(b, ((((sl, bs), p), a), r))| fill(b, sl, p, a, r, bs));
+        } else {
+            for b in 0..days {
+                fill(
+                    b,
+                    &mut slow[b],
+                    &mut eps_p[b * u..(b + 1) * u],
+                    &mut eps_a[b * u..(b + 1) * u],
+                    &mut eps_r[b * n..(b + 1) * n],
+                    &mut basin[b],
+                );
+            }
+        }
+        *rng = base.skipped((days * per_day) as u64);
+    }
+
+    /// Innovations of the occurrence, amount and residual fields with the factors of month `m`,
+    /// element-major (`inn[i * days + b]`, the days of one element together).
+    fn innovations(&mut self, generator: &Generator, m: usize) {
+        let u = self.units;
+        let n = OTHER * u;
+        self.inn_p.resize(self.days * u, 0.0);
+        self.inn_a.resize(self.days * u, 0.0);
+        self.inn_r.resize(self.days * n, 0.0);
+        lower_mul_many_t(&generator.l_p[m], u, &self.eps_p, &mut self.inn_p);
+        lower_mul_many_t(&generator.l_a[m], u, &self.eps_a, &mut self.inn_a);
+        lower_mul_many_t(&generator.l_eps[m], n, &self.eps_r, &mut self.inn_r);
     }
 }
 

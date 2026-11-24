@@ -1,8 +1,10 @@
 //! `weather` subcommands: train, run and validate the stochastic weather generator.
 //!
 //! - `weather fit <forcing_dir> --out DIR [--train Y0-Y1] [--calibrate-years N] [--seed N]
-//!   [--tau-long DAYS] [--quiet 1]`: trains on a forcing package (`forcing.bin`, `dates.txt`,
-//!   `forcing.json` from `upstream-cli forcing`) and writes `DIR/params.txt` and `DIR/fit.json`.
+//!   [--tau-long DAYS] [--threads N] [--quiet 1]`: trains on a forcing package (`forcing.bin`,
+//!   `dates.txt`, `forcing.json` from `upstream-cli forcing`) and writes `DIR/params.txt` and
+//!   `DIR/fit.json`. `--threads` defaults to `RAYON_NUM_THREADS` if set, else all cores but one;
+//!   the parameters do not depend on it.
 //!   The default training period starts in the year of `gridded_from` in `forcing.json` (the
 //!   first year with observed precipitation and temperature) and ends with the package.
 //! - `weather generate <forcing_dir> --params FILE --years Y0-Y1 --out DIR [--seed N]
@@ -123,8 +125,36 @@ fn split_dir(rest: &[String]) -> Result<(String, Options), String> {
     Ok((dir.clone(), Options::parse(options)?))
 }
 
+/// Number of worker threads: `--threads N`, else `RAYON_NUM_THREADS`, else all cores but one.
+fn fit_threads(options: &Options) -> Result<usize, String> {
+    let from_env = std::env::var("RAYON_NUM_THREADS")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n > 0);
+    let default = from_env.unwrap_or_else(|| {
+        std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .saturating_sub(1)
+            .max(1)
+    });
+    let n: usize = options.get("threads", default)?;
+    if n == 0 {
+        return Err("--threads must be at least 1".into());
+    }
+    Ok(n)
+}
+
 fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
     let out = options.0.get("out").ok_or("fit needs --out DIR")?;
+    let threads = fit_threads(options)?;
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(threads)
+        .build()
+        .map_err(|e| e.to_string())?;
+    pool.install(|| run_fit_in_pool(dir, out, options, threads))
+}
+
+fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> Result<(), String> {
     let package = read_package(dir)?;
     let mut opt = FitOptions {
         calibrate_years: options.get("calibrate-years", 120)?,
@@ -172,6 +202,7 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
         "variables": VARIABLES,
         "params_digest": format!("{:016x}", params.digest()),
         "fit_seconds": fit_seconds,
+        "threads": threads,
     });
     fs::write(
         format!("{out}/fit.json"),
@@ -179,9 +210,8 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
     )
     .map_err(|e| e.to_string())?;
     println!(
-        "trained on {y0}-{y1}, {} units, in {:.1} s; parameters in {out}/params.txt",
+        "trained on {y0}-{y1}, {} units, in {fit_seconds:.1} s with {threads} threads; parameters in {out}/params.txt",
         params.units,
-        started.elapsed().as_secs_f64()
     );
     Ok(())
 }
