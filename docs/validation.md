@@ -65,7 +65,7 @@ wells (10 mm per day over the irrigated area) deliver 22 Mm3 per year in 1950-19
 |---|---|---|---|---|
 | main's country package (old supply, no quality layer) | +15.1 bn EUR | 57 MEUR | 100 to 130 MEUR per year | 17 MEUR |
 | new supply, no quality layer | -2.1 bn EUR | 181 MEUR | 2 to 23 MEUR per year | 17 MEUR |
-| new supply with all layers (this package) | +6.2 bn EUR | 183 MEUR | 0 to 16 MEUR per year | 81 MEUR |
+| new supply with all layers (this package) | +6.1 bn EUR | 183 MEUR | 0 to 16 MEUR per year | 81 MEUR |
 
 With the quality layer the sewer share of the region's series applies (`CostDrivers::sewer_connected`, 0 without the
 layer), so the fund pays the sewer connection grants of the national build-out (65 to 80 MEUR per year more from the
