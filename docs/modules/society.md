@@ -175,9 +175,9 @@ statistics in `regions/common/actions.toml [flood]`.
 
 | Line | Formula per season | Size (passive player, Ybbs package) |
 |---|---|---|
-| Running cost of the network | `(km * 1,300 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 48 (1950, three seasons) and 64 MEUR/yr (1951), 115 (1970), 153 (1990), 161 (2020) |
-| Municipal waterworks | `works_grown * 9 EUR / 4 / 1e6` with `works_grown` = m3/day that `follow_demand` has added to the town's wells, spring catchments and river intakes since the start (country scale), times the oil-price factor. The works of the start year are inside the network line (calibrated to the supply of 1950): no growth, no cost | 0 in 1950; 8 (1970), 18 (1990), 21 MEUR/yr (2020) on Opponitz; 18 MEUR/yr (2020) on the country package |
-| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,600 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value + capacity added by the municipal works * 300 EUR per m3/day) / 1e6`, paid in equal parts over 25 years | 2 (1955), 22 (1970), 48 (1990), 37 MEUR/yr (2020); 470 to 650 MEUR committed and unpaid from the 1980s |
+| Running cost of the network | `(km * 1,130 EUR / 4 + m3 billed * 0.21 EUR) / 1e6`, `km = connected persons * 9.4 m / 1000`, times the oil-price factor of historic events | 45 (1950, three seasons) and 60 MEUR/yr (1951), 108 (1970), 160 (1990), 162 (2020) |
+| Municipal waterworks | `works_grown * 9 EUR / 4 / 1e6` with `works_grown` = m3/day that `follow_demand` has added to the town's wells, spring catchments and river intakes since the start (country scale), times the oil-price factor. The works of the start year are not charged (no growth, no cost; they were inside the network line before the split, see below) | 0 in 1950; 8 (1970), 18 (1990), 21 MEUR/yr (2020) on Opponitz; 18 MEUR/yr (2020) on the country package |
+| Grants to municipalities | commitment `rate * eligible`, `eligible = (new supply connections * 1,390 + new sewer connections * 4,600 EUR + 1.3 %/4 * network value + capacity added by the municipal works * 300 EUR per m3/day) / 1e6`, paid in equal parts over 25 years | 6 (1955), 48 (1970), 105 (1990), 79 MEUR/yr (2020) (payouts, with the works capacity); 900 to 1,420 MEUR committed and unpaid from 1970 |
 | Water administration and gauges | `1.0 EUR * people / 4 + 0.3 MEUR/4 * laws in force * people / 8 M + sum stations * EUR per station type / 4` | 6.9 MEUR/yr without stations and laws; a stream gauge costs 15,000 EUR a year, and one in the Ybbs package stands for 165 in the country (2.5 MEUR/yr) |
 | Research staff | sum over owned nodes of `node_meur_year / 4` (0.1 to 4 MEUR/yr per node; oral rehydration 0: health care) | 0 (the passive player owns only the start node); about 20 MEUR/yr with the whole tree |
 | Outbreak response | `(waterborne cases * 60 EUR + cholera cases * 5,000 EUR) * detection / 1e6`, waterborne = diarrhoea cases of the nodes times their share of days failing the microbial check; detection 0.7 with the water-quality laboratory, 0.8 with health surveillance | below 0.5 MEUR/yr (the Ybbs supply rarely fails) |
@@ -206,8 +206,17 @@ base and the fund pays the statutory rate plus the `municipal_grants` law over 2
 operation of that capacity (staff and maintenance, `[network] works_eur_per_m3d_year` = 9 EUR per m3/day and year, 3 % of the
 investment, an estimate) is its own line of the budget. The Budget window and the season report show it as the
 row "Municipal waterworks", whose tooltip names the grant share. In a catchment package the capacity counts at
-country scale (`k`; the operation line uses the current `k` on the capacity added so far). The 1,600 EUR per newly connected
-person of the supply connections comes from the whole drinking-water investment, which already holds waterworks, so the works are partly counted twice.
+country scale (`k`; the operation line uses the current `k` on the capacity added so far). No double counting: the 1,600 EUR per newly connected
+person that follow from the whole drinking-water investment (17.3 bn EUR) held the waterworks too. They are split by asset type
+(replacement value of the Austrian supply stock from the counts and KPC unit prices of the study "Technische Herausforderungen in der
+Siedlungswasserwirtschaft", data of 2011, Tabellen 12 to 17, calculated by us): production (springs, wells, treatment, buildings,
+reservoirs, pumps, control) 2.27 bn EUR = 13.2 %, network (mains, house connections, hydrants) 14.98 bn EUR = 86.8 %. `[grants]
+supply_eur_per_person` is now the network share, 1,390 EUR; the production share (210 EUR per person) comes through
+`works_eur_per_m3d` when the works grow. For the operation the same split is applied to the per-km rate of the network line
+(`[network] eur_per_km_year`, 1,300 to 1,130 EUR, staff and maintenance of the pipes only); the per-m3 rate (energy, chemicals,
+metering) follows the volume and stays. Consequences: the works of the start year are no longer inside the network line (about 4 MEUR a
+year, 6 % of the 1950 value of 60 MEUR, not charged any more), and the renewal base (`renewal_share_year` times the network value)
+now holds the pipes only, so the renewal of the works (about 25 MEUR a year of eligible investment) is not counted.
 
 **Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
 (after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a

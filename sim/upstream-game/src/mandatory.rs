@@ -7,7 +7,7 @@
 //!   `km = connected persons * mains_m_per_person / 1000` and the billed volume `m3` (delivered
 //!   household and industry water). Scaled by the price factor of historic events.
 //! - **Municipal waterworks** ([`works_opex_meur`]): `capacity added since the start (m3/day) *
-//!   works_eur_per_m3d_year / 4` (the stock of the start year is inside the network line), scaled by the price factor of historic events. The works grow
+//!   works_eur_per_m3d_year / 4` (the works of the start year are not charged), scaled by the price factor of historic events. The works grow
 //!   with the demand (`follow_demand` of the adapter); the capacity added in a season is also
 //!   investment of the municipalities, see the grants.
 //! - **Grants to municipalities** ([`step_grants`]): every season the fund commits
