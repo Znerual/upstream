@@ -7,6 +7,11 @@ const Native := preload("res://scripts/native.gd")
 
 const SEASONS_BASE := 14
 
+## Units of the orders: a unit whose plants can be upgraded and a unit with room for more built-up
+## land. Unit 8 and 13 for Opponitz; other packages (Greimpersdorf) take the first fitting unit.
+var _ww_unit := 8
+var _land_unit := 13
+
 
 func _fail(message: String) -> int:
 	printerr("SMOKE FAIL: landscape: ", message)
@@ -21,14 +26,37 @@ func _campaign(dir: String, order_wastewater: bool, order_land_use: bool) -> Arr
 	if err != "":
 		return [null, null, err]
 	if order_wastewater:
-		var e: String = actions.plan("wastewater", {"unit": 8, "level": "advanced"})
+		var e: String = actions.plan("wastewater", {"unit": _ww_unit, "level": "advanced"})
 		if e != "":
 			return [null, null, "wastewater order: " + e]
 	if order_land_use:
-		var e: String = actions.plan("land_use", {"unit": 13, "forest": 0.4, "built": 0.2, "crop": 0.1})
+		var e: String = actions.plan("land_use", {"unit": _land_unit, "forest": 0.4, "built": 0.2, "crop": 0.1})
 		if e != "":
 			return [null, null, "land-use order: " + e]
 	return [sim, actions, ""]
+
+
+func _built_share(actions, unit: int) -> float:
+	for e in actions.land_use_groups(unit):
+		if e["group"] == "built":
+			return e["share"]
+	return 1.0
+
+
+func _pick_units(sim, actions) -> void:
+	var ww_ok := func(u: int) -> bool:
+		return not actions.wastewater_info(u).get("upgrades", PackedStringArray()).is_empty()
+	var land_ok := func(u: int) -> bool:
+		return _built_share(actions, u) < 0.5
+	_ww_unit = -1
+	_land_unit = -1
+	for u in [8] + range(sim.unit_count()):
+		if _ww_unit < 0 and u < sim.unit_count() and ww_ok.call(u):
+			_ww_unit = u
+	for u in [13] + range(sim.unit_count()):
+		if _land_unit < 0 and u < sim.unit_count() and land_ok.call(u):
+			_land_unit = u
+	print("order units: wastewater ", _ww_unit, ", land use ", _land_unit)
 
 
 func _mean_p(actions, unit: int) -> float:
@@ -41,6 +69,7 @@ func run(dir: String) -> int:
 		return _fail(base[2])
 	var sim = base[0]
 	var actions = base[1]
+	_pick_units(sim, actions)
 	var info: Dictionary = actions.landscape_info()
 	print("landscape: ", info)
 	if info.is_empty():
@@ -62,10 +91,11 @@ func run(dir: String) -> int:
 	var q0: Dictionary = actions.river_quality()
 	if q0.is_empty() or q0["nitrate_mg_l"].size() != sim.unit_count():
 		return _fail("no river quality before the first season")
-	# Lake from data: the Lunzer See.
+	# Lake from data: the Lunzer See. A package of a catchment without a modelled water body
+	# (Greimpersdorf) is checked with UPSTREAM_SMOKE_NO_LAKE=1.
 	var lakes: Array = sim.lake_surfaces()
 	print("lake surfaces: ", lakes)
-	if lakes.is_empty():
+	if lakes.is_empty() and OS.get_environment("UPSTREAM_SMOKE_NO_LAKE") != "1":
 		return _fail("the water body of the data is missing")
 	# Land cover view: classes in the legend, every inside cell has a class.
 	var lc: Dictionary = sim.view_frame("landcover")
@@ -77,7 +107,7 @@ func run(dir: String) -> int:
 	# Quality views need a laboratory.
 	sim.grant_node("stream_gauges")
 	sim.grant_node("water_quality_lab")
-	for u in [sim.outlet_unit(), 0, 8, 13]:
+	for u in [sim.outlet_unit(), 0, _ww_unit, _land_unit]:
 		var err: String = sim.add_station("water_quality_lab", u)
 		if err != "":
 			return _fail("station: " + err)
@@ -103,13 +133,13 @@ func run(dir: String) -> int:
 	if tap.is_empty():
 		return _fail("no tap-water report")
 	print("tap water, unit %d: nitrate %.1f mg/L, %d of %d days compliant" % [tap[0]["unit"], tap[0]["nitrate_mean"], tap[0]["compliant_days"], tap[0]["days"]])
-	var insp: Dictionary = sim.view_inspect("lakes", 8)
+	var insp: Dictionary = sim.view_inspect("lakes", _ww_unit)
 	print("lake inspector: ", insp["rows"])
 	# Baseline for the comparison: the same seasons without orders.
 	for i in SEASONS_BASE - 4:
 		actions.advance_season()
-	var p_base := _mean_p(actions, 8)
-	var groups_base: Array = actions.land_use_groups(13)
+	var p_base := _mean_p(actions, _ww_unit)
+	var groups_base: Array = actions.land_use_groups(_land_unit)
 
 	# Orders: wastewater plant upgrade and a land-use change; same weather, same seasons.
 	var ordered := _campaign(dir, true, true)
@@ -124,11 +154,11 @@ func run(dir: String) -> int:
 	print("construction paid: %.2f M EUR" % cost)
 	if cost <= 0.0:
 		return _fail("the orders were not paid for")
-	var p_new := _mean_p(a2, 8)
-	print("phosphorus at unit 8: %.2f ug/L without, %.2f ug/L with the upgrade" % [p_base, p_new])
+	var p_new := _mean_p(a2, _ww_unit)
+	print("phosphorus at unit %d: %.2f ug/L without, %.2f ug/L with the upgrade" % [_ww_unit, p_base, p_new])
 	if not (p_new < p_base):
 		return _fail("the wastewater upgrade did not lower phosphorus")
-	var ww: Dictionary = a2.wastewater_info(8)
+	var ww: Dictionary = a2.wastewater_info(_ww_unit)
 	print("plants of unit 8 now: ", ww)
 	if ww["level"] != "advanced":
 		return _fail("plants not upgraded")
@@ -137,10 +167,10 @@ func run(dir: String) -> int:
 	for e in groups_base:
 		if e["group"] == "built":
 			built_before = e["share"]
-	for e in a2.land_use_groups(13):
+	for e in a2.land_use_groups(_land_unit):
 		if e["group"] == "built":
 			built_after = e["share"]
-	print("built share of unit 13: %.3f -> %.3f" % [built_before, built_after])
+	print("built share of unit %d: %.3f -> %.3f" % [_land_unit, built_before, built_after])
 	if built_after < built_before + 0.05:
 		return _fail("the land-use order did not change the town share")
 	return _wetlands(dir)
