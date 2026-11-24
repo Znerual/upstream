@@ -317,6 +317,27 @@ impl Lake {
         }
     }
 
+    /// End-of-day storage `S1` with `S1 + Q(S1) dt = s`, by bisection on `[0, s]` (at most 80
+    /// halvings). The halving stops as soon as it no longer changes the bracket: from then
+    /// on every further halving would repeat the same step, so the result is the one of all
+    /// 80 halvings to the last bit, after about 55 instead of 80 weir evaluations.
+    fn solve_storage(&self, s: f64) -> f64 {
+        let (mut lo, mut hi) = (0.0, s);
+        for _ in 0..80 {
+            let mid = 0.5 * (lo + hi);
+            let (new_lo, new_hi) = if mid + self.weir_m3(mid) < s {
+                (mid, hi)
+            } else {
+                (lo, mid)
+            };
+            if new_lo.to_bits() == lo.to_bits() && new_hi.to_bits() == hi.to_bits() {
+                break;
+            }
+            (lo, hi) = (new_lo, new_hi);
+        }
+        0.5 * (lo + hi)
+    }
+
     /// Advances one day. The sill outflow is solved implicitly so that
     /// `S1 = S_available - Q(S1) dt`; withdrawals are taken before the outflow and limited
     /// to the water present.
@@ -325,16 +346,7 @@ impl Lake {
         let (precip, evap, mut s) = surface_exchange(f, area, self.storage_m3);
         let withdrawal = f.withdrawal_m3.max(0.0).min(s);
         s -= withdrawal;
-        let (mut lo, mut hi) = (0.0, s);
-        for _ in 0..80 {
-            let mid = 0.5 * (lo + hi);
-            if mid + self.weir_m3(mid) < s {
-                lo = mid;
-            } else {
-                hi = mid;
-            }
-        }
-        let s1 = 0.5 * (lo + hi);
+        let s1 = self.solve_storage(s);
         let outflow = (s - s1).max(0.0);
         self.storage_m3 = s - outflow;
         Outflow {
@@ -663,6 +675,33 @@ mod tests {
                 .wrapping_add(1442695040888963407);
             (self.0 >> 11) as f64 / (1u64 << 53) as f64
         }
+    }
+
+    /// The bisection that stops once the bracket no longer changes gives the storage of the
+    /// full 80 halvings to the last bit (the calibrated parameter files stay reproducible).
+    #[test]
+    fn early_stop_of_the_lake_bisection_is_bit_identical() {
+        let full = |l: &Lake, s: f64| {
+            let (mut lo, mut hi) = (0.0, s);
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                if mid + l.weir_m3(mid) < s {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            0.5 * (lo + hi)
+        };
+        let mut rng = Lcg(17);
+        let l = lake();
+        let sill = l.params.bathymetry.volume_at_level(l.params.sill_level_m);
+        for _ in 0..20_000 {
+            // From an almost empty lake to several times the sill volume, and exact zero.
+            let s = sill * 4.0 * rng.next().powi(3);
+            assert_eq!(l.solve_storage(s).to_bits(), full(&l, s).to_bits(), "s {s}");
+        }
+        assert_eq!(l.solve_storage(0.0).to_bits(), full(&l, 0.0).to_bits());
     }
 
     fn lake() -> Lake {

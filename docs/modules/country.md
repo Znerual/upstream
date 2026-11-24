@@ -123,7 +123,8 @@ optionally only those upstream of a gauge and within an elevation range, and ove
 calibrated where it is used: inside the country model (`upstream-cli country calibrate`, `country_zone.rs`), on the part of
 the domain upstream of its calibration gauges, every other unit with its donor, the zone's units with the calibrated vector
 (the donor vector with the layered soil), the country forcing and the steady-state spin-up; the objective is the mean over
-the gauges of the donors' objective, with the donors' years, DDS runs and seeds. Two zones (2026-11-24): the Bavarian
+the gauges of the donors' objective, with the donors' years, DDS runs and seeds (on several cores:
+`docs/modules/calibration.md`). Two zones (2026-11-24): the Bavarian
 molasse (German units of the Danube above Hofkirchen below 800 m mean elevation, 182 units) and the north-east (Czech and
 Slovak units above the March at Angern, 114 units). The part leaves out the aquifer links across its edge, which matters
 for a very permeable zone aquifer (`docs/validation.md`, open point of the zones).

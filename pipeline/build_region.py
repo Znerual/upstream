@@ -29,7 +29,9 @@ with the checkout at start-up and offers to rerun the display step when it no lo
 """
 
 import argparse
+import concurrent.futures as concurrent_futures
 import csv
+import dataclasses
 import hashlib
 import os
 import json
@@ -68,6 +70,39 @@ def run(*cmd, capture=False) -> str:
 
 def python(script: str, *args) -> str:
     return run("uv", "run", "-q", "--project", "pipeline", "python", "-I", f"pipeline/{script}", *args)
+
+
+@dataclasses.dataclass
+class ThreadPlan:
+    """How calibration runs share a thread budget: `concurrent` runs at a time, `threads[i]` threads for run i, and
+    the DDS batch of every run (docs/modules/calibration.md)."""
+    concurrent: int
+    threads: list
+    batch: int
+
+
+def thread_plan(budget: int, runs: int, batch: int | None = None) -> ThreadPlan:
+    """Splits `budget` threads over `runs` calibrations. With at least one thread per run all runs start at once and
+    the threads are dealt out as evenly as possible (8 over 3 runs: 3, 3, 2); otherwise `budget` runs go at a time
+    with one thread each. The batch (default: the most threads any run gets) is the same for all runs, so a seed's
+    search does not depend on how the budget was split."""
+    budget, runs = max(1, budget), max(1, runs)
+    if budget >= runs:
+        threads = [budget // runs + (1 if i < budget % runs else 0) for i in range(runs)]
+        concurrent = runs
+    else:
+        threads, concurrent = [1] * runs, budget
+    return ThreadPlan(concurrent, threads, batch or max(threads))
+
+
+def run_parallel(commands: list, concurrent: int) -> list:
+    """Runs commands (lists of arguments, as for `run`), `concurrent` at a time; returns their standard outputs in
+    order. A failed command stops the step after the running ones have finished."""
+    if concurrent <= 1 or len(commands) <= 1:
+        return [run(*c) for c in commands]
+    with concurrent_futures.ThreadPoolExecutor(max_workers=concurrent) as pool:
+        futures = [pool.submit(run, *c) for c in commands]
+        return [f.result() for f in futures]
 
 
 # --- eHYD (Austria) -----------------------------------------------------------------------
@@ -329,6 +364,11 @@ class Catchment:
         self.frost_band = None
         self.seed = None
         self.evaluations = None
+        # Calibration on several cores (docs/modules/calibration.md): thread budget of the step, DDS batch (default:
+        # the threads per run) and seeds run at once.
+        self.threads = 1
+        self.batch = None
+        self.seeds = None
         # Folder of the variant outputs (`--variant-root`, default frost) and overrides of
         # [calibration] keys (`--set key=value`, for example the glacier albedo variants of
         # docs/modules/snow-glacier.md).
@@ -791,6 +831,25 @@ class Catchment:
         return ["--params", ROOT / path] if path else []
 
     def calibrate(self):
+        """DDS calibration (`upstream-cli basin --calibrate`). `--seeds` runs several seeds at once, each as variant
+        `<variant>-s<seed>`, within the thread budget `--threads` (docs/modules/calibration.md): the seeds share the
+        threads, and every run gets the same DDS batch (`--batch`, default the threads per run, rounded up), so a
+        seed's result does not depend on how many seeds ran beside it."""
+        seeds = self.seeds or [self.seed]
+        if len(seeds) > 1 and not self.variant:
+            raise SystemExit("--seeds needs --variant (each seed writes to <variant>-s<seed>)")
+        plan = thread_plan(self.threads, len(seeds), self.batch)
+        jobs = []
+        for seed, threads in zip(seeds, plan.threads):
+            variant = f"{self.variant}-s{seed}" if self.seeds else self.variant
+            jobs.append((self.calibrate_args(seed, variant, threads, plan.batch), variant))
+        texts = run_parallel([args for args, _ in jobs], plan.concurrent)
+        for (_, variant), text in zip(jobs, texts):
+            if variant:
+                (self.dir / self.variant_root / variant / "log.txt").write_text(text)
+
+    def calibrate_args(self, seed, variant, threads: int, batch: int) -> list:
+        """Command line of one calibration run (seed, variant folder, threads and DDS batch)."""
         k = {**self.config["calibration"], **self.overrides}
         units = self.dir / f"units-{k['units']}"
         (c0, c1), (v0, v1) = k["calibration_years"], k["validation_years"]
@@ -816,10 +875,12 @@ class Catchment:
         # Start values from a parameter file (with `--evaluations 0`: score that file unchanged).
         if k.get("params"):
             args += ["--params", ROOT / k["params"]]
-        if self.seed is not None:
-            args += ["--seed", self.seed]
+        if seed is not None:
+            args += ["--seed", seed]
         elif "seed" in k:
             args += ["--seed", k["seed"]]
+        if threads > 1 or batch > 1:
+            args += ["--threads", threads, "--batch", batch]
         if "pet" in k:  # reference evapotranspiration of the forcing package ("pm" default, or "hargreaves")
             args += ["--pet", k["pet"]]
         if "start_year" in k:  # first model year (the package starts earlier than the glacier start geometry)
@@ -879,8 +940,8 @@ class Catchment:
                      "--waterbody-series", self.dir / "waterbodies/series.csv"]
         if (self.dir / "boundaries/boundaries.csv").exists():
             args += ["--boundaries", self.dir / "boundaries/boundaries.csv"]
-        if self.variant:
-            out = self.dir / self.variant_root / self.variant
+        if variant:
+            out = self.dir / self.variant_root / variant
             out.mkdir(parents=True, exist_ok=True)
             for flag, name in (("--params-out", "params.txt"), ("--simulated", "simulated.csv"),
                                ("--waterbody-series", "series.csv")):
@@ -888,9 +949,7 @@ class Catchment:
                     args[args.index(flag) + 1] = out / name
                 elif flag != "--waterbody-series":
                     args += [flag, out / name]
-        text = run(*args)
-        if self.variant:
-            (self.dir / self.variant_root / self.variant / "log.txt").write_text(text)
+        return args
 
 
     def emissions(self):
@@ -1282,6 +1341,12 @@ def main() -> None:
     parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE",
                         help="override a [calibration] key (TOML value, else a string)")
     parser.add_argument("--seed", type=int, help="override [calibration] seed")
+    parser.add_argument("--seeds", help="calibrate: run these seeds at once (comma-separated), each as <variant>-s<seed>")
+    parser.add_argument("--threads", type=int, default=1,
+                        help="calibrate: threads of the step, shared by the seeds (default 1: sequential DDS)")
+    parser.add_argument("--batch", type=int,
+                        help="calibrate: DDS candidates in flight per run (default: the threads per run); the result "
+                             "depends on the seed and the batch, not on the threads")
     parser.add_argument("--frost-band", help="override [calibration] soil_frost_band, as LO,HI")
     parser.add_argument("--out", type=pathlib.Path,
                         help="package directory of the display step (default data/export/<catchment name>)")
@@ -1303,6 +1368,11 @@ def main() -> None:
         except tomllib.TOMLDecodeError:
             catchment.overrides[key] = value
     catchment.seed = args.seed
+    catchment.threads, catchment.batch = args.threads, args.batch
+    if args.seeds:
+        if args.seed is not None:
+            raise SystemExit("use either --seed or --seeds")
+        catchment.seeds = [int(v) for v in args.seeds.split(",")]
     catchment.frost_band = [float(v) for v in args.frost_band.split(",")] if args.frost_band else None
     # The optional steps feed the display step (patterns, weather generator, quality), so
     # they run before it when both are requested.
