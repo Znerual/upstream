@@ -272,6 +272,11 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 - `UpstreamSites` (`sites_api.rs`): `load(dir)`, `settlement_count()`, `industry_count()`, `years()`, `settlement_info(i, year)`, `industry_info(i, year)`, `settlement_mesh(i, year, scale)`, `industry_mesh(i, scale)`.
 - `UpstreamClimate` (`climate_api.rs`, bound with `bind(sim)`): `available()`, `era()`, `status()`, `history()`, `knowledge_level()`,
   `plume(multiplier)`, `summits()`, `set_pledge(cut)`, `preview_lines()`.
+- Ownership (country packages with `owners.csv`): `UpstreamActions.unit_owners()` (neighbour name per unit, ""
+  for the player's), `neighbour_shares()`, `unit_info(u)["foreign"]`/`["owner"]`; `UpstreamSim.unit_owner_ids()`.
+  Foreign units are drawn greyed out and hatched (`foreign_units` of `terrain_view`, `views.gd set_owners`),
+  their towns and works greyed with the neighbour in the label, the inspector and status line name the
+  neighbour, and the build tools show the refusal from the quote.
 - `UpstreamTerrain`: `load(dir)`, `terrain_mesh()` (`UV.x` band, `UV2.x` unit), `outline_mesh(width, lift)`,
   `river_mesh(lift)` (`UV2.x` unit), `band_limits()`, `band_color(i)`, `area_km2()`, `outlet_position()`.
 

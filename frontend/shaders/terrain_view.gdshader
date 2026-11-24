@@ -16,6 +16,10 @@
 // Glacier ice (`ice_cells`, one texel per display cell, 0 to 1, views.gd `_apply_ice`) whitens the
 // plain terrain colour before the view is applied, so ice shows wherever a view draws the terrain.
 //
+// Foreign units (`foreign_units`, one texel per unit, R = 1 for a unit of a neighbour; views.gd
+// `set_owners`) are simulated, not governed: they are drawn greyed out and lighter, with a hatching
+// across the uncertainty hatching, in every view.
+//
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
 shader_type spatial;
@@ -32,6 +36,9 @@ uniform sampler2D ice_cells : filter_nearest, repeat_disable;
 uniform bool has_ice = false;
 uniform vec3 ice_color : source_color = vec3(0.86, 0.93, 0.98);
 uniform float hatch_scale = 1.6;
+uniform sampler2D foreign_units : filter_nearest, repeat_disable;
+uniform bool has_foreign = false;
+uniform vec3 foreign_color : source_color = vec3(0.66, 0.67, 0.70);
 uniform int selected_unit = -1;
 // Build mode (build_mode.gd): the hovered unit is tinted with `hover_color` (green where the
 // tool can be placed, red where not), the picked unit with `pick_color`; -1 = none.
@@ -102,6 +109,16 @@ void fragment() {
 			float rim = smoothstep(0.04, 0.16, m) * (1.0 - smoothstep(0.32, 0.46, m));
 			col = mix(col, plate_color, site_plate * smoothstep(0.3, 0.6, m));
 			col = mix(col, rim_color, 0.9 * rim * step(0.001, site_plate));
+		}
+	}
+	if (has_foreign && v_unit > -0.5) {
+		ivec2 fsz = textureSize(foreign_units, 0);
+		int u = int(v_unit + 0.5);
+		if (u < fsz.x && texelFetch(foreign_units, ivec2(u, 0), 0).r > 0.5) {
+			float grey = dot(col, vec3(0.299, 0.587, 0.114));
+			col = mix(vec3(grey), foreign_color, 0.55);
+			float stripe = step(0.62, fract((v_cell.x - v_cell.y) * 0.7));
+			col = mix(col, col * 0.62, stripe);
 		}
 	}
 	if (selected_unit >= 0 && int(v_unit + 0.5) == selected_unit) {

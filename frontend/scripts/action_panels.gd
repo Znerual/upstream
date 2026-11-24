@@ -420,6 +420,9 @@ func _unit_text(unit: int) -> String:
 	var u: Dictionary = api.unit_info(unit)
 	if u.is_empty():
 		return ""
+	if u.get("foreign", false):
+		return "Unit %d belongs to %s: simulated, not governed (%.0f people, demand %.0f m3/d, flow %.2f m3/s)" % [
+			unit, u["owner"], u["population"], u["demand_m3d"], u["mean_flow_m3s"]]
 	return "Unit %d%s: %.0f people, demand %.0f m3/d, flow %.2f m3/s, wells +%.0f m3/d, %s, supplied %.0f %%" % [
 		unit, " (largest town)" if u["capital"] else "", u["population"], u["demand_m3d"],
 		u["mean_flow_m3s"], u["wells_m3d"], _treatment_text(u["treatment"]), 100.0 * u["reliability"]]
@@ -988,6 +991,7 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
+	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 14)
 	var units: Array = o["units"].duplicate()
@@ -1006,6 +1010,20 @@ func _fill_supply() -> void:
 		_cell(row, _treatment_text(u["treatment"]), 130, DIM_TEXT)
 		if u["why"] != "":
 			_cell(row, u["why"], 480, DIM_TEXT, 11)
+
+
+## Units of the map that belong to neighbours: simulated, not governed, not in the figures above.
+func _fill_abroad() -> void:
+	var shares: Array = api.neighbour_shares()
+	if shares.is_empty():
+		return
+	_window_body.add_child(HSeparator.new())
+	_label(_window_body, "Abroad on the map (simulated, not governed; not in your figures)", 14)
+	for n in shares:
+		var row := _row(_window_body)
+		_cell(row, n["name"], 120)
+		_cell(row, "%d units, %.0f km2" % [n["units"], n["area_km2"]], 160, DIM_TEXT)
+		_cell(row, "%.0f people, demand %.0f m3/day" % [n["population"], n["demand_m3d"]], 320, DIM_TEXT)
 
 
 func _fill_budget() -> void:

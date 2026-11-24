@@ -10,6 +10,9 @@ extends Node3D
 ##                       the towns are dimmed
 ##   other views         the models as they are, the larger towns named
 ##
+## Towns and works in a foreign unit (a neighbour's, `views.owner_of`) are drawn but marked as
+## foreign: greyed out, with a grey label that names the neighbour.
+##
 ## Emphasised sites stand on a dark plate: the view colour of the terrain is darkened under
 ## them (`site_mask` of `terrain_view.gdshader`), so pale models and roofs in the view colour
 ## do not melt into the fill around them.
@@ -38,6 +41,9 @@ const WATER_VIEWS := ["water_use"]
 const UNKNOWN_COLOR := Color(0.62, 0.64, 0.68)
 const LABEL_COLOR := Color(0.12, 0.15, 0.22)
 const HAMLET_COLOR := Color(0.26, 0.30, 0.38)
+const FOREIGN_LABEL_COLOR := Color(0.42, 0.43, 0.46)
+## Greying of the models of foreign towns and works (0 to 1).
+const FOREIGN_DIM := 0.7
 const PLATE_COLOR := Color(0.13, 0.16, 0.21)
 const PLATE_STRENGTH := 0.58
 ## Screen pixels per font pixel of the map labels (they keep their size on the screen).
@@ -306,7 +312,8 @@ func refresh() -> void:
 			entry["key"] = key
 			entry["node"].mesh = data.settlement_mesh(i, year, town_size)
 		var material: ShaderMaterial = entry["material"]
-		material.set_shader_parameter("dim", 0.8 if quality else 0.0)
+		var country := _country(info)
+		material.set_shader_parameter("dim", maxf(0.8 if quality else 0.0, FOREIGN_DIM if country != "" else 0.0))
 		material.set_shader_parameter("emphasis", 1.0 if water else 0.0)
 		var label: Label3D = entry["label"]
 		var population: float = info["population"]
@@ -335,7 +342,9 @@ func refresh() -> void:
 		if _hovered_is("town", i):
 			zoom_max = INF
 			priority = 1e9
-		_set_label(entry, text, priority, zoom_max, main)
+		if country != "":
+			text = _foreign_text(text, country)
+		_set_label(entry, text, priority, zoom_max, main, country != "")
 		material.set_shader_parameter("accent_amount", 1.0 if accent else 0.0)
 		label.position = Vector3(info["x"], info["y"] + 3.2 * town_size + 1.0, info["z"])
 		entry["node"].visible = population >= 1.0
@@ -351,7 +360,8 @@ func refresh() -> void:
 			entry["key"] = key
 			entry["node"].mesh = data.industry_mesh(i, works_size)
 		var material: ShaderMaterial = entry["material"]
-		material.set_shader_parameter("dim", 0.6 if water else 0.0)
+		var country := _country(info)
+		material.set_shader_parameter("dim", maxf(0.6 if water else 0.0, FOREIGN_DIM if country != "" else 0.0))
 		material.set_shader_parameter("emphasis", 1.0 if quality else 0.0)
 		var marker: Node3D = entry["marker"]
 		var accent := false
@@ -394,7 +404,9 @@ func refresh() -> void:
 			text = info["name"]
 			zoom_max = INF
 			priority = 1e9
-		_set_label(entry, text, priority, zoom_max, true)
+		if country != "":
+			text = _foreign_text(text, country)
+		_set_label(entry, text, priority, zoom_max, true, country != "")
 		material.set_shader_parameter("accent_amount", 1.0 if accent else 0.0)
 		entry["label"].position = Vector3(info["x"], info["y"] + 3.0 * works_size + 1.0, info["z"])
 	_apply_plates(plates, PLATE_STRENGTH if water or quality else 0.0, frame)
@@ -414,7 +426,19 @@ func _fmt_use(v: float) -> String:
 	return "%.1f" % v if v < 9.95 else "%.0f" % v
 
 
-func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: float, main: bool) -> void:
+## Neighbour that owns the unit of a site ("" for the player's own units).
+func _country(info: Dictionary) -> String:
+	return views.owner_of(int(info.get("unit", -1))) if views != null else ""
+
+
+## Label of a foreign site: the neighbour after the first line.
+func _foreign_text(text: String, country: String) -> String:
+	var lines := text.split("\n")
+	lines[0] += " (%s)" % country
+	return "\n".join(lines)
+
+
+func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: float, main: bool, foreign := false) -> void:
 	var tag: Dictionary = entry["tag"]
 	tag["text"] = text
 	tag["priority"] = priority
@@ -422,7 +446,7 @@ func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: floa
 	var label: Label3D = entry["label"]
 	label.text = text
 	label.font_size = 26 if main else 20
-	label.modulate = LABEL_COLOR if main else HAMLET_COLOR
+	label.modulate = FOREIGN_LABEL_COLOR if foreign else (LABEL_COLOR if main else HAMLET_COLOR)
 
 
 ## Active industrial sites grouped by name and distance (single link, `CLUSTER_CELLS`): every
@@ -614,6 +638,8 @@ func describe(hit: Dictionary) -> Dictionary:
 			return out
 		out["title"] = info["name"] if info["main"] else "%s (hamlet)" % info["name"]
 		out["unit"] = info["unit"]
+		if _country(info) != "":
+			out["title"] += ", %s" % _country(info)
 		var population: float = info["population"]
 		var rows := [
 			["Kind", "settlement" if info["main"] else "outlying settlement of %s" % info["name"]],
@@ -640,6 +666,8 @@ func describe(hit: Dictionary) -> Dictionary:
 		if info.is_empty():
 			return out
 		out["title"] = info["name"]
+		if _country(info) != "":
+			out["title"] += ", %s" % _country(info)
 		var rows := []
 		if info["kind"] == "plant":
 			rows.append(["Kind", "wastewater treatment plant"])
