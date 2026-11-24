@@ -169,9 +169,10 @@ the regionalisation and shows in the water balance of the validation gauges.
   sector, served and safe-water share, population, health, ecology index, wetland approval balance) count only the
   player's units; their units, area, people and demand are attributed to the neighbour (`Campaign::neighbour_shares`,
   shown in the Supply window). The map draws them greyed out and hatched, with the neighbour's name in the inspector,
-  the status line and the labels of foreign towns. Still national for all units: the allocation law and the
-  fertiliser, road-salt and public-health multipliers of the quality chain; the neighbour figures do not yet feed the
-  diplomacy AI or the border observations.
+  the status line and the labels of foreign towns. Laws, permits, quotas and every other rule of the player skip
+  them, while physical effects (pollution and water carried by the rivers, climate) cross the border: the list per
+  lever is in `docs/modules/society.md` ("Rules stop at the border, physics does not"). The neighbour figures do not
+  yet feed the diplomacy AI or the border observations.
 - **National versus per unit.** Budget, laws, approval, diplomacy, research and the climate state are
   national already (society module). Demand, settlements, wells, health, wetlands, glaciers, land cover and
   water quality stay per unit. Climate patterns (the CMIP6 and EURO-CORDEX scaling) are fitted per catchment
