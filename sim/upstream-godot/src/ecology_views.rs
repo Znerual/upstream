@@ -131,18 +131,25 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
     match name {
         "hydropeaking" => format!("peak to base flow 1:{v:.1}"),
         "water temperature" => format!(
-            "season maximum {v:.1} degrees C ({} region, limit {:.0} degrees C)",
+            "season maximum {v:.1} degrees C ({} region, limit {} degrees C)",
             f.fish_region.0, f.fish_region.1
         ),
         "nutrients" => format!("nitrate-N {v:.2} mg/L"),
-        "continuity" => format!(
-            "{} barrier{}, {} with a fish pass ({:.0} % of the migrants pass)",
-            f.barriers,
-            if f.barriers == 1 { "" } else { "s" },
-            f.fish_passes,
-            100.0 * v
-        ),
-        "floodplain" => format!("index {v:.2} (reconnected floodplain)"),
+        "continuity" => {
+            let head = format!(
+                "{} impassable barrier{}, {} with a fish pass",
+                f.barriers,
+                if f.barriers == 1 { "" } else { "s" },
+                f.fish_passes
+            );
+            match f.survey_km {
+                Some((km, good)) => format!(
+                    "{head}; {v:.2} open barriers per km on {km:.0} km of river, good up to {good}"
+                ),
+                None => format!("{head} (weirs and dams of the plants)"),
+            }
+        }
+        "floodplain" => format!("index {v:.2} (0.60 all diked, 1 all reconnected)"),
         "residual flow" => format!(
             "the diversion keeps {:.0} % of the natural lowest flow below its weir",
             100.0 * v
@@ -208,8 +215,18 @@ mod tests {
         assert!(element_value("hydropeaking", 4.0, &f).contains("1:4.0"));
         assert!(element_value("water temperature", 21.5, &f).contains("hyporhithral"));
         assert!(
-            element_value("continuity", 0.42, &f).contains("2 barriers, 1 with a fish pass (42 %")
+            element_value("continuity", 1.0, &f)
+                .contains("2 impassable barriers, 1 with a fish pass (weirs")
         );
+        let surveyed = ReachFact {
+            survey_km: Some((12.0, 0.3)),
+            ..f.clone()
+        };
+        assert!(
+            element_value("continuity", 0.42, &surveyed)
+                .contains("0.42 open barriers per km on 12 km of river, good up to 0.3")
+        );
+        assert!(element_value("water temperature", 21.0, &surveyed).contains("limit 20 degrees"));
         assert_eq!(class_name(1), "high");
         assert_eq!(class_name(5), "bad");
     }

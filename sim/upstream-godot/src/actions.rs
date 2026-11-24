@@ -1363,13 +1363,19 @@ impl Campaign {
             Action::FishPass { unit, .. } => {
                 let open = self.open_barriers(game, *unit);
                 if open == 0 {
-                    return Err("there is no dam or weir without a fish pass on this unit".into());
+                    return Err(
+                        "there is no impassable barrier without a fish pass on this unit".into(),
+                    );
                 }
                 priced_units = Some(open as f64);
+                let pass = self
+                    .ecology
+                    .as_ref()
+                    .map_or(0.0, |e| e.thresholds.fish_pass_passability);
                 format!(
-                    "Fish passes at the {open} dam{} and weir{} of unit {unit} without one: fish reach the habitats upstream again (continuity of the ecological status)",
+                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass",
                     if open == 1 { "" } else { "s" },
-                    if open == 1 { "" } else { "s" }
+                    100.0 * pass
                 )
             }
             Action::PumpedStorage { unit, capacity_mw } => {

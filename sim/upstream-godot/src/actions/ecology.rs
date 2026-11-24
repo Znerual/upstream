@@ -52,7 +52,7 @@ impl Campaign {
     }
 
     /// Passable barriers and river length of the survey of a unit.
-    fn survey_of(&self, unit: usize) -> (usize, Option<f64>) {
+    pub(super) fn survey_of(&self, unit: usize) -> (usize, Option<f64>) {
         self.ecology
             .as_ref()
             .and_then(|e| e.survey.get(unit).copied().flatten())

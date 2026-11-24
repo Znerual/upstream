@@ -67,6 +67,10 @@ impl Campaign {
                     fish_region: (region.to_string(), limit),
                     barriers: barriers[u],
                     fish_passes: eco.fish_passes[u].min(barriers[u]),
+                    survey_km: self
+                        .survey_of(u)
+                        .1
+                        .map(|km| (km, eco.thresholds.density_good_per_km)),
                 }
             })
             .collect()

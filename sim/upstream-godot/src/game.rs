@@ -221,6 +221,9 @@ pub struct ReachFact {
     /// Barriers and fish passes of the reach.
     pub barriers: usize,
     pub fish_passes: usize,
+    /// River km of the barrier survey and the density of open barriers up to which continuity
+    /// is good (per km); `None` without a survey (the barriers are the plants' weirs and dams).
+    pub survey_km: Option<(f64, f64)>,
 }
 
 /// A hydropower plant as the map shows it.

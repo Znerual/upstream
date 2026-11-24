@@ -53,6 +53,12 @@ shots=(
   "32-law-energy|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law_energy"
   "33-summary-energy|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=carbon_price=100,residual_flow=1 UPSTREAM_SUMMARY=1"
   "34-build-hydropower|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=hydropower UPSTREAM_PICK=0"
+  # River ecology (docs/modules/ecology.md): status classes, the limiting element, fish passes.
+  "35-view-ecology|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_DATA=$root/data/export/austria-1216"
+  "36-ecology-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=372 UPSTREAM_DATA=$root/data/export/austria-1216"
+  "37-view-ecology-ybbs|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=6"
+  "38-build-fish-pass|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=fish_pass UPSTREAM_PICK=6 UPSTREAM_PREVIEW=1"
+  "39-energy-rivers|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=residual_flow=1 UPSTREAM_PANEL=energy UPSTREAM_CHART_ENLARGE=length"
 )
 
 run_one() {
