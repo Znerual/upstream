@@ -72,11 +72,27 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
                 history.len()
             ),
         ));
+        let total_eroded: f64 = history
+            .iter()
+            .map(|h| h.eroded_t.get(unit).copied().unwrap_or(0.0))
+            .sum();
+        let total_delivered: f64 = history
+            .iter()
+            .map(|h| h.delivered_t.get(unit).copied().unwrap_or(0.0))
+            .sum();
+        let share = if total_eroded > 0.0 {
+            format!(
+                ", {:.0} % of the soil eroded",
+                100.0 * (total_delivered / total_eroded).min(1.0)
+            )
+        } else {
+            String::new()
+        };
         rows.push((
             "Into the river".into(),
             format!(
-                "{delivered:.0} t of soil and glacial flour last season ({:.0} % of the soil eroded; the rest settles on the slopes, in the karst or in wetlands)",
-                if eroded > 0.0 { 100.0 * delivered.min(eroded) / eroded } else { 0.0 }
+                "{delivered:.0} t of soil and glacial flour last season, {:.0} t a year over the seasons played{share}; the rest settles on the slopes, in the karst or in wetlands",
+                4.0 * total_delivered / seasons
             ),
         ));
     } else {
@@ -147,7 +163,7 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
     rows
 }
 
-/// History of a unit for the inspector chart: (year as a decimal at the middle of the season,
+/// History of a unit for the inspector chart: (middle of the season as a decimal year,
 /// soil loss of the season in t/ha, season mean suspended sediment in mg/L, reservoir capacity
 /// left as a share of the original).
 pub fn history(game: &Game, unit: usize) -> Vec<(f64, f64, f64, Option<f64>)> {
@@ -159,7 +175,7 @@ pub fn history(game: &Game, unit: usize) -> Vec<(f64, f64, f64, Option<f64>)> {
         .iter()
         .map(|h| {
             (
-                f64::from(h.year) + (h.season as f64 + 0.5) / 4.0,
+                h.mid_year,
                 h.eroded_t.get(unit).copied().unwrap_or(0.0) / ha,
                 h.ssc_mean_mg_l.get(unit).copied().unwrap_or(0.0),
                 h.capacity_share.get(unit).copied().flatten(),
@@ -178,17 +194,16 @@ pub fn season_messages(game: &Game) -> Vec<(usize, String)> {
         return Vec::new();
     };
     let h = &ls.sediment_history;
-    let (Some(now), Some(before)) = (h.last(), h.len().checked_sub(2).and_then(|k| h.get(k)))
-    else {
-        return Vec::new();
-    };
+    match (h.last(), h.len().checked_sub(2).and_then(|k| h.get(k))) {
+        (Some(now), Some(before)) => capacity_messages(&now.capacity_share, &before.capacity_share),
+        _ => Vec::new(),
+    }
+}
+
+/// The capacity steps passed between two seasons (shares of the original capacity left per unit).
+fn capacity_messages(now: &[Option<f64>], before: &[Option<f64>]) -> Vec<(usize, String)> {
     let mut out = Vec::new();
-    for (u, (a, b)) in now
-        .capacity_share
-        .iter()
-        .zip(&before.capacity_share)
-        .enumerate()
-    {
+    for (u, (a, b)) in now.iter().zip(before).enumerate() {
         let (Some(a), Some(b)) = (a, b) else { continue };
         let (lost_now, lost_before) = (1.0 - a, 1.0 - b);
         if let Some(step) = LOSS_STEPS
@@ -206,4 +221,22 @@ pub fn season_messages(game: &Game) -> Vec<(usize, String)> {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn reservoir_messages_tell_each_capacity_step_once() {
+        let before = [Some(0.96), None, Some(0.91), Some(0.80)];
+        let now = [Some(0.94), None, Some(0.89), Some(0.79)];
+        let m = capacity_messages(&now, &before);
+        assert_eq!(m.len(), 2);
+        assert_eq!(m[0].0, 0);
+        assert!(m[0].1.contains("lost 5 %"));
+        assert!(m[1].1.contains("lost 10 %"));
+        // Nothing when no step is passed.
+        assert!(capacity_messages(&now, &now).is_empty());
+    }
 }

@@ -967,7 +967,15 @@ impl Game {
             self.last_truth = Some(truth);
         }
         if let Some(l) = self.landscape.as_mut() {
-            l.finish_sediment_season(&mut self.model, report.year, report.season as usize);
+            // Middle of the season as a decimal year: its first day plus half its length.
+            let mid_year = f64::from(report.start.year)
+                + (f64::from(report.start.day_of_year()) - 1.0 + 0.5 * report.days as f64) / 365.25;
+            l.finish_sediment_season(
+                &mut self.model,
+                report.year,
+                report.season as usize,
+                mid_year,
+            );
         }
         Some(report)
     }

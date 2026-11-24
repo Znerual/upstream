@@ -111,6 +111,8 @@ impl std::fmt::Debug for Irrigation {
 pub struct SedimentRecord {
     pub year: i32,
     pub season: usize,
+    /// Middle of the season as a decimal year (for charts).
+    pub mid_year: f64,
     pub eroded_t: Vec<f64>,
     pub delivered_t: Vec<f64>,
     pub ssc_mean_mg_l: Vec<f64>,
@@ -769,7 +771,13 @@ impl Landscape {
     }
 
     /// Records the sediment season of `basin` (and starts a new one).
-    pub fn finish_sediment_season(&mut self, basin: &mut Basin, year: i32, season: usize) {
+    pub fn finish_sediment_season(
+        &mut self,
+        basin: &mut Basin,
+        year: i32,
+        season: usize,
+        mid_year: f64,
+    ) {
         let Some(layer) = basin.sediment.as_mut() else {
             return;
         };
@@ -790,6 +798,7 @@ impl Landscape {
         self.sediment_history.push(SedimentRecord {
             year,
             season,
+            mid_year,
             ssc_mean_mg_l: (0..s.ssc_sum.len()).map(|i| s.ssc_mean(i)).collect(),
             ssc_max_mg_l: s.ssc_max.clone(),
             eroded_t: s.eroded_t,
