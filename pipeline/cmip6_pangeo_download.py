@@ -94,6 +94,11 @@ def fetch(job: tuple, out: pathlib.Path, bbox: tuple, first_year: int) -> dict:
     dask.config.set(scheduler="synchronous")
     ds, url = open_longest(urls)
     da = ds[variable]
+    # Some stores carry time steps out of order or twice (appended segments); a date slice on such
+    # an index fails, so sort it and keep the first copy of each step.
+    if not da.indexes["time"].is_monotonic_increasing or da.indexes["time"].has_duplicates:
+        da = da.sortby("time")
+        da = da.isel(time=~da.indexes["time"].duplicated())
     if scenario == "historical":
         da = da.sel(time=slice(f"{first_year}-01-01", None))
     name = f"{model.lower()}_{scenario}_{variable}"
@@ -175,12 +180,21 @@ def main() -> None:
     # in its heap, and the run grew to 16 GB of resident memory for 160 MB of output.
     context = multiprocessing.get_context("spawn")
     with concurrent.futures.ProcessPoolExecutor(args.workers, mp_context=context, max_tasks_per_child=1) as pool:
-        futures = [pool.submit(fetch, j, args.out, bbox, args.first_year) for j in jobs]
+        futures = {pool.submit(fetch, j, args.out, bbox, args.first_year): j for j in jobs}
+        failed = []
         for n, f in enumerate(concurrent.futures.as_completed(futures), 1):
-            info = f.result()
+            model, scenario, variable, _ = futures[f]
+            try:
+                info = f.result()
+            except Exception as error:  # one broken store must not stop the others
+                failed.append(f"{model} {scenario} {variable}: {error!r}")
+                print(f"{n}/{len(jobs)} FAILED {model} {scenario} {variable}: {error!r}", flush=True)
+                continue
             licences[info["key"]] = info
             write_licences(record, members, {info["key"]: info})
             print(f"{n}/{len(jobs)} {info['key']}", flush=True)
+    if failed:
+        raise SystemExit(f"{len(failed)} stores failed (rerun to retry them):\n" + "\n".join(failed))
 
 
 if __name__ == "__main__":
