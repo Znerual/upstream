@@ -31,6 +31,21 @@ use crate::country_model::{
 };
 use crate::{AQUIFER_BOUNDS, Options, decode, decode_karst, mam7, period_of, year_of};
 
+/// Snow water equivalent on 30 September above which a zone unit counts as snow-covered, mm.
+const PERENNIAL_SNOW_MM: f64 = 1.0;
+
+/// Number of zone units that are snow-covered on 30 September in at least half of `autumns` years
+/// (`snowy[i]` of them for unit `i`). A zone has no glacier (the glacier layer is basin-wide and
+/// holds the inventory's ice); a unit whose snow survives the summer most years accumulates snow
+/// without limit, a water sink that a calibration can use to fit too wet a forcing (the Bavarian
+/// zone of round 2, degree-day factor 0.04). Such parameter sets are rejected.
+fn perennial_snow(snowy: &[usize], autumns: usize) -> usize {
+    snowy
+        .iter()
+        .filter(|&&n| autumns > 0 && 2 * n >= autumns)
+        .count()
+}
+
 /// Names and bounds of the zone vector: land, velocity, aquifer, karst and layered soil, in the
 /// order of the donor parameter files.
 fn vector_bounds() -> Vec<(&'static str, f64, f64)> {
@@ -182,7 +197,10 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         .count();
     let watched: Vec<usize> = outlets.iter().map(|&u| local(u)).collect();
     // Daily outflow at the calibration gauges over the first `end` days.
-    let simulate = |set: &ParamSet, end: usize| -> Result<Vec<Vec<f64>>, String> {
+    // Zone units in the part: a set under which one of them keeps snow through the summer is
+    // rejected (`perennial_snow`).
+    let zone_local: Vec<usize> = (0..subset.len()).filter(|&k| in_zone[subset[k]]).collect();
+    let simulate = |set: &ParamSet, end: usize| -> Result<(Vec<Vec<f64>>, usize), String> {
         let mut basin = inputs.basin(Some(set), &in_zone, Some(&subset))?;
         crate::glacier_cmd::set_date(&mut basin, &dates[0]);
         if spin_days > 0 {
@@ -193,14 +211,23 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
             );
         }
         let mut out = vec![Vec::with_capacity(end); watched.len()];
-        for (date, day) in dates.iter().zip(&forcing).take(end) {
+        let (mut autumns, mut snowy) = (0usize, vec![0usize; zone_local.len()]);
+        for (k, (date, day)) in dates.iter().zip(&forcing).take(end).enumerate() {
             crate::glacier_cmd::set_date(&mut basin, date);
             let d = basin.step(day);
             for (o, &u) in out.iter_mut().zip(&watched) {
                 o.push(d.outflow[u]);
             }
+            if k >= cal.start && date.get(5..10) == Some("09-30") {
+                autumns += 1;
+                for (n, &j) in snowy.iter_mut().zip(&zone_local) {
+                    if basin.columns[j].snow > PERENNIAL_SNOW_MM {
+                        *n += 1;
+                    }
+                }
+            }
         }
-        Ok(out)
+        Ok((out, perennial_snow(&snowy, autumns)))
     };
 
     let mut bounds = vector_bounds();
@@ -248,9 +275,9 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
     let evaluations: usize = options.get("calibrate", 0)?;
     if evaluations > 0 {
         let t = std::time::Instant::now();
-        let first = simulate(&decode_set(&x), cal.end)?;
+        let (first, snow_units) = simulate(&decode_set(&x), cal.end)?;
         println!(
-            "start objective {objective_name}: {:.4} (one evaluation {:.1} s)",
+            "start objective {objective_name}: {:.4} (one evaluation {:.1} s; {snow_units} zone units with perennial snow)",
             score(&first, cal.clone()),
             t.elapsed().as_secs_f64()
         );
@@ -259,11 +286,12 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         let parallel = options.parallel()?;
         let result = calibrate::dds_parallel(
             |v: &[f64]| match simulate(&decode_set(v), cal.end) {
-                Ok(sims) => {
+                // Snow that never melts in the zone is a sink, not a fit.
+                Ok((sims, 0)) => {
                     let k = score(&sims, cal.clone());
                     if k.is_finite() { k } else { f64::NEG_INFINITY }
                 }
-                Err(_) => f64::NEG_INFINITY,
+                _ => f64::NEG_INFINITY,
             },
             &b,
             &x,
@@ -298,7 +326,10 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         .collect();
     text.push_str(&format!("{} = 1\n", soil::SWITCH));
     fs::write(format!("{out}/params.txt"), &text).map_err(|e| e.to_string())?;
-    let sims = simulate(&decode_set(&x), dates.len())?;
+    let (sims, snow_units) = simulate(&decode_set(&x), dates.len())?;
+    log.push_str(&format!(
+        "zone units with perennial snow (snow on 30 September in at least half of the years): {snow_units}\n"
+    ));
     let mut table = String::from("hzb,name,river,area_km2,period,kge,r,alpha,beta,nse,objective\n");
     for ((&g, s), o) in chosen.iter().zip(&sims).zip(&observed) {
         for (label, range) in [("calibration", cal.clone()), ("validation", val.clone())] {
@@ -340,6 +371,12 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn perennial_snow_counts_units_snowy_in_half_of_the_autumns() {
+        assert_eq!(perennial_snow(&[0, 15, 30, 14], 30), 2);
+        assert_eq!(perennial_snow(&[3], 0), 0);
+    }
 
     /// A zone vector written in the donor format reads back as the same parameter set, so the
     /// country model, the game package and the calibration agree on the order of the values.
