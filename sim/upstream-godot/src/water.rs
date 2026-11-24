@@ -936,15 +936,21 @@ impl WaterModel {
                     max_m3d: p.capacity_m3d.max(0.0),
                 });
             }
-            for (t, source) in &self.transfers {
-                if t.year <= self.year && t.to.contains(&u) && *source != self.river_source[u] {
-                    links.push(Link {
-                        source: *source,
-                        max_m3d: t.capacity_m3d,
-                    });
-                }
-            }
-            water.nodes[u].links = links;
+            // A supply line of the record is the town's first choice (it was built to be its main
+            // source: the Vienna spring water mains carry nearly all of the city's water by gravity).
+            let mut first: Vec<Link> = self
+                .transfers
+                .iter()
+                .filter(|(t, s)| {
+                    t.year <= self.year && t.to.contains(&u) && *s != self.river_source[u]
+                })
+                .map(|(t, s)| Link {
+                    source: *s,
+                    max_m3d: t.capacity_m3d,
+                })
+                .collect();
+            first.extend(links);
+            water.nodes[u].links = first;
         }
         self.pipelines.clone_from(&infra.pipelines);
     }

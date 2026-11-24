@@ -26,7 +26,7 @@ name = "I. Wiener Hochquellenleitung"
 year = 1873
 source = "spring"
 from = [47.7697, 15.8661]   # Kaiserbrunn, Hoellental (Rax and Schneeberg springs) [WW]
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.3 }   # Vienna
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }   # Vienna
 capacity_m3d = 220000       # [AF]
 
 [[transfer]]
@@ -35,5 +35,5 @@ name = "II. Wiener Hochquellenleitung"
 year = 1910
 source = "spring"
 from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
-to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.3 }
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
 capacity_m3d = 217000       # [AF]

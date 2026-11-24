@@ -258,7 +258,9 @@ Two changes (`sim/upstream-godot/src/water.rs`):
   point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
   to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs, unit 350) and II. (1910, 217,000 m3/day,
-  Hochschwab springs, unit 419) Wiener Hochquellenleitung to the Vienna units 151, 180 and 181.
+  Hochschwab springs, unit 419) Wiener Hochquellenleitung to the Vienna units 151, 179, 180 and 181 (units with at
+  least 20 % of their area within 12 km of the Stephansplatz); a line is the first link of its town units (the town's
+  main source, before the own wells and the river intake).
 
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
