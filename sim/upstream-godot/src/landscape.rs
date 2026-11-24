@@ -104,6 +104,20 @@ impl std::fmt::Debug for Irrigation {
     }
 }
 
+/// Sediment of one season per unit (t of soil eroded and delivered, mean and highest suspended
+/// sediment of the reach in mg/L) and the reservoir capacity left per unit (share of the original;
+/// `None` without a reservoir).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SedimentRecord {
+    pub year: i32,
+    pub season: usize,
+    pub eroded_t: Vec<f64>,
+    pub delivered_t: Vec<f64>,
+    pub ssc_mean_mg_l: Vec<f64>,
+    pub ssc_max_mg_l: Vec<f64>,
+    pub capacity_share: Vec<Option<f64>>,
+}
+
 /// Weather effects of the player's land-use changes over a season (roadmap item 13): the local
 /// temperature offset of the changed units and the precipitation the moisture-recycling feedback added
 /// or removed downwind. Volumes in m3, temperatures in K.
@@ -186,6 +200,12 @@ pub struct Landscape {
     boundary: Option<BoundaryInflows>,
     /// The quality chain, if the package has quality inputs.
     pub quality: Option<SupplyQuality>,
+    /// Static erosion factors and parameters of the sediment layer (`landscape/sediment/`), if the
+    /// package has them; attached to the basin after the spin-up ([`Landscape::attach_sediment`]).
+    sediment: Option<(Vec<upstream_sim::sediment::UnitFactors>, upstream_sim::sediment::SedimentParams)>,
+    /// Sediment of every season played, per unit (`docs/modules/sediment.md`): the history of the
+    /// inspector's chart and the season report.
+    pub sediment_history: Vec<SedimentRecord>,
     /// Season reports of the demand nodes of the last season (set by the campaign).
     pub last_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
     /// The same reports one season earlier (deaths reach the registry one season late).
@@ -320,6 +340,8 @@ impl Landscape {
             ice_albedo: None,
             boundary: None,
             quality: None,
+            sediment: None,
+            sediment_history: Vec::new(),
             last_nodes: Vec::new(),
             prev_nodes: Vec::new(),
             irrigation: None,
@@ -418,6 +440,15 @@ impl Landscape {
             let records = Record::parse_table(&read(&root.join("waterbodies/waterbodies.csv"))?)?;
             landscape.schedule = Some(WaterbodySchedule::new(records));
             landscape.components.push("waterbodies".into());
+        }
+
+        if has("sediment") {
+            let dir = root.join("sediment");
+            let factors = upstream_sim::sediment::parse_units(&read(&dir.join("units.csv"))?, units)?;
+            let params =
+                upstream_sim::sediment::SedimentParams::from_toml(&read(&dir.join("sediment.toml"))?)?;
+            landscape.sediment = Some((factors, params));
+            landscape.components.push("sediment".into());
         }
 
         if has("wetlands") {
@@ -712,6 +743,49 @@ impl Landscape {
             q.set_land_shares(land_shares(lc, self.units));
         }
         q.attach(basin, package, cycle, self.first_year)
+    }
+
+    /// Attaches the sediment layer to the spun-up basin: the suspended sediment and the bed start
+    /// empty, reservoirs fill with the sediment that settles in them from now on.
+    pub fn attach_sediment(&self, basin: &mut Basin) {
+        if let Some((factors, params)) = &self.sediment {
+            let layer =
+                upstream_sim::sediment::SedimentLayer::new(params.clone(), factors.clone(), &basin.river);
+            basin.set_sediment(layer);
+        }
+    }
+
+    /// Whether the package has the sediment layer.
+    pub fn has_sediment(&self) -> bool {
+        self.sediment.is_some()
+    }
+
+    /// Records the sediment season of `basin` (and starts a new one).
+    pub fn finish_sediment_season(&mut self, basin: &mut Basin, year: i32, season: usize) {
+        let Some(layer) = basin.sediment.as_mut() else {
+            return;
+        };
+        let s = layer.take_season();
+        let capacity_share = basin
+            .river
+            .waterbodies
+            .iter()
+            .map(|b| match b {
+                Some(upstream_sim::lakes::Waterbody::Reservoir(r)) if r.params.capacity_m3 > 0.0 => {
+                    Some(r.capacity_m3() / r.params.capacity_m3)
+                }
+                _ => None,
+            })
+            .collect();
+        self.sediment_history.push(SedimentRecord {
+            year,
+            season,
+            ssc_mean_mg_l: (0..s.ssc_sum.len()).map(|i| s.ssc_mean(i)).collect(),
+            ssc_max_mg_l: s.ssc_max.clone(),
+            eroded_t: s.eroded_t,
+            delivered_t: s.delivered_t,
+            capacity_share,
+        });
     }
 
     /// Plant list year of the quality chain (the demand table is read at it).

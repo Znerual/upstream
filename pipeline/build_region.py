@@ -46,7 +46,7 @@ import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", "glaciers", "population", "landcover", "moisture",
-         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "wetlands", "display",
+         "loads", "climate", "springs", "irrigation", "waterbodies", "boundaries", "calibrate", "emissions", "wetlands", "sediment", "display",
          "wells", "modflow"]
 OPTIONAL_STEPS = ["quality", "climate_patterns", "weather"]
 CLI = ROOT / "target" / "release" / "upstream-cli"
@@ -1088,6 +1088,33 @@ class Catchment:
                 if not table.exists():
                     table.write_text("unit,share,wetland_km2,source\n")
 
+    def sediment(self):
+        """Soil erosion factors (docs/modules/sediment.md): the SoilGrids 2.0 topsoil (CC BY 4.0) on the
+        terrain grid (`soilgrids_rasters.py`, format conversion), then per unit block
+        `upstream-cli sediment prepare` (K, LS, connectivity and delivery ratio per unit and land-cover
+        group, Rust) with the present land-cover raster of the landcover step."""
+        if not self.config.get("sediment", {}).get("enabled", True):
+            print("sediment: disabled for this catchment ([sediment] enabled = false)")
+            return
+        source = self.country.get("sources", {}).get("landcover_present", "esa-worldcover")
+        year = self.country.get("landcover", {}).get("present_year", 2021)
+        raster = self.dir / f"landcover/{source}-{year}"
+        if not raster.with_suffix(".bin").exists():
+            print(f"sediment: no land-cover raster {raster}.bin (run the landcover step), skipped")
+            return
+        soil = self.dir / "sediment/soilgrids"
+        python("soilgrids_rasters.py", self.dir / "grid/dem", soil)
+        classes = ROOT / self.country.get("landcover", {}).get("table", "regions/common/landcover.toml")
+        params = ROOT / self.country.get("sediment", {}).get("table", "regions/common/sediment.toml")
+        for f in self.config["grid"]["unit_blocks"]:
+            out = self.dir / f"sediment/units-{f}"
+            if (out / "units.csv").exists() and not self.force:
+                print(f"sediment: {out}/units.csv present")
+                continue
+            run(CLI, "sediment", "prepare", "--dem", self.dir / "grid/dem", "--units", self.dir / f"units-{f}",
+                "--landcover", raster, "--map", ROOT / f"regions/common/landcover_map_{source}.csv",
+                "--classes", classes, "--soil", soil, "--params", params, "--out", out)
+
     def wetland_present_raster(self, out):
         """Prefix of the land-cover raster of the present wetland extent (`present_raster` of the
         country's [wetlands] table): from the landcover step, else converted into wetlands/ from the
@@ -1168,6 +1195,10 @@ class Catchment:
             args += ["--wetlands", wet / "present.csv", "--wetland-params", ROOT / "regions/common/wetlands.toml"]
             if (wet / "potential.csv").exists():
                 args += ["--wetland-potential", wet / "potential.csv"]
+        # Sediment layer: the factors of the sediment step and the parameter table.
+        if (self.dir / f"sediment/units-{units}/units.csv").exists():
+            table = self.country.get("sediment", {}).get("table", "regions/common/sediment.toml")
+            args += ["--sediment-params", ROOT / table]
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--", *args)
 
     def climate_patterns(self):

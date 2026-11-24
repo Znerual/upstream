@@ -62,6 +62,12 @@ pub struct TransportParams {
     pub channel_erodibility: f64,
     /// Reference channel gradient of `channel_erodibility`, m/m.
     pub reference_slope: f64,
+    /// Discharge at which the bed and banks start to erode, as a multiple of the mean flow: the
+    /// channel erodes in proportion to the excess shear stress `tau / tau_c - 1` (the excess-shear
+    /// form of cohesive bank erosion, Partheniades 1965; Hanson and Simon 2001), with the shear
+    /// stress growing with the depth, `h ~ Q^0.4` (Leopold and Maddock 1953), so that `tau / tau_c =
+    /// (Q / Q_c)^0.4`.
+    pub critical_flow_ratio: f64,
     /// Specific discharge that starts the running mean flow of a reach, mm per day over its
     /// upstream area; the mean then follows the simulated flow.
     pub start_runoff_mm_day: f64,
@@ -77,6 +83,7 @@ impl Default for TransportParams {
             velocity_exponent: 0.34,
             channel_erodibility: 0.0,
             reference_slope: 0.01,
+            critical_flow_ratio: 2.0,
             start_runoff_mm_day: 1.5,
             mean_flow_days: 365.0,
         }
@@ -193,6 +200,7 @@ impl SedimentParams {
             &mut t.channel_erodibility,
         )?;
         num("transport", "reference_slope", &mut t.reference_slope)?;
+        num("transport", "critical_flow_ratio", &mut t.critical_flow_ratio)?;
         num(
             "transport",
             "start_runoff_mm_day",
@@ -708,7 +716,9 @@ impl SedimentLayer {
                     let up = room.min(self.bed_t[i]);
                     self.bed_t[i] -= up;
                     let gradient = self.units[i].channel_slope / t.reference_slope.max(1e-9);
-                    let channel = (room - up) * (t.channel_erodibility * gradient).min(1.0);
+                    let q_c = t.critical_flow_ratio * self.mean_flow_m3d[i] / DAY_S;
+                    let excess = ((q / q_c.max(1e-9)).powf(0.4) - 1.0).max(0.0);
+                    let channel = (room - up) * (t.channel_erodibility * gradient * excess).min(1.0);
                     self.budget.channel += channel;
                     mass += up + channel;
                 }

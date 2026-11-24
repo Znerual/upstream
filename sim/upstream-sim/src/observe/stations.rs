@@ -46,6 +46,8 @@ pub enum Measurand {
     Bod,
     /// Faecal coliforms, CFU per 100 mL.
     FaecalColiform,
+    /// Suspended sediment (season mean), mg/L.
+    SuspendedSediment,
 }
 
 /// Where a measurand lives.
@@ -78,6 +80,7 @@ impl Measurand {
             "phosphorus" => Self::Phosphorus,
             "bod" => Self::Bod,
             "faecal_coliform" => Self::FaecalColiform,
+            "suspended_sediment" => Self::SuspendedSediment,
             other => return Err(format!("unknown measurand '{other}'")),
         })
     }
@@ -98,7 +101,8 @@ impl Measurand {
             | Self::Nitrogen
             | Self::Phosphorus
             | Self::Bod
-            | Self::FaecalColiform => Scope::Reach,
+            | Self::FaecalColiform
+            | Self::SuspendedSediment => Scope::Reach,
             Self::TotalWaterStorage => Scope::Basin,
         }
     }
@@ -113,7 +117,7 @@ impl Measurand {
             Self::GroundwaterHead => "m a.s.l.",
             Self::SpringDischarge => "mm/day",
             Self::SoilMoisture | Self::FrozenFraction => "-",
-            Self::Tds | Self::Bod => "mg/L",
+            Self::Tds | Self::Bod | Self::SuspendedSediment => "mg/L",
             Self::Nitrogen => "mg N/L",
             Self::Phosphorus => "mg P/L",
             Self::FaecalColiform => "CFU/100 mL",
@@ -143,7 +147,8 @@ impl Measurand {
             | Self::Nitrogen
             | Self::Phosphorus
             | Self::Bod
-            | Self::FaecalColiform => Q::Quality,
+            | Self::FaecalColiform
+            | Self::SuspendedSediment => Q::Quality,
         }
     }
 
@@ -183,6 +188,7 @@ impl Measurand {
             Self::Phosphorus => t.concentration.get(i).map(|c| c.p),
             Self::Bod => t.concentration.get(i).map(|c| c.bod),
             Self::FaecalColiform => t.concentration.get(i).map(|c| c.fc_per_100ml),
+            Self::SuspendedSediment => at(&t.suspended_sediment_mg_l),
         }
     }
 }

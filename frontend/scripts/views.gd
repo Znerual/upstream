@@ -108,6 +108,32 @@ static func population_chart(years: PackedInt32Array, values: PackedFloat64Array
 	return chart
 
 
+## Soil loss of a unit per season played (the shared chart): the estimate of the soil-loss equation
+## in t/ha, and the capacity its reservoir has left when it has one (reservoir surveys); null before
+## two seasons are played.
+static func sediment_chart(h: Dictionary) -> Control:
+	if h.is_empty() or h["years"].size() < 2:
+		return null
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", Style.SPACE_2)
+	var loss := Chart.new("Year", "Soil loss per season", "t/ha", 140.0)
+	loss.title = "Soil eroded on the land (estimate)"
+	loss.add_line(h["years"], h["soil_loss_t_ha"], Chart.SERIES_MODEL, "", 2.0, true)
+	loss.end_labels = true
+	box.add_child(loss)
+	var capacity: PackedFloat64Array = h["capacity"]
+	if capacity.size() == h["years"].size():
+		var left := PackedFloat64Array()
+		for c in capacity:
+			left.append(100.0 * c)
+		var res := Chart.new("Year", "Reservoir capacity left", "% of the original", 140.0)
+		res.title = "Reservoir filling with sediment"
+		res.add_line(h["years"], left, Chart.SERIES_MODEL, "", 2.0, true)
+		res.end_labels = true
+		box.add_child(res)
+	return box
+
+
 ## Hatched swatch of the legend key.
 class Swatch:
 	extends Control
@@ -636,6 +662,11 @@ func _refresh_inspector() -> void:
 		_add_lead(_inspector_lead, rows[first][0], rows[first][1], info["kind"])
 		first += 1
 	_add_rows(rows.slice(first))
+	if current == "sediment":
+		var chart := sediment_chart(sim.sediment_history(selected_unit))
+		if chart != null:
+			Style.gap(_inspector_rows, Style.SPACE_2)
+			_inspector_rows.add_child(chart)
 	_inspector_source.text = "Source: " + _plain(info["source"])
 
 

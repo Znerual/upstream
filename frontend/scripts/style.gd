@@ -131,6 +131,7 @@ const VIEW_RAMPS := {
 	"quality": [RAMP_LOAD, false],
 	"nitrate": [RAMP_LOAD, false],
 	"bacteria": [RAMP_LOAD, false],
+	"sediment": [RAMP_LOAD, false],
 	"health": [RAMP_LOAD, false],
 	"watertemp": [RAMP_DIVERGING, false],
 }

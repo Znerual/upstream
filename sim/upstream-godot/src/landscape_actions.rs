@@ -704,6 +704,18 @@ impl LandscapeActions {
                     ),
                 ));
             }
+            // Turbid tap water (above 1 NTU, the operational limit of Directive (EU) 2020/2184 at
+            // the plant) on a tenth of the days or more: sediment from the catchment that the
+            // treatment did not hold back.
+            if f64::from(n.days_turbid) / days >= 0.1 {
+                out.push((
+                    u,
+                    format!(
+                        "Turbid drinking water in unit {u}: above 1 NTU on {} of {} days (raw water up to {:.0} NTU after heavy rain). Filtration before the disinfection holds the sediment back; soil care and less bare farmland upstream lower it.",
+                        n.days_turbid, n.days, n.raw_turbidity_max
+                    ),
+                ));
+            }
             if f64::from(n.days_microbial_fail) / days > 0.05 {
                 // Cholera cases are not counted here: the player sees them only through the
                 // epidemic declaration (fog of knowledge, game crate `epidemic`).

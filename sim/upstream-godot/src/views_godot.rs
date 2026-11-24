@@ -85,6 +85,7 @@ impl Runtime {
             "landcover" => landscape.is_some_and(|l| l.has_landcover()),
             "wetlands" => landscape.is_some_and(|l| l.has_wetlands()),
             crate::floodplain_views::VIEW_ID => crate::floodplain_views::available(game),
+            crate::sediment_view::VIEW => crate::sediment_view::available(game),
             "glaciers" => landscape.is_some_and(|l| !l.glacier_units(game.basin()).is_empty()),
             crate::health_view::VIEW => game
                 .basin()
@@ -358,6 +359,8 @@ impl UpstreamSim {
                 frame.level,
                 unit.max(0) as usize,
             );
+            let sediment =
+                crate::sediment_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             // The wetland view has its own rows after the unit line (no geology rows); the health view
             // has no measurand, so of the generic rows only the unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
@@ -371,6 +374,7 @@ impl UpstreamSim {
                 .chain(&wetland)
                 .chain(&floodplain)
                 .chain(&health)
+                .chain(&sediment)
             {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
@@ -406,6 +410,30 @@ impl UpstreamSim {
             crate::package::NO_UNIT => -1,
             u => i64::from(u),
         }
+    }
+
+    /// Sediment history of a unit for the inspector chart (`sediment_view::history`): `years`
+    /// (decimal year of each season), `soil_loss_t_ha` (per season), `ssc_mg_l` (season mean of the
+    /// reach) and `capacity` (share of the reservoir capacity left, empty without a reservoir).
+    #[func]
+    fn sediment_history(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        if unit < 0 || unit as usize >= game.package().units() {
+            return d;
+        }
+        let h = crate::sediment_view::history(game, unit as usize);
+        let years: PackedFloat64Array = h.iter().map(|x| x.0).collect();
+        let loss: PackedFloat64Array = h.iter().map(|x| x.1).collect();
+        let ssc: PackedFloat64Array = h.iter().map(|x| x.2).collect();
+        let capacity: PackedFloat64Array = h.iter().filter_map(|x| x.3).collect();
+        d.set("years", &years);
+        d.set("soil_loss_t_ha", &loss);
+        d.set("ssc_mg_l", &ssc);
+        d.set("capacity", &capacity);
+        d
     }
 
     /// Water surfaces: array of `{unit, x, z, y (world height), radius (cells)}`.

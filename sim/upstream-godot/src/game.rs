@@ -586,6 +586,9 @@ impl Game {
             );
             game.landscape = Some(l);
         }
+        if let Some(l) = game.landscape.as_ref() {
+            l.attach_sediment(&mut game.model);
+        }
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
         let mut last = None;
@@ -889,6 +892,10 @@ impl Game {
         if let Some(l) = self.landscape.as_mut() {
             l.take_added_m3();
         }
+        // The sediment season starts with this season (the days before the campaign are not counted).
+        if let Some(layer) = self.model.sediment.as_mut() {
+            layer.take_season();
+        }
         while self.cursor < self.package.dates.len()
             && self.package.dates[self.cursor] < end_exclusive
         {
@@ -958,6 +965,9 @@ impl Game {
             let truth = recorder.finish(&self.model);
             self.knowledge.observe(&truth);
             self.last_truth = Some(truth);
+        }
+        if let Some(l) = self.landscape.as_mut() {
+            l.finish_sediment_season(&mut self.model, report.year, report.season as usize);
         }
         Some(report)
     }

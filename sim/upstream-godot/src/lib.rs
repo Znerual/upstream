@@ -34,6 +34,7 @@ pub mod package;
 mod package_api;
 pub mod package_manifest;
 pub mod research_info;
+pub mod sediment_view;
 pub mod sites;
 mod sites_api;
 pub mod sites_export;

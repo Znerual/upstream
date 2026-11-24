@@ -39,6 +39,9 @@ pub struct SeasonTruth {
     pub frozen_fraction: Vec<f64>,
     /// River concentrations at the end of the season (empty without a quality layer).
     pub concentration: Vec<ReachConcentration>,
+    /// Season mean suspended sediment of each reach (its lake where there is one), mg/L (empty
+    /// without a sediment layer).
+    pub suspended_sediment_mg_l: Vec<f64>,
     /// Water in land columns, rivers and aquifer at the end of the season, mm over the basin.
     pub basin_storage_mm: f64,
     /// Basin mean precipitation sum, mm.
@@ -189,6 +192,9 @@ impl SeasonRecorder {
             snow_mm: basin.columns.iter().map(|c| c.snow).collect(),
             frozen_fraction: self.frozen.iter().map(|f| f / n).collect(),
             concentration: basin.concentrations(),
+            suspended_sediment_mg_l: basin.sediment.as_ref().map_or(Vec::new(), |s| {
+                (0..reaches.len()).map(|i| s.season().ssc_mean(i)).collect()
+            }),
             basin_storage_mm: basin.storage_mm(),
             basin_precipitation_mm: self.basin_precip,
             basin_evapotranspiration_mm: self.basin_et,

@@ -61,6 +61,7 @@ fn factors(crop_share: f64) -> UnitFactors {
             klsd: 0.015,
         },
         k: 0.035,
+        channel_slope: 0.02,
     }
 }
 
@@ -324,4 +325,38 @@ fn unit_table_and_parameters_parse() {
     assert_eq!(p.cover["forest"], SedimentParams::default().cover["forest"]);
     assert_eq!(p.transport.c_sp, 0.001);
     assert!(SedimentParams::from_toml("[cover]\ncrop = 2\n").is_err());
+}
+
+/// The channel erodes only above the critical flow, more in steeper reaches.
+#[test]
+fn channels_erode_in_floods_and_more_where_steep() {
+    let run = |slope: f64, runoff: f64| {
+        let mut net = RiverNetwork::new(vec![Reach {
+            downstream: None,
+            area_km2: 100.0,
+            length_km: 5.0,
+        }]);
+        let p = SedimentParams {
+            transport: TransportParams {
+                channel_erodibility: 0.01,
+                ..TransportParams::default()
+            },
+            ..SedimentParams::default()
+        };
+        let mut f = factors(0.5);
+        f.channel_slope = slope;
+        let mut layer = SedimentLayer::new(p, vec![f], &net);
+        for day in 0..400 {
+            let river = net.step_with(&[1.5], 1.0, &[ReachInput::default()], day % 365 + 1);
+            layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+        }
+        let before = layer.budget.channel;
+        let river = net.step_with(&[runoff], 1.0, &[ReachInput::default()], 40);
+        layer.step(&input(1, 0.0), None, &river, &mut net, 1.0, 200);
+        layer.budget.channel - before
+    };
+    assert_eq!(run(0.02, 1.5), 0.0, "no channel erosion at the mean flow");
+    let flood = run(0.02, 30.0);
+    assert!(flood > 0.0);
+    assert!(run(0.04, 30.0) > 1.9 * flood);
 }

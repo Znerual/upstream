@@ -2330,8 +2330,23 @@ impl Campaign {
             .into_iter()
             .filter(|(u, _)| self.owners.is_own(*u))
         {
+            // Turbid supply is a caution of the season report; other quality notes are briefs.
+            let kind = if text.starts_with("Turbid") {
+                "turbidity"
+            } else {
+                "quality"
+            };
             messages.push(Message {
-                kind: "quality".into(),
+                kind: kind.into(),
+                text,
+            });
+        }
+        for (_, text) in crate::sediment_view::season_messages(game)
+            .into_iter()
+            .filter(|(u, _)| self.owners.is_own(*u))
+        {
+            messages.push(Message {
+                kind: "sediment".into(),
                 text,
             });
         }
