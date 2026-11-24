@@ -331,8 +331,9 @@ class Country:
         if not population.exists():
             return
         candidates = self.dir / "sites/industry-candidates.csv"
-        if self.missing("sites/industry-candidates.csv"):
-            args = [population, candidates]
+        history_args, history_export = br.site_history(self.config["country"], self.dir)
+        if self.force or not br.candidates_current(candidates, history_args):
+            args = [population, candidates, *history_args]
             corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.region.get("landcover", {}).get("change_years", [])]
             corine = [str(c) for c in corine if c.is_dir()]
             if corine:
@@ -343,7 +344,7 @@ class Country:
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
             br.python("industry_download.py", *args)
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
-               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates)
+               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export)
 
     def display(self):
         d = self.config.get("display", {})

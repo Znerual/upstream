@@ -55,6 +55,15 @@ pub const CHURCH_FROM: f64 = 250.0;
 /// Population from which the centre has apartment blocks.
 pub const BLOCK_FROM: f64 = 1200.0;
 
+/// Years a closed industrial site stands derelict (grey, roof gaps, no smoke) before it is
+/// cleared to a brownfield, and years the brownfield stays on the map before it is gone. Display
+/// choices.
+pub const DERELICT_YEARS: i32 = 8;
+pub const BROWNFIELD_YEARS: i32 = 12;
+/// Largest candidate key of a settlement (the normalised radius plus its jitter): the drawn extent
+/// of a year admits the candidates up to `extent * KEY_MAX`.
+const KEY_MAX: f32 = 1.18;
+
 /// Relative uncertainty (1 sigma) of the household self-supply of a settlement. Wells of
 /// households are not metered: the volume is the unconnected population times the use per
 /// person, so the map shows it as an estimate (`docs/modules/sites.md`). A display choice of the
@@ -95,6 +104,9 @@ pub struct Settlement {
     /// Household use per person (public supply and wells), litres per day, at the table
     /// years; empty without demand tables.
     pub household_l_day: Vec<f64>,
+    /// Drawn extent at the table years (factor of the footprint semi-axes, 0 to 1; `ext_<year>`
+    /// columns, back-cast before the first population epoch); empty: 1 in every year.
+    pub extent: Vec<f64>,
 }
 
 /// Water use of a settlement in one year. Population, connection and public supply are census
@@ -219,6 +231,42 @@ pub struct Industry {
     pub year_to: i32,
     /// Discharge point (cells) and its unit.
     pub outflow: Option<([f32; 2], usize)>,
+    /// Sector of a works of the region's history table (steel, paper, mine, power, ...); empty
+    /// for the land-cover sites.
+    pub sector: String,
+    /// Size class steps `(from year, class)`; empty: `size` in every year.
+    pub sizes: Vec<(i32, u8)>,
+    /// Reference of the dates (URLs, " | " separated), empty when none.
+    pub reference: String,
+    /// Kind of the dates: "record", "survey", "estimated" or empty (no dates).
+    pub dates: String,
+}
+
+/// State of an industrial site in a year.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SiteState {
+    /// Not yet built.
+    Planned,
+    Active,
+    /// Closed less than [`DERELICT_YEARS`] ago: standing, grey, with roof gaps.
+    Derelict,
+    /// Cleared, a bare yard with rubble, for [`BROWNFIELD_YEARS`] more years.
+    Brownfield,
+    /// Gone from the map.
+    Gone,
+}
+
+impl SiteState {
+    /// Name for the front end.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Planned => "planned",
+            Self::Active => "active",
+            Self::Derelict => "derelict",
+            Self::Brownfield => "brownfield",
+            Self::Gone => "gone",
+        }
+    }
 }
 
 impl Industry {
@@ -226,6 +274,40 @@ impl Industry {
     pub fn active(&self, year: i32) -> bool {
         (self.year_from == 0 || year >= self.year_from)
             && (self.year_to == 0 || year < self.year_to)
+    }
+
+    /// State in `year`: planned before `year_from`, active, then derelict and brownfield for
+    /// [`DERELICT_YEARS`] and [`BROWNFIELD_YEARS`] after `year_to`, then gone.
+    pub fn state(&self, year: i32) -> SiteState {
+        if self.year_from != 0 && year < self.year_from {
+            return SiteState::Planned;
+        }
+        if self.active(year) {
+            return SiteState::Active;
+        }
+        let since = year - self.year_to;
+        if since < DERELICT_YEARS {
+            SiteState::Derelict
+        } else if since < DERELICT_YEARS + BROWNFIELD_YEARS {
+            SiteState::Brownfield
+        } else {
+            SiteState::Gone
+        }
+    }
+
+    /// Size class in `year`: the last step not after it (the first step before all of them),
+    /// `size` without steps.
+    pub fn size_at(&self, year: i32) -> u8 {
+        let Some(first) = self.sizes.first() else {
+            return self.size;
+        };
+        self.sizes
+            .iter()
+            .rev()
+            .find(|s| s.0 <= year)
+            .unwrap_or(first)
+            .1
+            .clamp(1, 3)
     }
 }
 
@@ -278,6 +360,16 @@ impl Sites {
                     angle_deg: field(&t, r, "angle_deg")? as f32,
                     population: pick("pop")?,
                     demand_m3d: pick("demand")?,
+                    // Optional drawn extent (absent in older packages: 1).
+                    extent: years
+                        .iter()
+                        .map(|y| {
+                            t.column(&format!("ext_{y}"))
+                                .ok()
+                                .and_then(|c| t.cell(r, c).parse::<f64>().ok())
+                        })
+                        .collect::<Option<Vec<f64>>>()
+                        .unwrap_or_default(),
                     ..Settlement::default()
                 });
             }
@@ -346,6 +438,10 @@ impl Sites {
                     year_from: field(&t, r, "year_from")? as i32,
                     year_to: field(&t, r, "year_to")? as i32,
                     outflow,
+                    sector: opt("sector").to_string(),
+                    sizes: crate::sites_history::parse_sizes(opt("sizes")).unwrap_or_default(),
+                    reference: opt("ref").to_string(),
+                    dates: opt("dates").to_string(),
                 });
             }
         }
@@ -393,6 +489,22 @@ impl Settlement {
             connected_share: blend(&self.connected_share),
             household_l_day: blend(&self.household_l_day),
         }
+    }
+
+    /// Drawn extent in `year` (factor of the footprint semi-axes): linear between the table
+    /// years, constant outside, 1 without extent columns.
+    pub fn extent_at(&self, years: &[i32], year: i32) -> f64 {
+        if self.extent.len() != years.len() || years.is_empty() {
+            return 1.0;
+        }
+        let pts: Vec<(f64, f64)> = years
+            .iter()
+            .zip(&self.extent)
+            .map(|(&y, &e)| (f64::from(y), e))
+            .collect();
+        upstream_sim::population::interpolate(&pts, f64::from(year))
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0)
     }
 
     /// Largest population of the table.
@@ -475,6 +587,18 @@ mod palette {
     pub const TANK: [f32; 3] = [0.86, 0.88, 0.90];
     pub const WATER: [f32; 3] = [0.40, 0.58, 0.70];
     pub const PIPE: [f32; 3] = [0.34, 0.38, 0.44];
+    pub const SMOKE: [f32; 3] = [0.90, 0.90, 0.89];
+    pub const COOLING: [f32; 3] = [0.80, 0.80, 0.78];
+    pub const HEAP: [f32; 3] = [0.38, 0.35, 0.33];
+    pub const HEADFRAME: [f32; 3] = [0.42, 0.30, 0.26];
+    /// Derelict walls, roofs and the dark inside seen through the roof gaps.
+    pub const RUIN_WALL: [f32; 3] = [0.58, 0.57, 0.55];
+    pub const RUIN_ROOF: [f32; 3] = [0.44, 0.43, 0.42];
+    pub const RUIN_INSIDE: [f32; 3] = [0.20, 0.19, 0.19];
+    pub const RUST: [f32; 3] = [0.56, 0.38, 0.28];
+    /// Brownfield: a weedy yard and rubble.
+    pub const WEEDS: [f32; 3] = [0.55, 0.58, 0.47];
+    pub const RUBBLE: [f32; 3] = [0.60, 0.55, 0.50];
 }
 
 fn sub(a: V3, b: V3) -> V3 {
@@ -499,10 +623,15 @@ fn normal_of(a: V3, b: V3, c: V3) -> V3 {
 
 /// Triangle list builder in coordinates relative to an anchor `(ax, az)`; solids are convex and
 /// every face is oriented away from an interior point.
+/// Every vertex carries the tag of the part being built in its UV: `x` the order of the building
+/// (settlements: the candidate index, so the buildings that appear when a town grows are those
+/// at or above the previous count; industry: 0), `y` the ground height under it. The shader
+/// grows new parts out of the ground with them.
 struct Builder {
     mesh: MeshData,
     ax: f32,
     az: f32,
+    tag: [f32; 2],
 }
 
 impl Builder {
@@ -511,6 +640,7 @@ impl Builder {
             mesh: MeshData::default(),
             ax,
             az,
+            tag: [0.0, 0.0],
         }
     }
 
@@ -536,7 +666,7 @@ impl Builder {
             self.mesh.positions.push(v);
             self.mesh.normals.push(n);
             self.mesh.colors.push(col);
-            self.mesh.uvs.push([0.0, 0.0]);
+            self.mesh.uvs.push(self.tag);
         }
     }
 
@@ -632,25 +762,39 @@ impl Builder {
         side: Col,
         top: Col,
     ) {
+        self.frustum((x, z), (r, r), (y0, y1), sides, side, top);
+    }
+
+    /// Vertical frustum with radius `r0` at `y0` and `r1` at the flat top `y1`.
+    fn frustum(
+        &mut self,
+        (x, z): (f32, f32),
+        (r0, r1): (f32, f32),
+        (y0, y1): (f32, f32),
+        sides: usize,
+        side: Col,
+        top: Col,
+    ) {
         let inside = self.p(x, (y0 + y1) / 2.0, z);
-        let ring = |k: usize| {
+        let ring = |k: usize, r: f32| {
             let a = std::f32::consts::TAU * k as f32 / sides as f32;
             (x + r * a.cos(), z + r * a.sin())
         };
         for k in 0..sides {
-            let (a, b) = (ring(k), ring(k + 1));
+            let (a0, b0) = (ring(k, r0), ring(k + 1, r0));
+            let (a1, b1) = (ring(k, r1), ring(k + 1, r1));
             self.quad(
-                self.p(a.0, y0, a.1),
-                self.p(b.0, y0, b.1),
-                self.p(b.0, y1, b.1),
-                self.p(a.0, y1, a.1),
+                self.p(a0.0, y0, a0.1),
+                self.p(b0.0, y0, b0.1),
+                self.p(b1.0, y1, b1.1),
+                self.p(a1.0, y1, a1.1),
                 side,
                 inside,
             );
             self.tri(
                 self.p(x, y1, z),
-                self.p(a.0, y1, a.1),
-                self.p(b.0, y1, b.1),
+                self.p(a1.0, y1, a1.1),
+                self.p(b1.0, y1, b1.1),
                 top,
                 inside,
             );
@@ -716,13 +860,14 @@ pub fn building_count(population: f64) -> usize {
 }
 
 /// Candidate sites of the buildings of a settlement, ranked from the centre outwards:
-/// `(x, z, rank fraction 0..1)` in display cells. Depends only on the table row, so the
-/// ranking is the same in every year.
+/// `(x, z, rank fraction 0..1, key)` in display cells, the key the normalised radius in the
+/// footprint plus a jitter (0 to [`KEY_MAX`]), by which the drawn extent of a year admits them.
+/// Depends only on the table row, so the ranking is the same in every year.
 fn candidate_sites(
     s: &Settlement,
     rng: &mut Rng,
     avoid: &[(f32, f32, f32)],
-) -> Vec<(f32, f32, f32)> {
+) -> Vec<(f32, f32, f32, f32)> {
     let (a, b) = (s.major.max(0.7) * 1.2, s.minor.max(0.5) * 1.2);
     let area = std::f32::consts::PI * a * b;
     let reference = building_count(s.max_population()) as f32;
@@ -763,10 +908,10 @@ fn candidate_sites(
         *first = (s.x, s.z, 0.0);
     }
     let n = out.len().max(1) as f32;
-    for (k, c) in out.iter_mut().enumerate() {
-        c.2 = k as f32 / n;
-    }
-    out
+    out.iter()
+        .enumerate()
+        .map(|(k, c)| (c.0, c.1, k as f32 / n, c.2))
+        .collect()
 }
 
 /// Mesh of a settlement with `population` persons: vertices relative to `(s.x, s.z)` in x and z,
@@ -779,10 +924,50 @@ pub fn settlement_mesh(
     t: &Terrain,
     avoid: &[(f32, f32, f32)],
 ) -> MeshData {
+    settlement_mesh_at(s, population, 1.0, scale, t, avoid)
+}
+
+/// Buildings of a settlement with `population` persons inside the drawn `extent` (factor of
+/// the footprint semi-axes): the candidates admitted by the extent, in their order, at most
+/// [`building_count`] of the population; when the population wants more buildings than the
+/// extent holds, the houses get taller (a compact old town). Returns the number drawn and the
+/// storey factor.
+pub fn settlement_buildings(s: &Settlement, population: f64, extent: f64) -> (usize, f32) {
+    let mut rng = Rng::new(&s.id, 1);
+    // No avoidance here: the count is the same up to the yards, which only remove candidates.
+    let candidates = candidate_sites(s, &mut rng, &[]);
+    building_fit(&candidates, population, extent)
+}
+
+fn building_fit(candidates: &[(f32, f32, f32, f32)], population: f64, extent: f64) -> (usize, f32) {
+    let limit = extent.clamp(0.0, 1.0) as f32 * KEY_MAX + 1e-6;
+    let admitted = candidates
+        .iter()
+        .take_while(|c| c.3 <= limit)
+        .count()
+        .max(1)
+        .min(candidates.len());
+    let wanted = building_count(population);
+    let n = wanted.min(admitted);
+    let crowd = ((wanted as f32 / n.max(1) as f32).sqrt()).clamp(1.0, 1.6);
+    (n, crowd)
+}
+
+/// [`settlement_mesh`] inside the drawn `extent` of the year (see [`settlement_buildings`]).
+/// Every vertex carries the index of its building in `UV.x` and its ground height in `UV.y`, so
+/// the buildings added since an earlier year (index at or above its count) can grow in.
+pub fn settlement_mesh_at(
+    s: &Settlement,
+    population: f64,
+    extent: f64,
+    scale: f32,
+    t: &Terrain,
+    avoid: &[(f32, f32, f32)],
+) -> MeshData {
     let scale = scale * SETTLEMENT_SIZE;
     let mut rng = Rng::new(&s.id, 1);
     let candidates = candidate_sites(s, &mut rng, avoid);
-    let n = building_count(population).min(candidates.len());
+    let (n, crowd) = building_fit(&candidates, population, extent);
     let mut b = Builder::new(s.x, s.z);
     let along = s.angle_deg.to_radians();
     // Densest settlements get blocks near the centre.
@@ -792,9 +977,10 @@ pub fn settlement_mesh(
         0.0
     };
     let floors_extra = (population / 6000.0).floor().min(4.0) as f32;
-    for (k, &(x, z, rank)) in candidates.iter().take(n).enumerate() {
+    for (k, &(x, z, rank, _)) in candidates.iter().take(n).enumerate() {
         // The same number of random draws per candidate, whatever its type.
         let (r1, r2, r3, r4, r5) = (rng.f(), rng.f(), rng.f(), rng.f(), rng.f());
+        b.tag = [k as f32, t.height_at(x, z) - 0.05];
         let yaw = along
             + (r1 - 0.5) * 0.5
             + if r2 < 0.2 {
@@ -896,11 +1082,12 @@ pub fn settlement_mesh(
                 0.95 * unit * (0.85 + 0.35 * r5),
             );
             let (lo, hi) = ground_range(t, (x, z), (w, d), yaw);
-            let storeys = if in_core && population >= 600.0 && r3 > 0.6 {
-                1.4
-            } else {
-                1.0
-            };
+            let storeys = crowd
+                * if in_core && population >= 600.0 && r3 > 0.6 {
+                    1.4
+                } else {
+                    1.0
+                };
             b.house(
                 (x, z),
                 (w, d),
@@ -972,29 +1159,119 @@ fn yard_size(site: &Industry) -> (f32, f32) {
 /// Mesh of an industrial site: vertices relative to its anchor ([`industry_anchor`]) in x and
 /// z, world height in y.
 pub fn industry_mesh(site: &Industry, scale: f32, t: &Terrain) -> MeshData {
+    industry_mesh_in(site, site.size, SiteState::Active, scale, t)
+}
+
+/// Mesh of an industrial site in `year`: its size class and state then ([`Industry::size_at`],
+/// [`Industry::state`]). Active factories smoke; a derelict site is grey with gaps in its hall
+/// roofs, no smoke and no outflow; a brownfield is a weedy yard with rubble heaps; a planned or
+/// gone site has no mesh. Works of the history table get the buildings of their sector (a mine
+/// a headframe and a spoil heap, a power station cooling towers or a second chimney). Every vertex
+/// carries `UV = (0, ground height)` for the grow-in of a new site.
+pub fn industry_mesh_at(site: &Industry, year: i32, scale: f32, t: &Terrain) -> MeshData {
+    match site.state(year) {
+        SiteState::Planned | SiteState::Gone => MeshData::default(),
+        state => industry_mesh_in(site, site.size_at(year), state, scale, t),
+    }
+}
+
+fn industry_mesh_in(
+    site: &Industry,
+    size: u8,
+    state: SiteState,
+    scale: f32,
+    t: &Terrain,
+) -> MeshData {
     let scale = scale * INDUSTRY_SIZE;
     let (ax, az) = industry_anchor(site);
     let mut rng = Rng::new(&site.id, 2);
     let mut b = Builder::new(ax, az);
-    let k = f32::from(site.size.clamp(1, 3));
+    let k = f32::from(size.clamp(1, 3));
     let yaw = rng.range(-0.35, 0.35);
     let (yw, yd) = yard_size(site);
     let (sin, cos) = yaw.sin_cos();
     let at = |lx: f32, lz: f32| (ax + lx * cos + lz * sin, az - lx * sin + lz * cos);
     let (lo, hi) = ground_range(t, (ax, az), (yw, yd), yaw);
+    b.tag = [0.0, lo];
     let yard = hi + 0.03;
-    let concrete = rgb(palette::YARD[0], palette::YARD[1], palette::YARD[2]);
+    let col = |c: [f32; 3]| rgb(c[0], c[1], c[2]);
+    let ruin = state == SiteState::Derelict;
+    if state == SiteState::Brownfield {
+        // Cleared: a weedy yard, rubble heaps and the stump of the chimney.
+        let weeds = col(palette::WEEDS);
+        b.house((ax, az), (yw, yd), yaw, (lo, yard), 0.0, weeds, weeds);
+        let rubble = col(palette::RUBBLE);
+        for i in 0..(2 + size as usize) {
+            let c = at(rng.range(-0.35, 0.35) * yw, rng.range(-0.35, 0.35) * yd);
+            let r = rng.range(0.12, 0.22) * scale.sqrt();
+            b.cone(c, r, (yard, yard + 0.12 * scale), 5, rubble, i as f32);
+        }
+        if site.kind == Kind::Factory {
+            let brick = col(palette::BRICK);
+            let c = at(0.34 * yw, -0.25 * yd);
+            b.cylinder(
+                c,
+                0.08 * scale.sqrt(),
+                (yard, yard + 0.18 * scale),
+                8,
+                brick,
+                brick,
+            );
+        }
+        return b.finish();
+    }
+    let concrete = col(palette::YARD);
     b.house((ax, az), (yw, yd), yaw, (lo, yard), 0.0, concrete, concrete);
-    let hall_wall = rgb(
-        palette::HALL_WALL[0],
-        palette::HALL_WALL[1],
-        palette::HALL_WALL[2],
-    );
-    let hall_roof = accent(rgb(
-        palette::HALL_ROOF[0],
-        palette::HALL_ROOF[1],
-        palette::HALL_ROOF[2],
-    ));
+    let hall_wall = col(if ruin {
+        palette::RUIN_WALL
+    } else {
+        palette::HALL_WALL
+    });
+    let hall_roof = if ruin {
+        col(palette::RUIN_ROOF)
+    } else {
+        accent(col(palette::HALL_ROOF))
+    };
+    // A hall: whole, or derelict with the middle of its roof gone (the dark inside shows).
+    let hall = |b: &mut Builder, c: (f32, f32), (w, d): (f32, f32), height: f32, ridge: f32| {
+        if !ruin {
+            b.house(
+                c,
+                (w, d),
+                yaw,
+                (yard, yard + height),
+                ridge,
+                hall_wall,
+                hall_roof,
+            );
+            return;
+        }
+        let inside = col(palette::RUIN_INSIDE);
+        b.house(
+            c,
+            (w, d),
+            yaw,
+            (yard, yard + height),
+            0.0,
+            hall_wall,
+            inside,
+        );
+        for side in [-1.0f32, 1.0] {
+            // Roof plates over the outer thirds along the hall's z axis.
+            let off = side * d / 3.0;
+            let p = (c.0 + off * sin, c.1 + off * cos);
+            b.house(
+                p,
+                (w * 1.02, d / 3.0),
+                yaw,
+                (yard + height, yard + height + 0.02 * scale),
+                0.0,
+                hall_roof,
+                hall_roof,
+            );
+        }
+    };
+    let sector = site.sector.as_str();
     match site.kind {
         Kind::Factory => {
             let (hw, hd, hh) = (
@@ -1002,76 +1279,168 @@ pub fn industry_mesh(site: &Industry, scale: f32, t: &Terrain) -> MeshData {
                 (0.5 + 0.1 * k) * scale.sqrt(),
                 (0.2 + 0.04 * k) * scale,
             );
-            let c = at(-0.22 * yw, -0.12 * yd);
-            b.house(
-                c,
+            hall(
+                &mut b,
+                at(-0.22 * yw, -0.12 * yd),
                 (hw, hd),
-                yaw,
-                (yard, yard + hh),
+                hh,
                 0.07 * scale,
-                hall_wall,
-                hall_roof,
             );
-            if site.size >= 2 {
-                let c = at(0.22 * yw, 0.28 * yd);
-                b.house(
-                    c,
+            if size >= 2 && sector != "mine" {
+                hall(
+                    &mut b,
+                    at(0.22 * yw, 0.28 * yd),
                     (0.6 * scale.sqrt(), 0.4 * scale.sqrt()),
-                    yaw,
-                    (yard, yard + 0.13 * scale),
+                    0.13 * scale,
                     0.04 * scale,
-                    hall_wall,
-                    hall_roof,
                 );
             }
-            // Chimney with a white band and a recolourable cap.
-            let c = at(0.34 * yw, -0.25 * yd);
+            let brick = col(if ruin {
+                palette::RUIN_ROOF
+            } else {
+                palette::BRICK
+            });
+            let band = col(palette::BAND);
+            let cap = if ruin { brick } else { accent(brick) };
+            // Chimneys with a white band and a recolourable cap (a power station has two).
             let (r, h) = ((0.07 + 0.015 * k) * scale.sqrt(), (0.85 + 0.3 * k) * scale);
-            let brick = rgb(palette::BRICK[0], palette::BRICK[1], palette::BRICK[2]);
-            let band = rgb(palette::BAND[0], palette::BAND[1], palette::BAND[2]);
-            b.cylinder(c, r, (yard, yard + h * 0.82), 8, brick, brick);
-            b.cylinder(c, r * 0.9, (yard + h * 0.82, yard + h * 0.9), 8, band, band);
-            b.cylinder(
-                c,
-                r * 0.85,
-                (yard + h * 0.9, yard + h),
-                8,
-                brick,
-                accent(brick),
-            );
-            // Tanks.
-            let tank = rgb(palette::TANK[0], palette::TANK[1], palette::TANK[2]);
-            for i in 0..(1 + site.size / 2) {
-                let c = at(0.1 * yw + 0.34 * i as f32 * scale.sqrt(), 0.36 * yd);
+            let mut stacks = vec![at(0.34 * yw, -0.25 * yd)];
+            if sector == "power" {
+                stacks.push(at(0.42 * yw, -0.05 * yd));
+            }
+            if sector == "mine" {
+                stacks.clear();
+            }
+            for &c in &stacks {
+                b.cylinder(c, r, (yard, yard + h * 0.82), 8, brick, brick);
+                if !ruin {
+                    b.cylinder(c, r * 0.9, (yard + h * 0.82, yard + h * 0.9), 8, band, band);
+                }
                 b.cylinder(
                     c,
-                    (0.14 + 0.01 * k) * scale.sqrt(),
-                    (yard, yard + 0.2 * scale),
+                    r * 0.85,
+                    (yard + h * if ruin { 0.82 } else { 0.9 }, yard + h),
                     8,
-                    tank,
-                    tank,
+                    brick,
+                    cap,
                 );
+                if state == SiteState::Active {
+                    // Smoke: two puffs drifting downwind of the stack.
+                    let smoke = col(palette::SMOKE);
+                    for (i, &(dx, dy, rr)) in [(0.10f32, 0.10f32, 1.6f32), (0.28, 0.28, 2.1)]
+                        .iter()
+                        .enumerate()
+                    {
+                        let p = (c.0 + dx * scale.sqrt(), c.1 - 0.4 * dx * scale.sqrt());
+                        let y0 = yard + h + dy * scale + 0.05 * i as f32 * scale;
+                        let pr = r * rr;
+                        b.frustum(p, (pr * 0.6, pr), (y0, y0 + pr * 0.8), 6, smoke, smoke);
+                        b.cone(p, pr, (y0 + pr * 0.8, y0 + pr * 1.6), 6, smoke, 0.3);
+                    }
+                }
+            }
+            match sector {
+                "mine" => {
+                    // Headframe (two legs and the wheel housing) and a spoil heap.
+                    let frame = col(if ruin {
+                        palette::RUIN_ROOF
+                    } else {
+                        palette::HEADFRAME
+                    });
+                    let c = at(0.3 * yw, -0.2 * yd);
+                    let fh = (0.6 + 0.15 * k) * scale;
+                    for leg in [-1.0f32, 1.0] {
+                        let p = (
+                            c.0 + leg * 0.12 * scale.sqrt() * cos,
+                            c.1 - leg * 0.12 * scale.sqrt() * sin,
+                        );
+                        b.house(
+                            p,
+                            (0.05 * scale.sqrt(), 0.05 * scale.sqrt()),
+                            yaw,
+                            (yard, yard + fh),
+                            0.0,
+                            frame,
+                            frame,
+                        );
+                    }
+                    b.house(
+                        c,
+                        (0.34 * scale.sqrt(), 0.14 * scale.sqrt()),
+                        yaw,
+                        (yard + fh, yard + fh + 0.1 * scale),
+                        0.0,
+                        frame,
+                        accent(frame),
+                    );
+                    let heap = col(palette::HEAP);
+                    let hc = at(0.1 * yw, 0.42 * yd);
+                    b.cone(
+                        hc,
+                        (0.35 + 0.1 * k) * scale.sqrt(),
+                        (yard, yard + (0.25 + 0.08 * k) * scale),
+                        7,
+                        heap,
+                        0.2,
+                    );
+                }
+                "power" if size >= 2 => {
+                    // Cooling towers: wide frustums with a recolourable rim.
+                    let cool = col(if ruin {
+                        palette::RUIN_WALL
+                    } else {
+                        palette::COOLING
+                    });
+                    for i in 0..(size as usize - 1) {
+                        let c = at(0.05 * yw + 0.32 * i as f32 * scale.sqrt(), 0.34 * yd);
+                        let rr = 0.22 * scale.sqrt();
+                        b.frustum(
+                            c,
+                            (rr, rr * 0.72),
+                            (yard, yard + 0.55 * scale),
+                            10,
+                            cool,
+                            if ruin { cool } else { accent(cool) },
+                        );
+                    }
+                }
+                _ => {
+                    // Tanks.
+                    let tank = col(if ruin { palette::RUST } else { palette::TANK });
+                    for i in 0..(1 + size / 2) {
+                        let c = at(0.1 * yw + 0.34 * i as f32 * scale.sqrt(), 0.36 * yd);
+                        b.cylinder(
+                            c,
+                            (0.14 + 0.01 * k) * scale.sqrt(),
+                            (yard, yard + 0.2 * scale),
+                            8,
+                            tank,
+                            tank,
+                        );
+                    }
+                }
             }
         }
         Kind::Plant => {
-            let c = at(-0.28 * yw, 0.0);
-            b.house(
-                c,
+            hall(
+                &mut b,
+                at(-0.28 * yw, 0.0),
                 (0.5 * scale.sqrt(), 0.4 * scale.sqrt()),
-                yaw,
-                (yard, yard + 0.14 * scale),
+                0.14 * scale,
                 0.06 * scale,
-                hall_wall,
-                hall_roof,
             );
             let basin = rgb(
                 palette::YARD[0] * 0.92,
                 palette::YARD[1] * 0.92,
                 palette::YARD[2] * 0.92,
             );
-            let water = accent(rgb(palette::WATER[0], palette::WATER[1], palette::WATER[2]));
+            let water = if ruin {
+                col(palette::RUIN_INSIDE)
+            } else {
+                accent(col(palette::WATER))
+            };
             let r = (0.2 + 0.03 * k) * scale.sqrt();
-            for i in 0..(1 + site.size) {
+            for i in 0..(1 + size) {
                 let c = at(
                     0.12 * yw + 0.5 * i as f32 * r * 1.9 - 0.2 * r * k,
                     if i % 2 == 0 { -0.16 * yd } else { 0.2 * yd },
@@ -1080,8 +1449,9 @@ pub fn industry_mesh(site: &Industry, scale: f32, t: &Terrain) -> MeshData {
             }
         }
     }
-    // Outflow pipe: boxes along the ground from the yard edge to the discharge point.
-    if let Some((out, _)) = site.outflow {
+    // Outflow pipe of a working site: boxes along the ground from the yard edge to the discharge
+    // point.
+    if let (Some((out, _)), false) = (site.outflow, ruin) {
         let (dx, dz) = (out[0] - ax, out[1] - az);
         let len = dx.hypot(dz).max(1e-3);
         let (ux, uz) = (dx / len, dz / len);
@@ -1166,6 +1536,10 @@ mod tests {
             year_from: 0,
             year_to: 0,
             outflow: out,
+            sector: String::new(),
+            sizes: Vec::new(),
+            reference: String::new(),
+            dates: String::new(),
         }
     }
 
@@ -1315,6 +1689,102 @@ mod tests {
         assert_eq!((w.self_m3d, w.public_m3d), (0.0, 14.0));
         assert!(w.connected_share.is_nan());
         fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn closed_sites_stand_derelict_then_brownfield_then_go() {
+        let mut f = factory(Kind::Factory, 2, Some(([14.0, 12.0], 0)));
+        f.year_from = 1960;
+        f.year_to = 1980;
+        assert_eq!(f.state(1955), SiteState::Planned);
+        assert_eq!(f.state(1960), SiteState::Active);
+        assert_eq!(f.state(1980), SiteState::Derelict);
+        assert_eq!(f.state(1980 + DERELICT_YEARS), SiteState::Brownfield);
+        assert_eq!(
+            f.state(1980 + DERELICT_YEARS + BROWNFIELD_YEARS),
+            SiteState::Gone
+        );
+        let t = flat_terrain();
+        let active = industry_mesh_at(&f, 1970, 1.0, &t);
+        let derelict = industry_mesh_at(&f, 1982, 1.0, &t);
+        let brown = industry_mesh_at(&f, 1995, 1.0, &t);
+        assert!(industry_mesh_at(&f, 1955, 1.0, &t).positions.is_empty());
+        assert!(industry_mesh_at(&f, 2010, 1.0, &t).positions.is_empty());
+        let top = |m: &MeshData| m.positions.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        // Active: smoke above the chimney; derelict: no smoke, no recolourable parts, no pipe.
+        assert!(top(&active) > top(&derelict));
+        assert!(active.colors.iter().any(|c| (c[3] - ACCENT).abs() < 1e-6));
+        assert!(derelict.colors.iter().all(|c| c[3] == 1.0));
+        assert!(!brown.positions.is_empty() && brown.positions.len() < derelict.positions.len());
+        // Every vertex of a site carries the grow-in tag (index 0, the ground under the yard).
+        let ground = active.uvs[0][1];
+        assert!(active.uvs.iter().all(|uv| uv[0] == 0.0 && uv[1] == ground));
+        assert!(active.positions.iter().all(|p| p[1] >= ground - 1e-4));
+    }
+
+    #[test]
+    fn size_steps_follow_the_years() {
+        let mut f = factory(Kind::Factory, 2, None);
+        assert_eq!(f.size_at(1950), 2);
+        f.sizes = vec![(1950, 1), (1970, 3), (1995, 2)];
+        assert_eq!(f.size_at(1940), 1);
+        assert_eq!(f.size_at(1969), 1);
+        assert_eq!(f.size_at(1980), 3);
+        assert_eq!(f.size_at(2020), 2);
+    }
+
+    #[test]
+    fn sector_models_differ() {
+        let t = flat_terrain();
+        let mut mine = factory(Kind::Factory, 2, None);
+        mine.sector = "mine".into();
+        let mut power = factory(Kind::Factory, 3, None);
+        power.sector = "power".into();
+        let plain = industry_mesh(&factory(Kind::Factory, 2, None), 1.0, &t);
+        assert_ne!(industry_mesh(&mine, 1.0, &t).positions, plain.positions);
+        assert!(
+            industry_mesh(&power, 1.0, &t).positions.len()
+                > industry_mesh(&factory(Kind::Factory, 3, None), 1.0, &t)
+                    .positions
+                    .len()
+        );
+    }
+
+    #[test]
+    fn a_smaller_extent_draws_a_compact_town_nested_in_the_larger() {
+        let t = flat_terrain();
+        let s = village("a", 3000.0);
+        let (full, _) = settlement_buildings(&s, 3000.0, 1.0);
+        let (small, crowd) = settlement_buildings(&s, 3000.0, 0.4);
+        assert!(small < full, "{small} {full}");
+        assert!(crowd > 1.0, "the houses of a compact town are taller");
+        let wide = settlement_mesh_at(&s, 3000.0, 1.0, 1.0, &t, &[]);
+        let narrow = settlement_mesh_at(&s, 3000.0, 0.4, 1.0, &t, &[]);
+        let reach = |m: &MeshData| {
+            m.positions
+                .iter()
+                .map(|p| p[0].hypot(p[2]))
+                .fold(0.0f32, f32::max)
+        };
+        assert!(reach(&narrow) < reach(&wide));
+        // Building indices: the compact town is the first buildings of the full one.
+        let max_index = |m: &MeshData| m.uvs.iter().map(|u| u[0]).fold(0.0f32, f32::max);
+        assert_eq!(max_index(&narrow) as usize + 1, small);
+        assert_eq!(max_index(&wide) as usize + 1, full);
+        // Extent 1 is the mesh of the table population as before.
+        assert_eq!(
+            settlement_mesh(&s, 3000.0, 1.0, &t, &[]).positions,
+            wide.positions
+        );
+    }
+
+    #[test]
+    fn extent_interpolates_between_table_years() {
+        let mut s = village("a", 1000.0);
+        assert_eq!(s.extent_at(&[1951, 2023], 1960), 1.0);
+        s.extent = vec![0.5, 1.0];
+        assert_eq!(s.extent_at(&[1951, 2023], 1940), 0.5);
+        assert!((s.extent_at(&[1951, 2023], 1987) - 0.75).abs() < 1e-9);
     }
 
     #[test]
