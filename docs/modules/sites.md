@@ -93,11 +93,16 @@ Selection (Rust, `sites_export.rs`; parameters in `regions/common/sites-country.
   its blocks, else the most populous within `place_radius_m` (3 km) of its centre; its code is the GeoNames id, so
   several settlements named after one place form a main town and its outlying parts (`sites::mark_main`).
   Sections, historical, abandoned and destroyed places (`places_skip`: PPLX, PPLH, PPLQ, PPLW, PPLCH) never
-  name a town. Without a name it is left out (`only_named`). Its population is the GHS-POP grid without a census
-  factor, exactly what the demand table of its unit holds (`upstream-cli demand` scales only the municipalities
-  of the tables); before the first epoch the back-cast shrinks the drawn extent and keeps the settlement's total
-  (no census to spread the dropped blocks over), as the demand tables keep the 1975 pattern.
-- **Industrial estates** (`industry_abroad`, `[industry_abroad]`). Blocks outside every municipality whose
+  name a town. Without a name it is left out (`only_named`). Since 2026-11-24 its population is the GHS-POP grid
+  scaled to the municipal totals of the neighbour exactly as at home, which is what the demand table of its unit holds:
+  the population tables carry the municipalities abroad (`pipeline/population_abroad.py`: Bavaria with GENESIS and
+  Heft 451, Czechia with the CZSO censuses, one zone per country scaled with a population index for the other parts;
+  `docs/research/foreign-population.md`, Implementation), marked by the column `country` of `zones.csv`. Such a
+  municipality scales the population and takes part in the back-cast (the persons of the dropped blocks are spread
+  over the kept blocks of the municipality), but it never names a town or a factory (`Zones` in `sites_export.rs`),
+  and its blocks count as abroad for the estates. Cells in no municipality at all keep the grid total of the
+  settlement's part there, concentrated in the kept blocks, as before.
+- **Industrial estates** (`industry_abroad`, `[industry_abroad]`). Blocks outside every own municipality whose
   non-residential surface covers at least `min_share` (15 %) of the block and that hold at most
   `max_persons_per_m2` (0.02, one resident per 50 m2 of it) residents: industrial and commercial estates, not town
   centres. The 8-neighbour components of the cores of all epochs are candidates; a site stands in the epochs whose
@@ -117,7 +122,15 @@ The front end shows a town abroad with its country, its population as an estimat
 a model estimate and its growth (`frontend/scripts/sites.gd`); an estate with its area, size class and the GHSL
 epochs it appears in. Licences: `docs/verification.md`, section 14.
 
-Result (country package, 2026-11-24): 419 towns in units abroad (308 German, 86 Czech, 12 Slovak, 11 Hungarian,
+With the census of the neighbours (2026-11-24, later the same day): 432 towns in units abroad (317 German, 90 Czech, 12
+Slovak, 11 Hungarian, one Italian, one Slovenian) hold 4.0 million people in 1951 and 6.6 million in 2023 (of 5.6 and 8.4
+million in the units abroad). Munich is drawn with 982,000 people in 1951 (city 830,833 at the census of 1950 plus the
+suburbs of its cluster) and 1.93 million in 2023; Augsburg 250,000 and 401,000, Regensburg 141,000 and 205,000, Brno 309,000
+and 413,000 (`docs/validation.md`). Screenshots: Munich, Brno and Bavaria in 1951 and 2020 (`UPSTREAM_SITES_YEAR`), looked at
+by eye: the towns abroad are smaller and more hatched (household wells) in 1951, the Bavarian towns show 15 % wells
+against Austria's 48 % (connection rates by owner, `docs/modules/water-use.md`).
+
+Result (country package, 2026-11-24, before the census abroad): 419 towns in units abroad (308 German, 86 Czech, 12 Slovak, 11 Hungarian,
 one Italian and one Slovenian; a few are Austrian towns in units that belong to a neighbour by area), among them
 Munich (2.03 million in the cluster in 2023), Brno (403,000), Augsburg (386,000), Regensburg (214,000), Ingolstadt
 (131,000), Rosenheim, Landshut, Kempten, Sopron, Jihlava, Memmingen, Passau and Znojmo; and 160 industrial estates
@@ -335,10 +348,10 @@ are relative to the `x`, `z` of the info and carry vertex alpha 0.5 on recoloura
 
 ## Open points
 
-- Abroad, the population before 1975 is the GHS-POP pattern of 1975 in the map and in the demand tables (no census
-  of the neighbours is read): Munich is drawn with 1.6 million people in 1951 (cluster of the city and its
-  suburbs), where the city had about 0.83 million in 1950. Census series of the neighbours (Bavarian
-  Landesamt fuer Statistik, Czech CZSO) would scale both, as Statistik Austria does at home.
+- Abroad, the municipal totals are census values in Bavaria and Czechia only; the German cells outside Bavaria
+  (Baden-Wuerttemberg) and the small foreign parts follow a population index before 1975 (estimates, one factor per
+  country part, so Bratislava's faster growth is missing), and 20 % of the Bavarian 1950 population in the domain comes
+  from Kreis sums, not from the municipality rows of the scan (`docs/research/foreign-population.md`, Implementation).
 - The estates abroad come from a built-up classification, not from land-cover polygons as at home: they are fewer
   and larger than CORINE sites, and the dates are those of the GHSL epochs.
 

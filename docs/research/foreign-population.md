@@ -1,6 +1,7 @@
 # Historical population and water connection abroad (research)
 
-Status: research, 2026-11-24. No game code changed. All sources below were read or downloaded on 2026-11-24
+Status: research of 2026-11-24, implemented the same day (section Implementation at the end: what was built and how it
+differs from the recommendation). All sources below were read or downloaded on 2026-11-24
 unless another date is given. Downloads sit in `data/raw/<source>/` with a `SOURCE.txt` each (URL, date,
 licence text as read); total about 110 MB.
 
@@ -270,3 +271,100 @@ parse, or use the Kreis-level fallback for 1950 (loses within-Kreis detail but c
 - HYDE `https://landuse.sites.uu.nl/datasets/` (version list only), Zenodo 3768003 (hybrid gridded demographic data).
 - Search-only leads (not opened): BFS/opendata.swiss 1850-2000 population, ISTAT census series, SURS SiStat, Slovak Statistical
   Office census history, KSH STADAT.
+
+## Implementation (2026-11-24)
+
+Branch `pipeline/foreign-population`. The recommendation was followed with three changes: the boundaries are not GISCO
+LAU (licence), the small parts are one zone per country (no municipal series needed), and the German cells outside
+Bavaria got a proxy index. Code: `pipeline/bavaria_heft451.py`, `pipeline/population_abroad.py` (step population of
+`build_country.py`), `regions/austria/population_abroad.toml`, `supply.connection_rate_by_owner` in
+`regions/austria/water_use.toml` and `upstream-cli demand` (`demand_cmd.rs`), the zones abroad in `sites_export.rs`.
+Module pages: `docs/modules/country.md` (section 4), `docs/modules/sites.md` (Sites abroad), `docs/modules/water-use.md`
+(Connection to public supply by owner). Check: `docs/validation.md`, entry of 2026-11-24 on the population abroad.
+
+**Boundaries.** The GISCO download rules (read on `ec.europa.eu/eurostat/web/gisco/geodata/statistical-units`,
+2026-11-24) grant use "on condition that the data will not be used for commercial purposes"; commercial use needs a
+EuroGeographics licence. The project's licence policy excludes that for game inputs, so LAU 2021 is not used. Instead:
+Bavaria from BKG VG250 (layer GEM, dl-de/by-2.0, `data/raw/bkg-vg250/`), Czechia from CUZK RUIAN (`OBCE_P` of the state SHP
+export, CC BY 4.0, `data/raw/cuzk-ruian-shp/`; its code equals the CZSO code, so the census join is exact), and for the
+groups without municipal series one zone per country from the owner grid of the country model (Natural Earth, public
+domain). The zones fill only cells that no Austrian municipality covers. Zone codes: Bavaria 100,000,000 + AGS, Germany
+outside Bavaria 110,000,000, Czechia 200,000,000 + code, Slovakia 300,000,000 and so on (`code_offset`); zones.csv gets the
+column `country` that marks a zone abroad. 2,064 Bavarian and 4,290 Czech municipalities and 7 country zones lie on the grid.
+
+**Bavaria.** GENESIS 12411-002 at 31 December 1960, 1970, 1990, 2000, 2010, 2020 and 2025 (as 1961.0, 1971.0, ...), the 1980
+Fortschreibung dropped, plus the censuses of 13 September 1950 and 25 May 1987 from Heft 451. **Heft 451 parse: used where
+it validates, Kreis fallback elsewhere.** Every municipality page is read twice, the PDF's text layer (`pdftotext -layout`)
+and a fresh OCR of the page image (`pdftoppm -r 300`, `tesseract -l deu --psm 6`, which follows the rotated lines). A row is
+accepted when it has nine numbers, its 1961 and 1970 values are within 12 % of GENESIS 1960 and 1970, its 1987 value within
+15 % of GENESIS 1990 and its 1950 value 0.5 to 2.2 times its 1961 value (the checks tie the row to its municipality key and
+catch shifted or misread columns); two accepted readings that differ are discarded. The Kreis sums (municipality pages and
+the overview pages, majority of the readings, ties to the text layer) are always used: the remainder of the 1950 (1987) sum
+after the accepted rows is spread over the unread municipalities in proportion to their GENESIS 1960 (1990) value, which is
+the research fallback (Kreis-level growth applied to the 1960 municipal values) restricted to the unread part. Result over
+Bavaria: 1,322 of 2,078 municipalities read for 1950, 726 from the Kreis remainder, 28 (one Kreis outside the domain, its read
+rows exceeded its sum) by the plain Kreis ratio, 2 kreisfreie Staedte without a readable row (Bamberg and Hof, outside the
+domain); 23 of the 25 kreisfreie Staedte are read. In the domain: 642 municipalities with 80 % of the Bavarian 1950
+population are read, 300 with 20 % filled. 8 of the 71 Landkreise close to within 0.2 % with read rows alone (a check of the
+read values: no misread digit there). The scan itself is the limit: the page images are 170 dpi JPEGs, and in
+Kreise such as Passau, Guenzburg, Donau-Ries, Erding and Oberallgaeu no row passes (those Kreise are pure Kreis fallback).
+All city values of the sample check equal the printed census values.
+
+**Germany outside Bavaria.** About 290,000 people in the domain live in Baden-Wuerttemberg (Iller left bank, Brenz and Egau
+valleys), which the research did not cover. No municipal series was retrieved (the census volumes of the Landesamt
+Baden-Wuerttemberg are scans like Heft 451). One zone of the German cells outside Bavaria takes its GHS-POP 1975 total
+scaled back with the growth of the neighbouring Regierungsbezirk Schwaben (sum of the Bavarian series of AGS 097),
+status estimated.
+
+**Czechia.** CZSO 170240-17, censuses 1950 to 2011 with their dates (2015 structure), and the census of 26 March 2021 from
+the CZSO census open data (`sldb2021_pohlavi.csv`, usual residence, CC BY 4.0, `data/raw/czso-sldb2021/`) instead of LAU
+POP_2021. Usual residence (2021) is wider than permanent or long-term residence (2011): Brno 398,510 in the census against
+382,405 in the register of 1 January 2021.
+
+**Small parts.** One zone per country (Slovakia, Hungary, Italy, Switzerland, Slovenia, Liechtenstein), its GHS-POP 1975 total
+scaled back before 1975 with the national population of UN WPP 2024 (1 July, `data/raw/un-wpp-2024/`, CC BY 3.0 IGO),
+rows every five years from 1950.5; from 1975 the rows are the GHS-POP totals of the epochs, so the grid is unchanged there.
+Status estimated; Bratislava grew faster than Slovakia, so its 1950s value is too high. Not chased: Swiss and Italian
+municipal censuses.
+
+**Connection rates.** Series per owner in `regions/austria/water_use.toml` (`supply.connection_rate_by_owner.<ISO3>`),
+interpolated by year; `upstream-cli demand` takes them from `owners.csv`. Values and status in
+`docs/modules/water-use.md`. All figures marked verified in the table above were re-read in their PDFs or the Eurostat
+JSON (`data/raw/eurostat-env-wat-pop/`, dataset of 2026-07-03, which also gives Switzerland 99.2 % in 2012 and no series for
+Italy or Slovenia). Italy, Slovenia and Liechtenstein keep Austria's rates. Before 1960 every value is an estimate.
+
+**Effect on the country package** (units abroad, demand tables, mid-year):
+
+| | 1951 before | 1951 after | 2023 before | 2023 after |
+|---|---|---|---|---|
+| People in units abroad | 6.92 million | 5.58 million | 8.34 million | 8.43 million |
+| of them German units | 5.28 million | 4.12 million | 6.59 million | 6.66 million |
+| of them Czech units | 1.38 million | 1.25 million | 1.44 million | 1.47 million |
+| Connection rate German / Czech units | 0.35 / 0.35 | 0.74 / 0.40 | 0.93 / 0.93 | 0.995 / 0.950 |
+| Public withdrawal of the units abroad | 248,000 m3/day | 371,000 m3/day | 1.68 million m3/day | 1.80 million m3/day |
+
+**Sample check** (model: municipal total that scales the grid, interpolated at mid-year as the demand tables use it;
+reference: census value, and for GENESIS the value of 31 December before; 2020: GENESIS 31.12.2020, Czech census 2021):
+
+| Place | 1950 reference / model | 1961 reference / model | 1970 reference / model | 2020 reference / model |
+|---|---|---|---|---|
+| Munich | 830,833 / 830,833 | 1,085,067 (census), 1,101,389 / 1,111,919 | 1,293,599 (census), 1,311,987 / 1,301,457 | 1,488,202 / 1,481,451 |
+| Augsburg | 208,549 / 208,549 | 244,206, 241,671 / 242,417 | 254,233, 256,595 / 255,849 | 295,830 / 294,274 |
+| Regensburg | 119,633 / 119,633 | 127,343, 126,018 / 126,442 | 133,066, 134,491 / 134,067 | 152,270 / 151,433 |
+| Passau | 47,789 / 47,789 | 47,056, 47,760 / 47,827 | 48,797, 49,100 / 49,033 | 52,415 / 52,324 |
+| Brno | 299,099 (1.3.1950) / 299,870 | 324,173 / 324,868 | 344,218 (1.12.1970) / 343,365 | 398,510 (2021) / 397,119 |
+| Znojmo | 25,146 / 25,217 | 27,456 / 27,532 | 29,645 / 29,552 | 33,736 (2021) / 33,760 |
+
+The model values differ from the census only by the interpolation to mid-year (the 1961 model value lies between the
+Fortschreibung of 31.12.1960 and 31.12.1970, 2.5 % above the Munich census of June 1961, as the research expected for the
+Fortschreibung). On the map (settlement clusters with their suburbs, table years 1951 and 2023): Munich 982,000 and
+1.93 million (before: 1.6 and 2.03 million; the research estimated about 0.93 million for city and Landkreis in 1950),
+Augsburg 250,000 and 401,000, Regensburg 141,000 and 205,000, Passau 45,000 and 49,000, Brno 309,000 and 413,000, Znojmo
+25,000 and 35,000. Munich's city lies only 71 % inside the unit network (its western and northern parts drain to the cut
+tributaries Wuerm and Amper), which the demand of the units reflects.
+
+Open points of the implementation: the Heft 451 values are an OCR of a 170 dpi scan, checked but not proof-read (20 % of
+the Bavarian 1950 population in the domain is Kreis-level); the Landesamt's licence statement (CC BY 4.0) is not printed
+in the volume, so ask before the extracted table itself is redistributed (only derived grid populations enter the
+package); Baden-Wuerttemberg and the small parts are index estimates; the 1950s connection rates are estimates; Czech
+values between 1980 and 2000 rest on a search snippet.

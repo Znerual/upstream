@@ -318,3 +318,21 @@ them).
 | CORINE Land Cover over the neighbours | the pan-European product needs an EU Login at land.copernicus.eu, and the EEA image services (image.discomap.eea.europa.eu) did not answer on 2026-11-24; the German CLC5 of the BKG (dl-de/by-2-0) covers only Germany | not used: the GHSL non-residential surface covers every neighbour with one method | as named |
 | OpenStreetMap landuse=industrial | ODbL share-alike | not used (as in section 10) | https://www.openstreetmap.org/copyright |
 
+
+## 15. Population and connection rates abroad (2026-11-24)
+
+Module pages: `docs/modules/country.md` (step 9), `docs/modules/sites.md` (Sites abroad), `docs/modules/water-use.md`;
+research and method: `docs/research/foreign-population.md`. Inputs of the pipeline; the game package carries only the
+derived grid populations and demand tables.
+
+| Item | Finding | Status | Source |
+|---|---|---|---|
+| GISCO LAU 2021 (municipality polygons, POP_2021) | Download rules: "The Commission agrees to grant the non-exclusive and non-transferable right to use and process the Eurostat/GISCO geographical data ... on condition that the data will not be used for commercial purposes"; "(c) EuroGeographics for the administrative boundaries"; commercial use needs a EuroGeographics licence | **not used** (licence policy) | https://ec.europa.eu/eurostat/web/gisco/geodata/statistical-units, read 2026-11-24 |
+| BKG VG250 (Verwaltungsgebiete 1:250,000, layer GEM) | "Die Daten werden geldleistungsfrei gemaess der Datenlizenz Deutschland Namensnennung 2.0 zur Verfuegung gestellt"; credit "(c) BKG (2026) dl-de/by-2-0" with the list of data sources | verified 2026-11-24 on the product page | https://gdz.bkg.bund.de (VG250-EBENEN 01.01.) |
+| CUZK RUIAN, state SHP export (`OBCE_P`) | open spatial data of CUZK free of charge under CC BY 4.0 | from the CUZK conditions as quoted in search results; the page itself not opened | https://services.cuzk.cz/shp/stat/epsg-5514/1.zip |
+| GENESIS-Online Bayern 12411-002 | CC BY 4.0 (impressum of the Landesamt) | verified in the research (2026-11-24) | `data/raw/bayern-genesis/SOURCE.txt` |
+| Heft 451 (Bavarian municipal censuses 1840-1987) | no licence printed in the volume; the Landesamt puts its publications under CC BY 4.0; the Statistische Bibliothek page says "Alle Rechte vorbehalten" | **open**: used for derived values; ask the Landesamt before the extracted table is redistributed | `data/raw/bayern-heft451/SOURCE.txt` |
+| CZSO 170240-17 and SLDB 2021 open data | CC BY 4.0, derived data to be marked as such | verified in the research (2026-11-24) | `data/raw/czso-obce-1869-2011/SOURCE.txt`, `data/raw/czso-sldb2021/SOURCE.txt` |
+| UN World Population Prospects 2024 | CC BY 3.0 IGO (Methodology report and Summary of Results) | from search results; the download page answered 404 | `data/raw/un-wpp-2024/SOURCE.txt` |
+| Eurostat env_wat_pop | Eurostat re-use policy (Commission Decision 2011/833/EU), free re-use with acknowledgement | not re-read on 2026-11-24 | `data/raw/eurostat-env-wat-pop/SOURCE.txt` |
+| Connection figures of the Statistisches Jahrbuch 1963 and 1972, LfU Merkblatt 1.1/1, Krizz 1984 | cited figures only, the documents are not redistributed | figures re-read in the PDFs on 2026-11-24 | `data/raw/de-water-supply/SOURCE.txt`, `data/raw/cz-water-supply/SOURCE.txt` |

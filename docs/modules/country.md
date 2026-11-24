@@ -236,6 +236,13 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    the cut inflows; gauges are placed on the unit outlet whose upstream area is closest to the published one
    (within 20 %, and on the gauge's own flow path); KGE per gauge for 1963-1992 and 1993-2023.
 9. **population**, **display**: the population rasters and demand tables per unit, and the game package (stage 4).
+   With `regions/<country>/population_abroad.toml` the population step also puts the municipalities abroad on the grid
+   (`population_abroad.py`: BKG VG250 for Bavaria with GENESIS 12411-002 and the 1950 and 1987 censuses of Heft 451 read by
+   `bavaria_heft451.py`, CUZK RUIAN for Czechia with the CZSO censuses 1950-2021, one zone per country part scaled with
+   a population index for Baden-Wuerttemberg and the small parts), so the GHS-POP pattern abroad is scaled to municipal
+   totals as at home, and the demand tables of foreign units take the connection rates of their owner
+   (`supply.connection_rate_by_owner` of the water-use table). Details: `docs/research/foreign-population.md`,
+   Implementation.
 
 ## 4. Game package (stage 4)
 
@@ -248,8 +255,10 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
 - the landscape components the country has data for: the sixteen cut inflows (`landscape/boundaries`, with their
   neighbour ids), the glaciers of the 1969 inventory, the wetlands (present CORINE 1990 extent, GLWD v2 potential);
 - the demand tables of 1951, 1971, 1991, 2011 and 2023 from the population rasters (GHS-POP tiles R4_C19 and
-  R4_C20, scaled to the municipal censuses; 9.3 million people in Austrian units, 6.6 million in German and 1.4
-  million in Czech units in 2023), and the settlements and industry (`export_sites`: 782 settlements and 1,071
+  R4_C20, scaled to the municipal censuses at home and, since the census abroad of 2026-11-24, in Bavaria and Czechia
+  too, with population indices for the other foreign parts; 9.3 million people in Austrian units, 6.7 million in German
+  and 1.5 million in Czech units in 2023, 7.1, 4.1 and 1.3 million in 1951; foreign units with the connection rates of
+  their owner), and the settlements and industry (`export_sites`: 795 settlements since the census abroad, before 782, and 1,071
   industrial sites; 356 towns from the Austrian municipal data, 426 named after GeoNames places, 411 of them in
   units abroad, and 160 industrial estates abroad from the GHSL non-residential built-up surface,
   `docs/modules/sites.md`, Sites abroad);
