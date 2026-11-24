@@ -401,6 +401,21 @@ impl Options {
         }
     }
 
+    /// `--threads N` (default 1) and `--batch B` (candidates in flight, default N) of a DDS
+    /// calibration (`calibrate::dds_parallel`). The result depends on the seed and the batch,
+    /// not on the threads.
+    fn parallel(&self) -> Result<calibrate::Parallel, String> {
+        let threads: usize = self.get("threads", 1)?;
+        let batch = match self.0.get("batch") {
+            Some(_) => Some(self.get("batch", 1usize)?),
+            None => None,
+        };
+        if threads == 0 || batch == Some(0) {
+            return Err("--threads and --batch must be at least 1".into());
+        }
+        Ok(calibrate::Parallel::new(threads, batch))
+    }
+
     fn pet(&self) -> Result<Option<PetMethod>, String> {
         match self.0.get("pet").map(String::as_str) {
             None => Ok(None),
@@ -2064,8 +2079,13 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         };
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        let result = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng);
-        println!("objective {objective_name}: {:.4}", result.best_value);
+        let parallel = options.parallel()?;
+        let result =
+            calibrate::dds_parallel(objective, &bounds, &x, evaluations, 0.2, &mut rng, parallel);
+        println!(
+            "objective {objective_name}: {:.4} (DDS batch {}, {} threads)",
+            result.best_value, parallel.batch, parallel.threads
+        );
         x = result.best;
         let mut text: String = names
             .iter()

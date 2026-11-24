@@ -16,7 +16,8 @@
 //! (`--spinup-years`, default 1: steady-state aquifer start, `docs/modules/groundwater.md`) and runs
 //! it to the end of the calibration years. The objective is the mean over the gauges of the
 //! catchment objective (`--objective kge|kge-logkge|kge-logkge-mam7`, as `upstream-cli basin`) on
-//! the days with observations. DDS (`--calibrate N`, `--seed S`). Outputs in `--out DIR`:
+//! the days with observations. DDS (`--calibrate N`, `--seed S`; `--threads N` runs up to `--batch B`
+//! candidates at once, `docs/modules/calibration.md`). Outputs in `--out DIR`:
 //! `params.txt` (the vector in the donor format, `soil_layers = 1`), `gauges.csv` (KGE, r, alpha,
 //! beta, NSE of every calibration gauge for `--cal` and `--val`), `log.txt`.
 
@@ -250,7 +251,8 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         );
         let b: Vec<(f64, f64)> = bounds.iter().map(|&(_, lo, hi)| (lo, hi)).collect();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        let result = calibrate::dds(
+        let parallel = options.parallel()?;
+        let result = calibrate::dds_parallel(
             |v: &[f64]| match simulate(&decode_set(v), cal.end) {
                 Ok(sims) => {
                     let k = score(&sims, cal.clone());
@@ -263,12 +265,15 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
             evaluations,
             0.2,
             &mut rng,
+            parallel,
         );
         x = result.best;
         log.push_str(&format!(
-            "objective {objective_name}: {:.4} after {evaluations} DDS evaluations (seed {}) in {:.0} s\n",
+            "objective {objective_name}: {:.4} after {evaluations} DDS evaluations (seed {}, batch {}, {} threads) in {:.0} s\n",
             result.best_value,
             options.get("seed", 1)?,
+            parallel.batch,
+            parallel.threads,
             t.elapsed().as_secs_f64()
         ));
         for ((n, lo, hi), v) in bounds.iter().zip(&x) {
