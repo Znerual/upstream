@@ -165,7 +165,8 @@ impl Parallel {
 /// so the result depends on the seed and `batch` but not on the thread count or the timing.
 /// With `batch = 1` it is [`dds`] (same draws, same candidates, same result). A batch larger
 /// than the thread count keeps every thread busy when run times differ, at the price of
-/// older information in each candidate.
+/// older information in each candidate; threads beyond the batch would idle and are not
+/// started.
 pub fn dds_parallel(
     objective: impl Fn(&[f64]) -> f64 + Sync,
     bounds: &[(f64, f64)],

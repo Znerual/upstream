@@ -2374,7 +2374,7 @@ fn usage() -> ! {
         "       upstream-cli country network <grid_prefix> --country <mask_prefix> --cuts <cuts.csv> [--factor 50] --out <dir>"
     );
     eprintln!(
-        "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N]"
+        "       upstream-cli basin <units_dir> <spartacus_dir> <discharge.csv> <latitude_deg> [--params FILE] [--groundwater 1] [--calibrate N] [--cal Y0-Y1] [--val Y0-Y1] [--seed N] [--threads N] [--batch B]"
     );
     process::exit(2);
 }
