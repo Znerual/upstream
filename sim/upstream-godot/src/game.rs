@@ -442,6 +442,17 @@ impl Game {
                 r,
             ));
         }
+        // Large reaches route by Muskingum-Cunge from the channel geometry, as in the country runs
+        // (`channel_routing_km2`, `docs/modules/country.md`); the spin-up sets their reference
+        // discharge.
+        if let Some(a) = package.channel_routing_km2 {
+            let outlet: Vec<f64> = package
+                .geometry
+                .iter()
+                .map(|g| g.outlet_elevation_m)
+                .collect();
+            model.river.set_channel_routing(Some(a), &outlet);
+        }
         // The map's soil-frost view needs a frozen fraction also when the catchment's frozen-ground
         // routine is off: the index is then computed beside the hydrology, which it does not change.
         if package.params.land.frost.is_none() {
@@ -1075,6 +1086,7 @@ mod tests {
             zones: None,
             owners: None,
             velocity_reference_km2: None,
+            channel_routing_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
         }
@@ -1189,6 +1201,7 @@ mod tests {
             aquifer: base.aquifer.clone(),
             karst: base.karst.clone(),
             velocity_reference_km2: None,
+            channel_routing_km2: None,
         };
         let zoned = |other: crate::package::Parameters| {
             let mut p = package_with_karst(6, 4.0, true, true);

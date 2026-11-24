@@ -105,6 +105,7 @@ pub(super) fn package(years: i32) -> Package {
         zones: None,
         owners: None,
         velocity_reference_km2: None,
+        channel_routing_km2: None,
         aquifer_pattern: None,
         pet_co2_rise: None,
     }

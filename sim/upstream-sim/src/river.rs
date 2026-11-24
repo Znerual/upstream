@@ -15,6 +15,7 @@
 //! above a threshold and gives it back after the flood; it acts after the reach's routing and
 //! before the water body.
 
+use crate::channel::{ChannelRouting, SUBSTEPS};
 use crate::floodplain::Floodplain;
 use crate::lakes::{self, Waterbody};
 
@@ -92,6 +93,9 @@ pub struct RiverNetwork {
     /// Controlled retention polder beside each reach, if any (the same store with a higher
     /// threshold, stepped after the floodplain). Empty: none.
     pub polders: Vec<Option<Floodplain>>,
+    /// Muskingum-Cunge routing of the large reaches ([`crate::channel`]); `None`: every reach is
+    /// a linear reservoir.
+    pub channel: Option<ChannelRouting>,
     order: Vec<usize>,
 }
 
@@ -174,6 +178,7 @@ impl RiverNetwork {
             reach_velocity_ms: None,
             floodplains: Vec::new(),
             polders: Vec::new(),
+            channel: None,
             reaches,
             order,
         }
@@ -322,6 +327,18 @@ impl RiverNetwork {
             floodplain_evaporation_m3: vec![0.0; n],
             floodplain_seepage_m3: vec![0.0; n],
         };
+        // Sub-step inflow hydrographs of the Muskingum-Cunge reaches (m3/s, SUBSTEPS per reach),
+        // from the Muskingum-Cunge reaches upstream of them.
+        let routed = |c: &Option<ChannelRouting>, i: usize| {
+            c.as_ref()
+                .is_some_and(|c| c.reaches.get(i).is_some_and(Option::is_some))
+        };
+        let any_routed = self
+            .channel
+            .as_ref()
+            .is_some_and(|c| c.reaches.iter().any(Option::is_some));
+        let mut hydrograph = vec![0.0; if any_routed { n * SUBSTEPS } else { 0 }];
+        let sub_s = DAY_S / SUBSTEPS as f64;
         for &i in &self.order {
             let reach = &self.reaches[i];
             let input = &inputs[i];
@@ -329,23 +346,51 @@ impl RiverNetwork {
             let local = local_runoff_mm[i].max(0.0) * reach.area_km2 * 1000.0
                 + input.return_m3.max(0.0)
                 + input.boundary_m3.max(0.0);
-            let inflow_volume = local + upstream_volume[i];
+            let routed_in: f64 = if any_routed {
+                hydrograph[i * SUBSTEPS..(i + 1) * SUBSTEPS]
+                    .iter()
+                    .sum::<f64>()
+                    * sub_s
+            } else {
+                0.0
+            };
+            let inflow_volume = local + upstream_volume[i] + routed_in;
             day.local_inflow_m3[i] = local;
             day.storage_start_m3[i] = self.storage[i]
                 + self.waterbodies[i]
                     .as_ref()
                     .map_or(0.0, Waterbody::storage_m3);
-            let inflow_rate = inflow_volume / DAY_S;
-            let velocity_ms = self
-                .reach_velocity_ms
-                .as_ref()
-                .map_or(velocity_ms, |v| v[i]);
-            let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
-            let decay = (-DAY_S / k).exp();
-            let s0 = self.storage[i];
-            let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
-            let mut out_volume = (s0 + inflow_volume - s1).max(0.0);
-            self.storage[i] = s0 + inflow_volume - out_volume;
+            let mut shape = [0.0; SUBSTEPS];
+            let mut out_volume = match self.channel.as_mut().and_then(|c| c.reaches[i].as_mut()) {
+                Some(cunge) => {
+                    // Muskingum-Cunge reach: the day's even inflow plus the hydrographs of the
+                    // routed reaches upstream.
+                    let even = (local + upstream_volume[i]) / DAY_S;
+                    let mut inflow = [even; SUBSTEPS];
+                    for (q, h) in inflow
+                        .iter_mut()
+                        .zip(&hydrograph[i * SUBSTEPS..(i + 1) * SUBSTEPS])
+                    {
+                        *q += h;
+                    }
+                    cunge.route(&inflow, &mut self.storage[i], &mut shape)
+                }
+                None => {
+                    let inflow_rate = inflow_volume / DAY_S;
+                    let velocity_ms = self
+                        .reach_velocity_ms
+                        .as_ref()
+                        .map_or(velocity_ms, |v| v[i]);
+                    let k = (reach.length_km * 1000.0 / velocity_ms.max(1e-6)).max(1.0);
+                    let decay = (-DAY_S / k).exp();
+                    let s0 = self.storage[i];
+                    let s1 = s0 * decay + inflow_rate * k * (1.0 - decay);
+                    let out = (s0 + inflow_volume - s1).max(0.0);
+                    self.storage[i] = s0 + inflow_volume - out;
+                    out
+                }
+            };
+            let routed_out = out_volume;
             for store in [self.floodplains.get_mut(i), self.polders.get_mut(i)] {
                 if let Some(plain) = store.and_then(Option::as_mut) {
                     let (out, fd) = plain.step(out_volume, input.evaporation_mm);
@@ -385,10 +430,46 @@ impl RiverNetwork {
                     .as_ref()
                     .map_or(0.0, Waterbody::storage_m3);
             if let Some(d) = reach.downstream {
-                upstream_volume[d] += out_volume;
+                if routed(&self.channel, i)
+                    && routed(&self.channel, d)
+                    && self.waterbodies[i].is_none()
+                    && routed_out > 0.0
+                {
+                    // The hydrograph goes on, scaled by what the floodplain and withdrawals left.
+                    let scale = out_volume / routed_out;
+                    for (h, q) in hydrograph[d * SUBSTEPS..(d + 1) * SUBSTEPS]
+                        .iter_mut()
+                        .zip(&shape)
+                    {
+                        *h += q * scale;
+                    }
+                } else {
+                    upstream_volume[d] += out_volume;
+                }
             }
         }
         day
+    }
+
+    /// Routes the reaches with at least `min_upstream_km2` of upstream area by Muskingum-Cunge
+    /// ([`crate::channel`]) once [`RiverNetwork::set_channel_reference`] gives their reference
+    /// discharge; `None` routes every reach as a linear reservoir again. `outlet_elevation_m`
+    /// is the outlet elevation of every reach (for the bed slopes).
+    pub fn set_channel_routing(
+        &mut self,
+        min_upstream_km2: Option<f64>,
+        outlet_elevation_m: &[f64],
+    ) {
+        self.channel =
+            min_upstream_km2.map(|a| ChannelRouting::new(&self.reaches, outlet_elevation_m, a));
+    }
+
+    /// Sets the Muskingum-Cunge parameters of the large reaches from their reference (mean)
+    /// discharge, m3/s per reach; nothing without [`RiverNetwork::set_channel_routing`].
+    pub fn set_channel_reference(&mut self, q_m3s: &[f64]) {
+        if let Some(c) = self.channel.as_mut() {
+            c.set_reference(&self.reaches, q_m3s, &self.storage);
+        }
     }
 }
 
@@ -475,6 +556,93 @@ mod tests {
                 .fold(0.0, f64::max)
         };
         assert!(peak(0.2) < peak(2.0));
+    }
+
+    /// A chain of ten 10 km reaches below a 3000 km2 headwater: the reaches with at least
+    /// `min_km2` upstream route by Muskingum-Cunge once a reference discharge is set.
+    fn large_river(min_km2: Option<f64>, reference: bool) -> RiverNetwork {
+        let mut reaches = vec![Reach {
+            downstream: Some(1),
+            area_km2: 3000.0,
+            length_km: 10.0,
+        }];
+        reaches.extend((1..11).map(|i| Reach {
+            downstream: (i < 10).then_some(i + 1),
+            area_km2: 50.0,
+            length_km: 10.0,
+        }));
+        let mut net = RiverNetwork::new(reaches);
+        let outlet: Vec<f64> = (0..11).map(|i| 400.0 - 4.0 * i as f64).collect();
+        net.set_channel_routing(min_km2, &outlet);
+        if reference {
+            net.set_channel_reference(&[100.0; 11]);
+        }
+        net
+    }
+
+    /// Runoff of a two-day storm on the headwater after a steady base flow; returns the outlet
+    /// series and the balance error, m3.
+    fn storm(net: &mut RiverNetwork, velocity_ms: f64) -> (Vec<f64>, f64) {
+        let area: Vec<f64> = net.reaches.iter().map(|r| r.area_km2).collect();
+        let (mut input, mut output, start) = (0.0, 0.0, net.total_storage());
+        let mut series = Vec::new();
+        for day in 0..40 {
+            let mut runoff = vec![1.0; 11];
+            if (20..22).contains(&day) {
+                runoff[0] = 30.0;
+            }
+            input += runoff
+                .iter()
+                .zip(&area)
+                .map(|(r, a)| r * a * 1000.0)
+                .sum::<f64>();
+            let q = net.step(&runoff, velocity_ms)[10];
+            output += q * DAY_S;
+            series.push(q);
+        }
+        (series, start + input - output - net.total_storage())
+    }
+
+    #[test]
+    fn muskingum_cunge_reaches_conserve_water_and_keep_small_reaches_unchanged() {
+        // Without a reference discharge the large reaches stay linear reservoirs: no change.
+        let (plain, _) = storm(&mut large_river(None, false), 0.3);
+        let (unset, _) = storm(&mut large_river(Some(1000.0), false), 0.3);
+        assert_eq!(plain, unset);
+        // A threshold above every reach changes nothing either.
+        let (above, _) = storm(&mut large_river(Some(1e6), true), 0.3);
+        assert_eq!(plain, above);
+        // Routed: the balance closes.
+        let mut net = large_river(Some(1000.0), true);
+        assert!(
+            net.channel
+                .as_ref()
+                .unwrap()
+                .reaches
+                .iter()
+                .all(Option::is_some)
+        );
+        let (routed, error) = storm(&mut net, 0.3);
+        let total: f64 = routed.iter().sum::<f64>() * DAY_S;
+        assert!(error.abs() < 1e-9 * total, "balance error {error} m3");
+    }
+
+    #[test]
+    fn muskingum_cunge_carries_a_flood_at_the_channel_celerity() {
+        // 100 km of a 100 m3/s river: celerity about 1.4 m/s, under a day of travel. A linear
+        // reservoir chain with a calibrated 0.3 m/s needs about four days and spreads the flood.
+        let c = crate::channel::celerity(100.0);
+        assert!((1.0..2.0).contains(&c), "celerity {c}");
+        let (slow, _) = storm(&mut large_river(None, false), 0.3);
+        let (routed, _) = storm(&mut large_river(Some(1000.0), true), 0.3);
+        let centroid = |h: &[f64]| {
+            let base = h[19];
+            let w: Vec<f64> = h.iter().map(|q| (q - base).max(0.0)).collect();
+            w.iter().enumerate().map(|(t, q)| t as f64 * q).sum::<f64>() / w.iter().sum::<f64>()
+        };
+        assert!(centroid(&routed) < centroid(&slow) - 2.0);
+        let peak = |h: &[f64]| h.iter().copied().fold(0.0, f64::max);
+        assert!(peak(&routed) > peak(&slow));
     }
 
     /// A floodplain on the headwater reach lowers the flood peak at the outlet, gives the water

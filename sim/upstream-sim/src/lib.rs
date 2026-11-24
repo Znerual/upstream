@@ -18,6 +18,7 @@
 //! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`river`]: linear-reservoir routing through a reach network.
+//! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
 //! - [`stormwater`]: storm-water basins of the towns (throttled release, infiltration).
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
@@ -44,6 +45,7 @@ pub mod basin;
 pub mod boundary;
 pub mod calibrate;
 pub mod catchment;
+pub mod channel;
 pub mod climate;
 pub mod climate_delta;
 pub mod country;
