@@ -352,6 +352,38 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     floodplain lowers the mean annual outlet maximum by about 14 percent and the flood repair by about 40 percent; urban
     measures do not change the daily river peaks of the Ybbs (`docs/validation.md`).
 
+Added 2026-11-24 (user decision; not yet ordered among each other, suggested order for Austria: 15, 16, 17, 18,
+then 19-22):
+
+15. Hydropower and the energy system: power output of run-of-river plants and storage reservoirs from the
+    simulated flow and head, hydropeaking below storage plants, residual flow at diversions as a lever and a
+    conflict with ecology and fishing, and the player's energy levers of section 3.5 (generation mix and a
+    carbon price) replacing the single energy-transition multiplier; hydropower makes about 60 percent of
+    Austria's electricity, so it is the main energy-water-ecology trade-off of the country.
+16. Erosion and sediment: soil erosion by land use, slope, rain intensity and cover (a published rainfall-
+    erosivity and soil-loss approach), sediment delivery and transport along the reaches, turbidity at
+    drinking-water intakes and in the quality chain, and reservoir sedimentation driven by the catchment instead
+    of the fixed input rate of `lakes.rs`; gives land-use levers a visible effect on water quality.
+17. River ecology and habitat: a habitat model for the reaches (flow, temperature, sediment and connectivity
+    against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
+    Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
+    environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
+    through approval.
+18. Sub-daily hydrology: an hourly (or event) step for convective storms, flash floods of small catchments, urban
+    runoff and the throttle of storm-water basins, nested in the daily model where it matters (rain intensity
+    from the weather generator or disaggregated observations); the daily step hides these today.
+19. Virtual water and food trade (mechanic 7 of section 3.4): water embedded in the crops and goods the country
+    imports and exports, with irrigation, crop choice and trade as linked levers, and the dependence on foreign
+    water as a diplomacy and resilience factor.
+20. Managed aquifer recharge: infiltration basins, injection wells and bank filtration as build actions, with the
+    source water (river surplus, treated wastewater), its quality, clogging and the recharge reaching the aquifer
+    model.
+21. Land levers of section 3.5 not built yet: peatland rewetting (storage, carbon, nitrogen), buffer strips along
+    rivers (nutrient and sediment retention, shading and temperature), and drainage bans (field drainage and its
+    effect on fast runoff, wetlands and nitrate), each with costs, approval effects and their simulated effect.
+22. Gaps kept open with low priority: river ice and ice jams, Alpine mass movements (debris flows, avalanches) as
+    hazards for supply infrastructure.
+
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 
 Rule: anything that changes simulation results is Rust with tests; Python only downloads

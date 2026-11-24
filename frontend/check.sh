@@ -14,7 +14,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CHARTS FAIL|CHART FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -34,10 +34,17 @@ step() {
 
 "$here/build.sh" > "$logs/build.log" 2>&1 || { echo "FAIL build"; tail -20 "$logs/build.log"; exit 1; }
 echo "ok   build"
+# The validation index (docs/validation.md) is generated from docs/validation/*.md.
+if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_index.py --check) > "$logs/validation.log" 2>&1; then
+    echo "ok   validation_index"
+else
+    echo "FAIL validation_index"; cat "$logs/validation.log"; status=1
+fi
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
 step theme "THEME OK" "$godot" --headless --path "$here" -s res://scripts/make_theme.gd -- --check
+step charts "CHARTS OK" "$godot" --headless --path "$here" -s res://scripts/chart_checks.gd
 step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
@@ -49,6 +56,9 @@ if [[ -f "$greim/manifest.json" ]]; then
 else
     echo "skip smoke_greimpersdorf (no package at $greim)"
 fi
+# National borders: in the package and drawn, for the default package and every exported one.
+packages="$(find "$root/data/export" -mindepth 2 -maxdepth 2 -name borders.json -printf '%h:' 2> /dev/null)"
+step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --headless --path "$here" -s res://scripts/border_checks.gd
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then

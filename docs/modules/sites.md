@@ -219,7 +219,7 @@ column of `industry.csv` mapped to the name of the register; a source missing th
 Code: `sites_history.rs` (built-up history, plant dating, size steps), `sites_export.rs`
 (`settlements_with_history`, `industry_with_history`), `population.rs` (`extent_ratio`,
 `core_weights`), `sites.rs` (`settlement_mesh_at`, `Industry::state`, `industry_mesh_at`), front end
-`sites.gd`, `views.gd` (legend, sparkline), `sites.gdshader` (grow-in). Region tables:
+`sites.gd`, `views.gd` (legend, population chart), `sites.gdshader` (grow-in). Region tables:
 `regions/austria/industry_history.csv`, `wastewater_plant_history.csv`, `site_history.toml`.
 
 ### Settlements before 1975 (back-cast)
@@ -329,7 +329,7 @@ extent 0.63 in 1951. Screenshots: `screenshots/sites-history/`.
 - **Inspector**: a works shows its sector, opened and closed years with the kind of source (record,
   land-cover survey), the size class with its steps, its state (derelict or brownfield since) and the
   pages of the dates; a plant its first year (recorded or estimated); a town its population
-  sparkline over the table years with the year of the map marked, and the share of its largest
+  chart (`chart.gd`) over the table years with the year of the map marked, and the share of its largest
   built-up area in a compact year.
 - Performance: town meshes are rebuilt only when the year or the zoom changes (as before), works
   meshes only when their state, size class or zoom changes. Measured on the country package (356

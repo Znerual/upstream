@@ -27,6 +27,7 @@ signal hover_changed(unit: int)
 
 const Style := preload("res://scripts/style.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Chart := preload("res://scripts/chart.gd")
 const PANEL_BG := Style.PAPER_PANEL
 const TEXT := Style.INK
 const DIM_TEXT := Style.INK_2
@@ -88,59 +89,23 @@ var _unit_grid := Vector2i.ZERO
 var _points := {}  # str(units) -> focus_point
 
 
-## Population of a town over the table years: a small line with the year of the map marked.
-class Sparkline:
-	extends Control
-
-	var years: PackedInt32Array
-	var values: PackedFloat64Array
-	var year := 0
-
-	func _init(p_years: PackedInt32Array, p_values: PackedFloat64Array, p_year: int) -> void:
-		years = p_years
-		values = p_values
-		year = p_year
-		custom_minimum_size = Vector2(0, 54)
-		size_flags_horizontal = Control.SIZE_EXPAND_FILL
-
-	func _draw() -> void:
-		if years.size() < 2 or values.size() != years.size():
-			return
-		var font := ThemeDB.fallback_font
-		var left := 110.0
-		var box := Rect2(left, 4.0, maxf(size.x - left - 8.0, 20.0), size.y - 20.0)
-		var low := values[0]
-		var high := values[0]
-		for v in values:
-			low = minf(low, v)
-			high = maxf(high, v)
-		low = minf(low, 0.0)
-		var span := maxf(high - low, 1.0)
-		var t0 := float(years[0])
-		var t1 := float(years[years.size() - 1])
-		var at := func(t: float, v: float) -> Vector2:
-			return Vector2(box.position.x + (t - t0) / (t1 - t0) * box.size.x, box.end.y - (v - low) / span * box.size.y)
-		draw_string(font, Vector2(0, 14), "Population", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Style.INK_2)
-		draw_line(Vector2(box.position.x, box.end.y), box.end, Color(0.4, 0.45, 0.52), 1.0)
-		var points := PackedVector2Array()
-		for i in years.size():
-			points.append(at.call(float(years[i]), values[i]))
-		draw_polyline(points, Color(0.55, 0.8, 0.95), 2.0, true)
-		for p in points:
-			draw_circle(p, 2.5, Color(0.55, 0.8, 0.95))
-		var t := clampf(float(year), t0, t1)
-		var x: float = box.position.x + (t - t0) / (t1 - t0) * box.size.x
-		draw_line(Vector2(x, box.position.y), Vector2(x, box.end.y), Color(1.0, 0.85, 0.45), 1.5)
-		var ends := [[0, HORIZONTAL_ALIGNMENT_LEFT], [years.size() - 1, HORIZONTAL_ALIGNMENT_RIGHT]]
-		for e in ends:
-			var i: int = e[0]
-			var label := "%d: %s" % [years[i], _short(values[i])]
-			var w := 120.0
-			var px: float = box.position.x if i == 0 else box.end.x - w
-			draw_string(font, Vector2(px, size.y - 2.0), label, e[1], w, 11, Style.INK)
-
-	func _short(v: float) -> String:
-		return "%.1fk" % (v / 1000.0) if v >= 10000.0 else "%.0f" % v
+## Population of a town over the table years (the shared chart, chart.gd): thousands from 10,000
+## people, the table years as dots and the year of the map marked.
+static func population_chart(years: PackedInt32Array, values: PackedFloat64Array, year: int) -> Control:
+	var high := 0.0
+	for v in values:
+		high = maxf(high, v)
+	var thousands := high >= 10000.0
+	var chart := Chart.new("Year", "Population", "thousands" if thousands else "people", 150.0)
+	var xs := PackedFloat64Array()
+	var ys := PackedFloat64Array()
+	for i in mini(years.size(), values.size()):
+		xs.append(float(years[i]))
+		ys.append(values[i] / 1000.0 if thousands else values[i])
+	chart.add_line(xs, ys, Chart.SERIES_BLUE, "", 2.0, true)
+	chart.add_marker(float(year), "map %d" % year)
+	chart.end_labels = true
+	return chart
 
 
 ## Hatched swatch of the legend key.
@@ -791,7 +756,7 @@ func _refresh_site_inspector() -> void:
 	_add_rows(rows.slice(first))
 	if site.has("sparkline"):
 		var line: Dictionary = site["sparkline"]
-		_inspector_rows.add_child(Sparkline.new(line["years"], line["values"], line["year"]))
+		_inspector_rows.add_child(population_chart(line["years"], line["values"], line["year"]))
 	var source := "Source: " + _plain(str(site["source"]))
 	var view_info: Dictionary = sim.view_info(current)
 	if unit >= 0 and current != "terrain" and not view_info.is_empty() and not view_info["locked"]:

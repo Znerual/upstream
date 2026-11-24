@@ -52,6 +52,12 @@ pub const FILE: &str = "manifest.json";
 /// Format version.
 pub const FORMAT: u64 = 1;
 
+/// Package files that the current exporters always write, by manifest section. A section that
+/// does not list one was written by an exporter from before that file existed, so the package is
+/// stale even though every file it does record still matches (the borders of the map,
+/// `borders.json`, came to the display step after the first packages).
+pub const EXPECTED_OUTPUTS: [(&str, &str); 1] = [("display", crate::borders::FILE)];
+
 include!(concat!(env!("OUT_DIR"), "/export_code.rs"));
 
 #[derive(Default)]
@@ -306,6 +312,13 @@ pub fn check(package: &Path, root: &Path) -> Check {
     };
     for (name, section) in exporters {
         result.exporters.push(name.clone());
+        for (_, file) in EXPECTED_OUTPUTS.iter().filter(|(s, _)| s == name) {
+            if section["outputs"].get(*file).is_none() {
+                result.problems.push(format!(
+                    "{file}: not written by this exporter version ({name}; exported before the file existed)"
+                ));
+            }
+        }
         for (kind, base) in [("code", root), ("inputs", root), ("outputs", package)] {
             let Some(entries) = section[kind].as_object() else {
                 continue;
@@ -443,6 +456,22 @@ mod tests {
         assert_eq!(check.exporters, vec!["export_climate", "export_sites"]);
         // The code of export_sites in the fake checkout is absent, so it is reported, and only it.
         assert!(check.problems.iter().all(|p| p.contains("(export_sites)")));
+        fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
+    fn a_display_section_without_the_borders_is_stale() {
+        let (root, package) = exported("borders");
+        let section = json!({ "code": {}, "inputs": {}, "outputs": {} });
+        merge_section(&package, "display", section).unwrap();
+        let problems = check(&package, &root).problems;
+        assert_eq!(problems.len(), 1, "{problems:?}");
+        assert!(problems[0].starts_with("borders.json: not written"));
+        fs::write(package.join("borders.json"), "{}").unwrap();
+        let sha = sha256_file(&package.join("borders.json")).unwrap();
+        let section = json!({ "code": {}, "inputs": {}, "outputs": { "borders.json": sha } });
+        merge_section(&package, "display", section).unwrap();
+        assert_eq!(check(&package, &root).problems, Vec::<String>::new());
         fs::remove_dir_all(root).unwrap();
     }
 

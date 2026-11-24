@@ -1,7 +1,7 @@
 # Map views and fog of knowledge (front end)
 
 Code: `sim/upstream-godot/src/views.rs` with `views/` (`table`, `frame`, `appearance`, `lakes`, `ice`),
-`knowledge_state.rs`, `geology.rs`, `views_godot.rs`; GDScript `frontend/scripts/views.gd`,
+`knowledge_state.rs`, `geology.rs`, `views_godot.rs`, `borders.rs`; GDScript `frontend/scripts/views.gd`, `chart.gd`,
 shader `frontend/shaders/terrain_view.gdshader`. Data: `regions/common/views.toml` (embedded
 with `include_str!`, like the station and knowledge tables). Design context: `docs/design.md`
 sections 3.4 and 4, `docs/modules/observe.md`.
@@ -85,6 +85,76 @@ u / (u + 0.05)` with `u` the half width of `value +- sigma` on the legend scale;
 desaturates by `0.85 amount` and draws diagonal hatching with that amount for estimated and
 model cells. Measured cells are solid, unknown cells grey with full hatching. The legend key says
 measured, estimated, unknown.
+
+## National borders
+
+Code: `pipeline/border_lines.py` (package file), `sim/upstream-godot/src/borders.rs` (loader and distance field),
+`frontend/shaders/terrain_view.gdshader` and `main.gd apply_borders` (drawing), checks `border_checks.gd` and
+`pipeline/tests/test_border_lines.py`.
+
+The map draws the border of the player's country, and the borders between two neighbours where the map shows
+foreign land, as a line on the terrain in every view: over the land colouring, the foreign hatching and the
+selection tints, below the labels and site plates (separate geometry drawn later). The player's border is a dark
+magenta core (about 3 px) in a light halo (about 7 px); a border between neighbours is a thinner grey line in a
+fainter halo. The widths are in screen pixels at every zoom.
+
+- **Package file** `borders.json` (display step of `build_region.py` and `build_country.py`, after the display
+  terrain): `{format, player, sources, lines: [{kind: national|foreign, countries, points}]}`, points in
+  display-grid cells (x east, z south, from the upper-left corner of `terrain.json`), simplified to a quarter of a
+  cell and clipped to the grid. A catchment package holds only the part of a border inside its map: the Ybbs maps
+  lie inside Austria and have no line; the Oetztal map has 73 km of the Italian border along the main ridge; the
+  country map 2,450 km of national border in 11 lines (Germany, Czechia, Slovakia, Hungary, Slovenia, Italy,
+  Switzerland, Liechtenstein, and the Jungholz part) and 757 km between neighbours in 11 lines.
+- **Sources.** The player's territory is the union of a polygon layer named in `[border]` of the region table, for
+  Austria the municipality boundaries of Statistik Austria on 1 January 2026 (they follow the BEV cadastre;
+  CC BY 4.0, commercial use with attribution; 83,879 km2). The neighbours and the borders between them are Natural
+  Earth admin-0 1:10 million (public domain), the source of the owner grid (`docs/modules/country.md`, 1.1). GISCO
+  boundaries are excluded by their download terms; VG250 (dl-de/by-2.0) and RUIAN (CC BY 4.0) would allow
+  commercial use but cover only Germany and Czechia, so the borders between neighbours stay on Natural Earth.
+  Every run of the national outline is labelled with the nearest neighbour polygon; a border between neighbours
+  is cut where it enters the player's territory and joined to its outline where Natural Earth puts the tripoint
+  off it. The About window lists the sources.
+- **Drawing.** `Borders::distance_field` gives, on a grid of 2 to 8 texels per display cell (at most about four
+  million texels; 4 on the country map), the distance in cells to the nearest national and foreign line, capped
+  at 8 cells. The terrain shader samples it with linear filtering and divides by the cells per pixel from the
+  screen-space derivatives of the cell position, so the line keeps its width at every zoom and lies on the
+  relief without z-fighting.
+- **Stale packages.** `border_lines.py` belongs to the display code of the manifest and the Natural Earth and
+  territory shapefiles are its inputs, so new boundary data or code makes a package stale.
+  `package_manifest::EXPECTED_OUTPUTS` lists `borders.json` for the section `display`: a package exported before
+  the borders existed is stale as well and is offered for re-export.
+
+## Charts
+
+Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so all look and behave the same:
+
+- **Axes.** The x-axis carries time labels and a title: years at round steps (1, 2, 5, 10, 20, 25, 50, 100), the
+  first day of the months for a span under a year and a half, or the categories of a box chart (the seasons ahead
+  of a preview). The y-axis title is the quantity and unit, "Population (thousands)"; tick values lie at 1, 2,
+  2.5 or 5 times a power of ten with as many decimals as the step needs. A chart is created with
+  `Chart.new(x label, y label, unit)`; `chart_checks.gd` fails on a `Chart.new` without them and the chart prints
+  "CHART FAIL" when it enters the tree without them.
+- **Y range.** The data with 4 % of air at each end. Zero is included when the series crosses it or comes within
+  its own spread of it (smallest value at most the difference between largest and smallest, that is the series at
+  least doubles); otherwise the axis spans only the data, so a town that grows from 21,000 to 25,000 people shows
+  its growth instead of a flat line. Such an axis carries a break mark at its foot (two
+  slanted strokes), and the hover box says "The axis does not start at zero". A zero line is drawn stronger.
+- **Reading values.** Hover shows a guide and a box with the time (or the season name) and the value of every
+  series; markers label a year (the year of the map, the end of the weather record); end labels give the last
+  value; two or more named series get a legend row (the preview stack names its two colours once in its heading).
+  Ticks and axis titles are 12 px, chart titles 13 px, at the game's 1440 x 810 layout.
+
+| Graph | Where | x-axis | y-axis |
+|---|---|---|---|
+| Population of a town | inspector of a settlement | Year (table years, map year marked) | Population (thousands, or people below 10,000) |
+| Measured outlet discharge per season | Season tab | Year | Mean discharge (m3/s) |
+| Outlet discharge per season, gauge record and model | Season tab, landscape-only package and developer mode | Year | Mean discharge (m3/s) |
+| Daily discharge of the season | Season tab, developer mode | Date (months) | Discharge (m3/s) |
+| Global mean temperature with range | climate window | Year (1950 to the horizon) | Global mean temperature (K above 1850-1900) |
+| Emissions of the country | climate window | Year (at least ten years) | Emissions of your country (MtCO2e per year) |
+| Expected effect of an action | build panel, preview | Season ahead | the series and its unit (for example Outlet discharge (m3/s)) |
+
+The budget, supply and health windows show meters (shares of a whole), not series over time.
 
 ## Geology data (package files)
 
