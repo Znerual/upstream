@@ -137,7 +137,8 @@ fn load_member(table: &toml::Table, discharge: &str) -> Result<Member, String> {
     )?;
     data.extras = waterbodies_cmd::Extras::load(&options, &data.dates)?;
     let karst_share = spatial_inputs(&options, &mut data, true)?;
-    let x = parameter_vector(&need("params")?, true, karst_share.is_some())?;
+    let mut x = parameter_vector(&need("params")?, true, karst_share.is_some())?;
+    crate::attach_soil_layers(&mut data, &mut x, &need("params")?)?;
     let basin = build_basin(&data, &x, true, karst_share.as_deref(), None);
     println!(
         "member {name}: {} units, {:.1} km2, parameters {}",

@@ -6,6 +6,7 @@
 //! Modules in v0:
 //! - [`pet`]: potential evapotranspiration.
 //! - [`land`]: daily land column (snow, soil moisture, runoff response).
+//! - [`soil`]: layered soil (topsoil and subsoil, infiltration excess, root uptake by depth).
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
 //! - [`calibrate`]: Dynamically Dimensioned Search for parameter calibration.
@@ -68,6 +69,7 @@ pub mod population;
 pub mod quality;
 pub mod river;
 pub mod snow;
+pub mod soil;
 pub mod terrain;
 pub mod water_use;
 pub mod waterbodies;

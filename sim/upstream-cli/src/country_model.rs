@@ -592,7 +592,9 @@ fn build_model(options: &Options, net: &Network) -> Result<Model, String> {
     let mut karst_sets = Vec::new();
     for d in &donors {
         let x = parameter_vector(&d.params, true, true)?;
-        let (p, a): (BasinParams, Option<AquiferParams>) = decode(&x, true);
+        let (mut p, a): (BasinParams, Option<AquiferParams>) = decode(&x, true);
+        // The layered soil of a donor calibrated with it (`soil_layers = 1`, docs/modules/soil.md).
+        p.land.layers = crate::soil_layers_of(&d.params)?;
         land_sets.push(p);
         aquifer_sets.push(a.ok_or("donor without aquifer parameters")?);
         karst_sets.push(decode_karst(&x));

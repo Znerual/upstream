@@ -1,0 +1,32 @@
+# Lafnitz above Rohrbach an der Lafnitz: crystalline of the Wechsel and Joglland (gneiss, mica schist), east Styria.
+# New donor of the country regionalisation (docs/modules/country.md, 1.3) for a region without one; gauge:
+# 268.5 km2, daily discharge from 1966, no influence noted in the eHYD master data.
+name = "lafnitz-rohrbach"
+country = "austria"
+# Search box for data downloads: lat_min, lon_min, lat_max, lon_max (degrees), from the gauge's upstream area on
+# the country grid plus 0.02 degrees.
+bbox = [47.32, 15.71, 47.56, 16.05]
+
+[outlet]
+hzb = 210997
+
+[grid]
+resolution_m = 25
+unit_blocks = [200, 40]
+
+[climate]
+gridded_years = [1961, 2023]
+reanalysis_dates = "1950-01-01/2023-12-31"
+overlap_years = [1961, 1990]
+# Cut from the national SPARTACUS files of the country model (the dataset API limits box requests).
+spartacus_national = "data/raw/spartacus/austria-full"
+# ERA5-Land (humidity, radiation, wind, and the years before 1961) from the nodes of the country model's lattice:
+# the forcing of the donor is then built like that of the country units it is transferred to.
+reanalysis_lattice = [0.2, 0.3]
+
+[calibration]
+units = 200
+calibration_years = [1963, 1992]
+validation_years = [1993, 2023]
+evaluations = 3000
+objective = "kge-logkge-mam7"

@@ -326,10 +326,14 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
     country grid with 10 km units, the foreign headwaters that drain into the country, observed inflows at the
     Danube, Inn, Rhine and March cut points, per-unit parameters regionalised from the calibrated catchments,
     and a country game package (`docs/modules/country.md`; validation in `docs/validation.md`).
-12. Layered soil (decided 2026-11-24): two or three soil layers per unit with infiltration capacity by
-    land use and compaction (fast runoff from dry, crusted or compacted topsoil; separate topsoil and
-    subsoil drought; root uptake by depth). Starts when the whole-country model reaches its
-    regionalisation stage, so that all catchments are recalibrated once, together.
+12. Layered soil (done 2026-11-24): topsoil and subsoil per land column with infiltration excess by land use,
+    compaction and dry-topsoil repellency (Eagleson exponential intensities), saturation excess, a cascade to the
+    response zones and the aquifer or karst, and compensated root uptake by depth after Jackson and Jarvis
+    (`docs/modules/soil.md`); compaction as a parameter path for the land-use tool (`Basin::set_compaction`). All
+    donors recalibrated once with it, together with seven new donors for the crystalline south and east, the
+    Bohemian Massif and the Weinviertel: country median KGE 0.25 / 0.22 -> 0.61 / 0.56 (`docs/validation.md`).
+    Frozen ground, the CO2 term in calibration and the glacier albedo variants retested and not adopted. The
+    single store stays for packages that were not recalibrated.
 13. Land use and weather (decided 2026-11-24): moisture recycling (`upstream_sim::moisture`, built,
     not yet in the game) connected at country scale, plus a local biophysical temperature effect of
     forest, settlements and cleared land on evapotranspiration and snowmelt. Follows the country

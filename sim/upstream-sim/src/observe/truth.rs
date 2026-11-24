@@ -185,7 +185,7 @@ impl SeasonRecorder {
                 .as_ref()
                 .map_or(Vec::new(), |a| a.head.clone()),
             spring_mm_day: self.spring.iter().map(|s| s / n).collect(),
-            soil_saturation: basin.columns.iter().map(|c| c.soil / fc).collect(),
+            soil_saturation: basin.columns.iter().map(|c| c.soil_total() / fc).collect(),
             snow_mm: basin.columns.iter().map(|c| c.snow).collect(),
             frozen_fraction: self.frozen.iter().map(|f| f / n).collect(),
             concentration: basin.concentrations(),

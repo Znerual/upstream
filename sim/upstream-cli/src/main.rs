@@ -69,7 +69,7 @@ use std::{collections::BTreeMap, env, fs, process};
 
 use upstream_sim::{
     basin, calibrate, catchment, forcing, groundwater, karst, land, metrics, pet, river, snow,
-    terrain,
+    soil, terrain,
 };
 
 fn is_leap(year: u32) -> bool {
@@ -311,11 +311,7 @@ impl Dataset {
 }
 
 fn initial_state(params: &land::Params) -> land::State {
-    land::State {
-        soil: 0.5 * params.field_capacity,
-        lower: 50.0,
-        ..land::State::default()
-    }
+    params.initial_state(0.5, 50.0)
 }
 
 fn scores(sim: &[f64], obs: &[f64]) -> String {
@@ -737,6 +733,10 @@ struct BasinData {
     /// Constants of the frozen-ground index when the routine or the diagnostic runs; the
     /// literature values unless `--frost-thresholds LO,HI` (experiments, see frost_cmd.rs).
     frost_params: land::FrostParams,
+    /// Layered soil (`--soil-layers 1` or `soil_layers = 1` in the parameter file, see
+    /// `docs/modules/soil.md`): the literature constants; the calibrated values come from the
+    /// parameter vector (block after the glacier parameters). `None`: the single soil store.
+    soil_layers: Option<soil::SoilLayers>,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1019,6 +1019,7 @@ fn load_basin_with(
         extras: waterbodies_cmd::Extras::default(),
         soil_frost: false,
         frost_params: land::FrostParams::default(),
+        soil_layers: None,
     })
 }
 
@@ -1121,6 +1122,38 @@ fn decode_snow(x: &[f64], base: &snow::SnowParams) -> snow::SnowParams {
     params
 }
 
+/// Start of the layered-soil block of a parameter vector: after land, velocity, aquifer,
+/// karst, land-cover levels and glacier parameters (the snow melt parameters, if any, follow).
+fn layer_block_start(data: &BasinData, groundwater: bool, karst: bool) -> usize {
+    land::PARAM_BOUNDS.len()
+        + 1
+        + if groundwater { AQUIFER_BOUNDS.len() } else { 0 }
+        + if karst { karst::KARST_BOUNDS.len() } else { 0 }
+        + landcover_cmd::parameter_count(&data.landcover)
+        + data.glaciers.as_ref().map_or(0, |g| g.bounds().len())
+}
+
+/// [`decode`] plus the switches that are not part of the calibrated land block: the frozen
+/// ground and the layered soil (whose calibrated values sit in their own block).
+fn decode_run(
+    data: &BasinData,
+    x: &[f64],
+    groundwater: bool,
+    karst: bool,
+) -> (basin::BasinParams, Option<basin::AquiferParams>) {
+    let (mut params, aquifer) = decode(x, groundwater);
+    if data.soil_frost {
+        params.land.frost = Some(data.frost_params.clone());
+    }
+    if let Some(template) = &data.soil_layers {
+        let start = layer_block_start(data, groundwater, karst);
+        let mut layers = template.clone();
+        layers.set_calibrated(&x[start..start + soil::LAYER_BOUNDS.len()]);
+        params.land.layers = Some(layers);
+    }
+    (params, aquifer)
+}
+
 /// Decodes a parameter vector: land parameters, velocity, then optionally the aquifer.
 fn decode(x: &[f64], groundwater: bool) -> (basin::BasinParams, Option<basin::AquiferParams>) {
     let n = land::PARAM_BOUNDS.len();
@@ -1172,10 +1205,7 @@ fn build_basin_driven(
     karst_share: Option<&[f64]>,
     snow: Option<&snow::SnowParams>,
 ) -> (basin::Basin, waterbodies_cmd::Driver) {
-    let (mut params, aquifer) = decode(x, groundwater);
-    if data.soil_frost {
-        params.land.frost = Some(data.frost_params.clone());
-    }
+    let (params, aquifer) = decode_run(data, x, groundwater, karst_share.is_some());
     let snow = snow.map(|sp| decode_snow(x, sp));
     let glacier_snow = snow.clone();
     let mut model = basin::Basin::new(
@@ -1603,6 +1633,28 @@ fn read_named_values(path: &str) -> Result<BTreeMap<String, f64>, String> {
         .collect()
 }
 
+/// The layered soil named in a parameter file (`soil_layers = 1` and its calibrated values), or
+/// `None` for the single soil store.
+pub(crate) fn soil_layers_of(path: &str) -> Result<Option<soil::SoilLayers>, String> {
+    let given = read_named_values(path)?;
+    Ok(soil::SoilLayers::from_named(|n| given.get(n).copied()))
+}
+
+/// For a run built by [`build_basin`] from a parameter file without land-cover levels or glacier
+/// parameters: sets the layered soil of the file (if any) on `data` and appends its calibrated
+/// values to the vector `x`, where [`decode_run`] reads them.
+pub(crate) fn attach_soil_layers(
+    data: &mut BasinData,
+    x: &mut Vec<f64>,
+    path: &str,
+) -> Result<(), String> {
+    if let Some(layers) = soil_layers_of(path)? {
+        x.extend(layers.calibrated());
+        data.soil_layers = Some(layers);
+    }
+    Ok(())
+}
+
 /// Karst share per unit (0 to 1) from a lithology raster on the label grid (`prefix`, classes in
 /// its header) and the region's karst table.
 fn karst_share_per_unit(
@@ -1821,6 +1873,15 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         data.frost_params.thawed_below = lo;
         data.frost_params.frozen_above = hi;
     }
+    // The layered soil (`--soil-layers 1`, or `soil_layers = 1` in the file); its calibrated
+    // values join the vector after the glacier parameters.
+    if options.get::<u8>(
+        "soil-layers",
+        u8::from(given.get(soil::SWITCH).is_some_and(|&v| v > 0.5)),
+    )? != 0
+    {
+        data.soil_layers = Some(soil::SoilLayers::default());
+    }
     if let Some(text) = options.0.get("frost-thresholds") {
         let (lo, hi) = text
             .split_once(',')
@@ -1877,6 +1938,10 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             names.push((name, lo, hi));
             defaults.push(start);
         }
+    }
+    if let Some(layers) = &data.soil_layers {
+        names.extend(soil::LAYER_BOUNDS);
+        defaults.extend(layers.calibrated());
     }
     if let Some(sp) = &snow {
         for (name, lo, hi, start) in snow_bounds(&sp.melt) {
@@ -1995,12 +2060,19 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         };
         let t = std::time::Instant::now();
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
-        x = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng).best;
+        let result = calibrate::dds(objective, &bounds, &x, evaluations, 0.2, &mut rng);
+        println!("objective {objective_name}: {:.4}", result.best_value);
+        x = result.best;
         let mut text: String = names
             .iter()
             .zip(&x)
             .map(|((name, _, _), v)| format!("{name} = {v:.4}\n"))
             .chain(data.soil_frost.then(|| "soil_frost = 1\n".to_string()))
+            .chain(
+                data.soil_layers
+                    .is_some()
+                    .then(|| format!("{} = 1\n", soil::SWITCH)),
+            )
             .chain(
                 (data.soil_frost && data.frost_params != land::FrostParams::default()).then(|| {
                     format!(
@@ -2141,10 +2213,7 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             data.reaches.len(),
             karst_share.as_deref(),
         )?;
-        let (mut params, aquifer) = decode(&x, groundwater);
-        if data.soil_frost {
-            params.land.frost = Some(data.frost_params.clone());
-        }
+        let (params, aquifer) = decode_run(&data, &x, groundwater, karst_share.is_some());
         let mut model = basin::Basin::new(
             data.reaches.clone(),
             params.clone(),
@@ -2401,6 +2470,7 @@ mod tests {
             extras: waterbodies_cmd::Extras::default(),
             soil_frost: false,
             frost_params: land::FrostParams::default(),
+            soil_layers: None,
         }
     }
 

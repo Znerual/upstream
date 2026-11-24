@@ -216,7 +216,12 @@ tested and what each added: the surface type feedback and the radiation model bo
 the calibration ridge of the ice factor does; refreezing is a small term. Observed albedo from Landsat and Sentinel-2
 was added later (section "Glacier albedo from satellite imagery", `docs/validation.md` "glacier albedo"): the bare ice
 of the catchment has a late-summer albedo of 0.23 with no trend since 1985, and no albedo variant improved the HEF
-balance or the retreat timing beyond a plain recalibration, so the final model keeps the constant albedo.
+balance or the retreat timing beyond a plain recalibration, so the final model keeps the constant albedo. Retested with
+the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new donors"): the radiation model with observed ice
+albedo (variant B) is the only one better on discharge in both seeds (validation NSE 0.90 against 0.76 to 0.88) and moves
+the Hintereisferner calibration balance closer (-548 to -645 against -631 to -652 mm w.e.), but loses validation balance on
+both glaciers; the game and the country model run the temperature-index layer without observed albedo, so the constant
+albedo stays (open: the radiation model in the game).
 
 ### Glacier albedo from satellite imagery
 

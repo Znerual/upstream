@@ -390,13 +390,33 @@ impl UpstreamSim {
         )
     }
 
-    /// Soil moisture of each unit, mm.
+    /// Soil moisture of each unit (both layers of a layered soil), mm.
     #[func]
     fn unit_soil(&self) -> PackedFloat32Array {
         floats(
             self.game
                 .iter()
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.soil_total())),
+        )
+    }
+
+    /// Topsoil moisture of each unit, mm (the whole soil when the package has a single store).
+    #[func]
+    fn unit_topsoil(&self) -> PackedFloat32Array {
+        floats(
+            self.game
+                .iter()
                 .flat_map(|g| g.basin().columns.iter().map(|s| s.soil)),
+        )
+    }
+
+    /// Subsoil moisture of each unit, mm (0 when the package has a single soil store).
+    #[func]
+    fn unit_subsoil(&self) -> PackedFloat32Array {
+        floats(
+            self.game
+                .iter()
+                .flat_map(|g| g.basin().columns.iter().map(|s| s.subsoil)),
         )
     }
 
@@ -435,7 +455,7 @@ impl UpstreamSim {
         self.weighted(|u| {
             self.game
                 .as_ref()
-                .map_or(0.0, |g| g.basin().columns[u].soil)
+                .map_or(0.0, |g| g.basin().columns[u].soil_total())
         })
     }
 

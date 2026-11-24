@@ -188,7 +188,14 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
   (336 ppm for 1963 to 1992) still changes the replayed ET0 by +0.2 % (1950s) to -0.75 % (2020s), not float noise;
   calibrating with the CO2 term would need every such package recalibrated. Consequence: the future CO2 effect counts
   from the CO2 of the replayed year (419 ppm for the generated weather of reference year 2023), not from 300 ppm or the
-  calibration period; the rise of the record itself is part of the calibrated model. The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
+  calibration period; the rise of the record itself is part of the calibrated model. The recalibration of all donors
+  with the layered soil (2026-11-24, `docs/validation.md`, "layered soil and new donors") retested calibrating with the
+  observed CO2 term (`[calibration] pet_co2`): the fit did not change beyond the seed noise, so the calibrations stay
+  without the term and this rule stays. Since then the **land-cover layer** follows the same rule: its per-class effect
+  is computed at the class table's reference concentration plus the same rise (`Landscape::layer_co2_ppm`,
+  `Landscape::co2_rise`), so a package with land cover also replays the record as calibrated; before, it applied the
+  observed CO2 against 300 ppm (about 1 % less evapotranspiration in the 2020s than the calibrated model). The
+  displayed concentration (`Landscape::co2_ppm`) still follows the observed and engine series. The relative humidity change of the pattern is in `perturb_day` (the generator's `ClimateChange`, which
   lacked it and the radiation and wind sensitivities, is not used). Wet-day frequency change is not applied (the light-day
   change of the pattern contains it).
 - Patterns: `data/processed/<catchment>/climate/patterns-monthly.csv` (monthly CMIP6 ensemble of 15 models, totals,

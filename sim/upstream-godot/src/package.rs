@@ -402,6 +402,10 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             .contains(&name)
             || karst::KARST_BOUNDS.iter().any(|(n, _, _)| *n == name)
             || land::PARAM_BOUNDS.iter().any(|(n, _, _)| *n == name)
+            || name == upstream_sim::soil::SWITCH
+            || upstream_sim::soil::LAYER_BOUNDS
+                .iter()
+                .any(|(n, _, _)| *n == name)
     };
     if let Some(unknown) = given.keys().find(|k| !known(k)) {
         return Err(format!("params: unknown name {unknown}"));
@@ -422,6 +426,9 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
         }
     }
     let mut land = land::Params::from_vec(&vector);
+    // Layered soil (`soil_layers = 1` and its calibrated values, docs/modules/soil.md); without
+    // the switch the package keeps the single soil store it was calibrated with.
+    land.layers = upstream_sim::soil::SoilLayers::from_named(|n| given.get(n).copied());
     if given.get("soil_frost").is_some_and(|&v| v > 0.5) {
         let mut frost = land::FrostParams::default();
         // Frozen band in degrees C days; both values or none (default 56 / 83).
@@ -999,6 +1006,24 @@ mod tests {
         assert!(
             parse_params("soil_frost = 1\nsoil_frost_band_lo = 50\nsoil_frost_band_hi = 40\n")
                 .is_err()
+        );
+    }
+
+    #[test]
+    fn soil_layers_switch_in_the_params_file() {
+        // Without the switch the calibrated values alone change nothing: the single store stays.
+        let off = parse_params("velocity_ms = 1.0\ntopsoil_share = 0.2\n").unwrap();
+        assert!(off.basin.land.layers.is_none());
+        let on = parse_params(
+            "velocity_ms = 1.0\nsoil_layers = 1\ntopsoil_share = 0.2\ninfiltration_capacity_mm = 80\n",
+        )
+        .unwrap();
+        let layers = on.basin.land.layers.unwrap();
+        assert_eq!(layers.topsoil_share, 0.2);
+        assert_eq!(layers.infiltration_capacity_mm, 80.0);
+        assert_eq!(
+            layers.uptake_critical,
+            upstream_sim::soil::SoilLayers::default().uptake_critical
         );
     }
 
