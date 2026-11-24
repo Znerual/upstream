@@ -74,6 +74,40 @@ def write(out: pathlib.Path, grid: np.ndarray, header: dict, source: str, **extr
     print(f"{out.with_suffix('.bin')}: " + ", ".join(f"{c}: {n / grid.size * 100:.1f} %" for n, c in top))
 
 
+# Windows of more pixels than this (a country grid: the 10 m map over several degrees) are not read
+# whole; the tile is sampled at the grid cell centres in strips instead (same nearest-neighbour rule).
+LARGE_WINDOW = 400_000_000
+STRIP_ROWS = 100
+
+
+def sample_tile(src, grid: np.ndarray, header: dict, transform: Affine) -> None:
+    """Writes the code of the tile pixel under each grid cell centre into `grid` (cells outside the
+    tile untouched), reading the tile in strips of grid rows."""
+    to_geo = Transformer.from_crs(header["crs"], src.crs, always_xy=True)
+    cols = np.arange(header["cols"])
+    inverse = ~src.transform
+    for r0 in range(0, header["rows"], STRIP_ROWS):
+        r1 = min(r0 + STRIP_ROWS, header["rows"])
+        rr, cc = np.meshgrid(np.arange(r0, r1), cols, indexing="ij")
+        x = transform.c + transform.a * (cc + 0.5)
+        y = transform.f + transform.e * (rr + 0.5)
+        lon, lat = to_geo.transform(x.ravel(), y.ravel())
+        px, py = inverse * (np.asarray(lon), np.asarray(lat))
+        px, py = np.floor(px).astype(np.int64), np.floor(py).astype(np.int64)
+        inside = (px >= 0) & (px < src.width) & (py >= 0) & (py < src.height)
+        if not inside.any():
+            continue
+        row0, row1 = py[inside].min(), py[inside].max() + 1
+        col0, col1 = px[inside].min(), px[inside].max() + 1
+        data = src.read(1, window=Window(col0, row0, col1 - col0, row1 - row0))
+        codes = data[py[inside] - row0, px[inside] - col0].astype("<u2")
+        strip = grid[r0:r1].reshape(-1)
+        target = np.flatnonzero(inside)
+        valid = codes != 0  # 0 is no data in WorldCover
+        strip[target[valid]] = codes[valid]
+        grid[r0:r1] = strip.reshape(r1 - r0, -1)
+
+
 def worldcover(terrain: pathlib.Path, out: pathlib.Path, year: int) -> None:
     if year != 2021:
         raise SystemExit("only the 2021 v200 map is wired (the 2020 v100 map used another algorithm)")
@@ -89,6 +123,10 @@ def worldcover(terrain: pathlib.Path, out: pathlib.Path, year: int) -> None:
         with rasterio.open("/vsicurl/" + WORLDCOVER_URL.format(tile=tile)) as src:
             window = from_bounds(west, south, east, north, src.transform).round_offsets().round_lengths()
             window = window.intersection(Window(0, 0, src.width, src.height))
+            if window.width * window.height > LARGE_WINDOW:
+                sample_tile(src, grid, header, transform)
+                print(f"tile {tile}: sampled at the cell centres", flush=True)
+                continue
             data = src.read(1, window=window)
             win_transform = src.window_transform(window)
         print(f"tile {tile}: window {data.shape}", flush=True)

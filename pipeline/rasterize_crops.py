@@ -12,6 +12,10 @@ Writes OUT.bin (uint8, row by row) and OUT.json with the grid header of the terr
 class table {index: name}.
 
 Usage: uv run --project pipeline python -I pipeline/rasterize_crops.py PARCELS.geojson TERRAIN_PREFIX OUT
+         [--more PARCELS.geojson ...]
+
+`--more` adds further parcel files (tiles of a country download; a parcel in two tiles is drawn twice with
+the same class).
 """
 
 import argparse
@@ -19,6 +23,7 @@ import json
 import pathlib
 
 import numpy as np
+import pandas as pd
 import pyogrio
 from rasterio.features import rasterize
 from rasterio.transform import Affine
@@ -29,12 +34,14 @@ def main() -> None:
     parser.add_argument("parcels", type=pathlib.Path)
     parser.add_argument("terrain", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--more", type=pathlib.Path, action="append", default=[])
     args = parser.parse_args()
 
     header = json.loads(args.terrain.with_suffix(".json").read_text())
     transform = Affine.from_gdal(*header["transform"])
-    df = pyogrio.read_dataframe(args.parcels, columns=["snar_bezeichnung"])
-    df = df.to_crs(header["crs"])
+    frames = [pyogrio.read_dataframe(f, columns=["snar_bezeichnung"]) for f in [args.parcels, *args.more]]
+    frames = [f.to_crs(header["crs"]) for f in frames if len(f)]
+    df = pd.concat(frames, ignore_index=True) if len(frames) > 1 else frames[0]
     df = df[df.snar_bezeichnung.notna() & ~df.geometry.is_empty]
     classes = sorted(df.snar_bezeichnung.astype(str).str.strip().unique())
     if len(classes) > 254:

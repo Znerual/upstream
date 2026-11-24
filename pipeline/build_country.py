@@ -12,8 +12,15 @@ ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cut
 validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population (population rasters
 on the grid and the demand tables per unit of the package years), wetlands (present extent and restoration potential
 per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
-a stand-in until national patterns are fitted), weather (the weather generator trained on the country forcing), display (the game
-package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing, boundary inflows).
+a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
+forcing), display (the game package in data/export/<name>/: 1 km display terrain, units with their parameter zones, forcing,
+boundary inflows, landscape components).
+The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
+after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
+(UTrack moisture-recycling links of the units), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
+loads (inputs of the water-quality sources: plants of the domain, land use, nutrient surplus, roads, river-temperature
+gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units). They read the
+unit network files only, so they rerun unchanged on another network.
 Outputs in data/processed/<name>/.
 """
 
@@ -30,6 +37,7 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "regionalise", "validate", "population",
+         "landcover", "moisture", "waterbodies", "loads", "irrigation",
          "wetlands", "climate_patterns", "weather", "display"]
 
 
@@ -298,10 +306,10 @@ class Country:
 
     def climate_patterns(self):
         """Pattern scaling of the climate layer (docs/modules/climate-layer.md) copied from the catchment named by
-        `[climate] patterns_from`: a stand-in for the country until patterns are fitted over the country's box."""
+        `[climate] patterns_from` (a stand-in), else fitted over the country's box (`climate_patterns_fit`)."""
         donor = self.config["climate"].get("patterns_from")
         if not donor:
-            print("climate_patterns: no patterns_from, the package gets no climate files")
+            self.climate_patterns_fit()
             return
         source = ROOT / "data/processed" / donor / "climate"
         out = self.dir / "climate"
@@ -377,12 +385,155 @@ class Country:
         bands = self.glacier_bands()
         if bands is not None and bands.exists():
             landscape += ["--glacier-bands", bands]
+        landscape += self.landscape_tables()
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_landscape", "--",
                "--catchment", self.dir, "--units", blocks, "--out", out, *landscape)
         self.display_sites(out, ROOT / d.get("sites_params", "regions/common/sites.toml"))
         inputs = [ROOT / "regions" / self.config["country"] / "country.toml", self.dir / "dem.tif",
                   units / "labels.bin", units / "units.csv"]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)
+
+    # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
+
+    def layers(self):
+        """The attributes of a catchment (build_region.Catchment) that its landcover, moisture, waterbodies, loads,
+        irrigation and climate_patterns steps read, for running those steps on the country's units: one unit set, the
+        country's box. Everything else they need comes from the region (region.toml) and the network files."""
+        import types
+        blocks = self.config["grid"]["unit_blocks"]
+        adapter = types.SimpleNamespace(
+            dir=self.dir, force=self.force, country=self.region, name=self.name, missing=self.missing,
+            config={"bbox": self.config["bbox"], "country": self.config["country"],
+                    "grid": {"unit_blocks": [blocks]}, "calibration": {"units": blocks},
+                    "waterbodies": {"enabled": self.config.get("waterbodies", {}).get("enabled", True)}})
+        # No donor raster window: the country grid is the largest grid of the region.
+        adapter.window = lambda folder, name: None
+        adapter.bbox = self.bbox
+        return adapter
+
+    def landcover(self):
+        """Land-cover rasters on the country grid and the class shares per unit and year (build_region.py landcover).
+        CORINE of Austria ends at the border: units abroad keep their present WorldCover mix through the survey years
+        and change with HILDA+ before them (`landcover::history::compose` adds only the change of a dataset)."""
+        br.Catchment.landcover(self.layers())
+
+    def moisture(self):
+        """UTrack moisture-recycling links of the 1 degree cells that hold the units (build_region.py moisture)."""
+        br.Catchment.moisture(self.layers())
+
+    def waterbodies(self):
+        """Lakes and reservoirs of the country's box snapped to the units (build_region.py waterbodies)."""
+        br.Catchment.waterbodies(self.layers())
+
+    def loads(self):
+        """Inputs of the water-quality sources as for a catchment (build_region.py loads), with two country specifics:
+        the land use is counted on the WorldCover raster of the landcover step (a 10 m window of the whole country does
+        not fit in memory; the raster holds the same nearest-neighbour sample), and the wastewater plants of every
+        country in `[layers] plant_countries` are kept, so the foreign headwaters of the domain have their plants too."""
+        src, q = self.region["sources"], self.region.get("quality", {})
+        labels = self.units() / "labels"
+        out = self.dir / "loads"
+        if src.get("landuse") == "esa-worldcover" and self.missing("loads/landuse-units.csv"):
+            year = self.region["landcover"]["present_year"]
+            raster = self.dir / f"landcover/esa-worldcover-{year}"
+            if not raster.with_suffix(".bin").exists():
+                raise SystemExit(f"loads: run the landcover step first ({raster}.bin is missing)")
+            br.python("loads_landuse_worldcover.py", ROOT / "data/raw/worldcover", labels, out / "landuse-units.csv",
+                      "--raster", raster)
+        countries = self.config.get("layers", {}).get("plant_countries", [q.get("hydrowaste_iso3", "")])
+        plants = ROOT / "data/raw/hydrowaste/v10/HydroWASTE_v10.csv"
+        if src.get("wastewater_plants") == "hydrowaste" and plants.exists() and self.missing("loads/plants.csv"):
+            br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries))
+        br.Catchment.loads(self.layers())
+
+    def parcel_tiles(self, year: str) -> list[pathlib.Path]:
+        """INVEKOS field parcels of the country in tiles of `[layers] parcel_tile_deg` degrees (only tiles that hold
+        country cells), downloaded in parallel; the service pages through a box, and one box for the whole country would
+        hold millions of features in memory. A parcel on a tile edge is in both tiles (same class, drawn twice)."""
+        import concurrent.futures
+        import numpy as np
+        from pyproj import Transformer
+        size = self.config.get("layers", {}).get("parcel_tile_deg", 0.5)
+        grid = json.loads((self.dir / "grid/country.json").read_text())
+        mask = np.fromfile(self.dir / "grid/country.bin", dtype=np.uint8).reshape(grid["rows"], grid["cols"])
+        rows, cols = np.nonzero(mask[::10, ::10])
+        x0, dx, _, y0, _, dy = grid["transform"]
+        lon, lat = Transformer.from_crs(grid["crs"], 4326, always_xy=True).transform(
+            x0 + (cols * 10 + 0.5) * dx, y0 + (rows * 10 + 0.5) * dy)
+        tiles = sorted({(int(np.floor(a / size)), int(np.floor(b / size))) for a, b in zip(lat, lon)})
+        folder = ROOT / "data/raw/invekos" / f"{self.name}-{year}"
+        jobs = []
+        for i, j in tiles:
+            target = folder / f"{i * size:.2f}_{j * size:.2f}.geojson"
+            box = f"{i * size},{j * size},{(i + 1) * size},{(j + 1) * size}"
+            jobs.append((target, box))
+        todo = [(t, b) for t, b in jobs if not t.exists()]
+        print(f"irrigation: {len(jobs)} parcel tiles of {size} degrees, {len(todo)} to download", flush=True)
+        with concurrent.futures.ThreadPoolExecutor(self.config.get("layers", {}).get("parcel_workers", 4)) as pool:
+            list(pool.map(lambda tb: br.python("invekos_download.py", tb[0], "--bbox", tb[1], "--year", year), todo))
+        return [t for t, _ in jobs]
+
+    def irrigation(self):
+        """Crop classes of the field parcels on the country grid and the FAO-56 irrigation demand of the units
+        (build_region.py irrigation): parcels from `parcel_tiles`, rasterised together, then `upstream-cli irrigation
+        units` for the run years of the region; its totals are compared with the national statistics in
+        docs/validation.md."""
+        source = self.region["sources"].get("crops")
+        if source is None:
+            print("no crop source in region.toml: irrigation step skipped")
+            return
+        if source != "invekos":
+            raise SystemExit("only INVEKOS field parcels are implemented as crop source")
+        s = self.region["irrigation_settings"]
+        out = self.dir / "irrigation"
+        if self.missing("irrigation/crops.bin"):
+            files = self.parcel_tiles(s["parcel_year"])
+            br.python("rasterize_crops.py", files[0], self.dir / "grid/dem", out / "crops",
+                      *[a for f in files[1:] for a in ("--more", f)])
+        units = self.units()
+        y0, y1 = s["run_years"]
+        if self.missing("irrigation/irrigation-units.csv"):
+            br.run(CLI, "irrigation", "units", units, units / "forcing", self.dir / "discharge.csv", "0",
+                   "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
+                   "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
+                   "--out", out)
+
+    def climate_patterns_fit(self):
+        """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the
+        CMIP6 daily models of the widened box, the monthly 15-model ensemble and, with `precipitation_source =
+        "euro-cordex"`, the total precipitation of the regional models. The regional cut-outs go to a folder of their
+        own (data/raw/euro-cordex-<name>), since a cut-out holds only the cells of its box. Patterns copied from a
+        catchment by an earlier `patterns_from` are replaced."""
+        out = self.dir / "climate"
+        source = out / "patterns-source.txt"
+        if source.exists() and source.read_text().startswith("copied"):
+            for name in ("patterns.csv", "patterns-monthly.csv", "patterns-monthly-cordex.csv", "patterns-source.txt"):
+                (out / name).unlink(missing_ok=True)
+        adapter = self.layers()
+        adapter.cordex_raw = ROOT / "data/raw" / f"euro-cordex-{self.name}"
+        adapter.regional_patterns_from_donor = lambda donor, o: br.Catchment.regional_patterns_from_donor(adapter, donor, o)
+        adapter.climate_patterns_regional = lambda cfg, o: br.Catchment.climate_patterns_regional(adapter, cfg, o)
+        br.Catchment.climate_patterns(adapter)
+
+    def landscape_tables(self) -> list:
+        """Region tables of the landscape components for export_landscape, as build_region.py display_landscape passes
+        them (land-cover classes and CO2, quality coefficients, irrigation crops and methods); a component whose
+        processed inputs are missing is skipped by the exporter."""
+        args = []
+        landcover = self.region.get("landcover", {})
+        if "table" in landcover:
+            args += ["--landcover-table", ROOT / landcover["table"]]
+        co2 = ROOT / "regions/common/co2_observed.csv"
+        if co2.exists():
+            args += ["--co2", co2]
+        quality = self.region.get("quality", {})
+        if "table" in quality:
+            args += ["--quality-common", ROOT / "regions/common/quality.toml", "--quality-region", ROOT / quality["table"]]
+        irrigation = self.region.get("irrigation_settings", {})
+        if "crop_table" in irrigation:
+            args += ["--irrigation-crops", ROOT / irrigation["crop_table"],
+                     "--irrigation-region", ROOT / irrigation["region_table"]]
+        return args
 
 
 def main() -> None:

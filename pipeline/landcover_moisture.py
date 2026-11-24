@@ -43,10 +43,16 @@ def fetch(month: int, raw: pathlib.Path) -> pathlib.Path:
         raw.mkdir(parents=True, exist_ok=True)
         part = target.with_suffix(".part")
         print(f"download {target.name}", flush=True)
-        for attempt in range(8):
+        for attempt in range(20):
             try:
-                with urllib.request.urlopen(URL.format(month=month), timeout=120) as r, open(part, "wb") as out:
-                    size = int(r.headers["Content-Length"])
+                # A dropped transfer continues where it stopped (HTTP range request).
+                have = part.stat().st_size if part.exists() else 0
+                request = urllib.request.Request(URL.format(month=month), headers={"Range": f"bytes={have}-"})
+                with urllib.request.urlopen(request, timeout=120) as r, open(part, "ab" if have else "wb") as out:
+                    if have and r.status != 206:
+                        out.truncate(0)
+                        have = 0
+                    size = have + int(r.headers["Content-Length"])
                     while chunk := r.read(1 << 22):
                         out.write(chunk)
                 if part.stat().st_size != size:

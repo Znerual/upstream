@@ -38,20 +38,6 @@ moisture = "utrack"
 # register from 2002, CC BY 4.0).
 population = "ghsl-statistik-austria"
 
-[glaciers]
-# Start of the hydrological year (month-day): glacier mass balance is closed and the glacier
-# geometry updated on this day. 1 October in the Alps (WGMS practice).
-hydrological_year_start = "10-01"
-# Elevation band height of the glacier band table, m.
-band_m = 50
-# Inventories of `glacier_inventories` (folder name under data/raw/austrian-glacier-inventory, year).
-inventories = [
-    { name = "gi1", year = 1969 },
-    { name = "gi2", year = 1998 },
-    { name = "gi3", year = 2006 },
-    { name = "gi4", year = 2015 },
-]
-
 # Water-quality inputs (step `loads` of pipeline/build_region.py; sources and licences in
 # docs/modules/quality.md section 9).
 # Wastewater treatment plants: HydroWASTE v1.0 (Ehalt Macedo et al. 2022, CC BY 4.0).
@@ -68,6 +54,20 @@ nutrient_surplus = "eurostat-gnb"
 industry_releases = "eea-industrial-reporting"
 # River water temperature for validation: eHYD monthly means (CC BY 4.0).
 water_temperature = "ehyd-wt"
+
+[glaciers]
+# Start of the hydrological year (month-day): glacier mass balance is closed and the glacier
+# geometry updated on this day. 1 October in the Alps (WGMS practice).
+hydrological_year_start = "10-01"
+# Elevation band height of the glacier band table, m.
+band_m = 50
+# Inventories of `glacier_inventories` (folder name under data/raw/austrian-glacier-inventory, year).
+inventories = [
+    { name = "gi1", year = 1969 },
+    { name = "gi2", year = 1998 },
+    { name = "gi3", year = 2006 },
+    { name = "gi4", year = 2015 },
+]
 
 [quality]
 # Country codes of the quality sources.

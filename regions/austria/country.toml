@@ -126,6 +126,14 @@ pet = "hargreaves"
 start_inventory = 1969
 donor = "oetztaler-ache-tumpen"
 
+# Landscape layers of the package (pipeline/build_country.py, steps landcover to irrigation; docs/modules/country.md 5).
+[layers]
+# Wastewater plants (HydroWASTE country codes) kept for the domain: Austria and the neighbours whose headwaters are in it.
+plant_countries = ["AUT", "DEU", "ITA", "CHE", "LIE", "SVN", "HUN", "CZE", "SVK"]
+# INVEKOS field parcels are downloaded in tiles of this size (degrees) with this many parallel requests.
+parcel_tile_deg = 0.5
+parcel_workers = 10
+
 [regionalisation]
 # Length scale L of the proximity term, km.
 length_km = 100

@@ -11,6 +11,12 @@ Writes OUT.csv with unit, area_ha (cells counted), tree_ha, shrub_ha, grass_ha, 
 built_ha, bare_ha, snow_ha, water_ha, wetland_ha (class 100 counts as bare).
 
 Usage: uv run --project pipeline python -I pipeline/loads_landuse_worldcover.py RAW_DIR LABELS_PREFIX OUT.csv
+       [--raster PREFIX]
+
+`--raster PREFIX` reads the WorldCover codes from a raster already on the label grid (the
+`esa-worldcover-<year>` raster of the landcover step, `landcover_rasters.py worldcover`: the code of the
+10 m pixel under each cell centre, the same nearest-neighbour sample) instead of a window of the tiles;
+for a country grid, whose 10 m window would not fit in memory.
 """
 
 import argparse
@@ -38,6 +44,7 @@ def main() -> None:
     parser.add_argument("raw", type=pathlib.Path)
     parser.add_argument("labels", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--raster", type=pathlib.Path, help="WorldCover code raster on the label grid (PREFIX.bin/.json)")
     args = parser.parse_args()
 
     header = json.loads(args.labels.with_suffix(".json").read_text())
@@ -48,6 +55,13 @@ def main() -> None:
     cy = y0 + dy * (np.arange(rows) + 0.5)
     gx, gy = np.meshgrid(cx, cy)
     inside = labels != 0xFFFFFFFF
+    if args.raster is not None:
+        meta = json.loads(args.raster.with_suffix(".json").read_text())
+        if (meta["rows"], meta["cols"]) != (rows, cols) or meta["transform"] != header["transform"]:
+            raise SystemExit(f"{args.raster}: not on the grid of the labels")
+        codes = np.fromfile(args.raster.with_suffix(".bin"), dtype="<u2").reshape(rows, cols)
+        write_table(labels[inside], codes[inside], abs(dx * dy) / 1e4, args.out)
+        return
     lon, lat = Transformer.from_crs(header["crs"], "EPSG:4326", always_xy=True).transform(gx[inside], gy[inside])
     bounds = (lon.min() - 0.01, lat.min() - 0.01, lon.max() + 0.01, lat.max() + 0.01)
 
@@ -80,16 +94,19 @@ def main() -> None:
         r, c = rasterio.transform.rowcol(src.transform, lon, lat)
         r, c = np.clip(r, 0, data.shape[0] - 1), np.clip(c, 0, data.shape[1] - 1)
         cls = data[r, c]
-    unit = labels[inside]
+    write_table(labels[inside], cls, abs(dx * dy) / 1e4, args.out)
+
+
+def write_table(unit: np.ndarray, cls: np.ndarray, cell_ha: float, out: pathlib.Path) -> None:
+    """Class areas per unit from the unit and WorldCover code of every labelled cell."""
     n_units = int(unit.max()) + 1
     names = ["tree", "shrub", "grass", "crop", "built", "bare", "snow", "water", "wetland"]
     table = np.zeros((n_units, len(names)))
-    cell_ha = abs(dx * dy) / 1e4
     for code, name in CLASSES.items():
         sel = cls == code
         np.add.at(table[:, names.index(name)], unit[sel], cell_ha)
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    with open(args.out, "w", newline="") as handle:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    with open(out, "w", newline="") as handle:
         w = csv.writer(handle)
         w.writerow(["unit", "area_ha"] + [f"{n}_ha" for n in names])
         for u in range(n_units):
