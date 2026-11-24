@@ -164,6 +164,36 @@ impl GlacierSetup {
         if let Some(r) = number("glacier-refreeze")? {
             config.refreeze = Some(r);
         }
+        // Turbulent heat flux of the radiation model (`upstream_sim::turbulent`).
+        use upstream_sim::turbulent::Stability;
+        let stability = match options.0.get("glacier-turbulent").map(String::as_str) {
+            None => config.turbulent.as_ref().map(|t| t.stability),
+            Some("off") => None,
+            Some("neutral") => Some(Stability::Neutral),
+            Some("richardson") => Some(Stability::Richardson),
+            Some("monin-obukhov") => Some(Stability::MoninObukhov),
+            Some(other) => return Err(format!("unknown --glacier-turbulent {other:?}")),
+        };
+        config.turbulent = match stability {
+            None => None,
+            Some(stability) => {
+                let mut t = config.turbulent.clone().unwrap_or_default();
+                t.stability = stability;
+                if let Some(v) = number("glacier-wind-factor")? {
+                    t.wind_factor = v;
+                }
+                if let Some(v) = number("glacier-z0-ice")? {
+                    t.z0_ice_m = v;
+                }
+                if let Some(v) = number("glacier-z0-snow")? {
+                    t.z0_snow_m = v;
+                }
+                if let Some(v) = number("glacier-z0-scalar-ratio")? {
+                    t.scalar_ratio = v;
+                }
+                Some(t)
+            }
+        };
         config.year_start_doy = doy_of_month_day(&start)?;
         let ice_albedo = match options.0.get("glacier-albedo") {
             None => None,

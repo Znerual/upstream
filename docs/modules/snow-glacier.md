@@ -374,6 +374,7 @@ the structure (`GlacierConfig::structure_lines`, names in `glacier_config::NAMES
 | `glacier_ice_albedo` | constant bare-ice albedo of the radiation model (default 0.34, Oerlemans and Knap 1998) |
 | `glacier_albedo_weight` | the fit used an observed ice albedo series (`--glacier-albedo`; the game reads the package's `glaciers/ice-albedo.csv`, the country model `--glacier-albedo`; refused when missing) |
 | `glacier_snow_albedo`, `glacier_snow_albedo_days`, `glacier_snow_albedo_brock`, `glacier_holding`, `glacier_refreeze` | options of the albedo work and of the glacier snow, as the CLI options of the same name |
+| `glacier_turbulent`, `glacier_turbulent_stability`, `glacier_wind_factor`, `glacier_z0_ice`, `glacier_z0_snow`, `glacier_z0_scalar_ratio` | radiation model only: turbulent heat flux of the melting surface on and its settings (stability 0 neutral, 1 bulk Richardson, 2 Monin-Obukhov; section "Turbulent heat flux") |
 
 Weather. The radiation model needs the daily shortwave radiation (and, for the energy balance snow model, humidity, wind and
 pressure) of each unit. All drivers build it from the six values of the forcing package with `glacier_layer::unit_weather`
@@ -408,6 +409,58 @@ Hintereisferner 0.96 and 0.94 in June and August, Vernagtferner 0.98 and 1.01. S
 overcast days the terrain matters less than the factor says, but they bring little melt), no radiation reflected by the
 surrounding terrain, no change of the atmospheric path with the sun's elevation; the Oetztal terrain model is Austrian only
 (BEV ALS DTM), so Italian ridges cast no shadow (the country model's Copernicus GLO-90 grid covers them).
+
+### Turbulent heat flux of the melting surface
+
+`upstream_sim::turbulent`, switched on with `--glacier-turbulent richardson|monin-obukhov|neutral` (`glacier_turbulent = 1` in the
+parameter file; radiation model only, off by default). On days with a daily mean band temperature above 0 C the surface melts
+(`T_s` = 0 C, `e_s` = 0.611 kPa) and the sensible and latent heat of the air add to the melt energy of snow and ice:
+
+`M = TF T + SRF (1 - alpha) G + (H + LE) / L_f` (for `T > TT` the first two terms, Pellicciotti et al. 2005 eq. 3; the sum floored at 0),
+
+- `H = rho c_p C_H u (T_a - T_s)`, `LE = rho L_v (0.622 / p) C_E u (e_a - e_s)`: the bulk aerodynamic method of Hock and Holmgren (2005,
+  J. Glaciol. 51(172), 25-36, eqs. 13 and 14, p. 30) and Braithwaite (1995, J. Glaciol. 41(139), 562-571, eq. 6), with `L_v`
+  = 2.514e6 J kg-1 (Hock and Holmgren), `k` = 0.4, `rho = p / (R_d T)`.
+- Neutral exchange `C_H = C_E = k^2 / (ln(z / z0m) ln(z / z0T))` (Braithwaite 1995 eq. 7; Sauter et al. 2020, Geosci. Model Dev. 13,
+  5645-5662, eqs. 19 and 20), `z` = 2 m.
+- Stability (`glacier_turbulent_stability`): **1, bulk Richardson** (default and the calibrated variant), `Ri = g T z / (T_K u^2)`
+  (Braithwaite 1995 eq. 10, `T` the air temperature above the melting surface), factor 1 below `Ri` = 0.01, `(1 - 5 Ri)^2` from 0.01
+  to 0.2 and 0 above (Braithwaite 1995 eq. 12, after Webb 1970 and Oke 1978; the same in Sauter et al. 2020 eq. 21, the COSIPY model;
+  the factor jumps from 1 to 0.90 at 0.01 as published); **2, Monin-Obukhov** with the stable functions of Beljaars and Holtslag (1991)
+  as in Hock and Holmgren (2005) eqs. 15 to 18, `-psi_m = a zeta + b (zeta - c/d) exp(-d zeta) + b c / d`,
+  `-psi_h = (1 + 2 a zeta / 3)^1.5 + b (zeta - c/d) exp(-d zeta) + b c / d - 1`, `a` = 1, `b` = 2/3, `c` = 5, `d` = 0.35 (the
+  coefficients are taken from a secondary source, Basu 2017, arXiv:1712.02180, eq. 10; Hock and Holmgren do not print them and the 1991
+  paper was not reachable), iterated from the neutral state; six times slower than the Richardson form, so not calibrated; **0, neutral**.
+  Hock and Holmgren (2005) note that stability corrections underestimate the fluxes on sloping glaciers, where the glacier wind keeps the
+  layer mixed.
+- Roughness (`glacier_z0_ice`, `glacier_z0_snow`, `glacier_z0_scalar_ratio`): `z0m` = 2.24 mm on ice (mean of Brock et al. 2006, J. Glaciol.
+  52(177), 281-297, section 7.2) and 2 mm on melting snow (they find a few millimetres in mid to late season; Greuell and Böhm 1998 use
+  2.3 mm for wet snow on the Pasterze); `z0T = z0q = z0m / 100` (Hock and Holmgren 2005, after Holmgren 1971 and Ambach 1986). Fixed,
+  not calibrated, so the calibration cannot switch the term off.
+- Mass: the latent heat moves vapour, `E = LE / L_v` (positive: condensation). On snow it enters the pack (condensate as liquid,
+  evaporation from the liquid, then from the snow); on bare ice the condensate runs off with the melt water and evaporation takes the
+  melt water first, then ice. It counts as evapotranspiration of the basin.
+- Days at or below 0 C: no turbulent term. The temperature-index pack has no cold content and the surface temperature is unknown;
+  the daily mean surface of a cold day is colder than the air, so the sign of the winter sublimation is not determined by the daily
+  means (my simplification).
+- Wind (`glacier_wind_factor`): the forcing package has the ERA5-Land wind, converted from 10 m to 2 m (FAO-56 eq. 47). Over the Oetztal
+  units its June to September mean is only 0.55 to 0.65 m s-1, far below glacier winds: the stations of the PANGAEA records next to the
+  glaciers measured 3.2 m s-1 (Vernagtbach, 2640 m, 2 m sensor, 1342 days 2002 to 2012) and 3.6 m s-1 (Hintereis, 3026 m, 4 m sensor,
+  244 days 2010 to 2012), against 0.63 and 0.62 m s-1 of the package on the same days (ratios 5.1 and 5.8, 5.2 for the Hintereis
+  station after a logarithmic reduction to 2 m; daily correlation 0.5 to 0.6). On the Pasterze the summer glacier wind is 3.9 to 4.4 m s-1
+  (Greuell and Böhm 1998, fig. 1). The band wind is the unit's package wind times `glacier_wind_factor` (default 1, the package as is;
+  the Oetztal runs use 5.1); the factor is a property of the reanalysis over steep terrain, set per region. The script
+  `data/processed/glacier-flux/stationwind.py` (not in git) computed the ratios.
+
+Checks (tests in `turbulent.rs`, `glacier.rs`, `glacier_config.rs`): the neutral coefficient and the sensible heat of Braithwaite (1995)
+fig. 1 (z0 = 0.17 mm, 90 kPa, 9 m s-1, 10 K: 189 W m-2; here 182 W m-2 with the ideal-gas density at 10 C, within 5 %); the stability
+factor of eq. 12 at the mean conditions of his table 3 against the ratio of his log-linear to log-profile means (0.75 against 0.74 on
+Nordbogletscher, 0.85 against 0.84 on Qamanarssuaq); signs (warm air heats, dry air evaporates, humid air condenses); the Monin-Obukhov
+and Richardson coefficients reach the neutral one in strong wind; energy closure (ice melt times `L_f` equals eq. 3 plus `H + LE`, vapour
+times `L_v` equals `LE`; the pack's energy closes every day); mass closure of the glacier over 15 years for both retreat methods and on
+days when the evaporation exceeds the melt; the basin water balance with the term over 25 warm years; without the term every layer is
+bit-identical to the code before (hashes of runs recorded on that code), and the CLI output of the current model and of R2 s1 is
+byte-identical.
 
 ### Initial thickness shaped by the slope
 

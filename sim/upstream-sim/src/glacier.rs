@@ -57,7 +57,7 @@
 
 use crate::pet::pressure_from_elevation;
 use crate::pet::saturation_vapour_pressure;
-use crate::snow::{SnowFluxes, SnowInput, SnowParams, Snowpack};
+use crate::snow::{LATENT_FUSION, SnowFluxes, SnowInput, SnowParams, Snowpack};
 
 /// Density of glacier ice, kg m-3.
 pub const ICE_DENSITY: f64 = 900.0;
@@ -169,6 +169,9 @@ pub struct IceParams {
     /// which the factor is `f`. 1 scales the whole factor with the absorbed shortwave share
     /// `1 - alpha`; 0 ignores the observed albedo. Without observed albedo nothing changes.
     pub albedo_weight: f64,
+    /// Turbulent heat flux of the melting ice (or firn) surface added to the melt energy
+    /// ([`crate::turbulent`]); `None` (default) keeps eq. 3 of Pellicciotti et al. (2005) alone.
+    pub turbulent: Option<crate::turbulent::TurbulentParams>,
 }
 
 impl Default for IceParams {
@@ -183,6 +186,7 @@ impl Default for IceParams {
             firn_albedo: 0.53,
             firn_melt_ratio: None,
             albedo_weight: 1.0,
+            turbulent: None,
         }
     }
 }
@@ -433,11 +437,24 @@ impl Glacier {
                 Some(_) if firn => (ice.temp_factor, ice.firn_albedo),
                 _ => (ice_factor, ice_albedo),
             };
-            let potential = if t > ice.t_threshold {
+            let mut potential = if t > ice.t_threshold {
                 temp_factor * t + ice.shortwave_factor * (1.0 - albedo) * bi.shortwave_mj
             } else {
                 0.0
             };
+            // Turbulent heat of the melting ice surface (`crate::turbulent`).
+            let turbulent = ice.turbulent.as_ref().map(|tp| {
+                crate::turbulent::melting_surface(
+                    tp,
+                    t,
+                    bi.vapour_pressure_kpa,
+                    bi.wind_ms,
+                    bi.pressure_kpa,
+                )
+            });
+            if let Some(tf) = &turbulent {
+                potential = (potential + tf.energy_mj() / LATENT_FUSION).max(0.0);
+            }
             let available =
                 (band.ice_thickness_m * ICE_M_TO_MM_WE - band.ice_melt_year_mm).max(0.0);
             let ice_melt = if band.snow.swe <= 0.0 {
@@ -445,14 +462,33 @@ impl Glacier {
             } else {
                 0.0
             };
-            band.ice_melt_year_mm += ice_melt;
+            // Vapour of the bare ice (the share of the day without snow): condensate runs off with
+            // the melt water, evaporation takes melt water first and then ice.
+            let (ice_loss, ice_runoff, ice_vapour) = match &turbulent {
+                Some(tf) if band.snow.swe <= 0.0 => {
+                    let share = if sf.snowfall > 0.0 || sf.melt > 0.0 || sf.vapour != 0.0 {
+                        sf.unmet_fraction
+                    } else {
+                        1.0
+                    };
+                    let vapour = share * tf.vapour_mm;
+                    if ice_melt + vapour >= 0.0 {
+                        (ice_melt, ice_melt + vapour, vapour)
+                    } else {
+                        let extra = (-(ice_melt + vapour)).min(available - ice_melt);
+                        (ice_melt + extra, 0.0, -(ice_melt + extra))
+                    }
+                }
+                _ => (ice_melt, ice_melt, 0.0),
+            };
+            band.ice_melt_year_mm += ice_loss;
 
             out.rain += w * sf.rain;
             out.snowfall += w * sf.snowfall;
-            out.vapour += w * sf.vapour;
+            out.vapour += w * (sf.vapour + ice_vapour);
             out.snow_melt += w * sf.melt;
-            out.ice_melt += w * ice_melt;
-            out.runoff += w * (sf.outflow + ice_melt);
+            out.ice_melt += w * ice_loss;
+            out.runoff += w * (sf.outflow + ice_runoff);
         }
         out
     }
@@ -736,6 +772,146 @@ mod tests {
             g.end_of_year(p);
         }
         net_km2_mm
+    }
+
+    /// Radiation model with the turbulent flux of the melting surface on snow and ice.
+    fn turbulent_params(retreat: Retreat) -> GlacierParams {
+        let tp = |z0: f64| crate::turbulent::TurbulentParams {
+            roughness_m: z0,
+            scalar_ratio: 0.01,
+            height_m: 2.0,
+            stability: crate::turbulent::Stability::Richardson,
+            wind_factor: 2.0,
+        };
+        GlacierParams {
+            retreat,
+            ice: IceParams {
+                temp_factor: 0.5,
+                shortwave_factor: 1.5,
+                turbulent: Some(tp(0.00224)),
+                ..IceParams::default()
+            },
+            snow: SnowParams {
+                melt: MeltModel::Pellicciotti {
+                    temp_factor: 0.5,
+                    shortwave_factor: 1.5,
+                    t_threshold: 1.0,
+                },
+                turbulent: Some(tp(0.002)),
+                ..SnowParams::default()
+            },
+            ..GlacierParams::default()
+        }
+    }
+
+    /// Mass balance with the turbulent flux: precipitation plus condensation minus evaporation and
+    /// runoff equals the change of snow and ice over 15 years, for both retreat methods, also when
+    /// the evaporation exceeds the melt (dry air).
+    #[test]
+    fn turbulent_flux_closes_the_glacier_water_balance() {
+        for retreat in [
+            Retreat::DeltaH(DeltaHClass::Medium),
+            Retreat::VolumeArea { gamma: BAHR_GAMMA },
+        ] {
+            let p = turbulent_params(retreat);
+            let mut g = Glacier::new(bands());
+            let (s0, v0) = (g.water_storage_km2_mm(), g.ice_volume_km3());
+            let net = run_years(&mut g, &p, 15, 5.0, 3);
+            assert!(g.ice_volume_km3() < v0, "{retreat:?}: no ice loss");
+            let ds = g.water_storage_km2_mm() - s0;
+            assert!(
+                (net - ds).abs() < 1e-6 * s0.max(1.0),
+                "{retreat:?}: net {net} vs storage change {ds}"
+            );
+            for b in &g.bands {
+                assert!(b.ice_thickness_m >= 0.0 && b.snow.swe >= 0.0 && b.snow.liquid >= 0.0);
+            }
+        }
+        // Dry air on bare ice: evaporation takes the melt water and then ice; mass still closes.
+        let p = turbulent_params(Retreat::DeltaHBySize);
+        let mut g = Glacier::new(vec![GlacierBand::new(3000.0, 1.0, 50.0)]);
+        let s0 = g.water_storage_km2_mm();
+        let mut dry = SnowInput {
+            precipitation_mm: 0.0,
+            temperature_c: 1.5,
+            shortwave_mj: 0.0,
+            clear_sky_mj: 30.0,
+            vapour_pressure_kpa: 0.1,
+            wind_ms: 6.0,
+            pressure_kpa: 70.0,
+            underlying_albedo: 0.3,
+        };
+        let f = g.step(&p, &dry, 3000.0);
+        assert!(
+            f.vapour < 0.0 && f.runoff == 0.0 && f.ice_melt > 0.0,
+            "{f:?}"
+        );
+        dry.vapour_pressure_kpa = 0.9; // humid: condensate runs off with the melt
+        let f2 = g.step(&p, &dry, 3000.0);
+        assert!(f2.vapour > 0.0 && f2.runoff > f2.ice_melt, "{f2:?}");
+        let ds = g.water_storage_km2_mm() - s0;
+        let net = f.vapour - f.runoff + f2.vapour - f2.runoff;
+        assert!((net - ds).abs() < 1e-9, "{net} vs {ds}");
+    }
+
+    /// Energy closure of the melting surface: on snow-free days the ice melt times the latent heat
+    /// of fusion equals the energy of eq. 3 of Pellicciotti et al. (2005) plus the sensible and
+    /// latent heat (`crate::turbulent`) when positive, and the vapour carries the latent heat
+    /// (`E L_v = LE`); on snow the pack's energy closes day by day.
+    #[test]
+    fn turbulent_flux_closes_the_surface_energy_balance() {
+        let p = turbulent_params(Retreat::DeltaHBySize);
+        let mut rng = Lcg(17);
+        let mut checked = 0;
+        for day in 0..3650 {
+            let mut w = weather(&mut rng, day, 4.0);
+            w.precipitation_mm = 0.0;
+            let mut g = Glacier::new(vec![GlacierBand::new(2000.0, 1.0, 200.0)]);
+            let f = g.step(&p, &w, 2000.0);
+            let t = w.temperature_c;
+            let eti = if t > p.ice.t_threshold {
+                p.ice.temp_factor * t
+                    + p.ice.shortwave_factor * (1.0 - p.ice.albedo) * w.shortwave_mj
+            } else {
+                0.0
+            };
+            let tf = crate::turbulent::melting_surface(
+                p.ice.turbulent.as_ref().unwrap(),
+                t,
+                w.vapour_pressure_kpa,
+                w.wind_ms,
+                w.pressure_kpa,
+            );
+            let energy = LATENT_FUSION * eti + tf.energy_mj();
+            let melt_energy = LATENT_FUSION * f.ice_melt;
+            if f.runoff > 0.0 || f.vapour >= 0.0 {
+                // Melt water left after the evaporation: the melt is the energy, the vapour E.
+                assert!((melt_energy - energy.max(0.0)).abs() < 1e-9, "day {day}");
+                assert!((f.vapour - tf.vapour_mm).abs() < 1e-9);
+                assert!(
+                    (f.vapour * crate::turbulent::LATENT_VAPORISATION / 1e6 - tf.latent_w * 0.0864)
+                        .abs()
+                        < 1e-9
+                );
+                checked += 1;
+            }
+            assert!((f.runoff - (f.ice_melt + f.vapour)).abs() < 1e-9);
+        }
+        assert!(checked > 1000);
+        // Snow: energy in (eq. 3 plus turbulent heat) = latent heat of the melt + unused energy.
+        let mut pack = Snowpack {
+            swe: 3000.0,
+            ..Snowpack::default()
+        };
+        let mut rng = Lcg(23);
+        for day in 0..3650 {
+            let w = weather(&mut rng, day, 4.0);
+            let sf = pack.step(&p.snow, &w);
+            assert!(
+                (sf.energy_in - sf.energy_dissipated - LATENT_FUSION * sf.melt).abs() < 1e-9,
+                "day {day}"
+            );
+        }
     }
 
     #[test]
