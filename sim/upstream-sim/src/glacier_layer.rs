@@ -687,6 +687,56 @@ pub fn aggregate_cells(
     aggregate_cells_terrain(label, glacier, elevation, None, cell_area_km2, band_m)
 }
 
+/// Surface lowering of every band since an inventory date, m (positive: the surface of the
+/// inventory year lay higher than the terrain model): `bands` are (outline, elevation, area km2) on
+/// the terrain model, `area_later(outline)` the area of the outline that is still ice in an
+/// inventory of about the terrain model's date, km2. The ice lost is the difference of the
+/// volume-area volumes (Bahr et al. 1997, [`crate::glacier::bahr_volume_km3`]), spread over the
+/// outline's bands by the delta-h function of its size class (Huss et al. 2010, eq. 1,
+/// [`crate::glacier::DeltaHClass`]): `dh_b = dV f(h_r) / sum(A f(h_r))` with the normalised
+/// elevation range `h_r` (0 at the top, 1 at the terminus). The inverse of the retreat
+/// parameterisation the model runs forward. An outline without a later area, or one that grew,
+/// is not shifted.
+pub fn surface_lowering_m(bands: &[(u32, f64, f64)], area_later: &dyn Fn(u32) -> f64) -> Vec<f64> {
+    use crate::glacier::{DeltaHClass, bahr_volume_km3};
+    let mut outlines: std::collections::BTreeMap<u32, (f64, f64, f64)> = Default::default();
+    for &(g, z, a) in bands {
+        let e = outlines
+            .entry(g)
+            .or_insert((f64::INFINITY, f64::NEG_INFINITY, 0.0));
+        e.0 = e.0.min(z);
+        e.1 = e.1.max(z);
+        e.2 += a;
+    }
+    let hr = |g: u32, z: f64| {
+        let (lo, hi, _) = outlines[&g];
+        if hi > lo { (hi - z) / (hi - lo) } else { 0.5 }
+    };
+    let mut weight: std::collections::BTreeMap<u32, f64> = Default::default();
+    for &(g, z, a) in bands {
+        let class = DeltaHClass::from_area_km2(outlines[&g].2);
+        *weight.entry(g).or_default() += a * class.dh(hr(g, z));
+    }
+    bands
+        .iter()
+        .map(|&(g, z, _)| {
+            let (_, _, area) = outlines[&g];
+            let later = area_later(g);
+            let lost_km3 = bahr_volume_km3(area) - bahr_volume_km3(later);
+            if later <= 0.0 || lost_km3 <= 0.0 {
+                return 0.0;
+            }
+            let class = DeltaHClass::from_area_km2(area);
+            let w = weight[&g];
+            if w <= 0.0 {
+                return 0.0;
+            }
+            // km3 over km2 gives km; ice thickness change in m.
+            lost_km3 / w * class.dh(hr(g, z)) * 1000.0
+        })
+        .collect()
+}
+
 /// Terrain of a glacier cell by its index (`None` where unknown, for example at the grid edge).
 pub type TerrainOf<'a> = &'a dyn Fn(usize) -> Option<CellTerrain>;
 
@@ -816,6 +866,32 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
 
 #[cfg(test)]
 mod tests {
+    /// The surface of an old inventory: the ice lost to the later area (Bahr volumes) is restored
+    /// by the delta-h shape, most at the terminus and nothing at the top.
+    #[test]
+    fn surface_lowering_restores_the_lost_volume_by_the_delta_h_shape() {
+        let bands: Vec<(u32, f64, f64)> = (0..14)
+            .map(|k| (7, 2400.0 + 100.0 * f64::from(k), 0.7))
+            .collect();
+        let area: f64 = bands.iter().map(|b| b.2).sum();
+        let dz = surface_lowering_m(&bands, &|_| 6.6);
+        let restored: f64 = dz.iter().zip(&bands).map(|(d, b)| d / 1000.0 * b.2).sum();
+        let lost = crate::glacier::bahr_volume_km3(area) - crate::glacier::bahr_volume_km3(6.6);
+        assert!((restored - lost).abs() < 1e-9, "{restored} {lost}");
+        assert!(dz[0] > dz[7] && dz[7] > dz[13] && dz[13] >= 0.0, "{dz:?}");
+        // No later area or growth: no shift.
+        assert!(
+            surface_lowering_m(&bands, &|_| 0.0)
+                .iter()
+                .all(|d| *d == 0.0)
+        );
+        assert!(
+            surface_lowering_m(&bands, &|_| 20.0)
+                .iter()
+                .all(|d| *d == 0.0)
+        );
+    }
+
     use super::*;
 
     #[test]

@@ -68,6 +68,10 @@ inventories = [
     { name = "gi3", year = 2006 },
     { name = "gi4", year = 2015 },
 ]
+# Inventory nearest the survey of the terrain model (BEV ALS DTM, state flights of the 2010s; assumed): the bands of the
+# older inventories are also built on the surface of their own date (`glaciers/inventory-<year>-surface/`), raised by
+# the ice lost until this inventory (docs/modules/snow-glacier.md, "Start geometry").
+surface_inventory = 2015
 
 [quality]
 # Country codes of the quality sources.

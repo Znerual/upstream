@@ -158,6 +158,12 @@ impl GlacierSetup {
         if let Some(a) = number("glacier-ice-albedo")? {
             config.ice_albedo = Some(a);
         }
+        // A measured precipitation gradient of the glacier bands instead of a calibrated one
+        // (`--glacier-gradient G`, per m; docs/modules/snow-glacier.md).
+        if let Some(g) = number("glacier-gradient")? {
+            config.precip_gradient = g;
+            config.gradient_fixed = true;
+        }
         if let Some(h) = number("glacier-holding")? {
             config.holding = Some(h);
         }
@@ -411,7 +417,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             horizon: upstream_sim::glacier_terrain::horizon(&dem_grid, cell_m, k),
         })
     };
-    let bands = glacier_layer::aggregate_cells_terrain(
+    let mut bands = glacier_layer::aggregate_cells_terrain(
         &labels,
         &glacier,
         &elevation,
@@ -421,11 +427,58 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
         cell_km2,
         band_m,
     );
+    // Surface of the inventory date (`--surface-later GRID`): the terrain model is younger than an
+    // old inventory, and its surface lies below the surface of the inventory year by the ice lost
+    // since. Every band of an outline is raised by that loss, distributed by the delta-h function
+    // of the outline's size class (docs/modules/snow-glacier.md, "Start geometry").
+    let mut shift = vec![0.0; bands.len()];
+    if let Some(path) = options.0.get("surface-later") {
+        let later = RawGrid::read(path)?;
+        if later.rows != grid.rows || later.cols != grid.cols {
+            return Err("--surface-later raster differs in size".into());
+        }
+        let later: Vec<bool> = later
+            .bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| u32::from_le_bytes(*b) != 0)
+            .collect();
+        let mut area_later: std::collections::BTreeMap<u32, f64> = Default::default();
+        for (g, l) in glacier.iter().zip(&later) {
+            if *g != 0 && *l {
+                *area_later.entry(*g).or_default() += cell_km2;
+            }
+        }
+        let band_rows: Vec<(u32, f64, f64)> = bands
+            .iter()
+            .map(|b| (b.glacier, b.elevation_m, b.area_km2))
+            .collect();
+        shift = glacier_layer::surface_lowering_m(&band_rows, &|g| {
+            area_later.get(&g).copied().unwrap_or(0.0)
+        });
+        for (b, dz) in bands.iter_mut().zip(&shift) {
+            b.elevation_m += dz;
+        }
+        let raised: f64 = shift
+            .iter()
+            .zip(&bands)
+            .map(|(dz, b)| dz * b.area_km2)
+            .sum::<f64>()
+            / bands.iter().map(|b| b.area_km2).sum::<f64>().max(1e-9);
+        println!(
+            "surface of the inventory date: bands raised by {raised:.1} m on average (ice lost until the later inventory {path})"
+        );
+    }
     if bands.is_empty() {
         println!("no glaciers inside the catchment; no band table written");
         return Ok(());
     }
     let mut text = String::from("unit,glacier,elevation_m,area_km2,outline_area_km2");
+    let shifted = shift.iter().any(|d| *d != 0.0);
+    if shifted {
+        text.push_str(",surface_shift_m");
+    }
     if latitude.is_some() {
         text.push_str(",slope_deg");
         for m in 1..=12 {
@@ -434,8 +487,13 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
     }
     text.push('\n');
     let mut total = 0.0;
-    for b in &bands {
+    for (b, dz) in bands.iter().zip(&shift) {
         let o = outline_of(b.glacier).ok_or(format!("outline {} not listed", b.glacier))?;
+        let shift_text = if shifted {
+            format!(",{dz:.1}")
+        } else {
+            String::new()
+        };
         total += b.area_km2;
         let terrain = match (&latitude, b.terrain) {
             (None, _) => String::new(),
@@ -449,7 +507,7 @@ pub fn run(units_dir: &str, rest: &[String]) -> Result<(), String> {
             }
         };
         text.push_str(&format!(
-            "{},{},{:.1},{:.6},{:.6}{terrain}\n",
+            "{},{},{:.1},{:.6},{:.6}{shift_text}{terrain}\n",
             b.unit,
             o["id"].as_str().unwrap_or("?"),
             b.elevation_m,

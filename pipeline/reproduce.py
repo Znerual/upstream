@@ -151,7 +151,8 @@ def step_params(args) -> None:
         # params-source.txt naming the run it came from.
         for src in sorted(base.glob("params-*.txt")):
             copied += copy_new(src, units / src.name)
-        for src in sorted((base / "soil").rglob("params.txt")):
+        # The seeds of the calibration variants (soil/, glacier-acc/, ...) next to the catchment's data.
+        for src in sorted(p for p in base.rglob("params.txt") if p.parent != base):
             copied += copy_new(src, ROOT / "data/processed" / name / src.relative_to(base))
     print(f"{copied} parameter files in place")
 

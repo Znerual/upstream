@@ -113,6 +113,9 @@ pub struct GlacierConfig {
     pub snow_degree_day_factor: f64,
     /// Relative precipitation gradient above the unit mean elevation, per m.
     pub precip_gradient: f64,
+    /// Whether the gradient is a fixed input (a measured regional value) instead of a value of
+    /// the calibration vector; recorded as `glacier_precip_gradient_fixed = 1`.
+    pub gradient_fixed: bool,
 }
 
 impl Default for GlacierConfig {
@@ -138,17 +141,19 @@ impl Default for GlacierConfig {
             ice_shortwave_factor: 2.6,
             snow_degree_day_factor: 3.5,
             precip_gradient: 0.0002,
+            gradient_fixed: false,
         }
     }
 }
 
 /// Names of a parameter file that belong to the glacier layer (fitted values and structure).
-pub const NAMES: [&str; 23] = [
+pub const NAMES: [&str; 24] = [
     "ice_degree_day_factor",
     "ice_temp_factor",
     "ice_shortwave_factor",
     "glacier_snow_degree_day_factor",
     "glacier_precip_gradient",
+    "glacier_precip_gradient_fixed",
     "glacier_firn",
     "glacier_radiation",
     "glacier_snow_radiation",
@@ -211,13 +216,15 @@ impl GlacierConfig {
             snow_degree_day_factor: get("glacier_snow_degree_day_factor")
                 .unwrap_or(d.snow_degree_day_factor),
             precip_gradient: get("glacier_precip_gradient").unwrap_or(d.precip_gradient),
+            gradient_fixed: flag("glacier_precip_gradient_fixed"),
         }
     }
 
     /// Glacier parameters on the calibration vector: (name, lower, upper, start). Ice melt
     /// factors of the radiation model (Pellicciotti et al. 2005 eq. 3, daily units) or a
     /// degree-day factor, the glacier snow degree-day factor (not with snow radiation melt) and
-    /// the relative precipitation gradient (upper bound `gradient_max`, per m).
+    /// the relative precipitation gradient (upper bound `gradient_max`, per m), unless it is fixed
+    /// ([`GlacierConfig::gradient_fixed`]).
     pub fn bounds(&self, gradient_max: f64) -> Vec<(&'static str, f64, f64, f64)> {
         let mut b = if self.radiation {
             vec![
@@ -230,7 +237,9 @@ impl GlacierConfig {
         if !(self.radiation && self.snow_radiation) {
             b.push(("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5));
         }
-        b.push(("glacier_precip_gradient", 0.0, gradient_max, 0.0002));
+        if !self.gradient_fixed {
+            b.push(("glacier_precip_gradient", 0.0, gradient_max, 0.0002));
+        }
         b
     }
 
@@ -262,6 +271,12 @@ impl GlacierConfig {
         }
         if self.thickness == ThicknessShape::Slope {
             text.push_str("glacier_thickness_slope = 1\n");
+        }
+        if self.gradient_fixed {
+            text.push_str(&format!(
+                "glacier_precip_gradient = {}\nglacier_precip_gradient_fixed = 1\n",
+                self.precip_gradient
+            ));
         }
         if let (true, Some(a)) = (self.radiation, self.ice_albedo) {
             text.push_str(&format!("glacier_ice_albedo = {a}\n"));
