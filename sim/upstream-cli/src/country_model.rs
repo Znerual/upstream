@@ -1290,31 +1290,69 @@ fn build_model(
         donor_names: inputs.names.clone(),
         waterbodies: None,
     };
-    // Lakes and reservoirs (`--waterbodies TABLE`, the region table of the `waterbodies` step):
-    // the bodies that exist in the first forcing year are placed before the spin-up, the
-    // later dams in their construction year, empty (as `upstream_godot::landscape` does).
-    if let Some(path) = options.0.get("waterbodies") {
-        let records = upstream_sim::waterbodies::Record::parse_table(
-            &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
-        )?;
-        let n = model.basin.river.reaches.len();
-        if let Some(r) = records.iter().find(|r| !r.dropped && r.unit >= n) {
-            return Err(format!(
-                "{path}: water body {} in unit {} outside the network",
-                r.id, r.unit
-            ));
-        }
-        let mut schedule = upstream_sim::waterbodies::WaterbodySchedule::new(records);
+    // Lakes, reservoirs and transfer tunnels: the bodies that exist in the first forcing year are
+    // placed before the spin-up, the later dams in their construction year, empty.
+    let n = model.basin.river.reaches.len();
+    if let Some(mut schedule) = load_waterbodies(options, n, None)? {
         let first = year_of(model.dates.first().ok_or("no forcing days")?);
         schedule.place_due(&mut model.basin, first, first);
         println!(
-            "water bodies: {} of {} placed at the start ({first}), the others from their construction year",
+            "water bodies: {} of {} placed at the start ({first}), the others from their construction year; {} transfer tunnels",
             schedule.placed_count(),
-            schedule.records.len()
+            schedule.records.len(),
+            schedule.diversions.len()
         );
         model.waterbodies = Some(schedule);
     }
     Ok((model, inputs.net))
+}
+
+/// Lakes and reservoirs (`--waterbodies TABLE`, the region table of the `waterbodies` step) and
+/// the transfer tunnels into them (`--diversions TABLE`, `supply` step) as a schedule that places
+/// them as the game does (`upstream_godot::landscape`); `None` without `--waterbodies`. With
+/// `subset` (the units of a part of the domain, in order) the units are renumbered to the part and
+/// the bodies and tunnels outside it are left out.
+pub(crate) fn load_waterbodies(
+    options: &Options,
+    units: usize,
+    subset: Option<&[usize]>,
+) -> Result<Option<upstream_sim::waterbodies::WaterbodySchedule>, String> {
+    let Some(path) = options.0.get("waterbodies") else {
+        return Ok(None);
+    };
+    let mut records = upstream_sim::waterbodies::Record::parse_table(
+        &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+    )?;
+    if let Some(r) = records.iter().find(|r| !r.dropped && r.unit >= units) {
+        return Err(format!(
+            "{path}: water body {} in unit {} outside the network",
+            r.id, r.unit
+        ));
+    }
+    let mut tunnels = match options.0.get("diversions") {
+        Some(p) => upstream_sim::diversion::Diversion::parse_table(
+            &fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+            units,
+        )?,
+        None => Vec::new(),
+    };
+    if let Some(part) = subset {
+        let mut index = vec![usize::MAX; units];
+        for (k, &u) in part.iter().enumerate() {
+            index[u] = k;
+        }
+        records.retain(|r| index[r.unit] != usize::MAX);
+        for r in &mut records {
+            r.unit = index[r.unit];
+        }
+        tunnels.retain(|d| index[d.from] != usize::MAX && index[d.to] != usize::MAX);
+        for d in &mut tunnels {
+            (d.from, d.to) = (index[d.from], index[d.to]);
+        }
+    }
+    Ok(Some(
+        upstream_sim::waterbodies::WaterbodySchedule::new(records).with_diversions(tunnels),
+    ))
 }
 
 /// Relative change of the active storage between two cycles at which the spin-up stops, and the

@@ -43,9 +43,9 @@ import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD acce
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "regionalise", "zones", "seeds",
-         "validate", "population",
-         "landcover", "moisture", "hydropower", "loads", "irrigation", "supply",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "supply", "regionalise", "zones",
+         "seeds", "validate", "population",
+         "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "climate_patterns", "weather", "display"]
 
 
@@ -394,7 +394,7 @@ class Country:
                              "--params", ROOT / donors[k["start"]]["params"],
                              "--calibrate", k.get("evaluations", 3000), "--seed", seed,
                              "--objective", k.get("objective", "kge-logkge-mam7"),
-                             *(["--bounds", bounds] if bounds else []), "--out", out])
+                             *(["--bounds", bounds] if bounds else []), *self.waterbody_args(), "--out", out])
         plan = br.thread_plan(self.threads, len(runs), self.batch)
         for cmd, threads in zip(runs, plan.threads):
             if threads > 1 or plan.batch > 1:
@@ -514,7 +514,8 @@ class Country:
         table = self.dir / "waterbodies/waterbodies.csv"
         if not self.config.get("waterbodies", {}).get("enabled", True) or not table.exists():
             return []
-        return ["--waterbodies", table]
+        tunnels = self.dir / "supply/diversions.csv"
+        return ["--waterbodies", table, *(["--diversions", tunnels] if tunnels.exists() else [])]
 
     def glacier_args(self) -> list:
         bands = self.glacier_bands()
@@ -822,7 +823,9 @@ class Country:
         if not table.exists():
             print("supply: the region has no supply.toml, no supply lines")
             return
-        br.python("supply_transfers.py", table, self.units(), self.dir / "supply/transfers.csv")
+        bodies = self.dir / "waterbodies/waterbodies.csv"
+        br.python("supply_transfers.py", table, self.units(), self.dir / "supply/transfers.csv",
+                  *(["--waterbodies", bodies] if bodies.exists() else []))
 
     def climate_patterns_fit(self):
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the

@@ -100,6 +100,10 @@ pub struct RiverNetwork {
     /// all of it). A lake or reservoir on a side stream of its unit takes only the share of its
     /// own catchment ([`RiverNetwork::set_waterbody_share`]); the rest bypasses it.
     pub waterbody_share: Vec<f64>,
+    /// Transfer tunnels in service ([`crate::diversion`]).
+    pub diversions: Vec<crate::diversion::Diversion>,
+    /// Diverted water in transit to every reach, delivered on the next day, m3 (empty: none).
+    pub diverted_pending_m3: Vec<f64>,
     order: Vec<usize>,
 }
 
@@ -149,6 +153,10 @@ pub struct RiverDay {
     pub floodplain_release_m3: Vec<f64>,
     pub floodplain_evaporation_m3: Vec<f64>,
     pub floodplain_seepage_m3: Vec<f64>,
+    /// Water taken by transfer tunnels from each reach, m3.
+    pub diverted_out_m3: Vec<f64>,
+    /// Water delivered by transfer tunnels to each reach (or its water body), m3.
+    pub diverted_in_m3: Vec<f64>,
 }
 
 /// Seconds per day.
@@ -184,6 +192,8 @@ impl RiverNetwork {
             polders: Vec::new(),
             channel: None,
             waterbody_share: Vec::new(),
+            diversions: Vec::new(),
+            diverted_pending_m3: Vec::new(),
             reaches,
             order,
         }
@@ -209,7 +219,19 @@ impl RiverNetwork {
             .flatten()
             .map(Floodplain::water_m3)
             .sum();
-        self.storage.iter().sum::<f64>() + bodies + plains
+        self.storage.iter().sum::<f64>()
+            + bodies
+            + plains
+            + self.diverted_pending_m3.iter().sum::<f64>()
+    }
+
+    /// Puts a transfer tunnel in service (from the next step on).
+    pub fn add_diversion(&mut self, d: crate::diversion::Diversion) {
+        assert!(d.from < self.reaches.len() && d.to < self.reaches.len());
+        if self.diverted_pending_m3.len() != self.reaches.len() {
+            self.diverted_pending_m3 = vec![0.0; self.reaches.len()];
+        }
+        self.diversions.push(d);
     }
 
     /// Floodplain of `reach`, if any.
@@ -350,6 +372,8 @@ impl RiverNetwork {
             floodplain_release_m3: vec![0.0; n],
             floodplain_evaporation_m3: vec![0.0; n],
             floodplain_seepage_m3: vec![0.0; n],
+            diverted_out_m3: vec![0.0; n],
+            diverted_in_m3: vec![0.0; n],
         };
         // Sub-step inflow hydrographs of the Muskingum-Cunge reaches (m3/s, SUBSTEPS per reach),
         // from the Muskingum-Cunge reaches upstream of them.
@@ -362,6 +386,13 @@ impl RiverNetwork {
             .as_ref()
             .is_some_and(|c| c.reaches.iter().any(Option::is_some));
         let mut hydrograph = vec![0.0; if any_routed { n * SUBSTEPS } else { 0 }];
+        // Diverted water of yesterday arrives today; today's diversions arrive tomorrow.
+        let arriving = if self.diversions.is_empty() {
+            Vec::new()
+        } else {
+            std::mem::replace(&mut self.diverted_pending_m3, vec![0.0; n])
+        };
+        let arrive = |i: usize| arriving.get(i).copied().unwrap_or(0.0);
         let sub_s = DAY_S / SUBSTEPS as f64;
         for &i in &self.order {
             let reach = &self.reaches[i];
@@ -378,6 +409,14 @@ impl RiverNetwork {
             } else {
                 0.0
             };
+            // Diverted water enters the water body directly, or the reach without one.
+            day.diverted_in_m3[i] = arrive(i);
+            let to_reach = if self.waterbodies[i].is_none() {
+                arrive(i)
+            } else {
+                0.0
+            };
+            let local = local + to_reach;
             let inflow_volume = local + upstream_volume[i] + routed_in;
             day.local_inflow_m3[i] = local;
             day.storage_start_m3[i] = self.storage[i]
@@ -434,7 +473,7 @@ impl RiverNetwork {
                 let bypass = out_volume * (1.0 - share);
                 let o = body.step(
                     &lakes::Forcing {
-                        inflow_m3: out_volume - bypass,
+                        inflow_m3: out_volume - bypass + arrive(i),
                         precip_mm: input.precip_mm,
                         evaporation_mm: input.evaporation_mm,
                         withdrawal_m3: input.withdrawal_m3,
@@ -451,6 +490,12 @@ impl RiverNetwork {
                 let taken = input.withdrawal_m3.max(0.0).min(out_volume);
                 out_volume -= taken;
                 day.withdrawn_m3[i] = taken;
+            }
+            for d in self.diversions.iter().filter(|d| d.from == i) {
+                let take = d.take_m3(out_volume);
+                out_volume -= take;
+                day.diverted_out_m3[i] += take;
+                self.diverted_pending_m3[d.to] += take;
             }
             day.outflow[i] = out_volume / DAY_S;
             day.storage_end_m3[i] = self.storage[i]
@@ -834,5 +879,55 @@ mod tests {
         assert!((run(Some(0.0)) - none).abs() < 1e-9);
         let (half, full) = (run(Some(0.5)), run(Some(1.0)));
         assert!(full < half && half < none, "peaks {full} {half} {none}");
+    }
+
+    /// A transfer tunnel takes water from one headwater into the lake of the other: the water
+    /// arrives on the next day, the balance closes with the water in transit, and the source
+    /// gives no more than the capacity.
+    #[test]
+    fn a_transfer_tunnel_feeds_a_lake_and_conserves_water() {
+        use crate::diversion::Diversion;
+        use crate::lakes::{Bathymetry, Lake, LakeParams};
+        let mut net = y_network();
+        net.set_waterbody(
+            1,
+            Waterbody::Lake(Lake::new(LakeParams {
+                bathymetry: Bathymetry::from_volume_area(4.0e6, 1.0e6, 1.5),
+                sill_level_m: 4.0,
+                weir_width_m: 2.0,
+                weir_coefficient: 1.8,
+            })),
+        );
+        net.add_diversion(Diversion {
+            id: "t".into(),
+            name: "Tunnel".into(),
+            year: 1960,
+            from: 0,
+            to: 1,
+            capacity_m3s: 0.1,
+            share: 0.8,
+        });
+        let start = net.total_storage();
+        let (mut input, mut output) = (0.0, 0.0);
+        let inputs = vec![ReachInput::default(); 3];
+        for day in 0..60u32 {
+            let runoff = [if day % 5 == 0 { 20.0 } else { 2.0 }, 1.0, 1.0];
+            input += runoff
+                .iter()
+                .zip(&net.reaches)
+                .map(|(r, x)| r * x.area_km2 * 1000.0)
+                .sum::<f64>();
+            let d = net.step_with(&runoff, 0.5, &inputs, day + 1);
+            output += d.outflow[2] * DAY_S + d.evaporation_m3.iter().sum::<f64>()
+                - d.precipitation_m3.iter().sum::<f64>();
+            assert!(d.diverted_out_m3[0] <= 0.1 * DAY_S + 1e-9);
+            if day == 0 {
+                assert_eq!(d.diverted_in_m3[1], 0.0, "nothing arrives on the first day");
+            } else {
+                assert!(d.diverted_in_m3[1] > 0.0);
+            }
+        }
+        let error = start + input - output - net.total_storage();
+        assert!(error.abs() < 1e-6 * input, "balance error {error} m3");
     }
 }

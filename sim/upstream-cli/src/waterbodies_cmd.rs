@@ -3,7 +3,8 @@
 //! - `upstream-cli waterbodies <grid_prefix> --units DIR --candidates CSV --defaults FILE[,FILE]
 //!   --out CSV [--radius CELLS]`: snaps the candidates of `pipeline/waterbodies_candidates.py`
 //!   to the unit network of `DIR` and writes the region table with derived parameters
-//!   (`upstream_sim::waterbodies`).
+//!   (`upstream_sim::waterbodies`). `--operation TABLE` gives single reservoirs their own
+//!   operating rule ([`apply_operation`]).
 //! - `upstream-cli basin ... --waterbodies TABLE --boundaries TABLE`: [`Extras`] attaches
 //!   the region table (bodies appear from their construction year) and the boundary inflows
 //!   to the basin runs. `--waterbody-series FILE` writes the daily level, storage and outflow
@@ -107,6 +108,11 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             &defaults,
         )?);
     }
+    // Operating rules of single reservoirs (`--operation TABLE`) replace the purpose defaults.
+    if let Some(path) = options.0.get("operation") {
+        let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        apply_operation(&mut records, &text)?;
+    }
     waterbodies::resolve_conflicts(&mut records);
     let mut text = format!("{}\n", Record::header());
     for r in &records {
@@ -135,6 +141,78 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             r.snap_m,
             r.snapped_km2,
             if r.dropped { " [dropped]" } else { "" }
+        );
+    }
+    Ok(())
+}
+
+/// Applies a table of reservoir operating rules (`regions/<region>/reservoir_operation.csv`:
+/// `id,name,rule_curve,min_release_m3s,flood_release_days,source`) to the derived records: the
+/// twelve monthly target fills (separated by `;`, share of the live storage), the minimum release
+/// and the release time of water above the curve; an empty cell keeps the purpose default
+/// (`regions/common/waterbodies.toml`). Rows whose id is not in the records are reported and
+/// skipped. The table holds operation only; a plant model can attach to the same ids.
+pub fn apply_operation(records: &mut [Record], text: &str) -> Result<(), String> {
+    let mut lines = text
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+    let header: Vec<&str> = lines
+        .next()
+        .ok_or("operation table: empty")?
+        .split(',')
+        .map(str::trim)
+        .collect();
+    let col = |k: &str| {
+        header
+            .iter()
+            .position(|h| *h == k)
+            .ok_or(format!("operation table: no column {k}"))
+    };
+    let (ci, cc, cm, cf) = (
+        col("id")?,
+        col("rule_curve")?,
+        col("min_release_m3s")?,
+        col("flood_release_days")?,
+    );
+    for line in lines {
+        // The last column (source) may hold commas.
+        let cells: Vec<&str> = line.splitn(header.len(), ',').map(str::trim).collect();
+        let cell = |k: usize| cells.get(k).copied().unwrap_or("");
+        let id = cell(ci);
+        let Some(r) = records.iter_mut().find(|r| r.id == id) else {
+            println!("operation: {id} is not in the water body table, skipped");
+            continue;
+        };
+        if r.kind != waterbodies::Kind::Reservoir {
+            return Err(format!("operation: {id} is not a reservoir"));
+        }
+        if !cell(cc).is_empty() {
+            let v: Vec<f64> = cell(cc)
+                .split(';')
+                .map(|x| x.trim().parse::<f64>())
+                .collect::<Result<_, _>>()
+                .map_err(|_| format!("operation: {id}: bad rule_curve"))?;
+            if v.len() != 12 || v.iter().any(|f| !(0.0..=1.0).contains(f)) {
+                return Err(format!(
+                    "operation: {id}: rule_curve needs 12 shares in 0..1"
+                ));
+            }
+            r.rule_curve.copy_from_slice(&v);
+        }
+        if !cell(cm).is_empty() {
+            r.min_release_m3s = cell(cm)
+                .parse()
+                .map_err(|_| format!("operation: {id}: bad min_release_m3s"))?;
+        }
+        if !cell(cf).is_empty() {
+            r.flood_release_days = cell(cf)
+                .parse::<f64>()
+                .map_err(|_| format!("operation: {id}: bad flood_release_days"))?
+                .max(1.0);
+        }
+        println!(
+            "operation: {id} {} takes its own rule (curve {:?}, minimum release {:.2} m3/s)",
+            r.name, r.rule_curve, r.min_release_m3s
         );
     }
     Ok(())
@@ -458,4 +536,37 @@ pub fn write_series(
     fs::write(path, out).map_err(|e| format!("{path}: {e}"))?;
     println!("water body series in {path}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn reservoir(id: &str) -> Record {
+        let text = format!(
+            "{}\n{id},Dam,reservoir,hydropower,test,0,0,10,1960,1000000,10000000,20,1.5,0,0,0,1000000,0.5,50,0.0075,0.45;0.35;0.25;0.25;0.45;0.75;0.95;1;1;0.95;0.8;0.6,10,1,0.7,0",
+            Record::header()
+        );
+        Record::parse_table(&text).unwrap().remove(0)
+    }
+
+    #[test]
+    fn operation_table_replaces_the_purpose_rule_and_keeps_empty_cells() {
+        let mut records = vec![reservoir("a"), reservoir("b")];
+        let table = "# comment\nid,name,rule_curve,min_release_m3s,flood_release_days,source\n\
+a,Dam A,0.8;0.8;0.8;0.8;0.8;0.8;0.8;0.8;0.8;0.8;0.8;0.8,2.4,,\"held full, stated\"\n\
+b,Dam B,,1.5,5,source\n\
+c,Missing,,1,,not in the table\n";
+        apply_operation(&mut records, table).unwrap();
+        assert_eq!(records[0].rule_curve, [0.8; 12]);
+        assert_eq!(records[0].min_release_m3s, 2.4);
+        assert_eq!(records[0].flood_release_days, 10.0);
+        assert_eq!(records[1].rule_curve[0], 0.45);
+        assert_eq!(
+            (records[1].min_release_m3s, records[1].flood_release_days),
+            (1.5, 5.0)
+        );
+        let bad = "id,name,rule_curve,min_release_m3s,flood_release_days,source\na,A,0.5;0.5,,,x\n";
+        assert!(apply_operation(&mut records, bad).is_err());
+    }
 }

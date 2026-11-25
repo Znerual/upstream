@@ -6,7 +6,11 @@ year, capacity) and the unit labels of the network, and writes the table the gam
 unit under the source point; the town units are the units with at least `min_share` of their cells within the
 radius of the town point. A line whose source lies outside the units is dropped with a note.
 
+`[[diversion]]` entries (transfer tunnels of storage hydropower: intake points, target water body by its id in the
+waterbodies table, capacity in m3/s, year) go to `diversions.csv` next to OUT.csv (see `write_diversions`).
+
 Usage: uv run --project pipeline python -I pipeline/supply_transfers.py SUPPLY_TOML UNITS_DIR OUT.csv
+       [--waterbodies WATERBODIES_CSV]
 """
 
 import argparse
@@ -19,6 +23,10 @@ import numpy as np
 from pyproj import Transformer
 
 NO_UNIT = 0xFFFFFFFF
+# Cells searched around an intake point for the stream (5 cells of 200 m: 1 km), and for the cell that matches a
+# published intake catchment (15 cells: 3 km).
+SNAP_CELLS = 5
+MATCH_CELLS = 15
 
 
 def main() -> None:
@@ -26,6 +34,8 @@ def main() -> None:
     parser.add_argument("table", type=pathlib.Path)
     parser.add_argument("units", type=pathlib.Path)
     parser.add_argument("out", type=pathlib.Path)
+    parser.add_argument("--waterbodies", type=pathlib.Path,
+                        help="region table of the waterbodies step; needed for [[diversion]] entries")
     args = parser.parse_args()
     lines = tomllib.loads(args.table.read_text()).get("transfer", [])
     header = json.loads((args.units / "labels.json").read_text())
@@ -62,6 +72,71 @@ def main() -> None:
     with open(args.out, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["id", "name", "year", "source", "from_unit", "to_units",
                                                     "capacity_m3d"])
+        writer.writeheader()
+        writer.writerows(rows)
+    diversions = tomllib.loads(args.table.read_text()).get("diversion", [])
+    if diversions:
+        if args.waterbodies is None:
+            raise SystemExit("[[diversion]] entries need --waterbodies (the region table of the waterbodies step)")
+        out = args.out.parent / "diversions.csv"
+        write_diversions(diversions, args.units, args.waterbodies, labels, header, to_grid, out)
+
+
+def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Path, labels, header, to_grid,
+                     out: pathlib.Path) -> None:
+    """Transfer tunnels into water bodies (`[[diversion]]`): every intake point (`intakes`, tables with lat, lon and an
+    optional published `catchment_km2`) is snapped to the cell whose upstream area best matches that catchment within
+    `MATCH_CELLS`, or without it to the cell of largest upstream area within `SNAP_CELLS` (the stream at the intake); its unit is the source, and its share of the unit's
+    water is the intake catchment over the area at the unit outlet (at most 1). A tunnel with several intakes gives its
+    capacity to them in proportion to their catchments. The target is the unit of the water body `to` (its id in
+    waterbodies.csv); a tunnel into a body that is dropped or missing is skipped with a note. Writes
+    `diversions.csv`: id, name, year, from_unit, to_unit, capacity_m3s, share (upstream_sim::diversion)."""
+    nr, nc = header["rows"], header["cols"]
+    x0, dx, _, y0, _, dy = header["transform"]
+    upstream = np.fromfile(units / "upstream_km2.bin", dtype="<f4").reshape(nr, nc)
+    outlet = {int(r["unit"]): float(r["upstream_km2"]) for r in csv.DictReader(open(units / "units.csv"))}
+    bodies = {r["id"]: r for r in csv.DictReader(open(waterbodies))}
+    rows = []
+    for d in entries:
+        body = bodies.get(d["to"])
+        if body is None or body["dropped"] == "1":
+            print(f"{d['id']}: water body {d['to']} is not placed, tunnel skipped")
+            continue
+        intakes = []
+        for intake in d["intakes"]:
+            lat, lon, target = intake["lat"], intake["lon"], intake.get("catchment_km2")
+            x, y = to_grid.transform(lon, lat)
+            r, c = int((y - y0) / dy), int((x - x0) / dx)
+            k_cells = MATCH_CELLS if target else SNAP_CELLS
+            r0, r1 = max(r - k_cells, 0), min(r + k_cells + 1, nr)
+            c0, c1 = max(c - k_cells, 0), min(c + k_cells + 1, nc)
+            window = np.where(labels[r0:r1, c0:c1] != NO_UNIT, upstream[r0:r1, c0:c1], -1.0)
+            if target:
+                # The stream cell whose upstream area best matches the published intake catchment.
+                misfit = np.where(window > 0, np.abs(np.log(np.maximum(window, 1e-6) / target)), np.inf)
+                k = int(np.argmin(misfit))
+            else:
+                k = int(np.argmax(window))
+            rr, cc = r0 + k // window.shape[1], c0 + k % window.shape[1]
+            if window.flat[k] <= 0:
+                print(f"{d['id']}: intake {lat}, {lon} outside the units, skipped")
+                continue
+            intakes.append((int(labels[rr, cc]), float(upstream[rr, cc])))
+        total = sum(a for _, a in intakes)
+        by_unit: dict = {}
+        for unit, area in intakes:
+            by_unit[unit] = by_unit.get(unit, 0.0) + area
+        for unit, area in by_unit.items():
+            if unit == int(body["unit"]):
+                continue
+            rows.append({"id": f"{d['id']}-{unit}" if len(by_unit) > 1 else d["id"], "name": d["name"].replace(",", " "),
+                         "year": d["year"], "from_unit": unit, "to_unit": int(body["unit"]),
+                         "capacity_m3s": round(d["capacity_m3s"] * area / total, 3),
+                         "share": round(min(1.0, area / outlet[unit]), 4)})
+            print(f"{rows[-1]['id']}: unit {unit} ({area:.1f} of {outlet[unit]:.1f} km2) to {d['to']} in unit "
+                  f"{body['unit']}, {rows[-1]['capacity_m3s']} m3/s from {d['year']}")
+    with open(out, "w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=["id", "name", "year", "from_unit", "to_unit", "capacity_m3s", "share"])
         writer.writeheader()
         writer.writerows(rows)
 

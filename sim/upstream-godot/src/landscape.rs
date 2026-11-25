@@ -457,7 +457,15 @@ impl Landscape {
 
         if has("waterbodies") {
             let records = Record::parse_table(&read(&root.join("waterbodies/waterbodies.csv"))?)?;
-            landscape.schedule = Some(WaterbodySchedule::new(records));
+            let mut schedule = WaterbodySchedule::new(records);
+            // Transfer tunnels that feed the bodies (optional), put in service in their year.
+            let tunnels = root.join("waterbodies/diversions.csv");
+            if tunnels.exists() {
+                schedule = schedule.with_diversions(
+                    upstream_sim::diversion::Diversion::parse_table(&read(&tunnels)?, units)?,
+                );
+            }
+            landscape.schedule = Some(schedule);
             landscape.components.push("waterbodies".into());
         }
 

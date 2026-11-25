@@ -502,8 +502,11 @@ class Catchment:
             args += ["--overrides", overrides]
         python("waterbodies_candidates.py", out / "candidates.csv", *args)
         units = self.dir / f"units-{self.config['calibration']['units']}"
+        # Operating rules of single reservoirs where the purpose curve does not fit (docs/modules/lakes.md).
+        operation = ROOT / "regions" / self.config["country"] / "reservoir_operation.csv"
         run(CLI, "waterbodies", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
-            "--defaults", defaults, "--out", out / "waterbodies.csv")
+            "--defaults", defaults, *(["--operation", operation] if operation.exists() else []),
+            "--out", out / "waterbodies.csv")
         if "level_gauge_hzb" in wb and self.country["sources"]["gauges"] == "ehyd":
             hzb = wb["level_gauge_hzb"]
             python("ehyd_series.py", ehyd_series_file("owf", "W-Tagesmittel", hzb), out / "level_cm.csv",

@@ -555,6 +555,10 @@ pub fn resolve_conflicts(records: &mut [Record]) {
 pub struct WaterbodySchedule {
     pub records: Vec<Record>,
     placed: Vec<bool>,
+    /// Transfer tunnels that feed the water bodies ([`crate::diversion`]), put in service in
+    /// their year like the bodies.
+    pub diversions: Vec<crate::diversion::Diversion>,
+    diversion_placed: Vec<bool>,
 }
 
 impl WaterbodySchedule {
@@ -562,7 +566,19 @@ impl WaterbodySchedule {
     pub fn new(records: Vec<Record>) -> Self {
         let records: Vec<Record> = records.into_iter().filter(|r| !r.dropped).collect();
         let placed = vec![false; records.len()];
-        Self { records, placed }
+        Self {
+            records,
+            placed,
+            diversions: Vec::new(),
+            diversion_placed: Vec::new(),
+        }
+    }
+
+    /// The schedule with the transfer tunnels of `diversions.csv`.
+    pub fn with_diversions(mut self, diversions: Vec<crate::diversion::Diversion>) -> Self {
+        self.diversion_placed = vec![false; diversions.len()];
+        self.diversions = diversions;
+        self
     }
 
     /// Places every record whose construction year has come (`year`) and that is not yet
@@ -591,6 +607,12 @@ impl WaterbodySchedule {
                     .set_waterbody_share(rec.unit, (rec.snapped_km2 / up[rec.unit]).min(1.0));
             }
             *placed = true;
+        }
+        for (d, placed) in self.diversions.iter().zip(self.diversion_placed.iter_mut()) {
+            if !*placed && d.year <= year {
+                basin.river.add_diversion(d.clone());
+                *placed = true;
+            }
         }
         added
     }
@@ -862,5 +884,28 @@ hydropower = [0.45, 0.35, 0.25, 0.25, 0.45, 0.75, 0.95, 1.0, 1.0, 0.95, 0.8, 0.6
         let lake = derive(&lake_candidate(), 1, 0.0, 2.0 * up[1], &d).unwrap();
         WaterbodySchedule::new(vec![lake]).place_due(&mut basin, 1960, 1960);
         assert_eq!(basin.river.waterbody_share[1], 1.0);
+    }
+
+    /// Transfer tunnels go into service in their year, like the dams.
+    #[test]
+    fn schedule_puts_tunnels_in_service_in_their_year() {
+        let d = defaults();
+        let lake = derive(&lake_candidate(), 1, 0.0, 0.0, &d).unwrap();
+        let tunnel = crate::diversion::Diversion {
+            id: "t".into(),
+            name: "T".into(),
+            year: 1962,
+            from: 0,
+            to: 1,
+            capacity_m3s: 1.0,
+            share: 1.0,
+        };
+        let mut schedule = WaterbodySchedule::new(vec![lake]).with_diversions(vec![tunnel]);
+        let mut basin = tiny_basin();
+        schedule.place_due(&mut basin, 1960, 1960);
+        assert!(basin.river.diversions.is_empty());
+        schedule.place_due(&mut basin, 1962, 1960);
+        schedule.place_due(&mut basin, 1963, 1960);
+        assert_eq!(basin.river.diversions.len(), 1);
     }
 }

@@ -200,9 +200,17 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
     // Zone units in the part: a set under which one of them keeps snow through the summer is
     // rejected (`perennial_snow`).
     let zone_local: Vec<usize> = (0..subset.len()).filter(|&k| in_zone[subset[k]]).collect();
+    // Lakes, reservoirs and transfer tunnels of the part (`--waterbodies`, `--diversions`), placed
+    // as in `country run`.
+    let schedule =
+        crate::country_model::load_waterbodies(options, inputs.net.reaches.len(), Some(&subset))?;
     let simulate = |set: &ParamSet, end: usize| -> Result<(Vec<Vec<f64>>, usize), String> {
         let mut basin = inputs.basin(Some(set), &in_zone, Some(&subset))?;
         crate::glacier_cmd::set_date(&mut basin, &dates[0]);
+        let mut bodies = schedule.clone();
+        if let Some(s) = bodies.as_mut() {
+            s.place_due(&mut basin, first, first);
+        }
         if spin_days > 0 {
             basin.spin_up(
                 &forcing[..spin_days],
@@ -214,6 +222,9 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         let (mut autumns, mut snowy) = (0usize, vec![0usize; zone_local.len()]);
         for (k, (date, day)) in dates.iter().zip(&forcing).take(end).enumerate() {
             crate::glacier_cmd::set_date(&mut basin, date);
+            if let Some(s) = bodies.as_mut() {
+                s.place_due(&mut basin, year_of(date), first);
+            }
             let d = basin.step(day);
             for (o, &u) in out.iter_mut().zip(&watched) {
                 o.push(d.outflow[u]);
