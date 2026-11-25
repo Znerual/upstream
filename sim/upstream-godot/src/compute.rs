@@ -117,6 +117,31 @@ pub struct Budget {
     pub seasons: usize,
 }
 
+impl Budget {
+    /// The GPU path's keys of `[preview]` in `actions.toml` (`gpu_members_max`, default 200;
+    /// `gpu_budget_s`, default 3 s) with the CPU path's members and the seasons of a preview.
+    pub fn from_actions(
+        path: &std::path::Path,
+        cpu_members: usize,
+        seasons: usize,
+    ) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let root: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        let preview = root.get("preview").and_then(toml::Value::as_table);
+        let get = |k: &str| {
+            preview
+                .and_then(|t| t.get(k))
+                .and_then(|v| v.as_float().or_else(|| v.as_integer().map(|i| i as f64)))
+        };
+        Ok(Self {
+            cpu_members,
+            max_members: get("gpu_members_max").map_or(MAX_MEMBERS, |v| v.max(1.0) as usize),
+            seconds: get("gpu_budget_s").unwrap_or(3.0),
+            seasons,
+        })
+    }
+}
+
 impl Probe {
     /// Days of one preview (two ensembles of `seasons` seasons of 91 days).
     fn preview_days(seasons: usize) -> f64 {

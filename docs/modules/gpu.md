@@ -92,6 +92,9 @@ remainder would change a discrete decision on the CPU, the host snaps it: a band
 has melted all of it at the year end. Built-in `exp`, `pow` and `cos` are used: the results stay within the
 tolerances below on NVIDIA and Intel.
 
+The smoke tests of the front end (`smoke.gd`, `smoke_climate.gd`) accept a season water balance error of 1e-3 mm on
+the GPU path (1e-6 mm on the CPU path).
+
 **Tolerances** (tests and packages, section 6): daily outflow of every unit within 5e-5 of the unit's peak; water
 balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier melt and ice volume within 1e-5.
 

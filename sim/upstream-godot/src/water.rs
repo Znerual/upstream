@@ -117,20 +117,6 @@ pub struct PreviewRules {
     pub members: usize,
     pub seasons: usize,
     pub seed: u64,
-    /// GPU path (`compute.rs`): the most members, and the time a preview (both ensembles) may
-    /// take, seconds; where the CPU path's preview takes longer, the GPU path keeps that time.
-    #[serde(default = "default_gpu_members_max")]
-    pub gpu_members_max: usize,
-    #[serde(default = "default_gpu_budget_s")]
-    pub gpu_budget_s: f64,
-}
-
-fn default_gpu_members_max() -> usize {
-    200
-}
-
-fn default_gpu_budget_s() -> f64 {
-    3.0
 }
 
 #[derive(Clone, Debug, Deserialize)]

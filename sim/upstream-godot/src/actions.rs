@@ -928,12 +928,11 @@ impl Campaign {
         let common = regions_dir.join("common");
         let cfg = Config::load(&common, &regions_dir.join(region))?;
         let params = ActionParams::load(&common.join("actions.toml"))?;
-        let budget = crate::compute::Budget {
-            cpu_members: params.preview.members,
-            max_members: params.preview.gpu_members_max,
-            seconds: params.preview.gpu_budget_s,
-            seasons: params.preview.seasons,
-        };
+        let budget = crate::compute::Budget::from_actions(
+            &common.join("actions.toml"),
+            params.preview.members,
+            params.preview.seasons,
+        )?;
         let preview_members = budget.cpu_members;
         let centroids = read_centroids(package_dir, units).unwrap_or_else(|| {
             (0..units)
