@@ -1,0 +1,90 @@
+# Food production, trade and virtual water (sim/upstream-game/src/food.rs; docs/modules/food-trade.md). The record of a
+# country is regions/<country>/food_history.csv (pipeline/food_trade.py: FAOSTAT production and trade, CC BY 4.0, and
+# the global average water footprint per tonne of Mekonnen and Hoekstra 2011, HESS 15, 1577, CC BY 3.0); the normal
+# yields of the field model are in regions/<country>/food.toml.
+status = "estimated"
+source = "Game design over the FAOSTAT record and the Mekonnen and Hoekstra (2011) footprints; the parameters below are estimates unless a line names a source."
+
+# Product groups of the record (pipeline/food_trade.py) and the crops of the field model (regions/common/crops.toml,
+# regions/austria/irrigation.toml) whose simulated yield moves them. Groups without crops keep their trend.
+[[group]]
+id = "cereals"
+name = "Cereals"
+crops = ["winter_wheat", "spring_cereal"]
+
+[[group]]
+id = "maize"
+name = "Maize"
+crops = ["maize_grain"]
+
+[[group]]
+id = "oil_protein"
+name = "Oil and protein crops"
+crops = ["soybean", "sunflower"]
+
+[[group]]
+id = "sugar"
+name = "Sugar"
+crops = ["sugar_beet"]
+
+[[group]]
+id = "potatoes"
+name = "Potatoes and roots"
+crops = ["potato"]
+
+[[group]]
+id = "vegetables"
+name = "Vegetables"
+crops = ["field_vegetables"]
+
+[[group]]
+id = "fruit"
+name = "Fruit"
+crops = ["orchard"]
+
+[[group]]
+id = "tropical"
+name = "Coffee, cocoa, tropical fruit and nuts"
+
+[[group]]
+id = "beverages_other"
+name = "Beverages and processed food"
+
+[[group]]
+id = "animal"
+name = "Meat, milk and eggs"
+
+[trade]
+# Share of a change of the domestic production that the exports take up; the imports take the rest (estimate: a
+# country exporting about half of its cereals and maize adjusts both).
+export_share_of_change = 0.5
+
+[prices]
+# A record year whose import unit value exceeds its centred five-year mean by more than 8 % counts as a price spike;
+# the record's frequency and mean size of the spikes are drawn after the record (estimate of the threshold).
+spike_threshold = 0.08
+# Share of the import price change in the consumer food price per unit import share of the supply, and in the farm-gate
+# price (estimates; food commodities are a minor part of retail food prices).
+pass_through = 0.5
+farm_transmission = 0.5
+# Import price premium at the worst mean relation with the neighbours (-100): trade frictions (estimate).
+relation_premium = 0.10
+
+[levers]
+# Crop choice (law `crop_choice`): up to 30 % of the maize area sown with oil and protein crops (soybean, sunflower),
+# with a premium of 250 EUR per hectare and year (estimate in the range of the agri-environment premiums).
+crop_choice_max_shift = 0.3
+crop_choice_to = "oil_protein"
+crop_choice_eur_per_ha = 250.0
+# Irrigation programme (law `irrigation_programme`): up to three times the irrigated area of the fields (estimate; the
+# farm structure surveys count far more irrigable than irrigated land), 400 EUR per added hectare and year
+# (estimate: annuity of wells, pipes and sprinklers).
+irrigation_max_expansion = 2.0
+irrigation_eur_per_ha = 400.0
+# Domestic sourcing (law `food_sourcing`): up to 30 % of the trade flows replaced by home produce, 30 EUR per tonne kept
+# at home (estimate of the price gap the programme pays).
+sourcing_max_cut = 0.3
+sourcing_eur_per_t = 30.0
+# Strategic food reserve (law `food_reserve`): buffers half of a consumer price spike, 40 million EUR a year (estimate).
+reserve_buffer = 0.5
+reserve_meur_year = 40.0

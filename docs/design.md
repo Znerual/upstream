@@ -373,21 +373,34 @@ then 19-22):
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
-    class per reach, one out all out; against the NGP 2021 classification 30 % of the length in the same class, 75 % within
-    one, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
+    and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
+    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
     through approval.
-18. Sub-daily hydrology: an hourly (or event) step for convective storms, flash floods of small catchments, urban
-    runoff and the throttle of storm-water basins, nested in the daily model where it matters (rain intensity
-    from the weather generator or disaggregated observations); the daily step hides these today.
-19. Virtual water and food trade (mechanic 7 of section 3.4): water embedded in the crops and goods the country
-    imports and exports, with irrigation, crop choice and trade as linked levers, and the dependence on foreign
-    water as a diplomacy and resilience factor.
-20. Managed aquifer recharge: infiltration basins, injection wells and bank filtration as build actions, with the
-    source water (river surplus, treated wastewater), its quality, clogging and the recharge reaching the aquifer
-    model.
+18. Sub-daily hydrology (done 2026-11-25, `docs/modules/subdaily.md`): an hourly step nested in the daily model for
+    small catchments (upstream area up to 150 km2) and towns with storm-water basins. Daily rain is disaggregated by a
+    multiplicative cascade fitted on six GeoSphere hourly stations (held-out stations: annual maximum hour 13 % high,
+    99th percentile 5 % high); the hours drive the infiltration excess of the layered soil, the hourly throttle of the
+    storm-water basins and an hourly quick-flow reservoir with Kirpich's lag. Annual flood peaks of the Ois at Lunz
+    and the Kleine Ybbs at Ybbsitz rise from the daily maximum by 1.5 and 2.2 times (observed 1.6 and 1.9). Flash-flood
+    messages, inspector rows and the hydrograph chart. Open: storm cells across units, hourly routing between units.
+19. Virtual water and food trade (done 2026-11-25, `docs/modules/food-trade.md`; mechanic 7 of section 3.4): water
+    embedded in the crops and goods the country produces, imports and exports (FAOSTAT production and trade, CC BY 4.0;
+    footprints per tonne of Mekonnen and Hoekstra 2011, CC BY 3.0), with the yields of the simulated rainfed and
+    irrigated fields, crop choice, an irrigation programme, domestic sourcing and a food reserve as levers, world food
+    price spikes and the relations with the neighbours as the resilience and diplomacy factor, households and farmers
+    responding; harvest hindcast and water balance in `docs/validation.md`.
+20. Managed aquifer recharge (done 2026-11-25, `docs/modules/managed-recharge.md`): infiltration basins on the river's
+    surplus above its mean flow, injection wells for treated wastewater and bank filtration wells as build actions;
+    the take carries the nitrate and solids of its source water into the aquifer cell the next day; clogging after
+    Bouwer 2002 (basins dried and cleaned when the infiltration has halved), yearly redevelopment of injection wells,
+    riverbed colmation scoured by floods; costs from Ross and Hasnain 2018. On the Ybbs at Greimpersdorf basins of 5 %
+    of the mean flow in six valley units recharge 26 Mm3 a year, raise their heads by 2.7 m and the outlet low flow by
+    7 %; bank wells lower the supply shortage by 18 %. Open: a mound under the basins (one cell per unit), the
+    effluent load of injected wastewater.
 21. Land levers (done 2026-11-25, `docs/modules/land-levers.md`): riparian buffer strips as a build action (removal of
     sediment, N and P by width after Zhang et al. 2010, shade cooling, riparian ecology element, OEPUL payment), field
     drainage with a national drained share and the drainage-ban law (drain flow and drained nitrate to the river, drains
@@ -395,10 +408,14 @@ then 19-22):
     tool lowers their emissions (IPCC 2013 Wetlands Supplement) and nitrate; inspector rows and a peat emission chart.
     On the Ybbs at Greimpersdorf strips on all field banks lower the outlet nitrate by 5 % and phosphorus by 21 %, and the
     end-of-summer water of the farmland reaches by 0.3 K; field drains change peaks by less than 1 %; rewetting all drained
-    peat lowers its emissions by 64 % (`docs/validation.md`). Open: peat emissions in the climate layer, a drainage map,
-    bank erosion.
-22. Gaps kept open with low priority: river ice and ice jams, Alpine mass movements (debris flows, avalanches) as
-    hazards for supply infrastructure.
+    peat lowers its emissions by 64 % (`docs/validation.md`). The player's change of the peat emissions enters the
+    country's emissions in the climate layer (2026-11-25). Open: a drainage map, bank erosion.
+22. River ice and Alpine hazards (done 2026-11-25 at low priority, `docs/modules/hazards.md`): a degree-day river-ice
+    model (Stefan growth, freeze-up on the water temperature of the quality chain, dynamic break-up as ice jams) and
+    daily triggers of debris flows and avalanches damage the supply works with drawn chances; protection works and a
+    siting warning as levers. The Danube freezes in 11 of the winters 1951-2016 (record: about ten), with 1963, 1985 and
+    2012 (`docs/validation.md`). Open: hourly rain for torrents, hazard zone plans, river ice and ice jams beyond the
+    supply works.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

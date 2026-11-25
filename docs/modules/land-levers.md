@@ -26,9 +26,12 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 - **Shade**: the equilibrium temperature of the reach is lowered by `1.5 K x planted share x field-bank share` (riparian
   vegetation "would be able to reduce water temperature by 1 to 2 degrees C" on the Pinka, Trimmel et al. 2018, HESS 22,
   437-456).
-- **Ecology**: element riparian zone, a hydromorphological element like the floodplain (EQR 0.6 without strips, 1 with
-  strips on every field bank; WFD Annex V 1.2: it decides between high and good only), on reaches whose streams have at
-  least 20 % field banks.
+- **Ecology**: element riparian zone, shown on reaches with strips (EQR 0.6 plus 0.4 times the planted share of the field
+  banks). It does not cap the class: the first rule (reaches with at least 20 % field banks capped at good without strips)
+  fitted the NGP 2021 status of the water bodies worse than the element only where strips exist (training half weighted
+  kappa 0.30 against 0.36, held-out half 0.25 against 0.32; `docs/validation`, riparian rule), because the field banks of
+  the terrain grid (crop or grass beside the stream) cover nearly every reach and are no map of degraded banks. The strips
+  improve the status through the nutrients, the fine sediment and the shade.
 - **Cost**: 594 EUR per ha of strip and year, the OEPUL payment for grassed runoff paths from 2024 (AMA information sheet
   Erosionsschutz Acker, October 2025), and 2,000 EUR/ha for planting (estimate). **Approval**: farmers +0.02, environmental
   groups +0.08, rural communities and anglers +0.02 target points per percent of the player's field banks planted
@@ -62,7 +65,11 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 - **Emissions** per ha and year (IPCC 2013 Wetlands Supplement, tables 2.1 to 2.5 and 3.1 to 3.3, pre-publication text,
   GWP100 of AR5): drained grassland 29.5 t CO2e (CO2 6.1 t C, CH4 16 kg, ditches, N2O 8.2 kg N, DOC), drained cropland 37.7
   t CO2e, rewetted nutrient-rich peat 10.8 t CO2e (mostly methane). They are an account of the unit and the country (the
-  inspector, the chart, `Campaign::peat_emissions_t`), not yet part of the country's emissions in the climate layer.
+  inspector, the chart, `Campaign::peat_emissions_t`). The change by the player's wetland orders against the land of the
+  start (rewetted drained peat; mapped wetland on peat that the player drains counts as drained instead of wet,
+  emitting the rewetted factor before) enters the country's emissions in the climate layer
+  (`Campaign::peat_change_t`, `ClimateGame::set_land_change_mt`, `docs/modules/climate-game.md`); the quote of a
+  wetland order names it.
 - **Nitrogen**: drained peat leaches 27 kg nitrate-N per ha and year (Tiemeyer and Kahle 2014, three years 19, 35, 26;
   secondary), rewetted 1 (not detectable ten years after rewetting at the Ahlenmoor; secondary), added to the leaching of
   the quality sources.
@@ -82,7 +89,7 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 emissions and nitrogen lower after rewetting; drain flow; table parsing. `basin.rs`: water balance with drains and faster
 runoff. `quality/sources.rs`: strips lower surface N and P, drains move leaching to the river with the total kept, peat N.
 `sediment/tests.rs`: strips hold back field sediment only. `sediment/terrain.rs`: stream length and field banks.
-`ecology.rs`: riparian element good without and high with strips. Game (`actions/land_levers_tests.rs`): strips reach the
+`ecology.rs`: the riparian element shows the planted share and never caps the class. Game (`actions/land_levers_tests.rs`): strips reach the
 sediment layer, the quality chain and the shade, with approval and rows; the drainage ban lowers the drained share slowly and
 refuses wetland drainage; rewetting peat lowers its emissions and nitrate; the measurement on the packages (ignored).
 
@@ -93,7 +100,7 @@ refuses wetland drainage; rewetting peat lowers its emissions and nitrate; the m
   only.
 - The strips act on surface delivery only; their effect on bank erosion (part of the channel source of the sediment
   layer) is not modelled, so the sediment loads of Alpine rivers hardly change.
-- Peat emissions are not yet added to the country's emissions of the climate layer; nutrient-poor bogs, forest on peat
-  and the slow subsidence of drained peat are not separated.
+- Only the player's change of the peat emissions enters the climate layer (the national path without land use does
+  not hold them); nutrient-poor bogs, forest on peat and the slow subsidence of drained peat are not separated.
 - The costs of rewetting (opportunity cost 580 to 2,030 EUR/ha and year in Germany, Domke, Gocht and Grethe; MoorFutures 35
   to 67 EUR/t CO2e) are those of the wetland order of the land-use project, not a separate price.

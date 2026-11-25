@@ -1,0 +1,250 @@
+//! Sub-daily hydrology in the game (roadmap item 18, `docs/modules/subdaily.md`): the hourly
+//! step nested in the daily model for the small catchments and the towns with storm-water
+//! basins ([`upstream_sim::subdaily`]). This file attaches the layer, records the highest hourly
+//! peak of every nested unit per season, and gives the season messages (flash floods), the
+//! inspector rows of the Rivers view and the data of its hydrograph chart.
+
+use std::path::Path;
+
+use upstream_sim::basin::BasinDay;
+use upstream_sim::rain_cascade::CascadeParams;
+use upstream_sim::subdaily::{SubdailyLayer, lag_hours};
+
+use crate::calendar::Date;
+use crate::game::Game;
+
+/// Settings of the nesting (`regions/common/subdaily.toml`).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Settings {
+    /// Units with at most this upstream area run the hourly step, km2.
+    pub nest_upstream_km2: f64,
+    /// A flash flood: an hourly peak of at least this specific discharge, m3/s per km2 of
+    /// upstream area, and at least `flash_ratio` times the day's mean flow.
+    pub flash_specific_m3s_km2: f64,
+    pub flash_ratio: f64,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            nest_upstream_km2: 150.0,
+            flash_specific_m3s_km2: 0.5,
+            flash_ratio: 1.5,
+        }
+    }
+}
+
+impl Settings {
+    fn from_toml(text: &str) -> Result<Self, String> {
+        let root: toml::Table = text.parse().map_err(|e: toml::de::Error| e.to_string())?;
+        let mut s = Self::default();
+        let get = |k: &str| -> Option<f64> {
+            let v = root.get(k)?;
+            let v = v.as_table().and_then(|t| t.get("value")).unwrap_or(v);
+            v.as_float().or_else(|| v.as_integer().map(|i| i as f64))
+        };
+        if let Some(v) = get("nest_upstream_km2") {
+            s.nest_upstream_km2 = v;
+        }
+        if let Some(v) = get("flash_specific_m3s_km2") {
+            s.flash_specific_m3s_km2 = v;
+        }
+        if let Some(v) = get("flash_ratio") {
+            s.flash_ratio = v;
+        }
+        Ok(s)
+    }
+}
+
+/// The highest hourly peak of a nested unit in a season.
+#[derive(Clone, Debug, PartialEq)]
+pub struct FlashPeak {
+    pub date: Date,
+    /// Instantaneous peak and the day's mean outflow, m3/s.
+    pub peak_m3s: f64,
+    pub daily_m3s: f64,
+    /// Flow at the unit outlet in each hour of that day, m3/s, and the rain of each hour, mm.
+    pub hours_m3s: [f64; 24],
+    pub rain_mm: [f64; 24],
+    /// Storm-water basins of the unit that day: inflow and throttled outflow, m3/s per hour.
+    pub storm_in_m3s: [f64; 24],
+    pub storm_out_m3s: [f64; 24],
+}
+
+/// Peaks of the nested units: the season being played and the past seasons.
+#[derive(Clone, Debug, Default)]
+pub struct FlashRecord {
+    pub settings: Settings,
+    /// Upstream area of every unit, km2.
+    pub upstream_km2: Vec<f64>,
+    /// The highest peak of every nested unit in the season being played or last played.
+    pub season: Vec<Option<FlashPeak>>,
+    /// Per season played: (decimal year of its start, highest peak per unit, NaN if not nested).
+    pub history: Vec<(f64, Vec<f64>)>,
+    /// Highest hourly urban inflow and throttled outflow of the basins per unit in the season,
+    /// m3/s.
+    pub storm_peaks: Vec<(f64, f64)>,
+}
+
+impl FlashRecord {
+    /// A new season.
+    pub fn begin_season(&mut self, units: usize) {
+        self.season = vec![None; units];
+        self.storm_peaks = vec![(0.0, 0.0); units];
+    }
+
+    /// Keeps the day's hours where they beat the season's peak.
+    pub fn record_day(&mut self, d: &BasinDay, date: Date) {
+        for (u, h) in d.subdaily.iter().enumerate() {
+            let Some(h) = h else { continue };
+            if let Some(sp) = self.storm_peaks.get_mut(u) {
+                let max = |a: &[f64; 24]| a.iter().copied().fold(0.0, f64::max);
+                sp.0 = sp.0.max(max(&h.storm_in_m3s));
+                sp.1 = sp.1.max(max(&h.storm_out_m3s));
+            }
+            let Some(slot) = self.season.get_mut(u) else {
+                continue;
+            };
+            if slot.as_ref().is_some_and(|p| p.peak_m3s >= h.peak_m3s) {
+                continue;
+            }
+            let mean = h.quick_m3s.iter().sum::<f64>() / 24.0;
+            *slot = Some(FlashPeak {
+                date,
+                peak_m3s: h.peak_m3s,
+                daily_m3s: h.daily_m3s,
+                hours_m3s: h.quick_m3s.map(|q| (h.daily_m3s + q - mean).max(0.0)),
+                rain_mm: h.rain_mm,
+                storm_in_m3s: h.storm_in_m3s,
+                storm_out_m3s: h.storm_out_m3s,
+            });
+        }
+    }
+
+    /// Closes the season that started at `t` (decimal year).
+    pub fn end_season(&mut self, t: f64) {
+        let peaks = self
+            .season
+            .iter()
+            .map(|p| p.as_ref().map_or(f64::NAN, |p| p.peak_m3s))
+            .collect();
+        self.history.push((t, peaks));
+    }
+
+    /// Whether the season's peak of `unit` is a flash flood.
+    pub fn is_flash(&self, unit: usize) -> bool {
+        let (Some(Some(p)), Some(a)) = (self.season.get(unit), self.upstream_km2.get(unit)) else {
+            return false;
+        };
+        p.peak_m3s >= self.settings.flash_specific_m3s_km2 * a
+            && p.peak_m3s >= self.settings.flash_ratio * p.daily_m3s.max(1e-9)
+    }
+}
+
+/// Attaches the hourly step to the game when the region has a cascade table
+/// (`regions/<region>/rain_cascade.toml`) and the nesting settings (`regions/common/
+/// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
+/// lag of each from Kirpich's time of concentration over a flow path after Hack's law.
+pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), String> {
+    let (Ok(cascade), Ok(settings)) = (
+        std::fs::read_to_string(regions_dir.join(region).join("rain_cascade.toml")),
+        std::fs::read_to_string(regions_dir.join("common").join("subdaily.toml")),
+    ) else {
+        return Ok(());
+    };
+    let cascade = CascadeParams::from_toml(&cascade)?;
+    let settings = Settings::from_toml(&settings)?;
+    let package = game.package();
+    let n = package.reaches.len();
+    let mut upstream = vec![0.0; n];
+    for (u, r) in package.reaches.iter().enumerate() {
+        let mut v = Some(u);
+        while let Some(k) = v {
+            upstream[k] += r.area_km2;
+            v = package.reaches[k].downstream;
+        }
+    }
+    let nested: Vec<bool> = upstream
+        .iter()
+        .map(|a| *a <= settings.nest_upstream_km2)
+        .collect();
+    let lag: Vec<f64> = (0..n)
+        .map(|u| {
+            // Hack (1957): main stream length 1.4 A^0.6 (miles, square miles).
+            let a_mi2 = upstream[u] / 2.59;
+            let length_m = 1.4 * a_mi2.powf(0.6) * 1609.0;
+            let g = &package.geometry[u];
+            let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
+            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
+        })
+        .collect();
+    game.basin_mut().subdaily = Some(SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018));
+    game.subdaily = FlashRecord {
+        settings,
+        upstream_km2: upstream,
+        ..FlashRecord::default()
+    };
+    Ok(())
+}
+
+/// Flash floods of the last season, per unit.
+pub fn season_messages(game: &Game) -> Vec<(usize, String)> {
+    let r = &game.subdaily;
+    (0..r.season.len())
+        .filter(|&u| r.is_flash(u))
+        .filter_map(|u| {
+            let p = r.season[u].as_ref()?;
+            let hour = p
+                .hours_m3s
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.total_cmp(b.1))
+                .map_or(0, |x| x.0);
+            Some((
+                u,
+                format!(
+                    "Flash flood in unit {u} on {}: the stream rose to {:.0} m3/s around {hour}:00, {:.1} times the day's mean, after {:.0} mm of rain in the wettest hour.",
+                    p.date,
+                    p.peak_m3s,
+                    p.peak_m3s / p.daily_m3s.max(1e-9),
+                    p.rain_mm.iter().copied().fold(0.0, f64::max)
+                ),
+            ))
+        })
+        .collect()
+}
+
+/// Inspector rows of the Rivers view for a nested unit.
+pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)> {
+    if view_id != "rivers" {
+        return Vec::new();
+    }
+    let r = &game.subdaily;
+    let Some(Some(p)) = r.season.get(unit) else {
+        return Vec::new();
+    };
+    let mut rows = vec![(
+        "Hourly peak".into(),
+        format!(
+            "{:.1} m3/s on {} ({:.1} times the day's mean of {:.1} m3/s){}",
+            p.peak_m3s,
+            p.date,
+            p.peak_m3s / p.daily_m3s.max(1e-9),
+            p.daily_m3s,
+            if r.is_flash(unit) {
+                ": a flash flood"
+            } else {
+                ""
+            }
+        ),
+    )];
+    if let Some((inflow, outflow)) = r.storm_peaks.get(unit).filter(|s| s.0 > 0.0) {
+        rows.push((
+            "Storm-water basins".into(),
+            format!(
+                "the throttle held the town's hourly runoff of up to {inflow:.2} m3/s to {outflow:.2} m3/s"
+            ),
+        ));
+    }
+    rows
+}

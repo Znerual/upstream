@@ -3,7 +3,7 @@
 //! of the status.
 
 use upstream_game::groups::Shock;
-use upstream_sim::ecology::ReachInput;
+use upstream_sim::ecology::{ReachInput, Survey};
 use upstream_sim::hydropower::PlantKind;
 
 use super::{Action, Campaign};
@@ -12,21 +12,23 @@ use crate::game::{Game, SeasonReport};
 use crate::hydro::HydroSeason;
 
 impl Campaign {
-    /// Impassable barriers of every unit before the player's fish passes. With the barrier survey
-    /// of the package (the NGP transverse structures) its impassable barriers plus the weirs of
-    /// the plants the player built; without it the weirs of the run-of-river plants and the dams
-    /// of the reservoirs in the river (lakes are natural, storage powerhouses no barrier).
+    /// Impassable barriers of every unit before the player's fish passes. With the survey of the
+    /// package (the NGP transverse structures) its impassable barriers in the fish regions plus
+    /// the weirs of the plants the player built; without it the weirs of the run-of-river plants
+    /// and the dams of the reservoirs in the river (lakes are natural, storage powerhouses no
+    /// barrier).
     pub fn barriers(&self, game: &Game) -> Vec<usize> {
-        let mut out = vec![0usize; self.units];
-        let year = game.current_date().map_or(i32::MIN, |d| d.season_year());
+        let mut out = self.player_weirs(game);
         let survey = self.ecology.as_ref().map(|e| &e.survey);
         let surveyed = |u: usize| survey.is_some_and(|s| s.get(u).is_some_and(Option::is_some));
+        let year = game.current_date().map_or(i32::MIN, |d| d.season_year());
         if let Some(h) = self.hydro.as_ref() {
             for (i, p) in h.plants().iter().enumerate() {
                 let built = h.player.iter().any(|(_, k)| *k == i);
                 if p.plant.kind == PlantKind::RunOfRiver
                     && p.plant.operating(year)
-                    && (built || !surveyed(p.plant.unit))
+                    && !built
+                    && !surveyed(p.plant.unit)
                     && let Some(b) = out.get_mut(p.plant.unit)
                 {
                     *b += 1;
@@ -43,20 +45,65 @@ impl Campaign {
         }
         if let Some(s) = survey {
             for (b, row) in out.iter_mut().zip(s) {
-                if let Some((impassable, _, _)) = row {
-                    *b += impassable;
+                if let Some(row) = row {
+                    *b += row.fish_barriers().0;
                 }
             }
         }
         out
     }
 
-    /// Passable barriers and river length of the survey of a unit.
-    pub(super) fn survey_of(&self, unit: usize) -> (usize, Option<f64>) {
+    /// Weirs of the run-of-river plants the player built, per unit.
+    fn player_weirs(&self, game: &Game) -> Vec<usize> {
+        let mut out = vec![0usize; self.units];
+        let year = game.current_date().map_or(i32::MIN, |d| d.season_year());
+        if let Some(h) = self.hydro.as_ref() {
+            for (i, p) in h.plants().iter().enumerate() {
+                let built = h.player.iter().any(|(_, k)| *k == i);
+                if built
+                    && p.plant.kind == PlantKind::RunOfRiver
+                    && p.plant.operating(year)
+                    && let Some(b) = out.get_mut(p.plant.unit)
+                {
+                    *b += 1;
+                }
+            }
+        }
+        out
+    }
+
+    /// The survey of a unit (none without one).
+    pub(super) fn survey_of(&self, unit: usize) -> Option<&Survey> {
         self.ecology
             .as_ref()
-            .and_then(|e| e.survey.get(unit).copied().flatten())
-            .map_or((0, None), |(_, p, km)| (p, Some(km)))
+            .and_then(|e| e.survey.get(unit))
+            .and_then(Option::as_ref)
+    }
+
+    /// The survey of a unit as the season sees it: the weirs of the player's plants as barriers
+    /// of the unit's fish region, and on the player's units the residual-flow and peaking laws
+    /// in force (their level moves that share of the surveyed reaches below good to good: the
+    /// laws make the existing plants meet the QZV values).
+    fn season_survey(&self, unit: usize, weirs: usize) -> Option<Survey> {
+        let mut s = self.survey_of(unit)?.clone();
+        if weirs > 0 {
+            s.barriers.push((s.fish_region, weirs, 0));
+        }
+        if self.owners.is_own(unit) {
+            let r = self.inputs.residual_flow_level.clamp(0.0, 1.0);
+            for i in 1..4 {
+                let moved = r * s.residual_km[i];
+                s.residual_km[i] -= moved;
+                s.residual_km[0] += moved;
+            }
+            let p = self.inputs.peaking_limit_level.clamp(0.0, 1.0);
+            for i in 1..3 {
+                let moved = p * s.peaking_km[i];
+                s.peaking_km[i] -= moved;
+                s.peaking_km[0] += moved;
+            }
+        }
+        Some(s)
     }
 
     /// Scores the season's reaches; returns the ecology index (the length-weighted mean class
@@ -79,9 +126,15 @@ impl Campaign {
                 .collect()
         };
         let barriers = self.barriers(game);
+        let weirs = self.player_weirs(game);
         let mut inputs: Vec<ReachInput> = (0..units)
             .map(|u| {
                 let g = &game.package().geometry[u];
+                let ssc = report
+                    .unit_ssc_mg_l
+                    .get(u)
+                    .zip(report.natural_ssc_mg_l.get(u))
+                    .map(|(a, n)| (a - n).max(0.0));
                 ReachInput {
                     altered: column(&report.daily_unit_outflow_m3s, u),
                     natural: column(&report.daily_natural_outflow_m3s, u),
@@ -97,8 +150,8 @@ impl Campaign {
                         .copied()
                         .zip(report.unit_phosphorus_mg_l.get(u).copied()),
                     barriers: barriers[u],
-                    passable: self.survey_of(u).0,
-                    river_km: self.survey_of(u).1,
+                    survey: self.season_survey(u, weirs[u]),
+                    ssc_excess_mg_l: ssc,
                     fish_passes: self
                         .ecology
                         .as_ref()
@@ -115,14 +168,16 @@ impl Campaign {
                                 .map_or(0.0, |f| f.params.area_m2 / 1e4);
                             (ha / p).clamp(0.0, 1.0)
                         }),
-                    // Streams through fields: the share of their banks with a strip.
+                    // Streams through fields with strips: the share of their banks planted (the
+                    // element only where strips exist, `upstream_sim::ecology::score`).
                     riparian_share: game
                         .basin()
                         .sediment
                         .as_ref()
                         .and_then(|s| s.units.get(u))
                         .filter(|f| f.field_bank_share >= 0.2 && f.stream_km > 0.0)
-                        .map(|_| self.works(None)[u].buffer),
+                        .map(|_| self.works(None)[u].buffer)
+                        .filter(|b| *b > 0.0),
                     ..ReachInput::default()
                 }
             })

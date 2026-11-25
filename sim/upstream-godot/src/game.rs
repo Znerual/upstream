@@ -128,6 +128,15 @@ pub struct SeasonReport {
     pub unit_temp_max_c: Vec<f64>,
     pub unit_nitrate_n_mg_l: Vec<f64>,
     pub unit_phosphorus_mg_l: Vec<f64>,
+    /// Season mean suspended sediment of every reach and of the natural reference (its fields
+    /// under grass cover), mg/L; empty without the sediment layer or the reference.
+    pub unit_ssc_mg_l: Vec<f64>,
+    pub natural_ssc_mg_l: Vec<f64>,
+    /// Hazard triggers of the season (river ice jams, debris flows, avalanches; [`Game::attach_hazards`])
+    /// with their day, and the thickest ice (cm) and the days with an ice cover of every unit.
+    pub hazards: Vec<(Date, upstream_sim::hazards::HazardEvent)>,
+    pub unit_ice_max_cm: Vec<f64>,
+    pub unit_ice_days: Vec<u32>,
     /// Water net taken out of the basin by water use and lakes during the season, mm over the
     /// basin: withdrawals minus the return flows decided, minus precipitation on and plus
     /// evaporation from water bodies. Enters [`SeasonReport::balance_error_mm`].
@@ -210,6 +219,9 @@ pub struct CampaignFacts {
     /// could plant, ha; empty without player actions.
     pub levers: Vec<crate::actions::land_levers::UnitLevers>,
     pub strip_ha: Vec<f64>,
+    /// Managed recharge: per season played (decimal year) the water every unit's works put into
+    /// the aquifer, m3 (basins, injection, bank filtrate; `actions/recharge.rs`).
+    pub recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Strictness of the drainage ban in force (0 none).
     pub drainage_ban: f64,
 }
@@ -228,9 +240,11 @@ pub struct ReachFact {
     /// Barriers and fish passes of the reach.
     pub barriers: usize,
     pub fish_passes: usize,
-    /// River km of the barrier survey and the density of open barriers up to which continuity
-    /// is good (per km); `None` without a survey (the barriers are the plants' weirs and dams).
-    pub survey_km: Option<(f64, f64)>,
+    /// Hydromorphological survey of the reach (none without one: the barriers are then the
+    /// plants' weirs and dams) and the weighted density of open barriers up to which continuity
+    /// is good (per km of fish river).
+    pub survey: Option<upstream_sim::ecology::Survey>,
+    pub density_good: f64,
 }
 
 /// A hydropower plant as the map shows it.
@@ -316,6 +330,16 @@ pub struct Game {
     natural: Option<Basin>,
     /// Outflow of the natural reference on the day just stepped.
     natural_day: Option<Vec<f64>>,
+    /// Hourly peaks of the units with the sub-daily step (`subdaily_game.rs`).
+    pub subdaily: crate::subdaily_game::FlashRecord,
+    /// River ice and mass movements (`upstream_sim::hazards`), the triggers and the ice of the
+    /// season so far.
+    hazards: Option<upstream_sim::hazards::Hazards>,
+    hazard_season: (
+        Vec<(Date, upstream_sim::hazards::HazardEvent)>,
+        Vec<f64>,
+        Vec<u32>,
+    ),
 }
 
 impl Game {
@@ -658,6 +682,9 @@ impl Game {
             facts: CampaignFacts::default(),
             natural: None,
             natural_day: None,
+            subdaily: crate::subdaily_game::FlashRecord::default(),
+            hazards: None,
+            hazard_season: (Vec::new(), Vec::new(), Vec::new()),
         };
         game.model.water = water;
         if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
@@ -822,6 +849,37 @@ impl Game {
         if let Some(recorder) = self.recorder.as_mut() {
             recorder.record(&forcing, &result);
         }
+        if let Some(h) = self.hazards.as_mut() {
+            let water: Vec<f64> = self
+                .model
+                .concentrations()
+                .iter()
+                .map(|c| c.temp_c)
+                .collect();
+            let air: Vec<f64> = forcing.iter().map(|f| f.temperature).collect();
+            let precip: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
+            let date = self.package.dates[day];
+            let events = h.step(
+                date.year,
+                date.month,
+                &water,
+                &air,
+                &precip,
+                &result.outflow,
+            );
+            let (list, max, days) = &mut self.hazard_season;
+            if max.len() != h.ice.len() {
+                *max = vec![0.0; h.ice.len()];
+                *days = vec![0; h.ice.len()];
+            }
+            for (u, ice) in h.ice.iter().enumerate() {
+                if ice.covered {
+                    days[u] += 1;
+                    max[u] = max[u].max(ice.thickness_cm);
+                }
+            }
+            list.extend(events.into_iter().map(|e| (date, e)));
+        }
         if let Some(n) = self.natural.as_mut() {
             // The reference sees the package weather (the land-use effects of the player are
             // not natural) and the calendar of the model.
@@ -833,13 +891,22 @@ impl Game {
     }
 
     /// Starts the natural reference of the ecology model from the state now: a copy of the basin
-    /// without water use, quality chain and reservoirs (lakes stay), stepped in lockstep with the
-    /// game from the next day (`docs/modules/ecology.md`). Reservoirs placed later by the
+    /// without water use, quality chain and reservoirs (lakes stay), with the fields under grass
+    /// cover in its sediment layer, stepped in lockstep with the game from the next day (`docs/modules/ecology.md`). Reservoirs placed later by the
     /// water-body schedule never enter it.
     pub fn attach_natural_reference(&mut self) {
         let mut n = self.model.clone();
         n.water = None;
         n.quality = None;
+        // The sediment reference: the same catchment with its fields under the grassland cover
+        // factor (the fine sediment of the arable land is the pressure the status counts).
+        if let Some(s) = n.sediment.as_mut() {
+            let grass = s.params.cover.get("grass").copied();
+            let group = s.params.care_group.clone();
+            if let Some(c) = grass {
+                s.params.cover.insert(group, c);
+            }
+        }
         let reservoirs: Vec<usize> = (0..n.river.waterbodies.len())
             .filter(|&i| {
                 matches!(
@@ -852,6 +919,40 @@ impl Game {
             n.remove_waterbody(i);
         }
         self.natural = Some(n);
+    }
+
+    /// Starts the hazard triggers (`upstream_sim::hazards`): river ice from the water temperature
+    /// of the quality chain (else the air), debris flows on the torrents (the reach gradient of
+    /// the sediment layer; none without it) and avalanches on the high units.
+    pub fn attach_hazards(
+        &mut self,
+        params: upstream_sim::hazards::HazardParams,
+        mean_flow_m3s: &[f64],
+    ) {
+        let units = self.package.units();
+        let terrain = (0..units)
+            .map(|u| upstream_sim::hazards::UnitTerrain {
+                channel_slope: self
+                    .model
+                    .sediment
+                    .as_ref()
+                    .and_then(|s| s.units.get(u))
+                    .map(|f| f.channel_slope),
+                mean_elevation_m: self.package.geometry[u].mean_elevation_m,
+                mean_flow_m3s: mean_flow_m3s.get(u).copied().unwrap_or(0.0),
+            })
+            .collect();
+        self.hazards = Some(upstream_sim::hazards::Hazards::new(params, terrain));
+    }
+
+    /// Whether the hazard triggers run.
+    pub fn has_hazards(&self) -> bool {
+        self.hazards.is_some()
+    }
+
+    /// The hazard layer (validation: the probe of a unit).
+    pub fn hazards_mut(&mut self) -> Option<&mut upstream_sim::hazards::Hazards> {
+        self.hazards.as_mut()
     }
 
     /// Whether the natural reference runs.
@@ -1009,6 +1110,11 @@ impl Game {
             unit_temp_max_c: Vec::new(),
             unit_nitrate_n_mg_l: Vec::new(),
             unit_phosphorus_mg_l: Vec::new(),
+            unit_ssc_mg_l: Vec::new(),
+            natural_ssc_mg_l: Vec::new(),
+            hazards: Vec::new(),
+            unit_ice_max_cm: Vec::new(),
+            unit_ice_days: Vec::new(),
             water_use_net_mm: 0.0,
             withdrawn_m3: 0.0,
             supply_deficit_m3: 0.0,
@@ -1017,11 +1123,15 @@ impl Game {
         let mut quality_flow: Vec<f64> = Vec::new();
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
+        self.subdaily.begin_season(units);
         if let Some(l) = self.landscape.as_mut() {
             l.take_added_m3();
         }
         // The sediment season starts with this season (the days before the campaign are not counted).
         if let Some(layer) = self.model.sediment.as_mut() {
+            layer.take_season();
+        }
+        if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
             layer.take_season();
         }
         while self.cursor < self.package.dates.len()
@@ -1031,6 +1141,7 @@ impl Game {
             let d = self.step_day(day);
             self.cursor += 1;
             report.end = self.package.dates[day];
+            self.subdaily.record_day(&d, self.package.dates[day]);
             report.days += 1;
             report.precipitation_mm += d.precipitation;
             report.rain_mm += d.rain;
@@ -1126,6 +1237,11 @@ impl Game {
             l.finish_land_weather_season();
         }
         report.storage_end_mm = self.model.storage_mm();
+        if self.model.subdaily.is_some() {
+            self.subdaily.end_season(
+                f64::from(report.start.year) + f64::from(report.start.day_of_year()) / 365.25,
+            );
+        }
         if let Some(recorder) = self.recorder.take() {
             let truth = recorder.finish(&self.model);
             self.knowledge.observe(&truth);
@@ -1141,7 +1257,20 @@ impl Game {
                 report.season as usize,
                 mid_year,
             );
+            if let Some(last) = l.sediment_history.last()
+                && self.model.sediment.is_some()
+            {
+                report.unit_ssc_mg_l = last.ssc_mean_mg_l.clone();
+            }
         }
+        if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
+            let s = layer.take_season();
+            report.natural_ssc_mg_l = (0..s.ssc_sum.len()).map(|i| s.ssc_mean(i)).collect();
+        }
+        let (list, max, days) = std::mem::take(&mut self.hazard_season);
+        report.hazards = list;
+        report.unit_ice_max_cm = max;
+        report.unit_ice_days = days;
         Some(report)
     }
 }

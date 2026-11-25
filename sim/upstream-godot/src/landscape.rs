@@ -603,8 +603,11 @@ impl Landscape {
                         .map_err(|_| "class_areas.csv: bad area")?;
                 }
             }
-            // The game uses the demand of the irrigated fields only (rainfed fields ask for nothing).
-            let system = IrrigationSystem::new(&table, &area, None).irrigated_only();
+            // The irrigated fields carry the demand; the rainfed fields of the food crops (all but
+            // grassland) ask for nothing and give the yields of the food system
+            // (`upstream_game::food`).
+            let system = IrrigationSystem::new(&table, &area, None)
+                .irrigated_and_crops(|c| c != "grassland");
             let irrigated_ha: f64 = system.irrigated_area_ha().iter().sum();
             landscape.irrigation = Some(Irrigation {
                 system,
@@ -684,9 +687,75 @@ impl Landscape {
             .map_or(Vec::new(), |i| i.system.irrigated_area_ha())
     }
 
+    /// Cropland of the units `own` accepts now (after the player's land-use changes) over the
+    /// cropland of the package's land-cover history in `year` (`None` without the land-cover
+    /// layer): the food system scales the harvest of the crops with it (`upstream_game::food`).
+    pub fn cropland_ratio(
+        &self,
+        basin: &Basin,
+        year: i32,
+        own: impl Fn(usize) -> bool,
+    ) -> Option<f64> {
+        let d = self.landcover.as_ref()?;
+        let lc = basin.landcover.as_ref()?;
+        let crop = lc.classes().iter().position(|c| c.name == "crop")?;
+        let history = d.shares_in(year);
+        let (mut now, mut then) = (0.0, 0.0);
+        for u in (0..history.len()).filter(|u| own(*u)) {
+            let a = lc.unit_area_km2(u);
+            now += a * lc.shares(u).get(crop).copied().unwrap_or(0.0);
+            then += a * history[u].get(crop).copied().unwrap_or(0.0);
+        }
+        (then > 0.0).then(|| now / then)
+    }
+
     /// Irrigated area of the fields, ha (0 without irrigation).
     pub fn irrigated_ha(&self) -> f64 {
         self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)
+    }
+
+    /// The finished field seasons since the last call, with the crop names (empty without
+    /// irrigation).
+    pub fn take_harvests(
+        &mut self,
+    ) -> (
+        Vec<upstream_sim::water_use::irrigation::Harvest>,
+        Vec<String>,
+    ) {
+        self.irrigation
+            .as_mut()
+            .map_or((Vec::new(), Vec::new()), |i| {
+                (i.system.take_harvests(), i.system.crop_names().to_vec())
+            })
+    }
+
+    /// The food levers on the fields (`upstream_game::food`): a share `shift` of the maize area
+    /// sown with soybean and sunflower, and the irrigated area of every crop raised by the
+    /// multiple `expansion` from its rainfed fields.
+    pub fn set_field_levers(&mut self, shift: f64, expansion: f64) {
+        let Some(i) = self.irrigation.as_mut() else {
+            return;
+        };
+        let names = i.system.crop_names().to_vec();
+        let area = i.system.base_area_by_crop();
+        let of = |n: &str| names.iter().position(|c| c == n);
+        let mut factor = vec![1.0; names.len()];
+        if let Some(m) = of("maize_grain") {
+            let moved = shift.clamp(0.0, 1.0) * area[m];
+            factor[m] = 1.0 - shift.clamp(0.0, 1.0);
+            let targets: Vec<usize> = ["soybean", "sunflower"]
+                .iter()
+                .filter_map(|n| of(n))
+                .collect();
+            let to: f64 = targets.iter().map(|t| area[*t]).sum();
+            for t in targets {
+                if to > 0.0 {
+                    factor[t] = 1.0 + moved / to;
+                }
+            }
+        }
+        i.system.set_levers(&factor, expansion);
+        i.irrigated_ha = i.system.irrigated_area_ha().iter().sum();
     }
 
     /// CO2 concentration of a year, ppm: the climate layer's series if set, else the package's.
@@ -918,9 +987,9 @@ impl Landscape {
         if let Some(q) = self.quality.as_mut() {
             q.after_day(result);
         }
-        if let Some(irr) = self.irrigation.as_mut()
-            && irr.irrigated_ha > 0.0
-        {
+        // The fields grow every day: the irrigated ones with the water delivered, the rainfed
+        // ones of the food crops for their yield (`take_harvests`).
+        if let Some(irr) = self.irrigation.as_mut() {
             let mut delivered = vec![1.0; self.units];
             if let Some(a) = &result.allocation {
                 for c in a

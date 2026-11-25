@@ -1,0 +1,82 @@
+# Sub-daily hydrology: hourly rain, flash floods, storm-water throttles
+
+Roadmap item 18 (`docs/design.md`, section 9). Code: `sim/upstream-sim/src/rain_cascade.rs` (daily-to-hourly rain
+cascade, its fit and statistics), `subdaily.rs` (the nested layer), `soil.rs` (`SoilLayers::rain_hours`,
+`hourly_infiltration_excess`), `stormwater.rs` (`DetentionBasin::step_hours`), the nesting in `basin.rs`
+(`Basin::subdaily`, `BasinDay::subdaily`); CLI `sim/upstream-cli/src/rain_cmd.rs`; game
+`sim/upstream-godot/src/subdaily_game.rs` (attach, season peaks, messages, inspector rows), `views.gd flash_chart`.
+Tables: `regions/austria/rain_cascade.toml` (fitted), `regions/common/subdaily.toml` (nesting, flash-flood thresholds).
+Validation: `docs/validation/` (entry "Sub-daily hydrology: rain cascade and flash-flood peaks").
+
+## 1. Hourly rain
+
+A microcanonical multiplicative random cascade (Olsson 1998, HESS 2, 19-30; classes after Guentner et al. 2001, HESS
+5, 145-164, and Mueller and Haberlandt 2018, Journal of Hydrology 556, 847-864) splits the day into 8 + 16 hours,
+16 into 8 + 8, then halves down to hours. A wet box goes all to the first child (`P(1/0)`), all to the second
+(`P(0/1)`) or splits with a Beta-distributed share. The probabilities and Beta parameters depend on the level, the
+season (April to September or October to March), the position of the box (isolated, starting, enclosed, ending, from
+its wet or dry neighbours) and its volume (quartile class of the wet boxes of the level); classes with fewer than 10
+boxes take the pooled statistics of the neighbouring volume classes, the level, or the season. The day's volume is kept
+exactly; draws are deterministic per seed, unit and day.
+
+Fit (`upstream-cli rain cascade-fit`) on six GeoSphere Austria hourly stations (Stationsdaten-v2 1 h, CC BY 4.0,
+https://doi.org/10.60669/9bdm-yq93; 2008-2023): Lunz am See, Weyer, Lilienfeld-Tarschberg, Kremsmuenster,
+Windischgarsten, St. Poelten. Check (`rain cascade-check`) on six others: Waidhofen an der Ybbs, Amstetten, Mariazell,
+Oberndorf an der Melk, Wachtberg bei Steyr, Melk. On the held-out stations the share of the wettest hour of a wet day
+is within 1.4 %, the 99th percentile of wet hours 5 % high, the mean annual maximum hour 13 % high, the wet hours per
+wet day 11 % high (validation entry).
+
+## 2. Nesting
+
+`Basin::subdaily` (`SubdailyLayer`): a list of nested units, the lag of each, a seed. Every day:
+
+1. The day's precipitation of each nested unit is disaggregated; the hourly shares go to the land step.
+2. **Infiltration excess** of the layered soil: with the shares, `sum_h (P s_h - F / 24)+` instead of the daily
+   expectation `P exp(-F / P)` (Eagleson 1978; the daily formula is the expectation of the hourly one for exponential
+   intensities over 24 hours, test in `soil.rs`). Convective bursts shed more water at the surface; the rest of the
+   land step is unchanged.
+3. **Storm-water basins** of a nested unit step by the hour (`DetentionBasin::step_hours`): the town runoff of the day
+   in the rain's hourly shares, the throttle releasing `1 - exp(-1 / (24 T))` of the store each hour, spilling above the
+   volume within the hour. The throttle now cuts the hourly urban peak (test
+   `the_hourly_throttle_cuts_the_urban_peak`).
+4. **Flash flood**: the quick part of the unit's local runoff (Lyne and Hollick 1979 digital filter, `a = 0.925`,
+   Nathan and McMahon 1990) follows the rain's hourly shares (the basin outflow its own hours) through a linear reservoir
+   with the unit's lag: 0.6 times Kirpich's (1940) time of concentration `t_c = 0.0195 L^0.77 S^-0.385` minutes, `L` the
+   main stream length after Hack's (1957) law `1.4 A^0.6` (miles, square miles), `S` twice the unit's mean height above
+   its outlet over `L`. The instantaneous peak is the daily outflow of the unit plus the hourly deviation of the local
+   quick flow from its daily mean.
+
+The river network stays daily. Units without nesting, and basins without the layer (the country model), run the daily
+model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested
+unit identical).
+
+## 3. In the game
+
+- `regions/common/subdaily.toml`: units with at most 150 km2 of upstream area are nested, and every unit whose towns have
+  storm-water basins. On the Ybbs at Greimpersdorf the run to 2019 takes 5.6 s instead of 4.6 s.
+- Season message "Flash flood" (an hourly peak of at least 0.5 m3/s per km2 of upstream area and 1.5 times the day's
+  mean), inspector rows of the Rivers view (the season's highest hourly peak; for towns with basins the hourly inflow
+  and the throttled outflow), and the chart "Highest hourly peak of the season" (the day's flow hour by hour against its
+  daily mean, the basins' inflow and outflow).
+
+## 4. Validation
+
+Mean annual maxima 2006-2019 (`actions::subdaily_tests::measure_flash_flood_peaks_against_ehyd`, ignored) against
+eHYD (monthly maxima of the instantaneous flow and daily means, CC BY 4.0):
+
+| Gauge (unit) | Hourly peak m3/s | Observed instantaneous | Daily, simulated | Daily, observed | Median ratio, simulated | Observed |
+|---|---:|---:|---:|---:|---:|---:|
+| Ois at Lunz am See, 117.9 km2 (unit 21, 114.1 km2) | 76.0 | 96.2 | 48.9 | 61.5 | 1.51 | 1.62 |
+| Kleine Ybbs at Ybbsitz, 98.5 km2 (unit 15, 107.6 km2) | 74.5 | 67.5 | 34.2 | 34.2 | 2.22 | 1.92 |
+
+Nothing of the peaks was tuned (the lag from Kirpich and Hack, the filter constant from the literature). The ratio of the
+peak to the daily maximum is within 7 % (Ois) and 16 % (Kleine Ybbs) of the observed; the level follows the daily
+model (Ois 20 % low in both). The outlet runoff changes by 0.1 %.
+
+## 5. Limits
+
+- The rain of the units is disaggregated independently: no storm cell crosses units, no areal reduction.
+- The instantaneous peak adds only the local quick flow: peaks arriving from nested units upstream within the same day
+  are not routed by the hour.
+- Snowmelt keeps its daily rate; the hourly shares act on rain.
+- The storm-water basins of 1950s towns are tiny (almost no sealed area), so the throttle shows only in later decades.

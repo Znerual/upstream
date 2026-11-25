@@ -116,13 +116,21 @@ mean outflow for the settling rate; the surface area at the current volume enter
 ### Aquifers (`groundwater.rs`, `karst.rs`)
 
 Per cell and day: `AquiferWater { volume = (head - bottom) * area * specific_yield, outflow =
-drained + pumping }` from `StepBalance` and the head vector (karst units: conduit plus matrix
+drained + pumping + lateral outflow }` from `StepBalance` (with `link_flow`, the Darcy flow of
+every link over the day) and the head vector (karst units: conduit plus matrix
 store as volume, spring flow as outflow). Recharge (mm) from `land::step` percolation drives the
 leaching: leaching g N = surplus x leaching fraction x area / 365, passed through
 `Vadose::step`, whose output goes to `AquiferQuality::step`. Salt: recharge volume x recharge
 TDS plus external sources (intrusion from a Ghyben-Herzberg module, irrigation return). The
 same per-cell drain water leaves with the cell concentration; the load handed to the river is
-`drained volume x concentration` (to be added to that reach's local load by the caller).
+`drained volume x concentration` (to be added to that reach's local load by the caller). The
+lateral outflow to neighbouring cells carries the cell's nitrate and solids with it
+(`GroundwaterQuality::receive_lateral`, upwind, at the end of the day, mass conserved): an upland
+cell without a drain hands its leaching down to the valley cells that drain to the river. Without
+this transport (until 2026-11-25) such a cell kept all its leaching and lost it only to its wells,
+so its nitrate rose to leaching / pumping: 145 to 245 mg NO3/L in the tap water of the lowland
+units of the Ybbs at Greimpersdorf (Haag 158 mg/L beside a river of 20 mg/L); test
+`coupling::lateral_aquifer_flow_carries_nitrate_downhill`.
 
 ### Drinking water and health (turn level)
 
@@ -149,6 +157,23 @@ blooms lower log removal; polluted tap water downgrades the service level; flood
 Non-negative states are asserted in the long runs.
 
 ## 6. Known limits
+
+- Groundwater nitrate against the GZUEV groundwater bodies (2015-2019 means, BML Nitratbericht 2024,
+  Zusatzband), Ybbs at Greimpersdorf, with the denitrification of section 9 tuned on two bodies:
+  Molasse units 27.4 mg NO3/L (NOe Alpenvorland 27.0, tuned), Flysch units 8.3 (Flyschzone 8.1,
+  tuned); not tuned: Quaternary units 16.6 (Ybbstal / Ybbser Scheibe 26.9: low by 38 %, the
+  valley cells receive denitrified water from the Molasse and Flysch cells), limestone units 2.8
+  and Opponitz 1.7 (Noerdliche Kalkalpen 4.5: low). Haag's tap water 27.0 mg/L. The outlet river
+  falls from 6.2 to 4.4 mg NO3/L (Ybbs at Amstetten, 20 km below, 8.28). The leaching share 0.30 of
+  the surplus is checked, not tuned: the Austrian inventory's FracLEACH 0.15 of the N inputs (Eder et
+  al. 2015, lysimeters, arable about 0.25 and grassland about 0.02; secondary) is about 0.45 of the
+  surplus at the national inputs of 129 kg N/ha and surplus of 40 kg N/ha (Eurostat aei_pr_gnb,
+  2015-2019), so 0.30 is not the cause of the former excess.
+  `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.
+- A nearly dry aquifer cell (saturated volume below `DRY_CELL_M3`, 1e4 m3) keeps at most the
+  concentration of the water entering it; the rest is held in the unsaturated zone above it and
+  returns when the cell fills (`GroundwaterQuality::held_n_g`; test
+  `a_dry_cell_holds_its_nitrate_above_it_until_it_fills`). Before, such cells reached 1e9 mg/L.
 
 - Single-box lake phosphorus: the hypolimnetic release enters the whole-lake pool at once.
 - Lake thermal scheme is a two-layer heuristic, no ice, constant epilimnion depth; sediment
@@ -530,9 +555,15 @@ modelled, so the river FC comes from the plants only.
   box; the karst part goes directly into the karst store's box. Drain mass (cell) and spring mass
   (karst, minus the part withdrawn at the spring) enter the unit's reach with the local load the
   same day (`BasinDay::groundwater`). Recharge carries geogenic dissolved solids. Pumping and
-  spring intakes leave with the store concentration. `Basin::spin_up_groundwater_quality` fills
-  the stores with the steady state for mean flows (a store without outflow is capped at 200 years
-  of residence).
+  spring intakes leave with the store concentration. Denitrification of the aquifer cells is
+  first order (Boettcher et al. 1989): `k = s ln 2 / t_half` with the half-life of nitrate in reduced
+  groundwater, 2.5 years (1.4 to 3.5 in the WEKU model of Kunkel and Wendland), times the reduced
+  share `s` of the unit's dominant rock (Molasse 0.025 and Flysch 0.45 tuned, Quaternary gravels,
+  limestone and other rocks 0: oxic); `SupplyQuality::denitrification_per_day`. The lateral flow between aquifer cells
+  carries the cell concentration to the cell it enters. `Basin::spin_up_groundwater_quality` fills
+  the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
+  taken by falling head so that every feeding cell comes first (a store without outflow is capped
+  at 200 years of residence).
 - **Mass balance.** Tests close the budgets: lake (all constituents, run budget of TDS,
   N, P through the basin), groundwater N (leaching in = river + denitrified + storage change,
   and drain plus spring mass = local load seen by the river).

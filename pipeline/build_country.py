@@ -220,7 +220,8 @@ class Country:
         bundle = br.ehyd_bundle("owf")
         have = {p.stem.rsplit("-", 1)[1] for p in (bundle / "Q-Tagesmittel").glob("*.csv")}
         rows = csv.DictReader((bundle / "messstellen_owf.csv").read_text(encoding="latin-1").splitlines(), delimiter=";")
-        num = lambda v: float(v.replace(",", ".")) if v.strip() else float("nan")
+        def num(v):
+            return float(v.replace(",", ".")) if v.strip() else float("nan")
         selected = []
         for r in rows:
             hzb = r["hzbnr01"].strip()
@@ -230,7 +231,8 @@ class Country:
             row, col = self.grid_cell(num(r["xrkko08"]), num(r["yhkko09"]), 31287)
             series = self.gauge_series(int(hzb))
             # The Rust CSV reader takes no quoting: no commas in names.
-            clean = lambda v: v.strip().replace(",", " ")
+            def clean(v):
+                return v.strip().replace(",", " ")
             selected.append({"hzb": hzb, "name": clean(r["mstnam02"]), "river": clean(r["gew03"]), "row": row,
                              "col": col, "area_km2": area, "series": br.repo_path(series)})
         # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table.
@@ -304,7 +306,8 @@ class Country:
         for c in self.config.get("cut", []):
             if c.get("series") == "none":
                 continue
-            files = lambda spec, key: ";".join(br.repo_path(self.gauge_series(g)) for g in spec.get(key, []))
+            def files(spec, key):
+                return ";".join(br.repo_path(self.gauge_series(g)) for g in spec.get(key, []))
             for level in [c] + c.get("fallback", []):
                 rows.append({"name": c["name"], "reach": reach[c["name"]], "neighbour": c.get("neighbour", ""),
                              "plus": files(level, "plus"), "minus": files(level, "minus"),

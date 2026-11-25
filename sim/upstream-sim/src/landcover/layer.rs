@@ -219,6 +219,11 @@ impl LandCover {
         &self.shares[unit]
     }
 
+    /// Land area of a unit, km2.
+    pub fn unit_area_km2(&self, unit: usize) -> f64 {
+        self.area_km2.get(unit).copied().unwrap_or(0.0)
+    }
+
     /// Area-weighted share of every class over the basin.
     pub fn basin_shares(&self) -> Vec<f64> {
         let total: f64 = self.area_km2.iter().sum();

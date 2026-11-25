@@ -27,7 +27,9 @@ stores) are unchanged. A day:
 
 1. **Frozen ground** (if on, `docs/modules/soil-frost.md`): the frozen share of rain and melt runs off at the
    surface, as before.
-2. **Infiltration excess** (Hortonian runoff) of the rain on the unfrozen surface. Within a rain day the rain
+2. **Infiltration excess** (Hortonian runoff) of the rain on the unfrozen surface. In units with the hourly step
+   (`docs/modules/subdaily.md`) the cascade's hourly rain meets the hourly capacity `F / 24`
+   (`SoilLayers::rain_hours`, `hourly_infiltration_excess`); otherwise: within a rain day the rain
    intensity `i` is exponentially distributed with mean `P / D` (`P` the day's rain, `D` the hours with rain), the
    storm-intensity model of the derived-distribution approach (Eagleson 1978, Water Resources Research 14, 713-721).
    With an infiltration capacity `f` (mm/h) the expected excess over the day is

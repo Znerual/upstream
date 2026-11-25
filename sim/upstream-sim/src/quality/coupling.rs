@@ -229,6 +229,9 @@ pub struct UnitGroundwater {
     pub cell_drain: f64,
     pub cell_pumping: f64,
     pub cell_recharge: f64,
+    /// Water the cell gives to its neighbouring cells through the aquifer, m3 (the sum of its
+    /// outgoing link flows; it carries the cell's nitrate and solids to them).
+    pub cell_lateral_out: f64,
     /// Karst store: mean volume, spring flow (all of it, including withdrawals), the part of
     /// it withdrawn at the spring, and the water that entered the store.
     pub karst_volume: f64,
@@ -246,7 +249,14 @@ pub struct UnitGroundwaterDay {
     pub karst: AquiferDay,
     /// Nitrogen reaching the water table from the vadose zone, g N.
     pub vadose_out_n_g: f64,
+    /// Nitrate-N and dissolved solids the aquifer cell gives to its neighbours with its lateral
+    /// outflow, g ([`GroundwaterQuality::receive_lateral`] hands them on).
+    pub lateral_n_g: f64,
+    pub lateral_tds_g: f64,
 }
+
+/// Lateral flow of the aquifer over a day: from cell, to cell, m3.
+pub type LateralFlow = (usize, usize, f64);
 
 /// Nitrate and dissolved-solids state of all aquifer cells and karst stores of a basin.
 #[derive(Clone, Debug, PartialEq)]
@@ -259,7 +269,23 @@ pub struct GroundwaterQuality {
     pub leaching_n_g_day: Vec<f64>,
     /// Dissolved solids of recharge, mg/L (geogenic; from spring conductivity or lithology).
     pub recharge_tds_mg_l: Vec<f64>,
+    /// Nitrate-N and dissolved solids put directly into the aquifer cells for the next step
+    /// (managed recharge), g; emptied by [`GroundwaterQuality::step_unit`].
+    pub injected_n_g: Vec<f64>,
+    pub injected_tds_g: Vec<f64>,
+    /// Denitrification rate of every aquifer cell, 1/day (empty: `params.k_denit_per_day` for
+    /// all); set from the redox type of the unit's rocks (`docs/modules/quality.md`).
+    pub k_denit_cell: Vec<f64>,
+    /// Nitrate-N and dissolved solids held in the unsaturated zone above a nearly dry aquifer
+    /// cell, g: what its tiny volume cannot hold at the concentration of the water entering it.
+    /// Released into the cell when it has water again ([`DRY_CELL_M3`]).
+    pub held_n_g: Vec<f64>,
+    pub held_tds_g: Vec<f64>,
 }
+
+/// Saturated volume below which an aquifer cell counts as dry, m3 (about 1 cm of saturated
+/// thickness over 20 km2 at a specific yield of 0.05).
+pub const DRY_CELL_M3: f64 = 1.0e4;
 
 impl GroundwaterQuality {
     /// `leaching_n_g_day[u]` is the long-term leaching of unit `u`, `tau_years[u]` the mean
@@ -282,21 +308,69 @@ impl GroundwaterQuality {
             karst: vec![AquiferQuality::default(); n],
             leaching_n_g_day,
             recharge_tds_mg_l,
+            injected_n_g: vec![0.0; n],
+            injected_tds_g: vec![0.0; n],
+            k_denit_cell: Vec::new(),
+            held_n_g: vec![0.0; n],
+            held_tds_g: vec![0.0; n],
+        }
+    }
+
+    /// Denitrification rate of the aquifer cell of `u`, 1/day.
+    pub fn k_cell(&self, u: usize) -> f64 {
+        self.k_denit_cell
+            .get(u)
+            .copied()
+            .unwrap_or(self.params.k_denit_per_day)
+    }
+
+    /// Adds nitrate-N and dissolved solids (g per unit) to the aquifer cells at the next step.
+    pub fn inject(&mut self, n_g: &[f64], tds_g: &[f64]) {
+        let cells = self.cell.len();
+        self.injected_n_g.resize(cells, 0.0);
+        self.injected_tds_g.resize(cells, 0.0);
+        for (slot, x) in self.injected_n_g.iter_mut().zip(n_g) {
+            *slot += x.max(0.0);
+        }
+        for (slot, x) in self.injected_tds_g.iter_mut().zip(tds_g) {
+            *slot += x.max(0.0);
         }
     }
 
     /// Initialises every store at its steady state: nitrate and solids from the long-term
-    /// mean flows of each unit (`cell_flow_m3_day`, `karst_flow_m3_day`) and volumes.
+    /// mean flows of each unit (`cell_flow_m3_day`: drain and pumping, `karst_flow_m3_day`),
+    /// the volumes and the lateral flows between the aquifer cells (`lateral`, m3 a day, from
+    /// cell to cell). Cells are taken in the order `upstream_first` (by falling head, so every
+    /// cell that feeds a cell comes before it); a cell's lateral inflow brings the steady
+    /// concentration of the cell it comes from, its lateral outflow leaves with its own.
     pub fn spin_up(
         &mut self,
         units: &[UnitGroundwater],
         cell_flow_m3_day: &[f64],
         karst_flow_m3_day: &[f64],
+        lateral: &[LateralFlow],
+        upstream_first: &[usize],
     ) {
-        for (u, w) in units.iter().enumerate() {
+        let n = units.len();
+        let mut out = vec![0.0; n];
+        let mut into: Vec<Vec<(usize, f64)>> = vec![Vec::new(); n];
+        for &(a, b, q) in lateral {
+            if q > 0.0 && a < n && b < n {
+                out[a] += q;
+                into[b].push((a, q));
+            }
+        }
+        let order: Vec<usize> = if upstream_first.len() == n {
+            upstream_first.to_vec()
+        } else {
+            (0..n).collect()
+        };
+        for u in order {
+            let w = &units[u];
             let share = w.karst_share.clamp(0.0, 1.0);
             let leach = self.leaching_n_g_day[u];
             let k = self.params.k_denit_per_day;
+            let k_cell = self.k_cell(u);
             self.vadose[u].spin_up(leach * (1.0 - share));
             let steady = |inflow_g: f64, q: f64, v: f64, k: f64| {
                 // dM/dt = L - (q/V + k) M = 0 -> M = L V / (q + k V). A store without outflow
@@ -304,11 +378,15 @@ impl GroundwaterQuality {
                 let q = q.max(v / MAX_RESIDENCE_DAYS);
                 inflow_g * v / (q + k * v)
             };
+            let lateral_in: f64 = into[u]
+                .iter()
+                .map(|&(a, q)| q * self.cell[a].nitrate_n_g / units[a].cell_volume.max(1.0))
+                .sum();
             self.cell[u].nitrate_n_g = steady(
-                leach * (1.0 - share),
-                cell_flow_m3_day[u],
+                leach * (1.0 - share) + lateral_in,
+                cell_flow_m3_day[u] + out[u],
                 w.cell_volume.max(1.0),
-                k,
+                k_cell,
             );
             self.karst[u].nitrate_n_g = steady(
                 leach * share,
@@ -340,16 +418,50 @@ impl GroundwaterQuality {
         let leach = self.leaching_n_g_day[u];
         let to_water_table = self.vadose[u].step(leach * (1.0 - share));
         let tds = self.recharge_tds_mg_l[u];
-        let cell_out = w.cell_drain + w.cell_pumping;
+        let lateral_out = w.cell_lateral_out.max(0.0);
+        let cell_out = w.cell_drain + w.cell_pumping + lateral_out;
+        let injected_n = self.injected_n_g.get_mut(u).map_or(0.0, std::mem::take);
+        let injected_tds = self.injected_tds_g.get_mut(u).map_or(0.0, std::mem::take);
+        let mut n_in = to_water_table + injected_n;
+        let mut tds_in = w.cell_recharge.max(0.0) * tds + injected_tds;
+        let dry = w.cell_volume < DRY_CELL_M3;
+        if !dry {
+            // A cell that has water again takes back what was held above it.
+            n_in += self.held_n_g.get_mut(u).map_or(0.0, std::mem::take);
+            tds_in += self.held_tds_g.get_mut(u).map_or(0.0, std::mem::take);
+        }
+        let k_cell = self.k_cell(u);
         let cell = self.cell[u].step(
             &AquiferWater {
                 volume: w.cell_volume.max(1.0),
                 outflow: cell_out,
             },
-            to_water_table,
-            w.cell_recharge.max(0.0) * tds,
-            k,
+            n_in,
+            tds_in,
+            k_cell,
         );
+        if dry {
+            // A nearly dry cell holds at most the concentration of the water entering it; the
+            // rest waits in the unsaturated zone above it.
+            let water_in = w.cell_recharge.max(0.0);
+            let (c_n, c_tds) = if water_in > 0.0 {
+                (n_in / water_in, tds_in / water_in)
+            } else {
+                (0.0, 0.0)
+            };
+            let v = w.cell_volume.max(0.0);
+            let c = &mut self.cell[u];
+            let excess_n = (c.nitrate_n_g - c_n * v).max(0.0);
+            let excess_tds = (c.tds_g - c_tds * v).max(0.0);
+            c.nitrate_n_g -= excess_n;
+            c.tds_g -= excess_tds;
+            if let Some(h) = self.held_n_g.get_mut(u) {
+                *h += excess_n;
+            }
+            if let Some(h) = self.held_tds_g.get_mut(u) {
+                *h += excess_tds;
+            }
+        }
         let karst = self.karst[u].step(
             &AquiferWater {
                 volume: w.karst_volume.max(1.0),
@@ -359,10 +471,10 @@ impl GroundwaterQuality {
             w.karst_input.max(0.0) * tds,
             k,
         );
-        let drain_share = if cell_out > 0.0 {
-            w.cell_drain / cell_out
+        let (drain_share, lateral_share) = if cell_out > 0.0 {
+            (w.cell_drain / cell_out, lateral_out / cell_out)
         } else {
-            1.0
+            (1.0, 0.0)
         };
         let free_share = if w.karst_spring > 0.0 {
             (1.0 - w.karst_withdrawn / w.karst_spring).clamp(0.0, 1.0)
@@ -375,9 +487,31 @@ impl GroundwaterQuality {
                 tds_g: cell.tds_out * drain_share + karst.tds_out * free_share,
                 ..Loads::default()
             },
+            lateral_n_g: cell.nitrate_out * lateral_share,
+            lateral_tds_g: cell.tds_out * lateral_share,
             cell,
             karst,
             vadose_out_n_g: to_water_table,
+        }
+    }
+
+    /// Hands the lateral outflow of every aquifer cell of the day (`days`, from
+    /// [`GroundwaterQuality::step_unit`]) to the cells it flows to (`lateral`), in proportion to
+    /// the flows; the mass enters at the end of the day. Mass is conserved.
+    pub fn receive_lateral(
+        &mut self,
+        lateral: &[LateralFlow],
+        days: &[UnitGroundwaterDay],
+        water: &[UnitGroundwater],
+    ) {
+        for &(a, b, q) in lateral {
+            let total = water.get(a).map_or(0.0, |w| w.cell_lateral_out);
+            if q <= 0.0 || total <= 0.0 || b >= self.cell.len() {
+                continue;
+            }
+            let share = q / total;
+            self.cell[b].nitrate_n_g += days[a].lateral_n_g * share;
+            self.cell[b].tds_g += days[a].lateral_tds_g * share;
         }
     }
 }
@@ -540,7 +674,135 @@ mod tests {
             karst_spring: 8.0e3,
             karst_withdrawn: 1.0e3,
             karst_input: 8.0e3,
+            cell_lateral_out: 0.0,
         }
+    }
+
+    /// A nearly dry cell (no saturated volume to speak of, no outflow) keeps at most the
+    /// concentration of the water entering it; the rest is held above it and returns when the
+    /// cell fills again. Before, such cells reached 1e9 mg/L.
+    #[test]
+    fn a_dry_cell_holds_its_nitrate_above_it_until_it_fills() {
+        let leach = 1.0e4;
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![leach],
+            &[0.01],
+            vec![100.0],
+        );
+        let dry = UnitGroundwater {
+            cell_volume: 50.0,
+            cell_recharge: 2.0e3,
+            ..UnitGroundwater::default()
+        };
+        let total = |g: &GroundwaterQuality| {
+            g.cell[0].nitrate_n_g + g.held_n_g[0] + g.vadose.iter().map(Vadose::total).sum::<f64>()
+        };
+        let start = total(&g);
+        for _ in 0..200 {
+            g.step_unit(0, &dry);
+            let (c, _) = g.cell_concentration(0, dry.cell_volume);
+            assert!(c <= leach / dry.cell_recharge + 1e-9, "{c}");
+        }
+        assert!((total(&g) - start - 200.0 * leach).abs() < 1e-6 * leach * 200.0);
+        assert!(g.held_n_g[0] > 0.0);
+        // Wet again: the held nitrate enters the cell.
+        let wet = UnitGroundwater {
+            cell_volume: 1.0e7,
+            cell_recharge: 2.0e3,
+            cell_drain: 2.0e3,
+            ..UnitGroundwater::default()
+        };
+        let before = g.cell[0].nitrate_n_g;
+        g.step_unit(0, &wet);
+        assert_eq!(g.held_n_g[0], 0.0);
+        assert!(g.cell[0].nitrate_n_g > before + 100.0 * leach);
+    }
+
+    /// Denitrification of one cell: steady state L / (q + k V).
+    #[test]
+    fn denitrification_of_a_cell_lowers_its_steady_nitrate() {
+        let leach = 1.0e4;
+        let w = UnitGroundwater {
+            cell_volume: 1.0e7,
+            cell_recharge: 2.0e3,
+            cell_drain: 2.0e3,
+            ..UnitGroundwater::default()
+        };
+        let steady = |k: f64| {
+            let mut g = GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![leach],
+                &[0.01],
+                vec![0.0],
+            );
+            g.k_denit_cell = vec![k];
+            g.spin_up(&[w], &[2.0e3], &[0.0], &[], &[]);
+            g.cell_concentration(0, w.cell_volume).0
+        };
+        let k = std::f64::consts::LN_2 / (2.5 * 365.0);
+        assert!((steady(0.0) - leach / 2.0e3).abs() < 1e-9);
+        let c = steady(k);
+        assert!((c - leach / (2.0e3 + k * 1.0e7)).abs() < 1e-9, "{c}");
+    }
+
+    /// Two aquifer cells: an upland cell with fields and a well but no drain gives its recharge
+    /// to a valley cell that drains to the river. The nitrate leaves the upland cell with the
+    /// lateral flow (before, only the drain and the well took mass out, so the upland cell
+    /// concentrated its leaching in the well's small outflow: the tap water of Haag on the Ybbs
+    /// had 158 mg NO3/L while its river had 20).
+    #[test]
+    fn lateral_aquifer_flow_carries_nitrate_downhill() {
+        let leach = 1.0e5; // g N a day on the upland cell
+        let mut g = GroundwaterQuality::new(
+            GroundwaterParams::default(),
+            vec![leach, 0.0],
+            &[0.01, 0.01],
+            vec![100.0, 100.0],
+        );
+        let upland = UnitGroundwater {
+            cell_volume: 4.0e7,
+            cell_pumping: 500.0,
+            cell_recharge: 1.0e4,
+            cell_lateral_out: 9.5e3,
+            ..UnitGroundwater::default()
+        };
+        let valley = UnitGroundwater {
+            cell_volume: 2.0e7,
+            cell_drain: 1.5e4,
+            cell_recharge: 5.5e3,
+            ..UnitGroundwater::default()
+        };
+        let water = [upland, valley];
+        let lateral = [(0, 1, 9.5e3)];
+        g.spin_up(&water, &[500.0, 1.5e4], &[0.0, 0.0], &lateral, &[0, 1]);
+        // Steady state: the upland leaching leaves with all its outflow (well and lateral).
+        let c_up = g.cell_concentration(0, upland.cell_volume).0;
+        assert!((c_up - leach / 1.0e4).abs() < 1e-6 * c_up, "{c_up}");
+        let c_valley = g.cell_concentration(1, valley.cell_volume).0;
+        assert!(
+            (c_valley - leach * 0.95 / 1.5e4).abs() < 1e-6 * c_valley,
+            "{c_valley}"
+        );
+        // Daily steps keep the steady state and conserve mass.
+        let start: f64 = g.cell.iter().map(|c| c.nitrate_n_g).sum::<f64>()
+            + g.vadose.iter().map(Vadose::total).sum::<f64>();
+        let (mut river, mut wells) = (0.0, 0.0);
+        let days = 3000;
+        for _ in 0..days {
+            let d: Vec<UnitGroundwaterDay> = (0..2).map(|u| g.step_unit(u, &water[u])).collect();
+            g.receive_lateral(&lateral, &d, &water);
+            river += d.iter().map(|x| x.to_river.n_g).sum::<f64>();
+            wells += d[0].cell.nitrate_out - d[0].to_river.n_g - d[0].lateral_n_g;
+        }
+        let end: f64 = g.cell.iter().map(|c| c.nitrate_n_g).sum::<f64>()
+            + g.vadose.iter().map(Vadose::total).sum::<f64>();
+        let err = start + leach * f64::from(days) - river - wells - end;
+        assert!(err.abs() < 1e-6 * leach * f64::from(days), "{err}");
+        let c_up_end = g.cell_concentration(0, upland.cell_volume).0;
+        assert!((c_up_end - c_up).abs() < 0.01 * c_up);
+        // The well draws the upland water, not leaching / pumping (200 times more).
+        assert!(c_up < 0.1 * leach / upland.cell_pumping);
     }
 
     #[test]
@@ -586,6 +848,8 @@ mod tests {
             &[w2],
             &[w2.cell_drain + w2.cell_pumping],
             &[w2.karst_spring],
+            &[],
+            &[],
         );
         let before = (
             g.cell[0].nitrate_n_g,
@@ -619,7 +883,7 @@ mod tests {
         let mut w = unit(0.0);
         w.cell_drain = 0.0;
         w.cell_pumping = 0.0;
-        g.spin_up(&[w], &[0.0], &[0.0]);
+        g.spin_up(&[w], &[0.0], &[0.0], &[], &[]);
         let c = g.cell_concentration(0, w.cell_volume).0;
         // L / (V / T) per m3: 1e4 g/day * 73000 days / 5e6 m3 = 146 mg/L at most.
         assert!(c.is_finite() && c <= 1.0e4 * MAX_RESIDENCE_DAYS / w.cell_volume * 1.0001);
@@ -636,7 +900,7 @@ mod tests {
         );
         let mut w = flow;
         w.cell_drain = w.cell_recharge - w.cell_pumping;
-        g.spin_up(&[w], &[w.cell_recharge], &[1.0]);
+        g.spin_up(&[w], &[w.cell_recharge], &[1.0], &[], &[]);
         let c0 = g.cell_concentration(0, w.cell_volume).0;
         g.leaching_n_g_day[0] *= 0.5;
         for _ in 0..(365 * 2) {

@@ -370,24 +370,46 @@ impl UpstreamSim {
                 crate::sediment_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let levers =
                 crate::land_levers_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
-            // The wetland view has its own rows after the unit line (no geology rows); the health view
-            // has no measurand, so of the generic rows only the unit line.
+            let recharge =
+                crate::recharge_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            let subdaily =
+                crate::subdaily_game::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            // Order of the rows (docs/ui-design.md, Inspector): the unit line, the view's own value
+            // (it leads as the figure), the view's own rows, then the rows of other layers that
+            // matter for this view. The wetland view has its own rows after the unit line (no
+            // geology rows); the health view has no measurand, so of the generic rows only the
+            // unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
-            let generic: Vec<&(String, String)> = base
+            let generic: Vec<(String, String)> = base
                 .iter()
                 .filter(|r| id != crate::health_view::VIEW || r.0 == "Unit")
+                .cloned()
                 .collect();
-            for (a, b) in generic
+            let (unit_line, value): (Vec<_>, Vec<_>) =
+                generic.into_iter().partition(|r| r.0 == "Unit");
+            // Health rows lead in the health view and accompany the views of what makes people
+            // ill (quality, faecal bacteria); elsewhere they are noise.
+            let health_here = id == crate::health_view::VIEW || id == "quality" || id == "bacteria";
+            let own: Vec<(String, String)> = extra
                 .into_iter()
-                .chain(&extra)
-                .chain(&wetland)
-                .chain(&floodplain)
-                .chain(&hydro)
-                .chain(&ecology)
-                .chain(&health)
-                .chain(&sediment)
-                .chain(&levers)
-            {
+                .chain(wetland)
+                .chain(floodplain)
+                .chain(hydro)
+                .chain(ecology)
+                .chain(health.into_iter().filter(|_| health_here))
+                .chain(sediment)
+                .chain(recharge)
+                .chain(subdaily)
+                .collect();
+            let mut ordered: Vec<(String, String)> = unit_line;
+            if value.is_empty() && own.is_empty() && id != "terrain" {
+                // The view knows nothing on this unit: say so as its lead.
+                ordered.push((ins.title.clone(), "nothing on this unit".into()));
+            }
+            ordered.extend(value);
+            ordered.extend(own);
+            ordered.extend(levers);
+            for (a, b) in &ordered {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());
@@ -463,6 +485,54 @@ impl UpstreamSim {
         let t: PackedFloat64Array = h.iter().map(|x| x.1).collect();
         d.set("years", &years);
         d.set("t_co2e", &t);
+        d
+    }
+
+    /// The day of the season's highest hourly peak of a nested unit for the inspector chart:
+    /// `date`, `hours` (0 to 23), `flow` (m3/s), `rain` (mm per hour), `daily` (m3/s),
+    /// `storm_in` and `storm_out` (m3/s, zeros without storm-water basins). Empty for units
+    /// without the hourly step.
+    #[func]
+    fn flash_day(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        let Some(Some(p)) = game.subdaily.season.get(unit.max(0) as usize) else {
+            return d;
+        };
+        let arr = |a: &[f64; 24]| -> PackedFloat64Array { a.iter().copied().collect() };
+        d.set("date", p.date.to_string().as_str());
+        d.set(
+            "hours",
+            &(0..24).map(f64::from).collect::<PackedFloat64Array>(),
+        );
+        d.set("flow", &arr(&p.hours_m3s));
+        d.set("rain", &arr(&p.rain_mm));
+        d.set("daily", p.daily_m3s);
+        d.set("storm_in", &arr(&p.storm_in_m3s));
+        d.set("storm_out", &arr(&p.storm_out_m3s));
+        d
+    }
+
+    /// Water the managed-recharge works of a unit put into the aquifer per season for the
+    /// inspector chart: `years`, `basin`, `injection`, `bank` (thousand m3 a season).
+    #[func]
+    fn recharge_history(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        if unit < 0 || unit as usize >= game.package().units() {
+            return d;
+        }
+        let h = crate::recharge_view::history(game, unit as usize);
+        let col = |k: usize| -> PackedFloat64Array { h.iter().map(|x| x.1[k]).collect() };
+        let years: PackedFloat64Array = h.iter().map(|x| x.0).collect();
+        d.set("years", &years);
+        d.set("basin", &col(0));
+        d.set("injection", &col(1));
+        d.set("bank", &col(2));
         d
     }
 

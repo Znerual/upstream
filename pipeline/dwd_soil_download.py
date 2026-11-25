@@ -15,7 +15,6 @@ Usage: uv run --project pipeline python -I pipeline/dwd_soil_download.py RAW OUT
 
 import argparse
 import csv
-import io
 import pathlib
 import re
 import urllib.request

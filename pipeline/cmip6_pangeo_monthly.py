@@ -79,7 +79,6 @@ def series(urls: list[str], variable: str, bbox, margin: float, first_year: int)
         s = da.weighted(weights).mean(("lat", "lon"))
     else:
         south, west, north, east = bbox
-        lat = da["lat"]
         sub = da.sel(lat=slice(south - margin, north + margin), lon=slice((west - margin) % 360, (east + margin) % 360))
         if sub.sizes["lat"] == 0 or sub.sizes["lon"] == 0:
             sub = da.sel(lat=(south + north) / 2, lon=((west + east) / 2) % 360, method="nearest")

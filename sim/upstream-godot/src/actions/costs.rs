@@ -303,6 +303,8 @@ impl Campaign {
             research_nodes: Self::research_nodes(game),
             waterborne_cases: waterborne * k,
             floods,
+            // Filled after the summary (`actions/hazards.rs`).
+            hazards: Vec::new(),
         }
     }
 }

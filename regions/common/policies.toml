@@ -2,7 +2,8 @@
 #
 # kind: tariff | allocation | env_flow | pumping_quota | fertiliser_limit | building_code |
 #       road_salt_limit | tax | carbon_price | residual_flow | peaking_limit | renewables |
-#       public_health | grants | soil_protection
+#       public_health | grants | soil_protection | drainage_ban | crop_choice | irrigation_programme |
+#       food_sourcing | food_reserve
 # Numeric policies have min, max, default (the level when the policy is not in force) and a
 # unit. The stance of a group at level L is weight * (L - default) / (max - default): positive
 # weights are supporters, negative weights opponents; weights are target approval points at
@@ -456,3 +457,111 @@ decimals = 0
 text = "Compaction of the fields cut by {value}"
 off = "No soil-protection rules"
 steps = [{ from = 0.0, name = "Advice" }, { from = 0.34, name = "Rules" }, { from = 0.67, name = "Strict rules" }]
+
+[[policy]]
+id = "crop_choice"
+name = "Protein crops instead of maize"
+kind = "crop_choice"
+unit = "level 0 to 1 of [levers] crop_choice_max_shift of regions/common/food.toml: share of the maize area sown with soybean and sunflower; the field model and its irrigation follow (food.rs)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 10.0
+money_cost_meur = 0.5
+enforcement_cost_meur = 0.3
+delay_seasons = 4
+compliance_floor = 0.5
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 10.0 }]
+opponents = [{ group = "farmers", weight = 10.0 }]
+status = "estimated"
+source = "Game design after the Austrian protein strategy (Eiweissstrategie): premiums for soybean and other protein crops replace imported soy feed and lower the irrigation need of maize. Premium per hectare in food.toml; stances, costs and delay are estimates."
+
+[policy.display]
+explain = "Premiums for sowing soybean and sunflower instead of maize. Less maize to irrigate, fewer soy imports and their water abroad; the farmers lose some of their most productive crop."
+format = "percent"
+decimals = 0
+text = "Protein-crop programme at {value} of its full scope"
+off = "No crop-choice premiums"
+steps = [{ from = 0.0, name = "Pilot" }, { from = 0.34, name = "Programme" }, { from = 0.67, name = "Full programme" }]
+
+[[policy]]
+id = "irrigation_programme"
+name = "Irrigation programme"
+kind = "irrigation_programme"
+unit = "level 0 to 1 of [levers] irrigation_max_expansion of regions/common/food.toml: multiple of the irrigated field area added from the rainfed fields of the same crops; the irrigation demand of the units follows (food.rs, water_use::irrigation)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 12.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 0.2
+delay_seasons = 4
+compliance_floor = 0.8
+effect_scale = 1.0
+supporters = [{ group = "farmers", weight = 20.0 }, { group = "rural", weight = 5.0 }]
+opponents = [{ group = "environmentalists", weight = 15.0 }]
+status = "estimated"
+source = "Game design: support for wells, pipes and sprinklers on the fields of the irrigable regions. Cost per added hectare in food.toml; stances, costs and delay are estimates."
+
+[policy.display]
+explain = "Support for irrigating more fields. Harvests suffer less in dry summers and the country imports less food and water in drought years, but the fields take more water from the rivers and the groundwater."
+format = "percent"
+decimals = 0
+text = "Irrigation programme at {value} of its full scope"
+off = "No irrigation programme"
+steps = [{ from = 0.0, name = "Pilot" }, { from = 0.34, name = "Programme" }, { from = 0.67, name = "Full programme" }]
+
+[[policy]]
+id = "food_sourcing"
+name = "Domestic food sourcing"
+kind = "food_sourcing"
+unit = "level 0 to 1 of [levers] sourcing_max_cut of regions/common/food.toml: share of the food trade flows replaced by home produce (food.rs)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 15.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 0.5
+delay_seasons = 4
+compliance_floor = 0.5
+effect_scale = 1.0
+supporters = [{ group = "farmers", weight = 10.0 }, { group = "rural", weight = 8.0 }]
+opponents = [{ group = "industry", weight = 15.0 }, { group = "households", weight = 5.0 }]
+status = "estimated"
+source = "Game design: public procurement and labelling that keep domestic food at home instead of exporting it while importing the same products; less trade, less water from abroad, and a cost per tonne in food.toml. Stances, costs and delay are estimates; the food industry, which lives from exports, opposes it."
+
+[policy.display]
+explain = "Public kitchens and labels favour home produce: the country trades less food in both directions, depends less on water abroad and pays a price premium. The food industry loses export business."
+format = "percent"
+decimals = 0
+text = "Domestic sourcing at {value} of its full scope"
+off = "Free food trade"
+steps = [{ from = 0.0, name = "Labels" }, { from = 0.34, name = "Procurement" }, { from = 0.67, name = "Strict sourcing" }]
+
+[[policy]]
+id = "food_reserve"
+name = "Strategic food reserve"
+kind = "food_reserve"
+unit = "level 0 to 1 of [levers] reserve_buffer of regions/common/food.toml: share of a consumer food price spike the reserve buffers, at reserve_meur_year (food.rs)"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 8.0
+money_cost_meur = 1.0
+enforcement_cost_meur = 0.1
+delay_seasons = 4
+compliance_floor = 1.0
+effect_scale = 1.0
+supporters = [{ group = "households", weight = 5.0 }]
+opponents = []
+status = "estimated"
+source = "Game design: a stock of grain and oils released when world food prices spike (droughts in the exporting regions). Buffer and cost in food.toml are estimates."
+
+[policy.display]
+explain = "A reserve of grain and oils that the state sells when world food prices jump after droughts abroad. It costs storage every year and softens the price spikes for the households."
+format = "percent"
+decimals = 0
+text = "Food reserve at {value} of its full size"
+off = "No food reserve"
+steps = [{ from = 0.0, name = "Small" }, { from = 0.34, name = "Medium" }, { from = 0.67, name = "Large" }]

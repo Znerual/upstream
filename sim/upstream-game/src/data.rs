@@ -56,6 +56,10 @@ pub enum Driver {
     HydroLoss,
     /// Net electricity imports over consumption.
     ImportShare,
+    /// Consumer food price index above 1 (`food.rs`).
+    FoodPrice,
+    /// Farm income index minus 1 (`food.rs`).
+    FarmIncome,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -129,6 +133,16 @@ pub enum PolicyKind {
     /// the farmland by `1 - effect_scale q` (see `policy::SimInputs::drainage_multiplier`); the
     /// drains in place fail over their service life.
     DrainageBan,
+    /// Crop choice programme: level 0 to 1 of the share of the maize area sown with oil and
+    /// protein crops (`food.rs`, `[levers]` of `food.toml`; the field model follows).
+    CropChoice,
+    /// Irrigation programme: level 0 to 1 of the expansion of the irrigated area (`food.rs`;
+    /// the field model and the irrigation demand follow).
+    IrrigationProgramme,
+    /// Domestic sourcing of food: level 0 to 1 of the cut of the trade flows (`food.rs`).
+    FoodSourcing,
+    /// Strategic food reserve: level 0 to 1 of the buffer of consumer price spikes (`food.rs`).
+    FoodReserve,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -810,6 +824,9 @@ pub struct Config {
     /// Energy system (`energy.toml` of common and `energy_history.csv` of the region; `None`
     /// without the record: no mix, the emissions follow the country's path).
     pub energy: Option<crate::energy::EnergyConfig>,
+    /// Food system (`food.toml` of common and region, `food_history.csv` of the region; `None`
+    /// without the record).
+    pub food: Option<crate::food::FoodConfig>,
 }
 
 impl Config {
@@ -841,6 +858,7 @@ impl Config {
             world_events: crate::world_events::WorldEvents::default(),
             gdp: None,
             energy: None,
+            food: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -879,6 +897,22 @@ impl Config {
         Ok(self)
     }
 
+    /// Food tables (`food.toml` of common and region, the region's `food_history.csv`); empty
+    /// common text or record leaves the food system off.
+    pub fn with_food(
+        mut self,
+        common: &str,
+        region: &str,
+        history_csv: &str,
+    ) -> Result<Config, String> {
+        self.food = if common.trim().is_empty() || history_csv.trim().is_empty() {
+            None
+        } else {
+            Some(crate::food::FoodConfig::parse(common, region, history_csv)?)
+        };
+        Ok(self)
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
     /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
     /// both and the optional `gdp.csv` of the region.
@@ -905,6 +939,11 @@ impl Config {
         .with_energy(
             &optional(common.join("energy.toml"))?,
             &optional(region.join("energy_history.csv"))?,
+        )?
+        .with_food(
+            &optional(common.join("food.toml"))?,
+            &optional(region.join("food.toml"))?,
+            &optional(region.join("food_history.csv"))?,
         )
     }
 
@@ -1187,7 +1226,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 20);
+        assert_eq!(c.projects.len(), 24);
     }
 
     #[test]

@@ -186,7 +186,8 @@ def main() -> None:
     to_grid = Transformer.from_crs(4326, grid["crs"], always_xy=True)
     x0, dx, _, y0, _, dy = grid["transform"]
     args.out.parent.mkdir(parents=True, exist_ok=True)
-    fmt = lambda v, n: "" if v == "" or math.isnan(float(v)) else f"{float(v):.{n}f}"
+    def fmt(v, n):
+        return "" if v == "" or math.isnan(float(v)) else f"{float(v):.{n}f}"
     kept = 0
     with open(args.out, "w", newline="") as handle:
         w = csv.writer(handle)

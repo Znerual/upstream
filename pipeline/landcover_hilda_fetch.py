@@ -75,7 +75,6 @@ def main() -> None:
     header = remote.read(30)
     name_len, extra_len = struct.unpack("<HH", header[26:30])
     start = info.header_offset + 30 + name_len + extra_len
-    end = start + info.compress_size - 1
     print(f"fetching {info.compress_size / 1e9:.2f} GB (compressed) for {target}", flush=True)
     # The compressed member is fetched in ranges into a local file that a rerun continues (the server
     # drops long transfers now and then), then inflated locally.

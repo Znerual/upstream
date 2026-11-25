@@ -158,6 +158,11 @@ pub struct BudgetReport {
     pub renewables_programme: f64,
     /// Part of `network_opex` from the electricity price above the reference (carbon price).
     pub network_energy: f64,
+    /// Food levers: crop-choice premiums, irrigation programme, domestic sourcing, food
+    /// reserve (`food.rs`).
+    pub food_programmes: f64,
+    /// Repair of the supply works after river ice jams, debris flows and avalanches.
+    pub hazard_repair: f64,
     pub debt_before: f64,
     pub debt_after: f64,
 }
@@ -188,6 +193,8 @@ impl BudgetReport {
             + self.side_payments
             + self.interest
             + self.renewables_programme
+            + self.food_programmes
+            + self.hazard_repair
     }
     /// Revenue minus cost; positive repays debt.
     pub fn balance(&self) -> f64 {
@@ -240,6 +247,8 @@ pub fn close_budget(
         electricity_sales: sales,
         renewables_programme: programme,
         network_energy,
+        food_programmes: crate::food::programme_meur(st),
+        hazard_repair: s.costs.hazards.iter().map(|h| h.repair_meur).sum(),
         debt_before: st.debt_meur,
         debt_after: 0.0,
     };

@@ -402,3 +402,79 @@ lifetime_years = 50
 decay_per_season = 0.003
 status = "estimated"
 source = "Fish pass at a dam or weir: the Annabruecke pass on the Drau cost about 3 MEUR for about 26 m of height (BMLUK, search summary), typical Austrian weirs are a few metres high; 1.5 MEUR a barrier is an estimate of that order. Build time and running costs: estimates."
+
+[[project]]
+id = "hazard_protection"
+name = "Torrent and avalanche protection"
+kind = "landscape"
+capacity_unit = "unit"
+unit_size = 1.0
+capex_central_eur = 4000000.0
+capex_low = 1000000.0
+capex_high = 15000000.0
+capex_meur_per_unit = 4.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.005
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.002
+status = "estimated"
+source = "Torrent and avalanche control works (check dams, retention basins, snow bridges, protection forest) for the supply works of a unit; the Austrian torrent and avalanche control (WLV) spends of the order of 100 to 200 MEUR a year on several hundred projects (search summary), so a few MEUR for the works protecting one unit's intakes and mains is an estimate. They cut the chance of damage by debris flows and avalanches (regions/common/hazards.toml [damage] protection_cut)."
+
+[[project]]
+id = "infiltration_basin"
+name = "Infiltration basins (managed recharge)"
+kind = "landscape"
+capacity_unit = "m3/day infiltration when clean"
+unit_size = 1000.0
+capex_central_eur = 100.0
+capex_low = 30.0
+capex_high = 500.0
+capex_meur_per_unit = 0.1
+per_100km = false
+build_seasons = 4
+opex_frac_year = 0.167
+upkeep_frac_year = 0.01
+lifetime_years = 30
+decay_per_season = 0.004
+status = "derived"
+source = "Ross and Hasnain 2018, Sustainable Water Resources Management 4, 179-190, table 6: infiltration basins with natural water, capital 0.77 USD and O&M 0.13 USD per m3 recharged a year (8 schemes, 2016 USD; levelised 0.19 USD/m3 at 6.67 % over 30 years). A basin of 1 m3/day clean infiltration recharges 0.37 x 365 = 135 m3 a year over Bouwer's flooding and drying cycle (Bouwer 2002): capital 104 USD = 99 EUR (1.0541 USD/EUR, the paper's December 2016 rate) per m3/day, O&M 17.6 USD = 16.7 EUR a year (0.167 of the capital). Range: the cheapest basin of the paper (16-IB-NZ-HN, 0.17 USD per m3 a year) and the land-intensive ones (several USD)."
+
+[[project]]
+id = "injection_well"
+name = "Injection wells for treated wastewater (managed recharge)"
+kind = "landscape"
+capacity_unit = "m3/day injection when redeveloped"
+unit_size = 500.0
+capex_central_eur = 1500.0
+capex_low = 700.0
+capex_high = 3000.0
+capex_meur_per_unit = 0.75
+per_100km = false
+build_seasons = 6
+opex_frac_year = 0.067
+upkeep_frac_year = 0.01
+lifetime_years = 30
+decay_per_season = 0.004
+status = "derived"
+source = "Ross and Hasnain 2018, table 6: recharge wells with recycled water, capital 8.07 USD and O&M 0.53 USD per m3 recharged a year (4 schemes, 2016 USD; levelised 1.16 USD/m3), including the treatment for injection. A well of 1 m3/day redeveloped capacity injects 0.55 x 365 = 199 m3 a year with the clogging of managed_recharge.toml: capital 1,609 USD = 1,527 EUR per m3/day, O&M 106 USD = 100 EUR a year (0.067). Range: the recycled-water schemes of the paper, 4.35 to 20.20 USD capital per m3 a year."
+
+[[project]]
+id = "bank_filtration"
+name = "Bank filtration wells"
+kind = "well"
+capacity_unit = "m3/day"
+unit_size = 1000.0
+capex_central_eur = 280.0
+capex_low = 100.0
+capex_high = 600.0
+capex_meur_per_unit = 0.28
+per_100km = false
+build_seasons = 3
+opex_frac_year = 0.058
+upkeep_frac_year = 0.02
+lifetime_years = 30
+decay_per_season = 0.008
+status = "derived"
+source = "Ross 2025 (IAH MAR economics presentation, Economics of MAR working group): river bank filtration average levelised cost 0.11 USD/m3 (3 schemes). Split into capital and O&M as for recharge wells with natural water in Ross and Hasnain 2018, table 6 (capital 3.29 x CRF 0.0779 = 57 % of the levelised 0.45): capital 0.81 USD per m3 a year, O&M 0.047 USD/m3; at 365 days of pumping 296 USD = 281 EUR per m3/day and 17 USD = 16 EUR a year (0.058). The bank wells also count as production wells of the unit."

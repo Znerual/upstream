@@ -8,6 +8,8 @@ extends Node3D
 ##   UPSTREAM_PLAN_LAW=id=L[,id=L]  queue laws at these levels before the first season (law window)
 ##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
 ##                          (built after 8 seasons; screenshots of the Floodplains view)
+##   UPSTREAM_PLAN_RECHARGE=kind:unit=m3d[,...]  order managed-recharge works before the first season
+##   UPSTREAM_PLAN_STORM=unit=percent[,...]  order storm-water retention basins before the first season
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
 ##                          wetland, floodplain, storm_water, soil_care, hydropower, hydropower_upgrade, pumped_storage; UPSTREAM_WETLAND_SHARE=P sets the wetland
@@ -16,9 +18,9 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health, law_land, law_buildings and law_energy: the law window at its Public health,
-##                          Land, fields and roads, Towns and buildings or Energy and hydropower section; energy: the
-##                          Energy window)
+##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
+##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
+##                          Energy and Food windows)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -47,6 +49,7 @@ const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
 const Energy := preload("res://scripts/energy.gd")
+const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
@@ -315,6 +318,8 @@ func _build_actions() -> void:
 	add_child(energy)
 	energy.setup(sim, actions.api, views)
 	action_panels.energy_panel = energy
+	# Food and virtual water: the Food window.
+	action_panels.food_panel = Food.new(actions.api)
 
 
 func _build_environment() -> void:
@@ -558,6 +563,22 @@ func _screenshot_run(path: String) -> void:
 			var err: String = actions.api.plan("floodplain", {"unit": int(parts[0]), "hectares": float(parts[1])}) if parts.size() == 2 else "expected unit=hectares"
 			if err != "":
 				push_warning("UPSTREAM_PLAN_FLOODPLAIN %s: %s" % [entry, err])
+	# Storm-water retention basins, "unit=percent" of the sealed area.
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_STORM") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_STORM").split(",", false):
+			var parts := entry.split("=")
+			var err: String = actions.api.plan("storm_water", {"unit": int(parts[0]), "measure": "retention", "share": float(parts[1]) / 100.0}) if parts.size() == 2 else "expected unit=percent"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_STORM %s: %s" % [entry, err])
+	# Managed recharge orders, "kind:unit=m3/day" (kind infiltration_basin, injection_well,
+	# bank_filtration).
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_RECHARGE") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_RECHARGE").split(",", false):
+			var kind_rest := entry.split(":")
+			var parts: PackedStringArray = kind_rest[1].split("=") if kind_rest.size() == 2 else PackedStringArray()
+			var err: String = actions.api.plan(kind_rest[0], {"unit": int(parts[0]), "capacity_m3d": float(parts[1])}) if parts.size() == 2 else "expected kind:unit=m3/day"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_RECHARGE %s: %s" % [entry, err])
 	for i in seasons:
 		_advance(i == seasons - 1)
 	if action_panels != null:
@@ -618,5 +639,7 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_buildings()
 	elif panel == "law_energy":
 		action_panels.show_law_energy()
+	elif panel == "law_food":
+		action_panels.show_law_food()
 	elif panel != "":
 		action_panels.open_window(panel)

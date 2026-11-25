@@ -5,7 +5,8 @@ extends RefCounted
 ##
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
-## hydropower, hydropower_upgrade, pumped_storage, fish_pass.
+## hydropower, hydropower_upgrade, pumped_storage, fish_pass, hazard_protection, infiltration_basin, injection_well,
+## bank_filtration.
 
 signal tool_changed
 signal selection_changed
@@ -34,6 +35,11 @@ const TOOLS := [
 	{"id": "storm_water", "name": "Storm water", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "storm_water", "landscape": true, "needs": "landcover"},
 	{"id": "soil_care", "name": "Soil care", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "soil_care", "landscape": true, "needs": "landcover"},
 	{"id": "buffer_strip", "name": "Buffer strips", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "buffer_strip", "landscape": true, "needs": "landcover"},
+	# Managed aquifer recharge (docs/modules/managed-recharge.md): basins on the river's surplus,
+	# injection wells for treated wastewater, wells that filter river water through the bank.
+	{"id": "infiltration_basin", "name": "Recharge basin", "param": "capacity_m3d", "min": 500.0, "max": 20000.0, "step": 500.0, "default": 5000.0, "unit": "m3/day", "needs": "aquifer"},
+	{"id": "injection_well", "name": "Injection well", "param": "capacity_m3d", "min": 100.0, "max": 5000.0, "step": 100.0, "default": 500.0, "unit": "m3/day", "needs": "aquifer"},
+	{"id": "bank_filtration", "name": "Bank filtration", "param": "capacity_m3d", "min": 250.0, "max": 10000.0, "step": 250.0, "default": 2000.0, "unit": "m3/day", "needs": "aquifer"},
 	# Hydropower (docs/modules/hydropower.md): a new run-of-river plant, an upgrade of the largest
 	# plant of a unit, pumped storage in the mountains; shown when the game has hydropower tables.
 	{"id": "hydropower", "name": "Hydropower", "param": "capacity_mw", "min": 5.0, "max": 400.0, "step": 5.0, "default": 30.0, "unit": "MW", "needs": "hydropower"},
@@ -41,6 +47,8 @@ const TOOLS := [
 	{"id": "pumped_storage", "name": "Pumped storage", "param": "capacity_mw", "min": 50.0, "max": 1000.0, "step": 50.0, "default": 300.0, "unit": "MW", "needs": "hydropower"},
 	# Fish passes at the dams and weirs of a unit (docs/modules/ecology.md): continuity of the status.
 	{"id": "fish_pass", "name": "Fish pass", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "ecology"},
+	# Torrent and avalanche protection of a unit's supply works (docs/modules/hazards.md).
+	{"id": "hazard_protection", "name": "Protection", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "hazards"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -130,6 +138,10 @@ func tool_available(id: String) -> bool:
 			return api.energy_status().get("available", false)
 		"ecology":
 			return api.ecology_status().get("available", false)
+		"hazards":
+			return api.hazard_status().get("available", false)
+		"aquifer":
+			return api.recharge_available()
 	return true
 
 
@@ -179,14 +191,14 @@ func params(hover_unit := -1) -> Dictionary:
 	var def := tool_def(tool)
 	var p := {}
 	match tool:
-		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage":
+		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage", "infiltration_basin", "injection_well", "bank_filtration":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
 		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
-		"flood_protection", "fish_pass":
+		"flood_protection", "fish_pass", "hazard_protection":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit

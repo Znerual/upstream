@@ -25,6 +25,7 @@ const KIND_COLORS := {
 	"wetland": Style.INK,
 	"health": Style.ALERT,
 	"flood": Style.CAUTION,
+	"flash_flood": Style.CAUTION,
 }
 
 var controller
@@ -55,9 +56,12 @@ var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
+var food_panel  # food.gd (Food window), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
+var _law_food_anchor: Control  # heading of the Food and trade section of the law window
+var _law_open := {}  # open sections of the law window (key -> bool); water open by default
 var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
@@ -109,7 +113,7 @@ func _label(parent: Control, text: String, font_size := 13, color := TEXT, wrap 
 
 func _button(parent: Control, text: String, callback: Callable, toggle := false) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = Style.units(text)
 	b.toggle_mode = toggle
 	b.add_theme_font_size_override("font_size", 13)
 	b.pressed.connect(callback)
@@ -142,22 +146,102 @@ func _build_bar() -> void:
 	# The unfolded tools lie in a tray under the top bar (layout.gd), so the bar keeps one row.
 	var tray: Array = layout.add_top_tray()
 	_tools_row = tray[0]
-	var tool_flow: HFlowContainer = tray[1]
-	for t in controller.TOOLS:
-		var id: String = t["id"]
-		if not controller.tool_available(id):
-			continue
-		var b := _button(tool_flow, t["name"], func(): _on_tool_pressed(id), true)
-		b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
-		_bar_buttons[id] = b
+	_tool_flow = tray[1]
+	_fill_tray()
 	_set_tools_open(false)
 	controller.tool_changed.connect(func():
 		if controller.tool != "":
+			var cat := _category_of(controller.tool)
+			if cat != _tool_category:
+				_tool_category = cat
+				_fill_tray()
 			_set_tools_open(true))
 	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["energy", "Energy"], ["health", "Health"]]:
+	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
+	# The windows of the wider world (energy, food, health) fold behind "More" (calm by default;
+	# docs/ui-design.md, section 9); they unfold by themselves when one of them is opened.
+	_more_toggle = Button.new()
+	_more_toggle.theme_type_variation = "QuietButton"
+	_more_toggle.focus_mode = Control.FOCUS_NONE
+	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health."
+	_more_toggle.pressed.connect(func(): _set_more_open(not _more_box.visible))
+	windows.add_child(_more_toggle)
+	_more_box = HBoxContainer.new()
+	_more_box.add_theme_constant_override("separation", 4)
+	windows.add_child(_more_box)
+	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"]]:
+		var id: String = entry[0]
+		_window_buttons[id] = _button(_more_box, entry[1], func(): _toggle_window(id), true)
+	_set_more_open(false)
+
+
+## Build tools by theme (docs/ui-design.md, section 9): the tray shows one theme at a time, the
+## water supply first, so a new player meets five tools, not twenty.
+const TOOL_CATEGORIES := [
+	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "station"]],
+	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "fish_pass", "hazard_protection"]],
+	["land", "Land and wastewater", ["landuse", "soil_care", "buffer_strip", "wastewater"]],
+	["recharge", "Groundwater recharge", ["infiltration_basin", "injection_well", "bank_filtration"]],
+	["energy", "Hydropower", ["hydropower", "hydropower_upgrade", "pumped_storage"]],
+]
+var _tool_flow: HFlowContainer
+var _tool_category := "supply"
+
+
+func _category_of(tool: String) -> String:
+	for c in TOOL_CATEGORIES:
+		if tool in c[2]:
+			return c[0]
+	return _tool_category
+
+
+func _fill_tray() -> void:
+	for child in _tool_flow.get_children():
+		_tool_flow.remove_child(child)
+		child.queue_free()
+	_bar_buttons.clear()
+	for c in TOOL_CATEGORIES:
+		var ids: Array = c[2].filter(func(id): return controller.tool_available(id))
+		if ids.is_empty():
+			continue
+		var key: String = c[0]
+		var tab := Button.new()
+		tab.theme_type_variation = "QuietButton"
+		tab.focus_mode = Control.FOCUS_NONE
+		tab.text = c[1]
+		tab.add_theme_font_override("font", Style.font("hand_bold"))
+		tab.add_theme_font_size_override("font_size", 16)
+		tab.toggle_mode = true
+		tab.button_pressed = key == _tool_category
+		tab.tooltip_text = "Tools: " + ", ".join(ids.map(func(id): return controller.tool_def(id)["name"]))
+		tab.pressed.connect(func():
+			_tool_category = key
+			_fill_tray())
+		_tool_flow.add_child(tab)
+	var sep := VSeparator.new()
+	_tool_flow.add_child(sep)
+	for c in TOOL_CATEGORIES:
+		if c[0] != _tool_category:
+			continue
+		for id in c[2]:
+			if not controller.tool_available(id):
+				continue
+			var t: Dictionary = controller.tool_def(id)
+			var b := _button(_tool_flow, t["name"], func(): _on_tool_pressed(id), true)
+			b.tooltip_text = "Build mode: %s. Click a unit on the map." % t["name"]
+			_bar_buttons[id] = b
+	_sync_bar()
+
+
+var _more_toggle: Button
+var _more_box: HBoxContainer
+
+
+func _set_more_open(open: bool) -> void:
+	_more_box.visible = open
+	_more_toggle.text = "More ▾" if open else "More ▸"
 
 
 func _set_tools_open(open: bool) -> void:
@@ -321,7 +405,7 @@ func _rebuild_tool() -> void:
 		return
 	_tool_panel.visible = true
 	var def: Dictionary = controller.tool_def(controller.tool)
-	_tool_title.text = "Build: %s" % def["name"]
+	_tool_title.text = Style.units("Build: %s" % def["name"])
 	_button(_tool_header, "Preview effect", _on_preview)
 	_order_button = _button(_tool_header, "Order", _on_order)
 	_collapse_button = _button(_tool_header, "", func(): _set_tool_collapsed(not _tool_collapsed))
@@ -344,6 +428,10 @@ func _rebuild_tool() -> void:
 		"hydropower": "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for.",
 		"hydropower_upgrade": "Click a unit with a hydropower plant. New turbines raise its capacity and design flow.",
 		"pumped_storage": "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched.",
+		"infiltration_basin": "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks.",
+		"injection_well": "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring.",
+		"bank_filtration": "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer.",
+		"hazard_protection": "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often.",
 		"fish_pass": "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
@@ -355,7 +443,8 @@ func _rebuild_tool() -> void:
 	if def.get("landscape", false):
 		_label(_tool_box, _tool_hint, 12, DIM_TEXT, true)
 		controller.landuse.build_controls(_tool_box, controller.tool)
-	elif controller.tool == "flood_protection":
+	elif controller.tool != "station" and def["param"] == "":
+		# Tools without a size (levees, fish passes, protection works): the hint only.
 		_label(_tool_box, _tool_hint, 12, DIM_TEXT, true)
 	elif def["param"] != "":
 		# Capacity and its slider in one row.
@@ -407,9 +496,10 @@ func _unit_text(unit: int) -> String:
 	if u.get("foreign", false):
 		return "Unit %d belongs to %s: simulated, not governed (%.0f people, demand %.0f m3/d, flow %.2f m3/s)" % [
 			unit, u["owner"], u["population"], u["demand_m3d"], u["mean_flow_m3s"]]
-	return "Unit %d%s: %.0f people, demand %.0f m3/d, flow %.2f m3/s, wells +%.0f m3/d, %s, supplied %.0f %%" % [
+	# Plain words for the player: who lives there, what the river carries, how the supply does.
+	return "Unit %d%s: %.0f people use %.0f m3 a day; the river carries %.1f m3/s; %.0f %% of the demand delivered, %s" % [
 		unit, " (largest town)" if u["capital"] else "", u["population"], u["demand_m3d"],
-		u["mean_flow_m3s"], u["wells_m3d"], _treatment_text(u["treatment"]), 100.0 * u["reliability"]]
+		u["mean_flow_m3s"], 100.0 * u["reliability"], _treatment_text(u["treatment"])]
 
 
 ## Treatment level of a unit's supply ("none", "basic", "advanced") for a sentence.
@@ -422,8 +512,8 @@ func _update_quote() -> void:
 		return
 	if _capacity_label != null and is_instance_valid(_capacity_label):
 		var def: Dictionary = controller.tool_def(controller.tool)
-		_capacity_label.text = "Capacity: %s %s" % [_fmt_capacity(controller.capacity), def["unit"]]
-	_hover_label.text = _unit_text(_hover_unit) if _hover_unit >= 0 else _tool_hint
+		_capacity_label.text = Style.units("Capacity: %s %s" % [_fmt_capacity(controller.capacity), def["unit"]])
+	_hover_label.text = Style.units(_unit_text(_hover_unit) if _hover_unit >= 0 else _tool_hint)
 	var q: Dictionary = controller.quote(_hover_unit)
 	var complete: Dictionary = api.quote(controller.kind(), controller.params())
 	if q["ok"]:
@@ -433,10 +523,10 @@ func _update_quote() -> void:
 		lines.append(q["effect"])
 		for w in q["warnings"]:
 			lines.append("Note: " + w)
-		_quote_label.text = "\n".join(lines)
+		_quote_label.text = Style.units("\n".join(lines))
 		_quote_label.add_theme_color_override("font_color", GOOD)
 	else:
-		_quote_label.text = "Cannot place: " + q["error"]
+		_quote_label.text = Style.units("Cannot place: " + q["error"])
 		_quote_label.add_theme_color_override("font_color", BAD)
 	_order_button.disabled = not complete["ok"]
 
@@ -448,7 +538,7 @@ func _fmt_capacity(v: float) -> String:
 func _on_order() -> void:
 	var err: String = controller.order()
 	if err != "":
-		_quote_label.text = err
+		_quote_label.text = Style.units(err)
 		_quote_label.add_theme_color_override("font_color", BAD)
 		return
 	_clear(_preview_box)
@@ -531,6 +621,8 @@ func _toggle_window(id: String) -> void:
 	if controller.tool != "":
 		controller.select_tool(controller.tool)
 	_open_window = id
+	if id in ["energy", "food", "health"] and _more_box != null and not _more_box.visible:
+		_set_more_open(true)
 	if hud != null:
 		hud.hide_summary()
 	_window.visible = true
@@ -554,7 +646,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy, food")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -570,6 +662,10 @@ func _fill_window() -> void:
 			_set_title("Energy", "Electricity mix, hydropower, emissions and the rivers")
 			if energy_panel != null:
 				energy_panel.fill(self, _window_body)
+		"food":
+			_set_title("Food", "Harvests, food trade and the water in it")
+			if food_panel != null:
+				food_panel.fill(self, _window_body)
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
@@ -596,6 +692,9 @@ static func mandatory_lines(b: Dictionary, t: Dictionary) -> Array:
 
 func _budget_rows(rows: Array) -> void:
 	for entry in rows:
+		# Calm by default: a line without money this season is left out.
+		if absf(entry[1]) < 0.005:
+			continue
 		var row := _row(_window_body)
 		var name := _cell(row, entry[0], 280, TEXT if absf(entry[1]) >= 0.005 else DIM_TEXT)
 		_cell(row, _signed(entry[1]), 80, (GOOD if entry[1] > 0.0 else TEXT) if absf(entry[1]) >= 0.005 else DIM_TEXT)
@@ -646,8 +745,8 @@ func _meter(value: float, full: float, color: Color, width: float) -> ProgressBa
 
 
 func _set_title(title: String, subtitle: String) -> void:
-	_window_title.text = title
-	_window_subtitle.text = subtitle
+	_window_title.text = Style.units(title)
+	_window_subtitle.text = Style.units(subtitle)
 
 
 func _row(parent: Control) -> HBoxContainer:
@@ -842,45 +941,49 @@ func _fill_law() -> void:
 	_label(_window_body, "In force: " + t["law"], 13, GOOD, true)
 	_label(_window_body, "Laws are decided at the end of the turn and come into force after their delay (longer when approval is low). Figures are at full compliance; enforcement raises compliance. Political capital: %.0f." % t["political_capital"], 12, DIM_TEXT, true)
 	_law_preview_box = VBoxContainer.new()
-	for p in api.policies():
-		if not p["water"]:
-			continue
-		_law_row(p)
-	# Towns and buildings: the water-saving building code cuts the household demand of the
-	# player's units (not abroad; docs/modules/society.md, Rules stop at the border).
-	var building_laws: Array = api.policies().filter(func(p): return p.get("buildings", false))
+	# Sections, folded except the water rules (calm by default; docs/ui-design.md, section 5): a
+	# click opens one, the Law button of another window opens its own (show_law_*).
+	var all: Array = api.policies()
+	var sections := [
+		["water", "Water allocation and rivers", all.filter(func(p): return p["water"])],
+		["buildings", "Towns and buildings", all.filter(func(p): return p.get("buildings", false))],
+		["health", "Public health", all.filter(func(p): return p.get("health", false))],
+		["land", "Land, fields and roads", all.filter(func(p): return p.get("land", false))],
+		["energy", "Energy and hydropower", all.filter(func(p): return p.get("energy", false))],
+		["food", "Food and trade", all.filter(func(p): return p.get("food", false))],
+	]
 	_law_buildings_anchor = null
-	if not building_laws.is_empty():
-		_window_body.add_child(HSeparator.new())
-		_law_buildings_anchor = _label(_window_body, "Towns and buildings", 15)
-		for p in building_laws:
-			_law_row(p)
-	# Public health: boil-water notices and hygiene against waterborne epidemics; each law
-	# explains itself (policies.toml, [policy.display]).
-	var health_laws: Array = api.policies().filter(func(p): return p.get("health", false))
 	_law_health_anchor = null
-	if not health_laws.is_empty():
-		_window_body.add_child(HSeparator.new())
-		_law_health_anchor = _label(_window_body, "Public health", 15)
-		for p in health_laws:
-			_law_row(p)
-	# Land, fields and roads: soil protection against compaction (docs/modules/soil.md), the
-	# fertiliser limit (nitrate) and the road-salt limit (chloride; docs/modules/landscape.md).
-	var land_laws: Array = api.policies().filter(func(p): return p.get("land", false))
 	_law_land_anchor = null
-	if not land_laws.is_empty():
-		_window_body.add_child(HSeparator.new())
-		_law_land_anchor = _label(_window_body, "Land, fields and roads", 15)
-		for p in land_laws:
-			_law_row(p)
-	# Energy and hydropower: the carbon price, the residual flow at diversions, the peaking limit
-	# and the wind and solar programme (docs/modules/hydropower.md).
-	var energy_laws: Array = api.policies().filter(func(p): return p.get("energy", false))
 	_law_energy_anchor = null
-	if not energy_laws.is_empty():
-		_window_body.add_child(HSeparator.new())
-		_law_energy_anchor = _label(_window_body, "Energy and hydropower", 15)
-		for p in energy_laws:
+	_law_food_anchor = null
+	for sec in sections:
+		var laws: Array = sec[2]
+		if laws.is_empty():
+			continue
+		var key: String = sec[0]
+		var open: bool = _law_open.get(key, key == "water")
+		Style.gap(_window_body, Style.SPACE_1)
+		var toggle := Button.new()
+		toggle.theme_type_variation = "QuietButton"
+		toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		toggle.text = "%s  %s (%d law%s)" % ["▾" if open else "▸", sec[1], laws.size(), "" if laws.size() == 1 else "s"]
+		toggle.add_theme_font_override("font", Style.font("hand_bold"))
+		toggle.add_theme_font_size_override("font_size", 17)
+		toggle.pressed.connect(func():
+			_law_open[key] = not open
+			_fill_window())
+		_window_body.add_child(toggle)
+		Style.rule(_window_body)
+		match key:
+			"buildings": _law_buildings_anchor = toggle
+			"health": _law_health_anchor = toggle
+			"land": _law_land_anchor = toggle
+			"energy": _law_energy_anchor = toggle
+			"food": _law_food_anchor = toggle
+		if not open:
+			continue
+		for p in laws:
 			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
@@ -952,15 +1055,15 @@ func _law_row(p: Dictionary) -> void:
 		var v: Array = read.call()
 		var same: bool = v[1] == p["choice"] if choice_box != null else v[0] == p["level"]
 		if choice_box != null:
-			setting.text = p["choices"][choice_box.selected]["explain"]
+			setting.text = Style.units(p["choices"][choice_box.selected]["explain"])
 		else:
-			setting.text = api.policy_level_text(id, v[0])
+			setting.text = Style.units(api.policy_level_text(id, v[0]))
 		if same:
 			setting.text += " (in force)"
 		in_force.visible = not same
 		var q: Dictionary = api.quote_policy(id, v[0], v[1])
 		if q["ok"]:
-			info.text = "Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])]
+			info.text = Style.units("Enacting costs %.1f political capital (you have %.0f), takes effect %d seasons after the next one, costs %s." % [q["capital"], q["have_capital"], q["delay_seasons"], controller.meur(q["money_meur"])])
 			if q["enforcement_meur_year"] > 0.0:
 				info.text += " Enforcement up to %s a year." % controller.meur(q["enforcement_meur_year"])
 			var groups := PackedStringArray()
@@ -971,7 +1074,7 @@ func _law_row(p: Dictionary) -> void:
 			info.add_theme_color_override("font_color", DIM_TEXT)
 		else:
 			var err: String = q["error"]
-			info.text = "This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + "."
+			info.text = Style.units("This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + ".")
 			info.add_theme_color_override("font_color", BAD if err != "no change" else DIM_TEXT)
 	if choice_box != null:
 		choice_box.item_selected.connect(func(_i: int): update_info.call())
@@ -991,7 +1094,7 @@ func _law_row(p: Dictionary) -> void:
 		var v: Array = read.call()
 		var err: String = api.plan_policy(id, v[0], v[1])
 		if err != "":
-			info.text = err
+			info.text = Style.units(err)
 			info.add_theme_color_override("font_color", BAD)
 		else:
 			refresh())
@@ -1102,7 +1205,10 @@ func _fill_budget() -> void:
 		["Construction", -b["construction"], ""], ["Law enforcement", -b["enforcement"], ""],
 		["Research", -b["research"], ""], ["New laws", -b["admin"], ""], ["Interest", -b["interest"], ""],
 		["Wind and solar programme", -b.get("renewables_programme", 0.0), "The fund's share of the market premium for the generation the programme added."],
+		["Food laws", -b.get("food_programmes", 0.0), "Crop-choice premiums, the irrigation programme, domestic sourcing and the food reserve (Food window)."],
+		["Repairs after ice jams, debris flows, avalanches", -b.get("hazard_repair", 0.0), "Supply works damaged by natural hazards this season; protection works (build tool Protection) lower the risk."],
 	])
+	_label(_window_body, "Lines without money this season are left out.", 11, DIM_TEXT, true)
 	var total: float = b["debt_before"] - b["debt_after"]
 	var total_row := _row(_window_body)
 	_cell(total_row, "Balance of the season", 280)
@@ -1156,16 +1262,22 @@ func show_law_energy() -> void:
 	await _show_law_section("energy")
 
 
+## Opens the law window scrolled to its Food and trade section (UPSTREAM_PANEL=law_food).
+func show_law_food() -> void:
+	await _show_law_section("food")
+
+
 ## Opens the law window scrolled to its Towns and buildings section (UPSTREAM_PANEL=law_buildings).
 func show_law_buildings() -> void:
 	await _show_law_section("buildings")
 
 
 func _show_law_section(section: String) -> void:
+	_law_open[section] = true
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor}
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor}
 	var anchor: Control = anchors.get(section)
 	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")

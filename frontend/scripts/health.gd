@@ -95,7 +95,7 @@ func _cell(row: Control, text: String, width: float, color := TEXT, size := 12) 
 
 func _button(parent: Control, text: String, callback: Callable) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = Style.units(text)
 	b.add_theme_font_size_override("font_size", 12)
 	b.pressed.connect(callback)
 	parent.add_child(b)

@@ -94,6 +94,10 @@ pub struct SoilLayers {
     pub repellency: f64,
     /// Topsoil wetness (store over capacity) below which repellency sets in, 0 to 1.
     pub repellency_wetness: f64,
+    /// Shares of the day's rain in each hour (sum 1) when the unit runs the sub-daily step
+    /// ([`crate::subdaily`]): the infiltration excess is then the hourly rain above the hourly
+    /// capacity `F / 24` instead of the daily expectation. `None`: the daily formula.
+    pub rain_hours: Option<[f64; 24]>,
 }
 
 impl Default for SoilLayers {
@@ -117,6 +121,7 @@ impl Default for SoilLayers {
             compaction_decades: 1.0,
             repellency: 0.5,
             repellency_wetness: 0.4,
+            rain_hours: None,
         }
     }
 }
@@ -219,6 +224,19 @@ pub fn infiltration_excess(rain: f64, capacity: f64) -> f64 {
     rain * (-capacity.max(0.0) / rain).exp()
 }
 
+/// Infiltration excess of a day's rain `rain` (mm) falling in the hourly shares `shares` on a
+/// surface with daily capacity `capacity` (mm/day): `sum (rain s_h - capacity / 24)+`. With the
+/// rain spread as exponentially distributed intensities over 24 hours its expectation is the
+/// daily formula [`infiltration_excess`] (Eagleson 1978 with `D = 24`); the cascade's bursts give
+/// more.
+pub fn hourly_infiltration_excess(rain: f64, shares: &[f64; 24], capacity: f64) -> f64 {
+    if rain <= 0.0 {
+        return 0.0;
+    }
+    let f = capacity.max(0.0) / 24.0;
+    shares.iter().map(|s| (rain * s - f).max(0.0)).sum()
+}
+
 /// Moves water above the topsoil capacity into the subsoil and returns the water above the
 /// subsoil capacity, which leaves the soil as recharge.
 fn cascade(state: &mut State, top: f64, sub: f64) -> f64 {
@@ -255,8 +273,13 @@ pub fn step(
     let mut recharge = cascade(state, top, sub);
 
     let w1 = (state.soil / top).clamp(0.0, 1.0);
-    let surface =
-        infiltration_excess(rain.clamp(0.0, liquid), layers.infiltration_capacity(w1)).min(liquid);
+    let capacity = layers.infiltration_capacity(w1);
+    let rain = rain.clamp(0.0, liquid);
+    let surface = match &layers.rain_hours {
+        Some(shares) => hourly_infiltration_excess(rain, shares, capacity),
+        None => infiltration_excess(rain, capacity),
+    }
+    .min(liquid);
     let infiltrated = liquid - surface;
     let wetness = ((state.soil + state.subsoil) / fc).clamp(0.0, 1.0);
     let direct = infiltrated * wetness.powf(params.beta);
@@ -378,6 +401,33 @@ mod tests {
         assert!((infiltration_excess(10.0, 0.0) - 10.0).abs() < 1e-12);
         // Heavier rain on the same surface loses a larger share.
         assert!(infiltration_excess(60.0, 60.0) / 60.0 > infiltration_excess(20.0, 60.0) / 20.0);
+        // Hourly: even rain below the hourly capacity gives none, a burst gives the excess.
+        assert_eq!(
+            hourly_infiltration_excess(24.0, &[1.0 / 24.0; 24], 48.0),
+            0.0
+        );
+        let mut burst = [0.0; 24];
+        burst[10] = 1.0;
+        assert!((hourly_infiltration_excess(24.0, &burst, 48.0) - 22.0).abs() < 1e-12);
+        // Exponential intensities over 24 hours: the mean of many draws approaches the daily
+        // formula.
+        let mut rng = crate::rain_cascade::Rng::new(5);
+        let (rain, cap) = (30.0, 60.0);
+        let mut sum = 0.0;
+        let n = 20_000;
+        for _ in 0..n {
+            let mut h = [0.0; 24];
+            for x in h.iter_mut() {
+                *x = -(rain / 24.0) * rng.uniform().ln();
+            }
+            // Sum of hourly excesses with these intensities (not normalised to the day).
+            sum += h.iter().map(|i| (i - cap / 24.0).max(0.0)).sum::<f64>();
+        }
+        let mean = sum / f64::from(n);
+        assert!(
+            (mean - infiltration_excess(rain, cap)).abs() < 0.02 * rain,
+            "{mean}"
+        );
         // Full compaction lowers the capacity by one order of magnitude.
         let open = SoilLayers::default();
         let packed = SoilLayers {

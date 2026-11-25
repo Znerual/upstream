@@ -173,6 +173,16 @@ pub enum Action {
     /// Fish passes at every barrier of `unit` without one (`barriers`, set by [`Campaign::plan`]
     /// and [`Campaign::quote`]; ecology model, `actions/ecology.rs`).
     FishPass { unit: usize, barriers: f64 },
+    /// Torrent and avalanche control works in `unit` (`actions/hazards.rs`): debris flows and
+    /// avalanches damage its supply works less often.
+    HazardProtection { unit: usize },
+    /// Managed aquifer recharge in `unit` (`actions/recharge.rs`): infiltration basins, injection
+    /// wells or bank filtration of `capacity_m3d`.
+    Recharge {
+        unit: usize,
+        kind: recharge::RechargeKind,
+        capacity_m3d: f64,
+    },
 }
 
 impl Action {
@@ -200,6 +210,8 @@ impl Action {
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
             Self::FishPass { .. } => "fish_pass",
+            Self::HazardProtection { .. } => "hazard_protection",
+            Self::Recharge { kind, .. } => kind.id(),
         }
     }
 
@@ -294,6 +306,14 @@ impl Action {
             Self::FishPass { unit, barriers } => {
                 format!("Fish passes at {barriers:.0} barriers of unit {unit}")
             }
+            Self::HazardProtection { unit } => {
+                format!("Torrent and avalanche protection at unit {unit}")
+            }
+            Self::Recharge {
+                unit,
+                kind,
+                capacity_m3d,
+            } => format!("{} {capacity_m3d:.0} m3/day at unit {unit}", kind.name()),
         }
     }
 
@@ -321,7 +341,9 @@ impl Action {
             | Self::BufferStrip { unit, .. }
             | Self::Hydropower { unit, .. }
             | Self::PumpedStorage { unit, .. }
-            | Self::FishPass { unit, .. } => Some(*unit),
+            | Self::FishPass { unit, .. }
+            | Self::HazardProtection { unit }
+            | Self::Recharge { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -339,12 +361,15 @@ impl Action {
             .ok_or_else(|| format!("project {} missing in projects.toml", self.project_id()))?;
         let capacity = match self {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
-            Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
+            Self::Wells { capacity_m3d, .. }
+            | Self::Pipeline { capacity_m3d, .. }
+            | Self::Recharge { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
             Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
                 *capacity_mw
             }
             Self::FishPass { barriers, .. } => barriers.max(1.0),
+            Self::HazardProtection { .. } => 1.0,
             Self::Floodplain {
                 hectares, polder, ..
             } => {
@@ -669,6 +694,10 @@ pub struct Campaign {
     drained: Vec<f64>,
     /// Land levers in force this season per unit (`actions/land_levers.rs`).
     levers_now: Vec<land_levers::UnitLevers>,
+    /// Managed recharge: the water the works had put into the aquifer at the start of the
+    /// season (per unit: basins, injection, bank filtrate, m3) and the season history.
+    recharge_totals: Vec<[f64; 3]>,
+    recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
@@ -677,6 +706,9 @@ pub struct Campaign {
     /// Ecological status of the rivers (`ecology_game.rs`); `None` without
     /// `regions/common/ecology.toml`.
     pub ecology: Option<crate::ecology_game::EcologyGame>,
+    /// River ice, ice jams and mass movements: damage rules, protection, the record of the
+    /// campaign (`actions/hazards.rs`); `None` without `regions/common/hazards.toml`.
+    pub hazards: Option<hazards::HazardGame>,
 }
 
 impl Campaign {
@@ -845,9 +877,12 @@ impl Campaign {
             flood_land: flood_land::FloodLand::default(),
             drained: Vec::new(),
             levers_now: Vec::new(),
+            recharge_totals: Vec::new(),
+            recharge_history: Vec::new(),
             hydro: None,
             energy_history: Vec::new(),
             ecology: None,
+            hazards: None,
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -936,6 +971,12 @@ impl Campaign {
         )?;
         if campaign.ecology.is_some() {
             game.attach_natural_reference();
+        }
+        // Hourly step for the small catchments (roadmap 18).
+        crate::subdaily_game::attach(&mut game, regions_dir, region)?;
+        if let Some((params, h)) = hazards::HazardGame::load(regions_dir, campaign.units)? {
+            game.attach_hazards(params, &campaign.mean_outflow_m3s);
+            campaign.hazards = Some(h);
         }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
@@ -1105,6 +1146,13 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: cap,
                 }),
+                Action::Recharge { unit, kind, .. } => {
+                    recharge::add_site(&mut infra.recharge, *unit, *kind, cap * p.condition);
+                    // Bank-filtration wells pump for the supply like other wells.
+                    if *kind == recharge::RechargeKind::Bank {
+                        infra.wells_m3d[*unit] += cap * p.condition;
+                    }
+                }
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
@@ -1116,7 +1164,8 @@ impl Campaign {
                 | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
-                | Action::FishPass { .. } => {}
+                | Action::FishPass { .. }
+                | Action::HazardProtection { .. } => {}
             }
         }
         infra
@@ -1409,6 +1458,7 @@ impl Campaign {
                 capacity_mw,
                 upgrade,
             } => self.quote_hydropower(*unit, *capacity_mw, *upgrade, &committed, &mut warnings)?,
+            Action::HazardProtection { unit } => self.quote_hazard_protection(*unit)?,
             Action::FishPass { unit, .. } => {
                 let open = self.open_barriers(game, *unit);
                 if open == 0 {
@@ -1453,6 +1503,14 @@ impl Campaign {
                 format!(
                     "Stores night and weekend power and runs {capacity_mw:.0} MW in the peak hours instead of gas plants; pumping loses about a fifth of the energy"
                 )
+            }
+            Action::Recharge {
+                unit,
+                kind,
+                capacity_m3d,
+            } => {
+                check_unit(*unit)?;
+                self.quote_recharge(game, *unit, *kind, *capacity_m3d, &committed)?
             }
             Action::Floodplain { .. }
             | Action::StormWater { .. }
@@ -1521,6 +1579,10 @@ impl Campaign {
                     "debt would pass the limit of {limit:.0} million EUR: construction stalls"
                 ));
             }
+        }
+        // Siting: the hazard record of the unit.
+        if let Some(w) = action.site_unit().and_then(|u| self.hazard_warning(u)) {
+            warnings.push(w);
         }
         Ok(Quote {
             capex_meur: capex,
@@ -2052,6 +2114,7 @@ impl Campaign {
     fn prepare(&mut self, game: &mut Game) {
         self.sync_hydro();
         self.sync_fish_passes(game);
+        self.sync_protection();
         let infra = self.infrastructure();
         let date = game.current_date();
         let season = date.map_or(Season::Spring, |d| d.season());
@@ -2062,6 +2125,16 @@ impl Campaign {
             let year = date.map_or(climate.start_year(), |d| d.season_year());
             let bau = climate.bau_mt(year);
             climate.set_multiplier(self.inputs.energy_emissions.multiplier(bau));
+            // The player's peat soils (rewetted or drained) change the country's emissions.
+            climate.set_land_change_mt(self.peat_change_t() / 1.0e6);
+        }
+        // Food levers on the fields: crop choice and the irrigation programme.
+        if let (Some(food), Some(l)) = (self.cfg.food.as_ref(), game.landscape.as_mut()) {
+            let lv = &food.params.levers;
+            l.set_field_levers(
+                self.inputs.crop_choice_level * lv.crop_choice_max_shift,
+                self.inputs.irrigation_programme_level * lv.irrigation_max_expansion,
+            );
         }
         self.prepare_landscape(game, &rows);
         if let Some(d) = date {
@@ -2084,8 +2157,27 @@ impl Campaign {
         }
         // Floodplains, polders, storm water and the compaction of the fields.
         self.apply_flood_land(game);
+        // Towns with storm-water basins run the hourly step: their throttle acts within hours.
+        {
+            let basin = game.basin_mut();
+            let with_basin: Vec<usize> = basin
+                .storm_basins
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| b.is_some())
+                .map(|(u, _)| u)
+                .collect();
+            if let Some(sd) = basin.subdaily.as_mut() {
+                for u in with_basin {
+                    if let Some(n) = sd.nested.get_mut(u) {
+                        *n = true;
+                    }
+                }
+            }
+        }
         let works = self.works(None);
         self.step_land_levers(game, &works);
+        self.apply_recharge(game, &infra);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -2133,6 +2225,40 @@ impl Campaign {
     /// Landscape and quality levers of the coming season: population, the fertiliser and
     /// road-salt laws, the border-flow factors, the one-time effects of finished land-use and
     /// wastewater projects and the treatment trains of the working plants.
+    /// The field seasons finished since the last harvest year on the player's units, per crop
+    /// (`upstream_game::food::CropHarvest`).
+    fn harvest_year(&self, game: &mut Game) -> Vec<upstream_game::food::CropHarvest> {
+        let Some(l) = game.landscape.as_mut() else {
+            return Vec::new();
+        };
+        let (harvests, names) = l.take_harvests();
+        let mut out: BTreeMap<usize, upstream_game::food::CropHarvest> = BTreeMap::new();
+        for h in harvests.iter().filter(|h| self.owners.is_own(h.unit)) {
+            let c = out
+                .entry(h.crop)
+                .or_insert_with(|| upstream_game::food::CropHarvest {
+                    crop: names.get(h.crop).cloned().unwrap_or_default(),
+                    ..Default::default()
+                });
+            c.area_ha += h.area_ha;
+            if h.irrigated {
+                c.irrigated_ha += h.area_ha;
+            }
+            c.yield_ratio += h.area_ha * h.yield_ratio;
+            c.etc_mm += h.area_ha * h.etc_mm;
+            c.irrigation_mm += h.area_ha * h.irrigation_mm;
+        }
+        out.into_values()
+            .filter(|c| c.area_ha > 0.0)
+            .map(|mut c| {
+                c.yield_ratio /= c.area_ha;
+                c.etc_mm /= c.area_ha;
+                c.irrigation_mm /= c.area_ha;
+                c
+            })
+            .collect()
+    }
+
     fn prepare_landscape(&mut self, game: &mut Game, rows: &[DemandRow]) {
         if game.landscape.is_none() {
             return;
@@ -2330,6 +2456,19 @@ impl Campaign {
                 let good = summary.ecology_index * unit_days as f64 + hs.ecology_good as f64;
                 summary.ecology_index = good / (unit_days + hs.ecology_total) as f64;
             }
+        }
+
+        // River ice jams, debris flows and avalanches that hit the supply works of the season.
+        let connected: Vec<f64> = rows.iter().map(|r| r.connected_population).collect();
+        summary.costs.hazards = self.hazard_damage(&report, &connected);
+        // The harvest year of the food system: after the autumn, when the fields of the year are
+        // harvested (`upstream_game::food`).
+        if self.cfg.food.is_some() && date.season() == Season::Autumn {
+            summary.food.harvest = Some((date.season_year(), self.harvest_year(game)));
+            summary.food.cropland_factor = game
+                .landscape
+                .as_ref()
+                .and_then(|l| l.cropland_ratio(game.basin(), date.year, |u| self.owners.is_own(u)));
         }
 
         // Decisions.
@@ -2742,6 +2881,15 @@ impl Campaign {
                 text,
             });
         }
+        for (_, text) in crate::subdaily_game::season_messages(game)
+            .into_iter()
+            .filter(|(u, _)| self.owners.is_own(*u))
+        {
+            messages.push(Message {
+                kind: "flash_flood".into(),
+                text,
+            });
+        }
         for (_, text) in crate::sediment_view::season_messages(game)
             .into_iter()
             .filter(|(u, _)| self.owners.is_own(*u))
@@ -2892,6 +3040,16 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: *capacity_m3,
                 }),
+                Action::Recharge {
+                    unit,
+                    kind,
+                    capacity_m3d,
+                } => {
+                    recharge::add_site(&mut infra.recharge, *unit, *kind, *capacity_m3d);
+                    if *kind == recharge::RechargeKind::Bank {
+                        infra.wells_m3d[*unit] += capacity_m3d;
+                    }
+                }
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
@@ -2903,7 +3061,8 @@ impl Campaign {
                 | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
-                | Action::FishPass { .. } => {}
+                | Action::FishPass { .. }
+                | Action::HazardProtection { .. } => {}
             }
         }
         // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.
@@ -2912,6 +3071,12 @@ impl Campaign {
         // ensemble of many seasons: the previews run without it.
         basin.quality = None;
         model.sync(&mut basin, &infra, &self.mean_outflow_m3s, &self.params);
+        recharge::sync_recharge(
+            &mut basin,
+            &infra,
+            &self.mean_outflow_m3s,
+            &self.scape.recharge,
+        );
         let season = game.current_date().map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
         if let Some(water) = basin.water.as_mut() {
@@ -3059,7 +3224,9 @@ impl Campaign {
         let (with, _) = self.scenario(game, Some(action), &inputs);
         let extra = match action {
             Action::Reservoir { unit, .. } => Some((*unit, PreviewStore::Reservoir)),
-            Action::Wells { unit, .. } => Some((*unit, PreviewStore::Aquifer)),
+            Action::Wells { unit, .. } | Action::Recharge { unit, .. } => {
+                Some((*unit, PreviewStore::Aquifer))
+            }
             Action::Wetland { unit, .. }
             | Action::Floodplain { unit, .. }
             | Action::StormWater { unit, .. }
@@ -3247,6 +3414,29 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         Event::ProjectCompleted { .. } => return None,
         // Historic world events go to the newspaper (`news.rs`), not to the messages.
         Event::WorldEvent { .. } => return None,
+        Event::Hazard {
+            kind,
+            unit,
+            repair_meur,
+        } => (
+            "hazard",
+            format!(
+                "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR.",
+                kind.replace('_', " ")
+            ),
+        ),
+        Event::FoodPriceSpike {
+            year,
+            price_index,
+            dependence,
+        } => (
+            "economy",
+            format!(
+                "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad.",
+                100.0 * (price_index - 1.0),
+                100.0 * dependence
+            ),
+        ),
         Event::ProjectRetired { project } => (
             "finished",
             format!(
@@ -3465,6 +3655,7 @@ mod facts;
 pub mod flood_land;
 #[cfg(test)]
 mod flood_land_tests;
+pub mod hazards;
 mod health;
 pub mod land_levers;
 #[cfg(test)]
@@ -3474,5 +3665,12 @@ mod landscape_tests;
 pub mod news;
 #[cfg(test)]
 mod ownership_tests;
+pub mod recharge;
+#[cfg(test)]
+mod recharge_tests;
+#[cfg(test)]
+mod subdaily_tests;
+#[cfg(test)]
+mod tap_water_tests;
 #[cfg(test)]
 mod tests;

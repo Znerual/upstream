@@ -71,6 +71,8 @@ var min_x_span := 0.0
 var y_include := PackedFloat64Array()
 ## Write the last value of each line at its end.
 var end_labels := false
+## Annual values: the time axis ticks whole years only, also for a short span.
+var whole_years := false
 ## A chart in a stack that shares the x-axis of the chart below: no x tick labels and no x title
 ## (the labels are still set and checked).
 var x_axis_shared := false
@@ -103,9 +105,10 @@ var _y := {}
 
 
 func _init(p_x_label := "", p_y_label := "", p_y_unit := "", height := 150.0) -> void:
-	x_label = p_x_label
-	y_label = p_y_label
-	y_unit = p_y_unit
+	# Units as the player reads them (m³, km², °C; `Style.units`).
+	x_label = Style.units(p_x_label)
+	y_label = Style.units(p_y_label)
+	y_unit = Style.units(p_y_unit)
 	custom_minimum_size = Vector2(0, height)
 	size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mouse_filter = Control.MOUSE_FILTER_PASS
@@ -296,12 +299,12 @@ static func date_text(t: float, day := true) -> String:
 
 ## Ticks of a time axis from `t0` to `t1` (years) in `width` pixels: [[t, label], ...]. Years at a
 ## round step for a span of a year and a half or more, else the first day of the months.
-static func time_ticks(t0: float, t1: float, width: float) -> Array:
+static func time_ticks(t0: float, t1: float, width: float, years_only := false) -> Array:
 	var out := []
 	if t1 <= t0:
 		return out
 	var count := maxi(int(width / 64.0), 2)
-	if t1 - t0 >= 1.5:
+	if t1 - t0 >= 1.5 or years_only:
 		var step := 1
 		for s in [1, 2, 5, 10, 20, 25, 50, 100]:
 			step = s
@@ -444,7 +447,7 @@ func _draw() -> void:
 	if title != "":
 		var hand: Font = Style.font("hand_bold")
 		var h := hand.get_multiline_string_size(title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT).y
-		hand.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), title, HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
+		hand.draw_multiline_string(get_canvas_item(), Vector2(2, TITLE_FONT), Style.units(title), HORIZONTAL_ALIGNMENT_LEFT, size.x - 4.0, TITLE_FONT, -1, TEXT)
 		top += h + 2.0
 	var named := _named()
 	if named.size() >= 2 and show_legend:
@@ -542,7 +545,7 @@ func _draw_x_axis(font: Font) -> void:
 		for i in range(0, x_categories.size(), every):
 			ticks.append([float(i), x_categories[i]])
 	else:
-		ticks = time_ticks(_x_range.x, _x_range.y, _plot.size.x)
+		ticks = time_ticks(_x_range.x, _x_range.y, _plot.size.x, whole_years)
 	for t in ticks:
 		var x := _px(t[0], _y["low"]).x
 		draw_line(Vector2(x, _plot.end.y), Vector2(x, _plot.end.y + 3.0), AXIS, 1.0)
@@ -669,6 +672,8 @@ func _draw_marker(font: Font, m: Dictionary) -> void:
 
 
 func _draw_end_labels(font: Font) -> void:
+	# The last value of every line, moved apart where they would overlap (a label a line apart).
+	var labels := []
 	for s in series:
 		if s["kind"] != "line":
 			continue
@@ -676,8 +681,19 @@ func _draw_end_labels(font: Font) -> void:
 		for i in range(ys.size() - 1, -1, -1):
 			if _finite(ys[i]):
 				var p := _clamped(_px(s["x"][i], ys[i]))
-				draw_string(font, Vector2(_plot.end.x + 4.0, p.y + TICK_FONT * 0.35), format_value(ys[i], _y["step"] / 10.0), HORIZONTAL_ALIGNMENT_LEFT, 48.0, TICK_FONT, TEXT)
+				labels.append([p.y, format_value(ys[i], _y["step"] / 10.0), s["color"]])
 				break
+	labels.sort_custom(func(a, b): return a[0] < b[0])
+	var gap := TICK_FONT + 1.0
+	for k in range(1, labels.size()):
+		labels[k][0] = maxf(labels[k][0], labels[k - 1][0] + gap)
+	# Pushed past the foot of the plot: shift the stack up again.
+	var over: float = (labels[-1][0] - _plot.end.y) if not labels.is_empty() else 0.0
+	if over > 0.0:
+		for k in labels.size():
+			labels[k][0] -= over
+	for l in labels:
+		draw_string(font, Vector2(_plot.end.x + 4.0, l[0] + TICK_FONT * 0.35), l[1], HORIZONTAL_ALIGNMENT_LEFT, 48.0, TICK_FONT, TEXT)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -774,6 +790,7 @@ func copy(height: float) -> Control:
 	c.min_x_span = min_x_span
 	c.y_include = y_include
 	c.end_labels = end_labels
+	c.whole_years = whole_years
 	c.show_legend = true
 	c.max_y_ticks = 9
 	for s in series:

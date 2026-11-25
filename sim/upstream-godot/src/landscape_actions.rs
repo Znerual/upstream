@@ -39,6 +39,8 @@ use upstream_game::groups::Shock;
 pub const RULES_TEXT: &str = include_str!("../../../regions/common/landscape.toml");
 /// Coefficients of the land levers (buffer strips, drains, peat).
 pub const LEVERS_TEXT: &str = include_str!("../../../regions/common/land_levers.toml");
+/// Parameters of managed aquifer recharge (basins, injection wells, bank filtration).
+pub const RECHARGE_TEXT: &str = include_str!("../../../regions/common/managed_recharge.toml");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct LandUseRules {
@@ -361,6 +363,8 @@ pub struct LandscapeActions {
     pub rules: LandscapeRules,
     /// Coefficients of the land levers (`regions/common/land_levers.toml`).
     pub levers: upstream_sim::land_levers::LeverParams,
+    /// Parameters of managed aquifer recharge (`regions/common/managed_recharge.toml`).
+    pub recharge: upstream_sim::managed_recharge::RechargeParams,
     /// Projects whose one-time effect has been applied.
     applied: BTreeSet<u32>,
     /// Season reports of the demand nodes of the last season (empty without the supply chain).
@@ -376,6 +380,8 @@ impl LandscapeActions {
             rules: LandscapeRules::default_rules(),
             levers: upstream_sim::land_levers::LeverParams::from_toml(LEVERS_TEXT)
                 .expect("land_levers.toml"),
+            recharge: upstream_sim::managed_recharge::RechargeParams::from_toml(RECHARGE_TEXT)
+                .expect("managed_recharge.toml"),
             applied: BTreeSet::new(),
             nodes: Vec::new(),
             own: Vec::new(),

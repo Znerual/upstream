@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Screenshots of the main screens and states for the visual design review (docs/ui-design.md).
 # Usage: frontend/tools/design_shots.sh OUT_DIR [NAME ...]
-#   OUT_DIR  folder for the PNG files (created); NAME limits the run to these shots.
+#   OUT_DIR  folder for the PNG files (created); NAME limits the run to these shots; SHOT_TIMEOUT seconds per shot (180).
 # Runs the game under xvfb with the opengl3 driver, at most JOBS (default 3) at a time; never
 # opens a window on the user's display. Packages: data/export/ybbs-opponitz (default) and
 # data/export/austria-1216 for the country map.
@@ -54,20 +54,30 @@ shots=(
   "33-summary-energy|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=carbon_price=100,residual_flow=1 UPSTREAM_SUMMARY=1"
   "34-build-hydropower|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=hydropower UPSTREAM_PICK=0"
   # River ecology (docs/modules/ecology.md): status classes, the limiting element, fish passes.
-  "35-view-ecology|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_DATA=$root/data/export/austria-1216"
-  "36-ecology-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=372 UPSTREAM_DATA=$root/data/export/austria-1216"
+  "35-view-ecology|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_DATA=$root/data/export/austria-full"
+  "36-ecology-inspector|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=372 UPSTREAM_DATA=$root/data/export/austria-full"
   "37-view-ecology-ybbs|UPSTREAM_SEASONS=4 UPSTREAM_VIEW=ecology UPSTREAM_INSPECT=6"
   "38-build-fish-pass|UPSTREAM_SEASONS=4 UPSTREAM_TOOL=fish_pass UPSTREAM_PICK=6 UPSTREAM_PREVIEW=1"
   "39-energy-rivers|UPSTREAM_SEASONS=12 UPSTREAM_PLAN_LAW=residual_flow=1 UPSTREAM_PANEL=energy UPSTREAM_CHART_ENLARGE=length"
+  # Food and virtual water (docs/modules/food-trade.md): the Food window on the country, the food laws.
+  "40-food-window|UPSTREAM_SEASONS=16 UPSTREAM_PANEL=food UPSTREAM_DATA=$root/data/export/austria-full"
+  "41-law-food|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law_food"
+  # Hazards (docs/modules/hazards.md): the protection tool with the hazard record of a mountain unit.
+  "42-build-protection|UPSTREAM_SEASONS=24 UPSTREAM_TOOL=hazard_protection UPSTREAM_PICK=1"
 )
 
 run_one() {
   local name="$1" envs="$2"
   local -a env_args
   read -r -a env_args <<< "$envs"
-  timeout 180 env -u WAYLAND_DISPLAY "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
-    xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
+  # Never the user's display: no Wayland socket can be found (an empty runtime folder) and xvfb
+  # starts at a random server number, so parallel shots do not race for one.
+  local runtime
+  runtime="$(mktemp -d)"
+  timeout "${SHOT_TIMEOUT:-180}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+    xvfb-run -a -n "$((200 + RANDOM % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
     > "$out/$name.log" 2>&1
+  rm -rf "$runtime"
   if [[ -f "$out/$name.png" ]]; then echo "ok   $name"; else echo "FAIL $name (see $out/$name.log)"; fi
 }
 

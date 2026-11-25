@@ -31,6 +31,7 @@ signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 
 const Style := preload("res://scripts/style.gd")
 const Energy := preload("res://scripts/energy.gd")
+const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Chart := preload("res://scripts/chart.gd")
@@ -119,7 +120,7 @@ func _label(parent: Control, text: String, font_size := 14, color := TEXT, wrap 
 
 func _button(parent: Control, text: String, callback: Callable) -> Button:
 	var b := Button.new()
-	b.text = text
+	b.text = Style.units(text)
 	b.add_theme_font_size_override("font_size", 13)
 	b.pressed.connect(callback)
 	parent.add_child(b)
@@ -320,9 +321,9 @@ func _outlet_reading() -> Array:
 
 
 func refresh() -> void:
-	_title.text = layout.season_name(sim.current_season(), sim.current_year(), sim.current_date())
+	_title.text = Style.units(layout.season_name(sim.current_season(), sim.current_year(), sim.current_date()))
 	if sim.can_advance():
-		_subtitle.text = "Next turn starts %s" % sim.current_date()
+		_subtitle.text = Style.units("Next turn starts %s" % sim.current_date())
 		_subtitle.tooltip_text = "One turn is one season."
 		_subtitle.mouse_filter = Control.MOUSE_FILTER_STOP
 	else:
@@ -433,8 +434,15 @@ func _refresh_report() -> void:
 		_section(_report, "Also this season")
 		for story in stories.slice(1, 7):
 			_brief(_report, story)
-		if stories.size() > 7:
-			Style.text(_report, "%d more in the Supply and Budget windows." % (stories.size() - 7), "caption", true)
+	# Every message of the season, folded (the briefs above group them).
+	var messages: Array = outcome.get("messages", []).filter(func(m): return m["kind"] != "shortage")
+	if messages.size() > 2 or stories.size() > 7:
+		var all := _fold(_report, "messages", "All messages of the season (%d)" % (messages.size() + maxi(stories.size() - 7, 0)))
+		if all != null:
+			for story in stories.slice(7):
+				Style.text(all, story["headline"], "small", true)
+			for m in messages:
+				Style.text(all, str(m["text"]), "small", true)
 	# Progressive disclosure: the accounts and the measurements are folded.
 	var accounts := _fold(_report, "accounts", "The accounts")
 	if accounts != null:
@@ -495,7 +503,7 @@ func _lead_story(parent: Control, story: Dictionary) -> void:
 	if not units.is_empty():
 		var link := Button.new()
 		link.theme_type_variation = "LinkLikeButton"
-		link.text = "Show on the map: %s" % story["place"] if story["place"] != "" else "Show on the map"
+		link.text = Style.units("Show on the map: %s" % story["place"] if story["place"] != "" else "Show on the map")
 		link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		link.pressed.connect(func(): focus_requested.emit(units, story["kicker"], story["callout"]))
 		parent.add_child(link)
@@ -610,7 +618,7 @@ func _fold(parent: Control, key: String, title: String) -> VBoxContainer:
 	var toggle := Button.new()
 	toggle.theme_type_variation = "QuietButton"
 	toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	toggle.text = "%s  %s" % ["▾" if open else "▸", title]
+	toggle.text = Style.units("%s  %s" % ["▾" if open else "▸", title])
 	toggle.pressed.connect(func():
 		_open_sections[key] = not open
 		refresh())
@@ -730,19 +738,39 @@ func season_stories() -> Array:
 		var stressed: bool = b[0] == "RIVERS"
 		out.append(_story(Style.Level.CAUTION if stressed else Style.Level.NOTICE, 0.05 if stressed else 0.001,
 			String(b[0]).capitalize(), b[1], b[2], PackedInt32Array(), ""))
-	# Messages of the season: shortages are told above, the rest as briefs.
+	# Food, only in a harvest year with a price spike or a poor or good harvest (food.gd).
+	for b in Food.briefs(api.food_status()):
+		var worse: bool = b[3]
+		out.append(_story(Style.Level.CAUTION if worse else Style.Level.NOTICE, 0.04 if worse else 0.005,
+			"Food", b[1], b[2], PackedInt32Array(), ""))
+	# Messages of the season: shortages are told above, the rest as briefs; many messages of one
+	# kind (floods in many units on a country map) make one brief, the rest wait in the fold
+	# "All messages of the season".
+	var by_kind := {}
+	var order: Array[String] = []
 	for m in outcome.get("messages", []):
 		var kind: String = m["kind"]
 		if kind == "shortage":
 			continue
+		if not by_kind.has(kind):
+			by_kind[kind] = []
+			order.append(kind)
+		by_kind[kind].append(str(m["text"]))
+	for kind in order:
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL
-		elif kind in ["flood", "turbidity"]:
+		elif kind in ["flood", "flash_flood", "turbidity", "hazard"]:
 			level = Style.Level.CAUTION
 		elif kind in ["finished", "research", "law", "politics"]:
 			level = Style.Level.NOTICE
-		out.append(_story(level, 0.0, kind.capitalize(), str(m["text"]), "", PackedInt32Array(), ""))
+		var texts: Array = by_kind[kind]
+		if texts.size() <= 2:
+			for t in texts:
+				out.append(_story(level, 0.0, kind.capitalize(), t, "", PackedInt32Array(), ""))
+		else:
+			out.append(_story(level, 0.01 * texts.size(), kind.capitalize(), "%d %s messages this season" % [texts.size(), kind.replace("_", " ")],
+				"%s; and %d more in All messages below." % [texts[0].trim_suffix("."), texts.size() - 1], PackedInt32Array(), ""))
 	out.sort_custom(func(a, b): return a["level"] > b["level"] or (a["level"] == b["level"] and a["score"] > b["score"]))
 	if out.is_empty() or out[0]["level"] < Style.Level.NOTICE:
 		var rel: float = outcome["reliability"]

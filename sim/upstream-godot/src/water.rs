@@ -671,6 +671,8 @@ pub struct Infrastructure {
     pub treatment_m3d: Vec<f64>,
     pub pipelines: Vec<PipelineAsset>,
     pub reservoirs: Vec<ReservoirAsset>,
+    /// Managed-recharge works per unit (`actions/recharge.rs`).
+    pub recharge: Vec<upstream_sim::managed_recharge::RechargeSite>,
 }
 
 impl Infrastructure {
@@ -678,6 +680,7 @@ impl Infrastructure {
         Self {
             wells_m3d: vec![0.0; units],
             treatment_m3d: vec![0.0; units],
+            recharge: vec![upstream_sim::managed_recharge::RechargeSite::default(); units],
             ..Self::default()
         }
     }

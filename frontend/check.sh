@@ -8,6 +8,9 @@
 # start needs xvfb-run and is skipped without it; the Greimpersdorf smoke test runs when
 # data/export/ybbs-greimpersdorf exists)
 set -uo pipefail
+# Godot never opens a window on the user's desktop from here: headless runs or xvfb with the x11 driver,
+# and no Wayland display to fall back to.
+unset WAYLAND_DISPLAY
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(dirname "$here")"
 godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
@@ -40,6 +43,13 @@ if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_ind
 else
     echo "FAIL validation_index"; cat "$logs/validation.log"; status=1
 fi
+# A fresh clone has no import cache yet: the first import parses the theme before it has imported the
+# fonts it references ("referenced non-existent resource ... Kalam-Bold.ttf") and only the second one
+# is clean. Build the cache once without checking its messages, then check the real import.
+if [[ ! -d "$here/.godot/imported" ]]; then
+    "$godot" --headless --path "$here" --import > "$logs/first-import.log" 2>&1 || true
+    echo "ok   first import (fresh clone: import cache built)"
+fi
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd
@@ -63,8 +73,10 @@ step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --he
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
-    step game "" env -u WAYLAND_DISPLAY UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
-        xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3
+    runtime="$(mktemp -d)"
+    step game "" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
+        xvfb-run -a -n "$((200 + RANDOM % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3
+    rm -rf "$runtime"
     [[ -f "$logs/game.png" ]] || { echo "FAIL game: no screenshot"; status=1; }
 else
     echo "skip game start (no xvfb-run)"
