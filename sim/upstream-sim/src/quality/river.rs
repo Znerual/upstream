@@ -119,7 +119,17 @@ pub struct ReachQuality {
     /// or an intake sees.
     pub last_out: Loads,
     pub last_out_m3: f64,
+    /// Local nitrate-N that the reach's local water could not carry yet, g: it waits (in the
+    /// snow, the soil and the stream bed) and goes with later water ([`RiverQuality::step`]).
+    pub waiting_n_g: f64,
+    /// Running means (about one year) of the local nitrate-N load, g/day, and of the local
+    /// inflow, m3/day: their ratio is the concentration at which local water carries the load.
+    pub mean_local_n_g: f64,
+    pub mean_local_m3: f64,
 }
+
+/// Memory of the running means of the local load and the local inflow of a reach, days.
+const LOCAL_MEAN_DAYS: f64 = 365.0;
 
 /// Water fluxes of one reach and day, from the hydrology (all m3).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -366,7 +376,27 @@ impl RiverQuality {
             let k_p = p.p_velocity / h;
 
             let up = up_mass[i];
-            let loc = local[i];
+            // Local nitrogen reaches the river with the local water: at most at the mean
+            // concentration of the reach's local loads in its local inflow (running means over
+            // about a year). What a day's water cannot carry (a frozen or dry headwater whose
+            // sources keep emitting, a near-empty reach) waits and goes with later water, so the
+            // long-term flux is the load and no reach gets a season's nitrogen in a few litres.
+            let mut loc = local[i];
+            let a = 1.0 / LOCAL_MEAN_DAYS;
+            if s.mean_local_m3 <= 0.0 && s.mean_local_n_g <= 0.0 {
+                s.mean_local_n_g = loc.n_g.max(0.0);
+                s.mean_local_m3 = w.local_inflow.max(0.0);
+            } else {
+                s.mean_local_n_g += a * (loc.n_g.max(0.0) - s.mean_local_n_g);
+                s.mean_local_m3 += a * (w.local_inflow.max(0.0) - s.mean_local_m3);
+            }
+            let arriving = loc.n_g.max(0.0) + s.waiting_n_g;
+            loc.n_g = if s.mean_local_m3 > 0.0 {
+                arriving.min(s.mean_local_n_g / s.mean_local_m3 * w.local_inflow.max(0.0))
+            } else {
+                arriving
+            };
+            s.waiting_n_g = arriving - loc.n_g;
             let species = |m0: f64, up_m: f64, loc_m: f64, k: f64| {
                 let total_out = w.outflow.max(0.0) + w.abstraction.max(0.0);
                 let st = mixed_box_step(m0, up_m + loc_m, v_mean, total_out, k, 1.0);
@@ -618,6 +648,57 @@ mod tests {
             dry.outflow_concentration(0, 500.0),
             dry.concentration(0, 500.0)
         );
+    }
+
+    /// Local nitrogen on days without local water waits and goes with the next water, at the
+    /// mean concentration of the local loads in the local inflow; the mass is kept.
+    #[test]
+    fn local_nitrogen_goes_with_local_water() {
+        let mut rq = RiverQuality::new(vec![None], vec![1.0], RiverParams::default());
+        rq.params.n_velocity = 0.0;
+        let wx = ReachWeather {
+            air_temp_c: 10.0,
+            solar_w_m2: 0.0,
+            local_water_temp_c: 10.0,
+        };
+        let load = Loads {
+            n_g: 1.0e4,
+            ..Default::default()
+        };
+        let wet = ReachWater {
+            abstraction: 0.0,
+            storage_start: 1.0e3,
+            storage_end: 1.0e3,
+            outflow: 1.0e3,
+            local_inflow: 1.0e3,
+        };
+        // A year of wet days: the mean concentration is 10 g/m3.
+        for _ in 0..365 {
+            rq.step(&[wet], &[wx], &[load]);
+        }
+        assert!(rq.state[0].waiting_n_g < 1e-6);
+        // Frozen days: no local water, the load waits.
+        let frozen = ReachWater {
+            outflow: 1.0,
+            local_inflow: 0.0,
+            ..wet
+        };
+        for _ in 0..10 {
+            let d = rq.step(&[frozen], &[wx], &[load]);
+            assert_eq!(d[0].n.local_load, 0.0);
+        }
+        let waiting = rq.state[0].waiting_n_g;
+        assert!((waiting - 1.0e5).abs() < 1e-6);
+        // The melt carries it at the mean concentration of the local water.
+        let melt = ReachWater {
+            outflow: 2.0e4,
+            local_inflow: 2.0e4,
+            ..wet
+        };
+        let d = rq.step(&[melt], &[wx], &[load]);
+        let c = rq.state[0].mean_local_n_g / rq.state[0].mean_local_m3;
+        assert!(d[0].n.local_load <= c * 2.0e4 + 1e-6);
+        assert!((d[0].n.local_load + rq.state[0].waiting_n_g - (waiting + 1.0e4)).abs() < 1e-6);
     }
 
     #[test]

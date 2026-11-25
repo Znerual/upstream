@@ -3670,6 +3670,18 @@ mod tests {
                 + g.waiting_karst_n_g.iter().sum::<f64>()
         };
         let start = stores(&basin);
+        // Local nitrogen that waits in a reach for local water to carry it.
+        let waiting_in_reaches = |b: &Basin| -> f64 {
+            b.quality
+                .as_ref()
+                .unwrap()
+                .river
+                .state
+                .iter()
+                .map(|s| s.waiting_n_g)
+                .sum()
+        };
+        let waiting_start = waiting_in_reaches(&basin);
         let (mut leached, mut to_river, mut denit, mut local_in_river) = (0.0, 0.0, 0.0, 0.0);
         for day in 0..1000 {
             let d = basin.step(&quality_test_forcing(day));
@@ -3691,8 +3703,10 @@ mod tests {
         let end = stores(&basin);
         let err = start + leached - to_river - denit - end;
         assert!(err.abs() < 1e-6 * leached, "groundwater N budget {err}");
-        // Everything that drained or sprang entered the river reaches as local load.
-        assert!((to_river - local_in_river).abs() < 1e-6 * to_river);
+        // Everything that drained or sprang entered the river reaches as local load, or waits
+        // there for local water to carry it.
+        let waiting = waiting_in_reaches(&basin) - waiting_start;
+        assert!((to_river - local_in_river - waiting).abs() < 1e-6 * to_river);
         assert!(to_river > 0.0);
         // Spun up in steady state: the outflow is close to the leaching (small denitrification).
         assert!(to_river > 0.7 * leached, "{to_river} {leached}");

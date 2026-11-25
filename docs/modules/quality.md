@@ -562,7 +562,12 @@ modelled, so the river FC comes from the plants only.
   spring) enter the unit's reach with the local load the same day (`BasinDay::groundwater`), in the
   share of the unit's runoff that passes its wetland: the mass of the water a wetland holds back or
   evaporates stays in the wetland (denitrification, uptake, deposition) instead of entering the reach
-  without water. Recharge carries geogenic dissolved solids. Pumping and
+  without water. In the reach, the local nitrate load (sources and groundwater) goes with the local
+  inflow at most at the reach's mean concentration of local load in local inflow (running means over
+  about a year, `ReachQuality::mean_local_n_g`, `mean_local_m3`); the rest waits
+  (`ReachQuality::waiting_n_g`) for later water, so a frozen or dry headwater whose sources keep
+  emitting does not report hundreds of mg/L in a few litres (unit 993 of the country package, 2,600 m,
+  697 mg/L in winter). Recharge carries geogenic dissolved solids. Pumping and
   spring intakes leave with the store concentration. Denitrification of the aquifer cells is
   first order (Boettcher et al. 1989): `k = s ln 2 / t_half` with the half-life of nitrate in reduced
   groundwater, 2.5 years (1.4 to 3.5 in the WEKU model of Kunkel and Wendland), times the reduced

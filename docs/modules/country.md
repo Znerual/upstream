@@ -534,6 +534,23 @@ showed what the larger package exposed and what was changed:
 - A lake placed on a unit with glaciers or wetlands created water (the Mooserboden in 1955), now fixed in
   `Basin::set_waterbody`; foreign units no longer offer wastewater upgrades.
 
+### 6.6 Plausibility round (round 7, 2026-11-25)
+
+Passive campaign 1950-2025 on the re-exported package (`docs/validation/`, "Plausibility round on the country
+package"):
+
+- Fund: the flood and hazard repair that the water fund books is paid by the Katastrophenfonds from 1966 (revenue line
+  "Disaster fund", `docs/modules/society.md`); passive debt 3.65 bn EUR in 2025 instead of 12.5 bn. The remaining
+  deficit is the levy against the grants of the 1970s to 1990s (the pre-1993 loans of the Wasserwirtschaftsfonds and
+  their repayments are not modelled).
+- Floods: GEV by regional L-moments instead of Gumbel by moments; floods rarer than 300 years are named "beyond the
+  record". HQ100 of twelve gauges at 0.6 to 1.3 of the eHYD daily-mean statistics (median 0.85).
+- Vienna: the I. Hochquellenleitung from three spring areas, the groundwater works Lobau and Moosbrunn; no water
+  shortage of the capital in 304 seasons (one Day Zero season before).
+- Nitrate: the 50 mg/L bound replaced by transport with the water (seepage water, wetland retention, local water of
+  the reach); reach maxima 35 to 43 mg/L nitrate-N from 1970. Groundwater of the dry east is 2 to 9 times the
+  GZUEV bodies (constant leaching share 0.30), the south and west agree within about 2.
+
 ## 5. Tests
 
 `assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,
