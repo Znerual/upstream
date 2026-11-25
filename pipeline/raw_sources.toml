@@ -505,3 +505,32 @@ how = "offline"
 group = "game"
 licence = "CC BY 4.0 (EEA Industrial Reporting)"
 notes = "E-PRTR / EEA industrial releases were not retrievable (the v18 CSV link returns a web page). Without data/processed/eprtr/at-water.csv the loads step prints that factories carry no load and goes on; the game's industrial sites come from regions/common tables."
+
+[[source]]
+folder = "geosphere-inspire-200k"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (GeoSphere Austria, INSPIRE Geologic Units 1:200,000 Austria, surface geology)"
+notes = "Harmonised provincial geological maps 1:200,000 (no Carinthia, parts of Tyrol); rasterised by lithology_dolomite.py for the dolomite and limestone test of the sediment supply (upstream-cli sediment prepare --lithology-detail; not adopted, docs/modules/sediment.md)."
+files = [{ url = "https://catalog.geosphere.at/download/gemrnz_inspire/insp_ge_gu_sg200_epsg4258.gpkg", name = "insp_ge_gu_sg200_epsg4258.gpkg" }]
+
+[[source]]
+folder = "pangaea-rofental-totalizers"
+how = "fetch"
+group = "exp"
+licence = "CC BY 3.0 (PANGAEA; Juen, Kaser and Niedertscheider 2017)"
+notes = "Monthly precipitation of the twelve totalizing gauges of the Rofental (Strasser et al. 2018, ESSD 10, 151, Table 4); the precipitation-elevation gradient of the glacier bands (docs/modules/snow-glacier.md)."
+files = [
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876522?format=textfile", name = "876522.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876523?format=textfile", name = "876523.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876524?format=textfile", name = "876524.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876525?format=textfile", name = "876525.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876526?format=textfile", name = "876526.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876527?format=textfile", name = "876527.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876528?format=textfile", name = "876528.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876529?format=textfile", name = "876529.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876530?format=textfile", name = "876530.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876531?format=textfile", name = "876531.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876532?format=textfile", name = "876532.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876533?format=textfile", name = "876533.tab" },
+]
