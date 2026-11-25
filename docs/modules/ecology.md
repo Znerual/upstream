@@ -24,7 +24,8 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Nutrients | season means of nitrate-N and total P | 0.5, 1, 2, 4 times 5.5 mg N/L and 0.1 mg P/L (estimates) | estimates |
 | Continuity | with the barrier survey of the package (`landscape/ecology/barriers.csv`, NGP 2021 transverse structures, CC BY 4.0): the impassable barriers of the unit less the player's fish passes, per km of river; without it the weirs of the plants and the reservoir dams | none high, all passable good (section 13 (5)); survey: open barriers per km up to 0.3 good, 1 moderate, 3 poor, more bad; without survey one open barrier moderate, two poor, four bad (estimates, the densities set after the first comparison with the NGP) | QZV read; fish-pass passage 41.7 % (Noonan et al. 2012, search summary), quoted with the fish pass, not scored |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
-| Sediment | not yet: the erosion module (`upstream-erosion`) is not merged; the input is an optional element to add | | |
+| Riparian zone | share of the field banks of the unit's streams with a buffer strip (`land-levers.md`), on reaches with at least 20 % field banks | EQR 0.6 bare to 1 planted, like the floodplain: decides between high and good only | estimate within the WFD rule |
+| Sediment | not yet: an optional element to add from the sediment layer (`sediment.md`) | | |
 
 The **natural reference** (`Game::attach_natural_reference`) is a copy of the basin without water use, quality chain and
 reservoirs (lakes stay), started at the campaign start and stepped with the package weather in lockstep with the game
@@ -48,7 +49,7 @@ the pressure on the reach (no plant, no barrier, no floodplain, no quality chain
   (`[ecology]` of `actions.toml`).
 - **Levers**: fish passes (build tool, project `fish_pass`, 1.5 MEUR a barrier, estimate), the residual-flow law and the
   peaking limit (`hydropower.md`), reconnected floodplains (`floodplains.md`), less water use and fewer new plants, the
-  nutrient laws through the quality chain. Buffer strips along the rivers are roadmap item 21 and not built.
+  nutrient laws through the quality chain. Buffer strips along the rivers (build tool, `land-levers.md`): the riparian zone, shade and nutrient retention.
 - **Season report**: a brief only when reaches changed their class in the season (up or down, with the units on the map).
 - **Energy window, section Rivers**: the share of the river length good or better, moderate and poor or bad over the
   seasons (`chart.gd`), and the change since the first year.
@@ -69,4 +70,5 @@ year averaging, changes, foreign units. `ecology_views.rs`: element texts. Real-
   has it per segment and should replace the estimate.
 - Morphology (bank and bed constraints) and impoundments (section 13 (4)) of the NGP pressure layers are not used; the
   barriers count by density over all streams, not by their position on the main stem.
-- Sediment and turbidity once the erosion module is merged; buffer strips (roadmap item 21).
+- Sediment and turbidity as an element (the sediment layer is merged); buffer strips act through the riparian zone,
+  temperature and nutrients (`land-levers.md`).

@@ -27,6 +27,7 @@ pub mod health_view;
 pub mod hydro;
 pub mod hydro_views;
 pub mod knowledge_state;
+pub mod land_levers_view;
 pub mod landscape;
 pub mod landscape_actions;
 mod landscape_api;

@@ -404,6 +404,33 @@ off = "No boil-water notices or hygiene campaigns"
 steps = [{ from = 0.0, name = "Light" }, { from = 0.34, name = "Moderate" }, { from = 0.67, name = "Strict" }]
 
 [[policy]]
+id = "drainage_ban"
+name = "Ban on new field drainage"
+kind = "drainage_ban"
+unit = "strictness, 0 = none, 1 = no new or renewed field drains (existing drains fail over their service life) and no wetland drainage"
+min = 0.0
+max = 1.0
+default = 0.0
+capital_cost = 10.0
+money_cost_meur = 0.2
+enforcement_cost_meur = 0.5
+delay_seasons = 4
+compliance_floor = 0.3
+effect_scale = 1.0
+supporters = [{ group = "environmentalists", weight = 20.0 }, { group = "utilities", weight = 5.0 }]
+opponents = [{ group = "farmers", weight = 20.0 }, { group = "rural", weight = 5.0 }]
+status = "estimated"
+source = "Game design. About 7.5 percent of the Austrian farmland is drained (195,000 ha about 2000; Feick, Siebert and Doell 2005, read); drains last 25 to 40 years without renewal (secondary). A ban stops new drains and renewals, so the drained share falls over the service life, and stops the drainage of wetlands. Costs, delay and stances are estimates."
+
+[policy.display]
+explain = "No new field drains and no renewal of old ones, no draining of wetlands. Drained fields shed rain and nitrate fast through their pipes; as the old drains fail over decades, more water soaks into the ground and wetlands stay. Farmers oppose it."
+format = "effect_percent"
+decimals = 0
+text = "Drain renewal stopped for {value} of the drained fields"
+off = "Field drainage allowed"
+steps = [{ from = 0.0, name = "Permits" }, { from = 0.34, name = "Ban on new drains" }, { from = 0.67, name = "Full ban" }]
+
+[[policy]]
 id = "soil_protection"
 name = "Soil protection on fields"
 kind = "soil_protection"

@@ -1108,6 +1108,15 @@ class Catchment:
         for f in self.config["grid"]["unit_blocks"]:
             units = self.dir / f"units-{f}"
             jobs = [("glwd2.csv", ["--pct", rasters]), ("potential.csv", ["--pct", rasters, *exclude])]
+            # Peat soils: the GLWD v2 peatland classes (22 to 25: boreal and temperate, forested and not;
+            # docs/modules/land-levers.md), in their own folder peat/units-<n>/.
+            peat = ",".join(str(out / f"glwd2-class-{k:02d}") for k in (22, 23, 24, 25)
+                            if (out / f"glwd2-class-{k:02d}.bin").exists())
+            peat_table = self.dir / f"peat/units-{f}/peat.csv"
+            if peat and (self.force or not peat_table.exists()):
+                peat_table.parent.mkdir(parents=True, exist_ok=True)
+                peat_table.unlink(missing_ok=True)
+                run(CLI, "wetlands", "extent", units, "--pct", peat, "--out", peat_table)
             if present is not None:
                 codes = ",".join(str(k) for k in c["present_codes"])
                 jobs.append(("present.csv", ["--code", f"{present}:{codes}"]))
@@ -1245,6 +1254,9 @@ class Catchment:
             args += ["--wetlands", wet / "present.csv", "--wetland-params", ROOT / "regions/common/wetlands.toml"]
             if (wet / "potential.csv").exists():
                 args += ["--wetland-potential", wet / "potential.csv"]
+            peat = self.dir / f"peat/units-{units}/peat.csv"
+            if peat.exists():
+                args += ["--wetland-peat", peat]
         # Sediment layer: the factors of the sediment step and the parameter table.
         if (self.dir / f"sediment/units-{units}/units.csv").exists():
             table = self.country.get("sediment", {}).get("table", "regions/common/sediment.toml")

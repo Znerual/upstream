@@ -1,0 +1,41 @@
+# Land levers of roadmap item 21 (sim/upstream-sim/src/land_levers.rs, docs/modules/land-levers.md).
+# Status of every number in the comment above it: verified (read in the primary source), secondary,
+# estimate.
+
+[buffer]
+# Removal by a vegetated buffer of width w (m): Y = K (1 - exp(-b w)), Zhang, Liu, Zhang, Dahlgren and
+# Eitzel 2010, Journal of Environmental Quality 39, 76-84, table 2 (verified): sediment K 90.9 %, b 0.446;
+# nitrogen 92.0 %, 0.160; phosphorus 89.5 %, 0.157 (per m).
+sediment_a = 0.909
+sediment_b = 0.446
+nitrogen_a = 0.920
+nitrogen_b = 0.160
+phosphorus_a = 0.895
+phosphorus_b = 0.157
+# Width the programme pays for, m (game value; the Austrian GLOEZ 4 strip along waters is 3 m, wooded
+# strips of 10 m and more shade small rivers; estimate).
+width_m = 10.0
+# Lowering of the equilibrium water temperature of a reach whose field banks are all wooded: riparian
+# vegetation "would be able to reduce water temperature by 1 to 2 degrees C" on the Pinka (Trimmel et al.
+# 2018, HESS 22, 437-456, verified); 1.5 K.
+shade_cooling_k = 1.5
+
+[drainage]
+# Share of the percolation of drained land that the drains catch (no published value found; estimate).
+drain_capture = 0.5
+
+[peat]
+# t CO2e per ha and year (GWP100 of AR5: CH4 28, N2O 265) from the IPCC 2013 Wetlands Supplement
+# (pre-publication text, tables 2.1 to 2.5 and 3.1 to 3.3; verified, confirm against the final edition):
+# drained grassland, deep-drained nutrient-rich: CO2 6.1 t C, CH4 16 kg, ditches 1165 kg CH4-C x 0.05,
+# N2O 8.2 kg N, DOC 0.31 t C: 29.5 t CO2e. Drained cropland: CO2 7.9 t C, ditches as grassland, N2O 13 kg N,
+# DOC 0.31 t C: 37.7 t CO2e. Rewetted nutrient-rich: CO2 0.50 t C, CH4 216 kg CH4-C, DOC 0.24 t C, N2O about
+# zero: 10.8 t CO2e.
+drained_grassland_t_co2e = 29.5
+drained_cropland_t_co2e = 37.7
+rewetted_t_co2e = 10.8
+# Nitrate leached from drained intensive grassland on peat: 19, 35 and 26 kg N/ha in three years
+# (Tiemeyer and Kahle 2014, Biogeosciences 11, 4123; secondary); not detectable ten years after rewetting
+# (Ahlenmoor, EGU 2014 abstract; secondary): 27 and 1 kg N/ha (estimate for the rewetted value).
+drained_n_kg = 27.0
+rewetted_n_kg = 1.0

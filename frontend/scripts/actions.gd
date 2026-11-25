@@ -33,6 +33,7 @@ const TOOLS := [
 	{"id": "floodplain", "name": "Floodplain", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "floodplain", "landscape": true},
 	{"id": "storm_water", "name": "Storm water", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "storm_water", "landscape": true, "needs": "landcover"},
 	{"id": "soil_care", "name": "Soil care", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "soil_care", "landscape": true, "needs": "landcover"},
+	{"id": "buffer_strip", "name": "Buffer strips", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "kind": "buffer_strip", "landscape": true, "needs": "landcover"},
 	# Hydropower (docs/modules/hydropower.md): a new run-of-river plant, an upgrade of the largest
 	# plant of a unit, pumped storage in the mountains; shown when the game has hydropower tables.
 	{"id": "hydropower", "name": "Hydropower", "param": "capacity_mw", "min": 5.0, "max": 400.0, "step": 5.0, "default": 30.0, "unit": "MW", "needs": "hydropower"},
@@ -182,7 +183,7 @@ func params(hover_unit := -1) -> Dictionary:
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))
-		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care":
+		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
 		"flood_protection", "fish_pass":

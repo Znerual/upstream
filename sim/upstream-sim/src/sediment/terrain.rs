@@ -192,6 +192,55 @@ pub fn connectivity(
         .collect()
 }
 
+/// Streams of every unit (`label`, `u32::MAX` for none): the length of the channel cells (upstream
+/// area at least `channel_area_m2`), km, and the share of those cells with a field cell (`field`)
+/// among their eight neighbours: the banks along which a riparian strip would lie on farmland.
+pub fn stream_banks(
+    flow: &Flow,
+    label: &[u32],
+    field: &[bool],
+    units: usize,
+    cell_m: f64,
+    channel_area_m2: f64,
+) -> Vec<(f64, f64)> {
+    let channel_cells = channel_area_m2 / (cell_m * cell_m);
+    let (rows, cols) = (flow.dirs.rows, flow.dirs.cols);
+    let mut km = vec![0.0; units];
+    let mut cells = vec![0.0; units];
+    let mut by_fields = vec![0.0; units];
+    for (i, &l) in label.iter().enumerate() {
+        let u = l as usize;
+        if u >= units || flow.cells[i] < channel_cells {
+            continue;
+        }
+        let (_, len) = flow.width_and_length(i, cell_m);
+        km[u] += len / 1000.0;
+        cells[u] += 1.0;
+        let (r, c) = (i / cols, i % cols);
+        let near_field = D8.iter().any(|(dr, dc)| {
+            let (rr, cc) = (r as isize + dr, c as isize + dc);
+            rr >= 0
+                && cc >= 0
+                && (rr as usize) < rows
+                && (cc as usize) < cols
+                && field[rr as usize * cols + cc as usize]
+        });
+        if near_field {
+            by_fields[u] += 1.0;
+        }
+    }
+    (0..units)
+        .map(|u| {
+            let share = if cells[u] > 0.0 {
+                by_fields[u] / cells[u]
+            } else {
+                0.0
+            };
+            (km[u], share)
+        })
+        .collect()
+}
+
 /// Per unit and land-cover group: land cells and the sums of `K LS` and `K LS SDR`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GroupFactors {
@@ -316,6 +365,22 @@ mod tests {
         let path = (rows - 5) as f64 * cell / (0.2 * 0.1);
         let expected = (0.2 * 0.1 * a.sqrt() / path).log10();
         assert!((ic_field[i] - expected).abs() < 1e-9);
+    }
+
+    #[test]
+    fn streams_and_their_field_banks_are_counted_per_unit() {
+        // A plane draining south: the lowest rows carry the most area.
+        let (rows, cols, cell) = (10, 3, 100.0);
+        let dem = plane(rows, cols, cell, 0.05);
+        let flow = Flow::new(&dem);
+        let label = vec![0u32; rows * cols];
+        // Fields in the west column only.
+        let field: Vec<bool> = (0..rows * cols).map(|i| i % cols == 0).collect();
+        // Channels from 5 cells of upstream area: rows 4 to 9 of every column.
+        let s = stream_banks(&flow, &label, &field, 1, cell, 5.0 * cell * cell);
+        assert!((s[0].0 - 18.0 * 0.1).abs() < 1e-9, "{:?}", s);
+        // The west and middle columns touch the fields, the east column does not.
+        assert!((s[0].1 - 2.0 / 3.0).abs() < 1e-9);
     }
 
     #[test]

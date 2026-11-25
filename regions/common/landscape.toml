@@ -177,6 +177,35 @@ compaction_cut = 0.6
 group = "farmers"
 points_per_percent = 0.15
 
+[buffer_strip]
+# Riparian buffer strips on the field banks of the streams of one unit (project `buffer_strip`, unit 1 ha
+# of strip; docs/modules/land-levers.md): the strip width and the removal curves are in
+# regions/common/land_levers.toml. Farmers give up the strip and take the payment; anglers and the
+# environmental groups welcome shaded, cleaner streams. Target approval per percent of the player's field
+# banks with a strip. status: estimated.
+[[buffer_strip.approval]]
+group = "farmers"
+points_per_percent = 0.02
+[[buffer_strip.approval]]
+group = "environmentalists"
+points_per_percent = 0.08
+[[buffer_strip.approval]]
+group = "rural"
+points_per_percent = 0.02
+
+[drainage]
+# Field drains (tiles) on farmland. Austria had 195,000 ha of drained agricultural land about 2000
+# (Feick, Siebert and Doell 2005, results table, read; about 7.5 percent of the farmland), most of it laid
+# from the 1950s to the 1980s (estimate of the path). Share of the farmland drained by year, interpolated,
+# constant outside. status: estimated path to a verified level.
+path = [[1950, 0.02], [1960, 0.04], [1970, 0.06], [1985, 0.075], [2020, 0.075]]
+# The drained share follows its target: new drains within a few years; without renewal (a drainage ban)
+# drains silt up and fail over their service life of 25 to 40 years (topagrar; Saxony 2003; secondary).
+build_up_years = 3.0
+lifetime_years = 30.0
+# Strictness of the drainage ban from which the player's wetland drainage orders are refused.
+ban_refuses_wetland_drainage_from = 0.34
+
 [compaction]
 # Compacted share of the field surface (cropland exposure 1, grassland and other classes by
 # `compaction_exposure` in landcover.toml), by year, interpolated, constant outside. Combine

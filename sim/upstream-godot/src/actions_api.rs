@@ -192,6 +192,10 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             units: 0.0,
         },
+        "buffer_strip" => Action::BufferStrip {
+            unit: unit_arg(d, "unit", units)?,
+            units: 0.0,
+        },
         "hydropower" | "hydropower_upgrade" => Action::Hydropower {
             unit: unit_arg(d, "unit", units)?,
             capacity_mw: f(d, "capacity_mw", 20.0),
@@ -939,6 +943,11 @@ impl UpstreamActions {
         d.set("storm_separation", w.separation);
         d.set("farmland_ha", c.farmland_ha(game, u));
         d.set("soil_care", w.soil_care);
+        d.set("buffer_strip", w.buffer);
+        d.set("strip_ha", c.strip_ha(game, u));
+        let levers = c.levers_of(u).copied().unwrap_or_default();
+        d.set("drained_share", levers.drained);
+        d.set("peat_t_co2e", levers.peat_t_co2e);
         d.set("layered_soil", basin.has_layered_soil(u));
         d.set(
             "compaction",
@@ -1186,6 +1195,7 @@ impl UpstreamActions {
                     matches!(
                         p.kind,
                         PolicyKind::SoilProtection
+                            | PolicyKind::DrainageBan
                             | PolicyKind::FertiliserLimit
                             | PolicyKind::RoadSaltLimit
                     ),

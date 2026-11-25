@@ -99,6 +99,28 @@ impl Fixture {
                 );
             }
         }
+        if components.contains(&"wetland-peat") {
+            // Peat soils: units 2 and 3 hold 20 percent peat (unit 2 has 8 percent wetland).
+            write(
+                "wetlands/peat.csv",
+                "unit,share,wetland_km2,source\n2,0.20,0,x\n3,0.20,0,x\n",
+            );
+        }
+        if components.contains(&"sediment") {
+            let mut text = String::from(
+                "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share\n",
+            );
+            for u in 0..4 {
+                text.push_str(&format!("{u},all,1,0.1,0.005,0.03,0.01,1,5,0.6\n"));
+                text.push_str(&format!("{u},crop,0.5,0.1,0.005,0.03,0.01,1,5,0.6\n"));
+                text.push_str(&format!("{u},forest,0.5,0.1,0.005,0.03,0.01,1,5,0.6\n"));
+            }
+            write("sediment/units.csv", &text);
+            write(
+                "sediment/sediment.toml",
+                include_str!("../../../../regions/common/sediment.toml"),
+            );
+        }
         if components.contains(&"waterbodies") {
             let header = upstream_sim::waterbodies::Record::header();
             let rule = "0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9;0.9";
