@@ -1,0 +1,35 @@
+# Weather on the map (docs/modules/weather-map.md): display rules of the season playback. Nothing here changes the
+# simulation; the values decide only how the weather of the season is drawn.
+
+[wind]
+# The package weather holds the daily wind speed at 2 m of every unit, not its direction. The direction drawn is a
+# display field: the prevailing direction of the mid-latitude westerlies, veered by the day's change of the basin-mean
+# temperature (falling temperature: the wind comes more from the north-west, behind a cold front; rising: more from the
+# south-west, ahead of it), with a slow wobble so that calm days do not all look alike. Estimates for central Europe;
+# a region with ERA5-Land wind components in its package would replace the whole rule.
+prevailing_from_deg = 270.0
+# Largest veer from the prevailing direction, degrees, reached at a change of `veer_per_k` kelvin from one day to the next.
+veer_deg = 45.0
+veer_per_k = 3.0
+# Amplitude of the slow wobble, degrees, and its correlation length, days.
+wobble_deg = 20.0
+wobble_days = 3.0
+# Displacement of the rain and cloud field from one day to the next while the playback blends the days, km a day
+# (display only, at most a quarter of the map): a front of the westerlies moves some hundred kilometres a day.
+drift_km_per_day = 120.0
+
+[cloud]
+# Cloud cover from the solar radiation of the day: relative sunshine duration n/N from the Angstrom formula
+# Rs = (a_s + b_s n/N) Ra with the FAO-56 defaults a_s = 0.25, b_s = 0.50 (Allen et al. 1998, eq. 35), cloud = 1 - n/N.
+angstrom_a = 0.25
+angstrom_b = 0.50
+# A day with at least this much precipitation counts at least this cloudy (rain falls from clouds).
+rain_cloud_mm = 1.0
+rain_cloud_min = 0.8
+
+[storm]
+# The playback slows down to show the hours of a storm: days with a flash flood or a debris flow, and the wettest day of
+# the season when one unit got at least `storm_mm_day` (heavy rain: 40 mm a day is about the yearly daily maximum of the
+# Alpine foothills). At most `slow_days_max` days a season.
+storm_mm_day = 40.0
+slow_days_max = 3

@@ -60,6 +60,10 @@ and the compliance are shown only with a laboratory (a station type that measure
 unit, as a measurement with that station type's error and counted over its samples; otherwise the
 row says "not measured".
 
+The weather of the season plays over every view after Next season (rain, snowfall, cloud, strong wind, storms hour
+by hour, flash floods and hazards marked): `docs/modules/weather-map.md`; the view list switches it under "Over the
+map".
+
 The Soil frost view and its data are described in `docs/modules/soil-frost.md`, the Wetlands view in
 `docs/modules/wetlands.md`, the Floodplains view in `docs/modules/floodplains.md` (section 5).
 

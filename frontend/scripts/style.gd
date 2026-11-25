@@ -173,6 +173,15 @@ const UNKNOWN := Color("#cfc7b5")
 const RIVER_LOW := Color("#8fb4cf")
 const RIVER_HIGH := Color("#1f4e79")
 
+## Weather of the season playback (weather.gd, weather.gdshaderinc): rain in the blue-black ink of the
+## rivers, snowfall as asterisks in the second ink over a paper-white wash, cloud as a wash of the
+## third ink, strong wind as strokes of the second ink.
+const WEATHER_RAIN := RIVER_HIGH
+const WEATHER_SNOW := INK_2
+const WEATHER_SNOW_WASH := PAPER
+const WEATHER_CLOUD := INK_3
+const WEATHER_WIND := INK_2
+
 ## Z-order of the map, bottom to top (render priority of the 3D overlays, canvas layers of the
 ## 2D ones). Shader passes inside the terrain follow the same order.
 const Z_ORDER := [
@@ -186,6 +195,7 @@ const Z_ORDER := [
 	"focus outline (ink) and selected unit",
 	"build pick and hover tint",
 	"paper grain",
+	"weather of the season playback (cloud wash, rain hatching, snow asterisks, wind strokes)",
 	"national borders (last in the terrain shader, readable over a dimmed map)",
 	"rivers, lakes (own geometry)",
 	"catchment outline",

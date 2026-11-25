@@ -32,6 +32,8 @@ extends Node3D
 ##   UPSTREAM_FIGURE=KEY    open the history chart of a key figure of the season report (delivered,
 ##                          safe, money, approval; hud.gd FIGURE_AXES), enlarged
 ##   UPSTREAM_CHART_ENLARGE=TEXT, UPSTREAM_CHART_ZOOM=F  enlarge (and zoom) a chart (chart.gd)
+##   UPSTREAM_WEATHER_DAY=F weather of the last season at day F on the map (weather.gd)
+##   UPSTREAM_WEATHER_BENCH=S  print the mean frame time over S seconds with and without the weather
 ##   UPSTREAM_HOVER_UNIT=N  show unit N as the hovered unit in the status line
 ##   UPSTREAM_ZOOM=F, UPSTREAM_FOCUS=x,z  close-up camera (see _dev_camera)
 ##   UPSTREAM_SITES_YEAR=Y  show the settlements and industry of year Y (the history control of the
@@ -59,6 +61,7 @@ const Intro := preload("res://scripts/intro.gd")
 const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
 const Style := preload("res://scripts/style.gd")
+const Weather := preload("res://scripts/weather.gd")
 
 ## Largest distance of the border field, display cells: more than the halo of a border at the
 ## widest zoom of a country map (about 1.1 cells per pixel there).
@@ -81,6 +84,7 @@ var action_panels
 var climate_panel  # era badge and climate window (climate_panel.gd)
 var intro  # introduction (intro.gd)
 var news  # newspaper of world events (news.gd) or null without player actions
+var weather  # weather of the season on the map (weather.gd)
 var map_centre := Vector3.ZERO
 var _dragging := false
 
@@ -150,6 +154,10 @@ func _ready() -> void:
 	# Foreign units (owners.csv of a country package): simulated, not governed.
 	views.set_owners(actions.api.unit_owners() if actions != null else sim.unit_owner_ids())
 	views.hover_changed.connect(func(unit: int): hud.set_hover(unit, views.current, views.owner_of(unit)))
+	weather = Weather.new()
+	add_child(weather)
+	weather.setup(sim, camera, terrain_material, layout, views)
+	weather.finished.connect(func(): hud.show_summary())
 	sites = Sites.new()
 	add_child(sites)
 	if sites.setup(sim, terrain, camera, views, dir):
@@ -279,6 +287,8 @@ func _library_note(text: String) -> Label:
 
 
 func _advance(refresh := true) -> void:
+	# A season still playing its weather ends at once.
+	weather.stop()
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
@@ -293,8 +303,11 @@ func _advance(refresh := true) -> void:
 	if news != null:
 		news.refresh()
 	# The summary of the season: always in play, in automated runs only on request.
+	# In play the weather of the season plays on the map first (weather.gd), then the summary follows.
 	if played and (OS.get_environment("UPSTREAM_SEASONS") == "" or OS.get_environment("UPSTREAM_SUMMARY") == "1"):
-		hud.show_summary()
+		hud.hide_summary()
+		if not (weather.wanted() and weather.start()):
+			hud.show_summary()
 
 
 ## Build mode, action bar and panels of the player actions.
@@ -593,6 +606,12 @@ func _screenshot_run(path: String) -> void:
 		hud.toggle_about()
 	if OS.get_environment("UPSTREAM_FIGURE") != "":
 		hud.open_figure(OS.get_environment("UPSTREAM_FIGURE"))
+	if OS.get_environment("UPSTREAM_WEATHER_BENCH") != "":
+		await _bench_weather(float(OS.get_environment("UPSTREAM_WEATHER_BENCH")))
+	if OS.get_environment("UPSTREAM_WEATHER_DAY") != "":
+		hud.hide_summary()
+		var pen := OS.get_environment("UPSTREAM_WEATHER_TIME")
+		weather.freeze(float(OS.get_environment("UPSTREAM_WEATHER_DAY")), float(pen) if pen != "" else 4.0)
 	if OS.get_environment("UPSTREAM_HOVER_UNIT") != "":
 		var hovered := int(OS.get_environment("UPSTREAM_HOVER_UNIT"))
 		hud.set_hover(hovered, views.current, views.owner_of(hovered))
@@ -603,6 +622,28 @@ func _screenshot_run(path: String) -> void:
 	var result := image.save_png(path)
 	print("screenshot ", path, " ", image.get_size(), " result=", result)
 	get_tree().quit(0 if result == OK else 1)
+
+
+## Development: mean frame time over `seconds` with the weather of the last season playing, then as long
+## without it (UPSTREAM_WEATHER_BENCH=S, uncapped frame rate); prints both.
+func _bench_weather(seconds: float) -> void:
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = 0
+	var results := []
+	for on in [true, false]:
+		if on:
+			weather.start(false)
+		else:
+			weather.stop()
+		for i in 5:
+			await get_tree().process_frame
+		var frames := 0
+		var t0 := Time.get_ticks_usec()
+		while Time.get_ticks_usec() - t0 < int(seconds * 1e6):
+			await get_tree().process_frame
+			frames += 1
+		results.append((Time.get_ticks_usec() - t0) / 1000.0 / maxf(frames, 1))
+	print("upstream: weather bench: %.2f ms a frame with the weather, %.2f ms without" % [results[0], results[1]])
 
 
 ## Opens the build mode, a pick, the preview or a window for the screenshot, from the

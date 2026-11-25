@@ -339,6 +339,8 @@ pub struct Game {
     natural_day: Option<Vec<f64>>,
     /// Hourly peaks of the units with the sub-daily step (`subdaily_game.rs`).
     pub subdaily: crate::subdaily_game::FlashRecord,
+    /// Weather of the season being played or last played, for the map (`weather_map.rs`).
+    pub weather: crate::weather_map::SeasonWeather,
     /// River ice and mass movements (`upstream_sim::hazards`), the triggers and the ice of the
     /// season so far.
     hazards: Option<upstream_sim::hazards::Hazards>,
@@ -698,6 +700,7 @@ impl Game {
             natural: None,
             natural_day: None,
             subdaily: crate::subdaily_game::FlashRecord::default(),
+            weather: crate::weather_map::SeasonWeather::default(),
             hazards: None,
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
         };
@@ -1139,6 +1142,7 @@ impl Game {
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
         self.subdaily.begin_season(units);
+        self.weather.begin(&self.package, self.cursor);
         if let Some(l) = self.landscape.as_mut() {
             l.take_added_m3();
         }
@@ -1157,6 +1161,7 @@ impl Game {
             self.cursor += 1;
             report.end = self.package.dates[day];
             self.subdaily.record_day(&d, self.package.dates[day]);
+            self.weather.record_day(&self.package, day, &d);
             report.days += 1;
             report.precipitation_mm += d.precipitation;
             report.rain_mm += d.rain;
@@ -1680,6 +1685,40 @@ mod tests {
         assert!(spring_mean[0] > 0.0 && spring_mean[1] > 0.0);
         assert_eq!(spring_mean[2], 0.0, "unit without karst has no spring");
         assert!(g.start_spring_m3s()[0] > 0.0);
+    }
+
+    /// The weather the map draws (`weather_map.rs`) is the weather the model got: one record per
+    /// day, rain and snow of the units add up to the season's precipitation, nothing negative.
+    #[test]
+    fn season_weather_of_the_map_conserves_the_precipitation() {
+        let mut g = game(3, 3.0, true);
+        let area: Vec<f64> = g.package().reaches.iter().map(|r| r.area_km2).collect();
+        for _ in 0..4 {
+            let r = g.advance_season().unwrap();
+            let w = &g.weather;
+            assert_eq!(w.days(), r.days);
+            assert_eq!(w.dates.first(), Some(&r.start));
+            assert_eq!(w.dates.last(), Some(&r.end));
+            let mut total = 0.0;
+            for day in 0..w.days() {
+                let b = w.basin_day(day, &area);
+                total += b.rain_mm + b.snow_mm;
+                for x in &w.units[day] {
+                    assert!(x.rain_mm >= 0.0 && x.snow_mm >= 0.0 && x.wind_ms >= 0.0);
+                    assert!((0.0..=1.0).contains(&x.cloud));
+                }
+                let hours = w.hour_rain(day);
+                for (h, x) in hours.iter().zip(&w.units[day]) {
+                    assert!((h.iter().sum::<f32>() - x.rain_mm).abs() < 1e-3);
+                }
+            }
+            assert!(
+                (total - r.precipitation_mm).abs() < 1e-3 * r.precipitation_mm.max(1.0),
+                "map {total} mm, model {} mm",
+                r.precipitation_mm
+            );
+            assert_eq!(w.wind_from().len(), r.days);
+        }
     }
 
     #[test]
