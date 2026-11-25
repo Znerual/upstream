@@ -933,7 +933,10 @@ class Country:
         countries = self.config.get("layers", {}).get("plant_countries", [q.get("hydrowaste_iso3", "")])
         plants = ROOT / "data/raw/hydrowaste/v10/HydroWASTE_v10.csv"
         if src.get("wastewater_plants") == "hydrowaste" and plants.exists() and self.missing("loads/plants.csv"):
-            br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries))
+            # Outfalls snapped to their receiving river on the network (the 200 m routing of the flat valleys can put
+            # them into a side catchment, which small units no longer absorb).
+            br.python("loads_plants_hydrowaste.py", plants, labels, out / "plants.csv", "--country", ",".join(countries),
+                      "--upstream", self.units() / "upstream_km2.bin")
         br.Catchment.loads(self.layers())
 
     def parcel_tiles(self, year: str) -> list[pathlib.Path]:
