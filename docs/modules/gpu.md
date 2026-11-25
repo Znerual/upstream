@@ -34,7 +34,7 @@ hashed against the base commit).
 | Part | GPU path | CPU path |
 |---|---|---|
 | Land columns and tiles, layered soil | GPU (`land.wgsl`) | CPU |
-| Hourly rain (cascade) | GPU (`cascade.wgsl`), every unit | CPU, units up to 150 km2 and towns with storm-water basins |
+| Hourly rain (cascade) | GPU (`cascade.wgsl`), every unit | CPU, every unit (since 2026-11-25; before: units up to 150 km2 and towns with storm-water basins) |
 | Hourly infiltration excess | GPU, every unit | CPU, nested units |
 | Temperature-index glaciers | GPU (`glacier.wgsl`) | CPU |
 | Glacier year end, radiation model, energy-balance snow with weather | CPU | CPU |

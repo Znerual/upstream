@@ -55,18 +55,21 @@ splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same 
    Until 2026-11-25 the whole quick flow followed the rain hours and the lag was Kirpich's alone. Most donors have `k0`
    near 2 days, so the daily model's quick flow was concentrated into 1 to 3 hours: peaks of the small units 3.7 times
    the eHYD instantaneous maxima on the country package, and flash floods after a trace of rain on days of snowmelt
-   (validation entry "Flood peaks of small catchments").
+   (validation entry "Hourly step: faults of the cascade, ...").
 
-The river network stays daily. Units without nesting, and basins without the layer (the country model), run the daily
+The river network stays daily. Units without nesting, and basins without the layer, run the daily
 model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested
 unit identical).
 
 ## 3. In the game
 
-- `regions/common/subdaily.toml`: units with at most 150 km2 of upstream area are nested, and every unit whose towns have
-  storm-water basins. On the GPU path (`docs/modules/gpu.md`) every unit is nested and the cascade runs on the GPU
-  (same hours as the CPU); the peaks of 162 gauges against eHYD are in the validation entry "Hourly step everywhere on
-  the GPU path". On the Ybbs at Greimpersdorf the run to 2019 takes 5.6 s instead of 4.6 s.
+- `regions/common/subdaily.toml`: every unit is nested on both computing paths since 2026-11-25 (before: the units up
+  to 150 km2 and the towns with storm-water basins on the CPU path, every unit on the GPU path), so both paths run one
+  model and one parameter set, calibrated with the hourly step (`docs/modules/calibration.md`, "Hourly step"). On the
+  GPU path the cascade runs on the GPU (same hours as the CPU). On the country package the passive run 1950-2019 on the
+  CPU path takes 318 s with every unit nested and 317 s with the small units only; on the Ybbs at Greimpersdorf the run
+  to 2019 took 5.6 s instead of 4.6 s against no nesting.
+- Flash floods: rain of at least `flash_rain_mm_h` in the wettest hour (section 2).
 - Season message "Flash flood" (an hourly peak of at least 0.5 m3/s per km2 of upstream area and 1.5 times the day's
   mean), inspector rows of the Rivers view (the season's highest hourly peak; for towns with basins the hourly inflow
   and the throttled outflow), and the chart "Highest hourly peak of the season" (the day's flow hour by hour against its

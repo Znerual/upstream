@@ -96,3 +96,26 @@ Reproducing a parameter file needs its seed and batch: the batch is in the log l
 (`objective ...: 0.8925 (DDS batch 3, 3 threads)`), the seed in the command line; the zone `log.txt` names both
 (`(seed 1, batch 3, 3 threads)`). Runs
 without `--threads` and `--batch` are sequential DDS as before.
+
+## Hourly step (2026-11-25)
+
+The game runs the hourly step of `docs/modules/subdaily.md` on every unit on both computing paths (the hourly rain of
+the cascade and the hourly infiltration excess of the layered soil change the daily flows; the hours of the peaks do
+not). The parameters are calibrated on that model: `hourly = "regions/austria/rain_cascade.toml"` in `[calibration]`
+of the catchment tables and at the top of `regions/austria/country.toml` passes `--hourly` to `upstream-cli basin` and to
+the country runs (zone calibration, seed choice, validation). The hourly rain uses the game's seed; a run costs about
+twice the daily one (Ybbs at Opponitz: 1.0 s to 2.3 s for one scoring of the stored set, I/O included; a donor's three
+seeds 5 to 30 minutes on 6 threads). One parameter set serves both paths, because the CPU path now nests every unit at
+no measurable cost of the season (country, 1950-2019: 318 s against 317 s).
+
+Recipes (seeds 1, 2, 3; batch 4; the seed rule as before):
+
+- Game packages: `build_region.py <catchment> --steps calibrate --variant-root hourly --variant package --seeds 1,2,3
+  --batch 4 --threads 6 --set soil_layers=1` (`pipeline/reproduce.py`, `CALIBRATION`); best calibration objective.
+- Donors: the same with `--variant donor --set velocity_reference_km2=25`; the runs go to
+  `donor-calibration/<set>/seed-<n>/` and the country's seed step chooses.
+- Zones: `build_country.py --steps zones --threads 12 --batch 4`, then `seeds`, `regionalise`, `validate`.
+
+The Oetztal (glacier recipe) keeps its daily-step calibration. Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
+calibration with the hourly step". Adopted so far: the Ybbs packages; the donors and the north-east zone are stored
+as candidates (`params/*/hourly/`) until the Bavarian zone and the seed step have run.
