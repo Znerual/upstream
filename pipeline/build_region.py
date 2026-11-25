@@ -557,10 +557,18 @@ class Catchment:
         overrides = ROOT / "regions" / self.config["country"] / "hydropower.csv"
         if overrides.exists():
             args += ["--overrides", overrides]
+        schemes = ROOT / "regions" / self.config["country"] / "hydropower_schemes.csv"
+        if schemes.exists():
+            args += ["--schemes", schemes]
         python("hydropower_candidates.py", out / "candidates.csv", *args)
         units = self.dir / f"units-{self.config['calibration']['units']}"
         bodies = self.dir / "waterbodies/waterbodies.csv"
         link = ["--waterbodies", bodies] if bodies.exists() else []
+        if schemes.exists():
+            link += ["--schemes", out / "schemes.csv"]
+            tunnels = self.dir / "supply/diversions.csv"
+            if tunnels.exists():
+                link += ["--diversions", tunnels]
         run(CLI, "hydropower", self.dir / "grid/dem", "--units", units, "--candidates", out / "candidates.csv",
             "--defaults", defaults, *link, "--out", out / "plants.csv")
 

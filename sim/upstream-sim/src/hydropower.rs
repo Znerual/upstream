@@ -238,10 +238,17 @@ pub struct Plant {
     /// Share of the output that counts for the country (border plants split their output with
     /// the neighbour), 0 to 1.
     pub national_share: f64,
+    /// Published catchment of the water the plant turbines (its reservoir's own catchment and the
+    /// intakes of its collector tunnels), km2, from the scheme table: the plant then takes
+    /// `inflow_share` (that catchment over the area at the outlet of the intake unit) of the
+    /// intake unit's outflow, the volume the simulated runoff gives, instead of the volume of
+    /// its full-load hours. `None` without one.
+    pub catchment_km2: Option<f64>,
 }
 
 const COLUMNS: &str = "id,name,kind,river,source,unit,inflow_share,year,capacity_mw,head_m,design_flow_m3s,\
-efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours,national_share,intake_unit";
+efficiency,diversion,waterbody,storage_m3,pump_mw,storage_mwh,reported_gwh,full_load_hours,national_share,intake_unit,\
+catchment_km2";
 
 fn opt_text(v: Option<f64>, decimals: usize) -> String {
     v.map_or(String::new(), |x| format!("{x:.decimals$}"))
@@ -256,7 +263,7 @@ impl Plant {
     /// One CSV line (commas in texts are replaced).
     pub fn to_csv(&self) -> String {
         format!(
-            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{},{:.2},{}",
+            "{},{},{},{},{},{},{:.4},{},{:.3},{},{},{},{},{},{:.0},{:.3},{:.0},{},{},{:.2},{},{}",
             self.id,
             self.name.replace(',', " "),
             self.kind.name(),
@@ -278,6 +285,7 @@ impl Plant {
             opt_text(self.full_load_hours, 0),
             self.national_share,
             self.intake_unit.map_or(String::new(), |u| u.to_string()),
+            opt_text(self.catchment_km2, 1),
         )
     }
 
@@ -308,6 +316,7 @@ impl Plant {
                     full_load_hours: opt(r, "full_load_hours").filter(|h| *h > 0.0),
                     national_share: opt(r, "national_share").unwrap_or(1.0).clamp(0.0, 1.0),
                     intake_unit: opt(r, "intake_unit").map(|u| u as usize),
+                    catchment_km2: opt(r, "catchment_km2").filter(|a| *a > 0.0),
                 };
                 if p.capacity_mw.is_nan() || p.capacity_mw <= 0.0 {
                     return Err(format!("{}: capacity must be positive", p.id));
@@ -370,8 +379,12 @@ impl Plant {
         // the reservoir's unit (the reservoir regulates the whole unit; its own catchment and the
         // tunnels of the scheme are not resolved): the regulated pattern, the volume of the
         // full-load hours. A share of zero (a pump-turbine beside a larger plant) stays zero.
-        let by_hours =
-            own_store || (self.waterbody && self.kind.stores() && self.inflow_share > 0.0);
+        // A plant with a published catchment (scheme table) takes the simulated water of that
+        // catchment instead.
+        let by_hours = self.catchment_km2.is_none()
+            && self.kind.stores()
+            && self.inflow_share > 0.0
+            && (own_store || self.waterbody);
         let share = if by_hours {
             let hours = self.full_load_hours.unwrap_or(match self.kind {
                 PlantKind::PumpedStorage => d.full_load_hours_pumped,
@@ -379,11 +392,15 @@ impl Plant {
             });
             let q_mean = flow_for_power_m3s(self.capacity_mw, head, eta) * hours / 8760.0;
             // The tunnels collect from side valleys, so the share is not bounded by the area at
-            // the powerhouse, only by the unit's whole outflow.
-            if unit_mean_m3s > 0.0 {
-                (q_mean / unit_mean_m3s).min(1.0)
-            } else {
+            // the powerhouse; with the default hours it is bounded by the unit's whole outflow,
+            // with published hours (the scheme table: the natural generation of a scheme that
+            // collects from several units) not.
+            if unit_mean_m3s <= 0.0 {
                 0.0
+            } else if self.full_load_hours.is_some() {
+                q_mean / unit_mean_m3s
+            } else {
+                (q_mean / unit_mean_m3s).min(1.0)
             }
         } else {
             self.inflow_share
@@ -1019,6 +1036,7 @@ mod tests {
             full_load_hours: None,
             national_share: 1.0,
             intake_unit: None,
+            catchment_km2: None,
         }
     }
 
@@ -1264,6 +1282,33 @@ mod tests {
         pl.inflow_share = 0.0;
         let mut f2 = Fleet::new(&[pl], &[200.0, 20.0], &[50.0, 5.0], &d);
         assert_eq!(f2.step(2000, 11, &[0.0, 40.0], &op).total_mwh(), 0.0);
+    }
+
+    #[test]
+    fn a_plant_with_a_published_catchment_takes_the_water_of_that_catchment() {
+        // Scheme table: 30 km2 of collector catchment on a reservoir unit of 60 km2 (share 0.5):
+        // the plant takes half the unit's outflow, whatever its full-load hours would give.
+        let d = defaults();
+        let mut pl = plant(PlantKind::Storage);
+        pl.capacity_mw = 100.0;
+        pl.head_m = Some(800.0);
+        pl.waterbody = true;
+        pl.intake_unit = Some(1);
+        pl.unit = 0;
+        pl.inflow_share = 0.5;
+        pl.catchment_km2 = Some(30.0);
+        pl.full_load_hours = Some(5000.0);
+        let mut fleet = Fleet::new(&[pl.clone()], &[200.0, 4.0], &[50.0, 1.0], &d);
+        let r = &fleet.plants[0];
+        assert!((r.inflow_share - 0.5).abs() < 1e-12 && (r.mean_flow_m3s - 2.0).abs() < 1e-12);
+        // The energy follows the unit's water: twice the outflow, twice the energy.
+        let op = Operation::default();
+        let e1 = fleet.step(2000, 200, &[0.0, 4.0], &op).total_mwh();
+        let e2 = fleet.step(2000, 201, &[0.0, 8.0], &op).total_mwh();
+        assert!(e1 > 0.0 && (e2 - 2.0 * e1).abs() < 1e-6 * e2, "{e1} {e2}");
+        // The table round trip keeps the catchment.
+        let back = Plant::parse_table(&format!("{}\n{}\n", Plant::header(), pl.to_csv())).unwrap();
+        assert_eq!(back[0].catchment_km2, Some(30.0));
     }
 
     #[test]

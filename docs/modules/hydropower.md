@@ -20,7 +20,16 @@ plants return the water within the unit. A storage plant either turbines the out
 table (`waterbody = 1`, `intake_unit` the reservoir's unit: the reservoir's own operating rule of the water-body table
 decides the release, nothing here changes it) or keeps its own store (below).
 
-**Linking** (`upstream-cli hydropower --waterbodies`, `[link]` of `hydropower.toml`): the reservoir the national table
+**Schemes** (`upstream-cli hydropower --schemes`, `regions/austria/hydropower_schemes.csv`, validation entry
+2026-11-25-15): the plants of the large storage schemes (Kaprun, Malta, Sellrain-Silz, Kaunertal, Zillertal, Obere Ill,
+Achensee) are linked by their published layout, from the operators' pages: the reservoir of the water-body table they draw
+from, or an intake point with the published usable volume as the plant's own store; and their water, either a published
+catchment with the collectors (the plant takes that share of the intake unit's simulated outflow, `Plant::catchment_km2`;
+tunnel catchments into the unit count in its area), or the published natural generation (the reported generation less
+the pumped part) as full-load hours, not capped at the intake unit's outflow, or none for pump-turbines whose scheme's
+water another plant turbines. Every plant is resolved with the mean flow of its own operating years.
+
+**Linking** of the other plants (`upstream-cli hydropower --waterbodies`, `[link]` of `hydropower.toml`): the reservoir the national table
 names (`reservoir` column: a water-body id or `none`), else the largest seasonal reservoir (purposes hydropower or
 unknown, at least 5 Mm3, not held full all year as a run-of-river pond) on the plant's unit or at most three reaches
 upstream. A linked plant takes the volume of its full-load hours from that unit's regulated outflow (a 10 km unit holds
@@ -142,9 +151,10 @@ price and the residual-flow law move the emissions and the output.
 
 ## 7. Open points
 
-- Validated on the calibrated country set with its reservoirs (1951-2023 bias -2.8 %, r 0.91; second validation
-  entry). The schemes (stages, parallel plants, diversions of one reservoir system) are linked by rule; a scheme table
-  would replace it. Full-load hours per plant belong in the national table.
+- Validated on the calibrated country set with its reservoirs and the scheme table (1951-2023 bias -2.3 %, RMSE 1,733 GWh,
+  r 0.90; entry 2026-11-25-15; by rule -3.6 %). The plants driven by published generation reproduce it by construction;
+  those driven by published catchments get 0.83 to 0.89 of the published volumes. Missing: design flows, collector
+  capacities and catchments of the Verbund schemes, the natural share of Rodund, Limberg III and Kuehtai 2.
 - Storage plants: inflow from published full-load hours, not from resolved catchments; heads of the smaller storage plants
   are a default; the own store shifts energy, not water (the routed flow is unchanged).
 - Plant positions and the snapping of plants without a head; 13 plants without a year.

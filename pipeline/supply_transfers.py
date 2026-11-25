@@ -7,7 +7,8 @@ unit under the source point; the town units are the units with at least `min_sha
 radius of the town point. A line whose source lies outside the units is dropped with a note.
 
 `[[diversion]]` entries (transfer tunnels of storage hydropower: intake points, target water body by its id in the
-waterbodies table, capacity in m3/s, year) go to `diversions.csv` next to OUT.csv (see `write_diversions`).
+waterbodies table or a river point, capacity in m3/s, year) go to `diversions.csv` next to OUT.csv (see
+`write_diversions`).
 
 Usage: uv run --project pipeline python -I pipeline/supply_transfers.py SUPPLY_TOML UNITS_DIR OUT.csv
        [--waterbodies WATERBODIES_CSV]
@@ -97,8 +98,11 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
     `MATCH_CELLS`, or without it to the cell of largest upstream area within `SNAP_CELLS` (the stream at the intake); its unit is the source, and its share of the unit's
     water is the intake catchment over the area at the unit outlet (at most 1). A tunnel with several intakes gives its
     capacity to them in proportion to their catchments. The target is the unit of the water body `to` (its id in
-    waterbodies.csv); a tunnel into a body that is dropped or missing is skipped with a note. Writes
-    `diversions.csv`: id, name, year, from_unit, to_unit, capacity_m3s, share (upstream_sim::diversion)."""
+    waterbodies.csv); a tunnel into a body that is dropped or missing is skipped with a note. A `to` table of lat and
+    lon is a river point instead (a diversion out of the basin, such as a lake drained to a power station in another
+    valley): its unit is that of the cell of largest upstream area within `SNAP_CELLS`, and the water enters the reach
+    (or the water body of that unit). Writes `diversions.csv`: id, name, year, from_unit, to_unit, capacity_m3s, share
+    (upstream_sim::diversion)."""
     nr, nc = header["rows"], header["cols"]
     x0, dx, _, y0, _, dy = header["transform"]
     upstream = np.fromfile(units / "upstream_km2.bin", dtype="<f4").reshape(nr, nc)
@@ -108,10 +112,24 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
         bodies = {r["id"]: r for r in csv.DictReader(handle)}
     rows = []
     for d in entries:
-        body = bodies.get(d["to"])
-        if body is None or body["dropped"] == "1":
-            print(f"{d['id']}: water body {d['to']} is not placed, tunnel skipped")
-            continue
+        if isinstance(d["to"], dict):
+            x, y = to_grid.transform(d["to"]["lon"], d["to"]["lat"])
+            r, c = int((y - y0) / dy), int((x - x0) / dx)
+            r0, r1 = max(r - SNAP_CELLS, 0), min(r + SNAP_CELLS + 1, nr)
+            c0, c1 = max(c - SNAP_CELLS, 0), min(c + SNAP_CELLS + 1, nc)
+            window = np.where(labels[r0:r1, c0:c1] != NO_UNIT, upstream[r0:r1, c0:c1], -1.0)
+            k = int(np.argmax(window))
+            if window.flat[k] <= 0:
+                print(f"{d['id']}: target point outside the units, skipped")
+                continue
+            target_unit = int(labels[r0 + k // window.shape[1], c0 + k % window.shape[1]])
+            target_name = f"the river ({window.flat[k]:.0f} km2)"
+        else:
+            body = bodies.get(d["to"])
+            if body is None or body["dropped"] == "1":
+                print(f"{d['id']}: water body {d['to']} is not placed, tunnel skipped")
+                continue
+            target_unit, target_name = int(body["unit"]), d["to"]
         intakes = []
         for intake in d["intakes"]:
             lat, lon, target = intake["lat"], intake["lon"], intake.get("catchment_km2")
@@ -137,14 +155,14 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
         for unit, area in intakes:
             by_unit[unit] = by_unit.get(unit, 0.0) + area
         for unit, area in by_unit.items():
-            if unit == int(body["unit"]):
+            if unit == target_unit:
                 continue
             rows.append({"id": f"{d['id']}-{unit}" if len(by_unit) > 1 else d["id"], "name": d["name"].replace(",", " "),
-                         "year": d["year"], "from_unit": unit, "to_unit": int(body["unit"]),
+                         "year": d["year"], "from_unit": unit, "to_unit": target_unit,
                          "capacity_m3s": round(d["capacity_m3s"] * area / total, 3),
                          "share": round(min(1.0, area / outlet[unit]), 4)})
-            print(f"{rows[-1]['id']}: unit {unit} ({area:.1f} of {outlet[unit]:.1f} km2) to {d['to']} in unit "
-                  f"{body['unit']}, {rows[-1]['capacity_m3s']} m3/s from {d['year']}")
+            print(f"{rows[-1]['id']}: unit {unit} ({area:.1f} of {outlet[unit]:.1f} km2) to {target_name} in unit "
+                  f"{target_unit}, {rows[-1]['capacity_m3s']} m3/s from {d['year']}")
     with open(out, "w", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=["id", "name", "year", "from_unit", "to_unit", "capacity_m3s", "share"])
         writer.writeheader()

@@ -303,6 +303,7 @@ impl Hydro {
             full_load_hours: None,
             national_share: 1.0,
             intake_unit: None,
+            catchment_km2: None,
         };
         let r = plant.resolve(
             mean_m3s,
@@ -552,6 +553,7 @@ mod tests {
             full_load_hours: None,
             national_share: 1.0,
             intake_unit: None,
+            catchment_km2: None,
         }
     }
 

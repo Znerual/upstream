@@ -128,6 +128,14 @@ group = "country"
 licence = "CC BY 4.0"
 
 [[source]]
+folder = "gkd-bayern-munich-virtual"
+how = "step"
+by = "build_country.py --steps gauges (gkd_download.py into the folder named by raw of the [[validation.gauge]] entry; GKD download centre, no account)"
+group = "country"
+licence = "CC BY 4.0"
+notes = "Summation gauge 16005703 Muenchen (virtuell) / Isar mit Stadtbaechen, the validation gauge of the Isar at Munich."
+
+[[source]]
 folder = "glhymps"
 how = "step"
 by = "build_region.py --steps hydrogeology (borealisdata.ca datafile 71909)"
@@ -319,6 +327,33 @@ files = [
   { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/LICENSE", name = "LICENSE" },
   { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/README.md", name = "README.md" },
 ]
+
+[[source]]
+folder = "hymo-ooe"
+how = "fetch"
+group = "country"
+licence = "CC BY 4.0 (Land Oberoesterreich, data.gv.at 66cff176-b1b5-4826-9441-b404c20eabae)"
+notes = "Hydromorphologically very good river reaches; morphology survey of the ecology step (ecology_reaches.py --morphology)."
+files = [{ url = "https://e-gov.ooe.gv.at/at.gv.ooe.dorisdaten/DORIS_U/EUWRR_HMSG_GW_STRECKEN.zip", name = "EUWRR_HMSG_GW_STRECKEN.zip", unpack = "zip", into = "EUWRR_HMSG_GW_STRECKEN", sha256 = "e81edd3cb5c999b124499eb5ec2d21dd0a3f6d40577227cd7b5b97eafb6599b4" }]
+
+[[source]]
+folder = "hymo-salzburg"
+how = "fetch"
+group = "country"
+licence = "CC BY 4.0 (Land Salzburg, data.gv.at 1c8134f7-4984-4dce-9eaf-149956f7fd9e; licence in the OGD metadata XML)"
+notes = "NGP Ufer- und Sohldynamik, classes 1-5 per 500 m section; morphology survey of the ecology step."
+files = [
+  { url = "https://www.salzburg.gv.at/ogd/1c8134f7-4984-4dce-9eaf-149956f7fd9e/Uferdynamik_Shapefile.zip", name = "Uferdynamik_Shapefile.zip", unpack = "zip", into = "Uferdynamik_Shapefile", sha256 = "a69e02f7ff2c24367c33bfa3b17d47add9bc5d77f1236671e728839a46d62c3c" },
+  { url = "https://service.salzburg.gv.at/ogdWebservice/get/1c8134f7-4984-4dce-9eaf-149956f7fd9e", name = "ogd_metadata_ufer_sohldynamik.xml" },
+]
+
+[[source]]
+folder = "hymo-tirol"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/hymo_tirol_download.py data/raw/hymo-tirol (ArcGIS feature service of Land Tirol, paged)"
+group = "country"
+licence = "CC BY 4.0 (Land Tirol, data.gv.at 5d7410c6-290d-4e43-8f20-b87d18138c71)"
+notes = "Morphologie (bank and bed dynamics, classes 1-5 per 500 m section); morphology survey of the ecology step."
 
 [[source]]
 folder = "opsd-conventional"

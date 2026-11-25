@@ -27,12 +27,16 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Continuity | with the survey of the package (`landscape/ecology/barriers.csv`, NGP 2021 transverse structures, CC BY 4.0): the impassable barriers in the fish regions, each weighted by its region (`barrier_weight`: headwater and lowland brooks against the larger rivers of the medium-distance migrants), less the player's fish passes (heaviest first), per km of fish river; barriers outside the fish regions do not count. Without the survey the weirs of the plants and the reservoir dams | none in the fish regions high, all passable good (section 13 (5)); survey: the weighted density limits of `[continuity]`; without survey one open barrier moderate, two poor, four bad (estimates) | QZV read; weights and density limits set on the training half of the water bodies (validation); fish-pass passage 41.7 % (Noonan et al. 2012, search summary), quoted with the fish pass, not scored |
 | Impoundment | share of the fish river impounded longer than the NGP significance length (100 m in the network above 10 km2, 500 m above 100 km2; `stau.gpkg`) | none high; the share limits of `[impoundment]` (set on the training half) | NGP 2021 criterion; QZV section 12 (high status has no impoundment) |
 | Residual flow and hydropeaking, surveyed | the NGP 2021 residual-flow reaches (RW_TYP: ecological minimum flow good, base flow for fish passage moderate, minimal base flow poor, drying up bad, unknown moderate) and hydropeaking reaches (below 1:3 good, 1:3 to 1:5 moderate, above 1:5 poor), counted when they cover `[survey] min_share` of the river length; the worse of survey and simulation | as left | QZV section 13 (2) and (3) terms of the layers; the classes per term are an assignment (`pipeline/ecology_reaches.py`) |
+| Morphology | bank and bed modification: where the open regional hydromorphological survey (Tirol, Salzburg: classes 1 natural to 5 piped per 500 m section, the worse of bank and bed; Upper Austria: its very good reaches) covers a quarter of the river, its length-weighted mean class; elsewhere the corridor index = urban share + arable share of the land 100 m from the river (CORINE 2018) + straightened share of the river (sinuosity below 1.05 over 1 km), 0 to 3 | survey: mean class up to 1.25 high, 2.5 good, 4.5 moderate; index up to 0.4 high, 1.0 good, 2.0 moderate, above bad (set on the training half) | land-use proxies of Grizzetti et al. 2017 (Scientific Reports 7, 205; search summary); regional layers CC BY 4.0 (`data/raw/hymo-*`); validation entry 2026-11-25-14 |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
 | Riparian zone | share of the field banks of the unit's streams with a buffer strip (`land-levers.md`), shown only where strips exist | EQR 0.6 bare to 1 planted; does not cap the class (decided on the water bodies: the rule capping every reach with field banks at good fitted worse, weighted kappa 0.30 against 0.36 on the training half) | validation entry "riparian rule" |
 
 The **survey** (`pipeline/ecology_reaches.py`) samples the NGP 2021 layers every 100 m onto the units (and, for the
 validation, onto the water bodies): the typology network with its fish regions, the barriers snapped to it (their fish
-region), the impounded, residual-flow and hydropeaking reaches. The fish-region codes of the typology are not published
+region), the impounded, residual-flow and hydropeaking reaches; with `--morphology` (`[ecology] morphology` and `corridor`
+of the region table) also the regional morphology sections snapped to the typology, the corridor land cover and the
+straightened length of the water body lines (columns `morph_1_km` to `morph_5_km`, `corridor_km`, `urban_km`,
+`arable_km`, `sinuosity_km`, `straight_km`; optional for the game). The fish-region codes of the typology are not published
 with the layer; their names in `ecology.toml` follow the order of the QZV fish-region types and known rivers (inferred).
 The laws act on the survey: the residual-flow and peaking levels of the player move that share of the surveyed reaches
 below good to good on the player's units (the existing plants meet the QZV values), and the player's new run-of-river
@@ -86,13 +90,19 @@ validation half (29 % before this round; 42 % for calling everything moderate), 
 missed in both 73 %, weighted kappa 0.34 (0.07 before). Poor and bad are rarely hit: the morphology of the lowland
 streams is missing.
 
+With morphology (entry 2026-11-25-14, round-8 package): validation half same class 48.3 -> 50.6 %, within one 85.4 ->
+88.8 %, weighted kappa 0.345 -> 0.384 (training 0.383 -> 0.414). The element pulls reported moderate, poor and bad bodies
+with built or farmed banks out of high and good (2,755 -> 1,975 km), but poor and bad stay almost never simulated: neither
+the corridor index nor the Alpine survey separates them from moderate. A multiple-pressures rule (poor from N elements at
+moderate) did not improve the training half and is not in the model.
+
 ## 5. Open points
 
 - Biological elements are not modelled; the status is predicted from pressures (the approach of a pressure-impact
   analysis, not of the WFD monitoring).
-- Morphology (bank and bed works): the NGP 2021 morphological pressure layer is not published as open data for the whole
-  country (data.gv.at has the Tyrol, Salzburg and Upper Austria layers only); without it the model misses the main
-  pressure of many lowland water bodies.
+- Morphology (bank and bed works): only Tirol and Salzburg publish graded survey layers (Upper Austria its very good
+  reaches); elsewhere the corridor index stands in. It describes the land beside the river, not the bed, and does not
+  separate poor and bad lowland bodies from moderate ones. No player lever acts on it yet (restoration of banks).
 - A unit holds one simulated river: side streams share its nutrients and sediment but not its flow and temperature
   (the validation scores them so); the game scores the main river of every unit.
 - The code table of the typology fish regions is inferred; the barrier position enters through the region weight and the

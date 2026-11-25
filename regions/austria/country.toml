@@ -470,9 +470,14 @@ area_km2 = 32825
 [[validation.gauge]]
 gkd = 10088003            # Danube at Hofkirchen below the Isar (published 47,496 km2)
 area_km2 = 45132
+# Isar at Munich: the summation gauge "Isar mit Stadtbaechen" (virtual gauge 16005703, MQ 91.8 m3/s 1959-2021). The Isar
+# gauge 16005701 (MQ 63.6) measures the channel only: the Stadtbaeche of the Englischer Garten take up to 32 m3/s, 27.3
+# on average, past it and return below (Restwasserstudie Isar/Muenchen, LfW Materialien 92, 2000; data/raw/
+# gkd-bayern-munich-virtual/SOURCE.txt). The model has one river per unit, so it is compared with the whole water.
 [[validation.gauge]]
-gkd = 16005701            # Isar at Munich
+gkd = 16005703            # Isar at Munich with the Stadtbaeche
 area_km2 = 3220
+raw = "data/raw/gkd-bayern-munich-virtual"
 [[validation.gauge]]
 gkd = 16008506            # Isar at Plattling (published 8,839 km2)
 area_km2 = 9028

@@ -75,6 +75,7 @@ impl Campaign {
                     fish_passes: eco.fish_passes[u].min(barriers[u]),
                     survey: survey.cloned(),
                     density_good: eco.thresholds.survey_density[0],
+                    morph_min_share: eco.thresholds.morph_survey_min_share,
                 }
             })
             .collect()

@@ -115,3 +115,23 @@ year = 1977                 # Koelnbrein impounded 1977 [MK]
 to = "hl169108"             # Koelnbrein
 intakes = [{ lat = 47.00, lon = 13.45, catchment_km2 = 58.2 }]   # Goessbach intake, Goess valley [MK]
 capacity_m3s = 70.0         # [MK] Galgenbichl pump-turbines, the published limit of the collector system
+
+# Out of the basin: the Achensee drains naturally north into the Isar (Seeache, Walchen, Sylvenstein); since 1927 its
+# outlet is closed and the lake feeds the Achenseekraftwerk at Jenbach on the Inn. The lake was given the Ampelsbach and
+# the springs of the Seeache (1928-1929) and the Duerrach, Kesselbach and Unteraubach (1948-1951) ("der Ampelsbach und
+# anschliessend die Quellen der Seeache in den Achensee zugeleitet", "auch die Duerrach, der Kesselbach und der Unteraubach
+# in den Achensee uebergeleitet"); "Einzugsgebiet 218 km2", about 275 Mio. m3 of inflow in a regular year (8.7 m3/s),
+# 79 MW, 219 GWh, head 390 m [TA]. Design flow 25 m3/s: Achensee tourism board, geoweg.achensee.com ("Up to 25 cubic
+# meters of water per second drive the turbines"; secondary, TIWAG states none). The whole collected catchment counts
+# from 1927 (the transfers of 1951 add about a quarter of it; estimate).
+#   [TA]  TIWAG, Achenseekraftwerk, https://www.tiwag.at/unternehmen/unsere-kraftwerke/kraftwerk/achenseekraftwerk/
+#         (read 2026-11-25).
+# The Isar at Munich carried 9.6 m3/s less from 1951 on (Rettet die Isar, NGO, secondary): with this line the model's
+# Isar loses the Achensee water as the river does (validation entry of 2026-11-25, Isar and Danube volumes).
+[[diversion]]
+id = "achensee-jenbach"
+name = "Achensee to the Achenseekraftwerk at Jenbach (Inn)"
+year = 1927                 # [TA] operation from 1927
+to = { lat = 47.393, lon = 11.789 }   # the Inn at Jenbach (powerhouse, national plant table)
+intakes = [{ lat = 47.52, lon = 11.70, catchment_km2 = 218.0 }]   # the Achensee and its transfers [TA]
+capacity_m3s = 25.0
