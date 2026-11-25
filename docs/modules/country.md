@@ -576,7 +576,7 @@ The Isar at Munich is validated against the GKD summation gauge with the StadtbÃ
 gauge 16005701 misses the 27 m3/s of the StadtbÃ¤che that return below it. The Achensee drains to the Inn at Jenbach since
 1927 (diversion line of `supply.toml`). Munich beta 1.67 -> 1.06 (1993-2023), KGE -0.03 -> 0.33; the timing error (alpha
 1.6) comes from the Traun donor's precipitation corrections on the Karwendel units (sensitivity in the validation entry
-2026-11-25-14). Published reservoir catchments for the Schlegeis, Finstertal and Gepatsch (`reservoir_operation.csv`);
+2026-11-25-16). Published reservoir catchments for the Schlegeis, Finstertal and Gepatsch (`reservoir_operation.csv`);
 the Danube's seasonal excess is mostly snowmelt timing (Hainburg alpha 1.146 -> 1.143). Median KGE 0.666 / 0.631.
 
 ## 5. Tests

@@ -200,7 +200,7 @@ Inn since 1927 (out of the basin).
 catchment with the collector intakes of the reservoir's own unit. It replaces the snapped catchment that sets the
 reservoir's share of its unit's water and scales the release limits derived from it (a store fed by collectors must be
 able to release its winter drawdown). Schlegeis 151 km2, Finstertal 139 km2, Gepatsch 279 km2 less the Taschach tunnel
-(validation entry 2026-11-25-14). `country run --reservoir-storage CSV` writes the mean storage of every reservoir by
+(validation entry 2026-11-25-16). `country run --reservoir-storage CSV` writes the mean storage of every reservoir by
 month from 1993 (the modelled hydropower reservoirs swing by about 390 Mm3 against about 1,000 Mm3 of published usable
 volume in the Danube basin).
 
