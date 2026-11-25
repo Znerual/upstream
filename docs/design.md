@@ -406,8 +406,12 @@ then 19-22):
     end-of-summer water of the farmland reaches by 0.3 K; field drains change peaks by less than 1 %; rewetting all drained
     peat lowers its emissions by 64 % (`docs/validation.md`). The player's change of the peat emissions enters the
     country's emissions in the climate layer (2026-11-25). Open: a drainage map, bank erosion.
-22. Gaps kept open with low priority: river ice and ice jams, Alpine mass movements (debris flows, avalanches) as
-    hazards for supply infrastructure.
+22. River ice and Alpine hazards (done 2026-11-25 at low priority, `docs/modules/hazards.md`): a degree-day river-ice
+    model (Stefan growth, freeze-up on the water temperature of the quality chain, dynamic break-up as ice jams) and
+    daily triggers of debris flows and avalanches damage the supply works with drawn chances; protection works and a
+    siting warning as levers. The Danube freezes in 11 of the winters 1951-2016 (record: about ten), with 1963, 1985 and
+    2012 (`docs/validation.md`). Open: hourly rain for torrents, hazard zone plans, river ice and ice jams beyond the
+    supply works.
 
 Roadmap note: Soil ice store (frozen soil with ice content, permeability impedance and thaw delay; VIC Cherkauer and Lettenmaier 1999, HYPE Lindstroem et al. 2010, Noah-MP): required before adding cold-region countries (Scandinavia, Canada, Russia, Mongolia, northern US); validate against Nordic frost-depth networks (SYKE, NVE) and discharge. Not needed for Austria.
 

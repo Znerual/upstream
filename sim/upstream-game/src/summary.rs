@@ -182,6 +182,19 @@ pub struct CostDrivers {
     pub waterborne_cases: f64,
     /// Flood exposure of every unit.
     pub floods: Vec<FloodSite>,
+    /// Damage of the season's river ice jams, debris flows and avalanches to the supply works,
+    /// drawn by the adapter (`docs/modules/hazards.md`).
+    pub hazards: Vec<HazardDamage>,
+}
+
+/// One hazard that damaged the supply works of a unit.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HazardDamage {
+    /// `ice_jam`, `debris_flow` or `avalanche`.
+    pub kind: String,
+    pub unit: usize,
+    /// Repair paid by the water fund, million EUR.
+    pub repair_meur: f64,
 }
 
 /// Summary of one simulated season.

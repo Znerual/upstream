@@ -23,6 +23,7 @@ pub mod floodplain_views;
 mod food_api;
 pub mod game;
 pub mod geology;
+mod hazard_api;
 mod health_api;
 pub mod health_view;
 pub mod hydro;

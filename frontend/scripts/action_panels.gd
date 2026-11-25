@@ -349,6 +349,7 @@ func _rebuild_tool() -> void:
 		"infiltration_basin": "Click a unit with an aquifer. Basins beside the river let its high water seep into the ground; they silt up and are dried and cleaned every few weeks.",
 		"injection_well": "Click a unit with a wastewater plant. Wells put its well-treated wastewater into the aquifer; they clog and are redeveloped every spring.",
 		"bank_filtration": "Click a unit on a river with an aquifer. Wells beside the river pump water that seeps through the riverbed: cleaner than the river, gentler on the aquifer.",
+		"hazard_protection": "Click a unit in the mountains. Check dams, retention basins and snow bridges protect its intakes, springs and mains: debris flows and avalanches damage them less often.",
 		"fish_pass": "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and

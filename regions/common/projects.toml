@@ -404,6 +404,25 @@ status = "estimated"
 source = "Fish pass at a dam or weir: the Annabruecke pass on the Drau cost about 3 MEUR for about 26 m of height (BMLUK, search summary), typical Austrian weirs are a few metres high; 1.5 MEUR a barrier is an estimate of that order. Build time and running costs: estimates."
 
 [[project]]
+id = "hazard_protection"
+name = "Torrent and avalanche protection"
+kind = "landscape"
+capacity_unit = "unit"
+unit_size = 1.0
+capex_central_eur = 4000000.0
+capex_low = 1000000.0
+capex_high = 15000000.0
+capex_meur_per_unit = 4.0
+per_100km = false
+build_seasons = 8
+opex_frac_year = 0.005
+upkeep_frac_year = 0.01
+lifetime_years = 80
+decay_per_season = 0.002
+status = "estimated"
+source = "Torrent and avalanche control works (check dams, retention basins, snow bridges, protection forest) for the supply works of a unit; the Austrian torrent and avalanche control (WLV) spends of the order of 100 to 200 MEUR a year on several hundred projects (search summary), so a few MEUR for the works protecting one unit's intakes and mains is an estimate. They cut the chance of damage by debris flows and avalanches (regions/common/hazards.toml [damage] protection_cut)."
+
+[[project]]
 id = "infiltration_basin"
 name = "Infiltration basins (managed recharge)"
 kind = "landscape"

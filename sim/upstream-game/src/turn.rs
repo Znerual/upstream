@@ -72,6 +72,12 @@ pub enum Event {
     WorldEvent {
         id: String,
     },
+    /// A river ice jam, debris flow or avalanche damaged the supply works of a unit.
+    Hazard {
+        kind: String,
+        unit: usize,
+        repair_meur: f64,
+    },
     /// Food import prices of the harvest year are a spike (`food.rs`): droughts or crises in the
     /// exporting regions; `dependence` is the share of the food supply's water from abroad.
     FoodPriceSpike {
@@ -394,6 +400,13 @@ pub fn resolve_turn(
 
     // Energy system of the season: renewables programme, mix, emissions, prices (`energy.rs`).
     let energy_mix = crate::energy::step(cfg, &mut st, summary);
+    for h in &summary.costs.hazards {
+        events.push(Event::Hazard {
+            kind: h.kind.clone(),
+            unit: h.unit,
+            repair_meur: h.repair_meur,
+        });
+    }
     // Food system of a finished harvest year: production, trade, virtual water, prices
     // (`food.rs`).
     let food_year = crate::food::step(cfg, &mut st, summary);
