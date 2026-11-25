@@ -50,6 +50,8 @@ depth_exponent = 0.40
 diversion_head_m = 25.0
 
 [link]
+# The plants of the region's scheme table (regions/<country>/hydropower_schemes.csv: the published layout of the large
+# storage schemes, their reservoirs, catchments and natural generation) are linked by it; the others by this rule.
 # A storage or pumped-storage plant turbines the outflow of the largest reservoir of the water-body table on its unit
 # or at most max_steps reaches upstream (the reservoirs of Alpine schemes lie above the powerhouse), of these purposes
 # and at least this volume; the reservoir's own operating rule decides the release (sim/upstream-cli/src/
@@ -111,9 +113,9 @@ ratio_none = 20.0
 # estimate).
 low_flow_ratio = 0.25
 # Share of the hydropower of the plants outside the package (and of small hydropower) that the strict residual-flow
-# law costs: the validation run on the calibrated country model with its reservoirs (docs/validation, 2026-11-24,
-# hydropower on the calibrated country model) lost 7.4 %.
-rest_loss_at_strict = 0.074
+# law costs: the validation run on the calibrated country model with its reservoirs and the scheme table of the storage
+# plants (docs/validation, 2026-11-25, hydropower scheme table) lost 6.8 % (7.4 % with the plants linked by rule).
+rest_loss_at_strict = 0.068
 # A unit of peak energy that the peaking limit moves to the base hours counts as this share of a lost unit in the
 # utilities' loss (the peak premium; estimate).
 peak_value_weight = 0.3

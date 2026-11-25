@@ -9,7 +9,9 @@
 //!   upstream area best matches the area that carries its design flow; the others on the cell
 //!   with the largest upstream area within the radius (the river they stand on). With
 //!   `--waterbodies TABLE` storage and pumped-storage plants are linked to the largest reservoir
-//!   on their unit or a few reaches upstream ([`link_reservoirs`], `[link]` of the defaults).
+//!   on their unit or a few reaches upstream ([`link_reservoirs`], `[link]` of the defaults);
+//!   `--schemes TABLE [--diversions TABLE]` links the plants of the region's scheme table by their
+//!   published layout ([`apply_schemes`]).
 //! - [`Recorder`]: the daily outflow of the plants' units in a country run (`upstream-cli country
 //!   run --hydropower TABLE`), and after the run the plants stepped over the record with the
 //!   mean and low flows of the run (`upstream_sim::hydropower::Fleet`): national generation per
@@ -240,6 +242,7 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             full_load_hours: None,
             national_share: num(c, "share").unwrap_or(1.0),
             intake_unit: None,
+            catchment_km2: None,
         };
         let (r, k) = acc.row_col(cell);
         let snap_m = (r as f64 - row as f64).hypot(k as f64 - col as f64) * raw.cell_size();
@@ -254,8 +257,9 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
         plants.push(p);
         named_reservoirs.push(c.get("reservoir").filter(|v| !v.is_empty()).cloned());
     }
+    let mut records = Vec::new();
     if let Some(table) = options.0.get("waterbodies") {
-        let records = upstream_sim::waterbodies::Record::parse_table(
+        records = upstream_sim::waterbodies::Record::parse_table(
             &fs::read_to_string(table).map_err(|e| format!("{table}: {e}"))?,
         )?;
         link_reservoirs(
@@ -265,6 +269,42 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
             &downstream,
             &table_defaults(&layers)?,
         );
+    }
+    if let Some(table) = options.0.get("schemes") {
+        let rows = csv_rows(&fs::read_to_string(table).map_err(|e| format!("{table}: {e}"))?)?;
+        let outlet_km2: Vec<f64> = units
+            .iter()
+            .map(|u| num(u, "upstream_km2").unwrap_or(0.0))
+            .collect();
+        // The unit of an intake point: the river cell of largest upstream area within the radius.
+        let intake_unit = |row: usize, col: usize| -> Option<usize> {
+            let mut best: Option<(f64, usize)> = None;
+            for r in row.saturating_sub(radius)..=(row + radius).min(acc.rows - 1) {
+                for k in col.saturating_sub(radius)..=(col + radius).min(acc.cols - 1) {
+                    let i = acc.index(r, k);
+                    if label[i] != usize::MAX && best.is_none_or(|(a, _)| acc.data[i] > a) {
+                        best = Some((acc.data[i], i));
+                    }
+                }
+            }
+            best.map(|(_, i)| label[i])
+        };
+        // Catchment brought into a unit by the transfer tunnels of the region (`--diversions`): the
+        // unit's outflow carries it, so a published scheme catchment is a share of the unit's
+        // outlet area plus that.
+        let mut diverted_km2 = vec![0.0; units.len()];
+        if let Some(path) = options.0.get("diversions") {
+            let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            for d in upstream_sim::diversion::Diversion::parse_table(&text, units.len())? {
+                diverted_km2[d.to] += d.share * outlet_km2[d.from];
+            }
+        }
+        let area_km2: Vec<f64> = outlet_km2
+            .iter()
+            .zip(&diverted_km2)
+            .map(|(a, d)| a + d)
+            .collect();
+        apply_schemes(&mut plants, &rows, &records, &area_km2, &intake_unit);
     }
     let mut text = format!("{}\n", Plant::header());
     for p in &plants {
@@ -437,6 +477,92 @@ fn link_reservoirs(
     }
 }
 
+/// Links the plants of the scheme table (`--schemes`, written by `pipeline/hydropower_candidates.py`
+/// from `regions/<country>/hydropower_schemes.csv`; docs/modules/hydropower.md, schemes) by their
+/// published layout, over the rule of [`link_reservoirs`]:
+///
+/// - the intake: the reservoir of the water-body table the plant draws from (`reservoir`, its id;
+///   the plant turbines that unit's regulated outflow), else the unit of the intake point
+///   (`intake_row`, `intake_col`) or the plant's own unit, with an own store of `storage_hm3`
+///   (the published usable volume; the default store without);
+/// - the water: a published catchment (`catchment_km2`) gives the share of the intake unit's
+///   outflow that the catchment over the unit's outlet area makes (with the intake catchments of
+///   the transfer tunnels into the unit, whose water the outflow carries: `area_km2`; the simulated
+///   runoff decides the volume); else the published natural generation (`natural_gwh`, the generation without the
+///   pumped part) gives the full-load hours of the plant's capacity; 0 means no natural inflow (a
+///   pump-turbine whose scheme's natural water another plant of the table turbines).
+fn apply_schemes(
+    plants: &mut [Plant],
+    rows: &[BTreeMap<String, String>],
+    records: &[upstream_sim::waterbodies::Record],
+    area_km2: &[f64],
+    intake_unit: &dyn Fn(usize, usize) -> Option<usize>,
+) {
+    for row in rows {
+        let Some(p) = plants.iter_mut().find(|p| p.id == row["id"]) else {
+            println!("  scheme table: plant {} is not on the network", row["id"]);
+            continue;
+        };
+        let reservoir = row
+            .get("reservoir")
+            .filter(|v| !v.is_empty())
+            .and_then(|id| records.iter().find(|r| &r.id == id && !r.dropped));
+        let point = match (num(row, "intake_row"), num(row, "intake_col")) {
+            (Some(r), Some(c)) => intake_unit(r as usize, c as usize),
+            _ => None,
+        };
+        let unit = match (reservoir, point) {
+            (Some(r), _) => {
+                p.waterbody = true;
+                p.storage_m3 = 0.0;
+                r.unit
+            }
+            (None, u) => {
+                p.waterbody = false;
+                if let Some(v) = num(row, "storage_hm3").filter(|v| *v > 0.0) {
+                    p.storage_m3 = v * 1e6;
+                }
+                u.unwrap_or(p.unit)
+            }
+        };
+        p.intake_unit = (unit != p.unit).then_some(unit);
+        p.full_load_hours = None;
+        p.catchment_km2 = None;
+        let how = if let Some(a) = num(row, "catchment_km2").filter(|a| *a > 0.0) {
+            p.catchment_km2 = Some(a);
+            p.inflow_share = (a / area_km2.get(unit).copied().unwrap_or(0.0).max(1e-9))
+                .min(upstream_sim::hydropower::MAX_INFLOW_SHARE);
+            format!(
+                "{a:.0} km2 of catchment, {:.2} of the outflow",
+                p.inflow_share
+            )
+        } else if let Some(g) = num(row, "natural_gwh") {
+            if g > 0.0 {
+                p.inflow_share = 1.0;
+                p.full_load_hours = Some(g * 1000.0 / p.capacity_mw.max(1e-9));
+                format!(
+                    "{g:.0} GWh natural, {:.0} full-load hours",
+                    g * 1000.0 / p.capacity_mw.max(1e-9)
+                )
+            } else {
+                p.inflow_share = 0.0;
+                "no natural inflow".to_string()
+            }
+        } else {
+            "the default full-load hours".to_string()
+        };
+        println!(
+            "  scheme {} {}: intake unit {unit}{}, {how}",
+            p.id,
+            p.name,
+            reservoir.map_or(String::new(), |r| format!(
+                " (reservoir {} {})",
+                r.id, r.name
+            ))
+        );
+    }
+}
+
 /// Daily outflow of the plants' units during a run and the plants stepped over it afterwards.
 pub(crate) struct Recorder {
     plants: Vec<Plant>,
@@ -554,7 +680,32 @@ impl Recorder {
             }
             low[u] = minima.values().sum::<f64>() / minima.len().max(1) as f64;
         }
-        let mut fleet = Fleet::new(&self.plants, &mean, &low, &self.defaults);
+        // A plant that takes the volume of its full-load hours takes it from the intake's mean flow
+        // of the years it runs (a reservoir and its tunnels built with the plant change the unit's
+        // flow; the mean over the whole record would scale the plant's share wrongly).
+        let mut fleet = Fleet::new(&[], &mean, &low, &self.defaults);
+        for p in &self.plants {
+            let k = self.units.iter().position(|&u| u == p.intake());
+            let m = match (k, p.year) {
+                (Some(k), Some(y)) => {
+                    let (sum, n) = dates
+                        .iter()
+                        .zip(&self.series[k])
+                        .filter(|(d, _)| year_of(d) >= y)
+                        .fold((0.0, 0usize), |a, (_, &q)| (a.0 + q as f64, a.1 + 1));
+                    if n > 0 {
+                        sum / n as f64
+                    } else {
+                        mean[p.intake()]
+                    }
+                }
+                _ => mean[p.intake()],
+            };
+            fleet.push(
+                p.resolve(m, low[p.intake()], &self.defaults),
+                &self.defaults,
+            );
+        }
         let mut flows = vec![0.0; units];
         // (year, season) -> [run of river, storage, pumped storage] national GWh, and the energy
         // and the capacity-hours of the small listed run-of-river plants (the small-hydro index).

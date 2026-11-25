@@ -28,9 +28,14 @@ Output columns: id,name,kind,river,source,year,capacity_mw,head_m,design_flow_m3
 pump_mw,storage_m3,storage_mwh,share,reported_gwh,reservoir,lon,lat,row,col. Row and column are on the
 terrain grid (PREFIX.json from export_grid.py).
 
+An optional scheme table (`--schemes regions/<country>/hydropower_schemes.csv`: id, reservoir, intake_lat, intake_lon,
+storage_hm3, catchment_km2, natural_gwh, source_url; docs/modules/hydropower.md, schemes) is written next to OUT.csv as
+`schemes.csv` with the intake position on the terrain grid (`intake_row`, `intake_col`; empty without a position) for
+`upstream-cli hydropower --schemes`.
+
 Usage: uv run --project pipeline python -I pipeline/hydropower_candidates.py OUT.csv --grid PREFIX
          --raw DATA_RAW_DIR --defaults FILE[,FILE] --country AT [--sources jrc,wri,opsd]
-         [--overrides hydropower.csv]
+         [--overrides hydropower.csv] [--schemes hydropower_schemes.csv]
 """
 
 import argparse
@@ -88,6 +93,7 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--grid", type=pathlib.Path, required=True)
+    p.add_argument("--schemes", type=pathlib.Path, help="scheme table of the storage plants")
     p.add_argument("--raw", type=pathlib.Path, required=True)
     p.add_argument("--defaults", required=True)
     p.add_argument("--country", required=True, help="ISO 3166 alpha-2 code of the plants' country")
@@ -208,6 +214,22 @@ def main() -> None:
     for line in dropped:
         print("dropped", line)
     print(f"{kept} plant candidates of {len(rows)} on the grid ({len(dropped)} dropped) -> {args.out}")
+    if args.schemes:
+        columns = ["id", "reservoir", "intake_row", "intake_col", "storage_hm3", "catchment_km2", "natural_gwh"]
+        out = args.out.parent / "schemes.csv"
+        with open(args.schemes, encoding="utf-8") as f, open(out, "w", newline="") as handle:
+            w = csv.writer(handle)
+            w.writerow(columns)
+            n = 0
+            for r in csv.DictReader(f):
+                row = col = ""
+                if r["intake_lat"].strip() and r["intake_lon"].strip():
+                    gx, gy = to_grid.transform(float(r["intake_lon"]), float(r["intake_lat"]))
+                    row, col = int((gy - y0) / dy), int((gx - x0) / dx)
+                w.writerow([r["id"], r["reservoir"].strip(), row, col, r["storage_hm3"].strip(),
+                            r["catchment_km2"].strip(), r["natural_gwh"].strip()])
+                n += 1
+        print(f"{n} plants of the scheme table -> {out}")
 
 
 if __name__ == "__main__":
