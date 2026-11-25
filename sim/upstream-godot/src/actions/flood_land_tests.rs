@@ -812,7 +812,9 @@ fn the_flood_record_cache_and_the_landscape_only_floodplain_match_the_campaign()
     std::fs::write(dir.join("basin.json"), "{}").unwrap();
     let none = crate::load_progress::Progress::none();
     let first = super::costs::unit_flood_statistics(&g, &c.params.flood, Some(&dir), &none);
-    assert!(crate::flood_cache::path(&dir).exists());
+    // The game writes the record to the user cache, never into the package.
+    assert!(crate::flood_cache::user_path(&dir).exists());
+    assert!(!crate::flood_cache::path(&dir).exists());
     let second = super::costs::unit_flood_statistics(&g, &c.params.flood, Some(&dir), &none);
     assert_eq!(first, second);
     assert_eq!(first, c.flood_stats);
