@@ -141,7 +141,11 @@ fn forcing(day: usize) -> Vec<Forcing> {
     (0..UNITS)
         .map(|u| {
             let x = ((day * 37 + u * 11) % 23) as f64 / 23.0;
-            let storm = if (day + u).is_multiple_of(29) { 55.0 } else { 0.0 };
+            let storm = if (day + u).is_multiple_of(29) {
+                55.0
+            } else {
+                0.0
+            };
             Forcing {
                 precipitation: if x < 0.45 {
                     18.0 * x * x + storm
@@ -328,7 +332,10 @@ fn cascade_on_the_gpu_draws_the_cpu_hours() {
                     continue;
                 }
                 wet += 1;
-                let diff = c.iter().zip(&g).fold(0.0f64, |a, (x, y)| a.max((x - y).abs()));
+                let diff = c
+                    .iter()
+                    .zip(&g)
+                    .fold(0.0f64, |a, (x, y)| a.max((x - y).abs()));
                 if diff < 1e-4 * total {
                     same += 1;
                 }
@@ -349,3 +356,75 @@ fn cascade_on_the_gpu_draws_the_cpu_hours() {
     }
 }
 
+/// Preview ensembles with the members' land phase batched on the GPU
+/// (`observe::ensemble::run_batched`) against the CPU ensemble (`ensemble::run`): every member's
+/// season values within the f32 tolerance, with the hours from the CPU and drawn on the GPU.
+#[test]
+fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
+    use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target};
+    let devs = devices();
+    if devs.is_empty() {
+        println!("no GPU adapter: nothing to compare");
+        return;
+    }
+    let history: Vec<Vec<Vec<Forcing>>> = (0..6)
+        .map(|y| (0..365).map(|d| forcing(d + 365 * y)).collect())
+        .collect();
+    let targets = [
+        Target::Discharge(UNITS - 1),
+        Target::PeakDischarge(UNITS - 1),
+        Target::LowDischarge(3),
+        Target::BasinStorage,
+        Target::GroundwaterHead(2),
+    ];
+    let mut cfg = EnsembleConfig::new(16, 4, 91, 7);
+    cfg.threads = 4;
+    for aquifer in [true, false] {
+        let case = Case {
+            cover: true,
+            layers: true,
+            frost: true,
+            aquifer,
+            hours: true,
+        };
+        let mut start = basin(case);
+        for d in 0..200 {
+            start.step(&forcing(d));
+        }
+        let targets: Vec<Target> = targets
+            .iter()
+            .copied()
+            .filter(|t| aquifer || !matches!(t, Target::GroundwaterHead(_)))
+            .collect();
+        let cpu = ensemble::run(&start, &history, &targets, &cfg).unwrap();
+        for dev in &devs {
+            let cascade = CascadeParams::from_toml(CASCADE).unwrap();
+            for engine_hours in [false, true] {
+                let engine =
+                    GpuLand::new(Arc::clone(dev), engine_hours.then_some(&cascade)).unwrap();
+                let gpu =
+                    ensemble::run_batched(&start, &history, &targets, &cfg, &engine, engine_hours)
+                        .unwrap();
+                let mut worst = 0.0f64;
+                for (t, (c, g)) in cpu.members.iter().zip(&gpu.members).enumerate() {
+                    for (cs, gs) in c.iter().zip(g) {
+                        for (x, y) in cs.iter().zip(gs) {
+                            let scale = cs.iter().fold(1e-9f64, |a, v| a.max(v.abs()));
+                            let rel = (x - y).abs() / scale;
+                            assert!(rel < 1e-4, "target {t}: {x} vs {y}");
+                            worst = worst.max(rel);
+                        }
+                    }
+                }
+                println!(
+                    "{}: aquifer {aquifer}, hours on the GPU {engine_hours}: largest member difference {worst:.2e} of the target's scale",
+                    dev.describe()
+                );
+                let again =
+                    ensemble::run_batched(&start, &history, &targets, &cfg, &engine, engine_hours)
+                        .unwrap();
+                assert_eq!(gpu.members, again.members, "batched runs differ");
+            }
+        }
+    }
+}

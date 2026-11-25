@@ -1443,7 +1443,20 @@ impl Basin {
     /// units (the shares of every unit's daily precipitation per hour; `None` for units without
     /// the hourly step or without rain).
     pub fn begin_day(&mut self, forcing: &[Forcing]) -> DayStart {
+        let engine_hours = self.subdaily.is_some()
+            && self
+                .land_engine
+                .as_ref()
+                .is_some_and(crate::land_batch::LandHandle::hours_on_engine);
+        self.begin_day_with(forcing, engine_hours)
+    }
+
+    /// [`Basin::begin_day`] with the choice where the hours of the nested units are drawn:
+    /// `engine_hours` leaves them to the land engine (a batch of members on one engine,
+    /// [`crate::observe::ensemble::run_batched`]).
+    pub fn begin_day_with(&mut self, forcing: &[Forcing], engine_hours: bool) -> DayStart {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
+        let engine_hours = engine_hours && self.subdaily.is_some();
         let glacier_year_end = if self
             .glaciers
             .as_ref()
@@ -1457,11 +1470,6 @@ impl Basin {
         // Sub-daily step: the day's rain of the nested units in hours (on the land engine when it
         // draws the hours itself).
         let n_all = forcing.len();
-        let engine_hours = self.subdaily.is_some()
-            && self
-                .land_engine
-                .as_ref()
-                .is_some_and(crate::land_batch::LandHandle::hours_on_engine);
         if !engine_hours && let Some(sd) = self.subdaily.as_mut() {
             let p: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
             sd.begin_day(&p, day_of_year);
