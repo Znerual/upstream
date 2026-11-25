@@ -1683,7 +1683,8 @@ fn real_campaign_budget_of_a_passive_player() {
 /// use, quality and health chain, society) after loading and spin-up. Needs the exported package
 /// (`UPSTREAM_DATA`); run with `UPSTREAM_DATA=data/export/austria cargo test --release -p
 /// upstream-godot real_campaign_season_time -- --include-ignored --nocapture`. Prints the load
-/// time and the mean, minimum and maximum milliseconds of `UPSTREAM_BENCH_SEASONS` seasons (default 8).
+/// time and the mean, minimum and maximum milliseconds of `UPSTREAM_BENCH_SEASONS` seasons (default 8),
+/// the time of one action preview and the peak resident memory.
 #[test]
 #[ignore = "needs the exported game package"]
 fn real_campaign_season_time() {
@@ -1719,6 +1720,28 @@ fn real_campaign_season_time() {
         "season time over {} seasons: mean {mean:.1} ms, min {min:.1} ms, max {max:.1} ms",
         ms.len()
     );
+    // Preview of a build action (the ghost bands of a reservoir in the first unit that takes one),
+    // the ensemble the player waits for before building.
+    for unit in 0..c.units() {
+        let action = Action::Reservoir {
+            unit,
+            capacity_m3: 2.0e6,
+        };
+        let t = std::time::Instant::now();
+        if c.preview(&g, &action).is_ok() {
+            println!(
+                "preview of a reservoir in unit {unit}: {:.0} ms",
+                t.elapsed().as_secs_f64() * 1e3
+            );
+            break;
+        }
+    }
+    // Peak resident memory of the process (Linux).
+    if let Ok(status) = std::fs::read_to_string("/proc/self/status")
+        && let Some(line) = status.lines().find(|l| l.starts_with("VmHWM"))
+    {
+        println!("peak memory {}", line.trim_start_matches("VmHWM:").trim());
+    }
 }
 
 /// Validation of the quality chain and the water bodies of a real package against observations: plays the
