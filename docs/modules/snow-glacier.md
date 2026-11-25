@@ -526,6 +526,30 @@ Not used: Farinotti et al. 2019 thickness (CC BY-NC-SA 4.0, ETH Research Collect
 Austrian Glacier Inventory GI 4 (CC BY 3.0, newer outlines) could replace RGI as a second source
 name.
 
+### Homogenised precipitation
+
+SPARTACUS daily precipitation is interpolated from the station network of each day, and the network over the upper
+Oetztal changed: until 1977 the grid follows the valley station Vent (1,908 m, closed in 1977), from 1979 on denser
+and higher stations. The ratio of the forcing to the Obergurgl gauge (GeoSphere station 66, 1,941 m, continuous since
+1953) at Obergurgl's unit is about 0.75 before 1978 and 1.12 from 1979 on, while the Vernagtferner winter balance
+(WGMS) and the gauge stay level: the forcing is 25 to 40 % too dry over the glaciers before 1979, more in winter than
+in summer. Temperature has no such step (June to September forcing minus Obergurgl: -4.66, -4.54, -4.41 and -4.34 K
+over 1963-1977, 1978-1992, 1993-2007 and 2008-2023, the lapse rate to the higher units).
+
+`upstream-cli homogenise <forcing_dir> --reference <station.csv>` (`homogenise.rs`, `homogenise_cmd.rs`) corrects
+it by relative homogenisation: per unit the ratio of the annual (hydrological-year) precipitation to the reference
+is tested with the standard normal homogeneity test (Alexandersson 1986), several breaks by binary segmentation
+(Scott and Knott 1974), critical values by simulation, segments of at least five years, breaks before
+`--last-break-year` only (default 1990; later breaks would come from the reference itself, whose record
+continues as a new station, GeoSphere id 17301, from 1999). Every segment before the last break is scaled to the level of the last segment by
+the ratio method (Peterson et al. 1998), separately for October to March and April to September; the scaled
+reanalysis years before 1961 take the factors of the oldest segment. The command keeps the original as
+`forcing-raw.bin` and records the breaks and factors in `forcing.json`. The pipeline runs it after the forcing
+step when the catchment sets `[climate] homogenise_reference = <GeoSphere station id>` (and optionally
+`homogenise_last_break_year`); the reference comes from `pipeline/geosphere_daily_download.py` into
+`data/raw/geosphere-daily/` (GeoSphere Austria, Stationsdaten-v2 1 d, `klima-v2-1d`, CC BY 4.0, commercial use
+with attribution).
+
 ### How to add a region
 
 1. In `regions/<country>/region.toml` set `[sources] glaciers = "<source name>"` and add a

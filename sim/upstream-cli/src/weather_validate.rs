@@ -3,6 +3,7 @@
 //!
 //! `upstream-cli weather validate <forcing_dir> --out DIR [--train 1961-1999] [--test 2000-2023]
 //! [--members 100] [--seed 1] [--calibrate-years 120] [--threads N] [--gpu [--gpu-adapter A]]
+//! [--unit-subset FILE] [--shrink S] [--taper-km C | --no-taper 1]
 //! [--units DIR --discharge FILE --basin-args "..." [--hydro-members 100]]`
 //!
 //! `--threads`, `--gpu` and `--gpu-adapter` as for `weather fit`; the threads apply to the whole
@@ -486,7 +487,32 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
         .ok_or("validate needs --out DIR")?
         .clone();
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
-    let package = read_package(dir)?;
+    let mut package = read_package(dir)?;
+    // `--unit-subset FILE`: a cut-out of the package (one unit index per line), for testing the
+    // generator on part of a large network.
+    let (mut unit_xy_m, taper_km) = crate::weather_cmd::taper_options(options, dir, package.units)?;
+    if let Some(path) = options.0.get("unit-subset") {
+        let keep: Vec<usize> = fs::read_to_string(path)
+            .map_err(|e| format!("{path}: {e}"))?
+            .lines()
+            .filter_map(|l| l.trim().parse().ok())
+            .collect();
+        if keep.is_empty() || keep.iter().any(|&k| k >= package.units) {
+            return Err(format!("{path}: no valid unit indices"));
+        }
+        let days = package.days();
+        let mut values = Vec::with_capacity(days * keep.len() * VARS);
+        for d in 0..days {
+            for &k in &keep {
+                let at = (d * package.units + k) * VARS;
+                values.extend_from_slice(&package.values[at..at + VARS]);
+            }
+        }
+        package.values = values;
+        package.units = keep.len();
+        unit_xy_m = unit_xy_m.map(|xy| keep.iter().map(|&k| xy[k]).collect());
+        println!("cut-out of {} units", keep.len());
+    }
     let u = package.units;
     let (t0, t1) = options.years("train", (1961, 1999))?;
     let (v0, v1) = options.years("test", (2000, 2023))?;
@@ -520,6 +546,9 @@ pub fn run(dir: &str, options: &Options) -> Result<(), String> {
             calibrate_years: options.get("calibrate-years", 120)?,
             seed,
             verbose: false,
+            shrink: options.get("shrink", FitOptions::default().shrink)?,
+            unit_xy_m: unit_xy_m.clone(),
+            taper_km,
             ..Default::default()
         },
         pair_stats.as_ref(),

@@ -24,13 +24,38 @@ season, deterministic in a seed, continuing from the observed state.
 - Other variables: normal scores of class-conditional quantile tables of the deviation from a smooth
   seasonal cycle (4 harmonics); six weather classes from basin-mean precipitation. Score
   `e = beta B + sqrt(1 - beta^2) eps`: basin factor `B` (AR(1), regression on yesterday's and today's
-  class, correlated between variables) and local residual `eps` (spatially correlated). Gaussian
+  class, correlated between variables) and local residual `eps` (spatially correlated; "Residual field" below). Gaussian
   copula keeps skewness and bounds (radiation is clamped to its tabulated range); constraints:
   t_max above t_min by at least the 0.5 % quantile of the range, vapour pressure at most saturation.
 - Trend: the linear trend of the basin mean of t_min, t_max and vapour pressure is removed;
   the generator describes the climate of `reference_year` (end of training).
 - Slow amplitudes `alpha`, long share `beta` and `c` are found by simulation so that the standard deviation
   across years of monthly and annual means and the inter-unit correlation match the training period.
+
+### Residual field
+
+The residual `eps` of every unit and variable is AR(1) with a coefficient pooled over the units per month and
+variable; its innovations are drawn from the residual correlation `C` (`5 x units` elements) scaled to keep the
+lag-0 correlation (`C_ij (1 - phi_i phi_j)`). `C` is the sample correlation of the training residuals in the
+month's window, regularised because the country network has more elements (4,545) than training days per window:
+
+- with unit positions (centroids from `<forcing>/../labels.bin`, which every forcing package built by the pipeline
+  has), `C` is tapered: multiplied element by element by the Gaspari-Cohn function (Gaspari and Cohn 1999, eq. 4.10)
+  of the distance between the two units over a half-width `c` (`--taper-km`, default 150 km; correlations vanish
+  beyond 300 km). The product of a positive semi-definite sample matrix with a positive definite taper is positive
+  semi-definite, and the correlations of close units are kept (covariance tapering, Furrer and Bengtsson 2007;
+  the localisation of ensemble data assimilation, Houtekamer and Mitchell 2001);
+- without positions, `C` is shrunk towards its block average per pair of variables, `(1 - s) C + s B`: `s` is 0
+  where the sample matrix is regular and 0.05 (`SINGULAR_SHRINK`) where it is singular.
+
+Until 2026-11-25 every fit shrank by 0.05. The shrinkage acts as a nugget: it lowers the correlation of
+neighbouring units' residuals by about 0.05 (0.94 to 0.89 on a cut-out of 200 country units). The persistent shared
+parts (basin factor, slow components) carry little of the day-to-day changes, so the neighbour correlation of the
+changes follows the residual correlation: it was 0.84 to 0.96 on the country network against 0.98 to 0.99 observed,
+and is 0.96 to 0.99 with the taper (validation entry 2026-11-25-08, "neighbour correlation of the weather
+generator"). The AR(1) structure itself was checked and is not the cause: per unit the lag-1 coefficients equal the
+pooled one and the observed cross-lag correlations equal `phi rho`. A remainder of about 0.01 (Greimpersdorf) comes
+from the class-conditional tables: the gap is larger on days when the weather class changes.
 
 ## API
 
@@ -57,12 +82,16 @@ from the climate-layer integration: per-unit patterns and the warming series; no
 ## Commands
 
 ```sh
-upstream-cli weather fit <forcing_dir> --out data/processed/<c>/weather [--train 1961-2023] [--threads N] [--gpu]
+upstream-cli weather fit <forcing_dir> --out data/processed/<c>/weather [--train 1961-2023] [--threads N] [--gpu] \
+    [--taper-km 150 | --no-taper 1]
 upstream-cli weather generate <forcing_dir> --params <c>/weather/generator.bin --years 2024-2060 \
     --out DIR [--seed N] [--members N] [--warming-k K | --warming-per-decade K]
 upstream-cli weather validate <forcing_dir> --out DIR --members 100 --units <units_dir> \
     --discharge <discharge.csv> --basin-args "<args of upstream-cli basin after the latitude>"
 ```
+
+`weather validate` takes the same taper options, `--shrink S` (the shrinkage without positions) and
+`--unit-subset FILE` (one unit index per line: fit and check a cut-out of a large package).
 
 `generate` output is a forcing package (`forcing.bin`, `dates.txt`, `forcing.json`) that
 `upstream-cli basin` reads. Generated packages are large (about 1 MB per 3 years for 38 units); generate
@@ -87,7 +116,7 @@ correction, humidity, radiation and wind); `ClimateChange` remains for experimen
 4. Provide per-unit `PgwPattern`s from the climate layer for warming.
 5. Limits: the full parameters grow with `(5 x units)^2` per month (38 units: 8 MB of `params.txt`; 1,216 units:
    5.6 GB of text, 994 MB as `generator.bin` with full factors); large regions store the residual field in low-rank
-   form ("Storage" below; the country: `--residual-rank 200`, 165 MB). Fit cost and threads in "Fit cost" below.
+   form ("Storage" below; the country: `--residual-rank 800`, 241 MB). Fit cost and threads in "Fit cost" below.
    Training needs at least three years and, for good tails, 30.
 
 ## Storage
@@ -124,6 +153,10 @@ held-out observations); it moves only the correlation of neighbouring units' day
 | `params.txt` (before) | 5.6 GB | parsing plus 12 Cholesky factorisations of 6,080 x 6,080, above 7 GB of memory | 0.143 |
 | `generator.bin`, full factors | 994 MB | 3.0 s, 3.5 GB in memory | 0.143 |
 | `generator.bin`, rank 200 (recommended) | 165 MB | 0.44 s, 0.64 GB peak | 0.062 |
+
+With the tapered residual field (2026-11-25, "Residual field" above) the field is less compressible: on the
+909-unit network rank 400 fails the same tolerance on the neighbour correlations and rank 800 (241 MB) is the
+smallest passing form; the country configuration uses it (validation entry 2026-11-25-08).
 
 Of the 165 MB, 71 MB are the occurrence and amount factors (full, f32) and 30 MB the quantile tables; reducing the two
 precipitation fields as well is the next step if the package must shrink further (not validated yet).
@@ -198,7 +231,9 @@ with the observed state, text round trip, zero warming is the identity, warming 
 storage: the binary form reproduces the generator (bit for bit for small regions) and every form round-trips,
 damage and truncation are detected, the low-rank form keeps the variances and the leading covariance, the
 neighbour form keeps the variances and neighbour covariances and is exact with all earlier elements, batched and
-single products agree.
+single products agree; the Gaspari-Cohn function is continuous, 0 beyond `2 c` and positive definite on scattered
+points, and the taper keeps the residual correlation of close units and removes that of units 1000 km apart; unit
+positions are the centroids of the unit raster (`upstream-cli`, `weather_cmd`).
 
 ## Known limits
 
@@ -207,3 +242,6 @@ single products agree.
 - Slow components target the variance of monthly and annual means; annual precipitation has almost no
   multi-year memory in this record, so the fitted long share of precipitation is zero.
 - No circulation change, no ENSO or volcanic years, no change of variance with warming.
+- The tapered residual field has no correlation beyond 300 km, so the small negative residual correlations of
+  distant units across the Alps are lost: the lowest site correlations of the country are slightly too high (wind,
+  10th percentile of the pairs 0.29 against 0.21).

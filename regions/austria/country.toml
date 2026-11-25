@@ -32,11 +32,12 @@ unit_blocks = 50
 
 [weather]
 # Storage of the trained weather generator (docs/modules/weather-generator.md, "Storage"): the residual field of the
-# other variables as its 400 leading components plus a nugget. Rank 200 is the smallest form within the tolerance of the
-# form validation on this network (largest shift 0.09 of the 0.1 limit); rank 400 keeps a clear margin (largest shift
-# 0.05) for accuracy at 224 MB instead of 994 MB for the full factors
-# (docs/validation/2026-11-24-17-compact-storage-of-the-weather-generator-binary-format-low-r.md).
-residual_rank = 400
+# other variables as its 800 leading components plus a nugget. Since the residual correlation is tapered by distance
+# instead of shrunk (2026-11-25), rank 800 is the smallest form within the tolerance of the form validation on this
+# network (241 MB against 562 MB for the full factors; ranks 400 and 600 fail on the neighbour correlations;
+# docs/validation/2026-11-25-08-neighbour-correlation-of-the-weather-generator-tapered-resid.md; before:
+# docs/validation/2026-11-24-17-compact-storage-of-the-weather-generator-binary-format-low-r.md).
+residual_rank = 800
 
 [climate]
 gridded_years = [1961, 2023]

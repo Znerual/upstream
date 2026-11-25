@@ -17,6 +17,12 @@ unit_blocks = [200, 40]
 gridded_years = [1961, 2023]
 reanalysis_dates = "1950-01-01/2023-12-31"
 overlap_years = [1961, 1990]
+# Relative homogenisation of the precipitation against Obergurgl (GeoSphere station 66, 1941 m, 1953 on):
+# SPARTACUS is 25 to 40 % too dry over the upper valley before 1979 (the gridding network changed; the
+# forcing follows the closed station Vent, 1940 to 1977), while the Vernagtferner winter balance and the
+# Obergurgl gauge stay level (docs/modules/snow-glacier.md, "Homogenised precipitation"; docs/validation).
+homogenise_reference = 66
+homogenise_last_break_year = 1990
 
 [calibration]
 units = 200

@@ -456,3 +456,76 @@ pub(crate) fn small_params(units: usize) -> WeatherParams {
         .collect();
     p
 }
+
+#[test]
+fn the_gaspari_cohn_taper_is_continuous_compact_and_positive_definite() {
+    use super::fit::gaspari_cohn;
+    use super::numeric::cholesky_serial;
+    assert_eq!(gaspari_cohn(0.0), 1.0);
+    // Both branches meet at r = 1 (5/24) and the function reaches 0 at r = 2.
+    assert!((gaspari_cohn(1.0) - 5.0 / 24.0).abs() < 1e-12);
+    assert!((gaspari_cohn(1.0 + 1e-9) - 5.0 / 24.0).abs() < 1e-8);
+    assert!(gaspari_cohn(2.0 - 1e-6).abs() < 1e-12);
+    assert_eq!(gaspari_cohn(2.5), 0.0);
+    let grid: Vec<f64> = (0..=200).map(|k| gaspari_cohn(k as f64 * 0.01)).collect();
+    assert!(grid.windows(2).all(|w| w[1] <= w[0] && w[1] >= 0.0));
+    // Positive definite on scattered points in the plane: the Cholesky factor exists unjittered.
+    let mut rng = Rng::new(5);
+    let points: Vec<(f64, f64)> = (0..60)
+        .map(|_| (3.0 * rng.uniform(), 3.0 * rng.uniform()))
+        .collect();
+    let n = points.len();
+    let mut a = vec![0.0; n * n];
+    for (i, p) in points.iter().enumerate() {
+        for (j, q) in points.iter().enumerate() {
+            a[i * n + j] = gaspari_cohn(((p.0 - q.0).powi(2) + (p.1 - q.1).powi(2)).sqrt());
+        }
+    }
+    assert!(cholesky_serial(&a, n).is_some());
+}
+
+#[test]
+fn the_taper_keeps_close_units_and_removes_distant_ones() {
+    // Six units in two groups 1000 km apart: the taper (150 km) keeps the residual correlation of
+    // the close pairs as fitted without positions (no shrinkage at all) and sets the distant ones
+    // to exactly 0. Without positions and with fewer training days than field elements, the fit
+    // falls back to the shrinkage.
+    let units = 6;
+    let (first, values) = synthetic_region(units);
+    let data = TrainingData {
+        first_day: first,
+        units,
+        values: &values,
+    };
+    let base = FitOptions {
+        calibrate_years: 6,
+        ..Default::default()
+    };
+    let xy: Vec<(f64, f64)> = (0..units)
+        .map(|k| ((k / 3) as f64 * 1.0e6 + (k % 3) as f64 * 2000.0, 0.0))
+        .collect();
+    let plain = fit(&data, &base).unwrap();
+    let tapered = fit(
+        &data,
+        &FitOptions {
+            unit_xy_m: Some(xy),
+            ..base.clone()
+        },
+    )
+    .unwrap();
+    let n = units * (VARS - 1);
+    let at = |p: &WeatherParams, m: usize, i: usize, j: usize| p.other_ceps[m * n * n + i * n + j];
+    for m in [0, 6] {
+        for k in 0..VARS - 1 {
+            let (a, b, far) = (k * units, k * units + 1, k * units + 4);
+            let (close_plain, close_taper) = (at(&plain, m, a, b), at(&tapered, m, a, b));
+            assert!(
+                close_plain.abs() > 0.05,
+                "month {m} variable {k}: {close_plain}"
+            );
+            assert!((close_taper - close_plain).abs() < 1e-3 * close_plain.abs().max(1e-3));
+            assert_eq!(at(&tapered, m, a, far), 0.0);
+            assert_eq!(at(&tapered, m, far, a), 0.0);
+        }
+    }
+}
