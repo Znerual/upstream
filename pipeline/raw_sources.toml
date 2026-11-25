@@ -298,7 +298,7 @@ group = "game"
 licence = "CC BY 4.0 (JRC hydro-power database)"
 files = [
   { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/data/jrc-hydro-power-plant-database.csv", name = "jrc-hydro-power-plant-database.csv" },
-  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/datapackage.json", name = "datapackage.json" },
+  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/data/datapackage.json", name = "datapackage.json" },
   { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/LICENSE", name = "LICENSE" },
   { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/README.md", name = "README.md" },
 ]

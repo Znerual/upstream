@@ -30,35 +30,14 @@ cargo run -p upstream-cli -- column <forcing.csv> <latitude_deg>
 
 The forcing CSV has the header `date,precipitation_mm,t_min_c,t_max_c`.
 
-## Reproduce the Ybbs v0 run
+## Reproduce
 
-First validation catchment: Ybbs at Opponitz (Mirenau), eHYD HZB 207654, 506.9 km2.
-
-```sh
-# Gauges (eHYD surface-water bundle, about 105 MB)
-mkdir -p data/raw/ehyd && curl -L -o data/raw/ehyd/owf.zip \
-  "https://ehyd.gv.at/services/AreaSelection/download?cat=owf&reg=10" && \
-  unzip -q data/raw/ehyd/owf.zip -d data/raw/ehyd/owf
-uv run --project pipeline python -I pipeline/ehyd_stations.py data/raw/ehyd/owf --river Ybbs
-
-# Climate (SPARTACUS 1 km daily, 1961-2023) and terrain (BEV ALS DTM read at 25 m)
-uv run --project pipeline python -I pipeline/spartacus_download.py data/raw/spartacus/ybbs \
-  --bbox 47.65,14.6,48.0,15.25 --years 1961-2023
-uv run --project pipeline python -I pipeline/dem_bev.py data/processed/ybbs/dem25.tif \
-  --bbox 47.65,14.6,48.0,15.25
-
-# Catchment, elevation bands, band forcing, observed runoff
-uv run --project pipeline python -I pipeline/catchment.py data/processed/ybbs/dem25.tif \
-  data/processed/ybbs/catchment --outlet 512013.5,444598.61 --outlet-crs 31287 --area 506.9
-uv run --project pipeline python -I pipeline/forcing_bands.py data/processed/ybbs/catchment \
-  data/raw/spartacus/ybbs data/raw/ehyd/owf/Q-Tagesmittel/Q-Tagesmittel-207654.csv data/processed/ybbs
-
-# Simulate and score
-cargo run --release -p upstream-cli -- bands data/processed/ybbs 47.85
-```
-
-ERA5-Land (from 1950) needs a Copernicus CDS account and `~/.cdsapirc`; see
-`pipeline/era5land_download.py`.
+`docs/reproduce.md` takes a fresh clone to the built game, the Ybbs game packages and the country model from public
+sources: `scripts/setup.sh --install` checks and installs the toolchains (Rust, uv, Godot 4.7.2 into `.tools/`, nothing
+system-wide), then `pipeline/reproduce.py` builds, downloads in the right order, runs the catchment and country pipelines
+with the committed calibration results (`regions/austria/params/`) and runs the checks. `pipeline/raw_sources.toml` lists
+every raw data source, its licence and how it is obtained; only the Copernicus CDS (ERA5-Land, RGI 7) needs a free
+account. With the data folder of another checkout: `UPSTREAM_DATA_CACHE=/path/to/data scripts/setup.sh --quick`.
 
 ## Front end
 
@@ -71,11 +50,11 @@ simulated versus observed runoff). All hydrology stays in `upstream-sim`; `sim/u
 only adapts it, and the GDScript in `frontend/scripts/` is UI glue.
 
 ```sh
-P=/path/to/main/checkout   # holds data/processed/ybbs
-uv run --project pipeline python -I pipeline/terrain_export.py $P/data/processed/ybbs/dem25.tif \
-  $P/data/processed/ybbs/catchment data/export/ybbs
+# the game package (after the catchment steps, docs/reproduce.md)
+uv run --project pipeline python -I pipeline/build_region.py regions/austria/catchments/ybbs-opponitz.toml --steps display
 frontend/build.sh
-godot --path frontend            # Godot 4.7 editor binary
+.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 --path frontend
+frontend/check.sh                # the gates of the front end
 ```
 
 See `frontend/README.md` for the toolchain, controls, the headless smoke test and screenshots.

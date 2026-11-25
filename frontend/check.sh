@@ -40,6 +40,13 @@ if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_ind
 else
     echo "FAIL validation_index"; cat "$logs/validation.log"; status=1
 fi
+# A fresh clone has no import cache yet: the first import parses the theme before it has imported the
+# fonts it references ("referenced non-existent resource ... Kalam-Bold.ttf") and only the second one
+# is clean. Build the cache once without checking its messages, then check the real import.
+if [[ ! -d "$here/.godot/imported" ]]; then
+    "$godot" --headless --path "$here" --import > "$logs/first-import.log" 2>&1 || true
+    echo "ok   first import (fresh clone: import cache built)"
+fi
 # The import aborts on exit in this Godot version but writes the cache; only its messages count.
 step import "" "$godot" --headless --path "$here" --import
 step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://scripts/check_scripts.gd

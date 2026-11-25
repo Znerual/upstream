@@ -10,9 +10,9 @@ STEP` reruns it); the steps it calls keep their own outputs (`build_region.py` a
 files). `--list` prints the steps with their disk and time estimates.
 
 `--quick` reuses an existing data folder instead of downloading: set `UPSTREAM_DATA_CACHE` to a folder holding `raw/`,
-`processed/` and `export/` (for example the `data/` of another checkout). The quick path links `data/raw` to the cache
-(read only), copies the small game packages of `export/` and runs the build and the checks; it never writes into the
-cache.
+`processed/` and `export/` (for example the `data/` of another checkout). The quick path links `data/raw` and every entry
+of `data/processed` to the cache (read only), copies the small game packages of `export/` and runs the build and the
+checks; it never writes into the cache.
 
 Calibrations are not rerun by default: the selected parameter sets are committed under `regions/<region>/params/`
 (step `params` copies them to where the pipeline expects them). `--recalibrate` runs the recorded calibrations instead
@@ -33,7 +33,9 @@ STATE = ROOT / "data" / ".reproduce"
 REGION = "austria"
 PARAMS = ROOT / "regions" / REGION / "params"
 # The game packages and the country (regions/austria/catchments/<name>.toml, regions/austria/country.toml).
-PACKAGES = ["ybbs-opponitz", "ybbs-greimpersdorf"]
+# Greimpersdorf first: Opponitz takes its land-cover and irrigation windows and its climate patterns from it
+# (`raster_window`, `climate_patterns_from`).
+PACKAGES = ["ybbs-greimpersdorf", "ybbs-opponitz"]
 COUNTRY = ROOT / "regions" / REGION / "country.toml"
 # Steps of build_region.py for a game package with committed parameters: the default list without `calibrate`
 # (and without the MODFLOW comparison `wells`/`modflow`, a validation), plus the optional `quality`, `weather` and
@@ -114,6 +116,17 @@ def step_cache(args) -> None:
     if not raw.exists():
         raw.symlink_to(cache / "raw", target_is_directory=True)
         print(f"data/raw -> {cache / 'raw'}")
+    # Processed data: one link per entry, so that the package check finds the inputs of the packages and new
+    # local folders stay local.
+    processed = data / "processed"
+    processed.mkdir(exist_ok=True)
+    linked = 0
+    for entry in sorted((cache / "processed").iterdir()) if (cache / "processed").is_dir() else []:
+        target = processed / entry.name
+        if not target.exists() and not target.is_symlink():
+            target.symlink_to(entry, target_is_directory=entry.is_dir())
+            linked += 1
+    print(f"data/processed: {linked} entries linked to the cache")
     for name in PACKAGES:
         src = cache / "export" / name
         dst = data / "export" / name
@@ -142,6 +155,12 @@ def step_params(args) -> None:
 def copy_new(src: pathlib.Path, dst: pathlib.Path) -> int:
     if dst.exists() or not src.exists():
         return 0
+    # Never write through a link into a data cache (the --quick path links data/processed/<entry>).
+    for parent in dst.parents:
+        if parent == ROOT:
+            break
+        if parent.is_symlink():
+            return 0
     dst.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(src, dst)
     return 1
