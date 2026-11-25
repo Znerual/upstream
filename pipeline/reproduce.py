@@ -14,6 +14,8 @@ files). `--list` prints the steps with their disk and time estimates.
 of `data/processed` to the cache (read only), copies the small game packages of `export/` and runs the build and the
 checks; it never writes into the cache.
 
+Godot runs only headless or under xvfb, without a Wayland display, one at a time and inside `timeout` (step check).
+
 Calibrations are not rerun by default: the selected parameter sets are committed under `regions/<region>/params/`
 (step `params` copies them to where the pipeline expects them). `--recalibrate` runs the recorded calibrations instead
 (hours of compute per catchment, a day for the country zones), with the recorded seeds and DDS batch.
@@ -202,9 +204,18 @@ def step_packages(args) -> None:
         python("build_region.py", f"regions/{REGION}/catchments/{name}.toml", "--steps", "display")
 
 
+def godot_env() -> dict:
+    """Environment of every Godot run of this driver: no Wayland display (the game must not open a window on the
+    desktop; check.sh runs Godot headless or under xvfb with the x11 driver)."""
+    env = dict(os.environ)
+    env.pop("WAYLAND_DISPLAY", None)
+    return env
+
+
 def step_check(args) -> None:
-    """Gates of the front end: the build, the scripts, the package manifests, smoke tests, the headless game start."""
-    run("frontend/check.sh")
+    """Gates of the front end: the build, the scripts, the package manifests, smoke tests, the headless game start
+    (one Godot process at a time, headless or under xvfb, at most an hour)."""
+    run("timeout", "3600", "frontend/check.sh", env=godot_env())
 
 
 STEPS = [

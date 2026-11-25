@@ -116,6 +116,9 @@ weather generator, the climate patterns, the cascade table `regions/austria/rain
 - `frontend/check.sh` builds the library, checks every script, the package manifests against the checkout, the smoke tests
   of both packages and the headless game start (`xvfb-run`). A package exported by other code fails the manifest check;
   rerun the step `packages`.
+- Godot runs from the driver and `frontend/check.sh` are headless or under `xvfb-run` with the x11 driver, with
+  `WAYLAND_DISPLAY` unset, one at a time and inside `timeout`: no window opens on the desktop. Do the same for manual
+  screenshot runs (`env -u WAYLAND_DISPLAY timeout 600 xvfb-run -a ... --display-driver x11`).
 - The first `godot --import` of a fresh clone builds the import cache of fonts and textures (`frontend/.godot/`, git
   ignored); `frontend/check.sh` runs it before every other Godot call.
 - The fresh-clone test of 2026-11-25 is recorded in `docs/validation/` ("Reproducible setup: fresh clone").
