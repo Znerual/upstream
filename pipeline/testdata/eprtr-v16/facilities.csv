@@ -1,0 +1,4 @@
+fileId_EUReg,Parent_Site_INSPIRE_ID,Facility_INSPIRE_ID,nameOfFeature,facilityType,pointGeometryLat,pointGeometryLon,city,countryCode,mainActivityCode,mainActivityName
+1,AT.TEST/S1.SITE,AT.TEST/0001.FACILITY,Synthetic Paper Mill,EPRTR,47.8765,14.9876,Nowhere,AT,6(b),Industrial plants for the production of paper and board
+1,AT.TEST/S3.SITE,AT.TEST/0003.FACILITY,Synthetic Municipal Works,EPRTR,47.9000,14.9500,Nowhere,AT,5(f),Urban waste-water treatment plants
+1,AT.TEST/S4.SITE,AT.TEST/0004.FACILITY,Synthetic Site Without Activity,NONEPRTR,47.9100,14.9600,Nowhere,AT,,

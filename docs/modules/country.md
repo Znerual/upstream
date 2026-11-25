@@ -434,7 +434,7 @@ draw nothing.
 | Land cover (view, land-use tool, CO2 per class, tile hydrology) | yes | no | yes | step `landcover`: WorldCover 2021 sampled at the 200 m cell centres, CORINE 1990-2018 (Austria only; units abroad keep their present mix through the survey years), HILDA+ 1950-1990; shares per unit 1950-2023 |
 | Moisture recycling (item 13) | links only offline | no | yes | step `moisture` (UTrack, 26 one-degree cells); the package keeps the links between unit cells (`moisture` component) |
 | Lakes and reservoirs (Lakes view, storage, rule curves, lake quality boxes) | Lunzer See | no | 78 lakes, 29 reservoirs | step `waterbodies` (HydroLAKES, GDW, GLOBathy) with national volumes for five Upper Austrian lakes (`reservoirs.csv`) |
-| Water quality (Quality, Nitrate, Faecal bacteria, River temperature views; lab stations; tap water; sites coloured by quality) | yes | no | yes | step `loads`: HydroWASTE plants of Austria and the neighbours in the domain (764 plants), land use from the WorldCover raster, Eurostat surplus, OSM roads, 300 eHYD temperature gauges; E-PRTR industry still missing (data not retrievable) |
+| Water quality (Quality, Nitrate, Faecal bacteria, River temperature views; lab stations; tap water; sites coloured by quality) | yes | no | yes | step `loads`: HydroWASTE plants of Austria and the neighbours in the domain (764 plants), land use from the WorldCover raster, Eurostat surplus, OSM roads, 300 eHYD temperature gauges; E-PRTR industry: `loads-eprtr/industry.csv` of branch `infra/data-sources` (53 facilities, 2026-11-25), not yet in the package |
 | Health view (cholera, death registry, surveillance) | yes | unavailable | yes | needs the drinking-water chain of the quality layer (`has_layer`: `quality.supply`) |
 | Irrigation (FAO-56 fields, agricultural demand) | yes | no | yes | step `irrigation`: INVEKOS parcels of 2024 for the whole country (fiboa GeoParquet copy), rasterised, `irrigation units` run |
 | Wetlands | yes | yes | yes, potential without lakes | the potential was computed before the lakes existed; rerun with the lake mask (2,584 instead of 2,680 km2) |
@@ -445,7 +445,8 @@ draw nothing.
 | Groundwater, karst, springs, geology, soil-frost diagnostic, observation network and stations | yes | yes | yes | come from the basin and the knowledge tables; no package component |
 
 Not in either package: eHYD spring and groundwater-well series (calibration only), the MODFLOW valley aquifer
-(offline tool), E-PRTR industrial releases (the converter waits for the EEA data).
+(offline tool). E-PRTR industrial releases: the table exists since 2026-11-25 (`data/processed/eprtr/at-water.csv`,
+from the Zenodo copy of the EEA v16 tables); the country package gets them with the steps `loads`, `display`.
 
 ### 6.2 Supply of the towns
 
@@ -495,6 +496,14 @@ CCLM4-8-17, HadREM3-GA7-05 and RACMO22E, MPI-ESM-LR with RACMO22E (historical) a
 The temperature of NorESM1-M with HIRHAM5 is left out (its rcp85 file of 2051-2055 holds 0 and up to 1e17 K,
 `cordex_convert.py`). A later `climate_patterns` step completes the runs when the index answers (`cordex_download.py`
 now fails fast on a dead index and the fit goes on with the runs on disk).
+
+Completed on 2026-11-25 (branch `infra/data-sources`): `cordex_download.py` tries the ESGF indexes of DKRZ, LIU, NCI
+and CEDA in turn; through LIU all 16 runs were fetched into `data/raw/euro-cordex-austria-r2` (`[climate] cordex_raw`).
+The fit takes 15 (HadGEM2-ES with CCLM4-8-17 is broken at the source). The pattern changes little: annual mean
++1.9 -> +2.0 % per K, May and June 0 -> +1 % per K, February +5.2 -> +4.3 % per K, smaller spread between the members
+(`docs/validation/`, "Country climate patterns with all EURO-CORDEX runs"). The package is rebuilt by deleting
+`climate/patterns-monthly-cordex.csv`, `climate/patterns-cordex-regional.csv` and `cordex/` and running the steps
+`climate_patterns,display`.
 
 ### 6.4 Speed
 

@@ -156,7 +156,7 @@ def main() -> None:
         # Production counts the primary products only (CPC 01 crops, 02 live animals, milk and eggs, 211 meat): the
         # processed products (flour, sugar, oil, wine, cheese) are made of them and would count twice.
         cpc = row["Item Code (CPC)"].lstrip("'")
-        if not (cpc.startswith("01") or cpc.startswith("02") or cpc.startswith("211")):
+        if not cpc.startswith(("01", "02", "211")):
             continue
         # Livestock production counts in tonnes of product only; crops also give the area and the water.
         if group == "animal" and row["Unit"] != "t":

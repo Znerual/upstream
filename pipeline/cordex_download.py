@@ -30,6 +30,7 @@ Usage: uv run --project pipeline --with netcdf4 --with cftime python -I pipeline
 import argparse
 import concurrent.futures
 import csv
+import http.client
 import json
 import os
 import pathlib
@@ -46,7 +47,15 @@ import xarray as xr
 # (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
 socket.setdefaulttimeout(60)
 
-INDEX = "https://esgf-data.dkrz.de/esg-search/search"
+# ESGF search indexes (federated: each answers for the data nodes of all), tried in this order. On 2026-11-25
+# esgf-data.dkrz.de took no connection and esgf.ceda.ac.uk answered 503, while the indexes of LIU (Sweden) and NCI
+# (Australia) answered with the same datasets; the files themselves come from the data nodes (DKRZ, CEDA, DMI).
+INDEXES = ["https://esgf-data.dkrz.de/esg-search/search", "https://esg-dn1.nsc.liu.se/esg-search/search",
+           "https://esgf.nci.org.au/esg-search/search", "https://esgf.ceda.ac.uk/esg-search/search"]
+INDEX = INDEXES[0]  # the index in use, set by `pick_index`
+# Errors of a request that a retry or the next server may cure: connection and HTTP errors (URLError and timeouts
+# are OSError), a cut-off transfer (http.client), an answer that is not the expected JSON.
+NETWORK_ERRORS = (OSError, http.client.HTTPException, ValueError, KeyError)
 # Seconds a connection to the index may take before the index counts as unreachable.
 PROBE_S = 20
 # Run list: ESGF driving_model:rcm_name:ensemble. EC-EARTH-driven runs are left out: its CMIP5 global temperature is
@@ -72,6 +81,20 @@ LICENCE_CDS_UNRESTRICTED = {"CCLM4-8-17", "HIRHAM5", "RACMO22E", "HadREM3-GA7-05
 DAP_NODES = {"cordexesg.dmi.dk"}
 
 
+def pick_index(candidates: list[str]) -> str | None:
+    """The first index that accepts a connection within PROBE_S seconds and answers a one-row search."""
+    query = urllib.parse.urlencode({"project": "CORDEX", "type": "Dataset", "limit": 1, "distrib": "false",
+                                    "format": "application/solr+json"})
+    for url in candidates:
+        try:
+            with urllib.request.urlopen(f"{url}?{query}", timeout=PROBE_S) as response:
+                json.load(response)["response"]["docs"]
+            return url
+        except NETWORK_ERRORS as error:
+            print(f"ESGF index {url} not usable ({str(error)[:80]})", flush=True)
+    return None
+
+
 def search(params: dict, tries=4) -> list[dict]:
     query = urllib.parse.urlencode({**params, "format": "application/solr+json", "latest": "true",
                                     "distrib": "true", "limit": 400})
@@ -79,7 +102,7 @@ def search(params: dict, tries=4) -> list[dict]:
         try:
             with urllib.request.urlopen(f"{INDEX}?{query}", timeout=120) as response:
                 return json.load(response)["response"]["docs"]
-        except Exception as error:
+        except NETWORK_ERRORS as error:
             print(f"  search retry {attempt + 1}: {error}", file=sys.stderr, flush=True)
             time.sleep(10 * (attempt + 1))
     raise RuntimeError(f"ESGF search failed: {params}")
@@ -105,7 +128,7 @@ def download(url: str, target: pathlib.Path, tries=4) -> pathlib.Path:
                     handle.write(chunk)
             part.rename(target)
             return target
-        except Exception as error:
+        except (OSError, http.client.HTTPException) as error:
             print(f"  download retry {attempt + 1} ({target.name}): {str(error)[:100]}", flush=True)
             time.sleep(10 * (attempt + 1))
     raise OSError(f"{url}: download failed")
@@ -185,6 +208,7 @@ def main() -> None:
     parser.add_argument("--experiments", nargs="*", default=EXPERIMENTS)
     parser.add_argument("--workers", type=int, default=5)
     parser.add_argument("--tas-http", action="store_true", help="also fetch 2 m temperature of runs on the slow nodes")
+    parser.add_argument("--index", action="append", help="ESGF search URL to try (repeatable; default INDEXES)")
     args = parser.parse_args()
     bbox = tuple(float(v) for v in args.bbox.split(","))
     out, cache = args.out, args.out / "cache"
@@ -194,15 +218,16 @@ def main() -> None:
     rc = out / "dodsrc"
     rc.write_text("HTTP.TIMEOUT=120\nHTTP.CONNECTTIMEOUT=60\n")
     os.environ["DODSRC"] = str(rc)
-    # The search index first: a node that does not accept a connection within PROBE_S seconds ends the run at once
-    # (exit code 2) instead of letting every search retry its timeouts (on 2026-11-25 the index answered no SYN for
-    # 42 minutes). The runs already on disk stay usable.
-    host = urllib.parse.urlparse(INDEX).hostname
-    try:
-        socket.create_connection((host, 443), timeout=PROBE_S).close()
-    except OSError as error:
-        print(f"ESGF index {host} unreachable ({error}); no download, the runs on disk stay as they are", flush=True)
+    # The search index first: an index that does not accept a connection within PROBE_S seconds is skipped at once, and
+    # when none answers the run ends (exit code 2) instead of letting every search retry its timeouts (on 2026-11-25
+    # the DKRZ index answered no SYN for 42 minutes). The runs already on disk stay usable.
+    global INDEX
+    chosen = pick_index(args.index or INDEXES)
+    if chosen is None:
+        print("no ESGF index reachable; no download, the runs on disk stay as they are", flush=True)
         sys.exit(2)
+    INDEX = chosen
+    print(f"ESGF index: {INDEX}", flush=True)
     record_file = out / "runs.json"
     record = json.loads(record_file.read_text()) if record_file.exists() else {}
     runs = []
@@ -278,7 +303,7 @@ def main() -> None:
             ds.close()
             part.to_netcdf(target.with_suffix(".tmp"))
             target.with_suffix(".tmp").rename(target)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - one failed remote file (netCDF, OPeNDAP or xarray error of any kind) must not stop the others; reported, and the run's marker stays unset
             print(f"  FAILED (OPeNDAP) {target.name}: {str(error)[:150]}", flush=True)
     failed = 0
     for futures, kind, payload in todo:
@@ -305,9 +330,13 @@ def main() -> None:
                 marker, dataset_id, targets = payload
                 if all(t.exists() for t in targets):
                     marker.write_text(dataset_id)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - a failed job (download, cut-out or global mean) must not stop the others; counted, reported and left for the next run
             failed += 1
             print(f"  FAILED {kind} {payload[0].name}: {str(error)[:150]}", flush=True)
+            if kind == "cordex" and isinstance(error, OSError):
+                # A whole file that netCDF cannot read is truncated (an interrupted transfer of an older version of
+                # this script left such files in the cache on 2026-11-23): drop it so that the next run fetches it.
+                payload[0].unlink(missing_ok=True)
         record_file.write_text(json.dumps(record, indent=1, sort_keys=True))
     pool.shutdown()
     print(f"finished, {failed} failures", flush=True)

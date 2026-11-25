@@ -144,7 +144,9 @@ def main() -> None:
             path = a.raw / s["folder"]
             size = ""
             if path.exists():
-                size = subprocess.run(["du", "-sh", str(path)], capture_output=True, text=True).stdout.split()[0]
+                # A listing aid only: a failing du leaves the size empty instead of ending the listing.
+                du = subprocess.run(["du", "-sh", str(path)], capture_output=True, text=True, check=False).stdout.split()
+                size = du[0] if du else ""
             account = " (account)" if s.get("account") else ""
             print(f"{s['folder']:<34} {s['how']:<7} {s['group']:<8} {size:>6}{account}")
         return

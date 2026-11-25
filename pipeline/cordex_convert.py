@@ -94,7 +94,7 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     summary = []
     for run_dir in sorted(p for p in args.raw.iterdir() if p.is_dir() and "__" in p.name):
-        gcm, rcm, member = run_dir.name.split("__")
+        gcm, _rcm, member = run_dir.name.split("__")
         experiments = sorted(e.name for e in run_dir.iterdir() if e.is_dir())
         ready = [e for e in experiments if (run_dir / e / "pr.done").exists()
                  and (args.raw / "gcm-global" / f"{CMIP5[gcm]}_{member}_{e}.csv").exists()]

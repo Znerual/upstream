@@ -8,8 +8,23 @@ const DEFAULT_RELATIVE := "res://../data/export/ybbs-opponitz"
 static func package_dir() -> String:
 	var from_env := OS.get_environment(ENV_VAR)
 	if from_env != "":
-		return from_env
+		return resolve(from_env)
 	return ProjectSettings.globalize_path(DEFAULT_RELATIVE).simplify_path()
+
+
+## An absolute path as it is. A relative one (`UPSTREAM_DATA=data/export/austria`) is meant from
+## the folder the game was started in, but Godot runs in the project folder (`--path frontend`):
+## it is resolved against the shell's folder (`PWD`), else against the repository root, whichever
+## holds the package; else the shell's folder (so the error names the path the player meant).
+static func resolve(path: String) -> String:
+	if path.is_absolute_path():
+		return path.simplify_path()
+	var shell := OS.get_environment("PWD")
+	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
+	for base in [shell, root]:
+		if base != "" and DirAccess.dir_exists_absolute(base.path_join(path)):
+			return base.path_join(path).simplify_path()
+	return (shell if shell != "" else root).path_join(path).simplify_path()
 
 
 ## Name of the catchment for the player: its entry in `regions/<region>/catchment_titles.toml` of

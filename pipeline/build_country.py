@@ -305,7 +305,8 @@ class Country:
     def units_upstream_of(self, hzb) -> list:
         """Units of the network in the catchment of a gauge of `gauges.csv`: the gauge's unit and all units draining
         to it."""
-        gauge = next((g for g in csv.DictReader(open(self.dir / "gauges.csv")) if g["hzb"] == str(hzb)), None)
+        with open(self.dir / "gauges.csv", newline="") as handle:
+            gauge = next((g for g in csv.DictReader(handle) if g["hzb"] == str(hzb)), None)
         if gauge is None:
             raise SystemExit(f"homogenise: gauge {hzb} is not in gauges.csv (step gauges)")
         header = json.loads((self.units() / "labels.json").read_text())
@@ -313,7 +314,8 @@ class Country:
         with open(self.units() / "labels.bin", "rb") as handle:
             handle.seek((int(gauge["row"]) * header["cols"] + int(gauge["col"])) * 4)
             outlet = int.from_bytes(handle.read(4), "little")
-        down = {int(r["unit"]): int(r["downstream"]) for r in csv.DictReader(open(self.units() / "units.csv"))}
+        with open(self.units() / "units.csv", newline="") as handle:
+            down = {int(r["unit"]): int(r["downstream"]) for r in csv.DictReader(handle)}
         found = []
         for u in down:
             x, steps = u, 0
@@ -485,7 +487,8 @@ class Country:
         period = v.get("calibration_period", "1963-1992").replace("-", "_")
         settings = self.region["lithology_settings"]
         table = self.donors()
-        rows = list(csv.DictReader(open(table)))
+        with open(table, newline="") as handle:
+            rows = list(csv.DictReader(handle))
         work = self.dir / "seed-selection"
         work.mkdir(exist_ok=True)
 
@@ -662,7 +665,8 @@ class Country:
             br.python("sites_abroad.py", ROOT / "data/raw", population)
         candidates = self.dir / "sites/industry-candidates.csv"
         history_args, history_export = br.site_history(self.config["country"], self.dir)
-        if self.force or not br.candidates_current(candidates, history_args):
+        eprtr = br.eprtr_for_sites(self.region)
+        if self.force or not br.candidates_current(candidates, history_args, eprtr):
             args = [population, candidates, *history_args]
             corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.region.get("landcover", {}).get("change_years", [])]
             corine = [str(c) for c in corine if c.is_dir()]
@@ -672,9 +676,12 @@ class Country:
             q = self.region.get("quality", {})
             if self.region["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
+            if eprtr is not None:
+                args += ["--eprtr", eprtr]
             br.python("industry_download.py", *args)
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
-               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export)
+               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export,
+               *(["--eprtr", eprtr] if eprtr is not None else []))
 
     def display(self):
         d = self.config.get("display", {})
@@ -891,7 +898,8 @@ class Country:
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the
         CMIP6 daily models of the widened box, the monthly 15-model ensemble and, with `precipitation_source =
         "euro-cordex"`, the total precipitation of the regional models. The regional cut-outs go to a folder of their
-        own (data/raw/euro-cordex-<name>), since a cut-out holds only the cells of its box. Patterns copied from a
+        own (`[climate] cordex_raw`, default data/raw/euro-cordex-<name>), since a cut-out holds only the cells of its
+        box. Patterns copied from a
         catchment by an earlier `patterns_from` are replaced."""
         out = self.dir / "climate"
         source = out / "patterns-source.txt"
@@ -899,7 +907,7 @@ class Country:
             for name in ("patterns.csv", "patterns-monthly.csv", "patterns-monthly-cordex.csv", "patterns-source.txt"):
                 (out / name).unlink(missing_ok=True)
         adapter = self.layers()
-        adapter.cordex_raw = ROOT / "data/raw" / f"euro-cordex-{self.name}"
+        adapter.cordex_raw = ROOT / self.config["climate"].get("cordex_raw", f"data/raw/euro-cordex-{self.name}")
         adapter.regional_patterns_from_donor = lambda donor, o: br.Catchment.regional_patterns_from_donor(adapter, donor, o)
         adapter.climate_patterns_regional = lambda cfg, o: br.Catchment.climate_patterns_regional(adapter, cfg, o)
         br.Catchment.climate_patterns(adapter)

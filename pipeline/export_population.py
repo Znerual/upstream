@@ -52,7 +52,7 @@ def terrain_cells(terrain: dict):
 def read_municipalities(raw: pathlib.Path, crs: str) -> gpd.GeoDataFrame:
     shp = glob.glob(str(raw / "statistik-austria" / "gemeinden-*" / "*.shp"))
     if not shp:
-        archive = sorted(glob.glob(str(raw / "statistik-austria" / "gemeinden-*.zip")))[-1]
+        archive = max(glob.glob(str(raw / "statistik-austria" / "gemeinden-*.zip")))
         target = pathlib.Path(archive[:-4])
         with zipfile.ZipFile(archive) as zf:
             zf.extractall(target)
@@ -181,9 +181,9 @@ def main() -> None:
               f" ({len(archives)} tiles)")
     pd.DataFrame(zone_rows, columns=["code", "epoch", "ghsl_persons"]).to_csv(args.out / "zone_epoch_totals.csv", index=False)
 
-    table = population_table(args.raw, set(int(c) for c in near["code"]))
+    table = population_table(args.raw, {int(c) for c in near["code"]})
     table.to_csv(args.out / "zone_population.csv", index=False)
-    missing = set(int(c) for c in near["code"]) - set(table["code"])
+    missing = {int(c) for c in near["code"]} - set(table["code"])
     if missing:
         print(f"warning: no census or register data for municipalities {sorted(missing)}")
 

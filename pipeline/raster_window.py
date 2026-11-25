@@ -33,7 +33,7 @@ def main() -> None:
     dy = (src["transform"][3] - dst["transform"][3]) / -src["transform"][5]
     if abs(dx - round(dx)) > 1e-6 or abs(dy - round(dy)) > 1e-6:
         raise SystemExit("grid origins differ by a fraction of a cell")
-    col0, row0 = int(round(dx)), int(round(dy))
+    col0, row0 = round(dx), round(dy)
     dtype = np.dtype(src["dtype"])
     data = np.fromfile(args.donor.with_suffix(".bin"), dtype=dtype).reshape(src["rows"], src["cols"])
     nodata = src.get("nodata", 0)

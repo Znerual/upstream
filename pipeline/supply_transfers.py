@@ -106,8 +106,10 @@ def write_diversions(entries: list, units: pathlib.Path, waterbodies: pathlib.Pa
     nr, nc = header["rows"], header["cols"]
     x0, dx, _, y0, _, dy = header["transform"]
     upstream = np.fromfile(units / "upstream_km2.bin", dtype="<f4").reshape(nr, nc)
-    outlet = {int(r["unit"]): float(r["upstream_km2"]) for r in csv.DictReader(open(units / "units.csv"))}
-    bodies = {r["id"]: r for r in csv.DictReader(open(waterbodies))}
+    with open(units / "units.csv", newline="") as handle:
+        outlet = {int(r["unit"]): float(r["upstream_km2"]) for r in csv.DictReader(handle)}
+    with open(waterbodies, newline="") as handle:
+        bodies = {r["id"]: r for r in csv.DictReader(handle)}
     rows = []
     for d in entries:
         if isinstance(d["to"], dict):
