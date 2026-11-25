@@ -1825,6 +1825,10 @@ impl Basin {
                 day.runoff += mm * reach.area_km2 / self.total_area_km2;
             }
         }
+        // Share of the unit's runoff (groundwater drain included) that passes its wetland, 1
+        // without one: the groundwater's nitrate and solids go with that water, the rest stays
+        // in the wetland (see the quality step below).
+        let mut wetland_pass = vec![1.0_f64; n];
         if let Some(wet) = &mut self.wetlands {
             // Wetlands take their draining share of the unit's runoff (surface, lateral and
             // groundwater flow), gain rain, lose evaporation and release what exceeds the
@@ -1844,6 +1848,9 @@ impl Basin {
                 day.evapotranspiration += w * evap;
                 day.wetland_precipitation += w * rain;
                 day.wetland_evaporation += w * evap;
+                if runoff[i] > 0.0 {
+                    wetland_pass[i] = (q / runoff[i]).clamp(0.0, 1.0);
+                }
                 runoff[i] = q;
             }
             day.wetland_storage = wet
@@ -1951,7 +1958,13 @@ impl Basin {
                 }
                 for (i, w) in gw.iter().enumerate() {
                     let d = g.step_unit(i, w);
-                    local[i] += d.to_river;
+                    // Groundwater mass reaches the river with its water. Where the unit's
+                    // wetland holds back or evaporates part of the runoff, the mass of that water
+                    // stays in the wetland (nitrate: denitrification and plant uptake, solids:
+                    // deposition), instead of entering the reach without water (a dry-season
+                    // wetland of the Seewinkel had put the drain's nitrate of 8,400 m3 a day into
+                    // 150 m3 of reach water, 1,600 mg/L nitrate-N).
+                    local[i] += d.to_river * wetland_pass[i];
                     day.groundwater.push(d);
                 }
                 g.receive_lateral(&lateral_flows, &day.groundwater, &gw);
@@ -3657,19 +3670,18 @@ mod tests {
                 + g.waiting_karst_n_g.iter().sum::<f64>()
         };
         let start = stores(&basin);
-        {
-            let g = basin
-                .quality
+        // Local nitrogen that waits in a reach for local water to carry it.
+        let waiting_in_reaches = |b: &Basin| -> f64 {
+            b.quality
                 .as_ref()
                 .unwrap()
-                .groundwater
-                .as_ref()
-                .unwrap();
-            for (c, w) in g.cell.iter().zip(&mean) {
-                let bound = crate::quality::coupling::MAX_RECHARGE_N_MG_L * w.cell_volume;
-                assert!(c.nitrate_n_g <= bound * (1.0 + 1e-9) + 1e-9);
-            }
-        }
+                .river
+                .state
+                .iter()
+                .map(|s| s.waiting_n_g)
+                .sum()
+        };
+        let waiting_start = waiting_in_reaches(&basin);
         let (mut leached, mut to_river, mut denit, mut local_in_river) = (0.0, 0.0, 0.0, 0.0);
         for day in 0..1000 {
             let d = basin.step(&quality_test_forcing(day));
@@ -3691,13 +3703,13 @@ mod tests {
         let end = stores(&basin);
         let err = start + leached - to_river - denit - end;
         assert!(err.abs() < 1e-6 * leached, "groundwater N budget {err}");
-        // Everything that drained or sprang entered the river reaches as local load.
-        assert!((to_river - local_in_river).abs() < 1e-6 * to_river);
+        // Everything that drained or sprang entered the river reaches as local load, or waits
+        // there for local water to carry it.
+        let waiting = waiting_in_reaches(&basin) - waiting_start;
+        assert!((to_river - local_in_river - waiting).abs() < 1e-6 * to_river);
         assert!(to_river > 0.0);
-        // Spun up: no store starts above the recharge bound (MAX_RECHARGE_N_MG_L); where the
-        // steady state of the mean flows lies above it the store fills during the run, so only
-        // a part of the leaching reaches the river in these 1000 days.
-        assert!(to_river > 0.3 * leached, "{to_river} {leached}");
+        // Spun up in steady state: the outflow is close to the leaching (small denitrification).
+        assert!(to_river > 0.7 * leached, "{to_river} {leached}");
     }
 
     #[test]

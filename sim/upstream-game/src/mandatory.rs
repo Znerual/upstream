@@ -41,7 +41,7 @@
 use crate::data::{Config, PolicyKind};
 use crate::policy;
 use crate::state::{CountryState, SEASONS_PER_YEAR};
-use crate::summary::{FloodSite, Gumbel, ReasonKind, SeasonSummary};
+use crate::summary::{FloodFrequency, FloodSite, ReasonKind, SeasonSummary};
 use upstream_sim::water_use::allocate::Sector;
 
 const Q: f64 = SEASONS_PER_YEAR as f64;
@@ -322,7 +322,7 @@ pub fn depth_damage(cfg: &Config, depth_m: f64) -> f64 {
 /// the design return period by the condition-weighted share of the unit's people that
 /// flood-protection projects cover (0..1).
 pub fn protection_m3s(
-    annual_max: &Gumbel,
+    annual_max: &FloodFrequency,
     base_years: f64,
     design_years: f64,
     covered: f64,
@@ -618,14 +618,15 @@ mod tests {
 
     #[test]
     fn gumbel_fit_and_return_periods_are_consistent() {
-        let g = Gumbel::fit_moments(&[100.0, 120.0, 90.0, 150.0, 110.0, 200.0, 95.0]).unwrap();
+        let g =
+            FloodFrequency::fit_moments(&[100.0, 120.0, 90.0, 150.0, 110.0, 200.0, 95.0]).unwrap();
         for t in [2.0, 10.0, 30.0, 100.0, 300.0] {
             let q = g.quantile(t);
             assert!((g.return_period(q) - t).abs() / t < 1e-9, "{t}");
         }
         // Median of the annual maximum: return period 2 at loc - scale * ln(ln 2).
         assert!((g.quantile(2.0) - (g.loc - g.scale * (2f64.ln()).ln())).abs() < 1e-9);
-        assert!(Gumbel::fit_moments(&[1.0]).is_none());
+        assert!(FloodFrequency::fit_moments(&[1.0]).is_none());
     }
 
     #[test]
@@ -646,9 +647,10 @@ mod tests {
     }
 
     fn site(peak: f64, protection_years: f64) -> FloodSite {
-        let g = Gumbel {
+        let g = FloodFrequency {
             loc: 100.0,
             scale: 40.0,
+            shape: 0.0,
         };
         FloodSite {
             unit: 0,

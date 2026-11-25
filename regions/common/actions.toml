@@ -125,18 +125,20 @@ source = "Game design; the society crate raises its own Day Zero events from 180
 
 [flood]
 # Flood statistics of every unit for the flood damage of the water fund (actions/costs.rs): a
-# Gumbel distribution fitted by moments to the annual maxima of the daily outflow of a run of
-# the hydrology alone over the first record_years of the record (the game's own model, so that
-# its peaks and return periods agree). Fallback without enough simulated years: the observed
-# daily flow at the package's gauge, transferred to a unit with Q ~ A^area_exponent of the
-# upstream area.
+# GEV distribution fitted by regional L-moments (Hosking and Wallis 1997; shape pooled over the
+# units of the same size class, location and scale from the unit's own maxima) to the annual
+# maxima of the outflow of a run of the hydrology alone over the first record_years of the
+# record (the game's own model, with the hourly step of the small catchments, so that its peaks
+# and return periods agree). Fallback without enough simulated years: the observed daily flow
+# at the package's gauge (GEV by its own L-moments), transferred to a unit with
+# Q ~ A^area_exponent of the upstream area.
 record_years = 80
 area_exponent = 0.75
 min_record_years = 10
 min_days_per_year = 300
 min_flood_m3s = 1.0
 status = "estimated"
-source = "Gumbel fit by moments: Chow, Maidment and Mays 1988, Applied Hydrology, eq. 12.2.2 (recalled). Index-flood method (Dalrymple 1960): flood quantiles scale with catchment area to a power below 1; exponents of 0.6 to 0.85 are common for the mean annual flood (recalled, no Austrian regional value read). Mean annual maximum of at least 1 m3/s (min_flood_m3s) for a unit to have a flood zone: game design, because the Gumbel fit of a dry valley with flows near 1e-3 m3/s makes every rain event a flood of record (found on the country package, units 26 and 39 charged 70 MEUR a season). Record of up to 80 years (the whole record of the Ybbs package) for the fit, at least 10 years and 300 days per year: game design."
+source = "GEV fit by L-moments with a regional shape: Hosking and Wallis 1997, Regional Frequency Analysis, Cambridge University Press (the shape from the L-skewness by the approximation of Hosking, Wallis and Wood 1985, Technometrics 27, eq. 14; recalled). It replaced the Gumbel fit by moments (Chow, Maidment and Mays 1988, eq. 12.2.2), which gave single hourly peaks of small units return periods of millions of years. Index-flood method (Dalrymple 1960): flood quantiles scale with catchment area to a power below 1; exponents of 0.6 to 0.85 are common for the mean annual flood (recalled, no Austrian regional value read). Mean annual maximum of at least 1 m3/s (min_flood_m3s) for a unit to have a flood zone: game design, because the Gumbel fit of a dry valley with flows near 1e-3 m3/s makes every rain event a flood of record (found on the country package, units 26 and 39 charged 70 MEUR a season). Record of up to 80 years (the whole record of the Ybbs package) for the fit, at least 10 years and 300 days per year: game design."
 
 # Hydropower orders (sim/upstream-godot/src/actions.rs, quote_hydropower; docs/modules/hydropower.md). Game design.
 [hydropower]

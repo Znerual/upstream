@@ -685,6 +685,11 @@ class Country:
                   ROOT / "regions" / self.config["country"] / "region.toml", self.dir / "dem.tif",
                   units / "labels.bin", units / "units.csv", *border_inputs]
         br.record_display(out, ROOT / "regions" / self.config["country"] / "country.toml", inputs, terrain_outputs)
+        # The flood record ships with the package, written last (as build_region.py display): its key covers every
+        # package file (sim/upstream-godot/src/flood_cache.rs); the game only reads it.
+        if (out / "demand").exists():
+            br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_flood_cache", "--",
+                   "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
 
     # --- landscape layers of the catchment packages (docs/modules/country.md, section 5) -----------------------
 

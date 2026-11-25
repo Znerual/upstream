@@ -9,8 +9,9 @@
 //! A flood of the catchment stands for a regional flood: its people are scaled by
 //! `mandatory::flood_scale(k)`.
 //!
-//! Floods. The annual maximum daily flow of every unit follows a Gumbel distribution fitted
-//! by moments to the annual maxima of a run of the hydrology alone over the first
+//! Floods. The annual maximum daily flow of every unit follows a GEV distribution fitted
+//! by regional L-moments ([`fit_annual_maxima`]) to the annual maxima of a run of the hydrology
+//! (with the hourly step of the small catchments) over the first
 //! `[flood] record_years` of the record (`Game::simulated_annual_maxima`): the game's own model,
 //! so that its peaks and its return periods agree (the model's daily peaks at the Ybbs gauge are
 //! about 0.6 to 0.7 of the observed ones). Without enough simulated years the observed record of
@@ -21,7 +22,7 @@
 //! flood-zone people that working flood-protection projects cover (condition included).
 
 use upstream_game::mandatory;
-use upstream_game::summary::{CostDrivers, FloodSite, Gumbel};
+use upstream_game::summary::{CostDrivers, FloodFrequency, FloodSite};
 use upstream_sim::observe::stations::Location;
 use upstream_sim::quality::supply::NodeSeason;
 
@@ -31,15 +32,16 @@ use crate::package::Package;
 use crate::water::DemandRow;
 use upstream_game::state::ProjectPhase;
 
-/// Gumbel distribution of the annual maximum daily flow of every unit (`None` for all units
-/// when the gauge record is too short). Years with fewer than `min_days_per_year` observed days
-/// are skipped; at least `min_record_years` years are needed.
+/// GEV distribution of the annual maximum daily flow of every unit from the package's gauge,
+/// fitted by L-moments with the gauge's own shape (`None` for all units when the gauge record is
+/// too short). Years with fewer than `min_days_per_year` observed days are skipped; at least
+/// `min_record_years` years are needed.
 pub fn flood_statistics(
     package: &Package,
     area_exponent: f64,
     min_record_years: usize,
     min_days_per_year: usize,
-) -> Vec<Option<Gumbel>> {
+) -> Vec<Option<FloodFrequency>> {
     let units = package.reaches.len();
     let mut maxima: Vec<f64> = Vec::new();
     let mut year = None;
@@ -63,7 +65,10 @@ pub fn flood_statistics(
     }
     close(max, days, &mut maxima);
     let fit = (maxima.len() >= min_record_years)
-        .then(|| Gumbel::fit_moments(&maxima))
+        .then(|| {
+            let (_, _, t3) = upstream_game::summary::l_moments(&maxima)?;
+            FloodFrequency::fit_l_moments(&maxima, upstream_game::summary::gev_shape_from_t3(t3))
+        })
         .flatten();
     let up = package.upstream_km2();
     let outlet = up[package.outlet].max(1e-9);
@@ -72,8 +77,8 @@ pub fn flood_statistics(
         .collect()
 }
 
-/// Flood statistics of every unit for the game: Gumbel fits of the annual maxima of a run of the
-/// hydrology alone over the first `record_years` (`Game::simulated_annual_maxima`), the gauge
+/// Flood statistics of every unit for the game: GEV fits by regional L-moments
+/// ([`fit_annual_maxima`]) of the annual maxima of a run of the hydrology alone over the first `record_years` (`Game::simulated_annual_maxima`), the gauge
 /// record transferred by upstream area where the run is too short; units whose mean annual
 /// maximum is below `min_flood_m3s` have none. With `cache_dir` (the package directory) the
 /// simulated maxima are read from its shipped cache or the user cache and written to the user
@@ -83,7 +88,7 @@ pub fn unit_flood_statistics(
     rules: &crate::water::FloodStatRules,
     cache_dir: Option<&std::path::Path>,
     progress: &crate::load_progress::Progress,
-) -> Vec<Option<Gumbel>> {
+) -> Vec<Option<FloodFrequency>> {
     let gauge = flood_statistics(
         game.package(),
         rules.area_exponent,
@@ -113,27 +118,69 @@ pub fn unit_flood_statistics(
             m
         }
     };
-    fit_annual_maxima(&maxima, rules.min_record_years)
-        .into_iter()
-        .zip(gauge)
-        .map(|(s, g)| s.or(g))
-        .map(|g| g.filter(|g| mean_annual_maximum(g) >= rules.min_flood_m3s))
-        .collect()
+    fit_annual_maxima(
+        &maxima,
+        rules.min_record_years,
+        &game.package().upstream_km2(),
+    )
+    .into_iter()
+    .zip(gauge)
+    .map(|(s, g)| s.or(g))
+    .map(|g| g.filter(|g| mean_annual_maximum(g) >= rules.min_flood_m3s))
+    .collect()
 }
 
-/// Mean annual maximum flow of a Gumbel distribution (`loc + gamma * scale`), m3/s.
-pub fn mean_annual_maximum(g: &Gumbel) -> f64 {
-    g.loc + std::f64::consts::EULER_GAMMA * g.scale
+/// Mean annual maximum flow of a unit's distribution, m3/s.
+pub fn mean_annual_maximum(g: &FloodFrequency) -> f64 {
+    g.mean()
 }
 
-/// Gumbel distribution of every unit fitted to the simulated annual maxima (`[unit][year]`);
-/// `None` for a unit with fewer than `min_years` maxima or no spread.
-pub fn fit_annual_maxima(maxima: &[Vec<f64>], min_years: usize) -> Vec<Option<Gumbel>> {
+/// Upper bounds of the upstream area (km2) of the regions whose units share one GEV shape.
+pub const SHAPE_REGION_KM2: [f64; 3] = [300.0, 3000.0, f64::INFINITY];
+
+/// GEV distribution of every unit fitted to the simulated annual maxima (`[unit][year]`) by the
+/// regional L-moment method (Hosking and Wallis 1997): the shape k comes from the mean
+/// L-skewness of the units of the same size class (upstream area up to 300 km2, 300 to
+/// 3000 km2, larger; [`SHAPE_REGION_KM2`]), location and scale from each unit's own first two
+/// L-moments. The pooled shape gives the flashy small units the heavy tail that a fit of their
+/// own short record cannot estimate; the method of moments with a Gumbel tail had given single
+/// hourly floods return periods of 1e12 years. `None` for a unit with fewer than `min_years`
+/// maxima or no spread.
+pub fn fit_annual_maxima(
+    maxima: &[Vec<f64>],
+    min_years: usize,
+    upstream_km2: &[f64],
+) -> Vec<Option<FloodFrequency>> {
+    let region = |u: usize| {
+        let a = upstream_km2.get(u).copied().unwrap_or(0.0);
+        SHAPE_REGION_KM2.iter().position(|&b| a <= b).unwrap_or(2)
+    };
+    let mut t3_sum = [0.0; 3];
+    let mut count = [0usize; 3];
+    for (u, m) in maxima.iter().enumerate() {
+        if m.len() < min_years {
+            continue;
+        }
+        if let Some((_, _, t3)) = upstream_game::summary::l_moments(m) {
+            t3_sum[region(u)] += t3;
+            count[region(u)] += 1;
+        }
+    }
+    let shape: Vec<f64> = (0..3)
+        .map(|r| {
+            if count[r] > 0 {
+                upstream_game::summary::gev_shape_from_t3(t3_sum[r] / count[r] as f64)
+            } else {
+                0.0
+            }
+        })
+        .collect();
     maxima
         .iter()
-        .map(|m| {
+        .enumerate()
+        .map(|(u, m)| {
             (m.len() >= min_years)
-                .then(|| Gumbel::fit_moments(m))
+                .then(|| FloodFrequency::fit_l_moments(m, shape[region(u)]))
                 .flatten()
         })
         .collect()
@@ -141,7 +188,7 @@ pub fn fit_annual_maxima(maxima: &[Vec<f64>], min_years: usize) -> Vec<Option<Gu
 
 impl Campaign {
     /// Annual maximum distribution of a unit's flow (`None` without a gauge record).
-    pub fn flood_statistics(&self, unit: usize) -> Option<Gumbel> {
+    pub fn flood_statistics(&self, unit: usize) -> Option<FloodFrequency> {
         self.flood_stats.get(unit).copied().flatten()
     }
 
@@ -318,7 +365,7 @@ mod tests {
     use crate::actions::tests::{campaign_with, package};
 
     /// Plays `seasons` seasons with flood statistics set so that the synthetic river floods
-    /// (the Gumbel of `unit` is placed below its first-season peak), after `setup` queued the
+    /// (the distribution of `unit` is placed below its first-season peak), after `setup` queued the
     /// player's orders; returns the flood repair paid and the highest daily flow of `unit`.
     fn flood_run(unit: usize, seasons: usize, setup: impl Fn(&mut Campaign, &Game)) -> (f64, f64) {
         let (mut c, mut g) = campaign_with(1.0, true);
@@ -331,9 +378,10 @@ mod tests {
             .map(|d| d[unit])
             .fold(0.0, f64::max);
         assert!(peak > 0.0);
-        c.flood_stats[unit] = Some(Gumbel {
+        c.flood_stats[unit] = Some(FloodFrequency {
             loc: 0.3 * peak,
             scale: 0.1 * peak,
+            shape: 0.0,
         });
         setup(&mut c, &g);
         let (mut repair, mut highest) = (0.0, 0.0f64);

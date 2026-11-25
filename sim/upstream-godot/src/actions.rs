@@ -687,7 +687,7 @@ pub struct Campaign {
     /// so the national figures are not scaled ([`Campaign::scale`]).
     covers_country: bool,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
-    flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
+    flood_stats: Vec<Option<upstream_game::summary::FloodFrequency>>,
     /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
     flood_land: flood_land::FloodLand,
     /// Drained share of the farmland of every unit (follows the path and the drainage ban).
@@ -2606,11 +2606,30 @@ impl Campaign {
             }
         }
         if let Some(a) = &basin.aquifer {
-            let c = &a.cells[cap];
-            reserve += self.params.groundwater.usable_reserve_fraction
-                * c.specific_yield
-                * c.area_m2
-                * (a.head[cap] - c.bottom_m).max(0.0);
+            // The groundwater under the capital and under the groundwater works whose lines
+            // feed it (Vienna's Lobau and Moosbrunn).
+            let mut wells = vec![cap];
+            wells.extend(
+                model
+                    .transfers
+                    .iter()
+                    .filter(|(t, _)| {
+                        t.to.contains(&cap)
+                            && t.year <= model.year
+                            && t.source == crate::water::TransferSource::Aquifer
+                    })
+                    .map(|(t, _)| t.from),
+            );
+            wells.sort_unstable();
+            wells.dedup();
+            for u in wells {
+                if let Some(c) = a.cells.get(u) {
+                    reserve += self.params.groundwater.usable_reserve_fraction
+                        * c.specific_yield
+                        * c.area_m2
+                        * (a.head[u] - c.bottom_m).max(0.0);
+                }
+            }
         }
         let (req, del) = supply
             .unit(cap)
@@ -3510,11 +3529,14 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         } => (
             "flood",
             format!(
-                "Flood at unit {unit}: about a {}-year flood overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
-                if return_years.is_finite() {
-                    format!("{return_years:.0}")
-                } else {
-                    "1000".to_string()
+                "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs.",
+                {
+                    let cap = cfg.rules.flood.max_shown_return_years;
+                    if return_years.is_finite() && *return_years <= cap {
+                        format!("about a {return_years:.0}-year flood")
+                    } else {
+                        format!("a flood beyond the record (more than {cap:.0} years)")
+                    }
                 }
             ),
         ),

@@ -52,7 +52,7 @@ The polder is the same store with a higher threshold and a deeper basin, stepped
 | Return time constant `T` | 5 days | 3 days | estimates |
 | Seepage `s` | 10 mm/day | 10 mm/day | estimate (no primary field value found; clogging and soil type control it, Doble et al. 2011, MODSIM) |
 
-The flood statistics are the Gumbel fits of the game's own annual maxima (`actions/costs.rs`), so thresholds and the flood
+The flood statistics are the GEV fits (regional L-moments) of the game's own annual maxima (`actions/costs.rs`), so thresholds and the flood
 damage refer to the same hydrology.
 
 **Restorable floodplain** of a unit: a strip along its river, `width = 15 * sqrt(mean annual flood in m3/s)` metres times

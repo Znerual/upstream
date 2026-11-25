@@ -45,7 +45,15 @@ def main() -> None:
     to_grid = Transformer.from_crs(4326, header["crs"], always_xy=True)
     cells = np.bincount(labels[labels != NO_UNIT].astype(np.int64))
     rows = []
+    expanded = []
     for t in lines:
+        # A line fed by several spring areas lists them (`from = [[lat, lon], ...]`); it becomes one
+        # row per area, the line's capacity split equally among them.
+        points = t["from"] if isinstance(t["from"][0], list) else [t["from"]]
+        for k, p in enumerate(points):
+            expanded.append({**t, "from": p, "id": t["id"] if len(points) == 1 else f"{t['id']}-{k + 1}",
+                             "capacity_m3d": t["capacity_m3d"] / len(points)})
+    for t in expanded:
         x, y = to_grid.transform(t["from"][1], t["from"][0])
         r, c = int((y - y0) / dy), int((x - x0) / dx)
         source = int(labels[r, c]) if 0 <= r < nr and 0 <= c < nc else NO_UNIT
@@ -66,7 +74,7 @@ def main() -> None:
             continue
         rows.append({"id": t["id"], "name": t["name"].replace(",", " "), "year": t["year"], "source": t["source"],
                      "from_unit": source, "to_units": ";".join(str(u) for u in to),
-                     "capacity_m3d": t["capacity_m3d"]})
+                     "capacity_m3d": round(t["capacity_m3d"], 1)})
         print(f"{t['id']}: unit {source} to units {to}, {t['capacity_m3d']} m3/day from {t['year']}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with open(args.out, "w", newline="") as handle:

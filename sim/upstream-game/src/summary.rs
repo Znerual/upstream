@@ -107,19 +107,93 @@ pub struct BorderObs {
     pub joint_release_share: f64,
 }
 
-/// Gumbel (EV1) distribution of the annual maximum daily flow of a river reach, m3/s.
+/// Distribution of the annual maximum daily flow of a river reach, m3/s: the generalized
+/// extreme value distribution in the parameterisation of Hosking (1990, Journal of the Royal
+/// Statistical Society B 52, 105-124; Hosking and Wallis 1997, Regional Frequency Analysis,
+/// Cambridge University Press, appendix A.8): `F(x) = exp(-(1 - k (x - loc) / scale)^(1/k))`,
+/// with the Gumbel distribution (EV1) for `shape` k = 0. A negative shape gives the heavy
+/// upper tail of small, flashy catchments.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Gumbel {
-    /// Location (mode), m3/s.
+pub struct FloodFrequency {
+    /// Location, m3/s (the mode of the Gumbel case).
     pub loc: f64,
     /// Scale, m3/s.
     pub scale: f64,
+    /// Shape k (Hosking's sign: k < 0 heavy tail, k = 0 Gumbel, k > 0 bounded).
+    pub shape: f64,
 }
 
-impl Gumbel {
-    /// Fit by the method of moments (scale `s sqrt(6) / pi`, location `mean - 0.5772 scale`;
-    /// Gumbel 1958, e.g. Chow, Maidment and Mays 1988, eq. 12.2.2). Needs two maxima or more.
-    pub fn fit_moments(maxima: &[f64]) -> Option<Gumbel> {
+/// L-moments of a sample (Hosking 1990): `(l1, l2, t3)` from the unbiased probability-weighted
+/// moments b0, b1, b2 of the sorted sample; `None` below three values.
+pub fn l_moments(sample: &[f64]) -> Option<(f64, f64, f64)> {
+    let n = sample.len();
+    if n < 3 {
+        return None;
+    }
+    let mut x = sample.to_vec();
+    x.sort_by(f64::total_cmp);
+    let nf = n as f64;
+    let (mut b0, mut b1, mut b2) = (0.0, 0.0, 0.0);
+    for (j, v) in x.iter().enumerate() {
+        let j = j as f64; // 0-based rank
+        b0 += v;
+        b1 += v * j / (nf - 1.0);
+        b2 += v * j * (j - 1.0) / ((nf - 1.0) * (nf - 2.0));
+    }
+    let (b0, b1, b2) = (b0 / nf, b1 / nf, b2 / nf);
+    let l1 = b0;
+    let l2 = 2.0 * b1 - b0;
+    let l3 = 6.0 * b2 - 6.0 * b1 + b0;
+    (l2 > 0.0).then_some((l1, l2, l3 / l2))
+}
+
+/// Gamma function for the positive arguments of the GEV fit (Lanczos approximation, g = 7,
+/// nine coefficients; relative error below 1e-13).
+fn gamma(x: f64) -> f64 {
+    const G: [f64; 9] = [
+        0.999_999_999_999_809_9,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    if x < 0.5 {
+        return std::f64::consts::PI / ((std::f64::consts::PI * x).sin() * gamma(1.0 - x));
+    }
+    let x = x - 1.0;
+    let mut a = G[0];
+    let t = x + 7.5;
+    for (i, g) in G.iter().enumerate().skip(1) {
+        a += g / (x + i as f64);
+    }
+    (2.0 * std::f64::consts::PI).sqrt() * t.powf(x + 0.5) * (-t).exp() * a
+}
+
+/// GEV shape k from the L-skewness t3 (Hosking, Wallis and Wood 1985, eq. 14: `k = 7.8590 c +
+/// 2.9554 c^2`, `c = 2 / (3 + t3) - ln 2 / ln 3`; accurate to 9e-4 for -0.5 < t3 < 0.5).
+pub fn gev_shape_from_t3(t3: f64) -> f64 {
+    let c = 2.0 / (3.0 + t3) - std::f64::consts::LN_2 / 3f64.ln();
+    7.8590 * c + 2.9554 * c * c
+}
+
+impl FloodFrequency {
+    /// The Gumbel distribution (shape 0).
+    pub fn gumbel(loc: f64, scale: f64) -> FloodFrequency {
+        FloodFrequency {
+            loc,
+            scale,
+            shape: 0.0,
+        }
+    }
+
+    /// Gumbel fit by the method of moments (scale `s sqrt(6) / pi`, location `mean - 0.5772
+    /// scale`; Gumbel 1958, e.g. Chow, Maidment and Mays 1988, eq. 12.2.2). Needs two maxima
+    /// or more.
+    pub fn fit_moments(maxima: &[f64]) -> Option<FloodFrequency> {
         let n = maxima.len();
         if n < 2 {
             return None;
@@ -127,24 +201,63 @@ impl Gumbel {
         let mean = maxima.iter().sum::<f64>() / n as f64;
         let var = maxima.iter().map(|q| (q - mean).powi(2)).sum::<f64>() / (n - 1) as f64;
         let scale = var.sqrt() * 6f64.sqrt() / std::f64::consts::PI;
-        (scale > 0.0).then_some(Gumbel {
-            loc: mean - std::f64::consts::EULER_GAMMA * scale,
+        (scale > 0.0).then_some(FloodFrequency::gumbel(
+            mean - std::f64::consts::EULER_GAMMA * scale,
             scale,
+        ))
+    }
+
+    /// GEV fit by L-moments with the shape `k` given (a regional shape, Hosking and Wallis 1997,
+    /// index-flood procedure): scale `l2 k / ((1 - 2^-k) Gamma(1 + k))`, location
+    /// `l1 - scale (1 - Gamma(1 + k)) / k` (Gumbel for k = 0: scale `l2 / ln 2`, location
+    /// `l1 - 0.5772 scale`). `None` below three maxima or without spread.
+    pub fn fit_l_moments(maxima: &[f64], shape: f64) -> Option<FloodFrequency> {
+        let (l1, l2, _) = l_moments(maxima)?;
+        let k = shape.clamp(-0.45, 0.45);
+        if k.abs() < 1e-6 {
+            let scale = l2 / std::f64::consts::LN_2;
+            return Some(FloodFrequency::gumbel(
+                l1 - std::f64::consts::EULER_GAMMA * scale,
+                scale,
+            ));
+        }
+        let g = gamma(1.0 + k);
+        let scale = l2 * k / ((1.0 - 2f64.powf(-k)) * g);
+        (scale > 0.0).then_some(FloodFrequency {
+            loc: l1 - scale * (1.0 - g) / k,
+            scale,
+            shape: k,
         })
     }
 
     /// Flow with return period `years` (exceeded on average once in `years` years).
     pub fn quantile(&self, years: f64) -> f64 {
         let p = 1.0 - 1.0 / years.max(1.000_001);
-        self.loc - self.scale * (-p.ln()).ln()
+        let y = -p.ln();
+        if self.shape.abs() < 1e-9 {
+            self.loc - self.scale * y.ln()
+        } else {
+            self.loc + self.scale * (1.0 - y.powf(self.shape)) / self.shape
+        }
     }
 
-    /// Return period of the flow `q`, years (at least 1).
+    /// Return period of the flow `q`, years (at least 1; infinite above the upper bound of a
+    /// bounded distribution).
     pub fn return_period(&self, q: f64) -> f64 {
         if self.scale <= 0.0 {
             return 1.0;
         }
-        let cdf = (-(-(q - self.loc) / self.scale).exp()).exp();
+        let z = (q - self.loc) / self.scale;
+        let y = if self.shape.abs() < 1e-9 {
+            -z
+        } else {
+            let arg = 1.0 - self.shape * z;
+            if arg <= 0.0 {
+                return if self.shape > 0.0 { f64::INFINITY } else { 1.0 };
+            }
+            arg.ln() / self.shape
+        };
+        let cdf = (-y.exp()).exp();
         if cdf >= 1.0 {
             f64::INFINITY
         } else {
@@ -152,13 +265,92 @@ impl Gumbel {
         }
     }
 
+    /// Mean annual maximum, m3/s (`loc + 0.5772 scale` for Gumbel; `loc + scale (1 -
+    /// Gamma(1 + k)) / k` for the GEV).
+    pub fn mean(&self) -> f64 {
+        if self.shape.abs() < 1e-9 {
+            self.loc + std::f64::consts::EULER_GAMMA * self.scale
+        } else {
+            self.loc + self.scale * (1.0 - gamma(1.0 + self.shape)) / self.shape
+        }
+    }
+
     /// The distribution with every flow multiplied by `factor` (index-flood transfer to a reach
     /// of another area: `factor = (A / A_gauge)^b`).
-    pub fn scaled(&self, factor: f64) -> Gumbel {
-        Gumbel {
+    pub fn scaled(&self, factor: f64) -> FloodFrequency {
+        FloodFrequency {
             loc: self.loc * factor,
             scale: self.scale * factor,
+            shape: self.shape,
         }
+    }
+}
+
+#[cfg(test)]
+mod flood_frequency_tests {
+    use super::*;
+
+    #[test]
+    fn gamma_matches_known_values() {
+        assert!((gamma(1.0) - 1.0).abs() < 1e-12);
+        assert!((gamma(5.0) - 24.0).abs() < 1e-10);
+        assert!((gamma(0.5) - std::f64::consts::PI.sqrt()).abs() < 1e-12);
+        assert!((gamma(1.2) - 0.918_168_742_399_761).abs() < 1e-12);
+    }
+
+    #[test]
+    fn l_moments_of_a_known_sample() {
+        // Uniform order statistics: l2 = (max - min) / 6 for 0..n equally spaced? Check with a
+        // small sample against the definitions directly.
+        let (l1, l2, t3) = l_moments(&[1.0, 2.0, 3.0, 4.0, 10.0]).unwrap();
+        assert!((l1 - 4.0).abs() < 1e-12);
+        // l2 = 1/2 E|X1 - X2| over pairs: mean absolute difference 4.0 / 2.
+        assert!((l2 - 2.0).abs() < 1e-12);
+        assert!(t3 > 0.0);
+    }
+
+    #[test]
+    fn gev_quantile_and_return_period_invert_each_other() {
+        for shape in [-0.3, -0.1, 0.0, 0.1] {
+            let g = FloodFrequency {
+                loc: 50.0,
+                scale: 20.0,
+                shape,
+            };
+            for t in [2.0, 10.0, 100.0, 300.0] {
+                let q = g.quantile(t);
+                assert!((g.return_period(q) - t).abs() / t < 1e-9, "{shape} {t}");
+            }
+        }
+    }
+
+    #[test]
+    fn l_moment_fit_recovers_a_gev_sample() {
+        // The quantiles of a GEV at plotting positions have the same L-moments as the
+        // distribution (to sampling error): the fit with the true shape recovers it.
+        let truth = FloodFrequency {
+            loc: 30.0,
+            scale: 10.0,
+            shape: -0.2,
+        };
+        let n = 2000;
+        let sample: Vec<f64> = (0..n)
+            .map(|i| truth.quantile(1.0 / (1.0 - (i as f64 + 0.5) / n as f64)))
+            .collect();
+        let (_, _, t3) = l_moments(&sample).unwrap();
+        let k = gev_shape_from_t3(t3);
+        assert!((k - truth.shape).abs() < 0.02, "{k}");
+        let fit = FloodFrequency::fit_l_moments(&sample, k).unwrap();
+        assert!((fit.quantile(100.0) - truth.quantile(100.0)).abs() / truth.quantile(100.0) < 0.03);
+        assert!((fit.mean() - sample.iter().sum::<f64>() / n as f64).abs() < 1e-6 * fit.mean());
+    }
+
+    #[test]
+    fn a_heavy_tail_gives_shorter_return_periods_than_gumbel() {
+        let sample = [0.3, 0.5, 0.8, 1.0, 1.2, 1.5, 2.0, 3.0, 6.0, 8.5];
+        let gumbel = FloodFrequency::fit_l_moments(&sample, 0.0).unwrap();
+        let heavy = FloodFrequency::fit_l_moments(&sample, -0.3).unwrap();
+        assert!(heavy.return_period(24.0) < gumbel.return_period(24.0));
     }
 }
 
@@ -170,7 +362,7 @@ pub struct FloodSite {
     /// retention areas), m3/s.
     pub peak_m3s: f64,
     /// Annual maximum daily flow of the reach from the long-run record.
-    pub annual_max: Gumbel,
+    pub annual_max: FloodFrequency,
     /// Flow up to which the settlements of the unit are protected, m3/s.
     pub protection_m3s: f64,
     /// People of the unit, at country scale (`mandatory::flood_scale`).
