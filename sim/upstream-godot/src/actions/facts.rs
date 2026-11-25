@@ -58,9 +58,11 @@ impl Campaign {
                     .map(|e| (e.0.name().to_string(), e.1, e.2.number()))
                     .collect();
                 elements.sort_by_key(|e| std::cmp::Reverse(e.2));
-                let (region, limit) = eco
-                    .thresholds
-                    .fish_region(game.package().geometry[u].mean_elevation_m);
+                let survey = self.survey_of(u);
+                let (region, limit) = eco.thresholds.reach_region(
+                    survey.map(|s| s.fish_region).filter(|c| *c > 0),
+                    game.package().geometry[u].mean_elevation_m,
+                );
                 crate::game::ReachFact {
                     class: eco.classes[u].map(|c| c.number()),
                     elements,
@@ -71,10 +73,8 @@ impl Campaign {
                     fish_region: (region.to_string(), limit),
                     barriers: barriers[u],
                     fish_passes: eco.fish_passes[u].min(barriers[u]),
-                    survey_km: self
-                        .survey_of(u)
-                        .1
-                        .map(|km| (km, eco.thresholds.density_good_per_km)),
+                    survey: survey.cloned(),
+                    density_good: eco.thresholds.survey_density[0],
                 }
             })
             .collect()

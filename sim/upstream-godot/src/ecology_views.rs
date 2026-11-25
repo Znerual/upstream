@@ -116,7 +116,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         "The status of the rivers is scored once a season has passed.".into()
     } else {
         format!(
-            "Ecological status of your rivers, estimated from the pressures the model computes (flow against the natural flow, residual flow, peaking, temperature, nutrients, barriers, floodplains; one out, all out): {:.0} % of the river length good or better, {:.0} % moderate, {:.0} % poor or bad. A model estimate, not a biological survey.",
+            "Ecological status of your rivers, estimated from the pressures the model computes (flow against the natural flow, residual flow, peaking, temperature, nutrients, fine sediment, barriers, impoundments, floodplains; one out, all out; with the NGP 2021 survey of the rivers where the package has it): {:.0} % of the river length good or better, {:.0} % moderate, {:.0} % poor or bad. A model estimate, not a biological survey.",
             100.0 * (length[0] + length[1]) / total,
             100.0 * length[2] / total,
             100.0 * (length[3] + length[4]) / total
@@ -128,13 +128,24 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
 
 /// Text of an element value.
 fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
+    let survey = f.survey.as_ref();
     match name {
-        "hydropeaking" => format!("peak to base flow 1:{v:.1}"),
+        "hydropeaking" => {
+            let mut t = format!("peak to base flow 1:{v:.1}");
+            if let Some(s) = survey.filter(|s| s.peaking_km[1] + s.peaking_km[2] > 0.0) {
+                t.push_str(&format!(
+                    " ({:.1} km of surveyed peaking reaches above 1:3)",
+                    s.peaking_km[1] + s.peaking_km[2]
+                ));
+            }
+            t
+        }
         "water temperature" => format!(
             "season maximum {v:.1} degrees C ({} region, limit {} degrees C)",
             f.fish_region.0, f.fish_region.1
         ),
         "nutrients" => format!("nitrate-N {v:.2} mg/L"),
+        "fine sediment" => format!("{v:.0} mg/L above the reference with the fields under grass"),
         "continuity" => {
             let head = format!(
                 "{} impassable barrier{}, {} with a fish pass",
@@ -142,18 +153,34 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
                 if f.barriers == 1 { "" } else { "s" },
                 f.fish_passes
             );
-            match f.survey_km {
-                Some((km, good)) => format!(
-                    "{head}; {v:.2} open barriers per km on {km:.0} km of river, good up to {good}"
+            match survey {
+                Some(s) => format!(
+                    "{head}; {v:.2} weighted open barriers per km on {:.0} km of fish river, good up to {}",
+                    s.fish_km, f.density_good
                 ),
                 None => format!("{head} (weirs and dams of the plants)"),
             }
         }
+        "impoundment" => match survey {
+            Some(s) => format!(
+                "{:.1} km impounded, {:.0} % of the fish river",
+                s.impounded_km,
+                100.0 * v
+            ),
+            None => format!("{:.0} % of the fish river impounded", 100.0 * v),
+        },
         "floodplain" => format!("index {v:.2} (0.60 all diked, 1 all reconnected)"),
-        "residual flow" => format!(
-            "the diversion keeps {:.0} % of the natural lowest flow below its weir",
-            100.0 * v
-        ),
+        "residual flow" => match survey.filter(|s| s.residual_km.iter().sum::<f64>() > 0.0) {
+            Some(s) => format!(
+                "{:.1} km of surveyed residual-flow reaches below the QZV values, {:.1} km meeting them",
+                s.residual_km[1] + s.residual_km[2] + s.residual_km[3],
+                s.residual_km[0]
+            ),
+            None => format!(
+                "the diversion keeps {:.0} % of the natural lowest flow below its weir",
+                100.0 * v
+            ),
+        },
         _ => format!("index {v:.2} of the natural regime"),
     }
 }
@@ -219,13 +246,22 @@ mod tests {
                 .contains("2 impassable barriers, 1 with a fish pass (weirs")
         );
         let surveyed = ReachFact {
-            survey_km: Some((12.0, 0.3)),
+            survey: Some(upstream_sim::ecology::Survey {
+                fish_km: 12.0,
+                impounded_km: 3.0,
+                residual_km: [1.0, 2.0, 0.0, 0.0],
+                ..Default::default()
+            }),
+            density_good: 0.3,
             ..f.clone()
         };
         assert!(
-            element_value("continuity", 0.42, &surveyed)
-                .contains("0.42 open barriers per km on 12 km of river, good up to 0.3")
+            element_value("continuity", 0.42, &surveyed).contains(
+                "0.42 weighted open barriers per km on 12 km of fish river, good up to 0.3"
+            )
         );
+        assert!(element_value("impoundment", 0.25, &surveyed).contains("3.0 km impounded, 25 %"));
+        assert!(element_value("residual flow", 0.5, &surveyed).contains("2.0 km of surveyed"));
         assert!(element_value("water temperature", 21.0, &surveyed).contains("limit 20 degrees"));
         assert_eq!(class_name(1), "high");
         assert_eq!(class_name(5), "bad");

@@ -1763,24 +1763,35 @@ fn real_campaign_ecology_status() {
     }
 }
 
-/// Whole-country validation of the ecological status: plays the country package passively to
-/// the end of 2019 (the monitoring years behind the NGP 2021) and compares the simulated class of
-/// every own unit with the reported class of the water bodies on it
-/// (`pipeline/ecostatus_units.py`, column `class_with_potential`). Needs `UPSTREAM_DATA` (the
-/// country package) and `UPSTREAM_ECOSTATUS` (the unit table); writes the simulated classes to
-/// `UPSTREAM_ECOLOGY_OUT` when set. Run with `cargo test --release -p upstream-godot
-/// real_country_ecology -- --include-ignored --nocapture`.
+/// Whole-country validation of the ecological status per water body: plays the country package
+/// passively to the end of 2019 (the monitoring years behind the NGP 2021), then scores every
+/// NGP river water body with the simulated elements of the unit that holds most of its length
+/// (flow, residual flow and peaking of the simulated plants, temperature and nutrients of the
+/// quality chain, fine sediment) and its own survey (fish region, barriers, impoundments,
+/// surveyed residual-flow and peaking reaches), and compares with the reported class.
+///
+/// Environment: `UPSTREAM_DATA` (the country package), `UPSTREAM_WATERBODIES` (the folder of
+/// `pipeline/ecology_reaches.py --status`: `waterbodies.csv`, `waterbody_barriers.csv`);
+/// optional `UPSTREAM_ECOLOGY_OUT` (folder for `waterbodies-simulated.csv`),
+/// `UPSTREAM_ECOLOGY_BEFORE` (the unit classes of an earlier run, `unit,reported,simulated,...`,
+/// scored on the same water bodies), `UPSTREAM_ECOLOGY_TUNE=1` (sets the survey thresholds on the
+/// training half, half 0, by coordinate search and reports both halves), `UPSTREAM_ECOLOGY_YEAR`.
+/// Run with `cargo test --release -p upstream-godot real_country_ecology -- --include-ignored
+/// --nocapture`.
 #[test]
 #[ignore = "needs the country package and the reported status"]
 fn real_country_ecology_against_the_reported_status() {
+    use upstream_sim::ecology::{self, Class, ReachInput, Survey, Thresholds};
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let (Ok(dir), Ok(table)) = (
+    let (Ok(dir), Ok(wb_dir)) = (
         std::env::var("UPSTREAM_DATA"),
-        std::env::var("UPSTREAM_ECOSTATUS"),
+        std::env::var("UPSTREAM_WATERBODIES"),
     ) else {
-        println!("set UPSTREAM_DATA and UPSTREAM_ECOSTATUS");
+        println!("set UPSTREAM_DATA and UPSTREAM_WATERBODIES");
         return;
     };
+    let wb_dir = std::path::PathBuf::from(wb_dir);
+    let started = std::time::Instant::now();
     let (mut c, mut g) = Campaign::load(
         std::path::Path::new(&dir),
         &root.join("regions"),
@@ -1788,6 +1799,7 @@ fn real_country_ecology_against_the_reported_status() {
         1,
     )
     .unwrap();
+    c.ecology.as_mut().unwrap().keep_inputs = true;
     let last_year: i32 = std::env::var("UPSTREAM_ECOLOGY_YEAR")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -1801,72 +1813,536 @@ fn real_country_ecology_against_the_reported_status() {
         }
         c.state.status = GameStatus::Running;
     }
+    println!(
+        "played to {last_year} in {:.0} s (quality chain {}, sediment {})",
+        started.elapsed().as_secs_f64(),
+        g.basin().quality.is_some(),
+        g.basin().sediment.is_some()
+    );
     let eco = c.ecology.as_ref().unwrap();
-    let text = std::fs::read_to_string(&table).unwrap();
-    let mut lines = text.lines();
+    let t0 = eco.thresholds.clone();
+
+    // The water bodies and their survey.
+    let table = std::fs::read_to_string(wb_dir.join("waterbodies.csv")).unwrap();
+    let barriers = std::fs::read_to_string(wb_dir.join("waterbody_barriers.csv")).unwrap();
+    let surveys = crate::ecology_game::parse_rows(&table, &barriers, "wb").unwrap();
+    struct Body {
+        wb: String,
+        unit: usize,
+        km: f64,
+        reported: usize,
+        assessment: String,
+        half: usize,
+        /// Catchment of the water body and at the outlet of its unit, km2.
+        area_km2: f64,
+        unit_km2: f64,
+        survey: Survey,
+        dynamic: ecology::ReachScore,
+    }
+    let mut lines = table.lines();
     let header: Vec<&str> = lines.next().unwrap().split(',').collect();
     let col = |n: &str| header.iter().position(|h| *h == n).unwrap();
-    let (cu, cc, cl) = (col("unit"), col("class_with_potential"), col("length_km"));
-    let mut confusion = [[0.0f64; 5]; 5];
-    let mut out =
-        String::from("unit,reported,simulated,length_km,limiting,magnitude,low,high,variability\n");
+    let (cw, cu, ck, cr, ca, ch) = (
+        col("wb"),
+        col("unit"),
+        col("length_km"),
+        col("reported"),
+        col("assessment"),
+        col("half"),
+    );
+    let (c_area, c_up) = (col("area_km2"), col("unit_upstream_km2"));
+    let mut bodies = Vec::new();
     for l in lines {
         let f: Vec<&str> = l.split(',').collect();
-        let (Ok(u), Ok(rep), Ok(km)) = (
+        let (Ok(unit), Ok(km), Ok(reported), Ok(half)) = (
             f[cu].parse::<usize>(),
-            f[cc].parse::<usize>(),
-            f[cl].parse::<f64>(),
+            f[ck].parse::<f64>(),
+            f[cr].parse::<usize>(),
+            f[ch].parse::<usize>(),
         ) else {
             continue;
         };
-        if u >= eco.classes.len() || !c.owners.is_own(u) {
+        if unit >= c.units || !c.owners.is_own(unit) || eco.recent_inputs[unit].is_empty() {
             continue;
         }
-        let Some(sim) = eco.classes[u] else { continue };
-        confusion[rep - 1][sim as usize] += km;
-        let lim = eco.status[u].limiting().map_or("", |e| e.0.name());
-        let f = eco.status[u].flow.map_or([f64::NAN; 4], |f| {
-            [f.magnitude, f.low, f.high, f.variability]
+        let survey = surveys.get(f[cw]).cloned().unwrap_or_default();
+        // The simulated elements of the unit with the fish region of the water body.
+        let region_only = Survey {
+            fish_region: survey.fish_region,
+            ..Survey::default()
+        };
+        let seasons: Vec<_> = eco.recent_inputs[unit]
+            .iter()
+            .map(|i| {
+                ecology::score(
+                    &ReachInput {
+                        survey: Some(region_only.clone()),
+                        ..i.clone()
+                    },
+                    &t0,
+                )
+            })
+            .collect();
+        bodies.push(Body {
+            wb: f[cw].to_string(),
+            unit,
+            km,
+            reported,
+            assessment: f[ca].to_string(),
+            half,
+            area_km2: f[c_area].parse().unwrap_or(f64::NAN),
+            unit_km2: f[c_up].parse().unwrap_or(f64::NAN),
+            survey,
+            dynamic: ecology::combine(&seasons, &t0),
         });
+    }
+    println!("{} water bodies on the player's units", bodies.len());
+
+    // The class of a water body: one out, all out over the simulated and the survey elements. A
+    // side stream of its unit (catchment below `main_share` of the unit's outlet catchment) takes
+    // only the diffuse elements of the unit (nutrients, fine sediment): the simulated flow,
+    // plants, temperature and floodplain are those of the unit's main river. The share 0.9 was
+    // set on the training half among 0, 0.1, 0.25, 0.5, 0.75 and 0.9.
+    let main_share: f64 = std::env::var("UPSTREAM_ECOLOGY_MAIN_SHARE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        // Set on the training half (coordinate search below).
+        .unwrap_or(0.9);
+    let survey_score = |b: &Body, t: &Thresholds| {
+        ecology::score(
+            &ReachInput {
+                survey: Some(b.survey.clone()),
+                ..ReachInput::default()
+            },
+            t,
+        )
+    };
+    let classify_in = |b: &Body, t: &Thresholds, main: f64| -> (Class, &'static str) {
+        let s = survey_score(b, t);
+        // A missing area counts as the main river.
+        let on_main =
+            b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
+        let mut all: Vec<_> = b
+            .dynamic
+            .elements
+            .iter()
+            .copied()
+            .filter(|e| on_main || e.0.diffuse())
+            .collect();
+        all.extend(s.elements.iter().copied());
+        // Simulated and surveyed residual flow and peaking: the worse of the two.
+        let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
+        let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
+        (worst, lim)
+    };
+    let classify = |b: &Body, t: &Thresholds| classify_in(b, t, main_share);
+    type Confusion = [[f64; 5]; 5];
+    let confusion = |pick: &dyn Fn(&Body) -> bool, class: &dyn Fn(&Body) -> Option<Class>| {
+        let mut m: Confusion = [[0.0; 5]; 5];
+        for b in bodies.iter().filter(|b| pick(b)) {
+            if let Some(s) = class(b) {
+                m[b.reported - 1][s as usize] += b.km;
+            }
+        }
+        m
+    };
+    // Same class, within one, objective agreement, good or better reported and simulated (% of
+    // the length), and the linearly weighted kappa (agreement beyond chance, 0 to 1).
+    let measures = |m: &Confusion| -> [f64; 6] {
+        let total: f64 = m.iter().flatten().sum::<f64>().max(1e-9);
+        let rows: Vec<f64> = m.iter().map(|r| r.iter().sum::<f64>() / total).collect();
+        let cols: Vec<f64> = (0..5)
+            .map(|s| m.iter().map(|r| r[s]).sum::<f64>() / total)
+            .collect();
+        let (mut po, mut pe) = (0.0, 0.0);
+        for r in 0..5usize {
+            for s in 0..5 {
+                let w = 1.0 - r.abs_diff(s) as f64 / 4.0;
+                po += w * m[r][s] / total;
+                pe += w * rows[r] * cols[s];
+            }
+        }
+        let kappa = if pe < 1.0 {
+            (po - pe) / (1.0 - pe)
+        } else {
+            0.0
+        };
+        let diag: f64 = (0..5).map(|k| m[k][k]).sum();
+        let mut within = 0.0;
+        let mut agree = 0.0;
+        let (mut rep_good, mut sim_good) = (0.0, 0.0);
+        for (r, row) in m.iter().enumerate() {
+            for (s, v) in row.iter().enumerate() {
+                if r.abs_diff(s) <= 1 {
+                    within += v;
+                }
+                if (r <= 1) == (s <= 1) {
+                    agree += v;
+                }
+                if r <= 1 {
+                    rep_good += v;
+                }
+                if s <= 1 {
+                    sim_good += v;
+                }
+            }
+        }
+        let p = [diag, within, agree, rep_good, sim_good].map(|v| 100.0 * v / total);
+        [p[0], p[1], p[2], p[3], p[4], kappa]
+    };
+    let report = |name: &str, class: &dyn Fn(&Body) -> Option<Class>| {
+        for (label, pick) in [
+            (
+                "training half",
+                &(|b: &Body| b.half == 0) as &dyn Fn(&Body) -> bool,
+            ),
+            ("validation half", &|b: &Body| b.half == 1),
+            ("validation half, measured (A)", &|b: &Body| {
+                b.half == 1 && b.assessment == "A"
+            }),
+            ("all", &|_: &Body| true),
+        ] {
+            let m = confusion(pick, class);
+            let x = measures(&m);
+            println!(
+                "{name}, {label}: same class {:.1} %, within one {:.1} %, objective agreement {:.1} %, good or better reported {:.1} % simulated {:.1} %, weighted kappa {:.3}, {:.0} km",
+                x[0],
+                x[1],
+                x[2],
+                x[3],
+                x[4],
+                x[5],
+                m.iter().flatten().sum::<f64>()
+            );
+            if label != "validation half, measured (A)" {
+                for (k, row) in m.iter().enumerate() {
+                    println!(
+                        "  {} {}",
+                        k + 1,
+                        row.iter().map(|v| format!("{v:8.0}")).collect::<String>()
+                    );
+                }
+            }
+        }
+    };
+
+    // Before: the unit classes of an earlier run on the same water bodies.
+    if let Ok(p) = std::env::var("UPSTREAM_ECOLOGY_BEFORE") {
+        let text = std::fs::read_to_string(p).unwrap();
+        let mut before = std::collections::BTreeMap::new();
+        for l in text.lines().skip(1) {
+            let f: Vec<&str> = l.split(',').collect();
+            if let (Ok(u), Ok(s)) = (f[0].parse::<usize>(), f[2].parse::<u8>()) {
+                before.insert(u, Class::from_number(s).unwrap());
+            }
+        }
+        report("before (unit classes of the earlier model)", &|b: &Body| {
+            before.get(&b.unit).copied()
+        });
+    }
+    report("reference: every water body moderate", &|_: &Body| {
+        Some(Class::Moderate)
+    });
+    report("thresholds of ecology.toml", &|b: &Body| {
+        Some(classify(b, &t0).0)
+    });
+
+    // Coordinate search of the survey thresholds on the training half.
+    let mut t = t0.clone();
+    let mut tuned_main = main_share;
+    if std::env::var("UPSTREAM_ECOLOGY_TUNE").is_ok_and(|v| v == "1") {
+        let objective_in = |t: &Thresholds, main: f64| -> f64 {
+            let m = confusion(&|b: &Body| b.half == 0, &|b: &Body| {
+                Some(classify_in(b, t, main).0)
+            });
+            // The weighted kappa: a higher share of the same class alone is reached by calling
+            // every water body moderate (the most frequent reported class).
+            100.0 * measures(&m)[5]
+        };
+        let small = [10u16, 30, 35, 45];
+        let set_weight = |t: &mut Thresholds, w: f64| {
+            for r in t
+                .region_codes
+                .iter_mut()
+                .filter(|r| small.contains(&r.code))
+            {
+                r.barrier_weight = w;
+            }
+        };
+        let mut main = main_share;
+        let mut best = objective_in(&t, main);
+        println!("tuning (weighted kappa x 100): start {best:.2}");
+        for round in 0..3 {
+            let before_round = best;
+            for m in [0.0, 0.1, 0.25, 0.5, 0.75, 0.9] {
+                let v = objective_in(&t, m);
+                if v > best + 1e-9 {
+                    best = v;
+                    main = m;
+                }
+            }
+            let objective = |t: &Thresholds| objective_in(t, main);
+            // Weight of the barriers in the small fish regions (headwater and lowland brooks).
+            for w in [0.0, 0.1, 0.25, 0.5, 0.75, 1.0] {
+                let mut x = t.clone();
+                set_weight(&mut x, w);
+                let v = objective(&x);
+                if v > best + 1e-9 {
+                    best = v;
+                    t = x;
+                }
+            }
+            for k in 0..3 {
+                for v in [
+                    0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0, 5.0, 8.0, 1e9,
+                ] {
+                    let mut x = t.clone();
+                    x.survey_density[k] = v;
+                    if x.survey_density.windows(2).any(|w| w[0] > w[1]) {
+                        continue;
+                    }
+                    let o = objective(&x);
+                    if o > best + 1e-9 {
+                        best = o;
+                        t = x;
+                    }
+                }
+            }
+            for k in 1..4 {
+                for v in [0.0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5, 0.75, 1.0, 1e9] {
+                    let mut x = t.clone();
+                    x.impoundment[k] = v;
+                    if x.impoundment.windows(2).any(|w| w[0] > w[1]) {
+                        continue;
+                    }
+                    let o = objective(&x);
+                    if o > best + 1e-9 {
+                        best = o;
+                        t = x;
+                    }
+                }
+            }
+            for v in [0.0, 0.02, 0.05, 0.1, 0.2, 0.3, 0.5] {
+                let mut x = t.clone();
+                x.survey_min_share = v;
+                let o = objective(&x);
+                if o > best + 1e-9 {
+                    best = o;
+                    t = x;
+                }
+            }
+            println!(
+                "round {round}: {best:.2}; main-river share {main}, small-region weight {}, density {:?}, impoundment {:?}, min share {}",
+                t.region_codes
+                    .iter()
+                    .find(|r| r.code == 10)
+                    .map_or(f64::NAN, |r| r.barrier_weight),
+                t.survey_density,
+                t.impoundment,
+                t.survey_min_share
+            );
+            if best <= before_round + 1e-9 {
+                break;
+            }
+        }
+        report("tuned on the training half", &|b: &Body| {
+            Some(classify_in(b, &t, main).0)
+        });
+        tuned_main = main;
+    }
+
+    // Limiting elements and the table of the water bodies.
+    let mut limits: std::collections::BTreeMap<&str, f64> = Default::default();
+    let mut out = String::from("wb,unit,half,assessment,reported,simulated,limiting,length_km\n");
+    for b in &bodies {
+        let (cls, lim) = classify_in(b, &t, tuned_main);
+        *limits.entry(lim).or_default() += b.km;
         out.push_str(&format!(
-            "{u},{rep},{},{km:.1},{lim},{:.3},{:.3},{:.3},{:.3}\n",
-            sim.number(),
-            f[0],
-            f[1],
-            f[2],
-            f[3]
+            "{},{},{},{},{},{},{},{:.2}\n",
+            b.wb,
+            b.unit,
+            b.half,
+            b.assessment,
+            b.reported,
+            cls.number(),
+            lim,
+            b.km
         ));
     }
+    println!("limiting elements (km): {limits:?}");
     if let Ok(p) = std::env::var("UPSTREAM_ECOLOGY_OUT") {
-        std::fs::write(p, out).unwrap();
+        let p = std::path::PathBuf::from(p);
+        std::fs::create_dir_all(&p).unwrap();
+        std::fs::write(p.join("waterbodies-simulated.csv"), out).unwrap();
+        // The unit classes of this run (for a later before/after comparison).
+        let mut units = String::from("unit,reported,simulated\n");
+        for (u, cl) in eco.classes.iter().enumerate() {
+            if let Some(cl) = cl {
+                units.push_str(&format!("{u},,{}\n", cl.number()));
+            }
+        }
+        std::fs::write(p.join("units-simulated.csv"), units).unwrap();
     }
-    let total: f64 = confusion.iter().flatten().sum();
-    let diag: f64 = (0..5).map(|k| confusion[k][k]).sum();
-    let within1: f64 = (0..5)
-        .flat_map(|r| (0..5).map(move |s| (r, s)))
-        .filter(|(r, s): &(usize, usize)| r.abs_diff(*s) <= 1)
-        .map(|(r, s)| confusion[r][s])
-        .sum();
-    let good = |m: &[[f64; 5]; 5], rep: bool| -> f64 {
-        (0..5)
-            .flat_map(|r| (0..5).map(move |s| (r, s)))
-            .filter(|(r, s)| if rep { *r <= 1 } else { *s <= 1 })
-            .map(|(r, s)| m[r][s])
-            .sum::<f64>()
+}
+
+/// Whole-country hindcast of the food system: plays the country package passively to the end of
+/// 2020 and compares the simulated harvest years with the FAOSTAT record (`food_history.csv`):
+/// the yield anomaly of every group with crops against the record's production over its trend
+/// (correlation, the drought years), and the virtual water of production, imports and exports.
+/// Needs `UPSTREAM_DATA` (a country package with the irrigation component); writes the years to
+/// `UPSTREAM_FOOD_OUT` when set. Run with `cargo test --release -p upstream-godot
+/// real_country_food -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the country package"]
+fn real_country_food_hindcast() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let Ok(dir) = std::env::var("UPSTREAM_DATA") else {
+        println!("set UPSTREAM_DATA");
+        return;
     };
-    println!("reported (rows) against simulated (columns), river km:");
-    for (k, row) in confusion.iter().enumerate() {
+    let started = std::time::Instant::now();
+    let (mut c, mut g) = Campaign::load(
+        std::path::Path::new(&dir),
+        &root.join("regions"),
+        "austria",
+        1,
+    )
+    .unwrap();
+    let last_year: i32 = std::env::var("UPSTREAM_FOOD_YEAR")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2020);
+    while g
+        .current_date()
+        .is_some_and(|d| d.season_year() <= last_year)
+    {
+        if c.advance(&mut g).is_err() {
+            break;
+        }
+        c.state.status = GameStatus::Running;
+    }
+    let f = c.cfg.food.as_ref().unwrap();
+    let years = &c.state.food.years;
+    println!(
+        "played to {last_year} in {:.0} s: {} harvest years, irrigated {:.0} ha",
+        started.elapsed().as_secs_f64(),
+        years.len(),
+        years.last().map_or(0.0, |y| y.irrigated_ha)
+    );
+    let mut out = String::from(
+        "year,group,production_t,record_t,trend_t,anomaly,record_anomaly,import_t,record_import_t,export_t,record_export_t\n",
+    );
+    let corr = |a: &[f64], b: &[f64]| -> f64 {
+        let n = a.len() as f64;
+        let (ma, mb) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
+        let cov: f64 = a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum();
+        let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
+        let vb: f64 = b.iter().map(|y| (y - mb).powi(2)).sum();
+        cov / (va * vb).sqrt()
+    };
+    for (k, def) in f.params.groups.iter().enumerate() {
+        let (mut sim, mut rec, mut lines) = (Vec::new(), Vec::new(), Vec::new());
+        for y in years.iter().filter(|y| f.history.contains_key(&y.year)) {
+            let r = &f.history[&y.year][k];
+            let gy = &y.groups[k];
+            out.push_str(&format!(
+                "{},{},{:.0},{:.0},{:.0},{:.4},{:.4},{:.0},{:.0},{:.0},{:.0}\n",
+                y.year,
+                def.id,
+                gy.production_t,
+                r.production_t,
+                r.trend_t,
+                gy.yield_anomaly,
+                r.production_t / r.trend_t.max(1.0),
+                gy.import_t,
+                r.import_t,
+                gy.export_t,
+                r.export_t
+            ));
+            if def.crops.is_empty() || r.trend_t <= 0.0 {
+                continue;
+            }
+            sim.push(gy.yield_anomaly);
+            rec.push(r.production_t / r.trend_t);
+            lines.push((y.year, gy.yield_anomaly, r.production_t / r.trend_t));
+        }
+        if sim.len() < 5 {
+            continue;
+        }
+        let pick = |yr: i32| {
+            lines
+                .iter()
+                .find(|l| l.0 == yr)
+                .map_or("-".to_string(), |l| format!("{:.2}/{:.2}", l.1, l.2))
+        };
+        let modern: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].0 >= 1991).collect();
+        let sm: Vec<f64> = modern.iter().map(|&i| sim[i]).collect();
+        let rm: Vec<f64> = modern.iter().map(|&i| rec[i]).collect();
         println!(
-            "{} {}",
-            k + 1,
-            row.iter().map(|v| format!("{v:8.0}")).collect::<String>()
+            "{:12} {} years: r {:.2} (1991-: r {:.2}); sd sim {:.3} record {:.3}; simulated/record 1992 {}, 2003 {}, 2012 {}, 2015 {}, 2018 {}",
+            def.id,
+            sim.len(),
+            corr(&sim, &rec),
+            corr(&sm, &rm),
+            {
+                let m = sim.iter().sum::<f64>() / sim.len() as f64;
+                (sim.iter().map(|x| (x - m).powi(2)).sum::<f64>() / sim.len() as f64).sqrt()
+            },
+            {
+                let m = rec.iter().sum::<f64>() / rec.len() as f64;
+                (rec.iter().map(|x| (x - m).powi(2)).sum::<f64>() / rec.len() as f64).sqrt()
+            },
+            pick(1992),
+            pick(2003),
+            pick(2012),
+            pick(2015),
+            pick(2018)
         );
     }
-    println!(
-        "agreement {:.1} %, within one class {:.1} %; good or better: reported {:.1} %, simulated {:.1} %",
-        100.0 * diag / total,
-        100.0 * within1 / total,
-        100.0 * good(&confusion, true) / total,
-        100.0 * good(&confusion, false) / total
-    );
+    // Virtual water: the simulated domestic footprint against the record's global averages.
+    for (from, to) in [(1996, 2005), (2011, 2020)] {
+        let sel: Vec<_> = years
+            .iter()
+            .filter(|y| y.year >= from && y.year <= to)
+            .collect();
+        if sel.is_empty() {
+            continue;
+        }
+        let n = sel.len() as f64;
+        let mean = |k: fn(&upstream_game::food::FoodYear) -> f64| {
+            sel.iter().map(|y| k(y)).sum::<f64>() / n / 1e9
+        };
+        let rec = |k: fn(&upstream_game::food::Row) -> f64| {
+            sel.iter()
+                .map(|y| {
+                    f.history
+                        .get(&y.year)
+                        .map_or(0.0, |rows| rows.iter().map(k).sum::<f64>())
+                })
+                .sum::<f64>()
+                / n
+                / 1e9
+        };
+        let wf = mean(|y| y.wf_production_total());
+        let blue = mean(|y| y.wf_production_m3[1]);
+        let vi = mean(|y| y.vw_import_total());
+        let ve = mean(|y| y.vw_export_total());
+        let pop = c.state.population.max(1.0);
+        println!(
+            "{from}-{to}: production footprint {wf:.2} km3 (blue {blue:.3}; record at global averages {:.2}), virtual water import {vi:.2} (record {:.2}), export {ve:.2} (record {:.2}) km3; consumption {:.2} km3 = {:.0} l per person and day; dependence {:.2}; self-sufficiency {:.2}",
+            rec(|r| r.vw_production.iter().sum()),
+            rec(|r| r.vw_import.iter().sum()),
+            rec(|r| r.vw_export.iter().sum()),
+            wf + vi - ve,
+            (wf + vi - ve) * 1e12 / pop / 365.0,
+            sel.iter().map(|y| y.dependence).sum::<f64>() / n,
+            sel.iter().map(|y| y.self_sufficiency).sum::<f64>() / n
+        );
+    }
+    let spikes: Vec<i32> = years.iter().filter(|y| y.spike).map(|y| y.year).collect();
+    println!("price spikes: {spikes:?}");
+    if let Ok(p) = std::env::var("UPSTREAM_FOOD_OUT") {
+        std::fs::write(p, out).unwrap();
+    }
+    assert!(!years.is_empty());
 }

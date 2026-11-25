@@ -207,6 +207,8 @@ pub struct SeasonSummary {
     pub costs: CostDrivers,
     /// Hydropower of the season for the energy system (`energy.rs`).
     pub energy: crate::energy::EnergySummary,
+    /// The finished harvest year for the food system (`food.rs`), once a year.
+    pub food: crate::food::FoodSummary,
 }
 
 impl SeasonSummary {
@@ -237,6 +239,7 @@ impl SeasonSummary {
             borders: Vec::new(),
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
+            food: crate::food::FoodSummary::default(),
         }
     }
 
@@ -437,6 +440,7 @@ impl SummaryBuilder {
             borders,
             costs: CostDrivers::default(),
             energy: crate::energy::EnergySummary::default(),
+            food: crate::food::FoodSummary::default(),
         }
     }
 }

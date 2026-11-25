@@ -373,8 +373,9 @@ then 19-22):
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
-    class per reach, one out all out; against the NGP 2021 classification 30 % of the length in the same class, 75 % within
-    one, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
+    and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
+    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
@@ -382,9 +383,12 @@ then 19-22):
 18. Sub-daily hydrology: an hourly (or event) step for convective storms, flash floods of small catchments, urban
     runoff and the throttle of storm-water basins, nested in the daily model where it matters (rain intensity
     from the weather generator or disaggregated observations); the daily step hides these today.
-19. Virtual water and food trade (mechanic 7 of section 3.4): water embedded in the crops and goods the country
-    imports and exports, with irrigation, crop choice and trade as linked levers, and the dependence on foreign
-    water as a diplomacy and resilience factor.
+19. Virtual water and food trade (done 2026-11-25, `docs/modules/food-trade.md`; mechanic 7 of section 3.4): water
+    embedded in the crops and goods the country produces, imports and exports (FAOSTAT production and trade, CC BY 4.0;
+    footprints per tonne of Mekonnen and Hoekstra 2011, CC BY 3.0), with the yields of the simulated rainfed and
+    irrigated fields, crop choice, an irrigation programme, domestic sourcing and a food reserve as levers, world food
+    price spikes and the relations with the neighbours as the resilience and diplomacy factor, households and farmers
+    responding; harvest hindcast and water balance in `docs/validation.md`.
 20. Managed aquifer recharge (done 2026-11-25, `docs/modules/managed-recharge.md`): infiltration basins on the river's
     surplus above its mean flow, injection wells for treated wastewater and bank filtration wells as build actions;
     the take carries the nitrate and solids of its source water into the aquifer cell the next day; clogging after

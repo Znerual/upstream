@@ -55,9 +55,11 @@ var _hover_unit := -1
 var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
+var food_panel  # food.gd (Food window), set by main.gd
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
+var _law_food_anchor: Control  # heading of the Food and trade section of the law window
 var _law_buildings_anchor: Control  # heading of the Towns and buildings section of the law window
 var _preview_col: VBoxContainer
 var _tool_title: Label
@@ -155,7 +157,7 @@ func _build_bar() -> void:
 		if controller.tool != "":
 			_set_tools_open(true))
 	var windows: HBoxContainer = layout.add_top_group(4)
-	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["energy", "Energy"], ["health", "Health"]]:
+	for entry in [["research", "Research"], ["law", "Law"], ["supply", "Supply"], ["budget", "Budget"], ["energy", "Energy"], ["food", "Food"], ["health", "Health"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(windows, entry[1], func(): _toggle_window(id), true)
 
@@ -557,7 +559,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy, food")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
@@ -573,6 +575,10 @@ func _fill_window() -> void:
 			_set_title("Energy", "Electricity mix, hydropower, emissions and the rivers")
 			if energy_panel != null:
 				energy_panel.fill(self, _window_body)
+		"food":
+			_set_title("Food", "Harvests, food trade and the water in it")
+			if food_panel != null:
+				food_panel.fill(self, _window_body)
 
 
 ## "+1.25", "-0.40", "0.00" (never "-0.00").
@@ -885,6 +891,15 @@ func _fill_law() -> void:
 		_law_energy_anchor = _label(_window_body, "Energy and hydropower", 15)
 		for p in energy_laws:
 			_law_row(p)
+	# Food and trade: crop choice, the irrigation programme, domestic sourcing and the food
+	# reserve (docs/modules/food-trade.md).
+	var food_laws: Array = api.policies().filter(func(p): return p.get("food", false))
+	_law_food_anchor = null
+	if not food_laws.is_empty():
+		_window_body.add_child(HSeparator.new())
+		_law_food_anchor = _label(_window_body, "Food and trade", 15)
+		for p in food_laws:
+			_law_row(p)
 	_window_body.add_child(_law_preview_box)
 
 
@@ -1159,6 +1174,11 @@ func show_law_energy() -> void:
 	await _show_law_section("energy")
 
 
+## Opens the law window scrolled to its Food and trade section (UPSTREAM_PANEL=law_food).
+func show_law_food() -> void:
+	await _show_law_section("food")
+
+
 ## Opens the law window scrolled to its Towns and buildings section (UPSTREAM_PANEL=law_buildings).
 func show_law_buildings() -> void:
 	await _show_law_section("buildings")
@@ -1168,7 +1188,7 @@ func _show_law_section(section: String) -> void:
 	open_window("law")
 	await get_tree().process_frame
 	await get_tree().process_frame
-	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor}
+	var anchors := {"health": _law_health_anchor, "land": _law_land_anchor, "buildings": _law_buildings_anchor, "energy": _law_energy_anchor, "food": _law_food_anchor}
 	var anchor: Control = anchors.get(section)
 	if anchor != null and is_instance_valid(anchor):
 		var scroll: ScrollContainer = _window.get_meta("scroll")

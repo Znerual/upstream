@@ -1,0 +1,16 @@
+# Normal relative yield (Ya/Ym, FAO-33 Ky model) of the crops of the field model on the calibrated country set: the
+# area-weighted mean of 1991-2020 of `upstream-cli irrigation units` (build_country.py step irrigation,
+# data/processed/austria/irrigation/irrigation-seasons.csv). A year's yield anomaly is its relative yield over this
+# normal (sim/upstream-game/src/food.rs).
+source = "Field model run 1991-2020 on the calibrated country set (docs/validation, virtual water and food trade)."
+
+[normal_yield]
+winter_wheat = 0.903
+spring_cereal = 0.810
+maize_grain = 0.879
+soybean = 0.832
+sunflower = 0.820
+sugar_beet = 0.746
+potato = 0.647
+field_vegetables = 0.589
+orchard = 0.876

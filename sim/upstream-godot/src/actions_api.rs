@@ -426,6 +426,8 @@ fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> 
             Driver::RiverStress => "rivers below hydropower plants",
             Driver::HydroLoss => "hydropower lost to the laws",
             Driver::ImportShare => "electricity imports",
+            Driver::FoodPrice => "food prices",
+            Driver::FarmIncome => "farm income",
         }
         .to_string(),
         Cause::Policy(id) => format!(
@@ -1239,6 +1241,18 @@ impl UpstreamActions {
                             | PolicyKind::ResidualFlow
                             | PolicyKind::PeakingLimit
                             | PolicyKind::Renewables
+                    ),
+                );
+                // Food and trade (section "Food and trade"): crop choice, irrigation
+                // programme, domestic sourcing, food reserve.
+                d.set(
+                    "food",
+                    matches!(
+                        p.kind,
+                        PolicyKind::CropChoice
+                            | PolicyKind::IrrigationProgramme
+                            | PolicyKind::FoodSourcing
+                            | PolicyKind::FoodReserve
                     ),
                 );
                 d.to_variant()

@@ -394,6 +394,10 @@ pub struct SimInputs {
     /// the peaking limit.
     pub residual_flow_level: f64,
     pub peaking_limit_level: f64,
+    /// Food levers for the field model: effective level (0 to 1) of the crop-choice and the
+    /// irrigation programme (`food.rs`).
+    pub crop_choice_level: f64,
+    pub irrigation_programme_level: f64,
     /// Real price relative to the reference tariff.
     pub tariff_ratio: f64,
     /// Infrastructure capacities after condition (build, decay).
@@ -431,6 +435,9 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         energy_emissions: crate::energy::emissions(cfg, st),
         residual_flow_level: effective_by_kind(cfg, st, PolicyKind::ResidualFlow).clamp(0.0, 1.0),
         peaking_limit_level: effective_by_kind(cfg, st, PolicyKind::PeakingLimit).clamp(0.0, 1.0),
+        crop_choice_level: effective_by_kind(cfg, st, PolicyKind::CropChoice).clamp(0.0, 1.0),
+        irrigation_programme_level: effective_by_kind(cfg, st, PolicyKind::IrrigationProgramme)
+            .clamp(0.0, 1.0),
         tariff_ratio: tariff_ratio(cfg, st),
         capacity: crate::projects::capacity_totals(cfg, st),
         border_flow_factor: crate::diplomacy::border_flow_factors(cfg, st),
