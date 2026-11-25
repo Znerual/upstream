@@ -910,6 +910,9 @@ pub(crate) struct Inputs {
     sets: Vec<Option<ParamSet>>,
     pub(crate) unit_set: Vec<usize>,
     karst_share: Vec<f64>,
+    /// Share of every unit in the classes of the percolation table and their weighted capacity
+    /// (`--percolation-table`; `None`: the donors' percolation everywhere).
+    percolation: Option<(Vec<f64>, Vec<f64>)>,
     pattern: Option<basin::AquiferPattern>,
     /// Pattern level of every donor's calibration catchment (`None` for zones).
     levels: Vec<Option<basin::PatternLevel>>,
@@ -966,6 +969,15 @@ pub(crate) fn load_inputs(
     let (dates, forcing) = load_forcing(&need("forcing")?, &net, &latitude, &hargreaves)?;
     let karst_share =
         karst_share_per_unit(&net.labels, n, &need("lithology")?, &need("karst-table")?)?;
+    let percolation = match options.0.get("percolation-table") {
+        Some(t) => Some(crate::percolation_per_unit(
+            &net.labels,
+            n,
+            &need("lithology")?,
+            t,
+        )?),
+        None => None,
+    };
     let pattern = match options.0.get("aquifer-table") {
         Some(t) => Some(aquifer_pattern_per_unit(
             &net.labels,
@@ -1097,6 +1109,7 @@ pub(crate) fn load_inputs(
         sets,
         unit_set,
         karst_share,
+        percolation,
         pattern,
         levels,
         velocity_reference_km2: (options.get::<u8>("downstream-velocity", 1)? != 0).then(|| {
@@ -1201,7 +1214,17 @@ impl Inputs {
             .collect();
         model.unit_land = Some(
             (0..units.len())
-                .map(|k| set(k).basin.land.clone())
+                .map(|k| {
+                    let mut land = set(k).basin.land.clone();
+                    if let Some((share, value)) = &self.percolation {
+                        land.percolation = upstream_sim::land::blended_percolation(
+                            land.percolation,
+                            share[units[k]],
+                            value[units[k]],
+                        );
+                    }
+                    land
+                })
                 .collect(),
         );
         // The calibrated velocity holds up to the set's reference area; larger reaches take the
@@ -1697,6 +1720,11 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
     let mut body_capacity = vec![0.0f64; net.reaches.len()];
     let mut body_days = [0usize; 12];
     let elevation: Vec<f64> = net.geometry.iter().map(|g| g.mean_elevation_m).collect();
+    // Ice volume, area and specific balance of all glaciers at every hydrological year end
+    // (`--glacier-out CSV`).
+    let glacier_out = options.0.get("glacier-out").cloned();
+    let mut glacier_rows =
+        String::from("date,ice_volume_km3,glacier_area_km2,specific_balance_mm\n");
     for (k, (date, day)) in model.dates.iter().zip(&model.forcing).enumerate() {
         // Calendar day and year (glacier year end and geometry follow the dates).
         crate::glacier_cmd::set_date(&mut model.basin, date);
@@ -1708,6 +1736,16 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             w.hand_over(&mut model.basin, &elevation, k);
         }
         let d = model.basin.step(day);
+        if k == 0 || d.glacier_year_end.is_some() {
+            glacier_rows.push_str(&format!(
+                "{date},{:.4},{:.2},{}\n",
+                d.ice_volume_km3,
+                d.glacier_area_km2,
+                d.glacier_year_end
+                    .as_ref()
+                    .map_or(String::new(), |y| format!("{:.1}", y.specific_balance_mm))
+            ));
+        }
         for (s, &u) in sim.iter_mut().zip(&watched) {
             s.push(d.outflow[u]);
         }
@@ -1735,6 +1773,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
             body_days[m] += 1;
         }
+    }
+    if let Some(path) = &glacier_out {
+        fs::write(path, &glacier_rows).map_err(|e| format!("{path}: {e}"))?;
     }
     // Mean storage of every reservoir by calendar month from 1993 (`--reservoir-storage CSV`):
     // a check of the seasonal operation.

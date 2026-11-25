@@ -922,6 +922,16 @@ impl Basin {
         if let (Some(l), Some(a)) = (self.river_leakage.as_ref(), self.aquifer.as_mut()) {
             let length: Vec<f64> = self.river.reaches.iter().map(|r| r.length_km).collect();
             l.set_conductance(a, &length, mean_m3s);
+            // Lakes and reservoirs do not leak (their beds are sealed; `RiverLeakage::request`).
+            for (c, body) in a
+                .river_conductance_m2s
+                .iter_mut()
+                .zip(&self.river.waterbodies)
+            {
+                if body.is_some() {
+                    *c = 0.0;
+                }
+            }
         }
     }
 
@@ -1404,6 +1414,23 @@ impl Basin {
                 outflow.iter_mut().for_each(|q| *q /= count);
                 if self.river.channel.is_some() {
                     self.river.set_channel_reference(&outflow);
+                }
+                // Cells far below their river are judged once, on the steady heads without
+                // leakage of the first cycle's recharge (`LeakageParams::max_head_below_m`).
+                if let (Some(leak), Some(aquifer)) =
+                    (self.river_leakage.as_mut(), self.aquifer.as_ref())
+                    && leak.params.max_head_below_m > 0.0
+                    && leak.disconnected.is_empty()
+                {
+                    let mut dry = aquifer.clone();
+                    dry.river_conductance_m2s.clear();
+                    dry.steady_state(&recharge, &pumping, STEADY_TOLERANCE_MM, STEADY_MAX_STEPS);
+                    leak.disconnected = dry
+                        .cells
+                        .iter()
+                        .zip(&dry.head)
+                        .map(|(c, h)| c.drain_m - h > leak.params.max_head_below_m)
+                        .collect();
                 }
                 self.set_river_leakage_flow(&outflow);
             }
@@ -2010,7 +2037,11 @@ impl Basin {
                 recharge[i] += mm;
                 day.recharge += mm * self.river.reaches[i].area_km2 / self.total_area_km2;
             }
-            for (input, m3) in inputs.iter_mut().zip(leak.request(aquifer, 86_400.0)) {
+            let bodies: Vec<bool> = self.river.waterbodies.iter().map(Option::is_some).collect();
+            for (input, m3) in inputs
+                .iter_mut()
+                .zip(leak.request(aquifer, &bodies, 86_400.0))
+            {
                 input.withdrawal_m3 += m3;
                 leak_requested += m3;
             }
@@ -3934,6 +3965,7 @@ mod tests {
                     bed_conductivity_ms: 1e-4,
                     bed_thickness_m: 1.0,
                     max_share_of_flow: 0.5,
+                    max_head_below_m: 0.0,
                     min_mean_flow_m3s: 0.0,
                 });
                 basin.set_river_leakage_flow(&[0.2, 0.2, 0.5]);

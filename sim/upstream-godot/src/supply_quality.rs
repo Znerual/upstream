@@ -38,7 +38,10 @@ use upstream_sim::{
         industry,
         loads::Loads,
         river::{RiverParams, RiverQuality},
-        sources::{LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
+        sources::{
+            LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, running_surplus_mm,
+            unit_day,
+        },
         supply::{NodePeople, SourceClass, SupplyParams, SupplySystem, stage_by_name},
         treatment::TreatmentTrain,
     },
@@ -220,6 +223,10 @@ pub struct SupplyQuality {
     /// Annual precipitation, potential evapotranspiration and precipitation surplus of every
     /// unit in the spin-up cycle, mm (the inputs of `leaching_water`).
     water_mm: Vec<[f64; 3]>,
+    /// Running mean of every unit's precipitation surplus, mm per year (`running_surplus_mm` over
+    /// `nutrients.leaching_surplus_days`, started at the spin-up cycle's surplus); the leaching
+    /// rule takes it at every change of year.
+    surplus_mean_mm: Vec<f64>,
     air_ema: Vec<f64>,
     local_offset: f64,
     damping: f64,
@@ -522,6 +529,7 @@ impl SupplyQuality {
             prev_runoff_mm: vec![1.0; units],
             leaching_water: Vec::new(),
             water_mm: Vec::new(),
+            surplus_mean_mm: Vec::new(),
             air_ema: vec![8.0; units],
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
@@ -647,6 +655,16 @@ impl SupplyQuality {
 
     /// Recomputes the per-unit sources after a change of year, population, laws, plants or land.
     fn refresh(&mut self, year: i32) {
+        // The leached share follows the running surplus of the recent years.
+        if self.surplus_mean_mm.len() == self.units && self.water_mm.len() == self.units {
+            let rule = self.leaching_rule();
+            self.leaching_water = (0..self.units)
+                .map(|u| {
+                    let w = self.water_mm[u];
+                    rule.factor(w[0], w[1], self.surplus_mean_mm[u])
+                })
+                .collect();
+        }
         let t = f64::from(year) + 0.5;
         let rate = interp(&self.sewer, t + self.sewer_lead_years).clamp(0.0, 1.0);
         let calendar_rate = interp(&self.sewer, t).clamp(0.0, 1.0);
@@ -913,6 +931,7 @@ impl SupplyQuality {
             .iter()
             .map(|w| rule.factor(w[0], w[1], w[2]))
             .collect();
+        self.surplus_mean_mm = water_mm.iter().map(|w| w[2]).collect();
         self.water_mm = water_mm;
         self.dirty = true;
         let t = &self.table;
@@ -1028,6 +1047,12 @@ impl SupplyQuality {
         &self.water_mm
     }
 
+    /// Running mean of the precipitation surplus of every unit, mm per year (empty before the
+    /// layer is attached).
+    pub fn surplus_mean_mm(&self) -> &[f64] {
+        &self.surplus_mean_mm
+    }
+
     /// People per demand node from the population of the year.
     pub fn node_people(&self, year: i32) -> Vec<NodePeople> {
         let sewer = self.sewer_share(year);
@@ -1090,10 +1115,22 @@ impl SupplyQuality {
         }
     }
 
-    /// Keeps the runoff of the day for the loads of the next.
+    /// Keeps the runoff of the day for the loads of the next, and moves the running surplus of the
+    /// leaching rule (the unit's runoff with its drain, less the river water that leaked into its
+    /// cell).
     pub fn after_day(&mut self, day: &BasinDay) {
         if day.unit_runoff_mm.len() == self.units {
             self.prev_runoff_mm.clone_from(&day.unit_runoff_mm);
+            if self.surplus_mean_mm.len() == self.units {
+                let tau = self
+                    .table
+                    .num("nutrients.leaching_surplus_days")
+                    .unwrap_or(365.0);
+                for (u, mean) in self.surplus_mean_mm.iter_mut().enumerate() {
+                    let leak = day.aquifer_leak_mm.get(u).copied().unwrap_or(0.0);
+                    *mean = running_surplus_mm(*mean, day.unit_runoff_mm[u] - leak, tau);
+                }
+            }
         }
     }
 

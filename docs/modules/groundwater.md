@@ -87,7 +87,7 @@ to 5 cycles in a few seconds; after round 2 of the zones (2026-11-24: slowly dra
 calibrated aquifer values) both converge in 9 cycles with the same last change (3.85 mm of 655 mm). The start barely moves the scores of the country validation (median KGE unchanged, single
 gauges by at most 0.03 in 1963-1992), whose periods begin 13 years after the start (`docs/validation.md`).
 
-## 5. River leakage (`river_leakage.rs`; off)
+## 5. River leakage (`river_leakage.rs`)
 
 A cell drains to its river only while its head is above the drain level. Where the head lies below, a river with a
 permeable bed loses water to the aquifer: the gravel aquifers along the Danube, the March, the Leitha and the Mur take
@@ -102,7 +102,11 @@ the start of the day, as a withdrawal that is not a water use; the routing gives
 the cell as recharge the next day with the nitrate and solids of the river water (`GroundwaterQuality::inject`,
 `UnitGroundwater::cell_leak`, `cell_leak_n_g`). A request is at most half of the water that lifts the cell to the stage
 (no overshoot of the lagged coupling) and at most `max_share_of_flow` of the reach's outflow of the day before (a reach
-keeps water for the loads of its sources); reaches below `min_mean_flow_m3s` do not leak. The steady start of the heads
+keeps water for the loads of its sources); reaches below `min_mean_flow_m3s` do not leak, nor units with a lake or
+reservoir at their outlet (the routing takes a withdrawal of such a unit from the water body, whose bed is sealed by its
+deposits). Cells whose steady head without leakage (judged once, on the first spin-up cycle's recharge) lies more than
+`max_head_below_m` below their river are disconnected: a plateau or terrace above an incised valley, not the gravel floor
+beside a river (`RiverLeakage::disconnected`). The steady start of the heads
 (`Aquifer::steady_state`) takes the flux as a head-dependent term with the conductance capped so that `C M` stays within
 the same share of the mean flow, and the spin-up takes the river water out of the mean recharge it hands to the steady
 state; `Basin::spin_up` sets the conductance from every cycle's mean outflow. A pseudo-time step of the steady state
@@ -112,16 +116,19 @@ precipitation surplus of the leaching rule (`docs/modules/quality.md`) leaves ou
 unit's cell.
 
 Settings: `[river_leakage]` of `regions/common/groundwater.toml` (the game, `Game::with_spinup_landscape`, every package with an aquifer) and
-`upstream-cli country run --river-leakage TABLE`. **Off** (`enabled = false`): on the decision half of the GZUEV
-groundwater bodies no variant beat the model without leakage (docs/validation, "River leakage, recharge of
-the Pannonian lowland, ..."). The unit-sized cells lie far below small rivers of terrace plateaus (the Traun-Enns-Platte cell 28 m below
-its drain level), and every variant that lets those rivers leak dilutes groundwater whose nitrate the model already
-met; with only the large rivers leaking (mean flow from 50 m3/s) the Danube's water hardly reaches the cells of the
-GZUEV bodies. With leakage on, some reaches report season nitrate of several hundred mg/L (unit 747, a river of 68
-m3/s), a fault not found yet; it must be resolved before the leakage is turned on.
+`upstream-cli country run --river-leakage TABLE` (`build_country.py` passes the table to every country run). **On** since
+round 2 of the water accuracy (2026-11-25, docs/validation, "Round 2 of the water accuracy"), with cells more than 5 m
+below their river disconnected: on the decision half of the GZUEV groundwater bodies 0.48 against 0.51 without leakage
+(mean absolute log ratio; with every cell leaking 0.60, 10 m 0.49), reported half 0.41 against 0.44; country discharge
+unchanged (KGE median 0.666 / 0.631). Round 1 had left it off: the unit-sized cells lie far below small rivers of terrace
+plateaus (the Traun-Enns-Platte cell 28 m below its drain level), which poured river water into groundwater whose nitrate
+the model already met, and the season nitrate of several hundred mg/L that some reaches reported (unit 747) came from
+reservoirs: the request of a unit with a water body was taken from the body, a small reservoir was drained within days,
+and its nitrate stood in a few cubic metres (9,400 mg/L on 26 April 1950 in unit 747). Both are fixed: units with a water
+body do not leak, and cells far below their river take none.
 
 Tests: the flux of the river package on both sides of the riverbed and above the stage; the conductance from the
-riverbed and the hydraulic geometry, the size threshold and the table; the request never lifts a cell more than half
+riverbed and the hydraulic geometry, the size threshold and the table; units with a water body and disconnected cells take no river water; the request never lifts a cell more than half
 way to the stage and never takes more than the share of the flow; the taken water and mass wait a day and are
 conserved (`river_leakage.rs`); the steady state takes river water where the head lies below the river and drains
 recharge plus leakage (`groundwater.rs`); a basin whose outlet cell lies 45 m below its river takes water and nitrate

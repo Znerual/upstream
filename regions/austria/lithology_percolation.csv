@@ -1,0 +1,10 @@
+# Percolation capacity of the land column (land::Params::percolation, mm/day, the largest flow from the upper to the
+# lower response zone) per lithology class of the GeoSphere Austria map 1:500,000 (class names as in
+# grid/lithology.json): on a unit's share of these classes the value replaces the donor's calibrated percolation when
+# it is larger (land::blended_percolation; country runs and the country package only, a catchment calibration fits its
+# own). Sand and gravel conduct 1e-5 to 1e-1 m/s [FC79], far more than any percolation of the HBV range (0 to 8 mm/day,
+# Parajka et al. 2007, table I), so the value is a regionalisation constant: chosen on half of the GZUEV groundwater
+# bodies and of the discharge gauges among 1, 2, 4 and 8 mm/day (docs/validation, round 2 of the water accuracy).
+# [FC79] Freeze and Cherry 1979, Groundwater, table 2.2.
+class,percolation_mm_day,status,source
+"Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)",1.0,derived,"chosen on the split; the donor of the Pannonian gravel plains (Goellersbach, loess hills) percolates 0.17 mm/day"

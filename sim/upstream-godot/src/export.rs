@@ -179,6 +179,10 @@ pub struct Options {
     /// see `regions/austria/lithology_aquifer.csv`); without it the geology files carry no
     /// aquifer properties.
     pub aquifer_table: Option<String>,
+    /// Region's percolation table per lithology class (CSV `class,percolation_mm_day`,
+    /// `upstream_sim::land::PercolationTable`); with it `unit_attributes.csv` carries every unit's
+    /// share in the listed classes and their weighted percolation capacity.
+    pub percolation_table: Option<String>,
     /// Unit resolution, the `n` of `units-<n>` (200 for 5 km, 40 for 1 km units).
     pub units: u32,
     /// Package directory; must already hold the display terrain (`terrain.json`, `band.u8`).
@@ -417,12 +421,49 @@ pub fn export(options: &Options) -> Result<Summary, String> {
         }
         None => vec![0.0; units],
     };
-    let mut attributes = String::from("unit,elevation_m,latitude_deg,karst_share\n");
+    // Percolation of the listed lithology classes (`upstream_sim::land::blended_percolation`).
+    let percolation = match &options.percolation_table {
+        Some(table_path) => {
+            let header: serde_json::Value =
+                serde_json::from_str(&read_text(&format!("{grid}/lithology.json"))?)
+                    .map_err(|e| format!("lithology.json: {e}"))?;
+            let class = read(&format!("{grid}/lithology.bin"))?;
+            if class.len() != labels.len() {
+                return Err("lithology raster does not match the unit label grid".into());
+            }
+            let table = upstream_sim::land::PercolationTable::parse(&read_text(table_path)?)?;
+            let (mut listed, mut value) = (vec![0.0; 255], vec![0.0; 255]);
+            for (k, name) in header["classes"]
+                .as_object()
+                .ok_or("lithology.json has no classes")?
+            {
+                let i: usize = k.parse().map_err(|_| "bad class index")?;
+                if let (true, Some(p)) = (i < 255, table.get(name.as_str().unwrap_or(""))) {
+                    listed[i] = 1.0;
+                    value[i] = p;
+                }
+            }
+            Some((
+                forcing::unit_class_mean(&labels, &class, &listed, units),
+                forcing::unit_class_mean(&labels, &class, &value, units),
+            ))
+        }
+        None => None,
+    };
+    let mut attributes = String::from("unit,elevation_m,latitude_deg,karst_share");
+    if percolation.is_some() {
+        attributes.push_str(",percolation_share,percolation_mm_day");
+    }
+    attributes.push('\n');
     for u in 0..units {
         attributes.push_str(&format!(
-            "{u},{:.3},{:.6},{:.6}\n",
+            "{u},{:.3},{:.6},{:.6}",
             elevation[u], latitude[u], karst[u]
         ));
+        if let Some((share, value)) = &percolation {
+            attributes.push_str(&format!(",{:.6},{:.6}", share[u], value[u]));
+        }
+        attributes.push('\n');
     }
 
     // Observed discharge on the forcing dates.

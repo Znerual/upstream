@@ -564,6 +564,19 @@ impl Game {
         if package.params.land.frost.is_none() {
             model = model.with_frost_diagnostic(upstream_sim::land::FrostParams::default());
         }
+        // Lithology classes with a percolation capacity of their own (sand and gravel) replace the
+        // set's percolation on their share of a unit (`upstream_sim::land::blended_percolation`).
+        if let Some((share, value)) = &package.percolation {
+            let mut lands = model
+                .unit_land
+                .take()
+                .unwrap_or_else(|| vec![model.params.land.clone(); package.units()]);
+            for (u, land) in lands.iter_mut().enumerate() {
+                land.percolation =
+                    upstream_sim::land::blended_percolation(land.percolation, share[u], value[u]);
+            }
+            model.unit_land = Some(lands);
+        }
         let mut dead_storage_mm = 0.0;
         if let Some(aq) = &package.aquifer {
             let aquifer = match &package.zones {
@@ -1398,6 +1411,7 @@ mod tests {
             } else {
                 vec![0.0; 3]
             },
+            percolation: None,
             observed_m3s: obs,
             zones: None,
             owners: None,

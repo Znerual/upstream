@@ -407,9 +407,100 @@ pub fn soil_and_response(
     }
 }
 
+/// Percolation capacity of a unit whose rocks are partly listed with a percolation capacity of
+/// their own (the region's table per lithology class, for example free-draining sand and gravel),
+/// mm per day: the donor's calibrated value on the unlisted share, the listed values on theirs,
+/// `p = p_donor (1 - s) + s max(p_l, p_donor)` with `listed_share = s = sum_c s_c`,
+/// `listed_mm_day = sum_c s_c p_c` and `p_l` its mean over the listed share (shares of the unit's
+/// mapped cells): the listed rocks never percolate slower than the donor's own. A donor calibrated on loess
+/// hills percolates at most a few tenths of a millimetre a day; carried to a gravel plain it turned
+/// half of the seepage into interflow (docs/validation, round 2 of the water accuracy).
+pub fn blended_percolation(donor_mm_day: f64, listed_share: f64, listed_mm_day: f64) -> f64 {
+    let s = listed_share.clamp(0.0, 1.0);
+    if s <= 0.0 {
+        return donor_mm_day;
+    }
+    // Sand and gravel are never slower than the donor's own substrate.
+    let listed = (listed_mm_day.max(0.0) / s).max(donor_mm_day);
+    (donor_mm_day * (1.0 - s) + s * listed).max(0.0)
+}
+
+/// Percolation capacity per lithology class (`class,percolation_mm_day[,status,source]`; classes
+/// not listed keep the donor's value).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct PercolationTable {
+    pub rows: Vec<(String, f64)>,
+}
+
+impl PercolationTable {
+    /// Parses the CSV table (`#` comments, quoted fields allowed).
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut lines = text
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with('#'));
+        let header = split_csv(lines.next().ok_or("percolation table: empty")?);
+        let col = |n: &str| {
+            header
+                .iter()
+                .position(|h| h == n)
+                .ok_or(format!("percolation table: no column {n}"))
+        };
+        let (cc, cp) = (col("class")?, col("percolation_mm_day")?);
+        let mut rows = Vec::new();
+        for l in lines {
+            let f = split_csv(l);
+            let v: f64 = f
+                .get(cp)
+                .and_then(|x| x.parse().ok())
+                .ok_or(format!("percolation table: bad value in {l:?}"))?;
+            if !(0.0..=1000.0).contains(&v) {
+                return Err(format!("percolation table: {v} out of range"));
+            }
+            rows.push((f.get(cc).cloned().unwrap_or_default(), v));
+        }
+        Ok(Self { rows })
+    }
+
+    /// Percolation capacity of a class, mm per day (`None`: not listed).
+    pub fn get(&self, class: &str) -> Option<f64> {
+        self.rows.iter().find(|(c, _)| c == class).map(|(_, v)| *v)
+    }
+}
+
+/// Splits a CSV line at commas outside double quotes and removes the quotes.
+fn split_csv(line: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let (mut cur, mut quoted) = (String::new(), false);
+    for ch in line.chars() {
+        match ch {
+            '"' => quoted = !quoted,
+            ',' if !quoted => out.push(std::mem::take(&mut cur).trim().to_string()),
+            _ => cur.push(ch),
+        }
+    }
+    out.push(cur.trim().to_string());
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listed_rocks_take_their_own_percolation() {
+        assert_eq!(blended_percolation(0.17, 0.0, 0.0), 0.17);
+        // A donor that percolates faster than the listed rock keeps its value.
+        assert!((blended_percolation(3.0, 0.5, 0.5 * 2.0) - 3.0).abs() < 1e-12);
+        // Two thirds gravel at 4 mm/day: 0.17 / 3 + 2 * 4 / 3.
+        let p = blended_percolation(0.17, 2.0 / 3.0, 2.0 / 3.0 * 4.0);
+        assert!((p - (0.17 / 3.0 + 8.0 / 3.0)).abs() < 1e-12);
+        let t = PercolationTable::parse(
+            "# c\nclass,percolation_mm_day,status\n\"Quaternary: x, y\",4.0,estimated\n",
+        )
+        .unwrap();
+        assert_eq!(t.get("Quaternary: x, y"), Some(4.0));
+        assert_eq!(t.get("loess"), None);
+    }
 
     /// Small deterministic generator so tests need no dependency.
     struct Lcg(u64);

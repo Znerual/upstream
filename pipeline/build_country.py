@@ -157,7 +157,9 @@ class Country:
             return None
         if "bands" in g:  # a band table built elsewhere (path from the repository root)
             return ROOT / g["bands"]
-        return self.dir / f"glaciers/inventory-{g['start_inventory']}/{self.units().name}/glacier-bands.csv"
+        # On the surface of the inventory date with `start_surface = true` (docs/modules/snow-glacier.md).
+        suffix = "-surface" if g.get("start_surface") else ""
+        return self.dir / f"glaciers/inventory-{g['start_inventory']}{suffix}/{self.units().name}/glacier-bands.csv"
 
     def glaciers(self):
         """Glacier band tables of the start inventory (docs/modules/snow-glacier.md, "Start geometry")."""
@@ -176,13 +178,26 @@ class Country:
             br.python("rasterize_glaciers.py", files[0], self.dir / "grid/dem", grid, "--id-column", "nr",
                       "--area-column", "", "--source", f"Austrian Glacier Inventory {inv['year']}, CC BY 3.0",
                       *[a for f in files[1:] for a in ("--more", f)])
+        # The surface of the inventory date: the bands are raised by the ice lost until the region's
+        # `surface_inventory` (rasterised for that), the inventory nearest the terrain model's survey.
+        later = settings.get("surface_inventory") if g.get("start_surface") else None
+        surface = []
+        if later and later > inv["year"]:
+            inv_later = next(i for i in settings["inventories"] if i["year"] == later)
+            files_later = sorted((raw / inv_later["name"]).rglob("*.shp"))
+            grid_later = self.dir / f"glaciers/inventory-{later}/glacier-grid"
+            if self.missing(f"glaciers/inventory-{later}/glacier-grid.bin"):
+                br.python("rasterize_glaciers.py", files_later[0], self.dir / "grid/dem", grid_later, "--id-column",
+                          "nr", "--area-column", "", "--source", f"Austrian Glacier Inventory {later}, CC BY 3.0",
+                          *[a for f in files_later[1:] for a in ("--more", f)])
+            surface = ["--surface-later", grid_later]
         bands = self.glacier_bands()
         if self.force or not bands.exists():
             br.run(CLI, "glaciers", self.units(), "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
-                   "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin",
+                   "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin", *surface,
                    "--out", bands.parent)
         (bands.parent / "glaciers.json").write_text(json.dumps({
-            "source": inv["name"], "year": inv["year"],
+            "source": inv["name"], "year": inv["year"], **({"surface_inventory": later} if surface else {}),
             "hydrological_year_start": settings.get("hydrological_year_start", "10-01")}, indent=1))
 
     def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
@@ -405,7 +420,15 @@ class Country:
         settings = self.region["lithology_settings"]
         return ["--forcing", self.units() / "forcing", "--latitude-raster", self.dir / "grid/dem_lat.bin",
                 "--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"],
-                "--donors", self.donors()]
+                "--donors", self.donors(), *self.percolation_args(),
+                "--river-leakage", ROOT / "regions/common/groundwater.toml"]
+
+    def percolation_args(self) -> list:
+        """`--percolation-table` of the region (`[lithology_settings] percolation_table`): lithology classes with a
+        percolation capacity of their own replace the donors' value on their share of a unit (country runs and the
+        country package only; a catchment calibration fits its own percolation)."""
+        table = self.region["lithology_settings"].get("percolation_table")
+        return ["--percolation-table", ROOT / table] if table else []
 
     def regionalise(self):
         length = self.config.get("regionalisation", {}).get("length_km", 100)
@@ -708,7 +731,7 @@ class Country:
         blocks = self.config["grid"]["unit_blocks"]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
                "--catchment", self.dir, "--karst-table", settings["karst_table"], "--aquifer-table",
-               settings["aquifer_table"], "--units", blocks, "--out", out)
+               settings["aquifer_table"], *self.percolation_args(), "--units", blocks, "--out", out)
         water_use = ROOT / "regions" / self.config["country"] / "water_use.toml"
         if (self.dir / f"population/{units.name}").is_dir():
             br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_demand", "--",
