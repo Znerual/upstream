@@ -98,9 +98,17 @@ pub fn user_path(dir: &Path) -> PathBuf {
 }
 
 /// The cached maxima of the package in `dir` under `key`: the shipped file first, then the user
-/// cache.
+/// cache. With `UPSTREAM_IGNORE_SHIPPED_CACHE` set (the loading check, which times a load that
+/// simulates the record without touching the package), only the user cache is read.
 pub fn load(dir: &Path, key: &str) -> Option<Vec<Vec<f64>>> {
-    read_file(&path(dir), key).or_else(|| read_file(&user_path(dir), key))
+    let ignore_shipped =
+        std::env::var_os("UPSTREAM_IGNORE_SHIPPED_CACHE").is_some_and(|v| !v.is_empty());
+    let shipped = if ignore_shipped {
+        None
+    } else {
+        read_file(&path(dir), key)
+    };
+    shipped.or_else(|| read_file(&user_path(dir), key))
 }
 
 /// Stores computed maxima of the package in `dir`: in the user cache, or in the package while
