@@ -1,0 +1,284 @@
+//! The land phase on the GPU (`upstream_gpu::land`) against the CPU land phase of the basin model:
+//! synthetic basins with and without land cover, layered soil, frozen ground, compaction,
+//! soakaways, the lower zone or an aquifer, and hourly rain, stepped for four years on the CPU and
+//! with the GPU engine attached; daily outflows, stores and the water balance within the f32
+//! tolerance, and runs on the GPU identical to each other. Every test runs on each hardware adapter
+//! that is present and passes without running anything when there is none.
+
+use std::sync::Arc;
+
+use upstream_gpu::AdapterChoice;
+use upstream_gpu::land::{GpuDevice, GpuLand};
+use upstream_sim::basin::{AquiferParams, Basin, BasinParams, UnitGeometry, build_aquifer};
+use upstream_sim::groundwater::Link;
+use upstream_sim::land::{Forcing, FrostParams, Params, State};
+use upstream_sim::land_batch::LandHandle;
+use upstream_sim::landcover::{ClassTable, LandCover, LandCoverParams};
+use upstream_sim::rain_cascade::CascadeParams;
+use upstream_sim::river::Reach;
+use upstream_sim::soil::SoilLayers;
+use upstream_sim::subdaily::SubdailyLayer;
+
+const COMMON: &str = include_str!("../../../regions/common/landcover.toml");
+const CASCADE: &str = include_str!("../../../regions/austria/rain_cascade.toml");
+const UNITS: usize = 12;
+
+fn devices() -> Vec<Arc<GpuDevice>> {
+    [
+        AdapterChoice::Nvidia,
+        AdapterChoice::Amd,
+        AdapterChoice::Intel,
+    ]
+    .iter()
+    .filter_map(|c| GpuDevice::open(c).ok())
+    .collect()
+}
+
+fn reaches() -> Vec<Reach> {
+    (0..UNITS)
+        .map(|i| Reach {
+            downstream: (i + 1 < UNITS).then(|| (i + 1 + usize::from(i % 3 == 0)).min(UNITS - 1)),
+            area_km2: 6.0 + (i % 5) as f64 * 3.0,
+            length_km: 3.0,
+        })
+        .collect()
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Case {
+    cover: bool,
+    layers: bool,
+    frost: bool,
+    aquifer: bool,
+    hours: bool,
+}
+
+fn basin(case: Case) -> Basin {
+    let mut land = Params::default();
+    if case.layers {
+        land.layers = Some(SoilLayers {
+            infiltration_capacity_mm: 60.0,
+            ..SoilLayers::default()
+        });
+    }
+    if case.frost {
+        land.frost = Some(FrostParams::default());
+    }
+    let initial = land.initial_state(0.5, 30.0);
+    let mut b = Basin::new(
+        reaches(),
+        BasinParams {
+            land,
+            velocity_ms: 0.8,
+        },
+        initial.clone(),
+    );
+    if case.cover {
+        let table = ClassTable::parse(COMMON).unwrap();
+        let n = table.land_classes().len();
+        let shares: Vec<Vec<f64>> = (0..UNITS)
+            .map(|u| {
+                let mut s: Vec<f64> = (0..n).map(|k| ((u * 7 + k * 3) % 5) as f64).collect();
+                // Some empty classes, so that skipped tiles occur.
+                s[(u + 2) % n] = 0.0;
+                s
+            })
+            .collect();
+        let area: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
+        let elevation: Vec<f64> = (0..UNITS).map(|u| 400.0 + 120.0 * u as f64).collect();
+        let mut layer = LandCover::new(
+            &table,
+            LandCoverParams::default(),
+            &shares,
+            &shares,
+            &area,
+            &elevation,
+            &initial,
+        );
+        layer.co2_ppm = 450.0;
+        layer.skip_empty_tiles = true;
+        layer.set_disconnected(3, 0.5);
+        b = b.with_landcover(layer);
+    }
+    if case.layers {
+        b.set_compaction(1, 0.6);
+        b.compaction_reference = 0.1;
+    }
+    if case.aquifer {
+        let geometry: Vec<UnitGeometry> = (0..UNITS)
+            .map(|u| UnitGeometry {
+                mean_elevation_m: 900.0 - 20.0 * u as f64,
+                outlet_elevation_m: 600.0 - 15.0 * u as f64,
+            })
+            .collect();
+        let links: Vec<Link> = (0..UNITS - 1)
+            .map(|u| Link {
+                a: u,
+                b: u + 1,
+                width_m: 2000.0,
+                distance_m: 3000.0,
+            })
+            .collect();
+        let aq = AquiferParams {
+            conductivity_ms: 1e-4,
+            specific_yield: 0.05,
+            thickness_m: 50.0,
+            drain_time_days: 60.0,
+        };
+        b = b.with_aquifer(build_aquifer(&reaches(), &geometry, links, &aq));
+    }
+    if case.hours {
+        let cascade = CascadeParams::from_toml(CASCADE).unwrap();
+        let nested: Vec<bool> = (0..UNITS).map(|u| u.is_multiple_of(2)).collect();
+        b.subdaily = Some(SubdailyLayer::new(cascade, nested, vec![2.0; UNITS], 99));
+    }
+    b
+}
+
+/// Daily forcing with a seasonal cycle, cold winters, storms and dry spells.
+fn forcing(day: usize) -> Vec<Forcing> {
+    let season = (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+    (0..UNITS)
+        .map(|u| {
+            let x = ((day * 37 + u * 11) % 23) as f64 / 23.0;
+            let storm = if (day + u).is_multiple_of(29) { 55.0 } else { 0.0 };
+            Forcing {
+                precipitation: if x < 0.45 {
+                    18.0 * x * x + storm
+                } else {
+                    storm
+                },
+                temperature: 7.0 - 13.0 * season - 0.4 * u as f64 + 5.0 * (x - 0.5),
+                pet: (2.0 - 1.8 * season).max(0.0) * (0.6 + x),
+            }
+        })
+        .collect()
+}
+
+struct Run {
+    outflow: Vec<Vec<f64>>,
+    columns: Vec<State>,
+    storage: Vec<f64>,
+    balance_error: f64,
+}
+
+fn run(mut b: Basin, days: usize) -> Run {
+    let area: f64 = reaches().iter().map(|r| r.area_km2).sum();
+    let start = b.storage_mm();
+    let (mut input, mut output) = (0.0, 0.0);
+    let mut outflow = Vec::with_capacity(days);
+    let mut storage = Vec::with_capacity(days);
+    for d in 0..days {
+        let day = b.step(&forcing(d));
+        input += day.precipitation;
+        output += day.evapotranspiration + day.outflow[UNITS - 1] * 86_400.0 / (area * 1000.0);
+        outflow.push(day.outflow.clone());
+        storage.push(b.storage_mm());
+    }
+    Run {
+        balance_error: start + input - output - b.storage_mm(),
+        outflow,
+        columns: b.columns.clone(),
+        storage,
+    }
+}
+
+fn compare(case: Case, cpu: &Run, gpu: &Run) -> (f64, f64) {
+    let peak = cpu
+        .outflow
+        .iter()
+        .flatten()
+        .fold(0.0f64, |a, &b| a.max(b.abs()));
+    let mut q = 0.0f64;
+    for (a, b) in cpu.outflow.iter().zip(&gpu.outflow) {
+        for (x, y) in a.iter().zip(b) {
+            q = q.max((x - y).abs() / peak);
+        }
+    }
+    let mut s = 0.0f64;
+    for (a, b) in cpu.storage.iter().zip(&gpu.storage) {
+        s = s.max((a - b).abs());
+    }
+    println!(
+        "{case:?}: max outflow difference {q:.2e} of the peak, storage {s:.2e} mm; balance error CPU {:.2e}, GPU {:.2e} mm",
+        cpu.balance_error, gpu.balance_error
+    );
+    (q, s)
+}
+
+fn with_engine(mut b: Basin, dev: &Arc<GpuDevice>, engine_hours: bool) -> Basin {
+    let cascade = CascadeParams::from_toml(CASCADE).unwrap();
+    let engine = GpuLand::new(Arc::clone(dev), engine_hours.then_some(&cascade)).unwrap();
+    let mut h = LandHandle::new(Arc::new(engine));
+    h.engine_hours = engine_hours;
+    b.land_engine = Some(h);
+    b
+}
+
+const DAYS: usize = 4 * 365;
+
+#[test]
+fn land_phase_on_the_gpu_matches_the_cpu() {
+    let devs = devices();
+    if devs.is_empty() {
+        println!("no GPU adapter: nothing to compare");
+        return;
+    }
+    let cases = [
+        Case {
+            cover: false,
+            layers: false,
+            frost: false,
+            aquifer: false,
+            hours: false,
+        },
+        Case {
+            cover: false,
+            layers: true,
+            frost: true,
+            aquifer: false,
+            hours: false,
+        },
+        Case {
+            cover: true,
+            layers: false,
+            frost: false,
+            aquifer: false,
+            hours: false,
+        },
+        Case {
+            cover: true,
+            layers: true,
+            frost: true,
+            aquifer: false,
+            hours: true,
+        },
+        Case {
+            cover: true,
+            layers: true,
+            frost: false,
+            aquifer: true,
+            hours: true,
+        },
+    ];
+    for dev in &devs {
+        println!("adapter {}", dev.describe());
+        for case in cases {
+            let cpu = run(basin(case), DAYS);
+            let gpu = run(with_engine(basin(case), dev, false), DAYS);
+            let (q, s) = compare(case, &cpu, &gpu);
+            assert!(q < 1e-5, "{case:?}: outflow differs by {q:.2e} of the peak");
+            assert!(s < 1e-3, "{case:?}: storage differs by {s:.2e} mm");
+            assert!(
+                gpu.balance_error.abs() < 1e-3,
+                "{case:?}: GPU balance error"
+            );
+            for (c, g) in cpu.columns.iter().zip(&gpu.columns) {
+                assert!((c.total() - g.total()).abs() < 1e-2, "{c:?} {g:?}");
+            }
+            // Run to run on the GPU: identical.
+            let again = run(with_engine(basin(case), dev, false), DAYS);
+            assert_eq!(gpu.outflow, again.outflow, "{case:?}: GPU runs differ");
+        }
+    }
+}

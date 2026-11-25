@@ -68,36 +68,36 @@ impl LandCoverParams {
 /// Land-cover layer attached to a [`crate::basin::Basin`].
 #[derive(Clone, Debug)]
 pub struct LandCover {
-    classes: Vec<ClassParams>,
+    pub(crate) classes: Vec<ClassParams>,
     pub params: LandCoverParams,
-    peak_doy: f64,
-    co2_reference_ppm: f64,
-    co2_slope_per_ppm: f64,
+    pub(crate) peak_doy: f64,
+    pub(crate) co2_reference_ppm: f64,
+    pub(crate) co2_slope_per_ppm: f64,
     /// Share of every unit covered by every land class; each row sums to 1.
-    shares: Vec<Vec<f64>>,
+    pub(crate) shares: Vec<Vec<f64>>,
     /// Tile state `[unit][class]`: snow over the tile, soil and response zones over its
     /// pervious share.
-    tiles: Vec<Vec<State>>,
+    pub(crate) tiles: Vec<Vec<State>>,
     /// Basin means over the reference mix.
-    reference_root_m: f64,
-    reference_melt_scale: f64,
+    pub(crate) reference_root_m: f64,
+    pub(crate) reference_melt_scale: f64,
     /// Unit properties for the CO2 factor.
-    pressure_kpa: Vec<f64>,
+    pub(crate) pressure_kpa: Vec<f64>,
     area_km2: Vec<f64>,
     /// Mean wind at 2 m used in the CO2 factor, m s-1.
     pub wind_2m_ms: f64,
     /// Atmospheric CO2 concentration, ppm.
     pub co2_ppm: f64,
     /// Evapotranspiration of every unit on the last step, mm over its land (interception included).
-    last_et: Vec<f64>,
+    pub(crate) last_et: Vec<f64>,
     /// Share of the impervious surface of every unit that drains to soakaways (storm-water
     /// lever, 0 to 1).
-    disconnected: Vec<f64>,
+    pub(crate) disconnected: Vec<f64>,
     /// Runoff of the connected impervious surfaces of every unit on the last step, mm over its
     /// land (the inflow of a storm-water basin).
-    last_sealed: Vec<f64>,
+    pub(crate) last_sealed: Vec<f64>,
     /// Evapotranspiration of every tile on the last step, `[unit][class]`, mm over the tile.
-    last_class_et: Vec<Vec<f64>>,
+    pub(crate) last_class_et: Vec<Vec<f64>>,
     /// Skip the tiles without area (their fluxes have weight zero and their stores do not count:
     /// a tile that grows from zero takes the stores of the area it receives, `change_shares`), except in
     /// the units of `step_all`. Off by default: then every tile is stepped, as before.
@@ -250,7 +250,7 @@ impl LandCover {
     /// to the reference mix; with the layered soil also the class's rooting depth, root
     /// distribution and surface infiltration factor (the topsoil stays the reference
     /// topsoil, see [`crate::soil::SoilLayers::capacities`]).
-    fn tile_params(&self, base: &land::Params, class: &ClassParams) -> land::Params {
+    pub(crate) fn tile_params(&self, base: &land::Params, class: &ClassParams) -> land::Params {
         let mut p = base.clone();
         p.field_capacity =
             (base.field_capacity * class.root_depth_m / self.reference_root_m).max(1.0);

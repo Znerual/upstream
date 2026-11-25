@@ -219,6 +219,36 @@ impl SnowLayer {
     }
 }
 
+/// Land parameters of unit `i` as the land phase uses them: the unit's set (`unit_land`, else
+/// `base`), with the unit's compaction against the reference and the hourly rain shares `hours`
+/// in its layered soil (a copy only when one of them applies).
+pub(crate) fn unit_land_params<'a>(
+    unit_land: Option<&'a [Params]>,
+    base: &'a Params,
+    compaction: &[f64],
+    compaction_reference: f64,
+    i: usize,
+    hours: Option<[f64; 24]>,
+) -> std::borrow::Cow<'a, Params> {
+    let p = unit_land.map_or(base, |u| &u[i]);
+    // A compacted unit runs its layered soil with the lower infiltration capacity (relative to
+    // the compaction of the calibration period when a reference is set).
+    let c = compaction.get(i).copied().unwrap_or(0.0);
+    match &p.layers {
+        Some(_) if c > 0.0 || compaction_reference > 0.0 || hours.is_some() => {
+            let mut q = p.clone();
+            if let Some(l) = q.layers.as_mut() {
+                l.compaction = c;
+                l.compaction_reference = compaction_reference;
+                // A nested unit: the infiltration excess of the hourly rain.
+                l.rain_hours = hours;
+            }
+            std::borrow::Cow::Owned(q)
+        }
+        _ => std::borrow::Cow::Borrowed(p),
+    }
+}
+
 /// Land column step with the snowpack of unit `i` instead of the degree-day routine.
 /// The pack applies the land parameters' rain and snow corrections (undercatch) after its
 /// rain/snow partition, as the land routine does; sublimation counts as
@@ -560,6 +590,18 @@ pub struct SpinUp {
     pub reference_storage_mm: f64,
 }
 
+/// What [`Basin::begin_day`] prepares for the rest of the day.
+#[derive(Clone, Debug, Default)]
+pub struct DayStart {
+    /// Set on the day the glacier year end ran.
+    pub glacier_year_end: Option<GlacierYearEnd>,
+    /// Hourly shares of the day's rain of every unit (`None`: no hourly step or no rain).
+    pub shapes: Vec<Option<[f64; 24]>>,
+    /// Whether the hours of the nested units are drawn on the land engine (the shapes are then
+    /// filled by the land phase).
+    pub engine_hours: bool,
+}
+
 /// Result of one day for the whole basin.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BasinDay {
@@ -707,6 +749,9 @@ pub struct Basin {
     /// Hourly step nested in the daily model for some units ([`crate::subdaily`]); `None` (and
     /// units not nested) run the daily model unchanged.
     pub subdaily: Option<SubdailyLayer>,
+    /// Engine that runs the land phase of the day ([`crate::land_batch`], the GPU); `None` runs
+    /// it on the CPU.
+    pub land_engine: Option<crate::land_batch::LandHandle>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -743,6 +788,7 @@ impl Basin {
             sediment: None,
             managed_recharge: None,
             subdaily: None,
+            land_engine: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -1378,69 +1424,130 @@ impl Basin {
 
     /// Advances one day; with `weather` (one entry per unit) and a [`SnowLayer`] attached,
     /// snow is simulated by the snow layer's melt model instead of the degree-day routine.
+    ///
+    /// The day runs in three parts: [`Basin::begin_day`] (glacier year end, hourly rain of the
+    /// nested units), the land phase (the land columns of all units, independent of each other;
+    /// on the CPU, or on a [`crate::land_batch::LandEngine`] when one is attached) and the rest
+    /// (karst, glaciers, water use, aquifer, wetlands, routing, quality) on the CPU.
     pub fn step_weather(
         &mut self,
         forcing: &[Forcing],
         weather: Option<&[DailyWeather]>,
     ) -> BasinDay {
+        let mut start = self.begin_day(forcing);
+        let fluxes = self.land_phase(forcing, weather, &mut start);
+        self.finish_day(forcing, weather, start, fluxes)
+    }
+
+    /// First part of a day: the glacier year end on its day and the hourly rain of the nested
+    /// units (the shares of every unit's daily precipitation per hour; `None` for units without
+    /// the hourly step or without rain).
+    pub fn begin_day(&mut self, forcing: &[Forcing]) -> DayStart {
         assert_eq!(forcing.len(), self.columns.len(), "one forcing per unit");
-        let mut day = BasinDay::default();
-        if self
+        let glacier_year_end = if self
             .glaciers
             .as_ref()
             .is_some_and(|g| g.year_start_doy == self.day_of_year)
         {
-            day.glacier_year_end = self.end_of_hydrological_year();
-        }
-        let mut runoff = Vec::with_capacity(forcing.len());
-        let mut recharge = Vec::with_capacity(forcing.len());
-        let mut erosion = self.sediment.as_ref().map(|_| SedimentInput {
-            compaction_reference: self.compaction_reference,
-            ..SedimentInput::default()
-        });
-        let lower_zone = self.aquifer.is_none();
+            self.end_of_hydrological_year()
+        } else {
+            None
+        };
         let day_of_year = self.day_of_year;
-        // Sub-daily step: the day's rain of the nested units in hours.
+        // Sub-daily step: the day's rain of the nested units in hours (on the land engine when it
+        // draws the hours itself).
         let n_all = forcing.len();
-        let mut fast_mm = vec![0.0; n_all];
-        let mut storm_hours: Vec<Option<([f64; 24], [f64; 24])>> = vec![None; n_all];
-        let mut storm_inflow_mm = vec![0.0; n_all];
-        if let Some(sd) = self.subdaily.as_mut() {
+        let engine_hours = self.subdaily.is_some()
+            && self
+                .land_engine
+                .as_ref()
+                .is_some_and(crate::land_batch::LandHandle::hours_on_engine);
+        if !engine_hours && let Some(sd) = self.subdaily.as_mut() {
             let p: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
             sd.begin_day(&p, day_of_year);
         }
-        let shapes: Vec<Option<[f64; 24]>> = (0..n_all)
-            .map(|i| self.subdaily.as_ref().and_then(|s| s.shape(i)))
-            .collect();
-        for (i, (((state, f), reach), &land)) in self
-            .columns
-            .iter_mut()
-            .zip(forcing)
-            .zip(&self.river.reaches)
-            .zip(&self.land_fraction)
-            .enumerate()
-        {
-            let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
-            // A compacted unit runs its layered soil with the lower infiltration capacity (relative
-            // to the compaction of the calibration period when a reference is set).
-            let compacted;
-            let c = self.compaction.get(i).copied().unwrap_or(0.0);
-            let reference = self.compaction_reference;
-            let hours = shapes[i];
-            let p = match &p.layers {
-                Some(_) if c > 0.0 || reference > 0.0 || hours.is_some() => {
-                    let mut q = p.clone();
-                    if let Some(l) = q.layers.as_mut() {
-                        l.compaction = c;
-                        l.compaction_reference = reference;
-                        // A nested unit: the infiltration excess of the hourly rain.
-                        l.rain_hours = hours;
-                    }
-                    compacted = q;
-                    &compacted
-                }
-                _ => p,
+        let shapes: Vec<Option<[f64; 24]>> = if engine_hours {
+            vec![None; n_all]
+        } else {
+            (0..n_all)
+                .map(|i| self.subdaily.as_ref().and_then(|s| s.shape(i)))
+                .collect()
+        };
+        DayStart {
+            glacier_year_end,
+            shapes,
+            engine_hours,
+        }
+    }
+
+    /// Land phase of a day: steps the land column (and its land-cover tiles) of every unit and
+    /// returns its fluxes, mm over the unit's land. Runs on the attached land engine when it can
+    /// (no energy-balance snow layer with weather), else on the CPU.
+    fn land_phase(
+        &mut self,
+        forcing: &[Forcing],
+        weather: Option<&[DailyWeather]>,
+        start: &mut DayStart,
+    ) -> Vec<land::Fluxes> {
+        let lower_zone = self.aquifer.is_none();
+        if let Some(handle) = self.land_engine.take() {
+            let result = if weather.is_none() || self.snow.is_none() {
+                Some(handle.step_basin(self, forcing, start, lower_zone))
+            } else {
+                None
             };
+            match result {
+                Some(Ok(f)) => {
+                    if start.engine_hours {
+                        start.shapes = (0..forcing.len())
+                            .map(|i| self.subdaily.as_ref().and_then(|s| s.shape(i)))
+                            .collect();
+                    }
+                    self.land_engine = Some(handle);
+                    return f;
+                }
+                Some(Err(e)) => handle.report_failure(&e),
+                None => {}
+            }
+            self.land_engine = Some(handle);
+            if start.engine_hours {
+                // The hours were to be drawn on the engine: draw them here instead.
+                if let Some(sd) = self.subdaily.as_mut() {
+                    let p: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
+                    sd.begin_day(&p, self.day_of_year);
+                }
+                start.shapes = (0..forcing.len())
+                    .map(|i| self.subdaily.as_ref().and_then(|s| s.shape(i)))
+                    .collect();
+                start.engine_hours = false;
+            }
+        }
+        let shapes = start.shapes.clone();
+        self.land_phase_cpu(forcing, weather, &shapes, lower_zone)
+    }
+
+    /// The land phase on the CPU (the reference implementation).
+    pub(crate) fn land_phase_cpu(
+        &mut self,
+        forcing: &[Forcing],
+        weather: Option<&[DailyWeather]>,
+        shapes: &[Option<[f64; 24]>],
+        lower_zone: bool,
+    ) -> Vec<land::Fluxes> {
+        let day_of_year = self.day_of_year;
+        let mut out = Vec::with_capacity(forcing.len());
+        for i in 0..forcing.len() {
+            let p = unit_land_params(
+                self.unit_land.as_deref(),
+                &self.params.land,
+                &self.compaction,
+                self.compaction_reference,
+                i,
+                shapes[i],
+            );
+            let p = p.as_ref();
+            let state = &mut self.columns[i];
+            let f = &forcing[i];
             let flux = match (&mut self.landcover, &mut self.snow, weather) {
                 (Some(cover), layer, w) => land_step_with_cover(
                     cover,
@@ -1457,6 +1564,50 @@ impl Basin {
                 }
                 _ => land::step_with(p, state, *f, lower_zone),
             };
+            out.push(flux);
+        }
+        out
+    }
+
+    /// The rest of a day after the land phase: every consumer of the land fluxes `fluxes` (one per
+    /// unit, as the land phase returns them) on the CPU.
+    pub fn finish_day(
+        &mut self,
+        forcing: &[Forcing],
+        weather: Option<&[DailyWeather]>,
+        start: DayStart,
+        fluxes: Vec<land::Fluxes>,
+    ) -> BasinDay {
+        assert_eq!(fluxes.len(), self.columns.len(), "one land flux per unit");
+        let mut day = BasinDay {
+            glacier_year_end: start.glacier_year_end,
+            ..BasinDay::default()
+        };
+        let mut runoff = Vec::with_capacity(forcing.len());
+        let mut recharge = Vec::with_capacity(forcing.len());
+        let mut erosion = self.sediment.as_ref().map(|_| SedimentInput {
+            compaction_reference: self.compaction_reference,
+            ..SedimentInput::default()
+        });
+        let lower_zone = self.aquifer.is_none();
+        let day_of_year = self.day_of_year;
+        let n_all = forcing.len();
+        let mut fast_mm = vec![0.0; n_all];
+        let mut storm_hours: Vec<Option<([f64; 24], [f64; 24])>> = vec![None; n_all];
+        let mut storm_inflow_mm = vec![0.0; n_all];
+        let shapes = start.shapes;
+        for (i, ((((state, f), reach), &land), flux)) in self
+            .columns
+            .iter_mut()
+            .zip(forcing)
+            .zip(&self.river.reaches)
+            .zip(&self.land_fraction)
+            .zip(fluxes)
+            .enumerate()
+        {
+            // Frost and the rain correction do not depend on the compaction or the hours.
+            let p = self.unit_land.as_ref().map_or(&self.params.land, |u| &u[i]);
+            let c = self.compaction.get(i).copied().unwrap_or(0.0);
             // Glacier-covered area is not land: the column covers the rest.
             let land = land * self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
             // Wetland area is not land: its store is stepped below.

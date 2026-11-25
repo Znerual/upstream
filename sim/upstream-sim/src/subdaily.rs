@@ -114,6 +114,25 @@ impl SubdailyLayer {
 
     /// Quick part of the unit's local runoff of the day (`local_m3`, m3) by the Lyne and Hollick
     /// filter, m3.
+    /// Hours of the day before of unit `u` (mm per hour), the state of its cascade.
+    pub fn prev_hours(&self, u: usize) -> [f64; 24] {
+        self.prev_hours.get(u).copied().unwrap_or([0.0; 24])
+    }
+
+    /// Advances the day counter as [`SubdailyLayer::begin_day`] does and returns it, for an
+    /// engine that draws the hours itself (`crate::land_batch`).
+    pub fn advance_day(&mut self) -> u64 {
+        self.day += 1;
+        self.day
+    }
+
+    /// Sets the hours of nested unit `u` drawn elsewhere (an engine) for the day's precipitation
+    /// `total` (mm), as [`SubdailyLayer::begin_day`] sets them.
+    pub fn set_hours(&mut self, u: usize, hours: [f64; 24], total: f64) {
+        self.prev_hours[u] = hours;
+        self.shape[u] = (total > 0.0).then(|| hours.map(|h| h / total));
+    }
+
     pub fn quick_part(&mut self, u: usize, local_m3: f64) -> f64 {
         const A: f64 = 0.925;
         let Some(prev) = self.filter_prev.get_mut(u) else {

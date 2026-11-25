@@ -6,6 +6,7 @@
 //! Modules in v0:
 //! - [`pet`]: potential evapotranspiration.
 //! - [`land`]: daily land column (snow, soil moisture, runoff response).
+//! - [`land_batch`]: the land phase of a basin day as flat arrays for batched engines (GPU).
 //! - [`soil`]: layered soil (topsoil and subsoil, infiltration excess, root uptake by depth).
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
@@ -78,6 +79,7 @@ pub mod hydropower;
 pub mod karst;
 pub mod lakes;
 pub mod land;
+pub mod land_batch;
 pub mod land_levers;
 pub mod landcover;
 pub mod managed_recharge;
