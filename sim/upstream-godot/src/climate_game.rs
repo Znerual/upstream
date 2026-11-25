@@ -65,6 +65,9 @@ use crate::{
 pub const DIR: &str = "climate";
 /// Trained weather generator in the package's climate directory (compact binary form).
 pub const WEATHER_FILE: &str = "weather_generator.bin";
+/// Change factors that carry a generator trained on a coarser network of the same domain to the
+/// package's units (`upstream_sim::weather::downscale`); packages whose own units were fitted have none.
+pub const WEATHER_DOWNSCALE_FILE: &str = "weather_downscale.csv";
 /// The text form that packages exported before [`WEATHER_FILE`] carry.
 pub const WEATHER_TEXT_FILE: &str = "weather_params.txt";
 
@@ -231,6 +234,8 @@ pub struct ClimateData {
     /// Trained weather generator, [`WEATHER_FILE`] (compact binary) or, in packages exported
     /// before it, [`WEATHER_TEXT_FILE`]; without it the game ends with the record.
     pub weather_params: Option<Vec<u8>>,
+    /// [`WEATHER_DOWNSCALE_FILE`] when the generator belongs to a coarser network.
+    pub weather_downscale: Option<String>,
 }
 
 impl ClimateData {
@@ -266,6 +271,7 @@ impl ClimateData {
             weather_params: fs::read(dir.join(WEATHER_FILE))
                 .or_else(|_| fs::read(dir.join(WEATHER_TEXT_FILE)))
                 .ok(),
+            weather_downscale: fs::read_to_string(dir.join(WEATHER_DOWNSCALE_FILE)).ok(),
         }))
     }
 }
@@ -490,7 +496,7 @@ impl ClimateGame {
         let weather = data
             .weather_params
             .as_deref()
-            .map(Continuation::new)
+            .map(|w| Continuation::with_downscale(w, data.weather_downscale.as_deref()))
             .transpose()?;
         if let Some(w) = &weather
             && w.units() != units

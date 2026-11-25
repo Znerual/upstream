@@ -221,6 +221,33 @@ The serial extrapolation to 1,216 units uses the 600-unit profile: statistics 31
 `units^2` to `units^3`), 16 x 12 serial Cholesky factors of the `5 units` residual field about 960 s
 (`units^3`, x 8.4) and generation about 1,760 s (`units^2`, x 4.1), together about 16,000 to 18,000 s. `params.txt` of the country is 5.6 GB, almost all of it `other_ceps`.
 
+## Finer networks (change factors)
+
+The fit grows with the square of the units in memory and about their cube in time (table above): the 5 km network of
+the country (4,776 units, `docs/modules/country.md`, "Unit size") would need about 100 GB and a day. A finer network of
+the same domain therefore takes the generator of the coarser one and maps its days onto its own units by the
+change-factor (delta) method (Fowler, Blenkinsop and Tebaldi 2007, International Journal of Climatology 27, 1547-1578,
+section 3.1; Hay, Wilby and Leavesley 2000, Journal of the American Water Resources Association 36, 387-397;
+`upstream_sim::weather::downscale`):
+
+- every fine unit has a parent, the coarse unit that holds most of its 200 m cells (`parents_by_overlap`);
+- per calendar month a factor carries the parent's weather to the fine unit's observed climate over the generator's
+  training years: the ratio of the monthly means for precipitation, vapour pressure, solar radiation and wind
+  (`x = f x_parent`), the difference for the minimum and maximum temperature (`x = x_parent + f`; the minimum is kept
+  at or below the maximum);
+- the generator starts from the end of the record with the history carried back to the parents (each fine unit through
+  its factor, weighted by its cells).
+
+`upstream-cli weather downscale <fine forcing> --labels <fine labels.bin> --parent-forcing <coarse forcing>
+--parent-labels <coarse labels.bin> --out weather/downscale.csv` writes the table; `build_country.py` runs it in the
+step `weather` when the country table sets `[weather] downscale_from` (the coarse network's folder, whose
+`weather/generator.bin` is linked); `export_climate` puts it into the package as `climate/weather_downscale.csv`, and
+the game generates on the parents and carries every season and preview year to the package's units
+(`time.rs`, `Continuation::with_downscale`). The fine units of one parent keep their own monthly means but share the
+parent's day-to-day weather: the variability between them inside a 10 km unit is what the method leaves out (checked
+in the validation entry of the 5 km network). The rank of the coarse generator's residual field stands as chosen by
+its storage validation.
+
 ## Tests
 
 `cargo test -p upstream-sim weather`: normal CDF and quantile against reference values, bivariate normal

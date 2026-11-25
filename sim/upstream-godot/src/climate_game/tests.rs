@@ -145,6 +145,7 @@ fn data() -> ClimateData {
         land_params: Some(land_params),
         player_emissions: PLAYER_HISTORY.to_string(),
         weather_params: Some(weather_text().as_bytes().to_vec()),
+        weather_downscale: None,
     }
 }
 
@@ -377,6 +378,43 @@ fn generated_weather_is_deterministic_in_the_seed() {
     let (a, b, c) = (run(5), run(5), run(6));
     assert_eq!(a, b, "same seed, same weather");
     assert_ne!(a, c, "another seed gives other weather");
+}
+
+#[test]
+fn identity_change_factors_give_the_generator_weather() {
+    use upstream_sim::weather::downscale::Downscale;
+    let identity = Downscale {
+        parents: UNITS,
+        parent: (0..UNITS).collect(),
+        weight: vec![1.0; UNITS],
+        factor: vec![[[1.0, 0.0, 0.0, 1.0, 1.0, 1.0]; 12]; UNITS],
+    };
+    let (mut p0, mut p1) = (package(), package());
+    let mut plain = Continuation::new(weather_text().as_bytes()).unwrap();
+    let mut mapped =
+        Continuation::with_downscale(weather_text().as_bytes(), Some(&identity.to_csv())).unwrap();
+    assert_eq!(mapped.units(), UNITS);
+    plain.extend_one_season(&mut p0, &[], 0.0, 3).unwrap();
+    mapped.extend_one_season(&mut p1, &[], 0.0, 3).unwrap();
+    assert_eq!(p0.dates, p1.dates);
+    for (k, (a, b)) in p0.forcing.iter().zip(&p1.forcing).enumerate() {
+        // The table keeps the minimum temperature at or below the maximum.
+        if k % VARIABLES == 1 || k % VARIABLES == 2 {
+            continue;
+        }
+        assert!(
+            (a - b).abs() <= 1e-5 * a.abs().max(1.0),
+            "value {k}: {a} {b}"
+        );
+    }
+    // A table of another generator is refused.
+    let other = Downscale {
+        parents: UNITS + 1,
+        ..identity
+    };
+    assert!(
+        Continuation::with_downscale(weather_text().as_bytes(), Some(&other.to_csv())).is_err()
+    );
 }
 
 #[test]

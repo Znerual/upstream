@@ -29,6 +29,7 @@ use upstream_sim::{
     land::Forcing,
     weather::{
         calendar::{Season as WSeason, civil_from_days, days_from_civil},
+        downscale::Downscale,
         generator::{GenerateOptions, Generator, WeatherState},
         params::VARS,
     },
@@ -91,6 +92,9 @@ pub fn date_of(day: i64) -> Date {
 /// The weather generator with the state that continues the record.
 pub struct Continuation {
     generator: Generator,
+    /// Change factors from the generator's units to the package's, when the generator was trained
+    /// on a coarser network of the same domain (`upstream_sim::weather::downscale`).
+    downscale: Option<Downscale>,
     state: Option<WeatherState>,
     /// Year whose climate the generator describes (end of its training period).
     reference_year: i32,
@@ -101,12 +105,30 @@ impl Continuation {
     /// pipeline, `upstream_sim::weather::binary`) or, from older packages, the text parameters
     /// (`params.txt`), from which the generator constants are derived.
     pub fn new(weather: &[u8]) -> Result<Self, String> {
+        Self::with_downscale(weather, None)
+    }
+
+    /// [`Continuation::new`] for a package whose units are finer than the generator's: `table` is
+    /// the change-factor table of the package (`weather_downscale.csv`); the history is carried back
+    /// to the generator's units and every generated day out to the package's.
+    pub fn with_downscale(weather: &[u8], table: Option<&str>) -> Result<Self, String> {
         let generator = upstream_sim::weather::binary::load_generator(weather)?;
+        let downscale = table.map(Downscale::from_csv).transpose()?;
+        if let Some(d) = &downscale
+            && d.parents != generator.units()
+        {
+            return Err(format!(
+                "weather_downscale.csv maps from {} units, the generator has {}",
+                d.parents,
+                generator.units()
+            ));
+        }
         // The last day of the training period belongs to the year before `reference_year` when it
         // is a whole number minus a hair.
         let reference_year = (generator.params.reference_year - 1e-3).floor() as i32;
         Ok(Self {
             generator,
+            downscale,
             state: None,
             reference_year,
         })
@@ -118,9 +140,19 @@ impl Continuation {
         self.reference_year
     }
 
-    /// Number of units the generator was trained for.
+    /// Number of units the weather is generated for (the package's).
     pub fn units(&self) -> usize {
-        self.generator.units()
+        self.downscale
+            .as_ref()
+            .map_or(self.generator.units(), Downscale::units)
+    }
+
+    /// Generated days on the generator's units carried to the package's.
+    fn to_package(&self, values: Vec<f32>, first_day: i64) -> Vec<f32> {
+        match &self.downscale {
+            Some(d) => d.days_to_fine(&values, first_day),
+            None => values,
+        }
     }
 
     /// Generator state at the start of day index `index` of the package, from the observed days
@@ -134,8 +166,16 @@ impl Continuation {
         }
         let values = &package.forcing[(index - HISTORY_DAYS) * per_day..index * per_day];
         let next_day = epoch_day(package.dates[index - 1]) + 1;
-        self.generator
-            .from_history(next_day, values, HISTORY_SHRINK)
+        match &self.downscale {
+            Some(d) => {
+                let coarse = d.days_to_coarse(values, next_day - HISTORY_DAYS as i64);
+                self.generator
+                    .from_history(next_day, &coarse, HISTORY_SHRINK)
+            }
+            None => self
+                .generator
+                .from_history(next_day, values, HISTORY_SHRINK),
+        }
     }
 
     /// Generates the rest of the season that contains the day after the last package day and
@@ -171,6 +211,10 @@ impl Continuation {
         let mut generated = self
             .generator
             .generate_season(state, year, season, seed, &opts)?;
+        if let Some(d) = &self.downscale {
+            generated.values = d.days_to_fine(&generated.values, generated.first_day);
+            generated.units = d.units();
+        }
         perturb_values(
             &mut generated.values,
             generated.first_day,
@@ -226,6 +270,8 @@ impl Continuation {
                 0x5EED_0000 + k as u64,
                 &opts,
             );
+            g.values = self.to_package(std::mem::take(&mut g.values), g.first_day);
+            g.units = self.units();
             perturb_values(&mut g.values, g.first_day, perturbation, dt_k);
             let mut days: Vec<Vec<Forcing>> = vec![Vec::new(); 365];
             for d in 0..365usize {

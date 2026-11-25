@@ -28,6 +28,12 @@
 //!   the residual field in a reduced form.
 //! - `weather validate <forcing_dir> --out DIR [...]`: see `weather_validate.rs`.
 //! - `weather gpus`: lists the GPU adapters with their indices.
+//! - `weather downscale <forcing_dir> --labels FILE --parent-forcing DIR --parent-labels FILE --out FILE
+//!   [--train Y0-Y1]`: the change factors that carry the generator of a coarser network of the same
+//!   domain (`--parent-forcing`, its units' `labels.bin` as `--parent-labels`) to the units of
+//!   `forcing_dir` (`--labels`), fitted on the training years (default: the generator's, from
+//!   `gridded_from` of `forcing.json` to the end); writes the table of
+//!   `upstream_sim::weather::downscale` (`docs/modules/weather-generator.md`, "Finer networks").
 //!
 //! The generator never names a region: everything region specific is in `generator.bin` (or
 //! `params.txt`; see `docs/modules/weather-generator.md`, "How to add a region").
@@ -142,6 +148,10 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
                 .map_err(|e| e.to_string())?;
             pool.install(|| run_compact(&input, &opts))
         }
+        "downscale" => {
+            let (dir, opts) = split_dir(rest)?;
+            run_downscale(&dir, &opts)
+        }
         "gpus" => {
             let list = upstream_gpu::list_adapters();
             if list.is_empty() {
@@ -153,9 +163,104 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
             Ok(())
         }
         other => Err(format!(
-            "unknown weather subcommand {other:?} (fit, generate, validate, compact, gpus)"
+            "unknown weather subcommand {other:?} (fit, generate, validate, compact, downscale, gpus)"
         )),
     }
+}
+
+/// `weather downscale`: see the module header.
+fn run_downscale(dir: &str, options: &Options) -> Result<(), String> {
+    use upstream_sim::weather::downscale::{Downscale, parents_by_overlap};
+    let need = |name: &str| {
+        options
+            .0
+            .get(name)
+            .cloned()
+            .ok_or(format!("weather downscale needs --{name}"))
+    };
+    let labels = |path: &str| -> Result<Vec<u32>, String> {
+        let bytes = fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+        Ok(bytes
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .map(|b| u32::from_le_bytes(*b))
+            .collect())
+    };
+    let fine = read_package(dir)?;
+    let coarse = read_package(&need("parent-forcing")?)?;
+    let (parent, weight) = parents_by_overlap(
+        &labels(&need("labels")?)?,
+        &labels(&need("parent-labels")?)?,
+        fine.units,
+        u32::MAX,
+    )?;
+    let first_gridded = fine.meta["gridded_from"]
+        .as_str()
+        .map(parse_date)
+        .transpose()?
+        .map(year_of);
+    let last_year = year_of(fine.last_day().min(coarse.last_day()));
+    let (y0, y1) = options.years(
+        "train",
+        (
+            first_gridded.unwrap_or(year_of(fine.first_day)) as i32,
+            last_year as i32,
+        ),
+    )?;
+    // The days both packages hold.
+    let first = fine.first_day.max(coarse.first_day);
+    let last = fine.last_day().min(coarse.last_day());
+    if last < first {
+        return Err("the two forcing packages share no day".into());
+    }
+    let days = (last - first + 1) as usize;
+    fn window(p: &Package, first: i64, days: usize) -> &[f32] {
+        let per = p.units * VARS;
+        let start = (first - p.first_day) as usize * per;
+        &p.values[start..start + days * per]
+    }
+    let mut months = Vec::with_capacity(days);
+    let mut train = Vec::with_capacity(days);
+    for d in 0..days as i64 {
+        let (y, m, _) = upstream_sim::weather::calendar::civil_from_days(first + d);
+        months.push((m - 1) as u8);
+        train.push(y >= i64::from(y0) && y <= i64::from(y1));
+    }
+    let table = Downscale::fit(
+        window(&fine, first, days),
+        window(&coarse, first, days),
+        &months,
+        &train,
+        coarse.units,
+        parent,
+        weight,
+    )?;
+    let out = need("out")?;
+    if let Some(folder) = std::path::Path::new(&out).parent() {
+        fs::create_dir_all(folder).map_err(|e| e.to_string())?;
+    }
+    fs::write(&out, table.to_csv()).map_err(|e| format!("{out}: {e}"))?;
+    // Spread of the factors, for the log.
+    let spread = |v: usize| {
+        let all: Vec<f64> = table
+            .factor
+            .iter()
+            .flat_map(|f| f.iter().map(move |m| m[v]))
+            .collect();
+        let lo = all.iter().cloned().fold(f64::INFINITY, f64::min);
+        let hi = all.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+        (lo, hi)
+    };
+    let (p0, p1) = spread(0);
+    let (t0, t1) = spread(2);
+    println!(
+        "{} units onto {} parents, training {y0}-{y1}: precipitation ratio {p0:.2} to {p1:.2}, \
+         maximum temperature {t0:+.2} to {t1:+.2} C; wrote {out}",
+        table.units(),
+        table.parents
+    );
+    Ok(())
 }
 
 fn split_dir(rest: &[String]) -> Result<(String, Options), String> {

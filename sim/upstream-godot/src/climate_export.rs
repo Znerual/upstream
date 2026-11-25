@@ -22,7 +22,8 @@ use upstream_sim::emissions_data::{recent_share, recent_shares};
 
 use crate::{
     climate_game::{
-        ClimateConfig, ClimateData, DIR, WEATHER_FILE, WEATHER_TEXT_FILE, scenario_file,
+        ClimateConfig, ClimateData, DIR, WEATHER_DOWNSCALE_FILE, WEATHER_FILE, WEATHER_TEXT_FILE,
+        scenario_file,
     },
     package::{VARIABLES, f32s_from_bytes, parse_dates, parse_params},
     package_manifest,
@@ -374,6 +375,24 @@ pub fn export(o: &Options) -> Result<String, String> {
             .map_err(|e| format!("cannot write {}: {e}", out.join(WEATHER_FILE).display()))?;
     } else {
         let _ = fs::remove_file(out.join(WEATHER_FILE));
+    }
+    // A generator of a coarser network of the same domain comes with the change factors to the
+    // package's units (`weather/downscale.csv`, `upstream-cli weather downscale`).
+    let downscale_file = catchment.join("weather/downscale.csv");
+    package_manifest::note_absent(&downscale_file);
+    if with_generator && downscale_file.exists() {
+        let text = read(&downscale_file)?;
+        upstream_sim::weather::downscale::Downscale::from_csv(&text)?;
+        package_manifest::write(out.join(WEATHER_DOWNSCALE_FILE), text.as_bytes()).map_err(
+            |e| {
+                format!(
+                    "cannot write {}: {e}",
+                    out.join(WEATHER_DOWNSCALE_FILE).display()
+                )
+            },
+        )?;
+    } else {
+        let _ = fs::remove_file(out.join(WEATHER_DOWNSCALE_FILE));
     }
     // The files must read back.
     ClimateData::read(Path::new(&o.out))?.ok_or("climate directory missing after export")?;

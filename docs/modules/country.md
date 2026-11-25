@@ -600,6 +600,85 @@ the Danube's seasonal excess is mostly snowmelt timing (Hainburg alpha 1.146 -> 
 Validation: docs/validation, "Round 2 of the water accuracy". GZUEV bodies 0.48 / 0.41 (round 8 0.59 / 0.52), KGE median
 0.666 / 0.631.
 
+## 7. Unit size: the 5 km network (2026-11-25)
+
+Decision of 2026-11-25: a finer map for machines that carry it, the 10 km package kept for weaker ones. The 5 km network
+is a second country table, `regions/austria/country-5km.toml`, that varies `country.toml` (`base = "country.toml"`:
+`name = "austria-5km"`, `[grid] unit_blocks = 25`); everything else (domain, cuts, donors, zones, forcing sources,
+layers, validation gauges) is inherited. It is built by the same `build_country.py` into `data/processed/austria-5km/`
+and exported to `data/export/austria-5km/`; the game offers both as variants of one map (`frontend/README.md`, "Map
+detail").
+
+### 7.1 Build
+
+- **Shared inputs.** `[grid] shared_from = "austria"` links the unit-independent inputs of the 10 km folder file by file
+  into real folders (`build_country.py`, `SHARED`): the 200 m grid and country mask, the lithology, the glacier grid, the
+  population, land-cover, wetland, SoilGrids and crop rasters, the nutrient surplus and the gauge series; the climate
+  patterns of the box are copied. Folders named `units-*` and files that steps rewrite are never linked, so no step of
+  the 5 km network writes into the 10 km folder. The exports indexed by the domain's cells are shared only when every
+  file resolves and both networks cover the same cells: the ERA5-Land nodes are shared; SPARTACUS was exported again
+  (the year folders of the 10 km folder are self-referencing links, see open points), HYRAS-DE as well (no export in
+  the 10 km folder). The two exports (22 GB and 15 GB) are deleted after the forcing step; `spartacus.json` and
+  `hyras.json` stay.
+- **Network.** 4,776 units of 25 x 25 cells (5.0 km, mean 27 km2) on the same domain of 130,784 km2 (83,995 km2 of the
+  country), 73 outlets; owners 3,085 units Austria, 1,112 Germany, 424 Czechia, 76 Slovakia, 43 Hungary, 17 Italy,
+  10 Switzerland, 7 Slovenia, 2 Liechtenstein. The sliver threshold (`factor^2 / 4` cells) scales with the unit size.
+- **Forcing.** 608 units on the scaled reanalysis (12.7 %; 10 km: 153, 12.6 %), 1,110 on HYRAS-DE (mean matching factor
+  1.035; 10 km 1.045); the Oetztal homogenisation acts on the 5 km units above Tumpen. The forcing is 3.1 GB (4,776 units x 27,027 days x 6
+  float32; the units folder holds it twice, adjusted and before the homogenisation).
+- **Water bodies.** 288 bodies on the network (10 km: 189; one body per unit dropped 53 at 5 km), of which 235 enter
+  the country runs.
+- **Wastewater plants.** HydroWASTE outfalls are snapped to their receiving river on the network
+  (`loads_plants_hydrowaste.py --upstream`): where the outfall cell drains less than `RIVER_DIS / 0.05 m3/s per km2`,
+  the outfall moves to the nearest cell within 5 km that drains that much. The 200 m routing of the flat valleys had put
+  the Neu-Ulm, Munich East and Landau plants into small side units, which at 5 km gave 2,384 mg/L nitrate-N in a 15 km2
+  headwater; 149 of 1,119 plants change unit at 5 km (88 at 10 km when the 10 km folder is rebuilt).
+- **Regionalisation.** The donor and zone parameter sets are reused, not recalibrated. The unit-level rules carry over:
+  donor footprints (units with half their cells upstream of the donor gauge), the similarity with the proximity term,
+  the zones by owner, upstream point and mean elevation, and the aquifer pattern of each set moved to its level by the
+  area mean of the units it serves. Area per set at 10 / 5 km (per cent of the domain): Bavarian molasse 14.6 / 14.6,
+  Grosse Rodl 10.8 / 11.9, Gurk 9.5 / 9.7, north-east 9.6 / 9.8, Goellersbach 9.0 / 9.1, Lafnitz 7.8 / 6.8, Traun
+  7.2 / 6.7, Kainach 6.0 / 6.1, Kamp 5.8 / 5.6, Oetztal 5.3 / 5.0, Liesing 4.4 / 4.4, Bregenzerach 4.0 / 4.9, Ybbs
+  above Opponitz 3.4 / 3.7, Ybbs below Opponitz 2.6 / 1.8. The flow velocity reference of 25 km2 is the mean unit area
+  of the 5 km network: the donors were calibrated on 5 km units, so their velocities, the hydraulic-geometry rule and
+  the aquifer links now act on units of the size they were calibrated on.
+- **Weather generator.** Not fitted on the 4,776 units (about 100 GB of memory): the 10 km generator (rank 800 as
+  chosen by its storage validation) with monthly change factors per 5 km unit (`docs/modules/weather-generator.md`,
+  "Finer networks"; `[weather] downscale_from = "austria"`).
+
+### 7.2 Validation
+
+Validation entry 2026-11-25-17. KGE medians over the gauges with ten years or more, the same code and inputs for both
+networks:
+
+| Period | 10 km (gauges) | 5 km (gauges) | Common gauges 10 / 5 km |
+|---|---|---|---|
+| 1963-1992 | 0.663 (170) | 0.684 (240) | 0.665 / 0.704 (168) |
+| 1993-2023 | 0.631 (219) | 0.653 (296) | 0.633 / 0.658 (214) |
+
+More gauges are scored at 5 km because more unit outlets lie within 20 % of a gauge's area. The small catchments gain
+most (100-250 km2: 0.51 -> 0.64 and 0.52 -> 0.57), with lower alpha (closer to 1) and higher log-flow KGE in every size
+class; the Danube and the main rivers gain 0.01 to 0.05. No structural loss from the unit size was found, so no
+scaling rule was changed.
+Worse: the Danube at Donauwoerth (beta 1.17; the Bavarian zone was calibrated on 10 km units) and the Mur at Zeltweg
+(beta 0.73 with the same donor mix).
+
+### 7.3 Game
+
+Package `data/export/austria-5km`, 3.4 GB (forcing 2.9 GB). CPU path, 6 threads: load 80 s with the flood-record cache
+(412 s without), season 4.5 s, preview of a reservoir 67 s, peak memory 11.5 GB (10 km: 1.0 s, 17 s, 3.5 GB). The 10 km
+package stays the default; the 5 km map is chosen with `UPSTREAM_MAP_DETAIL=fine`, the remembered choice or the About
+window, "Map detail" (`frontend/README.md`).
+
+### 7.4 Open points
+
+- Recalibrate the Bavarian molasse zone on the 5 km units (Donauwoerth); the upper Mur is drier at 5 km.
+- Passive campaign at 5 km (run to the 1990s): 11 Day Zero seasons in the 1990s, own population 2 % lower, reach nitrate
+  maxima 2 to 4 times the 10 km ones in small urban side streams near Munich; the GZUEV groundwater comparison is to run.
+- Season time and memory are far above the budget of weak machines: GPU core and hardware choice of the package.
+- SPARTACUS year folders are temporary (22 GB): the `climate` step exports them again when `spartacus-raw/spartacus.json`
+  is missing.
+
 ## 5. Tests
 
 `assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,

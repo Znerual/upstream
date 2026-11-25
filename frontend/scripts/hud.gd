@@ -34,6 +34,7 @@ const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const MapDetail := preload("res://scripts/map_detail.gd")
 const Chart := preload("res://scripts/chart.gd")
 ## Key figures of the front page: quantity and unit of their history charts.
 const FIGURE_AXES := {
@@ -281,6 +282,33 @@ func _fill_about() -> void:
 	_button(again, "Show the introduction", func():
 		toggle_about()
 		intro_requested.emit())
+	_fill_map_detail()
+
+
+## "Map detail" in the About window when the map comes in more than one unit size (map_detail.gd):
+## the detail in play and a button per other detail that remembers it and restarts the game.
+func _fill_map_detail() -> void:
+	var list := MapDetail.variants(package_dir)
+	if list.size() < 2:
+		return
+	Style.gap(_about_body, Style.SPACE_2)
+	_label(_about_body, "Map detail", 15)
+	for v in list:
+		var playing: bool = v["dir"] == package_dir.simplify_path()
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", Style.SPACE_2)
+		_about_body.add_child(row)
+		var text := _label(row, "%s: %s" % [MapDetail.label(v), MapDetail.summary(v)], 13, TEXT if playing else DIM_TEXT, true)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if playing:
+			_label(row, "in play", 13, DIM_TEXT)
+		else:
+			var detail := MapDetail.detail_of(list, v["dir"])
+			_button(row, "Restart with it", func():
+				MapDetail.remember(detail)
+				OS.set_restart_on_exit(true, OS.get_cmdline_args())
+				get_tree().quit(0))
+	_label(_about_body, "The choice is remembered for the next start; the season you are in is not kept.", 12, DIM_TEXT, true)
 
 
 ## The computing path of the About window: where the model runs and how many preview members.

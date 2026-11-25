@@ -3,6 +3,7 @@
 pub mod binary;
 pub mod calendar;
 pub mod change;
+pub mod downscale;
 pub mod factor;
 pub mod fit;
 pub mod generator;

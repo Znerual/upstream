@@ -29,6 +29,8 @@ extends Node3D
 ##                          world news (automated runs hide the paper otherwise, news.gd)
 ##   UPSTREAM_NEWS_PAGE=N   open front page N of the newspaper archive (0 = oldest, -1 = latest)
 ##   UPSTREAM_ABOUT=1       open the About window (technical details of the map) for the screenshot
+##   UPSTREAM_MAP_DETAIL=coarse|fine|ask  the map detail of a map with variants (map_detail.gd); with ask
+##                          and UPSTREAM_SCREENSHOT the start screen is saved to P and the game quits
 ##   UPSTREAM_FIGURE=KEY    open the history chart of a key figure of the season report (delivered,
 ##                          safe, money, approval; hud.gd FIGURE_AXES), enlarged
 ##   UPSTREAM_CHART_ENLARGE=TEXT, UPSTREAM_CHART_ZOOM=F  enlarge (and zoom) a chart (chart.gd)
@@ -45,6 +47,7 @@ extends Node3D
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
+const MapDetail := preload("res://scripts/map_detail.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
@@ -108,6 +111,24 @@ func _ready() -> void:
 		note.text = outcome
 		return
 	var dir := DataPaths.package_dir()
+	# A map in more than one detail (the country at 10 and 5 km units): the wanted one, else the
+	# player chooses on the start screen (map_detail.gd).
+	var resolved := MapDetail.resolve(dir)
+	if resolved == "":
+		var screen = MapDetail.new()
+		add_child(screen)
+		screen.setup(DataPaths.catchment_title(dir), MapDetail.variants(dir))
+		var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
+		if shot != "":
+			for i in 5:
+				await get_tree().process_frame
+			print("screenshot ", shot, " result=", get_viewport().get_texture().get_image().save_png(shot))
+			get_tree().quit(0)
+			return
+		resolved = await screen.chosen
+	dir = resolved
+	# Every later DataPaths.package_dir() (views, checks) reads the chosen package.
+	OS.set_environment(DataPaths.ENV_VAR, dir)
 	# A package made from other region tables, inputs or exporter code than the checkout is offered
 	# for re-export (native.gd); automated runs only warn (frontend/check.sh checks the package).
 	var stale := Native.package_problem(dir)

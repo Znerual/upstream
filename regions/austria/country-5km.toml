@@ -1,0 +1,19 @@
+# Country model of Austria at 5 km units (docs/modules/country.md, "Unit size"): the same domain, cuts, donors, zones,
+# forcing sources and layers as country.toml, on units of 25 x 200 m cells (5 km, about 25 km2) instead of 50 (10 km).
+# Decision of 2026-11-25: the finer map for machines that carry it, the 10 km package kept for weaker ones.
+# Built by pipeline/build_country.py into data/processed/austria-5km/, package data/export/austria-5km/.
+base = "country.toml"
+name = "austria-5km"
+
+[grid]
+unit_blocks = 25
+# The 200 m grid, the rasters on it and the domain-indexed forcing exports of the 10 km model are read from its folder
+# (links, never written; build_country.py, SHARED).
+shared_from = "austria"
+
+[weather]
+# The generator of the 10 km network carried to the 5 km units by monthly change factors (upstream-cli weather
+# downscale; docs/modules/weather-generator.md, "Finer networks"). A fit on 4,776 units would need about 100 GB of
+# memory (the fit grows with the square of the units); the 10 km generator's rank stands as chosen by its storage
+# validation.
+downscale_from = "austria"

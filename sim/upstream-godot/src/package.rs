@@ -552,6 +552,33 @@ pub fn f32s_from_bytes(bytes: &[u8]) -> Result<Vec<f32>, String> {
     Ok(chunks.iter().map(|b| f32::from_le_bytes(*b)).collect())
 }
 
+/// Little-endian float32 values of a file, read in blocks: the values without a second copy of the
+/// file's bytes (the forcing of a fine country package is several GB).
+pub fn read_f32s(path: &Path) -> Result<Vec<f32>, String> {
+    use std::io::Read;
+    let name = path.display();
+    let mut file = fs::File::open(path).map_err(|e| format!("cannot read {name}: {e}"))?;
+    let len = file
+        .metadata()
+        .map_err(|e| format!("cannot read {name}: {e}"))?
+        .len() as usize;
+    if !len.is_multiple_of(4) {
+        return Err(format!("{name}: float32 file has a partial value"));
+    }
+    let mut out = Vec::with_capacity(len / 4);
+    let mut block = vec![0u8; (16 << 20).min(len.max(4))];
+    let mut left = len;
+    while left > 0 {
+        let n = left.min(block.len());
+        file.read_exact(&mut block[..n])
+            .map_err(|e| format!("cannot read {name}: {e}"))?;
+        let (chunks, _) = block[..n].as_chunks::<4>();
+        out.extend(chunks.iter().map(|b| f32::from_le_bytes(*b)));
+        left -= n;
+    }
+    Ok(out)
+}
+
 /// Little-endian bytes of float32 values.
 pub fn f32s_to_bytes(values: &[f32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
@@ -673,8 +700,7 @@ impl Package {
                 dates.len()
             )
         });
-        let forcing =
-            f32s_from_bytes(&read("forcing.f32")?).map_err(|e| format!("forcing.f32: {e}"))?;
+        let forcing = read_f32s(&dir.join("forcing.f32"))?;
         progress.within(0.6, || {
             "unit attributes, geology and discharge record".into()
         });

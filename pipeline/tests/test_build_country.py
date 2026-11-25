@@ -1,0 +1,68 @@
+"""Country tables with a base table and the inputs shared between two networks of one grid (build_country.py)."""
+
+import pathlib
+import sys
+
+import numpy as np
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
+import build_country as bc
+
+
+def test_a_table_varies_its_base(tmp_path):
+    (tmp_path / "country.toml").write_text(
+        'name = "a"\n[grid]\nresolution_m = 200\nunit_blocks = 50\n[[cut]]\nname = "x"\n')
+    (tmp_path / "fine.toml").write_text('base = "country.toml"\nname = "b"\n[grid]\nunit_blocks = 25\n')
+    config = bc.load_config(tmp_path / "fine.toml")
+    assert config["name"] == "b"
+    assert config["grid"] == {"resolution_m": 200, "unit_blocks": 25}
+    assert config["cut"] == [{"name": "x"}]
+    assert "base" not in config
+
+
+def make_country(root: pathlib.Path, name: str, shared_from: str):
+    country = object.__new__(bc.Country)
+    country.config = {"grid": {"unit_blocks": 25, "shared_from": shared_from}}
+    country.dir = root / name
+    country.dir.mkdir(parents=True, exist_ok=True)
+    return country
+
+
+def test_shared_inputs_are_linked_file_by_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "ROOT", tmp_path)
+    base = tmp_path / "data/processed/coarse"
+    for rel in ["dem.tif", "grid/dem.bin", "population/ghsl-2020.bin", "population/units-50/demand-2023.csv",
+                "landcover/esa-worldcover-2021.bin", "landcover/landcover.json", "climate/patterns.csv"]:
+        (base / rel).parent.mkdir(parents=True, exist_ok=True)
+        (base / rel).write_text(rel)
+    # A broken year folder: the gridded export is not shared and gets exported again.
+    (base / "spartacus-raw").mkdir()
+    (base / "spartacus-raw/spartacus.json").write_text("{}")
+    (base / "spartacus-raw/1961").symlink_to(tmp_path / "missing")
+    fine = make_country(tmp_path / "data/processed", "fine", "coarse")
+    fine.share()
+    assert (fine.dir / "grid/dem.bin").is_symlink() and (fine.dir / "grid").is_dir()
+    assert not (fine.dir / "grid").is_symlink()
+    assert (fine.dir / "population/ghsl-2020.bin").is_symlink()
+    assert not (fine.dir / "population/units-50").exists()
+    assert not (fine.dir / "landcover/landcover.json").exists()
+    assert (fine.dir / "climate/patterns.csv").exists() and not (fine.dir / "climate/patterns.csv").is_symlink()
+    assert not (fine.dir / "spartacus-raw").exists()
+
+
+def test_domain_exports_need_the_same_cells(tmp_path, monkeypatch):
+    monkeypatch.setattr(bc, "ROOT", tmp_path)
+    base = tmp_path / "data/processed/coarse"
+    (base / "units-50").mkdir(parents=True)
+    (base / "era5land-raw").mkdir()
+    (base / "era5land-raw/index.bin").write_bytes(b"0")
+    nodata = 2**32 - 1
+    np.array([0, 0, 1, nodata], dtype="<u4").tofile(base / "units-50/labels.bin")
+    fine = make_country(tmp_path / "data/processed", "fine", "coarse")
+    (fine.dir / "units-25").mkdir()
+    np.array([0, 1, 2, 3], dtype="<u4").tofile(fine.dir / "units-25/labels.bin")
+    fine.share()
+    assert not (fine.dir / "era5land-raw").exists()
+    np.array([0, 1, 2, nodata], dtype="<u4").tofile(fine.dir / "units-25/labels.bin")
+    fine.share()
+    assert (fine.dir / "era5land-raw/index.bin").is_symlink()
