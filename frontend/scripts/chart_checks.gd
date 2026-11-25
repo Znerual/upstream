@@ -14,6 +14,7 @@ const Chart := preload("res://scripts/chart.gd")
 const Views := preload("res://scripts/views.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
+const Style := preload("res://scripts/style.gd")
 
 var failures := PackedStringArray()
 
@@ -100,6 +101,8 @@ func _check_constructors() -> void:
 	# Units are typeset on the chart axes (m3 -> m³).
 	var units := Chart.new("Year", "Discharge", "m3/s")
 	_expect(units.y_title() == "Discharge (m³/s)", "the y-axis title keeps the ASCII unit: %s" % units.y_title())
+	var figures: String = Style.units("4975 people, 21336 served, 0.12345 mg, 1234567 m3 +- 3; in 1952 2034 m3, record to 2023, 1990 m")
+	_expect(figures == "4,975 people, 21,336 served, 0.12345 mg, 1,234,567 m³ ± 3; in 1952 2,034 m³, record to 2023, 1,990 m", "figures are not grouped or typeset: %s" % figures)
 	units.free()
 	# Annual series tick whole years also over a short span.
 	var years := Chart.time_ticks(2019.0, 2020.0, 400.0, true)

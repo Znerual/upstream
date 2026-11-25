@@ -85,8 +85,9 @@ def main() -> None:
             print(*node)
         return
 
-    import cdsapi
     from concurrent.futures import ThreadPoolExecutor
+
+    import cdsapi
 
     def fetch(node: tuple[float, float]) -> None:
         lat, lon = node

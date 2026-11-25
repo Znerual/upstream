@@ -39,7 +39,7 @@ import sys
 import tomllib
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import build_region as br  # noqa: E402  (shared helpers: run, python, eHYD access)
+import build_region as br
 
 ROOT = br.ROOT
 CLI = br.CLI
@@ -759,6 +759,7 @@ class Country:
         first page, 10 s at 20,000 parcels): small tiles keep every page shallow. A parcel on a tile edge is in both
         tiles (same class, drawn twice)."""
         import concurrent.futures
+
         import numpy as np
         from pyproj import Transformer
         size = self.config.get("layers", {}).get("parcel_tile_deg", 0.5)

@@ -54,11 +54,17 @@ func _facts(sim, api) -> Dictionary:
 	return {"units": sim.unit_count(), "date": sim.current_date(), "spinup": sim.spinup(), "floodplain_ha": "%.6f" % floodplain}
 
 
-## Removes the flood-record cache of the package, so that a load simulates the record.
+## Makes the next load simulate the flood record without touching the package: the shipped cache
+## of the package is ignored for this run and the user cache lives in a temporary folder of the
+## check, whose record files are removed here (the last threaded load then reads the record the
+## earlier loads wrote there).
 func _drop_cache() -> void:
-	var path := _dir.path_join("cache").path_join("flood_record.bin")
-	if FileAccess.file_exists(path):
-		DirAccess.remove_absolute(path)
+	OS.set_environment("UPSTREAM_IGNORE_SHIPPED_CACHE", "1")
+	var base := OS.get_cache_dir().path_join("upstream-load-timing-%d" % OS.get_process_id())
+	OS.set_environment("UPSTREAM_CACHE_DIR", base)
+	var flood := base.path_join("flood")
+	for name in DirAccess.get_files_at(flood):
+		DirAccess.remove_absolute(flood.path_join(name))
 
 
 func _blocking() -> void:
@@ -90,6 +96,7 @@ func _start_threaded() -> void:
 
 func _process(_delta: float) -> bool:
 	if _failed:
+		_cleanup()
 		quit(1)
 		return true
 	var p: Dictionary = _api.load_progress()
@@ -148,6 +155,7 @@ func _process(_delta: float) -> bool:
 	var b := _median(_blocking_ms)
 	var t := _median(_threaded_ms)
 	print("LOADING OK blocking %.2f s, threaded %.2f s (median of %d, without the cache), difference %+.1f %%; with the flood-record cache %.2f s" % [b / 1000.0, t / 1000.0, _repeat, 100.0 * (t - b) / maxf(b, 1.0), _cached_ms / 1000.0])
+	_cleanup()
 	quit(0)
 	return true
 
@@ -156,3 +164,15 @@ static func _median(values: Array) -> float:
 	var v := values.duplicate()
 	v.sort()
 	return float(v[v.size() / 2]) if v.size() % 2 == 1 else 0.5 * (v[v.size() / 2 - 1] + v[v.size() / 2])
+
+
+## Removes the temporary user cache of the check (see `_drop_cache`).
+func _cleanup() -> void:
+	var base := OS.get_environment("UPSTREAM_CACHE_DIR")
+	if base == "" or not base.contains("upstream-load-timing-"):
+		return
+	var flood := base.path_join("flood")
+	for name in DirAccess.get_files_at(flood):
+		DirAccess.remove_absolute(flood.path_join(name))
+	DirAccess.remove_absolute(flood)
+	DirAccess.remove_absolute(base)

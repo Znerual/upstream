@@ -125,7 +125,8 @@ limits and reasons; preview; `the_floodplains_view_shows_reconnection_flooding_a
 days a year, indicator = area times flooded days, classes and rows by level). `the_floodplain_strip_runs_along_at_least_the_radius_of_the_unit`,
 `the_flood_record_cache_and_the_landscape_only_floodplain_match_the_campaign`. `floodplain.rs`:
 `flooded_days_per_year_count_the_days_with_water`. `flood_cache.rs`: bit-exact round trip, key changes with the record
-years and the package files. `floodplain_views.rs`: indicator, frequency classes, cells.
+years and the package files; the game reads a matching shipped cache and writes a miss only to the user cache, never
+into the package. `floodplain_views.rs`: indicator, frequency classes, cells.
 `landscape_checks.gd` (smoke): quote, order and the works in the unit facts on both packages, then the Floodplains view
 at level 2 (flooding classes, the indicator called a game indicator, the inspector rows).
 

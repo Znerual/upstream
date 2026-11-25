@@ -229,7 +229,7 @@ def main() -> None:
     bounds = (t[0] + c0 * t[1], t[3] + r1 * t[5], t[0] + c1 * t[1], t[3] + r0 * t[5])
     bbox = list(transform_bounds(header["crs"], "EPSG:4326", *bounds))
     (args.out / "cells.json").write_text(json.dumps({
-        "rows": rows, "cols": cols, "crs": header["crs"], "transform": t, "cells": int(len(linear)),
+        "rows": rows, "cols": cols, "crs": header["crs"], "transform": t, "cells": len(linear),
         "window": {"row0": int(r0), "col0": int(c0), "rows": int(r1 - r0), "cols": int(c1 - c0)},
         "bbox_lonlat": bbox, "glacier_grids": args.glacier_grids.split(","), "buffer_cells": b}, indent=1))
     print(f"mask: {len(linear)} cells ({len(linear) * t[1] ** 2 / 1e6:.1f} km2), window {r1 - r0} x {c1 - c0}")
@@ -273,9 +273,8 @@ def main() -> None:
                     qa_cells = qa[local]
                     share = clear_share(collection, qa_cells)
                     if share < args.min_clear:
-                        with lock:
-                            with skipped_path.open("a") as f:
-                                f.write(f"{key},{share:.3f}\n")
+                        with lock, skipped_path.open("a") as f:
+                            f.write(f"{key},{share:.3f}\n")
                         return f"skip {share:.2f}"
                     stack = []
                     for asset, name, res in bands[:-1]:
@@ -293,7 +292,7 @@ def main() -> None:
                     time.sleep(10)
             p = members[0]["properties"]
             meta = {"scene": key, "items": [it["id"] for it in members], "collection": collection,
-                    "datetime": p["datetime"], "platform": p["platform"], "cells": int(len(local)),
+                    "datetime": p["datetime"], "platform": p["platform"], "cells": len(local),
                     "bands": [name for _, name, _ in bands], "clear_share": share,
                     "cloud_cover": p.get("eo:cloud_cover")}
             if collection == "landsat-c2-l2":

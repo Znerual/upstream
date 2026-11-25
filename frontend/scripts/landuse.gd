@@ -113,19 +113,26 @@ func _build_land_use(box: VBoxContainer) -> void:
 		var g: String = e[0]
 		if g == "wetland" and own_wetland:
 			continue
+		# The share and its slider in one row, so the panel stays low over the map.
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 8)
+		box.add_child(line)
 		var label := Label.new()
 		label.add_theme_font_size_override("font_size", 12)
-		box.add_child(label)
+		label.custom_minimum_size = Vector2(160, 0)
+		line.add_child(label)
 		var slider := HSlider.new()
 		slider.min_value = 0.0
 		slider.max_value = 100.0
 		slider.step = 1.0
 		slider.custom_minimum_size = Vector2(0, 18)
+		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		slider.value_changed.connect(func(v: float):
 			targets[g] = v / 100.0
 			_update_labels()
 			controller.selection_changed.emit())
-		box.add_child(slider)
+		line.add_child(slider)
 		_sliders[g] = slider
 		_labels[g] = [label, e[1]]
 	_rest_label = Label.new()
@@ -148,7 +155,7 @@ func _update_labels() -> void:
 	for g in _labels:
 		var pair: Array = _labels[g]
 		if is_instance_valid(pair[0]):
-			pair[0].text = "%s: %.0f %% of the unit's land" % [pair[1], 100.0 * targets.get(g, 0.0)]
+			pair[0].text = "%s: %.0f %% of the land" % [pair[1], 100.0 * targets.get(g, 0.0)]
 		sum += targets.get(g, 0.0)
 	if _rest_label != null and is_instance_valid(_rest_label):
 		_rest_label.text = "Grass, shrub and bare rock take the remaining %.0f %%." % (100.0 * maxf(1.0 - sum, 0.0))

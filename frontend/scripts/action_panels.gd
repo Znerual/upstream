@@ -518,8 +518,9 @@ func _update_quote() -> void:
 	var complete: Dictionary = api.quote(controller.kind(), controller.params())
 	if q["ok"]:
 		var lines := PackedStringArray()
-		lines.append("Cost %s, build time %d seasons, running cost %s per year." % [
-			controller.meur(q["capex_meur"]), q["build_seasons"], controller.meur(q["running_meur_year"])])
+		var seasons := int(q["build_seasons"])
+		lines.append("Cost %s, built in %d season%s, running cost %s a year." % [
+			controller.meur(q["capex_meur"]), seasons, "" if seasons == 1 else "s", controller.meur(q["running_meur_year"])])
 		lines.append(q["effect"])
 		for w in q["warnings"]:
 			lines.append("Note: " + w)

@@ -45,8 +45,8 @@ YEARS = [1840, 1871, 1900, 1925, 1939, 1950, 1961, 1970, 1987]
 I1950, I1961, I1970, I1987 = 5, 6, 7, 8
 FIRST_PAGE = 40  # the tables start after the introduction and the change lists
 
-HEADING = re.compile(r"^\s*[^\w\s]{0,3}\s*(\d{3})\s*\W{0,3}\s*(noch\s+)?Landkreis\b", re.I)
-CITIES = re.compile(r"Kreisfreie\s+St", re.I)
+HEADING = re.compile(r"^\s*[^\w\s]{0,3}\s*(\d{3})\s*\W{0,3}\s*(noch\s+)?Landkreis\b", re.IGNORECASE)
+CITIES = re.compile(r"Kreisfreie\s+St", re.IGNORECASE)
 KREISE = re.compile(r"^\s*[^\w\s]{0,3}\s*Landkreise\W*$")
 AREA = r"(?P<area>\d{1,3}(?:[ .]?\d{3})*\s?[,.]{1,2}\s?\d\s?\d)"
 ROW = re.compile(r"^\s*[^\w\s]{0,3}\s*(?P<num>[0-9A-Za-z]{1,4}(?:\s\d)?)\.?\s*[|I!\]]?\s+(?P<name>\D.*?)\s+" + AREA + r"\s+(?P<rest>.+)$")

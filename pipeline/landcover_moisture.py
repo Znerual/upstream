@@ -110,8 +110,7 @@ def main() -> None:
         return wrap(col) + 0.5  # centre longitude of grid column
     with open(args.out / "unit_cells.csv", "w") as handle:
         handle.write("unit,lat,lon,weight\n")
-        for (u, c), n in zip(pairs.T, counts):
-            handle.write(f"{u},{clat(c // 360):.1f},{clon(c % 360):.1f},{n / totals[u]:.6f}\n")
+        handle.writelines(f"{u},{clat(c // 360):.1f},{clon(c % 360):.1f},{n / totals[u]:.6f}\n" for (u, c), n in zip(pairs.T, counts))
     region = sorted(set(cell.tolist()))
     print(f"{len(region)} cells hold the region: " + ", ".join(f"({clat(c // 360)},{clon(c % 360)})" for c in region))
 

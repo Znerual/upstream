@@ -262,9 +262,12 @@ peaks of small units floods of 1e6 to 1e12 years. A return period above what the
 "a flood beyond the record (more than 300 years)" (`[flood] max_shown_return_years` in `rules.toml`, about four
 times the 74-year record, Hosking and Wallis 1997, ch. 7); the damage uses the computed value, whose exposure is
 constant beyond 300 years anyway. The annual maxima
-are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
-record years and the path, size and modification time of every package file, so a later start reads them instead
-of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the
+ship with the package (`cache/flood_record.bin`, written last by the display step through `export_flood_cache`)
+under a key of the library sources, the record years, the model and the path, size and modification time of every
+package file, so a start reads them instead of simulating the record again (about 12 s of the 909-unit country
+package). The game never writes into the package: when the shipped key does not match (another library build, an
+edited package) it simulates the record once and keeps it in the user cache (`$XDG_CACHE_HOME/upstream/flood/`,
+keyed by the package path; `flood_cache.rs`). The model's daily peaks at the
 Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
 never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
 `Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:

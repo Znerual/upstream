@@ -44,13 +44,11 @@ import pathlib
 
 import numpy as np
 import rasterio
-from pyproj import Geod
+from pyproj import Geod, Transformer
 from rasterio.transform import Affine
 from rasterio.warp import Resampling, reproject
 from rasterio.windows import from_bounds
 from scipy import ndimage
-
-from pyproj import Transformer
 
 NODATA = 65535
 

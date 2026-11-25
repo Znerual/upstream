@@ -53,13 +53,18 @@ static func temperature_chart(years, temperature, plume: Dictionary, alt: Dictio
 	var chart := Chart.new("Year", "Global mean temperature", "°C above 1850–1900", 190.0)
 	chart.x_min = 1950.0
 	chart.x_max = horizon
+	if not plume.get("ok", false) and years.size() > 0:
+		# Without the projection there is nothing to show to 2100: the axis follows the years
+		# played, so the curve is not squeezed into the left edge.
+		chart.x_max = minf(horizon, maxf(float(years[years.size() - 1]) + 20.0, 1970.0))
 	if plume.get("ok", false):
-		chart.add_band(plume["years"], plume["low"], plume["high"], TEMP_COLOR, "Range, sensitivity 2.5 to 4 K")
+		chart.add_band(plume["years"], plume["low"], plume["high"], TEMP_COLOR, "Range, sensitivity 2.5 to 4 °C")
 		chart.add_line(plume["years"], plume["central"], Color(TEMP_COLOR, 0.9), "Central path", 1.5)
 	if alt.get("ok", false):
 		chart.add_line(alt["years"], alt["central"], CUT_COLOR, "Your country 80 % lower", 2.0)
 	chart.add_line(years, temperature, TEMP_COLOR, "So far" if plume.get("ok", false) else "", 2.0)
-	chart.add_marker(record_end, "simulated weather", SIM_COLOR)
+	if record_end <= chart.x_max:
+		chart.add_marker(record_end, "simulated weather", SIM_COLOR)
 	return chart
 
 

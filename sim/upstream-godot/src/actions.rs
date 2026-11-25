@@ -1568,7 +1568,7 @@ impl Campaign {
                 let measures: Vec<String> = t
                     .channels
                     .iter()
-                    .map(|c| format!("{:?}", c.measurand).to_lowercase())
+                    .map(|c| measurand_words(c.measurand).to_string())
                     .collect();
                 format!("{} measures {}", t.name, measures.join(", "))
             }
@@ -3704,3 +3704,27 @@ mod subdaily_tests;
 mod tap_water_tests;
 #[cfg(test)]
 mod tests;
+
+/// What a station measures, in the player's words.
+fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static str {
+    use upstream_sim::observe::stations::Measurand as M;
+    match m {
+        M::Precipitation => "rain and snowfall",
+        M::Temperature => "air temperature",
+        M::Discharge => "river flow",
+        M::WaterbodyStorage => "the water stored in lakes and reservoirs",
+        M::GroundwaterHead => "the groundwater level",
+        M::SpringDischarge => "spring flow",
+        M::SoilMoisture => "soil moisture",
+        M::SnowWaterEquivalent => "the water in the snow",
+        M::FrozenFraction => "frozen ground",
+        M::TotalWaterStorage => "all the water stored in the basin",
+        M::WaterTemperature => "river temperature",
+        M::Tds => "dissolved salts",
+        M::Nitrogen => "nitrogen",
+        M::Phosphorus => "phosphorus",
+        M::Bod => "organic pollution",
+        M::FaecalColiform => "faecal bacteria",
+        M::SuspendedSediment => "silt in the water",
+    }
+}

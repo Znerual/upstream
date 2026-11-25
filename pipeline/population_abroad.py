@@ -62,7 +62,7 @@ from rasterio import features
 from rasterio.windows import Window
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from export_population import EPOCH_PATTERN, MOLLWEIDE  # noqa: E402
+from export_population import EPOCH_PATTERN, MOLLWEIDE
 
 FIRST_EPOCH = 1975.0
 INDEX_YEARS = [1950.5, 1955.5, 1960.5, 1965.5, 1970.5]

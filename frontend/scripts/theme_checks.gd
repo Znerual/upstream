@@ -33,12 +33,14 @@ const BOX_NAMES := ["panel", "normal", "hover", "pressed", "hover_pressed", "dis
 
 var failures := PackedStringArray()
 var _fonts := {}
-var _ascii_units := RegEx.create_from_string("\\b(k|M|h|c)?m[23]\\b|\\bdeg ?C\\b|\\bdegrees C\\b")
+var _ascii_units := RegEx.create_from_string("\\b(k|M|h|c)?m[23]\\b|\\bdeg ?C\\b|\\bdegrees C\\b|\\+-")
 ## Expert terms that stay out of the player's text (the tooltips and the About window may cite
 ## them): fish-region names, legal and survey acronyms, raw indices, zero-cost lines.
 var _jargon := RegEx.create_from_string("rhithral|potamal|\\bWFD\\b|\\bQZV\\b|\\bNGP\\b|CO2e\\b|GtCO2|weighted open barriers|of the natural regime|\\b0\\.0 million EUR|nitrate-N")
 ## Height of a top bar of one row at 1440 x 810 (two rows are about 110 px).
 const TOP_BAR_MAX := 90.0
+## Height of the map legend at most (a map of many classes folds them, views.gd LEGEND_CLASSES).
+const LEGEND_MAX := 300.0
 
 
 func _initialize() -> void:
@@ -70,6 +72,15 @@ func _run() -> void:
 		main._advance()
 	await _walk(main, "after two seasons")
 	_check_inspector_leads(main)
+	# Every map view with its legend and inspector (the views that are open after two seasons).
+	var start_view: String = main.views.current
+	for id in main.views._ids:
+		var info: Dictionary = main.sim.view_info(id)
+		if info.is_empty() or not info.get("available", true) or int(info.get("level", 0)) == 0:
+			continue
+		main.views.select_view(id)
+		await _walk(main, "view " + id)
+	main.views.select_view(start_view)
 	if main.hud != null:
 		main.hud.show_summary()
 		await _walk(main, "season summary")
@@ -178,6 +189,9 @@ func _walk(main: Node, state: String) -> void:
 				_fail(seen, where, "expert term \"%s\" in the player's text (plain words, the term in a tooltip): %s" % [term.get_string(), str(c.get("text")).left(80)])
 	if main.get("layout") != null and main.layout.top_bar != null and main.layout.top_bar.size.y > TOP_BAR_MAX:
 		_fail(seen, state, "the top bar wraps to a second row (%.0f px high)" % main.layout.top_bar.size.y)
+	var legend = main.views.get("_legend_panel") if main.get("views") != null else null
+	if legend != null and legend.is_visible_in_tree() and legend.size.y > LEGEND_MAX:
+		_fail(seen, state, "the map legend is %.0f px high and covers the map (fold its classes)" % legend.size.y)
 
 
 ## The inspector of every view (unit 0 and the unit in focus) leads with the view's value: never the
@@ -200,7 +214,7 @@ func _check_inspector_leads(main: Node) -> void:
 				if r[0] != "Unit":
 					lead = r[0]
 					break
-			if lead == "Lithology" and not id in ["geology", "groundwater"]:
+			if lead == "Rock" and not id in ["geology", "groundwater"]:
 				failures.append("inspector of view %s leads with the rock of the unit" % id)
 			if lead.begins_with("Health") and not id in ["health", "quality", "bacteria"]:
 				failures.append("inspector of view %s leads with the health figures" % id)

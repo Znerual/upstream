@@ -33,15 +33,15 @@ import concurrent.futures as concurrent_futures
 import csv
 import dataclasses
 import hashlib
-import os
 import json
+import os
 import pathlib
 import re
 import shutil
 import subprocess
 import sys
-import tomllib
 import time
+import tomllib
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -1078,6 +1078,12 @@ class Catchment:
         self.display_landscape(units, out)
         self.display_sites(out)
         record_display(out, self.config_path, display_inputs, terrain_outputs)
+        # The flood record ships with the package, written last: its key covers the size and
+        # modification time of every package file (sim/upstream-godot/src/flood_cache.rs). The game
+        # only reads it; with another library build it keeps its own record in the user cache.
+        if (out / "demand").exists():
+            run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_flood_cache", "--",
+                "--out", out, "--regions", ROOT / "regions", "--region", self.config["country"])
 
     def wetlands(self):
         """Wetland extent per unit for the wetland layer of the game (docs/modules/wetlands.md).
