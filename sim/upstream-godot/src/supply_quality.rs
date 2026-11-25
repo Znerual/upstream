@@ -207,6 +207,9 @@ pub struct SupplyQuality {
     /// Class shares of the land cover (crop, grass, other land, water excluded) if known.
     shares_override: Option<Vec<[f64; 3]>>,
     table: Tables,
+    /// Redox type of the dominant rock of every unit (groundwater denitrification), empty
+    /// without the package's geology files.
+    pub redox: Vec<RedoxType>,
     mean_outflow_m3s: Vec<f64>,
     mean_air_c: Vec<f64>,
     mean_runoff_mm: f64,
@@ -237,7 +240,131 @@ fn rows(text: &str, what: &str) -> Result<Table, String> {
     Table::parse(text, what)
 }
 
+/// Redox type of an aquifer by its rock (groundwater denitrification, `docs/modules/quality.md`):
+/// the share of the aquifer in reduced conditions comes from the quality table per type.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RedoxType {
+    /// Tertiary basin fills (Molasse, Schlier): marls with organic matter and pyrite.
+    Molasse,
+    /// Quaternary gravels and sands of the valleys and terraces.
+    Quaternary,
+    /// Flysch and Helvetic sandstones and marls.
+    Flysch,
+    /// Limestone and dolomite (karst).
+    Carbonate,
+    /// Crystalline and other rocks.
+    Other,
+}
+
+impl RedoxType {
+    /// Type of a geology class by its name and karst share.
+    pub fn of_class(name: &str, karst_share: f64) -> Self {
+        let n = name.to_lowercase();
+        if karst_share >= 0.5
+            || ["limestone", "dolomite", "carbonat", "kalk"]
+                .iter()
+                .any(|k| n.contains(k))
+        {
+            Self::Carbonate
+        } else if n.contains("molasse") || n.contains("tertiary") || n.contains("neogene") {
+            Self::Molasse
+        } else if n.contains("quaternary") || n.contains("alluvi") || n.contains("moraine") {
+            Self::Quaternary
+        } else if n.contains("flysch") || n.contains("helvetic") || n.contains("penninic") {
+            Self::Flysch
+        } else {
+            Self::Other
+        }
+    }
+
+    /// Key of the type in the quality table (`groundwater.reduced_share_<key>`).
+    pub fn key(self) -> &'static str {
+        match self {
+            Self::Molasse => "molasse",
+            Self::Quaternary => "quaternary",
+            Self::Flysch => "flysch",
+            Self::Carbonate => "carbonate",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// Redox type of the dominant class of every unit from the package's `geology.json` and
+/// `unit_geology.csv` (two levels above `landscape/quality/`); empty when they are missing.
+fn read_redox(dir: &Path, units: usize) -> Vec<RedoxType> {
+    let Some(root) = dir.parent().and_then(Path::parent) else {
+        return Vec::new();
+    };
+    let (Ok(json), Ok(csv)) = (
+        fs::read(root.join("geology.json")),
+        fs::read_to_string(root.join("unit_geology.csv")),
+    ) else {
+        return Vec::new();
+    };
+    let Ok(classes) = serde_json::from_slice::<Vec<crate::geology::ClassInfo>>(&json) else {
+        return Vec::new();
+    };
+    let Ok(t) = Table::parse(&csv, "unit_geology.csv") else {
+        return Vec::new();
+    };
+    let mut out = vec![RedoxType::Other; units];
+    for k in 0..t.len() {
+        let (Ok(u), Ok(c)) = (t.number(k, "unit"), t.number(k, "dominant_class")) else {
+            continue;
+        };
+        let (u, c) = (u as usize, c as i64);
+        if u >= units {
+            continue;
+        }
+        if let Some(info) = classes.iter().find(|x| i64::from(x.index) == c) {
+            out[u] = RedoxType::of_class(&info.name, info.karst_share);
+        }
+    }
+    out
+}
+
 impl SupplyQuality {
+    /// Denitrification rate of every unit's aquifer cell, 1/day: the reduced share of its rock
+    /// type times `ln 2 / half-life` of nitrate in reduced groundwater (first order, Kunkel and
+    /// Wendland). The calibration hook `UPSTREAM_DENIT_SHARES` ("molasse=0.02,flysch=0") overrides
+    /// table shares. Empty without geology or without a half-life in the table.
+    pub fn denitrification_per_day(&self) -> Vec<f64> {
+        let Some(half_life) = self
+            .table
+            .num("groundwater.denitrification_half_life_years")
+        else {
+            return Vec::new();
+        };
+        if self.redox.is_empty() || half_life <= 0.0 {
+            return Vec::new();
+        }
+        let overrides: Vec<(String, f64)> = std::env::var("UPSTREAM_DENIT_SHARES")
+            .unwrap_or_default()
+            .split(',')
+            .filter_map(|kv| {
+                let (k, v) = kv.split_once('=')?;
+                Some((k.trim().to_string(), v.trim().parse().ok()?))
+            })
+            .collect();
+        let rate = std::f64::consts::LN_2 / (half_life * 365.25);
+        self.redox
+            .iter()
+            .map(|r| {
+                let share = overrides
+                    .iter()
+                    .find(|(k, _)| k == r.key())
+                    .map(|x| x.1)
+                    .or_else(|| {
+                        self.table
+                            .num(&format!("groundwater.reduced_share_{}", r.key()))
+                    })
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 1.0);
+                share * rate
+            })
+            .collect()
+    }
+
     /// Reads `<dir>` (`landscape/quality/` of the package) for a package with `units` units
     /// and the unit areas in km2.
     pub fn load(dir: &Path, units: usize, area_km2: &[f64]) -> Result<Self, String> {
@@ -356,7 +483,9 @@ impl SupplyQuality {
             bypass_runoff_ratio: table.need("sewer_overflow.runoff_ratio")?,
             ..SourceParams::default()
         };
+        let redox = read_redox(dir, units);
         Ok(Self {
+            redox,
             units,
             params: base.clone(),
             base,
@@ -632,6 +761,12 @@ impl SupplyQuality {
                 n
             ],
         ));
+        if let Some(g) = layer.groundwater.as_mut() {
+            let k = self.denitrification_per_day();
+            if k.len() == n {
+                g.k_denit_cell = k;
+            }
+        }
         layer
     }
 
