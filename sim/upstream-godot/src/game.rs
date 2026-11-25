@@ -209,6 +209,9 @@ pub struct CampaignFacts {
     /// could plant, ha; empty without player actions.
     pub levers: Vec<crate::actions::land_levers::UnitLevers>,
     pub strip_ha: Vec<f64>,
+    /// Managed recharge: per season played (decimal year) the water every unit's works put into
+    /// the aquifer, m3 (basins, injection, bank filtrate; `actions/recharge.rs`).
+    pub recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Strictness of the drainage ban in force (0 none).
     pub drainage_ban: f64,
 }

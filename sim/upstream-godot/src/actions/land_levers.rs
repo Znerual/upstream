@@ -30,6 +30,9 @@ pub struct UnitLevers {
     /// Emissions of the peat soils, t CO2e a year, and their nitrate, kg N a year.
     pub peat_t_co2e: f64,
     pub peat_n_kg: f64,
+    /// Change of the peat emissions by the player's wetland orders against the land of the
+    /// start, t CO2e a year (negative: rewetted; positive: mapped wetland on peat drained).
+    pub peat_change_t_co2e: f64,
 }
 
 impl Campaign {
@@ -53,15 +56,22 @@ impl Campaign {
         Some(share * game.package().reaches[unit].area_km2 * 100.0)
     }
 
-    /// The peat of a unit now: drained is the peat outside the wetland of the start, rewetted the
-    /// wetland the player restored on it (at most the drained peat), split by the crop share.
-    fn peat_of(&self, game: &Game, unit: usize) -> PeatUnit {
+    /// The peat of a unit now and the change of its emissions by the player's orders, t CO2e a
+    /// year: against the land of the start, where the drained peat stays drained and the mapped
+    /// wetland on peat stays wet (emitting like rewetted peat, the IPCC factor of wet nutrient-rich
+    /// organic soils).
+    fn peat_state(&self, game: &Game, unit: usize) -> (PeatUnit, f64) {
+        self.peat_state_at(game, unit, game.basin().wetland_share(unit))
+    }
+
+    /// [`Campaign::peat_state`] with the unit's wetland at `wetland_share`.
+    fn peat_state_at(&self, game: &Game, unit: usize, wetland_share: f64) -> (PeatUnit, f64) {
         let (Some(peat_ha), Some(ls)) = (self.peat_ha(game, unit), game.landscape.as_ref()) else {
-            return PeatUnit::default();
+            return (PeatUnit::default(), 0.0);
         };
         let area_ha = game.package().reaches[unit].area_km2 * 100.0;
         let start = ls.wetland_start(unit) * area_ha;
-        let now = game.basin().wetland_share(unit) * area_ha;
+        let now = wetland_share * area_ha;
         // Peat outside the mapped wetland counts as drained where it lies under farmland (the
         // farmland share of the unit); under forest and other land it is taken as undrained.
         let (crop, farm) = game.basin().landcover.as_ref().map_or((0.0, 1.0), |c| {
@@ -70,7 +80,14 @@ impl Campaign {
         });
         let drained_start = (peat_ha - start).max(0.0) * farm.clamp(0.0, 1.0);
         let restored = (now - start).max(0.0);
-        PeatUnit::rewet(drained_start, crop, restored)
+        // Mapped wetland on peat the player drained (the wetland of the start overlaps the peat
+        // up to the smaller of the two).
+        let lost = (start - now).max(0.0).min(start.min(peat_ha));
+        let unit_now = PeatUnit::rewet(drained_start + lost, crop, restored);
+        let f = &self.scape.levers.peat;
+        let reference = PeatUnit::rewet(drained_start, crop, 0.0).emissions_t_co2e(f)
+            + lost * f.rewetted_t_co2e;
+        (unit_now, unit_now.emissions_t_co2e(f) - reference)
     }
 
     /// The levers of every unit for the working projects `works` and the drained shares now.
@@ -86,7 +103,7 @@ impl Campaign {
                     .as_ref()
                     .and_then(|x| x.units.get(u))
                     .map_or(0.0, |f| f.field_bank_share);
-                let peat = self.peat_of(game, u);
+                let (peat, peat_change) = self.peat_state(game, u);
                 UnitLevers {
                     buffered,
                     retention: [s, n, ph],
@@ -94,6 +111,7 @@ impl Campaign {
                     drained: self.drained.get(u).copied().unwrap_or(0.0),
                     peat_t_co2e: peat.emissions_t_co2e(&p.peat),
                     peat_n_kg: peat.nitrogen_kg(&p.peat),
+                    peat_change_t_co2e: peat_change,
                     peat,
                 }
             })
@@ -208,33 +226,15 @@ impl Campaign {
     /// Sentence for a wetland order on peat soils: restoring wetland on drained peat rewets it, with
     /// the change of its emissions and nitrate (empty where the unit has no drained peat).
     pub fn peat_note(&self, game: &Game, unit: usize, share: f64) -> String {
-        let Some(peat_ha) = self.peat_ha(game, unit) else {
-            return String::new();
-        };
-        let Some(ls) = game.landscape.as_ref() else {
-            return String::new();
-        };
-        let area_ha = game.package().reaches[unit].area_km2 * 100.0;
-        let start = ls.wetland_start(unit) * area_ha;
-        let farm = game.basin().landcover.as_ref().map_or(1.0, |c| {
-            c.group_share(unit, "crop") + c.group_share(unit, "grass")
-        });
-        let drained = (peat_ha - start).max(0.0) * farm.clamp(0.0, 1.0);
-        if drained < 1.0 {
+        let (now, now_change) = self.peat_state(game, unit);
+        let (after, after_change) = self.peat_state_at(game, unit, share);
+        let drained = now.drained_grassland_ha + now.drained_cropland_ha;
+        let drained_after = after.drained_grassland_ha + after.drained_cropland_ha;
+        if drained + now.rewetted_ha < 1.0 && drained_after + after.rewetted_ha < 1.0 {
             return String::new();
         }
-        let now = self.peat_of(game, unit);
-        let after = PeatUnit::rewet(
-            drained,
-            if now.drained_grassland_ha + now.drained_cropland_ha > 0.0 {
-                now.drained_cropland_ha / (now.drained_grassland_ha + now.drained_cropland_ha)
-            } else {
-                0.0
-            },
-            (share * area_ha - start).max(0.0),
-        );
         let f = &self.scape.levers.peat;
-        let d_co2 = after.emissions_t_co2e(f) - now.emissions_t_co2e(f);
+        let d_co2 = after_change - now_change;
         let d_n = after.nitrogen_kg(f) - now.nitrogen_kg(f);
         if d_co2.abs() < 1.0 {
             return format!(
@@ -242,8 +242,8 @@ impl Campaign {
             );
         }
         format!(
-            " On peat soil: {:.0} of the unit's {drained:.0} ha of drained peat are then wet, which changes the emissions of the peat by {d_co2:+.0} t CO2e a year (IPCC 2013 Wetlands Supplement) and its nitrate by {d_n:+.0} kg N a year.",
-            after.rewetted_ha
+            " On peat soil: {:.0} ha of the unit's peat are then drained and {:.0} ha rewetted, which changes the emissions of the peat by {d_co2:+.0} t CO2e a year (IPCC 2013 Wetlands Supplement; they count in the country's emissions) and its nitrate by {d_n:+.0} kg N a year.",
+            drained_after, after.rewetted_ha
         )
     }
 
@@ -251,6 +251,17 @@ impl Campaign {
     pub fn drainage_ban_refuses(&self) -> bool {
         1.0 - self.inputs.drainage_multiplier
             >= self.scape.rules.drainage.ban_refuses_wetland_drainage_from
+    }
+
+    /// Change of the country's emissions by the player's wetland orders on peat soils, t CO2e a
+    /// year (the climate layer adds it to the country's path, `ClimateGame::set_land_change_mt`).
+    pub fn peat_change_t(&self) -> f64 {
+        self.levers_now
+            .iter()
+            .enumerate()
+            .filter(|(u, _)| self.owners.is_own(*u))
+            .map(|(_, l)| l.peat_change_t_co2e)
+            .sum()
     }
 
     /// National emissions of the peat soils of the player's units, t CO2e a year.

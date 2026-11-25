@@ -86,6 +86,10 @@ pub struct View {
     pub unit: String,
     #[serde(default)]
     pub range: Option<[f64; 2]>,
+    /// Linear views only: the top of the colour range (and of the legend) rises to a round
+    /// value above the highest unit value shown when the data exceed `range`.
+    #[serde(default)]
+    pub range_follows_data: bool,
     #[serde(default)]
     pub scale: Scale,
     #[serde(default)]

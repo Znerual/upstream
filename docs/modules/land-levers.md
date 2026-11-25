@@ -62,7 +62,11 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 - **Emissions** per ha and year (IPCC 2013 Wetlands Supplement, tables 2.1 to 2.5 and 3.1 to 3.3, pre-publication text,
   GWP100 of AR5): drained grassland 29.5 t CO2e (CO2 6.1 t C, CH4 16 kg, ditches, N2O 8.2 kg N, DOC), drained cropland 37.7
   t CO2e, rewetted nutrient-rich peat 10.8 t CO2e (mostly methane). They are an account of the unit and the country (the
-  inspector, the chart, `Campaign::peat_emissions_t`), not yet part of the country's emissions in the climate layer.
+  inspector, the chart, `Campaign::peat_emissions_t`). The change by the player's wetland orders against the land of the
+  start (rewetted drained peat; mapped wetland on peat that the player drains counts as drained instead of wet,
+  emitting the rewetted factor before) enters the country's emissions in the climate layer
+  (`Campaign::peat_change_t`, `ClimateGame::set_land_change_mt`, `docs/modules/climate-game.md`); the quote of a
+  wetland order names it.
 - **Nitrogen**: drained peat leaches 27 kg nitrate-N per ha and year (Tiemeyer and Kahle 2014, three years 19, 35, 26;
   secondary), rewetted 1 (not detectable ten years after rewetting at the Ahlenmoor; secondary), added to the leaching of
   the quality sources.
@@ -93,7 +97,7 @@ refuses wetland drainage; rewetting peat lowers its emissions and nitrate; the m
   only.
 - The strips act on surface delivery only; their effect on bank erosion (part of the channel source of the sediment
   layer) is not modelled, so the sediment loads of Alpine rivers hardly change.
-- Peat emissions are not yet added to the country's emissions of the climate layer; nutrient-poor bogs, forest on peat
-  and the slow subsidence of drained peat are not separated.
+- Only the player's change of the peat emissions enters the climate layer (the national path without land use does
+  not hold them); nutrient-poor bogs, forest on peat and the slow subsidence of drained peat are not separated.
 - The costs of rewetting (opportunity cost 580 to 2,030 EUR/ha and year in Germany, Domke, Gocht and Grethe; MoorFutures 35
   to 67 EUR/t CO2e) are those of the wetland order of the land-use project, not a separate price.

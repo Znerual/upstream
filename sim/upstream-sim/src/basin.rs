@@ -24,6 +24,7 @@ use crate::karst::{self, KarstParams, KarstState};
 use crate::lakes;
 use crate::land::{self, Forcing, Params, State};
 use crate::landcover::{LandCover, tile::ExternalSnow};
+use crate::managed_recharge::{RechargeFlows, RechargeLayer};
 use crate::quality::coupling::{
     GroundwaterQuality, LakeInput, LakeReach, LakeReachDay, UnitGroundwater, UnitGroundwaterDay,
 };
@@ -338,7 +339,7 @@ pub struct QualityLayer {
     /// strips, K (empty: none; `crate::land_levers`).
     pub shade_k: Vec<f64>,
     /// Groundwater volumes and flows of the last day, per unit.
-    gw_water: Vec<UnitGroundwater>,
+    pub gw_water: Vec<UnitGroundwater>,
 }
 
 /// Vibrio cholerae shed by infected people, carried down the river network.
@@ -641,6 +642,9 @@ pub struct BasinDay {
     pub unit_runoff_mm: Vec<f64>,
     /// Erosion, delivery and suspended sediment of the day (without a sediment layer: `None`).
     pub sediment: Option<SedimentDay>,
+    /// Water the managed-recharge works of every unit took from its reach (empty without them),
+    /// m3; it enters the aquifer the next day.
+    pub managed_recharge: Vec<RechargeFlows>,
 }
 
 /// Basin state.
@@ -694,6 +698,9 @@ pub struct Basin {
     /// Soil erosion and sediment ([`crate::sediment`]); `None` leaves everything else unchanged.
     /// With it, reservoirs fill with the settled sediment instead of their fixed rate.
     pub sediment: Option<SedimentLayer>,
+    /// Managed aquifer recharge ([`crate::managed_recharge`]): river water and treated effluent
+    /// taken at the reaches and put into the aquifer cells; `None`: none.
+    pub managed_recharge: Option<RechargeLayer>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -728,6 +735,7 @@ impl Basin {
             drainage: Vec::new(),
             drain_capture: 0.0,
             sediment: None,
+            managed_recharge: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -1146,10 +1154,29 @@ impl Basin {
     /// groundwater flows `mean` (average of `BasinDay::gw_water` over a warm-up of the
     /// hydrology) and the leaching set in the quality layer.
     pub fn spin_up_groundwater_quality(&mut self, mean: &[UnitGroundwater]) {
+        // Lateral flows between the aquifer cells at the heads of the spin-up (the steady state
+        // of the mean recharge), m3 a day, and the cells by falling head.
+        let (lateral, order) = self.aquifer.as_ref().map_or((Vec::new(), Vec::new()), |a| {
+            let flows = a
+                .links
+                .iter()
+                .zip(a.link_flows_m3s())
+                .map(|(l, q)| {
+                    if q >= 0.0 {
+                        (l.a, l.b, q * 86_400.0)
+                    } else {
+                        (l.b, l.a, -q * 86_400.0)
+                    }
+                })
+                .collect::<Vec<_>>();
+            let mut order: Vec<usize> = (0..a.cells.len()).collect();
+            order.sort_by(|&i, &j| a.head[j].total_cmp(&a.head[i]));
+            (flows, order)
+        });
         if let Some(g) = self.quality.as_mut().and_then(|q| q.groundwater.as_mut()) {
             let cell: Vec<f64> = mean.iter().map(|m| m.cell_drain + m.cell_pumping).collect();
             let karst: Vec<f64> = mean.iter().map(|m| m.karst_spring).collect();
-            g.spin_up(mean, &cell, &karst);
+            g.spin_up(mean, &cell, &karst, &lateral, &order);
         }
     }
 
@@ -1468,6 +1495,7 @@ impl Basin {
         }
         let n_units = runoff.len();
         let mut gw = vec![UnitGroundwater::default(); n_units];
+        let mut lateral_flows: Vec<crate::quality::coupling::LateralFlow> = Vec::new();
         if let Some(k) = &mut self.karst {
             for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
                 let share = k.fraction[i].clamp(0.0, 1.0);
@@ -1643,6 +1671,45 @@ impl Basin {
             }
             day.allocation = Some(alloc);
         }
+        // Managed recharge: yesterday's take enters the aquifer; today's requests join the
+        // withdrawals of the reaches.
+        let mut recharge_requested = vec![0.0; n];
+        let mut delivered_by_works = vec![0.0; n];
+        if let Some(mar) = self.managed_recharge.as_mut() {
+            delivered_by_works = mar.take_pending_water();
+            let outflow = mar.last_outflow_m3d.clone();
+            let pumped: Vec<f64> = pumping.iter().map(|q| q * 86_400.0).collect();
+            let mut wells = vec![0.0; n];
+            if let Some(w) = &self.water {
+                for s in &w.sources {
+                    if let SourceKind::Aquifer { cell } = s.kind
+                        && cell < n
+                    {
+                        wells[cell] += s.capacity_m3d;
+                    }
+                }
+            }
+            for (i, r) in mar.requests(&outflow, &pumped, &wells).iter().enumerate() {
+                recharge_requested[i] = r.total();
+                inputs[i].withdrawal_m3 += r.total();
+            }
+        }
+        for (i, m3) in delivered_by_works.into_iter().enumerate() {
+            if m3 <= 0.0 {
+                continue;
+            }
+            let area = self.river.reaches[i].area_km2;
+            let mm = m3 / (area * 1000.0);
+            day.recharge += mm * area / self.total_area_km2;
+            if self.aquifer.is_some() {
+                recharge[i] += mm;
+            } else {
+                let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[i]);
+                let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
+                let land = (self.land_fraction[i] * open * dry).max(1e-6);
+                self.columns[i].lower += mm / land;
+            }
+        }
         // Seepage of yesterday's floodplain water reaches the groundwater below it.
         for (i, m3) in self.river.take_floodplain_seepage().into_iter().enumerate() {
             if m3 <= 0.0 {
@@ -1673,6 +1740,21 @@ impl Basin {
             } else {
                 0.0
             };
+            lateral_flows = aquifer
+                .links
+                .iter()
+                .zip(&balance.link_flow)
+                .map(|(l, &q)| {
+                    if q >= 0.0 {
+                        (l.a, l.b, q)
+                    } else {
+                        (l.b, l.a, -q)
+                    }
+                })
+                .collect();
+            for &(a, _, q) in &lateral_flows {
+                gw[a].cell_lateral_out += q;
+            }
             for (i, c) in aquifer.cells.iter().enumerate() {
                 gw[i].cell_volume =
                     c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
@@ -1739,9 +1821,33 @@ impl Basin {
                 self.day_of_year,
             ));
         }
+        // Managed recharge: the works get their share of what each reach could supply; the
+        // water waits a day for the aquifer (a decided return, like the return flows).
+        let mut recharge_taken = 0.0;
+        if let Some(mar) = self.managed_recharge.as_mut() {
+            let share: Vec<f64> = (0..n)
+                .map(|i| {
+                    let asked = inputs[i].withdrawal_m3;
+                    if asked > 0.0 {
+                        (river.withdrawn_m3[i] / asked).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            let outflow: Vec<f64> = river.outflow.iter().map(|q| q * 86_400.0).collect();
+            day.managed_recharge = mar.record(&share, &outflow, self.day_of_year);
+            recharge_taken = day.managed_recharge.iter().map(RechargeFlows::total).sum();
+            day.returns_decided_m3 += recharge_taken;
+            if let Some(d) = &day.sediment {
+                mar.ssc_mg_l.clone_from(&d.ssc_mg_l);
+            }
+        }
+        let recharge_requested: f64 = recharge_requested.iter().sum();
         let pumped_requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
-        let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum();
-        day.supply_deficit_m3 += (requested_river - river_withdrawn).max(0.0)
+        let requested_river: f64 =
+            inputs.iter().map(|i| i.withdrawal_m3).sum::<f64>() - recharge_requested;
+        day.supply_deficit_m3 += (requested_river - (river_withdrawn - recharge_taken)).max(0.0)
             + (pumped_requested - pumped_actual).max(0.0);
         // Turbidity of every reach (its lake where there is one) from the suspended sediment, and
         // of the karst springs after storms.
@@ -1772,11 +1878,16 @@ impl Basin {
             // Groundwater: nitrate and solids carried by the drain and the springs.
             let mut local = loads.clone();
             if let Some(g) = groundwater.as_mut() {
+                if let Some(mar) = self.managed_recharge.as_mut() {
+                    let (n_g, tds_g) = mar.take_pending_mass();
+                    g.inject(&n_g, &tds_g);
+                }
                 for (i, w) in gw.iter().enumerate() {
                     let d = g.step_unit(i, w);
                     local[i] += d.to_river;
                     day.groundwater.push(d);
                 }
+                g.receive_lateral(&lateral_flows, &day.groundwater, &gw);
             }
             *gw_water = gw.clone();
             day.gw_water = gw;
@@ -1845,6 +1956,17 @@ impl Basin {
                 })
             });
             day.lakes = lake_days;
+            // Managed recharge carries the nitrate and solids of its water into the aquifer.
+            if let Some(mar) = self.managed_recharge.as_mut()
+                && !day.managed_recharge.is_empty()
+            {
+                let c: Vec<_> = (0..n)
+                    .map(|i| rq.concentration(i, self.river.storage[i].max(1.0)))
+                    .collect();
+                let n_mg: Vec<f64> = c.iter().map(|x| x.n).collect();
+                let tds: Vec<f64> = c.iter().map(|x| x.tds).collect();
+                mar.queue_mass(&day.managed_recharge, &n_mg, &tds);
+            }
             // Drinking-water chain from the day's allocation and the sources' water.
             if let (Some(sys), Some(ws), Some(alloc)) = (
                 supply.as_mut(),
@@ -2028,6 +2150,10 @@ impl Basin {
                 / self.total_area_km2
         });
         let pending = self.water.as_ref().map_or(0.0, WaterSystem::pending_m3)
+            + self
+                .managed_recharge
+                .as_ref()
+                .map_or(0.0, RechargeLayer::pending_total_m3)
             + self
                 .storm_basins
                 .iter()
@@ -3246,6 +3372,88 @@ mod tests {
                 pet: 1.5,
             })
             .collect()
+    }
+
+    /// An infiltration basin on unit 2 takes river water into the aquifer: the water balance
+    /// stays closed (the take waits a day in the basin's storage), the cell's head rises and the
+    /// river's nitrate enters the aquifer with the water.
+    #[test]
+    fn managed_recharge_moves_river_water_and_nitrate_into_the_aquifer() {
+        use crate::managed_recharge::{RechargeParams, RechargeSite};
+        use crate::quality::coupling::GroundwaterParams;
+        use crate::quality::river::RiverParams;
+        let run = |capacity: f64| {
+            let (aquifer, _) = quality_test_aquifer();
+            let mut basin = Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            )
+            .with_aquifer(aquifer);
+            let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+            let mut layer = QualityLayer::new(
+                RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+                vec![
+                    Loads {
+                        n_g: 2.0e5,
+                        ..Loads::default()
+                    };
+                    3
+                ],
+                vec![8.0; 3],
+            );
+            layer.groundwater = Some(GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![0.0; 3],
+                &[4.0, 6.0, 8.0],
+                vec![0.0; 3],
+            ));
+            basin = basin.with_quality(layer);
+            let mut mar = RechargeLayer::new(RechargeParams::default(), 3);
+            mar.sites[2] = RechargeSite {
+                basin_m3d: capacity,
+                ..RechargeSite::default()
+            };
+            basin.managed_recharge = Some(mar);
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q_out, mut taken) = (0.0, 0.0, 0.0, 0.0);
+            for day in 0..900 {
+                let d = basin.step(&quality_test_forcing(day));
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q_out += d.outflow[2] * 86_400.0 / (basin.total_area_km2() * 1000.0);
+                taken += d
+                    .managed_recharge
+                    .iter()
+                    .map(RechargeFlows::total)
+                    .sum::<f64>();
+            }
+            let error = start + p - et - q_out - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+            let head = basin.aquifer.as_ref().unwrap().head[2];
+            let n_cell = basin
+                .quality
+                .as_ref()
+                .unwrap()
+                .groundwater
+                .as_ref()
+                .unwrap()
+                .cell[2]
+                .nitrate_n_g;
+            (taken, head, n_cell)
+        };
+        let (none, head0, n0) = run(0.0);
+        let (taken, head1, n1) = run(20_000.0);
+        assert_eq!(none, 0.0);
+        assert!(taken > 1.0e6, "{taken}");
+        assert!(head1 > head0 + 0.01, "{head1} {head0}");
+        assert!(n1 > n0, "{n1} {n0}");
     }
 
     #[test]

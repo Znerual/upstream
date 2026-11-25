@@ -335,6 +335,9 @@ pub struct YearRecord {
     pub player_bau_mt: f64,
     /// Emissions multiplier of the player's law that year.
     pub multiplier: f64,
+    /// Change of the country's emissions by the player's land use that year (peat soils rewetted
+    /// or drained, `actions::land_levers`), MtCO2e; included in `player_mt`.
+    pub land_mt: f64,
     /// Index of every AI group that year.
     pub ai_index: Vec<f64>,
     /// Temperature effect of all deviations from the baseline so far (player and AI), K.
@@ -390,6 +393,8 @@ pub struct ClimateGame {
     perturbation: Vec<UnitPerturbation>,
     corrected: bool,
     multiplier: f64,
+    /// Change of the country's emissions by the player's land use, MtCO2e a year.
+    land_mt: f64,
     records: Vec<YearRecord>,
     summit_open: bool,
     pledge_plan: Option<f64>,
@@ -552,6 +557,7 @@ impl ClimateGame {
             perturbation,
             corrected,
             multiplier: 1.0,
+            land_mt: 0.0,
             records: Vec::new(),
             summit_open: false,
             pledge_plan: None,
@@ -638,6 +644,27 @@ impl ClimateGame {
         self.multiplier = multiplier.clamp(0.0, 2.0);
     }
 
+    /// Sets the change of the country's emissions by the player's land use, MtCO2e a year (peat
+    /// soils: rewetting lowers, draining raises them); like the multiplier, it enters the ledger
+    /// when the next game year is advanced. The business-as-usual path (PRIMAP-hist without land
+    /// use) does not hold the peat soils, so only the player's change is added.
+    pub fn set_land_change_mt(&mut self, mt: f64) {
+        self.land_mt = if mt.is_finite() { mt } else { 0.0 };
+    }
+
+    /// Change of the country's emissions by the player's land use in force, MtCO2e a year.
+    pub fn land_change_mt(&self) -> f64 {
+        self.land_mt
+    }
+
+    /// The ledger index of the player's country in `year`: the law's multiplier plus the land
+    /// change relative to the business-as-usual path, clamped to 0..2 like the multiplier.
+    fn player_index(&self, year: i32) -> f64 {
+        let bau = self.bau.at(f64::from(year));
+        let land = if bau > 0.0 { self.land_mt / bau } else { 0.0 };
+        (self.multiplier + land).clamp(0.0, 2.0)
+    }
+
     /// The country's path without the player's deviation (`bau`) in `year`, MtCO2e: the
     /// PRIMAP-hist record, then the world path at a constant share.
     pub fn bau_mt(&self, year: i32) -> f64 {
@@ -646,13 +673,14 @@ impl ClimateGame {
 
     /// Emissions of the player's country in `year`, MtCO2e.
     pub fn player_emissions_mt(&self, year: i32) -> f64 {
-        self.bau.at(f64::from(year)) * self.multiplier
+        self.bau.at(f64::from(year)) * self.player_index(year)
     }
 
     /// Greenhouse-gas emissions index of the player's country against the campaign start (1 = the
     /// start year), the `emissions_index` of the society crate's season summary.
     pub fn emissions_index(&self, year: i32) -> f64 {
-        self.bau.at(f64::from(year)) / self.bau.at(f64::from(self.start_year)) * self.multiplier
+        self.bau.at(f64::from(year)) / self.bau.at(f64::from(self.start_year))
+            * self.player_index(year)
     }
 
     // ----- the yearly step ---------------------------------------------------------------------
@@ -670,7 +698,7 @@ impl ClimateGame {
             for a in &mut self.ai {
                 a.index += glide * ((1.0 - a.target_cut) - a.index);
             }
-            let m = self.multiplier;
+            let m = self.player_index(y);
             {
                 let ledger = self.engine.ledger_mut();
                 ledger.set_index(self.player, y, m);
@@ -714,7 +742,8 @@ impl ClimateGame {
                 baseline_co2_gt: baseline.co2_gtco2,
                 player_mt: self.player_emissions_mt(y),
                 player_bau_mt: self.bau.at(f64::from(y)),
-                multiplier: m,
+                multiplier: self.multiplier,
+                land_mt: self.land_mt,
                 ai_index: self.ai.iter().map(|a| a.index).collect(),
                 effect_k: t - t_base,
                 real_effect_k: t_real - t_base,
@@ -1076,7 +1105,9 @@ impl ClimateGame {
         let horizon = self.horizon_year();
         let mut ledger = self.engine.ledger().clone();
         for y in now + 1..=horizon {
-            ledger.set_index(self.player, y, multiplier);
+            let bau = self.bau.at(f64::from(y));
+            let land = if bau > 0.0 { self.land_mt / bau } else { 0.0 };
+            ledger.set_index(self.player, y, (multiplier + land).clamp(0.0, 2.0));
             for a in &self.ai {
                 ledger.set_index(a.handle, y, a.index);
             }

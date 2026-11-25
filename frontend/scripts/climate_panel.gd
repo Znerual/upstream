@@ -248,6 +248,9 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	_label(_body, "Your country", 15)
 	_body.add_child(emissions_chart(hist["years"], hist["player_mt"], hist["player_bau_mt"]))
 	_label(_body, "%.0f MtCO2e in %d (%.0f without your energy policy), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
+	var land := float(st.get("land_mt", 0.0))
+	if absf(land) >= 0.0005:
+		_label(_body, "Peat soils you rewetted or drained change this by %+.0f thousand tCO2e a year (IPCC 2013 Wetlands Supplement)." % (1000.0 * land), 13, TEXT, true)
 	if controller == null:
 		return
 	var api = controller.api

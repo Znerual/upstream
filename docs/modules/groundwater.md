@@ -14,7 +14,9 @@ its head exceeds the drain level, `Q_d = C_d (h - z_d)` (MODFLOW drain package),
 drain time `tau`. Recharge (percolation of the land columns) and pumping are sources. The time step is backward Euler with
 the transmissivity of the start of the step (lagged) and a few fixed-point iterations on the drain set; conjugate gradients
 solve the symmetric system. `build_aquifer` places the drain at the unit outlet, the base `thickness_m` below it, and fills
-every cell to its drain level.
+every cell to its drain level. `StepBalance::link_flow` reports the flow of every link over the step (the water quality
+carries nitrate and solids with it, `docs/modules/quality.md`). Managed recharge (`docs/modules/managed-recharge.md`)
+adds the water of basins, injection wells and bank filtration to the recharge of the cell the day after it was taken.
 
 ## 2. Why a steady state (country model, 2026-11-24)
 

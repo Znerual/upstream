@@ -15,7 +15,10 @@ from `upstream_sim::observe` (measured readings with their sigma, estimates flag
 ## View table (`views.toml`)
 
 A view has a measurand (the readings it shows), a band quantity (`band_width` of model levels), a
-legend range and ramp, and levels 1, 2, ...; level 0 (locked) is implicit. The level in force is
+legend range and ramp (with `range_follows_data = true`, set for nitrate, water quality and river
+temperature, the top of a linear range rises to the next round value, 1, 2, 2.5 or 5 times a power
+of ten, above the highest unit value shown, so values above the table range keep distinct
+colours and the legend names them), and levels 1, 2, ...; level 0 (locked) is implicit. The level in force is
 the highest whose requirements hold: all `nodes` owned, one of `nodes_any` owned, one station of
 `stations_any` placed. `View::resolve` also returns the text of what the next level needs
 ("needs: Groundwater monitoring wells, a station: Groundwater monitoring well"). `ViewTable::validate`
@@ -166,6 +169,7 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
 | Soil loss of a unit per season | inspector of the Sediment view | Year | Soil loss per season (t/ha) |
 | Reservoir capacity left | inspector of the Sediment view, units with a reservoir | Year | Reservoir capacity left (% of the original) |
 | Emissions of the peat soils | inspector of the Wetlands view, units with peat | Year | Emissions of the peat soils (t CO2e per year) |
+| Managed recharge | inspector of the Groundwater view, units with recharge works | Year | Water put into the aquifer (thousand m3 per season), one line per kind of work |
 
 The budget, supply and health windows show meters (shares of a whole), not series over time.
 

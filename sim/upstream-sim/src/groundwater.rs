@@ -55,6 +55,10 @@ pub struct StepBalance {
     pub storage_change: f64,
     /// Drain outflow of every cell, m3 over the step.
     pub drain_per_cell: Vec<f64>,
+    /// Flow through every link over the step, m3, positive from cell `a` to cell `b` (the
+    /// Darcy flux of the solved heads with the lagged transmissivity; the water quality
+    /// carries nitrate and solids with it).
+    pub link_flow: Vec<f64>,
 }
 
 /// Minimum saturated thickness used for transmissivity, m, so dry cells stay connected.
@@ -123,6 +127,16 @@ impl Aquifer {
             .zip(&self.head)
             .map(|(c, h)| c.specific_yield * c.area_m2 * (h - c.bottom_m).max(0.0))
             .sum()
+    }
+
+    /// Darcy flow through every link at the current heads, m3/s, positive from cell `a` to
+    /// cell `b` of the link.
+    pub fn link_flows_m3s(&self) -> Vec<f64> {
+        self.links
+            .iter()
+            .zip(self.link_conductance())
+            .map(|(l, c)| c * (self.head[l.a] - self.head[l.b]))
+            .collect()
     }
 
     /// Darcy conductance of each link, m2/s, from the current heads.
@@ -230,6 +244,12 @@ impl Aquifer {
                 }
             })
             .collect();
+        let link_flow: Vec<f64> = self
+            .links
+            .iter()
+            .zip(&conductance)
+            .map(|(l, c)| c * (h[l.a] - h[l.b]) * dt_s)
+            .collect();
         // Heads below the base would mean negative storage: clamp. With the pumping limit
         // above this removes round-off, but a very permeable aquifer can also drain a cell
         // below its base by lateral flow within one step (the transmissivity is lagged). The
@@ -304,6 +324,7 @@ impl Aquifer {
             drained: drain_per_cell.iter().sum(),
             storage_change: self.storage_m3() - storage_before,
             drain_per_cell,
+            link_flow,
         }
     }
 
