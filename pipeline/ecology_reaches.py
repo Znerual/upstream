@@ -84,7 +84,7 @@ MORPH_SNAP_M = 100.0
 def morph_class(value) -> int:
     """Class 1 to 5 of a survey text such as "3 - verbaut"; 0 for unassessed or empty."""
     text = str(value).strip()
-    return int(text[0]) if text[:1] in "12345" and text[:1] != "" else 0
+    return int(text[0]) if text[:1] and text[:1] in "12345" else 0
 
 
 def straight_flags(lines, step: float) -> tuple:
@@ -93,7 +93,7 @@ def straight_flags(lines, step: float) -> tuple:
     the line, points, straight flags, piece length km)."""
     idx, pts, flags, km = [], [], [], []
     window = SINUOSITY_KM * 1000.0
-    k = int(round(window / step))
+    k = round(window / step)
     for i, g in enumerate(lines):
         if g is None or g.is_empty:
             continue
