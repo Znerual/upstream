@@ -3658,7 +3658,13 @@ mod tests {
         };
         let start = stores(&basin);
         {
-            let g = basin.quality.as_ref().unwrap().groundwater.as_ref().unwrap();
+            let g = basin
+                .quality
+                .as_ref()
+                .unwrap()
+                .groundwater
+                .as_ref()
+                .unwrap();
             for (c, w) in g.cell.iter().zip(&mean) {
                 let bound = crate::quality::coupling::MAX_RECHARGE_N_MG_L * w.cell_volume;
                 assert!(c.nitrate_n_g <= bound * (1.0 + 1e-9) + 1e-9);

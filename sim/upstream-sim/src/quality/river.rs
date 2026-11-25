@@ -119,6 +119,9 @@ pub struct ReachQuality {
     /// or an intake sees.
     pub last_out: Loads,
     pub last_out_m3: f64,
+    /// Nitrate-N of the local loads that the reach's local water could not carry yet
+    /// ([`crate::quality::coupling::MAX_RECHARGE_N_MG_L`]), g.
+    pub waiting_n_g: f64,
 }
 
 /// Water fluxes of one reach and day, from the hydrology (all m3).
@@ -366,7 +369,15 @@ impl RiverQuality {
             let k_p = p.p_velocity / h;
 
             let up = up_mass[i];
-            let loc = local[i];
+            // Diffuse and groundwater nitrogen reaches the river with its water: the local
+            // inflow carries at most MAX_RECHARGE_N_MG_L, the rest waits for the next water (a
+            // unit whose runoff a wetland or the dry season holds back otherwise received the
+            // field loads in a few cubic metres of water).
+            let mut loc = local[i];
+            let arriving = loc.n_g.max(0.0) + s.waiting_n_g;
+            loc.n_g = arriving
+                .min(crate::quality::coupling::MAX_RECHARGE_N_MG_L * w.local_inflow.max(0.0));
+            s.waiting_n_g = arriving - loc.n_g;
             let species = |m0: f64, up_m: f64, loc_m: f64, k: f64| {
                 let total_out = w.outflow.max(0.0) + w.abstraction.max(0.0);
                 let st = mixed_box_step(m0, up_m + loc_m, v_mean, total_out, k, 1.0);
@@ -618,6 +629,43 @@ mod tests {
             dry.outflow_concentration(0, 500.0),
             dry.concentration(0, 500.0)
         );
+    }
+
+    /// Local nitrogen enters with at most MAX_RECHARGE_N_MG_L of the local water; the rest
+    /// waits and goes with later water, so the mass is kept.
+    #[test]
+    fn local_nitrogen_waits_for_water() {
+        let mut rq = RiverQuality::new(vec![None], vec![1.0], RiverParams::default());
+        rq.params.n_velocity = 0.0;
+        let wx = ReachWeather {
+            air_temp_c: 10.0,
+            solar_w_m2: 0.0,
+            local_water_temp_c: 10.0,
+        };
+        let load = Loads {
+            n_g: 1.0e5,
+            ..Default::default()
+        };
+        let dry = ReachWater {
+            abstraction: 0.0,
+            storage_start: 10.0,
+            storage_end: 10.0,
+            outflow: 100.0,
+            local_inflow: 100.0,
+        };
+        let days = rq.step(&[dry], &[wx], &[load]);
+        assert!(days[0].n.local_load <= 50.0 * 100.0 + 1e-9);
+        assert!(rq.outflow_concentration(0, 10.0).n <= 50.0 + 1e-9);
+        let waiting = rq.state[0].waiting_n_g;
+        assert!((waiting - (1.0e5 - days[0].n.local_load)).abs() < 1e-6);
+        let wet = ReachWater {
+            outflow: 1.0e6,
+            local_inflow: 1.0e6,
+            ..dry
+        };
+        let days = rq.step(&[wet], &[wx], &[Loads::default()]);
+        assert!((days[0].n.local_load - waiting).abs() < 1e-6);
+        assert_eq!(rq.state[0].waiting_n_g, 0.0);
     }
 
     #[test]
