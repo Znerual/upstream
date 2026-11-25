@@ -16,9 +16,9 @@ extends Node3D
 ##   UPSTREAM_PREVIEW=1     show the preview ghost of the tool
 ##   UPSTREAM_ORDER=1       order the picked project (it appears in the project queue)
 ##   UPSTREAM_PANEL=ID      open a window: research, law, supply, budget, climate (climate_end: scrolled to the summits;
-##                          law_health, law_land, law_buildings and law_energy: the law window at its Public health,
-##                          Land, fields and roads, Towns and buildings or Energy and hydropower section; energy: the
-##                          Energy window)
+##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
+##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
+##                          Energy and Food windows)
 ##   UPSTREAM_LAW_SLIDER=id=L  set the slider of law id to L in the law window (shows its quote)
 ##   UPSTREAM_SUMMARY=1     show the end-of-season summary in the screenshot (automated runs hide it)
 ##   UPSTREAM_HIDE_MESSAGES=1  hide the season summary even with UPSTREAM_SUMMARY
@@ -47,6 +47,7 @@ const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
 const Energy := preload("res://scripts/energy.gd")
+const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const ClimatePanel := preload("res://scripts/climate_panel.gd")
@@ -315,6 +316,8 @@ func _build_actions() -> void:
 	add_child(energy)
 	energy.setup(sim, actions.api, views)
 	action_panels.energy_panel = energy
+	# Food and virtual water: the Food window.
+	action_panels.food_panel = Food.new(actions.api)
 
 
 func _build_environment() -> void:
@@ -618,5 +621,7 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_buildings()
 	elif panel == "law_energy":
 		action_panels.show_law_energy()
+	elif panel == "law_food":
+		action_panels.show_law_food()
 	elif panel != "":
 		action_panels.open_window(panel)

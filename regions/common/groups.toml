@@ -21,6 +21,7 @@ drivers = [
   { driver = "prosperity", weight = 400.0 },
   { driver = "debt", weight = -3.0 },
   { driver = "energy_price", weight = -40.0 },
+  { driver = "food_price", weight = -150.0 },
 ]
 status = "estimated"
 source = "Game design: weights chosen so the documented directions hold (shortage and disease lower approval, growth raises it); see docs/modules/society.md section Calibration. Frostpunk-style hope/discontent gating from docs/research/games.md."
@@ -36,6 +37,7 @@ drivers = [
   { driver = "prosperity", weight = 100.0 },
   { driver = "debt", weight = -2.0 },
   { driver = "energy_price", weight = -10.0 },
+  { driver = "farm_income", weight = 60.0 },
 ]
 status = "estimated"
 source = "Game design, see households."

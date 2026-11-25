@@ -20,6 +20,7 @@ mod energy_api;
 pub mod export;
 pub mod flood_cache;
 pub mod floodplain_views;
+mod food_api;
 pub mod game;
 pub mod geology;
 mod health_api;

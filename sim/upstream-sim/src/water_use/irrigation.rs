@@ -295,6 +295,8 @@ struct FieldGroup {
     crop: usize,
     irrigated: bool,
     area_ha: f64,
+    /// Area of the group as built, before the levers ([`IrrigationSystem::set_levers`]).
+    base_area_ha: f64,
     field: Field,
     /// Net depth requested at the start of today, mm.
     requested_net_mm: f64,
@@ -321,6 +323,8 @@ pub struct UnitDay {
 pub struct IrrigationSystem {
     groups: Vec<FieldGroup>,
     units: usize,
+    /// Crop names of the region table (index = `Harvest::crop`).
+    crop_names: Vec<String>,
     harvests: Vec<Harvest>,
     /// Area-weighted application efficiency of the irrigated fields of every unit (constant: the
     /// areas and methods do not change), kept so that the daily lookup does not scan all groups.
@@ -369,6 +373,7 @@ impl IrrigationSystem {
                     crop,
                     irrigated,
                     area_ha,
+                    base_area_ha: area_ha,
                     field: Field::new(
                         table.crops[crop].clone(),
                         table.soil,
@@ -394,8 +399,78 @@ impl IrrigationSystem {
         Self {
             groups,
             units,
+            crop_names: table.crop_names.clone(),
             harvests: Vec::new(),
             unit_efficiency,
+        }
+    }
+
+    /// Crop names of the region table (index = [`Harvest::crop`]).
+    pub fn crop_names(&self) -> &[String] {
+        &self.crop_names
+    }
+
+    /// Area of every crop as built (before the levers), ha, indexed like [`Self::crop_names`].
+    pub fn base_area_by_crop(&self) -> Vec<f64> {
+        let mut a = vec![0.0; self.crop_names.len()];
+        for g in &self.groups {
+            a[g.crop] += g.base_area_ha;
+        }
+        a
+    }
+
+    /// The system with the irrigated fields and the rainfed fields of the crops `keep` accepts
+    /// (by name): the rainfed fields ask for no water, they are kept for their yield and
+    /// evapotranspiration (the food system of the game, `upstream_game::food`).
+    pub fn irrigated_and_crops(mut self, keep: impl Fn(&str) -> bool) -> Self {
+        let names = self.crop_names.clone();
+        self.groups
+            .retain(|g| g.irrigated || keep(names[g.crop].as_str()));
+        self
+    }
+
+    /// Applies the levers to the areas as built: `crop_factor[crop]` scales the area of every
+    /// field of a crop (crop choice; missing entries count 1), and `irrigation_expansion` adds
+    /// that multiple of the irrigated area of every (unit, crop) to it, taken from the rainfed
+    /// field of the same unit and crop as far as it has area (an irrigation programme).
+    pub fn set_levers(&mut self, crop_factor: &[f64], irrigation_expansion: f64) {
+        let e = irrigation_expansion.max(0.0);
+        let factor = |c: usize| crop_factor.get(c).copied().unwrap_or(1.0).max(0.0);
+        // Rainfed area available per (unit, crop) and the area the irrigated fields ask for.
+        let mut rainfed: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+        let mut wanted: BTreeMap<(usize, usize), f64> = BTreeMap::new();
+        for g in &self.groups {
+            let a = g.base_area_ha * factor(g.crop);
+            let key = (g.unit, g.crop);
+            if g.irrigated {
+                *wanted.entry(key).or_default() += a * e;
+            } else {
+                *rainfed.entry(key).or_default() += a;
+            }
+        }
+        // Share of the wanted expansion each (unit, crop) can take from its rainfed area.
+        let take: BTreeMap<(usize, usize), f64> = wanted
+            .iter()
+            .map(|(k, w)| {
+                let r = rainfed.get(k).copied().unwrap_or(0.0);
+                (*k, if *w > 0.0 { (r / w).min(1.0) } else { 0.0 })
+            })
+            .collect();
+        for g in &mut self.groups {
+            let a = g.base_area_ha * factor(g.crop);
+            let key = (g.unit, g.crop);
+            g.area_ha = if g.irrigated {
+                a * (1.0 + e * take.get(&key).copied().unwrap_or(0.0))
+            } else {
+                let moved = wanted.get(&key).copied().unwrap_or(0.0)
+                    * take.get(&key).copied().unwrap_or(0.0);
+                let r = rainfed.get(&key).copied().unwrap_or(0.0);
+                if r > 0.0 {
+                    a * (1.0 - moved / r).max(0.0)
+                } else {
+                    a
+                }
+            };
         }
     }
 
@@ -696,5 +771,38 @@ name = "C"
             (d.sector, d.demand_m3d, d.seniority),
             (Sector::Agriculture, 12.0, 1900)
         );
+    }
+
+    #[test]
+    fn the_levers_move_area_between_crops_and_into_irrigation() {
+        let t = table();
+        let mut sys = IrrigationSystem::new(&t, &[vec![100.0, 40.0, 0.0]], None);
+        let crops = sys.base_area_by_crop();
+        let total: f64 = crops.iter().sum();
+        let irrigated = sys.irrigated_area_ha()[0];
+        // Doubling the irrigated area takes it from the rainfed fields of the same crops: the
+        // total stays.
+        sys.set_levers(&[], 1.0);
+        let after: f64 = sys.groups.iter().map(|g| g.area_ha).sum();
+        assert!((after - total).abs() < 1e-9);
+        assert!(sys.irrigated_area_ha()[0] > irrigated * 1.5);
+        // A crop factor scales its fields; back to the build at level zero.
+        let mut factor = vec![1.0; crops.len()];
+        factor[0] = 0.5;
+        sys.set_levers(&factor, 0.0);
+        let now: f64 = sys
+            .groups
+            .iter()
+            .filter(|g| g.crop == 0)
+            .map(|g| g.area_ha)
+            .sum();
+        assert!((now - 0.5 * crops[0]).abs() < 1e-9);
+        sys.set_levers(&[], 0.0);
+        assert!((sys.irrigated_area_ha()[0] - irrigated).abs() < 1e-9);
+        // The rainfed fields of a crop can be dropped by name.
+        let names = sys.crop_names().to_vec();
+        let kept = IrrigationSystem::new(&t, &[vec![100.0, 40.0, 0.0]], None)
+            .irrigated_and_crops(|c| c == names[0].as_str());
+        assert!(kept.groups.iter().all(|g| g.irrigated || g.crop == 0));
     }
 }

@@ -47,7 +47,9 @@ the start (`docs/modules/wetlands.md`); sent every season, such a shock acts lik
 Historic world events (`docs/modules/events.md`) add their own labelled shocks while they are active.
 
 Energy drivers (`energy.rs`, `docs/modules/hydropower.md`): electricity price index above 1, river stress below the
-hydropower plants, share of the hydropower lost to the laws, net import share of the consumption. Driver unit values: unserved share of household, rural-household, farm (agriculture plus
+hydropower plants, share of the hydropower lost to the laws, net import share of the consumption. Food drivers
+(`food.rs`, `docs/modules/food-trade.md`): consumer food price index above 1 (households, -150 points per unit) and farm
+income index minus 1 (farmers, +60 points per unit), from the last harvest year. Driver unit values: unserved share of household, rural-household, farm (agriculture plus
 livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1
 (floor -0.5, cap 3); ecology = ecology index minus 0.5 (since 2026-11-25 the length-weighted mean ecological status class score of the reaches,
 `docs/modules/ecology.md`; without the ecology model the share of reach-days with at least a tenth of the mean flow); prosperity = annual GDP growth minus

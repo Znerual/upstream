@@ -383,9 +383,12 @@ then 19-22):
 18. Sub-daily hydrology: an hourly (or event) step for convective storms, flash floods of small catchments, urban
     runoff and the throttle of storm-water basins, nested in the daily model where it matters (rain intensity
     from the weather generator or disaggregated observations); the daily step hides these today.
-19. Virtual water and food trade (mechanic 7 of section 3.4): water embedded in the crops and goods the country
-    imports and exports, with irrigation, crop choice and trade as linked levers, and the dependence on foreign
-    water as a diplomacy and resilience factor.
+19. Virtual water and food trade (done 2026-11-25, `docs/modules/food-trade.md`; mechanic 7 of section 3.4): water
+    embedded in the crops and goods the country produces, imports and exports (FAOSTAT production and trade, CC BY 4.0;
+    footprints per tonne of Mekonnen and Hoekstra 2011, CC BY 3.0), with the yields of the simulated rainfed and
+    irrigated fields, crop choice, an irrigation programme, domestic sourcing and a food reserve as levers, world food
+    price spikes and the relations with the neighbours as the resilience and diplomacy factor, households and farmers
+    responding; harvest hindcast and water balance in `docs/validation.md`.
 20. Managed aquifer recharge: infiltration basins, injection wells and bank filtration as build actions, with the
     source water (river surplus, treated wastewater), its quality, clogging and the recharge reaching the aquifer
     model.

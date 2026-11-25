@@ -31,6 +31,7 @@ signal focus_requested(units: PackedInt32Array, kicker: String, line: String)
 
 const Style := preload("res://scripts/style.gd")
 const Energy := preload("res://scripts/energy.gd")
+const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
 const Chart := preload("res://scripts/chart.gd")
@@ -730,6 +731,11 @@ func season_stories() -> Array:
 		var stressed: bool = b[0] == "RIVERS"
 		out.append(_story(Style.Level.CAUTION if stressed else Style.Level.NOTICE, 0.05 if stressed else 0.001,
 			String(b[0]).capitalize(), b[1], b[2], PackedInt32Array(), ""))
+	# Food, only in a harvest year with a price spike or a poor or good harvest (food.gd).
+	for b in Food.briefs(api.food_status()):
+		var worse: bool = b[3]
+		out.append(_story(Style.Level.CAUTION if worse else Style.Level.NOTICE, 0.04 if worse else 0.005,
+			"Food", b[1], b[2], PackedInt32Array(), ""))
 	# Messages of the season: shortages are told above, the rest as briefs.
 	for m in outcome.get("messages", []):
 		var kind: String = m["kind"]

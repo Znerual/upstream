@@ -68,6 +68,10 @@ pub struct DriverCtx {
     /// without the energy system).
     pub energy_price: f64,
     pub import_share: f64,
+    /// Consumer food price index and farm income index of the last harvest year (`food.rs`; 1
+    /// without the food system).
+    pub food_price: f64,
+    pub farm_income: f64,
 }
 
 /// A policy stance: group, policy id, target points.
@@ -97,6 +101,8 @@ pub fn driver_value(d: Driver, s: &SeasonSummary, ctx: &DriverCtx) -> f64 {
         Driver::RiverStress => s.energy.river_stress.clamp(0.0, 1.0),
         Driver::HydroLoss => s.energy.hydro_loss_share.clamp(0.0, 1.0),
         Driver::ImportShare => ctx.import_share.clamp(0.0, 1.0),
+        Driver::FoodPrice => (ctx.food_price - 1.0).clamp(0.0, 2.0),
+        Driver::FarmIncome => (ctx.farm_income - 1.0).clamp(-1.0, 1.0),
     }
 }
 
@@ -233,6 +239,8 @@ mod tests {
             mean_condition: 0.7,
             energy_price: 1.0,
             import_share: 0.0,
+            food_price: 1.0,
+            farm_income: 1.0,
         }
     }
 

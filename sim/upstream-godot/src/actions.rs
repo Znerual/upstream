@@ -2040,6 +2040,14 @@ impl Campaign {
             let bau = climate.bau_mt(year);
             climate.set_multiplier(self.inputs.energy_emissions.multiplier(bau));
         }
+        // Food levers on the fields: crop choice and the irrigation programme.
+        if let (Some(food), Some(l)) = (self.cfg.food.as_ref(), game.landscape.as_mut()) {
+            let lv = &food.params.levers;
+            l.set_field_levers(
+                self.inputs.crop_choice_level * lv.crop_choice_max_shift,
+                self.inputs.irrigation_programme_level * lv.irrigation_max_expansion,
+            );
+        }
         self.prepare_landscape(game, &rows);
         if let Some(d) = date {
             self.model.year = d.year;
@@ -2110,6 +2118,40 @@ impl Campaign {
     /// Landscape and quality levers of the coming season: population, the fertiliser and
     /// road-salt laws, the border-flow factors, the one-time effects of finished land-use and
     /// wastewater projects and the treatment trains of the working plants.
+    /// The field seasons finished since the last harvest year on the player's units, per crop
+    /// (`upstream_game::food::CropHarvest`).
+    fn harvest_year(&self, game: &mut Game) -> Vec<upstream_game::food::CropHarvest> {
+        let Some(l) = game.landscape.as_mut() else {
+            return Vec::new();
+        };
+        let (harvests, names) = l.take_harvests();
+        let mut out: BTreeMap<usize, upstream_game::food::CropHarvest> = BTreeMap::new();
+        for h in harvests.iter().filter(|h| self.owners.is_own(h.unit)) {
+            let c = out
+                .entry(h.crop)
+                .or_insert_with(|| upstream_game::food::CropHarvest {
+                    crop: names.get(h.crop).cloned().unwrap_or_default(),
+                    ..Default::default()
+                });
+            c.area_ha += h.area_ha;
+            if h.irrigated {
+                c.irrigated_ha += h.area_ha;
+            }
+            c.yield_ratio += h.area_ha * h.yield_ratio;
+            c.etc_mm += h.area_ha * h.etc_mm;
+            c.irrigation_mm += h.area_ha * h.irrigation_mm;
+        }
+        out.into_values()
+            .filter(|c| c.area_ha > 0.0)
+            .map(|mut c| {
+                c.yield_ratio /= c.area_ha;
+                c.etc_mm /= c.area_ha;
+                c.irrigation_mm /= c.area_ha;
+                c
+            })
+            .collect()
+    }
+
     fn prepare_landscape(&mut self, game: &mut Game, rows: &[DemandRow]) {
         if game.landscape.is_none() {
             return;
@@ -2307,6 +2349,12 @@ impl Campaign {
                 let good = summary.ecology_index * unit_days as f64 + hs.ecology_good as f64;
                 summary.ecology_index = good / (unit_days + hs.ecology_total) as f64;
             }
+        }
+
+        // The harvest year of the food system: after the autumn, when the fields of the year are
+        // harvested (`upstream_game::food`).
+        if self.cfg.food.is_some() && date.season() == Season::Autumn {
+            summary.food.harvest = Some((date.season_year(), self.harvest_year(game)));
         }
 
         // Decisions.
@@ -3197,6 +3245,18 @@ fn describe_event(e: &Event, cfg: &Config) -> Option<Message> {
         Event::ProjectCompleted { .. } => return None,
         // Historic world events go to the newspaper (`news.rs`), not to the messages.
         Event::WorldEvent { .. } => return None,
+        Event::FoodPriceSpike {
+            year,
+            price_index,
+            dependence,
+        } => (
+            "economy",
+            format!(
+                "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad.",
+                100.0 * (price_index - 1.0),
+                100.0 * dependence
+            ),
+        ),
         Event::ProjectRetired { project } => (
             "finished",
             format!(

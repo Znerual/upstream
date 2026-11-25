@@ -2184,3 +2184,165 @@ fn real_country_ecology_against_the_reported_status() {
         std::fs::write(p.join("units-simulated.csv"), units).unwrap();
     }
 }
+
+/// Whole-country hindcast of the food system: plays the country package passively to the end of
+/// 2020 and compares the simulated harvest years with the FAOSTAT record (`food_history.csv`):
+/// the yield anomaly of every group with crops against the record's production over its trend
+/// (correlation, the drought years), and the virtual water of production, imports and exports.
+/// Needs `UPSTREAM_DATA` (a country package with the irrigation component); writes the years to
+/// `UPSTREAM_FOOD_OUT` when set. Run with `cargo test --release -p upstream-godot
+/// real_country_food -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the country package"]
+fn real_country_food_hindcast() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let Ok(dir) = std::env::var("UPSTREAM_DATA") else {
+        println!("set UPSTREAM_DATA");
+        return;
+    };
+    let started = std::time::Instant::now();
+    let (mut c, mut g) = Campaign::load(
+        std::path::Path::new(&dir),
+        &root.join("regions"),
+        "austria",
+        1,
+    )
+    .unwrap();
+    let last_year: i32 = std::env::var("UPSTREAM_FOOD_YEAR")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2020);
+    while g
+        .current_date()
+        .is_some_and(|d| d.season_year() <= last_year)
+    {
+        if c.advance(&mut g).is_err() {
+            break;
+        }
+        c.state.status = GameStatus::Running;
+    }
+    let f = c.cfg.food.as_ref().unwrap();
+    let years = &c.state.food.years;
+    println!(
+        "played to {last_year} in {:.0} s: {} harvest years, irrigated {:.0} ha",
+        started.elapsed().as_secs_f64(),
+        years.len(),
+        years.last().map_or(0.0, |y| y.irrigated_ha)
+    );
+    let mut out = String::from(
+        "year,group,production_t,record_t,trend_t,anomaly,record_anomaly,import_t,record_import_t,export_t,record_export_t\n",
+    );
+    let corr = |a: &[f64], b: &[f64]| -> f64 {
+        let n = a.len() as f64;
+        let (ma, mb) = (a.iter().sum::<f64>() / n, b.iter().sum::<f64>() / n);
+        let cov: f64 = a.iter().zip(b).map(|(x, y)| (x - ma) * (y - mb)).sum();
+        let va: f64 = a.iter().map(|x| (x - ma).powi(2)).sum();
+        let vb: f64 = b.iter().map(|y| (y - mb).powi(2)).sum();
+        cov / (va * vb).sqrt()
+    };
+    for (k, def) in f.params.groups.iter().enumerate() {
+        let (mut sim, mut rec, mut lines) = (Vec::new(), Vec::new(), Vec::new());
+        for y in years.iter().filter(|y| f.history.contains_key(&y.year)) {
+            let r = &f.history[&y.year][k];
+            let gy = &y.groups[k];
+            out.push_str(&format!(
+                "{},{},{:.0},{:.0},{:.0},{:.4},{:.4},{:.0},{:.0},{:.0},{:.0}\n",
+                y.year,
+                def.id,
+                gy.production_t,
+                r.production_t,
+                r.trend_t,
+                gy.yield_anomaly,
+                r.production_t / r.trend_t.max(1.0),
+                gy.import_t,
+                r.import_t,
+                gy.export_t,
+                r.export_t
+            ));
+            if def.crops.is_empty() || r.trend_t <= 0.0 {
+                continue;
+            }
+            sim.push(gy.yield_anomaly);
+            rec.push(r.production_t / r.trend_t);
+            lines.push((y.year, gy.yield_anomaly, r.production_t / r.trend_t));
+        }
+        if sim.len() < 5 {
+            continue;
+        }
+        let pick = |yr: i32| {
+            lines
+                .iter()
+                .find(|l| l.0 == yr)
+                .map_or("-".to_string(), |l| format!("{:.2}/{:.2}", l.1, l.2))
+        };
+        let modern: Vec<usize> = (0..lines.len()).filter(|&i| lines[i].0 >= 1991).collect();
+        let sm: Vec<f64> = modern.iter().map(|&i| sim[i]).collect();
+        let rm: Vec<f64> = modern.iter().map(|&i| rec[i]).collect();
+        println!(
+            "{:12} {} years: r {:.2} (1991-: r {:.2}); sd sim {:.3} record {:.3}; simulated/record 1992 {}, 2003 {}, 2012 {}, 2015 {}, 2018 {}",
+            def.id,
+            sim.len(),
+            corr(&sim, &rec),
+            corr(&sm, &rm),
+            {
+                let m = sim.iter().sum::<f64>() / sim.len() as f64;
+                (sim.iter().map(|x| (x - m).powi(2)).sum::<f64>() / sim.len() as f64).sqrt()
+            },
+            {
+                let m = rec.iter().sum::<f64>() / rec.len() as f64;
+                (rec.iter().map(|x| (x - m).powi(2)).sum::<f64>() / rec.len() as f64).sqrt()
+            },
+            pick(1992),
+            pick(2003),
+            pick(2012),
+            pick(2015),
+            pick(2018)
+        );
+    }
+    // Virtual water: the simulated domestic footprint against the record's global averages.
+    for (from, to) in [(1996, 2005), (2011, 2020)] {
+        let sel: Vec<_> = years
+            .iter()
+            .filter(|y| y.year >= from && y.year <= to)
+            .collect();
+        if sel.is_empty() {
+            continue;
+        }
+        let n = sel.len() as f64;
+        let mean = |k: fn(&upstream_game::food::FoodYear) -> f64| {
+            sel.iter().map(|y| k(y)).sum::<f64>() / n / 1e9
+        };
+        let rec = |k: fn(&upstream_game::food::Row) -> f64| {
+            sel.iter()
+                .map(|y| {
+                    f.history
+                        .get(&y.year)
+                        .map_or(0.0, |rows| rows.iter().map(k).sum::<f64>())
+                })
+                .sum::<f64>()
+                / n
+                / 1e9
+        };
+        let wf = mean(|y| y.wf_production_total());
+        let blue = mean(|y| y.wf_production_m3[1]);
+        let vi = mean(|y| y.vw_import_total());
+        let ve = mean(|y| y.vw_export_total());
+        let pop = c.state.population.max(1.0);
+        println!(
+            "{from}-{to}: production footprint {wf:.2} km3 (blue {blue:.3}; record at global averages {:.2}), virtual water import {vi:.2} (record {:.2}), export {ve:.2} (record {:.2}) km3; consumption {:.2} km3 = {:.0} l per person and day; dependence {:.2}; self-sufficiency {:.2}",
+            rec(|r| r.vw_production.iter().sum()),
+            rec(|r| r.vw_import.iter().sum()),
+            rec(|r| r.vw_export.iter().sum()),
+            wf + vi - ve,
+            (wf + vi - ve) * 1e12 / pop / 365.0,
+            sel.iter().map(|y| y.dependence).sum::<f64>() / n,
+            sel.iter().map(|y| y.self_sufficiency).sum::<f64>() / n
+        );
+    }
+    let spikes: Vec<i32> = years.iter().filter(|y| y.spike).map(|y| y.year).collect();
+    println!("price spikes: {spikes:?}");
+    if let Ok(p) = std::env::var("UPSTREAM_FOOD_OUT") {
+        std::fs::write(p, out).unwrap();
+    }
+    assert!(!years.is_empty());
+}

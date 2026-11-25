@@ -72,6 +72,13 @@ pub enum Event {
     WorldEvent {
         id: String,
     },
+    /// Food import prices of the harvest year are a spike (`food.rs`): droughts or crises in the
+    /// exporting regions; `dependence` is the share of the food supply's water from abroad.
+    FoodPriceSpike {
+        year: i32,
+        price_index: f64,
+        dependence: f64,
+    },
     Rejected {
         action: String,
         reason: String,
@@ -387,6 +394,18 @@ pub fn resolve_turn(
 
     // Energy system of the season: renewables programme, mix, emissions, prices (`energy.rs`).
     let energy_mix = crate::energy::step(cfg, &mut st, summary);
+    // Food system of a finished harvest year: production, trade, virtual water, prices
+    // (`food.rs`).
+    let food_year = crate::food::step(cfg, &mut st, summary);
+    if let Some(y) = &food_year
+        && y.spike
+    {
+        events.push(Event::FoodPriceSpike {
+            year: y.year,
+            price_index: y.price_index,
+            dependence: y.dependence,
+        });
+    }
 
     // Mandatory costs decided by the season itself: grants to municipalities (commitments of
     // the season's connections, payouts of earlier ones) and the repair of flood damage.
@@ -506,6 +525,8 @@ pub fn resolve_turn(
         mean_condition: projects::mean_condition(cfg, &st),
         energy_price: energy_mix.as_ref().map_or(1.0, |m| m.price_index),
         import_share: energy_mix.as_ref().map_or(0.0, |m| m.import_share),
+        food_price: st.food.last().map_or(1.0, |y| y.consumer_index),
+        farm_income: st.food.last().map_or(1.0, |y| y.farm_income_index),
     };
     let stances = policy::stances(cfg, &st);
     let mut shocks: Vec<Shock> = Vec::new();
