@@ -1008,6 +1008,14 @@ impl Campaign {
         }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
+        // The preview members of the GPU path, from a preview ensemble of the complete game.
+        if game.compute.is_gpu() {
+            progress.within(1.0, || "timing the preview".into());
+            let inputs = campaign.inputs.clone();
+            let (basin, _) = campaign.scenario(&game, None, &inputs);
+            let history = campaign.preview_history(&game)?;
+            crate::compute::fit_members(&mut game, package_dir, &budget, &basin, &history);
+        }
         Ok((campaign, game))
     }
 
