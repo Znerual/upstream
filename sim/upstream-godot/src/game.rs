@@ -306,6 +306,8 @@ pub struct BuildingCodeFacts {
 /// The distributed basin run through the forcing series, one season per call.
 pub struct Game {
     model: Basin,
+    /// Where the game computes (`compute.rs`): the GPU path or the CPU path.
+    pub compute: crate::compute::Compute,
     package: Package,
     cursor: usize,
     /// Water below the aquifer drain level in the initial state, mm over the basin.
@@ -674,6 +676,7 @@ impl Game {
         }
         let mut game = Self {
             model,
+            compute: crate::compute::Compute::default(),
             package,
             cursor: 0,
             dead_storage_mm,

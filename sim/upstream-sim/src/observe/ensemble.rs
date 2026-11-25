@@ -25,6 +25,7 @@ use super::{Quantity, stream};
 use crate::basin::Basin;
 use crate::calibrate::Rng;
 use crate::land::Forcing;
+use crate::land_batch::{LandEngine, Lockstep};
 
 /// One quantity the ensemble reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +241,12 @@ fn run_member(
 ) -> Vec<Vec<f64>> {
     let mut rng = stream(cfg.seed, &[0xE115, member as u64]);
     let mut b = basin.clone();
+    // The CPU ensemble steps every member on the CPU; the members do not record the hours of the
+    // flash floods (the season values do not use them).
+    b.land_engine = None;
+    if let Some(sd) = b.subdaily.as_mut() {
+        sd.record_hours = false;
+    }
     perturb(&mut b, cfg, &mut rng);
     let units = b.columns.len();
     let mut out = Vec::with_capacity(cfg.seasons);
@@ -283,14 +290,13 @@ fn run_member(
     out
 }
 
-/// Runs the ensemble. `history[year][day][unit]` is the daily forcing of past years (day 0 is
-/// day of year 1); `basin` is the state at the start of the forecast.
-pub fn run(
+/// Checks the configuration, the history and the targets against the basin.
+fn validate(
     basin: &Basin,
     history: &[Vec<Vec<Forcing>>],
     targets: &[Target],
     cfg: &EnsembleConfig,
-) -> Result<Ensemble, String> {
+) -> Result<(), String> {
     if cfg.members == 0 || cfg.seasons == 0 || cfg.season_days == 0 {
         return Err("members, seasons and season_days must be positive".into());
     }
@@ -317,6 +323,18 @@ pub fn run(
             return Err(format!("target {t:?} does not exist in the basin"));
         }
     }
+    Ok(())
+}
+
+/// Runs the ensemble. `history[year][day][unit]` is the daily forcing of past years (day 0 is
+/// day of year 1); `basin` is the state at the start of the forecast.
+pub fn run(
+    basin: &Basin,
+    history: &[Vec<Vec<Forcing>>],
+    targets: &[Target],
+    cfg: &EnsembleConfig,
+) -> Result<Ensemble, String> {
+    validate(basin, history, targets, cfg)?;
     let threads = if cfg.threads == 0 {
         std::thread::available_parallelism().map_or(1, usize::from)
     } else {
@@ -341,8 +359,100 @@ pub fn run(
             }
         }
     });
+    Ok(collect(targets, cfg, &results))
+}
+
+/// Runs the ensemble with the land phase of all members in one batch on `engine` (the GPU): every
+/// day the members' land columns step together on the engine, then every member runs the rest of
+/// its day (karst, glaciers, water use, aquifer, routing) on the CPU, `cfg.threads` members at a
+/// time ([`crate::land_batch::Lockstep`]). The members draw their perturbations and weather as in
+/// [`run`]; the land state stays on the engine for the whole run. With `engine_hours` the hourly
+/// rain of the nested units is drawn on the engine as well (when it can).
+///
+/// The result agrees with [`run`] within the precision of the engine (f32 on the GPU).
+pub fn run_batched(
+    basin: &Basin,
+    history: &[Vec<Vec<Forcing>>],
+    targets: &[Target],
+    cfg: &EnsembleConfig,
+    engine: &dyn LandEngine,
+    engine_hours: bool,
+) -> Result<Ensemble, String> {
+    validate(basin, history, targets, cfg)?;
+    let units = basin.columns.len();
+    // Copies and perturbations of the members, on the threads (each member has its own stream).
+    let (members, mut rngs): (Vec<Basin>, Vec<Rng>) = {
+        use rayon::prelude::*;
+        (0..cfg.members)
+            .into_par_iter()
+            .map(|m| {
+                let mut rng = stream(cfg.seed, &[0xE115, m as u64]);
+                let mut b = basin.clone();
+                b.land_engine = None;
+                perturb(&mut b, cfg, &mut rng);
+                (b, rng)
+            })
+            .unzip()
+    };
+    let mut day_index = vec![(basin.day_of_year as usize).saturating_sub(1); cfg.members];
+    let mut lock = Lockstep::new(members, engine, engine_hours, cfg.threads)?;
+    let mut out: Vec<Vec<Vec<f64>>> = vec![Vec::with_capacity(cfg.seasons); cfg.members];
+    for _ in 0..cfg.seasons {
+        // Year, precipitation factor and temperature offset of every member's season.
+        let draws: Vec<(usize, f64, f64)> = rngs
+            .iter_mut()
+            .map(|rng| {
+                let year = if cfg.weather.resample {
+                    (rng.next_u64() % history.len() as u64) as usize
+                } else {
+                    cfg.weather.base_year
+                };
+                let f_precip = if cfg.weather.precip_log_sigma > 0.0 {
+                    lognormal(rng, cfg.weather.precip_log_sigma)
+                } else {
+                    1.0
+                };
+                (year, f_precip, cfg.weather.temp_sigma_c * rng.normal())
+            })
+            .collect();
+        let recorders: Vec<std::sync::Mutex<SeasonRecorder>> = (0..cfg.members)
+            .map(|_| std::sync::Mutex::new(SeasonRecorder::new(units)))
+            .collect();
+        let forcing = |m: usize, d: usize| -> Vec<Forcing> {
+            let (year, f_precip, dt) = draws[m];
+            let days = &history[year];
+            days[(day_index[m] + d) % days.len()]
+                .iter()
+                .map(|s| Forcing {
+                    precipitation: s.precipitation * f_precip,
+                    temperature: s.temperature + dt,
+                    pet: s.pet,
+                })
+                .collect()
+        };
+        lock.run_days(cfg.season_days, &forcing, &|m, _b, f, d| {
+            recorders[m].lock().expect("recorder").record(f, &d);
+        })?;
+        for i in &mut day_index {
+            *i += cfg.season_days;
+        }
+        for ((rec, b), o) in recorders.into_iter().zip(&lock.members).zip(&mut out) {
+            let truth = rec.into_inner().expect("recorder").finish(b);
+            o.push(
+                targets
+                    .iter()
+                    .map(|t| t.value(&truth).unwrap_or(f64::NAN))
+                    .collect(),
+            );
+        }
+    }
+    Ok(collect(targets, cfg, &out))
+}
+
+/// Bands of the targets from the results of every member (`results[member][season][target]`).
+fn collect(targets: &[Target], cfg: &EnsembleConfig, results: &[Vec<Vec<f64>>]) -> Ensemble {
     let mut members = vec![vec![Vec::with_capacity(cfg.members); cfg.seasons]; targets.len()];
-    for r in &results {
+    for r in results {
         for (season, values) in r.iter().enumerate() {
             for (t, v) in values.iter().enumerate() {
                 members[t][season].push(*v);
@@ -353,11 +463,11 @@ pub fn run(
         .iter()
         .map(|per_season| per_season.iter().map(|m| Band::from_samples(m)).collect())
         .collect();
-    Ok(Ensemble {
+    Ensemble {
         targets: targets.to_vec(),
         members,
         bands,
-    })
+    }
 }
 
 #[cfg(test)]

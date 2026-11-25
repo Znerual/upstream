@@ -112,6 +112,9 @@ fn load_game(
         }
         None => Game::new(package, game::DEFAULT_WARMUP_YEARS)?,
     };
+    // The computing path (`compute.rs`); a landscape-only package has no previews to size.
+    let compute = crate::compute::open(crate::compute::setting(), None, 0);
+    crate::compute::attach(&mut game, compute);
     // The restorable floodplain of the Floodplains view needs the flood statistics of the player
     // actions; without them the view is left out.
     if let Some(regions) = regions_dir {

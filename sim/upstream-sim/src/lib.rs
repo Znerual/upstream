@@ -6,6 +6,7 @@
 //! Modules in v0:
 //! - [`pet`]: potential evapotranspiration.
 //! - [`land`]: daily land column (snow, soil moisture, runoff response).
+//! - [`land_batch`]: the land phase of a basin day as flat arrays for batched engines (GPU).
 //! - [`soil`]: layered soil (topsoil and subsoil, infiltration excess, root uptake by depth).
 //! - [`catchment`]: elevation bands, each running a land column.
 //! - [`metrics`]: goodness-of-fit measures against observations.
@@ -35,6 +36,7 @@
 //! - [`snow`]: snowpack with radiation-aware temperature-index and energy-balance melt.
 //! - [`glacier`]: glacier ice melt, mass balance and area change (delta-h, volume-area).
 //! - [`glacier_albedo`]: glacier surface albedo from satellite reflectance, observed ice albedo as model input.
+//! - [`glacier_batch`]: the temperature-index glaciers of a basin day as flat arrays (GPU).
 //! - [`glacier_layer`]: glaciers coupled into the basin (per-unit state, year-end update, band tables).
 //! - [`fair`]: FaIR simple climate model (emissions to global mean temperature).
 //! - [`pgw`]: pseudo-global-warming deltas applied to historical daily weather.
@@ -68,6 +70,7 @@ pub mod forcing;
 pub mod frost_validation;
 pub mod glacier;
 pub mod glacier_albedo;
+pub mod glacier_batch;
 pub mod glacier_config;
 pub mod glacier_layer;
 pub mod glacier_terrain;
@@ -78,6 +81,7 @@ pub mod hydropower;
 pub mod karst;
 pub mod lakes;
 pub mod land;
+pub mod land_batch;
 pub mod land_levers;
 pub mod landcover;
 pub mod managed_recharge;

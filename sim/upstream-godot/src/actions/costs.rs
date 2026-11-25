@@ -95,11 +95,20 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    let model = format!("{:?}", game.basin().subdaily);
+    // The model of the record: the hourly layer, and on the GPU path the engine (whose record is
+    // its own; the CPU path's key is unchanged, so shipped records stay valid).
+    let mut model = format!("{:?}", game.basin().subdaily);
+    let engine = game.basin().land_engine.as_ref();
+    if let Some(h) = engine {
+        model.push_str(&format!(" land engine {}", h.engine.name()));
+    }
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())
-        .and_then(|(d, k)| crate::flood_cache::load(d, k))
+        .and_then(|(d, k)| match engine {
+            Some(_) => crate::flood_cache::load_variant(d, k, "gpu"),
+            None => crate::flood_cache::load(d, k),
+        })
         .filter(|m| m.len() == game.package().units());
     let maxima = match cached {
         Some(m) => {
@@ -113,7 +122,10 @@ pub fn unit_flood_statistics(
             if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
                 // The user cache (or the package, for the pipeline); a folder that cannot be
                 // written simply has no cache.
-                let _ = crate::flood_cache::store(d, k, &m);
+                let _ = match engine {
+                    Some(_) => crate::flood_cache::store_variant(d, k, "gpu", &m),
+                    None => crate::flood_cache::store(d, k, &m),
+                };
             }
             m
         }

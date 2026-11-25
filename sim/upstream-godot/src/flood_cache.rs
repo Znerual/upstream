@@ -58,7 +58,7 @@ pub fn path(dir: &Path) -> PathBuf {
 
 /// Folder of the user cache: `$UPSTREAM_CACHE_DIR`, else `$XDG_CACHE_HOME/upstream`, else
 /// `~/.cache/upstream`, else `<temp>/upstream-cache`.
-fn user_base() -> PathBuf {
+pub(crate) fn user_base() -> PathBuf {
     // Tests never write into the user's cache: a folder of the test thread, else of the process.
     #[cfg(test)]
     {
@@ -88,13 +88,45 @@ fn user_base() -> PathBuf {
 
 /// Path of the user cache file of the package in `dir`, keyed by its canonical path.
 pub fn user_path(dir: &Path) -> PathBuf {
+    user_base()
+        .join("flood")
+        .join(format!("{}.bin", package_id(dir)))
+}
+
+/// The id of the package in `dir` in the user cache: 16 hex digits of the SHA-256 of its
+/// canonical path.
+pub fn package_id(dir: &Path) -> String {
     let canonical = fs::canonicalize(dir).unwrap_or_else(|_| dir.to_path_buf());
-    let id: String = Sha256::digest(canonical.to_string_lossy().as_bytes())
+    Sha256::digest(canonical.to_string_lossy().as_bytes())
         .iter()
         .take(8)
         .map(|b| format!("{b:02x}"))
-        .collect();
-    user_base().join("flood").join(format!("{id}.bin"))
+        .collect()
+}
+
+/// The user cache file of a record of another computing path (`compute.rs`): `<id>-<variant>.bin`
+/// beside the CPU path's file, so that switching paths does not overwrite either record.
+pub fn user_path_variant(dir: &Path, variant: &str) -> PathBuf {
+    user_base()
+        .join("flood")
+        .join(format!("{}-{variant}.bin", package_id(dir)))
+}
+
+/// [`load`] for the record of another computing path (`variant`, see [`user_path_variant`]).
+pub fn load_variant(dir: &Path, key: &str, variant: &str) -> Option<Vec<Vec<f64>>> {
+    load(dir, key).or_else(|| read_file(&user_path_variant(dir, variant), key))
+}
+
+/// [`store`] for the record of another computing path (into the user cache only).
+pub fn store_variant(
+    dir: &Path,
+    key: &str,
+    variant: &str,
+    maxima: &[Vec<f64>],
+) -> Result<PathBuf, String> {
+    let target = user_path_variant(dir, variant);
+    write_file(&target, key, maxima)?;
+    Ok(target)
 }
 
 /// The cached maxima of the package in `dir` under `key`: the shipped file first, then the user

@@ -13,6 +13,7 @@ pub mod calendar;
 pub mod climate_api;
 pub mod climate_export;
 pub mod climate_game;
+pub mod compute;
 mod ecology_api;
 pub mod ecology_game;
 pub mod ecology_views;
@@ -126,6 +127,8 @@ pub(crate) fn progress_dict(
         .map(|s| GString::from(s.label()))
         .collect();
     d.set("labels", &labels);
+    // The path the load chose ("Computing on <adapter>" or "Computing on the CPU"), "" before.
+    d.set("compute", compute::current_label().as_str());
     d
 }
 
@@ -332,6 +335,46 @@ impl UpstreamSim {
             d.set("steady_starts", s.steady_starts as i64);
         }
         d
+    }
+
+    /// Where the game computes (`compute.rs`): `label` ("Computing on <adapter>" or "Computing on
+    /// the CPU"), `gpu` (bool), `adapter`, `members` (of the preview ensembles), `reason`,
+    /// `setting` (in force: auto, cpu, gpu) and `saved` (the setting for the next start).
+    #[func]
+    fn compute_info(&self) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let c = self
+            .game
+            .as_ref()
+            .map(|g| g.compute.clone())
+            .unwrap_or_default();
+        d.set("label", c.label().as_str());
+        d.set("gpu", c.is_gpu());
+        d.set("adapter", c.adapter.as_str());
+        d.set("members", c.members as i64);
+        d.set("reason", c.reason.as_str());
+        d.set("setting", c.setting.id());
+        d.set("saved", compute::saved_setting().id());
+        d.set(
+            "environment",
+            std::env::var("UPSTREAM_COMPUTE")
+                .unwrap_or_default()
+                .as_str(),
+        );
+        d
+    }
+
+    /// Saves the computing path for the next start: "auto", "cpu" or "gpu"; false for another
+    /// word.
+    #[func]
+    fn set_compute_setting(&self, setting: GString) -> bool {
+        match compute::Setting::parse(&setting.to_string()) {
+            Some(s) => {
+                compute::save_setting(s);
+                true
+            }
+            None => false,
+        }
     }
 
     /// Advances one meteorological season. Returns false when the data end.

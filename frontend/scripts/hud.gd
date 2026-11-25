@@ -266,6 +266,7 @@ func _fill_about() -> void:
 		["Evaporation", "%s, per unit from the daily forcing" % sim.pet_method()],
 		["Model parameters", sim.params_source()],
 		["Spin-up", "%d cycles of the first year%s" % [spin["cycles"], "" if spin["converged"] else " (not converged)"]],
+		["Computing", _compute_text()],
 		["Player actions", "towns, water demand and budget" if api != null else "none (landscape-only package)"],
 		["Society model", "the catchment stands for the country; its water volumes are scaled by %.0f" % api.treasury().get("scale", 1.0) if api != null else "none"],
 		["Borders", "; ".join(terrain.border_sources()) if not terrain.border_sources().is_empty() else "none in the package"],
@@ -274,11 +275,51 @@ func _fill_about() -> void:
 	for r in rows:
 		_row(_about_body, r[0], r[1], TEXT)
 	_label(_about_body, "The map shows only what your research and monitoring network allow; the model state underneath stays hidden. Developer mode: UPSTREAM_DEV_TRUTH=1 shows the true state in the Season tab.", 12, DIM_TEXT, true)
+	_compute_choice(_about_body)
 	var again := HBoxContainer.new()
 	_about_body.add_child(again)
 	_button(again, "Show the introduction", func():
 		toggle_about()
 		intro_requested.emit())
+
+
+## The computing path of the About window: where the model runs and how many preview members.
+func _compute_text() -> String:
+	var c: Dictionary = sim.compute_info()
+	var text: String = c.get("label", "Computing on the CPU")
+	if api != null:
+		text += "; previews with %d members" % int(c.get("members", 0))
+	if c.get("gpu", false):
+		text += "; every unit runs the hourly step"
+	return text + " (%s)" % c.get("reason", "")
+
+
+const COMPUTE_CHOICES := [["auto", "Automatic"], ["gpu", "Graphics card (GPU)"], ["cpu", "Processor (CPU)"]]
+
+## The setting of the computing path, saved for the next start.
+func _compute_choice(parent: Control) -> void:
+	var c: Dictionary = sim.compute_info()
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	parent.add_child(row)
+	Style.text(row, "Computing path at the next start", "label")
+	var options := OptionButton.new()
+	options.add_theme_font_size_override("font_size", 13)
+	for i in COMPUTE_CHOICES.size():
+		options.add_item(COMPUTE_CHOICES[i][1])
+		options.set_item_metadata(i, COMPUTE_CHOICES[i][0])
+		if COMPUTE_CHOICES[i][0] == c.get("saved", "auto"):
+			options.select(i)
+	options.item_selected.connect(_on_compute_selected.bind(options))
+	row.add_child(options)
+	var note := "Automatic takes the graphics card when it allows larger preview ensembles."
+	if str(c.get("environment", "")) != "":
+		note += " UPSTREAM_COMPUTE=%s overrides the setting." % c["environment"]
+	_label(parent, note, 12, DIM_TEXT, true)
+
+
+func _on_compute_selected(i: int, options: OptionButton) -> void:
+	sim.set_compute_setting(str(options.get_item_metadata(i)))
 
 
 # ---------------------------------------------------------------------------------------------

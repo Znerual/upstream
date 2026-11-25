@@ -22,7 +22,9 @@
 //! so the results are identical run to run on the same device and driver. Different vendors
 //! may differ in the last bits (transcendental functions, fused multiply-add).
 
+pub mod cascade;
 pub mod compare;
+pub mod land;
 
 use std::fmt;
 

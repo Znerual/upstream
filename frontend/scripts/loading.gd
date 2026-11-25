@@ -26,6 +26,7 @@ var _bar_back: ColorRect
 var _percent: Label
 var _detail: Label
 var _elapsed: Label
+var _compute: Label
 var _rows: VBoxContainer
 var _stage_rows: Array = []  # [dot, label, seconds] per stage
 var _fraction := 0.0
@@ -56,6 +57,8 @@ func setup(title: String, dir: String) -> void:
 	Style.text(box, "Upstream", "kicker")
 	Style.text(box, title, "display")
 	_label(box, _package_line(dir), 13, DIM_TEXT)
+	# Where the model computes ("Computing on <adapter>" or "Computing on the CPU"), once chosen.
+	_compute = _label(box, "", 13, DIM_TEXT)
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 14)
 	box.add_child(gap)
@@ -128,6 +131,7 @@ func show_progress(p: Dictionary) -> void:
 		row[2].text = "%.1f s" % seconds[label.text] if seconds.has(label.text) else ""
 	_set_fraction(p["fraction"])
 	_detail.text = p["detail"] if p["detail"] != "" else p["label"]
+	_compute.text = p.get("compute", "")
 	_elapsed.text = "%.0f s" % p["elapsed_s"]
 
 

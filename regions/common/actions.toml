@@ -113,8 +113,13 @@ source = "Game design."
 members = 24
 seasons = 4
 seed = 7
+# GPU path (sim/upstream-godot/src/compute.rs, docs/modules/gpu.md): the members follow from a
+# benchmark of the package on the adapter, as many as fit into gpu_budget_s seconds per preview
+# (both ensembles), or into the CPU path's own time where that is longer, at most gpu_members_max.
+gpu_members_max = 200
+gpu_budget_s = 3.0
 status = "estimated"
-source = "Game design: enough members for stable percentiles, cheap enough to run on a click."
+source = "Game design: enough members for stable percentiles, cheap enough to run on a click; on the GPU path as many as a click's time allows."
 
 [day_zero]
 # The countdown appears when the storage of the town's sources falls and would run out within
