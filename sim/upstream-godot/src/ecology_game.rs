@@ -5,17 +5,18 @@
 //! (`Game::attach_natural_reference`), the residual flow of the diversions and the peaking of the
 //! storage plants (`hydro.rs`), the water temperature and nutrients of the quality chain, the
 //! barriers (plants and reservoir dams) with the fish passes the player built, and the
-//! reconnected floodplain. The status of a reach is the one-out-all-out class of its elements
+//! reconnected floodplain, the fine sediment above the reference, and the hydromorphological
+//! survey of the package (fish region, barriers, impoundments, residual-flow and hydropeaking
+//! reaches of the NGP 2021). The status of a reach is the one-out-all-out class of its elements
 //! averaged over the last four seasons. The national figures count the player's units, weighted
 //! by reach length.
 
 use std::collections::VecDeque;
 use std::path::Path;
 
-use upstream_sim::ecology::{self, Class, ReachInput, ReachScore, Thresholds};
+use std::collections::BTreeMap;
 
-/// Barrier survey of a unit: impassable and passable transverse structures, river km.
-pub type Survey = (usize, usize, f64);
+use upstream_sim::ecology::{self, Class, ReachInput, ReachScore, Survey, Thresholds};
 
 /// The national result of a season.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -42,9 +43,14 @@ pub struct EcologyGame {
     pub classes: Vec<Option<Class>>,
     /// Fish passes built per unit (number of barriers they serve).
     pub fish_passes: Vec<usize>,
-    /// Barrier survey of every unit (impassable and passable transverse structures, river km),
-    /// from the package (`landscape/ecology/barriers.csv`); `None` for a unit without one.
+    /// Hydromorphological survey of every unit (NGP 2021 layers: fish river, fish region,
+    /// barriers, impoundments, residual-flow and hydropeaking reaches) from the package
+    /// (`landscape/ecology/reaches.csv` and `barriers.csv`); `None` for a unit without one.
     pub survey: Vec<Option<Survey>>,
+    /// The season inputs of the last `thresholds.seasons` seasons of every unit, kept only when
+    /// `keep_inputs` is set (the validation scores the water bodies with them).
+    pub keep_inputs: bool,
+    pub recent_inputs: Vec<VecDeque<ReachInput>>,
     /// Good share at the first scored season (the approval responds to the change).
     pub start_good_share: Option<f64>,
     /// Every season: (year + season / 4, national result).
@@ -74,8 +80,9 @@ impl EcologyGame {
         }
         let local = read(&regions_dir.join(region).join("ecology.toml"))?;
         let mut eco = Self::new(Thresholds::from_layers(&[&common, &local])?, units);
-        let survey = read(&package_dir.join("landscape/ecology/barriers.csv"))?;
-        for (u, row) in parse_survey(&survey)? {
+        let reaches = read(&package_dir.join("landscape/ecology/reaches.csv"))?;
+        let barriers = read(&package_dir.join("landscape/ecology/barriers.csv"))?;
+        for (u, row) in parse_survey(&reaches, &barriers)? {
             if let Some(s) = eco.survey.get_mut(u) {
                 *s = Some(row);
             }
@@ -91,6 +98,8 @@ impl EcologyGame {
             classes: vec![None; units],
             fish_passes: vec![0; units],
             survey: vec![None; units],
+            keep_inputs: false,
+            recent_inputs: vec![VecDeque::new(); units],
             start_good_share: None,
             history: Vec::new(),
         }
@@ -117,6 +126,13 @@ impl EcologyGame {
             let list: Vec<ReachScore> = q.iter().cloned().collect();
             self.status[u] = ecology::combine(&list, &self.thresholds);
             self.classes[u] = Some(self.status[u].class());
+            if self.keep_inputs {
+                let r = &mut self.recent_inputs[u];
+                r.push_back(input.clone());
+                while r.len() > keep {
+                    r.pop_front();
+                }
+            }
         }
         let mut out = EcologySeason::default();
         let mut total = 0.0;
@@ -154,23 +170,80 @@ impl EcologyGame {
     }
 }
 
-/// Rows of `barriers.csv` (`unit,impassable,passable,river_km`).
-pub fn parse_survey(text: &str) -> Result<Vec<(usize, Survey)>, String> {
+/// Rows of a CSV table with a header, as maps from the column name; `what` names the file in
+/// errors.
+fn csv_rows<'a>(text: &'a str, what: &str) -> Result<Vec<BTreeMap<&'a str, &'a str>>, String> {
     let mut lines = text.lines().filter(|l| !l.trim().is_empty());
-    if lines.next().is_none() {
+    let Some(head) = lines.next() else {
         return Ok(Vec::new());
-    }
+    };
+    let names: Vec<&str> = head.split(',').map(str::trim).collect();
     lines
         .map(|l| {
             let f: Vec<&str> = l.split(',').map(str::trim).collect();
-            let n = |i: usize| -> Result<f64, String> {
-                f.get(i)
-                    .and_then(|x| x.parse().ok())
-                    .ok_or(format!("barriers.csv: bad line {l:?}"))
-            };
-            Ok((n(0)? as usize, (n(1)? as usize, n(2)? as usize, n(3)?)))
+            if f.len() != names.len() {
+                return Err(format!("{what}: bad line {l:?}"));
+            }
+            Ok(names.iter().copied().zip(f).collect())
         })
         .collect()
+}
+
+fn number(row: &BTreeMap<&str, &str>, key: &str, what: &str) -> Result<f64, String> {
+    row.get(key)
+        .and_then(|x| x.parse::<f64>().ok())
+        .ok_or(format!("{what}: column {key} missing or not a number"))
+}
+
+/// The survey of every unit from `reaches.csv` (`unit,river_km,fish_km,fish_region,
+/// impounded_km,residual_{good,moderate,poor,bad}_km,peaking_{good,moderate,poor}_km`) and
+/// `barriers.csv` (`unit,fish_region,impassable,passable`), as `pipeline/ecology_reaches.py`
+/// writes them (the per-water-body tables of the validation have `wb` in place of `unit` and
+/// are read by [`parse_rows`]).
+pub fn parse_survey(reaches: &str, barriers: &str) -> Result<Vec<(usize, Survey)>, String> {
+    let rows = parse_rows(reaches, barriers, "unit")?;
+    rows.into_iter()
+        .map(|(k, s)| {
+            k.parse::<usize>()
+                .map(|u| (u, s))
+                .map_err(|_| format!("survey: bad unit {k:?}"))
+        })
+        .collect()
+}
+
+/// Survey rows keyed by the column `key` (`unit`, or `wb` for the water bodies).
+pub fn parse_rows(
+    reaches: &str,
+    barriers: &str,
+    key: &str,
+) -> Result<BTreeMap<String, Survey>, String> {
+    let mut out: BTreeMap<String, Survey> = BTreeMap::new();
+    for r in csv_rows(reaches, "reaches")? {
+        let w = "reaches";
+        let id = r.get(key).ok_or(format!("{w}: no column {key}"))?;
+        let s = out.entry((*id).to_string()).or_default();
+        s.river_km = number(&r, "river_km", w)?;
+        s.fish_km = number(&r, "fish_km", w)?;
+        s.fish_region = number(&r, "fish_region", w)? as u16;
+        s.impounded_km = number(&r, "impounded_km", w)?;
+        for (i, c) in ["good", "moderate", "poor", "bad"].iter().enumerate() {
+            s.residual_km[i] = number(&r, &format!("residual_{c}_km"), w)?;
+        }
+        for (i, c) in ["good", "moderate", "poor"].iter().enumerate() {
+            s.peaking_km[i] = number(&r, &format!("peaking_{c}_km"), w)?;
+        }
+    }
+    for r in csv_rows(barriers, "barriers")? {
+        let w = "barriers";
+        let id = r.get(key).ok_or(format!("{w}: no column {key}"))?;
+        let s = out.entry((*id).to_string()).or_default();
+        s.barriers.push((
+            number(&r, "fish_region", w)? as u16,
+            number(&r, "impassable", w)? as usize,
+            number(&r, "passable", w)? as usize,
+        ));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -187,9 +260,20 @@ mod tests {
 
     #[test]
     fn the_survey_parses() {
-        let v = parse_survey("unit,impassable,passable,river_km\n3,12,4,55.5\n").unwrap();
-        assert_eq!(v, vec![(3, (12, 4, 55.5))]);
-        assert!(parse_survey("").unwrap().is_empty());
+        let reaches = "unit,river_km,fish_km,fish_region,impounded_km,residual_good_km,\
+                       residual_moderate_km,residual_poor_km,residual_bad_km,peaking_good_km,\
+                       peaking_moderate_km,peaking_poor_km\n3,55.5,40,30,1.5,0,2,0,0,0,0,1\n";
+        let barriers = "unit,fish_region,impassable,passable\n3,30,12,4\n3,0,5,0\n";
+        let v = parse_survey(reaches, barriers).unwrap();
+        assert_eq!(v.len(), 1);
+        let (u, s) = &v[0];
+        assert_eq!(*u, 3);
+        assert_eq!(s.fish_region, 30);
+        assert_eq!(s.residual_km, [0.0, 2.0, 0.0, 0.0]);
+        assert_eq!(s.barriers, vec![(30, 12, 4), (0, 5, 0)]);
+        assert_eq!(s.fish_barriers(), (12, 4));
+        assert!(parse_survey("", "").unwrap().is_empty());
+        assert!(parse_survey("unit,river_km\n1\n", "").is_err());
     }
 
     #[test]

@@ -1,6 +1,7 @@
 # 2026-11-25: Ecological status of the rivers against the NGP 2021 classification
 
-Roadmap item 17, branch `sim/river-ecology`; model in `docs/modules/ecology.md`.
+Roadmap item 17, branch `sim/river-ecology`; model in `docs/modules/ecology.md`. Superseded by the comparison per
+water body (entry 2026-11-25-03); `pipeline/barriers_units.py` is replaced by `pipeline/ecology_reaches.py`.
 
 ### Setup
 

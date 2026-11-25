@@ -534,17 +534,18 @@ class Catchment:
             "--defaults", defaults, *link, "--out", out / "plants.csv")
 
     def ecology(self):
-        """Barrier survey per unit for the ecology model (`[ecology]` of region.toml: the transverse structures and the
-        river water bodies, pipeline/barriers_units.py; docs/modules/ecology.md). Skipped without `[ecology]`."""
+        """Hydromorphological survey per unit for the ecology model (`[ecology]` of region.toml: the NGP 2021 typology,
+        barriers, impounded, residual-flow and hydropeaking reaches and the river water bodies, pipeline/ecology_reaches.py;
+        docs/modules/ecology.md): ecology/reaches.csv and ecology/barriers.csv. Skipped without `[ecology]`."""
         eco = self.country.get("ecology")
         if not eco:
             return
-        barriers, rivers = ROOT / eco["barriers"], ROOT / eco["rivers"]
-        if not (barriers.exists() and rivers.exists()):
-            print("ecology: barrier survey or river layer missing, skipped")
+        pressures, rivers = ROOT / eco["pressures"], ROOT / eco["rivers"]
+        if not ((pressures / "typologie.gpkg").exists() and rivers.exists()):
+            print("ecology: NGP survey layers missing, skipped")
             return
         units = self.dir / f"units-{self.config['calibration']['units']}"
-        python("barriers_units.py", barriers, rivers, units, self.dir / "ecology/barriers.csv")
+        python("ecology_reaches.py", pressures, rivers, units, self.dir / "ecology")
 
     def boundaries(self):
         """Boundary table for the calibration units: reach, kind and the inflow series."""

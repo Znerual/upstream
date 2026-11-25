@@ -127,6 +127,10 @@ pub struct SeasonReport {
     pub unit_temp_max_c: Vec<f64>,
     pub unit_nitrate_n_mg_l: Vec<f64>,
     pub unit_phosphorus_mg_l: Vec<f64>,
+    /// Season mean suspended sediment of every reach and of the natural reference (its fields
+    /// under grass cover), mg/L; empty without the sediment layer or the reference.
+    pub unit_ssc_mg_l: Vec<f64>,
+    pub natural_ssc_mg_l: Vec<f64>,
     /// Water net taken out of the basin by water use and lakes during the season, mm over the
     /// basin: withdrawals minus the return flows decided, minus precipitation on and plus
     /// evaporation from water bodies. Enters [`SeasonReport::balance_error_mm`].
@@ -221,9 +225,11 @@ pub struct ReachFact {
     /// Barriers and fish passes of the reach.
     pub barriers: usize,
     pub fish_passes: usize,
-    /// River km of the barrier survey and the density of open barriers up to which continuity
-    /// is good (per km); `None` without a survey (the barriers are the plants' weirs and dams).
-    pub survey_km: Option<(f64, f64)>,
+    /// Hydromorphological survey of the reach (none without one: the barriers are then the
+    /// plants' weirs and dams) and the weighted density of open barriers up to which continuity
+    /// is good (per km of fish river).
+    pub survey: Option<upstream_sim::ecology::Survey>,
+    pub density_good: f64,
 }
 
 /// A hydropower plant as the map shows it.
@@ -826,13 +832,22 @@ impl Game {
     }
 
     /// Starts the natural reference of the ecology model from the state now: a copy of the basin
-    /// without water use, quality chain and reservoirs (lakes stay), stepped in lockstep with the
-    /// game from the next day (`docs/modules/ecology.md`). Reservoirs placed later by the
+    /// without water use, quality chain and reservoirs (lakes stay), with the fields under grass
+    /// cover in its sediment layer, stepped in lockstep with the game from the next day (`docs/modules/ecology.md`). Reservoirs placed later by the
     /// water-body schedule never enter it.
     pub fn attach_natural_reference(&mut self) {
         let mut n = self.model.clone();
         n.water = None;
         n.quality = None;
+        // The sediment reference: the same catchment with its fields under the grassland cover
+        // factor (the fine sediment of the arable land is the pressure the status counts).
+        if let Some(s) = n.sediment.as_mut() {
+            let grass = s.params.cover.get("grass").copied();
+            let group = s.params.care_group.clone();
+            if let Some(c) = grass {
+                s.params.cover.insert(group, c);
+            }
+        }
         let reservoirs: Vec<usize> = (0..n.river.waterbodies.len())
             .filter(|&i| {
                 matches!(
@@ -1002,6 +1017,8 @@ impl Game {
             unit_temp_max_c: Vec::new(),
             unit_nitrate_n_mg_l: Vec::new(),
             unit_phosphorus_mg_l: Vec::new(),
+            unit_ssc_mg_l: Vec::new(),
+            natural_ssc_mg_l: Vec::new(),
             water_use_net_mm: 0.0,
             withdrawn_m3: 0.0,
             supply_deficit_m3: 0.0,
@@ -1013,6 +1030,9 @@ impl Game {
         }
         // The sediment season starts with this season (the days before the campaign are not counted).
         if let Some(layer) = self.model.sediment.as_mut() {
+            layer.take_season();
+        }
+        if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
             layer.take_season();
         }
         while self.cursor < self.package.dates.len()
@@ -1113,6 +1133,15 @@ impl Game {
                 report.season as usize,
                 mid_year,
             );
+            if let Some(last) = l.sediment_history.last()
+                && self.model.sediment.is_some()
+            {
+                report.unit_ssc_mg_l = last.ssc_mean_mg_l.clone();
+            }
+        }
+        if let Some(layer) = self.natural.as_mut().and_then(|n| n.sediment.as_mut()) {
+            let s = layer.take_season();
+            report.natural_ssc_mg_l = (0..s.ssc_sum.len()).map(|i| s.ssc_mean(i)).collect();
         }
         Some(report)
     }

@@ -180,16 +180,19 @@ pub fn export_landscape(
         }
     }
 
-    // Barrier survey of the ecology model (`ecology_game.rs`): transverse structures per unit.
+    // Hydromorphological survey of the ecology model (`ecology_game.rs`): the reaches and the
+    // transverse structures per unit (`pipeline/ecology_reaches.py`).
+    let reaches = catchment.join("ecology/reaches.csv");
     let barriers = catchment.join("ecology/barriers.csv");
-    if present(&barriers) {
-        let text = read(&barriers)?;
-        let rows = crate::ecology_game::parse_survey(&text)?;
+    if present(&reaches) && present(&barriers) {
+        let (r, b) = (read(&reaches)?, read(&barriers)?);
+        let rows = crate::ecology_game::parse_survey(&r, &b)?;
         if rows.iter().any(|(u, _)| *u >= units) {
-            return Err("a barrier survey row names a unit that does not exist".into());
+            return Err("a survey row names a unit that does not exist".into());
         }
         if !rows.is_empty() {
-            write(&root.join("ecology/barriers.csv"), &text)?;
+            write(&root.join("ecology/reaches.csv"), &r)?;
+            write(&root.join("ecology/barriers.csv"), &b)?;
             parts.push("ecology".into());
         }
     }

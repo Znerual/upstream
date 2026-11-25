@@ -188,8 +188,8 @@ country_code = "AT"
 sources = ["jrc", "wri", "opsd"]
 
 [ecology]
-# Barrier survey of the ecology model (pipeline/barriers_units.py, docs/modules/ecology.md): the transverse structures of
-# the NGP 2021 (71,118 points with their passability) and the river water bodies for the river length, both Umweltbundesamt
-# / BMLUK via data.gv.at, CC BY 4.0.
-barriers = "data/raw/wisa-pressures-ngp2021/querbauwerke.gpkg"
+# Hydromorphological survey of the ecology model (pipeline/ecology_reaches.py, docs/modules/ecology.md): the NGP 2021
+# river typology with the fish regions, the transverse structures (71,118 points with their passability), the impounded,
+# residual-flow and hydropeaking reaches, and the river water bodies; Umweltbundesamt / BMLUK via data.gv.at, CC BY 4.0.
+pressures = "data/raw/wisa-pressures-ngp2021"
 rivers = "data/raw/wisa-ecostatus/geometry/OWK_FliessgewNGP21.gpkg"

@@ -12,8 +12,13 @@
 //! | Hydropeaking | peak-to-base ratio below storage plants (`hydropower.rs`) | 1:1.5, 1:3 (good status, QZV Oekologie OG 2010 section 13 (3)), 1:5, 1:10 |
 //! | Temperature | season maximum of the daily water temperature against the limit of the reach's fish region | over the limit by 0, 1, 3 K |
 //! | Nutrients | mean nitrate-N and total P against the good/moderate boundary | 0.5, 1, 2, 4 times the boundary |
-//! | Continuity | impassable barriers on the reach (survey of the transverse structures, else the plants' weirs and dams) with the player's fish passes | none high, all passable good, by density moderate, poor, bad |
+//! | Continuity | impassable barriers in the fish regions of the reach (survey of the transverse structures, weighted by the fish region of their segment, per km of fish river; else the plants' weirs and dams) with the player's fish passes | none high, all passable good, by the weighted density moderate, poor, bad |
+//! | Impoundment | share of the fish river impounded above the significance length of the NGP (survey) | none high, then by the share |
+//! | Sediment | annual mean suspended sediment above the reference run (fields under grass cover) | 5 / 25 / 80 / 400 mg/L (CCME; EU Freshwater Fish Directive guide value; EIFAC) |
 //! | Floodplain | share of the restorable floodplain reconnected | EQR `base + (1 - base) share` |
+//!
+//! Residual flow and hydropeaking also take the surveyed reaches of the NGP 2021 pressure layers
+//! ([`Survey`]), which hold the small plants the plant list lacks.
 //!
 //! An element without data or without the pressure on a reach (no plant, no floodplain, no
 //! quality chain) is left out. EQR class boundaries 0.8 / 0.6 / 0.4 / 0.2 are the common
@@ -111,18 +116,22 @@ pub enum Element {
     Hydropeaking,
     Temperature,
     Nutrients,
+    Sediment,
     Continuity,
+    Impoundment,
     Floodplain,
 }
 
 impl Element {
-    pub const ALL: [Element; 7] = [
+    pub const ALL: [Element; 9] = [
         Element::Flow,
         Element::ResidualFlow,
         Element::Hydropeaking,
         Element::Temperature,
         Element::Nutrients,
+        Element::Sediment,
         Element::Continuity,
+        Element::Impoundment,
         Element::Floodplain,
     ];
 
@@ -133,9 +142,25 @@ impl Element {
             Element::Hydropeaking => "hydropeaking",
             Element::Temperature => "water temperature",
             Element::Nutrients => "nutrients",
+            Element::Sediment => "fine sediment",
             Element::Continuity => "continuity",
+            Element::Impoundment => "impoundment",
             Element::Floodplain => "floodplain",
         }
+    }
+
+    /// Whether the element comes from the land of the reach (diffuse inputs) rather than from
+    /// the flow of its main river: nutrients and fine sediment. A side stream of a unit shares
+    /// these with the unit's river; the simulated flow, residual flow, peaking, temperature and
+    /// floodplain belong to the main river only (the validation per water body).
+    pub fn diffuse(self) -> bool {
+        matches!(self, Element::Nutrients | Element::Sediment)
+    }
+
+    /// Whether the element comes from the hydromorphological survey of the reach rather than
+    /// from the simulation (the simulated plants also give residual flow and peaking).
+    pub fn surveyed(self) -> bool {
+        matches!(self, Element::Continuity | Element::Impoundment)
     }
 }
 
@@ -163,11 +188,20 @@ pub struct Thresholds {
     /// Impassable barriers on a reach that make it poor (one makes it moderate) and bad.
     pub barriers_poor: usize,
     pub barriers_bad: usize,
-    /// With a barrier survey of the reach: impassable barriers per km of river up to which the
-    /// reach is good, moderate and poor (bad above).
-    pub density_good_per_km: f64,
-    pub density_moderate_per_km: f64,
-    pub density_poor_per_km: f64,
+    /// With a barrier survey of the reach: weighted open barriers per km of fish river up to
+    /// which the reach is good, moderate and poor (bad above).
+    pub survey_density: [f64; 3],
+    /// Fish regions of the NGP typology by code: temperature limits and the weight of a barrier
+    /// on a segment of the region.
+    pub region_codes: Vec<RegionCode>,
+    /// Share of the fish river impounded up to which a reach is high, good, moderate, poor.
+    pub impoundment: [f64; 4],
+    /// Surveyed residual-flow and hydropeaking reaches count when they cover at least this
+    /// share of the river length of the reach.
+    pub survey_min_share: f64,
+    /// Annual mean suspended sediment above the reference (mg/L) up to which a reach is high,
+    /// good, moderate, poor.
+    pub sediment_excess_mg_l: [f64; 4],
     /// Residual flow: share of the natural mean flow a diversion may take for high status, and
     /// the shares of the natural season minimum the residual minimum must keep for moderate and
     /// poor (the natural minimum itself is good).
@@ -220,6 +254,31 @@ impl Thresholds {
                 .collect::<Result<Vec<_>, String>>()?,
             _ => return Err("temperature.fish_regions must be a list".into()),
         };
+        let codes = match d.value("temperature.region_codes")? {
+            toml::Value::Array(a) => a
+                .iter()
+                .map(|r| {
+                    let t = r.as_table().ok_or("region_codes: tables")?;
+                    let n = |k: &str| {
+                        t.get(k)
+                            .and_then(|v| v.as_float().or(v.as_integer().map(|i| i as f64)))
+                            .ok_or(format!("region_codes: {k}"))
+                    };
+                    Ok(RegionCode {
+                        code: n("code")? as u16,
+                        name: t
+                            .get("name")
+                            .and_then(|v| v.as_str())
+                            .unwrap_or("")
+                            .to_string(),
+                        high_c: n("high_c")?,
+                        good_c: n("good_c")?,
+                        barrier_weight: n("barrier_weight")?,
+                    })
+                })
+                .collect::<Result<Vec<_>, String>>()?,
+            _ => return Err("temperature.region_codes must be a list".into()),
+        };
         Ok(Self {
             eqr: four("classes.eqr_bounds")?,
             peaking: four("hydropeaking.ratio_limits")?,
@@ -234,9 +293,14 @@ impl Thresholds {
             fish_pass_passability: d.number("continuity.fish_pass_passability")?,
             barriers_poor: d.number("continuity.barriers_poor")? as usize,
             barriers_bad: d.number("continuity.barriers_bad")? as usize,
-            density_good_per_km: d.number("continuity.density_good_per_km")?,
-            density_moderate_per_km: d.number("continuity.density_moderate_per_km")?,
-            density_poor_per_km: d.number("continuity.density_poor_per_km")?,
+            survey_density: {
+                let v = four("continuity.survey_density_per_km")?;
+                [v[1], v[2], v[3]]
+            },
+            region_codes: codes,
+            impoundment: four("impoundment.share_limits")?,
+            survey_min_share: d.number("survey.min_share")?,
+            sediment_excess_mg_l: four("sediment.excess_limits_mg_l")?,
             residual_high_abstraction: d.number("residual_flow.high_abstraction")?,
             residual_low_moderate: d.number("residual_flow.low_moderate")?,
             residual_low_poor: d.number("residual_flow.low_poor")?,
@@ -251,6 +315,26 @@ impl Thresholds {
             .map_or(("", f64::INFINITY), |r| (r.name.as_str(), r.good_c))
     }
 
+    /// The fish region of NGP typology `code` (none for 0, outside the fish regions, and for
+    /// unknown codes).
+    pub fn region_code(&self, code: u16) -> Option<&RegionCode> {
+        self.region_codes.iter().find(|r| r.code == code)
+    }
+
+    /// Fish region name and good-status temperature limit of a reach: from the typology code
+    /// where the survey has one, else from the elevation.
+    pub fn reach_region(&self, code: Option<u16>, elevation_m: f64) -> (&str, f64) {
+        match code.and_then(|c| self.region_code(c)) {
+            Some(r) => (r.name.as_str(), r.good_c),
+            None => self.fish_region(elevation_m),
+        }
+    }
+
+    /// Weight of a barrier on a segment of fish region `code` (0 outside the fish regions).
+    pub fn barrier_weight(&self, code: u16) -> f64 {
+        self.region_code(code).map_or(0.0, |r| r.barrier_weight)
+    }
+
     fn region_of(&self, elevation_m: f64) -> Option<&FishRegion> {
         self.fish_regions
             .iter()
@@ -262,16 +346,118 @@ impl Thresholds {
     /// high up to the region's high limit, good up to its good limit (QZV Oekologie OG Anlage H1),
     /// then moderate, poor and bad by the exceedances of `temperature_excess_k`.
     pub fn temperature_class(&self, temp_c: f64, elevation_m: f64) -> Class {
-        let Some(r) = self.region_of(elevation_m) else {
-            return Class::High;
+        self.temperature_class_in(temp_c, None, elevation_m)
+    }
+
+    /// As [`Thresholds::temperature_class`] with the typology fish region `code` where known.
+    pub fn temperature_class_in(&self, temp_c: f64, code: Option<u16>, elevation_m: f64) -> Class {
+        let limits = match code.and_then(|c| self.region_code(c)) {
+            Some(r) => (r.high_c, r.good_c),
+            None => match self.region_of(elevation_m) {
+                Some(r) => (r.high_c, r.good_c),
+                None => return Class::High,
+            },
         };
         let e = &self.temperature_excess_k;
         Class::from_pressure(
             temp_c,
-            &[r.high_c, r.good_c, r.good_c + e[0], r.good_c + e[1]],
+            &[limits.0, limits.1, limits.1 + e[0], limits.1 + e[1]],
         )
     }
 }
+
+/// A fish region of the NGP 2021 typology.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RegionCode {
+    pub code: u16,
+    pub name: String,
+    pub high_c: f64,
+    pub good_c: f64,
+    /// Weight of an impassable barrier on a segment of the region in the continuity density.
+    pub barrier_weight: f64,
+}
+
+/// Hydromorphological survey of a reach (unit or water body) from the NGP 2021 layers
+/// (`pipeline/ecology_reaches.py`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Survey {
+    /// River length of the typology network and the part of it in a fish region, km.
+    pub river_km: f64,
+    pub fish_km: f64,
+    /// Fish region code (length majority of the fish-bearing segments; 0 none).
+    pub fish_region: u16,
+    /// Impounded length above the significance length of the NGP, km.
+    pub impounded_km: f64,
+    /// Residual-flow reaches in the classes good, moderate, poor and bad, km.
+    pub residual_km: [f64; 4],
+    /// Hydropeaking reaches in the classes good, moderate and poor, km.
+    pub peaking_km: [f64; 3],
+    /// Transverse structures by the fish region code of their segment: (code, impassable,
+    /// passable).
+    pub barriers: Vec<(u16, usize, usize)>,
+}
+
+impl Survey {
+    /// Impassable and passable barriers in the fish regions.
+    pub fn fish_barriers(&self) -> (usize, usize) {
+        self.barriers
+            .iter()
+            .filter(|b| b.0 > 0)
+            .fold((0, 0), |a, b| (a.0 + b.1, a.1 + b.2))
+    }
+
+    /// Worst class of the surveyed reaches (`km` in the classes from good on) covering at least
+    /// `min_share` of the river length, with its share.
+    fn worst_reach(&self, km: &[f64], min_share: f64) -> Option<(Class, f64)> {
+        let length = self.river_km.max(1e-9);
+        km.iter()
+            .enumerate()
+            .rev()
+            .find(|(_, k)| **k > 0.0 && **k >= min_share * length)
+            .map(|(i, k)| (Class::ALL[i + 1], k / length))
+    }
+}
+
+/// Continuity of a surveyed reach: the impassable barriers in the fish regions weighted by
+/// their region (`barrier_weight`), less `fish_passes` (on the heaviest first), per km of fish
+/// river. No barrier in the fish regions is high, all of them passable good, then the density
+/// limits. `None` without fish river. Returns the class and the weighted density.
+pub fn survey_continuity(s: &Survey, fish_passes: usize, t: &Thresholds) -> Option<(Class, f64)> {
+    if s.fish_km <= 0.0 {
+        return None;
+    }
+    let (impassable, passable) = s.fish_barriers();
+    if impassable + passable == 0 {
+        return Some((Class::High, 0.0));
+    }
+    let mut weights: Vec<f64> = s
+        .barriers
+        .iter()
+        .filter(|b| b.0 > 0)
+        .flat_map(|b| std::iter::repeat_n(t.barrier_weight(b.0), b.1))
+        .collect();
+    weights.sort_by(|a, b| b.total_cmp(a));
+    let open: f64 = weights.iter().skip(fish_passes).sum();
+    if weights.len() <= fish_passes {
+        return Some((Class::Good, 0.0));
+    }
+    let d = open / s.fish_km;
+    let [g, m, p] = t.survey_density;
+    let class = if d <= g {
+        Class::Good
+    } else if d <= m {
+        Class::Moderate
+    } else if d <= p {
+        Class::Poor
+    } else {
+        Class::Bad
+    };
+    Some((class, d))
+}
+
+/// Peak-to-base ratio that stands for a surveyed hydropeaking class (good, moderate, poor: the
+/// middle of the NGP ranges below 1:3, 1:3 to 1:5 and above 1:5).
+const SURVEY_PEAK_RATIO: [f64; 3] = [2.0, 4.0, 7.0];
 
 /// A fish region with its temperature limits.
 #[derive(Clone, Debug, PartialEq)]
@@ -406,18 +592,15 @@ pub fn residual_class(residual: &[f64], natural: &[f64], t: &Thresholds) -> (Cla
 }
 
 /// Continuity of a reach after QZV Oekologie OG 2010: no barrier is high, passable barriers only
-/// (natural passes or fish passes) good (section 13 (5)). With impassable barriers: with a
-/// barrier survey (`river_km`, the river length of the reach, which holds many small streams
-/// outside the fish habitat the QZV means) the density of the impassable barriers sets good,
-/// moderate, poor or bad; without one, one barrier is moderate, `barriers_poor`
-/// poor and `barriers_bad` bad. `barriers` are the impassable barriers before the player's fish
-/// passes, `with_pass` the ones that got a pass, `passable` those passable already. Returns the
-/// class and the impassable barriers per km (or their number without a survey).
+/// (natural passes or fish passes) good (section 13 (5)). Without a barrier survey (the plants'
+/// weirs and dams only; with one see [`survey_continuity`]) one impassable barrier is moderate,
+/// `barriers_poor` poor and `barriers_bad` bad. `barriers` are the impassable barriers before the
+/// player's fish passes, `with_pass` the ones that got a pass, `passable` those passable
+/// already. Returns the class and the number of open barriers.
 pub fn continuity_class(
     barriers: usize,
     with_pass: usize,
     passable: usize,
-    river_km: Option<f64>,
     t: &Thresholds,
 ) -> (Class, f64) {
     let open = barriers - with_pass.min(barriers);
@@ -429,29 +612,12 @@ pub fn continuity_class(
         };
         return (class, 0.0);
     }
-    match river_km.filter(|k| *k > 0.0) {
-        Some(km) => {
-            let d = open as f64 / km;
-            let class = if d <= t.density_good_per_km {
-                Class::Good
-            } else if d <= t.density_moderate_per_km {
-                Class::Moderate
-            } else if d <= t.density_poor_per_km {
-                Class::Poor
-            } else {
-                Class::Bad
-            };
-            (class, d)
-        }
-        None => {
-            let class = match open {
-                n if n >= t.barriers_bad => Class::Bad,
-                n if n >= t.barriers_poor => Class::Poor,
-                _ => Class::Moderate,
-            };
-            (class, open as f64)
-        }
-    }
+    let class = match open {
+        n if n >= t.barriers_bad => Class::Bad,
+        n if n >= t.barriers_poor => Class::Poor,
+        _ => Class::Moderate,
+    };
+    (class, open as f64)
 }
 
 /// Class of the nutrient element from the mean nitrate-N and total P (mg/L): the worse of the
@@ -480,15 +646,20 @@ pub struct ReachInput {
     pub elevation_m: f64,
     /// Season mean nitrate-N and total P, mg/L (none without the quality chain).
     pub nutrients: Option<(f64, f64)>,
-    /// Impassable barriers on the reach (before the player's fish passes), how many of them got
-    /// a fish pass, the barriers passable already, and the river length of the barrier survey
-    /// (none without a survey), km.
+    /// Impassable barriers on the reach without a survey (before the player's fish passes), how
+    /// many barriers got a fish pass, and the barriers passable already.
     pub barriers: usize,
     pub fish_passes: usize,
     pub passable: usize,
-    pub river_km: Option<f64>,
     /// Share of the restorable floodplain reconnected (none where the reach has none).
     pub floodplain_share: Option<f64>,
+    /// Season mean suspended sediment above the reference run, mg/L (none without the sediment
+    /// layer).
+    pub ssc_excess_mg_l: Option<f64>,
+    /// Hydromorphological survey of the reach (none without one). With it the continuity comes
+    /// from the surveyed barriers (`barriers` and `passable` above are then ignored; the
+    /// player's new plants enter the survey as barriers).
+    pub survey: Option<Survey>,
 }
 
 /// Element classes and values of a reach and season.
@@ -527,40 +698,82 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
             .push((Element::Flow, e, Class::from_eqr(e, &t.eqr)));
         out.flow = Some(f);
     }
-    if let Some((c, kept)) = input
+    let survey = input.survey.as_ref();
+    // Residual flow: the worst of the simulated diversions and the surveyed reaches (value: the
+    // share of the natural lowest flow kept, or of the river length in surveyed reaches).
+    let simulated = input
         .diversions
         .iter()
         .map(|(r, n)| residual_class(r, n, t))
+        .max_by_key(|x| x.0);
+    let surveyed = survey.and_then(|s| s.worst_reach(&s.residual_km, t.survey_min_share));
+    if let Some((c, v)) = [simulated, surveyed]
+        .into_iter()
+        .flatten()
         .max_by_key(|x| x.0)
     {
-        out.elements.push((Element::ResidualFlow, kept, c));
+        out.elements.push((Element::ResidualFlow, v, c));
     }
-    if let Some(r) = input.peak_ratio {
+    // Hydropeaking: the larger of the simulated ratio and the ratio of the surveyed class.
+    let surveyed = survey
+        .and_then(|s| s.worst_reach(&s.peaking_km, t.survey_min_share))
+        .map(|(c, _)| SURVEY_PEAK_RATIO[(c as usize).saturating_sub(1).min(2)]);
+    if let Some(r) = [input.peak_ratio, surveyed]
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| a.total_cmp(b))
+    {
         out.elements.push((
             Element::Hydropeaking,
             r,
             Class::from_pressure(r, &t.peaking),
         ));
     }
+    let code = survey.map(|s| s.fish_region).filter(|c| *c > 0);
+    // The general physico-chemical elements (temperature, nutrients) set high, good or moderate
+    // only: below moderate the biology decides (WFD Annex V 1.2, normative definitions; CIS
+    // Guidance No. 13, 2005, section 4.4).
     if let Some(temp) = input.temp_max_c {
         out.elements.push((
             Element::Temperature,
             temp,
-            t.temperature_class(temp, input.elevation_m),
+            t.temperature_class_in(temp, code, input.elevation_m)
+                .min(Class::Moderate),
         ));
     }
     if let Some((n, p)) = input.nutrients {
-        out.elements
-            .push((Element::Nutrients, n, nutrient_class(n, p, t)));
+        out.elements.push((
+            Element::Nutrients,
+            n,
+            nutrient_class(n, p, t).min(Class::Moderate),
+        ));
     }
-    if input.barriers + input.passable > 0 {
-        let (c, p) = continuity_class(
-            input.barriers,
-            input.fish_passes,
-            input.passable,
-            input.river_km,
-            t,
-        );
+    if let Some(x) = input.ssc_excess_mg_l {
+        out.elements.push((
+            Element::Sediment,
+            x,
+            Class::from_pressure(x, &t.sediment_excess_mg_l),
+        ));
+    }
+    if let Some(s) = survey {
+        if let Some((c, d)) = survey_continuity(s, input.fish_passes, t) {
+            out.elements.push((Element::Continuity, d, c));
+        }
+        if s.impounded_km > 0.0 {
+            let share = s.impounded_km
+                / if s.fish_km > 0.0 {
+                    s.fish_km
+                } else {
+                    s.river_km.max(1e-9)
+                };
+            out.elements.push((
+                Element::Impoundment,
+                share,
+                Class::from_pressure(share, &t.impoundment),
+            ));
+        }
+    } else if input.barriers + input.passable > 0 {
+        let (c, p) = continuity_class(input.barriers, input.fish_passes, input.passable, t);
         out.elements.push((Element::Continuity, p, c));
     }
     if let Some(s) = input.floodplain_share {
@@ -586,12 +799,14 @@ pub fn combine(seasons: &[ReachScore], t: &Thresholds) -> ReachScore {
         let v = vals.iter().sum::<f64>() / vals.len() as f64;
         let class = match el {
             Element::Hydropeaking => Class::from_pressure(v, &t.peaking),
+            Element::Sediment => Class::from_pressure(v, &t.sediment_excess_mg_l),
             // Temperature and nutrients keep the worst season (a summer maximum matters), and so
             // do the rule-based elements (residual flow, continuity).
             Element::Temperature
             | Element::Nutrients
             | Element::ResidualFlow
-            | Element::Continuity => seasons
+            | Element::Continuity
+            | Element::Impoundment => seasons
                 .iter()
                 .filter_map(|s| s.elements.iter().find(|e| e.0 == el).map(|e| e.2))
                 .max()
@@ -755,33 +970,11 @@ mod tests {
         assert_eq!(residual_class(&kept, &nat, &t).0, Class::Good);
         let res = vec![1.0; 60];
         assert!(residual_class(&res, &nat, &t).0 >= Class::Poor);
-        assert_eq!(continuity_class(0, 0, 0, None, &t).0, Class::High);
-        assert_eq!(continuity_class(2, 2, 0, None, &t).0, Class::Good);
-        assert_eq!(continuity_class(0, 0, 3, Some(10.0), &t).0, Class::Good);
-        assert_eq!(continuity_class(1, 0, 0, None, &t).0, Class::Moderate);
-        assert_eq!(
-            continuity_class(t.barriers_bad, 0, 0, None, &t).0,
-            Class::Bad
-        );
-        // With a survey the density decides.
-        let km = 40.0;
-        let n = |d: f64| (d * km).round() as usize;
-        assert_eq!(
-            continuity_class(n(t.density_good_per_km), 0, 0, Some(km), &t).0,
-            Class::Good
-        );
-        assert_eq!(
-            continuity_class(n(t.density_moderate_per_km), 0, 0, Some(km), &t).0,
-            Class::Moderate
-        );
-        assert_eq!(
-            continuity_class(n(t.density_poor_per_km), 0, 0, Some(km), &t).0,
-            Class::Poor
-        );
-        assert_eq!(
-            continuity_class(n(2.0 * t.density_poor_per_km), 0, 0, Some(km), &t).0,
-            Class::Bad
-        );
+        assert_eq!(continuity_class(0, 0, 0, &t).0, Class::High);
+        assert_eq!(continuity_class(2, 2, 0, &t).0, Class::Good);
+        assert_eq!(continuity_class(0, 0, 3, &t).0, Class::Good);
+        assert_eq!(continuity_class(1, 0, 0, &t).0, Class::Moderate);
+        assert_eq!(continuity_class(t.barriers_bad, 0, 0, &t).0, Class::Bad);
         assert_eq!(ratio_index(0.0, 0.0), 1.0);
         assert_eq!(ratio_index(2.0, 4.0), 0.5);
         assert_eq!(ratio_index(4.0, 2.0), 0.5);
@@ -817,5 +1010,135 @@ mod tests {
             .unwrap();
         assert!((p.1 - 4.0).abs() < 1e-12);
         assert_eq!(p.2, Class::Moderate);
+    }
+
+    fn surveyed(barriers: Vec<(u16, usize, usize)>) -> Survey {
+        Survey {
+            river_km: 50.0,
+            fish_km: 40.0,
+            fish_region: 50,
+            barriers,
+            ..Survey::default()
+        }
+    }
+
+    #[test]
+    fn surveyed_continuity_counts_the_fish_regions_by_weight() {
+        let mut t = thresholds();
+        t.survey_density = [0.1, 0.5, 2.0];
+        for r in t.region_codes.iter_mut() {
+            r.barrier_weight = if r.code == 10 { 0.5 } else { 1.0 };
+        }
+        // No barrier in the fish regions: high; barriers outside them do not count.
+        let s = surveyed(vec![(0, 30, 0)]);
+        assert_eq!(survey_continuity(&s, 0, &t).unwrap().0, Class::High);
+        // Passable only: good.
+        assert_eq!(
+            survey_continuity(&surveyed(vec![(50, 0, 3)]), 0, &t)
+                .unwrap()
+                .0,
+            Class::Good
+        );
+        // 8 impassable in the hyporhithral on 40 km: 0.2 per km, moderate; in the epirhithral
+        // they weigh half: 0.1 per km, good.
+        let (c, d) = survey_continuity(&surveyed(vec![(50, 8, 0)]), 0, &t).unwrap();
+        assert_eq!(c, Class::Moderate);
+        assert!((d - 0.2).abs() < 1e-12);
+        assert_eq!(
+            survey_continuity(&surveyed(vec![(10, 8, 0)]), 0, &t)
+                .unwrap()
+                .0,
+            Class::Good
+        );
+        // Fish passes take the heaviest barriers first; all passed is good.
+        let mixed = surveyed(vec![(10, 4, 0), (50, 4, 0)]);
+        let (_, d) = survey_continuity(&mixed, 4, &t).unwrap();
+        assert!((d - 2.0 / 40.0).abs() < 1e-12);
+        assert_eq!(survey_continuity(&mixed, 8, &t).unwrap().0, Class::Good);
+        // Without fish river the element is absent.
+        let dry = Survey {
+            fish_km: 0.0,
+            ..mixed
+        };
+        assert!(survey_continuity(&dry, 0, &t).is_none());
+    }
+
+    #[test]
+    fn survey_impoundment_residual_peaking_and_sediment() {
+        let mut t = thresholds();
+        t.impoundment = [0.0, 0.05, 0.5, 1.0];
+        t.survey_min_share = 0.1;
+        let base = Survey {
+            river_km: 50.0,
+            fish_km: 40.0,
+            fish_region: 30,
+            ..Survey::default()
+        };
+        let class_of = |s: Survey, el: Element| {
+            score(
+                &ReachInput {
+                    survey: Some(s),
+                    ..ReachInput::default()
+                },
+                &t,
+            )
+            .elements
+            .iter()
+            .find(|e| e.0 == el)
+            .map(|e| e.2)
+        };
+        // Impoundment: 1 km of 40 is good, 10 km moderate; none leaves the element out.
+        assert_eq!(class_of(base.clone(), Element::Impoundment), None);
+        let imp = |km: f64| Survey {
+            impounded_km: km,
+            ..base.clone()
+        };
+        assert_eq!(class_of(imp(1.0), Element::Impoundment), Some(Class::Good));
+        assert_eq!(
+            class_of(imp(10.0), Element::Impoundment),
+            Some(Class::Moderate)
+        );
+        // A residual reach below good counts above the minimum share only.
+        let rw = |km: [f64; 4]| Survey {
+            residual_km: km,
+            ..base.clone()
+        };
+        assert_eq!(
+            class_of(rw([0.0, 0.0, 10.0, 0.0]), Element::ResidualFlow),
+            Some(Class::Poor)
+        );
+        assert_eq!(
+            class_of(rw([10.0, 0.0, 1.0, 0.0]), Element::ResidualFlow),
+            Some(Class::Good)
+        );
+        // Surveyed peaking 1:3 to 1:5 is moderate.
+        let pk = Survey {
+            peaking_km: [0.0, 20.0, 0.0],
+            ..base.clone()
+        };
+        assert_eq!(class_of(pk, Element::Hydropeaking), Some(Class::Moderate));
+        // Fine sediment above the reference: the EIFAC and directive limits.
+        let sed = |x: f64| {
+            score(
+                &ReachInput {
+                    ssc_excess_mg_l: Some(x),
+                    ..ReachInput::default()
+                },
+                &t,
+            )
+            .class()
+        };
+        assert_eq!(sed(2.0), Class::High);
+        assert_eq!(sed(20.0), Class::Good);
+        assert_eq!(sed(50.0), Class::Moderate);
+        assert_eq!(sed(500.0), Class::Bad);
+        // The typology region sets the temperature limit: 21 degrees C is above the
+        // metarhithral limit of 20 but within the epipotamal one.
+        assert_eq!(
+            t.temperature_class_in(21.0, Some(30), 300.0),
+            Class::Moderate
+        );
+        assert!(t.temperature_class_in(21.0, Some(80), 1500.0) <= Class::Good);
+        assert_eq!(t.reach_region(Some(50), 2000.0).0, "hyporhithral large");
     }
 }

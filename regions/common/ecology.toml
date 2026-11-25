@@ -22,8 +22,33 @@ ratio_limits = [1.5, 3.0, 5.0, 10.0]
 # stands for the 98th percentile (slightly stricter). Above the good limit: moderate up to 1 K, poor up to 3 K, bad
 # above (estimates; the first two values are not used).
 excess_limits_k = [0.0, 0.0, 1.0, 3.0]
-# The fish region of a unit from its mean elevation: an estimate of the zonation (the NGP 2021 typology layer has the
-# region per segment, see docs/modules/ecology.md).
+# Fish regions of the NGP 2021 river typology (FISCHREGIO of GewaessertypologieNGP21, CC BY 4.0) by code; a reach takes
+# the region of most of its fish river. The code table is not published with the layer: the names follow the order of
+# the fish-region types in the QZV Oekologie OG (epirhithral, metarhithral, hyporhithral small, loach brook, gudgeon
+# brook, hyporhithral large, epipotamal small, medium, large, metapotamal) and were checked on known rivers (Danube
+# 80, the Inn, Salzach and Traun 50 then 80, the Weinviertel streams 35, 45, 60; the dominant code per water body of
+# the BMLUK tables matches; inferred, docs/modules/ecology.md). Temperature limits: QZV Anlage H1 as above; the
+# brooks of the lowland and the epipotamal subtypes take the epipotamal values (estimate). barrier_weight: weight of
+# an impassable barrier on a segment of the region in the continuity density: a quarter in the headwater regions and the
+# lowland brooks (10, 30, 35, 45), whose fish migrate over short distances, against the rivers of the medium-distance
+# migrants (set on the training half of the water bodies against the NGP 2021 status, among 0, 0.1, 0.25, 0.5, 0.75
+# and 1; docs/validation, ecological status per water body).
+region_codes = [
+  { code = 10, name = "epirhithral", high_c = 15.0, good_c = 20.0, barrier_weight = 0.25 },
+  { code = 30, name = "metarhithral", high_c = 17.0, good_c = 20.0, barrier_weight = 0.25 },
+  { code = 35, name = "loach brook", high_c = 22.0, good_c = 26.0, barrier_weight = 0.25 },
+  { code = 40, name = "hyporhithral small", high_c = 19.0, good_c = 21.5, barrier_weight = 1.0 },
+  { code = 45, name = "gudgeon brook", high_c = 22.0, good_c = 26.0, barrier_weight = 0.25 },
+  { code = 50, name = "hyporhithral large", high_c = 19.0, good_c = 21.5, barrier_weight = 1.0 },
+  { code = 60, name = "epipotamal small", high_c = 22.0, good_c = 26.0, barrier_weight = 1.0 },
+  { code = 70, name = "epipotamal medium", high_c = 22.0, good_c = 26.0, barrier_weight = 1.0 },
+  { code = 71, name = "epipotamal medium", high_c = 22.0, good_c = 26.0, barrier_weight = 1.0 },
+  { code = 72, name = "epipotamal medium", high_c = 22.0, good_c = 26.0, barrier_weight = 1.0 },
+  { code = 80, name = "epipotamal large", high_c = 22.0, good_c = 26.0, barrier_weight = 1.0 },
+  { code = 90, name = "metapotamal", high_c = 25.0, good_c = 28.0, barrier_weight = 1.0 },
+]
+# Without the typology (a catchment package without the survey) the region comes from the mean elevation of the unit:
+# an estimate of the zonation.
 fish_regions = [
   { name = "epirhithral", min_elevation_m = 1200.0, high_c = 15.0, good_c = 20.0 },
   { name = "metarhithral", min_elevation_m = 800.0, high_c = 17.0, good_c = 20.0 },
@@ -57,14 +82,39 @@ factors = [0.5, 1.0, 2.0, 4.0]
 fish_pass_passability = 0.417
 barriers_poor = 2
 barriers_bad = 4
-# With a survey of the transverse structures (NGP 2021 barrier layer): impassable barriers per km of river (all streams of
-# the water bodies, also small ones outside the fish habitat the QZV means) up to which a reach is good (a fragment of at
-# least 3.3 km on average), moderate (1 km) and poor (0.33 km), bad above. Estimates, set after a first comparison with
-# the NGP 2021 status: the strict rule (any impassable barrier fails good) left 1.5 % of the river length good against
-# 41.8 % reported (docs/validation, ecological status).
-density_good_per_km = 0.3
-density_moderate_per_km = 1.0
-density_poor_per_km = 3.0
+# With a survey of the transverse structures (NGP 2021 barrier layer): barriers outside the fish regions do not count;
+# the impassable ones in the fish regions, each weighted by the barrier_weight of its region, per km of fish river,
+# up to which a reach is good, moderate and poor (bad above; the first value is unused: high needs no barrier at all).
+# Set on the training half of the water bodies (split by river) against the NGP 2021 status, the other half reports
+# (docs/validation, ecological status per water body): good up to 0.2 weighted barriers per km (a mean free-flowing
+# distance of 5 km), moderate above. The search found no better fit with poor or bad from the barriers alone: like the
+# other hydromorphological elements, continuity separates high, good and moderate.
+survey_density_per_km = [0.0, 0.2, inf, inf]
+
+[impoundment]
+# Share of the fish river of a reach impounded above the significance length of the NGP 2021 (impoundments longer than
+# 100 m in the network above 10 km2, longer than 500 m above 100 km2; stau.gpkg). Any significant impoundment fails high
+# (QZV section 12: high status has no impoundment); good up to 5 % of the fish river, moderate above (set on the training
+# half; as for continuity, no poor or bad from impoundment alone).
+share_limits = [0.0, 0.05, inf, inf]
+
+[survey]
+# Surveyed residual-flow and hydropeaking reaches (NGP 2021 restwasser.gpkg and schwall.gpkg, classes in
+# pipeline/ecology_reaches.py) set the class of a reach when they cover at least this share of its river length (set on
+# the training half among 0, 0.02, 0.05, 0.1, 0.2, 0.3 and 0.5).
+min_share = 0.1
+
+[sediment]
+# Annual mean suspended sediment above the reference run (the same catchment with its fields under the grassland cover
+# factor of regions/common/sediment.toml), mg/L, up to which a reach is high, good, moderate and poor: a mean increase of
+# 5 mg/L over background for exposures of a day to a month (CCME 1999, Canadian water quality guidelines for the
+# protection of aquatic life, total particulate matter, fact sheet 2002; search summary), 25 mg/L (EIFAC 1964, Technical
+# Paper 1, FAO: "no evidence that concentrations of suspended solids less than 25 ppm have any harmful effects on
+# fisheries"; also the guide value of the EU Freshwater Fish Directive 78/659/EEC), 80 and 400 mg/L (EIFAC 1964: waters
+# normally carrying 80 to 400 are unlikely to support good fisheries, above 400 at best poor fisheries; search summary).
+# Fine sediment is scored as a pressure on the fish (the EIFAC classes), so it is not capped at moderate like the general
+# physico-chemical elements.
+excess_limits_mg_l = [5.0, 25.0, 80.0, 400.0]
 
 [floodplain]
 # EQR of a reach with restorable floodplain still diked; full reconnection gives 1. The hydromorphological elements
