@@ -111,6 +111,8 @@ pub struct SedimentParams {
     pub wetland_trap: f64,
     /// Suspended sediment in glacier runoff, mg/L.
     pub glacier_ssc_mg_l: f64,
+    /// Land-cover groups whose delivery passes the riparian buffer strips of a unit (the fields).
+    pub buffer_groups: Vec<String>,
     pub transport: TransportParams,
     /// Dry bulk density of lake and reservoir deposits, t/m3.
     pub deposit_density_t_m3: f64,
@@ -171,6 +173,7 @@ impl Default for SedimentParams {
             karst_retention: 1.0,
             wetland_trap: 0.7,
             glacier_ssc_mg_l: 0.0,
+            buffer_groups: vec!["crop".into(), "grass".into()],
             transport: TransportParams::default(),
             deposit_density_t_m3: 1.1,
             reservoir_volume_factor: 0.67,
@@ -256,6 +259,16 @@ impl SedimentParams {
             .and_then(toml::Value::as_str)
         {
             p.care_group = g.to_string();
+        }
+        if let Some(list) = root
+            .get("delivery")
+            .and_then(|t| t.get("buffer_groups"))
+            .and_then(toml::Value::as_array)
+        {
+            p.buffer_groups = list
+                .iter()
+                .filter_map(|v| v.as_str().map(str::to_string))
+                .collect();
         }
         for (name, slot) in [("cover", &mut p.cover), ("practice", &mut p.practice)] {
             if let Some(t) = root.get(name).and_then(toml::Value::as_table) {
@@ -624,6 +637,9 @@ pub struct SedimentLayer {
     pub mean_body_inflow_m3d: Vec<f64>,
     /// Share of the care group's area of each unit under the soil-care programme (0..1).
     pub soil_care: Vec<f64>,
+    /// Share of the sediment delivered from the fields of each unit that riparian buffer strips
+    /// hold back (`crate::land_levers::LeverParams::buffer_retention`), 0..1.
+    pub buffer_trap: Vec<f64>,
     /// Sediment rating of the boundary inflow of each reach (`None`: clear water).
     pub boundary: Vec<Option<BoundaryRating>>,
     /// Running mean karst spring discharge of each unit, mm per day.
@@ -652,6 +668,7 @@ impl SedimentLayer {
             mean_body_inflow_m3d: mean_flow_m3d.clone(),
             mean_flow_m3d,
             soil_care: vec![0.0; n],
+            buffer_trap: vec![0.0; n],
             boundary: vec![None; n],
             spring_mean_mm: vec![f64::NAN; n],
             budget: Budget::default(),
@@ -764,7 +781,13 @@ impl SedimentLayer {
                 1.0
             };
             let x = r.max(0.0) * cf * p.practice_of(&g) * kf;
-            out.push((g, share, x * row.kls, x * row.klsd));
+            // Riparian strips hold back part of what the fields deliver.
+            let strip = if p.buffer_groups.contains(&g) {
+                1.0 - self.buffer_trap.get(u).copied().unwrap_or(0.0).clamp(0.0, 1.0)
+            } else {
+                1.0
+            };
+            out.push((g, share, x * row.kls, x * row.klsd * strip));
         }
         out
     }

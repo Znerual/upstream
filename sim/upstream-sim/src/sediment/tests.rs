@@ -536,3 +536,18 @@ fn soft_rocks_supply_more_channel_sediment() {
     };
     assert!((run(1.5) / run(0.5) - 3.0).abs() < 1e-6);
 }
+
+#[test]
+fn buffer_strips_hold_back_field_sediment_only() {
+    let net = y_network();
+    let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let (gross, net0) = layer.soil_loss_t_ha(0, 300.0, 0.0, 0.0, None);
+    layer.buffer_trap[0] = 0.6;
+    let (gross1, net1) = layer.soil_loss_t_ha(0, 300.0, 0.0, 0.0, None);
+    assert_eq!(gross, gross1);
+    let c = SedimentParams::default();
+    let crop = 300.0 * 0.5 * c.cover["crop"] * 0.01;
+    let forest = 300.0 * 0.5 * c.cover["forest"] * 0.02;
+    assert!((net0 - crop - forest).abs() < 1e-12);
+    assert!((net1 - 0.4 * crop - forest).abs() < 1e-12);
+}

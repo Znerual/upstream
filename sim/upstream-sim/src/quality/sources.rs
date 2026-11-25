@@ -99,6 +99,16 @@ pub struct UnitSources {
     /// Factor on the nitrogen surplus of the unit's crop and grassland (a fertiliser law in
     /// force there), dimensionless; 1 = none.
     pub n_surplus_multiplier: f64,
+    /// Share of the surface delivery of nitrogen and phosphorus from the fields held back by
+    /// riparian buffer strips (`crate::land_levers::LeverParams::buffer_retention`), 0..1.
+    pub buffer_n_retention: f64,
+    pub buffer_p_retention: f64,
+    /// Share of the nitrogen leaching from the fields (and the peat) that field drains carry to
+    /// the river on the same day instead of the vadose zone: drained share times drain capture.
+    pub drained_leaching_share: f64,
+    /// Nitrate leached from the unit's peat soils, kg N per year
+    /// (`crate::land_levers::PeatUnit::nitrogen_kg`).
+    pub peat_n_kg_year: f64,
 }
 
 impl Default for UnitSources {
@@ -115,6 +125,10 @@ impl Default for UnitSources {
             salted_road_km: 0.0,
             overflow_factor: 1.0,
             n_surplus_multiplier: 1.0,
+            buffer_n_retention: 0.0,
+            buffer_p_retention: 0.0,
+            drained_leaching_share: 0.0,
+            peat_n_kg_year: 0.0,
         }
     }
 }
@@ -237,6 +251,7 @@ pub fn unit_day(
         surplus(p.crop_n_surplus, p.grass_n_surplus) * u.n_surplus_multiplier.max(0.0);
     let p_surplus_kg = surplus(p.crop_p_surplus, p.grass_p_surplus);
     // `diffuse_agri_load` takes kg/ha and ha; pass the area-weighted total as one block.
+    // Riparian strips hold back part of what the fields deliver at the surface.
     let n_surface = diffuse_agri_load(
         n_surplus_kg,
         1.0,
@@ -244,7 +259,7 @@ pub fn unit_day(
         runoff_mm,
         mean_runoff_mm,
         p.max_runoff_scale,
-    );
+    ) * (1.0 - u.buffer_n_retention.clamp(0.0, 1.0));
     let p_surface = diffuse_agri_load(
         p_surplus_kg,
         1.0,
@@ -252,7 +267,8 @@ pub fn unit_day(
         runoff_mm,
         mean_runoff_mm,
         p.max_runoff_scale,
-    ) + diffuse_agri_load(
+    ) * (1.0 - u.buffer_p_retention.clamp(0.0, 1.0))
+        + diffuse_agri_load(
         p.p_background * u.land_ha(),
         1.0,
         1.0,
@@ -273,16 +289,19 @@ pub fn unit_day(
     } else {
         0.0
     };
+    // Leaching of the fields and the peat; field drains carry their share to the river.
+    let field_leach_g =
+        (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0)) * 1000.0 / 365.0;
+    let drained_g = field_leach_g * u.drained_leaching_share.clamp(0.0, 1.0);
     let diffuse = Loads {
-        n_g: n_surface + deposition_surface,
+        n_g: n_surface + deposition_surface + drained_g,
         p_g: p_surface,
         tds_g: salt,
         ..Loads::default()
     };
-    let leaching_n_g = (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0)
-        + p.deposition_n.max(0.0) * u.land_ha() * p.deposition_leaching.clamp(0.0, 1.0))
-        * 1000.0
-        / 365.0;
+    let leaching_n_g = field_leach_g - drained_g
+        + p.deposition_n.max(0.0) * u.land_ha() * p.deposition_leaching.clamp(0.0, 1.0) * 1000.0
+            / 365.0;
     UnitDay {
         to_river: domestic + diffuse + u.industry,
         domestic,
@@ -457,5 +476,36 @@ mod tests {
                 .to_river
                 .is_valid()
         );
+    }
+
+    #[test]
+    fn buffers_drains_and_peat_change_the_nitrogen_paths() {
+        let p = SourceParams::default();
+        let base = unit_day(&unit(), &p, 3.0, 1.0, 10.0);
+        // Strips hold back half of the surface delivery of the fields.
+        let strips = UnitSources {
+            buffer_n_retention: 0.5,
+            buffer_p_retention: 0.5,
+            ..unit()
+        };
+        let b = unit_day(&strips, &p, 3.0, 1.0, 10.0);
+        assert!(b.to_river.n_g < base.to_river.n_g && b.to_river.p_g < base.to_river.p_g);
+        assert_eq!(b.leaching_n_g, base.leaching_n_g);
+        // Drains move leaching to the river; the total nitrogen is unchanged.
+        let drained = UnitSources {
+            drained_leaching_share: 0.4,
+            ..unit()
+        };
+        let d = unit_day(&drained, &p, 3.0, 1.0, 10.0);
+        assert!(d.leaching_n_g < base.leaching_n_g);
+        let total = |x: &UnitDay| x.to_river.n_g + x.leaching_n_g;
+        assert!((total(&d) - total(&base)).abs() < 1e-6 * total(&base));
+        // Drained peat adds its mineralised nitrogen to the leaching.
+        let peat = UnitSources {
+            peat_n_kg_year: 365.0,
+            ..unit()
+        };
+        let q = unit_day(&peat, &p, 3.0, 1.0, 10.0);
+        assert!((q.leaching_n_g - base.leaching_n_g - 1000.0).abs() < 1e-6);
     }
 }

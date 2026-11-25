@@ -334,6 +334,9 @@ pub struct QualityLayer {
     pub supply: Option<SupplySystem>,
     /// Transport of cholera down the river network (used only with `supply`).
     pub pathogen: PathogenTransport,
+    /// Lowering of the equilibrium water temperature of each reach by the shade of riparian
+    /// strips, K (empty: none; `crate::land_levers`).
+    pub shade_k: Vec<f64>,
     /// Groundwater volumes and flows of the last day, per unit.
     gw_water: Vec<UnitGroundwater>,
 }
@@ -371,6 +374,7 @@ impl QualityLayer {
                 decay_factor: 1.0,
             },
             gw_water: vec![UnitGroundwater::default(); n],
+            shade_k: Vec::new(),
         }
     }
 }
@@ -682,6 +686,11 @@ pub struct Basin {
     pub compaction_reference: f64,
     /// Storm-water basins of the towns of every unit ([`crate::stormwater`]); empty: none.
     pub storm_basins: Vec<Option<DetentionBasin>>,
+    /// Share of the land of every unit drained by field drains (tiles), 0..1; empty: none. The
+    /// drains take `drain_capture` of the percolation of that land to the river on the same day
+    /// ([`crate::land_levers::drain_flow_mm`]).
+    pub drainage: Vec<f64>,
+    pub drain_capture: f64,
     /// Soil erosion and sediment ([`crate::sediment`]); `None` leaves everything else unchanged.
     /// With it, reservoirs fill with the settled sediment instead of their fixed rate.
     pub sediment: Option<SedimentLayer>,
@@ -716,6 +725,8 @@ impl Basin {
             compaction: Vec::new(),
             compaction_reference: 0.0,
             storm_basins: Vec::new(),
+            drainage: Vec::new(),
+            drain_capture: 0.0,
             sediment: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
@@ -1406,11 +1417,33 @@ impl Basin {
                 e.land_share.push(land);
                 e.compaction.push(c);
             }
-            runoff.push(land * flux.runoff());
+            // Field drains take part of the percolation of the drained land to the river.
+            let drained = self.drainage.get(i).copied().unwrap_or(0.0);
+            let mut drain = 0.0;
+            if drained > 0.0 && self.drain_capture > 0.0 {
+                drain = crate::land_levers::drain_flow_mm(
+                    flux.percolation,
+                    drained,
+                    self.drain_capture,
+                );
+                if lower_zone {
+                    // The percolation is already in the lower zone of the column; with land-cover
+                    // tiles the column is their aggregate, so drains act only with an aquifer.
+                    drain = if self.landcover.is_some() {
+                        0.0
+                    } else {
+                        drain.min(state.lower.max(0.0))
+                    };
+                    state.lower -= drain;
+                }
+                day.runoff += w * drain;
+                day.recharge -= w * drain;
+            }
+            runoff.push(land * (flux.runoff() + drain));
             recharge.push(if lower_zone {
                 0.0
             } else {
-                land * flux.percolation
+                land * (flux.percolation - drain)
             });
             // Storm-water basin of the unit's towns: takes the runoff of the connected
             // impervious surfaces, releases it through the throttle, infiltrates through the floor.
@@ -1734,6 +1767,7 @@ impl Basin {
                 supply,
                 pathogen,
                 gw_water,
+                shade_k,
             } = q;
             // Groundwater: nitrate and solids carried by the drain and the springs.
             let mut local = loads.clone();
@@ -1777,7 +1811,9 @@ impl Basin {
                 .collect();
             let weather: Vec<ReachWeather> = (0..n)
                 .map(|i| ReachWeather {
-                    air_temp_c: forcing[i].temperature,
+                    // The shade of riparian strips lowers the equilibrium temperature the reach
+                    // relaxes to (the air temperature enters only there).
+                    air_temp_c: forcing[i].temperature - shade_k.get(i).copied().unwrap_or(0.0),
                     // MJ m-2 per day to mean W m-2; a mid-latitude default without weather.
                     solar_w_m2: weather.map_or(150.0, |w| w[i].solar_radiation_mj * 1e6 / 86_400.0),
                     local_water_temp_c: local_water_temp_c[i],
@@ -2256,6 +2292,54 @@ mod tests {
         }
         let error = start + p - et - q_out - basin.storage_mm();
         assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
+    /// Field drains move percolation to the river: the balance closes, more water leaves on rainy
+    /// days and less is stored in the lower zone.
+    #[test]
+    fn field_drains_keep_the_balance_and_speed_up_runoff() {
+        let run = |drained: f64| {
+            let mut basin = Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            );
+            basin.drainage = vec![drained; 3];
+            basin.drain_capture = 0.5;
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q_out, mut wet_q) = (0.0, 0.0, 0.0, 0.0);
+            for day in 0..1500 {
+                let t = 6.0 - 12.0 * (day as f64 / 365.25 * std::f64::consts::TAU).cos();
+                let forcing: Vec<Forcing> = (0..3)
+                    .map(|u| Forcing {
+                        precipitation: ((day + u) % 4) as f64 * 3.0,
+                        temperature: t - u as f64,
+                        pet: 1.5,
+                    })
+                    .collect();
+                let d = basin.step(&forcing);
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                let q = d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                q_out += q;
+                if day % 4 == 3 {
+                    wet_q += q;
+                }
+            }
+            let error = start + p - et - q_out - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+            (wet_q, basin.columns[0].lower)
+        };
+        let (plain_wet, plain_lower) = run(0.0);
+        let (drained_wet, drained_lower) = run(0.6);
+        assert!(drained_wet > plain_wet);
+        assert!(drained_lower < plain_lower);
     }
 
     /// The observed spin-up runs the same cycles as the plain one, reports every day of every
