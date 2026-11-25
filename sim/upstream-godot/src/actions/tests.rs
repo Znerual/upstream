@@ -746,14 +746,32 @@ fn day_zero_countdown_uses_the_crate_value_or_a_declining_reserve() {
     assert_eq!(cap.countdown_days(540.0), None);
 }
 
+/// The capital's reserve holds the stores its supply draws on, not every lake upstream: a lake
+/// that is no supply source in another unit does not change it.
 #[test]
-fn reservoir_reserve_of_the_capital_counts_upstream_storage() {
-    let (mut c, mut g) = campaign();
-    // Unit 3 is the outlet; a reservoir in unit 0 is upstream of it, none of unit 2.
-    let rs = upstream_units(&g.package().reaches, 3);
-    assert!(rs.contains(&0) && rs.contains(&1) && rs.contains(&2));
-    assert_eq!(upstream_units(&g.package().reaches, 2), vec![2]);
-    c.advance(&mut g).unwrap();
+fn reserve_of_the_capital_leaves_out_lakes_that_do_not_supply_it() {
+    use upstream_sim::lakes::{Bathymetry, Lake, LakeParams, Waterbody};
+    let reserve = |with_lake: bool| {
+        let (mut c, mut g) = campaign();
+        let cap = c.capital_unit();
+        if with_lake {
+            let other = (0..c.units()).find(|&u| u != cap).unwrap();
+            g.basin_mut().set_waterbody(
+                other,
+                Waterbody::Lake(Lake::new(LakeParams {
+                    bathymetry: Bathymetry::from_volume_area(5.0e7, 2.0e6, 1.5),
+                    sill_level_m: 20.0,
+                    weir_width_m: 5.0,
+                    weir_coefficient: 1.8,
+                })),
+            );
+        }
+        c.advance(&mut g).unwrap();
+        c.last().unwrap().capital.reserve_m3
+    };
+    // The lake changes the groundwater a little; its own storage (tens of hm3) does not count.
+    let (without, with) = (reserve(false), reserve(true));
+    assert!((with - without).abs() < 1e-3 * without, "{without} {with}");
 }
 
 #[test]
@@ -1144,6 +1162,203 @@ fn historic_news_fire_by_season_and_gate_and_discount_research() {
             .messages
             .iter()
             .all(|m| !m.text.contains("GRACE"))
+    );
+}
+
+/// Passive player on a package, reported per decade: budget and debt, supply (served share,
+/// public and total delivery), health (cases, deaths per 100,000), ecology index, energy (demand,
+/// hydropower against its reference, thermal, imports), the Day Zero countdown, the highest
+/// nitrate of a reach and the worst flood. Needs the exported package (`UPSTREAM_DATA`); run with
+/// `UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_CAMPAIGN_YEARS=76 cargo test --release -p upstream-godot
+/// real_campaign_report -- --include-ignored --nocapture` (years default 10). Per year with
+/// `UPSTREAM_CAMPAIGN_YEARLY=1`; floods above 1000 years and nitrate above 50 mg/l with
+/// `UPSTREAM_CAMPAIGN_DEBUG=1`.
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_report_of_a_passive_player() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let years: usize = std::env::var("UPSTREAM_CAMPAIGN_YEARS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(10);
+    let yearly = std::env::var_os("UPSTREAM_CAMPAIGN_YEARLY").is_some();
+    // Floods above 1000 years and reaches above 50 mg/l nitrate-N, every season.
+    let debug = std::env::var_os("UPSTREAM_CAMPAIGN_DEBUG").is_some();
+    let started = std::time::Instant::now();
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    println!("loaded in {:.1} s", started.elapsed().as_secs_f64());
+    #[derive(Default, Clone)]
+    struct Acc {
+        seasons: f64,
+        revenue: f64,
+        cost: f64,
+        debt: f64,
+        served: f64,
+        public_req: f64,
+        public_del: f64,
+        all_req: f64,
+        all_del: f64,
+        cases: f64,
+        deaths: f64,
+        deaths_100k: f64,
+        ecology: f64,
+        demand_gwh: f64,
+        hydro_gwh: f64,
+        hydro_ref_gwh: f64,
+        thermal_gwh: f64,
+        imports_gwh: f64,
+        day_zero: f64,
+        day_zero_min: f64,
+        nitrate: f64,
+        nitrate_unit: usize,
+        worst_flood: f64,
+        flood_damage: f64,
+        population: f64,
+    }
+    let header = "period | revenue cost debt (MEUR) | served public total (%) | cases deaths/100k | ecology | demand hydro (ref) thermal imports (GWh/yr) | DayZero seasons (min days) | max nitrate N mg/l (unit) | worst flood T, damage MEUR/yr | population";
+    println!("{header}");
+    let line = |label: String, a: &Acc| {
+        let n = a.seasons.max(1.0);
+        let yrs = n / 4.0;
+        println!(
+            "{label} | {:7.0} {:7.0} {:8.0} | {:5.1} {:5.1} {:5.1} | {:7.0} {:5.2} | {:4.2} | {:6.0} {:6.0} ({:6.0}) {:6.0} {:6.0} | {:3.0} ({:5.0}) | {:5.1} ({}) | {:6.0} {:7.1} | {:9.0}",
+            a.revenue / yrs,
+            a.cost / yrs,
+            a.debt,
+            100.0 * a.served / n,
+            100.0 * a.public_del / a.public_req.max(1.0),
+            100.0 * a.all_del / a.all_req.max(1.0),
+            a.cases / yrs,
+            a.deaths_100k / yrs,
+            a.ecology / n,
+            a.demand_gwh / yrs,
+            a.hydro_gwh / yrs,
+            a.hydro_ref_gwh / yrs,
+            a.thermal_gwh / yrs,
+            a.imports_gwh / yrs,
+            a.day_zero,
+            if a.day_zero > 0.0 {
+                a.day_zero_min
+            } else {
+                f64::NAN
+            },
+            a.nitrate,
+            a.nitrate_unit,
+            a.worst_flood,
+            a.flood_damage / yrs,
+            a.population,
+        );
+    };
+    let mut acc: Option<(i32, Acc)> = None;
+    let public = [
+        upstream_sim::water_use::Sector::Household as usize,
+        upstream_sim::water_use::Sector::Industry as usize,
+    ];
+    for _ in 0..years * 4 {
+        if c.state().status != GameStatus::Running {
+            println!("game over: {:?}", c.state().status);
+            break;
+        }
+        let Ok(out) = c.advance(&mut g).cloned() else {
+            println!("advance failed");
+            break;
+        };
+        let key = if yearly {
+            out.year
+        } else {
+            out.year - out.year.rem_euclid(10)
+        };
+        if acc.as_ref().is_some_and(|(k, _)| *k != key) {
+            let (k, a) = acc.take().unwrap();
+            line(format!("{k}{}", if yearly { " " } else { "s" }), &a);
+        }
+        let a = &mut acc
+            .get_or_insert_with(|| {
+                (
+                    key,
+                    Acc {
+                        day_zero_min: f64::INFINITY,
+                        ..Acc::default()
+                    },
+                )
+            })
+            .1;
+        let b = &out.turn.budget;
+        let s = &out.summary;
+        a.seasons += 1.0;
+        a.revenue += b.revenue();
+        a.cost +=
+            b.cost() + b.maintenance + b.construction + b.admin + b.research + b.side_payments;
+        a.debt = b.debt_after;
+        a.served += s.served_share;
+        for k in 0..5 {
+            a.all_req += s.requested_m3[k];
+            a.all_del += s.delivered_m3[k];
+        }
+        for &k in &public {
+            a.public_req += s.requested_m3[k];
+            a.public_del += s.delivered_m3[k];
+        }
+        a.cases += s.health.cases;
+        a.deaths += s.health.deaths;
+        a.deaths_100k += out.turn.deaths_per_100k;
+        a.ecology += s.ecology_index;
+        if let Some(m) = c.state().energy.last() {
+            a.demand_gwh += m.demand_gwh;
+            a.hydro_gwh += m.hydro_gwh;
+            a.hydro_ref_gwh += m.hydro_ref_gwh;
+            a.thermal_gwh += m.thermal_gwh;
+            a.imports_gwh += m.net_imports_gwh;
+        }
+        if let Some(d) = c.state().day_zero_days {
+            a.day_zero += 1.0;
+            a.day_zero_min = a.day_zero_min.min(d);
+        }
+        for (u, &n) in out.report.unit_nitrate_n_mg_l.iter().enumerate() {
+            if n > a.nitrate {
+                a.nitrate = n;
+                a.nitrate_unit = u;
+            }
+        }
+        for f in &out.turn.floods {
+            a.worst_flood = a.worst_flood.max(f.return_years);
+            a.flood_damage += f.damage_meur;
+            if debug && f.return_years > 1000.0 {
+                let g = c.flood_statistics(f.unit);
+                println!(
+                    "  flood {} unit {} peak {:.1} m3/s T {:.0} years damage {:.1} MEUR (Gumbel loc {:.2} scale {:.2})",
+                    out.year,
+                    f.unit,
+                    f.peak_m3s,
+                    f.return_years,
+                    f.damage_meur,
+                    g.map_or(f64::NAN, |g| g.loc),
+                    g.map_or(f64::NAN, |g| g.scale)
+                );
+            }
+        }
+        if debug {
+            for (u, &n) in out.report.unit_nitrate_n_mg_l.iter().enumerate() {
+                if n > 50.0 {
+                    println!(
+                        "  nitrate {} unit {u}: {n:.1} mg/l N, outflow {:.4} m3/s",
+                        out.year, out.report.unit_outflow_m3s[u]
+                    );
+                }
+            }
+        }
+        a.population = s.population;
+    }
+    if let Some((k, a)) = acc {
+        line(format!("{k}{}", if yearly { " " } else { "s" }), &a);
+    }
+    println!(
+        "{} seasons in {:.0} s",
+        c.state().season,
+        started.elapsed().as_secs_f64()
     );
 }
 
@@ -2533,4 +2748,75 @@ fn real_country_hazard_hindcast() {
     if let Ok(p) = std::env::var("UPSTREAM_HAZARD_OUT") {
         std::fs::write(p, out).unwrap();
     }
+}
+
+/// Diagnostic: the quality state of one unit after every season (`UPSTREAM_DEBUG_UNIT`).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_quality_state_of_a_unit() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let u: usize = std::env::var("UPSTREAM_DEBUG_UNIT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    for _ in 0..12 {
+        let out = c.advance(&mut g).unwrap().clone();
+        let b = g.basin();
+        let q = b.quality.as_ref().unwrap();
+        let gw = q.groundwater.as_ref().unwrap();
+        println!(
+            "{} {:?}: outflow {:.4} m3/s, nitrate {:.1} mg/l; reach storage {:.0} m3, reach N {:.0} g; local loads {:?}; leaching {:.0} g/day; cell N {:.0} g, karst N {:.0} g",
+            out.year,
+            out.season,
+            out.report.unit_outflow_m3s[u],
+            out.report.unit_nitrate_n_mg_l[u],
+            b.river.storage[u],
+            q.river.state[u].mass.n_g,
+            q.loads[u],
+            gw.leaching_n_g_day[u],
+            gw.cell[u].nitrate_n_g,
+            gw.karst[u].nitrate_n_g,
+        );
+    }
+}
+
+/// Diagnostic: annual maxima of one unit in the hydrology-alone run of the flood statistics
+/// against the daily outflow of the campaign (`UPSTREAM_DEBUG_UNIT`).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_flood_maxima_of_a_unit() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let u: usize = std::env::var("UPSTREAM_DEBUG_UNIT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let record = g.simulated_annual_maxima(8);
+    println!(
+        "record run maxima: {:?}",
+        record[u]
+            .iter()
+            .map(|q| (q * 10.0).round() / 10.0)
+            .collect::<Vec<_>>()
+    );
+    let mut year_max = std::collections::BTreeMap::<i32, f64>::new();
+    for _ in 0..32 {
+        let out = c.advance(&mut g).unwrap().clone();
+        let m = out
+            .report
+            .daily_unit_outflow_m3s
+            .iter()
+            .map(|d| d[u])
+            .fold(0.0, f64::max);
+        let e = year_max.entry(out.year).or_insert(0.0);
+        *e = e.max(m);
+    }
+    println!("campaign maxima: {year_max:?}");
 }

@@ -20,11 +20,16 @@ import concurrent.futures
 import csv
 import json
 import pathlib
+import socket
 import urllib.request
 
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 CATALOGUE = "https://storage.googleapis.com/cmip6/pangeo-cmip6.csv"
 # One member per model family (near-duplicates such as the CNRM, EC-Earth, GFDL, INM, MPI and Met Office

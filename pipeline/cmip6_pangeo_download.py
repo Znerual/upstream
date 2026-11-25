@@ -26,12 +26,17 @@ import csv
 import json
 import multiprocessing
 import pathlib
+import socket
 import urllib.request
 
 import dask
 import numpy as np
 import pandas as pd
 import xarray as xr
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 CATALOGUE = "https://storage.googleapis.com/cmip6/pangeo-cmip6.csv"
 MODELS = ["GFDL-ESM4", "IPSL-CM6A-LR", "ACCESS-CM2", "MRI-ESM2-0", "NorESM2-MM", "MPI-ESM1-2-HR"]

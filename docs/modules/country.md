@@ -481,8 +481,15 @@ sewer connection grants that the quality layer brings in (its sewer share), a re
 catchment; the regional cut-outs go to `data/raw/euro-cordex-<name>`. One pattern for the whole country (open: per-unit
 patterns for the Alpine west and the Pannonian east). Status 2026-11-24: the CMIP6 daily and monthly downloads of the
 country box are complete; the EURO-CORDEX cut-outs were still downloading at the end of the session (27 of the run
-files done), so the package keeps the Ybbs patterns as the stand-in. To finish: remove `patterns_from` from
-`regions/austria/country.toml`, run `build_country.py --steps climate_patterns,display`.
+files done), so the package kept the Ybbs patterns as the stand-in. Since 2026-11-25 the package takes the patterns
+fitted over the country box (`patterns_from` removed): CMIP6 daily (6 models) and monthly (15 models), and the
+EURO-CORDEX precipitation of the 8 complete runs (5 driving models: CNRM-CM5 with HIRHAM5, RACMO22E and REMO2015,
+IPSL-CM5A-MR, HadGEM2-ES, MPI-ESM-LR and NorESM1-M with HIRHAM5, NorESM1-M with RACMO22E). Missing, because the ESGF
+index (esgf-data.dkrz.de) did not answer on 2026-11-25: CNRM-CM5 and MPI-ESM-LR with CCLM4-8-17 (rcp85), HadGEM2-ES with
+CCLM4-8-17, HadREM3-GA7-05 and RACMO22E, MPI-ESM-LR with RACMO22E (historical) and REMO2015, NorESM1-M with REMO2015.
+The temperature of NorESM1-M with HIRHAM5 is left out (its rcp85 file of 2051-2055 holds 0 and up to 1e17 K,
+`cordex_convert.py`). A later `climate_patterns` step completes the runs when the index answers (`cordex_download.py`
+now fails fast on a dead index and the fit goes on with the runs on disk).
 
 ### 6.4 Speed
 
@@ -493,6 +500,34 @@ volumes per node sparse, the cholera mixing runs row by row, land tiles without 
 efficiency per unit is computed once instead of scanning all field groups every day, and the game steps the irrigated
 fields only (rainfed fields ask for no water). Loading and spin-up take 25 to 30 s (lakes and tiles slow the convergence of the spin-up; 9 s without the
 layers).
+
+### 6.5 The complete package on the 1,216-unit network (2026-11-25)
+
+`build_country.py regions/austria/country.toml` with the steps population (the municipalities abroad copied from the
+population worktree), landcover, moisture, waterbodies, supply (Vienna mains and transfer tunnels), hydropower, loads,
+irrigation, wetlands (with the GLWD peat soils), sediment, ecology (the NGP 2021 survey), climate_patterns, weather
+(`--threads 7`: 1,216 units in 11 minutes, 9.4 GB peak, `generator.bin` 224 MB at residual rank 400) and display.
+Package `data/export/austria`: 1.0 GB (forcing 753 MB, climate 214 MB, landscape 34 MB, flood-record cache 0.7 MB);
+`check_package.gd`, `smoke.gd` and `smoke_climate.gd` pass. Loading: 73 s without the flood-record cache, 6 s with
+it (`load_timing.gd`); a passive campaign 1950-2025 runs 304 seasons in about 7 minutes.
+
+A passive campaign (`real_campaign_report_of_a_passive_player`, `docs/validation/`, "Complete country package")
+showed what the larger package exposed and what was changed:
+
+- National figures were scaled to the 1951 population (6.9 million in every decade); a package whose own units cover
+  the country takes `k = 1` (`Campaign::scale`).
+- Day Zero counted every lake and Alpine storage reservoir upstream of Vienna as its reserve and every shortfall,
+  also of intake capacity, as its deficit; now the supply sources of the capital and only water that was not there,
+  from 10 % of the capital's demand (`[day_zero] warn_shortage`).
+- The flood statistics were fitted on the daily model while the game ran the hourly step of the small catchments,
+  so the flash floods of the dry east had return periods of 1e12 years and inf and about 1 bn EUR of repairs a
+  year; the hourly step is now attached before the fit.
+- Nitrate reached grams per litre where water and nitrogen parted: Alpine aquifers with little recharge, reaches that
+  end the day almost empty, units whose runoff a wetland holds back. Recharge and local inflow now carry at most
+  50 mg/L nitrate-N (the rest waits for later water), the steady aquifer start is bounded likewise, reaches report the
+  water that left them and units with a lake the lake's water. Haag (unit 509) fell from 112 to below 50 mg/L.
+- A lake placed on a unit with glaciers or wetlands created water (the Mooserboden in 1955), now fixed in
+  `Basin::set_waterbody`; foreign units no longer offer wastewater upgrades.
 
 ## 5. Tests
 

@@ -14,18 +14,19 @@ parameter zones take their units), zones (calibration of the parameter zones in 
 validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
-package years), wetlands (present extent and restoration potential
-per unit, as for a catchment), climate_patterns (the pattern scaling of the climate layer from `[climate] patterns_from`:
-a stand-in; without it the patterns are fitted over the country's box), weather (the weather generator trained on the country
-forcing), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
+package years), wetlands (present extent and restoration potential and the peat soils per unit, as for a catchment),
+climate_patterns (the pattern scaling of the climate layer fitted over the country's box; `[climate] patterns_from` copies
+a catchment's instead), weather (the weather generator trained on the country forcing, `--threads N` for the parallel
+fit), display (the game package in data/export/<name>/ or --out: 1 km display terrain, national borders, units with
 their parameter zones, forcing, boundary inflows, landscape components).
 The landscape layers of the catchment packages run the catchment steps of build_region.py on the country units (methods
 after `layers`): landcover (ESA WorldCover, CORINE surveys and HILDA+ on the grid, class shares per unit and year), moisture
 (UTrack moisture-recycling links of the units), sediment (soil-erosion factors, lithology supply factors and boundary
 sediment ratings of the units, docs/modules/sediment.md), waterbodies (HydroLAKES, GDW and GLOBathy candidates snapped to the units),
 loads (inputs of the water-quality sources: plants of the domain, land use, nutrient surplus, roads, river-temperature
-gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units), supply (the existing
-long-distance supply lines of regions/<country>/supply.toml on the units). They read the
+gauges) and irrigation (INVEKOS field parcels in tiles, rasterised, and the FAO-56 demand run of the units), hydropower
+(plants of the plant databases snapped to the units), ecology (the barrier survey per unit), supply (the existing
+long-distance supply lines and the transfer tunnels of regions/<country>/supply.toml on the units). They read the
 unit network files only, so they rerun unchanged on another network.
 Outputs in data/processed/<name>/.
 """
@@ -46,7 +47,7 @@ GKD_RAW = ROOT / "data/raw/gkd-bayern"
 STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "supply", "regionalise", "zones",
          "seeds", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
-         "wetlands", "sediment", "climate_patterns", "weather", "display"]
+         "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
 
 class Country:
@@ -600,8 +601,9 @@ class Country:
         """Weather generator trained on the country forcing (docs/modules/weather-generator.md)."""
         if self.missing("weather/generator.bin") and self.missing("weather/params.txt"):
             rank = self.config.get("weather", {}).get("residual_rank", 0)
+            # The parallel fit on `--threads` cores (default 1).
             br.run(CLI, "weather", "fit", self.units() / "forcing", "--out", self.dir / "weather",
-                   "--residual-rank", str(rank))
+                   "--residual-rank", str(rank), "--threads", str(max(1, self.threads)))
 
     def display_sites(self, out: pathlib.Path, params: pathlib.Path):
         """Settlements and industry of the map, as build_region.py's display_sites with the region's display table.
@@ -668,6 +670,10 @@ class Country:
         if (wetlands / "present.csv").exists():
             landscape += ["--wetlands", wetlands / "present.csv", "--wetland-params", ROOT / "regions/common/wetlands.toml",
                           "--wetland-potential", wetlands / "potential.csv"]
+            # Peat soils of the wetland layer (GLWD v2 peatland classes, docs/modules/land-levers.md).
+            peat = self.dir / f"peat/{units.name}/peat.csv"
+            if peat.exists():
+                landscape += ["--wetland-peat", peat]
         bands = self.glacier_bands()
         if bands is not None and bands.exists():
             landscape += ["--glacier-bands", bands]
@@ -881,7 +887,8 @@ def main() -> None:
     parser.add_argument("--out", type=pathlib.Path,
                         help="package directory of the display step (default data/export/<name>)")
     parser.add_argument("--threads", type=int, default=1,
-                        help="steps zones and seeds: threads of the step, shared by the runs (default 1: sequential)")
+                        help="steps zones, seeds and weather: threads of the step, shared by the runs (default 1: "
+                             "sequential)")
     parser.add_argument("--batch", type=int,
                         help="step zones: DDS candidates in flight per run (default: the threads per run)")
     args = parser.parse_args()

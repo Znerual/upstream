@@ -33,6 +33,7 @@ import csv
 import json
 import os
 import pathlib
+import socket
 import sys
 import time
 import urllib.parse
@@ -41,7 +42,13 @@ import urllib.request
 import numpy as np
 import xarray as xr
 
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
+
 INDEX = "https://esgf-data.dkrz.de/esg-search/search"
+# Seconds a connection to the index may take before the index counts as unreachable.
+PROBE_S = 20
 # Run list: ESGF driving_model:rcm_name:ensemble. EC-EARTH-driven runs are left out: its CMIP5 global temperature is
 # only on the ESGF node of ICHEC, which did not answer on 2026-11-23. In order of priority; the transfer of whole files
 # is slow (about 2-3 MB/s on 2026-11-23, 0.9 GB of precipitation per run), the DMI node (HIRHAM5) is cheap.
@@ -187,6 +194,15 @@ def main() -> None:
     rc = out / "dodsrc"
     rc.write_text("HTTP.TIMEOUT=120\nHTTP.CONNECTTIMEOUT=60\n")
     os.environ["DODSRC"] = str(rc)
+    # The search index first: a node that does not accept a connection within PROBE_S seconds ends the run at once
+    # (exit code 2) instead of letting every search retry its timeouts (on 2026-11-25 the index answered no SYN for
+    # 42 minutes). The runs already on disk stay usable.
+    host = urllib.parse.urlparse(INDEX).hostname
+    try:
+        socket.create_connection((host, 443), timeout=PROBE_S).close()
+    except OSError as error:
+        print(f"ESGF index {host} unreachable ({error}); no download, the runs on disk stay as they are", flush=True)
+        sys.exit(2)
     record_file = out / "runs.json"
     record = json.loads(record_file.read_text()) if record_file.exists() else {}
     runs = []
@@ -204,8 +220,14 @@ def main() -> None:
         target = out / "gcm-global" / f"{CMIP5[gcm]}_{member}_{experiment}.csv"
         if target.exists():
             continue
-        copies = dataset_files({"project": "CMIP5", "model": CMIP5[gcm], "experiment": experiment, "ensemble": member,
-                                "time_frequency": "mon", "cmor_table": "Amon", "variable": "tas"})
+        try:
+            copies = dataset_files({"project": "CMIP5", "model": CMIP5[gcm], "experiment": experiment,
+                                    "ensemble": member, "time_frequency": "mon", "cmor_table": "Amon",
+                                    "variable": "tas"})
+        except RuntimeError as error:
+            # An index that does not answer leaves this run for a later attempt; the others go on.
+            print(f"  search failed, skipped: {error}", flush=True)
+            continue
         if not copies:
             print(f"  no CMIP5 dataset: {gcm} {member} {experiment}", flush=True)
             continue
@@ -220,9 +242,13 @@ def main() -> None:
                 folder = out / f"{gcm}__{rcm}__{member}" / experiment
                 if (folder / f"{variable}.done").exists():
                     continue
-                found = dataset_files({"project": "CORDEX", "domain": "EUR-11", "driving_model": gcm,
-                                       "ensemble": member, "experiment": experiment, "time_frequency": "mon",
-                                       "variable": variable}, f".{member}.{rcm}.")
+                try:
+                    found = dataset_files({"project": "CORDEX", "domain": "EUR-11", "driving_model": gcm,
+                                           "ensemble": member, "experiment": experiment, "time_frequency": "mon",
+                                           "variable": variable}, f".{member}.{rcm}.")
+                except RuntimeError as error:
+                    print(f"  search failed, skipped: {error}", flush=True)
+                    continue
                 if not found:
                     print(f"  no dataset: {gcm} {rcm} {member} {experiment} {variable}", flush=True)
                     continue

@@ -13,8 +13,13 @@ Usage: uv run --project pipeline python -I pipeline/glacier_inventory_download.p
 
 import argparse
 import pathlib
+import socket
 import urllib.request
 import zipfile
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 SOURCES = {
     "gi1": "https://hdl.handle.net/10013/epic.45270.d001",

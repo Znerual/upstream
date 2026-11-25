@@ -18,10 +18,15 @@ Usage: uv run --project pipeline python -I pipeline/isimip_download.py OUT_DIR
 import argparse
 import json
 import pathlib
+import socket
 import time
 import urllib.parse
 import urllib.request
 import zipfile
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 SEARCH = "https://data.isimip.org/api/v1/datasets/?"
 FILES_API = "https://files.isimip.org/api/v2"

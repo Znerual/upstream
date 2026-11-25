@@ -897,7 +897,12 @@ impl Basin {
         let new_fraction = (1.0 - body.reference_area_m2() / area_m2).clamp(0.05, 1.0);
         let old_fraction = self.land_fraction[reach];
         if new_fraction < old_fraction {
-            let flooded_mm = self.columns[reach].total() * (old_fraction - new_fraction);
+            // The land water of the flooded share goes into the reach: as `storage_mm` counts it,
+            // only on the share of the unit that is neither glacier nor wetland.
+            let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[reach]);
+            let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[reach]);
+            let flooded_mm =
+                self.columns[reach].total() * (old_fraction - new_fraction) * open * dry;
             self.river.storage[reach] += flooded_mm * self.river.reaches[reach].area_km2 * 1000.0;
         } else {
             scale_state(&mut self.columns[reach], old_fraction / new_fraction);
@@ -1090,8 +1095,10 @@ impl Basin {
                 continue;
             }
             if new_w < 1e-6 {
-                // Land vanished under ice: its water joins the reach.
-                let mm = self.columns[i].total() * self.land_fraction[i] * old_w;
+                // Land vanished under ice: its water joins the reach (wetland share excluded, as
+                // `storage_mm` counts it).
+                let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
+                let mm = self.columns[i].total() * self.land_fraction[i] * old_w * dry;
                 self.river.storage[i] += mm * self.river.reaches[i].area_km2 * 1000.0;
                 self.columns[i] = State::default();
             } else if old_w >= 1e-6 {
@@ -1187,11 +1194,24 @@ impl Basin {
         }
     }
 
-    /// Concentrations in every reach at the end of the last step (empty without quality).
+    /// Concentrations of the water that left every reach on the last step: the lake's water for
+    /// a unit with a lake or reservoir, else the reach outflow (empty without quality;
+    /// [`crate::quality::river::RiverQuality::outflow_concentration`]).
     pub fn concentrations(&self) -> Vec<ReachConcentration> {
         self.quality.as_ref().map_or(Vec::new(), |q| {
             (0..self.columns.len())
-                .map(|i| q.river.concentration(i, self.river.storage[i].max(1.0)))
+                .map(|i| {
+                    // A unit with a lake or reservoir lets out the water of the lake.
+                    match (
+                        q.lakes.get(i).and_then(Option::as_ref),
+                        self.river.waterbodies.get(i).and_then(Option::as_ref),
+                    ) {
+                        (Some(l), Some(b)) => l.concentration(b.storage_m3().max(1.0)),
+                        _ => q
+                            .river
+                            .outflow_concentration(i, self.river.storage[i].max(1.0)),
+                    }
+                })
                 .collect()
         })
     }
@@ -2063,7 +2083,8 @@ impl Basin {
                         .map(|m| m / tracer_storage[i] / crate::quality::PER_100ML_PER_M3)
                 };
                 let reach_water = |i: usize| {
-                    let c = rq.concentration(i, self.river.storage[i].max(1.0));
+                    // The intake takes the water that flows through the reach.
+                    let c = rq.outflow_concentration(i, self.river.storage[i].max(1.0));
                     SourceWater {
                         fc_per_100ml: c.fc_per_100ml,
                         nitrate_n_mg_l: c.n,
@@ -3632,8 +3653,23 @@ mod tests {
             g.vadose.iter().map(|v| v.total()).sum::<f64>()
                 + g.cell.iter().map(|c| c.nitrate_n_g).sum::<f64>()
                 + g.karst.iter().map(|c| c.nitrate_n_g).sum::<f64>()
+                + g.waiting_cell_n_g.iter().sum::<f64>()
+                + g.waiting_karst_n_g.iter().sum::<f64>()
         };
         let start = stores(&basin);
+        {
+            let g = basin
+                .quality
+                .as_ref()
+                .unwrap()
+                .groundwater
+                .as_ref()
+                .unwrap();
+            for (c, w) in g.cell.iter().zip(&mean) {
+                let bound = crate::quality::coupling::MAX_RECHARGE_N_MG_L * w.cell_volume;
+                assert!(c.nitrate_n_g <= bound * (1.0 + 1e-9) + 1e-9);
+            }
+        }
         let (mut leached, mut to_river, mut denit, mut local_in_river) = (0.0, 0.0, 0.0, 0.0);
         for day in 0..1000 {
             let d = basin.step(&quality_test_forcing(day));
@@ -3658,8 +3694,10 @@ mod tests {
         // Everything that drained or sprang entered the river reaches as local load.
         assert!((to_river - local_in_river).abs() < 1e-6 * to_river);
         assert!(to_river > 0.0);
-        // Spun up in steady state: the outflow is close to the leaching (small denitrification).
-        assert!(to_river > 0.7 * leached, "{to_river} {leached}");
+        // Spun up: no store starts above the recharge bound (MAX_RECHARGE_N_MG_L); where the
+        // steady state of the mean flows lies above it the store fills during the run, so only
+        // a part of the leaching reaches the river in these 1000 days.
+        assert!(to_river > 0.3 * leached, "{to_river} {leached}");
     }
 
     #[test]

@@ -103,7 +103,7 @@ def main() -> None:
             continue
         if all((args.out / run_dir.name / f"{e}.csv").exists() for e in ready):
             continue
-        frames, cells = {}, 0
+        frames, cells, bad_tas = {}, 0, False
         for experiment in ready:
             pr, cells = box_series(run_dir / experiment, "pr", bbox, args.margin)
             if not ((pr >= 0) & (pr < 1e-3)).all():
@@ -114,11 +114,21 @@ def main() -> None:
                 break
             has_tas = (run_dir / experiment / "tas.done").exists()
             tas = box_series(run_dir / experiment, "tas", bbox, args.margin)[0] if has_tas else None
+            if has_tas and not ((tas > 150) & (tas < 350)).all():
+                # The NCC-NorESM1-M driven HIRHAM5 rcp85 file of 2051-2055 (v20190208) holds values of 0 and up to
+                # 1e17 K: the temperature of such a run is left out (it is optional), its precipitation is kept.
+                print(f"{run_dir.name} {experiment}: implausible temperature (outside 150..350 K), the run's temperature "
+                      "left out")
+                has_tas, bad_tas = False, True
             gmt = global_series(args.raw, gcm, member, experiment)
             frames[experiment] = pd.DataFrame({"gmt_k": month_index(gmt), "tas_k": month_index(tas) if has_tas else float("nan"),
                                                "pr_kgm2s": month_index(pr)})
         if not frames:
             continue
+        if bad_tas:
+            # A sensitivity from the historical years alone would rest on a fraction of a degree of warming.
+            for frame in frames.values():
+                frame["tas_k"] = float("nan")
         # Months missing between the historical and a scenario file are filled on the joined series and written to
         # the file whose driving model has the month (the scenario).
         filled = {}

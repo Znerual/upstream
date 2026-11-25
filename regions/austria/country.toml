@@ -64,9 +64,9 @@ second_gridded_match_km = 50
 # (round 3 of 2026-11-24: with HYRAS humidity and radiation the Grosse Muehl and the Brandenberger Ache, on Austrian
 # donor sets, turned 25 % too wet).
 second_gridded_humidity_radiation = false
-# Pattern scaling of the climate layer: copied from this catchment (the Ybbs at Greimpersdorf, CMIP6 15-model
-# monthly patterns with EURO-CORDEX precipitation) as a stand-in until patterns are fitted over the country's box.
-patterns_from = "ybbs-greimpersdorf"
+# Pattern scaling of the climate layer: fitted over the country's box (CMIP6 15-model monthly patterns with EURO-CORDEX
+# precipitation, step climate_patterns). Until 2026-11-25 copied from the Ybbs at Greimpersdorf as a stand-in
+# (`patterns_from = "ybbs-greimpersdorf"`).
 
 # Cut points: the river leaves the model here and its water re-enters as a boundary inflow with the
 # neighbour id of regions/austria/society.toml. A cut must not hold water of the country above it: every river that

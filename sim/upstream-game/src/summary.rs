@@ -53,6 +53,23 @@ pub struct CapitalSupply {
     pub delivered_m3: f64,
     /// Water that can still be released to the capital (reservoir plus usable groundwater), m3.
     pub reserve_m3: f64,
+    /// The part of the shortage for which the water was not there (a source dry, the
+    /// environmental flow, the water used by claims sharing the source or ranking higher), m3;
+    /// a shortage of intake, pipe or treatment capacity is not Day Zero.
+    pub water_shortage_m3: f64,
+}
+
+impl ReasonKind {
+    /// Whether the shortage means the water ran out (not a missing capacity or permit).
+    pub fn is_water(self) -> bool {
+        matches!(
+            self,
+            ReasonKind::SourceDry
+                | ReasonKind::EnvironmentalFlow
+                | ReasonKind::SourceShared
+                | ReasonKind::OutrankedAtSource
+        )
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -239,6 +256,7 @@ impl SeasonSummary {
                 requested_m3: 1.0e7,
                 delivered_m3: 1.0e7,
                 reserve_m3: 1.0e9,
+                water_shortage_m3: 0.0,
             },
             health: HealthSummary {
                 cases: 0.0,
@@ -277,6 +295,15 @@ impl SeasonSummary {
             self.shortage_frac(Sector::Household)
         } else {
             (1.0 - self.rural_delivered_m3 / self.rural_requested_m3).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Share of the capital's demand unserved because the water was not there.
+    pub fn capital_water_shortage_frac(&self) -> f64 {
+        if self.capital.requested_m3 <= 0.0 {
+            0.0
+        } else {
+            (self.capital.water_shortage_m3 / self.capital.requested_m3).clamp(0.0, 1.0)
         }
     }
 
@@ -342,6 +369,7 @@ pub struct SummaryBuilder {
     rural_del: f64,
     cap_req: f64,
     cap_del: f64,
+    cap_water_short: f64,
     reasons: Vec<ReasonVolume>,
     cases: f64,
     deaths: f64,
@@ -372,6 +400,15 @@ impl SummaryBuilder {
                 if roles.capital.contains(&c.node) {
                     self.cap_req += req;
                     self.cap_del += del;
+                    if !c.reasons.is_empty() {
+                        let water = c
+                            .reasons
+                            .iter()
+                            .filter(|r| ReasonKind::of(r).is_water())
+                            .count();
+                        self.cap_water_short +=
+                            c.shortage_m3d * days * water as f64 / c.reasons.len() as f64;
+                    }
                 }
             }
             let short = c.shortage_m3d * days;
@@ -434,6 +471,7 @@ impl SummaryBuilder {
                 requested_m3: self.cap_req,
                 delivered_m3: self.cap_del,
                 reserve_m3: capital_reserve_m3,
+                water_shortage_m3: self.cap_water_short,
             },
             health: HealthSummary {
                 cases: self.cases,

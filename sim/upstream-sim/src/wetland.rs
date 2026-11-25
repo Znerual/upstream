@@ -496,6 +496,39 @@ mod basin_tests {
         assert!(error.abs() < 1e-6, "balance error {error} mm");
     }
 
+    /// A lake placed on a unit with a wetland share moves only the land water that the basin
+    /// storage counts (the share outside the wetland) into the reach.
+    #[test]
+    fn a_lake_on_a_wetland_unit_keeps_the_balance() {
+        use crate::lakes::{Bathymetry, Lake, LakeParams, Waterbody};
+        let mut basin = basin().with_wetlands(WetlandLayer::new(
+            WetlandParams::default(),
+            vec![0.05, 0.3, 0.2],
+        ));
+        let m3_per_mm = 25.0 * 1000.0;
+        let start = basin.storage_mm();
+        let mut balance = 0.0;
+        for day in 0..600 {
+            if day == 200 {
+                let lake = Waterbody::Lake(Lake::new(LakeParams {
+                    bathymetry: Bathymetry::from_volume_area(2.0e6, 1.0e6, 1.5),
+                    sill_level_m: 3.0,
+                    weir_width_m: 3.0,
+                    weir_coefficient: 1.8,
+                }));
+                balance += basin.set_waterbody(1, lake) / m3_per_mm;
+            }
+            let d = basin.step(&forcing(day));
+            balance += d.precipitation - d.evapotranspiration
+                + (d.waterbody_precipitation_m3
+                    - d.waterbody_evaporation_m3
+                    - d.outflow[2] * 86_400.0)
+                    / m3_per_mm;
+        }
+        let error = start + balance - basin.storage_mm();
+        assert!(error.abs() < 1e-6, "balance error {error} mm");
+    }
+
     #[test]
     fn wetlands_cut_the_flood_peak() {
         let run = |share: f64| {
