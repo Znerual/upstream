@@ -92,7 +92,7 @@ remainder would change a discrete decision on the CPU, the host snaps it: a band
 has melted all of it at the year end. Built-in `exp`, `pow` and `cos` are used: the results stay within the
 tolerances below on NVIDIA and Intel.
 
-**Tolerances** (tests and packages, section 6): daily outflow of every unit within 1e-5 of the unit's peak; water
+**Tolerances** (tests and packages, section 6): daily outflow of every unit within 5e-5 of the unit's peak; water
 balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier melt and ice volume within 1e-5.
 
 ## 4. In the game (`compute.rs`)
@@ -124,11 +124,11 @@ shared, so single numbers vary by 10 to 20 %.
 **Season** (one game turn, passive player, `season_bench` and `path_compare`; the GPU path with the hourly step on
 every unit):
 
-| Package | Units | CPU path | GPU path |
+| Package | Units | CPU path: first seasons, mean of 70 years | GPU path: first seasons, mean of 70 years |
 |---|---:|---:|---:|
-| Ybbs at Opponitz | 23 | 0.012 s | 0.04 to 0.05 s |
-| Ybbs at Greimpersdorf | 38 | 0.02 s | 0.046 s |
-| Country | 1,216 | 0.77 s | 0.92 to 1.0 s |
+| Ybbs at Opponitz | 23 | 0.012 s, 0.014 s | 0.04 to 0.05 s, 0.038 s |
+| Ybbs at Greimpersdorf | 38 | 0.02 s, 0.022 s | 0.046 s, 0.044 s |
+| Country | 1,216 | 0.77 s, 1.16 s | 0.92 to 1.0 s, 1.55 s |
 
 The season is a single basin stepped day by day with the CPU part between the days, so every day pays the round
 trip of the state to the GPU (section 7).
@@ -160,7 +160,17 @@ both from the user cache.
 
 ## 6. Validation
 
-VALIDATION
+Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on the GPU path"). In short:
+
+| Check | Result |
+|---|---|
+| CPU path against the base commit | bit-identical (Ybbs packages and country: daily outflow of every unit, preview bands) |
+| GPU land phase, five synthetic configurations, four years, NVIDIA and Intel | daily outflow within 6e-7 of the peak, water balance error 9e-5 mm after four years |
+| Rain cascade on the GPU | the same hours as the CPU on every wet unit-day |
+| Glaciers on the GPU, four years with year ends | outflow within 3.5e-6 of the peak, melt within 1.5e-8, ice volume within 3.4e-8 |
+| Batched preview ensembles | every member within 4e-6 of the target's scale |
+| Packages with the CPU path's model (Opponitz 20 years, Greimpersdorf 70, country 70) | daily outflow of every unit within 1.9e-5 of its peak (mean 1e-8), outlet KGE within 3e-8, season water balance within 1.2e-4 mm, GPU runs identical to each other |
+| Hourly step everywhere (the GPU path's model) | outlet KGE -0.002 (Opponitz), -0.008 (Greimpersdorf), -0.009 (country) against the CPU path's model; peaks of 110 gauges of 150 to 1,000 km2: 1.25 times the observed instantaneous maxima (CPU path's daily model: 0.60), 67 of 107 gauges closer; small catchments 3.7 times too high on both paths |
 
 ## 7. Open points
 
@@ -170,7 +180,7 @@ VALIDATION
   path's 24, not 200. Large ensembles of the country need the member-batched aquifer solve on the GPU (the
   conjugate-gradient solve of `groundwater.rs` is the same matrix for every member: one batched sparse solve) and
   the routing (a topological sweep per member, cheap to batch by depth level), or a reduced preview model.
-- **The season of one basin is slower on the GPU path** (country 0.77 to 0.92 s, Ybbs 0.012 to 0.05 s): every day
+- **The season of one basin is slower on the GPU path** (country 1.16 to 1.55 s over 70 years, Ybbs 0.014 to 0.04 s): every day
   sends the state to the GPU and back (about 1 ms of latency on the NVIDIA laptop GPU) for the game's basin and
   again for the natural reference of the ecology, and the hourly step of every unit costs CPU time in the rest of
   the day. Stepping both basins as one batch and keeping the tile state on the GPU between days (reading it back

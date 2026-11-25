@@ -310,8 +310,6 @@ fn probe_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
 /// package, adapter and thread count; run on a miss); with `auto` falls back to the CPU path when
 /// the GPU allows no more members than the CPU path. `history` is the preview weather.
 pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
-    let history = package_history(game);
-    let history = history.as_slice();
     let cpu_members = budget.cpu_members;
     let Some(engine) = game.compute.engine.clone() else {
         return;
@@ -325,7 +323,7 @@ pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
         .and_then(|v| serde_json::from_value(v.clone()).ok());
     let probe = match cached {
         Some(p) => p,
-        None => match run_probe(game, history, &engine, threads, budget) {
+        None => match run_probe(game, &package_history(game), &engine, threads, budget) {
             Ok(p) => {
                 if !cache
                     .get("probes")

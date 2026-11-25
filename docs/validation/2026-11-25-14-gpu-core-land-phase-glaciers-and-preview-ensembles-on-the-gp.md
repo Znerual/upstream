@@ -35,18 +35,19 @@ and the hours from the CPU, so the difference is the precision of the GPU alone.
 | Ybbs at Greimpersdorf, 20 years | 1.8e-6 / 2.0e-8 | no gauge data before 1977 | 1.5e-12 mm, 1.1e-4 mm | identical |
 | Ybbs at Greimpersdorf, 70 years | 1.5e-6 / 1.1e-8 | 0.86227, 0.86227 (difference -2.4e-8) | 1.5e-12 mm, 1.1e-4 mm | |
 | Country, 5 years | 5.1e-6 / 1.4e-8 | no gauge data before 1999 | 2.7e-12 mm, 3.0e-6 mm | identical |
-| Country, 70 years | COUNTRY70 | COUNTRYKGE | COUNTRYBAL | |
+| Country, 70 years (outlet gauge from 1999) | 1.9e-5 / 6.6e-9 | 0.75668, 0.75668 (difference -3.0e-8) | 4.9e-12 mm, 7.9e-6 mm | |
 
 Largest season water balance error of the GPU path by season (spring, summer, autumn, winter), mean season
 precipitation in brackets: Opponitz 9.7e-5, 9.5e-5, 4.2e-5, 5.9e-5 mm (457 mm); Greimpersdorf 1.1e-4, 9.2e-5, 4.4e-5,
 7.3e-5 mm (372 mm); country 2.9e-6, 2.3e-6, 1.2e-6, 2.1e-6 mm (240 mm). The season outlet discharge differs by at
-most 3.5e-7 (relative).
+most 3.5e-7 (relative); the largest daily difference of any unit on the country package is 1.9e-5 of its peak (unit
+1137).
 
 ### The GPU path's own model (hourly step on every unit)
 
 `UPSTREAM_GPU_MODEL=gpu`, 70 years: the model change, not precision. Outlet KGE: Opponitz 0.82934 (CPU path) and
-0.82753 (GPU path), Greimpersdorf 0.86227 and 0.85418, country COUNTRYHOURLY. The season outlet discharge differs by up to
-7 % (Opponitz) and 17 % (Greimpersdorf) in single seasons (more fast runoff from intense hours); the parameters were
+0.82753 (GPU path), Greimpersdorf 0.86227 and 0.85418, country 0.75668 and 0.74727. The season outlet discharge differs by up to
+7 % (Opponitz), 17 % (Greimpersdorf) and 4 % (country) in single seasons (more fast runoff from intense hours); the parameters were
 calibrated with the daily infiltration excess on the larger units. Flood peaks: entry "Hourly step everywhere on the
 GPU path".
 
