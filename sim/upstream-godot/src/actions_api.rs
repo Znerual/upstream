@@ -211,6 +211,9 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             unit: unit_arg(d, "unit", units)?,
             barriers: 0.0,
         },
+        "hazard_protection" => Action::HazardProtection {
+            unit: unit_arg(d, "unit", units)?,
+        },
         "pumped_storage" => Action::PumpedStorage {
             unit: unit_arg(d, "unit", units)?,
             capacity_mw: f(d, "capacity_mw", 200.0),

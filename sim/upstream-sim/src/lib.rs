@@ -72,6 +72,7 @@ pub mod glacier_config;
 pub mod glacier_layer;
 pub mod glacier_terrain;
 pub mod groundwater;
+pub mod hazards;
 pub mod hydropower;
 pub mod karst;
 pub mod lakes;

@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
-## hydropower, hydropower_upgrade, pumped_storage, fish_pass, infiltration_basin, injection_well,
+## hydropower, hydropower_upgrade, pumped_storage, fish_pass, hazard_protection, infiltration_basin, injection_well,
 ## bank_filtration.
 
 signal tool_changed
@@ -47,6 +47,8 @@ const TOOLS := [
 	{"id": "pumped_storage", "name": "Pumped storage", "param": "capacity_mw", "min": 50.0, "max": 1000.0, "step": 50.0, "default": 300.0, "unit": "MW", "needs": "hydropower"},
 	# Fish passes at the dams and weirs of a unit (docs/modules/ecology.md): continuity of the status.
 	{"id": "fish_pass", "name": "Fish pass", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "ecology"},
+	# Torrent and avalanche protection of a unit's supply works (docs/modules/hazards.md).
+	{"id": "hazard_protection", "name": "Protection", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": "", "needs": "hazards"},
 ]
 
 const LandUse := preload("res://scripts/landuse.gd")
@@ -136,6 +138,8 @@ func tool_available(id: String) -> bool:
 			return api.energy_status().get("available", false)
 		"ecology":
 			return api.ecology_status().get("available", false)
+		"hazards":
+			return api.hazard_status().get("available", false)
 		"aquifer":
 			return api.recharge_available()
 	return true
@@ -194,7 +198,7 @@ func params(hover_unit := -1) -> Dictionary:
 		"landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p.merge(landuse.extra_params(tool))
-		"flood_protection", "fish_pass":
+		"flood_protection", "fish_pass", "hazard_protection":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 		"pipeline":
 			p["from"] = picked["from"] if picked["from"] >= 0 else hover_unit

@@ -1226,7 +1226,7 @@ mod tests {
         assert_eq!(c.groups.len(), 6);
         assert_eq!(c.country.neighbour.len(), 8);
         assert!(c.policies.len() >= 8);
-        assert_eq!(c.projects.len(), 23);
+        assert_eq!(c.projects.len(), 24);
     }
 
     #[test]

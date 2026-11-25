@@ -26,9 +26,12 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 - **Shade**: the equilibrium temperature of the reach is lowered by `1.5 K x planted share x field-bank share` (riparian
   vegetation "would be able to reduce water temperature by 1 to 2 degrees C" on the Pinka, Trimmel et al. 2018, HESS 22,
   437-456).
-- **Ecology**: element riparian zone, a hydromorphological element like the floodplain (EQR 0.6 without strips, 1 with
-  strips on every field bank; WFD Annex V 1.2: it decides between high and good only), on reaches whose streams have at
-  least 20 % field banks.
+- **Ecology**: element riparian zone, shown on reaches with strips (EQR 0.6 plus 0.4 times the planted share of the field
+  banks). It does not cap the class: the first rule (reaches with at least 20 % field banks capped at good without strips)
+  fitted the NGP 2021 status of the water bodies worse than the element only where strips exist (training half weighted
+  kappa 0.30 against 0.36, held-out half 0.25 against 0.32; `docs/validation`, riparian rule), because the field banks of
+  the terrain grid (crop or grass beside the stream) cover nearly every reach and are no map of degraded banks. The strips
+  improve the status through the nutrients, the fine sediment and the shade.
 - **Cost**: 594 EUR per ha of strip and year, the OEPUL payment for grassed runoff paths from 2024 (AMA information sheet
   Erosionsschutz Acker, October 2025), and 2,000 EUR/ha for planting (estimate). **Approval**: farmers +0.02, environmental
   groups +0.08, rural communities and anglers +0.02 target points per percent of the player's field banks planted
@@ -86,7 +89,7 @@ eight neighbours (`sediment::terrain::stream_banks`, written by `upstream-cli se
 emissions and nitrogen lower after rewetting; drain flow; table parsing. `basin.rs`: water balance with drains and faster
 runoff. `quality/sources.rs`: strips lower surface N and P, drains move leaching to the river with the total kept, peat N.
 `sediment/tests.rs`: strips hold back field sediment only. `sediment/terrain.rs`: stream length and field banks.
-`ecology.rs`: riparian element good without and high with strips. Game (`actions/land_levers_tests.rs`): strips reach the
+`ecology.rs`: the riparian element shows the planted share and never caps the class. Game (`actions/land_levers_tests.rs`): strips reach the
 sediment layer, the quality chain and the shade, with approval and rows; the drainage ban lowers the drained share slowly and
 refuses wetland drainage; rewetting peat lowers its emissions and nitrate; the measurement on the packages (ignored).
 

@@ -687,6 +687,28 @@ impl Landscape {
             .map_or(Vec::new(), |i| i.system.irrigated_area_ha())
     }
 
+    /// Cropland of the units `own` accepts now (after the player's land-use changes) over the
+    /// cropland of the package's land-cover history in `year` (`None` without the land-cover
+    /// layer): the food system scales the harvest of the crops with it (`upstream_game::food`).
+    pub fn cropland_ratio(
+        &self,
+        basin: &Basin,
+        year: i32,
+        own: impl Fn(usize) -> bool,
+    ) -> Option<f64> {
+        let d = self.landcover.as_ref()?;
+        let lc = basin.landcover.as_ref()?;
+        let crop = lc.classes().iter().position(|c| c.name == "crop")?;
+        let history = d.shares_in(year);
+        let (mut now, mut then) = (0.0, 0.0);
+        for u in (0..history.len()).filter(|u| own(*u)) {
+            let a = lc.unit_area_km2(u);
+            now += a * lc.shares(u).get(crop).copied().unwrap_or(0.0);
+            then += a * history[u].get(crop).copied().unwrap_or(0.0);
+        }
+        (then > 0.0).then(|| now / then)
+    }
+
     /// Irrigated area of the fields, ha (0 without irrigation).
     pub fn irrigated_ha(&self) -> f64 {
         self.irrigation.as_ref().map_or(0.0, |i| i.irrigated_ha)
