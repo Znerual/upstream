@@ -1917,24 +1917,30 @@ fn real_country_ecology_against_the_reported_status() {
             t,
         )
     };
-    let classify_in = |b: &Body, t: &Thresholds, main: f64| -> (Class, &'static str) {
-        let s = survey_score(b, t);
-        // A missing area counts as the main river.
-        let on_main =
-            b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
-        let mut all: Vec<_> = b
-            .dynamic
-            .elements
-            .iter()
-            .copied()
-            .filter(|e| on_main || e.0.diffuse())
-            .collect();
-        all.extend(s.elements.iter().copied());
-        // Simulated and surveyed residual flow and peaking: the worse of the two.
-        let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
-        let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
-        (worst, lim)
-    };
+    // `riparian`: keep the riparian element of the unit where the simulation gave it (the rule of
+    // the land levers: reaches with at least a fifth of field banks, capped at good without
+    // strips); false: the element only where strips exist (none in a passive run).
+    let classify_with =
+        |b: &Body, t: &Thresholds, main: f64, riparian: bool| -> (Class, &'static str) {
+            let s = survey_score(b, t);
+            // A missing area counts as the main river.
+            let on_main =
+                b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
+            let mut all: Vec<_> = b
+                .dynamic
+                .elements
+                .iter()
+                .copied()
+                .filter(|e| on_main || e.0.diffuse())
+                .filter(|e| riparian || e.0 != ecology::Element::Riparian)
+                .collect();
+            all.extend(s.elements.iter().copied());
+            // Simulated and surveyed residual flow and peaking: the worse of the two.
+            let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
+            let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
+            (worst, lim)
+        };
+    let classify_in = |b: &Body, t: &Thresholds, main: f64| classify_with(b, t, main, true);
     let classify = |b: &Body, t: &Thresholds| classify_in(b, t, main_share);
     type Confusion = [[f64; 5]; 5];
     let confusion = |pick: &dyn Fn(&Body) -> bool, class: &dyn Fn(&Body) -> Option<Class>| {
@@ -2045,6 +2051,33 @@ fn real_country_ecology_against_the_reported_status() {
     });
     report("thresholds of ecology.toml", &|b: &Body| {
         Some(classify(b, &t0).0)
+    });
+    // The riparian rule: decided on the training half (weighted kappa), reported on the other.
+    let kappa_of = |riparian: bool, half: usize| {
+        let m = confusion(&|b: &Body| b.half == half, &|b: &Body| {
+            Some(classify_with(b, &t0, main_share, riparian).0)
+        });
+        measures(&m)[5]
+    };
+    let field_reaches = bodies
+        .iter()
+        .filter(|b| {
+            b.dynamic
+                .elements
+                .iter()
+                .any(|e| e.0 == ecology::Element::Riparian)
+        })
+        .map(|b| b.km)
+        .sum::<f64>();
+    println!(
+        "riparian rule: the element on {field_reaches:.0} km; training half kappa with the field-bank rule {:.3}, strips only {:.3}; validation half {:.3} and {:.3}",
+        kappa_of(true, 0),
+        kappa_of(false, 0),
+        kappa_of(true, 1),
+        kappa_of(false, 1)
+    );
+    report("riparian element only where strips exist", &|b: &Body| {
+        Some(classify_with(b, &t0, main_share, false).0)
     });
 
     // Coordinate search of the survey thresholds on the training half.
