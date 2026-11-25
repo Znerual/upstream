@@ -23,8 +23,10 @@ Fit (`upstream-cli rain cascade-fit`) on six GeoSphere Austria hourly stations (
 https://doi.org/10.60669/9bdm-yq93; 2008-2023): Lunz am See, Weyer, Lilienfeld-Tarschberg, Kremsmuenster,
 Windischgarsten, St. Poelten. Check (`rain cascade-check`) on six others: Waidhofen an der Ybbs, Amstetten, Mariazell,
 Oberndorf an der Melk, Wachtberg bei Steyr, Melk. On the held-out stations the share of the wettest hour of a wet day
-is within 1.4 %, the 99th percentile of wet hours 5 % high, the mean annual maximum hour 13 % high, the wet hours per
-wet day 11 % high (validation entry).
+is 3.6 % high, the 99th percentile of wet hours 7.4 % high, the mean annual maximum hour 15 % high, the wet hours per
+wet day 9.7 % high (validation entries). The Beta splits draw their gamma variates by Marsaglia and Tsang (2000); until
+2026-11-25 the acceptance test had `- d ln v` instead of `+ d ln v` (gamma draws at about 0.6 times their mean, Beta
+splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same check.
 
 ## 2. Nesting
 

@@ -84,10 +84,8 @@ fn gamma(shape_in: f32) -> f32 {
             continue;
         }
         let u = uniform01();
-        // As on the CPU (`rain_cascade::Rng::gamma`), whose acceptance test has `- d ln v` where
-        // Marsaglia and Tsang (2000) have `+ d ln v`; kept identical so that both paths draw the
-        // same hours (see docs/modules/gpu.md, open points).
-        if (log(u) < 0.5 * x * x + d - d * v - d * log(v)) {
+        // Acceptance test of Marsaglia and Tsang (2000), as on the CPU (`rain_cascade::Rng::gamma`).
+        if (log(u) < 0.5 * x * x + d - d * v + d * log(v)) {
             return d * v * boost;
         }
     }
