@@ -59,7 +59,7 @@ def run(*cmd, capture=False) -> str:
     """Runs a command from the repository root and returns its standard output."""
     printable = " ".join(str(c) for c in cmd)
     print(f"$ {printable}", flush=True)
-    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True, check=False)
     if result.stdout:
         print(result.stdout, end="", flush=True)
     if result.returncode != 0:
@@ -110,9 +110,25 @@ def run_parallel(commands: list, concurrent: int) -> list:
 EHYD_URL = "https://ehyd.gv.at/services/AreaSelection/download?cat={cat}&reg=10"
 
 
+# EEA Industrial Reporting database v16 (all countries) as one DuckDB file: the copy on Zenodo (DOI
+# 10.5281/zenodo.19151109, CC BY 4.0), fetched by raw_fetch.py (folder `industry`), since the EEA hosts were unreachable
+# in November 2026 (docs/verification.md section 10).
+EPRTR_DB = ROOT / "data/raw/industry/eprtr-v16-zenodo/eprtr.duckdb"
+
+
 def eprtr_table(quality: dict) -> pathlib.Path:
-    """Region table of industrial releases to water made by `eprtr_convert.py` (may not exist)."""
-    return ROOT / "data/processed/eprtr" / f"{quality.get('eprtr_iso2', 'xx').lower()}-water.csv"
+    """Region table of industrial releases to water made by `eprtr_convert.py` (may not exist). Made here when it is
+    missing and the database is on disk: the country's facility and release tables are exported as CSV
+    (`eprtr_duckdb_export.py`, data/processed/eprtr/v16-<iso2>/) and converted."""
+    iso2 = quality.get("eprtr_iso2", "xx")
+    table = ROOT / "data/processed/eprtr" / f"{iso2.lower()}-water.csv"
+    if not table.exists() and "eprtr_iso2" in quality and EPRTR_DB.exists():
+        tables = table.parent / f"v16-{iso2.lower()}"
+        run("uv", "run", "-q", "--project", "pipeline", "--with", "duckdb", "python", "-I",
+            "pipeline/eprtr_duckdb_export.py", EPRTR_DB, tables, "--country", iso2)
+        python("eprtr_convert.py", "--facilities", tables / "facilities.csv", "--releases", tables / "releases.csv",
+               "--country", iso2, table)
+    return table
 
 
 # --- History of the map sites (docs/modules/sites.md, History) ------------------------------
@@ -157,12 +173,23 @@ def site_history(country: str, catchment: pathlib.Path) -> tuple[list, list]:
     return candidates, export
 
 
-def candidates_current(candidates: pathlib.Path, history_args: list) -> bool:
-    """Whether an existing candidate list already carries the history columns it needs."""
+def candidates_current(candidates: pathlib.Path, history_args: list, eprtr: pathlib.Path | None = None) -> bool:
+    """Whether an existing candidate list already carries the history columns it needs and is newer than the table
+    of reported industrial releases (`eprtr`, when the region uses one and it exists)."""
     if not candidates.exists():
+        return False
+    if eprtr is not None and eprtr.exists() and eprtr.stat().st_mtime > candidates.stat().st_mtime:
         return False
     header = candidates.read_text().split("\n", 1)[0]
     return not history_args or "opened" in header.split(",")
+
+
+def eprtr_for_sites(country: dict) -> pathlib.Path | None:
+    """The table of reported industrial releases for the map sites, when the region uses one and it exists."""
+    if country["sources"].get("industry_releases") != "eea-industrial-reporting":
+        return None
+    table = eprtr_table(country.get("quality", {}))
+    return table if table.exists() else None
 
 
 def ehyd_bundle(cat: str) -> pathlib.Path:
@@ -1228,7 +1255,8 @@ class Catchment:
             return
         candidates = self.dir / "sites/industry-candidates.csv"
         history_args, history_export = site_history(self.config["country"], self.dir)
-        if self.force or not candidates_current(candidates, history_args):
+        eprtr = eprtr_for_sites(self.country)
+        if self.force or not candidates_current(candidates, history_args, eprtr):
             args = [population, candidates, *history_args]
             corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.country.get("landcover", {}).get("change_years", [])]
             corine = [str(c) for c in corine if c.is_dir()]
@@ -1238,13 +1266,13 @@ class Catchment:
             q = self.country.get("quality", {})
             if self.country["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
-            eprtr = eprtr_table(q)
-            if self.country["sources"].get("industry_releases") == "eea-industrial-reporting" and eprtr.exists():
+            if eprtr is not None:
                 args += ["--eprtr", eprtr]
             python("industry_download.py", *args)
+        # The reported releases give the sites of the facilities their load (sites_export.rs, "Reported releases").
         run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
             "--catchment", self.dir, "--out", out, "--params", ROOT / "regions/common/sites.toml",
-            "--industry", candidates, *history_export)
+            "--industry", candidates, *history_export, *(["--eprtr", eprtr] if eprtr is not None else []))
 
     def display_landscape(self, units, out):
         """Landscape and supply inputs of the package (land cover shares per unit and year, water

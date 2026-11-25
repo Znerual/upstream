@@ -3,7 +3,8 @@
 # complete and current (check_package.gd: its manifest matches the region tables, processed inputs
 # and exporter code of the checkout), the smoke tests and the loading check (load_timing.gd: threaded
 # load with progress against the blocking one) pass and the game starts and exits cleanly.
-# Run it after any merge or change that touches sim/ or frontend/.
+# Run it after any merge or change that touches sim/, frontend/ or pipeline/ (it also runs scripts/check_pipeline.sh:
+# ruff and the pipeline unit tests).
 # Usage: frontend/check.sh   (the package is UPSTREAM_DATA or data/export/ybbs-opponitz; the game
 # start needs xvfb-run and is skipped without it; the Greimpersdorf smoke test runs when
 # data/export/ybbs-greimpersdorf exists)
@@ -43,6 +44,8 @@ if (cd "$root" && uv run -q --project pipeline python -I pipeline/validation_ind
 else
     echo "FAIL validation_index"; cat "$logs/validation.log"; status=1
 fi
+# The Python pipeline: ruff at zero findings and the unit tests (scripts/check_pipeline.sh).
+"$root/scripts/check_pipeline.sh" || status=1
 # A fresh clone has no import cache yet: the first import parses the theme before it has imported the
 # fonts it references ("referenced non-existent resource ... Kalam-Bold.ttf") and only the second one
 # is clean. Build the cache once without checking its messages, then check the real import.

@@ -68,7 +68,7 @@ def main() -> None:
     r = args.res
     west, south = math.floor(min(xs) / r) * r, math.floor(min(ys) / r) * r
     east, north = math.ceil(max(xs) / r) * r, math.ceil(max(ys) / r) * r
-    cols, rows = int(round((east - west) / r)), int(round((north - south) / r))
+    cols, rows = round((east - west) / r), round((north - south) / r)
     transform = rasterio.transform.from_origin(west, north, r, r)
     out = np.full((rows, cols), np.nan, dtype=np.float32)
     count = 0

@@ -514,7 +514,13 @@ aquifer (`leaching_n_g`).
 **Industrial point sources (`quality::industry`).** Source: EEA Industrial Reporting database
 (IED and E-PRTR, CC BY 4.0), converted by `pipeline/eprtr_convert.py` and assigned to units by
 `pipeline/loads_industry_eprtr.py` (the unit that contains the facility, standing in for the
-unit of its outfall). Kept: releases to water only (the E-PRTR transfers of waste water to an
+unit of its outfall). Version 16 (2007-2024) is read from a DuckDB copy of the EEA tables
+(`pipeline/eprtr_duckdb_export.py`; the step `loads` builds `data/processed/eprtr/<iso2>-water.csv`
+when it is missing). Ids of one re-registered facility (same position, disjoint reporting years)
+are joined by the converter, since the first and last reports are held before and after them.
+Austria: 53 facilities; E-PRTR lists only releases above its thresholds (50 t N, 5 t P, 50 t TOC a
+year), so the table holds about 55 % of the industrial direct discharges of the national inventory
+(`docs/validation/`, "Industrial releases to water from the E-PRTR v16 copy"). Kept: releases to water only (the E-PRTR transfers of waste water to an
 off-site plant are another table and never read, so water that is treated by a municipal plant
 is not counted twice) and no facility whose main activity is urban waste-water treatment (5(f):
 the plants of HydroWASTE). Mapping to the model constituents: total nitrogen to `n_g`, total
@@ -628,7 +634,7 @@ temperature comparison and the published reference values, and writes `quality-d
 | Data | Used for | Licence (checked) | Shipped |
 |---|---|---|---|
 | HydroWASTE v1.0, Ehalt Macedo et al. 2022, ESSD 14, 559, doi 10.6084/m9.figshare.14847786 | wastewater plants: location, persons served, treatment level | CC BY 4.0 (figshare record, 2026-11) | processed table yes, with attribution |
-| EEA Industrial Reporting database (IED and E-PRTR), European Environment Agency | industrial point sources: facilities, direct releases to water by pollutant and year | CC BY 4.0 (dataset page, 2026-11-23); **data not retrieved yet** (`docs/verification.md`, section 10) | processed table with attribution, once retrieved |
+| EEA Industrial Reporting database (IED and E-PRTR), European Environment Agency | industrial point sources: facilities, direct releases to water by pollutant and year | CC BY 4.0 (dataset page, 2026-11-23); v16 read from the unchanged copy on Zenodo (DOI 10.5281/zenodo.19151109, CC BY 4.0), since the EEA hosts were unreachable (`docs/verification.md`, section 10) | processed table with attribution (EEA, and the Zenodo copy) |
 | EEA UWWTD plant data | alternative plant source | public GIS layers with INSPIRE access limits; downloads need Eionet login; not used | no |
 | ESA WorldCover 2021 v200, Zanaga et al. 2022 | land use (cropland, grassland, forest, built-up) | CC BY 4.0 | per-unit areas yes |
 | Eurostat aei_pr_gnb (gross nutrient balance, Austria) | surplus level and trend of N and P per ha of agricultural area | Eurostat reuse policy, CC BY 4.0 | series yes |

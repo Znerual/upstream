@@ -257,14 +257,16 @@ def main() -> None:
             skipped = {row[0] for row in csv.reader(skipped_path.open()) if row}
         lock = threading.Lock()
 
-        def fetch(key):
+        # The per-collection state is bound as defaults: the function belongs to this iteration of the loop.
+        def fetch(key, collection=collection, bands=bands, scenes=scenes, done=done, skipped=skipped, lock=lock,
+                  skipped_path=skipped_path, folder=folder):
             if key in done or key in skipped:
                 return "present"
             members = scenes[key]
             for attempt in range(3):
                 try:
                     token = tokens.get(collection)
-                    qa_asset, qa_name, qa_res = bands[-1]
+                    qa_asset, _qa_name, qa_res = bands[-1]
                     qa = np.zeros(grid[2] * grid[3], dtype=np.uint16)
                     for it in members:
                         fill = 1 if collection == "landsat-c2-l2" else None

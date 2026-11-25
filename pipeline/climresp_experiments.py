@@ -33,7 +33,7 @@ CO2_FOR_K = {0: None, 1: 500.0, 2: 600.0, 3: 700.0}
 
 def run(*cmd, log: pathlib.Path | None = None) -> str:
     print("$", " ".join(str(c) for c in cmd), flush=True)
-    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True, check=False)
     if log:
         log.write_text(result.stdout + result.stderr)
     if result.returncode != 0:
@@ -44,7 +44,7 @@ def run(*cmd, log: pathlib.Path | None = None) -> str:
 
 def experiments(which: str) -> list[dict]:
     """Experiments: name, warming (K, or game year), perturb options, CO2 (None, ppm, 'observed')."""
-    base = dict(k=0.0, perturb=[], co2=None)
+    base = {"k": 0.0, "perturb": [], "co2": None}
     out = [dict(base, name="baseline"), dict(base, name="baseline_co2obs", co2="observed")]
 
     def at(name, k, perturb=(), co2=None, **extra):
