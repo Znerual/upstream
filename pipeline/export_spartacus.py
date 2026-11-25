@@ -20,6 +20,7 @@ OUT/years.txt, and an index.bin that points to the kept cells (the header has ny
 """
 
 import argparse
+import contextlib
 import json
 import pathlib
 
@@ -43,16 +44,15 @@ def main() -> None:
         return
 
     files = sorted(args.spartacus.glob("spartacus-*.nc"))
-    handles = {v: open(args.out / f"{v}.bin", "wb") for v in VARIABLES}
     dates = []
-    for path in files:
-        with xr.open_dataset(path) as ds:
-            for v in VARIABLES:
-                handles[v].write(ds[v].values.astype("<f4").tobytes())
-            dates += list(ds.time.values.astype("datetime64[D]").astype(str))
-            x, y, crs = ds.x.values, ds.y.values, ds.attrs["crs"]
-    for h in handles.values():
-        h.close()
+    with contextlib.ExitStack() as stack:
+        handles = {v: stack.enter_context(open(args.out / f"{v}.bin", "wb")) for v in VARIABLES}
+        for path in files:
+            with xr.open_dataset(path) as ds:
+                for v in VARIABLES:
+                    handles[v].write(ds[v].values.astype("<f4").tobytes())
+                dates += list(ds.time.values.astype("datetime64[D]").astype(str))
+                x, y, crs = ds.x.values, ds.y.values, ds.attrs["crs"]
     (args.out / "dates.txt").write_text("\n".join(dates) + "\n")
 
     terrain = json.loads(args.terrain.with_suffix(".json").read_text())

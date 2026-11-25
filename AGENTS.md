@@ -21,6 +21,10 @@ taken so far.
 - Units: mm and mm per day for water depths and fluxes, degrees C, days. State units in doc
   comments.
 - Run `cargo fmt`, `cargo clippy --all-targets` and `cargo test` before committing.
+- Python: `scripts/check_pipeline.sh` (also run by `frontend/check.sh`) must pass before a commit that touches
+  `pipeline/`: `uvx ruff@0.17.6 check pipeline` with zero findings (default rules of the pinned version; fix the code,
+  a per-line `# noqa: <code> - <reason>` only with a reason, no file- or project-wide ignores) and the unit tests
+  (`uv run --project pipeline --with pytest python -m pytest -q pipeline`).
 - Anything that changes simulation results lives in Rust with tests (terrain analysis,
   aggregation, bias correction, models). Python only downloads data and converts formats;
   run it through `uv`.

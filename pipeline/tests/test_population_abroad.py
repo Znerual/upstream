@@ -29,7 +29,7 @@ GENESIS = {1960: 5850, 1970: 6600, 1990: 8300}
 
 class Heft451Rows(unittest.TestCase):
     def test_a_clean_row_parses_with_number_name_and_nine_values(self):
-        rows, sums, totals, kreis, mode = heft.parse_page("172 Landkreis Berchtesgadener Land\n" + AINRING, None, None)
+        rows, _sums, _totals, kreis, mode = heft.parse_page("172 Landkreis Berchtesgadener Land\n" + AINRING, None, None)
         self.assertEqual((kreis, mode), ("172", "municipalities"))
         self.assertEqual(rows, [("172", "111", "Ainring", [1515, 1694, 2284, 2747, 3355, 5970, 5830, 6483, 8099])])
 

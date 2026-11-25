@@ -59,7 +59,7 @@ def run(*cmd, capture=False) -> str:
     """Runs a command from the repository root and returns its standard output."""
     printable = " ".join(str(c) for c in cmd)
     print(f"$ {printable}", flush=True)
-    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True)
+    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, capture_output=True, check=False)
     if result.stdout:
         print(result.stdout, end="", flush=True)
     if result.returncode != 0:

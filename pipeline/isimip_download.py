@@ -48,8 +48,8 @@ def get_json(url: str, data: dict | None = None) -> dict:
 
 def dataset_files(gcm: str, scenario: str, variable: str, first_year: int) -> list[str]:
     query = urllib.parse.urlencode(
-        dict(simulation_round="ISIMIP3b", product="InputData", climate_forcing=gcm, climate_scenario=scenario,
-             climate_variable=variable, time_step="daily", bias_adjustment="w5e5", page_size=5)
+        {"simulation_round": "ISIMIP3b", "product": "InputData", "climate_forcing": gcm, "climate_scenario": scenario,
+         "climate_variable": variable, "time_step": "daily", "bias_adjustment": "w5e5", "page_size": 5}
     )
     results = get_json(SEARCH + query)["results"]
     if len(results) != 1:

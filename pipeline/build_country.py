@@ -302,7 +302,8 @@ class Country:
     def units_upstream_of(self, hzb) -> list:
         """Units of the network in the catchment of a gauge of `gauges.csv`: the gauge's unit and all units draining
         to it."""
-        gauge = next((g for g in csv.DictReader(open(self.dir / "gauges.csv")) if g["hzb"] == str(hzb)), None)
+        with open(self.dir / "gauges.csv", newline="") as handle:
+            gauge = next((g for g in csv.DictReader(handle) if g["hzb"] == str(hzb)), None)
         if gauge is None:
             raise SystemExit(f"homogenise: gauge {hzb} is not in gauges.csv (step gauges)")
         header = json.loads((self.units() / "labels.json").read_text())
@@ -310,7 +311,8 @@ class Country:
         with open(self.units() / "labels.bin", "rb") as handle:
             handle.seek((int(gauge["row"]) * header["cols"] + int(gauge["col"])) * 4)
             outlet = int.from_bytes(handle.read(4), "little")
-        down = {int(r["unit"]): int(r["downstream"]) for r in csv.DictReader(open(self.units() / "units.csv"))}
+        with open(self.units() / "units.csv", newline="") as handle:
+            down = {int(r["unit"]): int(r["downstream"]) for r in csv.DictReader(handle)}
         found = []
         for u in down:
             x, steps = u, 0
@@ -482,7 +484,8 @@ class Country:
         period = v.get("calibration_period", "1963-1992").replace("-", "_")
         settings = self.region["lithology_settings"]
         table = self.donors()
-        rows = list(csv.DictReader(open(table)))
+        with open(table, newline="") as handle:
+            rows = list(csv.DictReader(handle))
         work = self.dir / "seed-selection"
         work.mkdir(exist_ok=True)
 
@@ -670,12 +673,12 @@ class Country:
             q = self.region.get("quality", {})
             if self.region["sources"].get("wastewater_plants") == "hydrowaste" and plants.exists():
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
+            if eprtr is not None:
+                args += ["--eprtr", eprtr]
             br.python("industry_download.py", *args)
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
                "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export,
                *(["--eprtr", eprtr] if eprtr is not None else []))
-            if eprtr is not None:
-                args += ["--eprtr", eprtr]
 
     def display(self):
         d = self.config.get("display", {})
