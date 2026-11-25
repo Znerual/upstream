@@ -122,8 +122,9 @@ pub struct SeasonReport {
     /// Daily outflow of every unit in the natural reference (no water use, no reservoirs;
     /// [`Game::attach_natural_reference`]), m3/s; empty without it.
     pub daily_natural_outflow_m3s: Vec<Vec<f64>>,
-    /// Season maximum of the daily water temperature, degrees C, and the season means of
-    /// nitrate-N and total P, mg/L, of every unit's reach; empty without the quality chain.
+    /// Season maximum of the daily water temperature, degrees C, and the flow-weighted season
+    /// means of nitrate-N and total P, mg/L, of every unit's reach (0 for a reach without
+    /// outflow); empty without the quality chain.
     pub unit_temp_max_c: Vec<f64>,
     pub unit_nitrate_n_mg_l: Vec<f64>,
     pub unit_phosphorus_mg_l: Vec<f64>,
@@ -1012,6 +1013,8 @@ impl Game {
             withdrawn_m3: 0.0,
             supply_deficit_m3: 0.0,
         };
+        // Water that weights the season's nitrate and phosphorus, m3/s summed over the days.
+        let mut quality_flow: Vec<f64> = Vec::new();
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
         if let Some(l) = self.landscape.as_mut() {
@@ -1054,10 +1057,18 @@ impl Game {
                     report.unit_nitrate_n_mg_l = vec![0.0; units];
                     report.unit_phosphorus_mg_l = vec![0.0; units];
                 }
+                // Nitrate and phosphorus as flow-weighted means of the season (the mass the reach
+                // carried over its water): a reach that holds almost no water on a day (a dry
+                // stream, frozen headwaters) has no meaningful concentration that day.
+                if quality_flow.is_empty() {
+                    quality_flow = vec![0.0; units];
+                }
                 for (u, x) in c.iter().enumerate().take(units) {
                     report.unit_temp_max_c[u] = report.unit_temp_max_c[u].max(x.temp_c);
-                    report.unit_nitrate_n_mg_l[u] += x.n;
-                    report.unit_phosphorus_mg_l[u] += x.p;
+                    let q = d.outflow.get(u).copied().unwrap_or(0.0).max(0.0);
+                    report.unit_nitrate_n_mg_l[u] += x.n * q;
+                    report.unit_phosphorus_mg_l[u] += x.p * q;
+                    quality_flow[u] += q;
                 }
             }
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
@@ -1093,10 +1104,21 @@ impl Game {
             .unit_outflow_m3s
             .iter_mut()
             .chain(&mut report.unit_spring_m3s)
-            .chain(&mut report.unit_nitrate_n_mg_l)
-            .chain(&mut report.unit_phosphorus_mg_l)
         {
             *v /= report.days as f64;
+        }
+        for ((n, p), q) in report
+            .unit_nitrate_n_mg_l
+            .iter_mut()
+            .zip(report.unit_phosphorus_mg_l.iter_mut())
+            .zip(&quality_flow)
+        {
+            let (nw, pw) = if *q > 0.0 {
+                (*n / q, *p / q)
+            } else {
+                (0.0, 0.0)
+            };
+            (*n, *p) = (nw, pw);
         }
         if let Some(l) = self.landscape.as_mut() {
             // Water that data dams placed during the season brought as their initial storage.

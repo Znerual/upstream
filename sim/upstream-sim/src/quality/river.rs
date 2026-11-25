@@ -114,6 +114,11 @@ pub struct ReachQuality {
     pub temp_c: f64,
     /// Constituent masses stored in the reach (g, CFU for faecal coliforms).
     pub mass: Loads,
+    /// Masses that left the reach on the last day (downstream and abstracted) and the water
+    /// that carried them, m3: the concentration of the water leaving the reach, which a gauge
+    /// or an intake sees.
+    pub last_out: Loads,
+    pub last_out_m3: f64,
 }
 
 /// Water fluxes of one reach and day, from the hydrology (all m3).
@@ -256,6 +261,7 @@ impl RiverQuality {
                 n_g: c.n * storage_m3,
                 p_g: c.p * storage_m3,
             },
+            ..ReachQuality::default()
         };
     }
 
@@ -270,6 +276,27 @@ impl RiverQuality {
             tds: s.mass.tds_g / v,
             n: s.mass.n_g / v,
             p: s.mass.p_g / v,
+        }
+    }
+
+    /// Concentrations of the water that left reach `i` on the last day (mass out over water out),
+    /// or [`RiverQuality::concentration`] at `storage_m3` when no water left it. The box
+    /// concentration of a reach that holds almost no water at the end of a day (a short reach,
+    /// a dry stream) is not what flows out of it: mass over an end-of-day storage of a few m3
+    /// gave grams per litre in the Alpine headwaters of the country package.
+    pub fn outflow_concentration(&self, i: usize, storage_m3: f64) -> ReachConcentration {
+        let s = &self.state[i];
+        if s.last_out_m3 < 1.0 {
+            return self.concentration(i, storage_m3);
+        }
+        let w = s.last_out_m3;
+        ReachConcentration {
+            temp_c: s.temp_c,
+            bod: s.last_out.bod_g / w,
+            fc_per_100ml: s.last_out.fc_cfu / w / PER_100ML_PER_M3,
+            tds: s.last_out.tds_g / w,
+            n: s.last_out.n_g / w,
+            p: s.last_out.p_g / w,
         }
     }
 
@@ -374,6 +401,14 @@ impl RiverQuality {
                 n_g: m_n,
                 p_g: m_p,
             };
+            s.last_out = Loads {
+                bod_g: d_bod.outflow,
+                fc_cfu: d_fc.outflow,
+                tds_g: d_tds.outflow,
+                n_g: d_n.outflow,
+                p_g: d_p.outflow,
+            };
+            s.last_out_m3 = w.outflow.max(0.0) + w.abstraction.max(0.0);
             days[i] = ReachDay {
                 bod: d_bod,
                 fc: d_fc,
@@ -538,6 +573,46 @@ mod tests {
         // Dark plus settling decay at 20 degrees C in a 1 m deep reach without light.
         let k = arrhenius(p.fc_kd20, p.fc_theta, 20.0) + p.fc_settling / 1.0;
         assert!((k - (0.82 + 1.656)).abs() < 1e-12);
+    }
+
+    /// A reach that ends the day almost empty (a short reach whose water left during the day)
+    /// reports the concentration of what flowed out, not its mass over a few cubic metres.
+    #[test]
+    fn outflow_concentration_is_mass_out_over_water_out() {
+        let mut rq = RiverQuality::new(vec![None], vec![1.0], RiverParams::default());
+        let w = ReachWater {
+            abstraction: 0.0,
+            storage_start: 3000.0,
+            storage_end: 2.0,
+            outflow: 10_000.0,
+            local_inflow: 7_002.0,
+        };
+        let wx = ReachWeather {
+            air_temp_c: 10.0,
+            solar_w_m2: 0.0,
+            local_water_temp_c: 10.0,
+        };
+        let load = Loads {
+            tds_g: 3.0e6,
+            ..Default::default()
+        };
+        rq.step(&[w], &[wx], &[load]);
+        let out = rq.outflow_concentration(0, 2.0);
+        // Conservative TDS: what left is at most the load over the water that carried it.
+        assert!(
+            out.tds > 0.0 && out.tds <= 3.0e6 / 10_000.0 + 1e-9,
+            "{}",
+            out.tds
+        );
+        // Mass over the end-of-day storage of 2 m3 would be far above it.
+        assert!(rq.concentration(0, 2.0).tds > 10.0 * out.tds);
+        // Without water out, the box concentration is the fallback.
+        let mut dry = rq.clone();
+        dry.state[0].last_out_m3 = 0.0;
+        assert_eq!(
+            dry.outflow_concentration(0, 500.0),
+            dry.concentration(0, 500.0)
+        );
     }
 
     #[test]

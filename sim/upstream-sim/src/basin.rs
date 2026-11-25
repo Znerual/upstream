@@ -1160,11 +1160,15 @@ impl Basin {
         }
     }
 
-    /// Concentrations in every reach at the end of the last step (empty without quality).
+    /// Concentrations of the water that left every reach on the last step (empty without
+    /// quality; [`crate::quality::river::RiverQuality::outflow_concentration`]).
     pub fn concentrations(&self) -> Vec<ReachConcentration> {
         self.quality.as_ref().map_or(Vec::new(), |q| {
             (0..self.columns.len())
-                .map(|i| q.river.concentration(i, self.river.storage[i].max(1.0)))
+                .map(|i| {
+                    q.river
+                        .outflow_concentration(i, self.river.storage[i].max(1.0))
+                })
                 .collect()
         })
     }
@@ -1901,7 +1905,8 @@ impl Basin {
                         .map(|m| m / tracer_storage[i] / crate::quality::PER_100ML_PER_M3)
                 };
                 let reach_water = |i: usize| {
-                    let c = rq.concentration(i, self.river.storage[i].max(1.0));
+                    // The intake takes the water that flows through the reach.
+                    let c = rq.outflow_concentration(i, self.river.storage[i].max(1.0));
                     SourceWater {
                         fc_per_100ml: c.fc_per_100ml,
                         nitrate_n_mg_l: c.n,

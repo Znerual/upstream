@@ -613,6 +613,10 @@ pub fn centroids_km(unit: &[u16], width: usize, cell_m: f64, units: usize) -> Ve
 // ---------------------------------------------------------------------------------------------
 
 /// The player's side of the campaign: country state, queue, research, stations, water model.
+/// Share of the country's area (`area_km2` of the society table) from which the player's units
+/// are the whole country and the national figures take the package's own people (`k = 1`).
+pub const COUNTRY_COVER: f64 = 0.9;
+
 pub struct Campaign {
     cfg: Config,
     params: ActionParams,
@@ -653,6 +657,10 @@ pub struct Campaign {
     news: Vec<news::FrontPage>,
     /// Owner of every unit: the player's or a neighbour's (simulated, not governed).
     owners: Ownership,
+    /// Whether the player's units cover the country (a country package, own area at least
+    /// [`COUNTRY_COVER`] of `area_km2` of the society table): its people are the country's,
+    /// so the national figures are not scaled ([`Campaign::scale`]).
+    covers_country: bool,
     /// Annual maximum flow of every unit (`costs.rs`; `None` without a gauge record).
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
     /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
@@ -743,6 +751,14 @@ impl Campaign {
         progress.stage(Stage::Building, "water system and flood statistics");
         let units = package.units();
         let owners = Ownership::new(package.owners.as_ref(), units, &cfg)?;
+        let own_area_km2: f64 = package
+            .reaches
+            .iter()
+            .enumerate()
+            .filter(|(u, _)| owners.is_own(*u))
+            .map(|(_, r)| r.area_km2)
+            .sum();
+        let covers_country = own_area_km2 >= COUNTRY_COVER * cfg.country.country.area_km2;
         if demand.units() != units {
             return Err(format!(
                 "demand table has {} units, the package {units}",
@@ -824,6 +840,7 @@ impl Campaign {
             scape,
             news: Vec::new(),
             owners,
+            covers_country,
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
             drained: Vec::new(),
@@ -1017,8 +1034,12 @@ impl Campaign {
     }
 
     /// Factor from catchment volumes to country volumes (see the module documentation); only
-    /// the player's units count.
+    /// the player's units count. 1 for a country package (`covers_country`).
     pub fn scale(&self, rows: &[DemandRow]) -> f64 {
+        if self.covers_country {
+            // A country package: its people grow with the demand tables and are the nation.
+            return 1.0;
+        }
         let pop: f64 = self.own_rows(rows).map(|(_, r)| r.population).sum();
         if pop > 0.0 {
             self.cfg.country.country.population / pop
@@ -2405,9 +2426,35 @@ impl Campaign {
     ) -> CapitalSupply {
         let basin = game.basin();
         let cap = self.capital;
+        // The reserve is the water the capital's supply draws on: the water body of its own unit
+        // and of the units whose pipelines or historic supply lines feed it, where the body is a
+        // supply source. The other lakes and reservoirs upstream (Alpine storage plants, natural
+        // lakes) are not the city's: their seasonal drawdown is no countdown to Day Zero.
+        let model = &self.model;
+        let mut feeding = vec![cap];
+        feeding.extend(
+            model
+                .pipelines
+                .iter()
+                .filter(|p| p.to == cap)
+                .map(|p| p.from),
+        );
+        feeding.extend(
+            model
+                .transfers
+                .iter()
+                .filter(|(t, _)| t.to.contains(&cap) && t.year <= model.year)
+                .map(|(t, _)| t.from),
+        );
+        feeding.sort_unstable();
+        feeding.dedup();
         let mut reserve = 0.0;
-        for u in upstream_units(&game.package().reaches, cap) {
-            if let Some(b) = basin.river.waterbodies.get(u).and_then(Option::as_ref) {
+        for u in feeding {
+            let supply_body = model.reservoir_source.get(u).is_some_and(Option::is_some);
+            if let (true, Some(b)) = (
+                supply_body,
+                basin.river.waterbodies.get(u).and_then(Option::as_ref),
+            ) {
                 reserve += b.storage_m3();
             }
         }
@@ -3345,21 +3392,6 @@ fn dev_cholera_imports(season: u32) -> f64 {
         None => true,
     };
     if inside { persons.max(0.0) } else { 0.0 }
-}
-
-fn upstream_units(reaches: &[upstream_sim::river::Reach], unit: usize) -> Vec<usize> {
-    let mut out = vec![unit];
-    let mut i = 0;
-    while i < out.len() {
-        let cur = out[i];
-        for (u, r) in reaches.iter().enumerate() {
-            if r.downstream == Some(cur) && !out.contains(&u) {
-                out.push(u);
-            }
-        }
-        i += 1;
-    }
-    out
 }
 
 /// Capital and rural roles from the start population: the largest of the player's units is the

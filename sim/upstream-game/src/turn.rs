@@ -518,8 +518,9 @@ pub fn resolve_turn(
     }
     // Day Zero countdown (capital).
     let cap = &summary.capital;
-    let deficit_per_day =
-        (cap.requested_m3 - cap.delivered_m3).max(0.0) / (365.0 / f64::from(SEASONS_PER_YEAR));
+    // Only water that was not there counts: a shortage of intake, pipe or treatment capacity
+    // does not run the city's reserve down.
+    let deficit_per_day = cap.water_shortage_m3.max(0.0) / (365.0 / f64::from(SEASONS_PER_YEAR));
     st.day_zero_days = (deficit_per_day > 0.0).then(|| cap.reserve_m3.max(0.0) / deficit_per_day);
     if let Some(d) = st.day_zero_days
         && d <= cfg.rules.day_zero.warn_days
@@ -608,7 +609,7 @@ pub fn resolve_turn(
         events.push(Event::Unrest);
     }
     let mut lost: Option<LoseReason> = None;
-    if summary.capital_shortage_frac() >= cfg.rules.day_zero.shortage_threshold
+    if summary.capital_water_shortage_frac() >= cfg.rules.day_zero.shortage_threshold
         && cap.reserve_m3 <= 0.0
     {
         events.push(Event::DayZero);
@@ -921,6 +922,7 @@ mod tests {
             requested_m3: 1.0e7,
             delivered_m3: 1.0e6,
             reserve_m3: 0.0,
+            water_shortage_m3: 9.0e6,
         };
         let r = run(&cfg, &st, &s, &Decisions::default());
         assert_eq!(r.state.status, GameStatus::Lost(LoseReason::DayZero));
@@ -940,6 +942,7 @@ mod tests {
             requested_m3: 1.0e7,
             delivered_m3: 8.0e6,
             reserve_m3: 2.1918e6,
+            water_shortage_m3: 2.0e6,
         };
         let r = run(&cfg, &st, &s, &Decisions::default());
         let days = r

@@ -746,14 +746,32 @@ fn day_zero_countdown_uses_the_crate_value_or_a_declining_reserve() {
     assert_eq!(cap.countdown_days(540.0), None);
 }
 
+/// The capital's reserve holds the stores its supply draws on, not every lake upstream: a lake
+/// that is no supply source in another unit does not change it.
 #[test]
-fn reservoir_reserve_of_the_capital_counts_upstream_storage() {
-    let (mut c, mut g) = campaign();
-    // Unit 3 is the outlet; a reservoir in unit 0 is upstream of it, none of unit 2.
-    let rs = upstream_units(&g.package().reaches, 3);
-    assert!(rs.contains(&0) && rs.contains(&1) && rs.contains(&2));
-    assert_eq!(upstream_units(&g.package().reaches, 2), vec![2]);
-    c.advance(&mut g).unwrap();
+fn reserve_of_the_capital_leaves_out_lakes_that_do_not_supply_it() {
+    use upstream_sim::lakes::{Bathymetry, Lake, LakeParams, Waterbody};
+    let reserve = |with_lake: bool| {
+        let (mut c, mut g) = campaign();
+        let cap = c.capital_unit();
+        if with_lake {
+            let other = (0..c.units()).find(|&u| u != cap).unwrap();
+            g.basin_mut().set_waterbody(
+                other,
+                Waterbody::Lake(Lake::new(LakeParams {
+                    bathymetry: Bathymetry::from_volume_area(5.0e7, 2.0e6, 1.5),
+                    sill_level_m: 20.0,
+                    weir_width_m: 5.0,
+                    weir_coefficient: 1.8,
+                })),
+            );
+        }
+        c.advance(&mut g).unwrap();
+        c.last().unwrap().capital.reserve_m3
+    };
+    // The lake changes the groundwater a little; its own storage (tens of hm3) does not count.
+    let (without, with) = (reserve(false), reserve(true));
+    assert!((with - without).abs() < 1e-3 * without, "{without} {with}");
 }
 
 #[test]
@@ -1153,7 +1171,8 @@ fn historic_news_fire_by_season_and_gate_and_discount_research() {
 /// nitrate of a reach and the worst flood. Needs the exported package (`UPSTREAM_DATA`); run with
 /// `UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_CAMPAIGN_YEARS=76 cargo test --release -p upstream-godot
 /// real_campaign_report -- --include-ignored --nocapture` (years default 10). Per year with
-/// `UPSTREAM_CAMPAIGN_YEARLY=1`.
+/// `UPSTREAM_CAMPAIGN_YEARLY=1`; floods above 1000 years and nitrate above 50 mg/l with
+/// `UPSTREAM_CAMPAIGN_DEBUG=1`.
 #[test]
 #[ignore = "needs the exported game package"]
 fn real_campaign_report_of_a_passive_player() {
@@ -1166,6 +1185,8 @@ fn real_campaign_report_of_a_passive_player() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(10);
     let yearly = std::env::var_os("UPSTREAM_CAMPAIGN_YEARLY").is_some();
+    // Floods above 1000 years and reaches above 50 mg/l nitrate-N, every season.
+    let debug = std::env::var_os("UPSTREAM_CAMPAIGN_DEBUG").is_some();
     let started = std::time::Instant::now();
     let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
     println!("loaded in {:.1} s", started.elapsed().as_secs_f64());
@@ -1305,6 +1326,22 @@ fn real_campaign_report_of_a_passive_player() {
         for f in &out.turn.floods {
             a.worst_flood = a.worst_flood.max(f.return_years);
             a.flood_damage += f.damage_meur;
+            if debug && f.return_years > 1000.0 {
+                println!(
+                    "  flood {} unit {} peak {:.1} m3/s T {:.0} years damage {:.1} MEUR",
+                    out.year, f.unit, f.peak_m3s, f.return_years, f.damage_meur
+                );
+            }
+        }
+        if debug {
+            for (u, &n) in out.report.unit_nitrate_n_mg_l.iter().enumerate() {
+                if n > 50.0 {
+                    println!(
+                        "  nitrate {} unit {u}: {n:.1} mg/l N, outflow {:.4} m3/s",
+                        out.year, out.report.unit_outflow_m3s[u]
+                    );
+                }
+            }
         }
         a.population = s.population;
     }
@@ -2040,4 +2077,38 @@ fn real_country_ecology_against_the_reported_status() {
         100.0 * good(&confusion, true) / total,
         100.0 * good(&confusion, false) / total
     );
+}
+
+/// Diagnostic: the quality state of one unit after every season (`UPSTREAM_DEBUG_UNIT`).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_quality_state_of_a_unit() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let u: usize = std::env::var("UPSTREAM_DEBUG_UNIT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    for _ in 0..12 {
+        let out = c.advance(&mut g).unwrap().clone();
+        let b = g.basin();
+        let q = b.quality.as_ref().unwrap();
+        let gw = q.groundwater.as_ref().unwrap();
+        println!(
+            "{} {:?}: outflow {:.4} m3/s, nitrate {:.1} mg/l; reach storage {:.0} m3, reach N {:.0} g; local loads {:?}; leaching {:.0} g/day; cell N {:.0} g, karst N {:.0} g",
+            out.year,
+            out.season,
+            out.report.unit_outflow_m3s[u],
+            out.report.unit_nitrate_n_mg_l[u],
+            b.river.storage[u],
+            q.river.state[u].mass.n_g,
+            q.loads[u],
+            gw.leaching_n_g_day[u],
+            gw.cell[u].nitrate_n_g,
+            gw.karst[u].nitrate_n_g,
+        );
+    }
 }
