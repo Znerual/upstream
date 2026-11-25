@@ -811,6 +811,19 @@ class Catchment:
                     "--overlap", f"{o0}-{o1}", "--min-coverage", min_coverage)
             # Also for packages kept from an earlier build: warn if they carry no coverage record.
             check_forcing_package(self.dir / f"units-{f}/forcing", min_coverage)
+        # `[climate] homogenise_reference = <GeoSphere station id>`: relative homogenisation of the forcing
+        # precipitation against that station (docs/modules/snow-glacier.md, "Homogenised precipitation"), for catchments
+        # where the gridded network changed (Oetztal: SPARTACUS lost Vent in 1977 and gained stations in the
+        # 1960s and 1970s). Runs on every build; the command starts again from the unadjusted precipitation.
+        if "homogenise_reference" in c:
+            station = int(c["homogenise_reference"])
+            reference_dir = ROOT / "data/raw/geosphere-daily"
+            python("geosphere_daily_download.py", reference_dir, "--station", station)
+            g0 = c["gridded_years"][0]
+            last_break = c.get("homogenise_last_break_year", 1990)
+            for f in self.config["grid"]["unit_blocks"]:
+                run(CLI, "homogenise", self.dir / f"units-{f}/forcing", "--reference",
+                    reference_dir / f"{station}.csv", "--from-year", g0, "--last-break-year", last_break)
 
     def springs(self):
         rows = []

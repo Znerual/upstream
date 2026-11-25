@@ -212,6 +212,14 @@ group = "exp"
 licence = "CC BY 3.0"
 
 [[source]]
+folder = "geosphere-daily"
+how = "step"
+by = "build_region.py --steps climate for catchments with [climate] homogenise_reference (geosphere_daily_download.py)"
+group = "exp"
+licence = "CC BY 4.0 (GeoSphere Austria, Stationsdaten-v2 1 d, klima-v2-1d)"
+notes = "Reference station of the forcing homogenisation (Obergurgl 66 for the Oetztal)."
+
+[[source]]
 folder = "geosphere-hourly"
 how = "script"
 by = "uv run --project pipeline python -I pipeline/geosphere_hourly_download.py data/raw/geosphere-hourly"

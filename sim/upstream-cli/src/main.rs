@@ -30,6 +30,8 @@
 //! - `upstream-cli forcing <units_dir> --gridded DIR --reanalysis DIR --out DIR
 //!   [--overlap Y0-Y1] [--check Y0-Y1]`: daily forcing package per unit (see forcing_cmd.rs).
 //!
+//! - `upstream-cli homogenise <forcing_dir> --reference FILE.csv [options]`: relative
+//!   homogenisation of the precipitation against a station (see homogenise_cmd.rs).
 //! - `upstream-cli glaciers <units_dir> --dem PREFIX --glacier-grid PREFIX --out DIR`: glacier
 //!   band table per unit; `basin --glaciers FILE` couples glaciers into the run (see
 //!   glacier_cmd.rs).
@@ -57,6 +59,7 @@ mod demand_cmd;
 mod forcing_cmd;
 mod frost_cmd;
 mod glacier_cmd;
+mod homogenise_cmd;
 mod hydropower_cmd;
 mod irrigation_cmd;
 mod landcover_cmd;
@@ -2492,6 +2495,9 @@ fn main() {
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("sediment"), Some(_)) => sediment_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("rain"), Some(_)) => rain_cmd::run(args.get(2..).unwrap_or(&[])),
+        (Some("homogenise"), Some(dir)) => {
+            Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| homogenise_cmd::run(dir, &o))
+        }
         (Some("irrigation"), Some(mode)) => irrigation_cmd::run(mode, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))
