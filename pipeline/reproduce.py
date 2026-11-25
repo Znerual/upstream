@@ -37,7 +37,7 @@ PARAMS = ROOT / "regions" / REGION / "params"
 # The game packages and the country (regions/austria/catchments/<name>.toml, regions/austria/country.toml).
 # Greimpersdorf first: Opponitz takes its land-cover and irrigation windows and its climate patterns from it
 # (`raster_window`, `climate_patterns_from`).
-PACKAGES = ["ybbs-greimpersdorf", "ybbs-opponitz"]
+PACKAGES = ["ybbs-greimpersdorf", "ybbs-opponitz", "oetztaler-ache-tumpen"]
 COUNTRY = ROOT / "regions" / REGION / "country.toml"
 # Steps of build_region.py for a game package with committed parameters: the default list without `calibrate`
 # (and without the MODFLOW comparison `wells`/`modflow`, a validation), plus the optional `quality`, `weather` and
@@ -53,7 +53,7 @@ CALIBRATION = ["--steps", "calibrate", "--variant-root", "soil", "--variant", "l
 # Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds`.
 COUNTRY_STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "supply",
                  "regionalise", "validate", "population", "landcover", "moisture", "hydropower", "loads", "irrigation",
-                 "wetlands", "sediment", "climate_patterns", "weather", "display"]
+                 "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
 
 @dataclasses.dataclass
@@ -68,7 +68,7 @@ class Step:
 def run(*cmd, env=None) -> None:
     printable = " ".join(str(c) for c in cmd)
     print(f"$ {printable}", flush=True)
-    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, env=env)
+    result = subprocess.run([str(c) for c in cmd], cwd=ROOT, env=env, check=False)
     if result.returncode != 0:
         raise SystemExit(f"failed: {printable}")
 
@@ -147,8 +147,10 @@ def step_params(args) -> None:
     for name in PACKAGES:
         base = PARAMS / "catchments" / name
         units = ROOT / "data/processed" / name / "units-200"
-        copied += copy_new(base / "params-basin-karst.txt", units / "params-basin-karst.txt")
-        copied += copy_new(base / "params-source.txt", units / "params-source.txt")
+        # The selected set (params-basin-karst.txt, or params-basin-karst-glacier.txt for a glacier catchment) and
+        # params-source.txt naming the run it came from.
+        for src in sorted(base.glob("params-*.txt")):
+            copied += copy_new(src, units / src.name)
         for src in sorted((base / "soil").rglob("params.txt")):
             copied += copy_new(src, ROOT / "data/processed" / name / src.relative_to(base))
     print(f"{copied} parameter files in place")

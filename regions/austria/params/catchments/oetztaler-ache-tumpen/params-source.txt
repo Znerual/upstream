@@ -1,0 +1,1 @@
+params-basin-karst-glacier.txt = soil/layered-hom-s2/params.txt (best objective 0.9349 of ['layered-hom-s1', 'layered-hom-s2'] on the forcing homogenised against Obergurgl; before: soil/layered-s1/params.txt, 0.9318 on the unhomogenised forcing)
