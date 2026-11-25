@@ -102,6 +102,7 @@ func fill(_panels, body: VBoxContainer) -> void:
 		w.add_line(h["year"], h["vw_export"], Style.SERIES_EXTRA, "Exports", 1.5)
 		w.add_line(h["year"], h["record_vw_import"], Style.SERIES_RECORD, "Imports, FAOSTAT trade", 1.0)
 		w.end_labels = true
+		w.whole_years = true
 		body.add_child(w)
 		var p := Chart.new("Year", "Food production and trade", "Mt per year", 140.0)
 		p.add_line(h["year"], h["production"], Style.SERIES_MODEL, "Production (simulated harvests)", 2.0)
@@ -109,10 +110,12 @@ func fill(_panels, body: VBoxContainer) -> void:
 		p.add_line(h["year"], h["imports"], Style.SERIES_WARM, "Imports", 1.5)
 		p.add_line(h["year"], h["exports"], Style.SERIES_EXTRA, "Exports", 1.5)
 		p.end_labels = true
+		p.whole_years = true
 		body.add_child(p)
 		var d := Chart.new("Year", "Dependence on water abroad", "share of the water in the food", 110.0)
 		d.add_line(h["year"], h["dependence"], Style.SERIES_PLAYER, "Water from abroad", 2.0)
 		d.add_line(h["year"], h["price_index"], Style.SERIES_COMPARE, "World food price index", 1.0)
 		d.end_labels = true
+		d.whole_years = true
 		body.add_child(d)
 	_label(body, "Levers: the food laws in the Law window (section Food and trade): protein crops instead of maize, an irrigation programme, domestic sourcing, a food reserve. Irrigation takes its water from the rivers and the groundwater of the map.", 11, DIM_TEXT)

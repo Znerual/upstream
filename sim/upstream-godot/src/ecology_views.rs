@@ -116,7 +116,7 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         "The status of the rivers is scored once a season has passed.".into()
     } else {
         format!(
-            "Ecological status of your rivers, estimated from the pressures the model computes (flow against the natural flow, residual flow, peaking, temperature, nutrients, fine sediment, barriers, impoundments, floodplains; one out, all out; with the NGP 2021 survey of the rivers where the package has it): {:.0} % of the river length good or better, {:.0} % moderate, {:.0} % poor or bad. A model estimate, not a biological survey.",
+            "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach.",
             100.0 * (length[0] + length[1]) / total,
             100.0 * length[2] / total,
             100.0 * (length[3] + length[4]) / total

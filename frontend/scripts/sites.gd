@@ -165,6 +165,11 @@ func add_map_label(label: Label3D, priority: float) -> void:
 	_extra.append({"label": label, "tag": _tag(label.text, priority, INF)})
 
 
+## Takes a label of another script off the placement, before that script frees it.
+func remove_map_label(label: Label3D) -> void:
+	_extra = _extra.filter(func(e): return e["label"] != label)
+
+
 func _make_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = _shader
@@ -173,7 +178,7 @@ func _make_material() -> ShaderMaterial:
 
 func _make_label(text: String, size_px := 26) -> Label3D:
 	var label := Label3D.new()
-	label.text = text
+	label.text = Style.units(text)
 	label.font_size = size_px
 	label.pixel_size = 0.01
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -570,7 +575,7 @@ func history_control() -> Control:
 func _on_history_slider(value: float) -> void:
 	_preview_wanted = int(value)
 	_preview_wait = PREVIEW_DELAY
-	_history_label.text = str(_preview_wanted)
+	_history_label.text = Style.units(str(_preview_wanted))
 
 
 ## Shows the map at `year` (the year of the game ends the preview).
@@ -596,13 +601,13 @@ func _sync_history_control() -> void:
 	_history_slider.max_value = high
 	_history_slider.value = clampi(year, low, high)
 	_history_slider.set_block_signals(false)
-	_history_label.text = str(year)
+	_history_label.text = Style.units(str(year))
 	var previewing := preview_year > 0 and preview_year != now
 	_history_now.visible = previewing
 	if previewing:
-		_history_note.text = "Preview of %d: towns, suburbs and works as they stood then. The game stays in %d." % [year, now]
+		_history_note.text = Style.units("Preview of %d: towns, suburbs and works as they stood then. The game stays in %d." % [year, now])
 	else:
-		_history_note.text = "Drag to see how the towns and works grew and closed (%d to %d)." % [low, high]
+		_history_note.text = Style.units("Drag to see how the towns and works grew and closed (%d to %d)." % [low, high])
 
 
 ## Text of the water use of a town for its label: total, and the share of the wells.
@@ -636,7 +641,7 @@ func _set_label(entry: Dictionary, text: String, priority: float, zoom_max: floa
 	tag["priority"] = priority
 	tag["zoom_max"] = zoom_max
 	var label: Label3D = entry["label"]
-	label.text = text
+	label.text = Style.units(text)
 	# Names are lettered by hand; a label with figures (its second line) is set in the readable face.
 	label.font = Style.font("sans_semibold") if "\n" in text else Style.font("hand_bold")
 	label.font_size = 26 if main else 20
@@ -739,6 +744,7 @@ func _place_labels() -> void:
 	var per_px := camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0)
 	var ratio := _zoom_ratio()
 	var candidates := []
+	_extra = _extra.filter(func(e): return is_instance_valid(e["label"]))
 	for entry in _towns + _works + _extra:
 		var label: Label3D = entry["label"]
 		label.pixel_size = per_px * LABEL_SCALE

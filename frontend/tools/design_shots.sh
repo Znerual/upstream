@@ -70,9 +70,14 @@ run_one() {
   local name="$1" envs="$2"
   local -a env_args
   read -r -a env_args <<< "$envs"
-  timeout "${SHOT_TIMEOUT:-180}" env -u WAYLAND_DISPLAY "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
-    xvfb-run -a -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
+  # Never the user's display: no Wayland socket can be found (an empty runtime folder) and xvfb
+  # starts at a random server number, so parallel shots do not race for one.
+  local runtime
+  runtime="$(mktemp -d)"
+  timeout "${SHOT_TIMEOUT:-180}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+    xvfb-run -a -n "$((200 + RANDOM % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
     > "$out/$name.log" 2>&1
+  rm -rf "$runtime"
   if [[ -f "$out/$name.png" ]]; then echo "ok   $name"; else echo "FAIL $name (see $out/$name.log)"; fi
 }
 

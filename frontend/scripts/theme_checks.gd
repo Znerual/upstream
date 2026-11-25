@@ -12,6 +12,11 @@ extends SceneTree
 ##    override must be a token of the palette, a font override one of the design's fonts, a box
 ##    override an ink box (ink_box.gd) or empty. A window or panel with a box of its own that is
 ##    not from style.gd fails here.
+## 3. Readability (docs/ui-design.md, section 9): every visible chart has its axes labelled with a
+##    unit and opens enlarged on a click; no visible text writes a unit in the ASCII form of the model
+##    (m3, km2, degC: `Style.units` sets them as m³, km², °C); the top bar keeps one row; the inspector
+##    of every view leads with the view's own value, never with the rock of the unit or the health
+##    figures of another view.
 
 const Style := preload("res://scripts/style.gd")
 const InkBox := preload("res://scripts/ink_box.gd")
@@ -28,6 +33,9 @@ const BOX_NAMES := ["panel", "normal", "hover", "pressed", "hover_pressed", "dis
 
 var failures := PackedStringArray()
 var _fonts := {}
+var _ascii_units := RegEx.create_from_string("\\b(k|M|h|c)?m[23]\\b|\\bdeg ?C\\b|\\bdegrees C\\b")
+## Height of a top bar of one row at 1440 x 810 (two rows are about 110 px).
+const TOP_BAR_MAX := 90.0
 
 
 func _initialize() -> void:
@@ -41,6 +49,8 @@ func _run() -> void:
 	# Automated, without screenshot: the game neither asks about a stale package nor quits.
 	OS.set_environment("UPSTREAM_THEME_CHECK", "1")
 	OS.set_environment("UPSTREAM_INTRO", "0")
+	# The reference screen of the design (1440 x 810); headless runs start smaller.
+	root.size = Vector2i(1440, 810)
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var ready := false
@@ -56,14 +66,21 @@ func _run() -> void:
 	for s in 2:
 		main._advance()
 	await _walk(main, "after two seasons")
+	_check_inspector_leads(main)
 	if main.hud != null:
 		main.hud.show_summary()
 		await _walk(main, "season summary")
 	var panels = main.action_panels
 	if panels != null:
-		for id in ["research", "law", "supply", "budget", "energy", "health"]:
+		for id in ["research", "law", "supply", "budget", "energy", "food", "health"]:
 			panels.open_window(id)
 			await _walk(main, "window " + id)
+		panels._close_window()
+		# The law window with every section unfolded.
+		for key in ["water", "buildings", "health", "land", "energy", "food"]:
+			panels._law_open[key] = true
+		panels.open_window("law")
+		await _walk(main, "law window, all sections")
 		panels._close_window()
 		for tool in main.actions.TOOLS:
 			main.actions.select_tool(tool["id"])
@@ -144,6 +161,40 @@ func _walk(main: Node, state: String) -> void:
 				var box := c.get_theme_stylebox(name)
 				if not (box is StyleBoxEmpty or box.get_script() == InkBox or box is StyleBoxTexture):
 					_fail(seen, where, "box %s is a %s, not an ink box of style.gd" % [name, box.get_class()])
+		if c.has_method("label_problems"):
+			var problems: PackedStringArray = c.label_problems()
+			if not problems.is_empty():
+				_fail(seen, where, "chart without labelled axes: " + ", ".join(problems))
+			if not c.get("enlargeable"):
+				_fail(seen, where, "chart that does not open enlarged on a click")
+		if (c is Label or c is Button) and _ascii_units.search(str(c.get("text"))) != null:
+			_fail(seen, where, "unit in the model's ASCII form (use Style.text or Style.units): " + str(c.get("text")).left(60))
+	if main.get("layout") != null and main.layout.top_bar != null and main.layout.top_bar.size.y > TOP_BAR_MAX:
+		_fail(seen, state, "the top bar wraps to a second row (%.0f px high)" % main.layout.top_bar.size.y)
+
+
+## The inspector of every view (unit 0 and the unit in focus) leads with the view's value: never the
+## rock of the unit (geology and groundwater views only) nor the health figures (health, quality and
+## bacteria views only).
+func _check_inspector_leads(main: Node) -> void:
+	var sim = main.sim
+	for id in main.views._ids:
+		var info: Dictionary = sim.view_info(id)
+		if info.is_empty() or not info.get("available", true):
+			continue
+		for unit in [0, maxi(main.views.selected_unit, 0)]:
+			var rows: Array = sim.view_inspect(id, unit).get("rows", [])
+			var lead := ""
+			for r in rows:
+				if r[0] != "Unit":
+					lead = r[0]
+					break
+			if lead == "Lithology" and not id in ["geology", "groundwater"]:
+				failures.append("inspector of view %s leads with the rock of the unit" % id)
+			if lead.begins_with("Health") and not id in ["health", "quality", "bacteria"]:
+				failures.append("inspector of view %s leads with the health figures" % id)
+			if id != "terrain" and lead == "":
+				failures.append("inspector of view %s has no lead row" % id)
 
 
 func _fail(seen: Dictionary, where: String, what: String) -> void:

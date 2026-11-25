@@ -220,6 +220,16 @@ fn format_value(v: f64, unit: &str) -> String {
     }
 }
 
+/// A legend end: the value without trailing zeros (1, 0.1, 12, 1000).
+fn format_bound(v: f64) -> String {
+    let t = format_value(v, "");
+    if t.contains('.') {
+        t.trim_end_matches('0').trim_end_matches('.').to_string()
+    } else {
+        t
+    }
+}
+
 /// Readings of the measurand per unit, measured before estimated.
 fn readings_by_unit(obs: &Observation, m: Measurand) -> BTreeMap<usize, &Reading> {
     let mut out: BTreeMap<usize, &Reading> = BTreeMap::new();
@@ -316,8 +326,8 @@ fn set_legend(frame: &mut Frame, view: &View, def: &Level) {
             l.low = "0".into();
             l.high = "1".into();
         } else if def.source == Source::Stations || def.source == Source::Model {
-            l.low = format_value(lo, "");
-            l.high = format_value(hi, "");
+            l.low = format_bound(lo);
+            l.high = format_bound(hi);
             if view.scale == Scale::Log {
                 l.title.push_str(", log scale");
             }
@@ -568,7 +578,7 @@ fn measured_or_model(frame: &mut Frame, input: &FrameInput, def: &Level) {
             .fold(hi, f64::max);
         let hi_data = if top > hi { round_up(top) } else { hi };
         if hi_data > hi && !frame.legend.high.is_empty() {
-            frame.legend.high = format_value(hi_data, "");
+            frame.legend.high = format_bound(hi_data);
         }
         hi_data
     } else {
@@ -754,7 +764,9 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
     if let Some(g) = input.geology
         && let Some(def) = def
     {
-        let show_class = view.categorical
+        // The rock of the unit belongs to the geology and groundwater views; the other class
+        // maps (land cover, wetlands, ecology) show their own classes.
+        let show_class = view.id == "geology"
             || (view.id == "groundwater"
                 && input.owned.contains("pumping_tests")
                 && frame.level >= 3);
@@ -783,10 +795,6 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
                     ));
                 }
             }
-        } else if view.categorical
-            && let Some(c) = g.dominant_class_info(unit)
-        {
-            rows.push(("Lithology".into(), c.name.clone()));
         }
     }
     Inspection {
@@ -977,14 +985,14 @@ mod tests {
         let mut fixed = base.clone();
         fixed.range = Some([0.0, 50.0]);
         let f = build_frame(&input_of(&s, &fixed, level, true));
-        assert_eq!(f.legend.high, "50.0");
+        assert_eq!(f.legend.high, "50");
         assert!(f.cells.iter().filter(|c| c[3] > 0.0).all(|c| c[0] >= 0.999));
         let mut follows = fixed.clone();
         follows.range_follows_data = true;
         let g = build_frame(&input_of(&s, &follows, level, true));
         let top = g.unit_value.iter().copied().fold(0.0, f64::max);
         assert!(top > 50.0);
-        assert_eq!(g.legend.high, format_value(round_up(top), ""));
+        assert_eq!(g.legend.high, format_bound(round_up(top)));
         assert!(g.cells.iter().filter(|c| c[3] > 0.0).all(|c| c[0] < 0.999));
         // Data inside the table range keep it.
         let mut wide = follows.clone();

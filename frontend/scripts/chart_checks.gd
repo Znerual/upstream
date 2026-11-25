@@ -89,6 +89,21 @@ func _check_constructors() -> void:
 						failures.append("%s:%d: Chart.new with an empty %s" % [file, line, ["x label", "y label", "unit"][k]])
 			at = text.find("Chart.new(", at + 1)
 	_expect(calls >= 4, "only %d Chart.new calls found in the scripts" % calls)
+	# Every chart of the game opens enlarged and zoomable on a click: no script turns that off.
+	for file in DirAccess.get_files_at("res://scripts"):
+		if not file.ends_with(".gd") or file in ["chart.gd", "chart_checks.gd", "theme_checks.gd"]:
+			continue
+		var lines := FileAccess.get_file_as_string("res://scripts".path_join(file)).split("\n")
+		for i in lines.size():
+			if "enlargeable = false" in lines[i] or "zoomable = false" in lines[i]:
+				failures.append("%s:%d: a chart that does not enlarge or zoom: %s" % [file, i + 1, lines[i].strip_edges()])
+	# Units are typeset on the chart axes (m3 -> m³).
+	var units := Chart.new("Year", "Discharge", "m3/s")
+	_expect(units.y_title() == "Discharge (m³/s)", "the y-axis title keeps the ASCII unit: %s" % units.y_title())
+	units.free()
+	# Annual series tick whole years also over a short span.
+	var years := Chart.time_ticks(2019.0, 2020.0, 400.0, true)
+	_expect(years.all(func(t): return t[1].is_valid_int()), "annual ticks with months: %s" % [years])
 	# The guard itself: a chart without labels reports them.
 	var bare := Chart.new()
 	_expect(bare.label_problems().size() == 3, "a chart without labels is not reported: %s" % bare.label_problems())

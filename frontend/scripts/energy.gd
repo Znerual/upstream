@@ -20,6 +20,7 @@ var sim  # UpstreamSim
 var api  # UpstreamActions or null
 var views  # views.gd
 var _key := ""
+var _labels: Array[Label3D] = []  # plant names handed to the map label placement (sites.gd)
 
 
 func setup(p_sim, p_api, p_views) -> void:
@@ -41,6 +42,11 @@ func _process(_delta: float) -> void:
 ## square root of the capacity; storage plants carry a second ring; the largest plants are named.
 func refresh() -> void:
 	_key = "%s|%s" % [views.current, str(sim.current_date())]
+	var sites = views.sites
+	for label in _labels:
+		if sites != null and is_instance_valid(label):
+			sites.remove_map_label(label)
+	_labels.clear()
 	for child in get_children():
 		child.queue_free()
 	if views.current != VIEW:
@@ -48,9 +54,29 @@ func refresh() -> void:
 	var markers: Array = sim.hydro_markers()
 	var largest: Array = markers.duplicate()
 	largest.sort_custom(func(a, b): return a["mw"] > b["mw"])
+	# The largest plants are named, but a plant close to a larger named one stays unnamed, so the
+	# labels of a dense valley (the Tyrol and Vorarlberg groups) do not overprint each other. The
+	# gap scales with the map, as the labels keep their size on screen.
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for m in markers:
+		lo = Vector2(minf(lo.x, m["x"]), minf(lo.y, m["z"]))
+		hi = Vector2(maxf(hi.x, m["x"]), maxf(hi.y, m["z"]))
+	var gap := Vector2(0.14, 0.05) * maxf(hi.x - lo.x, hi.y - lo.y)
 	var named := {}
-	for m in largest.slice(0, 12):
-		named[m["name"] + str(m["unit"])] = true
+	var spots: Array[Vector2] = []
+	for m in largest:
+		if spots.size() >= 12:
+			break
+		var at := Vector2(m["x"], m["z"])
+		var apart := true
+		for s in spots:
+			if absf(s.x - at.x) < gap.x and absf(s.y - at.y) < gap.y:
+				apart = false
+				break
+		if apart:
+			spots.append(at)
+			named[m["name"] + str(m["unit"])] = true
 	var paper := StandardMaterial3D.new()
 	paper.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paper.albedo_color = Style.PAPER
@@ -77,7 +103,7 @@ func refresh() -> void:
 			root.add_child(dot)
 		if named.has(m["name"] + str(m["unit"])):
 			var label := Label3D.new()
-			label.text = "%s %.0f MW" % [m["name"], m["mw"]]
+			label.text = Style.units("%s %.0f MW" % [m["name"], m["mw"]])
 			# Hand lettering on a paper halo, as the place names of the map (sites.gd).
 			label.font = Style.font("hand_bold")
 			label.font_size = 26
@@ -92,6 +118,13 @@ func refresh() -> void:
 			label.outline_render_priority = 19
 			label.position = Vector3(0.0, r + 1.8, 0.0)
 			root.add_child(label)
+			if sites != null:
+				# Placed with the place names: a plant name gives way to none but a hovered site, and
+				# hides where it would overprint a placed label (the dense Alpine valleys).
+				sites.add_map_label(label, 1e8 + float(m["mw"]))
+				label.fixed_size = false
+				label.font = Style.font("hand_bold")
+				_labels.append(label)
 
 
 func _disc(radius: float, height: float, material: Material) -> MeshInstance3D:

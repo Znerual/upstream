@@ -374,26 +374,42 @@ impl UpstreamSim {
                 crate::recharge_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let subdaily =
                 crate::subdaily_game::extra_rows(game, &id.to_string(), unit.max(0) as usize);
-            // The wetland view has its own rows after the unit line (no geology rows); the health view
-            // has no measurand, so of the generic rows only the unit line.
+            // Order of the rows (docs/ui-design.md, Inspector): the unit line, the view's own value
+            // (it leads as the figure), the view's own rows, then the rows of other layers that
+            // matter for this view. The wetland view has its own rows after the unit line (no
+            // geology rows); the health view has no measurand, so of the generic rows only the
+            // unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
-            let generic: Vec<&(String, String)> = base
+            let generic: Vec<(String, String)> = base
                 .iter()
                 .filter(|r| id != crate::health_view::VIEW || r.0 == "Unit")
+                .cloned()
                 .collect();
-            for (a, b) in generic
+            let (unit_line, value): (Vec<_>, Vec<_>) =
+                generic.into_iter().partition(|r| r.0 == "Unit");
+            // Health rows lead in the health view and accompany the views of what makes people
+            // ill (quality, faecal bacteria); elsewhere they are noise.
+            let health_here = id == crate::health_view::VIEW || id == "quality" || id == "bacteria";
+            let own: Vec<(String, String)> = extra
                 .into_iter()
-                .chain(&extra)
-                .chain(&wetland)
-                .chain(&floodplain)
-                .chain(&hydro)
-                .chain(&ecology)
-                .chain(&health)
-                .chain(&sediment)
-                .chain(&levers)
-                .chain(&recharge)
-                .chain(&subdaily)
-            {
+                .chain(wetland)
+                .chain(floodplain)
+                .chain(hydro)
+                .chain(ecology)
+                .chain(health.into_iter().filter(|_| health_here))
+                .chain(sediment)
+                .chain(recharge)
+                .chain(subdaily)
+                .collect();
+            let mut ordered: Vec<(String, String)> = unit_line;
+            if value.is_empty() && own.is_empty() && id != "terrain" {
+                // The view knows nothing on this unit: say so as its lead.
+                ordered.push((ins.title.clone(), "nothing on this unit".into()));
+            }
+            ordered.extend(value);
+            ordered.extend(own);
+            ordered.extend(levers);
+            for (a, b) in &ordered {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
                 pair.push(&b.to_variant());
