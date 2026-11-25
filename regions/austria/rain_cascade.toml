@@ -1,0 +1,1933 @@
+# Daily-to-hourly rain cascade (upstream_sim::rain_cascade), fitted by
+# `upstream-cli rain cascade-fit` from GeoSphere Austria, Stationsdaten-v2 (1 h),
+# https://doi.org/10.60669/9bdm-yq93, CC BY 4.0; stations 7110, 7002, 5625, 5012, 9919, 5609, 2008 to 2023, complete UTC days.
+# Levels: 24 h -> 8 + 16, 16 -> 8 + 8, 8 -> 4 + 4, 4 -> 2 + 2, 2 -> 1 + 1; season 0 winter (Oct-Mar),
+# 1 summer (Apr-Sep); position 0 isolated, 1 starting, 2 enclosed, 3 ending; volume 0 to 3: quartile
+# class among the wet boxes of the level (bounds_mm).
+
+[bounds_mm]
+level0 = [[0.8000, 2.5000, 6.8000], [1.2000, 4.2000, 10.7000]]
+level1 = [[0.6000, 1.9000, 5.2000], [0.9000, 3.3000, 8.7000]]
+level2 = [[0.4000, 1.3000, 3.6000], [0.6000, 2.0000, 5.8000]]
+level3 = [[0.3000, 0.9000, 2.4000], [0.4000, 1.3000, 3.8000]]
+level4 = [[0.2000, 0.6000, 1.5000], [0.3000, 0.9000, 2.4000]]
+
+[[branch]]
+level = 0
+season = 0
+position = 0
+volume = 0
+p10 = 0.30203
+p01 = 0.55838
+pxx = 0.13959
+a = 2.5101
+b = 2.3836
+n = 394
+
+[[branch]]
+level = 0
+season = 0
+position = 0
+volume = 1
+p10 = 0.20567
+p01 = 0.43972
+pxx = 0.35461
+a = 1.1992
+b = 1.0444
+n = 282
+
+[[branch]]
+level = 0
+season = 0
+position = 0
+volume = 2
+p10 = 0.08597
+p01 = 0.37557
+pxx = 0.53846
+a = 0.8858
+b = 0.8784
+n = 221
+
+[[branch]]
+level = 0
+season = 0
+position = 0
+volume = 3
+p10 = 0.02000
+p01 = 0.30000
+pxx = 0.68000
+a = 0.3910
+b = 0.8251
+n = 100
+
+[[branch]]
+level = 0
+season = 0
+position = 1
+volume = 0
+p10 = 0.14614
+p01 = 0.75992
+pxx = 0.09395
+a = 2.8191
+b = 2.5512
+n = 479
+
+[[branch]]
+level = 0
+season = 0
+position = 1
+volume = 1
+p10 = 0.08055
+p01 = 0.66601
+pxx = 0.25344
+a = 0.9162
+b = 1.3895
+n = 509
+
+[[branch]]
+level = 0
+season = 0
+position = 1
+volume = 2
+p10 = 0.02947
+p01 = 0.61886
+pxx = 0.35167
+a = 0.8002
+b = 1.2476
+n = 509
+
+[[branch]]
+level = 0
+season = 0
+position = 1
+volume = 3
+p10 = 0.00251
+p01 = 0.38191
+pxx = 0.61558
+a = 0.6111
+b = 1.7043
+n = 398
+
+[[branch]]
+level = 0
+season = 0
+position = 2
+volume = 0
+p10 = 0.40036
+p01 = 0.42527
+pxx = 0.17438
+a = 2.3726
+b = 2.3328
+n = 562
+
+[[branch]]
+level = 0
+season = 0
+position = 2
+volume = 1
+p10 = 0.18973
+p01 = 0.34665
+pxx = 0.46362
+a = 0.9236
+b = 1.0801
+n = 701
+
+[[branch]]
+level = 0
+season = 0
+position = 2
+volume = 2
+p10 = 0.06927
+p01 = 0.25810
+pxx = 0.67263
+a = 0.7761
+b = 0.8848
+n = 895
+
+[[branch]]
+level = 0
+season = 0
+position = 2
+volume = 3
+p10 = 0.01893
+p01 = 0.10327
+pxx = 0.87780
+a = 1.0395
+b = 1.4629
+n = 1162
+
+[[branch]]
+level = 0
+season = 0
+position = 3
+volume = 0
+p10 = 0.56913
+p01 = 0.27010
+pxx = 0.16077
+a = 2.4995
+b = 1.9895
+n = 622
+
+[[branch]]
+level = 0
+season = 0
+position = 3
+volume = 1
+p10 = 0.31124
+p01 = 0.16466
+pxx = 0.52410
+a = 1.2196
+b = 0.8896
+n = 498
+
+[[branch]]
+level = 0
+season = 0
+position = 3
+volume = 2
+p10 = 0.15013
+p01 = 0.12977
+pxx = 0.72010
+a = 1.0800
+b = 0.7456
+n = 393
+
+[[branch]]
+level = 0
+season = 0
+position = 3
+volume = 3
+p10 = 0.07649
+p01 = 0.04249
+pxx = 0.88102
+a = 1.1779
+b = 0.9600
+n = 353
+
+[[branch]]
+level = 0
+season = 1
+position = 0
+volume = 0
+p10 = 0.25641
+p01 = 0.65527
+pxx = 0.08832
+a = 1.3354
+b = 1.2641
+n = 351
+
+[[branch]]
+level = 0
+season = 1
+position = 0
+volume = 1
+p10 = 0.13011
+p01 = 0.58736
+pxx = 0.28253
+a = 0.6685
+b = 0.5970
+n = 269
+
+[[branch]]
+level = 0
+season = 1
+position = 0
+volume = 2
+p10 = 0.06977
+p01 = 0.56744
+pxx = 0.36279
+a = 0.7317
+b = 0.7968
+n = 215
+
+[[branch]]
+level = 0
+season = 1
+position = 0
+volume = 3
+p10 = 0.07018
+p01 = 0.55556
+pxx = 0.37427
+a = 0.4990
+b = 0.6040
+n = 171
+
+[[branch]]
+level = 0
+season = 1
+position = 1
+volume = 0
+p10 = 0.09543
+p01 = 0.81710
+pxx = 0.08748
+a = 1.3018
+b = 1.8527
+n = 503
+
+[[branch]]
+level = 0
+season = 1
+position = 1
+volume = 1
+p10 = 0.06110
+p01 = 0.75356
+pxx = 0.18534
+a = 0.6700
+b = 0.8051
+n = 491
+
+[[branch]]
+level = 0
+season = 1
+position = 1
+volume = 2
+p10 = 0.00923
+p01 = 0.70295
+pxx = 0.28782
+a = 0.4797
+b = 0.7283
+n = 542
+
+[[branch]]
+level = 0
+season = 1
+position = 1
+volume = 3
+p10 = 0.00858
+p01 = 0.59442
+pxx = 0.39700
+a = 0.4794
+b = 1.3160
+n = 466
+
+[[branch]]
+level = 0
+season = 1
+position = 2
+volume = 0
+p10 = 0.29608
+p01 = 0.50798
+pxx = 0.19594
+a = 1.7129
+b = 1.7613
+n = 689
+
+[[branch]]
+level = 0
+season = 1
+position = 2
+volume = 1
+p10 = 0.12620
+p01 = 0.40264
+pxx = 0.47115
+a = 0.7772
+b = 0.9061
+n = 832
+
+[[branch]]
+level = 0
+season = 1
+position = 2
+volume = 2
+p10 = 0.05882
+p01 = 0.32353
+pxx = 0.61765
+a = 0.6191
+b = 0.8756
+n = 918
+
+[[branch]]
+level = 0
+season = 1
+position = 2
+volume = 3
+p10 = 0.01159
+p01 = 0.20321
+pxx = 0.78520
+a = 0.8457
+b = 1.4431
+n = 1122
+
+[[branch]]
+level = 0
+season = 1
+position = 3
+volume = 0
+p10 = 0.52733
+p01 = 0.31833
+pxx = 0.15434
+a = 1.5294
+b = 1.3315
+n = 622
+
+[[branch]]
+level = 0
+season = 1
+position = 3
+volume = 1
+p10 = 0.30561
+p01 = 0.22423
+pxx = 0.47016
+a = 0.7394
+b = 0.6416
+n = 553
+
+[[branch]]
+level = 0
+season = 1
+position = 3
+volume = 2
+p10 = 0.15532
+p01 = 0.20638
+pxx = 0.63830
+a = 0.8590
+b = 0.6997
+n = 470
+
+[[branch]]
+level = 0
+season = 1
+position = 3
+volume = 3
+p10 = 0.12176
+p01 = 0.10622
+pxx = 0.77202
+a = 1.0224
+b = 0.8280
+n = 386
+
+[[branch]]
+level = 1
+season = 0
+position = 0
+volume = 0
+p10 = 0.47059
+p01 = 0.42647
+pxx = 0.10294
+a = 2.9078
+b = 2.6943
+n = 408
+
+[[branch]]
+level = 1
+season = 0
+position = 0
+volume = 1
+p10 = 0.28821
+p01 = 0.37991
+pxx = 0.33188
+a = 1.3138
+b = 1.1865
+n = 229
+
+[[branch]]
+level = 1
+season = 0
+position = 0
+volume = 2
+p10 = 0.18750
+p01 = 0.27273
+pxx = 0.53977
+a = 0.8199
+b = 0.6868
+n = 176
+
+[[branch]]
+level = 1
+season = 0
+position = 0
+volume = 3
+p10 = 0.13095
+p01 = 0.19048
+pxx = 0.67857
+a = 0.8966
+b = 0.6714
+n = 84
+
+[[branch]]
+level = 1
+season = 0
+position = 1
+volume = 0
+p10 = 0.20946
+p01 = 0.67793
+pxx = 0.11261
+a = 2.5708
+b = 2.2285
+n = 444
+
+[[branch]]
+level = 1
+season = 0
+position = 1
+volume = 1
+p10 = 0.09289
+p01 = 0.58498
+pxx = 0.32213
+a = 0.9166
+b = 1.2987
+n = 506
+
+[[branch]]
+level = 1
+season = 0
+position = 1
+volume = 2
+p10 = 0.04044
+p01 = 0.48529
+pxx = 0.47426
+a = 0.7732
+b = 1.3194
+n = 544
+
+[[branch]]
+level = 1
+season = 0
+position = 1
+volume = 3
+p10 = 0.02078
+p01 = 0.31948
+pxx = 0.65974
+a = 0.9861
+b = 1.6657
+n = 385
+
+[[branch]]
+level = 1
+season = 0
+position = 2
+volume = 0
+p10 = 0.60714
+p01 = 0.24725
+pxx = 0.14560
+a = 3.3348
+b = 2.8595
+n = 364
+
+[[branch]]
+level = 1
+season = 0
+position = 2
+volume = 1
+p10 = 0.29485
+p01 = 0.18351
+pxx = 0.52165
+a = 1.1859
+b = 1.1580
+n = 485
+
+[[branch]]
+level = 1
+season = 0
+position = 2
+volume = 2
+p10 = 0.14214
+p01 = 0.10702
+pxx = 0.75084
+a = 0.8986
+b = 0.8540
+n = 598
+
+[[branch]]
+level = 1
+season = 0
+position = 2
+volume = 3
+p10 = 0.03653
+p01 = 0.03549
+pxx = 0.92797
+a = 1.1868
+b = 1.1616
+n = 958
+
+[[branch]]
+level = 1
+season = 0
+position = 3
+volume = 0
+p10 = 0.82255
+p01 = 0.09427
+pxx = 0.08318
+a = 3.4930
+b = 2.4460
+n = 541
+
+[[branch]]
+level = 1
+season = 0
+position = 3
+volume = 1
+p10 = 0.58810
+p01 = 0.05238
+pxx = 0.35952
+a = 1.4265
+b = 0.9516
+n = 420
+
+[[branch]]
+level = 1
+season = 0
+position = 3
+volume = 2
+p10 = 0.41358
+p01 = 0.02160
+pxx = 0.56481
+a = 1.5266
+b = 0.7753
+n = 324
+
+[[branch]]
+level = 1
+season = 0
+position = 3
+volume = 3
+p10 = 0.24800
+p01 = 0.01200
+pxx = 0.74000
+a = 1.5454
+b = 0.6639
+n = 250
+
+[[branch]]
+level = 1
+season = 1
+position = 0
+volume = 0
+p10 = 0.40486
+p01 = 0.48583
+pxx = 0.10931
+a = 2.6991
+b = 2.3318
+n = 494
+
+[[branch]]
+level = 1
+season = 1
+position = 0
+volume = 1
+p10 = 0.21739
+p01 = 0.35072
+pxx = 0.43188
+a = 0.9176
+b = 0.7785
+n = 345
+
+[[branch]]
+level = 1
+season = 1
+position = 0
+volume = 2
+p10 = 0.18462
+p01 = 0.35692
+pxx = 0.45846
+a = 0.6702
+b = 0.6123
+n = 325
+
+[[branch]]
+level = 1
+season = 1
+position = 0
+volume = 3
+p10 = 0.08714
+p01 = 0.43568
+pxx = 0.47718
+a = 0.7187
+b = 0.6035
+n = 241
+
+[[branch]]
+level = 1
+season = 1
+position = 1
+volume = 0
+p10 = 0.21587
+p01 = 0.68635
+pxx = 0.09779
+a = 1.5156
+b = 1.6443
+n = 542
+
+[[branch]]
+level = 1
+season = 1
+position = 1
+volume = 1
+p10 = 0.14159
+p01 = 0.56283
+pxx = 0.29558
+a = 0.6296
+b = 0.9073
+n = 565
+
+[[branch]]
+level = 1
+season = 1
+position = 1
+volume = 2
+p10 = 0.04376
+p01 = 0.52026
+pxx = 0.43598
+a = 0.6088
+b = 0.9211
+n = 617
+
+[[branch]]
+level = 1
+season = 1
+position = 1
+volume = 3
+p10 = 0.02051
+p01 = 0.43590
+pxx = 0.54359
+a = 0.7041
+b = 1.1730
+n = 585
+
+[[branch]]
+level = 1
+season = 1
+position = 2
+volume = 0
+p10 = 0.47837
+p01 = 0.32824
+pxx = 0.19338
+a = 2.1359
+b = 2.3013
+n = 393
+
+[[branch]]
+level = 1
+season = 1
+position = 2
+volume = 1
+p10 = 0.19543
+p01 = 0.22453
+pxx = 0.58004
+a = 0.8695
+b = 0.9205
+n = 481
+
+[[branch]]
+level = 1
+season = 1
+position = 2
+volume = 2
+p10 = 0.09141
+p01 = 0.18830
+pxx = 0.72029
+a = 0.8523
+b = 0.8698
+n = 547
+
+[[branch]]
+level = 1
+season = 1
+position = 2
+volume = 3
+p10 = 0.02584
+p01 = 0.11240
+pxx = 0.86176
+a = 1.2079
+b = 1.1964
+n = 774
+
+[[branch]]
+level = 1
+season = 1
+position = 3
+volume = 0
+p10 = 0.75000
+p01 = 0.15890
+pxx = 0.09110
+a = 2.9916
+b = 2.3241
+n = 472
+
+[[branch]]
+level = 1
+season = 1
+position = 3
+volume = 1
+p10 = 0.52099
+p01 = 0.09136
+pxx = 0.38765
+a = 1.2306
+b = 0.8252
+n = 405
+
+[[branch]]
+level = 1
+season = 1
+position = 3
+volume = 2
+p10 = 0.33429
+p01 = 0.06340
+pxx = 0.60231
+a = 0.7950
+b = 0.4900
+n = 347
+
+[[branch]]
+level = 1
+season = 1
+position = 3
+volume = 3
+p10 = 0.14894
+p01 = 0.09362
+pxx = 0.75745
+a = 1.0370
+b = 0.5967
+n = 235
+
+[[branch]]
+level = 2
+season = 0
+position = 0
+volume = 0
+p10 = 0.45305
+p01 = 0.43909
+pxx = 0.10787
+a = 4.4889
+b = 4.0217
+n = 788
+
+[[branch]]
+level = 2
+season = 0
+position = 0
+volume = 1
+p10 = 0.29056
+p01 = 0.30751
+pxx = 0.40194
+a = 1.4995
+b = 1.3484
+n = 413
+
+[[branch]]
+level = 2
+season = 0
+position = 0
+volume = 2
+p10 = 0.14737
+p01 = 0.21754
+pxx = 0.63509
+a = 1.0630
+b = 1.0016
+n = 285
+
+[[branch]]
+level = 2
+season = 0
+position = 0
+volume = 3
+p10 = 0.08929
+p01 = 0.12500
+pxx = 0.78571
+a = 1.0626
+b = 1.1755
+n = 112
+
+[[branch]]
+level = 2
+season = 0
+position = 1
+volume = 0
+p10 = 0.17629
+p01 = 0.73033
+pxx = 0.09339
+a = 3.6489
+b = 4.0528
+n = 953
+
+[[branch]]
+level = 2
+season = 0
+position = 1
+volume = 1
+p10 = 0.07660
+p01 = 0.57971
+pxx = 0.34369
+a = 1.2464
+b = 1.5431
+n = 966
+
+[[branch]]
+level = 2
+season = 0
+position = 1
+volume = 2
+p10 = 0.02295
+p01 = 0.42951
+pxx = 0.54754
+a = 0.8400
+b = 1.4134
+n = 915
+
+[[branch]]
+level = 2
+season = 0
+position = 1
+volume = 3
+p10 = 0.01124
+p01 = 0.20225
+pxx = 0.78652
+a = 0.9658
+b = 1.9627
+n = 712
+
+[[branch]]
+level = 2
+season = 0
+position = 2
+volume = 0
+p10 = 0.43789
+p01 = 0.33789
+pxx = 0.22421
+a = 3.7472
+b = 3.4978
+n = 950
+
+[[branch]]
+level = 2
+season = 0
+position = 2
+volume = 1
+p10 = 0.20319
+p01 = 0.20558
+pxx = 0.59124
+a = 1.6040
+b = 1.3458
+n = 1255
+
+[[branch]]
+level = 2
+season = 0
+position = 2
+volume = 2
+p10 = 0.09676
+p01 = 0.07942
+pxx = 0.82383
+a = 1.3611
+b = 1.2110
+n = 1788
+
+[[branch]]
+level = 2
+season = 0
+position = 2
+volume = 3
+p10 = 0.01799
+p01 = 0.01721
+pxx = 0.96480
+a = 1.9004
+b = 1.8070
+n = 2557
+
+[[branch]]
+level = 2
+season = 0
+position = 3
+volume = 0
+p10 = 0.71387
+p01 = 0.16058
+pxx = 0.12555
+a = 5.0836
+b = 4.3267
+n = 1370
+
+[[branch]]
+level = 2
+season = 0
+position = 3
+volume = 1
+p10 = 0.52111
+p01 = 0.06488
+pxx = 0.41401
+a = 1.9564
+b = 1.1065
+n = 971
+
+[[branch]]
+level = 2
+season = 0
+position = 3
+volume = 2
+p10 = 0.33506
+p01 = 0.02727
+pxx = 0.63766
+a = 1.7125
+b = 0.7865
+n = 770
+
+[[branch]]
+level = 2
+season = 0
+position = 3
+volume = 3
+p10 = 0.15625
+p01 = 0.00962
+pxx = 0.83413
+a = 1.9135
+b = 0.8348
+n = 416
+
+[[branch]]
+level = 2
+season = 1
+position = 0
+volume = 0
+p10 = 0.45391
+p01 = 0.45508
+pxx = 0.09102
+a = 2.9176
+b = 2.4560
+n = 857
+
+[[branch]]
+level = 2
+season = 1
+position = 0
+volume = 1
+p10 = 0.32252
+p01 = 0.36260
+pxx = 0.31489
+a = 1.1129
+b = 0.8741
+n = 524
+
+[[branch]]
+level = 2
+season = 1
+position = 0
+volume = 2
+p10 = 0.28856
+p01 = 0.27612
+pxx = 0.43532
+a = 0.9462
+b = 0.6443
+n = 402
+
+[[branch]]
+level = 2
+season = 1
+position = 0
+volume = 3
+p10 = 0.16022
+p01 = 0.22376
+pxx = 0.61602
+a = 0.6177
+b = 0.4640
+n = 362
+
+[[branch]]
+level = 2
+season = 1
+position = 1
+volume = 0
+p10 = 0.22093
+p01 = 0.69979
+pxx = 0.07928
+a = 3.0688
+b = 2.9828
+n = 946
+
+[[branch]]
+level = 2
+season = 1
+position = 1
+volume = 1
+p10 = 0.09677
+p01 = 0.58662
+pxx = 0.31661
+a = 0.8361
+b = 1.2048
+n = 837
+
+[[branch]]
+level = 2
+season = 1
+position = 1
+volume = 2
+p10 = 0.06531
+p01 = 0.42612
+pxx = 0.50857
+a = 0.7379
+b = 0.9552
+n = 934
+
+[[branch]]
+level = 2
+season = 1
+position = 1
+volume = 3
+p10 = 0.03646
+p01 = 0.32265
+pxx = 0.64088
+a = 0.7408
+b = 0.8967
+n = 905
+
+[[branch]]
+level = 2
+season = 1
+position = 2
+volume = 0
+p10 = 0.44744
+p01 = 0.36355
+pxx = 0.18901
+a = 2.3947
+b = 2.1644
+n = 1037
+
+[[branch]]
+level = 2
+season = 1
+position = 2
+volume = 1
+p10 = 0.21878
+p01 = 0.20735
+pxx = 0.57388
+a = 1.1023
+b = 1.0852
+n = 1225
+
+[[branch]]
+level = 2
+season = 1
+position = 2
+volume = 2
+p10 = 0.09112
+p01 = 0.11085
+pxx = 0.79803
+a = 1.0148
+b = 0.9982
+n = 1723
+
+[[branch]]
+level = 2
+season = 1
+position = 2
+volume = 3
+p10 = 0.02432
+p01 = 0.05145
+pxx = 0.92423
+a = 1.5819
+b = 1.5531
+n = 2138
+
+[[branch]]
+level = 2
+season = 1
+position = 3
+volume = 0
+p10 = 0.68966
+p01 = 0.18891
+pxx = 0.12144
+a = 2.9926
+b = 2.3792
+n = 1334
+
+[[branch]]
+level = 2
+season = 1
+position = 3
+volume = 1
+p10 = 0.53793
+p01 = 0.10443
+pxx = 0.35764
+a = 1.3748
+b = 0.9042
+n = 1015
+
+[[branch]]
+level = 2
+season = 1
+position = 3
+volume = 2
+p10 = 0.34836
+p01 = 0.06456
+pxx = 0.58709
+a = 1.1862
+b = 0.6335
+n = 821
+
+[[branch]]
+level = 2
+season = 1
+position = 3
+volume = 3
+p10 = 0.21019
+p01 = 0.04883
+pxx = 0.74098
+a = 1.3772
+b = 0.5380
+n = 471
+
+[[branch]]
+level = 3
+season = 0
+position = 0
+volume = 0
+p10 = 0.46260
+p01 = 0.42927
+pxx = 0.10813
+a = 11.7547
+b = 11.1240
+n = 1230
+
+[[branch]]
+level = 3
+season = 0
+position = 0
+volume = 1
+p10 = 0.30697
+p01 = 0.27684
+pxx = 0.41620
+a = 1.6264
+b = 1.4156
+n = 531
+
+[[branch]]
+level = 3
+season = 0
+position = 0
+volume = 2
+p10 = 0.14943
+p01 = 0.19923
+pxx = 0.65134
+a = 1.1278
+b = 0.9036
+n = 261
+
+[[branch]]
+level = 3
+season = 0
+position = 0
+volume = 3
+p10 = 0.07609
+p01 = 0.18478
+pxx = 0.73913
+a = 1.1689
+b = 1.0707
+n = 92
+
+[[branch]]
+level = 3
+season = 0
+position = 1
+volume = 0
+p10 = 0.17056
+p01 = 0.70562
+pxx = 0.12382
+a = 7.1558
+b = 7.9253
+n = 1583
+
+[[branch]]
+level = 3
+season = 0
+position = 1
+volume = 1
+p10 = 0.05481
+p01 = 0.56519
+pxx = 0.38000
+a = 1.4500
+b = 1.9956
+n = 1350
+
+[[branch]]
+level = 3
+season = 0
+position = 1
+volume = 2
+p10 = 0.02441
+p01 = 0.33686
+pxx = 0.63873
+a = 1.1183
+b = 2.0467
+n = 1229
+
+[[branch]]
+level = 3
+season = 0
+position = 1
+volume = 3
+p10 = 0.00278
+p01 = 0.17917
+pxx = 0.81806
+a = 1.1983
+b = 2.1861
+n = 720
+
+[[branch]]
+level = 3
+season = 0
+position = 2
+volume = 0
+p10 = 0.41559
+p01 = 0.35670
+pxx = 0.22771
+a = 7.1811
+b = 7.2403
+n = 1783
+
+[[branch]]
+level = 3
+season = 0
+position = 2
+volume = 1
+p10 = 0.15947
+p01 = 0.13741
+pxx = 0.70312
+a = 1.8724
+b = 1.8112
+n = 2176
+
+[[branch]]
+level = 3
+season = 0
+position = 2
+volume = 2
+p10 = 0.05784
+p01 = 0.05023
+pxx = 0.89193
+a = 1.8270
+b = 1.7108
+n = 3285
+
+[[branch]]
+level = 3
+season = 0
+position = 2
+volume = 3
+p10 = 0.01199
+p01 = 0.01244
+pxx = 0.97558
+a = 2.7803
+b = 2.6603
+n = 4422
+
+[[branch]]
+level = 3
+season = 0
+position = 3
+volume = 0
+p10 = 0.70670
+p01 = 0.17225
+pxx = 0.12104
+a = 9.8344
+b = 8.8521
+n = 2148
+
+[[branch]]
+level = 3
+season = 0
+position = 3
+volume = 1
+p10 = 0.46288
+p01 = 0.06714
+pxx = 0.46998
+a = 2.2766
+b = 1.4600
+n = 1266
+
+[[branch]]
+level = 3
+season = 0
+position = 3
+volume = 2
+p10 = 0.27637
+p01 = 0.02848
+pxx = 0.69515
+a = 1.8684
+b = 0.9719
+n = 948
+
+[[branch]]
+level = 3
+season = 0
+position = 3
+volume = 3
+p10 = 0.12648
+p01 = 0.01186
+pxx = 0.86166
+a = 2.3279
+b = 0.9935
+n = 506
+
+[[branch]]
+level = 3
+season = 1
+position = 0
+volume = 0
+p10 = 0.47519
+p01 = 0.44286
+pxx = 0.08195
+a = 5.4170
+b = 5.0800
+n = 1330
+
+[[branch]]
+level = 3
+season = 1
+position = 0
+volume = 1
+p10 = 0.30323
+p01 = 0.33962
+pxx = 0.35714
+a = 1.5526
+b = 1.4583
+n = 742
+
+[[branch]]
+level = 3
+season = 1
+position = 0
+volume = 2
+p10 = 0.23359
+p01 = 0.31467
+pxx = 0.45174
+a = 0.9169
+b = 0.6992
+n = 518
+
+[[branch]]
+level = 3
+season = 1
+position = 0
+volume = 3
+p10 = 0.22762
+p01 = 0.21228
+pxx = 0.56010
+a = 0.7836
+b = 0.5358
+n = 391
+
+[[branch]]
+level = 3
+season = 1
+position = 1
+volume = 0
+p10 = 0.20810
+p01 = 0.70398
+pxx = 0.08791
+a = 4.2699
+b = 4.5217
+n = 1456
+
+[[branch]]
+level = 3
+season = 1
+position = 1
+volume = 1
+p10 = 0.08326
+p01 = 0.55160
+pxx = 0.36513
+a = 1.1969
+b = 1.5470
+n = 1153
+
+[[branch]]
+level = 3
+season = 1
+position = 1
+volume = 2
+p10 = 0.05255
+p01 = 0.44382
+pxx = 0.50364
+a = 0.7917
+b = 1.2604
+n = 1237
+
+[[branch]]
+level = 3
+season = 1
+position = 1
+volume = 3
+p10 = 0.02904
+p01 = 0.33134
+pxx = 0.63962
+a = 0.7946
+b = 1.0822
+n = 1171
+
+[[branch]]
+level = 3
+season = 1
+position = 2
+volume = 0
+p10 = 0.43283
+p01 = 0.34918
+pxx = 0.21800
+a = 4.6665
+b = 4.4200
+n = 1578
+
+[[branch]]
+level = 3
+season = 1
+position = 2
+volume = 1
+p10 = 0.17020
+p01 = 0.18283
+pxx = 0.64697
+a = 1.5814
+b = 1.5169
+n = 1980
+
+[[branch]]
+level = 3
+season = 1
+position = 2
+volume = 2
+p10 = 0.06498
+p01 = 0.07631
+pxx = 0.85871
+a = 1.5456
+b = 1.4575
+n = 3001
+
+[[branch]]
+level = 3
+season = 1
+position = 2
+volume = 3
+p10 = 0.01897
+p01 = 0.03236
+pxx = 0.94868
+a = 1.9989
+b = 1.8555
+n = 3585
+
+[[branch]]
+level = 3
+season = 1
+position = 3
+volume = 0
+p10 = 0.69931
+p01 = 0.18258
+pxx = 0.11811
+a = 5.1929
+b = 4.3695
+n = 2032
+
+[[branch]]
+level = 3
+season = 1
+position = 3
+volume = 1
+p10 = 0.51467
+p01 = 0.07223
+pxx = 0.41309
+a = 1.6744
+b = 1.0717
+n = 1329
+
+[[branch]]
+level = 3
+season = 1
+position = 3
+volume = 2
+p10 = 0.34171
+p01 = 0.05773
+pxx = 0.60056
+a = 1.3833
+b = 0.6989
+n = 1074
+
+[[branch]]
+level = 3
+season = 1
+position = 3
+volume = 3
+p10 = 0.25671
+p01 = 0.02685
+pxx = 0.71644
+a = 1.5020
+b = 0.6431
+n = 596
+
+[[branch]]
+level = 4
+season = 0
+position = 0
+volume = 0
+p10 = 0.45068
+p01 = 0.47314
+pxx = 0.07617
+a = 124999.5000
+b = 124999.5000
+n = 2048
+
+[[branch]]
+level = 4
+season = 0
+position = 0
+volume = 1
+p10 = 0.27153
+p01 = 0.26423
+pxx = 0.46423
+a = 2.1947
+b = 2.0905
+n = 685
+
+[[branch]]
+level = 4
+season = 0
+position = 0
+volume = 2
+p10 = 0.18052
+p01 = 0.15473
+pxx = 0.66476
+a = 1.3477
+b = 1.3197
+n = 349
+
+[[branch]]
+level = 4
+season = 0
+position = 0
+volume = 3
+p10 = 0.12389
+p01 = 0.13274
+pxx = 0.74336
+a = 1.1473
+b = 0.8379
+n = 113
+
+[[branch]]
+level = 4
+season = 0
+position = 1
+volume = 0
+p10 = 0.20032
+p01 = 0.72180
+pxx = 0.07788
+a = 124999.5000
+b = 124999.5000
+n = 2491
+
+[[branch]]
+level = 4
+season = 0
+position = 1
+volume = 1
+p10 = 0.06595
+p01 = 0.50378
+pxx = 0.43027
+a = 2.4191
+b = 3.3888
+n = 1850
+
+[[branch]]
+level = 4
+season = 0
+position = 1
+volume = 2
+p10 = 0.02003
+p01 = 0.26569
+pxx = 0.71429
+a = 1.4262
+b = 2.4138
+n = 1498
+
+[[branch]]
+level = 4
+season = 0
+position = 1
+volume = 3
+p10 = 0.00507
+p01 = 0.16223
+pxx = 0.83270
+a = 1.1773
+b = 2.1871
+n = 789
+
+[[branch]]
+level = 4
+season = 0
+position = 2
+volume = 0
+p10 = 0.42824
+p01 = 0.37409
+pxx = 0.19767
+a = 124999.5000
+b = 124999.5000
+n = 3010
+
+[[branch]]
+level = 4
+season = 0
+position = 2
+volume = 1
+p10 = 0.14497
+p01 = 0.14268
+pxx = 0.71236
+a = 2.8086
+b = 2.6540
+n = 3925
+
+[[branch]]
+level = 4
+season = 0
+position = 2
+volume = 2
+p10 = 0.03745
+p01 = 0.03745
+pxx = 0.92511
+a = 2.6384
+b = 2.4938
+n = 6409
+
+[[branch]]
+level = 4
+season = 0
+position = 2
+volume = 3
+p10 = 0.00755
+p01 = 0.00940
+pxx = 0.98305
+a = 3.7333
+b = 3.6749
+n = 7551
+
+[[branch]]
+level = 4
+season = 0
+position = 3
+volume = 0
+p10 = 0.69061
+p01 = 0.20734
+pxx = 0.10205
+a = 124999.5000
+b = 124999.5000
+n = 3077
+
+[[branch]]
+level = 4
+season = 0
+position = 3
+volume = 1
+p10 = 0.41124
+p01 = 0.06461
+pxx = 0.52416
+a = 3.3865
+b = 2.3195
+n = 1780
+
+[[branch]]
+level = 4
+season = 0
+position = 3
+volume = 2
+p10 = 0.27341
+p01 = 0.02759
+pxx = 0.69900
+a = 2.5490
+b = 1.3668
+n = 1196
+
+[[branch]]
+level = 4
+season = 0
+position = 3
+volume = 3
+p10 = 0.13298
+p01 = 0.01596
+pxx = 0.85106
+a = 2.0515
+b = 0.9830
+n = 564
+
+[[branch]]
+level = 4
+season = 1
+position = 0
+volume = 0
+p10 = 0.47267
+p01 = 0.47799
+pxx = 0.04935
+a = 124999.5000
+b = 124999.5000
+n = 2067
+
+[[branch]]
+level = 4
+season = 1
+position = 0
+volume = 1
+p10 = 0.26993
+p01 = 0.27311
+pxx = 0.45696
+a = 1.9589
+b = 1.6926
+n = 941
+
+[[branch]]
+level = 4
+season = 1
+position = 0
+volume = 2
+p10 = 0.25871
+p01 = 0.26036
+pxx = 0.48093
+a = 1.1591
+b = 0.8058
+n = 603
+
+[[branch]]
+level = 4
+season = 1
+position = 0
+volume = 3
+p10 = 0.18075
+p01 = 0.19249
+pxx = 0.62676
+a = 0.8486
+b = 0.4944
+n = 426
+
+[[branch]]
+level = 4
+season = 1
+position = 1
+volume = 0
+p10 = 0.20168
+p01 = 0.73842
+pxx = 0.05990
+a = 124999.5000
+b = 124999.5000
+n = 2137
+
+[[branch]]
+level = 4
+season = 1
+position = 1
+volume = 1
+p10 = 0.07802
+p01 = 0.46868
+pxx = 0.45330
+a = 1.6485
+b = 2.1914
+n = 1820
+
+[[branch]]
+level = 4
+season = 1
+position = 1
+volume = 2
+p10 = 0.03089
+p01 = 0.42848
+pxx = 0.54063
+a = 0.9543
+b = 1.3671
+n = 1489
+
+[[branch]]
+level = 4
+season = 1
+position = 1
+volume = 3
+p10 = 0.02727
+p01 = 0.31766
+pxx = 0.65508
+a = 0.7643
+b = 1.0459
+n = 1467
+
+[[branch]]
+level = 4
+season = 1
+position = 2
+volume = 0
+p10 = 0.47303
+p01 = 0.40711
+pxx = 0.11986
+a = 124999.5000
+b = 124999.5000
+n = 2336
+
+[[branch]]
+level = 4
+season = 1
+position = 2
+volume = 1
+p10 = 0.11490
+p01 = 0.11962
+pxx = 0.76548
+a = 2.1716
+b = 2.0480
+n = 4021
+
+[[branch]]
+level = 4
+season = 1
+position = 2
+volume = 2
+p10 = 0.05429
+p01 = 0.05370
+pxx = 0.89200
+a = 2.0096
+b = 1.9381
+n = 5065
+
+[[branch]]
+level = 4
+season = 1
+position = 2
+volume = 3
+p10 = 0.01248
+p01 = 0.01938
+pxx = 0.96814
+a = 2.5141
+b = 2.4093
+n = 6089
+
+[[branch]]
+level = 4
+season = 1
+position = 3
+volume = 0
+p10 = 0.73929
+p01 = 0.19528
+pxx = 0.06543
+a = 124999.5000
+b = 124999.5000
+n = 2965
+
+[[branch]]
+level = 4
+season = 1
+position = 3
+volume = 1
+p10 = 0.38442
+p01 = 0.06448
+pxx = 0.55109
+a = 2.6726
+b = 1.7262
+n = 2016
+
+[[branch]]
+level = 4
+season = 1
+position = 3
+volume = 2
+p10 = 0.32580
+p01 = 0.04020
+pxx = 0.63400
+a = 1.8790
+b = 0.8676
+n = 1194
+
+[[branch]]
+level = 4
+season = 1
+position = 3
+volume = 3
+p10 = 0.21362
+p01 = 0.02937
+pxx = 0.75701
+a = 1.7344
+b = 0.6381
+n = 749

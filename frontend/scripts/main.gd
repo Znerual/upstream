@@ -9,6 +9,7 @@ extends Node3D
 ##   UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]  order floodplain reconnections before the first season
 ##                          (built after 8 seasons; screenshots of the Floodplains view)
 ##   UPSTREAM_PLAN_RECHARGE=kind:unit=m3d[,...]  order managed-recharge works before the first season
+##   UPSTREAM_PLAN_STORM=unit=percent[,...]  order storm-water retention basins before the first season
 ##   UPSTREAM_SCREENSHOT=P  save a PNG of the viewport to P, then quit
 ##   UPSTREAM_TOOL=ID       open build mode with the tool (reservoir, wells, pipeline, treatment, station, landuse, wastewater,
 ##                          wetland, floodplain, storm_water, soil_care, hydropower, hydropower_upgrade, pumped_storage; UPSTREAM_WETLAND_SHARE=P sets the wetland
@@ -559,6 +560,13 @@ func _screenshot_run(path: String) -> void:
 			var err: String = actions.api.plan("floodplain", {"unit": int(parts[0]), "hectares": float(parts[1])}) if parts.size() == 2 else "expected unit=hectares"
 			if err != "":
 				push_warning("UPSTREAM_PLAN_FLOODPLAIN %s: %s" % [entry, err])
+	# Storm-water retention basins, "unit=percent" of the sealed area.
+	if actions != null and OS.get_environment("UPSTREAM_PLAN_STORM") != "":
+		for entry in OS.get_environment("UPSTREAM_PLAN_STORM").split(",", false):
+			var parts := entry.split("=")
+			var err: String = actions.api.plan("storm_water", {"unit": int(parts[0]), "measure": "retention", "share": float(parts[1]) / 100.0}) if parts.size() == 2 else "expected unit=percent"
+			if err != "":
+				push_warning("UPSTREAM_PLAN_STORM %s: %s" % [entry, err])
 	# Managed recharge orders, "kind:unit=m3/day" (kind infiltration_basin, injection_well,
 	# bank_filtration).
 	if actions != null and OS.get_environment("UPSTREAM_PLAN_RECHARGE") != "":

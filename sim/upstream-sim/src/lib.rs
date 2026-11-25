@@ -23,6 +23,8 @@
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
 //! - [`sediment`]: soil erosion (daily RUSLE), sediment delivery and transport, reservoir sedimentation.
 //! - [`land_levers`]: riparian buffer strips, field drainage, peatland rewetting (roadmap item 21).
+//! - [`subdaily`]: hourly step nested in the daily model (storms, flash floods, storm basins).
+//! - [`rain_cascade`]: disaggregation of daily rain into hours (multiplicative cascade).
 //! - [`managed_recharge`]: infiltration basins, injection wells and bank filtration with clogging
 //!   (roadmap item 20).
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
@@ -86,11 +88,13 @@ pub mod pet;
 pub mod pgw;
 pub mod population;
 pub mod quality;
+pub mod rain_cascade;
 pub mod river;
 pub mod sediment;
 pub mod snow;
 pub mod soil;
 pub mod stormwater;
+pub mod subdaily;
 pub mod terrain;
 pub mod turbulent;
 pub mod water_use;

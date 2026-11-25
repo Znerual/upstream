@@ -38,6 +38,7 @@ use crate::river::{ReachInput, RiverDay};
 use crate::sediment::{SedimentDay, SedimentLayer, UnitInput as SedimentInput};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::stormwater::DetentionBasin;
+use crate::subdaily::{SubdailyLayer, UnitHours};
 use crate::water_use::allocate::{self, Allocation, Law, Model, Node, Source, SourceKind};
 use crate::water_use::river_call::{self, RiverCall, RiverGraph};
 use crate::wetland::WetlandLayer;
@@ -645,6 +646,8 @@ pub struct BasinDay {
     /// Water the managed-recharge works of every unit took from its reach (empty without them),
     /// m3; it enters the aquifer the next day.
     pub managed_recharge: Vec<RechargeFlows>,
+    /// Hours of the nested units (`None` for the others; empty without the sub-daily layer).
+    pub subdaily: Vec<Option<UnitHours>>,
 }
 
 /// Basin state.
@@ -701,6 +704,9 @@ pub struct Basin {
     /// Managed aquifer recharge ([`crate::managed_recharge`]): river water and treated effluent
     /// taken at the reaches and put into the aquifer cells; `None`: none.
     pub managed_recharge: Option<RechargeLayer>,
+    /// Hourly step nested in the daily model for some units ([`crate::subdaily`]); `None` (and
+    /// units not nested) run the daily model unchanged.
+    pub subdaily: Option<SubdailyLayer>,
     /// Land share of every unit (1 minus the reference area of its water body); land
     /// fluxes and stores count only on this share, so rain on a lake is not counted twice.
     land_fraction: Vec<f64>,
@@ -736,6 +742,7 @@ impl Basin {
             drain_capture: 0.0,
             sediment: None,
             managed_recharge: None,
+            subdaily: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
         }
@@ -1373,6 +1380,18 @@ impl Basin {
         });
         let lower_zone = self.aquifer.is_none();
         let day_of_year = self.day_of_year;
+        // Sub-daily step: the day's rain of the nested units in hours.
+        let n_all = forcing.len();
+        let mut fast_mm = vec![0.0; n_all];
+        let mut storm_hours: Vec<Option<([f64; 24], [f64; 24])>> = vec![None; n_all];
+        let mut storm_inflow_mm = vec![0.0; n_all];
+        if let Some(sd) = self.subdaily.as_mut() {
+            let p: Vec<f64> = forcing.iter().map(|f| f.precipitation).collect();
+            sd.begin_day(&p, day_of_year);
+        }
+        let shapes: Vec<Option<[f64; 24]>> = (0..n_all)
+            .map(|i| self.subdaily.as_ref().and_then(|s| s.shape(i)))
+            .collect();
         for (i, (((state, f), reach), &land)) in self
             .columns
             .iter_mut()
@@ -1387,12 +1406,15 @@ impl Basin {
             let compacted;
             let c = self.compaction.get(i).copied().unwrap_or(0.0);
             let reference = self.compaction_reference;
+            let hours = shapes[i];
             let p = match &p.layers {
-                Some(_) if c > 0.0 || reference > 0.0 => {
+                Some(_) if c > 0.0 || reference > 0.0 || hours.is_some() => {
                     let mut q = p.clone();
                     if let Some(l) = q.layers.as_mut() {
                         l.compaction = c;
                         l.compaction_reference = reference;
+                        // A nested unit: the infiltration excess of the hourly rain.
+                        l.rain_hours = hours;
                     }
                     compacted = q;
                     &compacted
@@ -1466,6 +1488,7 @@ impl Basin {
                 day.runoff += w * drain;
                 day.recharge -= w * drain;
             }
+            fast_mm[i] = land * flux.fast_runoff;
             runoff.push(land * (flux.runoff() + drain));
             recharge.push(if lower_zone {
                 0.0
@@ -1479,7 +1502,17 @@ impl Basin {
             {
                 let m3_per_mm = reach.area_km2 * 1000.0;
                 let inflow_mm = (land * cover.last_sealed()[i]).min(runoff[i]);
-                let b = sb.step(inflow_mm * m3_per_mm);
+                let b = match shapes[i] {
+                    // A nested unit: the basin steps by the hour, its throttle cuts the peak.
+                    Some(shape) => {
+                        let inflow = shape.map(|s| s * inflow_mm * m3_per_mm);
+                        let (b, out) = sb.step_hours(&inflow);
+                        storm_hours[i] = Some((inflow, out));
+                        storm_inflow_mm[i] = inflow_mm;
+                        b
+                    }
+                    None => sb.step(inflow_mm * m3_per_mm),
+                };
                 let out_mm = b.outflow_m3 / m3_per_mm;
                 let seep_mm = b.seepage_m3 / m3_per_mm;
                 let unit_w = reach.area_km2 / self.total_area_km2;
@@ -1803,6 +1836,7 @@ impl Basin {
                 / self.total_area_km2;
         }
         day.unit_runoff_mm = runoff.clone();
+        let local_runoff_mm = runoff.clone();
         let river: RiverDay =
             self.river
                 .step_with(&runoff, self.params.velocity_ms, &inputs, self.day_of_year);
@@ -1811,6 +1845,19 @@ impl Basin {
             river.floodplain_evaporation_m3.iter().sum::<f64>() / (self.total_area_km2 * 1000.0);
         let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
         day.withdrawn_m3 += river_withdrawn;
+        // Sub-daily hours of the nested units: local quick flow through the hourly reservoir.
+        if let Some(sd) = self.subdaily.as_mut() {
+            day.subdaily = (0..n)
+                .map(|i| {
+                    if !sd.is_nested(i) {
+                        return None;
+                    }
+                    let m3_per_mm = self.river.reaches[i].area_km2 * 1000.0;
+                    let storm = storm_hours[i].as_ref().map(|(a, b)| (a, b));
+                    Some(sd.end_day(i, local_runoff_mm[i] * m3_per_mm, storm, river.outflow[i]))
+                })
+                .collect();
+        }
         if let (Some(layer), Some(e)) = (self.sediment.as_mut(), erosion.as_ref()) {
             day.sediment = Some(layer.step(
                 e,
@@ -2229,6 +2276,75 @@ mod tests {
                 length_km: 2.0,
             },
         ]
+    }
+
+    /// Sub-daily nesting: without the layer the basin is the daily model; with it the nested
+    /// unit's convective days shed more infiltration excess (the cascade's bursts against the
+    /// hourly capacity), its instantaneous peak lies above the daily outflow, the other units
+    /// are untouched and the water balance closes.
+    #[test]
+    fn nested_units_shed_more_storm_runoff_and_keep_the_balance() {
+        use crate::rain_cascade::CascadeParams;
+        use crate::subdaily::SubdailyLayer;
+        let run = |nested: Option<Vec<bool>>| {
+            let land = Params {
+                layers: Some(crate::soil::SoilLayers {
+                    infiltration_capacity_mm: 150.0,
+                    ..crate::soil::SoilLayers::default()
+                }),
+                ..Params::default()
+            };
+            let mut basin = Basin::new(
+                reaches(),
+                BasinParams {
+                    land,
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            );
+            if let Some(n) = nested {
+                basin.subdaily = Some(SubdailyLayer::new(
+                    CascadeParams::default(),
+                    n,
+                    vec![1.5; 3],
+                    9,
+                ));
+            }
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q) = (0.0, 0.0, 0.0);
+            let mut peaks = Vec::new();
+            for day in 0..400usize {
+                // Summer storms: a heavy day every week.
+                let forcing: Vec<Forcing> = (0..3)
+                    .map(|_| Forcing {
+                        precipitation: if day % 7 == 3 { 45.0 } else { 1.0 },
+                        temperature: 18.0,
+                        pet: 3.0,
+                    })
+                    .collect();
+                let d = basin.step(&forcing);
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                if let Some(Some(h)) = d.subdaily.first() {
+                    assert!(h.peak_m3s >= h.daily_m3s - 1e-12);
+                    peaks.push(h.peak_m3s / h.daily_m3s.max(1e-9));
+                }
+            }
+            let error = start + p - et - q - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+            (q, peaks, basin.columns[1].soil)
+        };
+        let (q_daily, none, soil1_daily) = run(None);
+        assert!(none.is_empty());
+        let (q_nested, peaks, soil1_nested) = run(Some(vec![true, false, false]));
+        assert!(q_nested > q_daily, "{q_nested} {q_daily}");
+        assert!(peaks.iter().any(|r| *r > 1.2), "{peaks:?}");
+        // Unit 1 is not nested: its soil follows the daily model exactly.
+        assert_eq!(soil1_daily, soil1_nested);
     }
 
     #[test]

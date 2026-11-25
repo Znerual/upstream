@@ -62,6 +62,7 @@ mod irrigation_cmd;
 mod landcover_cmd;
 mod modflow_cmd;
 mod quality_cmd;
+mod rain_cmd;
 mod sediment_cmd;
 mod waterbodies_cmd;
 mod weather_cmd;
@@ -2490,6 +2491,7 @@ fn main() {
         (Some("weather"), Some(sub)) => weather_cmd::run(sub, args.get(3..).unwrap_or(&[])),
         (Some("quality"), Some(dir)) => quality_cmd::run(dir, args.get(3..).unwrap_or(&[])),
         (Some("sediment"), Some(_)) => sediment_cmd::run(args.get(2..).unwrap_or(&[])),
+        (Some("rain"), Some(_)) => rain_cmd::run(args.get(2..).unwrap_or(&[])),
         (Some("irrigation"), Some(mode)) => irrigation_cmd::run(mode, args.get(3..).unwrap_or(&[])),
         (Some("network"), Some(prefix)) => {
             Options::parse(args.get(3..).unwrap_or(&[])).and_then(|o| run_network(prefix, &o))

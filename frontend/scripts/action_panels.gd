@@ -25,6 +25,7 @@ const KIND_COLORS := {
 	"wetland": Style.INK,
 	"health": Style.ALERT,
 	"flood": Style.CAUTION,
+	"flash_flood": Style.CAUTION,
 }
 
 var controller

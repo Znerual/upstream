@@ -1,0 +1,242 @@
+//! Sub-daily hydrology nested in the daily model (`docs/modules/subdaily.md`): for the units that
+//! need it, every day's rain is disaggregated into hours ([`crate::rain_cascade`]); the hours
+//! drive the infiltration excess of the layered soil ([`crate::soil`], the hourly rain against an
+//! hourly infiltration capacity instead of the daily expectation), the storm-water basins step by
+//! the hour (their throttle cuts the urban peak; [`crate::stormwater::DetentionBasin::step_hours`])
+//! and the quick part of the unit's local runoff passes an hourly linear reservoir whose constant
+//! is the lag of the small catchment (0.6 times Kirpich's time of concentration, SCS lag). The
+//! quick part is separated from the daily local runoff by the one-parameter digital filter of
+//! Lyne and Hollick (1979), `q_f(t) = a q_f(t-1) + (1 + a)/2 (Q(t) - Q(t-1))`, `a = 0.925`
+//! (Nathan and McMahon 1990, Water Resources Research 26, 1465-1473), so karst units, whose
+//! fast runoff becomes spring flow, have a flood wave too. The river network stays
+//! daily; the instantaneous peak of a nested unit is its daily outflow plus the hourly deviation
+//! of the local quick flow from its daily mean (exact for a headwater unit, a lower bound where
+//! upstream units add their own peaks).
+//!
+//! Units without nesting run the daily model unchanged; the layer costs one cascade and a few
+//! sums per nested unit and day.
+
+use crate::rain_cascade::{CascadeParams, Rng};
+
+/// Hours of one nested unit on one day.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct UnitHours {
+    /// Rain of every hour, mm (the cascade of the day's precipitation).
+    pub rain_mm: [f64; 24],
+    /// Local quick flow leaving the unit's hourly reservoir, m3/s, per hour.
+    pub quick_m3s: [f64; 24],
+    /// Storm-water basins: urban inflow and throttled outflow, m3/s per hour (zero without).
+    pub storm_in_m3s: [f64; 24],
+    pub storm_out_m3s: [f64; 24],
+    /// Instantaneous peak at the unit outlet and the daily mean outflow, m3/s.
+    pub peak_m3s: f64,
+    pub daily_m3s: f64,
+}
+
+/// The nested units of a basin and their state.
+#[derive(Clone, Debug)]
+pub struct SubdailyLayer {
+    pub cascade: CascadeParams,
+    /// Units with the hourly step.
+    pub nested: Vec<bool>,
+    /// Lag of the quick flow of every unit, hours (linear reservoir constant).
+    pub lag_h: Vec<f64>,
+    pub seed: u64,
+    /// Rain hours of the day before per unit (cascade neighbours).
+    prev_hours: Vec<[f64; 24]>,
+    /// Water in the hourly quick-flow reservoir of every unit, m3.
+    quick_store_m3: Vec<f64>,
+    /// Day counter (the stream of the generator).
+    day: u64,
+    /// Baseflow filter state per unit: local runoff and quick flow of the day before, m3/day.
+    filter_prev: Vec<(f64, f64)>,
+    /// Rain hours of the current day as shares of the day (set before the land step).
+    shape: Vec<Option<[f64; 24]>>,
+}
+
+/// Kirpich's (1940) time of concentration, hours, for a flow path of `length_m` with the mean
+/// slope `slope` (m/m): `t_c = 0.0195 L^0.77 S^-0.385` minutes (L in m).
+pub fn kirpich_tc_hours(length_m: f64, slope: f64) -> f64 {
+    0.0195 * length_m.max(10.0).powf(0.77) * slope.max(1e-4).powf(-0.385) / 60.0
+}
+
+/// SCS lag of a small catchment, hours: 0.6 times the time of concentration, at least an hour.
+pub fn lag_hours(length_m: f64, slope: f64) -> f64 {
+    (0.6 * kirpich_tc_hours(length_m, slope)).max(1.0)
+}
+
+impl SubdailyLayer {
+    pub fn new(cascade: CascadeParams, nested: Vec<bool>, lag_h: Vec<f64>, seed: u64) -> Self {
+        let n = nested.len();
+        Self {
+            cascade,
+            nested,
+            lag_h,
+            seed,
+            prev_hours: vec![[0.0; 24]; n],
+            quick_store_m3: vec![0.0; n],
+            day: 0,
+            shape: vec![None; n],
+            filter_prev: vec![(f64::NAN, 0.0); n],
+        }
+    }
+
+    pub fn is_nested(&self, unit: usize) -> bool {
+        self.nested.get(unit).copied().unwrap_or(false)
+    }
+
+    /// Disaggregates the day's precipitation of every nested unit and keeps the hourly shares
+    /// for the land step; returns the shares of unit `u` with [`SubdailyLayer::shape`].
+    pub fn begin_day(&mut self, precipitation_mm: &[f64], day_of_year: u32) {
+        self.day += 1;
+        for (u, p) in precipitation_mm.iter().enumerate() {
+            if !self.is_nested(u) {
+                continue;
+            }
+            let mut rng = Rng::new(
+                self.seed
+                    ^ self.day.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                    ^ (u as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
+            );
+            let total = p.max(0.0);
+            let hours =
+                self.cascade
+                    .disaggregate(total, day_of_year, &self.prev_hours[u], false, &mut rng);
+            self.prev_hours[u] = hours;
+            self.shape[u] = (total > 0.0).then(|| hours.map(|h| h / total));
+        }
+    }
+
+    /// Hourly shares of the day's rain of unit `u` (sum 1), `None` without nesting or rain.
+    pub fn shape(&self, u: usize) -> Option<[f64; 24]> {
+        self.shape.get(u).copied().flatten()
+    }
+
+    /// Quick part of the unit's local runoff of the day (`local_m3`, m3) by the Lyne and Hollick
+    /// filter, m3.
+    pub fn quick_part(&mut self, u: usize, local_m3: f64) -> f64 {
+        const A: f64 = 0.925;
+        let Some(prev) = self.filter_prev.get_mut(u) else {
+            return 0.0;
+        };
+        let q = local_m3.max(0.0);
+        let quick = if prev.0.is_nan() {
+            0.0
+        } else {
+            (A * prev.1 + 0.5 * (1.0 + A) * (q - prev.0)).clamp(0.0, q)
+        };
+        *prev = (q, quick);
+        quick
+    }
+
+    /// The hours of a nested unit after the day: `local_m3` is the unit's local runoff of the day
+    /// (m3), `storm` the storm basin's hourly inflow and outflow (m3 per hour) if it has one,
+    /// `daily_m3s` the unit's daily outflow from the river network.
+    pub fn end_day(
+        &mut self,
+        u: usize,
+        local_m3: f64,
+        storm: Option<(&[f64; 24], &[f64; 24])>,
+        daily_m3s: f64,
+    ) -> UnitHours {
+        let storm_out: f64 = storm.map_or(0.0, |(_, o)| o.iter().sum());
+        // The basin's outflow keeps its own hours; the rest of the quick flow follows the rain.
+        let quick_m3 = (self.quick_part(u, local_m3) - storm_out).max(0.0);
+        let shape = self.shape(u).unwrap_or([1.0 / 24.0; 24]);
+        let k = self.lag_h.get(u).copied().unwrap_or(1.0).max(0.1);
+        let keep = (-1.0 / k).exp();
+        let mut h = UnitHours {
+            rain_mm: self.prev_hours.get(u).copied().unwrap_or([0.0; 24]),
+            daily_m3s,
+            ..UnitHours::default()
+        };
+        let mut store = self.quick_store_m3.get(u).copied().unwrap_or(0.0);
+        let mut total_out = 0.0;
+        for t in 0..24 {
+            let mut input = quick_m3.max(0.0) * shape[t];
+            if let Some((inflow, outflow)) = storm {
+                input += outflow[t];
+                h.storm_in_m3s[t] = inflow[t] / 3600.0;
+                h.storm_out_m3s[t] = outflow[t] / 3600.0;
+            }
+            store += input;
+            let out = store * (1.0 - keep);
+            store -= out;
+            h.quick_m3s[t] = out / 3600.0;
+            total_out += out;
+        }
+        if let Some(s) = self.quick_store_m3.get_mut(u) {
+            *s = store;
+        }
+        let mean = total_out / 86_400.0;
+        let max = h.quick_m3s.iter().copied().fold(0.0, f64::max);
+        h.peak_m3s = daily_m3s + (max - mean).max(0.0);
+        h
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn kirpich_and_lag_of_small_catchments() {
+        // 10 km at 2 %: about 1.4 hours (Kirpich), lag about 0.8 h, at least 1 h.
+        let tc = kirpich_tc_hours(10_000.0, 0.02);
+        assert!((tc - 0.0195 * 10_000f64.powf(0.77) * 0.02f64.powf(-0.385) / 60.0).abs() < 1e-12);
+        assert!(tc > 1.0 && tc < 2.0, "{tc}");
+        assert_eq!(lag_hours(1_000.0, 0.2), 1.0);
+        assert!(lag_hours(60_000.0, 0.005) > lag_hours(10_000.0, 0.02));
+    }
+
+    /// The same daily quick runoff falling in a short burst gives a higher instantaneous peak
+    /// than spread over the day; a longer lag damps it; volumes are kept over the days.
+    #[test]
+    fn bursts_raise_the_peak_and_the_lag_damps_it() {
+        let run = |shape: [f64; 24], lag: f64| {
+            let mut l = SubdailyLayer::new(CascadeParams::default(), vec![true], vec![lag], 1);
+            // A dry day first (the filter needs the day before), then the storm day.
+            l.shape[0] = Some([1.0 / 24.0; 24]);
+            l.end_day(0, 0.0, None, 10.0);
+            l.shape[0] = Some(shape);
+            let a = l.end_day(0, 360_000.0, None, 10.0);
+            l.shape[0] = Some([1.0 / 24.0; 24]);
+            let b = l.end_day(0, 0.0, None, 10.0);
+            let c = l.end_day(0, 0.0, None, 10.0);
+            let out: f64 = [a.clone(), b, c]
+                .iter()
+                .map(|h| h.quick_m3s.iter().sum::<f64>() * 3600.0)
+                .sum();
+            let quick = 0.5 * 1.925 * 360_000.0;
+            (a.peak_m3s, out + l.quick_store_m3[0] - quick)
+        };
+        let mut burst = [0.0; 24];
+        burst[14] = 0.7;
+        burst[15] = 0.3;
+        let (p_burst, v1) = run(burst, 1.0);
+        let (p_even, v2) = run([1.0 / 24.0; 24], 1.0);
+        let (p_slow, _) = run(burst, 6.0);
+        assert!(p_burst > p_even + 10.0, "{p_burst} {p_even}");
+        assert!(p_slow < p_burst);
+        // What entered the hourly reservoir left it or is still in it.
+        assert!(v1.abs() < 1e-6 && v2.abs() < 1e-6, "{v1} {v2}");
+        // Even rain over a day keeps the peak near the daily mean.
+        assert!(p_even < 10.0 + 4.5, "{p_even}");
+    }
+
+    #[test]
+    fn cascades_are_drawn_only_for_nested_units_and_keep_the_shares() {
+        let mut l = SubdailyLayer::new(
+            CascadeParams::default(),
+            vec![true, false],
+            vec![1.0, 1.0],
+            42,
+        );
+        l.begin_day(&[12.0, 12.0], 200);
+        let s = l.shape(0).unwrap();
+        assert!((s.iter().sum::<f64>() - 1.0).abs() < 1e-9);
+        assert!(l.shape(1).is_none());
+        l.begin_day(&[0.0, 5.0], 201);
+        assert!(l.shape(0).is_none());
+    }
+}
