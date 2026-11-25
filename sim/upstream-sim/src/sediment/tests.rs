@@ -65,6 +65,8 @@ fn factors(crop_share: f64) -> UnitFactors {
         lithology_factor: 1.0,
         stream_km: 10.0,
         field_bank_share: 0.5,
+        impounded_km: 0.0,
+        impoundments: 0.0,
     }
 }
 
@@ -162,6 +164,10 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
         ..SedimentParams::default()
     };
     let mut layer = SedimentLayer::new(p, vec![factors(0.5); 3], &net);
+    // Run-of-river impoundments on the outlet reach.
+    layer.units[2].impounded_km = 3.0;
+    layer.units[2].impoundments = 2.0;
+    layer.units[2].channel_slope = 0.002;
     // A boundary inflow with its rating enters the first reach.
     layer.boundary[0] = Some(BoundaryRating {
         a_mg_l: 50.0,
@@ -192,7 +198,8 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
             + layer.budget.exported
             + layer.budget.withdrawn
             + layer.budget.floodplain
-            + layer.budget.lake_deposit;
+            + layer.budget.lake_deposit
+            + layer.budget.impounded;
         layer.step(&inp, None, &river, &mut net, 1.0, day % 365 + 1);
         let after = layer.stored_t()
             - layer.budget.delivered
@@ -202,7 +209,8 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
             + layer.budget.exported
             + layer.budget.withdrawn
             + layer.budget.floodplain
-            + layer.budget.lake_deposit;
+            + layer.budget.lake_deposit
+            + layer.budget.impounded;
         let scale = 1.0
             + layer.budget.delivered
             + layer.budget.glacier
@@ -224,6 +232,7 @@ fn sediment_mass_is_conserved_through_reaches_and_a_reservoir() {
     let b = layer.budget;
     assert!(b.eroded > b.hillslope_delivered && b.hillslope_delivered > 0.0);
     assert!(b.lake_deposit > 0.0 && b.withdrawn > 0.0 && b.exported > 0.0 && b.boundary > 0.0);
+    assert!(b.impounded > 0.0, "the impoundments keep sediment");
     // The reservoir lost the deposited volume.
     let Some(Waterbody::Reservoir(r)) = &net.waterbodies[1] else {
         panic!()
