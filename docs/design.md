@@ -385,9 +385,14 @@ then 19-22):
 19. Virtual water and food trade (mechanic 7 of section 3.4): water embedded in the crops and goods the country
     imports and exports, with irrigation, crop choice and trade as linked levers, and the dependence on foreign
     water as a diplomacy and resilience factor.
-20. Managed aquifer recharge: infiltration basins, injection wells and bank filtration as build actions, with the
-    source water (river surplus, treated wastewater), its quality, clogging and the recharge reaching the aquifer
-    model.
+20. Managed aquifer recharge (done 2026-11-25, `docs/modules/managed-recharge.md`): infiltration basins on the river's
+    surplus above its mean flow, injection wells for treated wastewater and bank filtration wells as build actions;
+    the take carries the nitrate and solids of its source water into the aquifer cell the next day; clogging after
+    Bouwer 2002 (basins dried and cleaned when the infiltration has halved), yearly redevelopment of injection wells,
+    riverbed colmation scoured by floods; costs from Ross and Hasnain 2018. On the Ybbs at Greimpersdorf basins of 5 %
+    of the mean flow in six valley units recharge 26 Mm3 a year, raise their heads by 2.7 m and the outlet low flow by
+    7 %; bank wells lower the supply shortage by 18 %. Open: a mound under the basins (one cell per unit), the
+    effluent load of injected wastewater.
 21. Land levers (done 2026-11-25, `docs/modules/land-levers.md`): riparian buffer strips as a build action (removal of
     sediment, N and P by width after Zhang et al. 2010, shade cooling, riparian ecology element, OEPUL payment), field
     drainage with a national drained share and the drainage-ban law (drain flow and drained nitrate to the river, drains
@@ -395,8 +400,8 @@ then 19-22):
     tool lowers their emissions (IPCC 2013 Wetlands Supplement) and nitrate; inspector rows and a peat emission chart.
     On the Ybbs at Greimpersdorf strips on all field banks lower the outlet nitrate by 5 % and phosphorus by 21 %, and the
     end-of-summer water of the farmland reaches by 0.3 K; field drains change peaks by less than 1 %; rewetting all drained
-    peat lowers its emissions by 64 % (`docs/validation.md`). Open: peat emissions in the climate layer, a drainage map,
-    bank erosion.
+    peat lowers its emissions by 64 % (`docs/validation.md`). The player's change of the peat emissions enters the
+    country's emissions in the climate layer (2026-11-25). Open: a drainage map, bank erosion.
 22. Gaps kept open with low priority: river ice and ice jams, Alpine mass movements (debris flows, avalanches) as
     hazards for supply infrastructure.
 

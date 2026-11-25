@@ -169,6 +169,7 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
 | Soil loss of a unit per season | inspector of the Sediment view | Year | Soil loss per season (t/ha) |
 | Reservoir capacity left | inspector of the Sediment view, units with a reservoir | Year | Reservoir capacity left (% of the original) |
 | Emissions of the peat soils | inspector of the Wetlands view, units with peat | Year | Emissions of the peat soils (t CO2e per year) |
+| Managed recharge | inspector of the Groundwater view, units with recharge works | Year | Water put into the aquifer (thousand m3 per season), one line per kind of work |
 
 The budget, supply and health windows show meters (shares of a whole), not series over time.
 

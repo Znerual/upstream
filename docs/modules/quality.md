@@ -162,7 +162,7 @@ Non-negative states are asserted in the long runs.
   to 55 mg NO3/L in the eight Molasse units, against 27.0 mg/L (highest annual mean 31.1) in the
   groundwater body NOe Alpenvorland and 26.9 (35.5) in Ybbstal / Ybbser Scheibe (GZUEV, BML
   Nitratbericht 2024, Zusatzband, groundwater body table): about 1.5 times high. The Flysch units
-  (4 to 10 mg/L; body 8.1) fit, the limestone units (1.2 to 3.4; Noerdliche Kalkalpen 4.5) are low.
+  (6 to 10 mg/L; body 8.1) fit, the limestone units (1.2 to 5.1; Noerdliche Kalkalpen 4.5) are mostly low.
   Nitrate is conservative in the saturated zone and the leaching share (0.30) is an estimate; the
   simulated recharge of the lowland cells (about 100 mm a year) concentrates the leaching.
   `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.

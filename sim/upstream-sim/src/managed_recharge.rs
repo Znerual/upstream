@@ -9,7 +9,8 @@
 //!   `Q_t` (a multiple of the reach's mean flow). Clogging after the series resistance of a
 //!   clogging layer whose resistance grows with the deposited solids (Bouwer 2002, Hydrogeology
 //!   Journal 10, 121-142, eq. 7 and the section on hydraulic loading): `f = 1 / (1 + m)`, `m`
-//!   growing on every flooded day by `(SSC / SSC_ref) / T_half`. When `f` falls to one half the
+//!   growing on every flooded day by `(SSC (1 - r) / SSC_ref) / T_half`, `r` the share a settling
+//!   pond removes first (Bouwer: desilting). When `f` falls to one half the
 //!   basin is dried and cleaned for `T_dry` days and starts clean again (Bouwer's example: 1 m/day
 //!   halves in 2 weeks of flooding, 2 weeks of drying, 0.37 m/day over the year).
 //! - **Injection well.** Capacity `C`; takes `C / (1 + t / T_inj)` with `t` the days since the
@@ -31,6 +32,8 @@ pub struct RechargeParams {
     pub basin_halving_days: f64,
     /// Drying and cleaning, days.
     pub basin_drying_days: f64,
+    /// Share of the suspended sediment a settling pond removes before the basins.
+    pub basin_presettling_removal: f64,
     /// Suspended sediment at which the halving times hold, mg/L, and the least that counts
     /// (algae and dust clog clear water too).
     pub reference_ssc_mg_l: f64,
@@ -48,6 +51,9 @@ pub struct RechargeParams {
     /// sediment, and the flood (multiple of the mean flow) that scours it.
     pub bank_halving_days: f64,
     pub bank_scour_of_mean: f64,
+    /// Largest sediment load (multiple of the reference) that colmates the riverbed on a day:
+    /// the muddy water of high flows moves the bed rather than settling in it.
+    pub bank_load_cap: f64,
     /// Infiltration rate of a clean basin, m/day (its area in the quote of the game).
     pub basin_clean_rate_m_d: f64,
     /// Treated wastewater per person served by the plants, m3/day (the injection limit).
@@ -62,6 +68,7 @@ impl Default for RechargeParams {
             basin_threshold_of_mean: 1.0,
             basin_halving_days: 14.0,
             basin_drying_days: 14.0,
+            basin_presettling_removal: 0.8,
             reference_ssc_mg_l: 10.0,
             min_ssc_mg_l: 2.0,
             injection_halving_days: 180.0,
@@ -70,7 +77,8 @@ impl Default for RechargeParams {
             injection_tds_mg_l: 600.0,
             bank_share: 0.6,
             bank_halving_days: 365.0,
-            bank_scour_of_mean: 5.0,
+            bank_scour_of_mean: 3.0,
+            bank_load_cap: 5.0,
             basin_clean_rate_m_d: 1.0,
             effluent_m3_per_person_day: 0.2,
             max_share_of_mean_flow: 0.2,
@@ -108,6 +116,12 @@ impl RechargeParams {
         set("basin", "threshold_of_mean", &mut p.basin_threshold_of_mean)?;
         set("basin", "halving_days", &mut p.basin_halving_days)?;
         set("basin", "drying_days", &mut p.basin_drying_days)?;
+        set(
+            "basin",
+            "presettling_removal",
+            &mut p.basin_presettling_removal,
+        )?;
+        set("bank", "load_cap", &mut p.bank_load_cap)?;
         set("sediment", "reference_ssc_mg_l", &mut p.reference_ssc_mg_l)?;
         set("sediment", "min_ssc_mg_l", &mut p.min_ssc_mg_l)?;
         set("injection", "halving_days", &mut p.injection_halving_days)?;
@@ -348,13 +362,10 @@ impl RechargeLayer {
             r.basin += t.basin;
             r.injection += t.injection;
             r.bank += t.bank;
-            let load = self
-                .ssc_mg_l
-                .get(u)
-                .copied()
-                .unwrap_or(0.0)
-                .max(p.min_ssc_mg_l)
+            let ssc = self.ssc_mg_l.get(u).copied().unwrap_or(0.0);
+            let basin_load = (ssc * (1.0 - p.basin_presettling_removal)).max(p.min_ssc_mg_l)
                 / p.reference_ssc_mg_l;
+            let bank_load = (ssc.max(p.min_ssc_mg_l) / p.reference_ssc_mg_l).min(p.bank_load_cap);
             let site = self.sites[u];
             let c = &mut self.clogging[u];
             // Basins: clog while flooded, dry and clean when the infiltration has halved.
@@ -365,7 +376,7 @@ impl RechargeLayer {
                     c.basin = 0.0;
                 }
             } else if t.basin > 0.0 {
-                c.basin += load / p.basin_halving_days;
+                c.basin += basin_load / p.basin_halving_days;
                 if c.basin >= 1.0 {
                     c.drying_days_left = p.basin_drying_days;
                 }
@@ -383,7 +394,7 @@ impl RechargeLayer {
             {
                 c.bank = 0.0;
             } else if t.bank > 0.0 {
-                c.bank += load / p.bank_halving_days;
+                c.bank += bank_load / p.bank_halving_days;
             }
             taken.push(t);
         }
@@ -415,7 +426,12 @@ mod tests {
     use super::*;
 
     fn layer(site: RechargeSite) -> RechargeLayer {
-        let mut l = RechargeLayer::new(RechargeParams::default(), 1);
+        // Bouwer's example has no settling pond.
+        let params = RechargeParams {
+            basin_presettling_removal: 0.0,
+            ..RechargeParams::default()
+        };
+        let mut l = RechargeLayer::new(params, 1);
         l.sites[0] = site;
         l.mean_flow_m3d = vec![100_000.0];
         l.ssc_mg_l = vec![10.0];
@@ -455,6 +471,22 @@ mod tests {
             muddy.record(&[1.0], &[1.0e6], 200);
         }
         assert!(sum_muddy < 0.7 * sum);
+        // A settling pond that removes 80 % of the sediment keeps the muddy basin open longer.
+        let mut settled = layer(RechargeSite {
+            basin_m3d: 10_000.0,
+            ..RechargeSite::default()
+        });
+        settled.params.basin_presettling_removal = 0.8;
+        settled.ssc_mg_l = vec![50.0];
+        let mut sum_settled = 0.0;
+        for _ in 0..days {
+            sum_settled += settled.requests(&[1.0e6], &[0.0], &[0.0])[0].basin;
+            settled.record(&[1.0], &[1.0e6], 200);
+        }
+        assert!(
+            (sum_settled - sum).abs() < 0.03 * sum,
+            "{sum_settled} {sum}"
+        );
         // What was taken waits one day, then enters the aquifer with its mass.
         let pending = l.pending_total_m3();
         assert!(pending > 0.0);

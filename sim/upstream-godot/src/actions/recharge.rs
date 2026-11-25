@@ -161,8 +161,8 @@ impl Campaign {
             RechargeKind::Basin => {
                 let area_ha = capacity_m3d / p.basin_clean_rate_m_d / 1.0e4;
                 format!(
-                    "Basins of about {area_ha:.1} ha take up to {capacity_m3d:.0} m3/day of the river's flow above {:.0} m3/day into the aquifer; they clog with the river's mud and are dried and cleaned when the infiltration has halved, so over a year of surplus they take about {:.0} m3 (Bouwer 2002)",
-                    p.basin_threshold_of_mean * mean_m3d,
+                    "Basins of about {area_ha:.1} ha behind a settling pond take up to {capacity_m3d:.0} m3/day of the river's flow above {:.1} m3/s into the aquifer; they clog with the river's mud and are dried and cleaned when the infiltration has halved, so over a year of surplus they take about {:.0} m3 (Bouwer 2002)",
+                    p.basin_threshold_of_mean * mean_m3d / 86_400.0,
                     0.36 * capacity_m3d * 365.0,
                 )
             }

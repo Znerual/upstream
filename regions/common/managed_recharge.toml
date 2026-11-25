@@ -14,6 +14,10 @@ source = "Bouwer 2002, Hydrogeology Journal 10, 121-142 (section Hydraulic loadi
 value = 14.0
 status = "derived"
 source = "Bouwer 2002: a drying period of 2 weeks to dry and clean the basin and restore the original rate; long-term loading 0.75 x 0.5 = 0.37 m/day."
+[basin.presettling_removal]
+value = 0.8
+status = "estimated"
+source = "Share of the river's suspended sediment a settling pond removes before the basins (Bouwer 2002: clogging layers are managed by desilting or other pretreatment of the water); the fines stay in suspension."
 [basin.clean_rate_m_d]
 value = 1.0
 status = "derived"
@@ -58,9 +62,13 @@ value = 365.0
 status = "estimated"
 source = "Pumping days in which the colmation of the riverbed halves the bank filtrate share at the reference sediment."
 [bank.scour_of_mean]
+value = 3.0
+status = "estimated"
+source = "A flood of three times the mean flow scours the colmated riverbed (the gravel bed of an Alpine river moves at such flows)."
+[bank.load_cap]
 value = 5.0
 status = "estimated"
-source = "A flood of five times the mean flow scours the colmated riverbed (the bed moves at high flows)."
+source = "Largest daily sediment load (multiple of the reference, 50 mg/L) that colmates the riverbed: the muddy water of high flows moves the bed rather than settling in it."
 
 [game.max_share_of_mean_flow]
 value = 0.2
