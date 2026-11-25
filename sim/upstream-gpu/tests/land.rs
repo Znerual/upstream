@@ -282,3 +282,70 @@ fn land_phase_on_the_gpu_matches_the_cpu() {
         }
     }
 }
+
+/// The rain cascade on the GPU draws the same hours as on the CPU (same SplitMix64 stream per
+/// seed, day and unit): almost every wet unit-day agrees to f32 rounding; a draw within about 1e-7
+/// of a branching boundary may take the other branch. The hourly statistics agree.
+#[test]
+fn cascade_on_the_gpu_draws_the_cpu_hours() {
+    let devs = devices();
+    if devs.is_empty() {
+        println!("no GPU adapter: nothing to compare");
+        return;
+    }
+    let case = Case {
+        cover: true,
+        layers: true,
+        frost: false,
+        aquifer: true,
+        hours: true,
+    };
+    let hours = |mut b: Basin| -> Vec<Vec<Option<[f64; 24]>>> {
+        if let Some(sd) = b.subdaily.as_mut() {
+            sd.nested = vec![true; UNITS];
+        }
+        (0..DAYS)
+            .map(|d| {
+                let day = b.step(&forcing(d));
+                day.subdaily
+                    .iter()
+                    .map(|h| h.as_ref().map(|h| h.rain_mm))
+                    .collect()
+            })
+            .collect()
+    };
+    let cpu = hours(basin(case));
+    for dev in &devs {
+        let gpu = hours(with_engine(basin(case), dev, true));
+        let (mut wet, mut same) = (0usize, 0usize);
+        let (mut peak_cpu, mut peak_gpu) = (0.0, 0.0);
+        for (c, g) in cpu.iter().zip(&gpu) {
+            for (c, g) in c.iter().zip(g) {
+                let (c, g) = (c.unwrap(), g.unwrap());
+                let total: f64 = c.iter().sum();
+                assert!((total - g.iter().sum::<f64>()).abs() < 1e-4 * total.max(1.0));
+                if total <= 0.0 {
+                    continue;
+                }
+                wet += 1;
+                let diff = c.iter().zip(&g).fold(0.0f64, |a, (x, y)| a.max((x - y).abs()));
+                if diff < 1e-4 * total {
+                    same += 1;
+                }
+                peak_cpu += c.iter().copied().fold(0.0, f64::max) / total;
+                peak_gpu += g.iter().copied().fold(0.0, f64::max) / total;
+            }
+        }
+        let share = same as f64 / wet as f64;
+        println!(
+            "{}: {same} of {wet} wet unit-days drew the same hours ({:.4}); mean share of the wettest hour CPU {:.4}, GPU {:.4}",
+            dev.describe(),
+            share,
+            peak_cpu / wet as f64,
+            peak_gpu / wet as f64
+        );
+        assert!(share > 0.99, "{share}");
+        assert!((peak_cpu - peak_gpu).abs() / peak_cpu < 0.01);
+    }
+}
+
