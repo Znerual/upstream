@@ -600,6 +600,9 @@ pub struct DayStart {
     /// Whether the hours of the nested units are drawn on the land engine (the shapes are then
     /// filled by the land phase).
     pub engine_hours: bool,
+    /// The glaciers' day from the land engine ([`crate::glacier_batch`]): fluxes and snow water of
+    /// every unit (`None` for units without ice); `None` steps them on the CPU.
+    pub glacier: Option<Vec<Option<(crate::glacier::GlacierFluxes, f64)>>>,
 }
 
 /// Result of one day for the whole basin.
@@ -1485,6 +1488,7 @@ impl Basin {
             glacier_year_end,
             shapes,
             engine_hours,
+            glacier: None,
         }
     }
 
@@ -1497,10 +1501,12 @@ impl Basin {
         weather: Option<&[DailyWeather]>,
         start: &mut DayStart,
     ) -> Vec<land::Fluxes> {
-        let lower_zone = self.aquifer.is_none();
         if let Some(handle) = self.land_engine.take() {
             let result = if weather.is_none() || self.snow.is_none() {
-                Some(handle.step_basin(self, forcing, start, lower_zone))
+                // Glaciers that take today's weather (the radiation model) stay on the CPU.
+                let glaciers =
+                    weather.is_none() || !self.glaciers.as_ref().is_some_and(|g| g.use_weather);
+                Some(handle.step_basin(self, forcing, start, glaciers))
             } else {
                 None
             };
@@ -1531,6 +1537,7 @@ impl Basin {
             }
         }
         let shapes = start.shapes.clone();
+        let lower_zone = self.aquifer.is_none();
         self.land_phase_cpu(forcing, weather, &shapes, lower_zone)
     }
 
@@ -1733,10 +1740,22 @@ impl Basin {
             }
         }
         if let Some(layer) = &mut self.glaciers {
+            let engine_glaciers = start.glacier;
             for (i, reach) in self.river.reaches.iter().enumerate() {
-                let Some(gf) = layer.step_unit(i, &forcing[i], weather.map(|w| &w[i]), day_of_year)
-                else {
-                    continue;
+                // The day of the glacier on the land engine (`crate::glacier_batch`), else here.
+                let (gf, mean_snow) = match &engine_glaciers {
+                    Some(g) => match g.get(i).cloned().flatten() {
+                        Some(x) => x,
+                        None => continue,
+                    },
+                    None => {
+                        let Some(gf) =
+                            layer.step_unit(i, &forcing[i], weather.map(|w| &w[i]), day_of_year)
+                        else {
+                            continue;
+                        };
+                        (gf, layer.mean_snow_mm(i))
+                    }
                 };
                 let share = gf.area_km2 / reach.area_km2;
                 let w = share * reach.area_km2 / self.total_area_km2;
@@ -1745,7 +1764,7 @@ impl Basin {
                 day.rain += w * gf.rain;
                 day.snowfall += w * gf.snowfall;
                 day.runoff += w * gf.runoff;
-                day.snow += w * layer.mean_snow_mm(i);
+                day.snow += w * mean_snow;
                 day.glacier_melt += w * gf.ice_melt;
                 day.glacier_snow_melt += w * gf.snow_melt;
                 day.glacier_runoff += w * gf.runoff;

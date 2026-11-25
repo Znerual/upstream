@@ -428,3 +428,128 @@ fn batched_ensemble_on_the_gpu_matches_the_cpu_ensemble() {
         }
     }
 }
+
+/// A basin with glaciers in three units (temperature-index path, firn, an observed ice albedo on
+/// one band, the Brock snow albedo on request), warm enough for ice melt and retreat.
+fn glacier_basin(brock: bool) -> Basin {
+    use upstream_sim::glacier::{Glacier, GlacierBand, GlacierParams, Retreat};
+    use upstream_sim::glacier_layer::{GlacierLayer, enable_firn, temperature_index_params};
+    let case = Case {
+        cover: true,
+        layers: true,
+        frost: false,
+        aquifer: true,
+        hours: false,
+    };
+    let b = basin(case);
+    let band = |z: f64, a: f64, h: f64| GlacierBand::new(z, a, h);
+    let mut glaciers: Vec<Option<Glacier>> = vec![None; UNITS];
+    glaciers[UNITS - 1] = Some(Glacier::new(vec![
+        band(2700.0, 1.0, 30.0),
+        band(2900.0, 1.2, 60.0),
+        band(3100.0, 0.8, 50.0),
+    ]));
+    glaciers[UNITS - 2] = Some(Glacier::new(vec![
+        band(2800.0, 0.6, 25.0),
+        band(3000.0, 0.4, 35.0),
+    ]));
+    let mut thin = Glacier::new(vec![band(2600.0, 0.3, 4.0)]);
+    thin.bands[0].ice_albedo = Some(0.25);
+    glaciers[UNITS - 3] = Some(thin);
+    let params = GlacierParams {
+        retreat: Retreat::DeltaHBySize,
+        precipitation_gradient: 0.0002,
+        ..GlacierParams::default()
+    };
+    let area: Vec<f64> = reaches().iter().map(|r| r.area_km2).collect();
+    let elevation: Vec<f64> = (0..UNITS).map(|u| 1800.0 + 50.0 * u as f64).collect();
+    let mut layer = GlacierLayer::new(params, glaciers, vec![47.0; UNITS], elevation, area);
+    layer.index_params = temperature_index_params(&layer.params, 4.0, 0.0, 6.5);
+    if brock {
+        layer.index_params.snow.albedo.brock = Some((0.713, 0.112));
+    } else {
+        layer.index_params.snow.albedo.degree_day_reference = Some(0.6);
+    }
+    enable_firn(&mut layer, 4.0, 6.5);
+    layer.use_weather = false;
+    b.with_glaciers(layer)
+}
+
+/// The glaciers on the GPU (`glacier.wgsl`) against the CPU: four years with year ends, one basin
+/// (state to the GPU and back every day) and a batched ensemble (state on the GPU, blocks of days).
+#[test]
+fn glaciers_on_the_gpu_match_the_cpu() {
+    use upstream_sim::observe::ensemble::{self, EnsembleConfig, Target};
+    let devs = devices();
+    if devs.is_empty() {
+        println!("no GPU adapter: nothing to compare");
+        return;
+    }
+    let warm = |d: usize| {
+        let mut f = forcing(d);
+        for x in &mut f {
+            x.temperature += 4.0;
+        }
+        f
+    };
+    for brock in [false, true] {
+        let run_glaciers = |mut b: Basin| -> (Vec<f64>, Vec<f64>, f64) {
+            let (mut q, mut melt) = (Vec::new(), Vec::new());
+            for d in 0..DAYS {
+                let day = b.step(&warm(d));
+                q.push(day.outflow[UNITS - 1]);
+                melt.push(day.glacier_melt + day.glacier_snow_melt);
+            }
+            let ice = b.glaciers.as_ref().unwrap().ice_volume_km3();
+            (q, melt, ice)
+        };
+        let cpu = run_glaciers(glacier_basin(brock));
+        for dev in &devs {
+            let gpu = run_glaciers(with_engine(glacier_basin(brock), dev, false));
+            let peak = cpu.0.iter().fold(1e-9f64, |a, &b| a.max(b));
+            let dq = cpu
+                .0
+                .iter()
+                .zip(&gpu.0)
+                .fold(0.0f64, |a, (x, y)| a.max((x - y).abs() / peak));
+            let total: f64 = cpu.1.iter().sum();
+            let dm = (total - gpu.1.iter().sum::<f64>()).abs() / total;
+            let dv = (cpu.2 - gpu.2).abs() / cpu.2;
+            println!(
+                "{} (Brock albedo {brock}): outlet flow within {dq:.2e} of the peak, glacier melt over four years within {dm:.2e}, ice volume within {dv:.2e}",
+                dev.describe()
+            );
+            assert!(dq < 1e-4 && dm < 1e-4 && dv < 1e-5, "{dq} {dm} {dv}");
+        }
+    }
+    // Batched ensemble with glaciers: blocks end before the year end.
+    let mut start = glacier_basin(false);
+    for d in 0..200 {
+        start.step(&warm(d));
+    }
+    let history: Vec<Vec<Vec<Forcing>>> = (0..4)
+        .map(|y| (0..365).map(|d| warm(d + 365 * y)).collect())
+        .collect();
+    let targets = [Target::Discharge(UNITS - 1), Target::BasinStorage];
+    let mut cfg = EnsembleConfig::new(8, 6, 91, 3);
+    cfg.threads = 4;
+    let cpu = ensemble::run(&start, &history, &targets, &cfg).unwrap();
+    for dev in &devs {
+        let engine = GpuLand::new(Arc::clone(dev), None).unwrap();
+        let gpu = ensemble::run_batched(&start, &history, &targets, &cfg, &engine, false).unwrap();
+        let mut worst = 0.0f64;
+        for (c, g) in cpu.members.iter().zip(&gpu.members) {
+            for (cs, gs) in c.iter().zip(g) {
+                let scale = cs.iter().fold(1e-9f64, |a, v| a.max(v.abs()));
+                for (x, y) in cs.iter().zip(gs) {
+                    worst = worst.max((x - y).abs() / scale);
+                }
+            }
+        }
+        println!(
+            "{}: batched ensemble with glaciers, largest member difference {worst:.2e}",
+            dev.describe()
+        );
+        assert!(worst < 1e-4, "{worst}");
+    }
+}

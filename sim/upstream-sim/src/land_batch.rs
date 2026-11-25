@@ -31,6 +31,7 @@ use std::fmt;
 use std::sync::{Arc, Mutex};
 
 use crate::basin::{Basin, DayStart, unit_land_params};
+use crate::glacier_batch::GlacierPack;
 use crate::land::{Fluxes, Forcing, Params, State};
 use crate::landcover::params::ClassParams;
 
@@ -175,6 +176,9 @@ pub struct LandPack {
     /// Land-cover class of every tile, `None` for the neutral tile of a unit without land cover
     /// (CPU side, for unpacking).
     pub tile_class: Vec<Option<usize>>,
+    /// The glacier lanes ([`crate::glacier_batch`]), when the members have glaciers the engine
+    /// can step.
+    pub glacier: Option<GlacierPack>,
 }
 
 /// Inputs of one day, or of a block of days, for a batch.
@@ -212,6 +216,10 @@ pub struct LandOut {
     /// Hourly shares of the rain of the lanes with a slot, `days x slots x 24` (zero without
     /// hours that day).
     pub slot_hours: Vec<f32>,
+    /// With glacier lanes: their outputs (`days x glacier lanes x glacier_batch::OUT`) and the band
+    /// state after the (last) day.
+    pub glacier: Vec<f32>,
+    pub glacier_state: Vec<f32>,
 }
 
 /// An engine that steps the land phase of a batch (the GPU, `sim/upstream-gpu`).
@@ -238,6 +246,12 @@ pub trait LandRun: Send {
     fn set_static(&mut self, pack: &LandPack) -> Result<(), String>;
     /// Replaces the tile state (`tiles x STATE`).
     fn set_state(&mut self, state: &[f32]) -> Result<(), String>;
+    /// Replaces the glacier bands (geometry after a year end) and their state
+    /// (`bands x glacier_batch::BAND_STATE`); the numbers of lanes and bands stay those of the
+    /// pack the run was opened with.
+    fn set_glaciers(&mut self, _pack: &GlacierPack, _state: &[f32]) -> Result<(), String> {
+        Err("this engine has no glaciers".into())
+    }
     /// Sets the hourly rain of the day before of every lane (`lanes x 24`, mm per hour), the
     /// state of an engine that draws the hours.
     fn set_hours_state(&mut self, _hours: &[f32]) -> Result<(), String> {
@@ -410,6 +424,7 @@ impl LandPack {
             pack.global[global::INTERCEPTION_SCALE] = 1.0;
         }
         pack.global[global::LOWER_ZONE] = if first.aquifer.is_none() { 1.0 } else { 0.0 };
+        pack.glacier = GlacierPack::from_basins(members, units);
         pack
     }
 
@@ -596,6 +611,7 @@ pub struct LandHandle {
 /// of them changed (land use, compaction, CO2, soakaways, parameters).
 #[derive(Clone, Debug, PartialEq)]
 struct PackKey {
+    glacier: Option<GlacierPack>,
     land: Params,
     unit_land: Option<Vec<Params>>,
     compaction: Vec<f64>,
@@ -618,8 +634,9 @@ struct CoverKey {
 }
 
 impl PackKey {
-    fn matches(&self, b: &Basin) -> bool {
-        self.land == b.params.land
+    fn matches(&self, b: &Basin, glacier: &Option<GlacierPack>) -> bool {
+        self.glacier == *glacier
+            && self.land == b.params.land
             && self.unit_land == b.unit_land
             && self.compaction == b.compaction
             && self.compaction_reference == b.compaction_reference
@@ -641,8 +658,9 @@ impl PackKey {
             }
     }
 
-    fn of(b: &Basin) -> Self {
+    fn of(b: &Basin, glacier: &Option<GlacierPack>) -> Self {
         Self {
+            glacier: glacier.clone(),
             land: b.params.land.clone(),
             unit_land: b.unit_land.clone(),
             compaction: b.compaction.clone(),
@@ -721,27 +739,39 @@ impl LandHandle {
         &self,
         basin: &mut Basin,
         forcing: &[Forcing],
-        start: &DayStart,
-        _lower_zone: bool,
+        start: &mut DayStart,
+        glaciers: bool,
     ) -> Result<Vec<Fluxes>, String> {
         if let Some(cover) = basin.landcover.as_mut() {
             for (u, column) in basin.columns.iter().enumerate() {
                 cover.sync_to_column(u, column);
             }
         }
+        let units = basin.columns.len();
+        let glacier = GlacierPack::from_basins(&[basin], units).filter(|_| glaciers);
         let mut guard = self.run.lock().map_err(|e| e.to_string())?;
-        let fresh = !guard.as_ref().is_some_and(|(key, _, _)| key.matches(basin));
+        let fresh = !guard
+            .as_ref()
+            .is_some_and(|(key, _, _)| key.matches(basin, &glacier));
         if fresh {
-            let pack = LandPack::from_basins(&[basin]);
+            let mut pack = LandPack::from_basins(&[basin]);
+            pack.glacier = glacier.clone();
+            let shape = |p: &LandPack| {
+                (
+                    p.lanes,
+                    p.tiles,
+                    p.glacier.as_ref().map(|g| (g.lanes, g.bands)),
+                )
+            };
             let reopen = guard
                 .as_ref()
-                .is_none_or(|(_, old, _)| old.lanes != pack.lanes || old.tiles != pack.tiles);
+                .is_none_or(|(_, old, _)| shape(old) != shape(&pack));
             if reopen {
                 let run = self.engine.open(&pack, 1)?;
-                *guard = Some((PackKey::of(basin), pack, run));
+                *guard = Some((PackKey::of(basin, &glacier), pack, run));
             } else if let Some((key, old, run)) = guard.as_mut() {
                 run.set_static(&pack)?;
-                *key = PackKey::of(basin);
+                *key = PackKey::of(basin, &glacier);
                 *old = pack;
             }
         }
@@ -750,6 +780,11 @@ impl LandHandle {
         let mut state = Vec::with_capacity(pack.tiles * STATE);
         pack_state(basin, pack, 0, &mut state);
         run.set_state(&state)?;
+        if let Some(g) = &pack.glacier {
+            let mut gstate = Vec::new();
+            g.pack_state(basin, 0, &mut gstate);
+            run.set_glaciers(g, &gstate)?;
+        }
         let nested: Option<Vec<bool>> = if start.engine_hours {
             let sd = basin
                 .subdaily
@@ -791,6 +826,10 @@ impl LandHandle {
             &out.lane,
             Some((&out.tile_state, &out.tile_et)),
         );
+        if let Some(g) = &pack.glacier {
+            g.apply_state(basin, 0, &out.glacier_state);
+            start.glacier = Some(g.day(0, units, &out.glacier));
+        }
         if start.engine_hours
             && let Some(sd) = basin.subdaily.as_mut()
         {
@@ -886,6 +925,13 @@ impl Lockstep {
             pack_state(b, &pack, m, &mut state);
         }
         run.set_state(&state)?;
+        if let Some(g) = &pack.glacier {
+            let mut gstate = Vec::new();
+            for (m, b) in members.iter().enumerate() {
+                g.pack_state(b, m, &mut gstate);
+            }
+            run.set_glaciers(g, &gstate)?;
+        }
         if engine_hours {
             let mut prev = Vec::with_capacity(pack.lanes * 24);
             for b in &members {
@@ -1033,13 +1079,21 @@ impl Lockstep {
                                 shapes[u] = sd.shape(u);
                             }
                         }
+                        let glacier = pack.glacier.as_ref().map(|g| {
+                            let per_day = g.lanes * crate::glacier_batch::OUT;
+                            g.day(m, units, &out.glacier[d * per_day..(d + 1) * per_day])
+                        });
                         let start = DayStart {
                             glacier_year_end: None,
                             shapes,
                             engine_hours,
+                            glacier,
                         };
                         let dd = b.finish_day(fd, None, start, fluxes);
                         each(m, b, fd, dd);
+                    }
+                    if let Some(g) = &pack.glacier {
+                        g.apply_state(b, m, &out.glacier_state);
                     }
                 });
         });
@@ -1098,7 +1152,24 @@ impl Lockstep {
                 }
             }
         }
-        let out = self.run.step(day, false)?;
+        // After a glacier year end (the same day for every member) the bands have a new geometry
+        // and state on the CPU.
+        if self.pack.glacier.is_some()
+            && starts
+                .iter()
+                .any(|(_, s)| s.as_ref().is_some_and(|s| s.glacier_year_end.is_some()))
+        {
+            let refs: Vec<&Basin> = self.members.iter().collect();
+            if let Some(g) = GlacierPack::from_basins(&refs, units) {
+                let mut gstate = Vec::new();
+                for (m, b) in self.members.iter().enumerate() {
+                    g.pack_state(b, m, &mut gstate);
+                }
+                self.run.set_glaciers(&g, &gstate)?;
+                self.pack.glacier = Some(g);
+            }
+        }
+        let out = self.run.step(&self.day, false)?;
         let pack = &self.pack;
         self.pool.install(|| {
             self.members
@@ -1108,6 +1179,10 @@ impl Lockstep {
                 .for_each(|(m, (b, (f, start)))| {
                     let fluxes = apply_outputs(b, pack, m, &out.lane, None);
                     let mut start = start.take().expect("begun");
+                    if let Some(g) = &pack.glacier {
+                        g.apply_state(b, m, &out.glacier_state);
+                        start.glacier = Some(g.day(m, units, &out.glacier));
+                    }
                     if engine_hours && let Some(sd) = b.subdaily.as_mut() {
                         for (u, fu) in f.iter().enumerate() {
                             if sd.is_nested(u) {

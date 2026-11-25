@@ -155,6 +155,51 @@ pub fn layout_constants() -> String {
     s
 }
 
+/// WGSL constants of the glacier layout of `upstream_sim::glacier_batch`.
+pub fn glacier_constants() -> String {
+    use upstream_sim::glacier_batch::{self as gb, band as b, global as g, lane as l};
+    let mut s = String::new();
+    for (n, v) in [
+        ("GL_COUNT", l::COUNT),
+        ("GB_COUNT", b::COUNT),
+        ("GOUT_COUNT", gb::OUT),
+        ("GL_LAND_LANE", l::LAND_LANE),
+        ("GL_FIRST_BAND", l::FIRST_BAND),
+        ("GL_BANDS", l::BANDS),
+        ("GL_AREA", l::AREA),
+        ("GB_DZ", b::DZ),
+        ("GB_WEIGHT", b::WEIGHT),
+        ("GB_AREA", b::AREA),
+        ("GB_ICE_MM", b::ICE_MM),
+        ("GB_ICE_FACTOR", b::ICE_FACTOR),
+        ("GB_UNDERLYING_ALBEDO", b::UNDERLYING_ALBEDO),
+        ("GG_T_RAIN", g::T_RAIN),
+        ("GG_T_SNOW", g::T_SNOW),
+        ("GG_RAIN_CORRECTION", g::RAIN_CORRECTION),
+        ("GG_SNOW_CORRECTION", g::SNOW_CORRECTION),
+        ("GG_RESET_MM", g::RESET_MM),
+        ("GG_BROCK", g::BROCK),
+        ("GG_BROCK_P1", g::BROCK_P1),
+        ("GG_BROCK_P2", g::BROCK_P2),
+        ("GG_FRESH", g::FRESH),
+        ("GG_AGED", g::AGED),
+        ("GG_DECAY_DAYS", g::DECAY_DAYS),
+        ("GG_THIN_MM", g::THIN_MM),
+        ("GG_DD_REFERENCE_ON", g::DD_REFERENCE_ON),
+        ("GG_DD_REFERENCE", g::DD_REFERENCE),
+        ("GG_SNOW_FACTOR", g::SNOW_FACTOR),
+        ("GG_T_MELT", g::T_MELT),
+        ("GG_REFREEZE", g::REFREEZE),
+        ("GG_HOLDING", g::HOLDING),
+        ("GG_ICE_THRESHOLD", g::ICE_THRESHOLD),
+        ("GG_LAPSE", g::LAPSE),
+        ("GG_PRECIP_GRADIENT", g::PRECIP_GRADIENT),
+    ] {
+        s.push_str(&format!("const {n}: u32 = {v}u;\n"));
+    }
+    s
+}
+
 /// The land shader with its constants and the rain cascade.
 fn land_source() -> String {
     format!(
@@ -178,7 +223,8 @@ struct Globals {
     hours_seed_hi: u32,
     days: u32,
     slots: u32,
-    pad: [u32; 2],
+    glanes: u32,
+    gbands: u32,
     g: [f32; 8],
 }
 
@@ -186,6 +232,7 @@ struct Globals {
 pub struct GpuLand {
     dev: Arc<GpuDevice>,
     pipeline: wgpu::ComputePipeline,
+    glacier_pipeline: wgpu::ComputePipeline,
     /// Cascade parameters as the shader reads them (`cascade.wgsl`); empty without a cascade.
     cascade: Vec<f32>,
 }
@@ -221,9 +268,33 @@ impl GpuLand {
                 compilation_options: Default::default(),
                 cache: None,
             });
+        let glacier_module = dev
+            .device
+            .create_shader_module(wgpu::ShaderModuleDescriptor {
+                label: Some("glacier"),
+                source: wgpu::ShaderSource::Wgsl(
+                    format!(
+                        "{}\n{}",
+                        glacier_constants(),
+                        include_str!("../shaders/glacier.wgsl")
+                    )
+                    .into(),
+                ),
+            });
+        let glacier_pipeline =
+            dev.device
+                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("glacier"),
+                    layout: None,
+                    module: &glacier_module,
+                    entry_point: Some("glacier_main"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                });
         Ok(Self {
             dev,
             pipeline,
+            glacier_pipeline,
             cascade: cascade.map(crate::cascade::flatten).unwrap_or_default(),
         })
     }
@@ -278,6 +349,18 @@ pub struct GpuLandRun {
     staging: wgpu::Buffer,
     /// Floats of the output buffer (largest block).
     out_cap: usize,
+    bind: wgpu::BindGroup,
+    glacier: Option<GlacierRun>,
+}
+
+/// The glacier lanes of a run (`glacier.wgsl`).
+struct GlacierRun {
+    pipeline: wgpu::ComputePipeline,
+    lanes: usize,
+    bands: usize,
+    params: wgpu::Buffer,
+    state: wgpu::Buffer,
+    out: wgpu::Buffer,
     bind: wgpu::BindGroup,
 }
 
@@ -338,9 +421,58 @@ impl GpuLandRun {
                 mapped_at_creation: false,
             })
         };
-        // One staging buffer for everything read back after a step: the outputs, the tile state
-        // and the hours (one mapping per step).
-        let staging = staging("staging", (out_len + tiles * STATE + lanes * 24) * 4);
+        // The glacier lanes: parameters (lanes, bands, globals), band state, outputs.
+        let (glanes, gbands) = pack.glacier.as_ref().map_or((0, 0), |g| (g.lanes, g.bands));
+        let glacier = match &pack.glacier {
+            Some(g) if g.lanes > 0 => {
+                use upstream_sim::glacier_batch as gb;
+                let params = buf(
+                    "glacier params",
+                    (g.lane.len() + g.band.len() + g.global.len()) * 4,
+                    storage,
+                )?;
+                let state = buf(
+                    "glacier state",
+                    g.bands * gb::BAND_STATE * 4,
+                    storage | U::COPY_SRC,
+                )?;
+                let out = buf(
+                    "glacier out",
+                    max_days * g.lanes * gb::OUT * 4,
+                    U::STORAGE | U::COPY_SRC,
+                )?;
+                let layout = engine.glacier_pipeline.get_bind_group_layout(0);
+                let bind = d.create_bind_group(&wgpu::BindGroupDescriptor {
+                    label: Some("glacier"),
+                    layout: &layout,
+                    entries: &[
+                        crate::entry(0, &uniform),
+                        crate::entry(1, &params),
+                        crate::entry(2, &state),
+                        crate::entry(3, &day),
+                        crate::entry(4, &out),
+                    ],
+                });
+                Some(GlacierRun {
+                    pipeline: engine.glacier_pipeline.clone(),
+                    lanes: g.lanes,
+                    bands: g.bands,
+                    params,
+                    state,
+                    out,
+                    bind,
+                })
+            }
+            _ => None,
+        };
+        let glacier_len = max_days * glanes * upstream_sim::glacier_batch::OUT
+            + gbands * upstream_sim::glacier_batch::BAND_STATE;
+        // One staging buffer for everything read back after a step: the outputs, the tile state,
+        // the hours and the glaciers (one mapping per step).
+        let staging = staging(
+            "staging",
+            (out_len + tiles * STATE + lanes * 24 + glacier_len) * 4,
+        );
         let layout = engine.pipeline.get_bind_group_layout(0);
         let e = crate::entry;
         let bind = d.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -375,7 +507,8 @@ impl GpuLandRun {
                 hours_seed_hi: 0,
                 days: 1,
                 slots: slots as u32,
-                pad: [0; 2],
+                glanes: glanes as u32,
+                gbands: gbands as u32,
                 g: [0.0; 8],
             },
             uniform,
@@ -388,6 +521,7 @@ impl GpuLandRun {
             staging,
             out_cap: out_len,
             bind,
+            glacier,
         };
         run.set_static(pack)?;
         Ok(run)
@@ -452,6 +586,35 @@ impl LandRun for GpuLandRun {
         Ok(())
     }
 
+    fn set_glaciers(
+        &mut self,
+        pack: &upstream_sim::glacier_batch::GlacierPack,
+        state: &[f32],
+    ) -> Result<(), String> {
+        let Some(g) = &self.glacier else {
+            return if pack.lanes == 0 {
+                Ok(())
+            } else {
+                Err("land run: opened without glaciers".into())
+            };
+        };
+        if pack.lanes != g.lanes
+            || pack.bands != g.bands
+            || state.len() != g.bands * upstream_sim::glacier_batch::BAND_STATE
+        {
+            return Err("land run: the glaciers changed their shape".into());
+        }
+        let mut params = f32s(&pack.lane);
+        params.extend(f32s(&pack.band));
+        params.extend(f32s(&pack.global));
+        let q = &self.dev.queue;
+        q.write_buffer(&g.params, 0, bytemuck::cast_slice(&params));
+        if !state.is_empty() {
+            q.write_buffer(&g.state, 0, bytemuck::cast_slice(state));
+        }
+        Ok(())
+    }
+
     fn set_hours_state(&mut self, hours: &[f32]) -> Result<(), String> {
         if hours.len() != self.lanes * 24 {
             return Err("land run: hours of the wrong size".into());
@@ -512,6 +675,11 @@ impl LandRun for GpuLandRun {
             pass.set_pipeline(&self.pipeline);
             pass.set_bind_group(0, &self.bind, &[]);
             pass.dispatch_workgroups(self.lanes.div_ceil(64) as u32, 1, 1);
+            if let Some(g) = &self.glacier {
+                pass.set_pipeline(&g.pipeline);
+                pass.set_bind_group(0, &g.bind, &[]);
+                pass.dispatch_workgroups(g.lanes.div_ceil(64) as u32, 1, 1);
+            }
         }
         enc.copy_buffer_to_buffer(&self.outb, 0, &self.staging, 0, (out_len * 4) as u64);
         let tiles_at = self.out_cap;
@@ -534,13 +702,40 @@ impl LandRun for GpuLandRun {
                 (self.lanes * 24 * 4) as u64,
             );
         }
+        let glacier_at = hours_at + self.lanes * 24;
+        let (glacier_out, glacier_state) = match &self.glacier {
+            Some(g) => {
+                use upstream_sim::glacier_batch as gb;
+                let n_out = days * g.lanes * gb::OUT;
+                let n_state = g.bands * gb::BAND_STATE;
+                enc.copy_buffer_to_buffer(
+                    &g.out,
+                    0,
+                    &self.staging,
+                    (glacier_at * 4) as u64,
+                    (n_out * 4) as u64,
+                );
+                enc.copy_buffer_to_buffer(
+                    &g.state,
+                    0,
+                    &self.staging,
+                    ((glacier_at + n_out) * 4) as u64,
+                    (n_state * 4) as u64,
+                );
+                (
+                    glacier_at..glacier_at + n_out,
+                    glacier_at + n_out..glacier_at + n_out + n_state,
+                )
+            }
+            None => (0..0, 0..0),
+        };
         q.submit([enc.finish()]);
         let submitted = started.elapsed().as_secs_f64();
         let empty = 0..0;
         let mut parts = self
             .read(
                 &self.staging,
-                hours_at + self.lanes * 24,
+                glacier_state.end.max(glacier_at),
                 &[
                     0..lanes_out,
                     if read_tiles {
@@ -559,6 +754,8 @@ impl LandRun for GpuLandRun {
                     } else {
                         empty
                     },
+                    glacier_out,
+                    glacier_state,
                 ],
             )?
             .into_iter();
@@ -569,6 +766,8 @@ impl LandRun for GpuLandRun {
             slot_hours: next(),
             tile_state: next(),
             hours: next(),
+            glacier: next(),
+            glacier_state: next(),
         };
         if crate::timing() {
             eprintln!(

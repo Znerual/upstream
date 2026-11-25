@@ -231,6 +231,10 @@ pub fn setting() -> Setting {
     {
         return s;
     }
+    // The unit tests of the game check the CPU path (the reference) unless asked otherwise.
+    if cfg!(test) {
+        return Setting::Cpu;
+    }
     saved_setting()
 }
 
@@ -297,10 +301,7 @@ pub fn attach(game: &mut Game, mut compute: Compute) {
 
 /// Key of the benchmark of the package in `dir` on the adapter.
 fn probe_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
-    let id = crate::flood_cache::user_path(dir)
-        .file_stem()
-        .map(|s| s.to_string_lossy().to_string())
-        .unwrap_or_default();
+    let id = crate::flood_cache::package_id(dir);
     // The version of the benchmark: a new one measures again.
     format!("probe 3 {id} {adapter} {threads} threads")
 }
