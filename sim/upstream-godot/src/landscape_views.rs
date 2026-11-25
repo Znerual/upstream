@@ -375,15 +375,21 @@ fn water_use(
         "The package has no settlement table.".into()
     } else if own > 0.0 {
         format!(
-            "{towns} settlements use about {:.0} m3/day in {year}: {public:.0} from the public supply (supply statistics), about {own:.0} from household wells (estimate).",
-            public + own
+            "{towns} settlements use about {} m3/day in {year}: {} from the public supply (supply statistics), about {} from household wells (estimate).",
+            grouped(public + own),
+            grouped(public),
+            grouped(own)
         )
     } else {
-        format!("{towns} settlements use {public:.0} m3/day of public water in {year}.")
+        format!(
+            "{towns} settlements use {} m3/day of public water in {year}.",
+            grouped(public)
+        )
     };
     if abroad_towns > 0 {
         frame.statement.push_str(&format!(
-            " Abroad (not counted): {abroad_towns} towns, about {abroad_m3d:.0} m3/day (model estimate)."
+            " Abroad (not counted): {abroad_towns} towns, about {} m3/day (model estimate).",
+            grouped(abroad_m3d)
         ));
     }
     let estimated = frame
@@ -815,4 +821,31 @@ fn tap_water(game: &Game, unit: usize, n: &upstream_sim::quality::supply::NodeSe
         "nitrate {nitrate:.1} +- {sigma:.1} mg/L (limit 50), {within} of {} samples within the guidelines; measured by station {}",
         samples as u32, station.id
     )
+}
+
+/// A whole number with thousands separators (329,652), as the figures of the windows.
+pub fn grouped(v: f64) -> String {
+    let digits = format!("{:.0}", v.abs());
+    let mut out = String::new();
+    for (k, c) in digits.chars().enumerate() {
+        if k > 0 && (digits.len() - k) % 3 == 0 {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    if v <= -0.5 { format!("-{out}") } else { out }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::grouped;
+
+    #[test]
+    fn large_figures_carry_thousands_separators() {
+        assert_eq!(grouped(329_652.4), "329,652");
+        assert_eq!(grouped(1000.0), "1,000");
+        assert_eq!(grouped(999.0), "999");
+        assert_eq!(grouped(12.0), "12");
+        assert_eq!(grouped(-1_234_567.0), "-1,234,567");
+    }
 }

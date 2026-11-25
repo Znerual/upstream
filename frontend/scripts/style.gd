@@ -328,22 +328,44 @@ static func kicker_font() -> Font:
 	return v
 
 
-## A label in a type role of TYPE; `wrap` lets it wrap to the width of its parent.
-## Units as the player reads them: m3 -> m³, km2 -> km², degC and "degrees C" -> °C (the model,
-## the tables and the API write them in ASCII). Applied by `text` and the charts, so every label
-## and axis shows the same form.
+## A whole number with thousands separators (127,955), as the figures of the windows.
+static func grouped(v: float) -> String:
+	var digits := "%.0f" % absf(v)
+	var out := ""
+	while digits.length() > 3:
+		out = "," + digits.substr(digits.length() - 3) + out
+		digits = digits.substr(0, digits.length() - 3)
+	return ("-" if v <= -0.5 else "") + digits + out
+
+
+## Units and figures as the player reads them: m3 -> m³, km2 -> km², degC and "degrees C" -> °C,
+## +- -> ±, and whole numbers of four digits and more with thousands separators (21336 -> 21,336,
+## 4975 -> 4,975; a four-digit number from 1800 to 2200 stays as a year unless a unit follows).
+## The model, the tables and the API write them plainly. Applied by `text` and the charts, so every label and axis shows the same form.
 static var _unit_rules: Array = []
+static var _long_number: RegEx
+static var _unit_after: RegEx
 
 
 static func units(t: String) -> String:
 	if _unit_rules.is_empty():
-		for pair in [["\\b(k|M|h|c)?m3\\b", "$1m³"], ["\\b(k|M|h|c)?m2\\b", "$1m²"], ["\\bdeg ?C\\b", "°C"], ["\\bdegrees C\\b", "°C"]]:
+		for pair in [["\\b(k|M|h|c)?m3\\b", "$1m³"], ["\\b(k|M|h|c)?m2\\b", "$1m²"], ["\\bdeg ?C\\b", "°C"], ["\\bdegrees C\\b", "°C"], ["\\+-|\\+/-", "±"]]:
 			var r := RegEx.new()
 			r.compile(pair[0])
 			_unit_rules.append([r, pair[1]])
+		_long_number = RegEx.create_from_string("(?<![\\d.,])\\d{4,}(?!\\d|[.,]\\d)")
+		_unit_after = RegEx.create_from_string("^ ?(people|residents|m\\b|m²|m³|km|ha\\b|t\\b|kg|L\\b|MW|GWh|units|towns|EUR|mm\\b|°C)")
 	var out := t
 	for rule in _unit_rules:
 		out = rule[0].sub(out, rule[1], true)
+	var matches := _long_number.search_all(out)
+	for k in range(matches.size() - 1, -1, -1):
+		var m: RegExMatch = matches[k]
+		var v := float(m.get_string())
+		# Four digits from 1800 to 2200 are a year unless a unit follows (2634 m³, 1990 m).
+		if m.get_string().length() == 4 and v >= 1800.0 and v <= 2200.0 and _unit_after.search(out.substr(m.get_end(), 12)) == null:
+			continue
+		out = out.substr(0, m.get_start()) + grouped(v) + out.substr(m.get_end())
 	return out
 
 

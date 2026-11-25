@@ -3,7 +3,8 @@
 # for the UI audit (docs/ui-design.md, section 9). Never on the user's display: xvfb with the x11 driver.
 # Usage: frontend/tools/audit_shots.sh OUT_DIR PACKAGE_DIR [GROUP ...]
 #   GROUP: views, tools, windows, start (default all). JOBS (default 3) at a time, SHOT_TIMEOUT seconds per shot (240),
-#   SEASONS played before the shot (8), INSPECT the unit inspected in the views (6), ONLY a list of shot names.
+#   SEASONS played before the shot (8), INSPECT the unit inspected in the views (6; on the country package
+#   an Austrian unit such as 431, Vienna), ONLY a list of shot names, NO_BUILD=1 to skip the library build.
 set -uo pipefail
 here="$(cd "$(dirname "$0")/.." && pwd)"
 root="$(dirname "$here")"
@@ -45,15 +46,26 @@ run_one() {
   local -a env_args
   read -r -a env_args <<< "$envs"
   # Never the user's display: no Wayland socket can be found (an empty runtime folder) and xvfb
-  # starts at a random server number, so parallel shots do not race for one.
-  local runtime
-  runtime="$(mktemp -d)"
-  timeout "${SHOT_TIMEOUT:-240}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
-    xvfb-run -a -n "$((200 + RANDOM % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
-    > "$out/$name.log" 2>&1
-  rm -rf "$runtime"
+  # starts at a server number of its own (the process id: background subshells can share the
+  # RANDOM seed); a shot whose X server was not ready is taken again, up to three times.
+  local runtime attempt
+  rm -f "$out/$name.png"
+  for attempt in 1 2 3; do
+    runtime="$(mktemp -d)"
+    timeout "${SHOT_TIMEOUT:-240}" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" "${env_args[@]}" UPSTREAM_SCREENSHOT="$out/$name.png" \
+      xvfb-run -a -n "$((200 + (BASHPID * 7 + attempt * 131) % 4000))" -s "-screen 0 1440x810x24" "$godot" --path "$here" --display-driver x11 --rendering-driver opengl3 \
+      > "$out/$name.log" 2>&1
+    rm -rf "$runtime"
+    grep -q "X11 Display is not available" "$out/$name.log" || break
+  done
   if [[ -f "$out/$name.png" ]]; then echo "ok   $name"; else echo "FAIL $name (see $out/$name.log)"; fi
 }
+
+# The game rebuilds a stale library at start and restarts itself, which loses the X server of
+# the shot; build it once before (NO_BUILD=1 skips this).
+if [[ "${NO_BUILD:-0}" != 1 ]]; then
+  "$here/build.sh" > "$out/build.log" 2>&1 || { echo "FAIL build (see $out/build.log)"; exit 1; }
+fi
 
 only=" ${ONLY:-} "
 for entry in "${shots[@]}"; do

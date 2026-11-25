@@ -73,6 +73,9 @@ var layout  # layout.gd
 var _locked_box: VBoxContainer
 var _locked_toggle: Button
 var _locked_open := false
+## Classes a legend shows before it folds the rest (LEGEND_CLASSES - 2 then, and the fold).
+const LEGEND_CLASSES := 12
+var _legend_all := false
 ## Progressive disclosure of the views (docs/ui-design.md, section 9): the core views stand in the
 ## list from the start; the other open views wait behind "More views" until opened, except a view
 ## the research just opened, which stands in the list marked new until it is looked at once.
@@ -90,6 +93,12 @@ const GLOSSARY := {
 	"ecology:Silt": "Fine sediment: suspended sediment above the reference with the fields under grass.",
 	"ecology:Floodplain": "Floodplain index: 0.60 with all banks diked, 1 with all floodplains reconnected.",
 	"ecology:Water temperature": "Season maximum of the daily water temperature against the limit of the fish region (QZV Oekologie OG Anlage H1): upper trout zone = epirhithral, lower trout zone = metarhithral, grayling zone = hyporhithral, barbel zone = epipotamal, bream zone = metapotamal.",
+	"geology:Rock": "Lithology: the dominant rock group of the unit (geological map 1:500,000).",
+	"geology:Karst": "Karst share: the part of the unit on soluble rock (limestone, dolomite, gypsum) that drains through caves to springs.",
+	"geology:Aquifer": "Hydraulic conductivity (the speed of water through the rock at a unit gradient) and specific yield (the share of the rock volume that drains under gravity).",
+	"groundwater:Rock": "Lithology: the dominant rock group of the unit (geological map 1:500,000).",
+	"groundwater:Karst": "Karst share: the part of the unit on soluble rock (limestone, dolomite, gypsum) that drains through caves to springs.",
+	"groundwater:Aquifer": "Hydraulic conductivity (the speed of water through the rock at a unit gradient) and specific yield (the share of the rock volume that drains under gravity).",
 	"ecology:Nutrients": "Season mean nitrate-N and total phosphorus against the good/moderate boundaries.",
 }
 var _more_open := false
@@ -677,11 +686,25 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 		flow.add_theme_constant_override("h_separation", 12)
 		flow.add_theme_constant_override("v_separation", 2)
 		_legend_body.add_child(flow)
-		for entry in classes:
+		# A map of many classes (the geology of a country: 40 rock groups) shows the first ones and
+		# folds the rest, so the legend does not cover the map.
+		var shown := classes.size() if _legend_all or classes.size() <= LEGEND_CLASSES else LEGEND_CLASSES - 2
+		for entry in classes.slice(0, shown):
 			var row := HBoxContainer.new()
 			flow.add_child(row)
 			row.add_child(Swatch.new(Style.class_color(entry["color"]), 0.0))
 			_label(row, entry["name"], 11)
+		if classes.size() > LEGEND_CLASSES:
+			var fold := Button.new()
+			fold.flat = true
+			fold.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			fold.focus_mode = Control.FOCUS_NONE
+			fold.add_theme_font_size_override("font_size", 12)
+			fold.text = "▾ Fewer classes" if _legend_all else "▸ All %d classes" % classes.size()
+			fold.pressed.connect(func():
+				_legend_all = not _legend_all
+				_apply_frame.call_deferred())
+			_legend_body.add_child(fold)
 	# Key: the view's own key, else measured, estimated, unknown.
 	var own_key: Array = legend.get("key", [])
 	if not own_key.is_empty():

@@ -685,6 +685,14 @@ func _draw_end_labels(font: Font) -> void:
 				break
 	labels.sort_custom(func(a, b): return a[0] < b[0])
 	var gap := TICK_FONT + 1.0
+	# Lines that end on the same value (with and without a policy that has not acted yet) share
+	# one label instead of printing the figure twice.
+	var unique := []
+	for l in labels:
+		if not unique.is_empty() and unique[-1][1] == l[1] and absf(unique[-1][0] - l[0]) < gap:
+			continue
+		unique.append(l)
+	labels = unique
 	for k in range(1, labels.size()):
 		labels[k][0] = maxf(labels[k][0], labels[k - 1][0] + gap)
 	# Pushed past the foot of the plot: shift the stack up again.
