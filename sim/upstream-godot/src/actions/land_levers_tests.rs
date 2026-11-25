@@ -109,3 +109,143 @@ fn restoring_wetland_on_peat_lowers_its_emissions_and_nitrate() {
     let rows = crate::land_levers_view::extra_rows(&g, "wetlands", 2);
     assert!(rows.iter().any(|r| r.0 == "Peat emissions"));
 }
+
+/// Figures of one measurement run.
+#[derive(Debug, Default)]
+struct LeverRun {
+    nitrate_n: f64,
+    phosphorus: f64,
+    sediment_t: f64,
+    peak_m3s: f64,
+    good_share: f64,
+    water_temp_max: f64,
+    peat_t_co2e: f64,
+    seasons: usize,
+}
+
+/// Plays `seasons` on an exported package after `setup` and measures from season `from` on: the
+/// outlet's season-mean nitrate-N and phosphorus, the sediment leaving the outlet (t a year), the
+/// mean annual peak flow at the outlet, the share of the player's river reaches in good or high
+/// ecological status at the end, the warmest season-maximum water temperature of the farmland
+/// reaches, and the national peat emissions.
+fn lever_run(
+    dir: &std::path::Path,
+    seasons: usize,
+    from: usize,
+    setup: impl Fn(&mut Campaign, &Game),
+) -> LeverRun {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
+    setup(&mut c, &g);
+    let outlet = g.package().outlet;
+    let mut run = LeverRun::default();
+    let (mut year, mut ymax, mut peaks) = (0, 0.0f64, Vec::new());
+    let exported = |g: &Game| g.basin().sediment.as_ref().map_or(0.0, |s| s.budget.exported);
+    let mut sed0 = 0.0;
+    for s in 0..seasons {
+        let out = c.advance(&mut g).unwrap().clone();
+        assert!(out.report.balance_error_mm().abs() < 1e-3);
+        if s + 1 == from {
+            sed0 = exported(&g);
+        }
+        if s < from {
+            continue;
+        }
+        if out.year != year {
+            if year != 0 {
+                peaks.push(ymax);
+            }
+            year = out.year;
+            ymax = 0.0;
+        }
+        for d in &out.report.daily_unit_outflow_m3s {
+            ymax = ymax.max(d[outlet]);
+        }
+        run.nitrate_n += out.report.unit_nitrate_n_mg_l.get(outlet).copied().unwrap_or(0.0);
+        run.phosphorus += out.report.unit_phosphorus_mg_l.get(outlet).copied().unwrap_or(0.0);
+        run.seasons += 1;
+    }
+    let n = run.seasons.max(1) as f64;
+    run.nitrate_n /= n;
+    run.phosphorus /= n;
+    run.sediment_t = (exported(&g) - sed0) / (n / 4.0);
+    run.peak_m3s = peaks.iter().sum::<f64>() / peaks.len().max(1) as f64;
+    let classes: Vec<u8> = g.facts.ecology.iter().filter_map(|r| r.class).collect();
+    run.good_share = classes.iter().filter(|&&k| k <= 2).count() as f64 / classes.len().max(1) as f64;
+    run.peat_t_co2e = c.peat_emissions_t();
+    run.water_temp_max = g
+        .last_truth()
+        .map_or(f64::NAN, |t| {
+            t.concentration
+                .iter()
+                .map(|x| x.temp_c)
+                .fold(f64::NEG_INFINITY, f64::max)
+        });
+    run
+}
+
+/// Measurement on the exported packages (`UPSTREAM_DATA`, default both Ybbs packages): the same
+/// weather with no lever, buffer strips on every unit with streams beside fields, no field drains
+/// (the end state of a drainage ban), and every drained peat soil rewetted. Prints the figures of
+/// the validation entry. Run with `UPSTREAM_DEV_KEEP_OFFICE=1 cargo test --release -p
+/// upstream-godot measure_land_levers -- --include-ignored --nocapture`
+/// (`UPSTREAM_SEASONS_CHECK` seasons, default 48).
+#[test]
+#[ignore = "needs the exported game packages"]
+fn measure_land_levers_on_the_packages() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dirs: Vec<std::path::PathBuf> = match std::env::var("UPSTREAM_DATA") {
+        Ok(d) => vec![d.into()],
+        Err(_) => vec![
+            root.join("data/export/ybbs-opponitz"),
+            root.join("data/export/ybbs-greimpersdorf"),
+        ],
+    };
+    let seasons: usize = std::env::var("UPSTREAM_SEASONS_CHECK")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(48);
+    for dir in dirs {
+        let base = lever_run(&dir, seasons, 8, |_, _| {});
+        let strips = lever_run(&dir, seasons, 8, |c, g| {
+            for u in 0..c.units {
+                let _ = c.plan(g, Action::BufferStrip { unit: u, units: 0.0 });
+            }
+        });
+        let undrained = lever_run(&dir, seasons, 8, |c, g| {
+            c.scape.rules.drainage.path = vec![[1900.0, 0.0]];
+            c.init_land_levers_for_tests(g);
+        });
+        let peat = lever_run(&dir, seasons, 8, |c, g| {
+            for u in 0..c.units {
+                let Some(peat_ha) = c.peat_ha(g, u) else { continue };
+                let Some(ls) = g.landscape.as_ref() else { continue };
+                let area = g.package().reaches[u].area_km2 * 100.0;
+                let start = ls.wetland_start(u);
+                let share = (start + (peat_ha / area - start).max(0.0)).min(1.0);
+                if share > start + 1e-4 {
+                    let _ = c.plan(g, Action::Wetland { unit: u, share, units: 0.0 });
+                }
+            }
+        });
+        println!("package {}", dir.display());
+        for (name, r) in [
+            ("no lever", &base),
+            ("buffer strips", &strips),
+            ("no field drains", &undrained),
+            ("peat rewetted", &peat),
+        ] {
+            println!(
+                "{name:16} nitrate-N {:.3} mg/L, P {:.4} mg/L, sediment {:.0} t/yr, peak {:.1} m3/s, good or high {:.1} %, warmest reach {:.2} C, peat {:.0} t CO2e/yr ({} seasons)",
+                r.nitrate_n,
+                r.phosphorus,
+                r.sediment_t,
+                r.peak_m3s,
+                100.0 * r.good_share,
+                r.water_temp_max,
+                r.peat_t_co2e,
+                r.seasons
+            );
+        }
+    }
+}

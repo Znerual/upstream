@@ -129,6 +129,12 @@ impl Campaign {
         self.apply_land_levers(game, &works);
     }
 
+    /// Restarts the drained shares from the rules (tests that change the drainage path).
+    #[cfg(test)]
+    pub(super) fn init_land_levers_for_tests(&mut self, game: &Game) {
+        self.drained = self.drainage_targets(game, 1.0);
+    }
+
     /// Every season before the simulation: the drained share one season towards its target
     /// (build-up or failure over the service life), then all levers into the basin.
     pub(super) fn step_land_levers(&mut self, game: &mut Game, works: &[UnitWorks]) {
