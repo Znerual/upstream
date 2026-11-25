@@ -84,6 +84,8 @@ const STEADY_FIRST_DT_DAYS: f64 = 1.0;
 const STEADY_MAX_DT_DAYS: f64 = 1e9;
 /// Distance from the drain level at which a Newton update that crosses it stops, m.
 const KINK_M: f64 = 1e-6;
+/// Largest head change of one pseudo-time step, m.
+const STEADY_MAX_DH_M: f64 = 25.0;
 /// Shortest pseudo-time step after rejected steps, days.
 const STEADY_MIN_DT_DAYS: f64 = 1e-3;
 
@@ -100,6 +102,13 @@ pub struct Aquifer {
     pub links: Vec<Link>,
     /// Water-table head per cell, m above sea level.
     pub head: Vec<f64>,
+    /// Riverbed conductance of the river at every cell's drain level, m2/s (empty: no river
+    /// leakage). Where the head lies below the drain level the river loses water to the cell
+    /// ([`Aquifer::river_inflow_m3s`], `crate::river_leakage`); the steady state includes it, the
+    /// time step does not (the basin delivers the water as recharge).
+    pub river_conductance_m2s: Vec<f64>,
+    /// Thickness of the riverbed below the river stage, m.
+    pub river_bed_thickness_m: f64,
 }
 
 impl Aquifer {
@@ -117,7 +126,29 @@ impl Aquifer {
             .zip(&cells)
             .map(|(&h, c)| h.clamp(c.bottom_m, c.top_m))
             .collect();
-        Self { cells, links, head }
+        Self {
+            cells,
+            links,
+            head,
+            river_conductance_m2s: Vec::new(),
+            river_bed_thickness_m: 1.0,
+        }
+    }
+
+    /// Leakage from the river into cell `i` at its current head and its derivative by the head,
+    /// m3/s and m2/s: the river package of MODFLOW on the losing side, `C (z - h)` with the stage
+    /// `z` at the drain level, `C M` once the head is below the riverbed (thickness `M`), zero
+    /// above the stage (the drain acts there) or without a river conductance.
+    pub fn river_inflow_m3s(&self, i: usize) -> (f64, f64) {
+        let c = self.river_conductance_m2s.get(i).copied().unwrap_or(0.0);
+        let (h, z) = (self.head[i], self.cells[i].drain_m);
+        if c <= 0.0 || h >= z {
+            (0.0, 0.0)
+        } else if h > z - self.river_bed_thickness_m {
+            (c * (z - h), -c)
+        } else {
+            (c * self.river_bed_thickness_m, 0.0)
+        }
     }
 
     /// Stored drainable water above the aquifer base, m3.
@@ -402,7 +433,15 @@ impl Aquifer {
                     )
                 })
                 .collect();
-            let dh = self.bicgstab(&diag, &off, &rhs);
+            // A step moves no head by more than `STEADY_MAX_DH_M`: a cell resting on its base that
+            // gets a constant inflow (a river above it, `river_inflow_m3s`) has almost no
+            // dependence on its own head there, and the full Newton update would throw it far
+            // past its drain level.
+            let dh: Vec<f64> = self
+                .bicgstab(&diag, &off, &rhs)
+                .into_iter()
+                .map(|d| d.clamp(-STEADY_MAX_DH_M, STEADY_MAX_DH_M))
+                .collect();
             // Backtracking line search: the full update, else a half or a quarter of it, whichever
             // first lowers the storage error.
             let mut error = f64::INFINITY;
@@ -501,6 +540,9 @@ impl Aquifer {
                 f[i] -= c.drain_conductance_m2s * (self.head[i] - c.drain_m);
                 jac.diag[i] -= c.drain_conductance_m2s;
             }
+            let (q, dq) = self.river_inflow_m3s(i);
+            f[i] += q;
+            jac.diag[i] += dq;
         }
         // Transmissivity and its derivative by the head, m2/s and m/s.
         let t = |i: usize| {
@@ -610,7 +652,7 @@ impl Aquifer {
             let recharge = recharge_mm_day[i].max(0.0) / 1000.0 / 86_400.0 * c.area_m2;
             let pumping = pumping_m3s[i].max(0.0);
             let drain = c.drain_conductance_m2s * (self.head[i] - c.drain_m).max(0.0);
-            let net = recharge - pumping - drain + lateral[i];
+            let net = recharge - pumping - drain + lateral[i] + self.river_inflow_m3s(i).0;
             total += recharge + pumping;
             area += c.area_m2;
             let dry = self.head[i] <= c.bottom_m + MIN_THICKNESS_M;
@@ -853,6 +895,65 @@ mod tests {
             assert!(b.drain_per_cell.iter().all(|d| *d >= 0.0));
         }
         assert!(clamped, "the test must reach the base of cell 0");
+    }
+
+    /// A losing river: the upper cell lies below its river (its own drain level) because it
+    /// drains laterally into a much lower valley. With a riverbed conductance the steady state
+    /// takes river water into it, and what the river gives leaves through the valley's drain.
+    #[test]
+    fn steady_state_takes_river_water_where_the_head_is_below_the_river() {
+        let cell = |drain: f64, c_d: f64| Cell {
+            area_m2: 1e8,
+            top_m: drain + 30.0,
+            bottom_m: drain - 60.0,
+            conductivity_ms: 2e-3,
+            specific_yield: 0.15,
+            drain_m: drain,
+            drain_conductance_m2s: c_d,
+        };
+        let link = Link {
+            a: 0,
+            b: 1,
+            width_m: 10_000.0,
+            distance_m: 10_000.0,
+        };
+        let build = |river: f64| {
+            let mut aq = Aquifer::new(
+                vec![cell(150.0, 0.5), cell(130.0, 50.0)],
+                vec![link.clone()],
+                vec![150.0, 130.0],
+            );
+            if river > 0.0 {
+                aq.river_conductance_m2s = vec![river, 0.0];
+                aq.river_bed_thickness_m = 1.0;
+            }
+            aq
+        };
+        let recharge = [0.1, 0.1];
+        let mut dry = build(0.0);
+        dry.steady_state(&recharge, &[0.0; 2], 0.01, 500);
+        assert!(
+            dry.head[0] < 150.0,
+            "the upper cell must lie below its river: {:?}",
+            dry.head
+        );
+        let mut wet = build(5.0);
+        let s = wet.steady_state(&recharge, &[0.0; 2], 0.01, 500);
+        assert!(s.converged && s.imbalance < 1e-3, "{s:?}");
+        let (leak, _) = wet.river_inflow_m3s(0);
+        assert!(leak > 0.0 && wet.head[0] > dry.head[0]);
+        // Recharge plus leakage leaves through the drains.
+        let recharge_m3s: f64 = 2.0 * 0.1 / 1000.0 / 86_400.0 * 1e8;
+        let drained: f64 = wet
+            .cells
+            .iter()
+            .zip(&wet.head)
+            .map(|(c, h)| c.drain_conductance_m2s * (h - c.drain_m).max(0.0))
+            .sum();
+        assert!(
+            (drained - recharge_m3s - leak).abs() < 1e-3 * drained,
+            "drained {drained}, recharge {recharge_m3s}, leak {leak}"
+        );
     }
 
     /// Steady state between two fixed heads with uniform recharge R and constant

@@ -229,6 +229,10 @@ pub struct UnitGroundwater {
     pub cell_drain: f64,
     pub cell_pumping: f64,
     pub cell_recharge: f64,
+    /// River water that entered the cell through its riverbed (`crate::river_leakage`), m3, and
+    /// its nitrate-N, g (both in addition to the recharge).
+    pub cell_leak: f64,
+    pub cell_leak_n_g: f64,
     /// Water the cell gives to its neighbouring cells through the aquifer, m3 (the sum of its
     /// outgoing link flows; it carries the cell's nitrate and solids to them).
     pub cell_lateral_out: f64,
@@ -421,8 +425,8 @@ impl GroundwaterQuality {
             // Steady state with the outflow of the recharge the store gets (an aquifer that was
             // still filling in the spin-up year drained less than it received).
             self.cell[u].nitrate_n_g = steady(
-                leach * (1.0 - share) + lateral_in,
-                (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0)),
+                leach * (1.0 - share) + lateral_in + w.cell_leak_n_g.max(0.0),
+                (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0) + w.cell_leak.max(0.0)),
                 w.cell_volume.max(1.0),
                 k_cell,
             );
@@ -750,6 +754,7 @@ mod tests {
             karst_withdrawn: 1.0e3,
             karst_input: 8.0e3,
             cell_lateral_out: 0.0,
+            ..UnitGroundwater::default()
         }
     }
 

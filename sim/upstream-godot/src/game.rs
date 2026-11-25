@@ -47,6 +47,9 @@ use crate::{
     package::Package,
 };
 
+/// Groundwater constants of all regions (river leakage).
+pub const GROUNDWATER_TEXT: &str = include_str!("../../../regions/common/groundwater.toml");
+
 /// Calendar years of forcing in one spin-up cycle.
 pub const DEFAULT_WARMUP_YEARS: i32 = 1;
 
@@ -599,6 +602,13 @@ impl Game {
                 / area_m2
                 * 1000.0;
             model = model.with_aquifer(aquifer);
+            // Rivers lose water to the cells whose heads lie below them (regions/common/
+            // groundwater.toml); the riverbed follows the mean flow of the spin-up.
+            if let Some(p) =
+                upstream_sim::river_leakage::LeakageParams::from_toml_enabled(GROUNDWATER_TEXT)?
+            {
+                model = model.with_river_leakage(p);
+            }
         }
         if let Some(params) = &package.karst {
             if package.aquifer.is_none() {

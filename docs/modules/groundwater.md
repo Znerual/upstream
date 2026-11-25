@@ -87,7 +87,47 @@ to 5 cycles in a few seconds; after round 2 of the zones (2026-11-24: slowly dra
 calibrated aquifer values) both converge in 9 cycles with the same last change (3.85 mm of 655 mm). The start barely moves the scores of the country validation (median KGE unchanged, single
 gauges by at most 0.03 in 1963-1992), whose periods begin 13 years after the start (`docs/validation.md`).
 
-## 5. Tests
+## 5. River leakage (`river_leakage.rs`; off)
+
+A cell drains to its river only while its head is above the drain level. Where the head lies below, a river with a
+permeable bed loses water to the aquifer: the gravel aquifers along the Danube, the March, the Leitha and the Mur take
+river water through their banks (bank filtration). `crate::river_leakage` adds the losing side of the river package of
+MODFLOW (Harbaugh 2005, USGS Techniques and Methods 6-A16; the same form in MODFLOW 6): `Q = C (H_riv - h)` for a head
+above the riverbed bottom `H_riv - M`, `C M` below it (a disconnected river), zero above the stage, with the stage at the
+cell's drain level and the riverbed conductance `C = K_b L W / M` from the bed conductivity `K_b`, the reach length `L`
+and the channel width `W = 7.2 Q^0.5` at the reach's mean flow (Moody and Troutman 2002, as in `channel.rs`).
+
+Coupling (`Basin::step`, the pattern of the managed recharge): every day each cell asks its reach for `Q` at the head of
+the start of the day, as a withdrawal that is not a water use; the routing gives what the reach can; the water enters
+the cell as recharge the next day with the nitrate and solids of the river water (`GroundwaterQuality::inject`,
+`UnitGroundwater::cell_leak`, `cell_leak_n_g`). A request is at most half of the water that lifts the cell to the stage
+(no overshoot of the lagged coupling) and at most `max_share_of_flow` of the reach's outflow of the day before (a reach
+keeps water for the loads of its sources); reaches below `min_mean_flow_m3s` do not leak. The steady start of the heads
+(`Aquifer::steady_state`) takes the flux as a head-dependent term with the conductance capped so that `C M` stays within
+the same share of the mean flow, and the spin-up takes the river water out of the mean recharge it hands to the steady
+state; `Basin::spin_up` sets the conductance from every cycle's mean outflow. A pseudo-time step of the steady state
+moves no head by more than 25 m (`STEADY_MAX_DH_M`): a cell resting on its base that gets a constant river inflow has
+almost no dependence on its own head there, and the full Newton update threw it far past its drain level. The
+precipitation surplus of the leaching rule (`docs/modules/quality.md`) leaves out the river water that leaked into the
+unit's cell.
+
+Settings: `[river_leakage]` of `regions/common/groundwater.toml` (the game, `Game::with_spinup_landscape`, every package with an aquifer) and
+`upstream-cli country run --river-leakage TABLE`. **Off** (`enabled = false`): on the decision half of the GZUEV
+groundwater bodies no variant beat the model without leakage (docs/validation, "River leakage, recharge of
+the Pannonian lowland, ..."). The unit-sized cells lie far below small rivers of terrace plateaus (the Traun-Enns-Platte cell 28 m below
+its drain level), and every variant that lets those rivers leak dilutes groundwater whose nitrate the model already
+met; with only the large rivers leaking (mean flow from 50 m3/s) the Danube's water hardly reaches the cells of the
+GZUEV bodies. With leakage on, some reaches report season nitrate of several hundred mg/L (unit 747, a river of 68
+m3/s), a fault not found yet; it must be resolved before the leakage is turned on.
+
+Tests: the flux of the river package on both sides of the riverbed and above the stage; the conductance from the
+riverbed and the hydraulic geometry, the size threshold and the table; the request never lifts a cell more than half
+way to the stage and never takes more than the share of the flow; the taken water and mass wait a day and are
+conserved (`river_leakage.rs`); the steady state takes river water where the head lies below the river and drains
+recharge plus leakage (`groundwater.rs`); a basin whose outlet cell lies 45 m below its river takes water and nitrate
+through the bed, the water balance with the water in transit closes and the leakage is not a water use (`basin.rs`).
+
+## 6. Tests
 
 `groundwater.rs`: the steady state reproduces the analytical mound between two fixed heads (Bear 1979, Hydraulics of
 Groundwater, section 5.4) to 3 %; thick upland cells above a deep valley, started at their drain levels, still drift after

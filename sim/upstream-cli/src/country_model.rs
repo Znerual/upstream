@@ -1304,6 +1304,23 @@ fn build_model(
         );
         model.waterbodies = Some(schedule);
     }
+    // River leakage into the aquifer cells below the rivers (`--river-leakage TABLE`, the
+    // `[river_leakage]` table of regions/common/groundwater.toml; docs/modules/groundwater.md).
+    if let Some(path) = options.0.get("river-leakage") {
+        let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        if let Some(p) = upstream_sim::river_leakage::LeakageParams::from_toml_enabled(&text)? {
+            if model.basin.aquifer.is_none() {
+                return Err("--river-leakage needs the aquifer".into());
+            }
+            println!(
+                "river leakage: riverbed conductivity {:.1e} m/s, thickness {} m",
+                p.bed_conductivity_ms, p.bed_thickness_m
+            );
+            let units = model.basin.columns.len();
+            model.basin.river_leakage =
+                Some(upstream_sim::river_leakage::RiverLeakage::new(p, units));
+        }
+    }
     Ok((model, inputs.net))
 }
 

@@ -1,0 +1,24 @@
+# Groundwater constants shared by all regions (sim/upstream-sim/src/river_leakage.rs,
+# docs/modules/groundwater.md, "River leakage"). Lengths in m, conductivities in m/s, flows in m3/s.
+
+# River leakage: where an aquifer cell's head lies below its river (the drain level at the unit outlet), the river loses
+# water through its bed, Q = C (H_riv - h), C = K_b L W / M (MODFLOW river package; width W = 7.2 Q^0.5 at the reach's
+# mean flow, Moody and Troutman 2002), at most C M once the head is below the bed.
+[river_leakage]
+# Off: on the decision half of the GZUEV groundwater bodies no variant beat the model without leakage (mean absolute
+# log ratio 0.59 off; 0.66 to 0.71 with every reach leaking, 0.59 to 0.60 with reaches from 50 m3/s; the reported half
+# 0.52 off, 0.44 to 0.45 and 0.52), because the unit-sized cells lie far below the small rivers of the terrace
+# plateaus (Traun-Enns-Platte 28 m) and take their water (docs/validation, "River leakage, recharge of the Pannonian
+# lowland, ...").
+enabled = false
+# Riverbed conductivity and thickness: the riverbed of the MODFLOW valley-aquifer settings (regions/common/modflow.toml,
+# estimated); field values pooled by Calver (2001) span below 1e-9 to above 1e-2 m/s, most 1e-7 to 1e-3 m/s.
+bed_conductivity_ms = 1.0e-5
+bed_thickness_m = 1.0
+# Largest share of a reach's outflow of the day before that the cells below it take in a day (estimated): a losing
+# reach keeps water for the loads of its sources.
+max_share_of_flow = 0.5
+# Mean flow below which a reach does not leak, m3/s (0: every reach).
+min_mean_flow_m3s = 0.0
+status = "estimated; not adopted (enabled = false)"
+source = "river package of MODFLOW (Harbaugh 2005, USGS TM 6-A16); riverbed conductivities: Calver 2001, Ground Water 39, 546-553 (abstract read)"

@@ -92,6 +92,7 @@ pub mod population;
 pub mod quality;
 pub mod rain_cascade;
 pub mod river;
+pub mod river_leakage;
 pub mod sediment;
 pub mod snow;
 pub mod soil;
