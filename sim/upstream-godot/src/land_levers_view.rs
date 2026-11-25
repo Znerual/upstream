@@ -52,7 +52,10 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
             if l.peat_n_kg > 0.5 {
                 rows.push((
                     "Peat soils".into(),
-                    format!("release about {:.0} kg of nitrate-N a year", l.peat_n_kg),
+                    format!(
+                        "release about {:.0} kg of nitrogen as nitrate a year",
+                        l.peat_n_kg
+                    ),
                 ));
             }
         }
@@ -78,7 +81,7 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
                 rows.push((
                     "Peat emissions".into(),
                     format!(
-                        "{:.0} t CO2e a year and {:.0} kg nitrate-N a year (IPCC 2013 Wetlands Supplement factors)",
+                        "{:.0} t CO2 equivalent a year and {:.0} kg of nitrogen as nitrate a year (IPCC 2013 Wetlands Supplement factors)",
                         l.peat_t_co2e, l.peat_n_kg
                     ),
                 ));

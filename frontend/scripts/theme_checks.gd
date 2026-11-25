@@ -34,6 +34,9 @@ const BOX_NAMES := ["panel", "normal", "hover", "pressed", "hover_pressed", "dis
 var failures := PackedStringArray()
 var _fonts := {}
 var _ascii_units := RegEx.create_from_string("\\b(k|M|h|c)?m[23]\\b|\\bdeg ?C\\b|\\bdegrees C\\b")
+## Expert terms that stay out of the player's text (the tooltips and the About window may cite
+## them): fish-region names, legal and survey acronyms, raw indices, zero-cost lines.
+var _jargon := RegEx.create_from_string("rhithral|potamal|\\bWFD\\b|\\bQZV\\b|\\bNGP\\b|CO2e\\b|GtCO2|weighted open barriers|of the natural regime|\\b0\\.0 million EUR|nitrate-N")
 ## Height of a top bar of one row at 1440 x 810 (two rows are about 110 px).
 const TOP_BAR_MAX := 90.0
 
@@ -169,6 +172,10 @@ func _walk(main: Node, state: String) -> void:
 				_fail(seen, where, "chart that does not open enlarged on a click")
 		if (c is Label or c is Button) and _ascii_units.search(str(c.get("text"))) != null:
 			_fail(seen, where, "unit in the model's ASCII form (use Style.text or Style.units): " + str(c.get("text")).left(60))
+		if (c is Label or c is Button) and state != "About window":
+			var term := _jargon.search(str(c.get("text")))
+			if term != null:
+				_fail(seen, where, "expert term \"%s\" in the player's text (plain words, the term in a tooltip): %s" % [term.get_string(), str(c.get("text")).left(80)])
 	if main.get("layout") != null and main.layout.top_bar != null and main.layout.top_bar.size.y > TOP_BAR_MAX:
 		_fail(seen, state, "the top bar wraps to a second row (%.0f px high)" % main.layout.top_bar.size.y)
 
@@ -184,6 +191,10 @@ func _check_inspector_leads(main: Node) -> void:
 			continue
 		for unit in [0, maxi(main.views.selected_unit, 0)]:
 			var rows: Array = sim.view_inspect(id, unit).get("rows", [])
+			for r in rows:
+				var term := _jargon.search(str(r[1]))
+				if term != null:
+					failures.append("inspector of view %s: expert term \"%s\" in row %s: %s" % [id, term.get_string(), r[0], str(r[1]).left(80)])
 			var lead := ""
 			for r in rows:
 				if r[0] != "Unit":

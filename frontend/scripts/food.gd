@@ -64,6 +64,11 @@ static func briefs(f: Dictionary) -> Array:
 	return out
 
 
+## A tonnage of the food table: "-" where the group has none.
+static func _mt(v: float) -> String:
+	return "%.2f Mt" % v if v >= 0.005 else "-"
+
+
 ## Fills the Food window. `panels` is action_panels.gd.
 func fill(_panels, body: VBoxContainer) -> void:
 	if api == null:
@@ -85,15 +90,21 @@ func fill(_panels, body: VBoxContainer) -> void:
 	for g in f.get("groups", []):
 		var row := _row(body)
 		_cell(row, g["name"], 230)
-		_cell(row, "%.2f Mt" % g["production"], 90, TEXT, true)
-		_cell(row, "%.2f Mt" % g["trend"], 80, DIM_TEXT, true)
-		_cell(row, "%.2f Mt" % g["imports"], 80, TEXT, true)
-		_cell(row, "%.2f Mt" % g["exports"], 80, TEXT, true)
-		_cell(row, ("%.0f m3" % g["footprint"]) if g["water"] else "-", 110, DIM_TEXT, true)
-	_label(body, "The country's fields used %.1f km3 of water (%.2f km3 of it irrigation, %.0f Mm3 on %.0f ha irrigated); the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption." % [
-		y["wf_production"], y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"], y["vw_import"], y["vw_export"], 100.0 * y["dependence"], 100.0 * y["self_sufficiency"]], 12, TEXT)
-	_label(body, "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.1f %%, farm income at %.0f %% of the trend. The food laws cost %.1f million EUR a year." % [
-		100.0 * y["price_index"], " (a spike: droughts or crises in the exporting countries)" if y["spike"] else "", 100.0 * y["consumer_index"], 100.0 * y["farm_income"], y["programme_meur_year"]], 12, DIM_TEXT)
+		_cell(row, _mt(g["production"]), 90, TEXT, true)
+		_cell(row, _mt(g["trend"]), 80, DIM_TEXT, true)
+		_cell(row, _mt(g["imports"]), 80, TEXT, true)
+		_cell(row, _mt(g["exports"]), 80, TEXT, true)
+		_cell(row, ("%.0f m3" % g["footprint"]) if g["water"] and g["footprint"] > 0.5 else "-", 110, DIM_TEXT, true)
+	var irrigation := ""
+	if y["irrigated_ha"] >= 1.0:
+		irrigation = " (%.2f km3 of it irrigation: %.0f million m3 on %.0f ha)" % [y["wf_production_blue"], y["irrigation_mm3"], y["irrigated_ha"]]
+	_label(body, "The country's fields used %.1f km3 of water%s; the imports carried %.1f km3 from abroad, the exports %.1f km3 out. %.0f %% of the water in the country's food lies abroad; the temperate crops cover %.0f %% of their consumption." % [
+		y["wf_production"], irrigation, y["vw_import"], y["vw_export"], 100.0 * y["dependence"], 100.0 * y["self_sufficiency"]], 12, TEXT)
+	var prices := "World food prices stood at %.0f %% of their trend%s; food prices for the households at %.0f %%, farm income at %.0f %% of the trend." % [
+		100.0 * y["price_index"], " (a spike: droughts or crises in the exporting countries)" if y["spike"] else "", 100.0 * y["consumer_index"], 100.0 * y["farm_income"]]
+	if y["programme_meur_year"] >= 0.05:
+		prices += " The food laws cost %.1f million EUR a year." % y["programme_meur_year"]
+	_label(body, prices, 12, DIM_TEXT)
 	var h: Dictionary = f["history"]
 	if h["year"].size() >= 2:
 		var w := Chart.new("Year", "Water in the food", "km3 per year", 150.0)

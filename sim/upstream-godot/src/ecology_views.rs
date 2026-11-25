@@ -52,6 +52,23 @@ fn class_name(n: u8) -> &'static str {
     }
 }
 
+/// Name of an element in the inspector, in the player's words (the technical name of the
+/// element stays in the tooltip of the row, views.gd).
+fn element_label(name: &str) -> &str {
+    match name {
+        "continuity" => "fish passage",
+        "hydropeaking" => "peaking flows",
+        "impoundment" => "impounded river",
+        "residual flow" => "water left below weirs",
+        "flow regime" => "natural flow rhythm",
+        "fine sediment" => "silt",
+        "floodplain" => "floodplain",
+        "water temperature" => "water temperature",
+        "nutrients" => "nutrients",
+        _ => name,
+    }
+}
+
 /// Builds the frame of the Ecology view; `None` for other views or level 0.
 pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<Frame> {
     if !builds(&view.id) || level == 0 {
@@ -141,10 +158,11 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             t
         }
         "water temperature" => format!(
-            "season maximum {v:.1} degrees C ({} region, limit {} degrees C)",
-            f.fish_region.0, f.fish_region.1
+            "warmest day {v:.1} degrees C; the fish of this stretch ({}) do well up to {} degrees C",
+            fish_zone(&f.fish_region.0),
+            f.fish_region.1
         ),
-        "nutrients" => format!("nitrate-N {v:.2} mg/L"),
+        "nutrients" => format!("nitrate {v:.2} mg/L, counted as nitrogen"),
         "fine sediment" => format!("{v:.0} mg/L above the reference with the fields under grass"),
         "continuity" => {
             let head = format!(
@@ -155,7 +173,7 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             );
             match survey {
                 Some(s) => format!(
-                    "{head}; {v:.2} weighted open barriers per km on {:.0} km of fish river, good up to {}",
+                    "{head}; {v:.2} barriers fish cannot pass per km on {:.0} km of fish river (weirs in the lower zones count more), good up to {}",
                     s.fish_km, f.density_good
                 ),
                 None => format!("{head} (weirs and dams of the plants)"),
@@ -169,10 +187,20 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             ),
             None => format!("{:.0} % of the fish river impounded", 100.0 * v),
         },
-        "floodplain" => format!("index {v:.2} (0.60 all diked, 1 all reconnected)"),
+        "floodplain" => {
+            // The index runs from 0.60 (every bank diked) to 1 (every floodplain reconnected).
+            let share = ((v - 0.6) / 0.4).clamp(0.0, 1.0);
+            if share < 0.005 {
+                "the banks are diked; no floodplain reconnected".into()
+            } else if share > 0.995 {
+                "all floodplains reconnected".into()
+            } else {
+                format!("{:.0} % of the diked floodplain reconnected", 100.0 * share)
+            }
+        }
         "residual flow" => match survey.filter(|s| s.residual_km.iter().sum::<f64>() > 0.0) {
             Some(s) => format!(
-                "{:.1} km of surveyed residual-flow reaches below the QZV values, {:.1} km meeting them",
+                "{:.1} km below diversions keep less than the legal minimum flow, {:.1} km keep enough",
                 s.residual_km[1] + s.residual_km[2] + s.residual_km[3],
                 s.residual_km[0]
             ),
@@ -181,7 +209,24 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
                 100.0 * v
             ),
         },
-        _ => format!("index {v:.2} of the natural regime"),
+        _ => format!("the flow keeps {:.0} % of its natural rhythm", 100.0 * v),
+    }
+}
+
+/// Plain name of a fish region of the Austrian typology (QZV Oekologie OG): the zones are named
+/// after their leading fish; the technical name stays in the inspector tooltip (views.gd).
+fn fish_zone(region: &str) -> String {
+    let zone = match region.split(' ').next().unwrap_or("") {
+        "epirhithral" => "upper trout zone",
+        "metarhithral" => "lower trout zone",
+        "hyporhithral" => "grayling zone",
+        "epipotamal" => "barbel zone",
+        "metapotamal" => "bream zone",
+        _ => return region.to_string(),
+    };
+    match region.split_once(' ') {
+        Some((_, size)) => format!("{zone}, {size} river"),
+        None => zone.to_string(),
     }
 }
 
@@ -201,7 +246,7 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
     rows.push((
         "Status".into(),
         format!(
-            "{} (model estimate of the WFD class; the worst element sets it)",
+            "{} (a model estimate of the river's ecological status; its weakest part sets it)",
             class_name(class)
         ),
     ));
@@ -210,16 +255,20 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
         if name == "flow regime"
             && let Some((n, x)) = &f.flow_limiting
         {
-            why.push_str(&format!("; furthest from natural: {n} ({x:.2})"));
+            why.push_str(&format!(
+                "; furthest from natural: the {n} ({:.0} % of natural)",
+                100.0 * x
+            ));
         }
         rows.push((
             "Limited by".into(),
-            format!("{name}: {} ({why})", class_name(*c)),
+            format!("{}: {} ({why})", element_label(name), class_name(*c)),
         ));
     }
     for (name, v, c) in f.elements.iter().skip(1) {
+        let label = element_label(name);
         rows.push((
-            name[..1].to_uppercase() + &name[1..],
+            label[..1].to_uppercase() + &label[1..],
             format!("{}: {}", class_name(*c), element_value(name, *v, f)),
         ));
     }
@@ -240,7 +289,12 @@ mod tests {
             ..ReachFact::default()
         };
         assert!(element_value("hydropeaking", 4.0, &f).contains("1:4.0"));
-        assert!(element_value("water temperature", 21.5, &f).contains("hyporhithral"));
+        assert!(element_value("water temperature", 21.5, &f).contains("(grayling zone)"));
+        assert_eq!(
+            fish_zone("hyporhithral large"),
+            "grayling zone, large river"
+        );
+        assert_eq!(fish_zone("loach brook"), "loach brook");
         assert!(
             element_value("continuity", 1.0, &f)
                 .contains("2 impassable barriers, 1 with a fish pass (weirs")
@@ -256,13 +310,17 @@ mod tests {
             ..f.clone()
         };
         assert!(
-            element_value("continuity", 0.42, &surveyed).contains(
-                "0.42 weighted open barriers per km on 12 km of fish river, good up to 0.3"
-            )
+            element_value("continuity", 0.42, &surveyed)
+                .contains("0.42 barriers fish cannot pass per km on 12 km of fish river")
         );
         assert!(element_value("impoundment", 0.25, &surveyed).contains("3.0 km impounded, 25 %"));
-        assert!(element_value("residual flow", 0.5, &surveyed).contains("2.0 km of surveyed"));
-        assert!(element_value("water temperature", 21.0, &surveyed).contains("limit 20 degrees"));
+        assert!(element_value("residual flow", 0.5, &surveyed).contains("2.0 km below diversions"));
+        assert!(element_value("floodplain", 0.8, &f).contains("50 % of the diked floodplain"));
+        assert!(element_value("floodplain", 0.6, &f).contains("no floodplain reconnected"));
+        assert!(
+            element_value("water temperature", 21.0, &surveyed)
+                .contains("do well up to 20 degrees")
+        );
         assert_eq!(class_name(1), "high");
         assert_eq!(class_name(5), "bad");
     }

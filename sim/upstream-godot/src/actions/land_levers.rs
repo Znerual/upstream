@@ -242,7 +242,7 @@ impl Campaign {
             );
         }
         format!(
-            " On peat soil: {:.0} ha of the unit's peat are then drained and {:.0} ha rewetted, which changes the emissions of the peat by {d_co2:+.0} t CO2e a year (IPCC 2013 Wetlands Supplement; they count in the country's emissions) and its nitrate by {d_n:+.0} kg N a year.",
+            " On peat soil: {:.0} ha of the unit's peat are then drained and {:.0} ha rewetted, which changes the emissions of the peat by {d_co2:+.0} t CO2 equivalent a year (IPCC 2013 Wetlands Supplement; they count in the country's emissions) and its nitrate by {d_n:+.0} kg N a year.",
             drained_after, after.rewetted_ha
         )
     }
