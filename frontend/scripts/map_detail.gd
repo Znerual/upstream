@@ -23,8 +23,9 @@ signal chosen(dir: String)
 var _remember: CheckBox
 
 
-## The packages of the same map as `dir` (itself included), sorted from the fewest units to the
-## most; each a dictionary {dir, units, unit_km, weather_gb}. A package without variants gives one.
+## The packages of the same map as `dir` (itself included), one per unit count, sorted from the fewest
+## units to the most; each a dictionary {dir, units, unit_km, weather_gb}. A package without variants
+## gives one.
 static func variants(dir: String) -> Array:
 	var own := _terrain_key(dir)
 	var out := [_describe(dir)]
@@ -37,8 +38,17 @@ static func variants(dir: String) -> Array:
 			continue
 		if _terrain_key(other) == own:
 			out.append(_describe(other))
-	out.sort_custom(func(a, b): return a["units"] < b["units"])
-	return out
+	out.sort_custom(func(a, b): return a["units"] < b["units"] or (a["units"] == b["units"] and a["dir"] < b["dir"]))
+	# One package per unit size: copies of a package (an older export, a link) are left out, the package
+	# the game was started with first.
+	var kept := []
+	for v in out:
+		var same: Array = kept.filter(func(k): return k["units"] == v["units"])
+		if same.is_empty():
+			kept.append(v)
+		elif v["dir"] == dir.simplify_path():
+			kept[kept.find(same[0])] = v
+	return kept
 
 
 ## Projection, origin, size and cell of the display grid: equal for packages of the same map.
@@ -114,10 +124,12 @@ static func detail_of(list: Array, dir: String) -> String:
 
 ## Whether this run may ask the player (not an automated run).
 static func interactive() -> bool:
+	if OS.get_environment(ENV_VAR) == "ask":
+		return true
 	for name in ["UPSTREAM_SCREENSHOT", "UPSTREAM_SEASONS", "UPSTREAM_THEME_CHECK"]:
 		if OS.get_environment(name) != "":
 			return false
-	return OS.get_environment(ENV_VAR) == "ask" or not DisplayServer.get_name() == "headless"
+	return DisplayServer.get_name() != "headless"
 
 
 ## The package to load for `dir`: the variant of the wanted detail, `dir` itself when it has no
