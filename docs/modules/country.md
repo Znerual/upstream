@@ -463,10 +463,15 @@ Two changes (`sim/upstream-godot/src/water.rs`):
 - **Supply lines of the record** (`Transfer`): `regions/<country>/supply.toml` lists long-distance lines (source
   point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
-  to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs, unit 350) and II. (1910, 217,000 m3/day,
-  Hochschwab springs, unit 419) Wiener Hochquellenleitung to the Vienna units 151, 179, 180 and 181 (units with at
-  least 20 % of their area within 12 km of the Stephansplatz); a line is the first link of its town units (the town's
-  main source, before the own wells and the river intake).
+  to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs) and II. (1910, 217,000 m3/day,
+  Hochschwab springs, unit 681) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
+  432) and Moosbrunn (2006, 62,000 m3/day, unit 521, both `source = "aquifer"`) to the Vienna units 389, 430, 431 and
+  432 (units with at least 20 % of their area within 12 km of the Stephansplatz; unit numbers of the 1,216-unit
+  network); a line is the first link of its town units (the town's main source, before the own wells and the river
+  intake). A line fed by several spring areas lists them (`from = [[lat, lon], ...]`) and becomes one row per area
+  with an equal share of the capacity: the I. line takes Kaiserbrunn (unit 597), Stixenstein (643) and the Wasseralm
+  (640), since the 54 km2 of Kaiserbrunn's unit alone gave about 26,000 m3/day in winter against the line's
+  220,000.
 
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
@@ -523,9 +528,9 @@ showed what the larger package exposed and what was changed:
   so the flash floods of the dry east had return periods of 1e12 years and inf and about 1 bn EUR of repairs a
   year; the hourly step is now attached before the fit.
 - Nitrate reached grams per litre where water and nitrogen parted: Alpine aquifers with little recharge, reaches that
-  end the day almost empty, units whose runoff a wetland holds back. Recharge and local inflow now carry at most
-  50 mg/L nitrate-N (the rest waits for later water), the steady aquifer start is bounded likewise, reaches report the
-  water that left them and units with a lake the lake's water. Haag (unit 509) fell from 112 to below 50 mg/L.
+  end the day almost empty, units whose runoff a wetland holds back. Recharge and local inflow then carried at most
+  50 mg/L nitrate-N (the rest waited for later water), reaches report the water that left them and units with a lake
+  the lake's water. Haag (unit 509) fell from 112 to below 50 mg/L. The 50 mg/L bound was replaced in round 7 (6.6).
 - A lake placed on a unit with glaciers or wetlands created water (the Mooserboden in 1955), now fixed in
   `Basin::set_waterbody`; foreign units no longer offer wastewater upgrades.
 

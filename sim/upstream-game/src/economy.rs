@@ -10,7 +10,8 @@
 //! Budget (million EUR per season). The running cost of the network and of projects is scaled by
 //! the price effects of historic world events (oil crises). Revenue: the water fund levy (`tax level * GDP / 4`) plus
 //! tariff receipts (`price ratio * reference tariff * delivered household and industry volume`),
-//! both reduced by corruption through the effective level. Costs: the mandatory recurring costs
+//! both reduced by corruption through the effective level, plus what the national disaster fund
+//! pays of the flood and hazard repair (from the country's `disaster_fund_year`). Costs: the mandatory recurring costs
 //! of `mandatory.rs` (running cost of the network, grants to municipalities, outbreak response,
 //! water administration and hydrographic service, research staff, flood repair, drought
 //! response), project operation, maintenance and construction, enforcement, research, one-off
@@ -163,13 +164,17 @@ pub struct BudgetReport {
     pub food_programmes: f64,
     /// Repair of the supply works after river ice jams, debris flows and avalanches.
     pub hazard_repair: f64,
+    /// Revenue: what the national disaster fund (Austria: Katastrophenfonds, financed by its
+    /// own share of the income and corporate tax) pays of the season's flood and hazard repair,
+    /// from the country's `disaster_fund_year` on.
+    pub disaster_fund: f64,
     pub debt_before: f64,
     pub debt_after: f64,
 }
 
 impl BudgetReport {
     pub fn revenue(&self) -> f64 {
-        self.tax_revenue + self.tariff_revenue + self.electricity_sales
+        self.tax_revenue + self.tariff_revenue + self.electricity_sales + self.disaster_fund
     }
     /// The mandatory recurring costs (`mandatory.rs`).
     pub fn mandatory(&self) -> f64 {
@@ -249,9 +254,20 @@ pub fn close_budget(
         network_energy,
         food_programmes: crate::food::programme_meur(st),
         hazard_repair: s.costs.hazards.iter().map(|h| h.repair_meur).sum(),
+        disaster_fund: 0.0,
         debt_before: st.debt_meur,
         debt_after: 0.0,
     };
+    // Flood and hazard damage is repaired from the national disaster fund, not from the water
+    // fund's levy and tariffs (Austria: Katastrophenfondsgesetz, docs/modules/society.md).
+    if cfg
+        .country
+        .country
+        .disaster_fund_year
+        .is_some_and(|y| st.year() >= y)
+    {
+        r.disaster_fund = r.flood_repair + r.hazard_repair;
+    }
     r.debt_after = r.debt_before - r.balance();
     r
 }
@@ -330,6 +346,27 @@ mod tests {
             st.potential_gdp_meur_year = e.potential_meur_year;
         }
         assert!(st.gdp_meur_year > st.potential_gdp_meur_year * 0.995);
+    }
+
+    /// The disaster fund pays the flood repair from its year on; before, the water fund does.
+    #[test]
+    fn the_disaster_fund_pays_flood_repair_from_its_year() {
+        let mut cfg = test_config();
+        let st = CountryState::new(&cfg, 1);
+        let s = SeasonSummary::calm(7e6);
+        let calm = close_budget(&cfg, &st, &s, st.gdp_meur_year, Spending::default(), 1.0);
+        let sp = Spending {
+            flood_repair_meur: 50.0,
+            ..Spending::default()
+        };
+        cfg.country.country.disaster_fund_year = Some(st.year() + 1);
+        let before = close_budget(&cfg, &st, &s, st.gdp_meur_year, sp, 1.0);
+        assert_eq!(before.disaster_fund, 0.0);
+        assert!((before.balance() - (calm.balance() - 50.0)).abs() < 1e-9);
+        cfg.country.country.disaster_fund_year = Some(st.year());
+        let after = close_budget(&cfg, &st, &s, st.gdp_meur_year, sp, 1.0);
+        assert!((after.disaster_fund - 50.0).abs() < 1e-12);
+        assert!((after.balance() - calm.balance()).abs() < 1e-9);
     }
 
     #[test]

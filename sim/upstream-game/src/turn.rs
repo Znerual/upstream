@@ -773,12 +773,13 @@ mod tests {
     /// reported, approval takes a labelled shock and output dips.
     #[test]
     fn flood_damage_enters_budget_events_approval_and_output() {
-        use crate::summary::{FloodSite, Gumbel};
+        use crate::summary::{FloodFrequency, FloodSite};
         let cfg = test_config();
         let st = CountryState::new(&cfg, 1);
-        let g = Gumbel {
+        let g = FloodFrequency {
             loc: 100.0,
             scale: 40.0,
+            shape: 0.0,
         };
         let mut s = calm();
         s.costs.floods = vec![FloodSite {

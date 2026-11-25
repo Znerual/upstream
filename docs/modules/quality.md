@@ -552,9 +552,17 @@ modelled, so the river FC comes from the plants only.
 - **Aquifers and karst** (`QualityLayer::groundwater`). Per unit the leaching of
   `sources.rs` is split by the karst share: the non-karst part passes the vadose cascade
   (`Vadose`, mean travel time = depth x water content / recharge) into the aquifer cell's mixed
-  box; the karst part goes directly into the karst store's box. Drain mass (cell) and spring mass
-  (karst, minus the part withdrawn at the spring) enter the unit's reach with the local load the
-  same day (`BasinDay::groundwater`). Recharge carries geogenic dissolved solids. Pumping and
+  box; the karst part goes directly into the karst store's box. The leaching moves with the seepage
+  water: a day's recharge carries it at most at the unit's mean seepage concentration (leaching over
+  the mean recharge of the spin-up, `GroundwaterQuality::carrier_cell_mg_l`, `carrier_karst_mg_l`);
+  what the day's water cannot carry waits in the unsaturated zone (`waiting_cell_n_g`,
+  `waiting_karst_n_g`) and goes down with later recharge, so the long-term flux is the leaching and
+  no thin store takes a unit's leaching in a few cubic metres (round 7; it replaced a fixed bound of
+  50 mg/L nitrate-N). Drain mass (cell) and spring mass (karst, minus the part withdrawn at the
+  spring) enter the unit's reach with the local load the same day (`BasinDay::groundwater`), in the
+  share of the unit's runoff that passes its wetland: the mass of the water a wetland holds back or
+  evaporates stays in the wetland (denitrification, uptake, deposition) instead of entering the reach
+  without water. Recharge carries geogenic dissolved solids. Pumping and
   spring intakes leave with the store concentration. Denitrification of the aquifer cells is
   first order (Boettcher et al. 1989): `k = s ln 2 / t_half` with the half-life of nitrate in reduced
   groundwater, 2.5 years (1.4 to 3.5 in the WEKU model of Kunkel and Wendland), times the reduced

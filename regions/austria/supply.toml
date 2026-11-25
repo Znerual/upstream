@@ -5,7 +5,8 @@
 # `Transfer`). Region independent: another country lists its own lines here.
 #
 #   source        "spring" (karst springs of the source unit), "aquifer" (its wells) or "river" (its intake)
-#   from          lat, lon of the source area (the unit under the point)
+#   from          lat, lon of the source area (the unit under the point), or a list of them for a line fed by several
+#                 spring areas (one row each, the capacity split equally)
 #   to            lat, lon and radius_km of the town: every unit with at least `min_share` of its area within the
 #                 radius receives a link; the units share the line's capacity
 #   capacity_m3d  greatest daily delivery, m3/day
@@ -25,7 +26,11 @@ id = "wien-hql1"
 name = "I. Wiener Hochquellenleitung"
 year = 1873
 source = "spring"
-from = [47.7697, 15.8661]   # Kaiserbrunn, Hoellental (Rax and Schneeberg springs) [WW]
+# The springs of the I. main lie in the Rax, the Schneeberg and the Schneealpe [WW]: three spring areas, one unit each
+# (Kaiserbrunn in the Hoellental, Stixenstein at the eastern foot of the Schneeberg, the Wasseralm of the Schneealpe at
+# Nasswald); the line's capacity is split equally among them (2026-11-25: with the Kaiserbrunn unit alone, 54 km2, the
+# main could deliver about 26,000 m3/day in winter, and Vienna ran short in dry seasons).
+from = [[47.7697, 15.8661], [47.7387, 15.9711], [47.7158, 15.7095]]
 to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }   # Vienna
 capacity_m3d = 220000       # [AF]
 
@@ -37,6 +42,28 @@ source = "spring"
 from = [47.6567, 14.9558]   # Kläfferquelle, Wildalpen (Hochschwab springs) [WW]
 to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
 capacity_m3d = 217000       # [AF]
+
+# Groundwater works of Vienna [WP] (en.wikipedia.org, "Water supply in Vienna", read 2026-11-25: maximum daily output
+# Lobau 80,000 m3, Moosbrunn 62,000 m3 (another passage: about 64,000); "The deep wells in the Lobau have existed since
+# 1966"; Moosbrunn "in operation since 2006"; the City of Vienna names the Lobau, Moosbrunn, Donauinsel and Nussdorf works
+# as the reserve for peaks [WW]). Donauinsel and Nussdorf have no published capacity and are not listed.
+[[transfer]]
+id = "wien-lobau"
+name = "Grundwasserwerk Lobau"
+year = 1966
+source = "aquifer"
+from = [48.178, 16.520]     # horizontal filter wells in the Lobau, Donaustadt [WP]
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
+capacity_m3d = 80000        # [WP]
+
+[[transfer]]
+id = "wien-moosbrunn"
+name = "Grundwasserwerk Moosbrunn"
+year = 2006
+source = "aquifer"
+from = [48.016, 16.448]     # Mitterndorfer Senke at Moosbrunn [WP]
+to = { lat = 48.2085, lon = 16.3731, radius_km = 12.0, min_share = 0.2 }
+capacity_m3d = 62000        # [WP], the lower of the two figures
 
 # Transfer tunnels of storage hydropower (`[[diversion]]`): collector tunnels that carry water from neighbouring valleys
 # into an Alpine storage reservoir. pipeline/supply_transfers.py places every intake on the units (snapped to the cell

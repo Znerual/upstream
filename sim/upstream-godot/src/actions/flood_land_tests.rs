@@ -4,7 +4,7 @@
 use super::landscape_tests::{Fixture, campaign_with_package};
 use super::tests::package;
 use super::*;
-use upstream_game::summary::Gumbel;
+use upstream_game::summary::FloodFrequency;
 
 /// Campaign on the synthetic package with land cover and quality, optionally with the layered
 /// soil; the flood statistics of every unit are placed below the first season's peaks so that the
@@ -29,9 +29,10 @@ fn flood_campaign(f: &Fixture, layered: bool) -> (Campaign, Game) {
             .iter()
             .map(|d| d[u])
             .fold(0.0, f64::max);
-        c.flood_stats[u] = Some(Gumbel {
+        c.flood_stats[u] = Some(FloodFrequency {
             loc: 0.3 * peak,
             scale: 0.1 * peak,
+            shape: 0.0,
         });
     }
     (c, g)
@@ -790,9 +791,10 @@ fn the_floodplain_strip_runs_along_at_least_the_radius_of_the_unit() {
     assert_eq!(flood_land::floodplain_length_km(&long), 30.0);
     // Mean annual flood 100 m3/s: width 15 * 10 = 150 m with the rules of landscape.toml.
     let rules = &crate::landscape_actions::LandscapeRules::shared().floodplain;
-    let flood = Gumbel {
+    let flood = FloodFrequency {
         loc: 100.0 - std::f64::consts::EULER_GAMMA * 10.0,
         scale: 10.0,
+        shape: 0.0,
     };
     let ha = flood_land::restorable_floodplain_ha(rules, &flood, &edge);
     let width = rules.width_per_sqrt_flow * 10.0;

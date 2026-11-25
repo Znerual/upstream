@@ -133,7 +133,7 @@ pub fn floodplain_length_km(reach: &upstream_sim::river::Reach) -> f64 {
 /// wide as `width_per_sqrt_flow * sqrt(mean annual flood)`, at most `max_unit_share` of the unit.
 pub fn restorable_floodplain_ha(
     rules: &crate::landscape_actions::FloodplainRules,
-    flood: &upstream_game::summary::Gumbel,
+    flood: &upstream_game::summary::FloodFrequency,
     reach: &upstream_sim::river::Reach,
 ) -> f64 {
     let width_m =

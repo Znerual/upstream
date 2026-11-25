@@ -1199,7 +1199,8 @@ func _fill_budget() -> void:
 	var b: Dictionary = o["budget"]
 	_label(_window_body, "Last season's budget", 15)
 	_budget_rows([["Water levy", b["tax"], ""], ["Tariffs", b["tariff"], ""],
-		["Electricity sales", b.get("electricity_sales", 0.0), "The fund's half of the sales of the hydropower plants you built (the other half goes to the operating utility)."]])
+		["Electricity sales", b.get("electricity_sales", 0.0), "The fund's half of the sales of the hydropower plants you built (the other half goes to the operating utility)."],
+		["Disaster fund", b.get("disaster_fund", 0.0), "The national disaster fund (Katastrophenfonds, financed by its own share of the income and corporate tax) pays the repair of flood and natural-hazard damage that the water fund books."]])
 	_label(_window_body, "Mandatory costs (paid every season)", 13, DIM_TEXT)
 	_budget_rows(mandatory_lines(b, t))
 	_label(_window_body, "Your decisions", 13, DIM_TEXT)

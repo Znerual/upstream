@@ -609,6 +609,9 @@ pub struct FloodRules {
     pub regional_share: f64,
     /// Return period of a finished flood-protection project, years.
     pub design_return_years: f64,
+    /// Largest return period a message names; rarer floods are "beyond the record" (the record
+    /// of the flood statistics supports estimates up to a few times its length).
+    pub max_shown_return_years: f64,
     /// Approval target points per percent of annual GDP of damage (all groups), and the cap.
     pub approval_points_per_gdp_percent: f64,
     pub approval_cap: f64,
@@ -685,6 +688,11 @@ pub struct CountryBase {
     pub flood_protection_years: f64,
     pub tariff_ref_eur_m3: f64,
     pub corruption: f64,
+    /// Year from which a national disaster fund outside the water fund (Austria: the
+    /// Katastrophenfonds) pays the repair of flood and natural-hazard damage that the water fund
+    /// books (`economy::BudgetReport::disaster_fund`); `None`: the water fund pays it alone.
+    #[serde(default)]
+    pub disaster_fund_year: Option<i32>,
     pub capital_city: String,
     pub status: Status,
     pub source: String,

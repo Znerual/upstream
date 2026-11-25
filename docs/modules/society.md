@@ -146,10 +146,23 @@ without a table, grows at the trend of `rules.toml`; the output gap is `sum_s gd
 share` plus sanction hits and the output loss of large floods, approached with `gap_smoothing` per
 season, so output recovers after a drought. Budget per season: revenue = water levy + tariff
 receipts (`ratio * reference tariff * delivered household and industry volume * (1 -
-corruption)`); costs = the mandatory recurring costs (next section), project opex, maintenance,
+corruption)`) + electricity sales + the disaster fund; costs = the mandatory recurring costs (next section), project opex, maintenance,
 construction, enforcement, research, admin of new laws, side payments, interest. `debt_after =
 debt_before - (revenue - costs)` (tested). The budget is the national water fund's: health care is
 paid by another ministry and is not in it.
+
+**Disaster fund.** The repair of flood and natural-hazard damage that the water fund books (flood repair,
+`fund_share` of the damage; repair of supply works after ice jams, debris flows and avalanches) is paid back by
+the national disaster fund from the country's `disaster_fund_year` (`regions/<region>/society.toml`; Austria
+1966): the revenue line `BudgetReport::disaster_fund` equals those two cost lines, so floods no longer drive the
+water fund's debt. Reason: in Austria the Katastrophenfonds compensates flood damage from its own share of the
+income and corporate tax (1.07 %, about 600 MEUR a year in 2022 to 2025; 2025 spending 233.7 MEUR prevention,
+91.7 municipalities, 81.1 private, 26.3 Laender, BMF), while the water management fund (Wasserwirtschaftsfonds
+1959, Umweltfoerderung since 1993) pays only supply and sewer schemes (Rechnungshof Bund 2020/46). Before the
+change the fund's 15 % of the flood damage was its largest deficit line on the country package (68 and 82 MEUR a
+year in the 1990s and 2000s, 2.9 bn EUR over 1950 to 2025, docs/validation.md, round-7 entry). The flood damage
+still costs output and approval, and the player's protection still lowers it; the game does not cap the
+reimbursement at the Katastrophenfonds' annual means.
 
 ### Historic GDP series (`gdp.rs`, `regions/<region>/gdp.csv`, optional)
 
@@ -238,9 +251,17 @@ year, 6 % of the 1950 value of 60 MEUR, not charged any more), and the renewal b
 now holds the pipes only, so the renewal of the works (about 25 MEUR a year of eligible investment) is not counted.
 
 **Floods.** Per unit and season: peak `Q` = highest simulated daily outflow of the unit's reach
-(after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
-run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
-observed gauge record transferred with `Q ~ A^0.75` as fallback; `costs::unit_flood_statistics`). The annual maxima
+(after reservoirs); annual-maximum statistics = GEV fitted by regional L-moments (Hosking and Wallis 1997) to the
+annual maxima of a run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years,
+with the hourly step of the small catchments; the observed gauge record transferred with `Q ~ A^0.75` as
+fallback; `costs::unit_flood_statistics`). The shape `k` is pooled over the units of one size class (upstream area
+up to 300 km2, 300 to 3,000 km2, larger: the mean L-skewness of the class gives `k`, Hosking, Wallis and Wood
+1985), location and scale come from each unit's own first two L-moments. The pooled shape gives the flashy small
+units the heavy tail that their own record cannot estimate; the earlier Gumbel fit by moments made single hourly
+peaks of small units floods of 1e6 to 1e12 years. A return period above what the record supports is shown as
+"a flood beyond the record (more than 300 years)" (`[flood] max_shown_return_years` in `rules.toml`, about four
+times the 74-year record, Hosking and Wallis 1997, ch. 7); the damage uses the computed value, whose exposure is
+constant beyond 300 years anyway. The annual maxima
 are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
 record years and the path, size and modification time of every package file, so a later start reads them instead
 of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the

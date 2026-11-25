@@ -282,27 +282,32 @@ pub struct GroundwaterQuality {
     pub held_n_g: Vec<f64>,
     pub held_tds_g: Vec<f64>,
     /// Leached nitrate-N that the recharge of the cell and of the karst store could not carry
-    /// yet ([`MAX_RECHARGE_N_MG_L`]), g; it goes down with later recharge.
+    /// yet, g; it goes down with later recharge.
     pub waiting_cell_n_g: Vec<f64>,
     pub waiting_karst_n_g: Vec<f64>,
+    /// Concentration of the water that carries the leaching down, mg/L nitrate-N, of every
+    /// unit's cell and karst store: the unit's leaching over its mean recharge of the spin-up
+    /// (the seepage water's mean concentration; infinite, no limit, before the spin-up or
+    /// without recharge).
+    pub carrier_cell_mg_l: Vec<f64>,
+    pub carrier_karst_mg_l: Vec<f64>,
 }
 
 /// Saturated volume below which an aquifer cell counts as dry, m3 (about 1 cm of saturated
 /// thickness over 20 km2 at a specific yield of 0.05).
 pub const DRY_CELL_M3: f64 = 1.0e4;
 
-/// Highest nitrate-N concentration of the water that recharges an aquifer or a karst store,
-/// mg/L (= g/m3). The leaching of a unit (its long-term N surplus times the leached share) is
-/// spread over the unit, but only the water that reaches the store carries it: a store that
-/// gets little recharge (a thin aquifer of a high Alpine unit, its water running off at the
-/// surface) would otherwise receive the whole unit's leaching in a few cubic metres (on the
-/// country package grams per litre in the reaches it drains). Nitrogen above this
-/// concentration of the day's recharge waits above the store
-/// (`GroundwaterQuality::waiting_cell_n_g`, `waiting_karst_n_g`) and goes down with later
-/// recharge. Game bound, estimated: the highest
-/// seepage-water concentrations under intensive arable land in lysimeter studies are of the
-/// order of 100 to 200 mg/L nitrate, 20 to 50 mg/L nitrate-N.
-pub const MAX_RECHARGE_N_MG_L: f64 = 50.0;
+// How leached nitrogen reaches the stores. Leaching (the unit's long-term N surplus times the
+// leached share) moves down with the seepage water: on average at the concentration of the
+// unit's leaching in its mean recharge (`carrier_cell_mg_l`, `carrier_karst_mg_l`, set by the
+// spin-up). A day's recharge carries at most that concentration; nitrogen that the day's
+// water cannot carry waits in the unsaturated zone (`waiting_cell_n_g`, `waiting_karst_n_g`)
+// and goes down with later recharge, so the long-term flux is the leaching and no store gets
+// the leaching of a whole unit in a few cubic metres of water (a high Alpine unit with a thin
+// aquifer did, on the country package: grams per litre in the reaches it drains). The water
+// that leaves a store carries its concentration; the steady start of a store assumes the
+// outflow of the recharge it gets (an aquifer still filling in the spin-up year had mean
+// outflows far below its recharge and started at 4,860 t of nitrate in one cell).
 
 impl GroundwaterQuality {
     /// `leaching_n_g_day[u]` is the long-term leaching of unit `u`, `tau_years[u]` the mean
@@ -331,6 +336,8 @@ impl GroundwaterQuality {
             held_n_g: vec![0.0; n],
             waiting_cell_n_g: vec![0.0; n],
             waiting_karst_n_g: vec![0.0; n],
+            carrier_cell_mg_l: vec![f64::INFINITY; n],
+            carrier_karst_mg_l: vec![f64::INFINITY; n],
             held_tds_g: vec![0.0; n],
         }
     }
@@ -401,28 +408,30 @@ impl GroundwaterQuality {
                 .iter()
                 .map(|&(a, q)| q * self.cell[a].nitrate_n_g / units[a].cell_volume.max(1.0))
                 .sum();
-            // The steady inflows carry at most MAX_RECHARGE_N_MG_L in the mean recharge.
-            let cell_leach =
-                (leach * (1.0 - share)).min(MAX_RECHARGE_N_MG_L * w.cell_recharge.max(0.0));
-            let karst_leach = (leach * share).min(MAX_RECHARGE_N_MG_L * w.karst_input.max(0.0));
-            // A store fed by recharge that carries at most MAX_RECHARGE_N_MG_L is not more
-            // concentrated than that in steady state (C = L / (q + kV) <= L / R with q = R). The
-            // mean outflows can be far below the recharge of the spin-up year (an aquifer still
-            // filling, flow to neighbours): the steady mass is bounded by that concentration.
+            // The seepage water's mean concentration carries the leaching down (see above).
+            let carrier = |n: f64, water: f64| {
+                if water > 0.0 {
+                    n / water
+                } else {
+                    f64::INFINITY
+                }
+            };
+            self.carrier_cell_mg_l[u] = carrier(leach * (1.0 - share), w.cell_recharge);
+            self.carrier_karst_mg_l[u] = carrier(leach * share, w.karst_input);
+            // Steady state with the outflow of the recharge the store gets (an aquifer that was
+            // still filling in the spin-up year drained less than it received).
             self.cell[u].nitrate_n_g = steady(
-                cell_leach + lateral_in,
-                cell_flow_m3_day[u] + out[u],
+                leach * (1.0 - share) + lateral_in,
+                (cell_flow_m3_day[u] + out[u]).max(w.cell_recharge.max(0.0)),
                 w.cell_volume.max(1.0),
                 k_cell,
-            )
-            .min(MAX_RECHARGE_N_MG_L * w.cell_volume.max(0.0));
+            );
             self.karst[u].nitrate_n_g = steady(
-                karst_leach,
-                karst_flow_m3_day[u],
+                leach * share,
+                karst_flow_m3_day[u].max(w.karst_input.max(0.0)),
                 w.karst_volume.max(1.0),
                 k,
-            )
-            .min(MAX_RECHARGE_N_MG_L * w.karst_volume.max(0.0));
+            );
             self.cell[u].tds_g = self.recharge_tds_mg_l[u] * w.cell_volume;
             self.karst[u].tds_g = self.recharge_tds_mg_l[u] * w.karst_volume;
         }
@@ -446,19 +455,43 @@ impl GroundwaterQuality {
         let k = self.params.k_denit_per_day;
         let leach = self.leaching_n_g_day[u];
         let from_vadose = self.vadose[u].step(leach * (1.0 - share));
-        // The day's recharge carries at most MAX_RECHARGE_N_MG_L; the rest waits above the
-        // store for later recharge.
-        let carry = |waiting: &mut Vec<f64>, arriving: f64, water_m3: f64| -> f64 {
+        // The day's recharge carries the leaching at most at the seepage water's mean
+        // concentration; the rest waits above the store for later recharge.
+        let carry = |waiting: &mut Vec<f64>, arriving: f64, water_m3: f64, c: f64| -> f64 {
             let Some(w) = waiting.get_mut(u) else {
                 return arriving;
             };
             let available = *w + arriving;
-            let taken = available.min(MAX_RECHARGE_N_MG_L * water_m3.max(0.0));
+            let taken = if c.is_finite() {
+                available.min(c * water_m3.max(0.0))
+            } else {
+                available
+            };
             *w = available - taken;
             taken
         };
-        let to_water_table = carry(&mut self.waiting_cell_n_g, from_vadose, w.cell_recharge);
-        let karst_in = carry(&mut self.waiting_karst_n_g, leach * share, w.karst_input);
+        let c_cell = self
+            .carrier_cell_mg_l
+            .get(u)
+            .copied()
+            .unwrap_or(f64::INFINITY);
+        let c_karst = self
+            .carrier_karst_mg_l
+            .get(u)
+            .copied()
+            .unwrap_or(f64::INFINITY);
+        let to_water_table = carry(
+            &mut self.waiting_cell_n_g,
+            from_vadose,
+            w.cell_recharge,
+            c_cell,
+        );
+        let karst_in = carry(
+            &mut self.waiting_karst_n_g,
+            leach * share,
+            w.karst_input,
+            c_karst,
+        );
         let tds = self.recharge_tds_mg_l[u];
         let lateral_out = w.cell_lateral_out.max(0.0);
         let cell_out = w.cell_drain + w.cell_pumping + lateral_out;
@@ -720,31 +753,45 @@ mod tests {
         }
     }
 
-    /// A store with little recharge takes at most MAX_RECHARGE_N_MG_L in that water; the rest
-    /// of the unit's leaching waits above it. Its spring water stays below the bound.
+    /// After the spin-up the recharge carries the leaching at the seepage water's mean
+    /// concentration: a day with little recharge takes little nitrogen down, the rest waits
+    /// and goes down with later water; over the years the store gets the leaching.
     #[test]
-    fn little_recharge_carries_little_nitrate() {
+    fn leaching_moves_with_the_seepage_water() {
+        let leach = 5.0e4;
         let mut g = GroundwaterQuality::new(
             GroundwaterParams::default(),
-            vec![5.0e4],
+            vec![leach],
             &[8.0],
             vec![150.0],
         );
-        let w = UnitGroundwater {
-            cell_recharge: 20.0,
+        let mean = unit(0.5);
+        g.spin_up(
+            &[mean],
+            &[mean.cell_drain + mean.cell_pumping],
+            &[mean.karst_spring],
+            &[],
+            &[],
+        );
+        let c = g.carrier_karst_mg_l[0];
+        assert!((c - leach * 0.5 / mean.karst_input).abs() < 1e-9);
+        // A dry spell: little water, little nitrogen; the rest waits.
+        let dry = UnitGroundwater {
             karst_input: 30.0,
-            karst_spring: 30.0,
-            karst_withdrawn: 0.0,
-            ..unit(0.5)
+            ..mean
         };
-        for _ in 0..(365 * 30) {
-            let d = g.step_unit(0, &w);
-            assert!(d.karst.nitrate_out <= MAX_RECHARGE_N_MG_L * 30.0 * 1.0001);
+        let d = g.step_unit(0, &dry);
+        assert!(d.karst.nitrate_out >= 0.0);
+        assert!(g.waiting_karst_n_g[0] > 0.0);
+        // Wet days take it down again.
+        let wet = UnitGroundwater {
+            karst_input: 4.0 * mean.karst_input,
+            ..mean
+        };
+        for _ in 0..10 {
+            g.step_unit(0, &wet);
         }
-        let waiting = g.waiting_cell_n_g[0] + g.waiting_karst_n_g[0];
-        assert!(waiting > 0.5 * 5.0e4 * 365.0 * 30.0, "{waiting}");
-        let (c_karst, _) = g.karst_concentration(0, w.karst_volume);
-        assert!(c_karst <= MAX_RECHARGE_N_MG_L * 1.0001, "{c_karst}");
+        assert_eq!(g.waiting_karst_n_g[0], 0.0);
     }
 
     /// A nearly dry cell (no saturated volume to speak of, no outflow) keeps at most the

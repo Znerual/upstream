@@ -239,6 +239,10 @@ value_eur_per_person = 60000.0
 fund_share = 0.15
 regional_share = 0.2
 design_return_years = 100.0
+# Messages name return periods up to this value and call rarer floods "more than 300 years": the flood statistics rest on
+# a record of about 74 years (regional L-moment fit, actions.toml [flood]); estimates beyond about four times the record
+# length are not supported by it (Hosking and Wallis 1997, Regional Frequency Analysis, ch. 7).
+max_shown_return_years = 300.0
 approval_points_per_gdp_percent = 4.0
 approval_cap = 12.0
 output_loss_per_damage = 0.3
