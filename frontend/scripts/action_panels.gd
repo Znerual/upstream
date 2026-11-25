@@ -1130,13 +1130,14 @@ func _fill_supply() -> void:
 	else:
 		_label(box, "The store is stable or growing: no Day Zero risk now.", 12, GOOD, true)
 	_window_body.add_child(HSeparator.new())
-	_label(_window_body, "By sector: why the demand was not met", 15)
+	_label(_window_body, "By sector: what was delivered, and why not", 15)
+	var idle := PackedStringArray()
 	for s in o["sectors"]:
+		if s["requested_m3"] <= 0.0:
+			idle.append(str(s["name"]))
+			continue
 		var row := _row(_window_body)
 		_cell(row, s["name"], 170)
-		if s["requested_m3"] <= 0.0:
-			_cell(row, "no demand this season", 250, DIM_TEXT)
-			continue
 		row.add_child(_meter(s["reliability"], 1.0, GOOD if s["reliability"] > 0.99 else WARN, 150))
 		_cell(row, "%.1f %%  (%s of %s)" % [100.0 * s["reliability"], _volume(s["delivered_m3"]), _volume(s["requested_m3"])], 280, GOOD if s["reliability"] > 0.99 else WARN)
 		if not s["reasons"].is_empty():
@@ -1144,6 +1145,8 @@ func _fill_supply() -> void:
 			for r in s["reasons"].slice(0, 2):
 				reasons.append("%s (%.0f m3)" % [r["text"], r["m3"]])
 			_label(_window_body, "   because: " + "; ".join(reasons), 11, DIM_TEXT, true)
+	if not idle.is_empty():
+		_label(_window_body, "No demand this season: %s." % ", ".join(idle), 11, DIM_TEXT, true)
 	_fill_abroad()
 	_window_body.add_child(HSeparator.new())
 	_label(_window_body, "By unit (worst first)", 15)

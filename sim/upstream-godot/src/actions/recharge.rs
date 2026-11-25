@@ -167,7 +167,7 @@ impl Campaign {
                 )
             }
             RechargeKind::Injection => format!(
-                "Injects up to {capacity_m3d:.0} m3/day of the unit's treated wastewater ({:.0} mg/L nitrate-N) into the aquifer; the wells clog and are redeveloped every spring",
+                "Injects up to {capacity_m3d:.0} m3/day of the unit's treated wastewater ({:.0} mg/L nitrate, counted as nitrogen) into the aquifer; the wells clog and are redeveloped every spring",
                 p.injection_nitrate_n_mg_l
             ),
             RechargeKind::Bank => format!(

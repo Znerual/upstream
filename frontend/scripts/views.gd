@@ -77,6 +77,21 @@ var _locked_open := false
 ## list from the start; the other open views wait behind "More views" until opened, except a view
 ## the research just opened, which stands in the list marked new until it is looked at once.
 const CORE_VIEWS := ["terrain", "rivers", "water_use", "lakes", "groundwater", "quality"]
+## Technical terms behind the plain inspector labels, shown as the tooltip of the label
+## ("view:Label"): the inspector speaks to the player, the tooltip to the expert.
+const GLOSSARY := {
+	"ecology:Status": "Ecological status after the EU Water Framework Directive (high, good, moderate, poor, bad), estimated from the pressures the model computes; the worst element sets the class (one out, all out). Not a biological survey.",
+	"ecology:Limited by": "The quality element with the worst class, which sets the status of the reach.",
+	"ecology:Fish passage": "Continuity: impassable transverse structures (weirs, dams, steps) in the fish regions, weighted by region, per km of fish river (NGP 2021 survey).",
+	"ecology:Peaking flows": "Hydropeaking: ratio of peak to base flow below storage plants; good up to 1:3 (QZV Oekologie OG 2010, section 13).",
+	"ecology:Impounded river": "Impoundment: share of the fish river held back above weirs (NGP 2021 survey).",
+	"ecology:Water left below weirs": "Residual flow below diversions against the minimum of the QZV Oekologie OG 2010, section 13.",
+	"ecology:Natural flow rhythm": "Flow regime: mean, low, high flow and day-to-day variability against a run without water use and reservoirs (IAHRIS ratio indices).",
+	"ecology:Silt": "Fine sediment: suspended sediment above the reference with the fields under grass.",
+	"ecology:Floodplain": "Floodplain index: 0.60 with all banks diked, 1 with all floodplains reconnected.",
+	"ecology:Water temperature": "Season maximum of the daily water temperature against the limit of the fish region (QZV Oekologie OG Anlage H1): upper trout zone = epirhithral, lower trout zone = metarhithral, grayling zone = hyporhithral, barbel zone = epipotamal, bream zone = metapotamal.",
+	"ecology:Nutrients": "Season mean nitrate-N and total phosphorus against the good/moderate boundaries.",
+}
 var _more_open := false
 var _known_open := {}  # views that were open (not locked) before: id -> true
 var _seen := {}  # views selected at least once
@@ -152,7 +167,7 @@ static func peat_chart(h: Dictionary) -> Control:
 		high = maxf(high, v)
 	if high < 1.0:
 		return null
-	var chart := Chart.new("Year", "Emissions of the peat soils", "t CO2e per year", 140.0)
+	var chart := Chart.new("Year", "Emissions of the peat soils", "t CO2 equivalent per year", 140.0)
 	chart.title = "Peat soils (IPCC factors)"
 	chart.add_line(h["years"], h["t_co2e"], Chart.SERIES_MODEL, "", 2.0, true)
 	chart.end_labels = true
@@ -816,9 +831,18 @@ static func _plain(text: String) -> String:
 
 ## The main value of the view: kicker with its name, the value as a figure (the uncertainty and
 ## any note after it in small type) and a badge with its source kind.
+## Gives an inspector label the technical term behind it (GLOSSARY) as its tooltip.
+func _explain(label: Control, name: String) -> void:
+	var tip: String = GLOSSARY.get("%s:%s" % [current, name], "")
+	if tip != "":
+		label.tooltip_text = Style.units(tip)
+		label.mouse_filter = Control.MOUSE_FILTER_STOP
+		label.mouse_default_cursor_shape = Control.CURSOR_HELP
+
+
 func _add_lead(parent: Control, name: String, value: String, kind: String) -> void:
 	Style.gap(parent, Style.SPACE_1)
-	Style.text(parent, name, "kicker")
+	_explain(Style.text(parent, name, "kicker"), name)
 	var v := _plain(value)
 	var main := v
 	var rest := ""
@@ -875,6 +899,7 @@ func _add_rows(rows: Array) -> void:
 		_inspector_rows.add_child(row)
 		var name_label := Style.text(row, pair[0], "label")
 		name_label.custom_minimum_size = Vector2(118, 0)
+		_explain(name_label, pair[0])
 		name_label.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		Style.text(row, _plain(str(pair[1])), "body", true)
 		Style.rule(_inspector_rows)

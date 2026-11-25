@@ -50,7 +50,7 @@ var _scroll: ScrollContainer
 ## plume of the climate sensitivity range and an optional second path (a deeper cut), over the years
 ## 1950 to the horizon, with the end of the weather record marked.
 static func temperature_chart(years, temperature, plume: Dictionary, alt: Dictionary, horizon: float, record_end: float) -> Control:
-	var chart := Chart.new("Year", "Global mean temperature", "K above 1850-1900", 190.0)
+	var chart := Chart.new("Year", "Global mean temperature", "°C above 1850–1900", 190.0)
 	chart.x_min = 1950.0
 	chart.x_max = horizon
 	if plume.get("ok", false):
@@ -65,7 +65,7 @@ static func temperature_chart(years, temperature, plume: Dictionary, alt: Dictio
 
 ## Emissions of the player's country with its energy policy (mix and carbon price) and without it.
 static func emissions_chart(years, actual, bau) -> Control:
-	var chart := Chart.new("Year", "Emissions of your country", "MtCO2e per year", 150.0)
+	var chart := Chart.new("Year", "Emissions of your country", "Mt CO2 equivalent per year", 150.0)
 	chart.min_x_span = 10.0
 	chart.add_line(years, bau, Chart.SERIES_GREY, "Without your energy policy")
 	chart.add_line(years, actual, Chart.SERIES_GREEN, "With your laws")
@@ -116,10 +116,15 @@ func _clear(node: Node) -> void:
 		child.queue_free()
 
 
-func _stat(parent: Control, title: String, value: String, color := TEXT) -> void:
+func _stat(parent: Control, title: String, value: String, color := TEXT, tip := "") -> void:
 	var box := VBoxContainer.new()
 	box.custom_minimum_size = Vector2(180, 0)
 	parent.add_child(box)
+	if tip != "":
+		# The plain title on the figure, the technical term in the tooltip.
+		box.tooltip_text = Style.units(tip)
+		box.mouse_filter = Control.MOUSE_FILTER_STOP
+		box.mouse_default_cursor_shape = Control.CURSOR_HELP
 	_label(box, title, 12, DIM_TEXT)
 	_label(box, value, 20, color)
 
@@ -215,14 +220,14 @@ func _fill() -> void:
 	# Global state.
 	var row := HBoxContainer.new()
 	_body.add_child(row)
-	_stat(row, "Global temperature %d" % st["year"], "%+.2f K" % st["temperature"], TEMP_COLOR)
-	_stat(row, "Atmospheric CO2", "%.0f ppm" % st["co2"])
-	_stat(row, "World CO2 emissions", "%.1f GtCO2/yr" % st["world_co2_gt"])
-	_stat(row, "Radiative forcing", "%.2f W/m2" % st["erf"])
+	_stat(row, "Global warming %d" % st["year"], "%+.2f °C" % st["temperature"], TEMP_COLOR, "Global mean surface temperature against 1850–1900 (a difference in K equals one in °C).")
+	_stat(row, "CO2 in the air", "%.0f ppm" % st["co2"], TEXT, "Atmospheric CO2 concentration, parts per million.")
+	_stat(row, "World CO2 emissions", "%.1f Gt a year" % st["world_co2_gt"])
+	_stat(row, "Extra heat trapped", "%.2f W/m2" % st["erf"], TEXT, "Effective radiative forcing: the extra energy the greenhouse gases and aerosols keep in the climate system against 1750, in watts per square metre of the Earth's surface.")
 	var kind := "observed record" if not era.get("simulated", false) else "simulated weather"
 	var warm := ""
 	if era.get("simulated", false):
-		warm = " The weather of the coming season carries %+.2f K of global warming against %s." % [era["warming_k"], era["record_end"].substr(0, 4)]
+		warm = " The weather of the coming season carries %+.2f °C of global warming against %s." % [era["warming_k"], era["record_end"].substr(0, 4)]
 	_label(_body, "Weather now: %s.%s Up to the record's end the temperature and CO2 are observed values; after it they follow the climate model with the emissions of all countries." % [kind, warm], 12, DIM_TEXT, true)
 
 	# Temperature chart with the plume that knowledge allows.
@@ -233,9 +238,9 @@ func _fill() -> void:
 	if level == 0:
 		_label(_body, "Research \"Regional climate downscaling and CMIP6 ensembles\" to see the temperature to 2100 and its range.", 12, WARN, true)
 	elif level == 1:
-		_label(_body, "Red band: climate sensitivity 2.5 to 4 K at the emissions of today. Research \"Greenhouse-gas attribution and scenario module\" to see other emission paths.", 12, DIM_TEXT, true)
+		_label(_body, "Red band: the likely range of the warming at the emissions of today (climate sensitivity 2.5 to 4 °C for a doubling of CO2). Research \"Greenhouse-gas attribution and scenario module\" to see other emission paths.", 12, DIM_TEXT, true)
 	else:
-		_label(_body, "Red band: climate sensitivity 2.5 to 4 K at the emissions of today; ink line: your country with its emissions 80 % lower (the other countries as they are now).", 12, DIM_TEXT, true)
+		_label(_body, "Red band: the likely range of the warming at the emissions of today (climate sensitivity 2.5 to 4 °C for a doubling of CO2); ink line: your country with its emissions 80 % lower (the other countries as they are now).", 12, DIM_TEXT, true)
 
 	_fill_country(st, hist)
 	_fill_others(st)
@@ -247,10 +252,10 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, "Your country", 15)
 	_body.add_child(emissions_chart(hist["years"], hist["player_mt"], hist["player_bau_mt"]))
-	_label(_body, "%.0f MtCO2e in %d (%.0f without your energy policy), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
+	_label(_body, "%.0f Mt CO2 equivalent in %d (%.0f without your energy policy), %.0f %% of the emissions of 1950." % [st["player_mt"], st["year"], st["player_bau_mt"], 100.0 * st["index"]], 13, TEXT, true)
 	var land := float(st.get("land_mt", 0.0))
 	if absf(land) >= 0.0005:
-		_label(_body, "Peat soils you rewetted or drained change this by %+.0f thousand tCO2e a year (IPCC 2013 Wetlands Supplement)." % (1000.0 * land), 13, TEXT, true)
+		_label(_body, "Peat soils you rewetted or drained change this by %+.0f thousand t CO2 equivalent a year (IPCC 2013 Wetlands Supplement)." % (1000.0 * land), 13, TEXT, true)
 	if controller == null:
 		return
 	var api = controller.api
@@ -370,4 +375,4 @@ func _fill_summit() -> void:
 func _fill_weight(st: Dictionary) -> void:
 	_body.add_child(HSeparator.new())
 	_label(_body, "How your country counts", 15)
-	_label(_body, "Your country emits about %.2f %% of the world's greenhouse gases. In this game its emissions count %.0fx (a leading bloc that follows you), because at the real size nothing you do could be seen in the global climate. Effect on the global temperature so far: %+.3f K with this weight and the other countries' reactions; %+.4f K for your emissions alone at the real size." % [100.0 * st["share"], st["weight"], st["effect_k"], st["real_effect_k"]], 12, DIM_TEXT, true)
+	_label(_body, "Your country emits about %.2f %% of the world's greenhouse gases. In this game its emissions count %.0fx (a leading bloc that follows you), because at the real size nothing you do could be seen in the global climate. Effect on the global temperature so far: %+.3f °C with this weight and the other countries' reactions; %+.4f °C for your emissions alone at the real size." % [100.0 * st["share"], st["weight"], st["effect_k"], st["real_effect_k"]], 12, DIM_TEXT, true)

@@ -332,6 +332,10 @@ of any view that leads with the rock of the unit (outside the geology and ground
 the health figures (outside the health, quality and bacteria views) or with nothing. It also walks
 the Food window and the law window with every section unfolded.
 
+The theme check also keeps expert terms out of the player's text: fish-region names, the WFD,
+QZV and NGP acronyms, CO2e, nitrate-N, raw indices and zero-cost lines fail it in any visible label
+and in every inspector row (the About window and the tooltips may cite them).
+
 ## 8. Theme file
 
 `style.gd build_theme()` builds the theme from the tokens; `make_theme.gd` saves it to
@@ -363,6 +367,9 @@ the start, the summary and several views on the country package (`frontend/tools
 | The season report on the country map counted 272 stories (a message per flooded unit) | Many messages of one kind make one brief; every message stays in the fold "All messages of the season" |
 | Ecology legend in modelling terms (one out, all out, NGP survey) | Plain words: the share of the river length by class, the pressures, what the inspector tells |
 | 20 views and 21 tools from the first season | The calm default below |
+| Follow-up: the ecology inspector still spoke in survey terms (hyporhithral, WFD class, weighted open barriers, index of the natural regime, QZV values) | Plain labels and texts (fish passage, peaking flows, water left below weirs, natural flow rhythm, silt; fish zones named after their fish: upper and lower trout, grayling, barbel, bream zone); the technical term of every row is the tooltip of its label (`views.gd GLOSSARY`) |
+| Follow-up: zero lines in the windows (food laws costing 0.0 million EUR, hydropower parts of 0 GWh, wind and solar and imports of 0 GWh, sectors without demand, food groups of 0.00 Mt) | Left out, with one dim line naming what had nothing this season |
+| Follow-up: the climate window in physics units (K, GtCO2/yr, MtCO2e, radiative forcing) | °C, Gt a year, Mt CO2 equivalent, "Extra heat trapped" with radiative forcing in the tooltip |
 | Parallel screenshot runs could race for an X server and fall back to Wayland | The runners hide every display and runtime socket (an empty `XDG_RUNTIME_DIR`) and start xvfb at a random server number |
 
 **Onboarding path (the calm default)**

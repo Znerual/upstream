@@ -485,7 +485,7 @@ unit = "class"
   [[view.level]]
   level = 1
   name = "Status estimate"
-  note = "The status class of every reach, the worst of its elements over the last year; a model estimate of the WFD class, not a biological survey."
+  note = "The status class of every reach, the worst of its elements over the last year; a model estimate of the ecological status the EU Water Framework Directive asks for, not a biological survey."
   source = "static"
   resolution = "display"
 

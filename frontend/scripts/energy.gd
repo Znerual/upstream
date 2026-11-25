@@ -249,22 +249,41 @@ func fill(panels, body: VBoxContainer) -> void:
 	var rows := [
 		["Consumption", m["demand"], "domestic consumption with the energy sector and the losses"],
 		["Hydropower", m["hydro"], "simulated; %.0f GWh without your hydropower decisions" % m["hydro_ref"]],
-		["Wind and solar", m["wind_solar"], "with %.0f GWh a year from your programme" % e.get("programme_gwh_year", 0.0)],
+		["Wind and solar", m["wind_solar"], ("with %.0f GWh a year from your programme" % e.get("programme_gwh_year", 0.0)) if e.get("programme_gwh_year", 0.0) >= 0.5 else ""],
 		["Biomass and waste", m["biomass"], ""],
 		["Thermal plants", m["thermal"], "coal and lignite %.0f %%, gas %.0f %% of the fuel" % [100.0 * m["coal_share"], 100.0 * m["gas_share"]]],
-		["Net imports", m["net_imports"], "negative: the country exported"],
+		["Net imports", m["net_imports"], "the country exported" if m["net_imports"] <= -0.5 else ""],
 	]
+	var idle := PackedStringArray()
 	for r in rows:
+		if r[0] != "Consumption" and absf(r[1]) < 0.5:
+			idle.append(str(r[0]).to_lower())
+			continue
 		var row := _row(body)
 		_cell(row, r[0], 200)
 		_cell(row, "%.0f GWh" % r[1], 110)
 		_cell(row, r[2], 420, DIM_TEXT)
 	var price := "no carbon price" if m["carbon_price"] <= 0.0 else "carbon price %.0f EUR per tonne" % m["carbon_price"]
-	_label(body, "Power plants emitted %.2f Mt CO2 (%.2f Mt without your energy policy); imports carried %.2f Mt abroad. Electricity costs %.0f %% of the reference price (%s); renewables covered %.0f %% of the consumption." % [
-		m["power"], m["power_base"], m["import_mt"], 100.0 * m["price_index"], price, 100.0 * m["renewable_share"]], 12, TEXT)
+	if not idle.is_empty():
+		_label(body, "Nothing this season from %s." % " or ".join(idle), 11, DIM_TEXT)
+	var imports := "; imports carried %.2f Mt abroad" % m["import_mt"] if m["import_mt"] >= 0.005 else ""
+	_label(body, "Power plants emitted %.2f Mt CO2 (%.2f Mt without your energy policy)%s. Electricity costs %.0f %% of the reference price (%s); renewables covered %.0f %% of the consumption." % [
+		m["power"], m["power_base"], imports, 100.0 * m["price_index"], price, 100.0 * m["renewable_share"]], 12, TEXT)
 	if not h.is_empty():
-		_label(body, "Hydropower %.0f GWh: the plants of this map %.0f GWh, small hydropower %.0f GWh, the rest of the country %.0f GWh; your plants %.0f GWh. The laws cost %.1f %% of the output; %.0f %% of the days at diversions and storage plants left their river in poor state." % [
-			h["national"], h["package"], h["small"], h["rest"], h["player"], 100.0 * h["loss_share"], 100.0 * h["river_stress"]], 12, DIM_TEXT)
+		# Only the parts that delivered: a map without plants does not list four zeros.
+		var parts := PackedStringArray()
+		for p in [["the plants of this map", h["package"]], ["small hydropower", h["small"]], ["the rest of the country", h["rest"]], ["your plants", h["player"]]]:
+			if p[1] >= 0.5:
+				parts.append("%s %.0f GWh" % p)
+		var text := ""
+		if parts.size() > 1:
+			text = "Hydropower %.0f GWh: %s." % [h["national"], ", ".join(parts)]
+		if h["loss_share"] >= 0.0005:
+			text += " The hydropower laws cost %.1f %% of the output." % (100.0 * h["loss_share"])
+		if h["package"] + h["player"] >= 0.5:
+			text += " %.0f %% of the days at diversions and storage plants left their river in poor state." % (100.0 * h["river_stress"])
+		if text != "":
+			_label(body, text.strip_edges(), 12, DIM_TEXT)
 	var hist: Dictionary = e["history"]
 	if hist["t"].size() >= 2:
 		var chart := Chart.new("Year", "Electricity by source", "GWh per season", 170.0)
