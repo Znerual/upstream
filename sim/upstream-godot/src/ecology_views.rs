@@ -1,0 +1,233 @@
+//! The Ecology map view and its inspector rows.
+//!
+//! The view (`ecology` in `regions/common/views.toml`) washes every unit with the ecological
+//! status class of its reach (`ecology_game.rs`, published as `Game::facts::ecology`): high to bad
+//! after the EU Water Framework Directive, estimated from the pressures the simulation computes
+//! (`upstream_sim::ecology`). The inspector names the element that sets the class (one out, all
+//! out) and lists the others. The class is a model estimate of the status, not a biological
+//! survey, which the statement and the inspector say.
+
+use crate::{
+    game::{Game, ReachFact},
+    package::NO_UNIT,
+    views::{
+        DisplayGrid, Frame,
+        appearance::{Kind, texel},
+        frame::Legend,
+        table::{Resolution, Source, View},
+    },
+};
+
+/// Id of the view built here.
+pub const VIEW_ID: &str = "ecology";
+
+/// Colours of the classes high to bad: the water family for high and good, a pale paper tone for
+/// moderate, the load family for poor and bad (the alert red stays reserved; the WFD map colours
+/// blue, green, yellow, orange and red are replaced by the ink ramps of the design).
+const CLASSES: [(&str, [f32; 3]); 5] = [
+    ("High", [0.090, 0.247, 0.412]),
+    ("Good", [0.424, 0.620, 0.761]),
+    ("Moderate", [0.906, 0.871, 0.737]),
+    ("Poor", [0.851, 0.596, 0.235]),
+    ("Bad", [0.486, 0.184, 0.063]),
+];
+
+/// Whether `id` is the view built here.
+pub fn builds(id: &str) -> bool {
+    id == VIEW_ID
+}
+
+/// Whether the game scores the ecology (the campaign has the ecology model).
+pub fn available(game: &Game) -> bool {
+    !game.facts.ecology.is_empty()
+}
+
+fn class_name(n: u8) -> &'static str {
+    match n {
+        1 => "high",
+        2 => "good",
+        3 => "moderate",
+        4 => "poor",
+        _ => "bad",
+    }
+}
+
+/// Builds the frame of the Ecology view; `None` for other views or level 0.
+pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<Frame> {
+    if !builds(&view.id) || level == 0 {
+        return None;
+    }
+    let units = game.package().units();
+    let mut frame = Frame {
+        view: view.id.clone(),
+        level,
+        source: Source::Static,
+        resolution: Resolution::Display,
+        unit_value: vec![f64::NAN; units],
+        unit_sigma: vec![f64::NAN; units],
+        unit_kind: vec![Kind::NotApplicable; units],
+        unit_station: vec![None; units],
+        cells: vec![[0.0; 4]; grid.width * grid.height],
+        palette: vec![[0.5; 3]; 256],
+        legend: Legend {
+            title: view.name.clone(),
+            ..Legend::default()
+        },
+        statement: String::new(),
+        counts: [0; 3],
+    };
+    for (k, (_, c)) in CLASSES.iter().enumerate() {
+        frame.palette[k] = *c;
+    }
+    let facts = &game.facts.ecology;
+    let mut present = [false; 5];
+    let mut length = [0.0f64; 5];
+    for (u, f) in facts.iter().enumerate().take(units) {
+        if let Some(c) = f.class {
+            frame.unit_value[u] = f64::from(c);
+            frame.unit_kind[u] = Kind::Static;
+            if game.facts.governed.get(u).copied().unwrap_or(true) {
+                length[usize::from(c - 1)] += game.package().reaches[u].length_km;
+            }
+        }
+    }
+    for (c, &u) in frame.cells.iter_mut().zip(&grid.unit) {
+        *c = if u == NO_UNIT {
+            [0.0; 4]
+        } else {
+            match facts.get(usize::from(u)).and_then(|f| f.class) {
+                Some(n) => {
+                    let k = usize::from(n - 1).min(4);
+                    present[k] = true;
+                    [k as f32, 0.0, Kind::Static.code(), 1.0]
+                }
+                None => texel(0.0, 0.0, Kind::NotApplicable),
+            }
+        };
+    }
+    frame.legend.classes = CLASSES
+        .iter()
+        .enumerate()
+        .filter(|(k, _)| present[*k])
+        .map(|(_, (n, c))| ((*n).to_string(), *c))
+        .collect();
+    let total: f64 = length.iter().sum();
+    frame.statement = if total <= 0.0 {
+        "The status of the rivers is scored once a season has passed.".into()
+    } else {
+        format!(
+            "Ecological status of your rivers, estimated from the pressures the model computes (flow against the natural flow, residual flow, peaking, temperature, nutrients, barriers, floodplains; one out, all out): {:.0} % of the river length good or better, {:.0} % moderate, {:.0} % poor or bad. A model estimate, not a biological survey.",
+            100.0 * (length[0] + length[1]) / total,
+            100.0 * length[2] / total,
+            100.0 * (length[3] + length[4]) / total
+        )
+    };
+    frame.counts = [0, units, 0];
+    Some(frame)
+}
+
+/// Text of an element value.
+fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
+    match name {
+        "hydropeaking" => format!("peak to base flow 1:{v:.1}"),
+        "water temperature" => format!(
+            "season maximum {v:.1} degrees C ({} region, limit {} degrees C)",
+            f.fish_region.0, f.fish_region.1
+        ),
+        "nutrients" => format!("nitrate-N {v:.2} mg/L"),
+        "continuity" => {
+            let head = format!(
+                "{} impassable barrier{}, {} with a fish pass",
+                f.barriers,
+                if f.barriers == 1 { "" } else { "s" },
+                f.fish_passes
+            );
+            match f.survey_km {
+                Some((km, good)) => format!(
+                    "{head}; {v:.2} open barriers per km on {km:.0} km of river, good up to {good}"
+                ),
+                None => format!("{head} (weirs and dams of the plants)"),
+            }
+        }
+        "floodplain" => format!("index {v:.2} (0.60 all diked, 1 all reconnected)"),
+        "residual flow" => format!(
+            "the diversion keeps {:.0} % of the natural lowest flow below its weir",
+            100.0 * v
+        ),
+        _ => format!("index {v:.2} of the natural regime"),
+    }
+}
+
+/// Inspector rows of a unit in the Ecology view (label, text).
+pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, String)> {
+    let mut rows = Vec::new();
+    if !builds(view_id) {
+        return rows;
+    }
+    let Some(f) = game.facts.ecology.get(unit) else {
+        return rows;
+    };
+    let Some(class) = f.class else {
+        rows.push(("Status".into(), "scored once a season has passed".into()));
+        return rows;
+    };
+    rows.push((
+        "Status".into(),
+        format!(
+            "{} (model estimate of the WFD class; the worst element sets it)",
+            class_name(class)
+        ),
+    ));
+    if let Some((name, v, c)) = f.elements.first().filter(|e| e.2 == class) {
+        let mut why = element_value(name, *v, f);
+        if name == "flow regime"
+            && let Some((n, x)) = &f.flow_limiting
+        {
+            why.push_str(&format!("; furthest from natural: {n} ({x:.2})"));
+        }
+        rows.push((
+            "Limited by".into(),
+            format!("{name}: {} ({why})", class_name(*c)),
+        ));
+    }
+    for (name, v, c) in f.elements.iter().skip(1) {
+        rows.push((
+            name[..1].to_uppercase() + &name[1..],
+            format!("{}: {}", class_name(*c), element_value(name, *v, f)),
+        ));
+    }
+    rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn element_texts_name_their_units() {
+        let f = ReachFact {
+            class: Some(3),
+            fish_region: ("hyporhithral".into(), 20.0),
+            barriers: 2,
+            fish_passes: 1,
+            ..ReachFact::default()
+        };
+        assert!(element_value("hydropeaking", 4.0, &f).contains("1:4.0"));
+        assert!(element_value("water temperature", 21.5, &f).contains("hyporhithral"));
+        assert!(
+            element_value("continuity", 1.0, &f)
+                .contains("2 impassable barriers, 1 with a fish pass (weirs")
+        );
+        let surveyed = ReachFact {
+            survey_km: Some((12.0, 0.3)),
+            ..f.clone()
+        };
+        assert!(
+            element_value("continuity", 0.42, &surveyed)
+                .contains("0.42 open barriers per km on 12 km of river, good up to 0.3")
+        );
+        assert!(element_value("water temperature", 21.0, &surveyed).contains("limit 20 degrees"));
+        assert_eq!(class_name(1), "high");
+        assert_eq!(class_name(5), "bad");
+    }
+}

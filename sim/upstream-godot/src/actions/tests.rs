@@ -1705,3 +1705,168 @@ fn real_campaign_energy_mix_and_levers() {
         "the residual flow costs generation"
     );
 }
+
+/// The ecology model on the exported package: the natural reference runs, every reach gets a
+/// class, the national shares add up, a fish pass at a barrier lifts its continuity. Run with
+/// `cargo test --release -p upstream-godot real_campaign_ecology -- --include-ignored --nocapture`
+/// (`UPSTREAM_DATA` as for the other real-package tests).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_campaign_ecology_status() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/ybbs-opponitz"));
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    assert!(g.has_natural_reference());
+    for _ in 0..8 {
+        c.advance(&mut g).unwrap();
+        c.state.status = GameStatus::Running;
+    }
+    let eco = c.ecology.as_ref().unwrap();
+    let (_, last) = eco.history.last().unwrap();
+    let total: f64 = last.class_share.iter().sum();
+    assert!((total - 1.0).abs() < 1e-9, "{last:?}");
+    println!(
+        "class shares {:?}, good {:.2}, mean score {:.2}",
+        last.class_share, last.good_share, last.mean_score
+    );
+    let mut limits: std::collections::BTreeMap<String, usize> = Default::default();
+    for (u, s) in eco.status.iter().enumerate() {
+        if let Some((e, _, _)) = s.limiting() {
+            *limits.entry(e.name().to_string()).or_insert(0) += 1;
+        }
+        assert!(eco.classes[u].is_some());
+    }
+    println!("limiting elements: {limits:?}");
+    println!("unit 0: {:?}", eco.status[0].elements);
+    // The ecology index of the society crate follows the status.
+    assert!((0.0..=1.0).contains(&last.mean_score));
+    // A fish pass where there is a barrier.
+    let barriers = c.barriers(&g);
+    if let Some(u) = (0..barriers.len()).find(|&u| barriers[u] > 0 && c.owners.is_own(u)) {
+        c.plan(
+            &g,
+            Action::FishPass {
+                unit: u,
+                barriers: 0.0,
+            },
+        )
+        .unwrap();
+        for _ in 0..12 {
+            c.advance(&mut g).unwrap();
+            c.state.status = GameStatus::Running;
+        }
+        let e = c.ecology.as_ref().unwrap();
+        assert!(e.fish_passes[u] > 0, "the fish pass is in the model");
+        println!("fish pass at unit {u}: status {:?}", e.status[u].elements);
+    }
+}
+
+/// Whole-country validation of the ecological status: plays the country package passively to
+/// the end of 2019 (the monitoring years behind the NGP 2021) and compares the simulated class of
+/// every own unit with the reported class of the water bodies on it
+/// (`pipeline/ecostatus_units.py`, column `class_with_potential`). Needs `UPSTREAM_DATA` (the
+/// country package) and `UPSTREAM_ECOSTATUS` (the unit table); writes the simulated classes to
+/// `UPSTREAM_ECOLOGY_OUT` when set. Run with `cargo test --release -p upstream-godot
+/// real_country_ecology -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the country package and the reported status"]
+fn real_country_ecology_against_the_reported_status() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (Ok(dir), Ok(table)) = (
+        std::env::var("UPSTREAM_DATA"),
+        std::env::var("UPSTREAM_ECOSTATUS"),
+    ) else {
+        println!("set UPSTREAM_DATA and UPSTREAM_ECOSTATUS");
+        return;
+    };
+    let (mut c, mut g) = Campaign::load(
+        std::path::Path::new(&dir),
+        &root.join("regions"),
+        "austria",
+        1,
+    )
+    .unwrap();
+    let last_year: i32 = std::env::var("UPSTREAM_ECOLOGY_YEAR")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2019);
+    while g
+        .current_date()
+        .is_some_and(|d| d.season_year() <= last_year)
+    {
+        if c.advance(&mut g).is_err() {
+            break;
+        }
+        c.state.status = GameStatus::Running;
+    }
+    let eco = c.ecology.as_ref().unwrap();
+    let text = std::fs::read_to_string(&table).unwrap();
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().unwrap().split(',').collect();
+    let col = |n: &str| header.iter().position(|h| *h == n).unwrap();
+    let (cu, cc, cl) = (col("unit"), col("class_with_potential"), col("length_km"));
+    let mut confusion = [[0.0f64; 5]; 5];
+    let mut out =
+        String::from("unit,reported,simulated,length_km,limiting,magnitude,low,high,variability\n");
+    for l in lines {
+        let f: Vec<&str> = l.split(',').collect();
+        let (Ok(u), Ok(rep), Ok(km)) = (
+            f[cu].parse::<usize>(),
+            f[cc].parse::<usize>(),
+            f[cl].parse::<f64>(),
+        ) else {
+            continue;
+        };
+        if u >= eco.classes.len() || !c.owners.is_own(u) {
+            continue;
+        }
+        let Some(sim) = eco.classes[u] else { continue };
+        confusion[rep - 1][sim as usize] += km;
+        let lim = eco.status[u].limiting().map_or("", |e| e.0.name());
+        let f = eco.status[u].flow.map_or([f64::NAN; 4], |f| {
+            [f.magnitude, f.low, f.high, f.variability]
+        });
+        out.push_str(&format!(
+            "{u},{rep},{},{km:.1},{lim},{:.3},{:.3},{:.3},{:.3}\n",
+            sim.number(),
+            f[0],
+            f[1],
+            f[2],
+            f[3]
+        ));
+    }
+    if let Ok(p) = std::env::var("UPSTREAM_ECOLOGY_OUT") {
+        std::fs::write(p, out).unwrap();
+    }
+    let total: f64 = confusion.iter().flatten().sum();
+    let diag: f64 = (0..5).map(|k| confusion[k][k]).sum();
+    let within1: f64 = (0..5)
+        .flat_map(|r| (0..5).map(move |s| (r, s)))
+        .filter(|(r, s): &(usize, usize)| r.abs_diff(*s) <= 1)
+        .map(|(r, s)| confusion[r][s])
+        .sum();
+    let good = |m: &[[f64; 5]; 5], rep: bool| -> f64 {
+        (0..5)
+            .flat_map(|r| (0..5).map(move |s| (r, s)))
+            .filter(|(r, s)| if rep { *r <= 1 } else { *s <= 1 })
+            .map(|(r, s)| m[r][s])
+            .sum::<f64>()
+    };
+    println!("reported (rows) against simulated (columns), river km:");
+    for (k, row) in confusion.iter().enumerate() {
+        println!(
+            "{} {}",
+            k + 1,
+            row.iter().map(|v| format!("{v:8.0}")).collect::<String>()
+        );
+    }
+    println!(
+        "agreement {:.1} %, within one class {:.1} %; good or better: reported {:.1} %, simulated {:.1} %",
+        100.0 * diag / total,
+        100.0 * within1 / total,
+        100.0 * good(&confusion, true) / total,
+        100.0 * good(&confusion, false) / total
+    );
+}

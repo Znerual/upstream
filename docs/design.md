@@ -372,7 +372,9 @@ then 19-22):
     set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
-17. River ecology and habitat: a habitat model for the reaches (flow, temperature, sediment and connectivity
+17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
+    class per reach, one out all out; against the NGP 2021 classification 30 % of the length in the same class, 75 % within
+    one, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only

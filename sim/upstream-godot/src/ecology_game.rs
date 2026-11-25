@@ -1,0 +1,242 @@
+//! Ecological status of the rivers in the game (roadmap item 17, `docs/modules/ecology.md`).
+//!
+//! Every season the campaign scores every unit's reach with `upstream_sim::ecology` from the
+//! season's simulation: the daily outflow against the natural reference run
+//! (`Game::attach_natural_reference`), the residual flow of the diversions and the peaking of the
+//! storage plants (`hydro.rs`), the water temperature and nutrients of the quality chain, the
+//! barriers (plants and reservoir dams) with the fish passes the player built, and the
+//! reconnected floodplain. The status of a reach is the one-out-all-out class of its elements
+//! averaged over the last four seasons. The national figures count the player's units, weighted
+//! by reach length.
+
+use std::collections::VecDeque;
+use std::path::Path;
+
+use upstream_sim::ecology::{self, Class, ReachInput, ReachScore, Thresholds};
+
+/// Barrier survey of a unit: impassable and passable transverse structures, river km.
+pub type Survey = (usize, usize, f64);
+
+/// The national result of a season.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct EcologySeason {
+    /// Share of the player's river length in each class (high to bad).
+    pub class_share: [f64; 5],
+    /// Share in good or better status, and the length-weighted mean class score (1 high to 0
+    /// bad), which is the ecology index of the society crate.
+    pub good_share: f64,
+    pub mean_score: f64,
+    /// Units of the player whose class improved and declined against the season before.
+    pub improved: Vec<usize>,
+    pub declined: Vec<usize>,
+}
+
+/// Ecology of a campaign.
+#[derive(Clone, Debug)]
+pub struct EcologyGame {
+    pub thresholds: Thresholds,
+    /// Seasonal scores of every unit (the last `thresholds.seasons`).
+    seasons: Vec<VecDeque<ReachScore>>,
+    /// Status of every unit (combined over the seasons) and its class.
+    pub status: Vec<ReachScore>,
+    pub classes: Vec<Option<Class>>,
+    /// Fish passes built per unit (number of barriers they serve).
+    pub fish_passes: Vec<usize>,
+    /// Barrier survey of every unit (impassable and passable transverse structures, river km),
+    /// from the package (`landscape/ecology/barriers.csv`); `None` for a unit without one.
+    pub survey: Vec<Option<Survey>>,
+    /// Good share at the first scored season (the approval responds to the change).
+    pub start_good_share: Option<f64>,
+    /// Every season: (year + season / 4, national result).
+    pub history: Vec<(f64, EcologySeason)>,
+}
+
+impl EcologyGame {
+    /// Reads `regions/common/ecology.toml` and an optional `regions/<region>/ecology.toml`, and the
+    /// barrier survey of the package (`landscape/ecology/barriers.csv`, optional); `None` without
+    /// the common table.
+    pub fn load(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        units: usize,
+    ) -> Result<Option<Self>, String> {
+        let read = |p: &Path| {
+            if p.exists() {
+                std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+            } else {
+                Ok(String::new())
+            }
+        };
+        let common = read(&regions_dir.join("common/ecology.toml"))?;
+        if common.trim().is_empty() {
+            return Ok(None);
+        }
+        let local = read(&regions_dir.join(region).join("ecology.toml"))?;
+        let mut eco = Self::new(Thresholds::from_layers(&[&common, &local])?, units);
+        let survey = read(&package_dir.join("landscape/ecology/barriers.csv"))?;
+        for (u, row) in parse_survey(&survey)? {
+            if let Some(s) = eco.survey.get_mut(u) {
+                *s = Some(row);
+            }
+        }
+        Ok(Some(eco))
+    }
+
+    pub fn new(thresholds: Thresholds, units: usize) -> Self {
+        Self {
+            thresholds,
+            seasons: vec![VecDeque::new(); units],
+            status: vec![ReachScore::default(); units],
+            classes: vec![None; units],
+            fish_passes: vec![0; units],
+            survey: vec![None; units],
+            start_good_share: None,
+            history: Vec::new(),
+        }
+    }
+
+    /// Scores the season's inputs (one per unit), updates the status and returns the national
+    /// result over the player's units (`own`), weighted by `length_km`.
+    pub fn step(
+        &mut self,
+        t: f64,
+        inputs: &[ReachInput],
+        length_km: &[f64],
+        own: &[bool],
+    ) -> EcologySeason {
+        let keep = self.thresholds.seasons.max(1);
+        let before = self.classes.clone();
+        for (u, input) in inputs.iter().enumerate().take(self.seasons.len()) {
+            let s = ecology::score(input, &self.thresholds);
+            let q = &mut self.seasons[u];
+            q.push_back(s);
+            while q.len() > keep {
+                q.pop_front();
+            }
+            let list: Vec<ReachScore> = q.iter().cloned().collect();
+            self.status[u] = ecology::combine(&list, &self.thresholds);
+            self.classes[u] = Some(self.status[u].class());
+        }
+        let mut out = EcologySeason::default();
+        let mut total = 0.0;
+        for (u, class) in self.classes.iter().enumerate() {
+            let (Some(c), true) = (class, own.get(u).copied().unwrap_or(true)) else {
+                continue;
+            };
+            let w = length_km.get(u).copied().unwrap_or(1.0).max(0.0);
+            total += w;
+            out.class_share[*c as usize] += w;
+            out.mean_score += w * c.score();
+            if let Some(Some(b)) = before.get(u) {
+                if c < b {
+                    out.improved.push(u);
+                } else if c > b {
+                    out.declined.push(u);
+                }
+            }
+        }
+        if total > 0.0 {
+            for v in &mut out.class_share {
+                *v /= total;
+            }
+            out.mean_score /= total;
+        } else {
+            out.mean_score = 0.5;
+        }
+        out.good_share = out.class_share[0] + out.class_share[1];
+        // The status of the first full year is the reference of the approval.
+        if self.start_good_share.is_none() && self.history.len() + 1 >= keep {
+            self.start_good_share = Some(out.good_share);
+        }
+        self.history.push((t, out.clone()));
+        out
+    }
+}
+
+/// Rows of `barriers.csv` (`unit,impassable,passable,river_km`).
+pub fn parse_survey(text: &str) -> Result<Vec<(usize, Survey)>, String> {
+    let mut lines = text.lines().filter(|l| !l.trim().is_empty());
+    if lines.next().is_none() {
+        return Ok(Vec::new());
+    }
+    lines
+        .map(|l| {
+            let f: Vec<&str> = l.split(',').map(str::trim).collect();
+            let n = |i: usize| -> Result<f64, String> {
+                f.get(i)
+                    .and_then(|x| x.parse().ok())
+                    .ok_or(format!("barriers.csv: bad line {l:?}"))
+            };
+            Ok((n(0)? as usize, (n(1)? as usize, n(2)? as usize, n(3)?)))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn thresholds() -> Thresholds {
+        let text = include_str!(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../regions/common/ecology.toml"
+        ));
+        Thresholds::from_layers(&[text]).unwrap()
+    }
+
+    #[test]
+    fn the_survey_parses() {
+        let v = parse_survey("unit,impassable,passable,river_km\n3,12,4,55.5\n").unwrap();
+        assert_eq!(v, vec![(3, (12, 4, 55.5))]);
+        assert!(parse_survey("").unwrap().is_empty());
+    }
+
+    #[test]
+    fn status_averages_the_year_and_counts_changes() {
+        let mut e = EcologyGame::new(thresholds(), 2);
+        let q = vec![10.0; 90];
+        let natural = ReachInput {
+            altered: q.clone(),
+            natural: q.clone(),
+            ..ReachInput::default()
+        };
+        let dry = ReachInput {
+            altered: vec![1.0; 90],
+            natural: q,
+            ..ReachInput::default()
+        };
+        let r = e.step(
+            2000.0,
+            &[natural.clone(), natural.clone()],
+            &[10.0, 30.0],
+            &[true, true],
+        );
+        assert_eq!(r.good_share, 1.0);
+        assert!(r.improved.is_empty() && r.declined.is_empty());
+        // The second unit dries out: its yearly mean falls, its class declines.
+        let mut declined = false;
+        for k in 0..4 {
+            let r = e.step(
+                2000.25 + k as f64 / 4.0,
+                &[natural.clone(), dry.clone()],
+                &[10.0, 30.0],
+                &[true, true],
+            );
+            declined |= r.declined == vec![1];
+        }
+        assert!(declined);
+        let last = &e.history.last().unwrap().1;
+        assert!((last.class_share[0] - 0.25).abs() < 1e-12, "{last:?}");
+        assert!(last.mean_score < 0.5);
+        // A foreign unit does not count.
+        let r = e.step(
+            2001.25,
+            &[natural.clone(), dry],
+            &[10.0, 30.0],
+            &[true, false],
+        );
+        assert_eq!(r.good_share, 1.0);
+        assert!(e.start_good_share.is_some());
+    }
+}

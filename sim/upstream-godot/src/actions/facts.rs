@@ -35,7 +35,45 @@ impl Campaign {
             building_code: self.building_code_facts(hh),
             hydro: self.plant_facts(game),
             hydro_tables: self.hydro.is_some(),
+            ecology: self.reach_facts(game),
         };
+    }
+
+    /// The status of every reach with its elements, the limiting one first.
+    fn reach_facts(&self, game: &Game) -> Vec<crate::game::ReachFact> {
+        let Some(eco) = self.ecology.as_ref() else {
+            return Vec::new();
+        };
+        let barriers = self.barriers(game);
+        (0..self.units)
+            .map(|u| {
+                let s = &eco.status[u];
+                let mut elements: Vec<(String, f64, u8)> = s
+                    .elements
+                    .iter()
+                    .map(|e| (e.0.name().to_string(), e.1, e.2.number()))
+                    .collect();
+                elements.sort_by_key(|e| std::cmp::Reverse(e.2));
+                let (region, limit) = eco
+                    .thresholds
+                    .fish_region(game.package().geometry[u].mean_elevation_m);
+                crate::game::ReachFact {
+                    class: eco.classes[u].map(|c| c.number()),
+                    elements,
+                    flow_limiting: s.flow.map(|f| {
+                        let (n, v) = f.limiting();
+                        (n.to_string(), v)
+                    }),
+                    fish_region: (region.to_string(), limit),
+                    barriers: barriers[u],
+                    fish_passes: eco.fish_passes[u].min(barriers[u]),
+                    survey_km: self
+                        .survey_of(u)
+                        .1
+                        .map(|km| (km, eco.thresholds.density_good_per_km)),
+                }
+            })
+            .collect()
     }
 
     /// Every plant of the game with its last season.

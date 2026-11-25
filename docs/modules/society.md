@@ -49,7 +49,8 @@ Historic world events (`docs/modules/events.md`) add their own labelled shocks w
 Energy drivers (`energy.rs`, `docs/modules/hydropower.md`): electricity price index above 1, river stress below the
 hydropower plants, share of the hydropower lost to the laws, net import share of the consumption. Driver unit values: unserved share of household, rural-household, farm (agriculture plus
 livestock) and industry (industry plus energy) demand (0 to 1); health = relative risk minus 1
-(floor -0.5, cap 3); ecology = ecology index minus 0.5; prosperity = annual GDP growth minus
+(floor -0.5, cap 3); ecology = ecology index minus 0.5 (since 2026-11-25 the length-weighted mean ecological status class score of the reaches,
+`docs/modules/ecology.md`; without the ecology model the share of reach-days with at least a tenth of the mean flow); prosperity = annual GDP growth minus
 trend; debt = max(0, debt in years of revenue - 1), cap 5; condition = capex-weighted asset
 condition minus 0.7. Weights are target points per unit, e.g. households: -90 per unit unserved
 household demand, so 10 % unserved lowers the target by 9 points.

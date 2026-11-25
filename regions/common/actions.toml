@@ -157,3 +157,9 @@ pumped_min_elevation_m = 900.0
 # positions of utilities, environmental groups and anglers in Austrian hydropower conflicts: Hainburg 1984, Kaunertal,
 # Isel).
 approval_per_100mw = [["industry", 1.5], ["environmentalists", -3.0], ["rural", -1.5]]
+
+# Ecological status of the rivers (sim/upstream-godot/src/actions/ecology.rs, docs/modules/ecology.md). Standing approval
+# shift per percentage point of the river length in good or better status gained (or lost) since the first scored year:
+# the environmental groups and the anglers (rural communities). Game design.
+[ecology]
+approval_per_point = [["environmentalists", 0.6], ["rural", 0.3]]

@@ -343,6 +343,7 @@ func _rebuild_tool() -> void:
 		"hydropower": "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for.",
 		"hydropower_upgrade": "Click a unit with a hydropower plant. New turbines raise its capacity and design flow.",
 		"pumped_storage": "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched.",
+		"fish_pass": "Click a unit with a dam or weir. Fish passes let fish past every barrier of the unit without one: the continuity of its ecological status.",
 	}
 	# The hint shows until the mouse is over a unit (then the unit line takes its place) and
 	# stays on the title as a tooltip.
@@ -565,7 +566,7 @@ func _fill_window() -> void:
 			if health_panel != null:
 				health_panel.fill(self, _window_body)
 		"energy":
-			_set_title("Energy", "Electricity mix, hydropower and emissions")
+			_set_title("Energy", "Electricity mix, hydropower, emissions and the rivers")
 			if energy_panel != null:
 				energy_panel.fill(self, _window_body)
 

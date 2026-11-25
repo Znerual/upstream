@@ -79,7 +79,7 @@ struct NationalRow {
 }
 
 /// One plant over one season.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct PlantSeason {
     pub energy_mwh: f64,
     /// Mean turbine flow and mean flow left in the river at the intake, m3/s.
@@ -91,6 +91,12 @@ pub struct PlantSeason {
     /// peak-to-base ratio above the poor threshold (storage).
     pub poor_days: usize,
     pub days: usize,
+    /// Mean turbine flow in the peak hours and in the other hours, m3/s.
+    pub peak_m3s: f64,
+    pub base_m3s: f64,
+    /// Daily flow left in the river at the intake of a diversion (empty for other plants), m3/s:
+    /// the residual-flow element of the ecology model.
+    pub residual_daily: Vec<f64>,
 }
 
 /// The season's hydropower.
@@ -370,7 +376,12 @@ impl Hydro {
                 ps.turbine_m3s += d.turbine_m3s;
                 ps.residual_m3s += d.residual_m3s;
                 ps.peak_ratio += d.peak_ratio.min(1e3);
+                ps.peak_m3s += d.peak_m3s;
+                ps.base_m3s += d.base_m3s;
                 ps.days += 1;
+                if p.plant.diversion && p.plant.kind == PlantKind::RunOfRiver {
+                    ps.residual_daily.push(d.residual_m3s);
+                }
                 package += d.energy_mwh * share / 1000.0;
                 let built = self.player_share.get(i).copied().unwrap_or(0.0);
                 player += d.energy_mwh * built * share / 1000.0;
@@ -411,6 +422,8 @@ impl Hydro {
                 ps.turbine_m3s /= d;
                 ps.residual_m3s /= d;
                 ps.peak_ratio /= d;
+                ps.peak_m3s /= d;
+                ps.base_m3s /= d;
             } else {
                 ps.peak_ratio = 1.0;
             }

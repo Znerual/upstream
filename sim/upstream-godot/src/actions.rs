@@ -167,6 +167,9 @@ pub enum Action {
     },
     /// Pumped storage of `capacity_mw` in `unit` (an energy store, no change of the river).
     PumpedStorage { unit: usize, capacity_mw: f64 },
+    /// Fish passes at every barrier of `unit` without one (`barriers`, set by [`Campaign::plan`]
+    /// and [`Campaign::quote`]; ecology model, `actions/ecology.rs`).
+    FishPass { unit: usize, barriers: f64 },
 }
 
 impl Action {
@@ -192,6 +195,7 @@ impl Action {
             Self::Hydropower { upgrade: true, .. } => "hydropower_upgrade",
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
+            Self::FishPass { .. } => "fish_pass",
         }
     }
 
@@ -280,6 +284,9 @@ impl Action {
             Self::PumpedStorage { unit, capacity_mw } => {
                 format!("Pumped storage {capacity_mw:.0} MW at unit {unit}")
             }
+            Self::FishPass { unit, barriers } => {
+                format!("Fish passes at {barriers:.0} barriers of unit {unit}")
+            }
         }
     }
 
@@ -305,7 +312,8 @@ impl Action {
             | Self::StormWater { unit, .. }
             | Self::SoilCare { unit, .. }
             | Self::Hydropower { unit, .. }
-            | Self::PumpedStorage { unit, .. } => Some(*unit),
+            | Self::PumpedStorage { unit, .. }
+            | Self::FishPass { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -328,6 +336,7 @@ impl Action {
             Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
                 *capacity_mw
             }
+            Self::FishPass { barriers, .. } => barriers.max(1.0),
             Self::Floodplain {
                 hectares, polder, ..
             } => {
@@ -642,6 +651,9 @@ pub struct Campaign {
     pub hydro: Option<crate::hydro::Hydro>,
     /// The energy mix of every season played.
     energy_history: Vec<upstream_game::energy::SeasonMix>,
+    /// Ecological status of the rivers (`ecology_game.rs`); `None` without
+    /// `regions/common/ecology.toml`.
+    pub ecology: Option<crate::ecology_game::EcologyGame>,
 }
 
 impl Campaign {
@@ -801,6 +813,7 @@ impl Campaign {
             flood_land: flood_land::FloodLand::default(),
             hydro: None,
             energy_history: Vec::new(),
+            ecology: None,
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -880,6 +893,15 @@ impl Campaign {
             &own,
             campaign.owners.has_foreign(),
         )?;
+        campaign.ecology = crate::ecology_game::EcologyGame::load(
+            package_dir,
+            regions_dir,
+            region,
+            campaign.units,
+        )?;
+        if campaign.ecology.is_some() {
+            game.attach_natural_reference();
+        }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
@@ -1053,7 +1075,8 @@ impl Campaign {
                 | Action::StormWater { .. }
                 | Action::SoilCare { .. }
                 | Action::Hydropower { .. }
-                | Action::PumpedStorage { .. } => {}
+                | Action::PumpedStorage { .. }
+                | Action::FishPass { .. } => {}
             }
         }
         infra
@@ -1337,6 +1360,24 @@ impl Campaign {
                 capacity_mw,
                 upgrade,
             } => self.quote_hydropower(*unit, *capacity_mw, *upgrade, &committed, &mut warnings)?,
+            Action::FishPass { unit, .. } => {
+                let open = self.open_barriers(game, *unit);
+                if open == 0 {
+                    return Err(
+                        "there is no impassable barrier without a fish pass on this unit".into(),
+                    );
+                }
+                priced_units = Some(open as f64);
+                let pass = self
+                    .ecology
+                    .as_ref()
+                    .map_or(0.0, |e| e.thresholds.fish_pass_passability);
+                format!(
+                    "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass",
+                    if open == 1 { "" } else { "s" },
+                    100.0 * pass
+                )
+            }
             Action::PumpedStorage { unit, capacity_mw } => {
                 let h = &self.params.hydropower;
                 if *capacity_mw < h.min_pumped_mw || *capacity_mw > h.max_pumped_mw {
@@ -1555,6 +1596,9 @@ impl Campaign {
             }
             Action::FloodProtection { unit, persons } => {
                 *persons = self.flood_zone_people(&self.demand_now(game), *unit);
+            }
+            Action::FishPass { unit, barriers } => {
+                *barriers = self.open_barriers(game, *unit) as f64;
             }
             Action::StormWater { units, .. } | Action::SoilCare { units, .. } => {
                 *units = flood_units;
@@ -1952,6 +1996,7 @@ impl Campaign {
 
     fn prepare(&mut self, game: &mut Game) {
         self.sync_hydro();
+        self.sync_fish_passes(game);
         let infra = self.infrastructure();
         let date = game.current_date();
         let season = date.map_or(Season::Spring, |d| d.season());
@@ -2204,6 +2249,10 @@ impl Campaign {
         let treatment = self.treatment_levels(&rows);
         let (mut summary, safe_share) =
             self.summary(game, &rows, &report, &capital, &treatment, k, &nodes);
+        // Ecological status of the reaches: replaces the flow-based ecology index.
+        if let Some(index) = self.score_ecology(game, &report, hydro_season.as_ref(), date) {
+            summary.ecology_index = index;
+        }
         if let Some(hs) = &hydro_season {
             summary.energy = upstream_game::energy::EnergySummary {
                 season_in_year: date.season().index(),
@@ -2216,10 +2265,11 @@ impl Campaign {
                 pumped_mw: self.inputs.capacity.pumped_storage_mw,
                 peak_shift_gwh: hs.peak_shift_gwh,
             };
-            // The diversion reaches count in the ecology index like the unit reaches.
+            // Without the ecology model the diversion reaches count in the flow-based index like
+            // the unit reaches.
             let unit_days = report.daily_unit_outflow_m3s.len()
                 * (0..self.units).filter(|u| self.owners.is_own(*u)).count();
-            if hs.ecology_total > 0 && unit_days > 0 {
+            if self.ecology.is_none() && hs.ecology_total > 0 && unit_days > 0 {
                 let good = summary.ecology_index * unit_days as f64 + hs.ecology_good as f64;
                 summary.ecology_index = good / (unit_days + hs.ecology_total) as f64;
             }
@@ -2479,6 +2529,7 @@ impl Campaign {
                 let mut v = self.scape.wetland_shocks(game);
                 v.extend(self.flood_land_shocks(game));
                 v.extend(self.hydropower_shocks());
+                v.extend(self.ecology_shocks());
                 v
             },
             diplomacy: std::mem::take(&mut self.plan_diplomacy),
@@ -2766,7 +2817,8 @@ impl Campaign {
                 | Action::StormWater { .. }
                 | Action::SoilCare { .. }
                 | Action::Hydropower { .. }
-                | Action::PumpedStorage { .. } => {}
+                | Action::PumpedStorage { .. }
+                | Action::FishPass { .. } => {}
             }
         }
         // Floodplain, storm-water and soil orders as if finished; a soil law through `inputs`.
@@ -3337,6 +3389,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 }
 
 mod costs;
+mod ecology;
 mod facts;
 pub mod flood_land;
 #[cfg(test)]

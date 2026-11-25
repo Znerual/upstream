@@ -119,6 +119,14 @@ pub struct SeasonReport {
     pub allocations: Vec<upstream_sim::water_use::allocate::Allocation>,
     /// Daily outflow of every unit, m3/s (one vector per day).
     pub daily_unit_outflow_m3s: Vec<Vec<f64>>,
+    /// Daily outflow of every unit in the natural reference (no water use, no reservoirs;
+    /// [`Game::attach_natural_reference`]), m3/s; empty without it.
+    pub daily_natural_outflow_m3s: Vec<Vec<f64>>,
+    /// Season maximum of the daily water temperature, degrees C, and the season means of
+    /// nitrate-N and total P, mg/L, of every unit's reach; empty without the quality chain.
+    pub unit_temp_max_c: Vec<f64>,
+    pub unit_nitrate_n_mg_l: Vec<f64>,
+    pub unit_phosphorus_mg_l: Vec<f64>,
     /// Water net taken out of the basin by water use and lakes during the season, mm over the
     /// basin: withdrawals minus the return flows decided, minus precipitation on and plus
     /// evaporation from water bodies. Enters [`SeasonReport::balance_error_mm`].
@@ -194,6 +202,28 @@ pub struct CampaignFacts {
     pub hydro: Vec<PlantFact>,
     /// The campaign has hydropower tables (the player can build plants).
     pub hydro_tables: bool,
+    /// Ecological status of every unit's reach (Ecology view, `ecology_views.rs`); empty
+    /// without the ecology model.
+    pub ecology: Vec<ReachFact>,
+}
+
+/// The ecological status of a reach as the map shows it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct ReachFact {
+    /// Status class (1 high to 5 bad), `None` before the first scored season.
+    pub class: Option<u8>,
+    /// Elements present: name, value, class (1 to 5); the limiting one first.
+    pub elements: Vec<(String, f64, u8)>,
+    /// The flow index furthest from natural (name, index).
+    pub flow_limiting: Option<(String, f64)>,
+    /// Fish region and its temperature limit, degrees C.
+    pub fish_region: (String, f64),
+    /// Barriers and fish passes of the reach.
+    pub barriers: usize,
+    pub fish_passes: usize,
+    /// River km of the barrier survey and the density of open barriers up to which continuity
+    /// is good (per km); `None` without a survey (the barriers are the plants' weirs and dams).
+    pub survey_km: Option<(f64, f64)>,
 }
 
 /// A hydropower plant as the map shows it.
@@ -274,6 +304,11 @@ pub struct Game {
     pub landscape: Option<Landscape>,
     /// What the campaign tells the views (empty without player actions).
     pub facts: CampaignFacts,
+    /// Natural reference of the ecology model: a copy of the basin without water use, quality
+    /// chain and reservoirs, stepped with the same weather ([`Game::attach_natural_reference`]).
+    natural: Option<Basin>,
+    /// Outflow of the natural reference on the day just stepped.
+    natural_day: Option<Vec<f64>>,
 }
 
 impl Game {
@@ -614,6 +649,8 @@ impl Game {
             climate: None,
             landscape,
             facts: CampaignFacts::default(),
+            natural: None,
+            natural_day: None,
         };
         game.model.water = water;
         if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
@@ -778,7 +815,41 @@ impl Game {
         if let Some(recorder) = self.recorder.as_mut() {
             recorder.record(&forcing, &result);
         }
+        if let Some(n) = self.natural.as_mut() {
+            // The reference sees the package weather (the land-use effects of the player are
+            // not natural) and the calendar of the model.
+            n.day_of_year = self.model.day_of_year;
+            let d = n.step(&self.package.forcing(day));
+            self.natural_day = Some(d.outflow);
+        }
         result
+    }
+
+    /// Starts the natural reference of the ecology model from the state now: a copy of the basin
+    /// without water use, quality chain and reservoirs (lakes stay), stepped in lockstep with the
+    /// game from the next day (`docs/modules/ecology.md`). Reservoirs placed later by the
+    /// water-body schedule never enter it.
+    pub fn attach_natural_reference(&mut self) {
+        let mut n = self.model.clone();
+        n.water = None;
+        n.quality = None;
+        let reservoirs: Vec<usize> = (0..n.river.waterbodies.len())
+            .filter(|&i| {
+                matches!(
+                    n.river.waterbodies[i],
+                    Some(upstream_sim::lakes::Waterbody::Reservoir(_))
+                )
+            })
+            .collect();
+        for i in reservoirs {
+            n.remove_waterbody(i);
+        }
+        self.natural = Some(n);
+    }
+
+    /// Whether the natural reference runs.
+    pub fn has_natural_reference(&self) -> bool {
+        self.natural.is_some()
     }
 
     /// Annual maxima of the daily outflow of every unit (`[unit][year]`, m3/s) from a run of
@@ -927,6 +998,10 @@ impl Game {
             unit_spring_m3s: vec![0.0; units],
             allocations: Vec::new(),
             daily_unit_outflow_m3s: Vec::new(),
+            daily_natural_outflow_m3s: Vec::new(),
+            unit_temp_max_c: Vec::new(),
+            unit_nitrate_n_mg_l: Vec::new(),
+            unit_phosphorus_mg_l: Vec::new(),
             water_use_net_mm: 0.0,
             withdrawn_m3: 0.0,
             supply_deficit_m3: 0.0,
@@ -963,6 +1038,22 @@ impl Game {
                 .sum::<f64>();
             report.daily_discharge_m3s.push(q);
             report.daily_unit_outflow_m3s.push(d.outflow.clone());
+            if let Some(n) = self.natural_day.take() {
+                report.daily_natural_outflow_m3s.push(n);
+            }
+            let c = self.model.concentrations();
+            if !c.is_empty() {
+                if report.unit_temp_max_c.is_empty() {
+                    report.unit_temp_max_c = vec![f64::NEG_INFINITY; units];
+                    report.unit_nitrate_n_mg_l = vec![0.0; units];
+                    report.unit_phosphorus_mg_l = vec![0.0; units];
+                }
+                for (u, x) in c.iter().enumerate().take(units) {
+                    report.unit_temp_max_c[u] = report.unit_temp_max_c[u].max(x.temp_c);
+                    report.unit_nitrate_n_mg_l[u] += x.n;
+                    report.unit_phosphorus_mg_l[u] += x.p;
+                }
+            }
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3
                 - d.waterbody_precipitation_m3
@@ -996,6 +1087,8 @@ impl Game {
             .unit_outflow_m3s
             .iter_mut()
             .chain(&mut report.unit_spring_m3s)
+            .chain(&mut report.unit_nitrate_n_mg_l)
+            .chain(&mut report.unit_phosphorus_mg_l)
         {
             *v /= report.days as f64;
         }

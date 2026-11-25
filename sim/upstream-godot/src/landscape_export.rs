@@ -10,6 +10,7 @@
 //! | `moisture` | `links.csv` (the UTrack links between the cells that hold units), `unit_cells.csv` (only with `landcover`) | `landcover/units-<n>/moisture/` |
 //! | `waterbodies` | `waterbodies.csv` (region table with construction years) | `waterbodies/waterbodies.csv` |
 //! | `hydropower` | `plants.csv` (plant table with units, `upstream_sim::hydropower::Plant`) | `hydropower/plants.csv` |
+//! | `ecology` | `barriers.csv` (unit, impassable, passable, river_km: the barrier survey) | `ecology/barriers.csv` |
 //! | `wetlands` | `wetlands.csv` (unit, share: present extent), `wetlands.toml` (store parameters), optional `potential.csv` (unit, share: restoration potential, the upper bound of restoring) | `wetlands/units-<n>/` tables and parameter file passed as arguments |
 //! | `glaciers` | `glacier-bands.csv`, `glaciers.json`, optional `ice-albedo.csv` (late-summer bare-ice albedo per outline and year, display only) | `glaciers/units-<n>/`, `albedo/ice-albedo.csv` |
 //! | `boundaries` | `boundaries.csv` and the series it names | `boundaries/boundaries.csv` |
@@ -176,6 +177,20 @@ pub fn export_landscape(
         if !list.is_empty() {
             write(&root.join("hydropower/plants.csv"), &text)?;
             parts.push("hydropower".into());
+        }
+    }
+
+    // Barrier survey of the ecology model (`ecology_game.rs`): transverse structures per unit.
+    let barriers = catchment.join("ecology/barriers.csv");
+    if present(&barriers) {
+        let text = read(&barriers)?;
+        let rows = crate::ecology_game::parse_survey(&text)?;
+        if rows.iter().any(|(u, _)| *u >= units) {
+            return Err("a barrier survey row names a unit that does not exist".into());
+        }
+        if !rows.is_empty() {
+            write(&root.join("ecology/barriers.csv"), &text)?;
+            parts.push("ecology".into());
         }
     }
 

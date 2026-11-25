@@ -715,6 +715,15 @@ func season_stories() -> Array:
 			out.append(_story(Style.Level.CAUTION if delta < 0.0 else Style.Level.NOTICE, absf(delta) / 100.0, "Politics",
 				"Approval %s from %.0f to %.0f" % ["falls" if delta < 0.0 else "rises", why["before"], why["after"]],
 				"Mainly: " + _approval_causes(why, 3) + ".", PackedInt32Array(), ""))
+	# Ecological status, only when a reach changed its class (energy.gd).
+	var eco: Dictionary = api.ecology_status()
+	for b in Energy.river_briefs(eco):
+		var worse: bool = b[3]
+		var reaches := PackedInt32Array()
+		for u in b[4]:
+			reaches.append(int(u))
+		out.append(_story(Style.Level.CAUTION if worse else Style.Level.NOTICE, 0.03 if worse else 0.01,
+			"Rivers", b[1], b[2], reaches.slice(0, 6), ""))
 	# Energy, only when it matters (energy.gd): the mix the player moved, rivers under strain
 	# below the plants, the hydropower the laws cost.
 	for b in Energy.briefs(api.energy_status()):

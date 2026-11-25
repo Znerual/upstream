@@ -717,6 +717,10 @@ class Country:
         """Hydropower plants of the country's plant databases snapped to the units (build_region.py hydropower)."""
         br.Catchment.hydropower(self.layers())
 
+    def ecology(self):
+        """Barrier survey per unit of the country's units (build_region.py ecology)."""
+        br.Catchment.ecology(self.layers())
+
     def loads(self):
         """Inputs of the water-quality sources as for a catchment (build_region.py loads), with two country specifics:
         the land use is counted on the WorldCover raster of the landcover step (a 10 m window of the whole country does

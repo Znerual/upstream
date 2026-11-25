@@ -530,6 +530,9 @@ pub struct PlantDay {
     pub peak_ratio: f64,
     /// Share of the day's energy generated in the peak hours.
     pub peak_share: f64,
+    /// Turbine flow in the peak hours and in the other hours (storage plants), m3/s.
+    pub peak_m3s: f64,
+    pub base_m3s: f64,
 }
 
 impl ResolvedPlant {
@@ -580,6 +583,8 @@ impl ResolvedPlant {
             energy_mwh: p * HOURS,
             peak_ratio: 1.0,
             peak_share: 0.0,
+            peak_m3s: q_t,
+            base_m3s: q_t,
         }
     }
 
@@ -612,6 +617,8 @@ impl ResolvedPlant {
             energy_mwh: e,
             peak_ratio: pk.ratio,
             peak_share: if e > 0.0 { e_peak / e } else { 0.0 },
+            peak_m3s: pk.peak_m3s,
+            base_m3s: pk.base_m3s,
         }
     }
 }

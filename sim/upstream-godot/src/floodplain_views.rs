@@ -270,19 +270,20 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
         let mut text = format!(
             "Reconnected floodplain {reconnected:.0} ha, retention polders {polder:.0} ha; {restorable:.0} ha along the rivers are still diked and could be reconnected (a strip by river size, not a floodplain map)."
         );
-        if level >= 2 {
-            if reconnected > 0.0 {
-                text.push_str(&format!(
-                    " Habitat indicator {habitat:.0} ha-days a year (reconnected hectares times flooded days a year{}). It is a game indicator, not a habitat model: it counts area and flooding, not species or vegetation.",
-                    if counted == 0 {
-                        "; flooding is counted once a season has passed"
-                    } else {
-                        ""
-                    }
-                ));
-            } else {
-                text.push_str(" Reconnect floodplain to see how often it floods and its habitat indicator (a game indicator, not a habitat model).");
-            }
+        // The ecological effect of the floodplain is its element in the ecological status
+        // (Ecology view, `ecology_views.rs`); the habitat indicator of before is gone.
+        if level >= 2 && game.facts.ecology.is_empty() && reconnected > 0.0 {
+            text.push_str(&format!(
+                " Habitat indicator {habitat:.0} ha-days a year (reconnected hectares times flooded days a year{}); a game indicator, not a habitat model.",
+                if counted == 0 {
+                    "; flooding is counted once a season has passed"
+                } else {
+                    ""
+                }
+            ));
+        }
+        if !game.facts.ecology.is_empty() {
+            text.push_str(" What reconnection does for the river shows in the floodplain element of the Ecology view.");
         }
         text.push_str(
             " Inside a unit the floodplain is drawn on the valley floor for illustration.",
@@ -350,15 +351,30 @@ pub fn extra_rows(game: &Game, view_id: &str, level: u8, unit: usize) -> Vec<(St
                 ),
             },
         ));
-        rows.push((
-            "Habitat indicator".into(),
-            match f.habitat_ha_days() {
-                Some(h) => format!(
-                    "{h:.0} ha-days a year (reconnected ha times flooded days a year; a game indicator, not a habitat model)"
-                ),
-                None => "not counted yet (a game indicator, not a habitat model)".into(),
-            },
-        ));
+        // The floodplain element of the ecological status replaces the habitat indicator.
+        if let Some(e) = game
+            .facts
+            .ecology
+            .get(unit)
+            .and_then(|e| e.elements.iter().find(|x| x.0 == "floodplain"))
+        {
+            let name =
+                ["high", "good", "moderate", "poor", "bad"][usize::from(e.2.clamp(1, 5) - 1)];
+            rows.push((
+                "Ecological status".into(),
+                format!("floodplain element {name} (index {:.2}; Ecology view)", e.1),
+            ));
+        } else if game.facts.ecology.is_empty() {
+            rows.push((
+                "Habitat indicator".into(),
+                match f.habitat_ha_days() {
+                    Some(h) => format!(
+                        "{h:.0} ha-days a year (reconnected ha times flooded days a year; a game indicator, not a habitat model)"
+                    ),
+                    None => "not counted yet (a game indicator, not a habitat model)".into(),
+                },
+            ));
+        }
     } else if f.reconnected_ha > 0.0 {
         rows.push((
             "Flooded".into(),
