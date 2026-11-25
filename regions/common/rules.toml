@@ -101,6 +101,10 @@ source = "Game design after the failure modes of cholera (docs/modules/quality.m
 
 [day_zero]
 warn_days = 180.0
+# The countdown runs only while at least this share of the capital's demand goes unserved because the water was not
+# there (not a missing intake, pipe or treatment capacity); a shortfall of a few percent in dry weeks is no Day Zero
+# (a spring-fed capital such as Vienna had one on the country package with a reserve of its own groundwater only).
+warn_shortage = 0.1
 shortage_threshold = 0.5
 status = "estimated"
 source = "Game design after the Cape Town Day Zero countdown (docs/research/games.md)."

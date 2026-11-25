@@ -89,7 +89,8 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years));
+    let model = format!("{:?}", game.basin().subdaily);
+    let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())
         .and_then(|(d, k)| crate::flood_cache::read(d, k))

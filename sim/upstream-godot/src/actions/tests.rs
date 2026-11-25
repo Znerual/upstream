@@ -1327,9 +1327,16 @@ fn real_campaign_report_of_a_passive_player() {
             a.worst_flood = a.worst_flood.max(f.return_years);
             a.flood_damage += f.damage_meur;
             if debug && f.return_years > 1000.0 {
+                let g = c.flood_statistics(f.unit);
                 println!(
-                    "  flood {} unit {} peak {:.1} m3/s T {:.0} years damage {:.1} MEUR",
-                    out.year, f.unit, f.peak_m3s, f.return_years, f.damage_meur
+                    "  flood {} unit {} peak {:.1} m3/s T {:.0} years damage {:.1} MEUR (Gumbel loc {:.2} scale {:.2})",
+                    out.year,
+                    f.unit,
+                    f.peak_m3s,
+                    f.return_years,
+                    f.damage_meur,
+                    g.map_or(f64::NAN, |g| g.loc),
+                    g.map_or(f64::NAN, |g| g.scale)
                 );
             }
         }
@@ -2775,4 +2782,41 @@ fn real_quality_state_of_a_unit() {
             gw.karst[u].nitrate_n_g,
         );
     }
+}
+
+/// Diagnostic: annual maxima of one unit in the hydrology-alone run of the flood statistics
+/// against the daily outflow of the campaign (`UPSTREAM_DEBUG_UNIT`).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_flood_maxima_of_a_unit() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let u: usize = std::env::var("UPSTREAM_DEBUG_UNIT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let (mut c, mut g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let record = g.simulated_annual_maxima(8);
+    println!(
+        "record run maxima: {:?}",
+        record[u]
+            .iter()
+            .map(|q| (q * 10.0).round() / 10.0)
+            .collect::<Vec<_>>()
+    );
+    let mut year_max = std::collections::BTreeMap::<i32, f64>::new();
+    for _ in 0..32 {
+        let out = c.advance(&mut g).unwrap().clone();
+        let m = out
+            .report
+            .daily_unit_outflow_m3s
+            .iter()
+            .map(|d| d[u])
+            .fold(0.0, f64::max);
+        let e = year_max.entry(out.year).or_insert(0.0);
+        *e = e.max(m);
+    }
+    println!("campaign maxima: {year_max:?}");
 }

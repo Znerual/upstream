@@ -555,7 +555,9 @@ pub fn resolve_turn(
     // Only water that was not there counts: a shortage of intake, pipe or treatment capacity
     // does not run the city's reserve down.
     let deficit_per_day = cap.water_shortage_m3.max(0.0) / (365.0 / f64::from(SEASONS_PER_YEAR));
-    st.day_zero_days = (deficit_per_day > 0.0).then(|| cap.reserve_m3.max(0.0) / deficit_per_day);
+    st.day_zero_days = (deficit_per_day > 0.0
+        && summary.capital_water_shortage_frac() >= cfg.rules.day_zero.warn_shortage)
+        .then(|| cap.reserve_m3.max(0.0) / deficit_per_day);
     if let Some(d) = st.day_zero_days
         && d <= cfg.rules.day_zero.warn_days
     {

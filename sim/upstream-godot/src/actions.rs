@@ -761,6 +761,7 @@ impl Campaign {
             seed,
             landscape,
             None,
+            &|_| Ok(()),
             &Progress::none(),
         )
     }
@@ -778,6 +779,7 @@ impl Campaign {
         seed: u64,
         landscape: Option<crate::landscape::Landscape>,
         cache_dir: Option<&Path>,
+        before_floods: &dyn Fn(&mut Game) -> Result<(), String>,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
         progress.stage(Stage::Building, "water system and flood statistics");
@@ -829,8 +831,10 @@ impl Campaign {
             setup,
             progress,
         )?;
-        // Flood statistics from the game's own hydrology; the gauge record where the run is
-        // too short.
+        // Flood statistics from the game's own hydrology (with the parts `before_floods`
+        // attaches, such as the hourly step of the small catchments, so that the record and the
+        // game's floods come from the same model); the gauge record where the run is too short.
+        before_floods(&mut game)?;
         progress.stage(Stage::FloodRecord, "river flow of the record");
         let flood_stats = costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress);
         let mut state = CountryState::new(&cfg, seed);
@@ -943,6 +947,12 @@ impl Campaign {
             seed,
             landscape,
             Some(package_dir),
+            // The hourly step of the small catchments (roadmap 18) shapes the floods: it is part
+            // of the record the flood statistics are fitted on. Before 2026-11-25 it was attached
+            // after the fit, and the hourly flash floods of the dry eastern units met statistics
+            // of the daily model (return periods of 1e12 years and 1 bn EUR of repairs a year on
+            // the country package).
+            &|game| crate::subdaily_game::attach(game, regions_dir, region),
             progress,
         )?;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
@@ -972,8 +982,6 @@ impl Campaign {
         if campaign.ecology.is_some() {
             game.attach_natural_reference();
         }
-        // Hourly step for the small catchments (roadmap 18).
-        crate::subdaily_game::attach(&mut game, regions_dir, region)?;
         if let Some((params, h)) = hazards::HazardGame::load(regions_dir, campaign.units)? {
             game.attach_hazards(params, &campaign.mean_outflow_m3s);
             campaign.hazards = Some(h);

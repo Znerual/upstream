@@ -443,6 +443,9 @@ pub struct CholeraRules {
 #[serde(deny_unknown_fields)]
 pub struct DayZeroRules {
     pub warn_days: f64,
+    /// Share of the capital's demand that must go unserved for lack of water before the
+    /// countdown runs: a city short of a few percent is not running out.
+    pub warn_shortage: f64,
     pub shortage_threshold: f64,
     pub status: Status,
     pub source: String,

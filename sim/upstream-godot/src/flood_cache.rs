@@ -67,11 +67,13 @@ fn files(dir: &Path) -> Option<Vec<(String, u64, u128)>> {
 }
 
 /// Key of the flood record of the package in `dir` for `record_years` (`None` when the package
-/// cannot be listed).
-pub fn key(dir: &Path, record_years: usize) -> Option<String> {
+/// cannot be listed); `model` describes what the run attaches beyond the package (the hourly
+/// step and its tables), so that a changed region table gives a new record.
+pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
     let mut h = Sha256::new();
     h.update(env!("UPSTREAM_SOURCE_FINGERPRINT").as_bytes());
     h.update(format!("\nrecord_years {record_years}\n").as_bytes());
+    h.update(model.as_bytes());
     for (rel, size, mtime) in files(dir)? {
         h.update(format!("{rel}\t{size}\t{mtime}\n").as_bytes());
     }
@@ -150,7 +152,7 @@ mod tests {
     fn the_cache_returns_the_maxima_bit_for_bit_under_its_key() {
         let dir = package("roundtrip");
         let maxima = vec![vec![1.5, f64::MIN_POSITIVE, 1e300], vec![], vec![0.1 + 0.2]];
-        let k = key(&dir, 80).unwrap();
+        let k = key(&dir, 80, "daily").unwrap();
         assert!(read(&dir, &k).is_none());
         write(&dir, &k, &maxima).unwrap();
         let back = read(&dir, &k).unwrap();
@@ -159,11 +161,12 @@ mod tests {
             assert_eq!(a.to_bits(), b.to_bits());
         }
         // The cache folder itself does not change the key.
-        assert_eq!(key(&dir, 80).unwrap(), k);
-        // Another record length or a changed package file misses.
-        assert_ne!(key(&dir, 40).unwrap(), k);
+        assert_eq!(key(&dir, 80, "daily").unwrap(), k);
+        // Another record length, another model (the hourly step) or a changed package file misses.
+        assert_ne!(key(&dir, 40, "daily").unwrap(), k);
+        assert_ne!(key(&dir, 80, "hourly").unwrap(), k);
         fs::write(dir.join("params.txt"), "a = 2, longer\n").unwrap();
-        let changed = key(&dir, 80).unwrap();
+        let changed = key(&dir, 80, "daily").unwrap();
         assert_ne!(changed, k);
         assert!(read(&dir, &changed).is_none());
         // A truncated file is not read.
