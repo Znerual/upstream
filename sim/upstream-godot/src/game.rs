@@ -205,6 +205,12 @@ pub struct CampaignFacts {
     /// Ecological status of every unit's reach (Ecology view, `ecology_views.rs`); empty
     /// without the ecology model.
     pub ecology: Vec<ReachFact>,
+    /// Land levers in force per unit (`actions/land_levers.rs`) and the strip area each unit
+    /// could plant, ha; empty without player actions.
+    pub levers: Vec<crate::actions::land_levers::UnitLevers>,
+    pub strip_ha: Vec<f64>,
+    /// Strictness of the drainage ban in force (0 none).
+    pub drainage_ban: f64,
 }
 
 /// The ecological status of a reach as the map shows it.
