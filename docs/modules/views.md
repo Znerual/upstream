@@ -165,6 +165,7 @@ Every graph of the front end is the shared chart `frontend/scripts/chart.gd`, so
 | Expected effect of an action | build panel, preview | Season ahead | the series and its unit (for example Outlet discharge (m3/s)) |
 | Soil loss of a unit per season | inspector of the Sediment view | Year | Soil loss per season (t/ha) |
 | Reservoir capacity left | inspector of the Sediment view, units with a reservoir | Year | Reservoir capacity left (% of the original) |
+| Emissions of the peat soils | inspector of the Wetlands view, units with peat | Year | Emissions of the peat soils (t CO2e per year) |
 
 The budget, supply and health windows show meters (shares of a whole), not series over time.
 

@@ -162,6 +162,15 @@ disinfection unless filtered first; the cost elasticity.
 
 ## 7. Limits and open points
 
+Buffer strips (`land-levers.md`) hold back the delivered sediment of the crop and grass groups
+(`SedimentLayer::buffer_trap`).
+
+Two open points of the follow-up were looked at and not done (2026-11-25): **limestone against dolomite** needs a map
+that separates them; the GeoSphere 1:500,000 map has one class "carbonatic rock" and no other open layer was found.
+**Trapping in run-of-river chains**: the Brune curve gives no trapping for residence times of hours to a day, and the
+package has neither the impoundment volumes nor a published trap function for such impoundments; a measured retention
+of the Austrian chains (Danube, Drau, Enns, Mur) would be needed.
+
 Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment" and "Sediment on the calibrated country
 set" (split-sample calibration on the calibrated country set: 22 of 30 gauges within a factor 2, median ratio 1.07).
 
