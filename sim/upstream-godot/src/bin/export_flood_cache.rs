@@ -3,7 +3,7 @@
 //! Usage: export_flood_cache --out DIR --regions DIR --region NAME
 //!
 //! Loads the package with its player actions as the game does (`Campaign::load_with_progress`)
-//! with `flood_cache::ship_to_package` switched on, so the simulated annual maxima of the record
+//! on the CPU path (`compute::force_cpu`) with `flood_cache::ship_to_package` switched on, so the simulated annual maxima of the record
 //! are written into the package instead of the user cache (`upstream_godot::flood_cache`). A
 //! package whose shipped record already has the current key is left as it is. The last step of
 //! `pipeline/build_region.py --steps display`, after every other file of the package is written
@@ -34,6 +34,9 @@ fn main() {
     };
     let dir = Path::new(&out);
     upstream_godot::flood_cache::ship_to_package(true);
+    // The shipped record is the CPU path's: on a machine with a graphics card the setting `auto`
+    // would compute the GPU path's record into the user cache and ship nothing.
+    upstream_godot::compute::force_cpu();
     let progress = upstream_godot::load_progress::Progress::none();
     match upstream_godot::actions::Campaign::load_with_progress(
         dir,

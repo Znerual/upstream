@@ -19,7 +19,9 @@
 //!    package stays as it was exported.
 //!
 //! The key is the SHA-256 of the library's source fingerprint (`build.rs`: every source file of
-//! `upstream-godot`, `upstream-sim` and `upstream-game`), the record years, the model and the path,
+//! `upstream-godot`, `upstream-sim` and `upstream-game`), the record years, the model (the hourly
+//! step, the region tables of the load by [`tables_fingerprint`], on the GPU path the engine and
+//! its adapter) and the path,
 //! size and modification time of every file of the package outside `cache/`. A re-export, a hand
 //! edit of a package file or a new library therefore misses both caches and the record is
 //! simulated again; a copy of the package that does not keep the modification times misses the
@@ -29,6 +31,11 @@
 //! File: the line `upstream flood record 1`, the key (64 hex digits) and a newline, then the
 //! number of units (u32), and per unit the number of years (u32) and the maxima (f64), all little
 //! endian, so the values come back bit for bit.
+//!
+//! The record is deterministic on each path (two computations agree bit for bit; a fresh CPU
+//! record of a package equals its shipped file). The package ships the CPU path's record only:
+//! `export_flood_cache` forces the CPU path ([`crate::compute::force_cpu`]) whatever the machine's
+//! setting, and the GPU path keeps its own record in the user cache.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -209,6 +216,46 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
     )
 }
 
+/// SHA-256 (hex) of every file under `regions_dir/common` and `regions_dir/<region>` (relative
+/// path and content, sorted by path): the region tables a load reads before the flood record (the
+/// water use of `actions.toml`, the hourly step's tables and the rest), so that an edited table
+/// gives a new key even when the package and the library are unchanged. Empty when neither
+/// folder can be listed.
+pub fn tables_fingerprint(regions_dir: &Path, region: &str) -> String {
+    let mut lines = Vec::new();
+    for sub in ["common", region] {
+        let root = regions_dir.join(sub);
+        let mut stack = vec![root.clone()];
+        while let Some(d) = stack.pop() {
+            let Ok(entries) = fs::read_dir(&d) else {
+                continue;
+            };
+            for entry in entries.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    stack.push(p);
+                } else if let Ok(bytes) = fs::read(&p) {
+                    let rel = p.strip_prefix(regions_dir).unwrap_or(&p);
+                    let rel = rel.to_string_lossy().replace('\\', "/");
+                    let sum: String = Sha256::digest(&bytes)
+                        .iter()
+                        .map(|b| format!("{b:02x}"))
+                        .collect();
+                    lines.push(format!("{rel}:{sum}\n"));
+                }
+            }
+        }
+    }
+    if lines.is_empty() {
+        return String::new();
+    }
+    lines.sort();
+    Sha256::digest(lines.concat().as_bytes())
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
 /// The cached maxima (`[unit][year]`) if the cache file exists and has `key`.
 fn read_file(file: &Path, key: &str) -> Option<Vec<Vec<f64>>> {
     let bytes = fs::read(file).ok()?;
@@ -279,6 +326,25 @@ mod tests {
         fs::write(dir.join("params.txt"), "a = 1\n").unwrap();
         fs::write(dir.join("landscape/landscape.json"), "{}").unwrap();
         dir
+    }
+
+    #[test]
+    fn an_edited_region_table_changes_the_tables_fingerprint() {
+        let dir = package("tables");
+        fs::create_dir_all(dir.join("common")).unwrap();
+        fs::create_dir_all(dir.join("austria")).unwrap();
+        fs::create_dir_all(dir.join("other")).unwrap();
+        fs::write(dir.join("common/actions.toml"), "a = 1\n").unwrap();
+        fs::write(dir.join("austria/region.toml"), "b = 1\n").unwrap();
+        let first = tables_fingerprint(&dir, "austria");
+        assert_eq!(first.len(), 64);
+        assert_eq!(first, tables_fingerprint(&dir, "austria"));
+        // Another region's tables do not count; an edit of the same size does.
+        fs::write(dir.join("other/region.toml"), "c = 1\n").unwrap();
+        assert_eq!(first, tables_fingerprint(&dir, "austria"));
+        fs::write(dir.join("common/actions.toml"), "a = 2\n").unwrap();
+        assert_ne!(first, tables_fingerprint(&dir, "austria"));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     /// A user cache folder of its own for a test.

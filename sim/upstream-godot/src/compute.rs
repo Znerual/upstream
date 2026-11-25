@@ -250,6 +250,9 @@ fn write_cache(v: &serde_json::Value) {
 
 /// The setting in force: `UPSTREAM_COMPUTE`, else the saved one, else `auto`.
 pub fn setting() -> Setting {
+    if FORCE_CPU.load(std::sync::atomic::Ordering::SeqCst) {
+        return Setting::Cpu;
+    }
     if let Some(s) = std::env::var("UPSTREAM_COMPUTE")
         .ok()
         .and_then(|v| Setting::parse(&v))
@@ -261,6 +264,15 @@ pub fn setting() -> Setting {
         return Setting::Cpu;
     }
     saved_setting()
+}
+
+/// Set by [`force_cpu`]: the CPU path whatever the environment and the saved setting.
+static FORCE_CPU: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Runs this process on the CPU path (the pipeline's `export_flood_cache`, which ships the CPU
+/// path's flood record whatever the machine's setting or adapter).
+pub fn force_cpu() {
+    FORCE_CPU.store(true, std::sync::atomic::Ordering::SeqCst);
 }
 
 /// The setting saved from the About window (`auto` when none).

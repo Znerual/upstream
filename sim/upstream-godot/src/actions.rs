@@ -961,6 +961,8 @@ impl Campaign {
             // The path of the computation (`compute.rs`) is chosen here too: the GPU path nests
             // every unit and its record must come from that model.
             &|game| {
+                game.flood_record_tables =
+                    crate::flood_cache::tables_fingerprint(regions_dir, region);
                 crate::subdaily_game::attach(game, regions_dir, region)?;
                 let cascade = game.basin().subdaily.as_ref().map(|s| s.cascade.clone());
                 let compute = crate::compute::open(

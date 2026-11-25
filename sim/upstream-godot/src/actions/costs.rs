@@ -95,9 +95,13 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    // The model of the record: the hourly layer, and on the GPU path the engine (whose record is
-    // its own; the CPU path's key is unchanged, so shipped records stay valid).
+    // The model of the record: the hourly layer, the region tables of the load (the water use of
+    // `actions.toml` shapes the warm-up state the record starts from) and on the GPU path the
+    // engine with its adapter (whose record is its own).
     let mut model = format!("{:?}", game.basin().subdaily);
+    if !game.flood_record_tables.is_empty() {
+        model.push_str(&format!(" region tables {}", game.flood_record_tables));
+    }
     let engine = game.basin().land_engine.as_ref();
     if let Some(h) = engine {
         model.push_str(&format!(" land engine {}", h.engine.name()));
