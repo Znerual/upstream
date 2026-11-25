@@ -513,8 +513,11 @@ Hintereisferner keeps 0.52 km2 below 2,600 m (WGMS 0.35). Recalibrated on the ra
 1963-1992 / 1993-2023 (before -619 / -977), its warming sensitivity -399 against -506 mm w.e. per K (before -360), VF
 -142 / -995 against -149 / -875 (before -155 / -929), discharge KGE 0.953 / 0.927. The calibration-period bias of the HEF
 stays; the measured precipitation gradient of the Rofental totalisers (4.9 % per 100 m) adds accumulation only to the
-Vernagtferner, which lies 233 m above its unit's mean elevation, and is not used. Not yet in the country model
-(`build_country.py` takes the uncorrected 1969 tables and the glacier donor is unchanged) or the packages.
+Vernagtferner, which lies 233 m above its unit's mean elevation, and is not used. The country model takes the same
+correction (`[glaciers] start_surface = true` of the country table, round 2 of 2026-11-25: +20.5 m on average on the
+country grid); its glacier donor was recalibrated on the raised bands, but the recorded seed rule picked a seed whose
+glaciers shrink faster and the round-8 donor is kept (docs/validation, "Round 2 of the water accuracy"). The country
+glaciers still lose area too fast (252 against 329 km2 in 2015), mostly because the 1969 outlines start on 1 January 1950.
 
 ## Glacier data and pipeline
 

@@ -579,6 +579,27 @@ gauge 16005701 misses the 27 m3/s of the Stadtbäche that return below it. The A
 2026-11-25-16). Published reservoir catchments for the Schlegeis, Finstertal and Gepatsch (`reservoir_operation.csv`);
 the Danube's seasonal excess is mostly snowmelt timing (Hainburg alpha 1.146 -> 1.143). Median KGE 0.666 / 0.631.
 
+### 6.9 Round 2 of the water accuracy (2026-11-25)
+
+- **Percolation of sand and gravel.** The units of the Pannonian gravel plains carry the parameters of a loess-hill
+  donor (Goellersbach, percolation at most 0.17 mm/day), which sent 40 to 60 % of their seepage to interflow. With
+  `[lithology_settings] percolation_table` (`regions/austria/lithology_percolation.csv`) a unit's share of the listed
+  lithology classes percolates at the table's value when it is larger than the donor's (`land::blended_percolation`;
+  `country run --percolation-table`, `export_package --percolation-table` with two columns of `unit_attributes.csv`).
+  Austria: the Quaternary alluvium at 1 mm/day, chosen on half of the GZUEV bodies and gauges; Marchfeld and Parndorf
+  recharge 54 and 56 mm/yr (published 48 and 55), discharge of the decision half unchanged.
+- **River leakage on** (`docs/modules/groundwater.md`, section 5): no leakage below lakes and reservoirs, cells more
+  than 5 m below their river disconnected; `build_country.py` passes `regions/common/groundwater.toml` to every
+  country run.
+- **Leaching surplus** follows a running mean of the units' surplus (`docs/modules/quality.md`, section 8).
+- **Glaciers** start from the 1969 bands on the 1969 surface (`[glaciers] start_surface = true`); the glacier donor is
+  unchanged. `country run --glacier-out CSV` writes the ice volume, area and specific balance at every hydrological
+  year end. The country glaciers still lose area too fast (252 against 329 km2 in 2015), mostly before 1969, because
+  the 1969 outlines start in 1950.
+
+Validation: docs/validation, "Round 2 of the water accuracy". GZUEV bodies 0.48 / 0.41 (round 8 0.59 / 0.52), KGE median
+0.666 / 0.631.
+
 ## 5. Tests
 
 `assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,

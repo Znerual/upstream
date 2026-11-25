@@ -426,6 +426,9 @@ bounds = { snow_correction = [0.6, 1.5], rain_correction = [0.6, 1.3], log10_con
 # 1969 inventory is the oldest complete one), melt parameters of this donor (the only glacier calibration).
 [glaciers]
 start_inventory = 1969
+# On the surface of 1969 (bands raised by the ice lost until `[glaciers] surface_inventory` of the region; the terrain
+# model is of the 2010s; docs/modules/snow-glacier.md, "Start geometry").
+start_surface = true
 donor = "oetztaler-ache-tumpen"
 # The donor's parameter file decides the glacier model (temperature index or radiation, docs/modules/snow-glacier.md). A
 # radiation donor with the terrain factor needs band tables with terrain columns (upstream-cli glaciers --latitude), for
