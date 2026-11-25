@@ -143,11 +143,12 @@ section 4):
 |---|---:|---:|---:|
 | Ybbs at Opponitz | 0.5 to 0.7 s | 200 members, 3.0 s | |
 | Ybbs at Greimpersdorf | 0.8 to 0.9 s | 117 members, 2.4 s | 0.3 s (`ensemble_bench`, one ensemble 0.15 s) |
-| Country | 20.6 to 22 s | 25 members, 23 s | |
+| Country | 20.6 to 22 s; 16.4 s after the allocation and sediment work (section 7) | 25 members, 23 s; 33 members, 22.5 to 28 s after it | |
 
 Cost per member-day of one ensemble (`ensemble_bench`, Greimpersdorf, 24 to 200 members): CPU path 0.027 ms, GPU
 path 0.018 ms, constant over the member counts. On the country package a member-day costs 1.3 ms (CPU path) and
-1.2 ms (GPU path) of wall time on six threads: the CPU part of the day dominates.
+1.2 ms (GPU path) of wall time on six threads: the CPU part of the day dominates. On one thread, after the
+allocation and sediment work: CPU path 2.8 ms (before 3.3), GPU path 1.7 ms (before 2.8); profile in section 7.
 
 **GPU kernel**: a season block of the country preview (91 days, 29,184 lanes of 24 members, up to 8 tiles each,
 hourly rain on every lane) takes 0.06 s to upload and 0.2 s for the kernels and the read-back of 170 MB; one day of
@@ -177,12 +178,23 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 
 ## 7. Open points
 
-- **The CPU part bounds the ensembles of large packages.** On the country package the land phase and the cascade
-  are about 30 % of a member-day; the aquifer solve (36 %), routing, lakes and wetlands (10 %), karst and glaciers
-  (7 %) and sediment and the rest (17 %) stay on the CPU, so the GPU path gives 25 members in the time of the CPU
-  path's 24, not 200. Large ensembles of the country need the member-batched aquifer solve on the GPU (the
-  conjugate-gradient solve of `groundwater.rs` is the same matrix for every member: one batched sparse solve) and
-  the routing (a topological sweep per member, cheap to batch by depth level), or a reduced preview model.
+- **The CPU part bounds the ensembles of large packages.** A timer profile of one country member-day (validation
+  entry "Preview ensembles: per-member CPU part of the day profiled and reduced") corrects the shares given here
+  before: the aquifer solve is 4 to 6 % of a member-day, not 36 %. Before the work of that entry the water
+  allocation (1.1 ms of 3.3 ms on the CPU path, of 2.8 ms on the GPU path) and the sediment step (0.55 ms) were the
+  largest parts; both now do less work for the same bits. The GPU path's CPU part of a country member-day is now
+  about 1.2 ms on one thread: water allocation 0.40 to 0.45 ms, routing 0.30 ms (of it 0.20 ms the lakes'
+  bisection of `Lake::solve_storage`, 55 weir evaluations with two `powf` each), aquifer 0.12 ms, sediment
+  0.11 ms, the rest 0.25 ms; the GPU step of a block 0.075 ms per member-day, during which the CPU waits. The
+  country preview gets 33 members instead of 24 in the same time. Further steps, by size: the allocation's
+  memory traffic (7,296 claims and their results built and dropped every day per member; a claim layout without
+  per-claim vectors and results kept between days), the lake bisection (fewer weir evaluations with the same
+  bits, under a margin argument), overlapping the GPU block with the CPU part of the previous season. A batched
+  aquifer or routing on the GPU would gain at most the 0.4 ms of those parts and needs a round trip per day,
+  since the allocation of the next day depends on the routed outflow.
+- **The benchmark underestimates the country preview** on the GPU path after this work: 33 members estimated at
+  15.8 s, measured 22.5 to 28 s (shared machine). The probe times 24 days of the game's basin; the preview runs
+  91-day seasons of the scenario basin twice. Before, the estimate matched (21.5 s against 22.5 s).
 - **The season of one basin is slower on the GPU path** (country 1.16 to 1.55 s over 70 years, Ybbs 0.014 to 0.04 s): every day
   sends the state to the GPU and back (about 1 ms of latency on the NVIDIA laptop GPU) for the game's basin and
   again for the natural reference of the ecology, and the hourly step of every unit costs CPU time in the rest of
