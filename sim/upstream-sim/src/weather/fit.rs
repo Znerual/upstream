@@ -64,8 +64,16 @@ pub struct FitOptions {
     pub train_to: i64,
     /// Half width of the seasonal window around each month's middle, days.
     pub window_days: f64,
-    /// Shrinkage of the cross-correlation towards the block average.
+    /// Shrinkage of the residual correlation towards the block average (a nugget on every
+    /// element). Only needed where the field has more elements than training days and no unit
+    /// positions are given (the sample matrix is then singular): the fit uses at least
+    /// [`SINGULAR_SHRINK`] there. 0 otherwise, because the nugget decorrelates neighbouring units.
     pub shrink: f64,
+    /// Unit centroids, m (any projected coordinates). With them the residual correlation is
+    /// tapered by the Gaspari-Cohn function of the distance ([`gaspari_cohn`]) instead of shrunk.
+    pub unit_xy_m: Option<Vec<(f64, f64)>>,
+    /// Half-width `c` of the taper, km: correlations vanish beyond `2 c`.
+    pub taper_km: f64,
     pub tau_short_days: f64,
     pub tau_long_days: f64,
     /// Weight (0 to 1) of the regression effects of yesterday's and today's weather class on the
@@ -84,7 +92,9 @@ impl Default for FitOptions {
             train_from: i64::MIN,
             train_to: i64::MAX,
             window_days: 20.0,
-            shrink: 0.05,
+            shrink: 0.0,
+            unit_xy_m: None,
+            taper_km: 150.0,
             tau_short_days: 20.0,
             tau_long_days: 730.0,
             class_lag_weight: 0.5,
@@ -92,6 +102,29 @@ impl Default for FitOptions {
             seed: 1,
             verbose: false,
         }
+    }
+}
+
+/// Shrinkage of the residual correlation where the sample matrix is singular and no positions are
+/// given (the previous default of every fit).
+pub const SINGULAR_SHRINK: f64 = 0.05;
+
+/// Compactly supported correlation function of Gaspari and Cohn (1999, Quarterly Journal of the
+/// Royal Meteorological Society 125, 723-757, eq. 4.10): a fifth-order piecewise rational
+/// function of `r = d / c` that is 1 at 0, positive definite in three dimensions and exactly 0
+/// beyond `2 c`. The element-wise (Schur) product of a sample correlation matrix with it is again
+/// positive semi-definite and keeps the correlations of close units (covariance tapering, Furrer
+/// and Bengtsson 2007, Journal of Multivariate Analysis 98, 227-255; localisation of
+/// Houtekamer and Mitchell 2001, Monthly Weather Review 129, 123-137).
+pub fn gaspari_cohn(r: f64) -> f64 {
+    let r = r.abs();
+    if r >= 2.0 {
+        0.0
+    } else if r <= 1.0 {
+        -0.25 * r.powi(5) + 0.5 * r.powi(4) + 0.625 * r.powi(3) - 5.0 / 3.0 * r * r + 1.0
+    } else {
+        r.powi(5) / 12.0 - 0.5 * r.powi(4) + 0.625 * r.powi(3) + 5.0 / 3.0 * r * r - 5.0 * r + 4.0
+            - 2.0 / (3.0 * r)
     }
 }
 
@@ -702,12 +735,25 @@ pub fn fit_with(
                     sum / cnt.max(1) as f64
                 })
                 .collect();
+            // Regularisation: the taper where positions are known, else the shrinkage (at least
+            // SINGULAR_SHRINK where the sample matrix is singular).
+            let taper = opt.unit_xy_m.as_ref().filter(|xy| xy.len() == u);
+            let shrink = if taper.is_none() && n >= len {
+                opt.shrink.max(SINGULAR_SHRINK)
+            } else {
+                opt.shrink
+            };
+            let c_m = opt.taper_km.max(1.0) * 1000.0;
             corr.par_chunks_mut(n).enumerate().for_each(|(i, row)| {
                 for (j, c) in row.iter_mut().enumerate() {
                     *c = if i == j {
                         1.0
                     } else {
-                        (1.0 - opt.shrink) * *c + opt.shrink * block[(i / u) * OTHER + j / u]
+                        let t = taper.map_or(1.0, |xy| {
+                            let (a, b) = (xy[i % u], xy[j % u]);
+                            gaspari_cohn(((a.0 - b.0).powi(2) + (a.1 - b.1).powi(2)).sqrt() / c_m)
+                        });
+                        (1.0 - shrink) * *c * t + shrink * block[(i / u) * OTHER + j / u]
                     };
                 }
             });

@@ -221,9 +221,76 @@ fn run_fit(dir: &str, options: &Options) -> Result<(), String> {
     pool.install(|| run_fit_in_pool(dir, out, options, threads))
 }
 
+/// Unit centroids, m (x, y).
+pub type Positions = Vec<(f64, f64)>;
+
+/// Centroids of the units of a forcing package, m: from the unit raster of its units folder
+/// (`<forcing>/../labels.bin` with `labels.json`: rows, cols, GDAL transform, u32 labels).
+/// `None` where the folder has none.
+pub fn unit_positions(forcing_dir: &str, units: usize) -> Option<Positions> {
+    let base = std::path::Path::new(forcing_dir).parent()?;
+    let meta: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(base.join("labels.json")).ok()?).ok()?;
+    let (rows, cols) = (
+        meta["rows"].as_u64()? as usize,
+        meta["cols"].as_u64()? as usize,
+    );
+    let t: Vec<f64> = meta["transform"]
+        .as_array()?
+        .iter()
+        .filter_map(serde_json::Value::as_f64)
+        .collect();
+    if t.len() < 6 {
+        return None;
+    }
+    let bytes = fs::read(base.join("labels.bin")).ok()?;
+    if bytes.len() != rows * cols * 4 {
+        return None;
+    }
+    let mut sum = vec![(0.0, 0.0, 0usize); units];
+    for (k, c) in bytes.as_chunks::<4>().0.iter().enumerate() {
+        let label = u32::from_le_bytes(*c) as usize;
+        if label < units {
+            let (r, col) = ((k / cols) as f64 + 0.5, (k % cols) as f64 + 0.5);
+            let s = &mut sum[label];
+            s.0 += t[0] + col * t[1] + r * t[2];
+            s.1 += t[3] + col * t[4] + r * t[5];
+            s.2 += 1;
+        }
+    }
+    if sum.iter().any(|s| s.2 == 0) {
+        return None;
+    }
+    Some(
+        sum.iter()
+            .map(|s| (s.0 / s.2 as f64, s.1 / s.2 as f64))
+            .collect(),
+    )
+}
+
+/// The taper options of `weather fit` and `weather validate`: `--taper-km C` (default 150) and
+/// `--no-taper 1`; positions from [`unit_positions`].
+pub fn taper_options(
+    options: &Options,
+    dir: &str,
+    units: usize,
+) -> Result<(Option<Positions>, f64), String> {
+    let km: f64 = options.get("taper-km", 150.0)?;
+    if options.get::<u8>("no-taper", 0)? == 1 {
+        return Ok((None, km));
+    }
+    Ok((unit_positions(dir, units), km))
+}
+
 fn run_fit_in_pool(dir: &str, out: &str, options: &Options, threads: usize) -> Result<(), String> {
     let package = read_package(dir)?;
+    let (unit_xy_m, taper_km) = taper_options(options, dir, package.units)?;
+    if unit_xy_m.is_none() {
+        println!("no unit positions: the residual field is not tapered");
+    }
     let mut opt = FitOptions {
+        unit_xy_m,
+        taper_km,
         calibrate_years: options.get("calibrate-years", 120)?,
         seed: options.get("seed", 1)?,
         tau_long_days: options.get("tau-long", 730.0)?,
@@ -497,4 +564,32 @@ fn run_generate(dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::unit_positions;
+
+    #[test]
+    fn unit_positions_are_the_centroids_of_the_unit_raster() {
+        // 2 x 3 raster of 100 m cells, origin (1000, 5000), north up: unit 0 the left column,
+        // unit 1 the other four cells, one cell without a unit (u32::MAX).
+        let dir = std::env::temp_dir().join(format!("upstream-positions-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("forcing")).unwrap();
+        std::fs::write(
+            dir.join("labels.json"),
+            r#"{"rows": 2, "cols": 3, "transform": [1000.0, 100.0, 0.0, 5000.0, 0.0, -100.0]}"#,
+        )
+        .unwrap();
+        let labels: [u32; 6] = [0, 1, 1, 0, 1, u32::MAX];
+        let bytes: Vec<u8> = labels.iter().flat_map(|v| v.to_le_bytes()).collect();
+        std::fs::write(dir.join("labels.bin"), bytes).unwrap();
+        let forcing = dir.join("forcing");
+        let xy = unit_positions(forcing.to_str().unwrap(), 2).unwrap();
+        assert_eq!(xy[0], (1050.0, 4900.0));
+        assert!((xy[1].0 - 1_183.333_333).abs() < 1e-3 && (xy[1].1 - 4_916.666_667).abs() < 1e-3);
+        // A unit without cells gives no positions (the fit then falls back to the shrinkage).
+        assert!(unit_positions(forcing.to_str().unwrap(), 3).is_none());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }
