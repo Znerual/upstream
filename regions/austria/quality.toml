@@ -66,6 +66,10 @@ source = "The leached share n_leaching (the share of a wet climate) times a fact
 value = [[0.0, 0.25], [50.0, 0.5], [100.0, 0.75], [300.0, 1.0]]
 status = "verified"
 source = "MITERRA-Europe precipitation surplus factor, sand and loam (Velthof et al. 2009; ssm-wenr.github.io/miterra-site/miterra-docs/main/water.html, section 5.4, read through a fetch summary): rows [surplus from mm, factor]."
+[nutrients.leaching_surplus_days]
+value = 365.0
+status = "assumed"
+source = "Time constant of the running mean of the precipitation surplus that sets the factor of leaching_water, days (sources::running_surplus_mm): the factor follows the water of about the last year, started at the spin-up cycle's surplus (until 2026-11-25 the spin-up cycle alone, the dry year 1950; docs/validation, round 2 of the water accuracy)."
 [nutrients.n_surface_delivery]
 value = 0.04
 status = "estimated"

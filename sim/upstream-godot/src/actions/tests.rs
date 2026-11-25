@@ -101,6 +101,7 @@ pub(super) fn package(years: i32) -> Package {
         elevation_m: vec![900.0, 850.0, 800.0, 700.0],
         latitude_deg: vec![47.6, 47.8, 47.7, 48.0],
         karst_share: vec![0.6, 0.3, 0.0, 0.0],
+        percolation: None,
         observed_m3s: obs,
         zones: None,
         owners: None,
@@ -1461,8 +1462,11 @@ fn real_campaign_report_of_a_passive_player() {
         let f = quality
             .and_then(|q| q.leaching_water_factors().get(u).copied())
             .unwrap_or(f64::NAN);
+        let running = quality
+            .and_then(|q| q.surplus_mean_mm().get(u).copied())
+            .unwrap_or(f64::NAN);
         println!(
-            "groundwater nitrate 2015-2019 unit {u}: {:.1} mg/l N (P {:.0} PET {:.0} surplus {:.0} mm/yr, leaching factor {:.2})",
+            "groundwater nitrate 2015-2019 unit {u}: {:.1} mg/l N (P {:.0} PET {:.0} surplus {:.0} mm/yr in the spin-up, {running:.0} at the end, leaching factor {:.2})",
             gw_sum[k].0 / gw_sum[k].1.max(1.0),
             w[0],
             w[1],

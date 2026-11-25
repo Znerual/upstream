@@ -359,9 +359,35 @@ impl LeachingWater {
     }
 }
 
+/// Running mean of a unit's precipitation surplus, mm per year: the exponential mean over
+/// `tau_days` updated with the surplus of one day `day_mm` (mm). The leaching rule takes the
+/// surplus of the years the nitrogen leaches in, not of a single start year.
+pub fn running_surplus_mm(mean_mm_year: f64, day_mm: f64, tau_days: f64) -> f64 {
+    let year = day_mm.max(0.0) * 365.25;
+    mean_mm_year + (year - mean_mm_year) / tau_days.max(1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The running surplus follows the water of the recent years: from a dry start year (40 mm)
+    /// three wetter years (0.3 mm a day, 110 mm a year) lift it to their level within a tenth,
+    /// and the step factor of MITERRA follows.
+    #[test]
+    fn running_surplus_follows_the_recent_years() {
+        let rule =
+            LeachingWater::Surplus(vec![[0.0, 0.25], [50.0, 0.5], [100.0, 0.75], [300.0, 1.0]]);
+        let mut mean = 40.0;
+        assert_eq!(rule.factor(0.0, 0.0, mean), 0.25);
+        for _ in 0..(3 * 365) {
+            mean = running_surplus_mm(mean, 0.3, 365.0);
+        }
+        assert!((mean - 109.6).abs() < 0.1 * 109.6, "{mean}");
+        assert_eq!(rule.factor(0.0, 0.0, mean), 0.75);
+        // A constant surplus is a fixed point.
+        assert!((running_surplus_mm(109.575, 0.3, 365.0) - 109.575).abs() < 1e-9);
+    }
 
     #[test]
     fn leaching_falls_where_little_water_percolates() {
