@@ -10,8 +10,8 @@ extends CanvasLayer
 ##   1. UPSTREAM_MAP_DETAIL=coarse|fine (the fewest or the most units; `ask` shows the choice);
 ##   2. the remembered choice (`user://settings.cfg`, section `map`, key `detail`), set by the
 ##      start screen with "Remember" and by the About window ("Map detail");
-##   3. the start screen of this script in an interactive game; automated runs (screenshots,
-##      UPSTREAM_SEASONS, the checks) keep the package they were given.
+##   3. else the package the game was started with (the 10 km country stays the default); the start
+##      screen of this script opens with UPSTREAM_MAP_DETAIL=ask.
 ## A hardware rule (the adapter detection of the GPU core) can later fill in step 3's default.
 
 const Style := preload("res://scripts/style.gd")
@@ -141,7 +141,9 @@ static func resolve(dir: String) -> String:
 	var picked := pick(list, wanted())
 	if picked != "":
 		return picked
-	return "" if interactive() else dir
+	# Without a choice the package the game was started with plays (the 10 km country stays the
+	# default); the start screen opens only when asked for (UPSTREAM_MAP_DETAIL=ask).
+	return "" if OS.get_environment(ENV_VAR) == "ask" else dir
 
 
 ## Builds the start screen for the variants of `list`; emits `chosen` with the package folder.

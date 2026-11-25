@@ -31,9 +31,9 @@ same map (`terrain.json`: projection, origin, size and cell) are variants of one
 1. the one named by `UPSTREAM_MAP_DETAIL=coarse` (fewest units) or `fine` (most units); `ask` shows the
    choice;
 2. else the remembered choice (`user://settings.cfg`, section `map`, key `detail`);
-3. else, in an interactive game, the player picks on a start screen in the ink design (one card per
-   variant with its units, unit size and the weather data it holds in memory; "Remember my choice").
-   Automated runs (screenshots, `UPSTREAM_SEASONS`, the checks) keep the package they were given.
+3. else the package the game was started with (`data/export/austria`, the 10 km map, stays the default).
+   `UPSTREAM_MAP_DETAIL=ask` opens a start screen in the ink design (one card per variant with its units,
+   unit size and the weather data it holds in memory; "Remember my choice").
 
 The About window ("About this map", status line) lists the variants under "Map detail" with a button
 that remembers another one and restarts the game. The adapter detection of the GPU core can later set the
