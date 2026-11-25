@@ -806,6 +806,16 @@ class Country:
                "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export,
                *(["--eprtr", eprtr] if eprtr is not None else []))
 
+    def outlet_discharge(self):
+        """Observed discharge at the package outlet (the main exit) as discharge.csv, if the region names a gauge for it
+        (`[display] outlet_hzb`), else an empty series; read by the irrigation run and the package."""
+        target = self.dir / "discharge.csv"
+        hzb = self.config.get("display", {}).get("outlet_hzb")
+        if hzb:
+            target.write_text(self.gauge_series(hzb).read_text())
+        elif not target.exists():
+            target.write_text("date,q_m3s\n")
+
     def display(self):
         d = self.config.get("display", {})
         out = self.out or ROOT / "data/export" / self.name
@@ -820,13 +830,7 @@ class Country:
                   "--margin-cells", d.get("margin_cells", 4), "--river-km2", d.get("river_km2", 150))
         border_inputs = br.display_borders(out, self.region)
         terrain_outputs = br.files_written_since(out, started)
-        # Observed discharge at the package outlet (the main exit), if the region names a gauge for it.
-        target = self.dir / "discharge.csv"
-        hzb = d.get("outlet_hzb")
-        if hzb:
-            target.write_text(self.gauge_series(hzb).read_text())
-        elif not target.exists():
-            target.write_text("date,q_m3s\n")
+        self.outlet_discharge()
         settings = self.region["lithology_settings"]
         blocks = self.config["grid"]["unit_blocks"]
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_package", "--",
@@ -1000,6 +1004,7 @@ class Country:
         units = self.units()
         y0, y1 = s["run_years"]
         if self.missing("irrigation/irrigation-units.csv"):
+            self.outlet_discharge()
             br.run(CLI, "irrigation", "units", units, units / "forcing", self.dir / "discharge.csv", "0",
                    "--latitude-raster", self.dir / "grid/dem_lat.bin", "--crops", ROOT / s["crop_table"],
                    "--table", ROOT / s["region_table"], "--crop-raster", out / "crops", "--from", y0, "--to", y1,
