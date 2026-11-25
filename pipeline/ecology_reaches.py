@@ -39,7 +39,6 @@ Usage: uv run --project pipeline python -I pipeline/ecology_reaches.py PRESSURES
 import argparse
 import csv
 import json
-import math
 import pathlib
 import zlib
 from collections import defaultdict

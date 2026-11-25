@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 T = "{urn:oasis:names:tc:opendocument:xmlns:table:1.0}"
-O = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
+OFFICE = "{urn:oasis:names:tc:opendocument:xmlns:office:1.0}"
 FUELS = {"from hydropower": "hydro", "from wind, PV, geothermal": "wind_pv_geo", "from hard coal": "hard_coal",
          "from lignite": "lignite", "from oil": "oil", "from natural gas": "gas", "from waste": "waste",
          "from renewables": "biomass"}
@@ -46,7 +46,7 @@ def rows_of(ods: pathlib.Path, sheet: str):
                     for c in el:
                         if c.tag in (T + "table-cell", T + "covered-table-cell"):
                             rep = min(int(c.get(T + "number-columns-repeated", "1")), 80)
-                            vals.extend([c.get(O + "value") or "".join(c.itertext())] * rep)
+                            vals.extend([c.get(OFFICE + "value") or "".join(c.itertext())] * rep)
                     yield vals
                 el.clear()
 

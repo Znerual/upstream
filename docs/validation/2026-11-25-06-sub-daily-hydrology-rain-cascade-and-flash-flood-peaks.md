@@ -6,14 +6,14 @@ Branch `sim/subdaily-hydrology`, roadmap item 18 (`docs/modules/subdaily.md`).
 
 Data: GeoSphere Austria, Stationsdaten-v2 (1 h), hourly precipitation sums `rr`, 2008-2023, CC BY 4.0
 (https://doi.org/10.60669/9bdm-yq93; dataset page read 2026-11-25), 12 stations around the Ybbs downloaded through the
-dataset API into `data/local-raw/geosphere-hourly/` (64 MB, not shipped). Complete UTC days only.
+dataset API into `data/raw/geosphere-hourly/` (64 MB, not shipped; `pipeline/geosphere_hourly_download.py` fetches it again). Complete UTC days only.
 
 Split: fit on Lunz am See (7110), Weyer (7002), Lilienfeld-Tarschberg (5625), Kremsmuenster (5012), Windischgarsten
 (9919), St. Poelten Landhaus (5609); check on Waidhofen an der Ybbs (101), Amstetten (5316), Mariazell (7221),
 Oberndorf an der Melk (5412), Wachtberg bei Steyr (5116), Melk (5413). Commands:
 
-    upstream-cli rain cascade-fit --dir data/local-raw/geosphere-hourly --stations 7110,7002,5625,5012,9919,5609 --out regions/austria/rain_cascade.toml
-    upstream-cli rain cascade-check --dir data/local-raw/geosphere-hourly --stations 101,5316,7221,5412,5116,5413 --params regions/austria/rain_cascade.toml --realisations 20
+    upstream-cli rain cascade-fit --dir data/raw/geosphere-hourly --stations 7110,7002,5625,5012,9919,5609 --out regions/austria/rain_cascade.toml
+    upstream-cli rain cascade-check --dir data/raw/geosphere-hourly --stations 101,5316,7221,5412,5116,5413 --params regions/austria/rain_cascade.toml --realisations 20
 
 The check disaggregates the observed daily totals 20 times and compares statistics of wet days (at least 1 mm):
 

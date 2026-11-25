@@ -102,9 +102,12 @@ def main() -> None:
     pairs, counts = np.unique(np.stack([unit, cell]), axis=1, return_counts=True)
     totals = np.bincount(pairs[0], weights=counts)
     args.out.mkdir(parents=True, exist_ok=True)
-    wrap = lambda lo: lo - 360 if lo >= 180 else lo
-    clat = lambda row: 89.5 - row  # centre latitude of grid row
-    clon = lambda col: wrap(col) + 0.5  # centre longitude of grid column
+    def wrap(lo):
+        return lo - 360 if lo >= 180 else lo
+    def clat(row):
+        return 89.5 - row  # centre latitude of grid row
+    def clon(col):
+        return wrap(col) + 0.5  # centre longitude of grid column
     with open(args.out / "unit_cells.csv", "w") as handle:
         handle.write("unit,lat,lon,weight\n")
         for (u, c), n in zip(pairs.T, counts):

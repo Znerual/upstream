@@ -20,7 +20,6 @@ import pathlib
 import urllib.request
 import zipfile
 
-import numpy as np
 import pyogrio
 from rasterio.features import rasterize
 from pyproj import Transformer
