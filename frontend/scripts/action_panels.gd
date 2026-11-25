@@ -556,7 +556,7 @@ func _fill_window() -> void:
 			_set_title("Research", "Knowledge and monitoring technology: the knowledge tree")
 			_fill_research()
 		"law":
-			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy")
+			_set_title("Law", "Water allocation, environmental rules, buildings, public health, fields and roads, energy, food")
 			_fill_law()
 		"supply":
 			_set_title("Supply", "Who received water last season, and why not")
