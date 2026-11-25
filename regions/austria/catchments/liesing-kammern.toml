@@ -25,6 +25,8 @@ spartacus_national = "data/raw/spartacus/austria-full"
 reanalysis_lattice = [0.2, 0.3]
 
 [calibration]
+# The hourly step on every unit, as the game runs it (docs/modules/subdaily.md; calibrated since 2026-11-25).
+hourly = "regions/austria/rain_cascade.toml"
 units = 200
 calibration_years = [1963, 1992]
 validation_years = [1993, 2023]

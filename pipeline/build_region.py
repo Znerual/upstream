@@ -987,6 +987,10 @@ class Catchment:
         # `pet_co2 = "regions/common/co2_observed.csv"`; docs/modules/climate-game.md).
         if k.get("pet_co2"):
             args += ["--pet-co2", ROOT / k["pet_co2"]]
+        # The hourly step on every unit (docs/modules/subdaily.md, the game's model): `hourly` names the region's
+        # cascade table; the parameters then fit the model the game runs.
+        if k.get("hourly"):
+            args += ["--hourly", ROOT / k["hourly"]]
         # Start values from a parameter file (with `--evaluations 0`: score that file unchanged).
         if k.get("params"):
             args += ["--params", ROOT / k["params"]]

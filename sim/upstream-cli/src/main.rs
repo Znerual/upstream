@@ -763,6 +763,10 @@ struct BasinData {
     /// or `velocity_reference_km2` in the parameter file): larger reaches take the downstream
     /// hydraulic geometry (`river::downstream_velocity`). `None`: one velocity for every reach.
     velocity_reference_km2: Option<f64>,
+    /// The hourly step on every unit (`--hourly CASCADE_TOML`, `docs/modules/subdaily.md`): the
+    /// day's rain disaggregated by the cascade, the hourly infiltration excess of the layered soil,
+    /// as the game's GPU path runs it. `None`: the daily step.
+    hourly: Option<upstream_sim::rain_cascade::CascadeParams>,
 }
 
 fn read_f32(path: &str) -> Result<Vec<f32>, String> {
@@ -1041,6 +1045,7 @@ fn load_basin_with(
         frost_params: land::FrostParams::default(),
         soil_layers: None,
         velocity_reference_km2: None,
+        hourly: None,
     })
 }
 
@@ -1277,7 +1282,31 @@ fn build_basin_driven(
         let v = &x[start..start + g.bounds().len()];
         model = g.attach(model, data, v, glacier_snow.as_ref());
     }
-    data.extras.attach(model)
+    let mut out = data.extras.attach(model);
+    attach_hourly(&mut out.0, data.hourly.as_ref());
+    out
+}
+
+/// Seed of the hourly rain of the game (`upstream-godot` `subdaily_game::attach`).
+pub(crate) const HOURLY_SEED: u64 = 0x5EED_0018;
+
+/// The hourly step on every unit of `model` with `cascade` (the game's GPU path), without the
+/// hours of the peaks (only the water balance of the day counts in a calibration).
+pub(crate) fn attach_hourly(
+    model: &mut basin::Basin,
+    cascade: Option<&upstream_sim::rain_cascade::CascadeParams>,
+) {
+    if let Some(c) = cascade {
+        let n = model.river.reaches.len();
+        let mut layer = upstream_sim::subdaily::SubdailyLayer::new(
+            c.clone(),
+            vec![true; n],
+            vec![1.0; n],
+            HOURLY_SEED,
+        );
+        layer.record_hours = false;
+        model.subdaily = Some(layer);
+    }
 }
 
 fn simulate_basin(
@@ -1947,6 +1976,11 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         Some(path) => read_named_values(path)?,
         None => BTreeMap::new(),
     };
+    // The hourly step on every unit (not calibrated): `--hourly CASCADE_TOML`.
+    if let Some(path) = options.0.get("hourly") {
+        let text = fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+        data.hourly = Some(upstream_sim::rain_cascade::CascadeParams::from_toml(&text)?);
+    }
     // The frozen-ground switch (not calibrated): `--soil-frost 1`, or `soil_frost = 1` in the file.
     data.soil_frost = options.get::<u8>(
         "soil-frost",
@@ -2601,6 +2635,7 @@ mod tests {
             frost_params: land::FrostParams::default(),
             soil_layers: None,
             velocity_reference_km2: None,
+            hourly: None,
         }
     }
 

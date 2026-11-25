@@ -17,6 +17,8 @@ reanalysis_dates = "1950-01-01/2023-12-31"
 overlap_years = [1961, 1990]
 
 [calibration]
+# The hourly step on every unit, as the game runs it (docs/modules/subdaily.md; calibrated since 2026-11-25).
+hourly = "regions/austria/rain_cascade.toml"
 units = 200
 # The Greimpersdorf record starts in 1977.
 calibration_years = [1979, 2000]
