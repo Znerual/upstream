@@ -76,7 +76,8 @@ pub fn flood_statistics(
 /// hydrology alone over the first `record_years` (`Game::simulated_annual_maxima`), the gauge
 /// record transferred by upstream area where the run is too short; units whose mean annual
 /// maximum is below `min_flood_m3s` have none. With `cache_dir` (the package directory) the
-/// simulated maxima are read from and written to its cache (`flood_cache.rs`).
+/// simulated maxima are read from its shipped cache or the user cache and written to the user
+/// cache (`flood_cache.rs`).
 pub fn unit_flood_statistics(
     game: &Game,
     rules: &crate::water::FloodStatRules,
@@ -93,7 +94,7 @@ pub fn unit_flood_statistics(
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())
-        .and_then(|(d, k)| crate::flood_cache::read(d, k))
+        .and_then(|(d, k)| crate::flood_cache::load(d, k))
         .filter(|m| m.len() == game.package().units());
     let maxima = match cached {
         Some(m) => {
@@ -105,8 +106,9 @@ pub fn unit_flood_statistics(
         None => {
             let m = game.simulated_annual_maxima_progress(rules.record_years, progress);
             if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
-                // A package that cannot be written simply has no cache.
-                let _ = crate::flood_cache::write(d, k, &m);
+                // The user cache (or the package, for the pipeline); a folder that cannot be
+                // written simply has no cache.
+                let _ = crate::flood_cache::store(d, k, &m);
             }
             m
         }

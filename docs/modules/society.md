@@ -241,9 +241,12 @@ now holds the pipes only, so the renewal of the works (about 25 MEUR a year of e
 (after reservoirs); annual-maximum statistics = Gumbel fitted by moments to the annual maxima of a
 run of the hydrology alone over the record (`Game::simulated_annual_maxima`, up to 80 years; the
 observed gauge record transferred with `Q ~ A^0.75` as fallback; `costs::unit_flood_statistics`). The annual maxima
-are cached in the package (`cache/flood_record.bin`, `flood_cache.rs`) under a key of the library sources, the
-record years and the path, size and modification time of every package file, so a later start reads them instead
-of simulating the record again (about 12 s of the 909-unit country package). The model's daily peaks at the
+ship with the package (`cache/flood_record.bin`, written last by the display step through `export_flood_cache`)
+under a key of the library sources, the record years, the model and the path, size and modification time of every
+package file, so a start reads them instead of simulating the record again (about 12 s of the 909-unit country
+package). The game never writes into the package: when the shipped key does not match (another library build, an
+edited package) it simulates the record once and keeps it in the user cache (`$XDG_CACHE_HOME/upstream/flood/`,
+keyed by the package path; `flood_cache.rs`). The model's daily peaks at the
 Ybbs gauge are about 0.6 to 0.7 of the observed ones, so thresholds from the observed record would
 never be reached; the game's own record keeps peaks and return periods consistent. Protection flow
 `Q_p = Q(T_base) + cover * (Q(100) - Q(T_base))` with `T_base = flood_protection_years` (Austria:
