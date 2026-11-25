@@ -53,6 +53,8 @@ const HAMLET_COLOR := Style.INK_2
 const FOREIGN_LABEL_COLOR := Style.INK_3
 ## Greying of the models of foreign towns and works (0 to 1).
 const FOREIGN_DIM := 0.7
+## A foreign town is named from this many times the population of a domestic one.
+const FOREIGN_NAME_FACTOR := 100.0
 const PLATE_COLOR := Style.INK_2
 const PLATE_STRENGTH := 0.58
 ## Screen pixels per font pixel of the map labels (they keep their size on the screen).
@@ -64,6 +66,8 @@ const NAME_FROM_WATER := 40.0
 ## Hamlets are labelled only below this zoom ratio, industry outside its views below this one.
 const HAMLET_ZOOM := 0.6
 const WORKS_ZOOM := 0.45
+## Works named at every zoom in the quality views (the largest by area and load).
+const QUALITY_NAMED_WORKS := 12
 ## Industrial sites of one name closer than this (cells) share one label.
 const CLUSTER_CELLS := 24.0
 ## Duration of the grow-in of new houses and works, seconds.
@@ -83,6 +87,8 @@ var _shader: Shader
 var _towns := []  # {node, label, info, material, tag}
 var _works := []  # {node, label, info, material, marker, tag}
 var _extra := []  # labels of other scripts: {label, tag}
+var _abroad := {}  # town index -> neighbour, for towns abroad in a domestic unit (_country)
+var _abroad_found := false
 var _year := -1
 var _scale := 1.0
 var _reference_size := 0.0
@@ -382,6 +388,9 @@ func refresh() -> void:
 	var works_size := maxf(_scale, 0.8) * 1.8 if quality else _scale
 	var plates := []  # [x, z, semi-axis a, semi-axis b, angle in radians]
 	var growing := false
+	if not _abroad_found and views != null:
+		_find_abroad(year)
+		_abroad_found = true
 	for i in _towns.size():
 		var entry: Dictionary = _towns[i]
 		var info: Dictionary = data.settlement_info(i, year)
@@ -401,7 +410,7 @@ func refresh() -> void:
 				growing = true
 			entry["count"] = count
 		var material: ShaderMaterial = entry["material"]
-		var country := _country(info)
+		var country := _label_country(info)
 		material.set_shader_parameter("dim", maxf(0.8 if quality else 0.0, FOREIGN_DIM if country != "" else 0.0))
 		material.set_shader_parameter("emphasis", 1.0 if water else 0.0)
 		var label: Label3D = entry["label"]
@@ -429,6 +438,12 @@ func refresh() -> void:
 		if not main:
 			zoom_max = minf(zoom_max, HAMLET_ZOOM)
 			priority *= 0.5
+		if country != "":
+			# The neighbours' towns give way to the player's and are named only from a city size
+			# on (about 30,000 people at the full map; smaller ones when zoomed in), so the
+			# border regions of a country map do not fill with grey names.
+			zoom_max = minf(zoom_max, sqrt(population / (FOREIGN_NAME_FACTOR * NAME_FROM)))
+			priority *= 0.25
 		if _hovered_is("town", i):
 			zoom_max = INF
 			priority = 1e9
@@ -439,9 +454,22 @@ func refresh() -> void:
 		label.position = Vector3(info["x"], info["y"] + 3.2 * town_size + 1.0, info["z"])
 		entry["node"].visible = population >= 1.0
 	var clusters := _clusters(year)
+	# In the quality views the largest domestic works are named at every zoom; the others only
+	# when zoomed in, so a country map with hundreds of works is not covered by their names.
+	var infos := []
+	var ranked := []
+	for i in _works.size():
+		var w: Dictionary = data.industry_info(i, year)
+		infos.append(w)
+		if w["active"] and _country(w) == "":
+			ranked.append([100.0 + float(w["area_ha"]) + float(w["load"]) / 100.0, i])
+	ranked.sort_custom(func(a, b): return a[0] > b[0])
+	var named_works := {}
+	for r in ranked.slice(0, QUALITY_NAMED_WORKS):
+		named_works[r[1]] = true
 	for i in _works.size():
 		var entry: Dictionary = _works[i]
-		var info: Dictionary = data.industry_info(i, year)
+		var info: Dictionary = infos[i]
 		entry["info"] = info
 		var active: bool = info["active"]
 		var state: String = info["state"]
@@ -490,7 +518,7 @@ func refresh() -> void:
 			material.set_shader_parameter("accent_color", colour)
 			accent = true
 			priority += 1e7
-			zoom_max = INF
+			zoom_max = INF if named_works.has(i) else WORKS_ZOOM
 			var r := float(info["radius"]) * works_size + 1.8
 			plates.append([info["x"], info["z"], r, r, 0.0])
 			if info["has_outflow"]:
@@ -511,6 +539,8 @@ func refresh() -> void:
 			priority = 1e9
 		if country != "":
 			text = _foreign_text(text, country)
+			if not _hovered_is("works", i):
+				priority *= 0.25
 		_set_label(entry, text, priority, zoom_max, true, country != "")
 		material.set_shader_parameter("accent_amount", 1.0 if accent else 0.0)
 		entry["label"].position = Vector3(info["x"], info["y"] + 3.0 * works_size + 1.0, info["z"])
@@ -620,7 +650,7 @@ func _use_text(info: Dictionary) -> String:
 
 
 func _fmt_use(v: float) -> String:
-	return "%.1f" % v if v < 9.95 else "%.0f" % v
+	return "%.1f" % v if v < 9.95 else Style.grouped(v)
 
 
 ## Neighbour that owns the unit of a site ("" for the player's own units).
@@ -628,10 +658,54 @@ func _country(info: Dictionary) -> String:
 	return views.owner_of(int(info.get("unit", -1))) if views != null else ""
 
 
+## The country a town's label names: the owner of its unit, or for a town across the border
+## whose unit is mostly Austrian (Malacky, Sopron on the coarse country grid; its municipality
+## is a GeoNames id, not a 5-digit Austrian municipality code) the neighbour of the nearest
+## foreign-owned town. The inspector keeps the owner of the unit, which governs the town.
+func _label_country(info: Dictionary) -> String:
+	var owner := _country(info)
+	var code := str(info.get("municipality", ""))
+	var austrian := code.length() > 0 and code.length() <= 5
+	if owner != "":
+		# An Austrian town in a unit owned by a neighbour (Illmitz by the Neusiedler See) keeps
+		# its own name; the inspector says that its unit is not governed.
+		return "" if austrian else owner
+	if views == null or austrian:
+		return ""
+	return _abroad.get(int(info.get("index", -1)), "")
+
+
+## The neighbour of every town that lies abroad in a domestic unit (see _country).
+func _find_abroad(year: int) -> void:
+	_abroad = {}
+	var foreign := []  # [x, z, country]
+	var lost := []
+	for j in _towns.size():
+		var info: Dictionary = data.settlement_info(j, year)
+		var owner: String = views.owner_of(int(info.get("unit", -1)))
+		if owner != "":
+			foreign.append([float(info["x"]), float(info["z"]), owner])
+		elif str(info.get("municipality", "")).length() > 5:
+			lost.append([j, float(info["x"]), float(info["z"])])
+	for t in lost:
+		var best := INF
+		var country := "abroad"
+		for f in foreign:
+			var d := Vector2(f[0] - t[1], f[1] - t[2]).length_squared()
+			if d < best:
+				best = d
+				country = f[2]
+		_abroad[t[0]] = country
+
+
 ## Label of a foreign site: the neighbour after the first line.
 func _foreign_text(text: String, country: String) -> String:
 	var lines := text.split("\n")
-	lines[0] += " (%s)" % country
+	# "Kempten (Allgäu)" becomes "Kempten (Allgäu, Germany)", not two parentheses in a row.
+	if lines[0].ends_with(")"):
+		lines[0] = lines[0].left(-1) + ", %s)" % country
+	else:
+		lines[0] += " (%s)" % country
 	return "\n".join(lines)
 
 

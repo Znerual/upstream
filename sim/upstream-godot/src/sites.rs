@@ -146,6 +146,37 @@ pub fn base_name(name: &str) -> &str {
     name
 }
 
+/// Name of a works as the player reads it. The wastewater plants of the HydroWASTE register
+/// carry the German abbreviation and the register's plant number and district code ("ARA Modling
+/// 112 MD", "ARA AV Schwechat 1972 WU"); they read "Wastewater plant Modling", "Wastewater plant
+/// Schwechat". Other names stay.
+pub fn works_name(name: &str) -> String {
+    let Some(rest) = name.strip_prefix("ARA ") else {
+        return name.to_string();
+    };
+    let mut words: Vec<&str> = rest.split(' ').collect();
+    // The register suffix: a plant number and a two-letter district code.
+    if words.len() >= 3
+        && words[words.len() - 1].len() == 2
+        && words[words.len() - 1]
+            .bytes()
+            .all(|b| b.is_ascii_uppercase())
+        && words[words.len() - 2].bytes().all(|b| b.is_ascii_digit())
+    {
+        words.truncate(words.len() - 2);
+    }
+    // Association prefixes (Abwasserverband, Gemeindeverband, ...).
+    while words.len() > 1
+        && matches!(
+            words[0],
+            "AV" | "GV" | "GAV" | "WV" | "RHV" | "Abwasserverband"
+        )
+    {
+        words.remove(0);
+    }
+    format!("Wastewater plant {}", words.join(" "))
+}
+
 /// Marks the largest settlement of every municipality as its main one (largest population in
 /// the last table year, the first on ties); settlements without a municipality code are all
 /// main.
@@ -426,7 +457,7 @@ impl Sites {
                         _ => Kind::Factory,
                     },
                     source: t.cell(r, t.column("source")?).to_string(),
-                    name: t.cell(r, t.column("name")?).to_string(),
+                    name: works_name(t.cell(r, t.column("name")?)),
                     unit: field(&t, r, "unit")? as usize,
                     x: field(&t, r, "x")? as f32,
                     z: field(&t, r, "z")? as f32,
@@ -1497,6 +1528,24 @@ fn industry_mesh_in(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn wastewater_plants_read_without_register_codes() {
+        assert_eq!(works_name("ARA Modling 112 MD"), "Wastewater plant Modling");
+        assert_eq!(
+            works_name("ARA AV Schwechat 1972 WU"),
+            "Wastewater plant Schwechat"
+        );
+        assert_eq!(
+            works_name("ARA GV Abwasserbeseitigung Raum Bad Voslau 2900 BN"),
+            "Wastewater plant Abwasserbeseitigung Raum Bad Voslau"
+        );
+        assert_eq!(
+            works_name("VOEST Linz steel works"),
+            "VOEST Linz steel works"
+        );
+    }
+
     use super::*;
 
     fn flat_terrain() -> Terrain {

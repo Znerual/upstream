@@ -220,6 +220,31 @@ fn format_value(v: f64, unit: &str) -> String {
     }
 }
 
+/// The aquifer of a unit in the player's words: how fast water seeps through the rock (the
+/// hydraulic conductivity, 10^k m/s, as metres a day) and how much of its volume it gives up
+/// (the specific yield).
+fn aquifer_text(log10_conductivity_ms: f64, specific_yield: f64) -> String {
+    let m_day = 10f64.powf(log10_conductivity_ms) * 86_400.0;
+    let pace = if m_day >= 10.0 {
+        "water flows through it fast"
+    } else if m_day >= 0.1 {
+        "water seeps through it"
+    } else {
+        "water barely moves through it"
+    };
+    let seep = if m_day >= 1.0 {
+        format!("{m_day:.0} m a day")
+    } else if m_day >= 0.01 {
+        format!("{:.0} cm a day", m_day * 100.0)
+    } else {
+        format!("{:.1} mm a day", m_day * 1000.0)
+    };
+    format!(
+        "{pace} (about {seep}); {:.0} % of the rock's volume is water a well can draw",
+        specific_yield * 100.0
+    )
+}
+
 /// A legend end: the value without trailing zeros (1, 0.1, 12, 1000).
 fn format_bound(v: f64) -> String {
     let t = format_value(v, "");
@@ -773,7 +798,7 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
         if show_class && let Some(c) = g.dominant_class_info(unit) {
             let u = &g.units[unit];
             rows.push((
-                "Lithology".into(),
+                "Rock".into(),
                 format!(
                     "{} ({:.0} % of the unit)",
                     c.name,
@@ -781,17 +806,22 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
                 ),
             ));
             if def.resolution == Resolution::Display || view.id == "groundwater" {
+                let karst = input.karst_share.get(unit).copied().unwrap_or(0.0);
                 rows.push((
-                    "Karst share".into(),
-                    format!("{:.2}", input.karst_share.get(unit).copied().unwrap_or(0.0)),
+                    "Karst".into(),
+                    if karst < 0.005 {
+                        "none: no caves or sinkholes carry the water".into()
+                    } else {
+                        format!(
+                            "{:.0} % of the unit: water sinks into caves and leaves at springs",
+                            karst * 100.0
+                        )
+                    },
                 ));
                 if u.log10_conductivity_ms.is_finite() {
                     rows.push((
                         "Aquifer".into(),
-                        format!(
-                            "conductivity 10^{:.1} m/s, specific yield {:.3}",
-                            u.log10_conductivity_ms, u.specific_yield
-                        ),
+                        aquifer_text(u.log10_conductivity_ms, u.specific_yield),
                     ));
                 }
             }

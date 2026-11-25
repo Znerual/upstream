@@ -394,3 +394,25 @@ the start, the summary and several views on the country package (`frontend/tools
 The research tree stays the unlock mechanism for views and stations; the folds above order what is
 already open, so nothing the player owns is hidden for long, and nothing needs a click to find twice.
 
+
+### The country map (1,216 units)
+
+Every view, build tool, window and law section was shot on the complete Austria package
+(`audit_shots.sh … data/export/austria-full`, `INSPECT=431`, Vienna; `screenshots/ui-audit/country-full/before`
+and `after`, git-ignored) and looked at by eye.
+
+| Finding | Fix |
+|---|---|
+| The border regions filled with grey names of small foreign towns (Langenau, Illertissen, Tannheim, Telč, Svitavy) | A foreign town is named from about 30,000 people at the full map (`sites.gd FOREIGN_NAME_FACTOR`) and gives way to the player's towns; zooming in names the smaller ones |
+| Towns across the border in a unit that is mostly Austrian (Malacky, Sopron) read as Austrian, and Austrian towns in a neighbour's unit (Illmitz) as foreign | The label follows the town's municipality (an Austrian 5-digit code or a GeoNames id), with the neighbour of the nearest foreign-owned town; the inspector keeps the owner of the unit, which governs it |
+| "Kempten (Allgäu) (Germany)" | "Kempten (Allgäu, Germany)" |
+| The quality and river-temperature views named every one of several hundred works ("Industrial area near …"), overprinting each other and the towns | Only the twelve largest domestic works are named at every zoom (`QUALITY_NAMED_WORKS`); the others when zoomed in; foreign works give way |
+| The geology legend listed 40 rock groups and covered half the map | A legend of many classes shows ten and folds the rest ("All 40 classes"); the theme check fails a legend higher than 300 px in any view |
+| Large figures without separators (127955 m³/d, 21336 people served, 134940 ha) | `Style.units` groups whole numbers of four digits and more (127,955; a number from 1800 to 2200 stays a year unless a unit follows); the water-use statement groups its figures in the model (`landscape_views.rs grouped`); "+-" becomes ± |
+| Two chart lines ending on the same value printed the figure twice (0.662 / 0.662) | One end label |
+| The global temperature chart without the projection research spanned 1950 to 2100 for three years of data | Its axis follows the years played (to 20 years ahead) until the projection is known |
+| Shots of the country package failed when the game rebuilt a stale library and restarted itself without the X server | `audit_shots.sh` builds the library once before the shots and retakes a shot whose X server was not ready |
+| Wastewater plants named by their register entry ("ARA Modling 112 MD") | "Wastewater plant Modling" (`sites.rs works_name`: no register number, district code or association prefix) |
+| Geology inspector in survey units ("Lithology", "Karst share 0.00", "conductivity 10^-5.1 m/s, specific yield 0.097") | "Rock"; karst in words; the aquifer as how fast water seeps (about 68 cm a day) and the share a well can draw; the technical terms in the tooltips |
+| The station panel read "measures groundwaterhead" and "build time 1 seasons" | Plain measurands ("the groundwater level") and "built in 1 season" |
+| The land-use panel stacked a label above each slider and covered the middle of the country map | Label and slider in one row |
