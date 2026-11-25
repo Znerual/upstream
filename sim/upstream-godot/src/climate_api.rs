@@ -107,7 +107,8 @@ impl UpstreamClimate {
 
     /// The year of the engine most recently run, as a dictionary: `year`, `temperature` (global
     /// mean, K above 1850-1900), `co2`, `erf`, `world_co2_gt`, `baseline_co2_gt`, `player_mt`,
-    /// `player_bau_mt`, `multiplier`, `index` (emissions index against the campaign start),
+    /// `player_bau_mt`, `multiplier`, `land_mt` (the change by the player's peat soils, included in
+    /// `player_mt`), `index` (emissions index against the campaign start),
     /// `weight`, `share`, `effect_k` (effect of the player's and the AI countries' deviations),
     /// `real_effect_k` (effect of the player's emissions at real size), `ai` (array of `name`,
     /// `index`, `target_cut`). Empty without a climate.
@@ -126,6 +127,7 @@ impl UpstreamClimate {
             d.set("player_mt", r.player_mt);
             d.set("player_bau_mt", r.player_bau_mt);
             d.set("multiplier", c.multiplier());
+            d.set("land_mt", r.land_mt);
             d.set("index", c.emissions_index(year));
             d.set("weight", c.weight());
             d.set("share", c.player_share());

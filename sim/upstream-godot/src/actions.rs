@@ -2039,6 +2039,8 @@ impl Campaign {
             let year = date.map_or(climate.start_year(), |d| d.season_year());
             let bau = climate.bau_mt(year);
             climate.set_multiplier(self.inputs.energy_emissions.multiplier(bau));
+            // The player's peat soils (rewetted or drained) change the country's emissions.
+            climate.set_land_change_mt(self.peat_change_t() / 1.0e6);
         }
         self.prepare_landscape(game, &rows);
         if let Some(d) = date {

@@ -127,6 +127,13 @@ fn restoring_wetland_on_peat_lowers_its_emissions_and_nitrate() {
     }
     let after = *c.levers_of(2).unwrap();
     assert!(after.peat.rewetted_ha > 0.0);
+    // The change against the land of the start enters the country's emissions.
+    assert_eq!(before.peat_change_t_co2e, 0.0);
+    assert!(after.peat_change_t_co2e < 0.0);
+    assert!((after.peat_change_t_co2e - (after.peat_t_co2e - before.peat_t_co2e)).abs() < 1e-6);
+    if c.owners.is_own(2) {
+        assert!(c.peat_change_t() < 0.0);
+    }
     assert!(after.peat_t_co2e < before.peat_t_co2e);
     assert!(after.peat_n_kg < before.peat_n_kg);
     assert!(crate::land_levers_view::peat_history(&g, 2).len() >= 4);

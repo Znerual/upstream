@@ -462,6 +462,34 @@ fn emissions_ledger_bookkeeping_adds_up_and_cuts_lower_the_temperature() {
 }
 
 #[test]
+fn land_change_of_peat_soils_enters_the_country_emissions() {
+    let mut land = ClimateGame::new(data(), UNITS, 1990, record_end()).unwrap();
+    let mut base = ClimateGame::new(data(), UNITS, 1990, record_end()).unwrap();
+    // Rewetting about 1,000 ha of drained grassland peat: 1000 x (10.8 - 29.5) t CO2e a year.
+    let mt = 1000.0 * (10.8 - 29.5) / 1.0e6;
+    land.set_land_change_mt(mt);
+    assert_eq!(land.land_change_mt(), mt);
+    land.ensure_year(2030).unwrap();
+    base.ensure_year(2030).unwrap();
+    let (r, b) = (land.record(2030).unwrap(), base.record(2030).unwrap());
+    assert!(
+        (r.player_mt - (b.player_mt + mt)).abs() < 1e-9,
+        "{} {}",
+        r.player_mt,
+        b.player_mt
+    );
+    assert_eq!(r.land_mt, mt);
+    assert_eq!(r.multiplier, 1.0, "the law's multiplier is unchanged");
+    assert!(r.world_co2_gt < b.world_co2_gt);
+    assert!(r.effect_k <= 0.0);
+    // Draining raises them.
+    land.set_land_change_mt(-mt);
+    land.ensure_year(2031).unwrap();
+    base.ensure_year(2031).unwrap();
+    assert!(land.record(2031).unwrap().player_mt > base.record(2031).unwrap().player_mt);
+}
+
+#[test]
 fn a_cut_before_the_last_observed_year_still_shows_in_the_later_warming() {
     // Anchoring at the run without deviations: the game temperature after 2025 is lower when the
     // player cut earlier, although the record years themselves are observed.
