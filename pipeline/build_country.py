@@ -50,9 +50,44 @@ STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "b
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
 
+def merged(base: dict, over: dict) -> dict:
+    """`over` laid over `base`: tables merge key by key, every other value (arrays of tables included) is replaced."""
+    out = dict(base)
+    for key, value in over.items():
+        out[key] = merged(base[key], value) if isinstance(value, dict) and isinstance(base.get(key), dict) else value
+    return out
+
+
+def load_config(path: pathlib.Path) -> dict:
+    """A country table, with `base = "<file>"` (next to it) as the table it varies: a second network of the same
+    country (another unit size) names only what differs."""
+    config = tomllib.loads(path.read_text())
+    base = config.pop("base", None)
+    return merged(load_config(path.parent / base), config) if base else config
+
+
+# Inputs of a country folder that do not depend on the unit network (docs/modules/country.md, "Unit size"): a second
+# network of the same grid (`[grid] shared_from`) reads them from the first one's folder through links instead of
+# building them again. Patterns relative to the folder; files are linked one by one into real folders, so no step
+# of the second network writes into the first one's folder (folders named `units-*` and the files of `SHARED_SKIP`,
+# which steps rewrite or which depend on the units, are left out).
+SHARED = ["dem.tif", "grid/*", "glaciers/inventory-*/glacier-grid.*", "population/*", "landcover/*.bin",
+          "landcover/*.json", "wetlands/*.bin", "wetlands/*.json", "sediment/soilgrids/*", "irrigation/crops.*",
+          "loads/surplus.csv", "gauges/*"]
+SHARED_SKIP = {"landcover/landcover.json", "wetlands/glwd2-lakes.bin", "wetlands/glwd2-lakes.json"}
+# Small tables of the box that steps skip when present: copied, not linked (the climate patterns fitted over the box).
+SHARED_COPY = ["climate/patterns.csv", "climate/patterns-monthly.csv", "climate/patterns-monthly-cordex.csv",
+               "climate/patterns-cordex-regional.csv", "climate/patterns-source.txt"]
+# Exports that hold the cells of the domain (the per-year gridded data, the reanalysis nodes): shared as a whole when
+# every file of the folder resolves and, for those indexed by the units' labels, when both networks cover the same
+# cells; else the second network exports its own.
+SHARED_WHOLE = {"spartacus-raw": False, "era5land-raw": True, "hyras-raw": True}
+
+
 class Country:
     def __init__(self, config_path: pathlib.Path, force: bool):
-        self.config = tomllib.loads(config_path.read_text())
+        self.config = load_config(config_path)
+        self.config_path = config_path
         self.region = tomllib.loads((ROOT / "regions" / self.config["country"] / "region.toml").read_text())
         self.name = self.config["name"]
         self.dir = ROOT / "data/processed" / self.name
@@ -72,6 +107,69 @@ class Country:
 
     def units(self) -> pathlib.Path:
         return self.dir / f"units-{self.config['grid']['unit_blocks']}"
+
+    # --- inputs shared with another network of the same grid -----------------------------------
+
+    def share(self):
+        """Links the unit-independent inputs of `[grid] shared_from` (another country folder on the same grid) into
+        this folder (`SHARED`, `SHARED_COPY`, `SHARED_WHOLE`); a link that exists is kept, a broken source is skipped
+        (the step then builds it). Runs before every step, so the domain-indexed exports are shared as soon as the
+        network exists."""
+        name = self.config["grid"].get("shared_from")
+        if not name:
+            return
+        source = ROOT / "data/processed" / name
+        if source.resolve() == self.dir.resolve():
+            raise SystemExit("[grid] shared_from names this country's own folder")
+
+        def link(src: pathlib.Path, dst: pathlib.Path):
+            if dst.exists() or dst.is_symlink() or not src.exists():
+                return
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.symlink_to(src.resolve())
+
+        def walk(src: pathlib.Path, rel: pathlib.Path):
+            if rel.as_posix() in SHARED_SKIP or any(p.startswith("units-") for p in rel.parts):
+                return
+            if src.is_dir():
+                for child in sorted(src.iterdir()):
+                    walk(child, rel / child.name)
+            else:
+                link(src, self.dir / rel)
+
+        for pattern in SHARED:
+            for src in sorted(source.glob(pattern)):
+                walk(src, src.relative_to(source))
+        for rel in SHARED_COPY:
+            src, dst = source / rel, self.dir / rel
+            if src.exists() and not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                br.shutil.copyfile(src, dst)
+        for folder, by_labels in SHARED_WHOLE.items():
+            src, dst = source / folder, self.dir / folder
+            if dst.exists() or not src.is_dir():
+                continue
+            files = [p for p in src.rglob("*")]
+            if not files or not all(p.exists() for p in files):
+                print(f"share: {src} is incomplete (broken links), {folder} is exported for this network")
+                continue
+            if by_labels and not self.same_domain(source):
+                continue
+            for p in files:
+                if not p.is_dir():
+                    link(p, dst / p.relative_to(src))
+
+    def same_domain(self, other: pathlib.Path) -> bool:
+        """True when the units of this network and those of the country folder `other` cover the same grid cells (the
+        domain does not depend on the unit size; the exports indexed by the labels then hold the same cells)."""
+        import numpy as np
+        mine = self.units() / "labels.bin"
+        theirs = sorted(other.glob("units-*/labels.bin"))
+        if not mine.exists() or not theirs:
+            return False
+        a = np.fromfile(mine, dtype="<u4") != 2**32 - 1
+        b = np.fromfile(theirs[0], dtype="<u4") != 2**32 - 1
+        return a.shape == b.shape and bool((a == b).all())
 
     # --- terrain ---------------------------------------------------------------------------
 
@@ -646,7 +744,29 @@ class Country:
         (out / "patterns-source.txt").write_text(f"copied from {br.repo_path(source)} (stand-in for the country)\n")
 
     def weather(self):
-        """Weather generator trained on the country forcing (docs/modules/weather-generator.md)."""
+        """Weather generator trained on the country forcing (docs/modules/weather-generator.md). With `[weather]
+        downscale_from = "<country folder>"` (a coarser network of the same domain) the generator of that folder is
+        linked and `upstream-cli weather downscale` fits the change factors to this network's units
+        (`weather/downscale.csv`, docs/modules/weather-generator.md, "Finer networks"): the fit of a generator grows
+        with the square of the units in memory."""
+        coarse = self.config.get("weather", {}).get("downscale_from")
+        if coarse:
+            source = ROOT / "data/processed" / coarse
+            generator = source / "weather/generator.bin"
+            if not generator.exists():
+                raise SystemExit(f"weather: {generator} is missing (run the weather step of {coarse} first)")
+            target = self.dir / "weather/generator.bin"
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                target.symlink_to(generator.resolve())
+            parent_units = sorted(source.glob("units-*/labels.bin"))
+            if len(parent_units) != 1:
+                raise SystemExit(f"weather: {source} must hold exactly one units folder")
+            if self.missing("weather/downscale.csv"):
+                br.run(CLI, "weather", "downscale", self.units() / "forcing", "--labels", self.units() / "labels.bin",
+                       "--parent-forcing", parent_units[0].parent / "forcing", "--parent-labels", parent_units[0],
+                       "--out", self.dir / "weather/downscale.csv")
+            return
         if self.missing("weather/generator.bin") and self.missing("weather/params.txt"):
             rank = self.config.get("weather", {}).get("residual_rank", 0)
             # The parallel fit on `--threads` cores (default 1).
@@ -968,6 +1088,7 @@ def main() -> None:
     for step in STEPS:
         if step in steps:
             print(f"== {step}", flush=True)
+            country.share()
             getattr(country, step)()
 
 
