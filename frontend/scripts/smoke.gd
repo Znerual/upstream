@@ -98,6 +98,12 @@ func _run() -> int:
 			return _fail("implausible season values at " + label)
 		if absf(s["rain"] + s["snowfall"] - s["precipitation"]) > 1e-3 or s["melt"] < 0.0 or s["recharge"] < 0.0:
 			return _fail("rain, snowfall, melt or recharge inconsistent at " + label)
+		# Weather of the season for the map (weather.gd): one layer per day of the season, finite fields.
+		var w: Dictionary = sim.season_weather()
+		if w.is_empty() or w["days"] != s["days"] or (w["fields"] as PackedFloat32Array).size() != w["days"] * w["width"] * w["height"] * 4:
+			return _fail("season weather of the map has the wrong size at " + label)
+		if (sim.season_weather_hours(0) as PackedFloat32Array).size() != 24 * w["width"] * w["height"]:
+			return _fail("hourly weather of the map has the wrong size at " + label)
 		if sim.unit_spring().size() != units:
 			return _fail("spring discharge has the wrong size at " + label)
 		# Rounding grows with the number of units (a country package has about 900): 1e-6 mm per

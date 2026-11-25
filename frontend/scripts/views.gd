@@ -119,6 +119,9 @@ var _callout: Callout
 var _unit_bytes := PackedByteArray()  # unit.u16 of the package (focus outline and callout)
 var _unit_grid := Vector2i.ZERO
 var _points := {}  # str(units) -> focus_point
+## Layers drawn over every view (the weather of the season, weather.gd): {name, tooltip, is_on, toggled,
+## extra}, listed under the views as check boxes.
+var _overlays: Array[Dictionary] = []
 
 
 ## Population of a town over the table years (the shared chart, chart.gd): thousands from 10,000
@@ -502,6 +505,7 @@ func _refresh_selector() -> void:
 			more_toggle.text = "%s More views (%d)" % ["▾" if _more_open else "▸", n])
 		for id in more:
 			_add_view_row(more_box, id, sim.view_info(id), group)
+	_add_overlays()
 	if locked.is_empty():
 		return
 	_locked_toggle = Button.new()
@@ -524,6 +528,34 @@ func _refresh_selector() -> void:
 		_locked_toggle.text = "%s Locked views (%d)" % ["▾" if _locked_open else "▸", count])
 	for id in locked:
 		_add_view_row(_locked_box, id, sim.view_info(id), group)
+
+
+## Adds a layer over every view to the view list: a check box `name` (state from `is_on`, changes to
+## `toggled(bool)`); `extra(row)` may add controls to its row.
+func add_overlay(name: String, tooltip: String, is_on: Callable, toggled: Callable, extra := Callable()) -> void:
+	_overlays.append({"name": name, "tooltip": tooltip, "is_on": is_on, "toggled": toggled, "extra": extra})
+	_refresh_selector()
+
+
+func _add_overlays() -> void:
+	if _overlays.is_empty():
+		return
+	Style.rule(_selector, Style.HAIRLINE, Style.RULE)
+	Style.text(_selector, "Over the map", "kicker")
+	for o in _overlays:
+		var row := HBoxContainer.new()
+		_selector.add_child(row)
+		var box := CheckBox.new()
+		box.text = o["name"]
+		box.tooltip_text = o["tooltip"]
+		box.focus_mode = Control.FOCUS_NONE
+		box.add_theme_font_size_override("font_size", 13)
+		box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		box.button_pressed = o["is_on"].call()
+		box.toggled.connect(o["toggled"])
+		row.add_child(box)
+		if o["extra"].is_valid():
+			o["extra"].call(row)
 
 
 func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonGroup, is_new := false) -> void:

@@ -75,6 +75,16 @@ impl Runtime {
         Ok(runtime)
     }
 
+    /// Display grid of the package (unit of every display cell, unit centres).
+    pub(crate) fn grid(&self) -> &DisplayGrid {
+        &self.grid
+    }
+
+    /// Edge length of a display cell, m.
+    pub(crate) fn cell_m(&self) -> f64 {
+        f64::from(self.terrain.cell_m)
+    }
+
     /// Whether the package has the layer a view shows: the water use view needs settlements, the
     /// land-cover, wetland and glacier views their landscape layer (glaciers: at least one glacier
     /// unit), the health view a drinking-water supply with people. Other views always have data.

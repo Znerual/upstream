@@ -27,6 +27,9 @@
 // national border, a thinner grey line between neighbours. It is drawn last, over the land colouring of every
 // view; the labels and site plates are separate geometry drawn above it.
 //
+// Weather (`weather_on`, weather.gdshaderinc, weather.gd): drawn after the paper grain and before the borders during the
+// season playback.
+//
 // mode 0: plain terrain; 1: three-colour ramp; 2: class map (`palette`, 256 x 1); 3: snow
 // cover (kind 6 cells whiten the terrain by R).
 //
@@ -136,6 +139,9 @@ float vnoise(vec2 p) {
 	vec2 u = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash21(i), hash21(i + vec2(1.0, 0.0)), u.x), mix(hash21(i + vec2(0.0, 1.0)), hash21(i + vec2(1.0, 1.0)), u.x), u.y);
 }
+
+// Weather of the season playback (weather.gd): rain hatching, snow asterisks, cloud washes, wind strokes.
+#include "res://shaders/weather.gdshaderinc"
 
 // Distance (cells) from the fragment to the nearest side of its cell that borders another unit;
 // 1 when none does (or without `unit_cells`).
@@ -260,6 +266,8 @@ void fragment() {
 	}
 	// Paper grain over the whole map.
 	col *= 1.0 + wash * 0.06 * (vnoise(v_cell * 5.0) - 0.5);
+	// The weather of the season playback lies over the land, below the borders.
+	col = apply_weather(col, v_cell, t.a > 0.5 ? 1.0 : 0.0);
 	if (has_borders) {
 		vec2 d = texture(border_field, v_cell / border_grid).rg;
 		// A pen line: the distance wavers a little along the border.
