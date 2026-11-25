@@ -142,10 +142,13 @@ impl SubdailyLayer {
         self.shape[u] = (total > 0.0).then(|| hours.map(|h| h / total));
     }
 
-    pub fn quick_part(&mut self, u: usize, local_m3: f64) -> f64 {
+    ///
+    /// Returns the quick flow and the part of it carried from the days before (`a q_f(t-1)`, the
+    /// recession of earlier quick flow), m3.
+    pub fn quick_part(&mut self, u: usize, local_m3: f64) -> (f64, f64) {
         const A: f64 = 0.925;
         let Some(prev) = self.filter_prev.get_mut(u) else {
-            return 0.0;
+            return (0.0, 0.0);
         };
         let q = local_m3.max(0.0);
         let quick = if prev.0.is_nan() {
@@ -153,23 +156,40 @@ impl SubdailyLayer {
         } else {
             (A * prev.1 + 0.5 * (1.0 + A) * (q - prev.0)).clamp(0.0, q)
         };
+        let carried = (A * prev.1).min(quick);
         *prev = (q, quick);
-        quick
+        (quick, carried)
     }
 
     /// The hours of a nested unit after the day: `local_m3` is the unit's local runoff of the day
-    /// (m3), `storm` the storm basin's hourly inflow and outflow (m3 per hour) if it has one,
-    /// `daily_m3s` the unit's daily outflow from the river network.
+    /// (m3), `m3_per_mm` its area (m3 per mm), `storm` the storm basin's hourly inflow and outflow
+    /// (m3 per hour) if it has one, `daily_m3s` the unit's daily outflow from the river network.
+    ///
+    /// Only the quick flow the day's rain can have made follows the rain's hours: the rise of the
+    /// filter's quick flow over its recession from the days before, at most the day's
+    /// precipitation over the unit. The recession and the rest (snowmelt, slow quick flow of the
+    /// daily soil) enter evenly over the day. Before 2026-11-25 all of the day's quick flow
+    /// followed the rain hours, so a trace of rain on a day of snowmelt or of yesterday's
+    /// recession put the whole day's quick flow into one hour (flash floods "after 0 mm of rain",
+    /// peaks of the small units 3.7 times the observed).
     pub fn end_day(
         &mut self,
         u: usize,
         local_m3: f64,
+        m3_per_mm: f64,
         storm: Option<(&[f64; 24], &[f64; 24])>,
         daily_m3s: f64,
     ) -> UnitHours {
         let storm_out: f64 = storm.map_or(0.0, |(_, o)| o.iter().sum());
-        // The basin's outflow keeps its own hours; the rest of the quick flow follows the rain.
-        let quick_m3 = (self.quick_part(u, local_m3) - storm_out).max(0.0);
+        // The basin's outflow keeps its own hours; the rest of the quick flow as above.
+        let (quick, carried) = self.quick_part(u, local_m3);
+        let quick_m3 = (quick - storm_out).max(0.0);
+        let rain_m3 = self.prev_hours(u).iter().sum::<f64>() * m3_per_mm.max(0.0);
+        let event_m3 = match self.shape(u) {
+            Some(_) => (quick - carried).clamp(0.0, quick_m3).min(rain_m3),
+            None => 0.0,
+        };
+        let even_m3 = quick_m3 - event_m3;
         let shape = self.shape(u).unwrap_or([1.0 / 24.0; 24]);
         let k = self.lag_h.get(u).copied().unwrap_or(1.0).max(0.1);
         let keep = (-1.0 / k).exp();
@@ -181,7 +201,7 @@ impl SubdailyLayer {
         let mut store = self.quick_store_m3.get(u).copied().unwrap_or(0.0);
         let mut total_out = 0.0;
         for t in 0..24 {
-            let mut input = quick_m3.max(0.0) * shape[t];
+            let mut input = event_m3 * shape[t] + even_m3 / 24.0;
             if let Some((inflow, outflow)) = storm {
                 input += outflow[t];
                 h.storm_in_m3s[t] = inflow[t] / 3600.0;
@@ -224,13 +244,16 @@ mod tests {
         let run = |shape: [f64; 24], lag: f64| {
             let mut l = SubdailyLayer::new(CascadeParams::default(), vec![true], vec![lag], 1);
             // A dry day first (the filter needs the day before), then the storm day.
+            // 10 km2 (1e4 m3 per mm) and 50 mm of rain on the storm day.
             l.shape[0] = Some([1.0 / 24.0; 24]);
-            l.end_day(0, 0.0, None, 10.0);
+            l.end_day(0, 0.0, 1e4, None, 10.0);
             l.shape[0] = Some(shape);
-            let a = l.end_day(0, 360_000.0, None, 10.0);
+            l.prev_hours[0] = shape.map(|s| 50.0 * s);
+            let a = l.end_day(0, 360_000.0, 1e4, None, 10.0);
             l.shape[0] = Some([1.0 / 24.0; 24]);
-            let b = l.end_day(0, 0.0, None, 10.0);
-            let c = l.end_day(0, 0.0, None, 10.0);
+            l.prev_hours[0] = [0.0; 24];
+            let b = l.end_day(0, 0.0, 1e4, None, 10.0);
+            let c = l.end_day(0, 0.0, 1e4, None, 10.0);
             let out: f64 = [a.clone(), b, c]
                 .iter()
                 .map(|h| h.quick_m3s.iter().sum::<f64>() * 3600.0)
@@ -250,6 +273,28 @@ mod tests {
         assert!(v1.abs() < 1e-6 && v2.abs() < 1e-6, "{v1} {v2}");
         // Even rain over a day keeps the peak near the daily mean.
         assert!(p_even < 10.0 + 4.5, "{p_even}");
+    }
+
+    /// A trace of rain on a day of snowmelt (or of yesterday's recession) does not put the
+    /// day's quick flow into its one wet hour: only what the rain can have made follows it.
+    #[test]
+    fn a_trace_of_rain_does_not_concentrate_the_day_s_quick_flow() {
+        let mut l = SubdailyLayer::new(CascadeParams::default(), vec![true], vec![1.0], 1);
+        l.shape[0] = None;
+        l.end_day(0, 0.0, 1e4, None, 10.0);
+        let mut shape = [0.0; 24];
+        shape[12] = 1.0;
+        l.shape[0] = Some(shape);
+        l.prev_hours[0] = shape.map(|s| 0.1 * s);
+        let h = l.end_day(0, 360_000.0, 1e4, None, 10.0);
+        // 0.1 mm over 10 km2 is 1,000 m3: an hour of at most 1,000 m3 on top of an even day.
+        let even = h.quick_m3s[11];
+        assert!(
+            h.quick_m3s[12] - even < 1_000.0 / 3600.0,
+            "{:?}",
+            h.quick_m3s
+        );
+        assert!(h.peak_m3s < 10.0 + 1.0, "{}", h.peak_m3s);
     }
 
     #[test]

@@ -16,3 +16,8 @@ source = "A flash flood: an hourly peak of at least 0.5 m3/s per km2 of upstream
 value = 1.5
 status = "estimated"
 source = "The hourly peak at least 1.5 times the day's mean flow: a rise within the day that the daily step hides."
+
+[flash_rain_mm_h]
+value = 2.0
+status = "estimated"
+source = "A flash flood follows rain: at least 2 mm in the wettest hour of the day (moderate rain; DWD's class of heavy hourly rain starts at 15 mm, so this only excludes days of snowmelt, drizzle or yesterday's recession) and the peak not before the first such hour. Days below it keep their hourly peak in the record but give no flash-flood message."

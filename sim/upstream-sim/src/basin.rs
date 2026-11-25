@@ -2155,7 +2155,13 @@ impl Basin {
                     }
                     let m3_per_mm = self.river.reaches[i].area_km2 * 1000.0;
                     let storm = storm_hours[i].as_ref().map(|(a, b)| (a, b));
-                    Some(sd.end_day(i, local_runoff_mm[i] * m3_per_mm, storm, river.outflow[i]))
+                    Some(sd.end_day(
+                        i,
+                        local_runoff_mm[i] * m3_per_mm,
+                        m3_per_mm,
+                        storm,
+                        river.outflow[i],
+                    ))
                 })
                 .collect();
         }
