@@ -42,11 +42,20 @@ splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same 
    volume within the hour. The throttle now cuts the hourly urban peak (test
    `the_hourly_throttle_cuts_the_urban_peak`).
 4. **Flash flood**: the quick part of the unit's local runoff (Lyne and Hollick 1979 digital filter, `a = 0.925`,
-   Nathan and McMahon 1990) follows the rain's hourly shares (the basin outflow its own hours) through a linear reservoir
-   with the unit's lag: 0.6 times Kirpich's (1940) time of concentration `t_c = 0.0195 L^0.77 S^-0.385` minutes, `L` the
-   main stream length after Hack's (1957) law `1.4 A^0.6` (miles, square miles), `S` twice the unit's mean height above
-   its outlet over `L`. The instantaneous peak is the daily outflow of the unit plus the hourly deviation of the local
-   quick flow from its daily mean.
+   Nathan and McMahon 1990) passes a linear reservoir with the unit's lag. The rise of the quick flow over its recession
+   from the days before, at most the day's precipitation over the unit, enters in the rain's hourly shares; the
+   recession and the rest (snowmelt) enter evenly over the day; the storm-water basins' outflow keeps its own hours. The
+   lag is 0.6 times Kirpich's (1940) time of concentration `t_c = 0.0195 L^0.77 S^-0.385` minutes (`L` the main stream
+   length after Hack's (1957) law `1.4 A^0.6`, miles and square miles, `S` twice the unit's mean height above its outlet
+   over `L`) plus 24 times the storage coefficient `k0` (days) of the unit's upper zone, from which the daily model
+   releases its quick flow (mean residence times of reservoirs in series add). The instantaneous peak is the daily
+   outflow of the unit plus the hourly deviation of the local quick flow from its daily mean. A flash flood (message)
+   further needs at least `flash_rain_mm_h` (2 mm) in the wettest hour and the peak not before the first such hour.
+
+   Until 2026-11-25 the whole quick flow followed the rain hours and the lag was Kirpich's alone. Most donors have `k0`
+   near 2 days, so the daily model's quick flow was concentrated into 1 to 3 hours: peaks of the small units 3.7 times
+   the eHYD instantaneous maxima on the country package, and flash floods after a trace of rain on days of snowmelt
+   (validation entry "Flood peaks of small catchments").
 
 The river network stays daily. Units without nesting, and basins without the layer (the country model), run the daily
 model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested

@@ -186,6 +186,7 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
         .iter()
         .map(|a| *a <= settings.nest_upstream_km2)
         .collect();
+    let basin = game.basin();
     let lag: Vec<f64> = (0..n)
         .map(|u| {
             // Hack (1957): main stream length 1.4 A^0.6 (miles, square miles).
@@ -193,7 +194,17 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
             let length_m = 1.4 * a_mi2.powf(0.6) * 1609.0;
             let g = &package.geometry[u];
             let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
-            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
+            // The daily model releases the quick flow from the upper zone with the storage
+            // coefficient k0 (days); on the hour it passes that store, then the channel to the
+            // outlet: one linear reservoir with the sum of both (mean residence times of
+            // reservoirs in series add).
+            let k0 = basin
+                .unit_land
+                .as_ref()
+                .and_then(|v| v.get(u))
+                .unwrap_or(&basin.params.land)
+                .k0;
+            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3)) + 24.0 * k0.max(0.0)
         })
         .collect();
     game.basin_mut().subdaily = Some(SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018));
