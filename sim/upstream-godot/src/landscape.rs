@@ -196,6 +196,12 @@ pub struct Landscape {
     /// Restoration potential per unit (`landscape/wetlands/potential.csv`): the wetland share
     /// a restore order may reach at most, at least the present share.
     wetland_potential: Option<Vec<f64>>,
+    /// Peat soils per unit, share of the unit area (`landscape/wetlands/peat.csv`, GLWD v2
+    /// peatland classes; `docs/modules/land-levers.md`).
+    wetland_peat: Option<Vec<f64>>,
+    /// Emissions of the peat soils of every unit per season played, t CO2e a year (history of the
+    /// inspector chart), with the decimal year of the season.
+    pub peat_history: Vec<(f64, Vec<f64>)>,
     /// Glacier band table, the layer configuration of the parameter file (`docs/modules/
     /// snow-glacier.md`, the same [`GlacierConfig`] as the calibration) and the glaciers built
     /// from the table (thickness, terrain factors).
@@ -347,6 +353,8 @@ impl Landscape {
             schedule: None,
             wetlands: None,
             wetland_potential: None,
+            wetland_peat: None,
+            peat_history: Vec::new(),
             glaciers: None,
             ice_albedo: None,
             boundary: None,
@@ -489,6 +497,9 @@ impl Landscape {
                         .map(|(p, s)| p.max(*s))
                         .collect(),
                 );
+            }
+            if dir.join("peat.csv").exists() {
+                landscape.wetland_peat = Some(parse_shares(&read(&dir.join("peat.csv"))?, units)?);
             }
             landscape.wetlands = Some((shares, params));
             landscape.components.push("wetlands".into());
@@ -635,6 +646,18 @@ impl Landscape {
     }
 
     /// Restoration potential of `unit` (share of the unit area), if the package has one.
+    /// Peat soils of a unit, share of its area (`None` without the peat table).
+    pub fn wetland_peat(&self, unit: usize) -> Option<f64> {
+        self.wetland_peat
+            .as_ref()
+            .and_then(|p| p.get(unit).copied())
+    }
+
+    /// Whether the package has the peat table.
+    pub fn has_peat(&self) -> bool {
+        self.wetland_peat.is_some()
+    }
+
     pub fn wetland_potential(&self, unit: usize) -> Option<f64> {
         self.wetland_potential
             .as_ref()

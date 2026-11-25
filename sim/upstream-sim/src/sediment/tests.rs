@@ -63,6 +63,8 @@ fn factors(crop_share: f64) -> UnitFactors {
         k: 0.035,
         channel_slope: 0.02,
         lithology_factor: 1.0,
+        stream_km: 10.0,
+        field_bank_share: 0.5,
     }
 }
 

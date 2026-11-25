@@ -309,6 +309,25 @@ status = "derived"
 source = "Yearly payment of 150 EUR per ha (opex 1.5 times the set-up cost): the OEPUL 2023 catch-crop premium bands are 81 to 220 EUR per ha and year (AMA information sheet, October 2025, section 8, read). Set-up (guidance systems for fixed wheel lanes, advice) 100 EUR per ha: estimate. The programme runs as long as it is paid and does not decay."
 
 [[project]]
+id = "buffer_strip"
+name = "Riparian buffer strips"
+kind = "landscape"
+capacity_unit = "ha of strip"
+unit_size = 1.0
+capex_central_eur = 2000.0
+capex_low = 1000.0
+capex_high = 4000.0
+capex_meur_per_unit = 0.002
+per_100km = false
+build_seasons = 2
+opex_frac_year = 0.297
+upkeep_frac_year = 0.0
+lifetime_years = 1000
+decay_per_season = 0.0
+status = "derived"
+source = "Yearly payment 594 EUR per ha of strip (opex 0.297 of the set-up cost): the OEPUL premium for grassed runoff paths (Begruente Abflusswege, 550 EUR/ha in 2023, 594 EUR/ha from 2024; AMA information sheet Erosionsschutz Acker, October 2025, read), the closest Austrian payment for a strip taken out of crops. Planting trees and shrubs on the strip 2,000 EUR per ha: estimate. Runs while paid, no decay."
+
+[[project]]
 id = "hydropower"
 name = "Hydropower plant"
 kind = "hydropower"

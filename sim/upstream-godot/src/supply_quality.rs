@@ -200,6 +200,9 @@ pub struct SupplyQuality {
     unit_sources: Vec<UnitSources>,
     /// Factor on the overflow share of every unit (storm-water measures); empty: 1 everywhere.
     overflow_factor: Vec<f64>,
+    /// Land levers of every unit (`docs/modules/land-levers.md`): buffer retention of surface N
+    /// and P, the drained share of the leaching and the nitrate of the peat soils, kg N a year.
+    land_levers: Vec<[f64; 4]>,
     area_ha: Vec<f64>,
     /// Class shares of the land cover (crop, grass, other land, water excluded) if known.
     shares_override: Option<Vec<[f64; 3]>>,
@@ -372,6 +375,7 @@ impl SupplyQuality {
             pop_ref: vec![0.0; units],
             unit_sources: vec![UnitSources::default(); units],
             overflow_factor: Vec::new(),
+            land_levers: Vec::new(),
             area_ha: area_km2.iter().map(|a| a * 100.0).collect(),
             shares_override: None,
             local_offset: table.need("local_water.offset_c")?,
@@ -456,6 +460,15 @@ impl SupplyQuality {
 
     /// Factor on the combined-sewer overflow share of every unit (storm-water measures of the
     /// game; 1 = the regional share).
+    /// Sets the land levers of every unit: `[buffer N retention, buffer P retention, drained
+    /// share of the leaching, peat nitrate in kg N a year]`.
+    pub fn set_land_levers(&mut self, levers: &[[f64; 4]]) {
+        if self.land_levers != levers {
+            self.land_levers = levers.to_vec();
+            self.dirty = true;
+        }
+    }
+
     pub fn set_overflow_factors(&mut self, factors: &[f64]) {
         if self.overflow_factor != factors {
             self.overflow_factor = factors.to_vec();
@@ -527,6 +540,7 @@ impl SupplyQuality {
             } else {
                 (1.0, 1.0, calendar_rate)
             };
+            let levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
             self.unit_sources[u] = UnitSources {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
                 sewer_connection: sewer,
@@ -543,6 +557,10 @@ impl SupplyQuality {
                 salted_road_km: self.roads_km[u] * road_salt,
                 n_surplus_multiplier: fertiliser,
                 overflow_factor: self.overflow_factor.get(u).copied().unwrap_or(1.0),
+                buffer_n_retention: levers[0],
+                buffer_p_retention: levers[1],
+                drained_leaching_share: levers[2],
+                peat_n_kg_year: levers[3],
             };
         }
         self.year = year;

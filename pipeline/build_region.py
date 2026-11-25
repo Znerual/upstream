@@ -1108,6 +1108,12 @@ class Catchment:
         for f in self.config["grid"]["unit_blocks"]:
             units = self.dir / f"units-{f}"
             jobs = [("glwd2.csv", ["--pct", rasters]), ("potential.csv", ["--pct", rasters, *exclude])]
+            # Peat soils: the GLWD v2 peatland classes (22 to 25: boreal and temperate, forested and not;
+            # docs/modules/land-levers.md).
+            peat = ",".join(str(out / f"glwd2-class-{k:02d}") for k in (22, 23, 24, 25)
+                            if (out / f"glwd2-class-{k:02d}.bin").exists())
+            if peat:
+                jobs.append(("peat.csv", ["--pct", peat]))
             if present is not None:
                 codes = ",".join(str(k) for k in c["present_codes"])
                 jobs.append(("present.csv", ["--code", f"{present}:{codes}"]))

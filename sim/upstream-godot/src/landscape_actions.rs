@@ -37,6 +37,8 @@ use upstream_game::groups::Shock;
 
 /// Text of `regions/common/landscape.toml`.
 pub const RULES_TEXT: &str = include_str!("../../../regions/common/landscape.toml");
+/// Coefficients of the land levers (buffer strips, drains, peat).
+pub const LEVERS_TEXT: &str = include_str!("../../../regions/common/land_levers.toml");
 
 #[derive(Clone, Debug, Deserialize)]
 pub struct LandUseRules {
@@ -168,6 +170,40 @@ pub struct SoilCareRules {
     pub approval: Vec<WetlandApproval>,
 }
 
+/// Riparian buffer strips (`[buffer_strip]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct BufferStripRules {
+    #[serde(default)]
+    pub approval: Vec<WetlandApproval>,
+}
+
+/// Field drains (`[drainage]`).
+#[derive(Clone, Debug, Deserialize)]
+pub struct DrainageRules {
+    /// `[year, drained share of the farmland]`, increasing years.
+    pub path: Vec<[f64; 2]>,
+    /// Years to reach a higher target, and the service life of drains that are not renewed.
+    pub build_up_years: f64,
+    pub lifetime_years: f64,
+    /// Strictness of the drainage ban from which wetland drainage orders are refused.
+    pub ban_refuses_wetland_drainage_from: f64,
+}
+
+impl DrainageRules {
+    /// Drained share of the farmland in `year` (linear between the points, constant outside).
+    pub fn at(&self, year: f64) -> f64 {
+        let p = &self.path;
+        match p.iter().position(|q| q[0] > year) {
+            None => p.last().map_or(0.0, |q| q[1]),
+            Some(0) => p[0][1],
+            Some(i) => {
+                let (a, b) = (p[i - 1], p[i]);
+                a[1] + (b[1] - a[1]) * (year - a[0]) / (b[0] - a[0])
+            }
+        }
+    }
+}
+
 /// Baseline compaction of the fields (`[compaction]`).
 #[derive(Clone, Debug, Deserialize)]
 pub struct CompactionRules {
@@ -214,6 +250,8 @@ pub struct LandscapeRules {
     pub polder: PolderRules,
     pub storm_water: StormWaterRules,
     pub soil_care: SoilCareRules,
+    pub buffer_strip: BufferStripRules,
+    pub drainage: DrainageRules,
     pub compaction: CompactionRules,
     pub wastewater: WastewaterRules,
     #[serde(rename = "treatment_train")]
@@ -321,6 +359,8 @@ pub fn level_name(level: TreatmentLevel) -> &'static str {
 #[derive(Clone, Debug)]
 pub struct LandscapeActions {
     pub rules: LandscapeRules,
+    /// Coefficients of the land levers (`regions/common/land_levers.toml`).
+    pub levers: upstream_sim::land_levers::LeverParams,
     /// Projects whose one-time effect has been applied.
     applied: BTreeSet<u32>,
     /// Season reports of the demand nodes of the last season (empty without the supply chain).
@@ -334,6 +374,8 @@ impl LandscapeActions {
     pub fn new() -> Self {
         Self {
             rules: LandscapeRules::default_rules(),
+            levers: upstream_sim::land_levers::LeverParams::from_toml(LEVERS_TEXT)
+                .expect("land_levers.toml"),
             applied: BTreeSet::new(),
             nodes: Vec::new(),
             own: Vec::new(),

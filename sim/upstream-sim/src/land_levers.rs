@@ -101,8 +101,16 @@ impl LeverParams {
         num("buffer", "shade_cooling_k", &mut p.shade_cooling_k)?;
         num("drainage", "drain_capture", &mut p.drain_capture)?;
         let f = &mut p.peat;
-        num("peat", "drained_grassland_t_co2e", &mut f.drained_grassland_t_co2e)?;
-        num("peat", "drained_cropland_t_co2e", &mut f.drained_cropland_t_co2e)?;
+        num(
+            "peat",
+            "drained_grassland_t_co2e",
+            &mut f.drained_grassland_t_co2e,
+        )?;
+        num(
+            "peat",
+            "drained_cropland_t_co2e",
+            &mut f.drained_cropland_t_co2e,
+        )?;
         num("peat", "rewetted_t_co2e", &mut f.rewetted_t_co2e)?;
         num("peat", "drained_n_kg", &mut f.drained_n_kg)?;
         num("peat", "rewetted_n_kg", &mut f.rewetted_n_kg)?;
@@ -213,7 +221,8 @@ mod tests {
     fn drains_take_their_share_of_the_percolation() {
         assert!((drain_flow_mm(10.0, 0.4, 0.6) - 2.4).abs() < 1e-12);
         assert_eq!(drain_flow_mm(-1.0, 0.4, 0.6), 0.0);
-        let p = LeverParams::from_toml("[drainage]\ndrain_capture = 0.5\n[buffer]\nwidth_m = 20\n").unwrap();
+        let p = LeverParams::from_toml("[drainage]\ndrain_capture = 0.5\n[buffer]\nwidth_m = 20\n")
+            .unwrap();
         assert_eq!(p.drain_capture, 0.5);
         assert_eq!(p.buffer_width_m, 20.0);
         assert!(LeverParams::from_toml("[drainage]\ndrain_capture = 2\n").is_err());

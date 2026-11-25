@@ -344,6 +344,10 @@ pub struct UnitFactors {
     /// Sediment supply factor of the unit's rocks on the channel erosion (column
     /// `lithology_factor`, the lithology factor L of the BQART model; 1 where absent).
     pub lithology_factor: f64,
+    /// Length of the streams of the unit, km, and the share of their cells beside fields
+    /// (columns `stream_km`, `field_bank_share`; riparian strips, `crate::land_levers`).
+    pub stream_km: f64,
+    pub field_bank_share: f64,
 }
 
 impl UnitFactors {
@@ -411,6 +415,12 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
                 Some(c) => num(c)?,
                 None => 1.0,
             };
+            if let Some(c) = header.iter().position(|h| *h == "stream_km") {
+                out[unit].stream_km = num(c)?;
+            }
+            if let Some(c) = header.iter().position(|h| *h == "field_bank_share") {
+                out[unit].field_bank_share = num(c)?;
+            }
         } else {
             out[unit].groups.insert(group, row);
         }
@@ -783,7 +793,12 @@ impl SedimentLayer {
             let x = r.max(0.0) * cf * p.practice_of(&g) * kf;
             // Riparian strips hold back part of what the fields deliver.
             let strip = if p.buffer_groups.contains(&g) {
-                1.0 - self.buffer_trap.get(u).copied().unwrap_or(0.0).clamp(0.0, 1.0)
+                1.0 - self
+                    .buffer_trap
+                    .get(u)
+                    .copied()
+                    .unwrap_or(0.0)
+                    .clamp(0.0, 1.0)
             } else {
                 1.0
             };

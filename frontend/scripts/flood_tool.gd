@@ -114,7 +114,7 @@ func build_controls(box: VBoxContainer, tool: String) -> void:
 				controller.selection_changed.emit())
 			box.add_child(options)
 	_state_label = _small(box, DIM)
-	if tool != "soil_care":
+	if tool not in ["soil_care", "buffer_strip"]:
 		var line := HBoxContainer.new()
 		line.add_theme_constant_override("separation", 8)
 		box.add_child(line)
@@ -191,6 +191,11 @@ func _update_labels() -> void:
 			for m in MEASURES:
 				if m[0] == measure:
 					_note.text = m[2]
+		"buffer_strip":
+			_state_label.text = "Unit %d: %.0f ha of strip along the streams beside its fields%s." % [
+				_unit, _info["strip_ha"], ", already planted" if _info["buffer_strip"] > 0.0 else ""]
+			_note.text = "Trees and grass on the banks hold back soil and nutrients from the fields and shade the water; farmers give up the strip for a yearly payment."
+			_note.add_theme_color_override("font_color", DIM)
 		"soil_care":
 			var c: float = _info["compaction"]
 			var text := "Unit %d: %.0f ha of farmland" % [_unit, _info["farmland_ha"]]

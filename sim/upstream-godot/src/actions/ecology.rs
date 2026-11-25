@@ -115,6 +115,14 @@ impl Campaign {
                                 .map_or(0.0, |f| f.params.area_m2 / 1e4);
                             (ha / p).clamp(0.0, 1.0)
                         }),
+                    // Streams through fields: the share of their banks with a strip.
+                    riparian_share: game
+                        .basin()
+                        .sediment
+                        .as_ref()
+                        .and_then(|s| s.units.get(u))
+                        .filter(|f| f.field_bank_share >= 0.2 && f.stream_km > 0.0)
+                        .map(|_| self.works(None)[u].buffer),
                     ..ReachInput::default()
                 }
             })

@@ -158,6 +158,9 @@ pub enum Action {
     /// Soil-care programme (controlled traffic, cover crops) on the farmland of `unit`; `units`
     /// (100 ha of farmland) as for land use.
     SoilCare { unit: usize, units: f64 },
+    /// Riparian buffer strips on the field banks of the streams of `unit` (`docs/modules/
+    /// land-levers.md`); `units` hectares of strip, set by [`Campaign::plan`] and the quote.
+    BufferStrip { unit: usize, units: f64 },
     /// Hydropower on the river of `unit`: a new run-of-river plant of `capacity_mw`, or with
     /// `upgrade` more capacity for the largest plant of the unit (`hydro.rs`).
     Hydropower {
@@ -192,6 +195,7 @@ impl Action {
                 _ => "sewer_separation",
             },
             Self::SoilCare { .. } => "soil_care",
+            Self::BufferStrip { .. } => "buffer_strip",
             Self::Hydropower { upgrade: true, .. } => "hydropower_upgrade",
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
@@ -270,6 +274,9 @@ impl Action {
             Self::SoilCare { unit, .. } => {
                 format!("Soil-care programme on the farmland of unit {unit}")
             }
+            Self::BufferStrip { unit, .. } => {
+                format!("Buffer strips along the streams of unit {unit}")
+            }
             Self::Hydropower {
                 unit,
                 capacity_mw,
@@ -311,6 +318,7 @@ impl Action {
             | Self::Floodplain { unit, .. }
             | Self::StormWater { unit, .. }
             | Self::SoilCare { unit, .. }
+            | Self::BufferStrip { unit, .. }
             | Self::Hydropower { unit, .. }
             | Self::PumpedStorage { unit, .. }
             | Self::FishPass { unit, .. } => Some(*unit),
@@ -361,7 +369,8 @@ impl Action {
             | Self::Wetland { units, .. }
             | Self::Wastewater { units, .. }
             | Self::StormWater { units, .. }
-            | Self::SoilCare { units, .. } => {
+            | Self::SoilCare { units, .. }
+            | Self::BufferStrip { units, .. } => {
                 return Ok(BuildOrder {
                     project: def.id.clone(),
                     units: *units,
@@ -646,6 +655,10 @@ pub struct Campaign {
     flood_stats: Vec<Option<upstream_game::summary::Gumbel>>,
     /// Compaction of the fields and the works on floodplains and in towns (`flood_land.rs`).
     flood_land: flood_land::FloodLand,
+    /// Drained share of the farmland of every unit (follows the path and the drainage ban).
+    drained: Vec<f64>,
+    /// Land levers in force this season per unit (`actions/land_levers.rs`).
+    levers_now: Vec<land_levers::UnitLevers>,
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
@@ -811,6 +824,8 @@ impl Campaign {
             owners,
             flood_stats,
             flood_land: flood_land::FloodLand::default(),
+            drained: Vec::new(),
+            levers_now: Vec::new(),
             hydro: None,
             energy_history: Vec::new(),
             ecology: None,
@@ -820,6 +835,7 @@ impl Campaign {
         };
         let mut campaign = campaign;
         campaign.init_flood_land(&mut game);
+        campaign.init_land_levers(&mut game);
         campaign.publish_facts(&mut game);
         Ok((campaign, game))
     }
@@ -1074,6 +1090,7 @@ impl Campaign {
                 | Action::Floodplain { .. }
                 | Action::StormWater { .. }
                 | Action::SoilCare { .. }
+                | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
                 | Action::FishPass { .. } => {}
@@ -1302,9 +1319,18 @@ impl Campaign {
                 {
                     return Err("this unit already has a wetland order".into());
                 }
+                // A drainage ban in force stops the draining of wetlands.
+                if *share + 1e-9 < game.basin().wetland_share(*unit)
+                    && self.owners.is_own(*unit)
+                    && self.drainage_ban_refuses()
+                {
+                    return Err("the drainage ban in force forbids draining wetlands".into());
+                }
                 let order = self.scape.wetland_order(game, *unit, *share)?;
                 priced_units = Some(order.units);
+                let peat_note = self.peat_note(game, *unit, *share);
                 order.effect
+                    + &peat_note
                     + &self
                         .scape
                         .wetland_approval_text(game, *unit, order.share, |g| {
@@ -1405,7 +1431,10 @@ impl Campaign {
                     "Stores night and weekend power and runs {capacity_mw:.0} MW in the peak hours instead of gas plants; pumping loses about a fifth of the energy"
                 )
             }
-            Action::Floodplain { .. } | Action::StormWater { .. } | Action::SoilCare { .. } => {
+            Action::Floodplain { .. }
+            | Action::StormWater { .. }
+            | Action::SoilCare { .. }
+            | Action::BufferStrip { .. } => {
                 let (effect, units) =
                     self.quote_flood_land(game, action, &committed, &mut warnings)?;
                 priced_units = units;
@@ -1575,10 +1604,11 @@ impl Campaign {
     pub fn plan(&mut self, game: &Game, mut action: Action) -> Result<usize, String> {
         self.quote(game, &action)?;
         let flood_units = match &action {
-            Action::StormWater { .. } | Action::SoilCare { .. } => self
-                .quote_flood_land(game, &action, &self.committed(), &mut Vec::new())?
-                .1
-                .unwrap_or(0.0),
+            Action::StormWater { .. } | Action::SoilCare { .. } | Action::BufferStrip { .. } => {
+                self.quote_flood_land(game, &action, &self.committed(), &mut Vec::new())?
+                    .1
+                    .unwrap_or(0.0)
+            }
             _ => 0.0,
         };
         // Land-use and wastewater orders carry their cost weight (what the quote priced).
@@ -1600,7 +1630,9 @@ impl Campaign {
             Action::FishPass { unit, barriers } => {
                 *barriers = self.open_barriers(game, *unit) as f64;
             }
-            Action::StormWater { units, .. } | Action::SoilCare { units, .. } => {
+            Action::StormWater { units, .. }
+            | Action::SoilCare { units, .. }
+            | Action::BufferStrip { units, .. } => {
                 *units = flood_units;
             }
             _ => {}
@@ -2029,6 +2061,8 @@ impl Campaign {
         }
         // Floodplains, polders, storm water and the compaction of the fields.
         self.apply_flood_land(game);
+        let works = self.works(None);
+        self.step_land_levers(game, &works);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -2816,6 +2850,7 @@ impl Campaign {
                 | Action::Floodplain { .. }
                 | Action::StormWater { .. }
                 | Action::SoilCare { .. }
+                | Action::BufferStrip { .. }
                 | Action::Hydropower { .. }
                 | Action::PumpedStorage { .. }
                 | Action::FishPass { .. } => {}
@@ -2978,7 +3013,8 @@ impl Campaign {
             Action::Wetland { unit, .. }
             | Action::Floodplain { unit, .. }
             | Action::StormWater { unit, .. }
-            | Action::SoilCare { unit, .. } => Some((*unit, PreviewStore::River)),
+            | Action::SoilCare { unit, .. }
+            | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
         self.run_preview(game, (with, extra), without, &action.label())
@@ -3395,6 +3431,7 @@ pub mod flood_land;
 #[cfg(test)]
 mod flood_land_tests;
 mod health;
+pub mod land_levers;
 #[cfg(test)]
 mod landscape_tests;
 pub mod news;

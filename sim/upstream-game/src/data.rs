@@ -125,6 +125,10 @@ pub enum PolicyKind {
     /// soil): strictness `q` multiplies the compaction of the fields by `1 - effect_scale q` (see
     /// `policy::SimInputs::compaction_multiplier`).
     SoilProtection,
+    /// Ban on new and renewed field drainage: strictness `q` multiplies the target drained share of
+    /// the farmland by `1 - effect_scale q` (see `policy::SimInputs::drainage_multiplier`); the
+    /// drains in place fail over their service life.
+    DrainageBan,
 }
 
 #[derive(Clone, Debug, Deserialize)]

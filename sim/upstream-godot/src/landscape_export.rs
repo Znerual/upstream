@@ -220,6 +220,17 @@ pub fn export_landscape(
             if let Some((text, _)) = &potential {
                 write(&dir.join("potential.csv"), text)?;
             }
+            // Peat soils (GLWD v2 peatland classes), next to the wetland tables.
+            if let Some(shares) = &tables.wetland_shares
+                && let Some(dir_in) = shares.parent()
+            {
+                let peat = dir_in.join("peat.csv");
+                if present(&peat) {
+                    let ptext = read(&peat)?;
+                    parse_shares(&ptext, units)?;
+                    write(&dir.join("peat.csv"), &ptext)?;
+                }
+            }
             parts.push("wetlands".into());
         }
     }
