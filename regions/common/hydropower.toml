@@ -114,8 +114,8 @@ ratio_none = 20.0
 low_flow_ratio = 0.25
 # Share of the hydropower of the plants outside the package (and of small hydropower) that the strict residual-flow
 # law costs: the validation run on the calibrated country model with its reservoirs and the scheme table of the storage
-# plants (docs/validation, 2026-11-25, hydropower scheme table) lost 6.8 % (7.4 % with the plants linked by rule).
-rest_loss_at_strict = 0.068
+# plants (docs/validation, 2026-11-25, hydropower scheme table) lost 6.9 % (7.4 % with the plants linked by rule).
+rest_loss_at_strict = 0.069
 # A unit of peak energy that the peaking limit moves to the base hours counts as this share of a lost unit in the
 # utilities' loss (the peak premium; estimate).
 peak_value_weight = 0.3

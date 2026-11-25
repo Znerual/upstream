@@ -151,7 +151,8 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
 /// derived records: the twelve monthly target fills (separated by `;`, share of the live storage),
 /// the minimum release, the release time of water above the curve and a published catchment with
 /// the collector intakes of the reservoir's unit (it replaces the snapped catchment, which sets the
-/// share of the unit's water the reservoir takes); an empty cell keeps the purpose default
+/// share of the unit's water the reservoir takes, and scales the release limits with it); an empty
+/// cell keeps the purpose default
 /// (`regions/common/waterbodies.toml`). Rows whose id is not in the records are reported and
 /// skipped. The table holds operation only; a plant model can attach to the same ids.
 pub fn apply_operation(records: &mut [Record], text: &str) -> Result<(), String> {
@@ -217,6 +218,14 @@ pub fn apply_operation(records: &mut [Record], text: &str) -> Result<(), String>
                 return Err(format!(
                     "operation: {id}: inflow_catchment_km2 must be positive"
                 ));
+            }
+            // The release limits came from the mean flow of the snapped catchment: they scale with
+            // the water the reservoir now receives (a store fed by collectors must be able to
+            // release its winter drawdown).
+            if r.snapped_km2 > 0.0 {
+                let k = a / r.snapped_km2;
+                r.min_release_m3s *= k;
+                r.max_release_m3s *= k;
             }
             r.snapped_km2 = a;
         }
@@ -597,6 +606,9 @@ b,Dam B,,,,,none\n";
             (records[0].snapped_km2, records[1].snapped_km2),
             (151.0, 10.0)
         );
+        // The release limits scale with the catchment.
+        assert!((records[0].max_release_m3s - 50.0 * 15.1).abs() < 1e-9);
+        assert_eq!(records[1].max_release_m3s, 50.0);
         let bad = "id,name,rule_curve,min_release_m3s,flood_release_days,inflow_catchment_km2,source\na,A,,,,-3,x\n";
         assert!(apply_operation(&mut records, bad).is_err());
     }
