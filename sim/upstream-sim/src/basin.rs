@@ -882,7 +882,12 @@ impl Basin {
         let new_fraction = (1.0 - body.reference_area_m2() / area_m2).clamp(0.05, 1.0);
         let old_fraction = self.land_fraction[reach];
         if new_fraction < old_fraction {
-            let flooded_mm = self.columns[reach].total() * (old_fraction - new_fraction);
+            // The land water of the flooded share goes into the reach: as `storage_mm` counts it,
+            // only on the share of the unit that is neither glacier nor wetland.
+            let open = self.glaciers.as_ref().map_or(1.0, |g| 1.0 - g.share[reach]);
+            let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[reach]);
+            let flooded_mm =
+                self.columns[reach].total() * (old_fraction - new_fraction) * open * dry;
             self.river.storage[reach] += flooded_mm * self.river.reaches[reach].area_km2 * 1000.0;
         } else {
             scale_state(&mut self.columns[reach], old_fraction / new_fraction);
@@ -1075,8 +1080,10 @@ impl Basin {
                 continue;
             }
             if new_w < 1e-6 {
-                // Land vanished under ice: its water joins the reach.
-                let mm = self.columns[i].total() * self.land_fraction[i] * old_w;
+                // Land vanished under ice: its water joins the reach (wetland share excluded, as
+                // `storage_mm` counts it).
+                let dry = self.wetlands.as_ref().map_or(1.0, |w| 1.0 - w.share[i]);
+                let mm = self.columns[i].total() * self.land_fraction[i] * old_w * dry;
                 self.river.storage[i] += mm * self.river.reaches[i].area_km2 * 1000.0;
                 self.columns[i] = State::default();
             } else if old_w >= 1e-6 {

@@ -52,10 +52,14 @@ func _built_share(actions, unit: int) -> float:
 
 
 func _pick_units(sim, actions) -> void:
+	# Only the player's units take orders (a country package has foreign units).
+	var owners: PackedStringArray = actions.unit_owners()
+	var own := func(u: int) -> bool:
+		return u >= owners.size() or owners[u] == ""
 	var ww_ok := func(u: int) -> bool:
-		return not actions.wastewater_info(u).get("upgrades", PackedStringArray()).is_empty()
+		return own.call(u) and not actions.wastewater_info(u).get("upgrades", PackedStringArray()).is_empty()
 	var land_ok := func(u: int) -> bool:
-		return _built_share(actions, u) < 0.5
+		return own.call(u) and _built_share(actions, u) < 0.5
 	_ww_unit = -1
 	_land_unit = -1
 	for u in [8] + range(sim.unit_count()):

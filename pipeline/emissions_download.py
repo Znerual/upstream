@@ -19,7 +19,12 @@ import argparse
 import hashlib
 import json
 import pathlib
+import socket
 import urllib.request
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 API = "https://zenodo.org/api/records/{record}"

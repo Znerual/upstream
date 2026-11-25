@@ -15,11 +15,16 @@ Usage: uv run --project pipeline python -I pipeline/landcover_hilda_fetch.py [OU
 
 import io
 import pathlib
+import socket
 import struct
 import sys
 import urllib.request
 import zipfile
 import zlib
+
+# A server that does not answer must fail fast, not block the step: every socket without its own timeout
+# (urlretrieve, HEAD requests) gives up after this many seconds of connecting or waiting for data.
+socket.setdefaulttimeout(60)
 
 URL = "https://download.pangaea.de/dataset/921846/files/hildap_vGLOB-1.0-f_netcdf.zip"
 MEMBER = "hildaplus_GLOB-1-0-f_states.nc"

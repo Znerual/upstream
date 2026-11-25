@@ -64,7 +64,7 @@ func _run() -> int:
 		if is_nan(r["discharge"]) or r["discharge"] < 0.0 or is_nan(r["precipitation"]):
 			return _fail("implausible season " + label)
 		if absf(r["balance_error"]) > 1e-6:
-			return _fail("water balance error %g in %s" % [r["balance_error"], label])
+			return _fail("water balance error " + str(r["balance_error"]) + " in " + label)
 		if seasons_csv != null:
 			var status: Dictionary = climate.status()
 			seasons_csv.store_line("%d,%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%.4f,%.4f,%.3f,%.2f" % [r["year"], r["code"], r["start"], r["days"], r["precipitation"], r["rain"], r["snowfall"], r["melt"], r["evapotranspiration"], r["discharge"], status["temperature"], status["co2"]])

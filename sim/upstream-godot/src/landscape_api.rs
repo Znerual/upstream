@@ -80,7 +80,7 @@ impl UpstreamActions {
     }
 
     /// The wastewater plants of a unit: `{plants, persons, level, upgrades}` with the levels
-    /// that are an improvement.
+    /// that are an improvement (none on a neighbour's unit).
     #[func]
     fn wastewater_info(&self, unit: i64) -> VarDictionary {
         let mut d = VarDictionary::new();
@@ -102,9 +102,14 @@ impl UpstreamActions {
         d.set("plants", q.plants[unit as usize].len() as i64);
         d.set("persons", persons);
         d.set("level", &g(level_name(level)));
+        // A neighbour's plants are simulated, not governed: no upgrades to order there.
+        let own = self
+            .campaign
+            .as_ref()
+            .is_none_or(|c| c.ownership().is_own(unit as usize));
         let upgrades: PackedStringArray = LEVELS_UP
             .iter()
-            .filter(|(_, l)| level_rank(*l) > level_rank(level))
+            .filter(|(_, l)| own && level_rank(*l) > level_rank(level))
             .map(|(n, _)| g(n))
             .collect();
         d.set("upgrades", &upgrades);

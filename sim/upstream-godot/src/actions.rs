@@ -537,6 +537,8 @@ pub struct SeasonOutcome {
     pub treatment: Vec<TreatmentLevel>,
     /// Population-weighted share that drinks safe water.
     pub safe_share: f64,
+    /// What the season handed to the society model (supply, health, ecology, energy).
+    pub summary: upstream_game::summary::SeasonSummary,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -2389,6 +2391,7 @@ impl Campaign {
             turn,
             treatment,
             safe_share,
+            summary,
         });
         Ok(self.last.as_ref().expect("just set"))
     }

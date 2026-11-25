@@ -1364,7 +1364,12 @@ class Catchment:
         raw = getattr(self, "cordex_raw", ROOT / "data/raw/euro-cordex")
         converted = self.dir / "cordex"
         with_libs = ["uv", "run", "-q", "--project", "pipeline", "--with", "netcdf4", "--with", "cftime", "python", "-I"]
-        run(*with_libs, "pipeline/cordex_download.py", raw, "--bbox", box)
+        # The download completes what is missing; when the ESGF does not answer, the fit goes on with the runs on disk
+        # (cordex_convert.py takes the complete ones) and the download is repeated another time.
+        try:
+            run(*with_libs, "pipeline/cordex_download.py", raw, "--bbox", box)
+        except SystemExit as failed:
+            print(f"climate_patterns: EURO-CORDEX download incomplete ({failed}); fitting the runs on disk", flush=True)
         run(*with_libs, "pipeline/cordex_convert.py", raw, converted, "--bbox", box,
             "--margin", cfg.get("regional_margin_deg", 0.25))
         run(CLI, "climate", "patterns-regional", "--data", converted, "--table", base, "--out", target,
