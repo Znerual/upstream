@@ -39,6 +39,8 @@ PARAMS = ROOT / "regions" / REGION / "params"
 # (`raster_window`, `climate_patterns_from`).
 PACKAGES = ["ybbs-greimpersdorf", "ybbs-opponitz", "oetztaler-ache-tumpen"]
 COUNTRY = ROOT / "regions" / REGION / "country.toml"
+# The finer map (5 km units, package austria-5km): same domain, donors and zones; its own folder and package.
+COUNTRY_5KM = ROOT / "regions" / REGION / "country-5km.toml"
 # Steps of build_region.py for a game package with committed parameters: the default list without `calibrate`
 # (and without the MODFLOW comparison `wells`/`modflow`, a validation), plus the optional `quality`, `weather` and
 # `climate_patterns` whose outputs the package carries.
@@ -201,6 +203,18 @@ def step_country(args) -> None:
     python("build_country.py", str(COUNTRY.relative_to(ROOT)), "--steps", ",".join(steps), "--threads", str(args.threads))
 
 
+def step_country_5km(args) -> None:
+    """The 5 km country model and its package (build_country.py on country-5km.toml): the country steps without
+    `terrain` (the grid is shared with the 10 km model), reusing its donors, zones, climate patterns and weather
+    generator; needs the country step first."""
+    if args.game_only:
+        print("--game-only: the 5 km country model is skipped")
+        return
+    steps = [s for s in COUNTRY_STEPS if s != "terrain"]
+    python("build_country.py", str(COUNTRY_5KM.relative_to(ROOT)), "--steps", ",".join(steps), "--threads",
+           str(args.threads))
+
+
 def step_packages(args) -> None:
     """The game packages (the display step) into data/export/<name>/."""
     for name in PACKAGES:
@@ -232,6 +246,9 @@ STEPS = [
     Step("catchments", step_catchments.__doc__, 20.0, 4.0, False),
     # SPARTACUS national files 5 GB, HYRAS-DE 7.5 GB, ERA5-Land country lattice 3.5 GB, INVEKOS 5 GB, processed 9 GB.
     Step("country", step_country.__doc__, 35.0, 12.0, False),
+    # Processed 5 km folder about 6 GB (grid inputs linked from the 10 km folder), package 3.4 GB; SPARTACUS and HYRAS
+    # are exported again for its forcing (37 GB while the step runs).
+    Step("country_5km", step_country_5km.__doc__, 10.0, 6.0, False),
     Step("packages", step_packages.__doc__, 0.1, 0.2, False),
     Step("check", step_check.__doc__, 0.0, 0.2, True),
 ]
@@ -243,6 +260,7 @@ FUNCTIONS = {
     "downloads": step_downloads,
     "catchments": step_catchments,
     "country": step_country,
+    "country_5km": step_country_5km,
     "packages": step_packages,
     "check": step_check,
 }

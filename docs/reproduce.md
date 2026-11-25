@@ -51,6 +51,7 @@ finished step leaves `data/.reproduce/<step>.done`; the build scripts it calls k
 | downloads | 2.5 GB | 30 min | `pipeline/raw_fetch.py`: the sources no build step fetches (section 4) |
 | catchments | 20 GB | 4 h + CDS queue | `build_region.py` for `ybbs-greimpersdorf` and `ybbs-opponitz`, all steps but `calibrate` |
 | country | 35 GB | 12 h | `build_country.py` for `regions/austria/country.toml`, all steps but `zones` and `seeds` |
+| country_5km | 10 GB | 6 h | `build_country.py` for `regions/austria/country-5km.toml` (the finer map, package `austria-5km`), the country steps but `terrain`; after `country` |
 | packages | 100 MB | 10 min | the display step: `data/export/ybbs-opponitz/`, `data/export/ybbs-greimpersdorf/` |
 | check | 0 | 10 min | `frontend/check.sh` |
 
