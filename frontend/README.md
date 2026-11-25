@@ -20,7 +20,27 @@ Versions used: Godot 4.7.2 stable (Linux x86_64 editor binary), godot-rust (gdex
 ## Data
 
 The game reads a package directory (default `data/export/ybbs-opponitz/` at the repository
-root, override with the environment variable `UPSTREAM_DATA`). It has two parts. `C` is a
+root, override with the environment variable `UPSTREAM_DATA`).
+
+**Map detail.** A map may come in more than one unit size: the country at 10 km units
+(`data/export/austria`, 1,216 units) and at 5 km units (`data/export/austria-5km`, 4,776 units;
+`docs/modules/country.md`, "Unit size"). Packages next to each other whose display terrain covers the
+same map (`terrain.json`: projection, origin, size and cell) are variants of one map
+(`scripts/map_detail.gd`). When the package the game starts with has variants, it plays
+
+1. the one named by `UPSTREAM_MAP_DETAIL=coarse` (fewest units) or `fine` (most units); `ask` shows the
+   choice;
+2. else the remembered choice (`user://settings.cfg`, section `map`, key `detail`);
+3. else, in an interactive game, the player picks on a start screen in the ink design (one card per
+   variant with its units, unit size and the weather data it holds in memory; "Remember my choice").
+   Automated runs (screenshots, `UPSTREAM_SEASONS`, the checks) keep the package they were given.
+
+The About window ("About this map", status line) lists the variants under "Map detail" with a button
+that remembers another one and restarts the game. The adapter detection of the GPU core can later set the
+default of step 3 by hardware. Example: `UPSTREAM_DATA=data/export/austria UPSTREAM_MAP_DETAIL=fine`
+starts the 5 km map.
+
+The package has two parts. `C` is a
 catchment directory written by `pipeline/build_region.py` (for example
 `data/processed/ybbs-opponitz`); the region's lithology-to-karst table is
 `regions/austria/lithology_karst.csv`.

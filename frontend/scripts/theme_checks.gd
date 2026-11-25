@@ -6,7 +6,8 @@ extends SceneTree
 ## 1. Scripts: no colour literal (`Color(0.1, ...)`, `Color("#...")`), no `StyleBoxFlat.new()` and no
 ##    `ThemeDB.fallback_font` in the interface scripts; colours, boxes and fonts come from style.gd.
 ##    A line that needs a literal for data (not for looks) carries the comment `# ink: data`.
-## 2. The running game: the default package is loaded with the main scene, two seasons are played,
+## 2. The running game: the start screen of the map detail (map_detail.gd) is walked first; then the
+##    default package is loaded with the main scene, two seasons are played,
 ##    and in every state (the map, each window, the build panel of every tool, the newspaper, the
 ##    About window, the introduction, an enlarged chart) every visible control is walked. A colour
 ##    override must be a token of the palette, a font override one of the design's fonts, a box
@@ -20,6 +21,8 @@ extends SceneTree
 
 const Style := preload("res://scripts/style.gd")
 const InkBox := preload("res://scripts/ink_box.gd")
+const MapDetail := preload("res://scripts/map_detail.gd")
+const DataPaths := preload("res://scripts/data_paths.gd")
 
 ## Scripts that are not interface code (checks, tools) or that define the design itself.
 const EXEMPT := ["style.gd", "ink_box.gd", "make_theme.gd", "theme_checks.gd", "check_scripts.gd",
@@ -56,6 +59,18 @@ func _run() -> void:
 	OS.set_environment("UPSTREAM_INTRO", "0")
 	# The reference screen of the design (1440 x 810); headless runs start smaller.
 	root.size = Vector2i(1440, 810)
+	# The start screen of the map detail (map_detail.gd), with the package's variants or, for a map in one
+	# detail, the package twice.
+	var list: Array = MapDetail.variants(DataPaths.package_dir())
+	if list.size() < 2:
+		list = [list[0], list[0]]
+	var detail = MapDetail.new()
+	root.add_child(detail)
+	detail.setup("Map detail check", list)
+	var none := Node.new()
+	await _walk(none, "map detail start screen")
+	none.free()
+	detail.queue_free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var ready := false

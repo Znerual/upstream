@@ -43,6 +43,7 @@ extends Node3D
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
+const MapDetail := preload("res://scripts/map_detail.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
@@ -104,6 +105,17 @@ func _ready() -> void:
 		note.text = outcome
 		return
 	var dir := DataPaths.package_dir()
+	# A map in more than one detail (the country at 10 and 5 km units): the wanted one, else the
+	# player chooses on the start screen (map_detail.gd).
+	var resolved := MapDetail.resolve(dir)
+	if resolved == "":
+		var screen = MapDetail.new()
+		add_child(screen)
+		screen.setup(DataPaths.catchment_title(dir), MapDetail.variants(dir))
+		resolved = await screen.chosen
+	dir = resolved
+	# Every later DataPaths.package_dir() (views, checks) reads the chosen package.
+	OS.set_environment(DataPaths.ENV_VAR, dir)
 	# A package made from other region tables, inputs or exporter code than the checkout is offered
 	# for re-export (native.gd); automated runs only warn (frontend/check.sh checks the package).
 	var stale := Native.package_problem(dir)

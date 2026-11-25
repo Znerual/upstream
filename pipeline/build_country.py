@@ -32,6 +32,7 @@ Outputs in data/processed/<name>/.
 """
 
 import argparse
+import contextlib
 import csv
 import json
 import pathlib
@@ -126,7 +127,9 @@ class Country:
             if dst.exists() or dst.is_symlink() or not src.exists():
                 return
             dst.parent.mkdir(parents=True, exist_ok=True)
-            dst.symlink_to(src.resolve())
+            # Two builds of the folder (validate and the layers in parallel) may link the same file at once.
+            with contextlib.suppress(FileExistsError):
+                dst.symlink_to(src.resolve())
 
         def walk(src: pathlib.Path, rel: pathlib.Path):
             if rel.as_posix() in SHARED_SKIP or any(p.startswith("units-") for p in rel.parts):
