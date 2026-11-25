@@ -108,12 +108,18 @@ balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier me
   drawn on the GPU and every unit runs the hourly step. The flood record of the player actions comes from the same
   model (its cache key names the engine; it is kept in the user cache beside the CPU path's record,
   `flood_cache.rs`), so the flood statistics and the game's floods agree.
-- **Preview members**: a benchmark at the first start of a package on an adapter (cached per package, adapter and
-  thread count in `compute.json`) times preview days of the CPU path and of the GPU path at two batch sizes, then
-  at the estimate. The GPU path takes as many members as fit into `gpu_budget_s` (3 s per preview, both ensembles)
-  or into the CPU path's own time for its 24 members where that is longer, at most `gpu_members_max` (200)
-  (`regions/common/actions.toml`, `[preview]`). With `auto` the CPU path runs where the GPU path would allow fewer
-  members than the CPU path.
+- **Preview members**: two benchmarks at the first start of a package on an adapter (cached per package, adapter
+  and thread count in `compute.json`). The first (`choose_members`, before the flood record, which comes from the
+  chosen path's model) times a few preview days of the game's basin on both paths and decides the path: with
+  `auto` the CPU path runs where the GPU path would allow fewer members than the CPU path. The second
+  (`fit_members`, once the game is complete) times one ensemble of the preview as it runs (the scenario basin
+  without an action, the preview's weather, targets and four seasons of 91 days, one run each after a warm-up)
+  on the CPU path with one member per thread and on the GPU path at two batch sizes, then at the estimate. The
+  GPU path takes as many members as fit into `gpu_budget_s` (3 s per preview, both ensembles) or into the CPU
+  path's own time for its 24 members where that is longer, at least 24, at most `gpu_members_max` (200)
+  (`regions/common/actions.toml`, `[preview]`). The first benchmark alone had timed the game's basin at load,
+  before the campaign attaches the rest of its water system: on the country package it estimated a preview at
+  about half its time.
 - **Interface**: the loading screen shows "Computing on <adapter>" or "Computing on the CPU" as soon as the path is
   chosen; the About window has the row "Computing" (path, preview members, why) and the setting for the next start
   (Automatic, Graphics card, Processor). The preview note names the member count.
@@ -141,9 +147,9 @@ section 4):
 
 | Package | CPU path, 24 members | GPU path: members, time | GPU path at the CPU path's 24 members |
 |---|---:|---:|---:|
-| Ybbs at Opponitz | 0.5 to 0.7 s | 200 members, 3.0 s | |
-| Ybbs at Greimpersdorf | 0.8 to 0.9 s | 117 members, 2.4 s | 0.3 s (`ensemble_bench`, one ensemble 0.15 s) |
-| Country | 20.6 to 22 s; 16.4 s after the allocation and sediment work (section 7) | 25 members, 23 s; 33 members, 22.5 to 28 s after it | |
+| Ybbs at Opponitz | 0.5 to 0.7 s | 200 members, 3.0 s (measured 4.4 s with the benchmark of the game's basin); 198 members, estimated 3.0 s, measured 3.0 s with the preview benchmark | |
+| Ybbs at Greimpersdorf | 0.8 to 0.9 s | 117 members, 2.4 s; 128 members, estimated 3.0 s, measured 2.5 s with the preview benchmark | 0.3 s (`ensemble_bench`, one ensemble 0.15 s) |
+| Country | 20.6 to 22 s; 14.3 to 16.4 s after the allocation and sediment work (section 7) | 25 members, 23 s; after it and the preview benchmark 24 members (the minimum), estimated 12.9 s, measured 13.0 to 13.6 s | |
 
 Cost per member-day of one ensemble (`ensemble_bench`, Greimpersdorf, 24 to 200 members): CPU path 0.027 ms, GPU
 path 0.018 ms, constant over the member counts. On the country package a member-day costs 1.3 ms (CPU path) and
@@ -185,16 +191,18 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   largest parts; both now do less work for the same bits. The GPU path's CPU part of a country member-day is now
   about 1.2 ms on one thread: water allocation 0.40 to 0.45 ms, routing 0.30 ms (of it 0.20 ms the lakes'
   bisection of `Lake::solve_storage`, 55 weir evaluations with two `powf` each), aquifer 0.12 ms, sediment
-  0.11 ms, the rest 0.25 ms; the GPU step of a block 0.075 ms per member-day, during which the CPU waits. The
-  country preview gets 33 members instead of 24 in the same time. Further steps, by size: the allocation's
+  0.11 ms, the rest 0.25 ms; the GPU step of a block 0.075 ms per member-day, during which the CPU waits. Timed
+  as the preview runs, the GPU path of the country (every unit hourly) is about as fast as the CPU path: it keeps
+  the minimum of 24 members, and `auto` would better pick the CPU path there (the path is chosen before the flood
+  record, from the first benchmark). Further steps, by size: the allocation's
   memory traffic (7,296 claims and their results built and dropped every day per member; a claim layout without
   per-claim vectors and results kept between days), the lake bisection (fewer weir evaluations with the same
   bits, under a margin argument), overlapping the GPU block with the CPU part of the previous season. A batched
   aquifer or routing on the GPU would gain at most the 0.4 ms of those parts and needs a round trip per day,
   since the allocation of the next day depends on the routed outflow.
-- **The benchmark underestimates the country preview** on the GPU path after this work: 33 members estimated at
-  15.8 s, measured 22.5 to 28 s (shared machine). The probe times 24 days of the game's basin; the preview runs
-  91-day seasons of the scenario basin twice. Before, the estimate matched (21.5 s against 22.5 s).
+- **The CPU path's preview estimate** is low on the country package (9.8 s estimated, 14.3 s measured): one round
+  of six members per thread times less than the four rounds of a preview. It only sets the GPU path's target, so
+  the GPU path gets fewer members than it could (about 17 by the estimate, 26 by the measurement; 24 either way).
 - **The season of one basin is slower on the GPU path** (country 1.16 to 1.55 s over 70 years, Ybbs 0.014 to 0.04 s): every day
   sends the state to the GPU and back (about 1 ms of latency on the NVIDIA laptop GPU) for the game's basin and
   again for the natural reference of the ecology, and the hourly step of every unit costs CPU time in the rest of

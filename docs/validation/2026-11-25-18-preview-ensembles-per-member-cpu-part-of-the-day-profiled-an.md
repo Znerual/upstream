@@ -39,9 +39,25 @@ the machine was shared with two calibrations, so wall times vary by 20 % or more
 | Country, CPU path, one thread, ms per member-day | 3.26 | 2.81 |
 | Country, GPU path, one thread, ms per member-day | 2.76 | 1.66 |
 | Country, CPU path preview (24 members, 6 threads) | 18.8 s | 16.4 s |
-| Country, GPU path preview members (benchmark, 6 threads) and time | 24, 22.5 s | 33, 22.5 to 27.8 s |
+| Country, GPU path preview members (benchmark, 6 threads) and time | 24, 22.5 s | 33, 22.5 to 27.8 s (estimated 15.8 s) |
 | Greimpersdorf, GPU path preview members and time | 121, 3.6 s | 191, 3.9 s |
 | Opponitz, GPU path preview members and time | 200, 4.4 s | 200, 2.8 s |
+
+**Preview benchmark** (commit after this entry's first two): the member counts above came from the
+benchmark of the game's basin at load, before the campaign attaches the rest of its water system;
+on the country package it estimated 33 members at 15.8 s, measured 22.5 to 28 s. A second benchmark
+(`compute::fit_members`) now times one ensemble of the preview as it runs, once the game is complete:
+
+| Package (GPU path, 6 threads) | Members | Estimated | Measured |
+|---|---:|---:|---:|
+| Country | 24 (the minimum; about 17 fit) | 12.9 s | 13.0 s, 13.6 s |
+| Opponitz | 198 | 3.0 s | 3.0 s |
+| Greimpersdorf | 128 | 3.0 s | 2.5 s |
+
+CPU path previews (24 members) at the same time: country 14.3 s (estimated 9.8 s), Opponitz 0.35 s
+(0.3 s), Greimpersdorf 0.51 s (0.4 s). The GPU path of the country, with every unit hourly, is thus
+about as fast as the CPU path. The preview benchmark costs about 12 s at the first start of the
+country on six threads (well under 1 s on the Ybbs packages).
 | Greimpersdorf / Opponitz, CPU path preview (24 members) | 0.72 s / 0.43 s | 0.92 s / 0.35 s |
 
 Gates: `cargo fmt`, `clippy -D warnings`, `cargo test --workspace`, `frontend/check.sh` green;

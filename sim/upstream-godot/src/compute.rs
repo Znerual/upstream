@@ -15,9 +15,13 @@
 //!   one (software renderers are never used); none: the CPU path;
 //! - a short benchmark at the first start of a package on an adapter (cached in
 //!   `<user cache>/compute.json`): a few days of preview members on both paths give the cost of a
-//!   member-day; the GPU path takes as many members as fit into the time the CPU path needs for its
-//!   24 (at least 24, at most 200). With `auto` the GPU path is taken only when it allows more
-//!   members than the CPU path, else the CPU path runs.
+//!   member-day; with `auto` the GPU path is taken only when it allows more members than the CPU
+//!   path, else the CPU path runs ([`choose_members`], before the flood record, which comes from
+//!   the chosen path's model);
+//! - once the game is complete, a second benchmark times one ensemble of the preview as the
+//!   preview runs it (the scenario basin, the preview's weather, targets and seasons of 91 days)
+//!   on both paths ([`fit_members`]): the GPU path takes as many members as fit into the time the
+//!   CPU path needs for its 24 (at least 24, at most 200).
 //!
 //! The user cache is the folder of the flood record (`$UPSTREAM_CACHE_DIR`, else
 //! `$XDG_CACHE_HOME/upstream`, else `~/.cache/upstream`).
@@ -148,10 +152,12 @@ impl Probe {
         (2 * seasons * 91) as f64
     }
 
-    /// Estimated seconds of a preview on the CPU path with `members` members (the time is
-    /// proportional to the members).
+    /// Estimated seconds of a preview on the CPU path with `members` members: the members run
+    /// on the threads in rounds of `cpu_members` (one per thread), the last round as long as a
+    /// full one.
     pub fn cpu_preview_s(&self, members: usize, seasons: usize) -> f64 {
-        self.cpu_day_s * members as f64 / self.cpu_members.max(1) as f64
+        self.cpu_day_s
+            * members.div_ceil(self.cpu_members.max(1)) as f64
             * Self::preview_days(seasons)
     }
 
@@ -389,6 +395,82 @@ pub fn choose_members(game: &mut Game, dir: &std::path::Path, budget: &Budget) {
     );
 }
 
+/// Key of the preview benchmark of the package in `dir` on the adapter.
+fn fit_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
+    let id = crate::flood_cache::package_id(dir);
+    format!("preview 1 {id} {adapter} {threads} threads")
+}
+
+/// Sets the preview members of the GPU path from one ensemble of the preview as it runs (cached
+/// per package, adapter and thread count; run on a miss): `basin` is the preview's scenario basin
+/// (without an action) and `history` its weather. The path chosen by [`choose_members`] stays;
+/// nothing on the CPU path.
+///
+/// [`choose_members`] alone fell short on the country package (2026-11-25): its days of the
+/// game's basin at load cost about half of a preview's member-day (the water system, floodplains
+/// and hazards the campaign attaches afterwards were missing), so 33 members were estimated at
+/// 15.8 s and took 22.5 to 28 s.
+pub fn fit_members(
+    game: &mut Game,
+    dir: &std::path::Path,
+    budget: &Budget,
+    basin: &upstream_sim::basin::Basin,
+    history: &[Vec<Vec<upstream_sim::land::Forcing>>],
+) {
+    let cpu_members = budget.cpu_members;
+    let Some(engine) = game.compute.engine.clone() else {
+        return;
+    };
+    let threads = std::thread::available_parallelism().map_or(1, usize::from);
+    let key = fit_key(dir, &game.compute.adapter, threads);
+    let mut cache = read_cache();
+    let cached: Option<Probe> = cache
+        .get("probes")
+        .and_then(|p| p.get(&key))
+        .and_then(|v| serde_json::from_value(v.clone()).ok());
+    let probe = match cached {
+        Some(p) => p,
+        None => {
+            let outlet = game.package().outlet;
+            let nested = game.compute.cpu_nested.clone();
+            match run_preview_probe(basin, nested, outlet, history, &engine, threads, budget) {
+                Ok(p) => {
+                    if !cache
+                        .get("probes")
+                        .is_some_and(serde_json::Value::is_object)
+                    {
+                        cache["probes"] = serde_json::json!({});
+                    }
+                    cache["probes"][&key] = serde_json::to_value(p).unwrap_or_default();
+                    write_cache(&cache);
+                    p
+                }
+                Err(e) => {
+                    eprintln!("compute: preview benchmark failed ({e}); members kept");
+                    return;
+                }
+            }
+        }
+    };
+    let n = probe.members(budget);
+    game.compute.probe = Some(probe);
+    game.compute.members = n.max(cpu_members);
+    let path = game
+        .compute
+        .reason
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .to_string();
+    game.compute.reason = format!(
+        "{path}; {} preview members estimated at {:.1} s a preview (CPU path: {} members, {:.1} s)",
+        game.compute.members,
+        probe.gpu_preview_s(game.compute.members, budget.seasons),
+        cpu_members,
+        probe.cpu_preview_s(cpu_members, budget.seasons)
+    );
+}
+
 /// Back to the CPU path: the engine detached and the nesting of the CPU path restored.
 fn fall_back(game: &mut Game, reason: String) {
     let members = game.compute.members;
@@ -457,6 +539,81 @@ fn run_probe(
     };
     // The cost per member grows somewhat with the batch (memory): where the estimate lies far
     // beyond the measured sizes, measure at the estimate and fit again.
+    let n = first.members(budget);
+    if n > 2 * large {
+        let at_n = time(n)?;
+        return Ok(Probe {
+            gpu_large_day_s: at_n,
+            large: n,
+            ..first
+        });
+    }
+    Ok(first)
+}
+
+/// One ensemble of the preview on both paths: `basin` as the preview runs it, the preview's
+/// targets (outlet discharge, undelivered demand) and seasons of 91 days, one run of each size
+/// after a short warm-up of the GPU pipelines (a preview is not the best of two runs either).
+fn run_preview_probe(
+    basin: &upstream_sim::basin::Basin,
+    cpu_nested: Option<Vec<bool>>,
+    outlet: usize,
+    history: &[Vec<Vec<upstream_sim::land::Forcing>>],
+    engine: &GpuLand,
+    threads: usize,
+    budget: &Budget,
+) -> Result<Probe, String> {
+    let mut basin = basin.clone();
+    basin.quality = None;
+    let seasons = budget.seasons.max(1);
+    let days = (seasons * 91) as f64;
+    let targets = [Target::Discharge(outlet), Target::Shortage];
+    let cfg = |members: usize, seasons: usize, days: usize| {
+        let mut c = EnsembleConfig::new(members, seasons, days, 1);
+        c.threads = threads;
+        c
+    };
+    // CPU path: the basin as the CPU path runs it (its own nesting); one member per thread.
+    let mut cpu_basin = basin.clone();
+    cpu_basin.land_engine = None;
+    if let (Some(sd), Some(n)) = (cpu_basin.subdaily.as_mut(), cpu_nested) {
+        sd.nested = n;
+    }
+    let cpu_members = threads.max(2);
+    let t = Instant::now();
+    ensemble::run(
+        &cpu_basin,
+        history,
+        &targets,
+        &cfg(cpu_members, seasons, 91),
+    )?;
+    let cpu_day_s = t.elapsed().as_secs_f64() / days;
+    let (small, large) = (threads.max(8), 4 * threads.max(8));
+    ensemble::run_batched(&basin, history, &targets, &cfg(small, 1, 2), engine, true)?;
+    let time = |n: usize| -> Result<f64, String> {
+        let t = Instant::now();
+        ensemble::run_batched(
+            &basin,
+            history,
+            &targets,
+            &cfg(n, seasons, 91),
+            engine,
+            true,
+        )?;
+        Ok(t.elapsed().as_secs_f64() / days)
+    };
+    let gpu_small_day_s = time(small)?;
+    let gpu_large_day_s = time(large)?;
+    let first = Probe {
+        cpu_day_s,
+        cpu_members,
+        gpu_small_day_s,
+        gpu_large_day_s,
+        small,
+        large,
+        threads,
+    };
+    // Far beyond the measured sizes: measure at the estimate and fit again.
     let n = first.members(budget);
     if n > 2 * large {
         let at_n = time(n)?;
