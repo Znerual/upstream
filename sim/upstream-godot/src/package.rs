@@ -608,6 +608,10 @@ pub struct Package {
     pub latitude_deg: Vec<f64>,
     /// Karst share of every unit, 0 to 1.
     pub karst_share: Vec<f64>,
+    /// Share of every unit in the lithology classes with a percolation capacity of their own and
+    /// their weighted capacity, mm/day (`unit_attributes.csv`, optional;
+    /// `upstream_sim::land::blended_percolation`).
+    pub percolation: Option<(Vec<f64>, Vec<f64>)>,
     /// Map pattern of the aquifer per unit (`unit_geology.csv`: the mean log10 conductivity and
     /// specific yield of the lithology classes, NaN for a unit without mapped cells); `None` without
     /// the file or an aquifer table. The calibrations move it to their aquifer values.
@@ -696,6 +700,14 @@ impl Package {
         if karst_share.iter().any(|s| !(0.0..=1.0).contains(s)) {
             return Err("unit_attributes.csv: karst_share outside 0..1".into());
         }
+        // Percolation of the listed lithology classes (optional columns).
+        let percolation = match (
+            attributes.column("percolation_share"),
+            attributes.column("percolation_mm_day"),
+        ) {
+            (Ok(_), Ok(_)) => Some((column("percolation_share")?, column("percolation_mm_day")?)),
+            _ => None,
+        };
         let aquifer_pattern = if dir.join("unit_geology.csv").exists() {
             parse_aquifer_pattern(&text("unit_geology.csv")?, units)?
         } else {
@@ -726,6 +738,7 @@ impl Package {
             elevation_m,
             latitude_deg,
             karst_share,
+            percolation,
             aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
@@ -1063,6 +1076,7 @@ mod tests {
             elevation_m: vec![200.0, 2000.0],
             latitude_deg: vec![30.0, 60.0],
             karst_share: vec![0.0, 0.5],
+            percolation: None,
             observed_m3s: vec![5.0],
             zones: None,
             owners: None,

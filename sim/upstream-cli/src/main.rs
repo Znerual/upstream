@@ -1708,6 +1708,40 @@ fn karst_share_per_unit(
     Ok(forcing::unit_class_mean(labels, &raw.bytes, &value, units))
 }
 
+/// Share of every unit's mapped cells in the lithology classes of the region's percolation table
+/// and their share-weighted percolation capacity (mm/day): the inputs of
+/// `land::blended_percolation`.
+pub(crate) fn percolation_per_unit(
+    labels: &[usize],
+    units: usize,
+    prefix: &str,
+    table_path: &str,
+) -> Result<(Vec<f64>, Vec<f64>), String> {
+    let raw = RawGrid::read(prefix)?;
+    if raw.bytes.len() != labels.len() {
+        return Err("lithology raster does not match the unit label grid".into());
+    }
+    let table = upstream_sim::land::PercolationTable::parse(
+        &fs::read_to_string(table_path).map_err(|e| format!("{table_path}: {e}"))?,
+    )?;
+    let classes = raw.header["classes"]
+        .as_object()
+        .ok_or("lithology header has no classes")?;
+    // Every mapped class counts in the denominator (0 where not listed); 255 stays unmapped.
+    let (mut listed, mut value) = (vec![0.0; 255], vec![0.0; 255]);
+    for (k, name) in classes {
+        let i: usize = k.parse().map_err(|_| "bad class index")?;
+        if let (true, Some(p)) = (i < 255, table.get(name.as_str().unwrap_or(""))) {
+            listed[i] = 1.0;
+            value[i] = p;
+        }
+    }
+    Ok((
+        forcing::unit_class_mean(labels, &raw.bytes, &listed, units),
+        forcing::unit_class_mean(labels, &raw.bytes, &value, units),
+    ))
+}
+
 /// Aquifer conductivity and specific-yield pattern per unit from a lithology raster on the label
 /// grid and the region's aquifer table (class means; unknown classes take the `default` row).
 fn aquifer_pattern_per_unit(

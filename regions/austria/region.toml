@@ -93,6 +93,8 @@ boundary_ratings = "regions/austria/sediment_boundaries.csv"
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"
 aquifer_table = "regions/austria/lithology_aquifer.csv"
+# Percolation of sand and gravel on their share of a unit (country runs and package; docs/modules/country.md, 6.9).
+percolation_table = "regions/austria/lithology_percolation.csv"
 # Lithology class whose aquifer-table row describes the valley fill of the MODFLOW 6 valley
 # aquifer (alluvial and terrace gravels, which the 1:500,000 map does not resolve in narrow valleys).
 valley_fill_class = "Quaternary: Quaternary i.g. (Alluvium, Pleistocene along main drainage systems, moraines)"
