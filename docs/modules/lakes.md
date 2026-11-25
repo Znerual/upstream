@@ -165,6 +165,32 @@ in the catchment TOML) builds `data/processed/<catchment>/waterbodies/`:
 Not modelled: removal of dams (GDW `REM_YEAR`), several bodies in one unit, cascades inside a unit,
 hydropower operation, flood storage above full supply level.
 
+## Operation of single reservoirs and transfer tunnels (2026-11-24)
+
+**Operating rules.** The rule curve of a reservoir comes from its purpose (`[rule_curve]` of
+`regions/common/waterbodies.toml`). Where the purpose curve does not fit a reservoir, the region table
+`regions/<country>/reservoir_operation.csv` gives its own rule: `id` (the water body id), `rule_curve` (twelve
+monthly target shares of the live storage, January first, separated by `;`), `min_release_m3s`,
+`flood_release_days` and the `source` (stated values and what was derived from them). Empty cells keep the
+purpose default. `upstream-cli waterbodies --operation TABLE` applies it to the derived records
+(`waterbodies_cmd::apply_operation`), so the region table of water bodies, the country runs and the game carry the
+same rule. The table holds operation only; a plant model (hydropower) can attach to the same reservoir ids. Austria:
+Ottenstein and Dobra (the Kamp chain is held near full for energy, with pre-lowering only before floods; the purpose
+curves of the source data, Alpine hydropower and irrigation, drew them down every winter), Vranov and Nove Mlyny
+(storage zones held full, published minimum flows), Dalesice (daily pumped storage), Brno and Vir I, Sylvenstein
+(normal level, flood zone kept free) and the Forggensee (full from 1 June to 15 October, drawn down in winter, after
+its operating rule of 2021).
+
+**Transfer tunnels** (`sim/upstream-sim/src/diversion.rs`). Alpine storage reservoirs are fed by collector tunnels
+from neighbouring valleys. A tunnel takes, every day, at most its capacity and at most the share of its intake unit's
+outflow that drains to the intakes (intake catchment over the area at the unit outlet), and delivers it into the
+reservoir on the next day, directly (not through the side-stream share). Water in transit counts in the network
+storage. The region lists the tunnels as `[[diversion]]` in `regions/<country>/supply.toml` (the table of the supply
+lines), with sources; `pipeline/supply_transfers.py` snaps each intake to the cell whose upstream area matches the
+published intake catchment and writes `supply/diversions.csv`; the country runs take it with `--diversions`, the game
+package carries it as `landscape/waterbodies/diversions.csv`, and `WaterbodySchedule::with_diversions` puts the tunnels
+in service in their year. Only tunnels with a published capacity are listed.
+
 ## How to add a region
 
 1. In `regions/<country>/region.toml` add `[waterbodies] sources = [...]` (the sources above are

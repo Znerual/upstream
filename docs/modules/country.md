@@ -214,6 +214,17 @@ Zillertal collect from neighbouring valleys) are not modelled, so the storage re
 share; one body per unit drops the Wasserfallboden beside the Mooserboden; the zone calibrations and the seed choice of
 round 4 ran without water bodies.
 
+**Reservoir operation, transfer tunnels and recalibration with the water bodies (round 6, 2026-11-25).** Reservoirs
+whose purpose curve did not fit take their own rule from `regions/austria/reservoir_operation.csv` (the Kamp chain,
+Vranov, Nove Mlyny, Dalesice, Brno, Vir I, Sylvenstein, the Forggensee), and three transfer tunnels with a published
+capacity feed the Gepatsch, the Mooserboden (with the Wasserfallboden as one storage of 166 hm3) and the Koelnbrein
+from neighbouring valleys (`[[diversion]]` of `regions/austria/supply.toml`; `docs/modules/lakes.md`, "Operation of
+single reservoirs and transfer tunnels"). The two zones were calibrated again and the seed of every set chosen again
+with the water bodies and tunnels in the runs (the zone calibration places those of its part). The Bavarian zone now
+takes a rain correction at its lower bound (0.61) and a thick, slow aquifer (200 m, drain time 995 days); with it
+the steady start of the spin-up stops at 400 steps with a storage error of 35 mm instead of 0.2 mm, and the
+transient cycles settle it (3 cycles, last change 2.3 mm).
+
 Regionalisation in Austria was compared by Parajka, Merz and Bloeschl (2005, Hydrology and Earth System
 Sciences 9, 157-171): spatial proximity (kriging, nearest neighbour) and physical similarity of catchment
 attributes performed best and similarly, regression of parameters on attributes worst; Oudin et al. (2008,
@@ -316,6 +327,8 @@ the regionalisation and shows in the water balance of the validation gauges.
    0.602; the Austrian Danube r 0.88 (0.82), its KGE 0.63 to 0.73 because alpha rose to 1.23 to 1.33; the Krems at
    Imbach 0.29 (-0.12), the Mur 0.81 to 0.82 (0.76). Round 5 (lakes and reservoirs in the country runs): 0.662 and
    0.609; the Austrian Danube 0.71 to 0.80 (alpha 1.15 to 1.25), the Inn at Schaerding 0.70, the Traun at Ebensee 0.70.
+   Round 6 (reservoir operation, transfer tunnels, zones and seeds again with the water bodies): 0.662 and 0.624; the
+   Thaya at Hardegg 0.71 (0.49), the Kamp at Stiefern 0.79 (0.73), the Drau at Amlach 0.73 (0.69), all in 1993-2023.
 4. **Country game package** and loading in the game. Done: `data/export/austria` plays from 1950 with budget,
    laws, demand, towns, glaciers, wetlands, health and the cut inflows; the country package passes
    `frontend/scripts/smoke.gd`, and `frontend/check.sh` passes with the default package unchanged. Since 2026-11-24 the
