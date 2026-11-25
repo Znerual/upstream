@@ -166,10 +166,16 @@ class Marks:
 				continue
 			var x: float = item["x"]
 			var z: float = item["z"]
-			var at := Vector3(x, sim.ground_height(x, z), z)
+			if not (is_finite(x) and is_finite(z)):
+				continue
+			var h: float = sim.ground_height(x, z)
+			var at := Vector3(x, h if is_finite(h) else 0.0, z)
 			if camera.is_position_behind(at):
 				continue
 			var p := camera.unproject_position(at)
+			# A point on the camera plane projects to infinity: no ring for it.
+			if not (is_finite(p.x) and is_finite(p.y)):
+				continue
 			# A ring drawn by hand: the radius wavers a little and the stroke overshoots its start.
 			var ring := PackedVector2Array()
 			for i in 34:
