@@ -192,7 +192,17 @@ storage. The region lists the tunnels as `[[diversion]]` in `regions/<country>/s
 lines), with sources; `pipeline/supply_transfers.py` snaps each intake to the cell whose upstream area matches the
 published intake catchment and writes `supply/diversions.csv`; the country runs take it with `--diversions`, the game
 package carries it as `landscape/waterbodies/diversions.csv`, and `WaterbodySchedule::with_diversions` puts the tunnels
-in service in their year. Only tunnels with a published capacity are listed.
+in service in their year. Only tunnels with a published capacity are listed. A line may also end at a river point
+(`to = {lat, lon}`): the Achensee, which drains north into the Isar in the terrain, feeds the Achenseekraftwerk on the
+Inn since 1927 (out of the basin).
+
+**Published reservoir catchments.** `reservoir_operation.csv` takes an optional `inflow_catchment_km2`: the published
+catchment with the collector intakes of the reservoir's own unit. It replaces the snapped catchment that sets the
+reservoir's share of its unit's water and scales the release limits derived from it (a store fed by collectors must be
+able to release its winter drawdown). Schlegeis 151 km2, Finstertal 139 km2, Gepatsch 279 km2 less the Taschach tunnel
+(validation entry 2026-11-25-14). `country run --reservoir-storage CSV` writes the mean storage of every reservoir by
+month from 1993 (the modelled hydropower reservoirs swing by about 390 Mm3 against about 1,000 Mm3 of published usable
+volume in the Danube basin).
 
 ## How to add a region
 
