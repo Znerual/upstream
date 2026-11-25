@@ -223,12 +223,12 @@ pub fn export_landscape(
                 write(&dir.join("potential.csv"), text)?;
             }
             // Peat soils (GLWD v2 peatland classes).
-            if let Some(peat) = &tables.wetland_peat {
-                if present(peat) {
-                    let ptext = read(peat)?;
-                    parse_shares(&ptext, units)?;
-                    write(&dir.join("peat.csv"), &ptext)?;
-                }
+            if let Some(peat) = &tables.wetland_peat
+                && present(peat)
+            {
+                let ptext = read(peat)?;
+                parse_shares(&ptext, units)?;
+                write(&dir.join("peat.csv"), &ptext)?;
             }
             parts.push("wetlands".into());
         }

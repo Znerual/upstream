@@ -35,7 +35,7 @@ the drained and rewetted peat.
   step; their effect is local (a unit with many drained fields) and would need a drainage map.
 - **Peat rewetting** lowers the emissions of the drained peat by about two thirds (nutrient-rich peat keeps emitting
   methane after rewetting, IPCC) and its nitrate by 26 kg N per ha; the Ybbs packages hold little drained peat under
-  farmland (Opponitz 72 ha, Greimpersdorf 99 ha after the farmland rule).
+  farmland (about 72 ha at Opponitz and about 95 ha at Greimpersdorf after the farmland rule).
 
 ### 2. Country (country run)
 
