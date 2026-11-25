@@ -550,3 +550,32 @@ group = "game"
 licence = "CC BY 4.0 (EEA Industrial Reporting v16, DOI 10.2909/657ac3cb-affa-4295-a4a9-27b4f539adab; the DuckDB copy on Zenodo, DOI 10.5281/zenodo.19151109, also CC BY 4.0)"
 notes = "The EEA hosts (sdi.eea.europa.eu, discodata, industry.eea.europa.eu) were unreachable in November 2026; the Zenodo record holds the unchanged v16 tables (2007-2024, all countries) as one DuckDB database. The loads step exports the country's tables (eprtr_duckdb_export.py, needs uv --with duckdb) and converts them to data/processed/eprtr/<iso2>-water.csv (eprtr_convert.py). eea/ holds the failed attempts of 2026-11-23 (web pages, not data)."
 files = [{ url = "https://zenodo.org/api/records/19151109/files/eprtr.duckdb/content", name = "eprtr-v16-zenodo/eprtr.duckdb", sha256 = "d8665fa46c751c78559f813893aafd7eeb5ce3ec1d9893ea9871ec41228c5a0c" }]
+
+[[source]]
+folder = "geosphere-inspire-200k"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (GeoSphere Austria, INSPIRE Geologic Units 1:200,000 Austria, surface geology)"
+notes = "Harmonised provincial geological maps 1:200,000 (no Carinthia, parts of Tyrol); rasterised by lithology_dolomite.py for the dolomite and limestone test of the sediment supply (upstream-cli sediment prepare --lithology-detail; not adopted, docs/modules/sediment.md)."
+files = [{ url = "https://catalog.geosphere.at/download/gemrnz_inspire/insp_ge_gu_sg200_epsg4258.gpkg", name = "insp_ge_gu_sg200_epsg4258.gpkg" }]
+
+[[source]]
+folder = "pangaea-rofental-totalizers"
+how = "fetch"
+group = "exp"
+licence = "CC BY 3.0 (PANGAEA; Juen, Kaser and Niedertscheider 2017)"
+notes = "Monthly precipitation of the twelve totalizing gauges of the Rofental (Strasser et al. 2018, ESSD 10, 151, Table 4); the precipitation-elevation gradient of the glacier bands (docs/modules/snow-glacier.md)."
+files = [
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876522?format=textfile", name = "876522.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876523?format=textfile", name = "876523.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876524?format=textfile", name = "876524.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876525?format=textfile", name = "876525.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876526?format=textfile", name = "876526.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876527?format=textfile", name = "876527.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876528?format=textfile", name = "876528.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876529?format=textfile", name = "876529.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876530?format=textfile", name = "876530.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876531?format=textfile", name = "876531.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876532?format=textfile", name = "876532.tab" },
+  { url = "https://doi.pangaea.de/10.1594/PANGAEA.876533?format=textfile", name = "876533.tab" },
+]

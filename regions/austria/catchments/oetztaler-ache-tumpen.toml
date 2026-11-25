@@ -59,6 +59,11 @@ glacier_balance = ["vernagtferner", "hintereisferner"]
 # Start the run from the glacier geometry of the 1969 inventory (the run starts in 1961), not from the
 # RGI outlines of about 2000 (docs/modules/snow-glacier.md, "Start geometry").
 glacier_start_inventory = 1969
+# ... on the surface of 1969: the terrain model is of the 2010s, and the 1969 tongues lay up to 150 m higher than the
+# ground they left (bands raised by the ice lost until the 2015 inventory, `[glaciers] surface_inventory` of the region;
+# docs/modules/snow-glacier.md, "Start geometry"). On the terrain model's surface the Hintereisferner had 1.2 km2 below
+# 2,700 m against 0.35 km2 in the WGMS band areas of 1965-1975 and was 390 mm w.e. per year too negative in 1963-1977.
+glacier_start_surface = true
 
 # Observed annual glacier mass balance, offline validation data, not shipped. `wgms_id`: WGMS Fluctuations
 # of Glaciers database 2026-02-10 (doi:10.5904/wgms-fog-2026-02-10, open access with citation), which

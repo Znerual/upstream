@@ -668,6 +668,25 @@ class Catchment:
                             "source": inv["name"], "year": inv["year"],
                             "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
                         }, indent=1))
+            # Surface of the inventory date: the terrain model is younger than the older inventories, so their bands
+            # are raised by the ice lost until `surface_inventory`, the inventory nearest the terrain model's survey
+            # (`upstream-cli glaciers --surface-later`, docs/modules/snow-glacier.md, "Start geometry").
+            later = settings.get("surface_inventory")
+            for inv in settings["inventories"] if later else []:
+                if inv["year"] >= later:
+                    continue
+                for f in self.config["grid"]["unit_blocks"]:
+                    out_s = self.dir / f"glaciers/inventory-{inv['year']}-surface/units-{f}"
+                    if self.missing(f"glaciers/inventory-{inv['year']}-surface/units-{f}/glacier-bands.csv"):
+                        run(CLI, "glaciers", self.dir / f"units-{f}", "--dem", self.dir / "grid/dem",
+                            "--glacier-grid", self.dir / f"glaciers/inventory-{inv['year']}/glacier-grid",
+                            "--surface-later", self.dir / f"glaciers/inventory-{later}/glacier-grid",
+                            "--band-m", settings.get("band_m", 50), "--out", out_s)
+                    if (out_s / "glacier-bands.csv").exists():
+                        (out_s / "glaciers.json").write_text(json.dumps({
+                            "source": inv["name"], "year": inv["year"], "surface_inventory": later,
+                            "hydrological_year_start": settings.get("hydrological_year_start", "10-01"),
+                        }, indent=1))
         # Observed glacier mass balance for calibration and validation (PANGAEA, CC BY 3.0, never shipped).
         for series in self.config.get("glacier_balance", []):
             target = self.dir / f"glaciers/validation/{series['name']}-balance.csv"
@@ -911,7 +930,10 @@ class Catchment:
         if "glacier_bands" in k:
             return ROOT / k["glacier_bands"]
         if "glacier_start_inventory" in k:  # geometry of the inventory of that year (glaciers step)
-            return self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}/units-{k['units']}/glacier-bands.csv"
+            # On the surface of the inventory date with `glacier_start_surface = true`.
+            suffix = "-surface" if k.get("glacier_start_surface") else ""
+            return (self.dir / f"glaciers/inventory-{k['glacier_start_inventory']}{suffix}/units-{k['units']}"
+                    / "glacier-bands.csv")
         return self.dir / f"glaciers/units-{k['units']}/glacier-bands.csv"
 
     def package_params(self) -> list:
@@ -1007,6 +1029,9 @@ class Catchment:
                 args += ["--glacier-thickness", k["glacier_thickness"]]
             if "glacier_ice_albedo" in k:
                 args += ["--glacier-ice-albedo", k["glacier_ice_albedo"]]
+            # A measured precipitation gradient of the glacier bands (per m), fixed instead of calibrated.
+            if "glacier_precip_gradient" in k:
+                args += ["--glacier-gradient", k["glacier_precip_gradient"]]
             # Observed bare-ice albedo per outline and year (`upstream-cli glacier albedo`, path
             # relative to the catchment folder) and the albedo-dependent snow melt.
             if k.get("glacier_albedo"):

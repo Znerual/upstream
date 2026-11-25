@@ -35,6 +35,7 @@ use crate::quality::river::{
 use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySystem};
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
+use crate::river_leakage::{LeakageParams, RiverLeakage};
 use crate::sediment::{SedimentDay, SedimentLayer, UnitInput as SedimentInput};
 use crate::snow::{SnowInput, SnowParams, Snowpack};
 use crate::stormwater::DetentionBasin;
@@ -646,6 +647,11 @@ pub struct BasinDay {
     /// Water the managed-recharge works of every unit took from its reach (empty without them),
     /// m3; it enters the aquifer the next day.
     pub managed_recharge: Vec<RechargeFlows>,
+    /// River water that entered every aquifer cell today (taken from its reach yesterday), mm
+    /// over the unit; included in `aquifer_recharge_mm` (empty without river leakage).
+    pub aquifer_leak_mm: Vec<f64>,
+    /// River water taken today by the cells below the rivers, m3 (it enters them tomorrow).
+    pub river_leak_m3: f64,
     /// Hours of the nested units (`None` for the others; empty without the sub-daily layer).
     pub subdaily: Vec<Option<UnitHours>>,
 }
@@ -704,6 +710,9 @@ pub struct Basin {
     /// Managed aquifer recharge ([`crate::managed_recharge`]): river water and treated effluent
     /// taken at the reaches and put into the aquifer cells; `None`: none.
     pub managed_recharge: Option<RechargeLayer>,
+    /// River leakage into the aquifer cells below their rivers ([`crate::river_leakage`]);
+    /// `None`: rivers only receive the drains.
+    pub river_leakage: Option<RiverLeakage>,
     /// Hourly step nested in the daily model for some units ([`crate::subdaily`]); `None` (and
     /// units not nested) run the daily model unchanged.
     pub subdaily: Option<SubdailyLayer>,
@@ -742,6 +751,7 @@ impl Basin {
             drain_capture: 0.0,
             sediment: None,
             managed_recharge: None,
+            river_leakage: None,
             subdaily: None,
             land_fraction: vec![1.0; n_units],
             total_area_km2,
@@ -846,6 +856,24 @@ impl Basin {
         );
         self.aquifer = Some(aquifer);
         self
+    }
+
+    /// Lets the rivers lose water to the aquifer cells whose heads lie below them
+    /// ([`crate::river_leakage`]). The riverbed conductance follows the mean flow of every reach,
+    /// set by [`Basin::spin_up`] (no leakage before a spin-up) or by
+    /// [`Basin::set_river_leakage_flow`]. Requires an aquifer.
+    pub fn with_river_leakage(mut self, params: LeakageParams) -> Self {
+        assert!(self.aquifer.is_some(), "river leakage needs an aquifer");
+        self.river_leakage = Some(RiverLeakage::new(params, self.columns.len()));
+        self
+    }
+
+    /// Sets the riverbed conductance of every cell from the mean flow of its reach, m3/s.
+    pub fn set_river_leakage_flow(&mut self, mean_m3s: &[f64]) {
+        if let (Some(l), Some(a)) = (self.river_leakage.as_ref(), self.aquifer.as_mut()) {
+            let length: Vec<f64> = self.river.reaches.iter().map(|r| r.length_km).collect();
+            l.set_conductance(a, &length, mean_m3s);
+        }
     }
 
     /// Attaches karst systems; requires an aquifer for the non-karst share of recharge.
@@ -1289,7 +1317,7 @@ impl Basin {
             let (mut recharge, mut pumping) = (vec![0.0; units], vec![0.0; units]);
             let mut outflow = vec![
                 0.0;
-                if self.river.channel.is_some() {
+                if self.river.channel.is_some() || self.river_leakage.is_some() {
                     units
                 } else {
                     0
@@ -1302,6 +1330,11 @@ impl Basin {
                 }
                 for (sum, r) in recharge.iter_mut().zip(&d.aquifer_recharge_mm) {
                     *sum += r;
+                }
+                // River water reaches the cells as recharge; the steady state takes the river
+                // leakage as its own head-dependent term instead.
+                for (sum, r) in recharge.iter_mut().zip(&d.aquifer_leak_mm) {
+                    *sum -= r;
                 }
                 for (sum, p) in pumping.iter_mut().zip(&d.aquifer_pumping_m3s) {
                     *sum += p;
@@ -1317,9 +1350,13 @@ impl Basin {
             recharge.iter_mut().for_each(|r| *r /= count);
             pumping.iter_mut().for_each(|p| *p /= count);
             if !outflow.is_empty() {
-                // The Muskingum-Cunge reaches take the cycle's mean flow as reference discharge.
+                // The Muskingum-Cunge reaches take the cycle's mean flow as reference discharge,
+                // the riverbed of the leaking rivers its width.
                 outflow.iter_mut().for_each(|q| *q /= count);
-                self.river.set_channel_reference(&outflow);
+                if self.river.channel.is_some() {
+                    self.river.set_channel_reference(&outflow);
+                }
+                self.set_river_leakage_flow(&outflow);
             }
             if let Some(aquifer) = self.aquifer.as_mut() {
                 let change = steady_for.as_ref().map_or(f64::INFINITY, |old| {
@@ -1780,6 +1817,26 @@ impl Basin {
                 self.columns[i].lower += mm / land;
             }
         }
+        // River leakage: yesterday's take enters the cells; today's requests, from the heads of
+        // the start of the day, join the withdrawals of the reaches.
+        let mut leak_requested = 0.0;
+        let mut leak_delivered = vec![0.0; n];
+        if let (Some(leak), Some(aquifer)) = (self.river_leakage.as_mut(), self.aquifer.as_ref()) {
+            leak_delivered = leak.take_water();
+            day.aquifer_leak_mm = leak_delivered
+                .iter()
+                .zip(&self.river.reaches)
+                .map(|(m3, r)| m3 / (r.area_km2 * 1000.0))
+                .collect();
+            for (i, mm) in day.aquifer_leak_mm.iter().enumerate() {
+                recharge[i] += mm;
+                day.recharge += mm * self.river.reaches[i].area_km2 / self.total_area_km2;
+            }
+            for (input, m3) in inputs.iter_mut().zip(leak.request(aquifer, 86_400.0)) {
+                input.withdrawal_m3 += m3;
+                leak_requested += m3;
+            }
+        }
         if let Some(aquifer) = &mut self.aquifer {
             let balance = aquifer.step(&recharge, &pumping, 86_400.0);
             day.aquifer_recharge_mm = recharge.clone();
@@ -1813,7 +1870,15 @@ impl Basin {
                     c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
                 gw[i].cell_drain = balance.drain_per_cell[i];
                 gw[i].cell_pumping = pumping[i] * 86_400.0 * ratio;
-                gw[i].cell_recharge = recharge[i] * self.river.reaches[i].area_km2 * 1000.0;
+                // The river water carries its own nitrate (`cell_leak_n_g`), not the leaching.
+                gw[i].cell_recharge =
+                    recharge[i] * self.river.reaches[i].area_km2 * 1000.0 - leak_delivered[i];
+                gw[i].cell_leak = leak_delivered[i];
+            }
+            if let Some(leak) = self.river_leakage.as_ref() {
+                for (g, n_g) in gw.iter_mut().zip(&leak.delivered_n_g) {
+                    g.cell_leak_n_g = *n_g;
+                }
             }
             for ((q, drained), reach) in runoff
                 .iter_mut()
@@ -1917,12 +1982,33 @@ impl Basin {
                 mar.ssc_mg_l.clone_from(&d.ssc_mg_l);
             }
         }
+        // River leakage: the cells get their share of what each reach could supply; the water
+        // stays in the basin (river to aquifer), so it is not a withdrawal of the water use.
+        let mut leak_taken = Vec::new();
+        if let Some(leak) = self.river_leakage.as_mut() {
+            let share: Vec<f64> = (0..n)
+                .map(|i| {
+                    let asked = inputs[i].withdrawal_m3;
+                    if asked > 0.0 {
+                        (river.withdrawn_m3[i] / asked).clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            let outflow: Vec<f64> = river.outflow.iter().map(|q| q * 86_400.0).collect();
+            leak_taken = leak.record(&share, &outflow);
+            day.river_leak_m3 = leak_taken.iter().sum();
+            day.withdrawn_m3 -= day.river_leak_m3;
+        }
         let recharge_requested: f64 = recharge_requested.iter().sum();
         let pumped_requested: f64 = pumping.iter().sum::<f64>() * 86_400.0;
-        let requested_river: f64 =
-            inputs.iter().map(|i| i.withdrawal_m3).sum::<f64>() - recharge_requested;
-        day.supply_deficit_m3 += (requested_river - (river_withdrawn - recharge_taken)).max(0.0)
-            + (pumped_requested - pumped_actual).max(0.0);
+        let requested_river: f64 = inputs.iter().map(|i| i.withdrawal_m3).sum::<f64>()
+            - recharge_requested
+            - leak_requested;
+        day.supply_deficit_m3 +=
+            (requested_river - (river_withdrawn - recharge_taken - day.river_leak_m3)).max(0.0)
+                + (pumped_requested - pumped_actual).max(0.0);
         // Turbidity of every reach (its lake where there is one) from the suspended sediment, and
         // of the karst springs after storms.
         let turbidity: Vec<f64> = match (&day.sediment, &self.sediment) {
@@ -1955,6 +2041,9 @@ impl Basin {
                 if let Some(mar) = self.managed_recharge.as_mut() {
                     let (n_g, tds_g) = mar.take_pending_mass();
                     g.inject(&n_g, &tds_g);
+                }
+                if let Some(leak) = self.river_leakage.as_ref() {
+                    g.inject(&leak.delivered_n_g, &leak.delivered_tds_g);
                 }
                 for (i, w) in gw.iter().enumerate() {
                     let d = g.step_unit(i, w);
@@ -2046,6 +2135,17 @@ impl Basin {
                 let n_mg: Vec<f64> = c.iter().map(|x| x.n).collect();
                 let tds: Vec<f64> = c.iter().map(|x| x.tds).collect();
                 mar.queue_mass(&day.managed_recharge, &n_mg, &tds);
+            }
+            // River leakage carries the nitrate and solids of the river water into the cells.
+            if let Some(leak) = self.river_leakage.as_mut()
+                && !leak_taken.is_empty()
+            {
+                let c: Vec<_> = (0..n)
+                    .map(|i| rq.concentration(i, self.river.storage[i].max(1.0)))
+                    .collect();
+                let n_mg: Vec<f64> = c.iter().map(|x| x.n).collect();
+                let tds: Vec<f64> = c.iter().map(|x| x.tds).collect();
+                leak.queue_mass(&leak_taken, &n_mg, &tds);
             }
             // Drinking-water chain from the day's allocation and the sources' water.
             if let (Some(sys), Some(ws), Some(alloc)) = (
@@ -2235,6 +2335,10 @@ impl Basin {
                 .managed_recharge
                 .as_ref()
                 .map_or(0.0, RechargeLayer::pending_total_m3)
+            + self
+                .river_leakage
+                .as_ref()
+                .map_or(0.0, RiverLeakage::pending_total_m3)
             + self
                 .storm_basins
                 .iter()
@@ -3603,6 +3707,100 @@ mod tests {
         assert_eq!(none, 0.0);
         assert!(taken > 1.0e6, "{taken}");
         assert!(head1 > head0 + 0.01, "{head1} {head0}");
+        assert!(n1 > n0, "{n1} {n0}");
+    }
+
+    /// River leakage: an outlet cell drawn 45 m below its river takes river water and the river's
+    /// nitrate through its bed; the water balance (with the water in transit) and the nitrogen
+    /// in the cell close, and without the riverbed nothing leaks.
+    #[test]
+    fn a_river_above_its_aquifer_loses_water_and_nitrate_to_it() {
+        use crate::quality::coupling::GroundwaterParams;
+        use crate::quality::river::RiverParams;
+        let run = |leaky: bool| {
+            let (mut aquifer, _) = quality_test_aquifer();
+            aquifer.head[2] = aquifer.cells[2].drain_m - 45.0;
+            let mut basin = Basin::new(
+                reaches(),
+                BasinParams {
+                    land: Params::default(),
+                    velocity_ms: 0.8,
+                },
+                State {
+                    soil: 60.0,
+                    ..State::default()
+                },
+            )
+            .with_aquifer(aquifer);
+            let downstream: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+            let mut layer = QualityLayer::new(
+                RiverQuality::new(downstream, vec![0.5, 0.6, 0.8], RiverParams::default()),
+                vec![
+                    Loads {
+                        n_g: 2.0e5,
+                        ..Loads::default()
+                    };
+                    3
+                ],
+                vec![8.0; 3],
+            );
+            layer.groundwater = Some(GroundwaterQuality::new(
+                GroundwaterParams::default(),
+                vec![0.0; 3],
+                &[4.0, 6.0, 8.0],
+                vec![0.0; 3],
+            ));
+            basin = basin.with_quality(layer);
+            if leaky {
+                basin = basin.with_river_leakage(LeakageParams {
+                    bed_conductivity_ms: 1e-4,
+                    bed_thickness_m: 1.0,
+                    max_share_of_flow: 0.5,
+                    min_mean_flow_m3s: 0.0,
+                });
+                basin.set_river_leakage_flow(&[0.2, 0.2, 0.5]);
+            }
+            let start = basin.storage_mm();
+            let (mut p, mut et, mut q_out, mut taken, mut delivered) = (0.0, 0.0, 0.0, 0.0, 0.0);
+            for day in 0..400 {
+                let d = basin.step(&quality_test_forcing(day));
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q_out += d.outflow[2] * 86_400.0 / (basin.total_area_km2() * 1000.0);
+                taken += d.river_leak_m3;
+                delivered += d
+                    .aquifer_leak_mm
+                    .iter()
+                    .zip(reaches())
+                    .map(|(mm, r)| mm * r.area_km2 * 1000.0)
+                    .sum::<f64>();
+                assert!(d.withdrawn_m3.abs() < 1e-6, "leakage is not a water use");
+            }
+            let error = start + p - et - q_out - basin.storage_mm();
+            assert!(error.abs() < 1e-6, "balance error {error} mm");
+            let pending = basin
+                .river_leakage
+                .as_ref()
+                .map_or(0.0, RiverLeakage::pending_total_m3);
+            assert!((taken - delivered - pending).abs() < 1e-6 * taken.max(1.0));
+            let a = basin.aquifer.as_ref().unwrap();
+            let head = a.head[2] - a.cells[2].drain_m;
+            let n_cell = basin
+                .quality
+                .as_ref()
+                .unwrap()
+                .groundwater
+                .as_ref()
+                .unwrap()
+                .cell[2]
+                .nitrate_n_g;
+            (taken, head, n_cell)
+        };
+        let (none, head0, n0) = run(false);
+        let (taken, head1, n1) = run(true);
+        assert_eq!(none, 0.0);
+        assert!(taken > 1.0e5, "{taken}");
+        assert!(head1 > head0 + 0.5, "{head1} {head0}");
         assert!(n1 > n0, "{n1} {n0}");
     }
 

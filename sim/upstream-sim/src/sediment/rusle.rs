@@ -152,9 +152,45 @@ pub fn trap_efficiency(residence_years: f64) -> f64 {
     (1.0 - 0.05 / residence_years.sqrt()).clamp(0.0, 1.0)
 }
 
+/// Trap efficiency of an impoundment through which `flow_m3s` passes on a day (share of the
+/// inflowing sediment it keeps), by the sedimentation index of Churchill (1948, local sediment) in
+/// the continuous form of Espinosa-Villegas and Schnoor (2009) as written by Lewis et al. (2013,
+/// Water Resources Research 49, 1017-1029, eqs. 2 and 3, read): `TE = 1.12 - 8.00 SI^-0.2` with
+/// `SI = tau / u` in s2/ft, the residence time `tau = V / Q` (s) over the mean velocity
+/// `u = Q L / V` (ft/s, the flow over the mean cross-section `V / L`). With the day's flow instead
+/// of the annual mean it is the daily form of Lewis et al. (eq. 6), which lets floods through.
+/// 0 for an empty impoundment or no flow.
+pub fn churchill_trap_efficiency(volume_m3: f64, length_m: f64, flow_m3s: f64) -> f64 {
+    if volume_m3 <= 0.0 || length_m <= 0.0 || flow_m3s <= 0.0 {
+        return 0.0;
+    }
+    const FT_PER_M: f64 = 1.0 / 0.3048;
+    let tau_s = volume_m3 / flow_m3s;
+    let u_ft_s = flow_m3s * length_m / volume_m3 * FT_PER_M;
+    let si = tau_s / u_ft_s;
+    (1.12 - 8.0 * si.powf(-0.2)).clamp(0.0, 1.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Churchill's index against the form of Lewis et al. (2013, eqs. 2-3, constants 9.61e6 and
+    /// 3.17e-8 for years and feet): the same value for a 9 Mm3, 10 km impoundment at 300 m3/s, and
+    /// trapping that falls with the flow.
+    #[test]
+    fn churchill_trap_efficiency_follows_the_published_form() {
+        let (v, l, q): (f64, f64, f64) = (9.0e6, 10_000.0, 300.0);
+        let tau_yr = v / (q * 365.25 * 86_400.0);
+        let u = 3.17e-8 * (q * 365.25 * 86_400.0) / (v / l);
+        let te = (112.0 - 800.0 * (9.61e6 * tau_yr / u).powf(-0.2)) / 100.0;
+        let ours = churchill_trap_efficiency(v, l, q);
+        assert!((ours - te).abs() < 2e-3, "{ours} {te}");
+        assert!(ours > 0.05 && ours < 0.15, "{ours}");
+        assert!(churchill_trap_efficiency(v, l, 3000.0) < ours);
+        assert!(churchill_trap_efficiency(v, l, 30.0) > ours);
+        assert_eq!(churchill_trap_efficiency(0.0, l, q), 0.0);
+    }
 
     #[test]
     fn erosivity_is_zero_below_the_threshold_and_follows_the_power_law() {

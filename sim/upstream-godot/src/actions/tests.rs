@@ -3149,3 +3149,148 @@ fn real_nitrate_carriers() {
         );
     }
 }
+
+/// Diagnostic: the water balance of some units (`UPSTREAM_DEBUG_UNITS`) on a copy of the spun-up
+/// country basin, stepped with the package forcing over the spin-up year, 1961-1990 and 1993-2019:
+/// precipitation (forcing), potential and actual evapotranspiration of the land-cover tiles, the
+/// land runoff that enters the reach directly, the recharge of the aquifer cell, its drain and the
+/// net lateral and pumped outflow (recharge - drain - storage change), all mm/yr over the unit,
+/// with the unit's land parameters (docs/validation, recharge of the Pannonian lowland).
+#[test]
+#[ignore = "needs the exported game package"]
+fn real_unit_water_balance() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let dir = std::env::var("UPSTREAM_DATA")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| root.join("data/export/austria"));
+    let units: Vec<usize> = std::env::var("UPSTREAM_DEBUG_UNITS")
+        .unwrap_or_default()
+        .split(',')
+        .filter_map(|v| v.trim().parse().ok())
+        .collect();
+    let (_c, g) = Campaign::load(&dir, &root.join("regions"), "austria", 1).unwrap();
+    let package = g.package();
+    let mut b = g.basin().clone();
+    b.quality = None;
+    let last_year: i32 = std::env::var("UPSTREAM_LAST_YEAR")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(2019);
+    let periods = [(1950, 1950), (1961, 1990), (1993, last_year)];
+    // Per period and unit: P, PET, ET, land runoff, recharge, drain, unit runoff, days, river
+    // leakage.
+    let mut acc = vec![vec![[0.0_f64; 9]; units.len()]; periods.len()];
+    let first = package.dates[0];
+    for (day, date) in package.dates.iter().enumerate() {
+        if date.year > last_year {
+            break;
+        }
+        let forcing = package.forcing(day);
+        let d = b.step(&forcing);
+        let et = b.landcover.as_ref().map(|l| l.last_et().to_vec());
+        for (p, &(y0, y1)) in periods.iter().enumerate() {
+            if date.year < y0 || date.year > y1 {
+                continue;
+            }
+            for (k, &u) in units.iter().enumerate() {
+                let a = &mut acc[p][k];
+                let m3_per_mm = package.reaches[u].area_km2 * 1000.0;
+                let drain = d.aquifer_drain_m3.get(u).copied().unwrap_or(0.0) / m3_per_mm;
+                let spring = d.spring_mm.get(u).copied().unwrap_or(0.0) * package.karst_share[u];
+                let unit_runoff = d.unit_runoff_mm.get(u).copied().unwrap_or(0.0);
+                a[0] += forcing[u].precipitation;
+                a[1] += forcing[u].pet;
+                a[2] += et.as_ref().map_or(f64::NAN, |e| e[u]);
+                a[3] += unit_runoff - drain - spring;
+                a[4] += d.aquifer_recharge_mm.get(u).copied().unwrap_or(0.0);
+                a[5] += drain;
+                a[6] += unit_runoff;
+                a[7] += 1.0;
+                a[8] += d.aquifer_leak_mm.get(u).copied().unwrap_or(0.0);
+            }
+        }
+    }
+    let _ = first;
+    // Countrywide: mean head below the drain level and mean outflow of every unit over the last
+    // period (`UPSTREAM_HEADS_OUT`, CSV), for the losing reaches.
+    if let Ok(path) = std::env::var("UPSTREAM_HEADS_OUT") {
+        let n = package.units();
+        let (mut dh, mut q, mut days) = (vec![0.0; n], vec![0.0; n], 0.0);
+        let start = package
+            .dates
+            .iter()
+            .position(|d| d.year >= 2010)
+            .unwrap_or(0);
+        let mut b2 = b.clone();
+        for day in start..package.dates.len() {
+            if package.dates[day].year > last_year {
+                break;
+            }
+            let d = b2.step(&package.forcing(day));
+            if let Some(a) = b2.aquifer.as_ref() {
+                for u in 0..n {
+                    dh[u] += a.head[u] - a.cells[u].drain_m;
+                    q[u] += d.outflow[u];
+                }
+                days += 1.0;
+            }
+        }
+        let mut out = String::from("unit,head_minus_drain_m,outflow_m3s,area_km2\n");
+        for u in 0..n {
+            out.push_str(&format!(
+                "{u},{:.3},{:.3},{:.1}\n",
+                dh[u] / days,
+                q[u] / days,
+                package.reaches[u].area_km2
+            ));
+        }
+        std::fs::write(path, out).unwrap();
+    }
+    println!("unit,period,p,pet,et,land_runoff,recharge,drain,unit_runoff,leak");
+    for (p, &(y0, y1)) in periods.iter().enumerate() {
+        for (k, &u) in units.iter().enumerate() {
+            let a = &acc[p][k];
+            let yr = |v: f64| v / a[7].max(1.0) * 365.25;
+            println!(
+                "{u},{y0}-{y1},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0}",
+                yr(a[0]),
+                yr(a[1]),
+                yr(a[2]),
+                yr(a[3]),
+                yr(a[4] - a[8]),
+                yr(a[5]),
+                yr(a[6]),
+                yr(a[8])
+            );
+        }
+    }
+    let land = |u: usize| b.unit_land.as_ref().map_or(&b.params.land, |v| &v[u]);
+    for &u in &units {
+        let p = land(u);
+        println!(
+            "unit {u}: fc {:.0} lp {:.2} beta {:.2} k0 {:.2} k1 {:.1} k2 {:.0} uzl {:.1} perc {:.2} rain_corr {:.2} layers {} karst {:.2} area {:.0} km2",
+            p.field_capacity,
+            p.lp_ratio,
+            p.beta,
+            p.k0,
+            p.k1,
+            p.k2,
+            p.upper_threshold,
+            p.percolation,
+            p.rain_correction,
+            p.layers.is_some(),
+            package.karst_share[u],
+            package.reaches[u].area_km2
+        );
+        if let Some(l) = b.landcover.as_ref() {
+            let shares: Vec<String> = l
+                .classes()
+                .iter()
+                .zip(l.shares(u))
+                .filter(|(_, s)| **s > 0.02)
+                .map(|(c, s)| format!("{} {:.2}", c.name, s))
+                .collect();
+            println!("  cover: {}", shares.join(", "));
+        }
+    }
+}

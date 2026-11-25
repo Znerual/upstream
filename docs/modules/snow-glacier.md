@@ -220,7 +220,9 @@ from the first to the second half of the balance years; it did not help, `docs/v
 `glacier_snow_model`, `glacier_terrain`, `glacier_thickness`, `glacier_ice_albedo`, and `glacier_bands` for a band table built
 elsewhere),
 `--glacier-holding`, `--glacier-refreeze` (snowpack liquid holding and temperature-index refreezing of the glacier
-snow), `--glacier-gradient-max` (upper bound of the precipitation gradient on the calibration vector), `--pet hargreaves` and
+snow), `--glacier-gradient-max` (upper bound of the precipitation gradient on the calibration vector), `--glacier-gradient G`
+(a measured gradient, per m, fixed instead of calibrated; recorded as `glacier_precip_gradient_fixed = 1`; pipeline key
+`glacier_precip_gradient`), `--pet hargreaves` and
 `--from-year` for a forcing package (the package starts in 1950; the glacier start geometry belongs to the 1960s). The parameter file
 stores the structure flags (`glacier_firn`, `glacier_radiation` and the radiation options), which a later `--params` run, the country
 model and the game take as defaults; all three rebuild the same layer from it (`GlacierConfig`).
@@ -494,6 +496,26 @@ Austria only. The inventory areas inside the catchment also check the modelled a
 run of the glacier fix: 117, 109 and 98 km2 in 1998, 2006 and 2015 against 114, 102 and 82; after the glacier physics 97, 86 and
 74: too fast before 1998, too slow after 2006).
 
+**Surface of the inventory date.** The bands take their elevation from the terrain model (BEV ALS DTM, state flights of
+the 2010s), but an old outline covers ice whose surface lay far higher: the tongues have thinned by up to 150 m since
+1969. On the terrain model's surface the 1969 Hintereisferner had 1.18 km2 below 2,700 m, against 0.35 km2 in the WGMS
+band areas of 1965 to 1975 (Fluctuations of Glaciers 2026-02-10, `mass_balance_band`), and its tongue melted at the
+temperatures of the ground it left. `upstream-cli glaciers --surface-later GRID` raises every band of an outline by the
+ice lost until a later inventory (`glacier_layer::surface_lowering_m`): the lost volume is the difference of the
+volume-area volumes of the outline's area and of the part of it that is still ice in the later inventory (Bahr et al.
+1997), spread over the bands by the delta-h function of the outline's size class (Huss et al. 2010, eq. 1), the inverse
+of the retreat the model runs forward. The pipeline builds these tables for the inventories older than `[glaciers]
+surface_inventory` of the region (Austria: 2015, the inventory nearest the terrain model's survey; assumed) under
+`glaciers/inventory-<year>-surface/`; `[calibration] glacier_start_surface = true` starts from them. Oetztaler Ache: the
+bands rise by 23 m on average, the tongues of the Hintereisferner and the Vernagtferner by 150 and 118 m, and the
+Hintereisferner keeps 0.52 km2 below 2,600 m (WGMS 0.35). Recalibrated on the raised bands (2026-11-25, docs/validation,
+"... Hintereisferner start surface ..."; seed 3 of three adopted): HEF -621 / -1049 against -380 / -1137 mm w.e. in
+1963-1992 / 1993-2023 (before -619 / -977), its warming sensitivity -399 against -506 mm w.e. per K (before -360), VF
+-142 / -995 against -149 / -875 (before -155 / -929), discharge KGE 0.953 / 0.927. The calibration-period bias of the HEF
+stays; the measured precipitation gradient of the Rofental totalisers (4.9 % per 100 m) adds accumulation only to the
+Vernagtferner, which lies 233 m above its unit's mean elevation, and is not used. Not yet in the country model
+(`build_country.py` takes the uncorrected 1969 tables and the glacier donor is unchanged) or the packages.
+
 ## Glacier data and pipeline
 
 Source `rgi7` (`[sources] glaciers = "rgi7"` in `regions/<country>/region.toml`), step `glaciers` of
@@ -520,6 +542,12 @@ Observed mass balance for calibration and validation (`pipeline/pangaea_balance.
 CC BY 3.0, offline, not shipped): Reinwarth et al. 2015, Vernagtferner 1964-2014
 (doi:10.1594/PANGAEA.854639) and Fischer et al. 2013, Hintereisferner 1952/53-2010/11
 (doi:10.1594/PANGAEA.818898, one dataset per year).
+
+Monthly precipitation of the twelve totalizing gauges of the Rofental (1,900 to 3,080 m; Juen, Kaser and Niedertscheider
+2017, PANGAEA 10.1594/PANGAEA.876522 to .876533, CC BY 3.0, supplement to Strasser et al. 2018, ESSD 10, 151-171;
+`data/raw/pangaea-rofental-totalizers`, offline only) give the measured precipitation-elevation gradient (4.9 % per 100 m)
+and the check of the forcing against the gauges on the glaciers. WGMS band areas and balances (`mass_balance_band`) give
+the hypsometry of the Hintereisferner by year.
 
 Not used: Farinotti et al. 2019 thickness (CC BY-NC-SA 4.0, ETH Research Collection
 10.3929/ethz-b-000315707) is only an optional offline input through the `thickness_m` column; the

@@ -869,7 +869,8 @@ impl SupplyQuality {
         let mut mean_gw = vec![UnitGroundwater::default(); n];
         let mut mean_runoff = 0.0;
         // Annual precipitation, potential evapotranspiration and precipitation surplus (the water
-        // leaving the soil: the unit's runoff with its groundwater drain) of every unit, mm.
+        // leaving the soil: the unit's runoff with its groundwater drain, less the river water that
+        // leaked into its cell) of every unit, mm.
         let year_days = 365.25;
         let mut water_mm = vec![[0.0_f64; 3]; n];
         for day in cycle {
@@ -879,7 +880,12 @@ impl SupplyQuality {
                 let w = &mut water_mm[u];
                 w[0] += day[u].precipitation * year_days / day_count;
                 w[1] += day[u].pet * year_days / day_count;
-                w[2] += d.unit_runoff_mm.get(u).copied().unwrap_or(0.0) * year_days / day_count;
+                // River water that leaked into the cell and drains back is not water leaving
+                // the soil.
+                w[2] += (d.unit_runoff_mm.get(u).copied().unwrap_or(0.0)
+                    - d.aquifer_leak_mm.get(u).copied().unwrap_or(0.0))
+                    * year_days
+                    / day_count;
             }
             for u in 0..n {
                 mean_q[u] += d.outflow[u] / day_count;
@@ -890,6 +896,8 @@ impl SupplyQuality {
                 m.cell_drain += w.cell_drain / day_count;
                 m.cell_pumping += w.cell_pumping / day_count;
                 m.cell_recharge += w.cell_recharge / day_count;
+                m.cell_leak += w.cell_leak / day_count;
+                m.cell_leak_n_g += w.cell_leak_n_g / day_count;
                 m.karst_volume += w.karst_volume / day_count;
                 m.karst_spring += w.karst_spring / day_count;
                 m.karst_input += w.karst_input / day_count;

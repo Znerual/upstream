@@ -283,6 +283,20 @@ fn prepare(options: &Options) -> Result<(), String> {
     }
     let slope = channel_slopes(&units_dir, units)?;
     let rock = lithology_factors(options, &labels, units)?;
+    // Run-of-river impoundments per unit (`--impoundments CSV`: unit,impounded_km,impoundments;
+    // pipeline/impoundments_units.py from the NGP 2021 survey).
+    let mut impounded = vec![(0.0, 0.0); units];
+    if let Some(path) = options.0.get("impoundments") {
+        for row in read_table(path)? {
+            let u = crate::field(&row, "unit")? as usize;
+            if u < units {
+                impounded[u] = (
+                    crate::field(&row, "impounded_km")?,
+                    crate::field(&row, "impoundments")?,
+                );
+            }
+        }
+    }
     // Streams and the field banks along them (riparian strips, docs/modules/land-levers.md).
     let field: Vec<bool> = cell_group
         .iter()
@@ -302,7 +316,7 @@ fn prepare(options: &Options) -> Result<(), String> {
         fs::write(format!("{out}/boundaries.csv"), text).map_err(|e| e.to_string())?;
     }
     let mut csv = String::from(
-        "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share\n",
+        "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share,impounded_km,impoundments\n",
     );
     let mut means = (0.0, 0.0, 0.0, 0.0);
     for u in 0..units {
@@ -314,8 +328,8 @@ fn prepare(options: &Options) -> Result<(), String> {
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
         csv.push_str(&format!(
-            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3},{:.3},{:.4}\n",
-            slope[u], rock[u], banks[u].0, banks[u].1
+            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{}\n",
+            slope[u], rock[u], banks[u].0, banks[u].1, impounded[u].0, impounded[u].1
         ));
         means.0 += kls * cells;
         means.1 += klsd * cells;
@@ -324,14 +338,16 @@ fn prepare(options: &Options) -> Result<(), String> {
         for (g, f) in land_groups.iter().zip(&per[u]) {
             if f.cells > 0.0 {
                 csv.push_str(&format!(
-                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3},{:.3},{:.4}\n",
+                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{}\n",
                     f.cells / cells,
                     f.kls(),
                     f.klsd(),
                     slope[u],
                     rock[u],
                     banks[u].0,
-                    banks[u].1
+                    banks[u].1,
+                    impounded[u].0,
+                    impounded[u].1
                 ));
             }
         }
@@ -533,6 +549,11 @@ fn read_table(path: &str) -> Result<Vec<BTreeMap<String, String>>, String> {
 /// mean over the unit's cells of the factor of their lithology class (`class,factor`, the class
 /// names of the raster header; classes not listed and cells without a class count 1, the global
 /// mean of the BQART lithology factor). Without the options every unit gets 1.
+///
+/// A more detailed map can refine it (`--lithology-detail PREFIX --lithology-detail-table CSV`,
+/// same raster and table formats): a cell whose detailed class is listed in the detail table takes
+/// that factor instead (for example dolomite and limestone where the base map has one class of
+/// carbonate rock; docs/modules/sediment.md).
 fn lithology_factors(
     options: &Options,
     labels: &[usize],
@@ -543,32 +564,20 @@ fn lithology_factors(
     else {
         return Ok(vec![1.0; units]);
     };
-    let header = read_header(prefix)?;
-    let classes = header["classes"]
-        .as_object()
-        .ok_or("lithology header: no classes")?;
-    let mut by_name: BTreeMap<String, f64> = BTreeMap::new();
-    for row in read_table(table)? {
-        let name = row.get("class").cloned().unwrap_or_default();
-        by_name.insert(name, crate::field(&row, "factor")?);
-    }
-    let mut factor = [1.0f64; 256];
-    for (code, name) in classes {
-        if let (Ok(c), Some(n)) = (code.parse::<usize>(), name.as_str())
-            && c < 256
-            && let Some(f) = by_name.get(n)
-        {
-            factor[c] = *f;
-        }
-    }
-    let bytes = fs::read(format!("{prefix}.bin")).map_err(|e| format!("{prefix}.bin: {e}"))?;
-    if bytes.len() != labels.len() {
-        return Err("lithology raster does not match the terrain grid".into());
-    }
+    let (base, factor) = class_factors(prefix, table, labels.len(), Some(1.0))?;
+    let detail = match (
+        options.0.get("lithology-detail"),
+        options.0.get("lithology-detail-table"),
+    ) {
+        (Some(p), Some(t)) => Some(class_factors(p, t, labels.len(), None)?),
+        (None, None) => None,
+        _ => return Err("--lithology-detail needs --lithology-detail-table".into()),
+    };
     let (mut sum, mut cells) = (vec![0.0; units], vec![0.0; units]);
-    for (l, b) in labels.iter().zip(&bytes) {
+    for (k, (l, b)) in labels.iter().zip(&base).enumerate() {
         if *l < units {
-            sum[*l] += factor[*b as usize];
+            let refined = detail.as_ref().and_then(|(bytes, f)| f[bytes[k] as usize]);
+            sum[*l] += refined.unwrap_or(factor[*b as usize].unwrap_or(1.0));
             cells[*l] += 1.0;
         }
     }
@@ -581,6 +590,39 @@ fn lithology_factors(
             }
         })
         .collect())
+}
+
+/// Class raster `prefix` (`.bin` u8 and `.json` with `classes`) and the factor of every class code
+/// from `table` (`class,factor`); codes of classes not in the table get `unlisted`.
+fn class_factors(
+    prefix: &str,
+    table: &str,
+    cells: usize,
+    unlisted: Option<f64>,
+) -> Result<(Vec<u8>, [Option<f64>; 256]), String> {
+    let header = read_header(prefix)?;
+    let classes = header["classes"]
+        .as_object()
+        .ok_or(format!("{prefix}: no classes"))?;
+    let mut by_name: BTreeMap<String, f64> = BTreeMap::new();
+    for row in read_table(table)? {
+        let name = row.get("class").cloned().unwrap_or_default();
+        by_name.insert(name, crate::field(&row, "factor")?);
+    }
+    let mut factor = [unlisted; 256];
+    for (code, name) in classes {
+        if let (Ok(c), Some(n)) = (code.parse::<usize>(), name.as_str())
+            && c < 256
+            && let Some(f) = by_name.get(n)
+        {
+            factor[c] = Some(*f);
+        }
+    }
+    let bytes = fs::read(format!("{prefix}.bin")).map_err(|e| format!("{prefix}.bin: {e}"))?;
+    if bytes.len() != cells {
+        return Err(format!("{prefix}: raster does not match the terrain grid"));
+    }
+    Ok((bytes, factor))
 }
 
 /// Sediment ratings of the boundary inflows (`--boundaries TABLE --boundary-ratings CSV`): the
@@ -968,16 +1010,18 @@ impl Recorder {
             wetland_trapped: end.wetland_trapped - s0.wetland_trapped,
             exported: end.exported - s0.exported,
             lake_deposit: end.lake_deposit - s0.lake_deposit,
+            impounded: end.impounded - s0.impounded,
             ..end
         };
         println!(
-            "sediment ({years:.1} years recorded): eroded {:.0} t/yr, delivered to the reaches {:.0} t/yr (karst {:.0}, wetlands {:.0}), outlet {:.0} t/yr, lakes {:.0} t/yr; wrote {dir}",
+            "sediment ({years:.1} years recorded): eroded {:.0} t/yr, delivered to the reaches {:.0} t/yr (karst {:.0}, wetlands {:.0}), outlet {:.0} t/yr, lakes {:.0} t/yr, run-of-river impoundments {:.0} t/yr; wrote {dir}",
             b.eroded / years.max(1e-9),
             b.delivered / years.max(1e-9),
             b.karst_retained / years.max(1e-9),
             b.wetland_trapped / years.max(1e-9),
             b.exported / years.max(1e-9),
-            b.lake_deposit / years.max(1e-9)
+            b.lake_deposit / years.max(1e-9),
+            b.impounded / years.max(1e-9)
         );
         Ok(())
     }

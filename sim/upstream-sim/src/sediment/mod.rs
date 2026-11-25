@@ -73,6 +73,9 @@ pub struct TransportParams {
     pub start_runoff_mm_day: f64,
     /// Time scale of the running mean flow, days.
     pub mean_flow_days: f64,
+    /// Share of what the run-of-river impoundments settle that stays on the reach bed, where
+    /// floods take it up again (drawdown flushing); the rest is deposited for good. 0..1.
+    pub impoundment_bed_share: f64,
 }
 
 impl Default for TransportParams {
@@ -86,6 +89,7 @@ impl Default for TransportParams {
             critical_flow_ratio: 2.0,
             start_runoff_mm_day: 1.5,
             mean_flow_days: 365.0,
+            impoundment_bed_share: 0.0,
         }
     }
 }
@@ -241,6 +245,11 @@ impl SedimentParams {
             &mut t.start_runoff_mm_day,
         )?;
         num("transport", "mean_flow_days", &mut t.mean_flow_days)?;
+        num(
+            "transport",
+            "impoundment_bed_share",
+            &mut t.impoundment_bed_share,
+        )?;
         num("deposits", "density_t_m3", &mut p.deposit_density_t_m3)?;
         num(
             "deposits",
@@ -348,6 +357,10 @@ pub struct UnitFactors {
     /// (columns `stream_km`, `field_bank_share`; riparian strips, `crate::land_levers`).
     pub stream_km: f64,
     pub field_bank_share: f64,
+    /// Run-of-river impoundments on the unit's reach: their total length, km, and number
+    /// (columns `impounded_km`, `impoundments`; 0 where absent).
+    pub impounded_km: f64,
+    pub impoundments: f64,
 }
 
 impl UnitFactors {
@@ -420,6 +433,12 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
             }
             if let Some(c) = header.iter().position(|h| *h == "field_bank_share") {
                 out[unit].field_bank_share = num(c)?;
+            }
+            if let Some(c) = header.iter().position(|h| *h == "impounded_km") {
+                out[unit].impounded_km = num(c)?;
+            }
+            if let Some(c) = header.iter().position(|h| *h == "impoundments") {
+                out[unit].impoundments = num(c)?;
             }
         } else {
             out[unit].groups.insert(group, row);
@@ -591,6 +610,8 @@ pub struct Budget {
     pub withdrawn: f64,
     pub floodplain: f64,
     pub lake_deposit: f64,
+    /// Settled in run-of-river impoundments.
+    pub impounded: f64,
     /// Reservoir volume filled by deposits, m3.
     pub reservoir_fill_m3: f64,
 }
@@ -1000,6 +1021,19 @@ impl SedimentLayer {
                 day.ssc_mg_l[i] = self.lake_t[i] / volume.max(1.0) * 1e6;
                 s.out - taken + bypass_t
             } else {
+                // Run-of-river impoundments of the reach keep the share of Churchill's index at
+                // the day's flow (`impounded_volume_m3`).
+                let u = &self.units[i];
+                if u.impounded_km > 0.0 && moving > 0.0 {
+                    let length_m = u.impounded_km * 1000.0;
+                    let volume = impounded_volume_m3(u, q_bar);
+                    let te = rusle::churchill_trap_efficiency(volume, length_m, q);
+                    let kept = moving * te;
+                    moving -= kept;
+                    let mobile = kept * t.impoundment_bed_share.clamp(0.0, 1.0);
+                    self.bed_t[i] += mobile;
+                    self.budget.impounded += kept - mobile;
+                }
                 let taken = if water_after_plain > 0.0 {
                     moving * (river.withdrawn_m3[i] / water_after_plain).min(1.0)
                 } else {
@@ -1027,6 +1061,21 @@ impl SedimentLayer {
         }
         day
     }
+}
+
+/// Volume of the run-of-river impoundments of a unit at the mean flow `q_mean_m3s`, m3: length times
+/// the channel width of the downstream hydraulic geometry (Moody and Troutman 2002) times the mean
+/// depth of a level pool on the sloping bed, the normal depth plus half the head `S L_i` of an
+/// impoundment of mean length `L_i` (the water surface is level, so the depth grows from the
+/// normal depth at the head of the pool to the normal depth plus `S L_i` at the weir).
+pub fn impounded_volume_m3(u: &UnitFactors, q_mean_m3s: f64) -> f64 {
+    if u.impounded_km <= 0.0 {
+        return 0.0;
+    }
+    let length_m = u.impounded_km * 1000.0;
+    let each_m = length_m / u.impoundments.max(1.0);
+    let (w, d) = crate::channel::hydraulic_geometry(q_mean_m3s);
+    length_m * w * (d + 0.5 * u.channel_slope.max(0.0) * each_m)
 }
 
 /// Volume that sets the residence time of a water body: the volume at the sill of a lake, the
