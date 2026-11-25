@@ -338,7 +338,7 @@ pub struct QualityLayer {
     /// strips, K (empty: none; `crate::land_levers`).
     pub shade_k: Vec<f64>,
     /// Groundwater volumes and flows of the last day, per unit.
-    gw_water: Vec<UnitGroundwater>,
+    pub gw_water: Vec<UnitGroundwater>,
 }
 
 /// Vibrio cholerae shed by infected people, carried down the river network.
@@ -1146,10 +1146,29 @@ impl Basin {
     /// groundwater flows `mean` (average of `BasinDay::gw_water` over a warm-up of the
     /// hydrology) and the leaching set in the quality layer.
     pub fn spin_up_groundwater_quality(&mut self, mean: &[UnitGroundwater]) {
+        // Lateral flows between the aquifer cells at the heads of the spin-up (the steady state
+        // of the mean recharge), m3 a day, and the cells by falling head.
+        let (lateral, order) = self.aquifer.as_ref().map_or((Vec::new(), Vec::new()), |a| {
+            let flows = a
+                .links
+                .iter()
+                .zip(a.link_flows_m3s())
+                .map(|(l, q)| {
+                    if q >= 0.0 {
+                        (l.a, l.b, q * 86_400.0)
+                    } else {
+                        (l.b, l.a, -q * 86_400.0)
+                    }
+                })
+                .collect::<Vec<_>>();
+            let mut order: Vec<usize> = (0..a.cells.len()).collect();
+            order.sort_by(|&i, &j| a.head[j].total_cmp(&a.head[i]));
+            (flows, order)
+        });
         if let Some(g) = self.quality.as_mut().and_then(|q| q.groundwater.as_mut()) {
             let cell: Vec<f64> = mean.iter().map(|m| m.cell_drain + m.cell_pumping).collect();
             let karst: Vec<f64> = mean.iter().map(|m| m.karst_spring).collect();
-            g.spin_up(mean, &cell, &karst);
+            g.spin_up(mean, &cell, &karst, &lateral, &order);
         }
     }
 
@@ -1468,6 +1487,7 @@ impl Basin {
         }
         let n_units = runoff.len();
         let mut gw = vec![UnitGroundwater::default(); n_units];
+        let mut lateral_flows: Vec<crate::quality::coupling::LateralFlow> = Vec::new();
         if let Some(k) = &mut self.karst {
             for (i, (r, reach)) in recharge.iter_mut().zip(&self.river.reaches).enumerate() {
                 let share = k.fraction[i].clamp(0.0, 1.0);
@@ -1673,6 +1693,21 @@ impl Basin {
             } else {
                 0.0
             };
+            lateral_flows = aquifer
+                .links
+                .iter()
+                .zip(&balance.link_flow)
+                .map(|(l, &q)| {
+                    if q >= 0.0 {
+                        (l.a, l.b, q)
+                    } else {
+                        (l.b, l.a, -q)
+                    }
+                })
+                .collect();
+            for &(a, _, q) in &lateral_flows {
+                gw[a].cell_lateral_out += q;
+            }
             for (i, c) in aquifer.cells.iter().enumerate() {
                 gw[i].cell_volume =
                     c.specific_yield * c.area_m2 * (aquifer.head[i] - c.bottom_m).max(0.0);
@@ -1777,6 +1812,7 @@ impl Basin {
                     local[i] += d.to_river;
                     day.groundwater.push(d);
                 }
+                g.receive_lateral(&lateral_flows, &day.groundwater, &gw);
             }
             *gw_water = gw.clone();
             day.gw_water = gw;

@@ -192,6 +192,19 @@ fn applicable(input: &FrameInput, m: Option<Measurand>, unit: usize) -> bool {
     }
 }
 
+/// The smallest of 1, 2, 2.5 and 5 times a power of ten that is at least `v` (> 0).
+pub(crate) fn round_up(v: f64) -> f64 {
+    if v.is_nan() || v <= 0.0 {
+        return v;
+    }
+    let p = 10f64.powf(v.log10().floor());
+    [1.0, 2.0, 2.5, 5.0, 10.0]
+        .iter()
+        .map(|m| m * p)
+        .find(|x| *x >= v * (1.0 - 1e-12))
+        .unwrap_or(10.0 * p)
+}
+
 fn format_value(v: f64, unit: &str) -> String {
     let text = if v.abs() >= 100.0 {
         format!("{v:.0}")
@@ -546,6 +559,21 @@ fn measured_or_model(frame: &mut Frame, input: &FrameInput, def: &Level) {
             frame.unit_sigma[u] = sigma[u];
         }
     }
+    let hi = if view.range_follows_data && view.scale == Scale::Linear {
+        let top = frame
+            .unit_value
+            .iter()
+            .copied()
+            .filter(|v| v.is_finite())
+            .fold(hi, f64::max);
+        let hi_data = if top > hi { round_up(top) } else { hi };
+        if hi_data > hi && !frame.legend.high.is_empty() {
+            frame.legend.high = format_value(hi_data, "");
+        }
+        hi_data
+    } else {
+        hi
+    };
     let amount_of =
         |value: f64, s: f64| uncertainty_amount(normalised_sigma(value, s, lo, hi, view.scale));
     let cell_known = |u: usize| frame.unit_kind[u];
@@ -933,6 +961,38 @@ mod tests {
             season: 0,
             basin_area_km2: 50.0,
         }
+    }
+
+    #[test]
+    fn legend_range_follows_data_above_the_table_range() {
+        assert_eq!(round_up(19.8), 20.0);
+        assert_eq!(round_up(12.0), 20.0);
+        assert_eq!(round_up(21.0), 25.0);
+        assert_eq!(round_up(130.0), 200.0);
+        assert_eq!(round_up(0.04), 0.05);
+        let s = setup(&["hydrological_model"], &[]);
+        let base = s.table.view("groundwater").unwrap().clone();
+        let level = 3;
+        // Depths of about 100 to 130 m against a table range of 0 to 50 m.
+        let mut fixed = base.clone();
+        fixed.range = Some([0.0, 50.0]);
+        let f = build_frame(&input_of(&s, &fixed, level, true));
+        assert_eq!(f.legend.high, "50.0");
+        assert!(f.cells.iter().filter(|c| c[3] > 0.0).all(|c| c[0] >= 0.999));
+        let mut follows = fixed.clone();
+        follows.range_follows_data = true;
+        let g = build_frame(&input_of(&s, &follows, level, true));
+        let top = g.unit_value.iter().copied().fold(0.0, f64::max);
+        assert!(top > 50.0);
+        assert_eq!(g.legend.high, format_value(round_up(top), ""));
+        assert!(g.cells.iter().filter(|c| c[3] > 0.0).all(|c| c[0] < 0.999));
+        // Data inside the table range keep it.
+        let mut wide = follows.clone();
+        wide.range = Some([0.0, 600.0]);
+        assert_eq!(
+            build_frame(&input_of(&s, &wide, level, true)).legend.high,
+            "600"
+        );
     }
 
     #[test]

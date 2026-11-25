@@ -15,7 +15,10 @@ from `upstream_sim::observe` (measured readings with their sigma, estimates flag
 ## View table (`views.toml`)
 
 A view has a measurand (the readings it shows), a band quantity (`band_width` of model levels), a
-legend range and ramp, and levels 1, 2, ...; level 0 (locked) is implicit. The level in force is
+legend range and ramp (with `range_follows_data = true`, set for nitrate, water quality and river
+temperature, the top of a linear range rises to the next round value, 1, 2, 2.5 or 5 times a power
+of ten, above the highest unit value shown, so values above the table range keep distinct
+colours and the legend names them), and levels 1, 2, ...; level 0 (locked) is implicit. The level in force is
 the highest whose requirements hold: all `nodes` owned, one of `nodes_any` owned, one station of
 `stations_any` placed. `View::resolve` also returns the text of what the next level needs
 ("needs: Groundwater monitoring wells, a station: Groundwater monitoring well"). `ViewTable::validate`

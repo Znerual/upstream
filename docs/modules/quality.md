@@ -116,13 +116,21 @@ mean outflow for the settling rate; the surface area at the current volume enter
 ### Aquifers (`groundwater.rs`, `karst.rs`)
 
 Per cell and day: `AquiferWater { volume = (head - bottom) * area * specific_yield, outflow =
-drained + pumping }` from `StepBalance` and the head vector (karst units: conduit plus matrix
+drained + pumping + lateral outflow }` from `StepBalance` (with `link_flow`, the Darcy flow of
+every link over the day) and the head vector (karst units: conduit plus matrix
 store as volume, spring flow as outflow). Recharge (mm) from `land::step` percolation drives the
 leaching: leaching g N = surplus x leaching fraction x area / 365, passed through
 `Vadose::step`, whose output goes to `AquiferQuality::step`. Salt: recharge volume x recharge
 TDS plus external sources (intrusion from a Ghyben-Herzberg module, irrigation return). The
 same per-cell drain water leaves with the cell concentration; the load handed to the river is
-`drained volume x concentration` (to be added to that reach's local load by the caller).
+`drained volume x concentration` (to be added to that reach's local load by the caller). The
+lateral outflow to neighbouring cells carries the cell's nitrate and solids with it
+(`GroundwaterQuality::receive_lateral`, upwind, at the end of the day, mass conserved): an upland
+cell without a drain hands its leaching down to the valley cells that drain to the river. Without
+this transport (until 2026-11-25) such a cell kept all its leaching and lost it only to its wells,
+so its nitrate rose to leaching / pumping: 145 to 245 mg NO3/L in the tap water of the lowland
+units of the Ybbs at Greimpersdorf (Haag 158 mg/L beside a river of 20 mg/L); test
+`coupling::lateral_aquifer_flow_carries_nitrate_downhill`.
 
 ### Drinking water and health (turn level)
 
@@ -149,6 +157,17 @@ blooms lower log removal; polluted tap water downgrades the service level; flood
 Non-negative states are asserted in the long runs.
 
 ## 6. Known limits
+
+- Groundwater nitrate of the lowland units of the Ybbs at Greimpersdorf, 2015-2019: tap water 26
+  to 55 mg NO3/L in the eight Molasse units, against 27.0 mg/L (highest annual mean 31.1) in the
+  groundwater body NOe Alpenvorland and 26.9 (35.5) in Ybbstal / Ybbser Scheibe (GZUEV, BML
+  Nitratbericht 2024, Zusatzband, groundwater body table): about 1.5 times high. The Flysch units
+  (4 to 10 mg/L; body 8.1) fit, the limestone units (1.2 to 3.4; Noerdliche Kalkalpen 4.5) are low.
+  Nitrate is conservative in the saturated zone and the leaching share (0.30) is an estimate; the
+  simulated recharge of the lowland cells (about 100 mm a year) concentrates the leaching.
+  `actions::tap_water_tests::measure_tap_water_nitrate_on_the_packages` (ignored) measures it.
+- A nearly dry aquifer cell (no saturated thickness) that receives leaching but has no outflow
+  keeps the mass at a meaningless concentration; no supply draws on such cells in the packages.
 
 - Single-box lake phosphorus: the hypolimnetic release enters the whole-lake pool at once.
 - Lake thermal scheme is a two-layer heuristic, no ice, constant epilimnion depth; sediment
@@ -530,9 +549,11 @@ modelled, so the river FC comes from the plants only.
   box; the karst part goes directly into the karst store's box. Drain mass (cell) and spring mass
   (karst, minus the part withdrawn at the spring) enter the unit's reach with the local load the
   same day (`BasinDay::groundwater`). Recharge carries geogenic dissolved solids. Pumping and
-  spring intakes leave with the store concentration. `Basin::spin_up_groundwater_quality` fills
-  the stores with the steady state for mean flows (a store without outflow is capped at 200 years
-  of residence).
+  spring intakes leave with the store concentration; the lateral flow between aquifer cells
+  carries the cell concentration to the cell it enters. `Basin::spin_up_groundwater_quality` fills
+  the stores with the steady state for mean flows and the lateral flows of the spin-up heads, cells
+  taken by falling head so that every feeding cell comes first (a store without outflow is capped
+  at 200 years of residence).
 - **Mass balance.** Tests close the budgets: lake (all constituents, run budget of TDS,
   N, P through the basin), groundwater N (leaching in = river + denitrified + storage change,
   and drain plus spring mass = local load seen by the river).

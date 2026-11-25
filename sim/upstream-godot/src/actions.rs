@@ -3440,4 +3440,6 @@ pub mod news;
 #[cfg(test)]
 mod ownership_tests;
 #[cfg(test)]
+mod tap_water_tests;
+#[cfg(test)]
 mod tests;
