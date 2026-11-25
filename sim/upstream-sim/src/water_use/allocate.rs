@@ -454,8 +454,8 @@ struct Claim {
     public: bool,
     permit_cut: Option<f64>,
     withdrawals: Vec<(usize, f64)>,
-    /// Per link: higher-ranking groups had already drawn on the source when this group started.
-    outranked: Vec<bool>,
+    /// Index of the claim's first link in the flat per-claim link flags (`outranked`).
+    link_at: usize,
 }
 
 /// Allocates water under `law`.
@@ -526,6 +526,9 @@ pub(super) fn allocate_inner(
         .collect();
 
     let mut claims: Vec<Claim> = Vec::new();
+    // Per claim and link: higher-ranking groups had already drawn on the source when the claim's
+    // group started.
+    let mut outranked: Vec<bool> = Vec::new();
     for (ni, n) in nodes.iter().enumerate() {
         let t = n.treatment_loss_fraction.clamp(0.0, 0.99);
         let l = n.network_loss_fraction.clamp(0.0, 0.99);
@@ -556,8 +559,9 @@ pub(super) fn allocate_inner(
                 public: d.public,
                 permit_cut,
                 withdrawals: Vec::new(),
-                outranked: vec![false; n.links.len()],
+                link_at: outranked.len(),
             });
+            outranked.resize(outranked.len() + n.links.len(), false);
         }
     }
 
@@ -616,9 +620,9 @@ pub(super) fn allocate_inner(
 
     for group in &groups {
         for &ci in group {
-            let c = &mut claims[ci];
+            let c = &claims[ci];
             for (li, l) in nodes[c.node].links.iter().enumerate() {
-                c.outranked[li] = src_left[l.source] < usable0[l.source] - EPS;
+                outranked[c.link_at + li] = src_left[l.source] < usable0[l.source] - EPS;
             }
         }
         fill_group(
@@ -637,7 +641,7 @@ pub(super) fn allocate_inner(
     let mut source_withdrawal = vec![0.0; sources.len()];
     let mut returns: Vec<ReturnFlow> = Vec::new();
     let (mut consumed, mut lost) = (0.0, 0.0);
-    for c in &claims {
+    for c in claims {
         let node = &nodes[c.node];
         let d = &node.demands[c.demand];
         let shortage = (c.requested - c.delivered).max(0.0);
@@ -680,7 +684,8 @@ pub(super) fn allocate_inner(
         }
         let reasons = if shortage > EPS {
             explain_claim(
-                c,
+                &c,
+                &outranked,
                 nodes,
                 &src_left,
                 &usable0,
@@ -698,7 +703,7 @@ pub(super) fn allocate_inner(
             requested_m3d: c.requested,
             delivered_m3d: c.delivered,
             shortage_m3d: shortage,
-            withdrawals: c.withdrawals.clone(),
+            withdrawals: c.withdrawals,
             reasons,
         });
     }
@@ -761,6 +766,13 @@ impl Route<'_> {
 }
 
 /// Progressive filling of one ranking group.
+///
+/// Every round, each active claim asks its first usable link for its remaining need; where the
+/// asks on a source, a link or a treatment plant exceed what it has left at the start of the
+/// round, every ask on it is scaled by the same factor, so the order of the claims does not
+/// matter. The work per round is proportional to the claims still active (a claim that has its
+/// water or no usable link left stays inactive: the capacities only shrink) and the buffers are
+/// reused between rounds.
 fn fill_group(
     group: &[usize],
     claims: &mut [Claim],
@@ -770,51 +782,80 @@ fn fill_group(
     treat_left: &mut [f64],
     net: &mut Option<CallState>,
 ) {
+    // Flat index of every node's first link, for the per-link sums of a round.
+    let mut link_at = Vec::with_capacity(nodes.len() + 1);
+    link_at.push(0);
+    for l in link_left.iter() {
+        link_at.push(link_at.last().copied().unwrap_or(0) + l.len());
+    }
+    let mut src_ask = vec![0.0; src_left.len()];
+    let mut link_ask = vec![0.0; link_at[nodes.len()]];
+    let mut treat_ask = vec![0.0; treat_left.len()];
+    // One ask of a round: claim, link, source-side volume and the source's, link's and
+    // treatment's water left at the start of the round.
+    struct Ask {
+        claim: usize,
+        link: usize,
+        want: f64,
+        src0: f64,
+        link0: f64,
+        treat0: f64,
+    }
+    let mut asks: Vec<Ask> = Vec::new();
+    let mut active: Vec<usize> = group.to_vec();
+    // With the river-aware sweep a source's water can change by the draws of others: every
+    // claim stays in the scan then.
+    let compact = net.is_none();
     // Every round exhausts a constraint or satisfies a claim; the bound is a safety net.
     let max_rounds = 4 * (group.len() + src_left.len() + claims.len() + 4);
     for _ in 0..max_rounds {
-        // Each active claim asks its first usable link.
-        let mut asks: Vec<(usize, usize, f64)> = Vec::new(); // (claim, link, source-side volume)
-        let mut src_ask = vec![0.0; src_left.len()];
-        let mut link_ask: Vec<Vec<f64>> = link_left.iter().map(|l| vec![0.0; l.len()]).collect();
-        let mut treat_ask = vec![0.0; treat_left.len()];
-        for &ci in group {
+        asks.clear();
+        active.retain(|&ci| {
             let c = &claims[ci];
             if c.need <= EPS || (c.public && treat_left[c.node] <= EPS) {
-                continue;
+                return !compact;
             }
             let node = &nodes[c.node];
             let Some(li) = (0..node.links.len())
                 .find(|&li| link_left[c.node][li] > EPS && src_left[node.links[li].source] > EPS)
             else {
-                continue;
+                return !compact;
             };
+            let s = node.links[li].source;
             let want = c.need * c.gross;
-            asks.push((ci, li, want));
-            src_ask[node.links[li].source] += want;
-            link_ask[c.node][li] += want;
+            asks.push(Ask {
+                claim: ci,
+                link: li,
+                want,
+                src0: src_left[s],
+                link0: link_left[c.node][li],
+                treat0: treat_left[c.node],
+            });
+            src_ask[s] += want;
+            link_ask[link_at[c.node] + li] += want;
             if c.public {
                 treat_ask[c.node] += want;
             }
-        }
+            true
+        });
         if asks.is_empty() {
             return;
         }
         // Scale factors from the state at the start of the round, so claim order is irrelevant.
-        let (src0, link0, treat0) = (src_left.to_vec(), link_left.to_vec(), treat_left.to_vec());
-        for (ci, li, want) in asks {
+        for a in &asks {
             let (node_i, public, gross) = {
-                let c = &claims[ci];
+                let c = &claims[a.claim];
                 (c.node, c.public, c.gross)
             };
+            let li = a.link;
             let s = nodes[node_i].links[li].source;
-            let mut f = (src0[s] / src_ask[s])
-                .min(link0[node_i][li] / link_ask[node_i][li])
+            let mut f = (a.src0 / src_ask[s])
+                .min(a.link0 / link_ask[link_at[node_i] + li])
                 .min(1.0);
             if public {
-                f = f.min(treat0[node_i] / treat_ask[node_i]);
+                f = f.min(a.treat0 / treat_ask[node_i]);
             }
-            let take = (want * f).min(src_left[s]).min(link_left[node_i][li]);
+            let take = (a.want * f).min(src_left[s]).min(link_left[node_i][li]);
             let take = if public {
                 take.min(treat_left[node_i])
             } else {
@@ -829,7 +870,7 @@ fn fill_group(
             if public {
                 treat_left[node_i] -= take;
             }
-            let c = &mut claims[ci];
+            let c = &mut claims[a.claim];
             c.delivered += take / gross;
             c.need = (c.need - take / gross).max(0.0);
             match c.withdrawals.iter_mut().find(|w| w.0 == s) {
@@ -837,12 +878,20 @@ fn fill_group(
                 None => c.withdrawals.push((s, take)),
             }
         }
+        // Clear the sums of this round (only the entries it touched).
+        for a in &asks {
+            let c = &claims[a.claim];
+            src_ask[nodes[c.node].links[a.link].source] = 0.0;
+            link_ask[link_at[c.node] + a.link] = 0.0;
+            treat_ask[c.node] = 0.0;
+        }
     }
 }
 
 #[allow(clippy::too_many_arguments)]
 fn explain_claim(
     c: &Claim,
+    outranked: &[bool],
     nodes: &[Node],
     src_left: &[f64],
     usable0: &[f64],
@@ -881,7 +930,7 @@ fn explain_claim(
                 }
             } else if src.capacity_m3d < above_reserve - env[s] - EPS {
                 ShortageReason::SourceCapacity { source: s }
-            } else if c.outranked[li] {
+            } else if outranked[c.link_at + li] {
                 ShortageReason::OutrankedAtSource { source: s }
             } else {
                 ShortageReason::SourceShared { source: s }

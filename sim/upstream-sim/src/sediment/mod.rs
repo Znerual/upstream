@@ -779,6 +779,11 @@ impl SedimentLayer {
         c_ref: f64,
         cover: Option<&LandCover>,
     ) -> (f64, f64) {
+        // Without erosive rain nothing is lost (the usual day: rain below the threshold or snow
+        // cover), and the per-group terms are all zero.
+        if r <= 0.0 {
+            return (0.0, 0.0);
+        }
         self.group_loss_t_ha(u, r, c, c_ref, cover)
             .iter()
             .fold((0.0, 0.0), |(a, b), g| (a + g.1 * g.2, b + g.1 * g.3))
