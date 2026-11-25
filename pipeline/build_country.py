@@ -892,7 +892,8 @@ class Country:
         """Pattern scaling fitted over the country's box, as for a catchment (build_region.py climate_patterns): the
         CMIP6 daily models of the widened box, the monthly 15-model ensemble and, with `precipitation_source =
         "euro-cordex"`, the total precipitation of the regional models. The regional cut-outs go to a folder of their
-        own (data/raw/euro-cordex-<name>), since a cut-out holds only the cells of its box. Patterns copied from a
+        own (`[climate] cordex_raw`, default data/raw/euro-cordex-<name>), since a cut-out holds only the cells of its
+        box. Patterns copied from a
         catchment by an earlier `patterns_from` are replaced."""
         out = self.dir / "climate"
         source = out / "patterns-source.txt"
@@ -900,7 +901,7 @@ class Country:
             for name in ("patterns.csv", "patterns-monthly.csv", "patterns-monthly-cordex.csv", "patterns-source.txt"):
                 (out / name).unlink(missing_ok=True)
         adapter = self.layers()
-        adapter.cordex_raw = ROOT / "data/raw" / f"euro-cordex-{self.name}"
+        adapter.cordex_raw = ROOT / self.config["climate"].get("cordex_raw", f"data/raw/euro-cordex-{self.name}")
         adapter.regional_patterns_from_donor = lambda donor, o: br.Catchment.regional_patterns_from_donor(adapter, donor, o)
         adapter.climate_patterns_regional = lambda cfg, o: br.Catchment.climate_patterns_regional(adapter, cfg, o)
         br.Catchment.climate_patterns(adapter)

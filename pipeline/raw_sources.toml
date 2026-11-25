@@ -87,8 +87,17 @@ licence = "no licence field in ESGF; RCMs limited to the CDS-unrestricted list (
 folder = "euro-cordex-austria"
 how = "step"
 by = "build_country.py --steps climate_patterns without patterns_from (cordex_download.py)"
-group = "exp"
+group = "unused"
 licence = "as euro-cordex"
+notes = "The first country download (8 of 16 runs complete; the cache holds truncated files). Superseded by euro-cordex-austria-r2; kept until main's package is rebuilt from it."
+
+[[source]]
+folder = "euro-cordex-austria-r2"
+how = "step"
+by = "build_country.py --steps climate_patterns ([climate] cordex_raw of regions/austria/country.toml; cordex_download.py, ESGF index fallback DKRZ, LIU, NCI, CEDA)"
+group = "country"
+licence = "as euro-cordex"
+notes = "All 16 runs, completed 2026-11-25 through the LIU index (esg-dn1.nsc.liu.se); MOHC-HadGEM2-ES with CCLM4-8-17 is broken at the source and skipped by cordex_convert.py, so the fit has 15 runs."
 
 [[source]]
 folder = "eurostat"

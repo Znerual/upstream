@@ -48,6 +48,9 @@ overlap_years = [1961, 1990]
 reanalysis_lattice = [0.2, 0.3]
 # Folder of the downloaded lattice nodes (era5land_points.py skips the nodes it holds).
 reanalysis_cache = "data/raw/era5land/nodes-country-domain"
+# Folder of the EURO-CORDEX cut-outs of the country box (step climate_patterns; default data/raw/euro-cordex-<name>).
+# The -r2 folder holds all 16 runs, completed on 2026-11-25 through the LIU index (docs/verification.md 7.4).
+cordex_raw = "data/raw/euro-cordex-austria-r2"
 # Units with less than this share of their area covered by the gridded data (abroad, some border units) use
 # the reanalysis throughout, scaled like the nearest unit with gridded data.
 min_gridded_coverage = 0.5

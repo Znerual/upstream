@@ -93,7 +93,7 @@ catchment and country forcing), RGI 7 (`rgi_download.py`, step `glaciers`) and t
    it, or set `CDSAPI_URL` and `CDSAPI_KEY` in the environment. The `cdsapi` client reads them; no pipeline script does,
    and nothing of it belongs in the repository.
 
-ESGF (EURO-CORDEX), the Copernicus DEM (AWS open data), PANGAEA, figshare, GeoSphere, eHYD and the others need no login.
+ESGF (EURO-CORDEX; `cordex_download.py` falls back from the DKRZ index to those of LIU, NCI and CEDA), the Copernicus DEM (AWS open data), PANGAEA, figshare, GeoSphere, eHYD and the others need no login.
 
 ## 5. Calibrations: committed, not rerun
 

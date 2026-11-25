@@ -497,6 +497,14 @@ The temperature of NorESM1-M with HIRHAM5 is left out (its rcp85 file of 2051-20
 `cordex_convert.py`). A later `climate_patterns` step completes the runs when the index answers (`cordex_download.py`
 now fails fast on a dead index and the fit goes on with the runs on disk).
 
+Completed on 2026-11-25 (branch `infra/data-sources`): `cordex_download.py` tries the ESGF indexes of DKRZ, LIU, NCI
+and CEDA in turn; through LIU all 16 runs were fetched into `data/raw/euro-cordex-austria-r2` (`[climate] cordex_raw`).
+The fit takes 15 (HadGEM2-ES with CCLM4-8-17 is broken at the source). The pattern changes little: annual mean
++1.9 -> +2.0 % per K, May and June 0 -> +1 % per K, February +5.2 -> +4.3 % per K, smaller spread between the members
+(`docs/validation/`, "Country climate patterns with all EURO-CORDEX runs"). The package is rebuilt by deleting
+`climate/patterns-monthly-cordex.csv`, `climate/patterns-cordex-regional.csv` and `cordex/` and running the steps
+`climate_patterns,display`.
+
 ### 6.4 Speed
 
 A campaign turn of the country package (season, 909 units, with water use, quality and health chain and society):
