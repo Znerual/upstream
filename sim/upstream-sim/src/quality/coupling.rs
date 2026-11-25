@@ -269,6 +269,10 @@ pub struct GroundwaterQuality {
     pub leaching_n_g_day: Vec<f64>,
     /// Dissolved solids of recharge, mg/L (geogenic; from spring conductivity or lithology).
     pub recharge_tds_mg_l: Vec<f64>,
+    /// Nitrate-N and dissolved solids put directly into the aquifer cells for the next step
+    /// (managed recharge), g; emptied by [`GroundwaterQuality::step_unit`].
+    pub injected_n_g: Vec<f64>,
+    pub injected_tds_g: Vec<f64>,
 }
 
 impl GroundwaterQuality {
@@ -292,6 +296,21 @@ impl GroundwaterQuality {
             karst: vec![AquiferQuality::default(); n],
             leaching_n_g_day,
             recharge_tds_mg_l,
+            injected_n_g: vec![0.0; n],
+            injected_tds_g: vec![0.0; n],
+        }
+    }
+
+    /// Adds nitrate-N and dissolved solids (g per unit) to the aquifer cells at the next step.
+    pub fn inject(&mut self, n_g: &[f64], tds_g: &[f64]) {
+        let cells = self.cell.len();
+        self.injected_n_g.resize(cells, 0.0);
+        self.injected_tds_g.resize(cells, 0.0);
+        for (slot, x) in self.injected_n_g.iter_mut().zip(n_g) {
+            *slot += x.max(0.0);
+        }
+        for (slot, x) in self.injected_tds_g.iter_mut().zip(tds_g) {
+            *slot += x.max(0.0);
         }
     }
 
@@ -377,13 +396,15 @@ impl GroundwaterQuality {
         let tds = self.recharge_tds_mg_l[u];
         let lateral_out = w.cell_lateral_out.max(0.0);
         let cell_out = w.cell_drain + w.cell_pumping + lateral_out;
+        let injected_n = self.injected_n_g.get_mut(u).map_or(0.0, std::mem::take);
+        let injected_tds = self.injected_tds_g.get_mut(u).map_or(0.0, std::mem::take);
         let cell = self.cell[u].step(
             &AquiferWater {
                 volume: w.cell_volume.max(1.0),
                 outflow: cell_out,
             },
-            to_water_table,
-            w.cell_recharge.max(0.0) * tds,
+            to_water_table + injected_n,
+            w.cell_recharge.max(0.0) * tds + injected_tds,
             k,
         );
         let karst = self.karst[u].step(

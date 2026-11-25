@@ -39,6 +39,7 @@ impl Campaign {
             levers: self.levers_now.clone(),
             strip_ha: (0..self.units).map(|u| self.strip_ha(game, u)).collect(),
             drainage_ban: 1.0 - self.inputs.drainage_multiplier,
+            recharge_history: self.recharge_history.clone(),
         };
     }
 

@@ -174,7 +174,7 @@ fn campaign_with_water_use(growth: f64, fast_projects: bool, water_use: &str) ->
     .unwrap()
 }
 
-fn campaign() -> (Campaign, Game) {
+pub(super) fn campaign() -> (Campaign, Game) {
     campaign_with(1.0, true)
 }
 

@@ -370,6 +370,8 @@ impl UpstreamSim {
                 crate::sediment_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let levers =
                 crate::land_levers_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            let recharge =
+                crate::recharge_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             // The wetland view has its own rows after the unit line (no geology rows); the health view
             // has no measurand, so of the generic rows only the unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
@@ -387,6 +389,7 @@ impl UpstreamSim {
                 .chain(&health)
                 .chain(&sediment)
                 .chain(&levers)
+                .chain(&recharge)
             {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
@@ -463,6 +466,27 @@ impl UpstreamSim {
         let t: PackedFloat64Array = h.iter().map(|x| x.1).collect();
         d.set("years", &years);
         d.set("t_co2e", &t);
+        d
+    }
+
+    /// Water the managed-recharge works of a unit put into the aquifer per season for the
+    /// inspector chart: `years`, `basin`, `injection`, `bank` (thousand m3 a season).
+    #[func]
+    fn recharge_history(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        if unit < 0 || unit as usize >= game.package().units() {
+            return d;
+        }
+        let h = crate::recharge_view::history(game, unit as usize);
+        let col = |k: usize| -> PackedFloat64Array { h.iter().map(|x| x.1[k]).collect() };
+        let years: PackedFloat64Array = h.iter().map(|x| x.0).collect();
+        d.set("years", &years);
+        d.set("basin", &col(0));
+        d.set("injection", &col(1));
+        d.set("bank", &col(2));
         d
     }
 

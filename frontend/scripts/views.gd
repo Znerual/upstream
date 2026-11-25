@@ -151,6 +151,32 @@ static func peat_chart(h: Dictionary) -> Control:
 	return chart
 
 
+## Water the managed-recharge works of a unit put into the aquifer per season played, thousand
+## m3: one line per kind of work that has delivered; null before two seasons or without works.
+static func recharge_chart(h: Dictionary) -> Control:
+	if h.is_empty() or h["years"].size() < 2:
+		return null
+	var series := [
+		["basin", "Basins", Chart.SERIES_MODEL],
+		["injection", "Injection", Chart.SERIES_WARM],
+		["bank", "Bank filtrate", Chart.SERIES_EXTRA],
+	]
+	var chart := Chart.new("Year", "Water put into the aquifer", "thousand m3 per season", 140.0)
+	chart.title = "Managed recharge"
+	var any := false
+	for s in series:
+		var high := 0.0
+		for v in h[s[0]]:
+			high = maxf(high, v)
+		if high > 0.0:
+			chart.add_line(h["years"], h[s[0]], s[2], s[1], 2.0, true)
+			any = true
+	if not any:
+		return null
+	chart.end_labels = true
+	return chart
+
+
 ## Hatched swatch of the legend key.
 class Swatch:
 	extends Control
@@ -689,6 +715,11 @@ func _refresh_inspector() -> void:
 		if peat != null:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(peat)
+	elif current == "groundwater":
+		var mar := recharge_chart(sim.recharge_history(selected_unit))
+		if mar != null:
+			Style.gap(_inspector_rows, Style.SPACE_2)
+			_inspector_rows.add_child(mar)
 	_inspector_source.text = "Source: " + _plain(info["source"])
 
 

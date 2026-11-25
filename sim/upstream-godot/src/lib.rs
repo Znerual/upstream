@@ -40,6 +40,7 @@ pub mod ownership;
 pub mod package;
 mod package_api;
 pub mod package_manifest;
+pub mod recharge_view;
 pub mod research_info;
 pub mod sediment_view;
 pub mod sites;

@@ -173,6 +173,13 @@ pub enum Action {
     /// Fish passes at every barrier of `unit` without one (`barriers`, set by [`Campaign::plan`]
     /// and [`Campaign::quote`]; ecology model, `actions/ecology.rs`).
     FishPass { unit: usize, barriers: f64 },
+    /// Managed aquifer recharge in `unit` (`actions/recharge.rs`): infiltration basins, injection
+    /// wells or bank filtration of `capacity_m3d`.
+    Recharge {
+        unit: usize,
+        kind: recharge::RechargeKind,
+        capacity_m3d: f64,
+    },
 }
 
 impl Action {
@@ -200,6 +207,7 @@ impl Action {
             Self::Hydropower { .. } => "hydropower",
             Self::PumpedStorage { .. } => "pumped_storage",
             Self::FishPass { .. } => "fish_pass",
+            Self::Recharge { kind, .. } => kind.id(),
         }
     }
 
@@ -294,6 +302,11 @@ impl Action {
             Self::FishPass { unit, barriers } => {
                 format!("Fish passes at {barriers:.0} barriers of unit {unit}")
             }
+            Self::Recharge {
+                unit,
+                kind,
+                capacity_m3d,
+            } => format!("{} {capacity_m3d:.0} m3/day at unit {unit}", kind.name()),
         }
     }
 
@@ -321,7 +334,8 @@ impl Action {
             | Self::BufferStrip { unit, .. }
             | Self::Hydropower { unit, .. }
             | Self::PumpedStorage { unit, .. }
-            | Self::FishPass { unit, .. } => Some(*unit),
+            | Self::FishPass { unit, .. }
+            | Self::Recharge { unit, .. } => Some(*unit),
             Self::Pipeline { to, .. } => Some(*to),
             Self::Station { unit, .. } => *unit,
         }
@@ -339,7 +353,9 @@ impl Action {
             .ok_or_else(|| format!("project {} missing in projects.toml", self.project_id()))?;
         let capacity = match self {
             Self::Reservoir { capacity_m3, .. } => *capacity_m3,
-            Self::Wells { capacity_m3d, .. } | Self::Pipeline { capacity_m3d, .. } => *capacity_m3d,
+            Self::Wells { capacity_m3d, .. }
+            | Self::Pipeline { capacity_m3d, .. }
+            | Self::Recharge { capacity_m3d, .. } => *capacity_m3d,
             Self::FloodProtection { persons, .. } => *persons,
             Self::Hydropower { capacity_mw, .. } | Self::PumpedStorage { capacity_mw, .. } => {
                 *capacity_mw
@@ -659,6 +675,10 @@ pub struct Campaign {
     drained: Vec<f64>,
     /// Land levers in force this season per unit (`actions/land_levers.rs`).
     levers_now: Vec<land_levers::UnitLevers>,
+    /// Managed recharge: the water the works had put into the aquifer at the start of the
+    /// season (per unit: basins, injection, bank filtrate, m3) and the season history.
+    recharge_totals: Vec<[f64; 3]>,
+    recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
     /// Hydropower plants and the national hydropower of the energy system (`hydro.rs`); `None`
     /// without `regions/common/hydropower.toml`.
     pub hydro: Option<crate::hydro::Hydro>,
@@ -826,6 +846,8 @@ impl Campaign {
             flood_land: flood_land::FloodLand::default(),
             drained: Vec::new(),
             levers_now: Vec::new(),
+            recharge_totals: Vec::new(),
+            recharge_history: Vec::new(),
             hydro: None,
             energy_history: Vec::new(),
             ecology: None,
@@ -1082,6 +1104,13 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: cap,
                 }),
+                Action::Recharge { unit, kind, .. } => {
+                    recharge::add_site(&mut infra.recharge, *unit, *kind, cap * p.condition);
+                    // Bank-filtration wells pump for the supply like other wells.
+                    if *kind == recharge::RechargeKind::Bank {
+                        infra.wells_m3d[*unit] += cap * p.condition;
+                    }
+                }
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
@@ -1430,6 +1459,14 @@ impl Campaign {
                 format!(
                     "Stores night and weekend power and runs {capacity_mw:.0} MW in the peak hours instead of gas plants; pumping loses about a fifth of the energy"
                 )
+            }
+            Action::Recharge {
+                unit,
+                kind,
+                capacity_m3d,
+            } => {
+                check_unit(*unit)?;
+                self.quote_recharge(game, *unit, *kind, *capacity_m3d, &committed)?
             }
             Action::Floodplain { .. }
             | Action::StormWater { .. }
@@ -2065,6 +2102,7 @@ impl Campaign {
         self.apply_flood_land(game);
         let works = self.works(None);
         self.step_land_levers(game, &works);
+        self.apply_recharge(game, &infra);
         let basin = game.basin_mut();
         self.model
             .sync(basin, &infra, &self.mean_outflow_m3s, &self.params);
@@ -2844,6 +2882,16 @@ impl Campaign {
                     unit: *unit,
                     capacity_m3: *capacity_m3,
                 }),
+                Action::Recharge {
+                    unit,
+                    kind,
+                    capacity_m3d,
+                } => {
+                    recharge::add_site(&mut infra.recharge, *unit, *kind, *capacity_m3d);
+                    if *kind == recharge::RechargeKind::Bank {
+                        infra.wells_m3d[*unit] += capacity_m3d;
+                    }
+                }
                 Action::Station { .. }
                 | Action::LandUse { .. }
                 | Action::Wetland { .. }
@@ -2864,6 +2912,12 @@ impl Campaign {
         // ensemble of many seasons: the previews run without it.
         basin.quality = None;
         model.sync(&mut basin, &infra, &self.mean_outflow_m3s, &self.params);
+        recharge::sync_recharge(
+            &mut basin,
+            &infra,
+            &self.mean_outflow_m3s,
+            &self.scape.recharge,
+        );
         let season = game.current_date().map_or(Season::Spring, |d| d.season());
         let rows = self.demand_now(game);
         if let Some(water) = basin.water.as_mut() {
@@ -3011,7 +3065,9 @@ impl Campaign {
         let (with, _) = self.scenario(game, Some(action), &inputs);
         let extra = match action {
             Action::Reservoir { unit, .. } => Some((*unit, PreviewStore::Reservoir)),
-            Action::Wells { unit, .. } => Some((*unit, PreviewStore::Aquifer)),
+            Action::Wells { unit, .. } | Action::Recharge { unit, .. } => {
+                Some((*unit, PreviewStore::Aquifer))
+            }
             Action::Wetland { unit, .. }
             | Action::Floodplain { unit, .. }
             | Action::StormWater { unit, .. }
@@ -3441,6 +3497,9 @@ mod landscape_tests;
 pub mod news;
 #[cfg(test)]
 mod ownership_tests;
+pub mod recharge;
+#[cfg(test)]
+mod recharge_tests;
 #[cfg(test)]
 mod tap_water_tests;
 #[cfg(test)]

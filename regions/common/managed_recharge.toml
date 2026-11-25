@@ -1,0 +1,68 @@
+# Managed aquifer recharge (roadmap item 20; docs/modules/managed-recharge.md): parameters of the
+# infiltration basins, injection wells and bank filtration (`upstream_sim::managed_recharge`).
+# Every value: value, status (verified / derived / estimated) and source.
+
+[basin.threshold_of_mean]
+value = 1.0
+status = "estimated"
+source = "Basins take only the river's flow above its mean flow, the surplus; a water right would set a residual flow of its own."
+[basin.halving_days]
+value = 14.0
+status = "derived"
+source = "Bouwer 2002, Hydrogeology Journal 10, 121-142 (section Hydraulic loading vs. infiltration rates): an infiltration rate of 1 m/day decreasing to 0.5 m/day after 2 weeks of flooding. Held at the reference sediment below; the clogging layer adds a resistance in series (Darcy, eq. 7), so the rate is 1 / (1 + m)."
+[basin.drying_days]
+value = 14.0
+status = "derived"
+source = "Bouwer 2002: a drying period of 2 weeks to dry and clean the basin and restore the original rate; long-term loading 0.75 x 0.5 = 0.37 m/day."
+[basin.clean_rate_m_d]
+value = 1.0
+status = "derived"
+source = "Bouwer 2002: infiltrometer rate 1 m/day of the example; his table of soils gives 1 m/day for fine sands, 5 m/day for medium sands. Sets the basin area of the quote."
+
+[sediment.reference_ssc_mg_l]
+value = 10.0
+status = "estimated"
+source = "Suspended sediment at which the halving times hold (Bouwer's example states no concentration); the clogging grows with the sediment load."
+[sediment.min_ssc_mg_l]
+value = 2.0
+status = "estimated"
+source = "Least effective load: algae, bacteria and dust clog clear water too (Bouwer 2002: clogging still occurs due to growth of algae and autotrophic bacteria, dust)."
+
+[injection.halving_days]
+value = 180.0
+status = "estimated"
+source = "Days of injection after which a well takes half its capacity. Bouwer 2002 states that recharge wells clog and that regular pumping and periodic redevelopment control and delay clogging, without a rate."
+[injection.redevelop_doy]
+value = 100
+status = "estimated"
+source = "Day of the year (April) the wells are redeveloped back to full capacity."
+[injection.nitrate_n_mg_l]
+value = 10.0
+status = "derived"
+source = "Treated wastewater for injection: total nitrogen 10 mg/L, the limit of Council Directive 91/271/EEC, Annex I, Table 2 for plants of more than 100,000 p.e. in sensitive areas (15 mg/L for 10,000 to 100,000); injection needs this advanced treatment and a filtration."
+[injection.tds_mg_l]
+value = 600.0
+status = "estimated"
+source = "Dissolved solids of treated municipal effluent (conductivity about 900 uS/cm)."
+[injection.effluent_m3_per_person_day]
+value = 0.2
+status = "estimated"
+source = "Treated wastewater per person served, m3/day (domestic use about 130 L plus infiltration and commerce); limits the injection of a unit to the effluent of its plants."
+
+[bank.share]
+value = 0.6
+status = "derived"
+source = "Share of bank filtrate in the pumped water: 61 to 97 % at a production well at Lake Wannsee, Berlin (EDTA tracer, Massmann, FU Berlin), more than 90 % at Duesseldorf and 32 % of Dresden's supply (Grischek et al., IAH 2010), 13 % at Goettwitz at 1,700 m3/d (Grischek et al. 2010, Drink. Water Eng. Sci. 3, 11); 0.6 is a central value of the well fields."
+[bank.halving_days]
+value = 365.0
+status = "estimated"
+source = "Pumping days in which the colmation of the riverbed halves the bank filtrate share at the reference sediment."
+[bank.scour_of_mean]
+value = 5.0
+status = "estimated"
+source = "A flood of five times the mean flow scours the colmated riverbed (the bed moves at high flows)."
+
+[game.max_share_of_mean_flow]
+value = 0.2
+status = "estimated"
+source = "Basins and bank wells of a unit may take at most a fifth of the river's mean flow (the pipeline rule of the game)."

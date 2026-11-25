@@ -23,6 +23,8 @@
 //! - [`channel`]: Muskingum-Cunge routing of the large reaches from channel geometry.
 //! - [`sediment`]: soil erosion (daily RUSLE), sediment delivery and transport, reservoir sedimentation.
 //! - [`land_levers`]: riparian buffer strips, field drainage, peatland rewetting (roadmap item 21).
+//! - [`managed_recharge`]: infiltration basins, injection wells and bank filtration with clogging
+//!   (roadmap item 20).
 //! - [`floodplain`]: floodplain and retention-polder storage beside a reach.
 //! - [`stormwater`]: storm-water basins of the towns (throttled release, infiltration).
 //! - [`basin`]: one land column per unit catchment, coupled by river routing.
@@ -72,6 +74,7 @@ pub mod lakes;
 pub mod land;
 pub mod land_levers;
 pub mod landcover;
+pub mod managed_recharge;
 pub mod metrics;
 pub mod modflow;
 pub mod moisture;

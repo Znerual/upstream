@@ -201,6 +201,12 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
             capacity_mw: f(d, "capacity_mw", 20.0),
             upgrade: kind == "hydropower_upgrade",
         },
+        "infiltration_basin" | "injection_well" | "bank_filtration" => Action::Recharge {
+            unit: unit_arg(d, "unit", units)?,
+            kind: crate::actions::recharge::RechargeKind::parse(kind)
+                .ok_or_else(|| format!("unknown recharge kind {kind}"))?,
+            capacity_m3d: f(d, "capacity_m3d", 1000.0),
+        },
         "fish_pass" => Action::FishPass {
             unit: unit_arg(d, "unit", units)?,
             barriers: 0.0,
@@ -860,6 +866,18 @@ impl UpstreamActions {
                 d.to_variant()
             })
             .collect()
+    }
+
+    /// Whether the region has an aquifer model that managed recharge can fill.
+    #[func]
+    fn recharge_available(&self) -> bool {
+        let Some(sim) = self.sim.as_ref() else {
+            return false;
+        };
+        let sim = sim.bind();
+        sim.game
+            .as_ref()
+            .is_some_and(|g| g.basin().aquifer.is_some())
     }
 
     /// Station types that can be built now: `{id, name, cost_meur, per_unit}`.
