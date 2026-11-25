@@ -46,9 +46,10 @@ CATCHMENT_STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", 
                    "moisture", "loads", "climate", "springs", "irrigation", "waterbodies", "hydropower", "ecology",
                    "boundaries", "emissions", "wetlands", "sediment", "quality", "climate_patterns", "weather",
                    "display"]
-# Recorded calibration of the game packages (docs/validation, "layered soil"): three DDS seeds of the layered soil,
-# batch 4, the best calibration objective kept (params-source.txt of regions/austria/params/catchments/<name>).
-CALIBRATION = ["--steps", "calibrate", "--variant-root", "soil", "--variant", "layered", "--seeds", "1,2,3",
+# Recorded calibration of the game packages (docs/modules/calibration.md, "Hourly step"): three DDS seeds of the layered
+# soil with the hourly step on every unit (`hourly` of the catchment table), batch 4, the best calibration objective
+# kept (params-source.txt of regions/austria/params/catchments/<name>). The Oetztal keeps its daily glacier recipe.
+CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", "package", "--seeds", "1,2,3",
                "--batch", "4", "--set", "soil_layers=1"]
 # Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds`.
 COUNTRY_STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
