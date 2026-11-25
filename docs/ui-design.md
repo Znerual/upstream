@@ -354,6 +354,7 @@ the start, the summary and several views on the country package (`frontend/tools
 | Units in the model's ASCII form (m3/s, km2, degC) next to typeset ones (m³/s in the report) | `Style.units` typesets m³, km², °C in every label made by `Style.text` and in the charts; the direct text assignments of the interface pass through it |
 | Legend ends with trailing zeros (1.00, 0.10, 12.0) next to whole numbers | `format_bound` trims them (1, 0.1, 12) |
 | Food charts ticked months for annual values | `Chart.whole_years` |
+| Plant names of the Hydropower view overprinted each other and the place names in the Alpine valleys of the country map | The largest plants are named only apart from a larger named one, and the names join the map label placement of `sites.gd` (`add_map_label`, `remove_map_label`), so a name hides where it would overprint a placed label |
 | End labels of the energy chart overlapped | Spread a line apart, kept inside the plot |
 | The build panel of the fish pass and the protection works showed the station-type list | Only the station tool shows it; tools without a size show their hint |
 | The unit line of the build panel read like a log (demand, flow, wells, untreated water, supplied) | One sentence in plain words: people, use, river, delivery, treatment |

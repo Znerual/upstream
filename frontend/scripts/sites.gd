@@ -165,6 +165,11 @@ func add_map_label(label: Label3D, priority: float) -> void:
 	_extra.append({"label": label, "tag": _tag(label.text, priority, INF)})
 
 
+## Takes a label of another script off the placement, before that script frees it.
+func remove_map_label(label: Label3D) -> void:
+	_extra = _extra.filter(func(e): return e["label"] != label)
+
+
 func _make_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = _shader
@@ -739,6 +744,7 @@ func _place_labels() -> void:
 	var per_px := camera.size / maxf(get_viewport().get_visible_rect().size.y, 1.0)
 	var ratio := _zoom_ratio()
 	var candidates := []
+	_extra = _extra.filter(func(e): return is_instance_valid(e["label"]))
 	for entry in _towns + _works + _extra:
 		var label: Label3D = entry["label"]
 		label.pixel_size = per_px * LABEL_SCALE
