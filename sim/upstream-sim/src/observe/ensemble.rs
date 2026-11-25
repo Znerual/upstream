@@ -25,7 +25,7 @@ use super::{Quantity, stream};
 use crate::basin::Basin;
 use crate::calibrate::Rng;
 use crate::land::Forcing;
-use crate::land_batch::{LandDay, LandEngine, LandPack};
+use crate::land_batch::{LandEngine, Lockstep};
 
 /// One quantity the ensemble reports.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -358,26 +358,12 @@ pub fn run(
     Ok(collect(targets, cfg, &results))
 }
 
-/// One member of a batched ensemble between its days.
-struct Member {
-    basin: Basin,
-    rng: Rng,
-    day_index: usize,
-    year: usize,
-    f_precip: f64,
-    dt: f64,
-    rec: Option<SeasonRecorder>,
-    forcing: Vec<Forcing>,
-    start: Option<crate::basin::DayStart>,
-    out: Vec<Vec<f64>>,
-}
-
 /// Runs the ensemble with the land phase of all members in one batch on `engine` (the GPU): every
 /// day the members' land columns step together on the engine, then every member runs the rest of
 /// its day (karst, glaciers, water use, aquifer, routing) on the CPU, `cfg.threads` members at a
-/// time. The members draw their perturbations and weather as in [`run`]; the land state stays on
-/// the engine for the whole run. With `engine_hours` the hourly rain of the nested units is drawn
-/// on the engine as well (when it can).
+/// time ([`crate::land_batch::Lockstep`]). The members draw their perturbations and weather as in
+/// [`run`]; the land state stays on the engine for the whole run. With `engine_hours` the hourly
+/// rain of the nested units is drawn on the engine as well (when it can).
 ///
 /// The result agrees with [`run`] within the precision of the engine (f32 on the GPU).
 pub fn run_batched(
@@ -389,155 +375,64 @@ pub fn run_batched(
     engine_hours: bool,
 ) -> Result<Ensemble, String> {
     validate(basin, history, targets, cfg)?;
-    let engine_hours = engine_hours && engine.draws_hours() && basin.subdaily.is_some();
     let units = basin.columns.len();
-    let mut members: Vec<Member> = (0..cfg.members)
+    let mut rngs = Vec::with_capacity(cfg.members);
+    let members: Vec<Basin> = (0..cfg.members)
         .map(|m| {
             let mut rng = stream(cfg.seed, &[0xE115, m as u64]);
             let mut b = basin.clone();
-            b.land_engine = None;
             perturb(&mut b, cfg, &mut rng);
-            if let Some(cover) = b.landcover.as_mut() {
-                for (u, column) in b.columns.iter().enumerate() {
-                    cover.sync_to_column(u, column);
-                }
-            }
-            Member {
-                day_index: (b.day_of_year as usize).saturating_sub(1),
-                basin: b,
-                rng,
-                year: 0,
-                f_precip: 1.0,
-                dt: 0.0,
-                rec: None,
-                forcing: Vec::new(),
-                start: None,
-                out: Vec::with_capacity(cfg.seasons),
-            }
+            rngs.push(rng);
+            b
         })
         .collect();
-    let pack = {
-        let refs: Vec<&Basin> = members.iter().map(|m| &m.basin).collect();
-        LandPack::from_basins(&refs)
-    };
-    let mut run = engine.open(&pack)?;
-    let mut state = Vec::with_capacity(pack.tiles * crate::land_batch::STATE);
-    for (m, member) in members.iter().enumerate() {
-        crate::land_batch::pack_state(&member.basin, &pack, m, &mut state);
-    }
-    run.set_state(&state)?;
-    let nested: Vec<bool> = (0..units)
-        .map(|u| basin.subdaily.as_ref().is_some_and(|s| s.is_nested(u)))
-        .collect();
-    if engine_hours {
-        let mut prev = Vec::with_capacity(pack.lanes * 24);
-        for member in &members {
-            let sd = member.basin.subdaily.as_ref().expect("checked");
-            for u in 0..units {
-                prev.extend_from_slice(&sd.prev_hours(u));
-            }
-        }
-        run.set_hours_state(&prev)?;
-    }
-    let threads = if cfg.threads == 0 {
-        std::thread::available_parallelism().map_or(1, usize::from)
-    } else {
-        cfg.threads
-    }
-    .clamp(1, cfg.members);
-    let pool = rayon::ThreadPoolBuilder::new()
-        .num_threads(threads)
-        .build()
-        .map_err(|e| e.to_string())?;
-    let lower_zone = basin.aquifer.is_none();
-    let mut day = LandDay::default();
+    let mut day_index = vec![(basin.day_of_year as usize).saturating_sub(1); cfg.members];
+    let mut lock = Lockstep::new(members, engine, engine_hours, cfg.threads)?;
+    let mut out: Vec<Vec<Vec<f64>>> = vec![Vec::with_capacity(cfg.seasons); cfg.members];
     for _ in 0..cfg.seasons {
-        for member in &mut members {
-            member.year = if cfg.weather.resample {
-                (member.rng.next_u64() % history.len() as u64) as usize
-            } else {
-                cfg.weather.base_year
-            };
-            member.f_precip = if cfg.weather.precip_log_sigma > 0.0 {
-                lognormal(&mut member.rng, cfg.weather.precip_log_sigma)
-            } else {
-                1.0
-            };
-            member.dt = cfg.weather.temp_sigma_c * member.rng.normal();
-            member.rec = Some(SeasonRecorder::new(units));
-        }
+        // Year, precipitation factor and temperature offset of every member's season.
+        let draws: Vec<(usize, f64, f64)> = rngs
+            .iter_mut()
+            .map(|rng| {
+                let year = if cfg.weather.resample {
+                    (rng.next_u64() % history.len() as u64) as usize
+                } else {
+                    cfg.weather.base_year
+                };
+                let f_precip = if cfg.weather.precip_log_sigma > 0.0 {
+                    lognormal(rng, cfg.weather.precip_log_sigma)
+                } else {
+                    1.0
+                };
+                (year, f_precip, cfg.weather.temp_sigma_c * rng.normal())
+            })
+            .collect();
+        let recorders: Vec<std::sync::Mutex<SeasonRecorder>> = (0..cfg.members)
+            .map(|_| std::sync::Mutex::new(SeasonRecorder::new(units)))
+            .collect();
         for _ in 0..cfg.season_days {
-            // The day's forcing and the start of the day of every member.
-            pool.install(|| {
-                use rayon::prelude::*;
-                members.par_iter_mut().for_each(|member| {
-                    let days = &history[member.year];
-                    let src = &days[member.day_index % days.len()];
-                    member.forcing = src
-                        .iter()
-                        .map(|s| Forcing {
-                            precipitation: s.precipitation * member.f_precip,
-                            temperature: s.temperature + member.dt,
-                            pet: s.pet,
-                        })
-                        .collect();
-                    member.start = Some(member.basin.begin_day_with(&member.forcing, engine_hours));
-                });
-            });
-            day.day_of_year = members[0].basin.day_of_year;
-            day.columns.clear();
-            for (m, member) in members.iter_mut().enumerate() {
-                let start = member.start.as_ref().expect("begun");
-                crate::land_batch::write_inputs(
-                    &mut day,
-                    &pack,
-                    m,
-                    &member.forcing,
-                    &start.shapes,
-                    engine_hours.then_some(nested.as_slice()),
-                );
-                // The CPU part may have changed the columns (water put into the lower zone
-                // without an aquifer, the glacier year end): the engine follows them.
-                if lower_zone || start.glacier_year_end.is_some() {
-                    crate::land_batch::write_columns(&mut day, &pack, m, &member.basin);
-                }
-                if engine_hours && let Some(sd) = member.basin.subdaily.as_mut() {
-                    let c = sd.advance_day();
-                    if m == 0 {
-                        day.hours_day = c;
-                        day.hours_seed = sd.seed;
-                    }
-                }
+            let forcing = |m: usize| -> Vec<Forcing> {
+                let (year, f_precip, dt) = draws[m];
+                let days = &history[year];
+                days[day_index[m] % days.len()]
+                    .iter()
+                    .map(|s| Forcing {
+                        precipitation: s.precipitation * f_precip,
+                        temperature: s.temperature + dt,
+                        pet: s.pet,
+                    })
+                    .collect()
+            };
+            lock.step(&forcing, &|m, _b, f, d| {
+                recorders[m].lock().expect("recorder").record(f, &d);
+            })?;
+            for i in &mut day_index {
+                *i += 1;
             }
-            let out = run.step(&day, false)?;
-            pool.install(|| {
-                use rayon::prelude::*;
-                members.par_iter_mut().enumerate().for_each(|(m, member)| {
-                    let b = &mut member.basin;
-                    let fluxes = crate::land_batch::apply_outputs(b, &pack, m, &out.lane, None);
-                    let mut start = member.start.take().expect("begun");
-                    if engine_hours && let Some(sd) = b.subdaily.as_mut() {
-                        for (u, f) in member.forcing.iter().enumerate() {
-                            if sd.is_nested(u) {
-                                let l = m * units + u;
-                                let mut h = [0.0; 24];
-                                h.copy_from_slice(&out.hours[l * 24..(l + 1) * 24]);
-                                sd.set_hours(u, h, f.precipitation.max(0.0));
-                            }
-                        }
-                        start.shapes = (0..units).map(|u| sd.shape(u)).collect();
-                    }
-                    let d = b.finish_day(&member.forcing, None, start, fluxes);
-                    if let Some(rec) = member.rec.as_mut() {
-                        rec.record(&member.forcing, &d);
-                    }
-                    member.day_index += 1;
-                });
-            });
         }
-        for member in &mut members {
-            let truth = member.rec.take().expect("season").finish(&member.basin);
-            member.out.push(
+        for ((rec, b), o) in recorders.into_iter().zip(&lock.members).zip(&mut out) {
+            let truth = rec.into_inner().expect("recorder").finish(b);
+            o.push(
                 targets
                     .iter()
                     .map(|t| t.value(&truth).unwrap_or(f64::NAN))
@@ -545,8 +440,7 @@ pub fn run_batched(
             );
         }
     }
-    let results: Vec<Vec<Vec<f64>>> = members.into_iter().map(|m| m.out).collect();
-    Ok(collect(targets, cfg, &results))
+    Ok(collect(targets, cfg, &out))
 }
 
 /// Bands of the targets from the results of every member (`results[member][season][target]`).

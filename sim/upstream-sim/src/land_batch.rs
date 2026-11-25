@@ -693,3 +693,162 @@ impl LandHandle {
         Ok(fluxes)
     }
 }
+
+/// Basins of one network stepped in lockstep with their land phase batched on an engine: the
+/// members of an ensemble, or one basin run over many days (the flood record). The land state
+/// stays on the engine; every day the CPU part of each member's day runs on a rayon pool.
+pub struct Lockstep {
+    pub members: Vec<Basin>,
+    pack: LandPack,
+    run: Box<dyn LandRun>,
+    engine_hours: bool,
+    nested: Vec<bool>,
+    day: LandDay,
+    pool: rayon::ThreadPool,
+}
+
+impl Lockstep {
+    /// Opens the batch of `members` on `engine` (their own engines are detached); with
+    /// `engine_hours` the hourly rain of the nested units is drawn on the engine (when it can).
+    /// `threads` (0: all) run the CPU part of the members' days.
+    pub fn new(
+        mut members: Vec<Basin>,
+        engine: &dyn LandEngine,
+        engine_hours: bool,
+        threads: usize,
+    ) -> Result<Self, String> {
+        let first = members.first().ok_or("no members")?;
+        let units = first.columns.len();
+        let engine_hours = engine_hours && engine.draws_hours() && first.subdaily.is_some();
+        let nested: Vec<bool> = (0..units)
+            .map(|u| first.subdaily.as_ref().is_some_and(|s| s.is_nested(u)))
+            .collect();
+        for b in &mut members {
+            b.land_engine = None;
+            if let Some(cover) = b.landcover.as_mut() {
+                for (u, column) in b.columns.iter().enumerate() {
+                    cover.sync_to_column(u, column);
+                }
+            }
+        }
+        let pack = {
+            let refs: Vec<&Basin> = members.iter().collect();
+            LandPack::from_basins(&refs)
+        };
+        let mut run = engine.open(&pack)?;
+        let mut state = Vec::with_capacity(pack.tiles * STATE);
+        for (m, b) in members.iter().enumerate() {
+            pack_state(b, &pack, m, &mut state);
+        }
+        run.set_state(&state)?;
+        if engine_hours {
+            let mut prev = Vec::with_capacity(pack.lanes * 24);
+            for b in &members {
+                let sd = b
+                    .subdaily
+                    .as_ref()
+                    .ok_or("members without the hourly step")?;
+                for u in 0..units {
+                    prev.extend_from_slice(&sd.prev_hours(u));
+                }
+            }
+            run.set_hours_state(&prev)?;
+        }
+        let threads = if threads == 0 {
+            std::thread::available_parallelism().map_or(1, usize::from)
+        } else {
+            threads
+        }
+        .clamp(1, members.len());
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Self {
+            members,
+            pack,
+            run,
+            engine_hours,
+            nested,
+            day: LandDay::default(),
+            pool,
+        })
+    }
+
+    /// Steps every member one day with its forcing (`forcing(member)`); `each(member, basin,
+    /// forcing, day)` receives every member's day on the pool.
+    pub fn step(
+        &mut self,
+        forcing: &(dyn Fn(usize) -> Vec<Forcing> + Sync),
+        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+    ) -> Result<(), String> {
+        use rayon::prelude::*;
+        let engine_hours = self.engine_hours;
+        let units = self.pack.units;
+        let mut starts: Vec<(Vec<Forcing>, Option<DayStart>)> =
+            self.members.iter().map(|_| (Vec::new(), None)).collect();
+        self.pool.install(|| {
+            self.members
+                .par_iter_mut()
+                .zip(starts.par_iter_mut())
+                .enumerate()
+                .for_each(|(m, (b, slot))| {
+                    let f = forcing(m);
+                    let start = b.begin_day_with(&f, engine_hours);
+                    *slot = (f, Some(start));
+                });
+        });
+        let day = &mut self.day;
+        day.day_of_year = self.members[0].day_of_year;
+        day.columns.clear();
+        for (m, (b, (f, start))) in self.members.iter_mut().zip(&starts).enumerate() {
+            let start = start.as_ref().expect("begun");
+            write_inputs(
+                day,
+                &self.pack,
+                m,
+                f,
+                &start.shapes,
+                engine_hours.then_some(self.nested.as_slice()),
+            );
+            // The CPU part may have changed the columns (water put into the lower zone without an
+            // aquifer, the glacier year end): the engine follows them.
+            if b.aquifer.is_none() || start.glacier_year_end.is_some() {
+                write_columns(day, &self.pack, m, b);
+            }
+            if engine_hours && let Some(sd) = b.subdaily.as_mut() {
+                let c = sd.advance_day();
+                if m == 0 {
+                    day.hours_day = c;
+                    day.hours_seed = sd.seed;
+                }
+            }
+        }
+        let out = self.run.step(day, false)?;
+        let pack = &self.pack;
+        self.pool.install(|| {
+            self.members
+                .par_iter_mut()
+                .zip(starts.par_iter_mut())
+                .enumerate()
+                .for_each(|(m, (b, (f, start)))| {
+                    let fluxes = apply_outputs(b, pack, m, &out.lane, None);
+                    let mut start = start.take().expect("begun");
+                    if engine_hours && let Some(sd) = b.subdaily.as_mut() {
+                        for (u, fu) in f.iter().enumerate() {
+                            if sd.is_nested(u) {
+                                let l = m * units + u;
+                                let mut h = [0.0; 24];
+                                h.copy_from_slice(&out.hours[l * 24..(l + 1) * 24]);
+                                sd.set_hours(u, h, fu.precipitation.max(0.0));
+                            }
+                        }
+                        start.shapes = (0..units).map(|u| sd.shape(u)).collect();
+                    }
+                    let d = b.finish_day(f, None, start, fluxes);
+                    each(m, b, f, d);
+                });
+        });
+        Ok(())
+    }
+}
