@@ -324,6 +324,8 @@ pub struct Game {
     natural: Option<Basin>,
     /// Outflow of the natural reference on the day just stepped.
     natural_day: Option<Vec<f64>>,
+    /// Hourly peaks of the units with the sub-daily step (`subdaily_game.rs`).
+    pub subdaily: crate::subdaily_game::FlashRecord,
 }
 
 impl Game {
@@ -666,6 +668,7 @@ impl Game {
             facts: CampaignFacts::default(),
             natural: None,
             natural_day: None,
+            subdaily: crate::subdaily_game::FlashRecord::default(),
         };
         game.model.water = water;
         if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
@@ -1034,6 +1037,7 @@ impl Game {
         };
         let m3_per_mm = self.package.area_km2() * 1000.0;
         self.recorder = Some(SeasonRecorder::new(units));
+        self.subdaily.begin_season(units);
         if let Some(l) = self.landscape.as_mut() {
             l.take_added_m3();
         }
@@ -1051,6 +1055,7 @@ impl Game {
             let d = self.step_day(day);
             self.cursor += 1;
             report.end = self.package.dates[day];
+            self.subdaily.record_day(&d, self.package.dates[day]);
             report.days += 1;
             report.precipitation_mm += d.precipitation;
             report.rain_mm += d.rain;
@@ -1127,6 +1132,11 @@ impl Game {
             l.finish_land_weather_season();
         }
         report.storage_end_mm = self.model.storage_mm();
+        if self.model.subdaily.is_some() {
+            self.subdaily.end_season(
+                f64::from(report.start.year) + f64::from(report.start.day_of_year()) / 365.25,
+            );
+        }
         if let Some(recorder) = self.recorder.take() {
             let truth = recorder.finish(&self.model);
             self.knowledge.observe(&truth);

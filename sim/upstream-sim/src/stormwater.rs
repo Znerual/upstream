@@ -90,9 +90,61 @@ impl DetentionBasin {
     }
 }
 
+impl DetentionBasin {
+    /// One day by the hour (the sub-daily step, [`crate::subdaily`]): `inflow_m3` per hour; the
+    /// throttle releases `1 - exp(-1 / (24 T))` of the store each hour, the floor takes a 24th
+    /// of the daily seepage, and the store spills above its volume within the hour. Returns the
+    /// day's totals and the outflow of every hour (release plus overflow), m3. Water is conserved.
+    pub fn step_hours(&mut self, inflow_m3: &[f64; 24]) -> (BasinDay, [f64; 24]) {
+        let mut day = BasinDay::default();
+        let mut out = [0.0; 24];
+        let keep = (-1.0 / (24.0 * self.release_days)).exp();
+        let seep = self.seepage_mm_day * 1e-3 * self.floor_m2 / 24.0;
+        for (t, q) in inflow_m3.iter().enumerate() {
+            let q = q.max(0.0);
+            day.inflow_m3 += q;
+            self.storage_m3 += q;
+            let s = seep.min(self.storage_m3);
+            self.storage_m3 -= s;
+            day.seepage_m3 += s;
+            let release = self.storage_m3 * (1.0 - keep);
+            self.storage_m3 -= release;
+            let spill = (self.storage_m3 - self.capacity_m3).max(0.0);
+            self.storage_m3 -= spill;
+            day.overflow_m3 += spill;
+            out[t] = release + spill;
+            day.outflow_m3 += out[t];
+        }
+        if self.storage_m3 < 1e-9 {
+            out[23] += self.storage_m3;
+            day.outflow_m3 += self.storage_m3;
+            self.storage_m3 = 0.0;
+        }
+        (day, out)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// By the hour the throttle cuts the peak of a cloudburst: the outflow of the wettest hour is
+    /// a small part of its inflow, the water leaves over the following hours, the volume is kept.
+    #[test]
+    fn the_hourly_throttle_cuts_the_urban_peak() {
+        let mut b = DetentionBasin::new(20_000.0, 0.0, 1.0, 0.0);
+        let mut inflow = [0.0; 24];
+        inflow[15] = 9_000.0;
+        inflow[16] = 3_000.0;
+        let (d, out) = b.step_hours(&inflow);
+        let peak_out = out.iter().copied().fold(0.0, f64::max);
+        assert!(peak_out < 0.1 * 9_000.0, "{peak_out}");
+        assert!((d.inflow_m3 - d.outflow_m3 - b.storage_m3).abs() < 1e-6);
+        // A basin too small spills within the hour: the peak passes.
+        let mut small = DetentionBasin::new(2_000.0, 0.0, 1.0, 0.0);
+        let (_, out) = small.step_hours(&inflow);
+        assert!(out[15] > 0.7 * 9_000.0 - 2_000.0);
+    }
 
     #[test]
     fn water_is_conserved_and_the_basin_stays_within_its_volume() {

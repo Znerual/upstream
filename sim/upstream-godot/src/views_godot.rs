@@ -372,6 +372,8 @@ impl UpstreamSim {
                 crate::land_levers_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             let recharge =
                 crate::recharge_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            let subdaily =
+                crate::subdaily_game::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             // The wetland view has its own rows after the unit line (no geology rows); the health view
             // has no measurand, so of the generic rows only the unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
@@ -390,6 +392,7 @@ impl UpstreamSim {
                 .chain(&sediment)
                 .chain(&levers)
                 .chain(&recharge)
+                .chain(&subdaily)
             {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
@@ -466,6 +469,33 @@ impl UpstreamSim {
         let t: PackedFloat64Array = h.iter().map(|x| x.1).collect();
         d.set("years", &years);
         d.set("t_co2e", &t);
+        d
+    }
+
+    /// The day of the season's highest hourly peak of a nested unit for the inspector chart:
+    /// `date`, `hours` (0 to 23), `flow` (m3/s), `rain` (mm per hour), `daily` (m3/s),
+    /// `storm_in` and `storm_out` (m3/s, zeros without storm-water basins). Empty for units
+    /// without the hourly step.
+    #[func]
+    fn flash_day(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        let Some(Some(p)) = game.subdaily.season.get(unit.max(0) as usize) else {
+            return d;
+        };
+        let arr = |a: &[f64; 24]| -> PackedFloat64Array { a.iter().copied().collect() };
+        d.set("date", p.date.to_string().as_str());
+        d.set(
+            "hours",
+            &(0..24).map(f64::from).collect::<PackedFloat64Array>(),
+        );
+        d.set("flow", &arr(&p.hours_m3s));
+        d.set("rain", &arr(&p.rain_mm));
+        d.set("daily", p.daily_m3s);
+        d.set("storm_in", &arr(&p.storm_in_m3s));
+        d.set("storm_out", &arr(&p.storm_out_m3s));
         d
     }
 

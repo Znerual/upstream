@@ -940,6 +940,8 @@ impl Campaign {
         if campaign.ecology.is_some() {
             game.attach_natural_reference();
         }
+        // Hourly step for the small catchments (roadmap 18).
+        crate::subdaily_game::attach(&mut game, regions_dir, region)?;
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
         Ok((campaign, game))
@@ -2108,6 +2110,24 @@ impl Campaign {
         }
         // Floodplains, polders, storm water and the compaction of the fields.
         self.apply_flood_land(game);
+        // Towns with storm-water basins run the hourly step: their throttle acts within hours.
+        {
+            let basin = game.basin_mut();
+            let with_basin: Vec<usize> = basin
+                .storm_basins
+                .iter()
+                .enumerate()
+                .filter(|(_, b)| b.is_some())
+                .map(|(u, _)| u)
+                .collect();
+            if let Some(sd) = basin.subdaily.as_mut() {
+                for u in with_basin {
+                    if let Some(n) = sd.nested.get_mut(u) {
+                        *n = true;
+                    }
+                }
+            }
+        }
         let works = self.works(None);
         self.step_land_levers(game, &works);
         self.apply_recharge(game, &infra);
@@ -2777,6 +2797,15 @@ impl Campaign {
             };
             messages.push(Message {
                 kind: kind.into(),
+                text,
+            });
+        }
+        for (_, text) in crate::subdaily_game::season_messages(game)
+            .into_iter()
+            .filter(|(u, _)| self.owners.is_own(*u))
+        {
+            messages.push(Message {
+                kind: "flash_flood".into(),
                 text,
             });
         }
@@ -3560,6 +3589,8 @@ mod ownership_tests;
 pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
+#[cfg(test)]
+mod subdaily_tests;
 #[cfg(test)]
 mod tap_water_tests;
 #[cfg(test)]

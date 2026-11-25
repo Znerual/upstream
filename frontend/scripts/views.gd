@@ -177,6 +177,29 @@ static func recharge_chart(h: Dictionary) -> Control:
 	return chart
 
 
+## The day of the season's highest hourly peak of a unit with the hourly step: the flow at the
+## unit outlet hour by hour against the day's mean, and the storm-water basins' inflow and
+## throttled outflow where the unit has them; null for units without the hourly step.
+static func flash_chart(h: Dictionary) -> Control:
+	if h.is_empty():
+		return null
+	var mean := PackedFloat64Array()
+	for i in h["hours"].size():
+		mean.append(h["daily"])
+	var chart := Chart.new("Hour of " + str(h["date"]), "Flow at the unit outlet", "m3/s", 140.0)
+	chart.title = "Highest hourly peak of the season"
+	chart.add_line(h["hours"], h["flow"], Chart.SERIES_MODEL, "Hourly flow", 2.0, true)
+	chart.add_line(h["hours"], mean, Chart.SERIES_COMPARE, "Daily mean (the daily model)", 1.5)
+	var storm := 0.0
+	for v in h["storm_in"]:
+		storm = maxf(storm, v)
+	if storm > 0.0:
+		chart.add_line(h["hours"], h["storm_in"], Chart.SERIES_WARM, "Town runoff into the basins", 1.5)
+		chart.add_line(h["hours"], h["storm_out"], Chart.SERIES_EXTRA, "Throttled outflow", 1.5)
+	chart.end_labels = true
+	return chart
+
+
 ## Hatched swatch of the legend key.
 class Swatch:
 	extends Control
@@ -720,6 +743,11 @@ func _refresh_inspector() -> void:
 		if mar != null:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(mar)
+	elif current == "rivers":
+		var flash := flash_chart(sim.flash_day(selected_unit))
+		if flash != null:
+			Style.gap(_inspector_rows, Style.SPACE_2)
+			_inspector_rows.add_child(flash)
 	_inspector_source.text = "Source: " + _plain(info["source"])
 
 

@@ -744,7 +744,7 @@ func season_stories() -> Array:
 		var level := Style.Level.NOTE
 		if kind in ["day_zero", "health"]:
 			level = Style.Level.CRITICAL
-		elif kind in ["flood", "turbidity"]:
+		elif kind in ["flood", "flash_flood", "turbidity"]:
 			level = Style.Level.CAUTION
 		elif kind in ["finished", "research", "law", "politics"]:
 			level = Style.Level.NOTICE

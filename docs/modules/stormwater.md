@@ -70,3 +70,10 @@ and the disconnection reach the basin, the overflow factor, the balance. Smoke t
   game value.
 - The overflow model is the bypass heuristic of the quality chain: overflow volume, frequency and the first flush are not
   simulated.
+
+## Hourly step
+
+Where the unit runs the sub-daily step (`docs/modules/subdaily.md`), the basin steps by the hour
+(`DetentionBasin::step_hours`): the day's town runoff in the rain's hourly shares, the throttle releasing
+`1 - exp(-1 / (24 T))` of the store each hour and the basin spilling above its volume within the hour. The throttle
+then cuts the urban peak within the day, which the daily step cannot show.
