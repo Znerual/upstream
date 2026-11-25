@@ -58,7 +58,7 @@ pub fn path(dir: &Path) -> PathBuf {
 
 /// Folder of the user cache: `$UPSTREAM_CACHE_DIR`, else `$XDG_CACHE_HOME/upstream`, else
 /// `~/.cache/upstream`, else `<temp>/upstream-cache`.
-fn user_base() -> PathBuf {
+pub(crate) fn user_base() -> PathBuf {
     // Tests never write into the user's cache: a folder of the test thread, else of the process.
     #[cfg(test)]
     {

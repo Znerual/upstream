@@ -2032,7 +2032,7 @@ impl Basin {
         let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
         day.withdrawn_m3 += river_withdrawn;
         // Sub-daily hours of the nested units: local quick flow through the hourly reservoir.
-        if let Some(sd) = self.subdaily.as_mut() {
+        if let Some(sd) = self.subdaily.as_mut().filter(|s| s.record_hours) {
             day.subdaily = (0..n)
                 .map(|i| {
                     if !sd.is_nested(i) {

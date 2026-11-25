@@ -1011,6 +1011,7 @@ dependencies = [
  "sha2",
  "toml",
  "upstream-game",
+ "upstream-gpu",
  "upstream-sim",
 ]
 

@@ -106,6 +106,7 @@ pub fn layout_constants() -> String {
         ("L_FIRST_TILE", lane::FIRST_TILE),
         ("L_TILES", lane::TILES),
         ("L_UNIT", lane::UNIT),
+        ("L_HOURS_SLOT", lane::HOURS_SLOT),
         ("T_SHARE", tile::SHARE),
         ("T_IMPERVIOUS", tile::IMPERVIOUS),
         ("T_KC_MIN", tile::KC_MIN),
@@ -175,6 +176,9 @@ struct Globals {
     hours_day_hi: u32,
     hours_seed_lo: u32,
     hours_seed_hi: u32,
+    days: u32,
+    slots: u32,
+    pad: [u32; 2],
     g: [f32; 8],
 }
 
@@ -238,8 +242,16 @@ impl LandEngine for GpuLand {
         !self.cascade.is_empty()
     }
 
-    fn open(&self, pack: &LandPack) -> Result<Box<dyn LandRun>, String> {
-        Ok(Box::new(GpuLandRun::new(self, pack)?))
+    fn open(&self, pack: &LandPack, max_days: usize) -> Result<Box<dyn LandRun>, String> {
+        Ok(Box::new(GpuLandRun::new(self, pack, max_days.max(1))?))
+    }
+
+    fn max_days(&self, lanes: usize) -> usize {
+        // The outputs of a block in one storage binding, at most a quarter of the device's
+        // limit and 512 MB.
+        let per_day = (lanes.max(1) * (OUT + 24)) as u64 * 4;
+        let budget = (self.dev.max_binding() / 4).min(512 << 20);
+        ((budget / per_day) as usize).clamp(1, 366)
     }
 }
 
@@ -253,6 +265,8 @@ pub struct GpuLandRun {
     pipeline: wgpu::ComputePipeline,
     lanes: usize,
     tiles: usize,
+    slots: usize,
+    max_days: usize,
     globals: Globals,
     uniform: wgpu::Buffer,
     lane_p: wgpu::Buffer,
@@ -261,14 +275,14 @@ pub struct GpuLandRun {
     day: wgpu::Buffer,
     outb: wgpu::Buffer,
     hours_state: wgpu::Buffer,
-    staging_out: wgpu::Buffer,
-    staging_tiles: wgpu::Buffer,
-    staging_hours: wgpu::Buffer,
+    staging: wgpu::Buffer,
+    /// Floats of the output buffer (largest block).
+    out_cap: usize,
     bind: wgpu::BindGroup,
 }
 
 impl GpuLandRun {
-    fn new(engine: &GpuLand, pack: &LandPack) -> Result<Self, String> {
+    fn new(engine: &GpuLand, pack: &LandPack, max_days: usize) -> Result<Self, String> {
         let dev = Arc::clone(&engine.dev);
         let d = &dev.device;
         let lanes = pack.lanes.max(1);
@@ -305,8 +319,9 @@ impl GpuLandRun {
         let lane_p = buf("lane params", lanes * lane::COUNT * 4, storage)?;
         let tile_p = buf("tile params", tiles * tile::COUNT * 4, storage)?;
         let tile_s = buf("tile state", tiles * STATE * 4, storage | U::COPY_SRC)?;
-        let day = buf("day", lanes * (DAY_IN + STATE + 24) * 4, storage)?;
-        let out_len = lanes * OUT + tiles;
+        let slots = pack.slots;
+        let day = buf("day", lanes * (max_days * DAY_IN + STATE + 24) * 4, storage)?;
+        let out_len = max_days * lanes * OUT + tiles + max_days * slots * 24;
         let outb = buf("out", out_len * 4, U::STORAGE | U::COPY_SRC)?;
         let cascade_len = engine.cascade.len().max(4);
         let cascade = buf("cascade", cascade_len * 4, storage)?;
@@ -323,9 +338,9 @@ impl GpuLandRun {
                 mapped_at_creation: false,
             })
         };
-        let staging_out = staging("staging out", out_len * 4);
-        let staging_tiles = staging("staging tiles", tiles * STATE * 4);
-        let staging_hours = staging("staging hours", lanes * 24 * 4);
+        // One staging buffer for everything read back after a step: the outputs, the tile state
+        // and the hours (one mapping per step).
+        let staging = staging("staging", (out_len + tiles * STATE + lanes * 24) * 4);
         let layout = engine.pipeline.get_bind_group_layout(0);
         let e = crate::entry;
         let bind = d.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -347,6 +362,8 @@ impl GpuLandRun {
             pipeline: engine.pipeline.clone(),
             lanes: pack.lanes,
             tiles: pack.tiles,
+            slots,
+            max_days,
             globals: Globals {
                 lanes: pack.lanes as u32,
                 day_of_year: 1,
@@ -356,6 +373,9 @@ impl GpuLandRun {
                 hours_day_hi: 0,
                 hours_seed_lo: 0,
                 hours_seed_hi: 0,
+                days: 1,
+                slots: slots as u32,
+                pad: [0; 2],
                 g: [0.0; 8],
             },
             uniform,
@@ -365,16 +385,21 @@ impl GpuLandRun {
             day,
             outb,
             hours_state,
-            staging_out,
-            staging_tiles,
-            staging_hours,
+            staging,
+            out_cap: out_len,
             bind,
         };
         run.set_static(pack)?;
         Ok(run)
     }
 
-    fn read(&self, staging: &wgpu::Buffer, len: usize) -> Result<Vec<f64>, String> {
+    /// Maps `staging` and copies the sections `ranges` (in f32 values) out of it.
+    fn read(
+        &self,
+        staging: &wgpu::Buffer,
+        len: usize,
+        ranges: &[std::ops::Range<usize>],
+    ) -> Result<Vec<Vec<f32>>, String> {
         let slice = staging.slice(..(len.max(1) * 4) as u64);
         let (tx, rx) = std::sync::mpsc::channel();
         slice.map_async(wgpu::MapMode::Read, move |r| {
@@ -390,7 +415,7 @@ impl GpuLandRun {
         let v = {
             let view = slice.get_mapped_range().map_err(|e| e.to_string())?;
             let f: &[f32] = bytemuck::cast_slice(&view);
-            f[..len].iter().map(|&x| f64::from(x)).collect()
+            ranges.iter().map(|r| f[r.clone()].to_vec()).collect()
         };
         staging.unmap();
         Ok(v)
@@ -415,26 +440,26 @@ impl LandRun for GpuLandRun {
         Ok(())
     }
 
-    fn set_state(&mut self, state: &[f64]) -> Result<(), String> {
+    fn set_state(&mut self, state: &[f32]) -> Result<(), String> {
         if state.len() != self.tiles * STATE {
             return Err("land run: state of the wrong size".into());
         }
         if !state.is_empty() {
             self.dev
                 .queue
-                .write_buffer(&self.tile_s, 0, bytemuck::cast_slice(&f32s(state)));
+                .write_buffer(&self.tile_s, 0, bytemuck::cast_slice(state));
         }
         Ok(())
     }
 
-    fn set_hours_state(&mut self, hours: &[f64]) -> Result<(), String> {
+    fn set_hours_state(&mut self, hours: &[f32]) -> Result<(), String> {
         if hours.len() != self.lanes * 24 {
             return Err("land run: hours of the wrong size".into());
         }
         if !hours.is_empty() {
             self.dev
                 .queue
-                .write_buffer(&self.hours_state, 0, bytemuck::cast_slice(&f32s(hours)));
+                .write_buffer(&self.hours_state, 0, bytemuck::cast_slice(hours));
         }
         Ok(())
     }
@@ -443,33 +468,41 @@ impl LandRun for GpuLandRun {
         if self.lanes == 0 {
             return Ok(LandOut::default());
         }
-        if day.input.len() != self.lanes * DAY_IN {
+        let days = day.days.max(1);
+        if days > self.max_days {
+            return Err(format!(
+                "land run: a block of {days} days, opened for {}",
+                self.max_days
+            ));
+        }
+        if day.input.len() != days * self.lanes * DAY_IN {
             return Err("land run: day inputs of the wrong size".into());
         }
+        let started = std::time::Instant::now();
         let q = &self.dev.queue;
         self.globals.day_of_year = day.day_of_year;
+        self.globals.days = days as u32;
         self.globals.hours_day_lo = day.hours_day as u32;
         self.globals.hours_day_hi = (day.hours_day >> 32) as u32;
         self.globals.hours_seed_lo = day.hours_seed as u32;
         self.globals.hours_seed_hi = (day.hours_seed >> 32) as u32;
         q.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&self.globals));
-        q.write_buffer(&self.day, 0, bytemuck::cast_slice(&f32s(&day.input)));
+        q.write_buffer(&self.day, 0, bytemuck::cast_slice(&day.input));
+        let columns_at = (days * self.lanes * DAY_IN * 4) as u64;
         if !day.columns.is_empty() {
-            q.write_buffer(
-                &self.day,
-                (self.lanes * DAY_IN * 4) as u64,
-                bytemuck::cast_slice(&f32s(&day.columns)),
-            );
+            q.write_buffer(&self.day, columns_at, bytemuck::cast_slice(&day.columns));
         }
         if !day.hours.is_empty() {
             q.write_buffer(
                 &self.day,
-                (self.lanes * (DAY_IN + STATE) * 4) as u64,
-                bytemuck::cast_slice(&f32s(&day.hours)),
+                columns_at + (self.lanes * STATE * 4) as u64,
+                bytemuck::cast_slice(&day.hours),
             );
         }
         let engine_hours = self.globals.flags != 0;
-        let out_len = self.lanes * OUT + self.tiles;
+        let lanes_out = days * self.lanes * OUT;
+        let slots_len = days * self.slots * 24;
+        let out_len = lanes_out + self.tiles + slots_len;
         let mut enc = self
             .dev
             .device
@@ -480,13 +513,15 @@ impl LandRun for GpuLandRun {
             pass.set_bind_group(0, &self.bind, &[]);
             pass.dispatch_workgroups(self.lanes.div_ceil(64) as u32, 1, 1);
         }
-        enc.copy_buffer_to_buffer(&self.outb, 0, &self.staging_out, 0, (out_len * 4) as u64);
+        enc.copy_buffer_to_buffer(&self.outb, 0, &self.staging, 0, (out_len * 4) as u64);
+        let tiles_at = self.out_cap;
+        let hours_at = tiles_at + self.tiles * STATE;
         if read_tiles {
             enc.copy_buffer_to_buffer(
                 &self.tile_s,
                 0,
-                &self.staging_tiles,
-                0,
+                &self.staging,
+                (tiles_at * 4) as u64,
                 (self.tiles * STATE * 4) as u64,
             );
         }
@@ -494,23 +529,55 @@ impl LandRun for GpuLandRun {
             enc.copy_buffer_to_buffer(
                 &self.hours_state,
                 0,
-                &self.staging_hours,
-                0,
+                &self.staging,
+                (hours_at * 4) as u64,
                 (self.lanes * 24 * 4) as u64,
             );
         }
         q.submit([enc.finish()]);
-        let all = self.read(&self.staging_out, out_len)?;
-        let mut result = LandOut {
-            lane: all[..self.lanes * OUT].to_vec(),
-            ..LandOut::default()
+        let submitted = started.elapsed().as_secs_f64();
+        let empty = 0..0;
+        let mut parts = self
+            .read(
+                &self.staging,
+                hours_at + self.lanes * 24,
+                &[
+                    0..lanes_out,
+                    if read_tiles {
+                        lanes_out..lanes_out + self.tiles
+                    } else {
+                        empty.clone()
+                    },
+                    lanes_out + self.tiles..out_len,
+                    if read_tiles {
+                        tiles_at..hours_at
+                    } else {
+                        empty.clone()
+                    },
+                    if engine_hours {
+                        hours_at..hours_at + self.lanes * 24
+                    } else {
+                        empty
+                    },
+                ],
+            )?
+            .into_iter();
+        let mut next = || parts.next().unwrap_or_default();
+        let result = LandOut {
+            lane: next(),
+            tile_et: next(),
+            slot_hours: next(),
+            tile_state: next(),
+            hours: next(),
         };
-        if read_tiles {
-            result.tile_et = all[self.lanes * OUT..].to_vec();
-            result.tile_state = self.read(&self.staging_tiles, self.tiles * STATE)?;
-        }
-        if engine_hours {
-            result.hours = self.read(&self.staging_hours, self.lanes * 24)?;
+        if crate::timing() {
+            eprintln!(
+                "upstream-gpu land: {days} days x {} lanes: upload {:.4} s, kernel and read {:.4} s ({} MB out)",
+                self.lanes,
+                submitted,
+                started.elapsed().as_secs_f64() - submitted,
+                out_len * 4 / 1_000_000
+            );
         }
         Ok(result)
     }

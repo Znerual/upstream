@@ -93,6 +93,8 @@ pub mod lane {
     pub const UNIT: usize = 28;
     /// Field capacity of the lane (the HBV store without land cover), mm.
     pub const FIELD_CAPACITY: usize = 29;
+    /// Slot of the lane in the hours returned for every day of a block (`-1`: none).
+    pub const HOURS_SLOT: usize = 30;
     pub const COUNT: usize = 32;
 }
 
@@ -163,6 +165,8 @@ pub struct LandPack {
     pub lanes: usize,
     pub units: usize,
     pub tiles: usize,
+    /// Lanes that return their hours for every day of a block ([`lane::HOURS_SLOT`]).
+    pub slots: usize,
     /// `lanes x lane::COUNT`.
     pub lane: Vec<f64>,
     /// `tiles x tile::COUNT`.
@@ -173,18 +177,22 @@ pub struct LandPack {
     pub tile_class: Vec<Option<usize>>,
 }
 
-/// Inputs of one day for a batch.
+/// Inputs of one day, or of a block of days, for a batch.
 #[derive(Clone, Debug, Default)]
 pub struct LandDay {
+    /// Day of the year of the (first) day.
     pub day_of_year: u32,
-    /// `lanes x DAY_IN`.
-    pub input: Vec<f64>,
+    /// Days of the block; 0 counts as 1. A block of more than one day takes no columns and no
+    /// hours from the CPU (its lanes draw their hours on the engine or have none).
+    pub days: usize,
+    /// `days x lanes x DAY_IN`.
+    pub input: Vec<f32>,
     /// `lanes x STATE` when any lane synchronises its tiles to its column, else empty.
-    pub columns: Vec<f64>,
+    pub columns: Vec<f32>,
     /// `lanes x 24` hourly rain shares when any lane has them, else empty.
-    pub hours: Vec<f64>,
-    /// Day counter of the hourly rain (as [`crate::subdaily::SubdailyLayer`] counts its days) and
-    /// its seed, for engines that draw the hours.
+    pub hours: Vec<f32>,
+    /// Day counter of the hourly rain of the (first) day (as [`crate::subdaily::SubdailyLayer`]
+    /// counts its days) and its seed, for engines that draw the hours.
     pub hours_day: u64,
     pub hours_seed: u64,
 }
@@ -192,22 +200,30 @@ pub struct LandDay {
 /// What [`LandRun::step`] returns.
 #[derive(Clone, Debug, Default)]
 pub struct LandOut {
-    /// `lanes x OUT`.
-    pub lane: Vec<f64>,
+    /// `days x lanes x OUT`.
+    pub lane: Vec<f32>,
     /// With `read_tiles`: the tile state after the day (`tiles x STATE`) and the
     /// evapotranspiration of every tile (mm over the tile).
-    pub tile_state: Vec<f64>,
-    pub tile_et: Vec<f64>,
-    /// With engine hours: the hourly rain of every lane (mm per hour, `lanes x 24`).
-    pub hours: Vec<f64>,
+    pub tile_state: Vec<f32>,
+    pub tile_et: Vec<f32>,
+    /// With engine hours: the hourly rain of every lane after the (last) day (mm per hour,
+    /// `lanes x 24`).
+    pub hours: Vec<f32>,
+    /// Hourly shares of the rain of the lanes with a slot, `days x slots x 24` (zero without
+    /// hours that day).
+    pub slot_hours: Vec<f32>,
 }
 
 /// An engine that steps the land phase of a batch (the GPU, `sim/upstream-gpu`).
 pub trait LandEngine: Send + Sync + fmt::Debug {
     /// Name for the interface ("NVIDIA RTX ...").
     fn name(&self) -> String;
-    /// Opens a run for a batch of the shape of `pack`.
-    fn open(&self, pack: &LandPack) -> Result<Box<dyn LandRun>, String>;
+    /// Opens a run for a batch of the shape of `pack` that steps up to `max_days` days at once.
+    fn open(&self, pack: &LandPack, max_days: usize) -> Result<Box<dyn LandRun>, String>;
+    /// Largest block of days for a batch of `lanes` lanes (limited by the engine's memory).
+    fn max_days(&self, _lanes: usize) -> usize {
+        1
+    }
     /// Whether the engine can draw the hourly rain of the nested units itself (the cascade of
     /// [`crate::rain_cascade`]); `false` takes the hours from the CPU.
     fn draws_hours(&self) -> bool {
@@ -221,13 +237,14 @@ pub trait LandRun: Send {
     /// opened with).
     fn set_static(&mut self, pack: &LandPack) -> Result<(), String>;
     /// Replaces the tile state (`tiles x STATE`).
-    fn set_state(&mut self, state: &[f64]) -> Result<(), String>;
+    fn set_state(&mut self, state: &[f32]) -> Result<(), String>;
     /// Sets the hourly rain of the day before of every lane (`lanes x 24`, mm per hour), the
     /// state of an engine that draws the hours.
-    fn set_hours_state(&mut self, _hours: &[f64]) -> Result<(), String> {
+    fn set_hours_state(&mut self, _hours: &[f32]) -> Result<(), String> {
         Err("this engine does not draw the hours".into())
     }
-    /// Steps one day; with `read_tiles` the tile state and evapotranspiration come back as well.
+    /// Steps one day or a block of days; with `read_tiles` the tile state and the
+    /// evapotranspiration of the last day come back as well.
     fn step(&mut self, day: &LandDay, read_tiles: bool) -> Result<LandOut, String>;
 }
 
@@ -284,6 +301,7 @@ fn push_unit(pack: &mut LandPack, basin: &Basin, u: usize) {
         row[lane::REPELLENCY_WETNESS] = l.repellency_wetness;
     }
     row[lane::UNIT] = u as f64;
+    row[lane::HOURS_SLOT] = -1.0;
     let first = pack.tiles;
     // Tile rows: the tile's land parameters (as `LandCover::tile_params` derives them) give the
     // capacities, the root share and the infiltration capacity before repellency.
@@ -411,9 +429,11 @@ impl LandPack {
 /// Appends the tile state of `basin` in the order of its lanes in a [`LandPack`] built from it.
 /// With land cover the tiles are those of the cover (after `LandCover::sync_to_column`, which the
 /// caller has run); without it the column is the tile.
-pub fn pack_state(basin: &Basin, pack: &LandPack, member: usize, out: &mut Vec<f64>) {
-    let push = |out: &mut Vec<f64>, s: &State| {
-        out.extend_from_slice(&[s.snow, s.soil, s.subsoil, s.upper, s.lower, s.frost]);
+pub fn pack_state(basin: &Basin, pack: &LandPack, member: usize, out: &mut Vec<f32>) {
+    let push = |out: &mut Vec<f32>, s: &State| {
+        out.extend_from_slice(
+            &[s.snow, s.soil, s.subsoil, s.upper, s.lower, s.frost].map(|x| x as f32),
+        );
     };
     for u in 0..pack.units {
         let l = member * pack.units + u;
@@ -426,29 +446,30 @@ pub fn pack_state(basin: &Basin, pack: &LandPack, member: usize, out: &mut Vec<f
     }
 }
 
-fn state_of(v: &[f64]) -> State {
+fn state_of(v: &[f32]) -> State {
     State {
-        snow: v[0],
-        soil: v[1],
-        subsoil: v[2],
-        upper: v[3],
-        lower: v[4],
-        frost: v[5],
+        snow: f64::from(v[0]),
+        soil: f64::from(v[1]),
+        subsoil: f64::from(v[2]),
+        upper: f64::from(v[3]),
+        lower: f64::from(v[4]),
+        frost: f64::from(v[5]),
     }
 }
 
 /// The fluxes of lane `l` of a step's output.
-pub fn lane_fluxes(out_lane: &[f64]) -> Fluxes {
+pub fn lane_fluxes(out_lane: &[f32]) -> Fluxes {
+    let v = |i: usize| f64::from(out_lane[i]);
     Fluxes {
-        rain: out_lane[out::RAIN],
-        snowfall: out_lane[out::SNOWFALL],
-        melt: out_lane[out::MELT],
-        evapotranspiration: out_lane[out::ET],
-        recharge: out_lane[out::RECHARGE],
-        percolation: out_lane[out::PERCOLATION],
-        fast_runoff: out_lane[out::FAST],
-        interflow: out_lane[out::INTERFLOW],
-        baseflow: out_lane[out::BASEFLOW],
+        rain: v(out::RAIN),
+        snowfall: v(out::SNOWFALL),
+        melt: v(out::MELT),
+        evapotranspiration: v(out::ET),
+        recharge: v(out::RECHARGE),
+        percolation: v(out::PERCOLATION),
+        fast_runoff: v(out::FAST),
+        interflow: v(out::INTERFLOW),
+        baseflow: v(out::BASEFLOW),
     }
 }
 
@@ -460,8 +481,8 @@ pub fn apply_outputs(
     basin: &mut Basin,
     pack: &LandPack,
     member: usize,
-    lane_out: &[f64],
-    tiles: Option<(&[f64], &[f64])>,
+    lane_out: &[f32],
+    tiles: Option<(&[f32], &[f32])>,
 ) -> Vec<Fluxes> {
     let units = pack.units;
     let mut fluxes = Vec::with_capacity(units);
@@ -472,7 +493,7 @@ pub fn apply_outputs(
         basin.columns[u] = state_of(&o[out::STATE..out::STATE + STATE]);
         if let Some(cover) = basin.landcover.as_mut() {
             cover.last_et[u] = f.evapotranspiration;
-            cover.last_sealed[u] = o[out::SEALED];
+            cover.last_sealed[u] = f64::from(o[out::SEALED]);
             if let Some((state, et)) = tiles {
                 for v in cover.last_class_et[u].iter_mut() {
                     *v = 0.0;
@@ -480,7 +501,7 @@ pub fn apply_outputs(
                 for t in pack.lane_tiles(l) {
                     if let Some(k) = pack.tile_class[t] {
                         cover.tiles[u][k] = state_of(&state[t * STATE..(t + 1) * STATE]);
-                        cover.last_class_et[u][k] = et[t];
+                        cover.last_class_et[u][k] = f64::from(et[t]);
                     }
                 }
                 // The column as the CPU aggregates the tiles (in f64), so that tomorrow's
@@ -493,39 +514,46 @@ pub fn apply_outputs(
     fluxes
 }
 
-/// The day's inputs of member `member` (lanes `member * units ..`), written into `day`.
+/// The inputs of day `d` of the block (0 for a single day) of member `member` (lanes
+/// `member * units ..`), written into `day` (sized for `day.days` days).
 pub fn write_inputs(
     day: &mut LandDay,
     pack: &LandPack,
     member: usize,
+    d: usize,
     forcing: &[Forcing],
     shapes: &[Option<[f64; 24]>],
     engine_hours: Option<&[bool]>,
 ) {
     let units = pack.units;
-    if day.input.len() != pack.lanes * DAY_IN {
-        day.input = vec![0.0; pack.lanes * DAY_IN];
+    let days = day.days.max(1);
+    if day.input.len() != days * pack.lanes * DAY_IN {
+        day.input = vec![0.0; days * pack.lanes * DAY_IN];
     }
     let any_hours = shapes.iter().any(Option::is_some);
     if any_hours && day.hours.len() != pack.lanes * 24 {
+        assert_eq!(days, 1, "hours from the CPU only for a single day");
         day.hours = vec![0.0; pack.lanes * 24];
     }
     for u in 0..units {
         let l = member * units + u;
         let f = &forcing[u];
         let mut mode = 0;
-        if let Some(s) = shapes[u] {
+        if let Some(s) = shapes.get(u).copied().flatten() {
             mode |= MODE_HOURS;
-            day.hours[l * 24..(l + 1) * 24].copy_from_slice(&s);
+            for (dst, x) in day.hours[l * 24..(l + 1) * 24].iter_mut().zip(s) {
+                *dst = x as f32;
+            }
         }
         if engine_hours.is_some_and(|n| n.get(u).copied().unwrap_or(false)) {
             mode |= MODE_ENGINE_HOURS;
         }
-        day.input[l * DAY_IN..(l + 1) * DAY_IN].copy_from_slice(&[
-            f.precipitation,
-            f.temperature,
-            f.pet,
-            f64::from(mode),
+        let i = (d * pack.lanes + l) * DAY_IN;
+        day.input[i..i + DAY_IN].copy_from_slice(&[
+            f.precipitation as f32,
+            f.temperature as f32,
+            f.pet as f32,
+            mode as f32,
         ]);
     }
 }
@@ -535,16 +563,18 @@ pub fn write_inputs(
 /// glacier year end).
 pub fn write_columns(day: &mut LandDay, pack: &LandPack, member: usize, basin: &Basin) {
     let units = pack.units;
+    assert!(day.days <= 1, "columns from the CPU only for a single day");
     if day.columns.len() != pack.lanes * STATE {
         day.columns = vec![0.0; pack.lanes * STATE];
     }
     for u in 0..units {
         let l = member * units + u;
         let s = &basin.columns[u];
-        day.columns[l * STATE..(l + 1) * STATE]
-            .copy_from_slice(&[s.snow, s.soil, s.subsoil, s.upper, s.lower, s.frost]);
+        day.columns[l * STATE..(l + 1) * STATE].copy_from_slice(
+            &[s.snow, s.soil, s.subsoil, s.upper, s.lower, s.frost].map(|x| x as f32),
+        );
         let m = day.input[l * DAY_IN + 3] as u32 | MODE_SYNC;
-        day.input[l * DAY_IN + 3] = f64::from(m);
+        day.input[l * DAY_IN + 3] = m as f32;
     }
 }
 
@@ -558,8 +588,79 @@ pub struct LandHandle {
     pub engine: Arc<dyn LandEngine>,
     /// Draw the hourly rain of the nested units on the engine (when it can).
     pub engine_hours: bool,
-    run: Mutex<Option<(LandPack, Box<dyn LandRun>)>>,
+    run: Mutex<Option<(PackKey, LandPack, Box<dyn LandRun>)>>,
     failed: Mutex<Option<String>>,
+}
+
+/// Everything of a basin that its [`LandPack`] is built from: the pack is rebuilt only when one
+/// of them changed (land use, compaction, CO2, soakaways, parameters).
+#[derive(Clone, Debug, PartialEq)]
+struct PackKey {
+    land: Params,
+    unit_land: Option<Vec<Params>>,
+    compaction: Vec<f64>,
+    compaction_reference: f64,
+    aquifer: bool,
+    cover: Option<CoverKey>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct CoverKey {
+    shares: Vec<Vec<f64>>,
+    disconnected: Vec<f64>,
+    skip_empty_tiles: bool,
+    step_all: Vec<bool>,
+    kc_scale: f64,
+    interception_scale: f64,
+    wind: f64,
+    co2_ppm: f64,
+    classes: usize,
+}
+
+impl PackKey {
+    fn matches(&self, b: &Basin) -> bool {
+        self.land == b.params.land
+            && self.unit_land == b.unit_land
+            && self.compaction == b.compaction
+            && self.compaction_reference == b.compaction_reference
+            && self.aquifer == b.aquifer.is_some()
+            && match (&self.cover, &b.landcover) {
+                (None, None) => true,
+                (Some(k), Some(c)) => {
+                    k.shares == c.shares
+                        && k.disconnected == c.disconnected
+                        && k.skip_empty_tiles == c.skip_empty_tiles
+                        && k.step_all == c.step_all
+                        && k.kc_scale == c.params.kc_scale
+                        && k.interception_scale == c.params.interception_scale
+                        && k.wind == c.wind_2m_ms
+                        && k.co2_ppm == c.co2_ppm
+                        && k.classes == c.classes.len()
+                }
+                _ => false,
+            }
+    }
+
+    fn of(b: &Basin) -> Self {
+        Self {
+            land: b.params.land.clone(),
+            unit_land: b.unit_land.clone(),
+            compaction: b.compaction.clone(),
+            compaction_reference: b.compaction_reference,
+            aquifer: b.aquifer.is_some(),
+            cover: b.landcover.as_ref().map(|c| CoverKey {
+                shares: c.shares.clone(),
+                disconnected: c.disconnected.clone(),
+                skip_empty_tiles: c.skip_empty_tiles,
+                step_all: c.step_all.clone(),
+                kc_scale: c.params.kc_scale,
+                interception_scale: c.params.interception_scale,
+                wind: c.wind_2m_ms,
+                co2_ppm: c.co2_ppm,
+                classes: c.classes.len(),
+            }),
+        }
+    }
 }
 
 impl fmt::Debug for LandHandle {
@@ -628,21 +729,23 @@ impl LandHandle {
                 cover.sync_to_column(u, column);
             }
         }
-        let pack = LandPack::from_basins(&[basin]);
         let mut guard = self.run.lock().map_err(|e| e.to_string())?;
-        let reopen = match guard.as_ref() {
-            Some((old, _)) => old.lanes != pack.lanes || old.tiles != pack.tiles,
-            None => true,
-        };
-        if reopen {
-            let run = self.engine.open(&pack)?;
-            *guard = Some((pack.clone(), run));
+        let fresh = !guard.as_ref().is_some_and(|(key, _, _)| key.matches(basin));
+        if fresh {
+            let pack = LandPack::from_basins(&[basin]);
+            let reopen = guard
+                .as_ref()
+                .is_none_or(|(_, old, _)| old.lanes != pack.lanes || old.tiles != pack.tiles);
+            if reopen {
+                let run = self.engine.open(&pack, 1)?;
+                *guard = Some((PackKey::of(basin), pack, run));
+            } else if let Some((key, old, run)) = guard.as_mut() {
+                run.set_static(&pack)?;
+                *key = PackKey::of(basin);
+                *old = pack;
+            }
         }
-        let (old, run) = guard.as_mut().expect("opened");
-        if *old != pack {
-            run.set_static(&pack)?;
-            *old = pack;
-        }
+        let (_, old, run) = guard.as_mut().expect("opened");
         let pack = &*old;
         let mut state = Vec::with_capacity(pack.tiles * STATE);
         pack_state(basin, pack, 0, &mut state);
@@ -654,7 +757,7 @@ impl LandHandle {
                 .ok_or("hours without a sub-daily layer")?;
             let mut prev = Vec::with_capacity(pack.lanes * 24);
             for u in 0..pack.units {
-                prev.extend_from_slice(&sd.prev_hours(u));
+                prev.extend(sd.prev_hours(u).map(|x| x as f32));
             }
             run.set_hours_state(&prev)?;
             Some((0..pack.units).map(|u| sd.is_nested(u)).collect())
@@ -663,6 +766,7 @@ impl LandHandle {
         };
         let mut day = LandDay {
             day_of_year: basin.day_of_year,
+            days: 1,
             ..LandDay::default()
         };
         if let Some(sd) = basin.subdaily.as_mut().filter(|_| start.engine_hours) {
@@ -670,7 +774,15 @@ impl LandHandle {
             day.hours_day = sd.advance_day();
             day.hours_seed = sd.seed;
         }
-        write_inputs(&mut day, pack, 0, forcing, &start.shapes, nested.as_deref());
+        write_inputs(
+            &mut day,
+            pack,
+            0,
+            0,
+            forcing,
+            &start.shapes,
+            nested.as_deref(),
+        );
         let out = run.step(&day, true)?;
         let fluxes = apply_outputs(
             basin,
@@ -685,7 +797,9 @@ impl LandHandle {
             for (u, f) in forcing.iter().enumerate().take(pack.units) {
                 if sd.is_nested(u) {
                     let mut h = [0.0; 24];
-                    h.copy_from_slice(&out.hours[u * 24..(u + 1) * 24]);
+                    for (dst, x) in h.iter_mut().zip(&out.hours[u * 24..(u + 1) * 24]) {
+                        *dst = f64::from(*x);
+                    }
                     sd.set_hours(u, h, f.precipitation.max(0.0));
                 }
             }
@@ -703,6 +817,9 @@ pub struct Lockstep {
     run: Box<dyn LandRun>,
     engine_hours: bool,
     nested: Vec<bool>,
+    /// Hour slot of every unit (units with storm-water basins need their hours on the CPU).
+    slot_of: Vec<Option<usize>>,
+    max_days: usize,
     day: LandDay,
     pool: rayon::ThreadPool,
 }
@@ -718,6 +835,9 @@ impl Lockstep {
         threads: usize,
     ) -> Result<Self, String> {
         let first = members.first().ok_or("no members")?;
+        let storm: Vec<bool> = (0..first.columns.len())
+            .map(|u| first.storm_basins.get(u).is_some_and(Option::is_some))
+            .collect();
         let units = first.columns.len();
         let engine_hours = engine_hours && engine.draws_hours() && first.subdaily.is_some();
         let nested: Vec<bool> = (0..units)
@@ -725,17 +845,42 @@ impl Lockstep {
             .collect();
         for b in &mut members {
             b.land_engine = None;
+            // Nobody reads the flash-flood hours of these days.
+            if let Some(sd) = b.subdaily.as_mut() {
+                sd.record_hours = false;
+            }
             if let Some(cover) = b.landcover.as_mut() {
                 for (u, column) in b.columns.iter().enumerate() {
                     cover.sync_to_column(u, column);
                 }
             }
         }
-        let pack = {
+        let mut pack = {
             let refs: Vec<&Basin> = members.iter().collect();
             LandPack::from_basins(&refs)
         };
-        let mut run = engine.open(&pack)?;
+        // Units whose storm-water basins step by the hour need the day's hours on the CPU.
+        let mut slot_of = vec![None; units];
+        if engine_hours {
+            let mut k = 0;
+            for (u, slot) in slot_of.iter_mut().enumerate() {
+                if nested[u] && storm[u] {
+                    *slot = Some(k);
+                    k += 1;
+                }
+            }
+            for m in 0..members.len() {
+                for (u, slot) in slot_of.iter().enumerate() {
+                    if let Some(k0) = slot {
+                        let l = m * units + u;
+                        pack.lane[l * lane::COUNT + lane::HOURS_SLOT] = (m * k + k0) as f64;
+                    }
+                }
+            }
+            pack.slots = members.len() * k;
+        }
+        let max_days = engine.max_days(pack.lanes);
+        let mut run = engine.open(&pack, max_days)?;
         let mut state = Vec::with_capacity(pack.tiles * STATE);
         for (m, b) in members.iter().enumerate() {
             pack_state(b, &pack, m, &mut state);
@@ -749,7 +894,7 @@ impl Lockstep {
                     .as_ref()
                     .ok_or("members without the hourly step")?;
                 for u in 0..units {
-                    prev.extend_from_slice(&sd.prev_hours(u));
+                    prev.extend(sd.prev_hours(u).map(|x| x as f32));
                 }
             }
             run.set_hours_state(&prev)?;
@@ -770,9 +915,135 @@ impl Lockstep {
             run,
             engine_hours,
             nested,
+            slot_of,
+            max_days,
             day: LandDay::default(),
             pool,
         })
+    }
+
+    /// Steps `days` days: `forcing(member, d)` is member `member`'s forcing of day `d`. Where the
+    /// coupling allows (every member has an aquifer, so the CPU part of a day never writes into
+    /// the land columns, and the hours are drawn on the engine or there are none), the land phase
+    /// of a block of days runs at once and the members then run the CPU part of those days one
+    /// after the other; a block ends before the day of the glacier year end, which runs alone.
+    pub fn run_days(
+        &mut self,
+        days: usize,
+        forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
+        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+    ) -> Result<(), String> {
+        let blocks = self.members.iter().all(|b| b.aquifer.is_some())
+            && (self.engine_hours || self.members.iter().all(|b| b.subdaily.is_none()));
+        let mut done = 0;
+        while done < days {
+            let n = if blocks {
+                self.block_len(days - done)
+            } else {
+                1
+            };
+            if n <= 1 {
+                self.step(&|m| forcing(m, done), each)?;
+                done += 1;
+            } else {
+                self.step_block(n, &|m, d| forcing(m, done + d), each)?;
+                done += n;
+            }
+        }
+        Ok(())
+    }
+
+    /// Days of the next block: at most `rest` and the engine's limit, ending before the glacier
+    /// year end (1 when it is today).
+    fn block_len(&self, rest: usize) -> usize {
+        let b = &self.members[0];
+        let limit = rest.min(self.max_days).max(1);
+        let Some(year_start) = b.glaciers.as_ref().map(|g| g.year_start_doy) else {
+            return limit;
+        };
+        for d in 0..limit {
+            let doy = (b.day_of_year as usize - 1 + d) % 365 + 1;
+            if doy == year_start as usize {
+                return d.max(1);
+            }
+        }
+        limit
+    }
+
+    /// A block of `n` days (see [`Lockstep::run_days`]).
+    fn step_block(
+        &mut self,
+        n: usize,
+        forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
+        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+    ) -> Result<(), String> {
+        use rayon::prelude::*;
+        let members = self.members.len();
+        let units = self.pack.units;
+        let forcings: Vec<Vec<Vec<Forcing>>> = self.pool.install(|| {
+            (0..members)
+                .into_par_iter()
+                .map(|m| (0..n).map(|d| forcing(m, d)).collect())
+                .collect()
+        });
+        let day = &mut self.day;
+        day.days = n;
+        day.day_of_year = self.members[0].day_of_year;
+        day.columns.clear();
+        day.hours.clear();
+        let nested = self.engine_hours.then_some(self.nested.as_slice());
+        for (m, f) in forcings.iter().enumerate() {
+            for (d, fd) in f.iter().enumerate() {
+                write_inputs(day, &self.pack, m, d, fd, &[], nested);
+            }
+        }
+        if let Some(sd) = self.members[0].subdaily.as_ref() {
+            day.hours_day = sd.day_count() + 1;
+            day.hours_seed = sd.seed;
+        }
+        let out = self.run.step(day, false)?;
+        day.days = 1;
+        let pack = &self.pack;
+        let lanes = pack.lanes;
+        let slots = pack.slots;
+        let slot_of = &self.slot_of;
+        let engine_hours = self.engine_hours;
+        self.pool.install(|| {
+            self.members
+                .par_iter_mut()
+                .zip(forcings.into_par_iter())
+                .enumerate()
+                .for_each(|(m, (b, f))| {
+                    for (d, fd) in f.iter().enumerate() {
+                        let lane_out = &out.lane[d * lanes * OUT..(d + 1) * lanes * OUT];
+                        let fluxes = apply_outputs(b, pack, m, lane_out, None);
+                        let mut shapes = vec![None; units];
+                        if engine_hours && let Some(sd) = b.subdaily.as_mut() {
+                            sd.advance_day();
+                            let per_member = slots / members.max(1);
+                            for (u, slot) in slot_of.iter().enumerate() {
+                                let Some(k) = slot else { continue };
+                                let at = (d * slots + m * per_member + k) * 24;
+                                let mut s = [0.0; 24];
+                                for (dst, x) in s.iter_mut().zip(&out.slot_hours[at..at + 24]) {
+                                    *dst = f64::from(*x);
+                                }
+                                let total = fd[u].precipitation.max(0.0);
+                                sd.set_hours(u, s.map(|x| x * total), total);
+                                shapes[u] = sd.shape(u);
+                            }
+                        }
+                        let start = DayStart {
+                            glacier_year_end: None,
+                            shapes,
+                            engine_hours,
+                        };
+                        let dd = b.finish_day(fd, None, start, fluxes);
+                        each(m, b, fd, dd);
+                    }
+                });
+        });
+        Ok(())
     }
 
     /// Steps every member one day with its forcing (`forcing(member)`); `each(member, basin,
@@ -799,14 +1070,17 @@ impl Lockstep {
                 });
         });
         let day = &mut self.day;
+        day.days = 1;
         day.day_of_year = self.members[0].day_of_year;
         day.columns.clear();
+        day.hours.clear();
         for (m, (b, (f, start))) in self.members.iter_mut().zip(&starts).enumerate() {
             let start = start.as_ref().expect("begun");
             write_inputs(
                 day,
                 &self.pack,
                 m,
+                0,
                 f,
                 &start.shapes,
                 engine_hours.then_some(self.nested.as_slice()),
@@ -839,7 +1113,9 @@ impl Lockstep {
                             if sd.is_nested(u) {
                                 let l = m * units + u;
                                 let mut h = [0.0; 24];
-                                h.copy_from_slice(&out.hours[l * 24..(l + 1) * 24]);
+                                for (dst, x) in h.iter_mut().zip(&out.hours[l * 24..(l + 1) * 24]) {
+                                    *dst = f64::from(*x);
+                                }
                                 sd.set_hours(u, h, fu.precipitation.max(0.0));
                             }
                         }

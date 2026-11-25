@@ -115,11 +115,11 @@ fn draw_hours(l: u32, p_in: f32) -> bool {
         return false;
     }
     let unit = u32(lp(l, L_UNIT));
-    let dayc = vec2<u32>(gl.hours_day_lo, gl.hours_day_hi);
+    let dayc = cur_hours_day;
     let seed = vec2<u32>(gl.hours_seed_lo, gl.hours_seed_hi);
     rng = seed ^ mul64(dayc, vec2<u32>(0x7F4A7C15u, 0x9E3779B9u)) ^ mul64(vec2<u32>(unit, 0u), vec2<u32>(0xD192ED03u, 0xD1B54A32u));
     rng = rng ^ vec2<u32>(0x4F6CDD1Du, 0x2545F491u);
-    let doy = gl.day_of_year;
+    let doy = cur_doy;
     var s = 0u;
     if (doy >= 91u && doy <= 273u) {
         s = 1u;

@@ -241,8 +241,12 @@ fn run_member(
 ) -> Vec<Vec<f64>> {
     let mut rng = stream(cfg.seed, &[0xE115, member as u64]);
     let mut b = basin.clone();
-    // The CPU ensemble steps every member on the CPU.
+    // The CPU ensemble steps every member on the CPU; the members do not record the hours of the
+    // flash floods (the season values do not use them).
     b.land_engine = None;
+    if let Some(sd) = b.subdaily.as_mut() {
+        sd.record_hours = false;
+    }
     perturb(&mut b, cfg, &mut rng);
     let units = b.columns.len();
     let mut out = Vec::with_capacity(cfg.seasons);
@@ -376,16 +380,20 @@ pub fn run_batched(
 ) -> Result<Ensemble, String> {
     validate(basin, history, targets, cfg)?;
     let units = basin.columns.len();
-    let mut rngs = Vec::with_capacity(cfg.members);
-    let members: Vec<Basin> = (0..cfg.members)
-        .map(|m| {
-            let mut rng = stream(cfg.seed, &[0xE115, m as u64]);
-            let mut b = basin.clone();
-            perturb(&mut b, cfg, &mut rng);
-            rngs.push(rng);
-            b
-        })
-        .collect();
+    // Copies and perturbations of the members, on the threads (each member has its own stream).
+    let (members, mut rngs): (Vec<Basin>, Vec<Rng>) = {
+        use rayon::prelude::*;
+        (0..cfg.members)
+            .into_par_iter()
+            .map(|m| {
+                let mut rng = stream(cfg.seed, &[0xE115, m as u64]);
+                let mut b = basin.clone();
+                b.land_engine = None;
+                perturb(&mut b, cfg, &mut rng);
+                (b, rng)
+            })
+            .unzip()
+    };
     let mut day_index = vec![(basin.day_of_year as usize).saturating_sub(1); cfg.members];
     let mut lock = Lockstep::new(members, engine, engine_hours, cfg.threads)?;
     let mut out: Vec<Vec<Vec<f64>>> = vec![Vec::with_capacity(cfg.seasons); cfg.members];
@@ -410,25 +418,23 @@ pub fn run_batched(
         let recorders: Vec<std::sync::Mutex<SeasonRecorder>> = (0..cfg.members)
             .map(|_| std::sync::Mutex::new(SeasonRecorder::new(units)))
             .collect();
-        for _ in 0..cfg.season_days {
-            let forcing = |m: usize| -> Vec<Forcing> {
-                let (year, f_precip, dt) = draws[m];
-                let days = &history[year];
-                days[day_index[m] % days.len()]
-                    .iter()
-                    .map(|s| Forcing {
-                        precipitation: s.precipitation * f_precip,
-                        temperature: s.temperature + dt,
-                        pet: s.pet,
-                    })
-                    .collect()
-            };
-            lock.step(&forcing, &|m, _b, f, d| {
-                recorders[m].lock().expect("recorder").record(f, &d);
-            })?;
-            for i in &mut day_index {
-                *i += 1;
-            }
+        let forcing = |m: usize, d: usize| -> Vec<Forcing> {
+            let (year, f_precip, dt) = draws[m];
+            let days = &history[year];
+            days[(day_index[m] + d) % days.len()]
+                .iter()
+                .map(|s| Forcing {
+                    precipitation: s.precipitation * f_precip,
+                    temperature: s.temperature + dt,
+                    pet: s.pet,
+                })
+                .collect()
+        };
+        lock.run_days(cfg.season_days, &forcing, &|m, _b, f, d| {
+            recorders[m].lock().expect("recorder").record(f, &d);
+        })?;
+        for i in &mut day_index {
+            *i += cfg.season_days;
         }
         for ((rec, b), o) in recorders.into_iter().zip(&lock.members).zip(&mut out) {
             let truth = rec.into_inner().expect("recorder").finish(b);

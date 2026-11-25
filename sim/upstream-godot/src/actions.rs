@@ -928,6 +928,13 @@ impl Campaign {
         let common = regions_dir.join("common");
         let cfg = Config::load(&common, &regions_dir.join(region))?;
         let params = ActionParams::load(&common.join("actions.toml"))?;
+        let budget = crate::compute::Budget {
+            cpu_members: params.preview.members,
+            max_members: params.preview.gpu_members_max,
+            seconds: params.preview.gpu_budget_s,
+            seasons: params.preview.seasons,
+        };
+        let preview_members = budget.cpu_members;
         let centroids = read_centroids(package_dir, units).unwrap_or_else(|| {
             (0..units)
                 .map(|u| (5.0 * (u % 6) as f64, 5.0 * (u / 6) as f64))
@@ -952,7 +959,21 @@ impl Campaign {
             // after the fit, and the hourly flash floods of the dry eastern units met statistics
             // of the daily model (return periods of 1e12 years and 1 bn EUR of repairs a year on
             // the country package).
-            &|game| crate::subdaily_game::attach(game, regions_dir, region),
+            // The path of the computation (`compute.rs`) is chosen here too: the GPU path nests
+            // every unit and its record must come from that model.
+            &|game| {
+                crate::subdaily_game::attach(game, regions_dir, region)?;
+                let cascade = game.basin().subdaily.as_ref().map(|s| s.cascade.clone());
+                let compute = crate::compute::open(
+                    crate::compute::setting(),
+                    cascade.as_ref(),
+                    preview_members,
+                );
+                crate::compute::attach(game, compute);
+                progress.within(1.0, || "choosing the computing path".into());
+                crate::compute::choose_members(game, package_dir, &budget);
+                Ok(())
+            },
             progress,
         )?;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
@@ -3122,7 +3143,19 @@ impl Campaign {
         let pr = self.params.preview.clone();
         let outlet = game.package().outlet;
         let history = self.preview_history(game)?;
-        let cfg = EnsembleConfig::new(pr.members, pr.seasons, 91, pr.seed);
+        // The members of the computing path (`compute.rs`): more on the GPU path.
+        let members = if game.compute.is_gpu() {
+            game.compute.members
+        } else {
+            pr.members
+        };
+        let cfg = EnsembleConfig::new(members, pr.seasons, 91, pr.seed);
+        let run_ensemble = |basin: &Basin, targets: &[Target]| match &game.compute.engine {
+            Some(engine) => {
+                ensemble::run_batched(basin, &history, targets, &cfg, engine.as_ref(), true)
+            }
+            None => ensemble::run(basin, &history, targets, &cfg),
+        };
         let mut targets = vec![Target::Discharge(outlet), Target::Shortage];
         let base_n = targets.len();
         let (with_basin, extra) = with;
@@ -3148,12 +3181,10 @@ impl Campaign {
             }
             _ => {}
         }
-        let e_with = ensemble::run(&with_basin, &history, &targets, &cfg)?;
-        let e_without = ensemble::run(
+        let e_with = run_ensemble(&with_basin, &targets)?;
+        let e_without = run_ensemble(
             &without,
-            &history,
             &targets[..if both { targets.len() } else { base_n }],
-            &cfg,
         )?;
         let factor = {
             let owned = game.knowledge.owned();
@@ -3237,7 +3268,7 @@ impl Campaign {
             width_factor: factor,
             note: format!(
                 "{label}: {} members, same weather and seed with and without; shows the first {} seasons after the action is finished.",
-                pr.members, pr.seasons
+                members, pr.seasons
             ),
         })
     }

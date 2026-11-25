@@ -23,6 +23,11 @@ struct Globals {
     hours_day_hi: u32,
     hours_seed_lo: u32,
     hours_seed_hi: u32,
+    // Days of the block (inputs and outputs day after day) and lanes that return their hours.
+    days: u32,
+    slots: u32,
+    pad0: u32,
+    pad1: u32,
     g: array<vec4<f32>, 2>,
 }
 
@@ -36,6 +41,9 @@ struct Globals {
 const TAU: f32 = 6.283185307179586;
 
 var<private> shares: array<f32, 24>;
+// Day of the year and hour-cascade day counter of the day being stepped.
+var<private> cur_doy: u32;
+var<private> cur_hours_day: vec2<u32>;
 
 struct St {
     snow: f32,
@@ -296,7 +304,7 @@ fn tile_step(l: u32, t: u32, s: ptr<function, St>, p_in: f32, temp: f32, pet: f3
     if (soaked > 0.0) {
         (*s).upper += soaked / pervious;
     }
-    let doy = f32(gl.day_of_year);
+    let doy = f32(cur_doy);
     let phase = (doy - gv(G_PEAK_DOY) + 182.625) / 365.25;
     let phen = 0.5 * (1.0 - cos(TAU * phase));
     let lai = tp(t, T_LAI_MIN) + (tp(t, T_LAI_MAX) - tp(t, T_LAI_MIN)) * phen;
@@ -349,7 +357,7 @@ fn ratio(want: f32, have: f32) -> f32 {
 
 // `LandCover::sync_to_column` against the column of the day's column section.
 fn sync(l: u32, first: u32, n: u32) {
-    let cb = gl.lanes * 4u + l * 6u;
+    let cb = gl.days * gl.lanes * 4u + l * 6u;
     let col = St(day[cb], day[cb + 1u], day[cb + 2u], day[cb + 3u], day[cb + 4u], day[cb + 5u]);
     let now = aggregate(first, n);
     let r_snow = ratio(col.snow, now.snow);
@@ -382,68 +390,86 @@ fn sync(l: u32, first: u32, n: u32) {
     }
 }
 
+// One lane over the days of the block: inputs `day[(d * lanes + l) * 4 ..]`, outputs
+// `outb[(d * lanes + l) * OUT_COUNT ..]`; the evapotranspiration of every tile of the last day
+// follows the outputs, then the hours of the lanes with a slot, day after day.
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let l = gid.x;
     if (l >= gl.lanes) {
         return;
     }
-    let ib = l * 4u;
-    let p = day[ib];
-    let temp = day[ib + 1u];
-    let pet = day[ib + 2u];
-    let mode = u32(day[ib + 3u]);
     let first = u32(lp(l, L_FIRST_TILE));
     let n = u32(lp(l, L_TILES));
-    if ((mode & MODE_SYNC) != 0u) {
-        sync(l, first, n);
-    }
-    var hours = false;
-    if ((mode & MODE_ENGINE_HOURS) != 0u) {
-        hours = draw_hours(l, p);
-    } else if ((mode & MODE_HOURS) != 0u) {
-        hours = true;
-        let hb = gl.lanes * 10u + l * 24u;
-        for (var h = 0u; h < 24u; h++) {
-            shares[h] = day[hb + h];
+    let slot = lp(l, L_HOURS_SLOT);
+    let et_base = gl.days * gl.lanes * OUT_COUNT;
+    let slot_base = et_base + gl.tiles;
+    for (var d = 0u; d < gl.days; d++) {
+        cur_doy = (gl.day_of_year - 1u + d) % 365u + 1u;
+        let lo = gl.hours_day_lo + d;
+        cur_hours_day = vec2<u32>(lo, gl.hours_day_hi + select(0u, 1u, lo < gl.hours_day_lo));
+        let ib = (d * gl.lanes + l) * 4u;
+        let p = day[ib];
+        let temp = day[ib + 1u];
+        let pet = day[ib + 2u];
+        let mode = u32(day[ib + 3u]);
+        if ((mode & MODE_SYNC) != 0u) {
+            sync(l, first, n);
         }
+        var hours = false;
+        if ((mode & MODE_ENGINE_HOURS) != 0u) {
+            hours = draw_hours(l, p);
+        } else if ((mode & MODE_HOURS) != 0u) {
+            hours = true;
+            let hb = gl.days * gl.lanes * 4u + gl.lanes * 6u + l * 24u;
+            for (var h = 0u; h < 24u; h++) {
+                shares[h] = day[hb + h];
+            }
+        }
+        if (slot >= 0.0) {
+            let sb = slot_base + (d * gl.slots + u32(slot)) * 24u;
+            for (var h = 0u; h < 24u; h++) {
+                outb[sb + h] = select(0.0, shares[h], hours);
+            }
+        }
+        var total = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        for (var k = 0u; k < n; k++) {
+            let t = first + k;
+            var s = load_state(t);
+            let f = tile_step(l, t, &s, p, temp, pet, hours);
+            store_state(t, s);
+            let share = tp(t, T_SHARE);
+            total.sealed += share * f.sealed;
+            if (d + 1u == gl.days) {
+                outb[et_base + t] = f.et;
+            }
+            total.rain += share * f.rain;
+            total.snowfall += share * f.snowfall;
+            total.melt += share * f.melt;
+            total.et += share * f.et;
+            total.recharge += share * f.recharge;
+            total.percolation += share * f.percolation;
+            total.fast += share * f.fast;
+            total.interflow += share * f.interflow;
+            total.baseflow += share * f.baseflow;
+        }
+        let a = aggregate(first, n);
+        let ob = (d * gl.lanes + l) * OUT_COUNT;
+        outb[ob + O_RAIN] = total.rain;
+        outb[ob + O_SNOWFALL] = total.snowfall;
+        outb[ob + O_MELT] = total.melt;
+        outb[ob + O_ET] = total.et;
+        outb[ob + O_RECHARGE] = total.recharge;
+        outb[ob + O_PERCOLATION] = total.percolation;
+        outb[ob + O_FAST] = total.fast;
+        outb[ob + O_INTERFLOW] = total.interflow;
+        outb[ob + O_BASEFLOW] = total.baseflow;
+        outb[ob + O_STATE] = a.snow;
+        outb[ob + O_STATE + 1u] = a.soil;
+        outb[ob + O_STATE + 2u] = a.subsoil;
+        outb[ob + O_STATE + 3u] = a.upper;
+        outb[ob + O_STATE + 4u] = a.lower;
+        outb[ob + O_STATE + 5u] = a.frost;
+        outb[ob + O_SEALED] = total.sealed;
     }
-    var total = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
-    let et_base = gl.lanes * OUT_COUNT;
-    for (var k = 0u; k < n; k++) {
-        let t = first + k;
-        var s = load_state(t);
-        let f = tile_step(l, t, &s, p, temp, pet, hours);
-        store_state(t, s);
-        let share = tp(t, T_SHARE);
-        total.sealed += share * f.sealed;
-        outb[et_base + t] = f.et;
-        total.rain += share * f.rain;
-        total.snowfall += share * f.snowfall;
-        total.melt += share * f.melt;
-        total.et += share * f.et;
-        total.recharge += share * f.recharge;
-        total.percolation += share * f.percolation;
-        total.fast += share * f.fast;
-        total.interflow += share * f.interflow;
-        total.baseflow += share * f.baseflow;
-    }
-    let a = aggregate(first, n);
-    let ob = l * OUT_COUNT;
-    outb[ob + O_RAIN] = total.rain;
-    outb[ob + O_SNOWFALL] = total.snowfall;
-    outb[ob + O_MELT] = total.melt;
-    outb[ob + O_ET] = total.et;
-    outb[ob + O_RECHARGE] = total.recharge;
-    outb[ob + O_PERCOLATION] = total.percolation;
-    outb[ob + O_FAST] = total.fast;
-    outb[ob + O_INTERFLOW] = total.interflow;
-    outb[ob + O_BASEFLOW] = total.baseflow;
-    outb[ob + O_STATE] = a.snow;
-    outb[ob + O_STATE + 1u] = a.soil;
-    outb[ob + O_STATE + 2u] = a.subsoil;
-    outb[ob + O_STATE + 3u] = a.upper;
-    outb[ob + O_STATE + 4u] = a.lower;
-    outb[ob + O_STATE + 5u] = a.frost;
-    outb[ob + O_SEALED] = total.sealed;
 }

@@ -95,7 +95,12 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    let model = format!("{:?}", game.basin().subdaily);
+    // The model of the record: the hourly layer, and on the GPU path the engine (whose record is
+    // its own; the CPU path's key is unchanged, so shipped records stay valid).
+    let mut model = format!("{:?}", game.basin().subdaily);
+    if let Some(h) = &game.basin().land_engine {
+        model.push_str(&format!(" land engine {}", h.engine.name()));
+    }
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())

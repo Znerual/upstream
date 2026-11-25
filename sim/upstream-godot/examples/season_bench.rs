@@ -17,6 +17,17 @@ fn main() {
         t.elapsed().as_secs_f64(),
         g.package().units()
     );
+    println!(
+        "{}: {} preview members ({}); probe {:?}",
+        g.compute.label(),
+        if g.compute.is_gpu() {
+            g.compute.members
+        } else {
+            c.params().preview.members
+        },
+        g.compute.reason,
+        g.compute.probe
+    );
     for s in 0..seasons {
         let t = Instant::now();
         let out = c.advance(&mut g).unwrap();
