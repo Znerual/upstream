@@ -279,8 +279,8 @@ impl RiverQuality {
         }
     }
 
-    /// Concentrations of the water that left reach `i` on the last day (mass out over water out),
-    /// or [`RiverQuality::concentration`] at `storage_m3` when no water left it. The box
+    /// Concentrations of the water that left reach `i` on the last day with outflow (mass out
+    /// over water out), or [`RiverQuality::concentration`] at `storage_m3` before any did. The box
     /// concentration of a reach that holds almost no water at the end of a day (a short reach,
     /// a dry stream) is not what flows out of it: mass over an end-of-day storage of a few m3
     /// gave grams per litre in the Alpine headwaters of the country package.
@@ -401,14 +401,19 @@ impl RiverQuality {
                 n_g: m_n,
                 p_g: m_p,
             };
-            s.last_out = Loads {
-                bod_g: d_bod.outflow,
-                fc_cfu: d_fc.outflow,
-                tds_g: d_tds.outflow,
-                n_g: d_n.outflow,
-                p_g: d_p.outflow,
-            };
-            s.last_out_m3 = w.outflow.max(0.0) + w.abstraction.max(0.0);
+            // The water that left the reach and its masses; a day without outflow keeps the
+            // last day that had some (a dry or frozen reach shows what it last carried).
+            let out_m3 = w.outflow.max(0.0) + w.abstraction.max(0.0);
+            if out_m3 >= 1.0 {
+                s.last_out = Loads {
+                    bod_g: d_bod.outflow,
+                    fc_cfu: d_fc.outflow,
+                    tds_g: d_tds.outflow,
+                    n_g: d_n.outflow,
+                    p_g: d_p.outflow,
+                };
+                s.last_out_m3 = out_m3;
+            }
             days[i] = ReachDay {
                 bod: d_bod,
                 fc: d_fc,

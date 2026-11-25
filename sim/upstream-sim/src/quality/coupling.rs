@@ -249,9 +249,6 @@ pub struct UnitGroundwaterDay {
     pub karst: AquiferDay,
     /// Nitrogen reaching the water table from the vadose zone, g N.
     pub vadose_out_n_g: f64,
-    /// Leached nitrogen that the day's recharge cannot carry ([`MAX_RECHARGE_N_MG_L`]) and that
-    /// stays above the stores (denitrified or bound in the soil), g N.
-    pub retained_n_g: f64,
     /// Nitrate-N and dissolved solids the aquifer cell gives to its neighbours with its lateral
     /// outflow, g ([`GroundwaterQuality::receive_lateral`] hands them on).
     pub lateral_n_g: f64,
@@ -284,6 +281,10 @@ pub struct GroundwaterQuality {
     /// Released into the cell when it has water again ([`DRY_CELL_M3`]).
     pub held_n_g: Vec<f64>,
     pub held_tds_g: Vec<f64>,
+    /// Leached nitrate-N that the recharge of the cell and of the karst store could not carry
+    /// yet ([`MAX_RECHARGE_N_MG_L`]), g; it goes down with later recharge.
+    pub waiting_cell_n_g: Vec<f64>,
+    pub waiting_karst_n_g: Vec<f64>,
 }
 
 /// Saturated volume below which an aquifer cell counts as dry, m3 (about 1 cm of saturated
@@ -296,8 +297,9 @@ pub const DRY_CELL_M3: f64 = 1.0e4;
 /// gets little recharge (a thin aquifer of a high Alpine unit, its water running off at the
 /// surface) would otherwise receive the whole unit's leaching in a few cubic metres (on the
 /// country package grams per litre in the reaches it drains). Nitrogen above this
-/// concentration of the day's recharge stays in the soil and the unsaturated zone, where it
-/// is denitrified or bound (counted as `retained_n_g`). Game bound, estimated: the highest
+/// concentration of the day's recharge waits above the store
+/// (`GroundwaterQuality::waiting_cell_n_g`, `waiting_karst_n_g`) and goes down with later
+/// recharge. Game bound, estimated: the highest
 /// seepage-water concentrations under intensive arable land in lysimeter studies are of the
 /// order of 100 to 200 mg/L nitrate, 20 to 50 mg/L nitrate-N.
 pub const MAX_RECHARGE_N_MG_L: f64 = 50.0;
@@ -327,6 +329,8 @@ impl GroundwaterQuality {
             injected_tds_g: vec![0.0; n],
             k_denit_cell: Vec::new(),
             held_n_g: vec![0.0; n],
+            waiting_cell_n_g: vec![0.0; n],
+            waiting_karst_n_g: vec![0.0; n],
             held_tds_g: vec![0.0; n],
         }
     }
@@ -401,18 +405,24 @@ impl GroundwaterQuality {
             let cell_leach =
                 (leach * (1.0 - share)).min(MAX_RECHARGE_N_MG_L * w.cell_recharge.max(0.0));
             let karst_leach = (leach * share).min(MAX_RECHARGE_N_MG_L * w.karst_input.max(0.0));
+            // A store fed by recharge that carries at most MAX_RECHARGE_N_MG_L is not more
+            // concentrated than that in steady state (C = L / (q + kV) <= L / R with q = R). The
+            // mean outflows can be far below the recharge of the spin-up year (an aquifer still
+            // filling, flow to neighbours): the steady mass is bounded by that concentration.
             self.cell[u].nitrate_n_g = steady(
                 cell_leach + lateral_in,
                 cell_flow_m3_day[u] + out[u],
                 w.cell_volume.max(1.0),
                 k_cell,
-            );
+            )
+            .min(MAX_RECHARGE_N_MG_L * w.cell_volume.max(0.0));
             self.karst[u].nitrate_n_g = steady(
                 karst_leach,
                 karst_flow_m3_day[u],
                 w.karst_volume.max(1.0),
                 k,
-            );
+            )
+            .min(MAX_RECHARGE_N_MG_L * w.karst_volume.max(0.0));
             self.cell[u].tds_g = self.recharge_tds_mg_l[u] * w.cell_volume;
             self.karst[u].tds_g = self.recharge_tds_mg_l[u] * w.karst_volume;
         }
@@ -436,9 +446,19 @@ impl GroundwaterQuality {
         let k = self.params.k_denit_per_day;
         let leach = self.leaching_n_g_day[u];
         let from_vadose = self.vadose[u].step(leach * (1.0 - share));
-        let to_water_table = from_vadose.min(MAX_RECHARGE_N_MG_L * w.cell_recharge.max(0.0));
-        let karst_in = (leach * share).min(MAX_RECHARGE_N_MG_L * w.karst_input.max(0.0));
-        let retained = (from_vadose - to_water_table) + (leach * share - karst_in);
+        // The day's recharge carries at most MAX_RECHARGE_N_MG_L; the rest waits above the
+        // store for later recharge.
+        let carry = |waiting: &mut Vec<f64>, arriving: f64, water_m3: f64| -> f64 {
+            let Some(w) = waiting.get_mut(u) else {
+                return arriving;
+            };
+            let available = *w + arriving;
+            let taken = available.min(MAX_RECHARGE_N_MG_L * water_m3.max(0.0));
+            *w = available - taken;
+            taken
+        };
+        let to_water_table = carry(&mut self.waiting_cell_n_g, from_vadose, w.cell_recharge);
+        let karst_in = carry(&mut self.waiting_karst_n_g, leach * share, w.karst_input);
         let tds = self.recharge_tds_mg_l[u];
         let lateral_out = w.cell_lateral_out.max(0.0);
         let cell_out = w.cell_drain + w.cell_pumping + lateral_out;
@@ -514,7 +534,6 @@ impl GroundwaterQuality {
             cell,
             karst,
             vadose_out_n_g: to_water_table,
-            retained_n_g: retained,
         }
     }
 
@@ -702,8 +721,7 @@ mod tests {
     }
 
     /// A store with little recharge takes at most MAX_RECHARGE_N_MG_L in that water; the rest
-    /// of the unit's leaching is retained above it. Its spring and drain water stay below the
-    /// bound, and the budget closes with the retained nitrogen.
+    /// of the unit's leaching waits above it. Its spring water stays below the bound.
     #[test]
     fn little_recharge_carries_little_nitrate() {
         let mut g = GroundwaterQuality::new(
@@ -719,13 +737,12 @@ mod tests {
             karst_withdrawn: 0.0,
             ..unit(0.5)
         };
-        let mut retained = 0.0;
         for _ in 0..(365 * 30) {
             let d = g.step_unit(0, &w);
-            retained += d.retained_n_g;
             assert!(d.karst.nitrate_out <= MAX_RECHARGE_N_MG_L * 30.0 * 1.0001);
         }
-        assert!(retained > 0.5 * 5.0e4 * 365.0 * 30.0, "{retained}");
+        let waiting = g.waiting_cell_n_g[0] + g.waiting_karst_n_g[0];
+        assert!(waiting > 0.5 * 5.0e4 * 365.0 * 30.0, "{waiting}");
         let (c_karst, _) = g.karst_concentration(0, w.karst_volume);
         assert!(c_karst <= MAX_RECHARGE_N_MG_L * 1.0001, "{c_karst}");
     }
@@ -876,9 +893,13 @@ mod tests {
             let d = g.step_unit(0, &w);
             leached += 2.0e4;
             out += d.cell.nitrate_out + d.karst.nitrate_out;
-            denit += d.cell.nitrate_denitrified + d.karst.nitrate_denitrified + d.retained_n_g;
+            denit += d.cell.nitrate_denitrified + d.karst.nitrate_denitrified;
         }
-        let end_n = g.vadose[0].total() + g.cell[0].nitrate_n_g + g.karst[0].nitrate_n_g;
+        let end_n = g.vadose[0].total()
+            + g.cell[0].nitrate_n_g
+            + g.karst[0].nitrate_n_g
+            + g.waiting_cell_n_g[0]
+            + g.waiting_karst_n_g[0];
         let err = start_n + leached - out - denit - end_n;
         assert!(err.abs() < 1e-6 * leached, "{err}");
         assert!(g.cell[0].nitrate_n_g >= 0.0 && g.karst[0].tds_g >= 0.0);
