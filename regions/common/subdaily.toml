@@ -3,9 +3,9 @@
 # is in regions/<country>/rain_cascade.toml.
 
 [nest_upstream_km2]
-value = 150.0
+value = 1.0e9
 status = "estimated"
-source = "Units with at most this upstream area run the hourly step: small catchments whose flood rises and falls within hours (lag of a few hours by Kirpich's time of concentration); larger units keep the daily step, which is why the country model stays fast. Towns with storm-water basins are nested as well."
+source = "Units with at most this upstream area run the hourly step: every unit since 2026-11-25, on both computing paths, so that the CPU and the GPU path run one model with one parameter set (calibrated with the hourly step). On the country package the passive run 1950-2019 takes 318 s with every unit nested against 317 s with the units up to 150 km2 (CPU path). Before: 150 km2 (small catchments whose flood rises and falls within hours); towns with storm-water basins are nested in any case."
 
 [flash_specific_m3s_km2]
 value = 0.5
@@ -16,3 +16,8 @@ source = "A flash flood: an hourly peak of at least 0.5 m3/s per km2 of upstream
 value = 1.5
 status = "estimated"
 source = "The hourly peak at least 1.5 times the day's mean flow: a rise within the day that the daily step hides."
+
+[flash_rain_mm_h]
+value = 2.0
+status = "estimated"
+source = "A flash flood follows rain: at least 2 mm in the wettest hour of the day (moderate rain; DWD's class of heavy hourly rain starts at 15 mm, so this only excludes days of snowmelt, drizzle or yesterday's recession) and the peak not before the first such hour. Days below it keep their hourly peak in the record but give no flash-flood message."

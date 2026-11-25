@@ -134,7 +134,7 @@ impl Rng {
                 continue;
             }
             let u = self.uniform();
-            if u.ln() < 0.5 * x * x + d - d * v - d * v.ln() {
+            if u.ln() < 0.5 * x * x + d - d * v + d * v.ln() {
                 return d * v;
             }
         }
@@ -543,6 +543,26 @@ pub fn hourly_stats(days: &[(i32, [f64; 24])]) -> HourlyStats {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn gamma_draws_have_the_mean_and_variance_of_their_shape() {
+        // Marsaglia and Tsang (2000): Gamma(k, 1) has mean and variance k.
+        let mut rng = Rng(7);
+        for shape in [0.3, 1.0, 2.5, 8.0] {
+            let n = 40_000;
+            let draws: Vec<f64> = (0..n).map(|_| rng.gamma(shape)).collect();
+            let mean = draws.iter().sum::<f64>() / n as f64;
+            let var = draws.iter().map(|x| (x - mean).powi(2)).sum::<f64>() / n as f64;
+            assert!(
+                (mean / shape - 1.0).abs() < 0.03,
+                "shape {shape}: mean {mean}"
+            );
+            assert!(
+                (var / shape - 1.0).abs() < 0.06,
+                "shape {shape}: variance {var}"
+            );
+        }
+    }
 
     #[test]
     fn levels_end_in_24_hours() {

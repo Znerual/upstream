@@ -22,6 +22,9 @@ pub struct Settings {
     /// upstream area, and at least `flash_ratio` times the day's mean flow.
     pub flash_specific_m3s_km2: f64,
     pub flash_ratio: f64,
+    /// A flash flood follows rain: at least this much in the wettest hour of the day, mm, and
+    /// the peak not before the first such hour.
+    pub flash_rain_mm_h: f64,
 }
 
 impl Default for Settings {
@@ -30,6 +33,7 @@ impl Default for Settings {
             nest_upstream_km2: 150.0,
             flash_specific_m3s_km2: 0.5,
             flash_ratio: 1.5,
+            flash_rain_mm_h: 2.0,
         }
     }
 }
@@ -51,6 +55,9 @@ impl Settings {
         }
         if let Some(v) = get("flash_ratio") {
             s.flash_ratio = v;
+        }
+        if let Some(v) = get("flash_rain_mm_h") {
+            s.flash_rain_mm_h = v;
         }
         Ok(s)
     }
@@ -136,8 +143,19 @@ impl FlashRecord {
         let (Some(Some(p)), Some(a)) = (self.season.get(unit), self.upstream_km2.get(unit)) else {
             return false;
         };
+        let peak_hour = p
+            .hours_m3s
+            .iter()
+            .enumerate()
+            .max_by(|x, y| x.1.total_cmp(y.1))
+            .map_or(0, |x| x.0);
+        let first_wet = p
+            .rain_mm
+            .iter()
+            .position(|r| *r >= self.settings.flash_rain_mm_h);
         p.peak_m3s >= self.settings.flash_specific_m3s_km2 * a
             && p.peak_m3s >= self.settings.flash_ratio * p.daily_m3s.max(1e-9)
+            && first_wet.is_some_and(|h| peak_hour >= h)
     }
 }
 
@@ -168,6 +186,7 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
         .iter()
         .map(|a| *a <= settings.nest_upstream_km2)
         .collect();
+    let basin = game.basin();
     let lag: Vec<f64> = (0..n)
         .map(|u| {
             // Hack (1957): main stream length 1.4 A^0.6 (miles, square miles).
@@ -175,7 +194,17 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
             let length_m = 1.4 * a_mi2.powf(0.6) * 1609.0;
             let g = &package.geometry[u];
             let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
-            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
+            // The daily model releases the quick flow from the upper zone with the storage
+            // coefficient k0 (days); on the hour it passes that store, then the channel to the
+            // outlet: one linear reservoir with the sum of both (mean residence times of
+            // reservoirs in series add).
+            let k0 = basin
+                .unit_land
+                .as_ref()
+                .and_then(|v| v.get(u))
+                .unwrap_or(&basin.params.land)
+                .k0;
+            lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3)) + 24.0 * k0.max(0.0)
         })
         .collect();
     game.basin_mut().subdaily = Some(SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018));
@@ -247,4 +276,49 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
         ));
     }
     rows
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn record(rain_mm: [f64; 24], hours_m3s: [f64; 24]) -> FlashRecord {
+        let peak = hours_m3s.iter().copied().fold(0.0, f64::max);
+        FlashRecord {
+            settings: Settings::default(),
+            upstream_km2: vec![10.0],
+            season: vec![Some(FlashPeak {
+                date: Date {
+                    year: 1950,
+                    month: 3,
+                    day: 19,
+                },
+                peak_m3s: peak,
+                daily_m3s: 2.0,
+                hours_m3s,
+                rain_mm,
+                storm_in_m3s: [0.0; 24],
+                storm_out_m3s: [0.0; 24],
+            })],
+            ..FlashRecord::default()
+        }
+    }
+
+    /// A rise after a burst of rain is a flash flood; the same hours without rain (yesterday's
+    /// recession, snowmelt) or before the first wet hour are not.
+    #[test]
+    fn flash_floods_follow_rain() {
+        let mut flow = [1.0; 24];
+        flow[14] = 20.0;
+        let mut rain = [0.0; 24];
+        rain[13] = 12.0;
+        assert!(record(rain, flow).is_flash(0));
+        assert!(!record([0.0; 24], flow).is_flash(0));
+        let mut drizzle = [0.0; 24];
+        drizzle[13] = 0.1;
+        assert!(!record(drizzle, flow).is_flash(0));
+        let mut late = [0.0; 24];
+        late[20] = 12.0;
+        assert!(!record(late, flow).is_flash(0));
+    }
 }

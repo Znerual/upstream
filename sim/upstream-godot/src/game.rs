@@ -308,6 +308,9 @@ pub struct Game {
     model: Basin,
     /// Where the game computes (`compute.rs`): the GPU path or the CPU path.
     pub compute: crate::compute::Compute,
+    /// Region tables the load read before the flood record (`flood_cache::tables_fingerprint`):
+    /// part of the record's cache key, empty when the game was built without them.
+    pub flood_record_tables: String,
     package: Package,
     cursor: usize,
     /// Water below the aquifer drain level in the initial state, mm over the basin.
@@ -692,6 +695,7 @@ impl Game {
         let mut game = Self {
             model,
             compute: crate::compute::Compute::default(),
+            flood_record_tables: String::new(),
             package,
             cursor: 0,
             dead_storage_mm,

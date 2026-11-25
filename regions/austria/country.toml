@@ -10,6 +10,9 @@ iso3 = "AUT"
 # the Iller, Lech and Isar with the Danube from Neu-Ulm to Passau, and the Czech Thaya (Dyje) with the Svratka and
 # the Jihlava up to about 49.8 N.
 bbox = [46.15, 9.3, 49.95, 17.4]
+# The hourly step on every unit (docs/modules/subdaily.md), as the game runs it on both computing paths: the zone
+# calibrations, the seed choice and the validation run it with this cascade table (`--hourly`).
+hourly = "regions/austria/rain_cascade.toml"
 
 # Owners of foreign units: the Natural Earth country code (ADM0_A3) of every neighbour on the terrain grid and its
 # neighbour id in regions/austria/society.toml. Units mostly abroad are simulated but not governed: they belong to

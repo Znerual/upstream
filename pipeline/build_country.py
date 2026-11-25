@@ -522,7 +522,13 @@ class Country:
         return ["--forcing", self.units() / "forcing", "--latitude-raster", self.dir / "grid/dem_lat.bin",
                 "--lithology", self.dir / "grid/lithology", "--karst-table", settings["karst_table"],
                 "--donors", self.donors(), *self.percolation_args(),
-                "--river-leakage", ROOT / "regions/common/groundwater.toml"]
+                "--river-leakage", ROOT / "regions/common/groundwater.toml", *self.hourly_args()]
+
+    def hourly_args(self) -> list:
+        """`--hourly` with the region's cascade table when the country table sets `hourly` (the hourly step on every
+        unit, docs/modules/subdaily.md): zone calibrations, seed choice and validation then run the game's model."""
+        table = self.config.get("hourly")
+        return ["--hourly", ROOT / table] if table else []
 
     def percolation_args(self) -> list:
         """`--percolation-table` of the region (`[lithology_settings] percolation_table`): lithology classes with a

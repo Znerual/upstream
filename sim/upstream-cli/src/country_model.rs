@@ -902,6 +902,8 @@ pub(crate) const DEFAULT_CHANNEL_ROUTING_KM2: f64 = 2500.0;
 /// layer and the boundary inflows. [`Inputs::basin`] assembles a model from them, for the whole
 /// domain or a part, optionally with one set replaced (the zone calibration, `country_zone.rs`).
 pub(crate) struct Inputs {
+    /// The hourly step on every unit (`--hourly CASCADE_TOML`, the game's model).
+    hourly: Option<upstream_sim::rain_cascade::CascadeParams>,
     pub(crate) net: Network,
     pub(crate) dates: Vec<String>,
     pub(crate) forcing: Vec<Vec<Forcing>>,
@@ -1101,7 +1103,15 @@ pub(crate) fn load_inputs(
             boundaries.push(inflow);
         }
     }
+    let hourly = match options.0.get("hourly") {
+        Some(path) => {
+            let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+            Some(upstream_sim::rain_cascade::CascadeParams::from_toml(&text)?)
+        }
+        None => None,
+    };
     Ok(Inputs {
+        hourly,
         net,
         dates,
         forcing,
@@ -1292,6 +1302,7 @@ impl Inputs {
                 .collect();
             model.river.set_channel_routing(Some(a), &outlet);
         }
+        crate::attach_hourly(&mut model, self.hourly.as_ref());
         Ok(model)
     }
 }
