@@ -69,6 +69,16 @@ second_gridded_humidity_radiation = false
 # precipitation, step climate_patterns). Until 2026-11-25 copied from the Ybbs at Greimpersdorf as a stand-in
 # (`patterns_from = "ybbs-greimpersdorf"`).
 
+# Relative homogenisation of the forcing precipitation (build_country.py, step homogenise; docs/modules/snow-glacier.md,
+# "Homogenised precipitation"): the Oetztal above Tumpen against Obergurgl (GeoSphere station 66), as the catchment
+# package does. SPARTACUS followed the valley station Vent until it closed in 1977 and is 25 to 40 % too dry over the
+# upper valley before 1979. Other high-Alpine valleys were screened against their nearest long station without a
+# change (docs/validation, round 8): their references are combined records with their own station changes.
+[[homogenise]]
+reference = 66
+upstream_of_hzb = 201434
+last_break_year = 1990
+
 # Cut points: the river leaves the model here and its water re-enters as a boundary inflow with the
 # neighbour id of regions/austria/society.toml. A cut must not hold water of the country above it: every river that
 # leaves the country and comes back (or joins a river that comes back) stays in the model down to where it returns,

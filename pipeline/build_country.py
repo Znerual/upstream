@@ -44,7 +44,7 @@ import build_region as br
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "supply", "regionalise", "zones",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise", "zones",
          "seeds", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
@@ -277,6 +277,48 @@ class Country:
                      if second and "second_gridded_match_km" in c else []),
                    *(["--gridded-2-humidity-radiation", int(c["second_gridded_humidity_radiation"])]
                      if second and "second_gridded_humidity_radiation" in c else []))
+        self.homogenise()
+
+    def homogenise(self):
+        """Relative homogenisation of the forcing precipitation of some valleys against a station (`[[homogenise]]`:
+        `reference` = GeoSphere station id, the units `upstream_of_hzb` = a gauge's catchment or `units` = a list,
+        `last_break_year`; docs/modules/snow-glacier.md, "Homogenised precipitation"), as `[climate]
+        homogenise_reference` does for a catchment: the gridded network changed where a valley station closed (Vent in
+        1977 for the Oetztal). Every entry adjusts its units only, from the unadjusted precipitation
+        (`forcing-raw.bin`), so reruns do not compound and the entries add up."""
+        entries = self.config.get("homogenise", [])
+        if not entries:
+            return
+        reference_dir = ROOT / "data/raw/geosphere-daily"
+        g0 = self.config["climate"]["gridded_years"][0]
+        for h in entries:
+            station = int(h["reference"])
+            br.python("geosphere_daily_download.py", reference_dir, "--station", station)
+            units = h.get("units") or self.units_upstream_of(h["upstream_of_hzb"])
+            br.run(CLI, "homogenise", self.units() / "forcing", "--reference", reference_dir / f"{station}.csv",
+                   "--from-year", g0, "--last-break-year", h.get("last_break_year", 1990),
+                   "--units", ",".join(str(u) for u in units))
+
+    def units_upstream_of(self, hzb) -> list:
+        """Units of the network in the catchment of a gauge of `gauges.csv`: the gauge's unit and all units draining
+        to it."""
+        gauge = next((g for g in csv.DictReader(open(self.dir / "gauges.csv")) if g["hzb"] == str(hzb)), None)
+        if gauge is None:
+            raise SystemExit(f"homogenise: gauge {hzb} is not in gauges.csv (step gauges)")
+        header = json.loads((self.units() / "labels.json").read_text())
+        # labels.bin: one little-endian u32 per cell, row by row.
+        with open(self.units() / "labels.bin", "rb") as handle:
+            handle.seek((int(gauge["row"]) * header["cols"] + int(gauge["col"])) * 4)
+            outlet = int.from_bytes(handle.read(4), "little")
+        down = {int(r["unit"]): int(r["downstream"]) for r in csv.DictReader(open(self.units() / "units.csv"))}
+        found = []
+        for u in down:
+            x, steps = u, 0
+            while x != outlet and x in down and steps < len(down):
+                x, steps = down[x], steps + 1
+            if x == outlet:
+                found.append(u)
+        return sorted(found)
 
     def second_gridded(self) -> pathlib.Path | None:
         """Gridded observations of a neighbour for the units abroad (`[climate] second_gridded`): DWD HYRAS-DE for
@@ -897,10 +939,15 @@ def main() -> None:
                              "sequential)")
     parser.add_argument("--batch", type=int,
                         help="step zones: DDS candidates in flight per run (default: the threads per run)")
+    parser.add_argument("--validation-folder",
+                        help="step validate: output folder in data/processed/<name>/ (default [validation] folder, "
+                             "else validation)")
     args = parser.parse_args()
     country = Country(args.config, args.force)
     country.only_zone, country.only_seed, country.select_only = args.zone, args.seed, args.select
     country.threads, country.batch = args.threads, args.batch
+    if args.validation_folder:
+        country.config.setdefault("validation", {})["folder"] = args.validation_folder
     if args.out:
         country.out = pathlib.Path(br.os.path.abspath(args.out))
     steps = args.steps.split(",")

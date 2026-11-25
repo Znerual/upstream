@@ -1453,10 +1453,21 @@ fn real_campaign_report_of_a_passive_player() {
             }
         }
     }
+    let quality = g.landscape.as_ref().and_then(|l| l.quality.as_ref());
     for (k, &u) in gw_units.iter().enumerate() {
+        let w = quality
+            .and_then(|q| q.water_mm().get(u).copied())
+            .unwrap_or([f64::NAN; 3]);
+        let f = quality
+            .and_then(|q| q.leaching_water_factors().get(u).copied())
+            .unwrap_or(f64::NAN);
         println!(
-            "groundwater nitrate 2015-2019 unit {u}: {:.1} mg/l N",
-            gw_sum[k].0 / gw_sum[k].1.max(1.0)
+            "groundwater nitrate 2015-2019 unit {u}: {:.1} mg/l N (P {:.0} PET {:.0} surplus {:.0} mm/yr, leaching factor {:.2})",
+            gw_sum[k].0 / gw_sum[k].1.max(1.0),
+            w[0],
+            w[1],
+            w[2],
+            f
         );
     }
     if let Some((k, a)) = acc {

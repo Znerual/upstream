@@ -38,7 +38,7 @@ use upstream_sim::{
         industry,
         loads::Loads,
         river::{RiverParams, RiverQuality},
-        sources::{Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
+        sources::{LeachingWater, Plant, SourceParams, TreatmentLevel, UnitSources, unit_day},
         supply::{NodePeople, SourceClass, SupplyParams, SupplySystem, stage_by_name},
         treatment::TreatmentTrain,
     },
@@ -214,6 +214,12 @@ pub struct SupplyQuality {
     mean_air_c: Vec<f64>,
     mean_runoff_mm: f64,
     prev_runoff_mm: Vec<f64>,
+    /// Factor of the water on every unit's leached share of the nitrogen surplus
+    /// (`UnitSources::leaching_water_factor`), from the means of the spin-up cycle; empty: 1.
+    leaching_water: Vec<f64>,
+    /// Annual precipitation, potential evapotranspiration and precipitation surplus of every
+    /// unit in the spin-up cycle, mm (the inputs of `leaching_water`).
+    water_mm: Vec<[f64; 3]>,
     air_ema: Vec<f64>,
     local_offset: f64,
     damping: f64,
@@ -514,6 +520,8 @@ impl SupplyQuality {
             mean_air_c: vec![8.0; units],
             mean_runoff_mm: 1.0,
             prev_runoff_mm: vec![1.0; units],
+            leaching_water: Vec::new(),
+            water_mm: Vec::new(),
             air_ema: vec![8.0; units],
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
@@ -690,6 +698,7 @@ impl SupplyQuality {
                 buffer_p_retention: levers[1],
                 drained_leaching_share: levers[2],
                 peat_n_kg_year: levers[3],
+                leaching_water_factor: self.leaching_water.get(u).copied().unwrap_or(1.0),
             };
         }
         self.year = year;
@@ -859,9 +868,19 @@ impl SupplyQuality {
         let mut mean_t = vec![0.0; n];
         let mut mean_gw = vec![UnitGroundwater::default(); n];
         let mut mean_runoff = 0.0;
+        // Annual precipitation, potential evapotranspiration and precipitation surplus (the water
+        // leaving the soil: the unit's runoff with its groundwater drain) of every unit, mm.
+        let year_days = 365.25;
+        let mut water_mm = vec![[0.0_f64; 3]; n];
         for day in cycle {
             let d = probe.step(day);
             mean_runoff += d.runoff / day_count;
+            for u in 0..n {
+                let w = &mut water_mm[u];
+                w[0] += day[u].precipitation * year_days / day_count;
+                w[1] += day[u].pet * year_days / day_count;
+                w[2] += d.unit_runoff_mm.get(u).copied().unwrap_or(0.0) * year_days / day_count;
+            }
             for u in 0..n {
                 mean_q[u] += d.outflow[u] / day_count;
                 mean_t[u] += day[u].temperature / day_count;
@@ -881,6 +900,13 @@ impl SupplyQuality {
         self.air_ema = mean_t.clone();
         self.mean_runoff_mm = mean_runoff.max(1e-6);
         self.prev_runoff_mm = vec![self.mean_runoff_mm; n];
+        let rule = self.leaching_rule();
+        self.leaching_water = water_mm
+            .iter()
+            .map(|w| rule.factor(w[0], w[1], w[2]))
+            .collect();
+        self.water_mm = water_mm;
+        self.dirty = true;
         let t = &self.table;
         let local_t: Vec<f64> = mean_t.iter().map(|x| x + self.local_offset).collect();
         let depth: Vec<f64> = {
@@ -947,6 +973,51 @@ impl SupplyQuality {
         }
         let people: Vec<f64> = system.people.iter().map(|p| p.public + p.private).collect();
         Mixing::gravity(&people, &self.distances_km, &system.params.mobility)
+    }
+
+    /// How the water acts on the leached share of the nitrogen surplus: the region table's
+    /// `nutrients.leaching_water` ("constant", "ipcc" or "surplus" with the step table
+    /// `nutrients.leaching_surplus_factor`, rows `[surplus mm, factor]`); constant without one.
+    pub fn leaching_rule(&self) -> LeachingWater {
+        match self.table.text("nutrients.leaching_water").as_deref() {
+            Some("ipcc") => LeachingWater::Ipcc,
+            Some("surplus") => {
+                let rows: Vec<[f64; 2]> = self
+                    .table
+                    .node("nutrients.leaching_surplus_factor")
+                    .map(|v| v.get("value").unwrap_or(v))
+                    .and_then(Value::as_array)
+                    .map(|a| {
+                        a.iter()
+                            .filter_map(|r| {
+                                let r = r.as_array()?;
+                                let num = |v: &Value| {
+                                    v.as_float().or_else(|| v.as_integer().map(|i| i as f64))
+                                };
+                                Some([num(r.first()?)?, num(r.get(1)?)?])
+                            })
+                            .collect()
+                    })
+                    .unwrap_or_default();
+                if rows.is_empty() {
+                    LeachingWater::Constant
+                } else {
+                    LeachingWater::Surplus(rows)
+                }
+            }
+            _ => LeachingWater::Constant,
+        }
+    }
+
+    /// Leached share factor of the water of every unit (1 before the layer is attached).
+    pub fn leaching_water_factors(&self) -> &[f64] {
+        &self.leaching_water
+    }
+
+    /// Annual precipitation, potential evapotranspiration and precipitation surplus of every unit
+    /// in the spin-up cycle, mm (empty before the layer is attached).
+    pub fn water_mm(&self) -> &[[f64; 3]] {
+        &self.water_mm
     }
 
     /// People per demand node from the population of the year.
