@@ -13,7 +13,13 @@ fn levers_campaign(f: &Fixture) -> (Campaign, Game) {
 fn buffer_strips_reach_sediment_quality_and_shade() {
     let f = Fixture::new(
         "levers-strips",
-        &["landcover", "quality", "sediment", "wetlands", "wetland-peat"],
+        &[
+            "landcover",
+            "quality",
+            "sediment",
+            "wetlands",
+            "wetland-peat",
+        ],
     );
     let (mut c, mut g) = levers_campaign(&f);
     assert!(c.strip_ha(&g, 1) > 0.5);
@@ -22,12 +28,21 @@ fn buffer_strips_reach_sediment_quality_and_shade() {
         units: 0.0,
     };
     let q = c.quote(&g, &order).unwrap();
-    assert!(q.effect.contains("strips") && q.running_meur_year > 0.0, "{q:?}");
+    assert!(
+        q.effect.contains("strips") && q.running_meur_year > 0.0,
+        "{q:?}"
+    );
     c.plan(&g, order).unwrap();
     assert!(
-        c.quote(&g, &Action::BufferStrip { unit: 1, units: 0.0 })
-            .unwrap_err()
-            .contains("already")
+        c.quote(
+            &g,
+            &Action::BufferStrip {
+                unit: 1,
+                units: 0.0
+            }
+        )
+        .unwrap_err()
+        .contains("already")
     );
     let mut worst = 0.0f64;
     for _ in 0..4 {
@@ -49,7 +64,10 @@ fn buffer_strips_reach_sediment_quality_and_shade() {
             .any(|s| s.label == "buffer strips" && s.points > 0.0)
     );
     let rows = crate::land_levers_view::extra_rows(&g, "nitrate", 1);
-    assert!(rows.iter().any(|r| r.0 == "Buffer strips" && r.1.contains("hold back")));
+    assert!(
+        rows.iter()
+            .any(|r| r.0 == "Buffer strips" && r.1.contains("hold back"))
+    );
 }
 
 #[test]
@@ -84,7 +102,13 @@ fn drainage_ban_lets_drains_fail_and_refuses_wetland_drainage() {
 fn restoring_wetland_on_peat_lowers_its_emissions_and_nitrate() {
     let f = Fixture::new(
         "levers-peat",
-        &["landcover", "quality", "wetlands", "wetland-potential", "wetland-peat"],
+        &[
+            "landcover",
+            "quality",
+            "wetlands",
+            "wetland-potential",
+            "wetland-peat",
+        ],
     );
     let (mut c, mut g) = levers_campaign(&f);
     let before = *c.levers_of(2).unwrap();
@@ -138,9 +162,17 @@ fn lever_run(
     let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
     setup(&mut c, &g);
     let outlet = g.package().outlet;
-    let mut run = LeverRun::default();
+    let mut run = LeverRun {
+        water_temp_max: f64::NEG_INFINITY,
+        ..LeverRun::default()
+    };
     let (mut year, mut ymax, mut peaks) = (0, 0.0f64, Vec::new());
-    let exported = |g: &Game| g.basin().sediment.as_ref().map_or(0.0, |s| s.budget.exported);
+    let exported = |g: &Game| {
+        g.basin()
+            .sediment
+            .as_ref()
+            .map_or(0.0, |s| s.budget.exported)
+    };
     let mut sed0 = 0.0;
     for s in 0..seasons {
         let out = c.advance(&mut g).unwrap().clone();
@@ -161,8 +193,32 @@ fn lever_run(
         for d in &out.report.daily_unit_outflow_m3s {
             ymax = ymax.max(d[outlet]);
         }
-        run.nitrate_n += out.report.unit_nitrate_n_mg_l.get(outlet).copied().unwrap_or(0.0);
-        run.phosphorus += out.report.unit_phosphorus_mg_l.get(outlet).copied().unwrap_or(0.0);
+        // Warmest water at the end of a season over the farmland reaches (end of August in summer).
+        if let Some(t) = g.last_truth() {
+            let farm = |u: usize| {
+                g.facts
+                    .levers
+                    .get(u)
+                    .is_some_and(|l| l.retention[0] > 0.0 || c.strip_ha(&g, u) > 0.5)
+            };
+            for (u, x) in t.concentration.iter().enumerate() {
+                if farm(u) {
+                    run.water_temp_max = run.water_temp_max.max(x.temp_c);
+                }
+            }
+        }
+        run.nitrate_n += out
+            .report
+            .unit_nitrate_n_mg_l
+            .get(outlet)
+            .copied()
+            .unwrap_or(0.0);
+        run.phosphorus += out
+            .report
+            .unit_phosphorus_mg_l
+            .get(outlet)
+            .copied()
+            .unwrap_or(0.0);
         run.seasons += 1;
     }
     let n = run.seasons.max(1) as f64;
@@ -171,16 +227,10 @@ fn lever_run(
     run.sediment_t = (exported(&g) - sed0) / (n / 4.0);
     run.peak_m3s = peaks.iter().sum::<f64>() / peaks.len().max(1) as f64;
     let classes: Vec<u8> = g.facts.ecology.iter().filter_map(|r| r.class).collect();
-    run.good_share = classes.iter().filter(|&&k| k <= 2).count() as f64 / classes.len().max(1) as f64;
+    run.good_share =
+        classes.iter().filter(|&&k| k <= 2).count() as f64 / classes.len().max(1) as f64;
     run.peat_t_co2e = c.peat_emissions_t();
-    run.water_temp_max = g
-        .last_truth()
-        .map_or(f64::NAN, |t| {
-            t.concentration
-                .iter()
-                .map(|x| x.temp_c)
-                .fold(f64::NEG_INFINITY, f64::max)
-        });
+
     run
 }
 
@@ -209,7 +259,13 @@ fn measure_land_levers_on_the_packages() {
         let base = lever_run(&dir, seasons, 8, |_, _| {});
         let strips = lever_run(&dir, seasons, 8, |c, g| {
             for u in 0..c.units {
-                let _ = c.plan(g, Action::BufferStrip { unit: u, units: 0.0 });
+                let _ = c.plan(
+                    g,
+                    Action::BufferStrip {
+                        unit: u,
+                        units: 0.0,
+                    },
+                );
             }
         });
         let undrained = lever_run(&dir, seasons, 8, |c, g| {
@@ -218,13 +274,24 @@ fn measure_land_levers_on_the_packages() {
         });
         let peat = lever_run(&dir, seasons, 8, |c, g| {
             for u in 0..c.units {
-                let Some(peat_ha) = c.peat_ha(g, u) else { continue };
-                let Some(ls) = g.landscape.as_ref() else { continue };
+                let Some(peat_ha) = c.peat_ha(g, u) else {
+                    continue;
+                };
+                let Some(ls) = g.landscape.as_ref() else {
+                    continue;
+                };
                 let area = g.package().reaches[u].area_km2 * 100.0;
                 let start = ls.wetland_start(u);
                 let share = (start + (peat_ha / area - start).max(0.0)).min(1.0);
                 if share > start + 1e-4 {
-                    let _ = c.plan(g, Action::Wetland { unit: u, share, units: 0.0 });
+                    let _ = c.plan(
+                        g,
+                        Action::Wetland {
+                            unit: u,
+                            share,
+                            units: 0.0,
+                        },
+                    );
                 }
             }
         });
@@ -236,7 +303,7 @@ fn measure_land_levers_on_the_packages() {
             ("peat rewetted", &peat),
         ] {
             println!(
-                "{name:16} nitrate-N {:.3} mg/L, P {:.4} mg/L, sediment {:.0} t/yr, peak {:.1} m3/s, good or high {:.1} %, warmest reach {:.2} C, peat {:.0} t CO2e/yr ({} seasons)",
+                "{name:16} nitrate-N {:.3} mg/L, P {:.4} mg/L, sediment {:.0} t/yr, peak {:.1} m3/s, good or high {:.1} %, warmest farmland reach at a season end {:.2} C, peat {:.0} t CO2e/yr ({} seasons)",
                 r.nitrate_n,
                 r.phosphorus,
                 r.sediment_t,

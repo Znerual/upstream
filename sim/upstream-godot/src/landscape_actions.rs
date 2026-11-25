@@ -747,9 +747,11 @@ impl LandscapeActions {
                 ));
             }
             // Turbid tap water (above 1 NTU, the operational limit of Directive (EU) 2020/2184 at
-            // the plant) on a tenth of the days or more: sediment from the catchment that the
-            // treatment did not hold back.
-            if f64::from(n.days_turbid) / days >= 0.1 {
+            // the plant) on a tenth of the days or more: sediment from the catchment or a karst
+            // spring after storms that the treatment did not hold back.
+            // Only events that reach the WHO single-sample value of 5 NTU in the raw water are news;
+            // a spring a little cloudy after snowmelt is not.
+            if f64::from(n.days_turbid) / days >= 0.1 && n.raw_turbidity_max >= 5.0 {
                 out.push((
                     u,
                     format!(

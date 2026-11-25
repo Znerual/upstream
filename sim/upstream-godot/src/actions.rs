@@ -3430,10 +3430,10 @@ mod facts;
 pub mod flood_land;
 #[cfg(test)]
 mod flood_land_tests;
-#[cfg(test)]
-mod land_levers_tests;
 mod health;
 pub mod land_levers;
+#[cfg(test)]
+mod land_levers_tests;
 #[cfg(test)]
 mod landscape_tests;
 pub mod news;

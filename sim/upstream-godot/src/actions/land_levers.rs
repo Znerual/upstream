@@ -62,12 +62,14 @@ impl Campaign {
         let area_ha = game.package().reaches[unit].area_km2 * 100.0;
         let start = ls.wetland_start(unit) * area_ha;
         let now = game.basin().wetland_share(unit) * area_ha;
-        let drained_start = (peat_ha - start).max(0.0);
-        let restored = (now - start).max(0.0);
-        let crop = game.basin().landcover.as_ref().map_or(0.0, |c| {
+        // Peat outside the mapped wetland counts as drained where it lies under farmland (the
+        // farmland share of the unit); under forest and other land it is taken as undrained.
+        let (crop, farm) = game.basin().landcover.as_ref().map_or((0.0, 1.0), |c| {
             let (cr, gr) = (c.group_share(unit, "crop"), c.group_share(unit, "grass"));
-            if cr + gr > 0.0 { cr / (cr + gr) } else { 0.0 }
+            (if cr + gr > 0.0 { cr / (cr + gr) } else { 0.0 }, cr + gr)
         });
+        let drained_start = (peat_ha - start).max(0.0) * farm.clamp(0.0, 1.0);
+        let restored = (now - start).max(0.0);
         PeatUnit::rewet(drained_start, crop, restored)
     }
 
@@ -214,7 +216,10 @@ impl Campaign {
         };
         let area_ha = game.package().reaches[unit].area_km2 * 100.0;
         let start = ls.wetland_start(unit) * area_ha;
-        let drained = (peat_ha - start).max(0.0);
+        let farm = game.basin().landcover.as_ref().map_or(1.0, |c| {
+            c.group_share(unit, "crop") + c.group_share(unit, "grass")
+        });
+        let drained = (peat_ha - start).max(0.0) * farm.clamp(0.0, 1.0);
         if drained < 1.0 {
             return String::new();
         }

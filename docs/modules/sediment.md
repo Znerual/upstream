@@ -145,7 +145,7 @@ run writes `sediment/sediment-gauges.csv` (observed and simulated mean annual lo
   equation), the sediment that reached the river, soil care, the capacity its reservoir has left, and the raw-water
   turbidity where a laboratory samples; charts of the soil loss per season and of the reservoir capacity left
   (`views.gd sediment_chart`, x Year, y t/ha and % of the original).
-- **Season report**: turbid drinking water (tap above 1 NTU on a tenth of the days of a unit) as a caution; a
+- **Season report**: turbid drinking water (tap above 1 NTU on a tenth of the days of a unit and raw water reaching 5 NTU, the WHO single-sample value) as a caution; a
   reservoir passing 5, 10, 25, 50 or 75 % of capacity lost as a brief. Nothing otherwise.
 
 ## 6. Tests
