@@ -192,7 +192,9 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   about 65 s) and the benchmark (about 30 s) are computed once and cached; the package ships only the CPU path's
   record. The pipeline's `export_flood_cache` could ship both.
 - **Rain cascade**: the CPU gamma sampler (`rain_cascade::Rng::gamma`) tests `ln u < x^2/2 + d - d v - d ln v`;
-  Marsaglia and Tsang (2000) have `+ d ln v`. The GPU kernel mirrors the CPU so that both paths draw the same hours;
+  Marsaglia and Tsang (2000) have `+ d ln v`. The gamma draws come out at about 0.6 times their mean, but the Beta
+  split `x / (x + y)` keeps its mean (a sampling check with 40,000 draws: within 0.007); its spread is up to 11 % too
+  small for shapes near 2.5 and within 2 % below 1.3. The GPU kernel mirrors the CPU so that both paths draw the same hours;
   correcting it changes the hourly statistics of both paths and needs the cascade check
   (`upstream-cli rain cascade-check`) again.
 - **5 km resolution** (about 3,400 units for Austria, 5 to 10 tiles each): the land kernel scales with lanes and is
