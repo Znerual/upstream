@@ -51,7 +51,7 @@ CATCHMENT_STEPS = ["gauges", "terrain", "lithology", "hydrogeology", "network", 
 CALIBRATION = ["--steps", "calibrate", "--variant-root", "soil", "--variant", "layered", "--seeds", "1,2,3",
                "--batch", "4", "--set", "soil_layers=1"]
 # Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds`.
-COUNTRY_STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "boundaries", "waterbodies", "supply",
+COUNTRY_STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
                  "regionalise", "validate", "population", "landcover", "moisture", "hydropower", "loads", "irrigation",
                  "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
