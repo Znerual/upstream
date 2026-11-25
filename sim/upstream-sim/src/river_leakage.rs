@@ -43,6 +43,11 @@ pub struct LeakageParams {
     pub max_share_of_flow: f64,
     /// Mean flow below which a reach does not leak, m3/s (0: every reach).
     pub min_mean_flow_m3s: f64,
+    /// Depth below its river beyond which a cell counts as disconnected and takes no river water,
+    /// m (0: no limit): judged once, on the steady heads without leakage of the first spin-up
+    /// cycle. A cell far below the stream of its unit is a plateau or terrace above an incised
+    /// valley (Traun-Enns-Platte), not the gravel floor beside a river.
+    pub max_head_below_m: f64,
 }
 
 impl Default for LeakageParams {
@@ -53,6 +58,7 @@ impl Default for LeakageParams {
             bed_thickness_m: 1.0,
             max_share_of_flow: 0.5,
             min_mean_flow_m3s: 0.0,
+            max_head_below_m: 0.0,
         }
     }
 }
@@ -80,6 +86,7 @@ impl LeakageParams {
             bed_thickness_m: num("bed_thickness_m", d.bed_thickness_m)?,
             max_share_of_flow: num("max_share_of_flow", d.max_share_of_flow)?,
             min_mean_flow_m3s: num("min_mean_flow_m3s", d.min_mean_flow_m3s)?,
+            max_head_below_m: num("max_head_below_m", d.max_head_below_m)?,
         };
         if p.bed_conductivity_ms < 0.0
             || p.bed_thickness_m <= 0.0
@@ -131,6 +138,9 @@ pub struct RiverLeakage {
     /// Nitrate-N and dissolved solids of that water, g.
     pub pending_n_g: Vec<f64>,
     pub pending_tds_g: Vec<f64>,
+    /// Cells judged disconnected from their river (`LeakageParams::max_head_below_m`; empty until
+    /// the first spin-up cycle has judged them).
+    pub disconnected: Vec<bool>,
     /// Outflow of every reach on the day before, m3 (caps the request).
     pub last_outflow_m3: Vec<f64>,
     /// Water that entered every cell from its river today (yesterday's take), m3, and its
@@ -148,6 +158,7 @@ impl RiverLeakage {
             pending_m3: vec![0.0; units],
             pending_n_g: vec![0.0; units],
             pending_tds_g: vec![0.0; units],
+            disconnected: Vec::new(),
             last_outflow_m3: vec![0.0; units],
             delivered_m3: vec![0.0; units],
             delivered_n_g: vec![0.0; units],
@@ -162,7 +173,11 @@ impl RiverLeakage {
         aquifer.river_conductance_m2s = length_km
             .iter()
             .zip(mean_m3s)
-            .map(|(l, q)| {
+            .enumerate()
+            .map(|(i, (l, q))| {
+                if self.disconnected.get(i).copied().unwrap_or(false) {
+                    return 0.0;
+                }
                 // The steady state has no daily flow: its leakage stays within the same share of
                 // the mean flow (at most `C M`).
                 let cap = self.params.max_share_of_flow * q.max(0.0) / self.params.bed_thickness_m;
@@ -174,11 +189,18 @@ impl RiverLeakage {
 
     /// Today's request of every cell from its reach at the current heads, m3 over `dt_s`: the
     /// river-package flux, at most half the water that lifts the cell to the river stage and at
-    /// most `max_share_of_flow` of the reach's outflow of the day before.
-    pub fn request(&mut self, aquifer: &Aquifer, dt_s: f64) -> &[f64] {
+    /// most `max_share_of_flow` of the reach's outflow of the day before; nothing from the reaches
+    /// marked in `excluded` (a lake or reservoir at the outlet: the routing takes a withdrawal of
+    /// such a unit from the water body, whose bed is sealed by its deposits, and a small body
+    /// drained by the request held its nitrate in a few cubic metres).
+    pub fn request(&mut self, aquifer: &Aquifer, excluded: &[bool], dt_s: f64) -> &[f64] {
         let n = aquifer.cells.len();
         self.requested_m3.resize(n, 0.0);
         for i in 0..n {
+            if excluded.get(i).copied().unwrap_or(false) {
+                self.requested_m3[i] = 0.0;
+                continue;
+            }
             let (q, _) = aquifer.river_inflow_m3s(i);
             let c = &aquifer.cells[i];
             let room = 0.5 * c.specific_yield * c.area_m2 * (c.drain_m - aquifer.head[i]).max(0.0);
@@ -301,16 +323,28 @@ mod tests {
         a.river_bed_thickness_m = 1.0;
         let mut l = RiverLeakage::new(LeakageParams::default(), 1);
         l.last_outflow_m3 = vec![1.0e9];
-        let r = l.request(&a, 86_400.0)[0];
+        let r = l.request(&a, &[], 86_400.0)[0];
         assert!((r - 5.0e4).abs() < 1e-6);
         // A small reach gives at most half of its flow.
         l.last_outflow_m3 = vec![2.0e4];
-        let r = l.request(&a, 86_400.0)[0];
+        let r = l.request(&a, &[], 86_400.0)[0];
         assert!((r - 1.0e4).abs() < 1e-6);
         l.last_outflow_m3 = vec![1.0e9];
-        let r = l.request(&a, 86_400.0)[0];
+        let r = l.request(&a, &[], 86_400.0)[0];
         // Room: 0.5 * 0.1 * 1e8 * 0.01 = 5e4 m3, far below C (H - h) dt = 8.64e5 m3.
         assert!((r - 5.0e4).abs() < 1e-6);
+    }
+
+    #[test]
+    fn disconnected_cells_get_no_riverbed() {
+        let mut a = Aquifer::new(vec![cell(100.0), cell(100.0)], vec![], vec![99.0, 70.0]);
+        let mut l = RiverLeakage::new(LeakageParams::default(), 2);
+        l.disconnected = vec![false, true];
+        l.set_conductance(&mut a, &[10.0, 10.0], &[100.0, 100.0]);
+        assert!(a.river_conductance_m2s[0] > 0.0);
+        assert_eq!(a.river_conductance_m2s[1], 0.0);
+        let p = LeakageParams::from_toml("[river_leakage]\nmax_head_below_m = 10\n").unwrap();
+        assert_eq!(p.max_head_below_m, 10.0);
     }
 
     #[test]
