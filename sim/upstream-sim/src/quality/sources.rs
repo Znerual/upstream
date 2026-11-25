@@ -109,6 +109,10 @@ pub struct UnitSources {
     /// Nitrate leached from the unit's peat soils, kg N per year
     /// (`crate::land_levers::PeatUnit::nitrogen_kg`).
     pub peat_n_kg_year: f64,
+    /// Factor of the water on the leached share of the nitrogen (fields, peat, deposition), 0..1:
+    /// where little water percolates, more of the surplus stays in the soil and is denitrified
+    /// (`leaching_water_factor`); 1 = the share of a wet climate.
+    pub leaching_water_factor: f64,
 }
 
 impl Default for UnitSources {
@@ -129,6 +133,7 @@ impl Default for UnitSources {
             buffer_p_retention: 0.0,
             drained_leaching_share: 0.0,
             peat_n_kg_year: 0.0,
+            leaching_water_factor: 1.0,
         }
     }
 }
@@ -290,8 +295,10 @@ pub fn unit_day(
         0.0
     };
     // Leaching of the fields and the peat; field drains carry their share to the river.
+    let water = u.leaching_water_factor.clamp(0.0, 1.0);
     let field_leach_g =
-        (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0)) * 1000.0 / 365.0;
+        (n_surplus_kg * p.n_leaching.clamp(0.0, 1.0) + u.peat_n_kg_year.max(0.0)) * water * 1000.0
+            / 365.0;
     let drained_g = field_leach_g * u.drained_leaching_share.clamp(0.0, 1.0);
     let diffuse = Loads {
         n_g: n_surface + deposition_surface + drained_g,
@@ -300,7 +307,11 @@ pub fn unit_day(
         ..Loads::default()
     };
     let leaching_n_g = field_leach_g - drained_g
-        + p.deposition_n.max(0.0) * u.land_ha() * p.deposition_leaching.clamp(0.0, 1.0) * 1000.0
+        + p.deposition_n.max(0.0)
+            * u.land_ha()
+            * p.deposition_leaching.clamp(0.0, 1.0)
+            * water
+            * 1000.0
             / 365.0;
     UnitDay {
         to_river: domestic + diffuse + u.industry,
@@ -310,9 +321,69 @@ pub fn unit_day(
     }
 }
 
+/// How the water a unit has acts on the leached share of its nitrogen surplus
+/// ([`UnitSources::leaching_water_factor`]).
+#[derive(Clone, Debug, PartialEq)]
+pub enum LeachingWater {
+    /// The same share everywhere.
+    Constant,
+    /// IPCC 2019 Refinement, Vol. 4, ch. 11, Tier 1: the leaching share applies where the annual
+    /// precipitation exceeds the potential evapotranspiration (wet climate, P / PET > 1) and is
+    /// zero in a dry climate.
+    Ipcc,
+    /// MITERRA-Europe (Velthof et al. 2009, J. Environ. Qual. 38, 402): a factor of the annual
+    /// precipitation surplus, a step table of `[surplus mm, factor]` rows (from that surplus on).
+    Surplus(Vec<[f64; 2]>),
+}
+
+impl LeachingWater {
+    /// Factor of a unit with annual precipitation `p_mm`, potential evapotranspiration `pet_mm`
+    /// and precipitation surplus (water leaving the soil, runoff and percolation) `surplus_mm`.
+    pub fn factor(&self, p_mm: f64, pet_mm: f64, surplus_mm: f64) -> f64 {
+        match self {
+            Self::Constant => 1.0,
+            Self::Ipcc => {
+                if p_mm > pet_mm {
+                    1.0
+                } else {
+                    0.0
+                }
+            }
+            Self::Surplus(table) => table
+                .iter()
+                .take_while(|r| surplus_mm >= r[0])
+                .last()
+                .map_or_else(|| table.first().map_or(1.0, |r| r[1]), |r| r[1])
+                .clamp(0.0, 1.0),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaching_falls_where_little_water_percolates() {
+        let table =
+            LeachingWater::Surplus(vec![[0.0, 0.25], [50.0, 0.5], [100.0, 0.75], [300.0, 1.0]]);
+        assert_eq!(table.factor(600.0, 700.0, 30.0), 0.25);
+        assert_eq!(table.factor(600.0, 700.0, 50.0), 0.5);
+        assert_eq!(table.factor(900.0, 600.0, 250.0), 0.75);
+        assert_eq!(table.factor(1500.0, 500.0, 900.0), 1.0);
+        assert_eq!(LeachingWater::Ipcc.factor(550.0, 650.0, 40.0), 0.0);
+        assert_eq!(LeachingWater::Ipcc.factor(900.0, 650.0, 250.0), 1.0);
+        assert_eq!(LeachingWater::Constant.factor(0.0, 900.0, 0.0), 1.0);
+        let p = SourceParams::default();
+        let wet = unit();
+        let dry = UnitSources {
+            leaching_water_factor: 0.25,
+            ..unit()
+        };
+        let a = unit_day(&wet, &p, 1.0, 1.0, 10.0).leaching_n_g;
+        let b = unit_day(&dry, &p, 1.0, 1.0, 10.0).leaching_n_g;
+        assert!(a > 0.0 && (b - 0.25 * a).abs() < 1e-9 * a);
+    }
 
     fn unit() -> UnitSources {
         UnitSources {

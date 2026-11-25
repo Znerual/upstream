@@ -58,6 +58,14 @@ source = "Mid-year of 2015-2019; the Eurostat national series (surplus.csv) scal
 value = 0.30
 status = "estimated"
 source = "Share of the N surplus that leaches to groundwater; the remainder is volatilised, denitrified in soils or delivered by surface pathways (typical 20 to 50 % in published surplus-leaching relations, not retrieved)."
+[nutrients.leaching_water]
+value = "surplus"
+status = "derived"
+source = "The leached share n_leaching (the share of a wet climate) times a factor of the unit's annual precipitation surplus (the water leaving the soil: the unit's runoff with its groundwater drain, mean of the spin-up cycle), the step table of MITERRA-Europe for sand and loam (Velthof et al. 2009, J. Environ. Qual. 38, 402-417; table read on the MITERRA documentation, ssm-wenr.github.io/miterra-site, section 5.4, via a fetch summary): below 50 mm 0.25, 50 to 100 mm 0.5, 100 to 300 mm 0.75, from 300 mm 1. Chosen on half of the GZUEV groundwater bodies of the nitrate report 2024 (Marchfeld, Weinviertel March, Wulkatal, Suedliches Wiener Becken, Traun-Enns-Platte, Leibnitzer Feld, Inntal, Zentralzone): mean absolute log ratio model/observed 0.59 against 0.90 with a constant share and 3.13 with the IPCC 2019 Tier 1 rule (FracLEACH zero where P/PET < 1, which leaves the Pannonian aquifers without nitrate); the other half (Parndorfer Platte, Weinviertel Danube, Seewinkel, Tullnerfeld, Grazer Feld, Klagenfurter Becken, Rheintal) 0.52 against 1.07 (docs/validation, round 8). 'constant' keeps n_leaching everywhere; 'ipcc' is the IPCC rule."
+[nutrients.leaching_surplus_factor]
+value = [[0.0, 0.25], [50.0, 0.5], [100.0, 0.75], [300.0, 1.0]]
+status = "verified"
+source = "MITERRA-Europe precipitation surplus factor, sand and loam (Velthof et al. 2009; ssm-wenr.github.io/miterra-site/miterra-docs/main/water.html, section 5.4, read through a fetch summary): rows [surplus from mm, factor]."
 [nutrients.n_surface_delivery]
 value = 0.04
 status = "estimated"

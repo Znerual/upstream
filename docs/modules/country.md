@@ -551,6 +551,16 @@ package"):
   the reach); reach maxima 35 to 43 mg/L nitrate-N from 1970. Groundwater of the dry east is 2 to 9 times the
   GZUEV bodies (constant leaching share 0.30), the south and west agree within about 2.
 
+### 6.7 Round 8 (2026-11-25): leaching by water, homogenised Oetztal
+
+- The leached share of the nitrogen surplus follows the unit's precipitation surplus (MITERRA-Europe factor, Velthof
+  et al. 2009; `docs/modules/quality.md`), chosen on half of the GZUEV groundwater bodies; the catchment packages
+  carry it too (`regions/austria/quality.toml`).
+- The Oetztal above Tumpen is homogenised against Obergurgl in the country forcing (step `homogenise`, `[[homogenise]]`
+  of the country table); the glacier donor `oetztaler-ache-tumpen` is recalibrated on the homogenised catchment forcing
+  (DDS batch 4, three seeds, seed chosen by the recorded rule: seed 1). Country validation `validation-r8-final`: KGE
+  median 0.663 (1963-1992) and 0.631 (1993-2023).
+
 ## 5. Tests
 
 `assembly.rs`: the assembled model equals two members in lock step with a live boundary coupling (500 days,

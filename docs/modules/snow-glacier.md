@@ -550,6 +550,17 @@ step when the catchment sets `[climate] homogenise_reference = <GeoSphere statio
 `data/raw/geosphere-daily/` (GeoSphere Austria, Stationsdaten-v2 1 d, `klima-v2-1d`, CC BY 4.0, commercial use
 with attribution).
 
+The country model does the same valley by valley (`build_country.py`, step `homogenise`, also at the end of the step
+`climate`): every `[[homogenise]]` entry of the country table names a reference station and its units (`units` or
+`upstream_of_hzb`, the catchment of a gauge), and the command adjusts only those units (`--units`), each from the
+unadjusted precipitation, so entries with other references add up (`forcing.json`, `homogenisation.groups`). Austria:
+the ten units of the Oetztal above Tumpen against Obergurgl (round 8, 2026-11-25; eight adjusted, winter factors 1.31
+to 1.71 before 1968 and 1.21 to 1.40 from 1968 or 1973 to 1978, summer 1.10 to 1.25 and 1.02 to 1.07). `--test-only 1`
+screens units without writing: the other high-Alpine valleys against their nearest long GeoSphere station
+(docs/validation, round 8) show breaks too, but their references are combined records with station changes of their own
+(Galtuer 1989, Brenner 1992, Rudolfshuette and Weisssee 1978), so no independent measurement decides which series moved;
+they are not adjusted.
+
 ### How to add a region
 
 1. In `regions/<country>/region.toml` set `[sources] glaciers = "<source name>"` and add a
