@@ -21,8 +21,8 @@ import urllib.request
 import zipfile
 
 import pyogrio
-from rasterio.features import rasterize
 from pyproj import Transformer
+from rasterio.features import rasterize
 from rasterio.transform import Affine
 
 URL = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip"

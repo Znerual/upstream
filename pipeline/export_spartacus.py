@@ -131,8 +131,8 @@ def national(args) -> None:
         index[r * cols:(r + 1) * cols] = np.where(inside, compact[full], 2**32 - 1).astype("<u4")
     index.tofile(args.out / "index.bin")
     header = {
-        "days": None, "ny": 1, "nx": int(len(flat)), "variables": list(VARIABLES), "dtype": "<f4", "crs": crs,
-        "layout": "per-year", "years": done, "full_grid": [int(len(y)), int(len(x))],
+        "days": None, "ny": 1, "nx": len(flat), "variables": list(VARIABLES), "dtype": "<f4", "crs": crs,
+        "layout": "per-year", "years": done, "full_grid": [len(y), len(x)],
         "terrain": str(args.terrain), "source": str(args.spartacus), "terrain_rows": rows, "terrain_cols": cols,
     }
     (args.out / "spartacus.json").write_text(json.dumps(header, indent=2))

@@ -220,7 +220,7 @@ def main() -> None:
                 s = sums[(y, g)]
                 w.writerow([y, g, *(f"{s.get(c, 0.0):.0f}" for c in columns)])
     last = present[-1]
-    tot = lambda key, y: sum(sums[(y, g)].get(key, 0.0) for g in GROUPS)  # noqa: E731
+    tot = lambda key, y: sum(sums[(y, g)].get(key, 0.0) for g in GROUPS)
     for y in (1961, 1990, 2010, 2019, last):
         if y not in present:
             continue

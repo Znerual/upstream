@@ -117,7 +117,7 @@ def main() -> None:
                                  round(x, 1), round(y, 1), 0, 0])
     extra = 7  # opened, closed, size, sizes, sector, ref, match_m
     rows = [r + [""] * extra for r in rows]
-    clean = lambda v: str(v).replace(",", ";").strip()  # noqa: E731 - no quoting in the CSV
+    clean = lambda v: str(v).replace(",", ";").strip()
     to_grid = Transformer.from_crs("EPSG:4326", crs, always_xy=True)
     if args.history:
         with open(args.history, encoding="utf-8", newline="") as handle:

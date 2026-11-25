@@ -115,8 +115,8 @@ def main() -> None:
         print(f"{year}: {len(dates)} days", flush=True)
     (args.out / "years.txt").write_text("\n".join(str(v) for v in done) + "\n")
     header = {
-        "days": None, "ny": 1, "nx": int(len(kept)), "variables": list(FILES), "dtype": "<f4", "crs": "EPSG:3035",
-        "layout": "per-year", "years": done, "full_grid": [int(len(y)), int(len(x))], "terrain": str(args.terrain),
+        "days": None, "ny": 1, "nx": len(kept), "variables": list(FILES), "dtype": "<f4", "crs": "EPSG:3035",
+        "layout": "per-year", "years": done, "full_grid": [len(y), len(x)], "terrain": str(args.terrain),
         "source": str(args.raw), "terrain_rows": rows, "terrain_cols": cols,
     }
     (args.out / "hyras.json").write_text(json.dumps(header, indent=2))
