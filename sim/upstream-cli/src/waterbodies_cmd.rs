@@ -147,9 +147,11 @@ pub fn run(prefix: &str, rest: &[String]) -> Result<(), String> {
 }
 
 /// Applies a table of reservoir operating rules (`regions/<region>/reservoir_operation.csv`:
-/// `id,name,rule_curve,min_release_m3s,flood_release_days,source`) to the derived records: the
-/// twelve monthly target fills (separated by `;`, share of the live storage), the minimum release
-/// and the release time of water above the curve; an empty cell keeps the purpose default
+/// `id,name,rule_curve,min_release_m3s,flood_release_days[,inflow_catchment_km2],source`) to the
+/// derived records: the twelve monthly target fills (separated by `;`, share of the live storage),
+/// the minimum release, the release time of water above the curve and a published catchment with
+/// the collector intakes of the reservoir's unit (it replaces the snapped catchment, which sets the
+/// share of the unit's water the reservoir takes); an empty cell keeps the purpose default
 /// (`regions/common/waterbodies.toml`). Rows whose id is not in the records are reported and
 /// skipped. The table holds operation only; a plant model can attach to the same ids.
 pub fn apply_operation(records: &mut [Record], text: &str) -> Result<(), String> {
@@ -203,6 +205,20 @@ pub fn apply_operation(records: &mut [Record], text: &str) -> Result<(), String>
             r.min_release_m3s = cell(cm)
                 .parse()
                 .map_err(|_| format!("operation: {id}: bad min_release_m3s"))?;
+        }
+        // Published catchment with the collector intakes of the unit (optional column).
+        if let Some(k) = header.iter().position(|h| *h == "inflow_catchment_km2")
+            && !cell(k).is_empty()
+        {
+            let a: f64 = cell(k)
+                .parse()
+                .map_err(|_| format!("operation: {id}: bad inflow_catchment_km2"))?;
+            if a.is_nan() || a <= 0.0 {
+                return Err(format!(
+                    "operation: {id}: inflow_catchment_km2 must be positive"
+                ));
+            }
+            r.snapped_km2 = a;
         }
         if !cell(cf).is_empty() {
             r.flood_release_days = cell(cf)
@@ -567,6 +583,21 @@ c,Missing,,1,,not in the table\n";
             (1.5, 5.0)
         );
         let bad = "id,name,rule_curve,min_release_m3s,flood_release_days,source\na,A,0.5;0.5,,,x\n";
+        assert!(apply_operation(&mut records, bad).is_err());
+    }
+
+    #[test]
+    fn a_published_inflow_catchment_replaces_the_snapped_one() {
+        let mut records = vec![reservoir("a"), reservoir("b")];
+        let table = "id,name,rule_curve,min_release_m3s,flood_release_days,inflow_catchment_km2,source\n\
+a,Dam A,,,,151,\"with the brook transfers, stated\"\n\
+b,Dam B,,,,,none\n";
+        apply_operation(&mut records, table).unwrap();
+        assert_eq!(
+            (records[0].snapped_km2, records[1].snapped_km2),
+            (151.0, 10.0)
+        );
+        let bad = "id,name,rule_curve,min_release_m3s,flood_release_days,inflow_catchment_km2,source\na,A,,,,-3,x\n";
         assert!(apply_operation(&mut records, bad).is_err());
     }
 }

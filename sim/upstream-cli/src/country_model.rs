@@ -1675,6 +1675,10 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         .max_by(|&a, &b| net.upstream_km2[a].total_cmp(&net.upstream_km2[b]))
         .ok_or("no outlet")?;
     let mut outlet = Vec::with_capacity(model.dates.len());
+    let storage_out = options.0.get("reservoir-storage").cloned();
+    let mut body_storage = vec![[0.0f64; 12]; net.reaches.len()];
+    let mut body_capacity = vec![0.0f64; net.reaches.len()];
+    let mut body_days = [0usize; 12];
     let elevation: Vec<f64> = net.geometry.iter().map(|g| g.mean_elevation_m).collect();
     for (k, (date, day)) in model.dates.iter().zip(&model.forcing).enumerate() {
         // Calendar day and year (glacier year end and geometry follow the dates).
@@ -1700,6 +1704,40 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         if let Some(h) = hydro.as_mut() {
             h.record(&d.outflow);
         }
+        if storage_out.is_some() && year_of(date) >= 1993 {
+            let m = date
+                .get(5..7)
+                .and_then(|v| v.parse::<usize>().ok())
+                .unwrap_or(1)
+                - 1;
+            for (u, b) in model.basin.river.waterbodies.iter().enumerate() {
+                if let Some(upstream_sim::lakes::Waterbody::Reservoir(r)) = b {
+                    body_storage[u][m] += r.storage_m3;
+                    body_capacity[u] = r.live_capacity_m3();
+                }
+            }
+            body_days[m] += 1;
+        }
+    }
+    // Mean storage of every reservoir by calendar month from 1993 (`--reservoir-storage CSV`):
+    // a check of the seasonal operation.
+    if let Some(path) = storage_out {
+        let mut csv = String::from("unit,live_capacity_m3");
+        for m in 1..=12 {
+            csv.push_str(&format!(",m{m:02}_m3"));
+        }
+        csv.push('\n');
+        for (u, cap) in body_capacity.iter().enumerate().filter(|(_, c)| **c > 0.0) {
+            csv.push_str(&format!("{u},{cap:.0}"));
+            for m in 0..12 {
+                csv.push_str(&format!(
+                    ",{:.0}",
+                    body_storage[u][m] / body_days[m].max(1) as f64
+                ));
+            }
+            csv.push('\n');
+        }
+        fs::write(&path, csv).map_err(|e| format!("{path}: {e}"))?;
     }
     // Mean annual peak of the main outlet and of the watched gauges from 1993 on (land levers).
     {

@@ -23,7 +23,9 @@
 //!   country model against the gauges (`validation.csv`). With `--hydropower <plants.csv>
 //!   --hydropower-defaults <toml,...> --hydropower-out <dir> [--residual mean,low,dynamic]
 //!   [--peaking-limit R]` the plants run on the daily outflow of their units after the run
-//!   (`hydropower_cmd::Recorder`: national generation per year and per plant).
+//!   (`hydropower_cmd::Recorder`: national generation per year and per plant). With
+//!   `--reservoir-storage <csv>` the mean storage of every reservoir by calendar month from 1993
+//!   (a check of the seasonal operation).
 //! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
 //!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
 //!   zone calibrated inside the country model (`country_zone.rs`).

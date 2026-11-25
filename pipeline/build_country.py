@@ -192,24 +192,24 @@ class Country:
         x0, dx, _, y0, _, dy = grid["transform"]
         return int((gy - y0) / dy), int((gx - x0) / dx)
 
-    def gauge_series(self, gauge: int | str) -> pathlib.Path:
+    def gauge_series(self, gauge: int | str, raw: pathlib.Path = GKD_RAW) -> pathlib.Path:
         """Daily discharge of a gauge as date,q_m3s CSV (shared by the cuts and the validation): an eHYD number, or
-        "gkd:<id>" for a gauge of the Bavarian GKD (pipeline/gkd_download.py)."""
+        "gkd:<id>" for a gauge of the Bavarian GKD (pipeline/gkd_download.py) in the folder `raw`."""
         if isinstance(gauge, str) and gauge.startswith("gkd:"):
             station = gauge.split(":", 1)[1]
-            self.gkd_station(station)
-            return GKD_RAW / f"{station}.csv"
+            self.gkd_station(station, raw)
+            return raw / f"{station}.csv"
         target = self.dir / f"gauges/{gauge}.csv"
         if not target.exists():
             br.python("ehyd_series.py", br.ehyd_series_file("owf", "Q-Tagesmittel", int(gauge)), target,
                       "--value-name", "q_m3s")
         return target
 
-    def gkd_station(self, station: int | str) -> dict:
-        """Header of a GKD gauge record (name, river, x, y, epsg), downloaded on first use."""
-        meta = GKD_RAW / f"{station}.json"
+    def gkd_station(self, station: int | str, raw: pathlib.Path = GKD_RAW) -> dict:
+        """Header of a GKD gauge record (name, river, x, y, epsg), downloaded into `raw` on first use."""
+        meta = raw / f"{station}.json"
         if not meta.exists():
-            br.python("gkd_download.py", GKD_RAW, "--stations", station)
+            br.python("gkd_download.py", raw, "--stations", station)
         return json.loads(meta.read_text())
 
     def gauges(self):
@@ -235,13 +235,16 @@ class Country:
                 return v.strip().replace(",", " ")
             selected.append({"hzb": hzb, "name": clean(r["mstnam02"]), "river": clean(r["gew03"]), "row": row,
                              "col": col, "area_km2": area, "series": br.repo_path(series)})
-        # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table.
+        # Gauges of other services (the foreign rivers of the domain), listed with their area in the region table
+        # (`raw`: the folder of the record when it is not the shared GKD folder).
         for g in self.config.get("validation", {}).get("gauge", []):
-            meta = self.gkd_station(g["gkd"])
+            raw = ROOT / g["raw"] if "raw" in g else GKD_RAW
+            meta = self.gkd_station(g["gkd"], raw)
             row, col = self.grid_cell(meta["x"], meta["y"], meta["epsg"])
             selected.append({"hzb": f"gkd:{g['gkd']}", "name": meta["name"].replace(",", " "),
                              "river": meta["river"].replace(",", " "), "row": row, "col": col,
-                             "area_km2": g["area_km2"], "series": br.repo_path(self.gauge_series(f"gkd:{g['gkd']}"))})
+                             "area_km2": g["area_km2"],
+                             "series": br.repo_path(self.gauge_series(f"gkd:{g['gkd']}", raw))})
         with open(self.dir / "gauges.csv", "w", newline="") as handle:
             writer = csv.DictWriter(handle, fieldnames=list(selected[0]))
             writer.writeheader()
