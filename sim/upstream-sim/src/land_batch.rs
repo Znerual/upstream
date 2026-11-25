@@ -550,9 +550,8 @@ pub fn write_inputs(
         assert_eq!(days, 1, "hours from the CPU only for a single day");
         day.hours = vec![0.0; pack.lanes * 24];
     }
-    for u in 0..units {
+    for (u, f) in forcing.iter().enumerate().take(units) {
         let l = member * units + u;
-        let f = &forcing[u];
         let mut mode = 0;
         if let Some(s) = shapes.get(u).copied().flatten() {
             mode |= MODE_HOURS;
@@ -603,9 +602,15 @@ pub struct LandHandle {
     pub engine: Arc<dyn LandEngine>,
     /// Draw the hourly rain of the nested units on the engine (when it can).
     pub engine_hours: bool,
-    run: Mutex<Option<(PackKey, LandPack, Box<dyn LandRun>)>>,
+    run: Mutex<Option<OpenRun>>,
     failed: Mutex<Option<String>>,
 }
+
+/// A run opened for one basin: the inputs its pack was built from, the pack, the run.
+type OpenRun = (PackKey, LandPack, Box<dyn LandRun>);
+
+/// Receives every member's day of a [`Lockstep`]: member, its basin, its forcing, the day.
+pub type MemberDay<'a> = &'a (dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync);
 
 /// Everything of a basin that its [`LandPack`] is built from: the pack is rebuilt only when one
 /// of them changed (land use, compaction, CO2, soakaways, parameters).
@@ -977,7 +982,7 @@ impl Lockstep {
         &mut self,
         days: usize,
         forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
-        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+        each: MemberDay<'_>,
     ) -> Result<(), String> {
         let blocks = self.members.iter().all(|b| b.aquifer.is_some())
             && (self.engine_hours || self.members.iter().all(|b| b.subdaily.is_none()));
@@ -1021,7 +1026,7 @@ impl Lockstep {
         &mut self,
         n: usize,
         forcing: &(dyn Fn(usize, usize) -> Vec<Forcing> + Sync),
-        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+        each: MemberDay<'_>,
     ) -> Result<(), String> {
         use rayon::prelude::*;
         let members = self.members.len();
@@ -1105,7 +1110,7 @@ impl Lockstep {
     pub fn step(
         &mut self,
         forcing: &(dyn Fn(usize) -> Vec<Forcing> + Sync),
-        each: &(dyn Fn(usize, &Basin, &[Forcing], crate::basin::BasinDay) + Sync),
+        each: MemberDay<'_>,
     ) -> Result<(), String> {
         use rayon::prelude::*;
         let engine_hours = self.engine_hours;

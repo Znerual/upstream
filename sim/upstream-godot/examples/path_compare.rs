@@ -47,8 +47,7 @@ fn play(dir: &Path, compute: &str, years: i32, gpu_model_cpu: bool) -> Run {
         season_s: Vec::new(),
         label,
     };
-    loop {
-        let Some(d) = g.current_date() else { break };
+    while let Some(d) = g.current_date() {
         if d.year >= start + years {
             break;
         }
@@ -88,7 +87,9 @@ fn main() {
     let gpu_model_cpu = std::env::var("UPSTREAM_GPU_MODEL").map_or(true, |v| v != "gpu");
     let cpu = play(dir, "cpu", years, false);
     let gpu = play(dir, "gpu", years, gpu_model_cpu);
-    let again = play(dir, "gpu", years, gpu_model_cpu);
+    // PATH_COMPARE_REPEAT=0 skips the second GPU run (the determinism check).
+    let repeat = std::env::var("PATH_COMPARE_REPEAT").map_or(true, |v| v != "0");
+    let again = repeat.then(|| play(dir, "gpu", years, gpu_model_cpu));
     println!(
         "{}: {} days; {} against {} (GPU model: {})",
         dir.display(),
@@ -152,11 +153,13 @@ fn main() {
         dq = dq.max((a.3 - b.3).abs() / a.3.abs().max(1e-9));
     }
     println!("season outlet discharge: largest relative difference {dq:.2e}");
-    let same = gpu.daily == again.daily && gpu.seasons == again.seasons;
-    println!(
-        "GPU run to run: {}",
-        if same { "identical" } else { "DIFFERENT" }
-    );
+    if let Some(again) = &again {
+        let same = gpu.daily == again.daily && gpu.seasons == again.seasons;
+        println!(
+            "GPU run to run: {}",
+            if same { "identical" } else { "DIFFERENT" }
+        );
+    }
     let mean_s = |v: &[f64]| v.iter().sum::<f64>() / v.len().max(1) as f64;
     println!(
         "mean season time: CPU {:.3} s, GPU {:.3} s",
