@@ -153,12 +153,15 @@ impl Element {
         }
     }
 
-    /// Whether the element comes from the land of the reach (diffuse inputs) rather than from
-    /// the flow of its main river: nutrients and fine sediment. A side stream of a unit shares
+    /// Whether the element comes from the land of the reach (diffuse inputs and the banks) rather
+    /// than from the flow of its main river: nutrients, fine sediment and the riparian zone. A side stream of a unit shares
     /// these with the unit's river; the simulated flow, residual flow, peaking, temperature and
     /// floodplain belong to the main river only (the validation per water body).
     pub fn diffuse(self) -> bool {
-        matches!(self, Element::Nutrients | Element::Sediment)
+        matches!(
+            self,
+            Element::Nutrients | Element::Sediment | Element::Riparian
+        )
     }
 
     /// Whether the element comes from the hydromorphological survey of the reach rather than
@@ -788,12 +791,15 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         out.elements
             .push((Element::Floodplain, e, Class::from_eqr(e, &t.eqr)));
     }
-    // The riparian zone is a hydromorphological element like the floodplain: fields to the bank
-    // keep the reach at good, strips along all field banks allow high.
+    // The riparian zone where strips exist (the adapter gives the planted share only there): the
+    // value shows how much of the field banks is planted, the element does not cap the class.
+    // Capping every reach with field or grassland banks at good fitted the NGP 2021 status worse
+    // on the training half of the water bodies (weighted kappa 0.30 against 0.36; validation entry
+    // "riparian rule"): the banks are not mapped as degraded, so the strips act through the
+    // nutrients, the fine sediment and the shade on the temperature.
     if let Some(s) = input.riparian_share {
         let e = t.floodplain_base + (1.0 - t.floodplain_base) * s.clamp(0.0, 1.0);
-        out.elements
-            .push((Element::Riparian, e, Class::from_eqr(e, &t.eqr)));
+        out.elements.push((Element::Riparian, e, Class::High));
     }
     out
 }
@@ -943,7 +949,7 @@ mod tests {
         );
         assert!(open.class() < diked.class() || open.class() == Class::High);
         assert_eq!(open.class(), Class::High);
-        // Fields to the bank keep the reach at good; strips on every field bank allow high.
+        // The riparian zone never caps the class (decided on the water bodies, see `score`).
         let bare = score(
             &ReachInput {
                 riparian_share: Some(0.0),
@@ -958,7 +964,7 @@ mod tests {
             },
             &t,
         );
-        assert_eq!(bare.class(), Class::Good);
+        assert_eq!(bare.class(), Class::High);
         assert_eq!(strips.class(), Class::High);
     }
 

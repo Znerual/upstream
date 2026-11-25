@@ -322,6 +322,9 @@ pub struct CropHarvest {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FoodSummary {
     pub harvest: Option<(i32, Vec<CropHarvest>)>,
+    /// Cropland of the country now over the record's (the land-use changes of the player); 1
+    /// without the land-cover layer.
+    pub cropland_factor: Option<f64>,
 }
 
 /// One group in one game year.
@@ -628,9 +631,57 @@ pub fn step(cfg: &Config, st: &mut CountryState, s: &SeasonSummary) -> Option<Fo
     } else {
         st.neighbours.iter().map(|n| n.relation).sum::<f64>() / st.neighbours.len() as f64
     };
-    let y = food_year(f, *year, harvest, levers(cfg, st), (p, spike), relation);
+    let mut y = food_year(f, *year, harvest, levers(cfg, st), (p, spike), relation);
+    if let Some(k) = s.food.cropland_factor {
+        scale_cropland(f, &mut y, k);
+    }
     st.food.years.push(y.clone());
     Some(y)
+}
+
+/// Scales the production of the groups with crops by the cropland factor `k` of the player's
+/// land-use changes; the trade closes the difference as in [`food_year`] (exports take their
+/// share, imports the rest) and the water follows.
+pub fn scale_cropland(f: &FoodConfig, y: &mut FoodYear, k: f64) {
+    if (k - 1.0).abs() < 1e-9 {
+        return;
+    }
+    let phi = f.params.trade.export_share_of_change;
+    let mut d_wf = [0.0; 3];
+    let mut d_import = [0.0; 3];
+    let mut d_export = [0.0; 3];
+    for (g, def) in y.groups.iter_mut().zip(&f.params.groups) {
+        if def.crops.is_empty() {
+            continue;
+        }
+        let change = g.production_t * (k - 1.0);
+        let w_import = if g.import_t > 0.0 {
+            g.vw_import_m3.map(|v| v / g.import_t)
+        } else {
+            g.footprint_m3_t
+        };
+        g.production_t += change;
+        let new_export = (g.export_t + phi * change).max(0.0);
+        let new_import = (g.consumption_t - g.production_t + new_export).max(0.0);
+        for c in 0..3 {
+            d_wf[c] += change * g.footprint_m3_t[c];
+            d_export[c] += (new_export - g.export_t) * g.footprint_m3_t[c];
+            d_import[c] += (new_import - g.import_t) * w_import[c];
+            g.wf_production_m3[c] += change * g.footprint_m3_t[c];
+            g.vw_export_m3[c] += (new_export - g.export_t) * g.footprint_m3_t[c];
+            g.vw_import_m3[c] += (new_import - g.import_t) * w_import[c];
+        }
+        g.export_t = new_export;
+        g.import_t = new_import;
+    }
+    for c in 0..3 {
+        y.wf_production_m3[c] += d_wf[c];
+        y.vw_import_m3[c] += d_import[c];
+        y.vw_export_m3[c] += d_export[c];
+    }
+    let wf = y.wf_production_total();
+    let vi = y.vw_import_total();
+    y.dependence = if wf + vi > 0.0 { vi / (wf + vi) } else { 0.0 };
 }
 
 /// Cost of the food levers this season, million EUR (a quarter of the last year's).
@@ -769,6 +820,25 @@ mod tests {
         // Bad relations make imports dearer.
         let hostile = food_year(&f, 2019, &h, Levers::default(), (1.3, true), -100.0);
         assert!(hostile.price_index > base.price_index);
+    }
+
+    #[test]
+    fn less_cropland_lowers_the_harvest_and_raises_the_imports() {
+        let f = config();
+        let h = normal_harvest(&f, 1.0);
+        let base = food_year(&f, 2019, &h, Levers::default(), (1.0, false), 0.0);
+        let mut less = base.clone();
+        scale_cropland(&f, &mut less, 0.8);
+        let g = f.group_index("cereals").unwrap();
+        let t = f.group_index("tropical").unwrap();
+        assert!((less.groups[g].production_t / base.groups[g].production_t - 0.8).abs() < 1e-9);
+        assert_eq!(less.groups[t], base.groups[t]);
+        assert!(less.groups[g].import_t > base.groups[g].import_t);
+        assert!(less.wf_production_total() < base.wf_production_total());
+        assert!(less.dependence > base.dependence);
+        let mut same = base.clone();
+        scale_cropland(&f, &mut same, 1.0);
+        assert_eq!(same, base);
     }
 
     #[test]

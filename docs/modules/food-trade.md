@@ -32,6 +32,9 @@ See the module documentation of `food.rs`. In short, per harvest year (after the
   ask for no water. The area-weighted relative yield of a group's crops over their 1991-2020 normal is its yield anomaly;
   the production is the FAOSTAT trend (centred five-year mean) times the anomaly. Irrigated fields yield more in dry years,
   so the irrigation programme stabilises the harvest.
+- **Cropland.** The player's land-use changes scale the production of the groups with crops by the cropland of the
+  player's units now over the cropland of the package's land-cover history of the year (`Landscape::cropland_ratio`,
+  `food::scale_cropland`); fields turned into forest or town are missed in the harvest.
 - **Trade.** Exports take half of a production change (estimate), imports close the record's apparent consumption.
 - **Water.** Domestic footprint per tonne from the simulation: green `10 (ET_c - I) / Y`, blue the simulated irrigation,
   grey the global average; imports at the global averages of the record's import mix. Dependence on water abroad
@@ -65,7 +68,6 @@ Real-package test (ignored): `real_country_food_hindcast` (the validation).
 
 - Animal products: their water (feed, grazing) is not counted; an open source of their footprints, or the feed balance of
   the field model, would add the largest part of the national footprint.
-- Grassland and fodder are not part of the production; the land-use lever does not yet change the cropland of the food
-  system.
+- Grassland and fodder are not part of the production.
 - The yield anomaly has no amplitude correction (roots and tubers vary more in the model than in the record).
 - Footprints of imports are global averages, not those of the exporting countries.

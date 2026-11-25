@@ -62,6 +62,8 @@ shots=(
   # Food and virtual water (docs/modules/food-trade.md): the Food window on the country, the food laws.
   "40-food-window|UPSTREAM_SEASONS=16 UPSTREAM_PANEL=food UPSTREAM_DATA=$root/data/export/austria-full"
   "41-law-food|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law_food"
+  # Hazards (docs/modules/hazards.md): the protection tool with the hazard record of a mountain unit.
+  "42-build-protection|UPSTREAM_SEASONS=24 UPSTREAM_TOOL=hazard_protection UPSTREAM_PICK=1"
 )
 
 run_one() {

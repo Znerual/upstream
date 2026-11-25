@@ -1917,24 +1917,30 @@ fn real_country_ecology_against_the_reported_status() {
             t,
         )
     };
-    let classify_in = |b: &Body, t: &Thresholds, main: f64| -> (Class, &'static str) {
-        let s = survey_score(b, t);
-        // A missing area counts as the main river.
-        let on_main =
-            b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
-        let mut all: Vec<_> = b
-            .dynamic
-            .elements
-            .iter()
-            .copied()
-            .filter(|e| on_main || e.0.diffuse())
-            .collect();
-        all.extend(s.elements.iter().copied());
-        // Simulated and surveyed residual flow and peaking: the worse of the two.
-        let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
-        let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
-        (worst, lim)
-    };
+    // `riparian`: keep the riparian element of the unit where the simulation gave it (the rule of
+    // the land levers: reaches with at least a fifth of field banks, capped at good without
+    // strips); false: the element only where strips exist (none in a passive run).
+    let classify_with =
+        |b: &Body, t: &Thresholds, main: f64, riparian: bool| -> (Class, &'static str) {
+            let s = survey_score(b, t);
+            // A missing area counts as the main river.
+            let on_main =
+                b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
+            let mut all: Vec<_> = b
+                .dynamic
+                .elements
+                .iter()
+                .copied()
+                .filter(|e| on_main || e.0.diffuse())
+                .filter(|e| riparian || e.0 != ecology::Element::Riparian)
+                .collect();
+            all.extend(s.elements.iter().copied());
+            // Simulated and surveyed residual flow and peaking: the worse of the two.
+            let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
+            let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
+            (worst, lim)
+        };
+    let classify_in = |b: &Body, t: &Thresholds, main: f64| classify_with(b, t, main, true);
     let classify = |b: &Body, t: &Thresholds| classify_in(b, t, main_share);
     type Confusion = [[f64; 5]; 5];
     let confusion = |pick: &dyn Fn(&Body) -> bool, class: &dyn Fn(&Body) -> Option<Class>| {
@@ -2045,6 +2051,33 @@ fn real_country_ecology_against_the_reported_status() {
     });
     report("thresholds of ecology.toml", &|b: &Body| {
         Some(classify(b, &t0).0)
+    });
+    // The riparian rule: decided on the training half (weighted kappa), reported on the other.
+    let kappa_of = |riparian: bool, half: usize| {
+        let m = confusion(&|b: &Body| b.half == half, &|b: &Body| {
+            Some(classify_with(b, &t0, main_share, riparian).0)
+        });
+        measures(&m)[5]
+    };
+    let field_reaches = bodies
+        .iter()
+        .filter(|b| {
+            b.dynamic
+                .elements
+                .iter()
+                .any(|e| e.0 == ecology::Element::Riparian)
+        })
+        .map(|b| b.km)
+        .sum::<f64>();
+    println!(
+        "riparian rule: the element on {field_reaches:.0} km; training half kappa with the field-bank rule {:.3}, strips only {:.3}; validation half {:.3} and {:.3}",
+        kappa_of(true, 0),
+        kappa_of(false, 0),
+        kappa_of(true, 1),
+        kappa_of(false, 1)
+    );
+    report("riparian element only where strips exist", &|b: &Body| {
+        Some(classify_with(b, &t0, main_share, false).0)
     });
 
     // Coordinate search of the survey thresholds on the training half.
@@ -2345,4 +2378,159 @@ fn real_country_food_hindcast() {
         std::fs::write(p, out).unwrap();
     }
     assert!(!years.is_empty());
+}
+
+/// Hazard hindcast on the country package: plays passively to the end of 2020 and lists per
+/// winter the river ice of the Danube reaches (own units with a mean flow above 1000 m3/s) and of
+/// all reaches, the ice jams, and per year the debris-flow and avalanche triggers, for the
+/// comparison with known Austrian ice winters and hazard years. Needs `UPSTREAM_DATA`; writes the
+/// table to `UPSTREAM_HAZARD_OUT` when set. Run with `cargo test --release -p upstream-godot
+/// real_country_hazard_hindcast -- --include-ignored --nocapture`.
+#[test]
+#[ignore = "needs the country package"]
+fn real_country_hazard_hindcast() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let Ok(dir) = std::env::var("UPSTREAM_DATA") else {
+        println!("set UPSTREAM_DATA");
+        return;
+    };
+    let (mut c, mut g) = Campaign::load(
+        std::path::Path::new(&dir),
+        &root.join("regions"),
+        "austria",
+        1,
+    )
+    .unwrap();
+    assert!(g.has_hazards());
+    let danube: Vec<usize> = (0..c.units)
+        .filter(|&u| {
+            c.owners.is_own(u) && c.mean_outflow_m3s.get(u).copied().unwrap_or(0.0) > 1000.0
+        })
+        .collect();
+    println!("Danube reaches: {} units", danube.len());
+    // The Danube reach with the largest flow logs its days for the sweep of the freeze-up rule.
+    let probe = *danube
+        .iter()
+        .max_by(|a, b| c.mean_outflow_m3s[**a].total_cmp(&c.mean_outflow_m3s[**b]))
+        .unwrap();
+    g.hazards_mut().unwrap().probe = Some(probe);
+    // Winter (label year of the December-February season) -> Danube ice days (max over the
+    // reaches), Danube max cm, units with ice, ice jams; year -> debris flows, avalanches.
+    let mut winters: std::collections::BTreeMap<i32, (u32, f64, usize, usize)> = Default::default();
+    let mut years: std::collections::BTreeMap<i32, (usize, usize, usize)> = Default::default();
+    while g.current_date().is_some_and(|d| d.season_year() <= 2020) {
+        if c.advance(&mut g).is_err() {
+            break;
+        }
+        c.state.status = GameStatus::Running;
+    }
+    let h = c.hazards.as_ref().unwrap();
+    let winter_of = |d: &crate::calendar::Date| if d.month >= 9 { d.year + 1 } else { d.year };
+    for (start, days, max) in &h.ice {
+        let w = winters.entry(winter_of(start)).or_default();
+        for &u in &danube {
+            w.0 = w.0.max(days.get(u).copied().unwrap_or(0));
+            w.1 = w.1.max(max.get(u).copied().unwrap_or(0.0));
+        }
+        w.2 = w.2.max(
+            days.iter()
+                .enumerate()
+                .filter(|(u, d)| **d > 0 && c.owners.is_own(*u))
+                .count(),
+        );
+    }
+    for (d, e) in &h.events {
+        let y = years.entry(d.year).or_default();
+        match e.kind {
+            upstream_sim::hazards::HazardKind::IceJam => {
+                winters.entry(winter_of(d)).or_default().3 += 1
+            }
+            upstream_sim::hazards::HazardKind::DebrisFlow => y.0 += 1,
+            upstream_sim::hazards::HazardKind::Avalanche => y.1 += 1,
+        }
+    }
+    // Winters with an ice cover on the probe reach for several freeze-up sums (the rule's one
+    // parameter): the frequency against the record of about ten frozen winters 1951-2016.
+    let log = g.hazards_mut().unwrap().probe_log.clone();
+    let base = g.hazards_mut().unwrap().params.clone();
+    for fdd in [0.0, 25.0, 50.0, 75.0, 100.0, 150.0, 200.0, 300.0] {
+        let p = upstream_sim::hazards::HazardParams {
+            freeze_fdd: fdd,
+            ..base.clone()
+        };
+        let mut ice = upstream_sim::hazards::Ice::default();
+        let mut frozen: std::collections::BTreeSet<i32> = Default::default();
+        for (y, m, w, a, q) in &log {
+            ice.step(*w, *a, *q, &p);
+            if ice.covered {
+                frozen.insert(if *m >= 9 { y + 1 } else { *y });
+            }
+        }
+        let in_period = frozen.iter().filter(|w| (1951..=2016).contains(*w)).count();
+        println!(
+            "probe unit {probe}, freeze_fdd {fdd}: {in_period} frozen winters 1951-2016: {:?}",
+            frozen
+        );
+    }
+    let mut out =
+        String::from("winter,danube_ice_days,danube_ice_max_cm,units_with_ice,ice_jams\n");
+    for (w, v) in &winters {
+        out.push_str(&format!("{w},{},{:.1},{},{}\n", v.0, v.1, v.2, v.3));
+    }
+    out.push_str("year,debris_flow_triggers,avalanche_triggers\n");
+    for (y, v) in &years {
+        out.push_str(&format!("{y},{},{}\n", v.0, v.1));
+    }
+    let mut ranked: Vec<_> = winters.iter().collect();
+    ranked.sort_by(|a, b| b.1.0.cmp(&a.1.0).then(b.1.1.total_cmp(&a.1.1)));
+    println!(
+        "winters by Danube ice days: {:?}",
+        ranked
+            .iter()
+            .take(15)
+            .map(|(w, v)| (**w, v.0, v.1.round(), v.2))
+            .collect::<Vec<_>>()
+    );
+    for w in [
+        1954, 1956, 1963, 1985, 1987, 2006, 2012, 2017, 1975, 1990, 2007, 2014, 2016, 2020,
+    ] {
+        println!("winter {w}: {:?}", winters.get(&w));
+    }
+    let mut df: Vec<_> = years.iter().collect();
+    df.sort_by_key(|(_, v)| std::cmp::Reverse(v.0));
+    println!(
+        "years by debris-flow triggers: {:?}",
+        df.iter()
+            .take(10)
+            .map(|(y, v)| (**y, v.0))
+            .collect::<Vec<_>>()
+    );
+    df.sort_by_key(|(_, v)| std::cmp::Reverse(v.1));
+    println!(
+        "years by avalanche triggers: {:?}",
+        df.iter()
+            .take(10)
+            .map(|(y, v)| (**y, v.1))
+            .collect::<Vec<_>>()
+    );
+    println!(
+        "damaging hits {} (repair {:.0} MEUR): ice jams {}, debris flows {}, avalanches {}",
+        h.hits.len(),
+        h.hits.iter().map(|x| x.repair_meur).sum::<f64>(),
+        h.hits
+            .iter()
+            .filter(|x| x.kind == upstream_sim::hazards::HazardKind::IceJam)
+            .count(),
+        h.hits
+            .iter()
+            .filter(|x| x.kind == upstream_sim::hazards::HazardKind::DebrisFlow)
+            .count(),
+        h.hits
+            .iter()
+            .filter(|x| x.kind == upstream_sim::hazards::HazardKind::Avalanche)
+            .count()
+    );
+    if let Ok(p) = std::env::var("UPSTREAM_HAZARD_OUT") {
+        std::fs::write(p, out).unwrap();
+    }
 }

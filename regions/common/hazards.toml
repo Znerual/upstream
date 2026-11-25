@@ -1,0 +1,55 @@
+# River ice, ice jams and Alpine mass movements (sim/upstream-sim/src/hazards.rs; docs/modules/hazards.md). Roadmap item
+# 22, kept small: triggers from the daily simulation, damage drawn by the game. Status per line.
+
+[ice]
+# An ice cover forms when the water of the reach (quality chain; without it the seven-day mean air temperature, floored
+# at 0) stays at or below 0.2 degrees C for 3 days (estimate: frazil forms at a fraction of a degree of supercooling).
+freeze_water_c = 0.2
+freeze_days = 3
+# Freezing degree days of the air, accumulated while the water is at the freezing point, before a cover forms (drift
+# ice first): set so that the Danube reaches of the country model freeze over in about ten of the winters 1951-2016, the
+# frequency of a frozen Danube in that period (AWI press release 2018, search summary); the named ice winters are the
+# check (docs/validation, river ice).
+freeze_fdd = 100.0
+# Ice jams that damage the supply works: reaches with a mean flow of at least 50 m3/s (estimate: the larger rivers).
+jam_min_flow_m3s = 50.0
+# Stefan's law h = alpha sqrt(S), S the accumulated freezing degree days of the air (degrees C days): alpha for an
+# average river with snow, 0.4 to 0.5 in per sqrt(degree F day) in the US Army Corps of Engineers manual EM 1110-2-1612
+# (recollection, search summaries give 0.4 to 0.5 for that case and 0.2 to 0.4 for sheltered small rivers), 1.4 to 1.7 cm
+# per sqrt(degree C day); 1.5 here.
+stefan_cm = 1.5
+# Melt per thawing degree day of the air, cm (estimate; degree-day melt of river ice is of the order of 0.5 cm).
+melt_cm_per_degree_day = 0.5
+# A thaw breaks the cover up as a jam when it is at least 15 cm thick and the discharge has risen to 1.5 times its
+# value at freeze-up (estimates after the dynamic break-up criteria of Beltaos 2008, River Ice Breakup, a rising stage
+# lifts and breaks a competent cover).
+jam_min_cm = 15.0
+jam_flow_ratio = 1.5
+
+[debris]
+# Debris flows: a day with at least 50 mm of rain from May to October on a unit whose reach gradient is at least 8 %
+# (torrents). Estimates: hourly intensity-duration thresholds of Alpine torrents (Gadria, South Tyrol: I = 8 D^-0.96,
+# EGU2019-7188, search summary) are exceeded by most heavy convective days, which daily totals cannot resolve; 50 mm a day
+# marks the heavy-rain days of summer, the main trigger in Austrian torrents (68 % of 25 events, Mostbauer et al. 2018,
+# HESS 22, 3493, search summary).
+rain_mm = 50.0
+min_channel_slope = 0.08
+months = [5, 6, 7, 8, 9, 10]
+
+[avalanche]
+# Avalanches: three days with at least 50 mm of snowfall (water equivalent; about 50 cm of new snow) on units of at
+# least 1200 m mean elevation (estimates: 30 to 50 cm of new snow in three days is the critical amount for a high
+# avalanche danger in the Swiss warning practice, search summary). Precipitation falls as snow below 1 degree C.
+snow_3d_mm = 50.0
+min_elevation_m = 1200.0
+snow_below_c = 1.0
+
+[damage]
+# Chance that a trigger day damages the supply works of the unit (intakes, springs, wells, mains) and the repair cost,
+# million EUR (estimates), and the condition the player's projects of the unit lose.
+hit_probability = { ice_jam = 0.1, debris_flow = 0.05, avalanche = 0.005 }
+repair_meur = { ice_jam = 1.5, debris_flow = 0.8, avalanche = 0.4 }
+condition_loss = 0.3
+# Protection works (project `hazard_protection`, torrent and avalanche control) cut the chance of debris flows and
+# avalanches by 80 % (estimate: works are designed for the 150-year event of the Austrian hazard zone plans).
+protection_cut = 0.8
