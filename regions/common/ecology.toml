@@ -104,6 +104,26 @@ share_limits = [0.0, 0.05, inf, inf]
 # the training half among 0, 0.02, 0.05, 0.1, 0.2, 0.3 and 0.5).
 min_share = 0.1
 
+[morphology]
+# Bank and bed modification (straightened and fixed beds, built banks), the main pressure of many lowland water bodies
+# (validation entry of 2026-11-25, morphology). Two sources (pipeline/ecology_reaches.py --morphology):
+# - the regional hydromorphological survey (classes 1 natural, 2 near-natural, 3 built, 4 far from natural, 5 piped or
+#   dry, per section of about 500 m; the worse of bank dynamics and bed dynamics; Tirol and Salzburg, and the very good
+#   reaches of Upper Austria) where it covers at least survey_min_share of the river length: the length-weighted mean
+#   class, classed by survey_class_limits (rounding to the nearest class, the survey's own scale);
+# - elsewhere the corridor index: the share of the corridor in artificial surfaces plus the share in arable land and
+#   permanent crops (CORINE; the floodplain land-use proxies of hydromorphological alteration of Grizzetti et al. 2017,
+#   Scientific Reports 7, 205, search summary) plus the straightened share of the river (sinuosity below 1.05 over 1 km),
+#   0 to 3, classed by index_limits (upper limits of high, good, moderate and poor).
+# The three settings were set on the training half of the water bodies against the NGP 2021 status (coordinate search of
+# the weighted kappa; the other half reports): the survey sets the element from a quarter of the river length; mean class
+# up to 1.25 high, up to 2.5 good, up to 4.5 moderate (the survey alone gives no poor or bad: the reported poor and bad
+# bodies have no worse surveyed banks and beds than the moderate ones); index up to 0.4 high, 1.0 good, 2.0 moderate,
+# above bad.
+survey_min_share = 0.25
+survey_class_limits = [1.25, 2.5, 4.5, inf]
+index_limits = [0.4, 1.0, 2.0, 2.0]
+
 [sediment]
 # Annual mean suspended sediment above the reference run (the same catchment with its fields under the grassland cover
 # factor of regions/common/sediment.toml), mg/L, up to which a reach is high, good, moderate and poor: a mean increase of

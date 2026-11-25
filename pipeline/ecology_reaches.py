@@ -10,6 +10,18 @@ Inputs (Umweltbundesamt / BMLUK, NGP 2021, data.gv.at, CC BY 4.0; data/raw/wisa-
 - schwall.gpkg: hydropeaking reaches with the impairment BEEINTRAECHTIGUNG;
 - OWK_FliessgewNGP21.gpkg (data/raw/wisa-ecostatus/geometry): the river water bodies, for the unit of each body.
 
+Morphology (bank and bed modification), with `--morphology REGION_TOML` (`[ecology] morphology` and `corridor`):
+- the regional hydromorphological survey layers where a province publishes one (Tirol, Salzburg: classes 1 natural
+  to 5 piped or dry per section of about 500 m for bank dynamics and bed dynamics, CC BY 4.0; Upper Austria: the
+  reaches of very good hydromorphology only, class 1), each sample taking the worse of bank and bed;
+- the land cover of the river corridor (CORINE 2018 polygons, Copernicus): every sample looks at the land four
+  `CORRIDOR_M` metres away (north, east, south, west), and the shares of artificial surfaces (CLC 1xx) and of arable
+  land and permanent crops (CLC 21x, 22x) count as urban and arable corridor length: the floodplain land-use proxies of
+  hydromorphological alteration of Grizzetti et al. (2017, Scientific Reports 7, 205; search summary);
+- the straightened length: samples of the water body lines whose chord over `SINUOSITY_KM` of river is longer than
+  the river length divided by `STRAIGHT_SINUOSITY` (sinuosity below 1.05; class boundary of straight channels,
+  estimate).
+
 Classes of the surveyed reaches (the QZV Oekologie OG 2010 terms the layers use):
 - residual flow RW_TYP: "oekologischer Mindestabfluss (guter Zustand)" good; "Basisabfluss (Fischpassierbarkeit)"
   moderate (the base flow without the dynamic part of section 13 (2) QZV); "minimaler Basisabfluss" poor; "nicht
@@ -22,7 +34,10 @@ layers, the fish region and water body of the nearest typology segment within `-
 
 Outputs in OUT_DIR:
 - reaches.csv (package): unit,river_km,fish_km,fish_region,impounded_km,residual_good_km,residual_moderate_km,
-  residual_poor_km,residual_bad_km,peaking_good_km,peaking_moderate_km,peaking_poor_km
+  residual_poor_km,residual_bad_km,peaking_good_km,peaking_moderate_km,peaking_poor_km and, with --morphology,
+  morph_1_km .. morph_5_km (surveyed length per class), corridor_km (length with a corridor land cover),
+  urban_km, arable_km (corridor length weighted by the urban and arable shares), sinuosity_km (length with a
+  sinuosity window), straight_km
 - barriers.csv (package): unit,fish_region,impassable,passable (fish region code of the segment, 0 outside the fish
   regions)
 - with --status (validation only, not shipped): waterbodies.csv with the same survey columns per water body plus
@@ -33,13 +48,14 @@ Outputs in OUT_DIR:
   impassable,passable).
 
 Usage: uv run --project pipeline python -I pipeline/ecology_reaches.py PRESSURES_DIR WATERBODIES_GPKG UNITS_DIR OUT_DIR
-       [--status STATUS_CSV] [--step 100] [--snap 50]
+       [--status STATUS_CSV] [--morphology REGION_TOML] [--step 100] [--snap 50]
 """
 
 import argparse
 import csv
 import json
 import pathlib
+import tomllib
 import zlib
 from collections import defaultdict
 
@@ -52,6 +68,55 @@ RESIDUAL = [("Mindestabfluss (guter Zustand)", "good"), ("Basisabfluss (Fischpas
 PEAKING = [("< 1:3", "good"), ("1:3 bis 1:5", "moderate"), ("> 1:5", "poor")]
 SURVEY = ["river_km", "fish_km", "fish_region", "impounded_km", "residual_good_km", "residual_moderate_km",
           "residual_poor_km", "residual_bad_km", "peaking_good_km", "peaking_moderate_km", "peaking_poor_km"]
+MORPHOLOGY = ["morph_1_km", "morph_2_km", "morph_3_km", "morph_4_km", "morph_5_km", "corridor_km", "urban_km",
+              "arable_km", "sinuosity_km", "straight_km"]
+# Distance (m) from the river line at which the corridor land cover is read (CORINE maps the river itself as water
+# courses where it is wider than 100 m; its minimum mapping unit is 25 ha).
+CORRIDOR_M = 100.0
+# Window of river length (km) over which the sinuosity is measured, and the sinuosity below which a window counts as
+# straight.
+SINUOSITY_KM = 1.0
+STRAIGHT_SINUOSITY = 1.05
+# Snap distance (m) of the regional survey sections to the NGP typology (the provinces digitised on 1:5,000 maps).
+MORPH_SNAP_M = 100.0
+
+
+def morph_class(value) -> int:
+    """Class 1 to 5 of a survey text such as "3 - verbaut"; 0 for unassessed or empty."""
+    text = str(value).strip()
+    return int(text[0]) if text[:1] in "12345" and text[:1] != "" else 0
+
+
+def straight_flags(lines, step: float) -> tuple:
+    """Points every `step` m along the merged parts of `lines` that are at least `SINUOSITY_KM` long, with a flag
+    whether the window of `SINUOSITY_KM` centred on the point (clipped at the ends) is straight; returns (row index of
+    the line, points, straight flags, piece length km)."""
+    idx, pts, flags, km = [], [], [], []
+    window = SINUOSITY_KM * 1000.0
+    k = int(round(window / step))
+    for i, g in enumerate(lines):
+        if g is None or g.is_empty:
+            continue
+        merged = shapely.line_merge(g)
+        parts = list(merged.geoms) if hasattr(merged, "geoms") else [merged]
+        for part in parts:
+            length = part.length
+            if length < window:
+                continue
+            n = int(length // step)
+            if n <= k:
+                continue
+            q = shapely.line_interpolate_point(part, (np.arange(n) + 0.5) * step)
+            xy = shapely.get_coordinates(q)
+            lo = np.clip(np.arange(n) - k // 2, 0, n - 1 - k)
+            chord = np.hypot(*(xy[lo + k] - xy[lo]).T)
+            flags.append(chord * STRAIGHT_SINUOSITY > k * step)
+            idx.append(np.full(n, i))
+            pts.append(q)
+            km.append(np.full(n, step / 1000.0))
+    if not idx:
+        return np.array([], dtype=np.int64), np.array([]), np.array([], dtype=bool), np.array([])
+    return np.concatenate(idx), np.concatenate(pts), np.concatenate(flags), np.concatenate(km)
 
 
 def residual_class(text: str) -> str:
@@ -110,6 +175,7 @@ def main() -> None:
     p.add_argument("units_dir", type=pathlib.Path)
     p.add_argument("out", type=pathlib.Path)
     p.add_argument("--status", type=pathlib.Path)
+    p.add_argument("--morphology", type=pathlib.Path, help="region.toml with [ecology] morphology and corridor")
     p.add_argument("--step", type=float, default=100.0)
     p.add_argument("--snap", type=float, default=50.0)
     args = p.parse_args()
@@ -196,12 +262,17 @@ def main() -> None:
     reach_layer("restwasser.gpkg", "RW_TYP", lambda t: f"residual_{residual_class(t)}_km")
     reach_layer("schwall.gpkg", "BEEINTRAECHTIGUNG", lambda t: f"peaking_{peaking_class(t)}_km")
 
+    columns = list(SURVEY)
+    if args.morphology is not None:
+        columns += MORPHOLOGY
+        morphology(args, typ, pts, piece, units, wbs, to_grid, unit_sum, wb_sum)
+
     def majority(table) -> int:
         return max(table.items(), key=lambda kv: kv[1])[0] if table else 0
 
     def row(sums, region_table) -> list:
         out = []
-        for c in SURVEY:
+        for c in columns:
             if c == "fish_region":
                 out.append(majority(region_table))
             else:
@@ -211,7 +282,7 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     with open(args.out / "reaches.csv", "w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["unit", *SURVEY])
+        w.writerow(["unit", *columns])
         for u in sorted(unit_sum):
             w.writerow([u, *row(unit_sum[u], unit_region[u])])
     with open(args.out / "barriers.csv", "w", newline="") as f:
@@ -246,7 +317,7 @@ def main() -> None:
     with open(args.out / "waterbodies.csv", "w", newline="") as f:
         w = csv.writer(f)
         w.writerow(["wb", "unit", "length_km", "area_km2", "unit_upstream_km2", "reported", "assessment", "half",
-                    *SURVEY])
+                    *columns])
         for b in bodies.itertuples():
             if b.wb not in status or not per.get(b.wb):
                 continue
@@ -264,6 +335,79 @@ def main() -> None:
         for (b, r) in sorted(wb_bar):
             w.writerow([b, r, *wb_bar[(b, r)]])
     print(f"{rows} water bodies with a reported status -> {args.out / 'waterbodies.csv'}")
+
+
+def morphology(args, typ, pts, piece, units, wbs, to_grid, unit_sum, wb_sum) -> None:
+    """Adds the morphology columns (module documentation) to the sums per unit and per water body."""
+    root = pathlib.Path(__file__).resolve().parent.parent
+    eco = tomllib.loads(args.morphology.read_text()).get("ecology", {})
+    # Regional survey sections, snapped to the typology segment within MORPH_SNAP_M.
+    tree = shapely.STRtree(typ.geometry.values)
+    for layer in eco.get("morphology", []):
+        g = gpd.read_file(root / layer["path"]).to_crs("EPSG:31287")
+        g = g[g.geometry.notna() & ~g.geometry.is_empty].reset_index(drop=True)
+        if "class" in layer:
+            cls = np.full(len(g), int(layer["class"]))
+        else:
+            cls = np.maximum(g[layer["bank"]].map(morph_class).values, g[layer["bed"]].map(morph_class).values)
+        i, q, km = samples(g, args.step)
+        (src, dst), _ = tree.query_nearest(q, max_distance=MORPH_SNAP_M, return_distance=True, all_matches=False)
+        seg = np.full(len(q), -1, dtype=np.int64)
+        seg[src] = dst
+        uu = to_grid(q)
+        counted = 0.0
+        for j, sj, u, k in zip(i, seg, uu, km):
+            c = cls[j]
+            if c <= 0 or sj < 0:
+                continue
+            counted += k
+            key = f"morph_{c}_km"
+            if u >= 0:
+                unit_sum[u][key] += k
+            wb_sum[typ["wb"].values[sj]][key] += k
+        print(f"{layer['path']}: {len(g)} sections, {counted:.0f} km on the typology network")
+    # Corridor land cover at the typology samples.
+    corridor = eco.get("corridor")
+    if corridor:
+        clc = gpd.read_file(root / corridor).to_crs("EPSG:31287")
+        code = clc["CODE_18"].astype(str).str.strip()
+        urban = code.str[0].eq("1").values
+        arable = code.str[:2].isin(["21", "22"]).values
+        ctree = shapely.STRtree(clc.geometry.values)
+        xy = shapely.get_coordinates(pts)
+        hits_u = np.zeros(len(pts))
+        hits_a = np.zeros(len(pts))
+        hits = np.zeros(len(pts))
+        for dx, dy in ((CORRIDOR_M, 0.0), (-CORRIDOR_M, 0.0), (0.0, CORRIDOR_M), (0.0, -CORRIDOR_M)):
+            probe = shapely.points(xy[:, 0] + dx, xy[:, 1] + dy)
+            pi, poly = ctree.query(probe, predicate="within")
+            hits[pi] += 1.0
+            hits_u[pi] += urban[poly]
+            hits_a[pi] += arable[poly]
+        seen = hits > 0
+        share_u = np.where(seen, hits_u / np.maximum(hits, 1.0), 0.0)
+        share_a = np.where(seen, hits_a / np.maximum(hits, 1.0), 0.0)
+        for u, w, km, ok, su, sa in zip(units, wbs, piece, seen, share_u, share_a):
+            if not ok:
+                continue
+            for table in ([unit_sum[u]] if u >= 0 else []) + [wb_sum[w]]:
+                table["corridor_km"] += km
+                table["urban_km"] += km * su
+                table["arable_km"] += km * sa
+        print(f"corridor: {piece[seen].sum():.0f} km with land cover, urban {np.sum(piece * share_u):.0f} km, "
+              f"arable {np.sum(piece * share_a):.0f} km")
+    # Straightened length along the water body lines (continuous lines; the typology segments are short).
+    bodies = gpd.read_file(args.waterbodies).to_crs("EPSG:31287")
+    bodies = bodies[bodies.geometry.notna()].reset_index(drop=True)
+    names = bodies["PK"].astype(str).str.strip().values
+    i, q, flags, km = straight_flags(bodies.geometry.values, args.step)
+    uu = to_grid(q) if len(q) else np.array([], dtype=np.int64)
+    for j, u, f, k in zip(i, uu, flags, km):
+        for table in ([unit_sum[u]] if u >= 0 else []) + [wb_sum[names[j]]]:
+            table["sinuosity_km"] += k
+            if f:
+                table["straight_km"] += k
+    print(f"sinuosity: {km.sum():.0f} km of water body lines, {km[flags].sum():.0f} km straight")
 
 
 if __name__ == "__main__":

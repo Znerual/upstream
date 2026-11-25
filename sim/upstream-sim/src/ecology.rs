@@ -14,6 +14,7 @@
 //! | Nutrients | mean nitrate-N and total P against the good/moderate boundary | 0.5, 1, 2, 4 times the boundary |
 //! | Continuity | impassable barriers in the fish regions of the reach (survey of the transverse structures, weighted by the fish region of their segment, per km of fish river; else the plants' weirs and dams) with the player's fish passes | none high, all passable good, by the weighted density moderate, poor, bad |
 //! | Impoundment | share of the fish river impounded above the significance length of the NGP (survey) | none high, then by the share |
+//! | Morphology | bank and bed modification: the length-weighted mean class of the regional hydromorphological survey where it covers the reach, else the corridor index (urban and arable shares of the corridor land cover plus the straightened share of the river) | survey: mean class limits; index: limits set on the training half of the water bodies |
 //! | Sediment | annual mean suspended sediment above the reference run (fields under grass cover) | 5 / 25 / 80 / 400 mg/L (CCME; EU Freshwater Fish Directive guide value; EIFAC) |
 //! | Floodplain | share of the restorable floodplain reconnected | EQR `base + (1 - base) share` |
 //! | Riparian zone | share of the field banks with a buffer strip (`land_levers.rs`) | EQR `base + (1 - base) share`, as the floodplain |
@@ -120,12 +121,13 @@ pub enum Element {
     Sediment,
     Continuity,
     Impoundment,
+    Morphology,
     Floodplain,
     Riparian,
 }
 
 impl Element {
-    pub const ALL: [Element; 10] = [
+    pub const ALL: [Element; 11] = [
         Element::Flow,
         Element::ResidualFlow,
         Element::Hydropeaking,
@@ -134,6 +136,7 @@ impl Element {
         Element::Sediment,
         Element::Continuity,
         Element::Impoundment,
+        Element::Morphology,
         Element::Floodplain,
         Element::Riparian,
     ];
@@ -148,6 +151,7 @@ impl Element {
             Element::Sediment => "fine sediment",
             Element::Continuity => "continuity",
             Element::Impoundment => "impoundment",
+            Element::Morphology => "morphology",
             Element::Floodplain => "floodplain",
             Element::Riparian => "riparian zone",
         }
@@ -167,7 +171,10 @@ impl Element {
     /// Whether the element comes from the hydromorphological survey of the reach rather than
     /// from the simulation (the simulated plants also give residual flow and peaking).
     pub fn surveyed(self) -> bool {
-        matches!(self, Element::Continuity | Element::Impoundment)
+        matches!(
+            self,
+            Element::Continuity | Element::Impoundment | Element::Morphology
+        )
     }
 }
 
@@ -206,6 +213,12 @@ pub struct Thresholds {
     /// Surveyed residual-flow and hydropeaking reaches count when they cover at least this
     /// share of the river length of the reach.
     pub survey_min_share: f64,
+    /// Morphology: share of the river length the regional survey must cover to set the element,
+    /// the upper limits of its length-weighted mean class (1 natural to 5 piped) for high, good,
+    /// moderate and poor, and the upper limits of the corridor index for the same classes.
+    pub morph_survey_min_share: f64,
+    pub morph_survey_limits: [f64; 4],
+    pub morph_index_limits: [f64; 4],
     /// Annual mean suspended sediment above the reference (mg/L) up to which a reach is high,
     /// good, moderate, poor.
     pub sediment_excess_mg_l: [f64; 4],
@@ -307,6 +320,9 @@ impl Thresholds {
             region_codes: codes,
             impoundment: four("impoundment.share_limits")?,
             survey_min_share: d.number("survey.min_share")?,
+            morph_survey_min_share: d.number("morphology.survey_min_share")?,
+            morph_survey_limits: four("morphology.survey_class_limits")?,
+            morph_index_limits: four("morphology.index_limits")?,
             sediment_excess_mg_l: four("sediment.excess_limits_mg_l")?,
             residual_high_abstraction: d.number("residual_flow.high_abstraction")?,
             residual_low_moderate: d.number("residual_flow.low_moderate")?,
@@ -402,6 +418,17 @@ pub struct Survey {
     /// Transverse structures by the fish region code of their segment: (code, impassable,
     /// passable).
     pub barriers: Vec<(u16, usize, usize)>,
+    /// Morphology: river length in the classes 1 (natural) to 5 (piped or dry) of the regional
+    /// hydromorphological survey (the worse of bank and bed), km.
+    pub morph_km: [f64; 5],
+    /// River length whose corridor land cover is known, and that length weighted by the urban
+    /// and by the arable share of the corridor, km.
+    pub corridor_km: f64,
+    pub urban_km: f64,
+    pub arable_km: f64,
+    /// River length with a sinuosity window and the part of it that is straight, km.
+    pub sinuosity_km: f64,
+    pub straight_km: f64,
 }
 
 impl Survey {
@@ -411,6 +438,46 @@ impl Survey {
             .iter()
             .filter(|b| b.0 > 0)
             .fold((0, 0), |a, b| (a.0 + b.1, a.1 + b.2))
+    }
+
+    /// Morphology of the reach: `(class, value, surveyed)`. With the regional survey on at least
+    /// `morph_survey_min_share` of the river length, the class of its length-weighted mean class
+    /// (the value); else the corridor index, the urban plus the arable share of the corridor plus
+    /// the straightened share of the river (0 to 3, the value). `None` without either.
+    pub fn morphology(&self, t: &Thresholds) -> Option<(Class, f64, bool)> {
+        let surveyed: f64 = self.morph_km.iter().sum();
+        if surveyed > 0.0 && surveyed >= t.morph_survey_min_share * self.river_km.max(1e-9) {
+            let mean = self
+                .morph_km
+                .iter()
+                .enumerate()
+                .map(|(k, km)| (k + 1) as f64 * km)
+                .sum::<f64>()
+                / surveyed;
+            return Some((
+                Class::from_pressure(mean, &t.morph_survey_limits),
+                mean,
+                true,
+            ));
+        }
+        if self.corridor_km <= 0.0 && self.sinuosity_km <= 0.0 {
+            return None;
+        }
+        let share = |a: f64, b: f64| {
+            if b > 0.0 {
+                (a / b).clamp(0.0, 1.0)
+            } else {
+                0.0
+            }
+        };
+        let index = share(self.urban_km, self.corridor_km)
+            + share(self.arable_km, self.corridor_km)
+            + share(self.straight_km, self.sinuosity_km);
+        Some((
+            Class::from_pressure(index, &t.morph_index_limits),
+            index,
+            false,
+        ))
     }
 
     /// Worst class of the surveyed reaches (`km` in the classes from good on) covering at least
@@ -782,6 +849,9 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
                 Class::from_pressure(share, &t.impoundment),
             ));
         }
+        if let Some((c, v, _)) = s.morphology(t) {
+            out.elements.push((Element::Morphology, v, c));
+        }
     } else if input.barriers + input.passable > 0 {
         let (c, p) = continuity_class(input.barriers, input.fish_passes, input.passable, t);
         out.elements.push((Element::Continuity, p, c));
@@ -826,7 +896,8 @@ pub fn combine(seasons: &[ReachScore], t: &Thresholds) -> ReachScore {
             | Element::Nutrients
             | Element::ResidualFlow
             | Element::Continuity
-            | Element::Impoundment => seasons
+            | Element::Impoundment
+            | Element::Morphology => seasons
                 .iter()
                 .filter_map(|s| s.elements.iter().find(|e| e.0 == el).map(|e| e.2))
                 .max()
@@ -1098,6 +1169,57 @@ mod tests {
             ..mixed
         };
         assert!(survey_continuity(&dry, 0, &t).is_none());
+    }
+
+    #[test]
+    fn morphology_from_the_survey_or_the_corridor_index() {
+        let mut t = thresholds();
+        t.morph_survey_min_share = 0.5;
+        t.morph_survey_limits = [1.5, 2.5, 3.5, 4.5];
+        t.morph_index_limits = [0.1, 0.3, 0.6, 1.0];
+        let base = Survey {
+            river_km: 20.0,
+            fish_km: 20.0,
+            ..Survey::default()
+        };
+        // Neither survey nor corridor: no element.
+        assert_eq!(base.morphology(&t), None);
+        // Surveyed on 15 of 20 km, mean class (10 x 1 + 5 x 4) / 15 = 2: good.
+        let surveyed = Survey {
+            morph_km: [10.0, 0.0, 0.0, 5.0, 0.0],
+            ..base.clone()
+        };
+        let (c, v, s) = surveyed.morphology(&t).unwrap();
+        assert_eq!((c, s), (Class::Good, true));
+        assert!((v - 2.0).abs() < 1e-12);
+        // Corridor index: 25 % built-up + 25 % fields + 30 % straightened = 0.8: poor.
+        let corridor = Survey {
+            corridor_km: 20.0,
+            urban_km: 5.0,
+            arable_km: 5.0,
+            sinuosity_km: 10.0,
+            straight_km: 3.0,
+            ..base.clone()
+        };
+        let (c, v, s) = corridor.morphology(&t).unwrap();
+        assert_eq!((c, s), (Class::Poor, false));
+        assert!((v - 0.8).abs() < 1e-12);
+        // A survey on too little of the river leaves the index in charge.
+        let thin = Survey {
+            morph_km: [5.0, 0.0, 0.0, 0.0, 0.0],
+            ..corridor.clone()
+        };
+        assert!(!thin.morphology(&t).unwrap().2);
+        // The element enters the score one out, all out.
+        let r = score(
+            &ReachInput {
+                survey: Some(corridor),
+                ..ReachInput::default()
+            },
+            &t,
+        );
+        assert_eq!(r.limiting().map(|e| e.0), Some(Element::Morphology));
+        assert_eq!(r.class(), Class::Poor);
     }
 
     #[test]

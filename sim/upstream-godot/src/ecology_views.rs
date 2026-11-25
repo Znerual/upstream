@@ -59,6 +59,7 @@ fn element_label(name: &str) -> &str {
         "continuity" => "fish passage",
         "hydropeaking" => "peaking flows",
         "impoundment" => "impounded river",
+        "morphology" => "banks and bed",
         "residual flow" => "water left below weirs",
         "flow regime" => "natural flow rhythm",
         "fine sediment" => "silt",
@@ -143,6 +144,26 @@ pub fn build(view: &View, level: u8, game: &Game, grid: &DisplayGrid) -> Option<
     Some(frame)
 }
 
+/// Text of the morphology element: the surveyed mean class or the parts of the corridor index.
+fn morphology_text(s: &upstream_sim::ecology::Survey, v: f64, min_share: f64) -> String {
+    let surveyed: f64 = s.morph_km.iter().sum();
+    let share = |a: f64, b: f64| if b > 0.0 { 100.0 * a / b } else { 0.0 };
+    if surveyed > 0.0 && surveyed >= min_share * s.river_km {
+        let built: f64 = s.morph_km[2..].iter().sum();
+        format!(
+            "surveyed banks and bed: mean class {v:.1} of 5 (1 natural), {:.0} % of {surveyed:.0} km built or worse",
+            share(built, surveyed)
+        )
+    } else {
+        format!(
+            "banks and bed estimated from the land beside the river: {:.0} % built-up, {:.0} % fields, {:.0} % of the river straightened",
+            share(s.urban_km, s.corridor_km),
+            share(s.arable_km, s.corridor_km),
+            share(s.straight_km, s.sinuosity_km)
+        )
+    }
+}
+
 /// Text of an element value.
 fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
     let survey = f.survey.as_ref();
@@ -186,6 +207,10 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
                 100.0 * v
             ),
             None => format!("{:.0} % of the fish river impounded", 100.0 * v),
+        },
+        "morphology" => match survey {
+            Some(s) => morphology_text(s, v, f.morph_min_share),
+            None => format!("bank and bed index {v:.2}"),
         },
         "floodplain" => {
             // The index runs from 0.60 (every bank diked) to 1 (every floodplain reconnected).
@@ -309,6 +334,23 @@ mod tests {
             density_good: 0.3,
             ..f.clone()
         };
+        let corridor = ReachFact {
+            survey: Some(upstream_sim::ecology::Survey {
+                river_km: 20.0,
+                corridor_km: 20.0,
+                urban_km: 5.0,
+                arable_km: 2.0,
+                sinuosity_km: 10.0,
+                straight_km: 4.0,
+                ..Default::default()
+            }),
+            morph_min_share: 0.5,
+            ..f.clone()
+        };
+        assert!(
+            element_value("morphology", 0.75, &corridor)
+                .contains("25 % built-up, 10 % fields, 40 % of the river straightened")
+        );
         assert!(
             element_value("continuity", 0.42, &surveyed)
                 .contains("0.42 barriers fish cannot pass per km on 12 km of fish river")

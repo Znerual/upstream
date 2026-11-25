@@ -245,6 +245,8 @@ pub struct ReachFact {
     /// is good (per km of fish river).
     pub survey: Option<upstream_sim::ecology::Survey>,
     pub density_good: f64,
+    /// Share of the river length the regional morphology survey must cover to set the element.
+    pub morph_min_share: f64,
 }
 
 /// A hydropower plant as the map shows it.

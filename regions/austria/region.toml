@@ -193,3 +193,14 @@ sources = ["jrc", "wri", "opsd"]
 # residual-flow and hydropeaking reaches, and the river water bodies; Umweltbundesamt / BMLUK via data.gv.at, CC BY 4.0.
 pressures = "data/raw/wisa-pressures-ngp2021"
 rivers = "data/raw/wisa-ecostatus/geometry/OWK_FliessgewNGP21.gpkg"
+# Morphology (bank and bed modification, pipeline/ecology_reaches.py --morphology): the provinces that publish their
+# hydromorphological survey as open data (CC BY 4.0; data/raw/hymo-*/SOURCE.txt): Tirol and Salzburg with the classes
+# 1 to 5 of bank dynamics and bed dynamics per section of about 500 m, Upper Austria with its reaches of very good
+# hydromorphology only (class 1). No national layer is published. Elsewhere the corridor land cover (CORINE 2018,
+# Copernicus) and the straightened length stand in for the survey.
+morphology = [
+  { path = "data/raw/hymo-tirol/morphologie.gpkg", bank = "UFERDYNAMIK", bed = "SOHLDYNAMIK" },
+  { path = "data/raw/hymo-salzburg/Uferdynamik_Shapefile/Uferdynamik/Uferdynamik.shp", bank = "NGP_MORPH_", bed = "NGP_MORPH1" },
+  { path = "data/raw/hymo-ooe/EUWRR_HMSG_GW_STRECKEN/EUWRR_HMSG_GW_STRECKEN.shp", class = 1 },
+]
+corridor = "data/raw/corine-at/x2018/CLC18_AT_clip.shp"

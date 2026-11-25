@@ -2390,6 +2390,24 @@ fn real_country_ecology_against_the_reported_status() {
     report("reference: every water body moderate", &|_: &Body| {
         Some(Class::Moderate)
     });
+    // Without the morphology element (its limits at infinity: every reach high in it).
+    let mut no_morph = t0.clone();
+    no_morph.morph_survey_limits = [f64::INFINITY; 4];
+    no_morph.morph_index_limits = [f64::INFINITY; 4];
+    report("without morphology", &|b: &Body| {
+        Some(classify(b, &no_morph).0)
+    });
+    {
+        let (mut surveyed, mut index) = (0.0, 0.0);
+        for b in &bodies {
+            match b.survey.morphology(&t0) {
+                Some((_, _, true)) => surveyed += b.km,
+                Some((_, _, false)) => index += b.km,
+                None => {}
+            }
+        }
+        println!("morphology: surveyed on {surveyed:.0} km, corridor index on {index:.0} km");
+    }
     report("thresholds of ecology.toml", &|b: &Body| {
         Some(classify(b, &t0).0)
     });
@@ -2505,15 +2523,60 @@ fn real_country_ecology_against_the_reported_status() {
                     t = x;
                 }
             }
+            // Morphology: the corridor index limits, the mean-class limits of the regional survey
+            // and the coverage the survey needs.
+            for k in 0..4 {
+                for v in [
+                    0.0, 0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1.0, 1.2, 1.5, 2.0,
+                    1e9,
+                ] {
+                    let mut x = t.clone();
+                    x.morph_index_limits[k] = v;
+                    if x.morph_index_limits.windows(2).any(|w| w[0] > w[1]) {
+                        continue;
+                    }
+                    let o = objective(&x);
+                    if o > best + 1e-9 {
+                        best = o;
+                        t = x;
+                    }
+                }
+                for v in [
+                    1.05, 1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 2.75, 3.0, 3.25, 3.5, 4.0, 4.5, 1e9,
+                ] {
+                    let mut x = t.clone();
+                    x.morph_survey_limits[k] = v;
+                    if x.morph_survey_limits.windows(2).any(|w| w[0] > w[1]) {
+                        continue;
+                    }
+                    let o = objective(&x);
+                    if o > best + 1e-9 {
+                        best = o;
+                        t = x;
+                    }
+                }
+            }
+            for v in [0.25, 0.5, 0.75] {
+                let mut x = t.clone();
+                x.morph_survey_min_share = v;
+                let o = objective(&x);
+                if o > best + 1e-9 {
+                    best = o;
+                    t = x;
+                }
+            }
             println!(
-                "round {round}: {best:.2}; main-river share {main}, small-region weight {}, density {:?}, impoundment {:?}, min share {}",
+                "round {round}: {best:.2}; main-river share {main}, small-region weight {}, density {:?}, impoundment {:?}, min share {}, morphology index {:?}, survey classes {:?}, survey coverage {}",
                 t.region_codes
                     .iter()
                     .find(|r| r.code == 10)
                     .map_or(f64::NAN, |r| r.barrier_weight),
                 t.survey_density,
                 t.impoundment,
-                t.survey_min_share
+                t.survey_min_share,
+                t.morph_index_limits,
+                t.morph_survey_limits,
+                t.morph_survey_min_share
             );
             if best <= before_round + 1e-9 {
                 break;
