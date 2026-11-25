@@ -53,7 +53,7 @@ only adapts it, and the GDScript in `frontend/scripts/` is UI glue.
 # the game package (after the catchment steps, docs/reproduce.md)
 uv run --project pipeline python -I pipeline/build_region.py regions/austria/catchments/ybbs-opponitz.toml --steps display
 frontend/build.sh
-.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64 --path frontend
+scripts/play.sh                  # the game (scripts/play.sh austria: the country map; austria-5km: the 5 km map)
 frontend/check.sh                # the gates of the front end
 ```
 

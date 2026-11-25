@@ -176,6 +176,7 @@ catchment-wide latitude constant.
 ```sh
 frontend/build.sh            # cargo build --release, copies the library to frontend/bin/
 godot --path frontend        # run the game (add --rendering-driver opengl3 under a virtual display)
+scripts/play.sh [package]    # the same; draws on the NVIDIA GPU of hybrid laptops (PRIME render offload)
 godot --path frontend --editor
 ```
 
