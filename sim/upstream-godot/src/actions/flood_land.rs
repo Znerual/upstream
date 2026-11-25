@@ -59,6 +59,8 @@ pub struct UnitWorks {
     pub separation: f64,
     /// Soil-care programme (0 to 1, its condition).
     pub soil_care: f64,
+    /// Share of the field banks of the unit's streams with a riparian strip (0 to 1).
+    pub buffer: f64,
 }
 
 /// State of the land and town works of a campaign.
@@ -108,6 +110,9 @@ fn add(works: &mut [UnitWorks], action: &Action, weight: f64) {
         }
         Action::SoilCare { unit, .. } => {
             works[*unit].soil_care = (works[*unit].soil_care + weight).min(1.0);
+        }
+        Action::BufferStrip { unit, .. } => {
+            works[*unit].buffer = (works[*unit].buffer + weight).min(1.0);
         }
         _ => {}
     }
@@ -292,6 +297,20 @@ impl Campaign {
         (pct(plain, area_ha), pct(polder, area_ha), pct(cared, farm))
     }
 
+    /// Percent of the strip area of the player's units planted, for `works`.
+    fn buffer_percent(&self, game: &Game, works: &[UnitWorks]) -> f64 {
+        let own = |u: &usize| self.owners.is_own(*u);
+        let all: f64 = (0..self.units)
+            .filter(own)
+            .map(|u| self.strip_ha(game, u))
+            .sum();
+        let done: f64 = (0..self.units)
+            .filter(own)
+            .map(|u| works[u].buffer * self.strip_ha(game, u))
+            .sum();
+        if all > 0.0 { 100.0 * done / all } else { 0.0 }
+    }
+
     /// Target shifts of the interest groups from the floodplains, polders and soil-care
     /// programmes that work now (`[[floodplain.approval]]` and the like); sent every season.
     pub fn flood_land_shocks(&self, game: &Game) -> Vec<Shock> {
@@ -313,6 +332,8 @@ impl Campaign {
         push("floodplains reconnected", &r.floodplain.approval, plain);
         push("retention polders", &r.polder.approval, polder);
         push("soil-care payments", &r.soil_care.approval, care);
+        let buffers = self.buffer_percent(game, &works);
+        push("buffer strips", &r.buffer_strip.approval, buffers);
         out
     }
 
@@ -337,6 +358,14 @@ impl Campaign {
                 care,
                 format!("{care:.1} percent of the farmland then in soil-care programmes"),
             ),
+            Action::BufferStrip { .. } => {
+                let pct = self.buffer_percent(game, &works);
+                (
+                    &r.buffer_strip.approval,
+                    pct,
+                    format!("{pct:.1} percent of the field banks then with strips"),
+                )
+            }
             _ => return String::new(),
         };
         let parts: Vec<String> = list
@@ -534,6 +563,35 @@ impl Campaign {
                 Ok((
                     effect + &self.flood_land_approval_text(game, action),
                     Some(farm / def.unit_size),
+                ))
+            }
+            Action::BufferStrip { unit, .. } => {
+                let unit = *unit;
+                if game.basin().sediment.is_none() {
+                    return Err("this package has no stream map (sediment layer)".into());
+                }
+                let ha = self.strip_ha(game, unit);
+                if ha < 0.5 {
+                    return Err(format!(
+                        "unit {unit} has almost no streams beside fields ({ha:.1} ha of strip)"
+                    ));
+                }
+                if built[unit].buffer > 0.0 {
+                    return Err("this unit already has buffer strips".into());
+                }
+                let p = &self.scape.levers;
+                let w = p.buffer_width_m;
+                let (s, n, ph) = p.buffer_retention(1.0);
+                let effect = format!(
+                    "Pays the farmers of unit {unit} to plant {w:.0} m wide strips of trees and grass on {ha:.0} ha along the streams beside their fields: the strips hold back about {:.0} percent of the soil, {:.0} percent of the nitrogen and {:.0} percent of the phosphorus the fields wash off (Zhang et al. 2010), and their shade keeps the stream up to {:.1} K cooler in summer.",
+                    100.0 * s,
+                    100.0 * n,
+                    100.0 * ph,
+                    p.shade_cooling_k
+                );
+                Ok((
+                    effect + &self.flood_land_approval_text(game, action),
+                    Some(ha),
                 ))
             }
             _ => Err("not a floodplain, storm-water or soil order".into()),

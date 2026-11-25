@@ -340,6 +340,7 @@ func _rebuild_tool() -> void:
 		"floodplain": "Click a unit on a river. Reconnect former floodplain (levees removed or set back) or dike a retention polder; both lower flood peaks downstream.",
 		"storm_water": "Click a unit with a town. Retention basins, unsealing or separate sewers for part of its sealed area: less fast runoff, fewer sewer overflows.",
 		"soil_care": "Click a unit with fields. Pay for fixed wheel lanes, lighter machines and cover crops: compacted fields loosen over years.",
+		"buffer_strip": "Click a unit with streams beside fields. Pay for strips of trees and grass along the banks: they hold back soil and nutrients and shade the water.",
 		"hydropower": "Click a unit on a river with enough water. A weir diverts it to a powerhouse; the reach below keeps the residual flow the law asks for.",
 		"hydropower_upgrade": "Click a unit with a hydropower plant. New turbines raise its capacity and design flow.",
 		"pumped_storage": "Click a unit in the mountains. An upper and a lower basin store night power for the peak hours; the river is not touched.",
@@ -394,7 +395,7 @@ func _rebuild_tool() -> void:
 
 func _on_hover(unit: int) -> void:
 	_hover_unit = unit
-	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care"]:
+	if controller.tool in ["landuse", "wastewater", "wetland", "floodplain", "storm_water", "soil_care", "buffer_strip"]:
 		controller.landuse.on_unit(controller.tool, controller.picked["unit"] if controller.picked["unit"] >= 0 else unit)
 	_update_quote()
 

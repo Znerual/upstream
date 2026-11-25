@@ -1592,6 +1592,40 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             rec = rec.with_mask(mask);
         }
         recorder = Some(rec);
+        // Land levers on every unit (docs/modules/land-levers.md): `--buffer-share S` plants strips
+        // on the share S of the field banks, `--drained-share D` drains the share D of the farmland.
+        let levers = match options.0.get("levers") {
+            Some(path) => upstream_sim::land_levers::LeverParams::from_toml(
+                &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
+            )?,
+            None => upstream_sim::land_levers::LeverParams::default(),
+        };
+        let buffer: f64 = options.get("buffer-share", 0.0)?;
+        let drained: f64 = options.get("drained-share", 0.0)?;
+        if let Some(layer) = model.basin.sediment.as_mut() {
+            let (trap, _, _) = levers.buffer_retention(buffer);
+            layer.buffer_trap = vec![trap; net.reaches.len()];
+            if drained > 0.0 {
+                let farm: Vec<f64> = layer
+                    .units
+                    .iter()
+                    .map(|f| {
+                        ["crop", "grass"]
+                            .iter()
+                            .map(|g| f.groups.get(*g).map_or(0.0, |r| r.share))
+                            .sum::<f64>()
+                    })
+                    .collect();
+                model.basin.drainage = farm.iter().map(|f| drained * f).collect();
+                model.basin.drain_capture = levers.drain_capture;
+            }
+            println!(
+                "land levers: strips on {:.0} % of the field banks (sediment retention {:.0} %), {:.1} % of the farmland drained",
+                100.0 * buffer,
+                100.0 * trap,
+                100.0 * drained
+            );
+        }
     }
     let mut sed_sim: Vec<Vec<f64>> = vec![Vec::with_capacity(model.dates.len()); sed_gauges.len()];
     let mut hydro = crate::hydropower_cmd::Recorder::from_options(options, net.reaches.len())?;
@@ -1628,6 +1662,37 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         if let Some(h) = hydro.as_mut() {
             h.record(&d.outflow);
         }
+    }
+    // Mean annual peak of the main outlet and of the watched gauges from 1993 on (land levers).
+    {
+        let mut peaks: BTreeMap<i32, f64> = BTreeMap::new();
+        for (d, q) in model.dates.iter().zip(&outlet) {
+            let y = crate::year_of(d);
+            if y >= 1993 {
+                let e = peaks.entry(y).or_insert(0.0);
+                *e = e.max(*q);
+            }
+        }
+        let mean_peak = peaks.values().sum::<f64>() / peaks.len().max(1) as f64;
+        let gauge_peaks: Vec<f64> = sim
+            .iter()
+            .map(|s| {
+                let mut by: BTreeMap<i32, f64> = BTreeMap::new();
+                for (d, q) in model.dates.iter().zip(s) {
+                    let y = crate::year_of(d);
+                    if y >= 1993 {
+                        let e = by.entry(y).or_insert(0.0);
+                        *e = e.max(*q);
+                    }
+                }
+                by.values().sum::<f64>() / by.len().max(1) as f64
+            })
+            .collect();
+        println!(
+            "peaks 1993-2023: main outlet mean annual maximum {mean_peak:.1} m3/s; sum over the {} gauges of their mean annual maxima {:.1} m3/s",
+            gauge_peaks.len(),
+            gauge_peaks.iter().sum::<f64>()
+        );
     }
     let elapsed = started.elapsed().as_secs_f64();
     println!(

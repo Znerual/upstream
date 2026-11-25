@@ -134,6 +134,23 @@ static func sediment_chart(h: Dictionary) -> Control:
 	return box
 
 
+## Emissions of the peat soils of a unit per season played (the shared chart), t CO2e a year;
+## null before two seasons or where the unit has no peat.
+static func peat_chart(h: Dictionary) -> Control:
+	if h.is_empty() or h["years"].size() < 2:
+		return null
+	var high := 0.0
+	for v in h["t_co2e"]:
+		high = maxf(high, v)
+	if high < 1.0:
+		return null
+	var chart := Chart.new("Year", "Emissions of the peat soils", "t CO2e per year", 140.0)
+	chart.title = "Peat soils (IPCC factors)"
+	chart.add_line(h["years"], h["t_co2e"], Chart.SERIES_MODEL, "", 2.0, true)
+	chart.end_labels = true
+	return chart
+
+
 ## Hatched swatch of the legend key.
 class Swatch:
 	extends Control
@@ -667,6 +684,11 @@ func _refresh_inspector() -> void:
 		if chart != null:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(chart)
+	elif current == "wetlands":
+		var peat := peat_chart(sim.peat_history(selected_unit))
+		if peat != null:
+			Style.gap(_inspector_rows, Style.SPACE_2)
+			_inspector_rows.add_child(peat)
 	_inspector_source.text = "Source: " + _plain(info["source"])
 
 

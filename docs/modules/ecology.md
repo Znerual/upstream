@@ -28,6 +28,7 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Impoundment | share of the fish river impounded longer than the NGP significance length (100 m in the network above 10 km2, 500 m above 100 km2; `stau.gpkg`) | none high; the share limits of `[impoundment]` (set on the training half) | NGP 2021 criterion; QZV section 12 (high status has no impoundment) |
 | Residual flow and hydropeaking, surveyed | the NGP 2021 residual-flow reaches (RW_TYP: ecological minimum flow good, base flow for fish passage moderate, minimal base flow poor, drying up bad, unknown moderate) and hydropeaking reaches (below 1:3 good, 1:3 to 1:5 moderate, above 1:5 poor), counted when they cover `[survey] min_share` of the river length; the worse of survey and simulation | as left | QZV section 13 (2) and (3) terms of the layers; the classes per term are an assignment (`pipeline/ecology_reaches.py`) |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
+| Riparian zone | share of the field banks of the unit's streams with a buffer strip (`land-levers.md`), on reaches with at least 20 % field banks | EQR 0.6 bare to 1 planted, like the floodplain: decides between high and good only | estimate within the WFD rule |
 
 The **survey** (`pipeline/ecology_reaches.py`) samples the NGP 2021 layers every 100 m onto the units (and, for the
 validation, onto the water bodies): the typology network with its fish regions, the barriers snapped to it (their fish
@@ -61,8 +62,8 @@ the pressure on the reach (no plant, no barrier, no floodplain, no quality chain
 - **Levers**: fish passes (build tool, project `fish_pass`, 1.5 MEUR a barrier, estimate), the residual-flow law and the
   peaking limit (`hydropower.md`; with the survey they also bring the surveyed reaches of the small plants to good),
   reconnected floodplains (`floodplains.md`), less water use and fewer new plants, the nutrient laws through the quality
-  chain, and the land levers of the sediment layer (land use, soil care, wetlands). Buffer strips along the rivers are
-  roadmap item 21 and not built.
+  chain, the land levers of the sediment layer (land use, soil care, wetlands), and buffer strips along the rivers (build
+  tool, `land-levers.md`): the riparian zone, shade and nutrient retention.
 - **Season report**: a brief only when reaches changed their class in the season (up or down, with the units on the map).
 - **Energy window, section Rivers**: the share of the river length good or better, moderate and poor or bad over the
   seasons (`chart.gd`), and the change since the first year.
@@ -80,7 +81,7 @@ units. `ecology_views.rs`: element texts. Real-package tests (ignored):
 ## 4. Validation
 
 Per NGP 2021 water body on the calibrated country set with the quality chain, sediment and survey, thresholds set on
-one half of the rivers and reported on the other (entry 2026-11-25-03): the same class on 48 % of the length of the
+one half of the rivers and reported on the other (entry 2026-11-25-04): the same class on 48 % of the length of the
 validation half (29 % before this round; 42 % for calling everything moderate), within one class 86 %, objective met or
 missed in both 73 %, weighted kappa 0.34 (0.07 before). Poor and bad are rarely hit: the morphology of the lowland
 streams is missing.
@@ -97,4 +98,3 @@ streams is missing.
 - The code table of the typology fish regions is inferred; the barrier position enters through the region weight and the
   density per km of fish river (the inverse of the mean free-flowing distance), not through the distance to the next
   barrier along the network or the habitat upstream.
-- Buffer strips (roadmap item 21).

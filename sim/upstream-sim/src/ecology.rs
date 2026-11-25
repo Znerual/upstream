@@ -16,6 +16,7 @@
 //! | Impoundment | share of the fish river impounded above the significance length of the NGP (survey) | none high, then by the share |
 //! | Sediment | annual mean suspended sediment above the reference run (fields under grass cover) | 5 / 25 / 80 / 400 mg/L (CCME; EU Freshwater Fish Directive guide value; EIFAC) |
 //! | Floodplain | share of the restorable floodplain reconnected | EQR `base + (1 - base) share` |
+//! | Riparian zone | share of the field banks with a buffer strip (`land_levers.rs`) | EQR `base + (1 - base) share`, as the floodplain |
 //!
 //! Residual flow and hydropeaking also take the surveyed reaches of the NGP 2021 pressure layers
 //! ([`Survey`]), which hold the small plants the plant list lacks.
@@ -120,10 +121,11 @@ pub enum Element {
     Continuity,
     Impoundment,
     Floodplain,
+    Riparian,
 }
 
 impl Element {
-    pub const ALL: [Element; 9] = [
+    pub const ALL: [Element; 10] = [
         Element::Flow,
         Element::ResidualFlow,
         Element::Hydropeaking,
@@ -133,6 +135,7 @@ impl Element {
         Element::Continuity,
         Element::Impoundment,
         Element::Floodplain,
+        Element::Riparian,
     ];
 
     pub fn name(self) -> &'static str {
@@ -146,6 +149,7 @@ impl Element {
             Element::Continuity => "continuity",
             Element::Impoundment => "impoundment",
             Element::Floodplain => "floodplain",
+            Element::Riparian => "riparian zone",
         }
     }
 
@@ -653,6 +657,9 @@ pub struct ReachInput {
     pub passable: usize,
     /// Share of the restorable floodplain reconnected (none where the reach has none).
     pub floodplain_share: Option<f64>,
+    /// Share of the field banks of the unit's streams with a riparian strip (none where the
+    /// streams run through no fields).
+    pub riparian_share: Option<f64>,
     /// Season mean suspended sediment above the reference run, mg/L (none without the sediment
     /// layer).
     pub ssc_excess_mg_l: Option<f64>,
@@ -780,6 +787,13 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         let e = t.floodplain_base + (1.0 - t.floodplain_base) * s.clamp(0.0, 1.0);
         out.elements
             .push((Element::Floodplain, e, Class::from_eqr(e, &t.eqr)));
+    }
+    // The riparian zone is a hydromorphological element like the floodplain: fields to the bank
+    // keep the reach at good, strips along all field banks allow high.
+    if let Some(s) = input.riparian_share {
+        let e = t.floodplain_base + (1.0 - t.floodplain_base) * s.clamp(0.0, 1.0);
+        out.elements
+            .push((Element::Riparian, e, Class::from_eqr(e, &t.eqr)));
     }
     out
 }
@@ -923,12 +937,29 @@ mod tests {
         let open = score(
             &ReachInput {
                 floodplain_share: Some(1.0),
-                ..base
+                ..base.clone()
             },
             &t,
         );
         assert!(open.class() < diked.class() || open.class() == Class::High);
         assert_eq!(open.class(), Class::High);
+        // Fields to the bank keep the reach at good; strips on every field bank allow high.
+        let bare = score(
+            &ReachInput {
+                riparian_share: Some(0.0),
+                ..base.clone()
+            },
+            &t,
+        );
+        let strips = score(
+            &ReachInput {
+                riparian_share: Some(1.0),
+                ..base.clone()
+            },
+            &t,
+        );
+        assert_eq!(bare.class(), Class::Good);
+        assert_eq!(strips.class(), Class::High);
     }
 
     #[test]

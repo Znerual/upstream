@@ -18,7 +18,7 @@ use upstream_godot::landscape_export::{Tables, export_landscape};
 const USAGE: &str = "usage: export_landscape --catchment DIR --out DIR [--units 200|40] \
 [--landcover-table TOML] [--co2 CSV] [--quality-common TOML] [--quality-region TOML] \
 [--irrigation-crops TOML] [--irrigation-region TOML] [--wetlands CSV --wetland-params TOML \
-[--wetland-potential CSV]] [--glacier-bands CSV] [--sediment-params TOML]";
+[--wetland-potential CSV] [--wetland-peat CSV]] [--glacier-bands CSV] [--sediment-params TOML]";
 
 fn main() {
     let (mut catchment, mut out, mut units) = (None, None, 200u32);
@@ -43,6 +43,7 @@ fn main() {
             "--wetlands" => tables.wetland_shares = Some(path),
             "--wetland-params" => tables.wetland_params = Some(path),
             "--wetland-potential" => tables.wetland_potential = Some(path),
+            "--wetland-peat" => tables.wetland_peat = Some(path),
             "--glacier-bands" => tables.glacier_bands = Some(path),
             "--sediment-params" => tables.sediment_params = Some(path),
             _ => {

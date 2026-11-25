@@ -283,12 +283,27 @@ fn prepare(options: &Options) -> Result<(), String> {
     }
     let slope = channel_slopes(&units_dir, units)?;
     let rock = lithology_factors(options, &labels, units)?;
+    // Streams and the field banks along them (riparian strips, docs/modules/land-levers.md).
+    let field: Vec<bool> = cell_group
+        .iter()
+        .map(|&g| g != usize::MAX && params.buffer_groups.contains(&land_groups[g]))
+        .collect();
+    let banks = st::stream_banks(
+        &flow,
+        &label32,
+        &field,
+        units,
+        dem.cell_m,
+        settings.channel_area_m2,
+    );
     let out = need("out")?;
     fs::create_dir_all(&out).map_err(|e| e.to_string())?;
     if let Some(text) = boundary_table(options, units)? {
         fs::write(format!("{out}/boundaries.csv"), text).map_err(|e| e.to_string())?;
     }
-    let mut csv = String::from("unit,group,share,kls,klsd,k,channel_slope,lithology_factor\n");
+    let mut csv = String::from(
+        "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share\n",
+    );
     let mut means = (0.0, 0.0, 0.0, 0.0);
     for u in 0..units {
         let cells: f64 = per[u].iter().map(|g| g.cells).sum();
@@ -299,8 +314,8 @@ fn prepare(options: &Options) -> Result<(), String> {
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
         csv.push_str(&format!(
-            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3}\n",
-            slope[u], rock[u]
+            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3},{:.3},{:.4}\n",
+            slope[u], rock[u], banks[u].0, banks[u].1
         ));
         means.0 += kls * cells;
         means.1 += klsd * cells;
@@ -309,12 +324,14 @@ fn prepare(options: &Options) -> Result<(), String> {
         for (g, f) in land_groups.iter().zip(&per[u]) {
             if f.cells > 0.0 {
                 csv.push_str(&format!(
-                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3}\n",
+                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3},{:.3},{:.4}\n",
                     f.cells / cells,
                     f.kls(),
                     f.klsd(),
                     slope[u],
-                    rock[u]
+                    rock[u],
+                    banks[u].0,
+                    banks[u].1
                 ));
             }
         }

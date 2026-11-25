@@ -50,6 +50,8 @@ pub struct Tables {
     pub wetland_params: Option<PathBuf>,
     /// Restoration potential per unit (`unit,share`), the upper bound of the restore order.
     pub wetland_potential: Option<PathBuf>,
+    /// Peat soils per unit (`unit,share`, GLWD v2 peatland classes).
+    pub wetland_peat: Option<PathBuf>,
     /// Glacier band table of the start geometry (`glaciers/inventory-<year>/units-<n>/`), when the
     /// calibration starts from a dated inventory; default `glaciers/units-<n>/glacier-bands.csv`.
     pub glacier_bands: Option<PathBuf>,
@@ -222,6 +224,14 @@ pub fn export_landscape(
             write(&dir.join("wetlands.toml"), &params_text)?;
             if let Some((text, _)) = &potential {
                 write(&dir.join("potential.csv"), text)?;
+            }
+            // Peat soils (GLWD v2 peatland classes).
+            if let Some(peat) = &tables.wetland_peat
+                && present(peat)
+            {
+                let ptext = read(peat)?;
+                parse_shares(&ptext, units)?;
+                write(&dir.join("peat.csv"), &ptext)?;
             }
             parts.push("wetlands".into());
         }

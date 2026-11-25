@@ -368,6 +368,8 @@ impl UpstreamSim {
             );
             let sediment =
                 crate::sediment_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
+            let levers =
+                crate::land_levers_view::extra_rows(game, &id.to_string(), unit.max(0) as usize);
             // The wetland view has its own rows after the unit line (no geology rows); the health view
             // has no measurand, so of the generic rows only the unit line.
             let base = crate::wetland_views::base_rows(&id.to_string(), &ins.rows);
@@ -384,6 +386,7 @@ impl UpstreamSim {
                 .chain(&ecology)
                 .chain(&health)
                 .chain(&sediment)
+                .chain(&levers)
             {
                 let mut pair = VarArray::new();
                 pair.push(&a.to_variant());
@@ -442,6 +445,24 @@ impl UpstreamSim {
         d.set("soil_loss_t_ha", &loss);
         d.set("ssc_mg_l", &ssc);
         d.set("capacity", &capacity);
+        d
+    }
+
+    /// Peat emissions of a unit per season for the inspector chart: `years`, `t_co2e` (a year).
+    #[func]
+    fn peat_history(&self, unit: i64) -> VarDictionary {
+        let mut d = VarDictionary::new();
+        let Some((game, _)) = game_runtime(self) else {
+            return d;
+        };
+        if unit < 0 || unit as usize >= game.package().units() {
+            return d;
+        }
+        let h = crate::land_levers_view::peat_history(game, unit as usize);
+        let years: PackedFloat64Array = h.iter().map(|x| x.0).collect();
+        let t: PackedFloat64Array = h.iter().map(|x| x.1).collect();
+        d.set("years", &years);
+        d.set("t_co2e", &t);
         d
     }
 

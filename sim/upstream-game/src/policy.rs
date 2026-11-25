@@ -407,6 +407,8 @@ pub struct SimInputs {
     pub cholera_imports: f64,
     /// Factor on the compaction of the fields (soil-protection law), 1 = no law.
     pub compaction_multiplier: f64,
+    /// Factor on the target drained share of the farmland (drainage ban), 1 = no law.
+    pub drainage_multiplier: f64,
 }
 
 fn strict_mult(cfg: &Config, st: &CountryState, kind: PolicyKind) -> f64 {
@@ -435,6 +437,7 @@ pub fn sim_inputs(cfg: &Config, st: &CountryState) -> SimInputs {
         public_health_multiplier: strict_mult(cfg, st, PolicyKind::PublicHealth),
         cholera_imports: st.epidemic.imports_next,
         compaction_multiplier: strict_mult(cfg, st, PolicyKind::SoilProtection),
+        drainage_multiplier: strict_mult(cfg, st, PolicyKind::DrainageBan),
     }
 }
 

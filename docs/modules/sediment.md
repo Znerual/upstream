@@ -145,7 +145,7 @@ run writes `sediment/sediment-gauges.csv` (observed and simulated mean annual lo
   equation), the sediment that reached the river, soil care, the capacity its reservoir has left, and the raw-water
   turbidity where a laboratory samples; charts of the soil loss per season and of the reservoir capacity left
   (`views.gd sediment_chart`, x Year, y t/ha and % of the original).
-- **Season report**: turbid drinking water (tap above 1 NTU on a tenth of the days of a unit) as a caution; a
+- **Season report**: turbid drinking water (tap above 1 NTU on a tenth of the days of a unit and raw water reaching 5 NTU, the WHO single-sample value) as a caution; a
   reservoir passing 5, 10, 25, 50 or 75 % of capacity lost as a brief. Nothing otherwise.
 
 ## 6. Tests
@@ -161,6 +161,15 @@ the critical flow and in proportion to the gradient; table and parameter parsing
 disinfection unless filtered first; the cost elasticity.
 
 ## 7. Limits and open points
+
+Buffer strips (`land-levers.md`) hold back the delivered sediment of the crop and grass groups
+(`SedimentLayer::buffer_trap`).
+
+Two open points of the follow-up were looked at and not done (2026-11-25): **limestone against dolomite** needs a map
+that separates them; the GeoSphere 1:500,000 map has one class "carbonatic rock" and no other open layer was found.
+**Trapping in run-of-river chains**: the Brune curve gives no trapping for residence times of hours to a day, and the
+package has neither the impoundment volumes nor a published trap function for such impoundments; a measured retention
+of the Austrian chains (Danube, Drau, Enns, Mur) would be needed.
 
 Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment" and "Sediment on the calibrated country
 set" (split-sample calibration on the calibrated country set: 22 of 30 gauges within a factor 2, median ratio 1.07).

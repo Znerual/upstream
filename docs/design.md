@@ -373,8 +373,9 @@ then 19-22):
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
-    class per reach, one out all out; against the NGP 2021 classification 30 % of the length in the same class, 75 % within
-    one, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
+    and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
+    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
@@ -388,9 +389,15 @@ then 19-22):
 20. Managed aquifer recharge: infiltration basins, injection wells and bank filtration as build actions, with the
     source water (river surplus, treated wastewater), its quality, clogging and the recharge reaching the aquifer
     model.
-21. Land levers of section 3.5 not built yet: peatland rewetting (storage, carbon, nitrogen), buffer strips along
-    rivers (nutrient and sediment retention, shading and temperature), and drainage bans (field drainage and its
-    effect on fast runoff, wetlands and nitrate), each with costs, approval effects and their simulated effect.
+21. Land levers (done 2026-11-25, `docs/modules/land-levers.md`): riparian buffer strips as a build action (removal of
+    sediment, N and P by width after Zhang et al. 2010, shade cooling, riparian ecology element, OEPUL payment), field
+    drainage with a national drained share and the drainage-ban law (drain flow and drained nitrate to the river, drains
+    failing over their service life, wetland drainage refused), peat soils from GLWD v2 whose rewetting by the wetland
+    tool lowers their emissions (IPCC 2013 Wetlands Supplement) and nitrate; inspector rows and a peat emission chart.
+    On the Ybbs at Greimpersdorf strips on all field banks lower the outlet nitrate by 5 % and phosphorus by 21 %, and the
+    end-of-summer water of the farmland reaches by 0.3 K; field drains change peaks by less than 1 %; rewetting all drained
+    peat lowers its emissions by 64 % (`docs/validation.md`). Open: peat emissions in the climate layer, a drainage map,
+    bank erosion.
 22. Gaps kept open with low priority: river ice and ice jams, Alpine mass movements (debris flows, avalanches) as
     hazards for supply infrastructure.
 
