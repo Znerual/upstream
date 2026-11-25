@@ -59,10 +59,11 @@ Python only converts formats; the selection and sizing is Rust (`export_sites`).
     (the largest of BOD, N and P against 60, 11 and 1.8 g per person and day), which also sets the
     size class on the thresholds of the plants (the larger of area class and load class). The
     quality model reads the same facilities with their whole series (`docs/modules/quality.md`,
-    section 8). **Status: the code and tests are in; the data could not be retrieved on
-    2026-11-24** (every EEA download host was unreachable, `docs/verification.md`, section 10),
-    so the packages still carry factories from CORINE only (`load` 0, no report columns filled)
-    until `data/processed/eprtr/at-water.csv` exists.
+    section 8). **Status 2026-11-25:** the data come from the Zenodo copy of the EEA v16 tables
+    (`docs/verification.md`, section 10); the display steps of `build_region.py` and
+    `build_country.py` now pass the table to `export_sites --eprtr` as well (before, only the
+    candidate list got the facilities, so their load stayed 0) and rebuild the candidate list when
+    the table is newer than it.
   - Columns `bod_kg, n_kg, p_kg, cl_kg, load_year, estimated` of `industry.csv` are empty for sites
     without a report; packages from before them load unchanged.
 

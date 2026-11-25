@@ -659,7 +659,8 @@ class Country:
             br.python("sites_abroad.py", ROOT / "data/raw", population)
         candidates = self.dir / "sites/industry-candidates.csv"
         history_args, history_export = br.site_history(self.config["country"], self.dir)
-        if self.force or not br.candidates_current(candidates, history_args):
+        eprtr = br.eprtr_for_sites(self.region)
+        if self.force or not br.candidates_current(candidates, history_args, eprtr):
             args = [population, candidates, *history_args]
             corine = [ROOT / "data/raw/corine-at" / f"x{y}" for y in self.region.get("landcover", {}).get("change_years", [])]
             corine = [str(c) for c in corine if c.is_dir()]
@@ -671,7 +672,10 @@ class Country:
                 args += ["--hydrowaste", plants, "--country", q["hydrowaste_iso3"]]
             br.python("industry_download.py", *args)
         br.run("cargo", "run", "-q", "--release", "-p", "upstream-godot", "--bin", "export_sites", "--",
-               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export)
+               "--catchment", self.dir, "--out", out, "--params", params, "--industry", candidates, *history_export,
+               *(["--eprtr", eprtr] if eprtr is not None else []))
+            if eprtr is not None:
+                args += ["--eprtr", eprtr]
 
     def display(self):
         d = self.config.get("display", {})

@@ -1,0 +1,8 @@
+fileId_EPRTR_LCP,PollutantReleaseId,Facility_INSPIRE_ID,reportingYear,pollutantCode,pollutantName,medium,totalPollutantQuantityKg,accidentalPollutantQuantityKG,methodCode
+1,1,AT.TEST/0001.FACILITY,2020,TOTALNITROGEN,Total nitrogen,WATER,9000.0,1000.0,M
+1,2,AT.TEST/0001.FACILITY,2020,TOTALPHOSPHORUS,Total phosphorus,WATER,800.0,,M
+1,3,AT.TEST/0001.FACILITY,2020,TOC,Total organic carbon(as total C or COD/3),WATER,30000.0,,C
+1,4,AT.TEST/0001.FACILITY,2020,ZNANDCOMPOUNDS,Zinc and compounds (as Zn),WATER,120.0,,M
+1,5,AT.TEST/0001.FACILITY,2020,NOX,Nitrogen oxides (NOx/NO2),AIR,50000.0,,M
+1,6,AT.TEST/0001.FACILITY,2020,NPANDNPES,Nonylphenol and Nonylphenol ethoxylates,WATER,2.0,,M
+1,7,AT.TEST/0003.FACILITY,2020,TOTALNITROGEN,Total nitrogen,WATER,50000.0,,M
