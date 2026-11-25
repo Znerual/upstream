@@ -77,7 +77,7 @@ func refresh() -> void:
 			root.add_child(dot)
 		if named.has(m["name"] + str(m["unit"])):
 			var label := Label3D.new()
-			label.text = "%s %.0f MW" % [m["name"], m["mw"]]
+			label.text = Style.units("%s %.0f MW" % [m["name"], m["mw"]])
 			# Hand lettering on a paper halo, as the place names of the map (sites.gd).
 			label.font = Style.font("hand_bold")
 			label.font_size = 26

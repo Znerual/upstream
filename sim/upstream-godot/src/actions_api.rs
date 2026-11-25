@@ -386,6 +386,8 @@ impl UpstreamActions {
         bd.set("interest", b.interest);
         bd.set("electricity_sales", b.electricity_sales);
         bd.set("renewables_programme", b.renewables_programme);
+        bd.set("food_programmes", b.food_programmes);
+        bd.set("hazard_repair", b.hazard_repair);
         bd.set("network_energy", b.network_energy);
         bd.set("debt_before", b.debt_before);
         bd.set("debt_after", b.debt_after);

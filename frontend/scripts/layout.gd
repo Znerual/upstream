@@ -384,7 +384,7 @@ static func season_name(season: String, year: int, start_date: String) -> String
 
 
 func set_status(text: String) -> void:
-	status_label.text = text
+	status_label.text = Style.units(text)
 	status_label.tooltip_text = text
 
 

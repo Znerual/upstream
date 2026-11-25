@@ -329,9 +329,28 @@ static func kicker_font() -> Font:
 
 
 ## A label in a type role of TYPE; `wrap` lets it wrap to the width of its parent.
+## Units as the player reads them: m3 -> m³, km2 -> km², degC and "degrees C" -> °C (the model,
+## the tables and the API write them in ASCII). Applied by `text` and the charts, so every label
+## and axis shows the same form.
+static var _unit_rules: Array = []
+
+
+static func units(t: String) -> String:
+	if _unit_rules.is_empty():
+		for pair in [["\\b(k|M|h|c)?m3\\b", "$1m³"], ["\\b(k|M|h|c)?m2\\b", "$1m²"], ["\\bdeg ?C\\b", "°C"], ["\\bdegrees C\\b", "°C"]]:
+			var r := RegEx.new()
+			r.compile(pair[0])
+			_unit_rules.append([r, pair[1]])
+	var out := t
+	for rule in _unit_rules:
+		out = rule[0].sub(out, rule[1], true)
+	return out
+
+
 static func text(parent: Node, content: String, role := "body", wrap := false, color := Color(0, 0, 0, 0)) -> Label:
 	var label := Label.new()
 	var spec: Array = TYPE.get(role, TYPE["body"])
+	content = units(content)
 	label.text = content.to_upper() if role == "kicker" else content
 	var f: Font = kicker_font() if role == "kicker" else font(spec[0])
 	if f != null:

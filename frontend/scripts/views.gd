@@ -73,6 +73,14 @@ var layout  # layout.gd
 var _locked_box: VBoxContainer
 var _locked_toggle: Button
 var _locked_open := false
+## Progressive disclosure of the views (docs/ui-design.md, section 9): the core views stand in the
+## list from the start; the other open views wait behind "More views" until opened, except a view
+## the research just opened, which stands in the list marked new until it is looked at once.
+const CORE_VIEWS := ["terrain", "rivers", "water_use", "lakes", "groundwater", "quality"]
+var _more_open := false
+var _known_open := {}  # views that were open (not locked) before: id -> true
+var _seen := {}  # views selected at least once
+var _new_views := {}  # views opened by research during the game, not looked at yet
 var _legend_hidden := false
 var _legend_wanted := false
 var _hover_position := Vector2(-1, -1)
@@ -250,9 +258,9 @@ class Callout:
 		_line = Style.text(v, "", "data")
 
 	func set_text(kicker: String, line: String) -> void:
-		_kicker.text = kicker.to_upper()
+		_kicker.text = Style.units(kicker.to_upper())
 		_kicker.visible = kicker != ""
-		_line.text = line
+		_line.text = Style.units(line)
 		_box.reset_size()
 
 	## Puts the label up and to the right of the place (flipped near the edges of `free`).
@@ -412,6 +420,8 @@ func attach_sites(p_sites) -> void:
 func select_view(id: String) -> void:
 	if id in _ids:
 		current = id
+		_seen[id] = true
+		_new_views.erase(id)
 		refresh()
 
 
@@ -429,6 +439,8 @@ func _refresh_selector() -> void:
 	_buttons.clear()
 	var group := ButtonGroup.new()
 	var locked: Array[String] = []
+	var more: Array[String] = []
+	var first_fill := _known_open.is_empty()
 	for id in _ids:
 		var info: Dictionary = sim.view_info(id)
 		# A view whose layer the package lacks (no towns, no glaciers, ...) is not offered.
@@ -437,7 +449,35 @@ func _refresh_selector() -> void:
 		if info["locked"]:
 			locked.append(id)
 			continue
-		_add_view_row(_selector, id, info, group)
+		# A view opened since the start of the game is news until it is looked at.
+		if not _known_open.has(id):
+			_known_open[id] = true
+			if not first_fill and not id in CORE_VIEWS:
+				_new_views[id] = true
+		if id in CORE_VIEWS or id == current or _new_views.has(id):
+			_add_view_row(_selector, id, info, group, _new_views.has(id))
+		else:
+			more.append(id)
+	if not more.is_empty():
+		var more_toggle := Button.new()
+		more_toggle.theme_type_variation = "QuietButton"
+		more_toggle.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		more_toggle.add_theme_font_size_override("font_size", 13)
+		more_toggle.focus_mode = Control.FOCUS_NONE
+		more_toggle.tooltip_text = "The other map views your knowledge allows: snow, soil, springs, land cover, ecology and more."
+		more_toggle.text = "%s More views (%d)" % ["▾" if _more_open else "▸", more.size()]
+		_selector.add_child(more_toggle)
+		var more_box := VBoxContainer.new()
+		more_box.add_theme_constant_override("separation", 3)
+		more_box.visible = _more_open
+		_selector.add_child(more_box)
+		var n := more.size()
+		more_toggle.pressed.connect(func():
+			_more_open = not _more_open
+			more_box.visible = _more_open
+			more_toggle.text = "%s More views (%d)" % ["▾" if _more_open else "▸", n])
+		for id in more:
+			_add_view_row(more_box, id, sim.view_info(id), group)
 	if locked.is_empty():
 		return
 	_locked_toggle = Button.new()
@@ -453,7 +493,7 @@ func _refresh_selector() -> void:
 	_locked_box.visible = _locked_open
 	_selector.add_child(_locked_box)
 	var count := locked.size()
-	_locked_toggle.text = "%s Locked views (%d)" % ["▾" if _locked_open else "▸", count]
+	_locked_toggle.text = Style.units("%s Locked views (%d)" % ["▾" if _locked_open else "▸", count])
 	_locked_toggle.pressed.connect(func():
 		_locked_open = not _locked_open
 		_locked_box.visible = _locked_open
@@ -462,14 +502,14 @@ func _refresh_selector() -> void:
 		_add_view_row(_locked_box, id, sim.view_info(id), group)
 
 
-func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonGroup) -> void:
+func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonGroup, is_new := false) -> void:
 	var row := VBoxContainer.new()
 	row.add_theme_constant_override("separation", 0)
 	parent.add_child(row)
 	var line := HBoxContainer.new()
 	row.add_child(line)
 	var button := Button.new()
-	button.text = info["name"]
+	button.text = Style.units(info["name"])
 	button.toggle_mode = true
 	button.button_group = group
 	button.button_pressed = id == current
@@ -481,6 +521,10 @@ func _add_view_row(parent: Control, id: String, info: Dictionary, group: ButtonG
 	button.tooltip_text = _tooltip(info)
 	button.pressed.connect(select_view.bind(id))
 	line.add_child(button)
+	if is_new:
+		var tag := Style.text(line, "new", "kicker")
+		tag.tooltip_text = "Opened by your research: look at it once to file it under More views."
+		tag.mouse_filter = Control.MOUSE_FILTER_STOP
 	var pips := _label(line, _pips(info["level"], info["max_level"]), 11, LOCKED_TEXT if info["locked"] else DIM_TEXT)
 	# A fixed width keeps the view buttons aligned whatever the number of levels.
 	pips.custom_minimum_size = Vector2(36, 0)
@@ -579,15 +623,15 @@ func set_legend_visible(shown: bool) -> void:
 
 func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 	var legend: Dictionary = frame["legend"]
-	_legend_title.text = legend["title"]
+	_legend_title.text = Style.units(legend["title"])
 	if info["level"] > 0:
-		_legend_level.text = ("Map view · detail %d of %d: %s" % [info["level"], info["max_level"], info["level_name"]]).to_upper()
+		_legend_level.text = Style.units(("Map view · detail %d of %d: %s" % [info["level"], info["max_level"], info["level_name"]]).to_upper())
 	else:
 		_legend_level.text = ""
 	var statement: String = frame["statement"]
 	if info["needs"] != "":
 		statement += ("  " if statement != "" else "") + "Next level " + info["needs"] + "."
-	_legend_statement.text = statement
+	_legend_statement.text = Style.units(statement)
 	var history: Control = sites.history_control() if sites != null else null
 	for child in _legend_body.get_children():
 		_legend_body.remove_child(child)
@@ -711,8 +755,8 @@ func _refresh_inspector() -> void:
 	if info.is_empty():
 		return
 	var rows: Array = info["rows"]
-	_inspector_kicker.text = ("%s · unit %d" % [info["title"], selected_unit]).to_upper()
-	_inspector_title.text = _place_title(selected_unit)
+	_inspector_kicker.text = Style.units(("%s · unit %d" % [info["title"], selected_unit]).to_upper())
+	_inspector_title.text = Style.units(_place_title(selected_unit))
 	# The first row describes the unit (number, area, elevation): the deck under the headline.
 	var first := 0
 	_inspector_deck.text = ""
@@ -720,7 +764,7 @@ func _refresh_inspector() -> void:
 		# "3, 18 km2, mean elevation 845 m": the number is in the kicker already.
 		var described := _plain(rows[0][1])
 		var comma := described.find(", ")
-		_inspector_deck.text = described.substr(comma + 2) if comma > 0 and described.left(comma).is_valid_int() else described
+		_inspector_deck.text = Style.units(described.substr(comma + 2) if comma > 0 and described.left(comma).is_valid_int() else described)
 		first = 1
 	_add_owner_banner(selected_unit)
 	# The value of the view leads, as a figure with its source; terrain has none.
@@ -748,7 +792,7 @@ func _refresh_inspector() -> void:
 		if flash != null:
 			Style.gap(_inspector_rows, Style.SPACE_2)
 			_inspector_rows.add_child(flash)
-	_inspector_source.text = "Source: " + _plain(info["source"])
+	_inspector_source.text = Style.units("Source: " + _plain(info["source"]))
 
 
 ## Headline of a unit: its largest settlement (the inspector of the map names places, not
@@ -850,8 +894,8 @@ func _refresh_site_inspector() -> void:
 	if not rows.is_empty() and rows[0][0] == "Kind":
 		kind = str(rows[0][1])
 		first = 1
-	_inspector_kicker.text = ("%s · unit %d" % [kind, unit]).to_upper()
-	_inspector_title.text = site["title"]
+	_inspector_kicker.text = Style.units(("%s · unit %d" % [kind, unit]).to_upper())
+	_inspector_title.text = Style.units(site["title"])
 	_inspector_deck.text = ""
 	_add_owner_banner(unit)
 	if rows.size() > first:
@@ -871,7 +915,7 @@ func _refresh_site_inspector() -> void:
 			Style.rule(_inspector_rows, Style.HAIRLINE, Style.INK)
 			_add_rows(unit_info["rows"])
 			source += "\n%s: %s" % [view_info["name"], _plain(unit_info["source"])]
-	_inspector_source.text = source
+	_inspector_source.text = Style.units(source)
 
 
 ## Opens the inspector on a settlement or industrial site (`{kind, index}` from sites.gd).

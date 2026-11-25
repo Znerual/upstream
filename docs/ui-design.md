@@ -276,11 +276,14 @@ largest town (`sites.gd place_of`).
 
 **Windows and enlarged charts take the stage** with a paper scrim over everything behind them.
 
-**Progressive disclosure.** Top bar: the season, Next season, the resources, a folded "Build" (the 12
-tools open on demand and while a tool is active), the five windows, Climate and the Newspaper, in one
-row. Report: headline, figures, briefs, folds. Inspector: kicker (view and unit), place as headline,
-the unit line as deck, the view's value as a figure with its source badge and uncertainty, then a
-ruled table and the source as a caption. Locked map views stay folded in the left dock.
+**Progressive disclosure.** Top bar: the season, Next season, the resources, a folded "Build" (the
+tools by theme, section 9), Research, Law, Supply, Budget, a folded "More" (Energy, Food, Health),
+Climate and the Newspaper, in one row. Report: headline, figures, at most six briefs (many messages of
+one kind make one brief), folds for the accounts, the measurements and all messages of the season.
+Inspector: kicker (view and unit), place as headline, the unit line as deck, the view's value as a
+figure with its source badge and uncertainty, then a ruled table and the source as a caption. The
+left dock shows the core views; the others wait under "More views", the locked ones under "Locked
+views" (section 9).
 
 **Motion only for change.** The focus fades in over 0.35 s when it changes (instant in screenshot
 runs); towns grow in when they grow. Nothing pulses or loops.
@@ -319,10 +322,67 @@ runs); towns grow in when they grow. Nothing pulses or loops.
    font override one of the design's fonts (`Style.all_fonts`), a box override an ink box or empty.
 
 `make_theme.gd -- --check` (step `theme`) fails when the saved theme differs from the tokens;
-`chart_checks.gd` (step `charts`) covers the enlarge copy and the zoom.
+`chart_checks.gd` (step `charts`) covers the enlarge copy and the zoom, that no script turns either
+off, the typeset units on the axes and the whole-year ticks of annual series.
+
+Since the UI pass of 2026-11-25 (section 9) the running check also fails on: a visible chart without
+labelled axes and unit, or one that does not enlarge; a visible text that writes a unit in the
+model's ASCII form (`m3`, `km2`, `degC`); a top bar higher than one row at 1440 x 810; an inspector
+of any view that leads with the rock of the unit (outside the geology and groundwater views), with
+the health figures (outside the health, quality and bacteria views) or with nothing. It also walks
+the Food window and the law window with every section unfolded.
 
 ## 8. Theme file
 
 `style.gd build_theme()` builds the theme from the tokens; `make_theme.gd` saves it to
 `frontend/assets/theme/upstream.tres`, which `project.godot` loads, so the editor shows the same look.
 After a change of a token run `godot --headless --path frontend -s res://scripts/make_theme.gd`.
+
+## 9. UI pass of 2026-11-25: coherence and the calm default
+
+Many features added interface after the ink rollout (energy and hydropower, ecology, food, sediment,
+managed recharge, buffer strips, drainage, hazards, flash floods, peat). Headless screenshots of every
+view (with its inspector), every build tool, every window and law section on the Ybbs package, and of
+the start, the summary and several views on the country package (`frontend/tools/audit_shots.sh`;
+`screenshots/ui-audit/before` and `after`, git-ignored) were looked at by eye.
+
+**Findings and fixes**
+
+| Finding | Fix |
+|---|---|
+| Inspectors led with the wrong value: the rock of the unit (Lithology) in the ecology, land-cover and hydropower views; the health figure in the sediment, lakes and glaciers views; geology rows (karst, aquifer) in every class map | Rows ordered by role (`views_godot.rs view_inspect`): the unit line, the view's value, the view's own rows, then the cross-layer rows that matter for the view; geology rows only in the geology and groundwater views; health rows only in the health, quality and bacteria views; a view without anything on a unit says so as its lead |
+| Units in the model's ASCII form (m3/s, km2, degC) next to typeset ones (m³/s in the report) | `Style.units` typesets m³, km², °C in every label made by `Style.text` and in the charts; the direct text assignments of the interface pass through it |
+| Legend ends with trailing zeros (1.00, 0.10, 12.0) next to whole numbers | `format_bound` trims them (1, 0.1, 12) |
+| Food charts ticked months for annual values | `Chart.whole_years` |
+| End labels of the energy chart overlapped | Spread a line apart, kept inside the plot |
+| The build panel of the fish pass and the protection works showed the station-type list | Only the station tool shows it; tools without a size show their hint |
+| The unit line of the build panel read like a log (demand, flow, wells, untreated water, supplied) | One sentence in plain words: people, use, river, delivery, treatment |
+| Budget: many zero lines; the food laws and the hazard repairs were missing although they are paid | Lines without money are left out; both lines added |
+| The law window listed 21 laws in one scroll | Sections folded with their number of laws, water open; a section opened from another window opens itself |
+| The season report on the country map counted 272 stories (a message per flooded unit) | Many messages of one kind make one brief; every message stays in the fold "All messages of the season" |
+| Ecology legend in modelling terms (one out, all out, NGP survey) | Plain words: the share of the river length by class, the pressures, what the inspector tells |
+| 20 views and 21 tools from the first season | The calm default below |
+| Parallel screenshot runs could race for an X server and fall back to Wayland | The runners hide every display and runtime socket (an empty `XDG_RUNTIME_DIR`) and start xvfb at a random server number |
+
+**Onboarding path (the calm default)**
+
+- **Map views.** From the start the left dock lists the core views the knowledge opens: Terrain,
+  Rivers and flow, Water use, Lakes and reservoirs, Groundwater, Water quality (`views.gd CORE_VIEWS`).
+  The other open views wait under "More views (n)"; the views that need research, stations or
+  knowledge under "Locked views (n)" with what they need. A view the research opens during the game
+  stands in the main list marked NEW until it is looked at once, then it files under More views. The
+  selected view always stands in the main list.
+- **Build tools.** "Build" unfolds a tray with one theme at a time (`action_panels.gd TOOL_CATEGORIES`):
+  Water supply (reservoir, wells, pipeline, plant, station) first, then Floods and rivers, Land and
+  wastewater, Groundwater recharge, Hydropower; a theme shows only the tools the package allows. A tool
+  chosen elsewhere (a link, a story) opens its theme.
+- **Windows.** Research, Law, Supply and Budget stand in the top bar; Energy, Food and Health fold
+  behind "More" and unfold when one of them is opened from a story or a link. Climate and the
+  newspaper stay (the era and the world's news).
+- **Laws.** The water rules are open, the other sections folded (Towns and buildings, Public health,
+  Land, Energy and hydropower, Food and trade).
+- **Report.** A lead, four figures, at most six briefs, then folds.
+
+The research tree stays the unlock mechanism for views and stations; the folds above order what is
+already open, so nothing the player owns is hidden for long, and nothing needs a click to find twice.
+
