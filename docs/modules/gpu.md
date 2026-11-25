@@ -1,0 +1,197 @@
+# GPU compute core
+
+User decision of 2026-11-25: move the compute-heavy, parallel parts of the model to the GPU to allow more accuracy
+(larger preview ensembles, the hourly step everywhere, later a finer resolution and an hourly glacier energy balance),
+and keep the CPU path as the fallback for weaker machines and machines without a GPU. The earlier study and the `wgpu`
+decisions (f32 with compensated sums, deterministic reductions, CPU fallback, Vulkan on NVIDIA, AMD and Intel) are in
+`docs/research/gpu-compute.md`.
+
+Code: `sim/upstream-sim/src/land_batch.rs` (the land phase as flat batches, the engine traits, one basin on an
+engine, members in lockstep), `glacier_batch.rs` (the temperature-index glaciers as flat batches), the day split in
+`basin.rs` (`Basin::begin_day`, the land phase, `Basin::finish_day`), `observe/ensemble.rs` (`run_batched`);
+`sim/upstream-gpu/src/land.rs` with `shaders/land.wgsl`, `cascade.wgsl`, `glacier.wgsl`; the game side in
+`sim/upstream-godot/src/compute.rs`. Tests: `sim/upstream-gpu/tests/land.rs`. Tools: the examples `season_bench`,
+`ensemble_bench`, `path_compare` and `flood_peaks` of `upstream-godot`. Validation: `docs/validation/` (entries "GPU
+core" and "Hourly step everywhere").
+
+## 1. What runs where
+
+A basin day has three parts:
+
+1. `Basin::begin_day`: the glacier year end on its day, the hourly rain of the nested units (`DayStart`);
+2. the **land phase**: the land column of every unit with its land-cover tiles (degree-day snow, frost index,
+   interception, crop coefficient and CO2 factor, impervious runoff and soakaways, single-store or layered soil with
+   infiltration excess from daily or hourly rain and compensated root uptake, response routine) and the
+   temperature-index glaciers. The units do not interact here;
+3. `Basin::finish_day`: drains, storm-water basins, karst, water use, aquifer, wetlands, routing, lakes, sediment,
+   quality, the record of the day, on the CPU.
+
+On the **GPU path** part 2 runs on the graphics adapter, part 3 stays on the CPU and receives the land fluxes and the
+glaciers' day as arrays. Without an engine the basin runs the CPU code of part 2 unchanged: the **CPU path** gives
+the same bits as before the split (outflow of every day, preview bands; both Ybbs packages and the country package,
+hashed against the base commit).
+
+| Part | GPU path | CPU path |
+|---|---|---|
+| Land columns and tiles, layered soil | GPU (`land.wgsl`) | CPU |
+| Hourly rain (cascade) | GPU (`cascade.wgsl`), every unit | CPU, units up to 150 km2 and towns with storm-water basins |
+| Hourly infiltration excess | GPU, every unit | CPU, nested units |
+| Temperature-index glaciers | GPU (`glacier.wgsl`) | CPU |
+| Glacier year end, radiation model, energy-balance snow with weather | CPU | CPU |
+| Karst, water use, aquifer, routing, lakes, wetlands, sediment, quality | CPU | CPU |
+| Preview ensembles | land phase of all members as one batch, CPU part per member | every member on the CPU |
+
+## 2. The seam: flat batches (`land_batch.rs`)
+
+A batch holds *lanes* (the land column of one unit of one basin; lane `m * units + u` for member `m`) and *tiles*
+(one per stepped land-cover class of the unit, or one neutral tile without land cover: crop coefficient 1, no
+canopy, no CO2 factor, which gives the plain column). `LandPack` holds every parameter per lane and tile; what does
+not change during a run is derived on the host in f64 with the CPU's own expressions (tile field capacity and
+`LandCover::tile_params`, topsoil and subsoil capacities, topsoil root share, the infiltration capacity before
+repellency with the compaction factor `10^(-d (c - c_ref))` for a day without and with hours, drained fractions
+`1 - exp(-1/k)`). The state is six values per tile (snow, soil, subsoil, upper, lower, frost). A day's input is
+precipitation, temperature, reference evapotranspiration and a mode per lane (hourly shares from the CPU,
+synchronise to the column, draw the hours on the engine); the output per lane is the nine fluxes, the aggregated
+column and the sealed runoff; per tile the evapotranspiration.
+
+`LandEngine` opens a `LandRun` for a pack; a run keeps the state between steps and steps one day or a block of days.
+
+**One basin** (`LandHandle`, the game's season, the flood record, the natural reference of the ecology): the CPU
+state stays authoritative. Every day the tiles are synchronised to the columns on the CPU, the pack is rebuilt when
+its inputs changed (`PackKey`: parameters, compaction, land use, soakaways, CO2, glacier geometry), the state goes to
+the engine, the engine steps the day, and the state, the fluxes and the hours come back. Land-use change, the
+glacier year end, spin-up scaling and any day the engine cannot run (energy-balance snow with weather, an engine
+error) work on the CPU state as before.
+
+**Many members** (`Lockstep`, the preview ensembles): the state stays on the engine. Where the coupling allows it
+(every member has an aquifer, so the CPU part of a day never writes into the land columns, and the hours are drawn
+on the engine) the land phase of a block of days runs at once; then every member runs the CPU part of those days
+one after the other, which keeps its data in the cache. A block ends before the glacier year end, which runs as a
+day of its own; after it the new glacier geometry and state go to the engine. Without an aquifer every day is a
+step and the columns go to the engine, which synchronises its tiles to them (`LandCover::sync_to_column`).
+
+## 3. The kernels
+
+- **`land.wgsl`**: one thread per lane, looping over the days of the block and the lane's tiles in class order, a
+  line-by-line f32 port of `tile::step_with_sealed`, `land::soil_and_response`, `soil::step`,
+  `LandCover::step_unit`, `aggregate` and `sync_to_column`. Units with storm-water basins return their hourly
+  shares for every day of a block (hour slots).
+- **`cascade.wgsl`**: the microcanonical cascade of `rain_cascade.rs` with the same branching classes and the same
+  SplitMix64 stream per seed, day and unit (64-bit integers as two u32 words), uniforms from the top 24 bits, the
+  same Marsaglia-Tsang gamma draws for the Beta splits. Measured: 7,957 of 7,957 wet unit-days of a four-year test
+  drew the same hours as the CPU, on NVIDIA and Intel.
+- **`glacier.wgsl`**: one thread per glacier lane (unit with ice), looping over its bands: band temperature and
+  precipitation, `Snowpack::step` on the degree-day path (albedo scheme or Brock albedo, retention, refreezing), the
+  ice melt of bare bands with the band's factor (firn and observed ice albedo resolved on the host), limited by the
+  band's ice.
+
+**Precision and determinism.** f32 throughout on the device; inputs rounded once on upload. Every output is formed
+by one thread in a fixed order, without atomics: runs are identical to each other on one device and driver (checked
+on both packages and in the tests). Sums over units and days are formed on the host in f64. Where an f32 rounding
+remainder would change a discrete decision on the CPU, the host snaps it: a band whose ice the GPU melted completely
+has melted all of it at the year end. Built-in `exp`, `pow` and `cos` are used: the results stay within the
+tolerances below on NVIDIA and Intel.
+
+**Tolerances** (tests and packages, section 6): daily outflow of every unit within 1e-5 of the unit's peak; water
+balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier melt and ice volume within 1e-5.
+
+## 4. In the game (`compute.rs`)
+
+- **Setting**: `UPSTREAM_COMPUTE=auto|cpu|gpu`, else the one saved from the About window
+  (`<user cache>/compute.json`), else `auto`. `cpu` runs the CPU path; `auto` and `gpu` take the first discrete
+  adapter, else the first integrated one (software renderers are never used); without one the CPU path runs. The
+  unit tests of the game run the CPU path unless `UPSTREAM_COMPUTE` asks otherwise.
+- **GPU path**: the land engine is attached to the basin after the spin-up (which stays on the CPU), the hours are
+  drawn on the GPU and every unit runs the hourly step. The flood record of the player actions comes from the same
+  model (its cache key names the engine; it is kept in the user cache beside the CPU path's record,
+  `flood_cache.rs`), so the flood statistics and the game's floods agree.
+- **Preview members**: a benchmark at the first start of a package on an adapter (cached per package, adapter and
+  thread count in `compute.json`) times preview days of the CPU path and of the GPU path at two batch sizes, then
+  at the estimate. The GPU path takes as many members as fit into `gpu_budget_s` (3 s per preview, both ensembles)
+  or into the CPU path's own time for its 24 members where that is longer, at most `gpu_members_max` (200)
+  (`regions/common/actions.toml`, `[preview]`). With `auto` the CPU path runs where the GPU path would allow fewer
+  members than the CPU path.
+- **Interface**: the loading screen shows "Computing on <adapter>" or "Computing on the CPU" as soon as the path is
+  chosen; the About window has the row "Computing" (path, preview members, why) and the setting for the next start
+  (Automatic, Graphics card, Processor). The preview note names the member count.
+
+## 5. Measurements
+
+Machine: Intel Core Ultra 7 265H (6 of 16 cores, `taskset`, shared with other jobs), NVIDIA RTX PRO 2000 Blackwell
+laptop GPU (8 GB, Vulkan, driver 580), Intel Arc integrated GPU (Mesa). Release build. Wall times; the machine was
+shared, so single numbers vary by 10 to 20 %.
+
+**Season** (one game turn, passive player, `season_bench` and `path_compare`; the GPU path with the hourly step on
+every unit):
+
+| Package | Units | CPU path | GPU path |
+|---|---:|---:|---:|
+| Ybbs at Opponitz | 23 | 0.012 s | 0.04 to 0.05 s |
+| Ybbs at Greimpersdorf | 38 | 0.02 s | 0.046 s |
+| Country | 1,216 | 0.77 s | 0.92 to 1.0 s |
+
+The season is a single basin stepped day by day with the CPU part between the days, so every day pays the round
+trip of the state to the GPU (section 7).
+
+**Preview** (both ensembles of four seasons, `season_bench`; the members of the GPU path chosen by the benchmark of
+section 4):
+
+| Package | CPU path, 24 members | GPU path: members, time | GPU path at the CPU path's 24 members |
+|---|---:|---:|---:|
+| Ybbs at Opponitz | 0.5 to 0.7 s | 200 members, 3.0 s | |
+| Ybbs at Greimpersdorf | 0.8 to 0.9 s | 117 members, 2.4 s | 0.3 s (`ensemble_bench`, one ensemble 0.15 s) |
+| Country | 20.6 to 22 s | 25 members, 23 s | |
+
+Cost per member-day of one ensemble (`ensemble_bench`, Greimpersdorf, 24 to 200 members): CPU path 0.027 ms, GPU
+path 0.018 ms, constant over the member counts. On the country package a member-day costs 1.3 ms (CPU path) and
+1.2 ms (GPU path) of wall time on six threads: the CPU part of the day dominates.
+
+**GPU kernel**: a season block of the country preview (91 days, 29,184 lanes of 24 members, up to 8 tiles each,
+hourly rain on every lane) takes 0.06 s to upload and 0.2 s for the kernels and the read-back of 170 MB; one day of
+the country's single basin (1,216 lanes) about 1 ms, mostly latency.
+
+**Peak memory** (resident set of the whole process with a preview): country CPU path 3.4 GB, GPU path 4.5 GB
+(member copies of the larger GPU batches and the block outputs); Ybbs packages 65 to 100 MB (CPU) and 280 to 320 MB
+(GPU, mostly the driver). GPU memory: under 0.5 GB.
+
+**Load**: unchanged on the CPU path. The first start of a package on the GPU path computes the flood record of the
+GPU model (Ybbs 5 s, country about 65 s) and the benchmark (Ybbs 2 to 4 s, country about 30 s); later starts read
+both from the user cache.
+
+## 6. Validation
+
+VALIDATION
+
+## 7. Open points
+
+- **The CPU part bounds the ensembles of large packages.** On the country package the land phase and the cascade
+  are about 30 % of a member-day; the aquifer solve (36 %), routing, lakes and wetlands (10 %), karst and glaciers
+  (7 %) and sediment and the rest (17 %) stay on the CPU, so the GPU path gives 25 members in the time of the CPU
+  path's 24, not 200. Large ensembles of the country need the member-batched aquifer solve on the GPU (the
+  conjugate-gradient solve of `groundwater.rs` is the same matrix for every member: one batched sparse solve) and
+  the routing (a topological sweep per member, cheap to batch by depth level), or a reduced preview model.
+- **The season of one basin is slower on the GPU path** (country 0.77 to 0.92 s, Ybbs 0.012 to 0.05 s): every day
+  sends the state to the GPU and back (about 1 ms of latency on the NVIDIA laptop GPU) for the game's basin and
+  again for the natural reference of the ecology, and the hourly step of every unit costs CPU time in the rest of
+  the day. Stepping both basins as one batch and keeping the tile state on the GPU between days (reading it back
+  only when the CPU needs it: land-use change, views, the year end) would halve it.
+- **First start of the country on the GPU path**: the flood record of the GPU model (the hydrology over the record,
+  about 65 s) and the benchmark (about 30 s) are computed once and cached; the package ships only the CPU path's
+  record. The pipeline's `export_flood_cache` could ship both.
+- **Rain cascade**: the CPU gamma sampler (`rain_cascade::Rng::gamma`) tests `ln u < x^2/2 + d - d v - d ln v`;
+  Marsaglia and Tsang (2000) have `+ d ln v`. The GPU kernel mirrors the CPU so that both paths draw the same hours;
+  correcting it changes the hourly statistics of both paths and needs the cascade check
+  (`upstream-cli rain cascade-check`) again.
+- **5 km resolution** (about 3,400 units for Austria, 5 to 10 tiles each): the land kernel scales with lanes and is
+  far from its limits (a season block of 29,000 lanes takes 0.2 s including the read-back of 170 MB); what it needs
+  from this core is the CPU side: the aquifer and routing per unit grow with the unit count, and the per-day CPU
+  work of a 3,400-unit member is the limit for ensembles and the season. The block outputs grow with the lanes
+  (16 values per lane and day): read back only what the CPU part uses (runoff, recharge, sealed runoff) or reduce
+  on the GPU.
+- **Hourly glacier energy balance**: needs the band loop of `glacier.wgsl` with the energy balance of
+  `Snowpack::energy_balance` (net shortwave from the band's radiation factor, longwave, turbulent fluxes of
+  `turbulent.rs` with stability, cold content) and the hourly weather of the unit as day inputs (24 values of
+  temperature, radiation, humidity and wind per glacier lane: the day input section grows from 4 to about 100
+  values per lane); the year end stays on the CPU. The radiation model of today (`glacier_radiation = 1`) and the
+  turbulent flux run on the CPU path only.
+- **AMD** was not available for the tests (they select AMD by vendor ID when present).

@@ -53,7 +53,9 @@ unit identical).
 ## 3. In the game
 
 - `regions/common/subdaily.toml`: units with at most 150 km2 of upstream area are nested, and every unit whose towns have
-  storm-water basins. On the Ybbs at Greimpersdorf the run to 2019 takes 5.6 s instead of 4.6 s.
+  storm-water basins. On the GPU path (`docs/modules/gpu.md`) every unit is nested and the cascade runs on the GPU
+  (same hours as the CPU); the peaks of 162 gauges against eHYD are in the validation entry "Hourly step everywhere on
+  the GPU path". On the Ybbs at Greimpersdorf the run to 2019 takes 5.6 s instead of 4.6 s.
 - Season message "Flash flood" (an hourly peak of at least 0.5 m3/s per km2 of upstream area and 1.5 times the day's
   mean), inspector rows of the Rivers view (the season's highest hourly peak; for towns with basins the hourly inflow
   and the throttled outflow), and the chart "Highest hourly peak of the season" (the day's flow hour by hour against its

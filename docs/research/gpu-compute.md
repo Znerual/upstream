@@ -1,5 +1,8 @@
 # GPU computing for the weather-generator fit
 
+The GPU compute core of the game (land phase, glaciers, hourly step, preview ensembles) followed on 2026-11-25:
+`docs/modules/gpu.md`.
+
 Research note and prototype record, 2026-11-24 (branch `research/gpu-weather-fit`). Question from
 the user: can the weather-generator fit (`sim/upstream-sim/src/weather/fit.rs`) run on the GPU,
 how, how much faster, and what else in the pipeline would benefit.
