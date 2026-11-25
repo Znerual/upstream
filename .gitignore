@@ -1,13 +1,15 @@
 /target
-/data/raw/
-/data/processed/
+/data/raw
+/data/processed
 *.nc
 *.zarr/
 .venv/
 __pycache__/
 /.tools/
-/data/export/
+/data/export
 /frontend/.godot/
 /frontend/bin/
 /frontend/*.png
 /screenshots/
+# Step markers of pipeline/reproduce.py and data folders that may be symlinks to a data cache.
+/data/.reproduce/

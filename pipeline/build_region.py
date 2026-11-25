@@ -196,7 +196,8 @@ def ehyd_series_file(cat: str, folder: str, hzb: int) -> pathlib.Path:
 def outlet_from_ehyd(hzb: int) -> tuple[float, float, int, float]:
     """(x, y, EPSG, published area km2) of an eHYD discharge gauge."""
     s = ehyd_station("owf", hzb)
-    num = lambda v: float(v.replace(",", "."))
+    def num(v):
+        return float(v.replace(",", "."))
     return num(s["xrkko08"]), num(s["yhkko09"]), 31287, num(s["egarea05"])
 
 

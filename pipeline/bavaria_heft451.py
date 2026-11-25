@@ -35,7 +35,6 @@ import argparse
 import concurrent.futures
 import csv
 import difflib
-import io
 import os
 import pathlib
 import re

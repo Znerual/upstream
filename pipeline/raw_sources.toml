@@ -1,0 +1,499 @@
+# Every folder of data/raw/ and how a fresh machine obtains it (docs/reproduce.md, "Data sources").
+#
+# how:
+#   step    fetched by a step of build_region.py or build_country.py when it runs (`by` names the step and script)
+#   script  fetched by a standalone pipeline script (`by` is its command)
+#   fetch   fetched by pipeline/raw_fetch.py from the `files` below (resumable, writes SOURCE.txt)
+#   manual  no stable download link: `notes` says how to get it by hand
+#   offline not retrievable at present; `notes` says what the pipeline does without it
+# group: game (the two Ybbs packages need it), country (build_country.py), exp (experiments, validation, table
+# generation), unused (kept, read by no code).
+# account: "" or the free account a source needs (credentials never go into the repository).
+# Each files entry: url (or figshare = record id with name), name (target file), unpack = "zip" | "7z" | "gz" into
+# `into` (default: the folder), post = shell command run in the folder after the download (for example pdftotext).
+
+[[source]]
+folder = "austrian-glacier-inventory"
+how = "step"
+by = "build_region.py --steps glaciers; build_country.py --steps glaciers (glacier_inventory_download.py, PANGAEA)"
+group = "game"
+licence = "CC BY 3.0 (PANGAEA)"
+
+[[source]]
+folder = "cmip6-pangeo"
+how = "step"
+by = "build_region.py --steps climate_patterns (cmip6_pangeo_download.py, Pangeo CMIP6 catalogue on Google Cloud)"
+group = "game"
+licence = "per store, recorded in licences.json (CC BY 4.0 for most; some CC BY-SA, CC BY-NC-SA); offline only"
+
+[[source]]
+folder = "cmip6-pangeo-monthly"
+how = "step"
+by = "build_region.py --steps climate_patterns with monthly_ensemble (cmip6_pangeo_monthly.py)"
+group = "game"
+licence = "as cmip6-pangeo"
+
+[[source]]
+folder = "copernicus-dem"
+how = "step"
+by = "build_country.py --steps terrain (dem_copernicus.py, GLO-90 on AWS open data)"
+group = "country"
+licence = "Copernicus DEM licence, attribution; commercial use still to be checked (docs/verification.md 12)"
+
+[[source]]
+folder = "corine-at"
+how = "step"
+by = "build_region.py --steps landcover (Umweltbundesamt shares listed in region.toml)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "dwd-hyras"
+how = "step"
+by = "build_country.py --steps climate (hyras_download.py, opendata.dwd.de)"
+group = "country"
+licence = "CC BY 4.0 (DWD)"
+
+[[source]]
+folder = "ehyd"
+how = "step"
+by = "build_region.py --steps gauges (eHYD bundles owf, qu, gw of https://ehyd.gv.at/services/AreaSelection/download)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "emissions"
+how = "step"
+by = "build_region.py --steps emissions (emissions_download.py, Zenodo RCMIP v4.0.0 and PRIMAP-hist v2.6.1)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "era5land"
+how = "step"
+by = "build_region.py --steps climate; build_country.py --steps climate (era5land_points.py, CDS reanalysis-era5-land-timeseries)"
+group = "game"
+licence = "Copernicus licence (CC BY), attribution"
+account = "Copernicus CDS: free account, accept the ERA5-Land licence once on the dataset page, API key in ~/.cdsapirc"
+
+[[source]]
+folder = "euro-cordex"
+how = "step"
+by = "build_region.py --steps climate_patterns with precipitation_source = euro-cordex (cordex_download.py, ESGF DKRZ index, no login)"
+group = "game"
+licence = "no licence field in ESGF; RCMs limited to the CDS-unrestricted list (docs/verification.md 7.4)"
+
+[[source]]
+folder = "euro-cordex-austria"
+how = "step"
+by = "build_country.py --steps climate_patterns without patterns_from (cordex_download.py)"
+group = "exp"
+licence = "as euro-cordex"
+
+[[source]]
+folder = "eurostat"
+how = "step"
+by = "build_region.py --steps loads (loads_surplus_eurostat.py, Eurostat API aei_pr_gnb)"
+group = "game"
+licence = "Eurostat re-use policy (CC BY 4.0)"
+
+[[source]]
+folder = "geonames"
+how = "step"
+by = "build_country.py --steps display with sites_abroad (sites_abroad.py, cities500.zip)"
+group = "country"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "ghsl-built"
+how = "step"
+by = "build_country.py --steps display with sites_abroad (sites_abroad.py, GHSL GHS_BUILT_S R2023A)"
+group = "country"
+licence = "EC reuse (COM_REUSE): reuse authorised with acknowledgement"
+
+[[source]]
+folder = "gkd-bayern"
+how = "step"
+by = "build_country.py --steps gauges, boundaries (gkd_download.py, gkd.bayern.de download centre, no account)"
+group = "country"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "glhymps"
+how = "step"
+by = "build_region.py --steps hydrogeology (borealisdata.ca datafile 71909)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "hilda"
+how = "step"
+by = "build_region.py --steps landcover (landcover_hilda_fetch.py, PANGAEA 921846, range reads)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "hydrowaste"
+how = "step"
+by = "build_region.py --steps loads (figshare 31910714)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "invekos"
+how = "step"
+by = "build_region.py --steps irrigation; build_country.py --steps irrigation (invekos_download.py OGC API of gis.lfrz.gv.at, or the fiboa parquet)"
+group = "game"
+licence = "CC BY 4.0"
+
+
+[[source]]
+folder = "osm"
+how = "step"
+by = "build_region.py --steps loads (Geofabrik austria-latest.osm.pbf, region.toml geofabrik_url)"
+group = "game"
+licence = "ODbL 1.0 (share-alike): offline only, derived tables not shipped"
+
+[[source]]
+folder = "population"
+how = "step"
+by = "build_region.py --steps population; build_country.py --steps population (population_download.py: GHSL POP R2023A, Statistik Austria open data and WFS)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "rgi7"
+how = "step"
+by = "build_region.py --steps glaciers (rgi_download.py, CDS insitu-glaciers-extent)"
+group = "game"
+licence = "CC BY 4.0"
+account = "Copernicus CDS: free account, accept the terms of insitu-glaciers-extent once, API key in ~/.cdsapirc"
+
+[[source]]
+folder = "spartacus"
+how = "step"
+by = "build_region.py --steps climate (spartacus_download.py, GeoSphere API); build_country.py --steps climate (--full national files)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "utrack"
+how = "step"
+by = "build_region.py --steps moisture (landcover_moisture.py, PANGAEA UTrack climatology; months are deleted after extraction)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "worldcover"
+how = "step"
+by = "build_region.py --steps landcover, loads (window reads of ESA WorldCover v200 on S3; small window caches only)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "wetlands/glwd2"
+how = "step"
+by = "build_region.py --steps wetlands (GLWD v2, figshare 54001757 from region.toml glwd_url)"
+group = "game"
+licence = "CC BY 4.0"
+
+[[source]]
+folder = "wgms"
+how = "step"
+by = "build_region.py --steps glaciers for catchments with glacier_balance (wgms_balance.py, FoG 2026-02-10)"
+group = "exp"
+licence = "open access with citation"
+
+[[source]]
+folder = "wgms-pangaea"
+how = "step"
+by = "build_region.py --steps glaciers for catchments with glacier_balance (pangaea_balance.py)"
+group = "exp"
+licence = "CC BY 3.0"
+
+[[source]]
+folder = "geosphere-hourly"
+how = "script"
+by = "uv run --project pipeline python -I pipeline/geosphere_hourly_download.py data/raw/geosphere-hourly"
+group = "exp"
+licence = "CC BY 4.0 (GeoSphere Austria, Stationsdaten-v2 1 h, doi 10.60669/9bdm-yq93)"
+notes = "Input of `upstream-cli rain cascade-fit`; the fitted table regions/austria/rain_cascade.toml is committed."
+
+[[source]]
+folder = "gdp-at"
+how = "script"
+by = "uv run --project pipeline --with openpyxl python -I pipeline/gdp_series.py (AMECO, Maddison)"
+group = "exp"
+licence = "AMECO (EC reuse), Maddison Project (CC BY 4.0)"
+notes = "Writes regions/austria/gdp.csv, which is committed."
+
+[[source]]
+folder = "satellite-albedo"
+how = "script"
+by = "satellite_albedo_download.py and pangaea_radiation.py (docs/modules/snow-glacier.md)"
+group = "exp"
+licence = "Landsat public domain, Sentinel-2 Copernicus terms, PANGAEA CC BY 3.0"
+
+[[source]]
+folder = "soil-temperature"
+how = "script"
+by = "era5land_soil_points.py and dwd_soil_download.py (docs/modules/soil-frost.md)"
+group = "exp"
+licence = "ERA5-Land Copernicus (CC BY), DWD CC BY 4.0"
+account = "Copernicus CDS for the ERA5-Land part (~/.cdsapirc)"
+
+[[source]]
+folder = "isimip3b"
+how = "script"
+by = "isimip_download.py (only with [climate_patterns] source = isimip3b; the region uses cmip6-pangeo)"
+group = "unused"
+licence = "CC0"
+
+# ----- fetched by pipeline/raw_fetch.py --------------------------------------------------------------------------
+
+[[source]]
+folder = "naturalearth"
+how = "fetch"
+group = "game"
+licence = "public domain (Natural Earth admin-0 countries 1:10m)"
+notes = "Also fetched by country_mask.py (build_country.py --steps terrain); the catchment display step (border_lines.py) needs it before any country build."
+files = [{ url = "https://naciscdn.org/naturalearth/10m/cultural/ne_10m_admin_0_countries.zip", name = "ne_10m_admin_0_countries.zip", unpack = "zip", into = "ne_10m_admin_0_countries" }]
+
+[[source]]
+folder = "geosphere"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (GeoSphere Austria, Geological map of Austria 1:500,000)"
+notes = "Unpacked with 7z (system p7zip, or the py7zr fallback) into geology500/; read by the lithology steps."
+files = [{ url = "https://gis.geosphere.at/portal/sharing/rest/content/items/d6b2602992064134af541ba03f5d6605/data", name = "geology500.mpkx", unpack = "7z", into = "geology500" }]
+
+[[source]]
+folder = "gdw"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (Global Dam Watch v1.0, figshare 25988293; not to be redistributed whole)"
+files = [
+  { figshare = 25988293, name = "GDW_v1_0_shp.zip", unpack = "zip", into = "GDW_v1_0_shp" },
+  { figshare = 25988293, name = "GDW_TechDoc_v1_0.pdf" },
+]
+
+[[source]]
+folder = "hydrolakes"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (HydroLAKES v1.0)"
+files = [{ url = "https://data.hydrosheds.org/file/hydrolakes/HydroLAKES_points_v10_shp.zip", name = "HydroLAKES_points_v10_shp.zip", unpack = "zip" }]
+
+[[source]]
+folder = "globathy"
+how = "fetch"
+group = "game"
+licence = "CC0 (GLOBathy, figshare 13402070)"
+files = [{ figshare = 13402070, name = "GLOBathy_basic_parameters.zip", unpack = "zip" }]
+
+[[source]]
+folder = "hydropower-jrc"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (JRC hydro-power database)"
+files = [
+  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/data/jrc-hydro-power-plant-database.csv", name = "jrc-hydro-power-plant-database.csv" },
+  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/datapackage.json", name = "datapackage.json" },
+  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/LICENSE", name = "LICENSE" },
+  { url = "https://raw.githubusercontent.com/energy-modelling-toolkit/hydro-power-database/master/README.md", name = "README.md" },
+]
+
+[[source]]
+folder = "opsd-conventional"
+how = "fetch"
+group = "game"
+licence = "CC BY (Open Power System Data, conventional power plants 2020-10-01)"
+files = [
+  { url = "https://data.open-power-system-data.org/conventional_power_plants/2020-10-01/conventional_power_plants_EU.csv", name = "conventional_power_plants_EU.csv" },
+  { url = "https://data.open-power-system-data.org/conventional_power_plants/2020-10-01/datapackage.json", name = "datapackage.json" },
+]
+
+[[source]]
+folder = "wri-gppd"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (WRI Global Power Plant Database v1.3)"
+files = [{ url = "https://wri-dataportal-prod.s3.amazonaws.com/manual/global_power_plant_database_v_1_3.zip", name = "gppd.zip", unpack = "zip" }]
+
+[[source]]
+folder = "wisa-ecostatus"
+how = "fetch"
+group = "game"
+licence = "GPKG CC BY 4.0 (Umweltbundesamt via data.gv.at 75dc15c3-1465-4bf6-86cf-ccebc24ffa8c); status tables of the BMLUK: validation only, commercial licence unclear"
+notes = "The joined status table (owk_fg_ngp2021_status_joined.csv) was parsed from the PDF tables by hand; ecostatus_units.py needs it, the game build only the geometry."
+files = [
+  { url = "https://docs.umweltbundesamt.at/s/7gB8os2ELybSmMz/download", name = "geometry/OWK_FliessgewNGP21.gpkg" },
+  { url = "https://team.ikt-portal.at/index.php/s/CWnj5HrpMqcGfdn/download", name = "tables/ngp2021_wasserkoerpertabellen.zip" },
+]
+
+[[source]]
+folder = "wisa-pressures-ngp2021"
+how = "fetch"
+group = "game"
+licence = "CC BY 4.0 (Umweltbundesamt / BMLUK via data.gv.at)"
+files = [
+  { url = "https://docs.umweltbundesamt.at/s/jR8eBTypDqiYNCS/download", name = "typologie.gpkg", sha256 = "d9cd229f0c20ac8989f992896b6bde046df69c51a7781dda9a3bb8220992cf87" },
+  { url = "https://docs.umweltbundesamt.at/s/LyrL83Rnzn4M4Cn/download", name = "flussordnung.gpkg", sha256 = "6accf3c62920a7732293e9366a8f23c57badda8855028fb1bc5eb273980e3bf5" },
+  { url = "https://docs.umweltbundesamt.at/s/L5beZ8e8Y935Jp9/download", name = "schwall.gpkg", sha256 = "af49543595954b1f4694df313d30b35ebd005ee83845d55fddef9ba44dd5b39a" },
+  { url = "https://docs.umweltbundesamt.at/s/m9JaeQ22Q3sXdRj/download", name = "stau.gpkg", sha256 = "770e62660c1a626862b216fc59c7ed73c86bf1451d88a9120b1445346ea36701" },
+  { url = "https://docs.umweltbundesamt.at/s/eyWXJy2cLzswHAw/download", name = "restwasser.gpkg", sha256 = "3576ed37a5e552fddc6255a591e7e6a3015ee4cf52219bd7a392e552e40499a5" },
+  { url = "https://docs.umweltbundesamt.at/s/bpkS84B3MJGTEsQ/download", name = "querbauwerke.gpkg", sha256 = "6b0c14faf42e12e338c6d2da776b3222ee14a167eed3120a59f48692453470af" },
+]
+
+[[source]]
+folder = "bkg-vg250"
+how = "fetch"
+group = "country"
+licence = "dl-de/by-2-0 (c) BKG"
+files = [{ url = "https://daten.gdz.bkg.bund.de/produkte/vg/vg250_ebenen_0101/aktuell/vg250_01-01.utm32s.shape.ebenen.zip", name = "vg250_01-01.utm32s.shape.ebenen.zip" }]
+
+[[source]]
+folder = "cuzk-ruian-shp"
+how = "fetch"
+group = "country"
+licence = "CC BY 4.0 (CUZK)"
+files = [{ url = "https://services.cuzk.cz/shp/stat/epsg-5514/1.zip", name = "stat-epsg-5514-1.zip" }]
+
+[[source]]
+folder = "czso-obce-1869-2011"
+how = "fetch"
+group = "country"
+licence = "CC BY 4.0 (CZSO)"
+files = [{ url = "https://csu.gov.cz/docs/107516/0c242a34-ca97-0209-581f-dde18a20a25f/170240-17data.zip?version=1.0", name = "data.zip", unpack = "zip" }]
+
+[[source]]
+folder = "czso-sldb2021"
+how = "fetch"
+group = "country"
+licence = "CC BY 4.0 (CZSO)"
+files = [{ url = "https://csu.gov.cz/docs/107508/79c509a0-261c-b4dd-d58d-c05955a24a2c/sldb2021_pohlavi.csv?version=1.0", name = "sldb2021_pohlavi.csv" }]
+
+[[source]]
+folder = "un-wpp-2024"
+how = "fetch"
+group = "country"
+licence = "CC BY 3.0 IGO (UN DESA, World Population Prospects 2024)"
+files = [{ url = "https://population.un.org/wpp/assets/Excel%20Files/1_Indicator%20(Standard)/CSV_FILES/WPP2024_TotalPopulationBySex.csv.gz", name = "WPP2024_TotalPopulationBySex.csv.gz" }]
+
+[[source]]
+folder = "bayern-heft451"
+how = "fetch"
+group = "country"
+licence = "not verified for this volume (Bayerisches Landesamt fuer Statistik); census values used, the scan not shipped"
+files = [{ url = "https://www.destatis.de/GPStatistik/servlets/MCRFileNodeServlet/BYMonografie_derivate_00000690/Heft%20451_PDFA3b.pdf", name = "heft451.pdf", post = "pdftotext -layout heft451.pdf h.txt" }]
+
+[[source]]
+folder = "at-nitrat"
+how = "fetch"
+group = "exp"
+licence = "publication (BMLUK, Nitratbericht 2024, Zusatzband); values quoted with source"
+files = [{ url = "https://www.bmluk.gv.at/dam/jcr:af1708cd-8762-493f-b348-d8ed3d518c48/Nitrat%202024_Zusatzband%20Auswertungen.pdf", name = "zusatzband2024.pdf", post = "pdftotext -layout zusatzband2024.pdf z.txt" }]
+
+[[source]]
+folder = "faostat"
+how = "fetch"
+group = "exp"
+licence = "CC BY 4.0 (FAOSTAT)"
+files = [
+  { url = "https://bulks-faostat.fao.org/production/Production_Crops_Livestock_E_Europe.zip", name = "Production_Crops_Livestock_E_Europe.zip" },
+  { url = "https://bulks-faostat.fao.org/production/Trade_CropsLivestock_E_Europe.zip", name = "Trade_CropsLivestock_E_Europe.zip" },
+  { url = "https://bulks-faostat.fao.org/production/FoodBalanceSheets_E_Europe.zip", name = "FoodBalanceSheets_E_Europe.zip" },
+]
+
+[[source]]
+folder = "statistik-austria-energiebilanz"
+how = "fetch"
+group = "exp"
+licence = "STATISTIK AUSTRIA, CC BY 4.0"
+files = [{ url = "https://www.statistik.at/fileadmin/pages/99/EnergyBalancesAustria.ods", name = "EnergyBalancesAustria.ods" }]
+
+[[source]]
+folder = "water-footprint"
+how = "fetch"
+group = "exp"
+licence = "CC BY 3.0 (Mekonnen and Hoekstra 2011, HESS 15, 1577)"
+files = [{ url = "https://hess.copernicus.org/articles/15/1577/2011/hess-15-1577-2011.pdf", name = "hess-15-1577-2011.pdf" }]
+
+[[source]]
+folder = "ember-yearly"
+how = "fetch"
+group = "unused"
+licence = "CC BY 4.0 (Ember)"
+files = [{ url = "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_lower.csv", name = "release_generation_yearly_lower.csv" }]
+
+[[source]]
+folder = "ppm"
+how = "fetch"
+group = "unused"
+licence = "CC BY 4.0 (powerplantmatching); cross-check only"
+files = [{ url = "https://raw.githubusercontent.com/PyPSA/powerplantmatching/master/powerplants.csv", name = "powerplants.csv" }]
+
+[[source]]
+folder = "gisco-lau-2021"
+how = "fetch"
+group = "unused"
+licence = "Eurostat GISCO terms (no commercial use)"
+files = [{ url = "https://gisco-services.ec.europa.eu/distribution/v2/lau/shp/LAU_RG_01M_2021_3035.shp.zip", name = "LAU_RG_01M_2021_3035.shp.zip" }]
+
+# ----- manual and offline ------------------------------------------------------------------------------------------
+
+[[source]]
+folder = "bayern-genesis"
+how = "manual"
+group = "country"
+licence = "Bayerisches Landesamt fuer Statistik, Impressum terms (quoted in its SOURCE.txt)"
+notes = "GENESIS-Online Bayern table 12411-002 (municipal population): open https://www.statistikdaten.bayern.de/genesis/online?operation=table&code=12411-002, choose all years and municipalities, export as flat-file CSV (ISO-8859-1, semicolon) and save it as data/raw/bayern-genesis/12411-002.csv. The site needs a browser session (no stable direct link)."
+
+[[source]]
+folder = "e-control"
+how = "manual"
+group = "exp"
+licence = "none stated; please reference E-Control; offline validation only"
+notes = "Balance sheets from e-control.at (BStGes-JR1_Bilanz.xlsx and others, links change); only for econtrol_national.py."
+
+[[source]]
+folder = "cz-water-supply"
+how = "manual"
+group = "exp"
+licence = "not stated; do not redistribute"
+notes = "Text sources of regions/austria/water_use.toml (geografie.cz PDF, CZSO); nothing reads the folder."
+
+[[source]]
+folder = "de-water-supply"
+how = "manual"
+group = "exp"
+licence = "not stated"
+notes = "Statistisches Jahrbuch pages (digi.bib.uni-mannheim.de) for regions/austria/water_use.toml; nothing reads the folder."
+
+[[source]]
+folder = "eurostat-env-wat-pop"
+how = "manual"
+group = "exp"
+licence = "Eurostat re-use policy"
+notes = "Eurostat API env_wat_pop (unit PC, wat_proc POP_PWS); quoted in regions/austria/water_use.toml, nothing reads the folder."
+
+[[source]]
+folder = "gzuev-stations"
+how = "manual"
+group = "exp"
+licence = "CC BY 4.0 (Umweltbundesamt, GZUEV Messnetz Fliessgewaesser, data.gv.at)"
+notes = "FWMST.gpkg from the data.gv.at record of the GZUEV river monitoring network; only quality_obs_nitrate_at.py (validation)."
+
+[[source]]
+folder = "wetlands/moore-at"
+how = "manual"
+group = "exp"
+licence = "CC BY 4.0 (data.gv.at ea26a2de-5d6b-4a2d-ba1f-4956f0ff8a40, 1be171f0-7816-4ea9-921a-00ed744c1fc4)"
+notes = "Moorkataster 1911 and Moorschutzkatalog 1992 zips; only wetland_rasters.py mires (not in the builds)."
+
+[[source]]
+folder = "industry"
+how = "offline"
+group = "game"
+licence = "CC BY 4.0 (EEA Industrial Reporting)"
+notes = "E-PRTR / EEA industrial releases were not retrievable (the v18 CSV link returns a web page). Without data/processed/eprtr/at-water.csv the loads step prints that factories carry no load and goes on; the game's industrial sites come from regions/common tables."

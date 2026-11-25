@@ -42,7 +42,8 @@ def table_one(text: str) -> dict[str, dict]:
         if m:
             code, rest, n, mean, winter, peak = m.groups()
             parts = re.split(r"\s{2,}", rest.strip())
-            num = lambda v: float(v.replace(",", "."))
+            def num(v):
+                return float(v.replace(",", "."))
             rows[code] = {"name": parts[0] if parts else "", "river": parts[-1] if len(parts) > 1 else "",
                           "samples": int(n), "mean": num(mean), "winter": num(winter), "max": num(peak)}
     return rows
