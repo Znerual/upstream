@@ -7,7 +7,8 @@ decisions (f32 with compensated sums, deterministic reductions, CPU fallback, Vu
 `docs/research/gpu-compute.md`.
 
 Code: `sim/upstream-sim/src/land_batch.rs` (the land phase as flat batches, the engine traits, one basin on an
-engine, members in lockstep), `glacier_batch.rs` (the temperature-index glaciers as flat batches), the day split in
+engine, members in lockstep), `glacier_batch.rs` (the temperature-index glaciers as flat batches), `glacier_hourly_batch.rs` (the hourly glacier
+energy balance), the day split in
 `basin.rs` (`Basin::begin_day`, the land phase, `Basin::finish_day`), `observe/ensemble.rs` (`run_batched`);
 `sim/upstream-gpu/src/land.rs` with `shaders/land.wgsl`, `cascade.wgsl`, `glacier.wgsl`; the game side in
 `sim/upstream-godot/src/compute.rs`. Tests: `sim/upstream-gpu/tests/land.rs`. Tools: the examples `season_bench`,
@@ -37,6 +38,7 @@ hashed against the base commit).
 | Hourly rain (cascade) | GPU (`cascade.wgsl`), every unit | CPU, every unit (since 2026-11-25; before: units up to 150 km2 and towns with storm-water basins) |
 | Hourly infiltration excess | GPU, every unit | CPU, nested units |
 | Temperature-index glaciers | GPU (`glacier.wgsl`) | CPU |
+| Hourly glacier energy balance (off by default) | GPU (`glacier_hourly.wgsl`) in the calibration runs of `upstream-cli basin --glacier-gpu`; CPU in the game and the country model | CPU |
 | Glacier year end, radiation model, energy-balance snow with weather | CPU | CPU |
 | Karst, water use, aquifer, routing, lakes, wetlands, sediment, quality | CPU | CPU |
 | Preview ensembles | land phase of all members as one batch, CPU part per member | every member on the CPU |
@@ -84,6 +86,16 @@ step and the columns go to the engine, which synchronises its tiles to them (`La
   precipitation, `Snowpack::step` on the degree-day path (albedo scheme or Brock albedo, retention, refreezing), the
   ice melt of bare bands with the band's factor (firn and observed ice albedo resolved on the host), limited by the
   band's ice.
+
+- **`glacier_hourly.wgsl`** (`glacier_hourly_batch.rs`, `upstream_gpu::glacier_hourly`): an f32 port of the hourly energy
+  balance of a band (`docs/modules/snow-glacier.md`, "Hourly energy balance"). It is an engine of its own, not part of
+  the land batch: glaciers take nothing back from the basin, so all days up to the next year end (or 1 January, when the
+  observed ice albedo changes) run ahead of it in one block, and `Basin::begin_day` hands out their fluxes day by day
+  (`GlacierLayer::prepared`). One thread per elevation band loops over the days and hours; a second pass sums the bands of
+  a unit. The day inputs are twelve values per unit (daily weather and the sun of the day); the shader forms the 24
+  hours itself. A dispatch holds 64 days. The day of the year end runs on the CPU. Inside a block the ice and snow of
+  the storage diagnostics run ahead of the basin, so runs that show the storage every day step on the CPU. Not
+  ported: the snow albedo of Brock et al. (2000).
 
 **Precision and determinism.** f32 throughout on the device; inputs rounded once on upload. Every output is formed
 by one thread in a fixed order, without atomics: runs are identical to each other on one device and driver (checked
@@ -178,6 +190,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 | GPU land phase, five synthetic configurations, four years, NVIDIA and Intel | daily outflow within 6e-7 of the peak, water balance error 9e-5 mm after four years |
 | Rain cascade on the GPU | the same hours as the CPU on every wet unit-day |
 | Glaciers on the GPU, four years with year ends | outflow within 3.5e-6 of the peak, melt within 1.5e-8, ice volume within 3.4e-8 |
+| Hourly glacier energy balance, three years with year ends, NVIDIA, Intel and llvmpipe | sums of every flux within 2.2e-6 of the runoff, daily runoff within 5.4e-4 of its peak, ice volume within 1.9e-7 |
 | Batched preview ensembles | every member within 4e-6 of the target's scale |
 | Packages with the CPU path's model (Opponitz 20 years, Greimpersdorf 70, country 70) | daily outflow of every unit within 1.9e-5 of its peak (mean 1e-8), outlet KGE within 3e-8, season water balance within 1.2e-4 mm, GPU runs identical to each other |
 | Hourly step everywhere (the GPU path's model) | outlet KGE -0.002 (Opponitz), -0.008 (Greimpersdorf), -0.009 (country) against the CPU path's model; peaks of 110 gauges of 150 to 1,000 km2: 1.25 times the observed instantaneous maxima (CPU path's daily model: 0.60), 67 of 107 gauges closer; small catchments 3.7 times too high on both paths |
@@ -217,10 +230,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   work of a 3,400-unit member is the limit for ensembles and the season. The block outputs grow with the lanes
   (16 values per lane and day): read back only what the CPU part uses (runoff, recharge, sealed runoff) or reduce
   on the GPU.
-- **Hourly glacier energy balance**: needs the band loop of `glacier.wgsl` with the energy balance of
-  `Snowpack::energy_balance` (net shortwave from the band's radiation factor, longwave, turbulent fluxes of
-  `turbulent.rs` with stability, cold content) and the hourly weather of the unit as day inputs (24 values of
-  temperature, radiation, humidity and wind per glacier lane: the day input section grows from 4 to about 100
-  values per lane); the year end stays on the CPU. The radiation model of today (`glacier_radiation = 1`) and the
-  turbulent flux run on the CPU path only.
+- **Hourly glacier energy balance**: ported (section 3) and not used by default (docs/modules/snow-glacier.md). The kernel
+  has only one thread per band (1,819 in the Oetztal), far below what a graphics card needs to be busy: a calibration
+  with several candidates in flight would gain from one batch over all of them.
 - **AMD** was not available for the tests (they select AMD by vendor ID when present).

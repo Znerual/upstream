@@ -20,7 +20,10 @@
 //! - `glacier_thickness_slope = 1`: the initial ice volume is spread over the bands by their
 //!   slope ([`ThicknessShape::Slope`]) instead of the plastic profile over the elevation range;
 //! - `glacier_turbulent = 1` (radiation model only): the sensible and latent heat of the melting
-//!   snow and ice surface ([`crate::turbulent`]) add to the melt energy ([`TurbulentConfig`]).
+//!   snow and ice surface ([`crate::turbulent`]) add to the melt energy ([`TurbulentConfig`]);
+//! - `glacier_hourly = 1` (with `glacier_radiation = 1`, which hands the daily weather over): the hourly
+//!   surface energy balance ([`crate::glacier_hourly`]) instead of the daily melt models. Fitted are the wind
+//!   over the glacier and the albedo of old snow instead of melt factors.
 
 use crate::glacier::{GlacierParams, Retreat};
 use crate::glacier_albedo::IceAlbedoSeries;
@@ -101,8 +104,15 @@ pub struct GlacierConfig {
     pub refreeze: Option<f64>,
     /// Radiation model only: turbulent heat flux of the melting surface (`None`: off).
     pub turbulent: Option<TurbulentConfig>,
+    /// Hourly surface energy balance with the exchange of [`GlacierConfig::turbulent`] (or its defaults).
+    pub hourly: bool,
+    /// Albedo of old snow on the glacier (hourly balance; `None`: the snow default, 0.53).
+    pub old_snow_albedo: Option<f64>,
     /// Day of the 365-day calendar on which the hydrological year starts.
     pub year_start_doy: u32,
+    /// Year of the survey of the outlines until which the geometry is held
+    /// ([`GlacierLayer::survey_year`]); comes with the band table, not with the parameters.
+    pub survey_year: Option<i32>,
     /// Fitted values: degree-day factor of ice (temperature index), mm K-1 day-1.
     pub ice_degree_day_factor: f64,
     /// Fitted values of the radiation model: temperature factor (mm K-1 day-1) and shortwave
@@ -135,7 +145,10 @@ impl Default for GlacierConfig {
             holding: None,
             refreeze: None,
             turbulent: None,
+            hourly: false,
+            old_snow_albedo: None,
             year_start_doy: 274,
+            survey_year: None,
             ice_degree_day_factor: 7.0,
             ice_temp_factor: 1.2,
             ice_shortwave_factor: 2.6,
@@ -147,7 +160,7 @@ impl Default for GlacierConfig {
 }
 
 /// Names of a parameter file that belong to the glacier layer (fitted values and structure).
-pub const NAMES: [&str; 24] = [
+pub const NAMES: [&str; 26] = [
     "ice_degree_day_factor",
     "ice_temp_factor",
     "ice_shortwave_factor",
@@ -172,7 +185,12 @@ pub const NAMES: [&str; 24] = [
     "glacier_z0_ice",
     "glacier_z0_snow",
     "glacier_z0_scalar_ratio",
+    "glacier_hourly",
+    "glacier_old_snow_albedo",
 ];
+
+/// Key of `glaciers.json` (next to a band table) with [`GlacierConfig::survey_year`].
+pub const HOLD_KEY: &str = "geometry_held_until";
 
 impl GlacierConfig {
     /// Reads the structure flags and fitted values from named values (a parameter file);
@@ -198,7 +216,9 @@ impl GlacierConfig {
             snow_albedo_brock: flag("glacier_snow_albedo_brock"),
             holding: get("glacier_holding"),
             refreeze: get("glacier_refreeze"),
-            turbulent: flag("glacier_turbulent").then(|| {
+            hourly: flag("glacier_hourly"),
+            old_snow_albedo: get("glacier_old_snow_albedo"),
+            turbulent: (flag("glacier_turbulent") || flag("glacier_hourly")).then(|| {
                 let t = TurbulentConfig::default();
                 TurbulentConfig {
                     stability: get("glacier_turbulent_stability")
@@ -210,6 +230,7 @@ impl GlacierConfig {
                 }
             }),
             year_start_doy: d.year_start_doy,
+            survey_year: d.survey_year,
             ice_degree_day_factor: get("ice_degree_day_factor").unwrap_or(d.ice_degree_day_factor),
             ice_temp_factor: get("ice_temp_factor").unwrap_or(d.ice_temp_factor),
             ice_shortwave_factor: get("ice_shortwave_factor").unwrap_or(d.ice_shortwave_factor),
@@ -226,7 +247,15 @@ impl GlacierConfig {
     /// the relative precipitation gradient (upper bound `gradient_max`, per m), unless it is fixed
     /// ([`GlacierConfig::gradient_fixed`]).
     pub fn bounds(&self, gradient_max: f64) -> Vec<(&'static str, f64, f64, f64)> {
-        let mut b = if self.radiation {
+        let mut b = if self.hourly {
+            // The wind of a reanalysis is far below that over a glacier, and the turbulent exchange
+            // grows with it; the albedo of old snow is the other large uncertainty of the melt (0.53 in
+            // Oerlemans and Knap 1998).
+            vec![
+                ("glacier_wind_factor", 1.0, 10.0, 5.1),
+                ("glacier_old_snow_albedo", 0.4, 0.65, 0.53),
+            ]
+        } else if self.radiation {
             vec![
                 ("ice_temp_factor", 0.0, 6.0, 1.2),
                 ("ice_shortwave_factor", 0.0, 4.0, 2.6),
@@ -234,7 +263,7 @@ impl GlacierConfig {
         } else {
             vec![("ice_degree_day_factor", 3.0, 12.0, 7.0)]
         };
-        if !(self.radiation && self.snow_radiation) {
+        if !(self.hourly || self.radiation && self.snow_radiation) {
             b.push(("glacier_snow_degree_day_factor", 1.5, 6.0, 3.5));
         }
         if !self.gradient_fixed {
@@ -251,6 +280,10 @@ impl GlacierConfig {
             "ice_shortwave_factor" => self.ice_shortwave_factor = value,
             "glacier_snow_degree_day_factor" => self.snow_degree_day_factor = value,
             "glacier_precip_gradient" => self.precip_gradient = value,
+            "glacier_wind_factor" => {
+                self.turbulent.get_or_insert_default().wind_factor = value;
+            }
+            "glacier_old_snow_albedo" => self.old_snow_albedo = Some(value),
             _ => {}
         }
     }
@@ -301,7 +334,18 @@ impl GlacierConfig {
         if let Some(r) = self.refreeze {
             text.push_str(&format!("glacier_refreeze = {r}\n"));
         }
-        if let (true, Some(t)) = (self.radiation, &self.turbulent) {
+        if self.hourly {
+            // The wind factor and the old-snow albedo are fitted values.
+            let t = self.turbulent.clone().unwrap_or_default();
+            text.push_str(&format!(
+                "glacier_hourly = 1\nglacier_turbulent_stability = {}\nglacier_z0_ice = {}\n\
+                 glacier_z0_snow = {}\nglacier_z0_scalar_ratio = {}\n",
+                t.stability.code(),
+                t.z0_ice_m,
+                t.z0_snow_m,
+                t.scalar_ratio
+            ));
+        } else if let (true, Some(t)) = (self.radiation, &self.turbulent) {
             text.push_str(&format!(
                 "glacier_turbulent = 1\nglacier_turbulent_stability = {}\nglacier_wind_factor = {}\n\
                  glacier_z0_ice = {}\nglacier_z0_snow = {}\nglacier_z0_scalar_ratio = {}\n",
@@ -397,8 +441,18 @@ impl GlacierConfig {
             params.snow.refreeze_factor = r;
         }
         params.precipitation_gradient = self.precip_gradient;
+        if let Some(a) = self.old_snow_albedo {
+            params.snow.albedo.aged = a;
+        }
         let mut index = params.clone();
-        if let (true, Some(t)) = (self.radiation, &self.turbulent) {
+        if self.hourly {
+            let t = self.turbulent.clone().unwrap_or_default();
+            params.hourly = Some(crate::glacier_hourly::HourlyParams {
+                snow: t.params(t.z0_snow_m),
+                ice: t.params(t.z0_ice_m),
+            });
+        }
+        if let (true, false, Some(t)) = (self.radiation, self.hourly, &self.turbulent) {
             // Turbulent heat of the melting surface on ice (and firn) and on the glacier snow; the
             // temperature-index fallback (no weather) stays without it.
             params.ice.turbulent = Some(t.params(t.z0_ice_m));
@@ -458,6 +512,7 @@ impl GlacierConfig {
         }
         layer.use_weather = self.radiation;
         layer.year_start_doy = self.year_start_doy;
+        layer.survey_year = self.survey_year;
         layer
     }
 }
@@ -501,6 +556,7 @@ mod tests {
                 let winter = (m as f64 - 5.5).abs() / 5.5;
                 1.0 + 2.0 * gn * (0.3 + 0.7 * winter)
             })),
+            precipitation_factor: 1.0,
         };
         vec![
             row(0, "a", 2700.0, 0.6, 8.0, -0.15),

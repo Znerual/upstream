@@ -51,6 +51,8 @@ pub mod band {
     pub const ICE_FACTOR: usize = 4;
     /// Albedo under the snow (ice or firn).
     pub const UNDERLYING_ALBEDO: usize = 5;
+    /// Precipitation correction of the band.
+    pub const PRECIP_FACTOR: usize = 6;
     pub const COUNT: usize = 8;
 }
 
@@ -169,6 +171,7 @@ impl GlacierPack {
                         0.0
                     };
                     row[band::AREA] = band.area_km2;
+                    row[band::PRECIP_FACTOR] = band.precipitation_factor;
                     row[band::ICE_MM] = band.ice_thickness_m * ice_mm_per_m;
                     // `Glacier::step_on_day` on the temperature-index path: the factor of firn, of
                     // ice with an observed albedo, or of plain ice; the albedo under the snow.

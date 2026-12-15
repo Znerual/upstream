@@ -352,7 +352,9 @@ Pipeline: `uv run --project pipeline python -I pipeline/build_country.py regions
    and 46,789 km2 abroad), 1,216 units, 36 outlets; 789 units belong to Austria (`owners.csv`). Before the extension:
    96,184 km2, 909 units, 59 outlets (the Lech, Isar, Breitach and Thaya left the domain at the border).
 3. **glaciers**: the Austrian Glacier Inventory 1969 (GI 1, 803 outlines, 544 km2) on the grid and the band tables
-   per unit (`upstream-cli glaciers`), the start geometry of the 1950 game as for the Oetztal.
+   per unit (`upstream-cli glaciers`), the start geometry of the 1950 game as for the Oetztal. The geometry is held
+   until the survey of 1969 (`[glaciers] hold_until_survey`), and the step **glacier_balance** (after regionalise) fits a
+   precipitation factor per glacier to the inventory of 1998 (`docs/modules/snow-glacier.md`, "Start geometry").
 4. **gauges**: every eHYD discharge gauge with a daily series and at least 100 km2 (372 gauges), plus the GKD gauges of
    `[[validation.gauge]]` on the foreign rivers (Danube at Donauwoerth, Kelheim, Schwabelweis and Hofkirchen, Isar at
    Munich and Plattling), with their upstream area on the terrain grid.
@@ -594,8 +596,9 @@ the Danube's seasonal excess is mostly snowmelt timing (Hainburg alpha 1.146 -> 
 - **Leaching surplus** follows a running mean of the units' surplus (`docs/modules/quality.md`, section 8).
 - **Glaciers** start from the 1969 bands on the 1969 surface (`[glaciers] start_surface = true`); the glacier donor is
   unchanged. `country run --glacier-out CSV` writes the ice volume, area and specific balance at every hydrological
-  year end. The country glaciers still lose area too fast (252 against 329 km2 in 2015), mostly before 1969, because
-  the 1969 outlines start in 1950.
+  year end. The country glaciers lost area too fast (252 against 329 km2 in 2015); since
+  2026-12-15 the held geometry and the precipitation factor per glacier give 339 km2. `upstream-cli country glaciers` runs
+  the glaciers alone in seconds, with the same numbers.
 
 Validation: docs/validation, "Round 2 of the water accuracy". GZUEV bodies 0.48 / 0.41 (round 8 0.59 / 0.52), KGE median
 0.666 / 0.631.

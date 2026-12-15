@@ -1,0 +1,572 @@
+//! `upstream-cli country glaciers`: the glacier layer of the country model on its own.
+//!
+//! The glaciers of the country model take nothing from the rest of the basin (only the forcing of their
+//! unit and the parameters of the glacier donor), so their history can be run without the rivers and the
+//! soil: seconds instead of minutes, with the same bits (`basin` steps the same [`GlacierLayer`]).
+//!
+//! - `--history-out CSV`: balance and area of every outline at every year end.
+//! - `--match-date YYYY-MM-DD --older-grid PREFIX --survey-grid PREFIX --dem PREFIX --start-out DIR
+//!   [--iterations 30]`: the start geometry from which the model reaches the surveyed glaciers of the
+//!   band table at that date ([`upstream_sim::glacier_start`]), written as a band table with ice
+//!   thickness. The date is the first day of a hydrological year. `--survey-grid` is the raster of the
+//!   table's outlines, `--older-grid` that of an older, larger extent (`rasterize_glaciers.py`).
+//! - `--fit-date YYYY-MM-DD --later-grid PREFIX --survey-grid PREFIX --groups CSV --fit-out DIR`: the
+//!   precipitation factor per group of outlines (`outline,group`) with which the modelled area at that date
+//!   is the part of the surveyed outlines that is still ice in the later inventory
+//!   ([`upstream_sim::glacier_balance_fit`]); writes the band table with the factors and
+//!   `precipitation-factors.csv`.
+//! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run), always by the
+//!   temperature-index parameters.
+//! - `--glacier-gpu ADAPTER`: the hourly energy balance of the donor, if it has one, on a GPU.
+
+use std::collections::{BTreeMap, VecDeque};
+use std::fs;
+
+use upstream_gpu::glacier_hourly::GpuGlacierHourly;
+use upstream_sim::climate::DailyWeather;
+use upstream_sim::glacier_balance_fit;
+use upstream_sim::glacier_hourly_batch;
+use upstream_sim::glacier_layer::{self, BandRow, GlacierLayer, GlacierYearEnd};
+use upstream_sim::glacier_start::{self, ForefieldCell, Part};
+use upstream_sim::land::Forcing;
+
+use crate::country_model::{Inputs, load_inputs, load_network};
+use crate::{Options, RawGrid};
+
+/// The glacier layer of the country model as the basin holds it (rain and snow limits of the donor's
+/// land parameters copied into the glacier snow, `Basin::with_glaciers`).
+fn layer_of(inputs: &Inputs) -> Result<GlacierLayer, String> {
+    let n = inputs.net.reaches.len();
+    inputs
+        .basin(None, &vec![false; n], None)?
+        .glaciers
+        .ok_or("country glaciers needs --glaciers".to_string())
+}
+
+/// Runs `layer` over the first `days` days of the package and returns the year ends with their dates. A radiation or
+/// energy-balance donor gets the weather of the day; the hourly balance runs on `engine` when there is one.
+fn history(
+    layer: &mut GlacierLayer,
+    inputs: &Inputs,
+    days: usize,
+    engine: Option<&GpuGlacierHourly>,
+) -> Result<Vec<(String, GlacierYearEnd)>, String> {
+    let units: Vec<usize> = (0..layer.glaciers.len())
+        .filter(|&u| layer.glaciers[u].is_some())
+        .collect();
+    let calendar = |d: usize| crate::glacier_cmd::calendar_day(&inputs.dates[d]);
+    let mut ends = Vec::new();
+    for (d, (date, day)) in inputs
+        .dates
+        .iter()
+        .zip(&inputs.forcing)
+        .take(days)
+        .enumerate()
+    {
+        let doy = calendar(d);
+        layer.set_year(crate::year_of(date));
+        if doy == layer.year_start_doy && !date.ends_with("02-29") {
+            let (_, end) = layer.end_of_year();
+            ends.push((date.clone(), end));
+        }
+        if let (Some(engine), Some(w), true) =
+            (engine, &inputs.glacier_weather, layer.prepared.is_empty())
+        {
+            let n = glacier_hourly_batch::block_days(layer, d, days - d, calendar);
+            let weather: Vec<Vec<DailyWeather>> = (d..d + n)
+                .map(|k| {
+                    let mut v = vec![DailyWeather::default(); layer.glaciers.len()];
+                    for &u in &units {
+                        v[u] = w.unit_day(u, layer.elevation_m[u], k);
+                    }
+                    v
+                })
+                .collect();
+            let block: Vec<_> = (d..d + n)
+                .zip(&weather)
+                .map(|(k, w)| (inputs.forcing[k].as_slice(), w.as_slice(), calendar(k)))
+                .collect();
+            glacier_hourly_batch::prepare(layer, engine, &block)?;
+        }
+        if layer.prepared.pop_front().is_none() {
+            for &u in &units {
+                let weather = inputs
+                    .glacier_weather
+                    .as_ref()
+                    .map(|w| w.unit_day(u, layer.elevation_m[u], d));
+                layer.step_unit(u, &day[u], weather.as_ref(), doy);
+            }
+        }
+    }
+    Ok(ends)
+}
+
+/// Gives the glaciers their snow of the autumn before the first day (the first calendar year of the
+/// package repeated, as the spin-up of the basin).
+pub(crate) fn start_snow(layer: &mut GlacierLayer, dates: &[String], forcing: &[Vec<Forcing>]) {
+    let Some(first) = dates.first() else { return };
+    let year = crate::year_of(first);
+    let days = dates
+        .iter()
+        .take_while(|d| crate::year_of(d) == year)
+        .count();
+    glacier_start::spin_up_snow(
+        layer,
+        &forcing[..days],
+        crate::glacier_cmd::calendar_day(first),
+    );
+}
+
+/// `upstream-cli country glaciers <units_dir> <options of country run>` (see the module header).
+pub fn run(units_dir: &str, options: &Options) -> Result<(), String> {
+    let net = load_network(units_dir)?;
+    let inputs = load_inputs(units_dir, options, net, None)?;
+    let with_snow = options.get::<u8>("start-snow", 0)? != 0;
+    let mut layer = layer_of(&inputs)?;
+    let engine = crate::glacier_cmd::hourly_engine(options)?;
+    if let Some(date) = options.0.get("match-date") {
+        let rows = match_start(&inputs, options, &layer, date, with_snow, engine.as_ref())?;
+        layer.replace_glaciers(&rows)?;
+    }
+    if let Some(date) = options.0.get("fit-date") {
+        let rows = fit_balance(&inputs, options, &layer, date, engine.as_ref())?;
+        layer.replace_glaciers(&rows)?;
+    }
+    if with_snow {
+        start_snow(&mut layer, &inputs.dates, &inputs.forcing);
+    }
+    let ends = history(&mut layer, &inputs, inputs.dates.len(), engine.as_ref())?;
+    let mut csv = String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
+    for (date, end) in &ends {
+        for o in &end.by_outline {
+            csv.push_str(&format!(
+                "{date},{},{:.1},{:.4},{:.4}\n",
+                o.id, o.specific_balance_mm, o.area_before_km2, o.area_after_km2
+            ));
+        }
+        println!(
+            "{date} area {:.1} km2 balance {:.0} mm w.e.",
+            end.area_after_km2, end.specific_balance_mm
+        );
+    }
+    if let Some(path) = options.0.get("history-out") {
+        fs::write(path, csv).map_err(|e| format!("{path}: {e}"))?;
+    }
+    Ok(())
+}
+
+fn read_index(prefix: &str) -> Result<(RawGrid, Vec<u32>), String> {
+    let grid = RawGrid::read(prefix)?;
+    let values: Vec<u32> = grid
+        .bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|b| u32::from_le_bytes(*b))
+        .collect();
+    if values.len() != grid.rows * grid.cols {
+        return Err(format!("{prefix}: not a uint32 raster of the stated size"));
+    }
+    Ok((grid, values))
+}
+
+/// Distance of every cell of `inside` to the nearest cell of `source` through `inside` (cell steps, with
+/// diagonal steps of sqrt(2) relaxed until they settle) and the index of that cell.
+fn distance_within(
+    inside: &[bool],
+    source: &[usize],
+    rows: usize,
+    cols: usize,
+) -> (Vec<f64>, Vec<usize>) {
+    let mut distance = vec![f64::INFINITY; inside.len()];
+    let mut nearest = vec![usize::MAX; inside.len()];
+    let mut queue: VecDeque<usize> = VecDeque::new();
+    for &k in source {
+        distance[k] = 0.0;
+        nearest[k] = k;
+        queue.push_back(k);
+    }
+    while let Some(k) = queue.pop_front() {
+        let (r, c) = ((k / cols) as i64, (k % cols) as i64);
+        for (dr, dc) in [
+            (-1i64, -1i64),
+            (-1, 0),
+            (-1, 1),
+            (0, -1),
+            (0, 1),
+            (1, -1),
+            (1, 0),
+            (1, 1),
+        ] {
+            let (nr, nc) = (r + dr, c + dc);
+            if nr < 0 || nc < 0 || nr >= rows as i64 || nc >= cols as i64 {
+                continue;
+            }
+            let j = nr as usize * cols + nc as usize;
+            let step = if dr != 0 && dc != 0 {
+                std::f64::consts::SQRT_2
+            } else {
+                1.0
+            };
+            if inside[j] && distance[k] + step < distance[j] - 1e-9 {
+                distance[j] = distance[k] + step;
+                nearest[j] = nearest[k];
+                queue.push_back(j);
+            }
+        }
+    }
+    (distance, nearest)
+}
+
+/// Start bands from which `layer` (with the surveyed bands of `--glaciers`) reaches the survey at `date`.
+fn match_start(
+    inputs: &Inputs,
+    options: &Options,
+    layer: &GlacierLayer,
+    date: &str,
+    with_snow: bool,
+    engine: Option<&GpuGlacierHourly>,
+) -> Result<Vec<BandRow>, String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("--match-date needs --{k}"))
+    };
+    let table = need("glaciers")?;
+    let mut rows = glacier_layer::parse_band_rows(
+        &fs::read_to_string(&table).map_err(|e| format!("{table}: {e}"))?,
+    )?;
+    let days = inputs
+        .dates
+        .iter()
+        .position(|d| d == date)
+        .ok_or(format!("--match-date {date} is not a day of the package"))?
+        + 1;
+    if crate::glacier_cmd::calendar_day(date) != layer.year_start_doy {
+        return Err(format!(
+            "--match-date {date} does not start a hydrological year"
+        ));
+    }
+    glacier_layer::fill_thickness(
+        &mut rows,
+        upstream_sim::glacier_layer::ThicknessShape::Plastic,
+    )?;
+    let survey_prefix = need("survey-grid")?;
+    let (survey, surveyed) = read_index(&survey_prefix)?;
+    let (_, older) = read_index(&need("older-grid")?)?;
+    let dem = RawGrid::read(&need("dem")?)?;
+    let cell_m = dem.cell_size();
+    let dem = dem.f32_grid()?;
+    let labels = &inputs.net.labels;
+    if [surveyed.len(), older.len(), dem.data.len()]
+        .iter()
+        .any(|&n| n != labels.len())
+    {
+        return Err("the rasters of --match-date differ from the unit labels in size".into());
+    }
+    let mut id_of: BTreeMap<u32, String> = BTreeMap::new();
+    for g in survey.header["glaciers"].as_array().into_iter().flatten() {
+        if let (Some(i), Some(id)) = (g["index"].as_u64(), g["id"].as_str()) {
+            id_of.insert(i as u32, id.to_string());
+        }
+    }
+
+    // The forefield of every surveyed glacier: ice-free cells of the older extent, given to the surveyed
+    // glacier nearest through that extent, with their position between the two outlines.
+    let ice: Vec<usize> = (0..surveyed.len()).filter(|&k| surveyed[k] != 0).collect();
+    let extent: Vec<bool> = older
+        .iter()
+        .zip(&surveyed)
+        .map(|(o, s)| *o != 0 || *s != 0)
+        .collect();
+    let (to_survey, nearest) = distance_within(&extent, &ice, survey.rows, survey.cols);
+    let cols = survey.cols;
+    let outside: Vec<usize> = (0..extent.len())
+        .filter(|&k| {
+            !extent[k]
+                && [k.wrapping_sub(1), k + 1, k.wrapping_sub(cols), k + cols]
+                    .iter()
+                    .any(|&j| extent.get(j).is_some_and(|e| *e))
+        })
+        .collect();
+    let forefield: Vec<bool> = extent
+        .iter()
+        .zip(&surveyed)
+        .map(|(e, s)| *e && *s == 0)
+        .collect();
+    let (to_margin, _) = distance_within(&forefield, &outside, survey.rows, survey.cols);
+
+    let mut parts: Vec<Part> = Vec::new();
+    let mut index: BTreeMap<(usize, String), usize> = BTreeMap::new();
+    for r in &rows {
+        let k = *index.entry((r.unit, r.glacier.clone())).or_insert_with(|| {
+            parts.push(Part {
+                unit: r.unit,
+                outline: r.glacier.clone(),
+                bands: Vec::new(),
+                forefield: Vec::new(),
+            });
+            parts.len() - 1
+        });
+        parts[k].bands.push(r.clone());
+    }
+    // Median surface elevation of every part: the retreat takes next to nothing from above it, so cells
+    // higher up (outline differences at the headwall) are not given back.
+    let median: Vec<f64> = parts
+        .iter()
+        .map(|p| {
+            let mut b: Vec<(f64, f64)> = p
+                .bands
+                .iter()
+                .map(|b| (b.elevation_m, b.area_km2))
+                .collect();
+            b.sort_by(|a, b| a.0.total_cmp(&b.0));
+            let half = 0.5 * p.area_km2();
+            let mut below = 0.0;
+            b.iter()
+                .find(|(_, a)| {
+                    below += a;
+                    below >= half
+                })
+                .map_or(f64::INFINITY, |(z, _)| *z)
+        })
+        .collect();
+    let (mut available, mut dropped) = (0usize, 0usize);
+    for k in (0..extent.len()).filter(|&k| forefield[k] && to_survey[k].is_finite()) {
+        let z = dem.data[k];
+        let part = id_of
+            .get(&surveyed[nearest[k]])
+            .and_then(|id| index.get(&(labels[k], id.clone())));
+        match part {
+            Some(&p) if z.is_finite() && z <= median[p] => {
+                available += 1;
+                parts[p].forefield.push(ForefieldCell {
+                    cell: k,
+                    elevation_m: z,
+                    position: glacier_start::interpolation_position(to_survey[k], to_margin[k]),
+                });
+            }
+            _ => dropped += 1,
+        }
+    }
+    for p in &mut parts {
+        p.forefield
+            .sort_by(|a, b| a.position.total_cmp(&b.position));
+    }
+    let cell_km2 = (cell_m / 1000.0).powi(2);
+    let band_m: f64 = options.get("band-m", 50.0)?;
+    println!(
+        "{} parts, {:.1} km2 and {:.2} km3 at the survey; forefield {:.1} km2 ({:.1} km2 above the median \
+         elevation, in other units or apart from the surveyed ice left out)",
+        parts.len(),
+        parts.iter().map(Part::area_km2).sum::<f64>(),
+        parts.iter().map(Part::volume_km3).sum::<f64>(),
+        available as f64 * cell_km2,
+        dropped as f64 * cell_km2
+    );
+    let result = glacier_start::match_survey(
+        &parts,
+        cell_km2,
+        band_m,
+        options.get("iterations", 30)?,
+        options.get("match-tolerance", 0.002)?,
+        |rows| {
+            let mut l = layer.clone();
+            l.replace_glaciers(rows)?;
+            if with_snow {
+                start_snow(&mut l, &inputs.dates, &inputs.forcing);
+            }
+            // The year end of `date` closes the last year before the survey.
+            let ends = history(&mut l, inputs, days, engine)?;
+            if let Some((d, e)) = ends.last() {
+                println!(
+                    "{d}: {:.1} km2, {:.3} km3",
+                    e.area_after_km2,
+                    l.ice_volume_km3()
+                );
+            }
+            Ok(glacier_start::part_volumes(&l))
+        },
+    )?;
+    println!(
+        "volume error at the survey per iteration: {}",
+        result
+            .error
+            .iter()
+            .map(|e| format!("{e:.4}"))
+            .collect::<Vec<_>>()
+            .join(" ")
+    );
+
+    // The table, with the terrain of the added forefield bands.
+    let latitude = crate::read_f32(&need("latitude-raster")?)?;
+    let mut out = Vec::new();
+    for (p, &x) in parts.iter().zip(&result.excess_km3) {
+        for mut b in glacier_start::start_geometry(p, x, cell_km2, band_m) {
+            if !b.cells.is_empty() {
+                let mut radiation = upstream_sim::glacier_terrain::BandRadiation::default();
+                let (mut slope, mut n) = (0.0, 0usize);
+                for &k in &b.cells {
+                    if let Some(g) = upstream_sim::glacier_albedo::gradient(&dem, cell_m, k) {
+                        radiation.add(
+                            f64::from(latitude[k]),
+                            g,
+                            &upstream_sim::glacier_terrain::horizon(&dem, cell_m, k),
+                        );
+                        slope += g.0.hypot(g.1).atan().to_degrees();
+                        n += 1;
+                    }
+                }
+                b.row.radiation =
+                    radiation.factors(upstream_sim::glacier::TERRAIN_DIFFUSE_FRACTION);
+                b.row.slope_deg = (n > 0).then(|| slope / n as f64);
+            }
+            out.push(b.row);
+        }
+    }
+    let dir = need("start-out")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{dir}/glacier-bands.csv"),
+        glacier_layer::write_band_rows(&out),
+    )
+    .map_err(|e| e.to_string())?;
+    println!(
+        "start: {:.1} km2, {:.2} km3 ({} bands); wrote {dir}/glacier-bands.csv",
+        out.iter().map(|r| r.area_km2).sum::<f64>(),
+        out.iter()
+            .map(|r| r.area_km2 * r.thickness_m.unwrap_or(0.0) / 1000.0)
+            .sum::<f64>(),
+        out.len()
+    );
+    Ok(out)
+}
+
+/// Band rows of `--glaciers` with the precipitation factor of their group for which the modelled area
+/// of the group at `date` meets the later inventory.
+fn fit_balance(
+    inputs: &Inputs,
+    options: &Options,
+    layer: &GlacierLayer,
+    date: &str,
+    engine: Option<&GpuGlacierHourly>,
+) -> Result<Vec<BandRow>, String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("--fit-date needs --{k}"))
+    };
+    let table = need("glaciers")?;
+    let mut rows = glacier_layer::parse_band_rows(
+        &fs::read_to_string(&table).map_err(|e| format!("{table}: {e}"))?,
+    )?;
+    glacier_layer::fill_thickness(&mut rows, glacier_layer::ThicknessShape::Plastic)?;
+    let days = inputs
+        .dates
+        .iter()
+        .position(|d| d == date)
+        .ok_or(format!("--fit-date {date} is not a day of the package"))?
+        + 1;
+    if crate::glacier_cmd::calendar_day(date) != layer.year_start_doy {
+        return Err(format!(
+            "--fit-date {date} does not start a hydrological year"
+        ));
+    }
+    let groups_path = need("groups")?;
+    let group_of: BTreeMap<String, String> = fs::read_to_string(&groups_path)
+        .map_err(|e| format!("{groups_path}: {e}"))?
+        .lines()
+        .skip(1)
+        .filter_map(|l| l.split_once(','))
+        .map(|(o, g)| (o.trim().to_string(), g.trim().to_string()))
+        .collect();
+    let mut names: Vec<String> = rows
+        .iter()
+        .map(|r| {
+            group_of
+                .get(&r.glacier)
+                .cloned()
+                .ok_or(format!("{groups_path}: no group for outline {}", r.glacier))
+        })
+        .collect::<Result<_, _>>()?;
+    names.sort();
+    names.dedup();
+    let group = |outline: &str| names.binary_search(&group_of[outline]).unwrap_or(0);
+
+    // Surveyed area and the part of it that is still ice later, per group, on the cells of the units.
+    let (survey, surveyed) = read_index(&need("survey-grid")?)?;
+    let (_, later) = read_index(&need("later-grid")?)?;
+    if surveyed.len() != later.len() || surveyed.len() != inputs.net.labels.len() {
+        return Err("the rasters of --fit-date differ from the unit labels in size".into());
+    }
+    let cell_km2 = (survey.cell_size() / 1000.0).powi(2);
+    let mut id_of: BTreeMap<u32, String> = BTreeMap::new();
+    for g in survey.header["glaciers"].as_array().into_iter().flatten() {
+        if let (Some(i), Some(id)) = (g["index"].as_u64(), g["id"].as_str()) {
+            id_of.insert(i as u32, id.to_string());
+        }
+    }
+    let (mut before, mut target) = (vec![0.0; names.len()], vec![0.0; names.len()]);
+    for (k, s) in surveyed.iter().enumerate().filter(|(_, s)| **s != 0) {
+        if inputs.net.labels[k] >= inputs.net.reaches.len() {
+            continue;
+        }
+        if let Some(id) = id_of.get(s).filter(|id| group_of.contains_key(*id)) {
+            before[group(id)] += cell_km2;
+            if later[k] != 0 {
+                target[group(id)] += cell_km2;
+            }
+        }
+    }
+    let with_factors = |x: &[f64]| -> Vec<BandRow> {
+        rows.iter()
+            .map(|r| BandRow {
+                precipitation_factor: x[group(&r.glacier)],
+                ..r.clone()
+            })
+            .collect()
+    };
+    let run = |x: &[f64]| -> Result<Vec<f64>, String> {
+        let mut l = layer.clone();
+        l.replace_glaciers(&with_factors(x))?;
+        let ends = history(&mut l, inputs, days, engine)?;
+        let mut area = vec![0.0; names.len()];
+        for o in ends
+            .iter()
+            .last()
+            .into_iter()
+            .flat_map(|(_, e)| &e.by_outline)
+        {
+            area[group(&o.id)] += o.area_after_km2;
+        }
+        Ok(area)
+    };
+    let fitted = glacier_balance_fit::fit(
+        &target,
+        glacier_balance_fit::FACTOR_RANGE,
+        options.get("fit-steps", 10)?,
+        run,
+    )?;
+    let mut csv = String::from("group,surveyed_km2,later_km2,modelled_km2,precipitation_factor\n");
+    for (g, name) in names.iter().enumerate() {
+        csv.push_str(&format!(
+            "{name},{:.2},{:.2},{:.2},{:.4}\n",
+            before[g], target[g], fitted.modelled[g], fitted.factor[g]
+        ));
+    }
+    let out = with_factors(&fitted.factor);
+    let dir = need("fit-out")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{dir}/glacier-bands.csv"),
+        glacier_layer::write_band_rows(&out),
+    )
+    .map_err(|e| e.to_string())?;
+    fs::write(format!("{dir}/precipitation-factors.csv"), &csv).map_err(|e| e.to_string())?;
+    println!("{csv}wrote {dir}/glacier-bands.csv");
+    Ok(out)
+}

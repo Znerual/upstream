@@ -516,9 +516,11 @@ impl Landscape {
         if has("glaciers") {
             let gdir = root.join("glaciers");
             let rows = glacier_layer::parse_band_rows(&read(&gdir.join("glacier-bands.csv"))?)?;
-            let start = fs::read_to_string(gdir.join("glaciers.json"))
+            let meta = fs::read_to_string(gdir.join("glaciers.json"))
                 .ok()
-                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+            let start = meta
+                .as_ref()
                 .and_then(|v| v["hydrological_year_start"].as_str().map(str::to_string))
                 .unwrap_or_else(|| "10-01".into());
             let values = fs::read_to_string(dir.join("params.txt"))
@@ -538,6 +540,10 @@ impl Landscape {
             let mut config = GlacierConfig::from_named(|k| values.get(k).copied());
             config.year_start_doy =
                 doy_of_month_day(&start).ok_or("bad hydrological year start")?;
+            config.survey_year = meta
+                .as_ref()
+                .and_then(|v| v[upstream_sim::glacier_config::HOLD_KEY].as_i64())
+                .map(|y| y as i32);
             if config.albedo_weight.is_some() && landscape.ice_albedo.is_none() {
                 return Err(
                     "params.txt: the glacier parameters were fitted with an observed ice albedo \
