@@ -5,12 +5,13 @@
 //! without it has the daily maximum as its peak). The observed side: the monthly maxima of the
 //! instantaneous discharge and the daily means of eHYD (CC BY 4.0) for the same years.
 //!
-//! Usage: flood_peaks <package dir> <gauges csv> <eHYD owf dir> <out csv> [first year] [last year]
+//! Usage: flood_peaks <package dir> <gauges csv> <eHYD owf dir> <out csv> [first year] [last year] [regions]
 //!
 //! The gauges csv has the columns `hzb,name,river,unit,area_km2,unit_area_km2` (the validation
 //! table of the country runs, `data/processed/austria/validation-*/validation.csv`); a gauge is used
 //! when the upstream area of its unit agrees with `unit_area_km2` and eHYD has at least ten years of
-//! both series in the period. Prints one line per gauge and the medians per size class.
+//! both series in the period. Set `UPSTREAM_DEV_KEEP_OFFICE=1`: the passive player otherwise loses an
+//! election before the years of the comparison and the run ends without any. Prints one line per gauge and the medians per size class.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -82,8 +83,11 @@ fn main() {
     let first: i32 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(2006);
     let last: i32 = args.get(6).and_then(|s| s.parse().ok()).unwrap_or(2019);
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let regions = args
+        .get(7)
+        .map_or_else(|| root.join("regions"), std::path::PathBuf::from);
     let t0 = std::time::Instant::now();
-    let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
+    let (mut c, mut g) = Campaign::load(dir, &regions, "austria", 1).unwrap();
     println!(
         "{}: {} units, {}; loaded in {:.0} s",
         dir.display(),
@@ -147,7 +151,13 @@ fn main() {
         if g.current_date().is_none() {
             break;
         }
-        let Ok(out) = c.advance(&mut g) else { break };
+        let out = match c.advance(&mut g) {
+            Ok(out) => out,
+            Err(e) => {
+                eprintln!("the run ended early: {e} (set UPSTREAM_DEV_KEEP_OFFICE=1)");
+                break;
+            }
+        };
         let start = out.report.start;
         if start.year > last {
             break;
@@ -185,7 +195,7 @@ fn main() {
         (1000.0, 10_000.0),
         (10_000.0, f64::INFINITY),
     ];
-    let mut by_class: Vec<[Vec<f64>; 4]> = vec![Default::default(); classes.len()];
+    let mut by_class: Vec<[Vec<f64>; 6]> = vec![Default::default(); classes.len()];
     for (k, gauge) in gauges.iter().enumerate() {
         let years: Vec<i32> = (first..=last)
             .filter(|y| {
@@ -234,6 +244,8 @@ fn main() {
             by_class[ci][1].push(rs / ro);
             by_class[ci][2].push(sd / od);
             by_class[ci][3].push(rs);
+            by_class[ci][4].push((sh / oi).ln().abs());
+            by_class[ci][5].push(ro);
         }
     }
     std::fs::write(&args[4], csv).unwrap();
@@ -241,11 +253,13 @@ fn main() {
         let v = &mut by_class[ci];
         let n = v[0].len();
         println!(
-            "upstream {lo:.0}-{hi:.0} km2: {n} gauges; median simulated hourly peak / observed instantaneous {:.3}, simulated daily / observed daily {:.3}, peak-to-daily ratio simulated / observed {:.3} (median simulated ratio {:.3})",
+            "upstream {lo:.0}-{hi:.0} km2: {n} gauges; median simulated hourly peak / observed instantaneous {:.3}, simulated daily / observed daily {:.3}, peak-to-daily ratio simulated / observed {:.3} (median simulated ratio {:.3}, observed {:.3}); median |ln(peak / observed)| {:.3}",
             median(&mut v[0]),
             median(&mut v[2]),
             median(&mut v[1]),
-            median(&mut v[3])
+            median(&mut v[3]),
+            median(&mut v[5]),
+            median(&mut v[4])
         );
     }
 }

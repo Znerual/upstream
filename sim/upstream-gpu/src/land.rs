@@ -107,6 +107,7 @@ pub fn layout_constants() -> String {
         ("L_TILES", lane::TILES),
         ("L_UNIT", lane::UNIT),
         ("L_HOURS_SLOT", lane::HOURS_SLOT),
+        ("L_SATURATION_SHARE", lane::SATURATION_SHARE),
         ("T_SHARE", tile::SHARE),
         ("T_IMPERVIOUS", tile::IMPERVIOUS),
         ("T_KC_MIN", tile::KC_MIN),
@@ -143,6 +144,8 @@ pub fn layout_constants() -> String {
         ("O_BASEFLOW", out::BASEFLOW),
         ("O_STATE", out::STATE),
         ("O_SEALED", out::SEALED),
+        ("O_SURFACE", out::SURFACE),
+        ("O_EXCESS", out::EXCESS),
         ("MODE_HOURS", upstream_sim::land_batch::MODE_HOURS as usize),
         ("MODE_SYNC", upstream_sim::land_batch::MODE_SYNC as usize),
         (

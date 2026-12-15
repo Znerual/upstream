@@ -7,8 +7,9 @@
 use std::path::Path;
 
 use upstream_sim::basin::BasinDay;
+use upstream_sim::quickflow::QuickPaths;
 use upstream_sim::rain_cascade::CascadeParams;
-use upstream_sim::subdaily::{SubdailyLayer, lag_hours};
+use upstream_sim::subdaily::{SubdailyLayer, lag_hours, network_streams};
 
 use crate::calendar::Date;
 use crate::game::Game;
@@ -25,6 +26,9 @@ pub struct Settings {
     /// A flash flood follows rain: at least this much in the wettest hour of the day, mm, and
     /// the peak not before the first such hour.
     pub flash_rain_mm_h: f64,
+    /// Surface runoff and upper-zone quick flow with their own time constants, passed down the
+    /// network by the hour (`upstream_sim::quickflow`); off: one reservoir per unit.
+    pub quick_paths: bool,
 }
 
 impl Default for Settings {
@@ -34,6 +38,7 @@ impl Default for Settings {
             flash_specific_m3s_km2: 0.5,
             flash_ratio: 1.5,
             flash_rain_mm_h: 2.0,
+            quick_paths: false,
         }
     }
 }
@@ -58,6 +63,9 @@ impl Settings {
         }
         if let Some(v) = get("flash_rain_mm_h") {
             s.flash_rain_mm_h = v;
+        }
+        if let Some(v) = get("quick_paths") {
+            s.quick_paths = v > 0.5;
         }
         Ok(s)
     }
@@ -115,12 +123,11 @@ impl FlashRecord {
             if slot.as_ref().is_some_and(|p| p.peak_m3s >= h.peak_m3s) {
                 continue;
             }
-            let mean = h.quick_m3s.iter().sum::<f64>() / 24.0;
             *slot = Some(FlashPeak {
                 date,
                 peak_m3s: h.peak_m3s,
                 daily_m3s: h.daily_m3s,
-                hours_m3s: h.quick_m3s.map(|q| (h.daily_m3s + q - mean).max(0.0)),
+                hours_m3s: h.flow_m3s,
                 rain_mm: h.rain_mm,
                 storm_in_m3s: h.storm_in_m3s,
                 storm_out_m3s: h.storm_out_m3s,
@@ -159,6 +166,12 @@ impl FlashRecord {
     }
 }
 
+/// Main stream length of a catchment of `area_km2`, m: Hack (1957), `1.4 A^0.6` in miles and
+/// square miles.
+fn hack_length_m(area_km2: f64) -> f64 {
+    1.4 * (area_km2 / 2.59).powf(0.6) * 1609.0
+}
+
 /// Attaches the hourly step to the game when the region has a cascade table
 /// (`regions/<region>/rain_cascade.toml`) and the nesting settings (`regions/common/
 /// subdaily.toml`): the units with at most `nest_upstream_km2` of upstream area are nested; the
@@ -189,9 +202,7 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
     let basin = game.basin();
     let lag: Vec<f64> = (0..n)
         .map(|u| {
-            // Hack (1957): main stream length 1.4 A^0.6 (miles, square miles).
-            let a_mi2 = upstream[u] / 2.59;
-            let length_m = 1.4 * a_mi2.powf(0.6) * 1609.0;
+            let length_m = hack_length_m(upstream[u]);
             let g = &package.geometry[u];
             let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
             // The daily model releases the quick flow from the upper zone with the storage
@@ -207,7 +218,23 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
             lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3)) + 24.0 * k0.max(0.0)
         })
         .collect();
-    game.basin_mut().subdaily = Some(SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018));
+    let mut layer = SubdailyLayer::new(cascade, nested, lag, 0x5EED_0018);
+    layer.streams = network_streams(&layer.cascade, &basin.river.reaches);
+    if settings.quick_paths {
+        // Inside the unit: overland flow and the streams of its own area. The rivers of the
+        // units upstream are routed reach by reach.
+        let package = game.package();
+        let lag = (0..n)
+            .map(|u| {
+                let length_m = hack_length_m(package.reaches[u].area_km2);
+                let g = &package.geometry[u];
+                let relief = 2.0 * (g.mean_elevation_m - g.outlet_elevation_m).max(1.0);
+                lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
+            })
+            .collect();
+        layer.quick = Some(QuickPaths::new(lag));
+    }
+    game.basin_mut().subdaily = Some(layer);
     game.subdaily = FlashRecord {
         settings,
         upstream_km2: upstream,

@@ -16,7 +16,9 @@
 //! Units without nesting run the daily model unchanged; the layer costs one cascade and a few
 //! sums per nested unit and day.
 
+use crate::quickflow::{QuickDay, QuickPaths};
 use crate::rain_cascade::{CascadeParams, Rng};
+use crate::river::{Reach, RiverNetwork, upstream_areas};
 
 /// Hours of one nested unit on one day.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -28,6 +30,8 @@ pub struct UnitHours {
     /// Storm-water basins: urban inflow and throttled outflow, m3/s per hour (zero without).
     pub storm_in_m3s: [f64; 24],
     pub storm_out_m3s: [f64; 24],
+    /// Flow at the unit's outlet per hour, m3/s; its mean is the daily outflow.
+    pub flow_m3s: [f64; 24],
     /// Instantaneous peak at the unit outlet and the daily mean outflow, m3/s.
     pub peak_m3s: f64,
     pub daily_m3s: f64,
@@ -45,6 +49,12 @@ pub struct SubdailyLayer {
     /// Whether the days record the hours of the nested units ([`UnitHours`], the flash floods
     /// of the game); off in ensembles, which do not use them (the water balance is the same).
     pub record_hours: bool,
+    /// Surface runoff and upper-zone quick flow with their own time constants, passed down the
+    /// network by the hour ([`crate::quickflow`]); `None`: one reservoir per unit for the quick
+    /// part of its local runoff ([`SubdailyLayer::end_day`]).
+    pub quick: Option<QuickPaths>,
+    /// Random stream of every unit's cascade ([`storm_streams`]); empty: one per unit.
+    pub streams: Vec<usize>,
     /// Rain hours of the day before per unit (cascade neighbours).
     prev_hours: Vec<[f64; 24]>,
     /// Water in the hourly quick-flow reservoir of every unit, m3.
@@ -68,6 +78,40 @@ pub fn lag_hours(length_m: f64, slope: f64) -> f64 {
     (0.6 * kirpich_tc_hours(length_m, slope)).max(1.0)
 }
 
+/// Random stream of every unit's rain cascade when neighbouring units share their storms: the
+/// units of one headwater catchment of at most `storm_km2` of upstream area draw with the same
+/// random numbers (the stream of the catchment's outlet unit), so a burst falls in the same hours
+/// in all of them; their volumes and wetness classes still differ. Units with more upstream area
+/// keep their own stream. `upstream_km2` is the upstream area of every unit.
+pub fn storm_streams(
+    downstream: &[Option<usize>],
+    upstream_km2: &[f64],
+    storm_km2: f64,
+) -> Vec<usize> {
+    (0..downstream.len())
+        .map(|u| {
+            let mut at = u;
+            for _ in 0..downstream.len() {
+                match downstream[at] {
+                    Some(d) if upstream_km2[d] <= storm_km2 => at = d,
+                    _ => break,
+                }
+            }
+            at
+        })
+        .collect()
+}
+
+/// [`storm_streams`] of a river network with the cascade's `storm_km2`, empty (one stream per
+/// unit) when it is 0.
+pub fn network_streams(cascade: &CascadeParams, reaches: &[Reach]) -> Vec<usize> {
+    if cascade.storm_km2 <= 0.0 {
+        return Vec::new();
+    }
+    let down: Vec<Option<usize>> = reaches.iter().map(|r| r.downstream).collect();
+    storm_streams(&down, &upstream_areas(reaches), cascade.storm_km2)
+}
+
 impl SubdailyLayer {
     pub fn new(cascade: CascadeParams, nested: Vec<bool>, lag_h: Vec<f64>, seed: u64) -> Self {
         let n = nested.len();
@@ -77,6 +121,8 @@ impl SubdailyLayer {
             lag_h,
             seed,
             record_hours: true,
+            quick: None,
+            streams: Vec::new(),
             prev_hours: vec![[0.0; 24]; n],
             quick_store_m3: vec![0.0; n],
             day: 0,
@@ -100,7 +146,7 @@ impl SubdailyLayer {
             let mut rng = Rng::new(
                 self.seed
                     ^ self.day.wrapping_mul(0x9E37_79B9_7F4A_7C15)
-                    ^ (u as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
+                    ^ (self.stream(u) as u64).wrapping_mul(0xD1B5_4A32_D192_ED03),
             );
             let total = p.max(0.0);
             let hours =
@@ -109,6 +155,11 @@ impl SubdailyLayer {
             self.prev_hours[u] = hours;
             self.shape[u] = (total > 0.0).then(|| hours.map(|h| h / total));
         }
+    }
+
+    /// Random stream of unit `u`.
+    pub fn stream(&self, u: usize) -> usize {
+        self.streams.get(u).copied().unwrap_or(u)
     }
 
     /// Hourly shares of the day's rain of unit `u` (sum 1), `None` without nesting or rain.
@@ -219,7 +270,81 @@ impl SubdailyLayer {
         let mean = total_out / 86_400.0;
         let max = h.quick_m3s.iter().copied().fold(0.0, f64::max);
         h.peak_m3s = daily_m3s + (max - mean).max(0.0);
+        h.flow_m3s = h.quick_m3s.map(|q| (daily_m3s + q - mean).max(0.0));
         h
+    }
+
+    /// The hours of all units after the day by the paths of their quick flow
+    /// ([`crate::quickflow`]): `quick` the components of every unit, `storm` the hourly inflow and
+    /// outflow (m3) of its storm-water basins, `river` the network (reach lengths, velocities,
+    /// water bodies) with `velocity_ms` where it has no velocity of its own per reach, `daily_m3s`
+    /// the daily outflows.
+    pub fn end_day_by_paths(
+        &mut self,
+        quick: &[QuickDay],
+        storm: &[Option<([f64; 24], [f64; 24])>],
+        river: &RiverNetwork,
+        velocity_ms: f64,
+        daily_m3s: &[f64],
+    ) -> Vec<Option<UnitHours>> {
+        let n = quick.len();
+        let Some(mut paths) = self.quick.take() else {
+            return vec![None; n];
+        };
+        let local: Vec<[f64; 24]> = (0..n)
+            .map(|u| {
+                if !self.is_nested(u) {
+                    return [0.0; 24];
+                }
+                let rain = if self.shape(u).is_some() {
+                    self.prev_hours[u]
+                } else {
+                    [0.0; 24]
+                };
+                let out = storm[u].as_ref().map(|s| &s.1);
+                paths.unit_hours(u, &quick[u], &rain, river.reaches[u].area_km2 * 1000.0, out)
+            })
+            .collect();
+        let flows = paths.route(
+            local.clone(),
+            river.order(),
+            &|i| river.reaches[i].downstream,
+            &|i| {
+                let v = river
+                    .reach_velocity_ms
+                    .as_ref()
+                    .map_or(velocity_ms, |v| v[i]);
+                river.reaches[i].length_km / 3.6 / v.max(1e-6)
+            },
+            &|i| {
+                if river.waterbodies[i].is_some() {
+                    1.0 - river.waterbody_share.get(i).copied().unwrap_or(1.0)
+                } else {
+                    1.0
+                }
+            },
+            daily_m3s,
+        );
+        self.quick = Some(paths);
+        (0..n)
+            .map(|u| {
+                self.is_nested(u).then(|| {
+                    let mut h = UnitHours {
+                        rain_mm: self.prev_hours[u],
+                        quick_m3s: local[u].map(|q| q / 3600.0),
+                        flow_m3s: flows[u],
+                        peak_m3s: flows[u].iter().copied().fold(daily_m3s[u], f64::max),
+                        daily_m3s: daily_m3s[u],
+                        ..UnitHours::default()
+                    };
+                    if let Some((inflow, outflow)) = &storm[u] {
+                        h.storm_in_m3s = inflow.map(|x| x / 3600.0);
+                        h.storm_out_m3s = outflow.map(|x| x / 3600.0);
+                    }
+                    h
+                })
+            })
+            .collect()
     }
 }
 
@@ -295,6 +420,24 @@ mod tests {
             h.quick_m3s
         );
         assert!(h.peak_m3s < 10.0 + 1.0, "{}", h.peak_m3s);
+    }
+
+    /// Units of a small headwater catchment share its storms, larger rivers draw on their own.
+    #[test]
+    fn neighbouring_headwaters_share_the_hours_of_a_storm() {
+        // 0 and 1 drain into 2, 2 and 3 into 4.
+        let down = [Some(2), Some(2), Some(4), Some(4), None];
+        let area = [100.0, 120.0, 300.0, 200.0, 620.0];
+        assert_eq!(storm_streams(&down, &area, 500.0), vec![2, 2, 2, 3, 4]);
+        assert_eq!(storm_streams(&down, &area, 1000.0), vec![4; 5]);
+        assert_eq!(storm_streams(&down, &area, 50.0), vec![0, 1, 2, 3, 4]);
+        let mut l = SubdailyLayer::new(CascadeParams::default(), vec![true; 5], vec![1.0; 5], 3);
+        l.begin_day(&[10.0; 5], 200);
+        assert_ne!(l.shape(0), l.shape(1));
+        l.streams = storm_streams(&down, &area, 500.0);
+        l.begin_day(&[10.0; 5], 201);
+        assert_eq!(l.shape(0), l.shape(1));
+        assert_ne!(l.shape(0), l.shape(3));
     }
 
     #[test]

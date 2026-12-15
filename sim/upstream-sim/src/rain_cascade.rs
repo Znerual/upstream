@@ -60,6 +60,10 @@ impl Default for Branch {
 pub struct CascadeParams {
     pub branch: Vec<[[[Branch; VOLUMES]; 4]; 2]>,
     pub bounds_mm: Vec<[[f64; VOLUMES - 1]; 2]>,
+    /// Upstream area up to which the units of a headwater catchment share the random stream of
+    /// their cascades, so that a burst falls in the same hours in all of them
+    /// ([`crate::subdaily::storm_streams`]), km2; 0: every unit draws on its own.
+    pub storm_km2: f64,
 }
 
 impl Default for CascadeParams {
@@ -68,6 +72,7 @@ impl Default for CascadeParams {
         Self {
             branch: vec![[[[Branch::default(); VOLUMES]; 4]; 2]; LEVELS.len()],
             bounds_mm: vec![[[1.0; VOLUMES - 1]; 2]; LEVELS.len()],
+            storm_km2: 0.0,
         }
     }
 }
@@ -349,7 +354,11 @@ impl CascadeParams {
                 }
             }
         }
-        Self { branch, bounds_mm }
+        Self {
+            branch,
+            bounds_mm,
+            storm_km2: 0.0,
+        }
     }
 
     /// Disaggregates the rain of one day (`total` mm) into 24 hourly values; `before` are the
@@ -410,6 +419,9 @@ impl CascadeParams {
     /// Writes the parameters as TOML (one table per level, season, position and volume class).
     pub fn to_toml(&self, header: &str) -> String {
         let mut s = String::from(header);
+        if self.storm_km2 > 0.0 {
+            s.push_str(&format!("\nstorm_km2 = {:.1}\n", self.storm_km2));
+        }
         s.push_str("\n[bounds_mm]\n");
         for (l, m) in self.bounds_mm.iter().enumerate() {
             let row = |b: &[f64; VOLUMES - 1]| {
@@ -448,6 +460,9 @@ impl CascadeParams {
                 .or_else(|| v.as_integer().map(|i| i as f64))
                 .ok_or("rain cascade: a number is expected".to_string())
         };
+        if let Some(v) = root.get("storm_km2") {
+            p.storm_km2 = num(v)?;
+        }
         if let Some(m) = root.get("bounds_mm").and_then(toml::Value::as_table) {
             for (l, slot) in p.bounds_mm.iter_mut().enumerate() {
                 let Some(a) = m.get(&format!("level{l}")).and_then(toml::Value::as_array) else {

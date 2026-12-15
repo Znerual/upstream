@@ -384,6 +384,8 @@ impl LandCover {
             total.recharge += share * f.recharge;
             total.percolation += share * f.percolation;
             total.fast_runoff += share * f.fast_runoff;
+            total.surface_runoff += share * f.surface_runoff;
+            total.infiltration_excess += share * f.infiltration_excess;
             total.interflow += share * f.interflow;
             total.baseflow += share * f.baseflow;
         }

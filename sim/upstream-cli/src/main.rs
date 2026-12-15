@@ -1304,6 +1304,7 @@ pub(crate) fn attach_hourly(
             vec![1.0; n],
             HOURLY_SEED,
         );
+        layer.streams = upstream_sim::subdaily::network_streams(c, &model.river.reaches);
         layer.record_hours = false;
         model.subdaily = Some(layer);
     }

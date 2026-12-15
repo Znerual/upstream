@@ -14,10 +14,11 @@ use upstream_sim::groundwater::Link;
 use upstream_sim::land::{Forcing, FrostParams, Params, State};
 use upstream_sim::land_batch::LandHandle;
 use upstream_sim::landcover::{ClassTable, LandCover, LandCoverParams};
+use upstream_sim::quickflow::QuickPaths;
 use upstream_sim::rain_cascade::CascadeParams;
-use upstream_sim::river::Reach;
+use upstream_sim::river::{Reach, upstream_areas};
 use upstream_sim::soil::SoilLayers;
-use upstream_sim::subdaily::SubdailyLayer;
+use upstream_sim::subdaily::{SubdailyLayer, storm_streams};
 
 const COMMON: &str = include_str!("../../../regions/common/landcover.toml");
 const CASCADE: &str = include_str!("../../../regions/austria/rain_cascade.toml");
@@ -58,6 +59,7 @@ fn basin(case: Case) -> Basin {
     if case.layers {
         land.layers = Some(SoilLayers {
             infiltration_capacity_mm: 60.0,
+            saturation_runoff_share: 0.3,
             ..SoilLayers::default()
         });
     }
@@ -130,7 +132,13 @@ fn basin(case: Case) -> Basin {
     if case.hours {
         let cascade = CascadeParams::from_toml(CASCADE).unwrap();
         let nested: Vec<bool> = (0..UNITS).map(|u| u.is_multiple_of(2)).collect();
-        b.subdaily = Some(SubdailyLayer::new(cascade, nested, vec![2.0; UNITS], 99));
+        let mut layer = SubdailyLayer::new(cascade, nested, vec![2.0; UNITS], 99);
+        // Shared storms of the headwaters and the quick-flow paths, whose hours use the surface
+        // runoff and the infiltration excess of the land phase.
+        let down: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
+        layer.streams = storm_streams(&down, &upstream_areas(&reaches()), 60.0);
+        layer.quick = Some(QuickPaths::new(vec![2.0; UNITS]));
+        b.subdaily = Some(layer);
     }
     b
 }
@@ -161,6 +169,8 @@ fn forcing(day: usize) -> Vec<Forcing> {
 
 struct Run {
     outflow: Vec<Vec<f64>>,
+    /// Hourly peaks of the nested units, day by day.
+    peaks: Vec<f64>,
     columns: Vec<State>,
     storage: Vec<f64>,
     balance_error: f64,
@@ -171,17 +181,20 @@ fn run(mut b: Basin, days: usize) -> Run {
     let start = b.storage_mm();
     let (mut input, mut output) = (0.0, 0.0);
     let mut outflow = Vec::with_capacity(days);
+    let mut peaks = Vec::new();
     let mut storage = Vec::with_capacity(days);
     for d in 0..days {
         let day = b.step(&forcing(d));
         input += day.precipitation;
         output += day.evapotranspiration + day.outflow[UNITS - 1] * 86_400.0 / (area * 1000.0);
         outflow.push(day.outflow.clone());
+        peaks.extend(day.subdaily.iter().flatten().map(|h| h.peak_m3s));
         storage.push(b.storage_mm());
     }
     Run {
         balance_error: start + input - output - b.storage_mm(),
         outflow,
+        peaks,
         columns: b.columns.clone(),
         storage,
     }
@@ -277,6 +290,11 @@ fn land_phase_on_the_gpu_matches_the_cpu() {
                 gpu.balance_error.abs() < 1e-3,
                 "{case:?}: GPU balance error"
             );
+            let top = cpu.peaks.iter().copied().fold(1e-9, f64::max);
+            assert_eq!(cpu.peaks.len(), gpu.peaks.len());
+            for (c, g) in cpu.peaks.iter().zip(&gpu.peaks) {
+                assert!((c - g).abs() < 1e-5 * top, "{case:?}: hourly peak {c} {g}");
+            }
             for (c, g) in cpu.columns.iter().zip(&gpu.columns) {
                 assert!((c.total() - g.total()).abs() < 1e-2, "{c:?} {g:?}");
             }

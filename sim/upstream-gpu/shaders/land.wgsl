@@ -65,6 +65,8 @@ struct Fx {
     interflow: f32,
     baseflow: f32,
     sealed: f32,
+    surface: f32,
+    excess: f32,
 }
 
 fn gv(i: u32) -> f32 {
@@ -190,22 +192,25 @@ fn soil_layers(
     }
     let capacity = max(base * (1.0 - lp(l, L_REPELLENCY) * dry), 0.0);
     let rain = clamp(rain_in, 0.0, liquid);
-    var surface = 0.0;
+    var excess = 0.0;
     if (rain > 0.0) {
         if (hours) {
             let fh = max(capacity, 0.0) / 24.0;
             for (var h = 0u; h < 24u; h++) {
-                surface += max(rain * shares[h] - fh, 0.0);
+                excess += max(rain * shares[h] - fh, 0.0);
             }
         } else {
-            surface = rain * exp(-max(capacity, 0.0) / rain);
+            excess = rain * exp(-max(capacity, 0.0) / rain);
         }
     }
-    surface = min(surface, liquid);
-    let infiltrated = liquid - surface;
+    excess = min(excess, liquid);
+    let infiltrated = liquid - excess;
     let wetness = clamp(((*s).soil + (*s).subsoil) / fc, 0.0, 1.0);
-    let direct = infiltrated * powf(wetness, lp(l, L_BETA));
-    recharge += direct;
+    let contributing = powf(wetness, lp(l, L_BETA));
+    let direct = infiltrated * contributing;
+    // Saturation excess: rain on the contributing area that stays on the surface.
+    let saturation = lp(l, L_SATURATION_SHARE) * contributing * clamp(rain - excess, 0.0, infiltrated);
+    recharge += direct - saturation;
     (*s).soil += infiltrated - direct;
     recharge += cascade(s, top, sub);
     // Root water uptake, compensated after Jarvis (1989).
@@ -226,7 +231,8 @@ fn soil_layers(
     (*s).subsoil -= e2;
     (*f).recharge = recharge;
     (*f).et = e1 + e2;
-    return surface;
+    (*f).excess = excess;
+    return excess + saturation;
 }
 
 // `land::soil_and_response`.
@@ -258,6 +264,7 @@ fn soil_and_response(l: u32, t: u32, s: ptr<function, St>, f: ptr<function, Fx>,
         (*s).lower += (*f).percolation;
     }
     let above = max((*s).upper - lp(l, L_UPPER_THRESHOLD), 0.0);
+    (*f).surface = surface;
     (*f).fast = above * lp(l, L_DRAIN0) + surface;
     (*s).upper -= (*f).fast - surface;
     (*f).interflow = (*s).upper * lp(l, L_DRAIN1);
@@ -270,7 +277,7 @@ fn soil_and_response(l: u32, t: u32, s: ptr<function, St>, f: ptr<function, Fx>,
 
 // `tile::step_with_sealed`; the sealed runoff is returned in `sealed`.
 fn tile_step(l: u32, t: u32, s: ptr<function, St>, p_in: f32, temp: f32, pet: f32, hours: bool) -> Fx {
-    var o = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    var o = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     let p = max(p_in, 0.0);
     let t_rain = lp(l, L_T_RAIN);
     let t_snow = lp(l, L_T_SNOW);
@@ -316,7 +323,7 @@ fn tile_step(l: u32, t: u32, s: ptr<function, St>, p_in: f32, temp: f32, pet: f3
     }
     let kc = tp(t, T_KC_MIN) + (tp(t, T_KC_MAX) - tp(t, T_KC_MIN)) * phen;
     let demand = max(gv(G_KC_SCALE) * kc * max(pet, 0.0) * co2 - intercepted, 0.0);
-    var col = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    var col = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
     col.rain = clamp(o.rain - intercepted, 0.0, liquid_in - intercepted);
     soil_and_response(l, t, s, &col, liquid_in - intercepted, demand, hours);
     o.et = pervious * (intercepted + col.et);
@@ -324,6 +331,8 @@ fn tile_step(l: u32, t: u32, s: ptr<function, St>, p_in: f32, temp: f32, pet: f3
     o.percolation = pervious * col.percolation;
     let sealed = imp * (1.0 - disconnected) * liquid_in;
     o.fast = sealed + pervious * col.fast;
+    o.surface = sealed + pervious * col.surface;
+    o.excess = pervious * col.excess;
     o.interflow = pervious * col.interflow;
     o.baseflow = pervious * col.baseflow;
     o.sealed = sealed;
@@ -432,7 +441,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 outb[sb + h] = select(0.0, shares[h], hours);
             }
         }
-        var total = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+        var total = Fx(0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
         for (var k = 0u; k < n; k++) {
             let t = first + k;
             var s = load_state(t);
@@ -450,6 +459,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             total.recharge += share * f.recharge;
             total.percolation += share * f.percolation;
             total.fast += share * f.fast;
+            total.surface += share * f.surface;
+            total.excess += share * f.excess;
             total.interflow += share * f.interflow;
             total.baseflow += share * f.baseflow;
         }
@@ -471,5 +482,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         outb[ob + O_STATE + 4u] = a.lower;
         outb[ob + O_STATE + 5u] = a.frost;
         outb[ob + O_SEALED] = total.sealed;
+        outb[ob + O_SURFACE] = total.surface;
+        outb[ob + O_EXCESS] = total.excess;
     }
 }
