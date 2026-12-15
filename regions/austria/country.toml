@@ -439,6 +439,8 @@ hold_until_survey = true
 # inventories 2006, 2015 and 2021-2023 stay for validation); smaller outlines share the factor of their mountain group.
 balance_inventory = 1998
 balance_min_area_km2 = 1.0
+# The thousands of an outline number of these inventories are its mountain group (2125: group 2, Oetztal Alps).
+balance_group_divisor = 1000
 donor = "oetztaler-ache-tumpen"
 # The donor's parameter file decides the glacier model (temperature index or radiation, docs/modules/snow-glacier.md). A
 # radiation donor with the terrain factor needs band tables with terrain columns (upstream-cli glaciers --latitude), for

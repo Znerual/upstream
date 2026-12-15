@@ -343,7 +343,7 @@ class Country:
         with open(start, newline="") as handle:
             for r in csv.DictReader(handle):
                 area[r["glacier"]] = area.get(r["glacier"], 0.0) + float(r["area_km2"])
-        divisor = self.region["glaciers"]["group_divisor"]
+        divisor = g["balance_group_divisor"]
         fitted.parent.mkdir(parents=True, exist_ok=True)
         groups = fitted.parent / "groups.csv"
         with open(groups, "w", newline="") as handle:

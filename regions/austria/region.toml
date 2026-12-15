@@ -72,8 +72,6 @@ inventories = [
 # older inventories are also built on the surface of their own date (`glaciers/inventory-<year>-surface/`), raised by
 # the ice lost until this inventory (docs/modules/snow-glacier.md, "Start geometry").
 surface_inventory = 2015
-# The thousands of an outline number of these inventories are its mountain group (2125: group 2, Oetztal Alps).
-group_divisor = 1000
 
 [quality]
 # Country codes of the quality sources.
