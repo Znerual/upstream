@@ -4,6 +4,8 @@ extends RefCounted
 ##   save-<time>.upsave       named by the player
 ##   quick-<package>.upsave   quick save (F5), one per map
 ##   auto-<package>-<n>.upsave  automatic saves, one a year, the oldest of AUTOSAVES is replaced
+## Scenarios and the sandbox have quick and automatic saves of their own (<package>-scenario,
+## <package>-sandbox), so that an hour in the sandbox does not replace those of the campaign.
 ##
 ## UPSTREAM_LOAD=PATH|latest starts the game with a save (automated runs, and the restart of the
 ## scene when the player loads one); UPSTREAM_SAVES=DIR keeps the saves in another folder (checks).
@@ -83,16 +85,22 @@ static func new_path() -> String:
 	return path
 
 
-static func quick_path(package_dir: String) -> String:
-	return folder().path_join("quick-" + package_dir.simplify_path().get_file() + ENDING)
+static func quick_path(package_dir: String, mode := "campaign") -> String:
+	return folder().path_join("quick-" + _stem(package_dir, mode) + ENDING)
+
+
+## Name of the package and, but for the campaign, of the mode (`run_status`) in a file name.
+static func _stem(package_dir: String, mode: String) -> String:
+	var package := package_dir.simplify_path().get_file()
+	return package if mode in ["campaign", ""] else "%s-%s" % [package, mode]
 
 
 ## The path of the next automatic save: a free one of the rotation, else the oldest.
-static func auto_path(package_dir: String) -> String:
+static func auto_path(package_dir: String, mode := "campaign") -> String:
 	var oldest := ""
 	var oldest_age := []
 	for n in range(1, AUTOSAVES + 1):
-		var path := folder().path_join("auto-%s-%d%s" % [package_dir.simplify_path().get_file(), n, ENDING])
+		var path := folder().path_join("auto-%s-%d%s" % [_stem(package_dir, mode), n, ENDING])
 		if not FileAccess.file_exists(path):
 			return path
 		var api = Native.make("UpstreamActions")

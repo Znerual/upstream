@@ -198,7 +198,7 @@ func _continue() -> void:
 func _reload(main: Node, package: String) -> Node:
 	main.saves.quick_save()
 	_check((await _written(main))["ok"], "quick save of %s" % main.actions.api.run_status()["mode"])
-	main.load_save(Store.quick_path(package), package)
+	main.load_save(Store.quick_path(package, main.actions.api.run_status()["mode"]), package)
 	for i in 10:
 		await process_frame
 	return await _ready_scene()
@@ -206,6 +206,7 @@ func _reload(main: Node, package: String) -> Node:
 
 ## Mode, objectives and record of a run survive a save; a finished run is never offered to continue.
 func _runs(package: String) -> void:
+	var campaign := FileAccess.get_md5(Store.quick_path(package))
 	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")  # about the save, not about an election
 	var info: Dictionary = Native.make("UpstreamActions").modes_info(package, Actions.regions_dir(), Actions.region())
 	var open: Array = info["scenarios"].filter(func(s): return s["blocked"] == "")
@@ -226,7 +227,7 @@ func _runs(package: String) -> void:
 		return
 	var api = main.actions.api
 	_check(_same(before, {"status": api.run_status(), "debrief": api.debrief()}), "objectives and record of a saved scenario come back")
-	_check(api.save_header(Store.quick_path(package))["run_name"].begins_with("Scenario"), "the save names its scenario")
+	_check(api.save_header(Store.quick_path(package, "scenario"))["run_name"].begins_with("Scenario"), "the save names its scenario")
 	for i in 100:
 		if main.run_panel.ended():
 			break
@@ -240,7 +241,7 @@ func _runs(package: String) -> void:
 	api = main.actions.api
 	_check(main.run_panel.ended() and _same(before, api.debrief()), "a finished run comes back with its debrief")
 	_check(not api.advance_season(), "a finished run stays finished")
-	_check(Store.latest(Store.list(package))["path"] != Store.quick_path(package), "a finished run is not offered to continue")
+	_check(Store.latest(Store.list(package))["path"] != Store.quick_path(package, "scenario"), "a finished run is not offered to continue")
 	_check(api.continue_free_play() == "" and api.advance_season(), "free play after a loaded end")
 	main.queue_free()
 	await process_frame
@@ -255,6 +256,7 @@ func _runs(package: String) -> void:
 	if main == null:
 		return
 	_check(_same(status, main.actions.api.run_status()), "a sandbox keeps its mode and levers")
+	_check(FileAccess.get_md5(Store.quick_path(package)) == campaign, "the quick save of the campaign is untouched")
 	main.queue_free()
 	await process_frame
 

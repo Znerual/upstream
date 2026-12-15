@@ -174,12 +174,17 @@ func _write(path: String, label: String, wait: bool) -> String:
 	return api.save_campaign(path, label, catchment, Marshalls.variant_to_base64(collect.call()), wait)
 
 
+## Mode of the run: campaign, scenario or sandbox.
+func _mode() -> String:
+	return api.run_status().get("mode", "campaign")
+
+
 func quick_save() -> void:
-	_in_background(Store.quick_path(package_dir), "Quick save", "Quick save written (F9 loads it)")
+	_in_background(Store.quick_path(package_dir, _mode()), "Quick save", "Quick save written (F9 loads it)")
 
 
 func quick_load() -> void:
-	var path := Store.quick_path(package_dir)
+	var path := Store.quick_path(package_dir, _mode())
 	if not FileAccess.file_exists(path):
 		notice("There is no quick save of this map yet. F5 makes one.")
 		return
@@ -197,7 +202,7 @@ func season_played() -> void:
 		# The rotation looks at the files, so the save before has to be on the disk.
 		while api.save_result()["busy"]:
 			OS.delay_msec(5)
-		_in_background(Store.auto_path(package_dir), "Automatic save", "Saved automatically")
+		_in_background(Store.auto_path(package_dir, _mode()), "Automatic save", "Saved automatically")
 
 
 func _in_background(path: String, label: String, words: String) -> void:
