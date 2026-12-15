@@ -12,6 +12,7 @@ signal tool_changed
 signal selection_changed
 signal season_played
 
+const DataPaths := preload("res://scripts/data_paths.gd")
 const REGIONS_ENV := "UPSTREAM_REGIONS"
 const REGION_ENV := "UPSTREAM_REGION"
 const STRESS_ENV := "UPSTREAM_DEMAND_STRESS"
@@ -92,11 +93,12 @@ static func attach_threaded(p_sim, dir: String, screen) -> Object:
 	return controller
 
 
-## The regions directory: UPSTREAM_REGIONS, else `regions/` next to the project.
+## The regions directory: UPSTREAM_REGIONS, else `regions/` of the root (data_paths.gd: next to the
+## project, or next to the executable of a release).
 static func regions_dir() -> String:
 	var regions := OS.get_environment(REGIONS_ENV)
 	if regions == "":
-		regions = ProjectSettings.globalize_path("res://../regions").simplify_path()
+		regions = DataPaths.root_dir().path_join("regions")
 	return regions
 
 
