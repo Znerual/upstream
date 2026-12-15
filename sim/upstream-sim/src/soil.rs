@@ -53,11 +53,22 @@ use crate::land::{Fluxes, Params, State};
 pub const LAYER_BOUNDS: [(&str, f64, f64); 3] = [
     // Share of the field capacity of the reference root zone that lies in the topsoil.
     ("topsoil_share", 0.1, 0.6),
-    // Daily infiltration capacity of the reference surface, mm/day (f D of the module header).
-    ("infiltration_capacity_mm", 10.0, 500.0),
+    // Infiltration capacity of the reference surface (pasture), mm/day: 24 f of the hourly step,
+    // f D of the daily formula. The upper bound is 75 mm/h: pastures in the Stubai Valley shed 0.18
+    // of a simulated storm of 90 mm/h on average, so 74 mm/h infiltrated (Leitinger et al. 2010,
+    // Journal of Hydrology 385, 95-104). The bound of 500 mm/day held until 2026-12-15 is 21 mm/h on
+    // the hourly step, a bound of the daily formula (D about 7 wet hours) read with D = 24.
+    ("infiltration_capacity_mm", 10.0, 1800.0),
     // Critical stress index of compensated root water uptake (Jarvis 1989), dimensionless.
     ("uptake_critical", 0.3, 1.0),
 ];
+
+/// Name of the optional fixed share of saturation excess in parameter files
+/// ([`SoilLayers::saturation_runoff_share`], 0 when absent). Daily discharge does not identify it
+/// (`docs/modules/soil.md`), so it is not calibrated. Physical range 0 to 0.5: the share of new water
+/// at the flood peak was 0.46 to 0.50 on average in the Hydrological Open Air Laboratory
+/// Petzenkirchen, Lower Austria (Szeles et al. 2024, EGU24-20344), all surface paths together.
+pub const SATURATION_SHARE: &str = "saturation_runoff_share";
 
 /// Name of the switch in parameter files: `soil_layers = 1` selects the layered soil.
 pub const SWITCH: &str = "soil_layers";
@@ -90,6 +101,9 @@ pub struct SoilLayers {
     pub compaction_reference: f64,
     /// Orders of magnitude by which full compaction lowers the infiltration capacity.
     pub compaction_decades: f64,
+    /// Share of the rain on the saturated contributing area (`w^beta`) that runs off over the
+    /// surface instead of entering the upper response zone, 0 to 1.
+    pub saturation_runoff_share: f64,
     /// Largest relative loss of infiltration capacity of a dry, water-repellent topsoil, 0 to 1.
     pub repellency: f64,
     /// Topsoil wetness (store over capacity) below which repellency sets in, 0 to 1.
@@ -119,6 +133,7 @@ impl Default for SoilLayers {
             compaction: 0.0,
             compaction_reference: 0.0,
             compaction_decades: 1.0,
+            saturation_runoff_share: 0.0,
             repellency: 0.5,
             repellency_wetness: 0.4,
             rain_hours: None,
@@ -161,6 +176,7 @@ impl SoilLayers {
             .map(|((name, _, _), d)| get(name).unwrap_or(d))
             .collect();
         layers.set_calibrated(&values);
+        layers.saturation_runoff_share = get(SATURATION_SHARE).unwrap_or(0.0).clamp(0.0, 1.0);
         Some(layers)
     }
 
@@ -170,7 +186,18 @@ impl SoilLayers {
         for ((name, _, _), v) in LAYER_BOUNDS.iter().zip(self.calibrated()) {
             text.push_str(&format!("{name} = {v:.4}\n"));
         }
+        text.push_str(&self.fixed_named());
         text
+    }
+
+    /// Parameter-file lines of the values that are set but not calibrated (the share of
+    /// saturation excess when it is in use).
+    pub fn fixed_named(&self) -> String {
+        if self.saturation_runoff_share > 0.0 {
+            format!("{SATURATION_SHARE} = {}\n", self.saturation_runoff_share)
+        } else {
+            String::new()
+        }
     }
 
     /// Capacities of the topsoil and the subsoil, mm, for a column with field capacity `fc`.
@@ -255,8 +282,8 @@ fn cascade(state: &mut State, top: f64, sub: f64) -> f64 {
 /// One day of the layered soil for a liquid input `liquid` (mm, rain plus melt reaching the
 /// ground) of which `rain` is rain, and the evaporative demand `pet` (mm). `state.soil` is the
 /// topsoil and `state.subsoil` the subsoil. Sets `f.recharge` and `f.evapotranspiration` and
-/// returns the infiltration excess (surface runoff of the day, mm), which the caller adds to
-/// the fast runoff.
+/// returns the surface runoff of the day (mm), the infiltration excess (also in
+/// `f.infiltration_excess`) and the saturation excess, which the caller adds to the fast runoff.
 pub fn step(
     params: &Params,
     layers: &SoilLayers,
@@ -275,15 +302,24 @@ pub fn step(
     let w1 = (state.soil / top).clamp(0.0, 1.0);
     let capacity = layers.infiltration_capacity(w1);
     let rain = rain.clamp(0.0, liquid);
-    let surface = match &layers.rain_hours {
+    let excess = match &layers.rain_hours {
         Some(shares) => hourly_infiltration_excess(rain, shares, capacity),
         None => infiltration_excess(rain, capacity),
     }
     .min(liquid);
-    let infiltrated = liquid - surface;
+    let infiltrated = liquid - excess;
     let wetness = ((state.soil + state.subsoil) / fc).clamp(0.0, 1.0);
-    let direct = infiltrated * wetness.powf(params.beta);
-    recharge += direct;
+    let contributing = wetness.powf(params.beta);
+    let direct = infiltrated * contributing;
+    // Saturation excess: rain on the contributing area that stays on the surface.
+    let saturation = if layers.saturation_runoff_share > 0.0 {
+        layers.saturation_runoff_share.min(1.0)
+            * contributing
+            * (rain - excess).clamp(0.0, infiltrated)
+    } else {
+        0.0
+    };
+    recharge += direct - saturation;
     state.soil += infiltrated - direct;
     recharge += cascade(state, top, sub);
 
@@ -303,7 +339,8 @@ pub fn step(
     state.subsoil -= e2;
     f.recharge = recharge;
     f.evapotranspiration = e1 + e2;
-    surface
+    f.infiltration_excess = excess;
+    excess + saturation
 }
 
 #[cfg(test)]
@@ -482,6 +519,40 @@ mod tests {
         assert!((t_ref - t_deep).abs() < 1e-12 && s_deep > s_ref);
     }
 
+    /// Saturation excess: rain on the contributing area `A_s = w^beta` (Gao et al. 2019, HESS 23,
+    /// 787-809, eq. 1) runs off over the surface by the given share; the soil keeps the same
+    /// water and the balance closes.
+    #[test]
+    fn saturation_excess_is_a_share_of_the_rain_on_the_contributing_area() {
+        let storm = Forcing {
+            precipitation: 30.0,
+            temperature: 18.0,
+            pet: 0.0,
+        };
+        let run = |share: f64| {
+            let params = Params {
+                beta: 2.0,
+                ..layered(SoilLayers {
+                    infiltration_capacity_mm: 1e9,
+                    saturation_runoff_share: share,
+                    ..SoilLayers::default()
+                })
+            };
+            let mut state = params.initial_state(0.6, 10.0);
+            let before = state.total();
+            let f = land::step(&params, &mut state, storm);
+            assert!((before + 30.0 - f.runoff() - state.total()).abs() < 1e-9);
+            (f, state.soil + state.subsoil)
+        };
+        let (none, soil) = run(0.0);
+        let (some, soil_some) = run(0.4);
+        assert_eq!(none.surface_runoff, 0.0);
+        assert!((some.surface_runoff - 0.4 * 0.6f64.powi(2) * 30.0).abs() < 1e-9);
+        assert_eq!(some.infiltration_excess, 0.0);
+        assert!((some.recharge + some.surface_runoff - none.recharge).abs() < 1e-9);
+        assert!((soil - soil_some).abs() < 1e-12);
+    }
+
     /// Behaviour test of the game lever: the same storm on a compacted surface gives more fast
     /// runoff than on an open one.
     #[test]
@@ -643,6 +714,7 @@ mod tests {
             topsoil_share: 0.25,
             infiltration_capacity_mm: 80.0,
             uptake_critical: 0.5,
+            saturation_runoff_share: 0.2,
             ..SoilLayers::default()
         };
         let text = layers.to_named();

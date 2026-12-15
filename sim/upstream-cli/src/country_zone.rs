@@ -57,11 +57,12 @@ fn vector_bounds() -> Vec<(&'static str, f64, f64)> {
     b
 }
 
-/// The parameter set of a zone vector.
-fn decode_set(x: &[f64]) -> ParamSet {
+/// The parameter set of a zone vector; `template` gives the values of the layered soil that are not
+/// calibrated (the share of saturation excess of the start set).
+fn decode_set(x: &[f64], template: &soil::SoilLayers) -> ParamSet {
     let (mut basin, aquifer) = decode(x, true);
     let start = land::PARAM_BOUNDS.len() + 1 + AQUIFER_BOUNDS.len() + karst::KARST_BOUNDS.len();
-    let mut layers = soil::SoilLayers::default();
+    let mut layers = template.clone();
     layers.set_calibrated(&x[start..start + soil::LAYER_BOUNDS.len()]);
     basin.land.layers = Some(layers);
     ParamSet {
@@ -286,7 +287,7 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
     let evaluations: usize = options.get("calibrate", 0)?;
     if evaluations > 0 {
         let t = std::time::Instant::now();
-        let (first, snow_units) = simulate(&decode_set(&x), cal.end)?;
+        let (first, snow_units) = simulate(&decode_set(&x, &layers), cal.end)?;
         println!(
             "start objective {objective_name}: {:.4} (one evaluation {:.1} s; {snow_units} zone units with perennial snow)",
             score(&first, cal.clone()),
@@ -296,7 +297,7 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         let mut rng = calibrate::Rng::new(options.get("seed", 1)?);
         let parallel = options.parallel()?;
         let result = calibrate::dds_parallel(
-            |v: &[f64]| match simulate(&decode_set(v), cal.end) {
+            |v: &[f64]| match simulate(&decode_set(v, &layers), cal.end) {
                 // Snow that never melts in the zone is a sink, not a fit.
                 Ok((sims, 0)) => {
                     let k = score(&sims, cal.clone());
@@ -335,9 +336,9 @@ pub fn calibrate(units_dir: &str, options: &Options) -> Result<(), String> {
         .zip(&x)
         .map(|((n, _, _), v)| format!("{n} = {v:.4}\n"))
         .collect();
-    text.push_str(&format!("{} = 1\n", soil::SWITCH));
+    text.push_str(&format!("{} = 1\n{}", soil::SWITCH, layers.fixed_named()));
     fs::write(format!("{out}/params.txt"), &text).map_err(|e| e.to_string())?;
-    let (sims, snow_units) = simulate(&decode_set(&x), dates.len())?;
+    let (sims, snow_units) = simulate(&decode_set(&x, &layers), dates.len())?;
     log.push_str(&format!(
         "zone units with perennial snow (snow on 30 September in at least half of the years): {snow_units}\n"
     ));
@@ -404,15 +405,27 @@ mod tests {
             .zip(&x)
             .map(|((n, _, _), v)| format!("{n} = {v}\n"))
             .collect();
-        text.push_str(&format!("{} = 1\n", soil::SWITCH));
+        let template = soil::SoilLayers {
+            saturation_runoff_share: 0.15,
+            ..soil::SoilLayers::default()
+        };
+        text.push_str(&format!("{} = 1\n{}", soil::SWITCH, template.fixed_named()));
         let path = std::env::temp_dir().join(format!("zone-{}.txt", std::process::id()));
         fs::write(&path, text).unwrap();
         let read = ParamSet::read(path.to_str().unwrap()).unwrap();
         fs::remove_file(&path).ok();
-        let set = decode_set(&x);
+        let set = decode_set(&x, &template);
         assert_eq!(read.basin, set.basin);
         assert_eq!(read.aquifer, set.aquifer);
         assert_eq!(read.karst, set.karst);
-        assert!(read.basin.land.layers.is_some());
+        let share = |s: &ParamSet| {
+            s.basin
+                .land
+                .layers
+                .as_ref()
+                .map(|l| l.saturation_runoff_share)
+        };
+        assert_eq!(share(&read), Some(0.15));
+        assert_eq!(share(&read), share(&set));
     }
 }

@@ -141,37 +141,70 @@ def step_cache(args) -> None:
 
 
 def step_params(args) -> None:
-    """The committed parameter sets (regions/<region>/params/) where the pipeline reads them."""
-    copied = 0
+    """The committed parameter sets (regions/<region>/params/) where the pipeline reads them; files that differ are
+    updated."""
+    pairs = []
     for kind in ("donor-calibration", "zone-calibration"):
         for src in sorted((PARAMS / kind).rglob("*.txt")):
-            dst = ROOT / "data/processed" / REGION / kind / src.relative_to(PARAMS / kind)
-            copied += copy_new(src, dst)
+            pairs.append((src, ROOT / "data/processed" / REGION / kind / src.relative_to(PARAMS / kind)))
     for name in PACKAGES:
         base = PARAMS / "catchments" / name
         units = ROOT / "data/processed" / name / "units-200"
         # The selected set (params-basin-karst.txt, or params-basin-karst-glacier.txt for a glacier catchment) and
         # params-source.txt naming the run it came from.
         for src in sorted(base.glob("params-*.txt")):
-            copied += copy_new(src, units / src.name)
+            pairs.append((src, units / src.name))
         # The seeds of the calibration variants (soil/, glacier-acc/, ...) next to the catchment's data.
         for src in sorted(p for p in base.rglob("params.txt") if p.parent != base):
-            copied += copy_new(src, ROOT / "data/processed" / name / src.relative_to(base))
-    print(f"{copied} parameter files in place")
+            pairs.append((src, ROOT / "data/processed" / name / src.relative_to(base)))
+    sync_params(pairs, ROOT, stale_links_ok=args.quick)
 
 
-def copy_new(src: pathlib.Path, dst: pathlib.Path) -> int:
-    if dst.exists() or not src.exists():
-        return 0
-    # Never write through a link into a data cache (the --quick path links data/processed/<entry>).
-    for parent in dst.parents:
-        if parent == ROOT:
-            break
+def sync_params(pairs: list, root: pathlib.Path, stale_links_ok: bool = False) -> dict:
+    """Copies every committed parameter file `src` to `dst` (pairs) unless it is there with the same content. A file
+    that differs is replaced and its old content kept beside it as `<name>.replaced` (a local calibration that was
+    never committed is not lost). A file behind a link below `root` (the --quick path links data/processed/<entry>
+    into a data cache) is never written: the step fails and names the files that are missing or differ there, or
+    only prints them with `stale_links_ok`. Returns the counts of `copied`, `updated` and `linked` (stale) files."""
+    count = {"copied": 0, "updated": 0, "linked": 0}
+    stale = []
+    for src, dst in pairs:
+        content = src.read_bytes()
+        present = dst.exists()
+        if present and dst.read_bytes() == content:
+            continue
+        if behind_link(dst, root):
+            stale.append(dst)
+            continue
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if present:
+            shutil.copyfile(dst, dst.with_name(dst.name + ".replaced"))
+            print(f"updated {dst.relative_to(root)} (the old file is kept as {dst.name}.replaced)")
+        dst.write_bytes(content)
+        count["updated" if present else "copied"] += 1
+    count["linked"] = len(stale)
+    print(f"parameter files: {count['copied']} copied, {count['updated']} updated, of {len(pairs)}")
+    if stale:
+        text = "\n".join(f"  {p.relative_to(root)}" for p in stale)
+        message = (f"{len(stale)} committed parameter files are missing or different behind a link into a data cache, "
+                   f"which this step does not write:\n{text}\nRun the step `params` in the checkout that owns the "
+                   "cache, or replace the link by a copy of the folder.")
+        if not stale_links_ok:
+            raise SystemExit(message)
+        print(f"warning: {message}")
+    return count
+
+
+def behind_link(path: pathlib.Path, root: pathlib.Path) -> bool:
+    """Whether `path` or a folder between it and `root` is a symbolic link."""
+    if path.is_symlink():
+        return True
+    for parent in path.parents:
+        if parent == root:
+            return False
         if parent.is_symlink():
-            return 0
-    dst.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(src, dst)
-    return 1
+            return True
+    return False
 
 
 def step_downloads(args) -> None:
@@ -253,6 +286,8 @@ STEPS = [
     Step("packages", step_packages.__doc__, 0.1, 0.2, False),
     Step("check", step_check.__doc__, 0.0, 0.2, True),
 ]
+# Steps that run every time, finished or not: a pull can change the committed parameter sets.
+ALWAYS = ("tools", "params", "check")
 FUNCTIONS = {
     "tools": step_tools,
     "build": step_build,
@@ -299,8 +334,7 @@ def main() -> None:
     STATE.mkdir(parents=True, exist_ok=True)
     for name in names:
         marker = STATE / f"{name}.done"
-        # Tools and checks always run; the others are skipped once finished.
-        if marker.exists() and name not in args.force and name not in ("tools", "check"):
+        if marker.exists() and name not in args.force and name not in ALWAYS:
             print(f"== {name}: done ({marker.read_text().strip()}), skipped")
             continue
         print(f"== {name}", flush=True)

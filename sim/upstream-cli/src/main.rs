@@ -1305,6 +1305,7 @@ pub(crate) fn attach_hourly(
             vec![1.0; n],
             HOURLY_SEED,
         );
+        layer.streams = upstream_sim::subdaily::network_streams(c, &model.river.reaches);
         layer.record_hours = false;
         model.subdaily = Some(layer);
     }
@@ -2004,7 +2005,14 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
         u8::from(given.get(soil::SWITCH).is_some_and(|&v| v > 0.5)),
     )? != 0
     {
-        data.soil_layers = Some(soil::SoilLayers::default());
+        data.soil_layers = Some(soil::SoilLayers {
+            // Fixed share of saturation excess (`--saturation-share`, or the parameter file).
+            saturation_runoff_share: options.get(
+                "saturation-share",
+                given.get(soil::SATURATION_SHARE).copied().unwrap_or(0.0),
+            )?,
+            ..soil::SoilLayers::default()
+        });
     }
     // Velocity growing with the upstream area above a reference (`--velocity-reference-km2`, or
     // `velocity_reference_km2` in the parameter file; docs/modules/country.md, 1.3).
@@ -2216,8 +2224,8 @@ fn run_basin(units_dir: &str, rest: &[String]) -> Result<(), String> {
             .chain(data.soil_frost.then(|| "soil_frost = 1\n".to_string()))
             .chain(
                 data.soil_layers
-                    .is_some()
-                    .then(|| format!("{} = 1\n", soil::SWITCH)),
+                    .as_ref()
+                    .map(|l| format!("{} = 1\n{}", soil::SWITCH, l.fixed_named())),
             )
             .chain(
                 data.velocity_reference_km2

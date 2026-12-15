@@ -54,6 +54,8 @@ impl Catchment {
             total.recharge += w * flux.recharge;
             total.percolation += w * flux.percolation;
             total.fast_runoff += w * flux.fast_runoff;
+            total.surface_runoff += w * flux.surface_runoff;
+            total.infiltration_excess += w * flux.infiltration_excess;
             total.interflow += w * flux.interflow;
             total.baseflow += w * flux.baseflow;
         }

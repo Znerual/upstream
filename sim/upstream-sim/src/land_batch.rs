@@ -38,9 +38,10 @@ use crate::landcover::params::ClassParams;
 /// Values per tile in the state array: snow, soil, subsoil, upper zone, lower zone, frost index.
 pub const STATE: usize = 6;
 
-/// Outputs per lane: the nine fluxes of [`Fluxes`], the aggregated column state ([`STATE`]
-/// values) and the runoff of the connected impervious surfaces (mm over the unit's land).
-pub const OUT: usize = 16;
+/// Outputs per lane: nine fluxes of [`Fluxes`], the aggregated column state ([`STATE`]
+/// values), the runoff of the connected impervious surfaces, and the surface runoff and its
+/// infiltration excess (parts of the fast runoff), mm over the unit's land.
+pub const OUT: usize = 18;
 
 /// Inputs per lane and day: precipitation, temperature, reference evapotranspiration (mm, degrees
 /// C, mm), and the lane's mode of the day (bit 0: hourly rain shares given, bit 1: synchronise the
@@ -90,12 +91,14 @@ pub mod lane {
     /// First tile and number of tiles (f32-exact integers).
     pub const FIRST_TILE: usize = 26;
     pub const TILES: usize = 27;
-    /// Index of the unit in its basin (seeds the hourly rain).
+    /// Random stream of the unit's hourly rain (`SubdailyLayer::stream`).
     pub const UNIT: usize = 28;
     /// Field capacity of the lane (the HBV store without land cover), mm.
     pub const FIELD_CAPACITY: usize = 29;
     /// Slot of the lane in the hours returned for every day of a block (`-1`: none).
     pub const HOURS_SLOT: usize = 30;
+    /// Share of the rain on the contributing area that runs off over the surface.
+    pub const SATURATION_SHARE: usize = 31;
     pub const COUNT: usize = 32;
 }
 
@@ -157,6 +160,9 @@ pub mod out {
     /// The aggregated column state starts here ([`super::STATE`] values).
     pub const STATE: usize = 9;
     pub const SEALED: usize = 15;
+    /// Surface runoff (part of [`FAST`]) and the infiltration excess in it.
+    pub const SURFACE: usize = 16;
+    pub const EXCESS: usize = 17;
 }
 
 /// Static description of a batch of lanes. Lanes are ordered member by member, unit by unit:
@@ -311,10 +317,11 @@ fn push_unit(pack: &mut LandPack, basin: &Basin, u: usize) {
     if let Some(l) = &p.layers {
         row[lane::LAYERS] = 1.0;
         row[lane::UPTAKE_CRITICAL] = l.uptake_critical;
+        row[lane::SATURATION_SHARE] = l.saturation_runoff_share.clamp(0.0, 1.0);
         row[lane::REPELLENCY] = l.repellency.clamp(0.0, 1.0);
         row[lane::REPELLENCY_WETNESS] = l.repellency_wetness;
     }
-    row[lane::UNIT] = u as f64;
+    row[lane::UNIT] = basin.subdaily.as_ref().map_or(u, |s| s.stream(u)) as f64;
     row[lane::HOURS_SLOT] = -1.0;
     let first = pack.tiles;
     // Tile rows: the tile's land parameters (as `LandCover::tile_params` derives them) give the
@@ -483,6 +490,8 @@ pub fn lane_fluxes(out_lane: &[f32]) -> Fluxes {
         recharge: v(out::RECHARGE),
         percolation: v(out::PERCOLATION),
         fast_runoff: v(out::FAST),
+        surface_runoff: v(out::SURFACE),
+        infiltration_excess: v(out::EXCESS),
         interflow: v(out::INTERFLOW),
         baseflow: v(out::BASEFLOW),
     }
@@ -622,6 +631,7 @@ struct PackKey {
     compaction: Vec<f64>,
     compaction_reference: f64,
     aquifer: bool,
+    streams: Vec<usize>,
     cover: Option<CoverKey>,
 }
 
@@ -638,6 +648,11 @@ struct CoverKey {
     classes: usize,
 }
 
+/// The random streams of the units' hourly rain (empty without the sub-daily layer).
+fn streams(b: &Basin) -> &[usize] {
+    b.subdaily.as_ref().map_or(&[], |s| &s.streams)
+}
+
 impl PackKey {
     fn matches(&self, b: &Basin, glacier: &Option<GlacierPack>) -> bool {
         self.glacier == *glacier
@@ -646,6 +661,7 @@ impl PackKey {
             && self.compaction == b.compaction
             && self.compaction_reference == b.compaction_reference
             && self.aquifer == b.aquifer.is_some()
+            && self.streams == streams(b)
             && match (&self.cover, &b.landcover) {
                 (None, None) => true,
                 (Some(k), Some(c)) => {
@@ -671,6 +687,7 @@ impl PackKey {
             compaction: b.compaction.clone(),
             compaction_reference: b.compaction_reference,
             aquifer: b.aquifer.is_some(),
+            streams: streams(b).to_vec(),
             cover: b.landcover.as_ref().map(|c| CoverKey {
                 shares: c.shares.clone(),
                 disconnected: c.disconnected.clone(),

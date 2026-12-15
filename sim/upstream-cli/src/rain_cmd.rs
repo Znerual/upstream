@@ -8,6 +8,9 @@
 //!   disaggregates the observed daily totals of the stations and compares the hourly statistics
 //!   (share of the wettest hour, wet hours, annual maximum hour, 99th percentile of wet hours) with
 //!   the observed ones.
+//! - `upstream-cli rain coherence --dir DIR --stations ID:LAT:LON,... [--min-mm 10]` compares the
+//!   hours of heavy days between stations (correlation of the hourly shares by distance): how far
+//!   neighbouring units share a storm (`storm_km2` of the cascade table).
 
 use std::collections::BTreeMap;
 use std::fs;
@@ -20,11 +23,12 @@ use crate::Options;
 pub fn run(args: &[String]) -> Result<(), String> {
     let (sub, rest) = args
         .split_first()
-        .ok_or("rain needs a step: cascade-fit or cascade-check")?;
+        .ok_or("rain needs a step: cascade-fit, cascade-check or coherence")?;
     let options = Options::parse(rest)?;
     match sub.as_str() {
         "cascade-fit" => fit(&options),
         "cascade-check" => check(&options),
+        "coherence" => coherence(&options),
         other => Err(format!("unknown rain step {other}")),
     }
 }
@@ -209,5 +213,82 @@ fn check(options: &Options) -> Result<(), String> {
         100.0 * rel[2],
         100.0 * rel[3]
     );
+    Ok(())
+}
+
+/// Correlation of two series of equal length.
+fn correlation(a: &[f64; 24], b: &[f64; 24]) -> f64 {
+    let mean = |v: &[f64; 24]| v.iter().sum::<f64>() / 24.0;
+    let (ma, mb) = (mean(a), mean(b));
+    let (mut ab, mut aa, mut bb) = (0.0, 0.0, 0.0);
+    for (x, y) in a.iter().zip(b) {
+        ab += (x - ma) * (y - mb);
+        aa += (x - ma).powi(2);
+        bb += (y - mb).powi(2);
+    }
+    if aa > 0.0 && bb > 0.0 {
+        ab / (aa * bb).sqrt()
+    } else {
+        0.0
+    }
+}
+
+fn coherence(options: &Options) -> Result<(), String> {
+    let dir: String = options.get("dir", String::new())?;
+    let min_mm: f64 = options.get("min-mm", 10.0)?;
+    let (first, last): (i32, i32) = (options.get("first", 2008)?, options.get("last", 2023)?);
+    let mut sites = Vec::new();
+    for item in stations(options)? {
+        let parts: Vec<&str> = item.split(':').collect();
+        let number = |k: usize| parts.get(k).and_then(|v| v.parse::<f64>().ok());
+        let (Some(lat), Some(lon)) = (number(1), number(2)) else {
+            return Err(format!("--stations ID:LAT:LON expected, got {item}"));
+        };
+        let days: BTreeMap<(i32, u32), [f64; 24]> =
+            read_station(Path::new(&dir), parts[0], first, last)?
+                .into_iter()
+                .filter_map(|(y, doy, h)| Some(((y, doy), h?)))
+                .filter(|(_, h)| h.iter().sum::<f64>() >= min_mm)
+                .collect();
+        sites.push((lat, lon, days));
+    }
+    // Distance classes, km: pairs, common days, sum of the pair means of the correlation.
+    let classes = [10.0, 20.0, 30.0, 40.0, 60.0, 100.0];
+    for (season, name) in [(1, "April to September"), (0, "October to March")] {
+        let mut acc = vec![(0usize, 0usize, 0.0f64, 0.0f64); classes.len()];
+        for (i, a) in sites.iter().enumerate() {
+            for b in &sites[i + 1..] {
+                let km_per_degree = 111.2;
+                let dy = (a.0 - b.0) * km_per_degree;
+                let dx = (a.1 - b.1) * km_per_degree * (0.5 * (a.0 + b.0)).to_radians().cos();
+                let km = dx.hypot(dy);
+                let Some(class) = classes.iter().position(|c| km <= *c) else {
+                    continue;
+                };
+                let r: Vec<f64> =
+                    a.2.iter()
+                        .filter(|(day, _)| upstream_sim::rain_cascade::season_of(day.1) == season)
+                        .filter_map(|(day, h)| Some(correlation(h, b.2.get(day)?)))
+                        .collect();
+                if r.len() >= 15 {
+                    let slot = &mut acc[class];
+                    slot.0 += 1;
+                    slot.1 += r.len();
+                    slot.2 += r.iter().sum::<f64>() / r.len() as f64;
+                    slot.3 += km;
+                }
+            }
+        }
+        println!("{name}, days with at least {min_mm} mm at both stations:");
+        for (c, (pairs, days, r, km)) in classes.iter().zip(acc) {
+            if pairs > 0 {
+                println!(
+                    "  up to {c:>3.0} km: {pairs} pairs (mean {:.0} km, {days} days), mean correlation of the hours {:.2}",
+                    km / pairs as f64,
+                    r / pairs as f64
+                );
+            }
+        }
+    }
     Ok(())
 }

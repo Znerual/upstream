@@ -3,10 +3,11 @@
 Roadmap item 18 (`docs/design.md`, section 9). Code: `sim/upstream-sim/src/rain_cascade.rs` (daily-to-hourly rain
 cascade, its fit and statistics), `subdaily.rs` (the nested layer), `soil.rs` (`SoilLayers::rain_hours`,
 `hourly_infiltration_excess`), `stormwater.rs` (`DetentionBasin::step_hours`), the nesting in `basin.rs`
-(`Basin::subdaily`, `BasinDay::subdaily`); CLI `sim/upstream-cli/src/rain_cmd.rs`; game
+(`Basin::subdaily`, `BasinDay::subdaily`), `quickflow.rs` (quick flow by its paths, section 2.1); CLI `sim/upstream-cli/src/rain_cmd.rs`; game
 `sim/upstream-godot/src/subdaily_game.rs` (attach, season peaks, messages, inspector rows), `views.gd flash_chart`.
 Tables: `regions/austria/rain_cascade.toml` (fitted), `regions/common/subdaily.toml` (nesting, flash-flood thresholds).
-Validation: `docs/validation/` (entry "Sub-daily hydrology: rain cascade and flash-flood peaks").
+Validation: `docs/validation/` (entries "Sub-daily hydrology: rain cascade and flash-flood peaks" and "Flood peaks:
+surface runoff and upper-zone quick flow with their own time constants").
 
 ## 1. Hourly rain
 
@@ -28,6 +29,14 @@ wet day 9.7 % high (validation entries). The Beta splits draw their gamma variat
 2026-11-25 the acceptance test had `- d ln v` instead of `+ d ln v` (gamma draws at about 0.6 times their mean, Beta
 splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same check.
 
+**Shared storms** (`storm_km2`, a key of the cascade table; 0 or absent: every unit draws its own hours). With a value
+above 0 all units of a headwater catchment up to this size draw from one random stream (`subdaily::storm_streams`), so
+a burst falls on them in the same hours (each still has its own daily rain). Measured with `upstream-cli rain
+coherence` on the twelve stations above (2008-2023, days with at least 10 mm at both stations): mean correlation of the
+hours between two stations 0.64 at 18 km, 0.57 at 26 km, 0.49 at 34 km, 0.40 at 50 km and 0.31 at 77 km in summer; 0.72,
+0.70, 0.58, 0.55 and 0.46 in winter. Independent draws give about 0. The mean distance between two points of a
+catchment of 500 km2 is about 11 km, inside the first class.
+
 ## 2. Nesting
 
 `Basin::subdaily` (`SubdailyLayer`): a list of nested units, the lag of each, a seed. Every day:
@@ -41,7 +50,7 @@ splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same 
    in the rain's hourly shares, the throttle releasing `1 - exp(-1 / (24 T))` of the store each hour, spilling above the
    volume within the hour. The throttle now cuts the hourly urban peak (test
    `the_hourly_throttle_cuts_the_urban_peak`).
-4. **Flash flood**: the quick part of the unit's local runoff (Lyne and Hollick 1979 digital filter, `a = 0.925`,
+4. **Flash flood**, with `quick_paths` off (section 2.1 describes the paths): the quick part of the unit's local runoff (Lyne and Hollick 1979 digital filter, `a = 0.925`,
    Nathan and McMahon 1990) passes a linear reservoir with the unit's lag. The rise of the quick flow over its recession
    from the days before, at most the day's precipitation over the unit, enters in the rain's hourly shares; the
    recession and the rest (snowmelt) enter evenly over the day; the storm-water basins' outflow keeps its own hours. The
@@ -57,7 +66,33 @@ splits up to 11 % too narrow), which gave 1.4, 5.0, 12.8 and 10.8 % on the same 
    the eHYD instantaneous maxima on the country package, and flash floods after a trace of rain on days of snowmelt
    (validation entry "Hourly step: faults of the cascade, ...").
 
-The river network stays daily. Units without nesting, and basins without the layer, run the daily
+### 2.1 Quick flow by its paths
+
+`quick_paths` in `subdaily.toml` replaces the single reservoir of point 4 (`upstream_sim::quickflow`). The land phase
+returns surface runoff (infiltration excess, saturation excess, rain on frozen ground, runoff of sealed areas) and
+the infiltration excess in it as separate fluxes (`Fluxes::surface_runoff`, `infiltration_excess`; outputs 16 and 17 of
+the GPU land kernel). Every component is a linear reservoir `S' = I - S / K`, solved exactly per hour (Chow, Maidment and
+Mays 1988, Applied Hydrology, section 8.5):
+
+1. **Surface runoff** passes one reservoir with 0.6 times Kirpich's time of concentration of the unit's own area. The
+   infiltration excess falls in the hours above one effective capacity `f` with `sum (P_h - f)+` equal to the day's
+   excess; the rest follows the hours of the rain, melt is even over the day.
+2. **Upper-zone quick flow** passes a store with the calibrated `k0`, then the reservoir of point 1. The input of the
+   store is the water that entered the daily store, recovered from its outflow. The scheme of point 4 sends the outflow
+   of the daily store through `24 k0` hours once more, which delays it twice.
+3. **Karst**: in the karst share of a unit both components pass the conduits with the calibrated conduit coefficient.
+4. **Network**: the hourly quick flow of the units upstream passes each reach by Muskingum-Cunge with the channel
+   geometry of `upstream_sim::channel` (celerity `(5/3) v` at the mean discharge of the run so far, renewed once a year;
+   slope from the outlet elevations); the unit's own quick flow joins at the outlet, since the lag of point 1 covers
+   its way. The velocity of the daily routing is not used: fitted at a daily step it also stands for hillslope and
+   small-channel storage (0.10 to 0.20 m/s in seven of the twelve country donors, near the lower bound 0.1), so a
+   10 km reach would hold a flood wave for a day. A water body passes only the share of the flow that bypasses it.
+
+The hours of a unit are its daily outflow plus the deviation of the quick flow from its mean of the day, reduced as a
+whole where an hour would fall below zero. The daily outflow of every unit is therefore that of the daily model bit for
+bit (test `quick_flow_paths_keep_the_daily_model`). The paths add no calibrated parameter.
+
+The river network itself stays daily. Units without nesting, and basins without the layer, run the daily
 model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested
 unit identical).
 
@@ -89,10 +124,22 @@ Nothing of the peaks was tuned (the lag from Kirpich and Hack, the filter consta
 peak to the daily maximum is within 7 % (Ois) and 16 % (Kleine Ybbs) of the observed; the level follows the daily
 model (Ois 20 % low in both). The outlet runoff changes by 0.1 %.
 
+This table is the state before the parameters were calibrated with the hourly step (2026-11-24); those parameters flattened
+the peaks (ratio 1.03 to 1.06). With the quick-flow paths and the shared storms (2026-12-15, section 2.1) the Greimpersdorf
+package gives 1.31 at Lunz and 1.25 at Ybbsitz in 2001-2019, observed 1.47 and 2.03. In the country the median ratio of
+110 gauges with 150 to 1,000 km2 is 1.64 in 2006-2019 (observed 1.56, before 1.02); 19 smaller gauges overshoot (2.35,
+observed 1.69). Tables by period and size: validation entry "Flood peaks: surface runoff and upper-zone quick flow with
+their own time constants".
+
 ## 5. Limits
 
-- The rain of the units is disaggregated independently: no storm cell crosses units, no areal reduction.
-- The instantaneous peak adds only the local quick flow: peaks arriving from nested units upstream within the same day
-  are not routed by the hour.
+- The rain of the units is disaggregated independently, or identically within `storm_km2`: no storm cell moves across
+  units, no areal reduction.
+- With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
+  within the same day are not routed by the hour.
+- With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit
+  coefficient, whose lower bound is 0.5 days, and a donor with little water above the upper-zone threshold (`k0` and
+  the threshold at their upper bounds) has little quick flow to shape: its flood leaves as interflow, even over the
+  day.
 - Snowmelt keeps its daily rate; the hourly shares act on rain.
 - The storm-water basins of 1950s towns are tiny (almost no sealed area), so the throttle shows only in later decades.
