@@ -103,7 +103,7 @@ impl Strategy {
             cl.set_pledge(Some(pledge()));
         }
         let limit = DEBT_LIMIT * c.state().gdp_meur_year;
-        let mut room = 0.1 * (limit - c.state().debt_meur);
+        let mut room = 0.15 * (limit - c.state().debt_meur);
         if self.has("research") {
             let mut list = c.research_list(g);
             list.retain(|r| r.blocked.is_empty() && !r.owned && !r.in_progress && !r.planned);
@@ -206,9 +206,11 @@ impl Strategy {
             }
         }
         list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        // A country works in many places at once.
+        let most = (c.units() / 10).max(12);
         let mut orders = 0;
         for (_, cost, a) in list {
-            if cost <= room && orders < 12 && c.plan(g, a).is_ok() {
+            if cost <= room && orders < most && c.plan(g, a).is_ok() {
                 room -= cost;
                 orders += 1;
             }

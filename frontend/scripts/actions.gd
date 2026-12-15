@@ -86,7 +86,7 @@ static func attach_threaded(p_sim, dir: String, screen) -> Object:
 	controller.api = Native.make("UpstreamActions")
 	var a: Array = controller._load_args()
 	controller.api.configure_run(run_setup)
-	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2])
+	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], run_seed(), a[2])
 	if err == "":
 		err = await screen.run(controller.api)
 	if err != "":
@@ -110,6 +110,15 @@ static func region() -> String:
 	return name if name != "" else "austria"
 
 
+## Seed of the run (weather after the record, elections, imported disease): UPSTREAM_SEED, else a new
+## one for every game a person plays; automated runs always use 1. The run keeps it
+## (`RunSetup.seed`). With one fixed seed every game would lose the same election.
+static func run_seed() -> int:
+	if OS.get_environment("UPSTREAM_SEED") != "":
+		return maxi(int(OS.get_environment("UPSTREAM_SEED")), 0)
+	return randi_range(1, 1 << 30) if preload("res://scripts/map_detail.gd").interactive() else 1
+
+
 ## Regions directory, region and demand stress of the environment.
 func _load_args() -> Array:
 	var regions := regions_dir()
@@ -125,7 +134,7 @@ func _setup(p_sim, dir: String) -> String:
 	api = Native.make("UpstreamActions")
 	var a := _load_args()
 	api.configure_run(run_setup)
-	var err: String = api.load(sim, dir, a[0], a[1], 1, a[2])
+	var err: String = api.load(sim, dir, a[0], a[1], run_seed(), a[2])
 	_after_load()
 	return err
 

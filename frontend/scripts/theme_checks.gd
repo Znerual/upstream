@@ -71,6 +71,18 @@ func _run() -> void:
 	await _walk(none, "map detail start screen")
 	none.free()
 	detail.queue_free()
+	# The start screen of the modes (mode_screen.gd), every page.
+	var actions = load("res://scripts/actions.gd")
+	var modes = load("res://scripts/mode_screen.gd").new()
+	root.add_child(modes)
+	var info: Dictionary = load("res://scripts/native.gd").make("UpstreamActions").modes_info(DataPaths.package_dir(), actions.regions_dir(), actions.region())
+	modes.setup("Mode check", info)
+	for page in ["campaign", "scenario", "sandbox"]:
+		modes.show_page(page)
+		var empty := Node.new()
+		await _walk(empty, "mode start screen " + page)
+		empty.free()
+	modes.queue_free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var ready := false
@@ -115,6 +127,10 @@ func _run() -> void:
 			main.actions.select_tool(tool["id"])
 			await _walk(main, "tool " + tool["id"])
 		main.actions.select_tool("")
+	if main.run_panel != null:
+		main.run_panel.open()
+		await _walk(main, "run window")
+		main.run_panel.close()
 	if main.climate_panel != null and main.climate_panel.available():
 		main.climate_panel.open()
 		await _walk(main, "climate window")

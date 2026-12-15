@@ -529,6 +529,8 @@ pub struct RunSetup {
     /// Last year played; the sandbox ends with the simulated climate only. 0: the last length
     /// of the table.
     pub end_year: i32,
+    /// Seed of the weather generator and of the draws (elections, events); set by the load.
+    pub seed: u64,
     pub levers: SandboxLevers,
 }
 
@@ -738,7 +740,8 @@ pub fn components(rules: &ScoringRules, s: &ScoreSample) -> [f64; 4] {
     ]
 }
 
-fn value_of(q: Quantity, s: &ScoreSample) -> f64 {
+/// The value of a quantity in one season.
+pub fn value_of(q: Quantity, s: &ScoreSample) -> f64 {
     match q {
         Quantity::SafeShare => s.safe_share,
         Quantity::ServedShare => s.served_share,
@@ -760,6 +763,8 @@ pub fn target_text(q: Quantity, v: f64) -> String {
         Quantity::SafeShare | Quantity::ServedShare | Quantity::DeliveredShare => {
             format!("{:.1} %", 100.0 * v)
         }
+        Quantity::DebtPerGdp if v < 0.0 => format!("a reserve of {:.2} % of GDP", -100.0 * v),
+        Quantity::DebtMeur if v < 0.0 => format!("a reserve of {:.0} million EUR", -v),
         Quantity::DebtPerGdp => format!("{:.2} % of GDP", 100.0 * v),
         Quantity::Ecology => format!("{v:.2}"),
         Quantity::DebtMeur | Quantity::FloodDamageMeur => format!("{v:.0} million EUR"),
@@ -770,12 +775,17 @@ pub fn target_text(q: Quantity, v: f64) -> String {
 }
 
 impl Objective {
+    /// Whether the season counts (its code and the first year).
+    pub fn counts(&self, s: &ScoreSample) -> bool {
+        (self.seasons.is_empty() || self.seasons.contains(&s.season))
+            && self.from_year.is_none_or(|y| s.year >= y)
+    }
+
     /// The objective over `samples` against `target`.
     pub fn evaluate(&self, samples: &[ScoreSample], target: f64) -> ObjectiveState {
         let v: Vec<f64> = samples
             .iter()
-            .filter(|s| self.seasons.is_empty() || self.seasons.contains(&s.season))
-            .filter(|s| self.from_year.is_none_or(|y| s.year >= y))
+            .filter(|s| self.counts(s))
             .map(|s| value_of(self.quantity, s))
             .collect();
         let value = v.last().map(|last| match self.statistic {

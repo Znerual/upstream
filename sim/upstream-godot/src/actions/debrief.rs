@@ -2,7 +2,9 @@
 //! (`upstream_game::modes::RunState`). Every line names the numbers it rests on; what the record
 //! does not hold is not guessed.
 
-use upstream_game::modes::{LogEntry, Mode, RunState, ScoreSample};
+use upstream_game::modes::{
+    self, LogEntry, Mode, ModeTables, ObjectiveState, RunState, ScoreSample, Statistic,
+};
 
 use super::Campaign;
 
@@ -107,7 +109,7 @@ fn approval_chain(run: &RunState) -> Vec<String> {
 }
 
 /// Why the run ended as it did, from the last event back to its causes.
-pub fn cause_chain(run: &RunState) -> Vec<String> {
+pub fn cause_chain(run: &RunState, tables: &ModeTables) -> Vec<String> {
     let Some(e) = &run.end else {
         return Vec::new();
     };
@@ -190,13 +192,55 @@ pub fn cause_chain(run: &RunState) -> Vec<String> {
             .objectives
             .iter()
             .filter(|o| !o.met)
-            .map(|o| format!("Missed: {}.", o.text))
+            .map(|o| missed(run, tables, o))
             .collect(),
     }
 }
 
-/// The events of the run worth a line: world news of the first rank, the largest floods, every
-/// epidemic, election defeats and Day Zero warnings, at most `max`, in the order they happened.
+/// A missed objective and the season that decided it, or the way from the start to the end.
+fn missed(run: &RunState, tables: &ModeTables, state: &ObjectiveState) -> String {
+    let text = format!("Missed: {}.", state.text);
+    let Some(o) = tables
+        .scenario(&run.setup.scenario)
+        .and_then(|s| s.objective.iter().find(|o| o.id == state.id))
+    else {
+        return text;
+    };
+    let counted: Vec<(&ScoreSample, f64)> = run
+        .samples
+        .iter()
+        .filter(|s| o.counts(s))
+        .map(|s| (s, modes::value_of(o.quantity, s)))
+        .collect();
+    let (Some(first), Some(last)) = (counted.first(), counted.last()) else {
+        return text;
+    };
+    let say = |v: f64| modes::target_text(o.quantity, v);
+    if o.statistic == Statistic::End {
+        return format!(
+            "{text} It went from {} in {} to {} in {}.",
+            say(first.1),
+            when(&first.0.season, first.0.year),
+            say(last.1),
+            when(&last.0.season, last.0.year)
+        );
+    }
+    let sign = if o.at_least { 1.0 } else { -1.0 };
+    let Some((s, v)) = counted
+        .iter()
+        .min_by(|a, b| (sign * a.1).total_cmp(&(sign * b.1)))
+    else {
+        return text;
+    };
+    format!(
+        "{text} The season that cost most was {}: {}.",
+        when(&s.season, s.year),
+        say(*v)
+    )
+}
+
+/// The events of the run worth a line: world news of the first rank, the largest flood of a
+/// season, every epidemic, election defeats and Day Zero warnings, at most `max`, in the order they happened.
 pub fn key_events(run: &RunState, max: usize) -> Vec<LogEntry> {
     let mut rank: Vec<(f64, usize)> = run
         .log
@@ -216,6 +260,18 @@ pub fn key_events(run: &RunState, max: usize) -> Vec<LogEntry> {
         })
         .filter(|(size, _)| *size > 0.0)
         .collect();
+    // A flood season hits many units: its largest flood stands for it.
+    let all = rank.clone();
+    rank.retain(|(size, i)| {
+        let l = &run.log[*i];
+        l.kind != "flood"
+            || !all.iter().any(|(other, j)| {
+                let m = &run.log[*j];
+                m.kind == "flood"
+                    && (m.year, &m.season) == (l.year, &l.season)
+                    && (*other > *size || (*other == *size && j < i))
+            })
+    });
     rank.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     rank.truncate(max);
     rank.sort_by_key(|r| r.1);
@@ -257,6 +313,31 @@ mod tests {
     use super::*;
     use upstream_game::modes::{RunEnd, RunSetup, Score};
 
+    fn tables() -> ModeTables {
+        ModeTables::from_strs(
+            include_str!("../../../../regions/common/modes.toml"),
+            include_str!("../../../../regions/austria/scenarios.toml"),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn a_missed_objective_names_its_worst_season() {
+        let mut run = lost("");
+        run.setup.scenario = "drought-2003".into();
+        for s in &mut run.samples {
+            s.year += 3;
+        }
+        run.samples[5].delivered_share = 0.6;
+        let o = run.objectives(&tables(), "ybbs-greimpersdorf");
+        run.end.as_mut().unwrap().objectives = o;
+        let c = cause_chain(&run, &tables()).join(" ");
+        assert!(
+            c.contains("The season that cost most was summer 2004: 60"),
+            "{c}"
+        );
+    }
+
     fn lost(reason: &str) -> RunState {
         let mut run = RunState::new(RunSetup::default());
         for i in 0..10 {
@@ -297,7 +378,7 @@ mod tests {
             text: "Election lost (approval 33, chance 18 percent).".into(),
             weight: 0.0,
         });
-        let c = cause_chain(&run).join(" ");
+        let c = cause_chain(&run, &tables()).join(" ");
         assert!(c.starts_with("Election lost"), "{c}");
         assert!(c.contains("farm shortage (-16 points)"), "{c}");
         assert!(c.contains("60 % of the water demand"), "{c}");
@@ -308,7 +389,7 @@ mod tests {
     #[test]
     fn every_loss_has_a_chain_with_numbers() {
         for reason in ["day_zero", "epidemic", "unrest"] {
-            let c = cause_chain(&lost(reason));
+            let c = cause_chain(&lost(reason), &tables());
             assert!(c.len() >= 2, "{reason}: {c:?}");
             assert!(c.iter().any(|l| l.chars().any(|x| x.is_ascii_digit())));
         }

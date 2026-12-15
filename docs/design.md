@@ -140,6 +140,9 @@ Few levers, centred on data sharing and benefit sharing:
 - Score: population-years with safe drinking water, ecosystem health, debt, standing.
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
   report after each run.
+- Status (2026-12-15): built (`modules/modes.md`). Campaigns to 2000, 2050 or 2100 with a score and a grade, six
+  scenarios of Austria, a sandbox, free play after a completed run and the debrief. Not built: scenarios of other
+  regions (no packages), an AMOC collapse or a cleared Amazon (no such process in the model).
 
 ## 4. Knowledge tree and preview
 

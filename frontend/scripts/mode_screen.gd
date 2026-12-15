@@ -143,7 +143,7 @@ func _campaign() -> void:
 		var text := VBoxContainer.new()
 		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(text)
-		Style.text(text, "%s: %d to %d" % [c["name"], _info["first_year"], c["end_year"]], "title")
+		Style.text(text, "%d to %d" % [_info["first_year"], c["end_year"]], "title")
 		Style.text(text, "%d seasons. %s" % [(c["end_year"] - _info["first_year"] + 1) * 4 - 1, c["note"]], "small", true)
 		var year: int = c["end_year"]
 		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year}, i == 0)
@@ -202,6 +202,7 @@ func _scenarios() -> void:
 	Style.text(text, "Spring %d to autumn %d" % [shown["start_year"], shown["end_year"]], "kicker")
 	Style.text(text, shown["title"], "headline", true)
 	Style.text(text, shown["briefing"], "story", true)
+	Style.gap(text, Style.SPACE_1)
 	Style.text(text, "Your task", "title")
 	Style.text(text, shown["task"], "body", true)
 	for o in shown["objectives"]:

@@ -215,6 +215,7 @@ func _ready() -> void:
 		add_child(run_panel)
 		run_panel.setup(actions.api, layout, hud.season_page)
 		run_panel.free_play_started.connect(_refresh_all)
+		run_panel.new_run_requested.connect(new_run)
 		hud.run_panel = run_panel
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
@@ -332,7 +333,7 @@ func _advance(refresh := true) -> void:
 		return  # screenshot runs of many seasons redraw once at the end
 	_refresh_all()
 	# The end of a run: its debrief instead of the summary of the last season.
-	if played and run_panel != null and run_panel.ended():
+	if run_panel != null and run_panel.ended():
 		hud.hide_summary()
 		run_panel.open()
 		return
@@ -342,6 +343,11 @@ func _advance(refresh := true) -> void:
 		hud.hide_summary()
 		if not (weather.wanted() and weather.start()):
 			hud.show_summary()
+
+
+## Back to the start screen with the same package.
+func new_run() -> void:
+	get_tree().reload_current_scene()
 
 
 func _refresh_all() -> void:

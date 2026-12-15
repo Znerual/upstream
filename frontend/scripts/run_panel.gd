@@ -24,6 +24,7 @@ var _actions: HBoxContainer
 var _all_decisions := false
 
 signal free_play_started
+signal new_run_requested
 
 
 ## `page` is the Season page of the right dock (hud.gd); the strip goes to its head.
@@ -116,7 +117,7 @@ func _objective(parent: Control, o: Dictionary, over: bool) -> void:
 	row.add_theme_constant_override("separation", 0)
 	parent.add_child(row)
 	Style.text(row, o["text"], "body", true)
-	Style.text(row, "Now %s: %s" % [o["value"], word] if o["known"] else word.capitalize(), "small", true,
+	Style.text(row, "%s %s: %s" % ["Reached" if over else "Now", o["value"], word] if o["known"] else word.capitalize(), "small", true,
 		Style.INK_2 if o["met"] or not o["known"] else Style.CAUTION)
 
 
@@ -170,13 +171,15 @@ func _fill() -> void:
 				free_play_started.emit()
 			else:
 				push_warning(err))
+	if s["phase"] == "ended":
+		_button("New run", func(): new_run_requested.emit())
 	_button("Close", close)
 	if s["mode"] == "sandbox":
 		_sandbox(s)
 	if s["task"] != "":
 		Style.text(_body, s["task"], "body", true)
 	if over and not d["causes"].is_empty():
-		Style.text(_body, "Why it ended" if d["lost"] != "" else "What was missed", "title")
+		_head("Why it ended" if d["lost"] != "" else "What was missed")
 		var box := PanelContainer.new()
 		box.add_theme_stylebox_override("panel", Style.story_box(Style.Level.CRITICAL if d["lost"] != "" else Style.Level.CAUTION))
 		_body.add_child(box)
@@ -185,28 +188,35 @@ func _fill() -> void:
 		for line in d["causes"]:
 			Style.text(lines, line, "body", true)
 	if not d["objectives"].is_empty():
-		Style.text(_body, "Objectives", "title")
+		_head("Objectives")
 		for o in d["objectives"]:
 			_objective(_body, o, over)
 	if s["mode"] != "sandbox":
 		_score(d, over)
 	_charts(d)
 	if not d["events"].is_empty():
-		Style.text(_body, "What happened", "title")
+		_head("What happened")
 		for e in d["events"]:
 			_dated(e["when"], e["text"])
 	_decisions(d["decisions"])
 	if over and not d["violations"].is_empty():
-		Style.text(_body, "What you never saw", "title")
+		_head("What you never saw")
 		for line in d["violations"]:
 			Style.text(_body, line, "body", true)
+
+
+## Head of a section of the window, with air above all but the first.
+func _head(text: String) -> void:
+	if _body.get_child_count() > 0:
+		Style.gap(_body, Style.SPACE_2)
+	Style.text(_body, text, "title")
 
 
 func _dated(when: String, text: String) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", Style.SPACE_3)
 	_body.add_child(row)
-	var date := Style.text(row, when, "label")
+	var date := Style.text(row, when.capitalize(), "label")
 	date.custom_minimum_size = Vector2(110, 0)
 	date.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	Style.text(row, text, "body", true)
@@ -217,18 +227,21 @@ func _dated(when: String, text: String) -> void:
 # ---------------------------------------------------------------------------------------------
 
 func _score(d: Dictionary, over: bool) -> void:
-	Style.text(_body, "Score" if over else "Score so far", "title")
+	_head("Score" if over else "Score so far")
 	var head := HBoxContainer.new()
 	head.add_theme_constant_override("separation", Style.SPACE_4)
 	_body.add_child(head)
-	Style.text(head, "%.0f of 100" % d["points"], "figure")
+	Style.text(head, "%.0f of 100" % d["points"], "figure").size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var words := VBoxContainer.new()
 	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	head.add_child(words)
+	if over and d["lost"] != "":
+		Style.text(words, "For the seasons you played. Only a completed run gets a grade.", "small", true)
 	if d.has("grade"):
 		Style.text(words, d["grade"], "title")
 		Style.text(words, d["grade_text"], "small", true)
-	if d.has("passive_points"):
+	if d.has("passive_points") and over and d["lost"] == "":
 		Style.text(words, "For comparison on this map: %.0f points without any decision, %.0f with a simple steady plan." % [d["passive_points"], d["played_points"]], "small", true)
 	var grid := GridContainer.new()
 	grid.columns = 4
@@ -250,7 +263,7 @@ func _charts(d: Dictionary) -> void:
 	var t: PackedFloat32Array = d["series"]["t"]
 	if t.size() < 2:
 		return
-	Style.text(_body, "The parts over time", "title")
+	_head("The parts over time")
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
@@ -276,7 +289,7 @@ func _charts(d: Dictionary) -> void:
 
 ## The decisions, those with a preview first (they can be checked against what came), then by cost.
 func _decisions(list: Array) -> void:
-	Style.text(_body, "Your decisions", "title")
+	_head("Your decisions")
 	if list.is_empty():
 		Style.text(_body, "None: you built nothing and passed no law.", "body", true)
 		return
@@ -317,7 +330,7 @@ static func _num(v: float) -> String:
 # ---------------------------------------------------------------------------------------------
 
 func _sandbox(s: Dictionary) -> void:
-	Style.text(_body, "Levers", "title")
+	_head("Levers")
 	Style.text(_body, "A change counts from the next season on.", "small", true)
 	var levers: Dictionary = s["levers"].duplicate()
 	var send := func(): api.set_sandbox_levers(levers)

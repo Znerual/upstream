@@ -11,7 +11,7 @@ end_year = 1970
 briefing = """
 Austria rebuilds after the war. Towns grow and use more water, and many houses still drink from a well of their own that nobody treats or tests.
 
-From 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971: the pipes came before the plants.
+From 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971.
 """
 task = "Bring safe drinking water to more people by 1970 without leaving a debt, and keep the rivers from paying for it."
 status = "estimated"
@@ -44,13 +44,13 @@ measured = "to be measured"
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { safe = 0.9, rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { safe = 0.958, rivers = 0.65, debt = 0.001 }
+measured = "Passive: safe 0.952, ecology 0.611, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.680, reserve 0.09 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { safe = 0.9, rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { safe = 0.96, rivers = 0.7, debt = 0.001 }
+measured = "Passive: safe 0.963, ecology 0.667, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.719, reserve 0.20 %."
 
 [[scenario.source]]
 text = "Federal Ministry (BMLUK), history of the funding of urban water management"
@@ -94,13 +94,13 @@ measured = "to be measured"
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { rivers = 0.68, debt = 0.001 }
+measured = "Passive: ecology 0.620, reserve 0.22 % of GDP. Scripted: 0.706, reserve 0.27 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { rivers = 0.7, debt = 0.001 }
+measured = "Passive: ecology 0.667, reserve 0.23 % of GDP. Scripted: 0.719, reserve 0.40 %."
 
 [[scenario.source]]
 text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
@@ -140,8 +140,8 @@ measured = "to be measured"
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { damage = 1000.0, debt = 0.001 }
-measured = "to be measured"
+target = { damage = 600.0, debt = 0.001 }
+measured = "Passive: 1,814 million EUR, reserve 0.50 % of GDP. Scripted with levees: 19 million EUR, reserve 0.53 %; the same strategy without levees: 1,814 million EUR."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: flood of August 2002"
@@ -195,8 +195,8 @@ measured = "to be measured"
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summer = 0.9, debt = 0.001 }
-measured = "to be measured"
+target = { summer = 0.75, debt = 0.001 }
+measured = "Passive: 0.699, reserve 0.21 % of GDP. Scripted (wells and reservoirs where the supply fails): 0.778, reserve 0.15 %."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: drought of 2003"
@@ -249,8 +249,8 @@ measured = "to be measured"
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summers = 0.9, rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { summers = 0.85, rivers = 0.66, debt = 0.001 }
+measured = "Passive: 0.804, ecology 0.620. Scripted: 0.878, ecology 0.706; reserve in both."
 
 [[scenario.source]]
 text = "BMLUK, hydrological character of the year 2015"

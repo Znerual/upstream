@@ -168,7 +168,8 @@ impl Campaign {
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
         let tables = ModeTables::load(&regions_dir.join("common"), &regions_dir.join(region))?;
-        let setup = resolve_setup(&tables, package_dir, setup)?;
+        let mut setup = resolve_setup(&tables, package_dir, setup)?;
+        setup.seed = seed;
         let start = setup.start_year.map(|year| StartAt {
             year,
             lead_years: tables.rules.start.lead_years,

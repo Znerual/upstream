@@ -429,7 +429,8 @@ shown as health messages). The public-health law is in the Law window (section P
   cholera in it reaches the loss condition (docs/modules/quality.md, Severe epidemics).
 - Unrest: national approval below 15 for six consecutive seasons.
 - Lost election.
-- Score per season: safe-water person-years, ecosystem index, debt penalty, standing.
+- Completed: the last season of the campaign or scenario (`modes.md`); the sandbox and free play know no loss.
+- Score: safe-water share, ecology index, debt over GDP and standing, mean over the seasons (`modes.md`).
 
 ## Sources and status
 

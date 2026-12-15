@@ -329,9 +329,8 @@ func refresh() -> void:
 			money = "Reserve %s" % controller.meur(-t["debt_meur"])
 		elif t["debt_meur"] < 0.005:
 			money = "No debt"
-		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d  %s" % [
-			money, t["political_capital"], t["approval"], t["stations"],
-			"" if api.status() == "running" else api.status()]
+		_readout.text = "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d" % [
+			money, t["political_capital"], t["approval"], t["stations"]]
 	_refresh_queue()
 	_update_quote()
 	if _open_window != "":

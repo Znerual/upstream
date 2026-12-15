@@ -409,6 +409,11 @@ explanation and the setting of the slider or the choice in words, from `[policy.
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
+Mode of the run (`scripts/mode_screen.gd`, `docs/modules/modes.md`): an interactive start asks for it; `UPSTREAM_MODE=campaign:YEAR`,
+`scenario:ID` or `sandbox[:warming_k=2,demand_factor=3,emissions_path=ssp370,free_money=1,free_capital=1,all_knowledge=1]` sets it, `ask[:campaign|scenario|sandbox]`
+opens the start screen also in a screenshot run. Automated runs without it play the campaign to 2100. `UPSTREAM_PANEL=run` (or `run_end`,
+scrolled down) opens the Run window, `UPSTREAM_PLAY_ON=1` continues a completed run as free play, `UPSTREAM_SEED=N` sets the seed
+(1 in automated runs, a new one in every interactive game).
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
 `UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health`, `law_health`, `law_land` and `law_buildings` (the Law window scrolled to Public health, to Land, fields and roads: soil protection, fertiliser limit, road-salt limit, or to Towns and buildings: the water-saving building code, whose effect on the household demand of a unit the inspector of the water use view shows). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force); `UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]` orders floodplain reconnections before the first season (the Floodplains view after their build time); `UPSTREAM_LAW_SLIDER=id=level` moves the slider of one law in the law window, so its quote (capital, delay, money, enforcement, target approval) shows. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,

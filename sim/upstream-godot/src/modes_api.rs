@@ -231,6 +231,7 @@ impl UpstreamActions {
             scenario: text(&d, "scenario"),
             start_year: None,
             end_year: number(&d, "end_year").unwrap_or(0.0) as i32,
+            seed: 0,
             levers: levers_of(&d),
         };
         GString::new()
@@ -321,7 +322,7 @@ impl UpstreamActions {
         d.set("ended", s.end.is_some());
         d.set("title", &g(r.scenario().map_or("", |x| x.title.as_str())));
         d.set("headline", &g(&debrief::headline(s)));
-        d.set("causes", &lines(&debrief::cause_chain(s)));
+        d.set("causes", &lines(&debrief::cause_chain(s, &r.tables)));
         let end = s.end.as_ref();
         d.set("lost", &g(end.map_or("", |e| e.lost.as_str())));
         d.set("won", end.is_some_and(|e| e.won));
