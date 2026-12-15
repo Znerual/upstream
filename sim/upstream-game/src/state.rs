@@ -150,6 +150,8 @@ pub enum LoseReason {
 pub enum GameStatus {
     Running,
     Lost(LoseReason),
+    /// The run reached its end year (`modes.rs`).
+    Completed,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

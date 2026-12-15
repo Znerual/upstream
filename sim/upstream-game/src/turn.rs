@@ -64,6 +64,9 @@ pub struct Decisions {
     /// Historic world events dated inside the simulated season (ids of `Config::world_events`,
     /// chosen by the adapter from the season's dates with `world_events::due`).
     pub world_events: Vec<String>,
+    /// The season cannot be lost and elections always confirm the government (sandbox and free
+    /// play, `modes.rs`).
+    pub no_loss: bool,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -187,6 +190,10 @@ pub enum Event {
     GameLost {
         reason: LoseReason,
     },
+    /// The run reached its end year (`modes.rs`).
+    RunCompleted {
+        year: i32,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -256,12 +263,10 @@ pub fn resolve_turn(
             floods: Vec::new(),
             score_delta: 0.0,
             score_total: st.score.last_total,
-            events: vec![Event::GameLost {
-                reason: match st.status {
-                    GameStatus::Lost(r) => r,
-                    GameStatus::Running => LoseReason::Unrest,
-                },
-            }],
+            events: match st.status {
+                GameStatus::Lost(reason) => vec![Event::GameLost { reason }],
+                _ => vec![],
+            },
             state: st,
         };
     }
@@ -663,7 +668,7 @@ pub fn resolve_turn(
     if st.season >= st.next_election_season {
         let e = &cfg.rules.election;
         let p = 1.0 / (1.0 + (-(mean - e.centre) / e.spread).exp());
-        let won = rng::next_f64(&mut st.rng) < p;
+        let won = rng::next_f64(&mut st.rng) < p || decisions.no_loss;
         events.push(Event::Election {
             won,
             probability: p,
@@ -693,7 +698,7 @@ pub fn resolve_turn(
         st.summit_open = true;
         events.push(Event::Summit { year: st.year() });
     }
-    if let Some(r) = lost {
+    if let Some(r) = lost.filter(|_| !decisions.no_loss) {
         st.status = GameStatus::Lost(r);
         events.push(Event::GameLost { reason: r });
     }

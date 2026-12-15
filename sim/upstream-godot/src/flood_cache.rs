@@ -216,6 +216,10 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
     )
 }
 
+/// Region tables that cannot change the hydrology (score, grades, scenario texts and targets):
+/// left out of the key, so that a new scenario does not cost a new record.
+const NOT_HYDROLOGY: [&str; 2] = ["modes.toml", "scenarios.toml"];
+
 /// SHA-256 (hex) of every file under `regions_dir/common` and `regions_dir/<region>` (relative
 /// path and content, sorted by path): the region tables a load reads before the flood record (the
 /// water use of `actions.toml`, the hourly step's tables and the rest), so that an edited table
@@ -234,6 +238,8 @@ pub fn tables_fingerprint(regions_dir: &Path, region: &str) -> String {
                 let p = entry.path();
                 if p.is_dir() {
                     stack.push(p);
+                } else if NOT_HYDROLOGY.iter().any(|n| p.ends_with(n)) {
+                    continue;
                 } else if let Ok(bytes) = fs::read(&p) {
                     let rel = p.strip_prefix(regions_dir).unwrap_or(&p);
                     let rel = rel.to_string_lossy().replace('\\', "/");

@@ -414,7 +414,7 @@ impl UpstreamActions {
     }
 }
 
-fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {
+pub(crate) fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {
     use upstream_game::data::Driver;
     use upstream_game::groups::Cause;
     match c {
@@ -544,11 +544,12 @@ impl UpstreamActions {
         g(&self.error)
     }
 
-    /// "running", or why the game was lost.
+    /// "running", "completed" (the run reached its end year), or why the game was lost.
     #[func]
     fn status(&self) -> GString {
         match self.campaign.as_ref().map(|c| c.state().status) {
             Some(GameStatus::Lost(r)) => g(&format!("lost: {r:?}")),
+            Some(GameStatus::Completed) => g("completed"),
             _ => g("running"),
         }
     }

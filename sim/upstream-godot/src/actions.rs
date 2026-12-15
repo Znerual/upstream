@@ -596,6 +596,8 @@ pub struct Preview {
     /// Factor on the band width from the owned knowledge nodes (1 without any).
     pub width_factor: f64,
     pub note: String,
+    /// Simulation target of every series (name and unit index, `run.rs`), for the debrief.
+    pub targets: Vec<(&'static str, usize)>,
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -709,6 +711,8 @@ pub struct Campaign {
     /// River ice, ice jams and mass movements: damage rules, protection, the record of the
     /// campaign (`actions/hazards.rs`); `None` without `regions/common/hazards.toml`.
     pub hazards: Option<hazards::HazardGame>,
+    /// Mode, objectives and record of the run (`actions/run.rs`).
+    run: run::Run,
 }
 
 impl Campaign {
@@ -800,9 +804,8 @@ impl Campaign {
             ));
         }
         let first_year = package
-            .dates
-            .first()
-            .map(|d| d.season_start_on_or_after().season_year())
+            .campaign_start()
+            .map(|d| d.season_year())
             .ok_or("no forcing days")?;
         let start = demand.at(f64::from(first_year));
         let (model, water) = WaterModel::build(
@@ -887,6 +890,7 @@ impl Campaign {
             energy_history: Vec::new(),
             ecology: None,
             hazards: None,
+            run: run::Run::standard(),
             follow_demand: crate::water::municipal_works_follow_demand(water_use_toml),
             works_added_m3d: vec![0.0; units],
             farm_wells_mm_day: crate::water::farm_wells_mm_day(water_use_toml),
@@ -918,15 +922,37 @@ impl Campaign {
         seed: u64,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
+        let plain = (None, None);
+        Self::load_from(package_dir, regions_dir, region, seed, plain, progress)
+    }
+
+    /// [`Campaign::load_with_progress`] that starts in another year of the record and runs on
+    /// another emissions path (`(None, None)`: the first year, the path of the package); the
+    /// mode of the run is set by [`Campaign::load_run`].
+    fn load_from(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+        (start, baseline): (Option<crate::start::StartAt>, Option<&str>),
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
         progress.stage(Stage::Reading, "units, links and parameters");
-        let package = crate::package::Package::load_with_progress(package_dir, progress)?;
+        let mut package = crate::package::Package::load_with_progress(package_dir, progress)?;
+        if let Some(s) = start {
+            package.set_start(s)?;
+        }
+        let other_start = package.start;
         let units = package.units();
         progress.within(0.75, || "water demand and region tables".into());
         let demand = DemandTable::load(&package_dir.join("demand"), units)?;
         let water_use = std::fs::read_to_string(package_dir.join("water_use.toml"))
             .map_err(|e| format!("cannot read water_use.toml in the package: {e}"))?;
         let common = regions_dir.join("common");
-        let cfg = Config::load(&common, &regions_dir.join(region))?;
+        let mut cfg = Config::load(&common, &regions_dir.join(region))?;
+        if let Some(s) = other_start {
+            cfg.country.country.start_year = s.year;
+        }
         let params = ActionParams::load(&common.join("actions.toml"))?;
         let budget = crate::compute::Budget::from_actions(
             &common.join("actions.toml"),
@@ -943,6 +969,7 @@ impl Campaign {
             "land cover, water bodies, glaciers and quality inputs".into()
         });
         let landscape = crate::landscape::Landscape::load(package_dir, &package)?;
+        let flood_rules = params.flood.clone();
         let (mut campaign, mut game) = Self::new_with_progress(
             package,
             cfg,
@@ -973,6 +1000,13 @@ impl Campaign {
                 crate::compute::attach(game, compute);
                 progress.within(1.0, || "choosing the computing path".into());
                 crate::compute::choose_members(game, package_dir, &budget);
+                // One flood record per package, whatever the start year: a later start reads the
+                // record of the standard campaign, and has it computed when it is not cached yet.
+                if other_start.is_some()
+                    && !costs::flood_record_cached(game, &flood_rules, package_dir)
+                {
+                    Self::load_with_progress(package_dir, regions_dir, region, seed, progress)?;
+                }
                 Ok(())
             },
             progress,
@@ -1009,7 +1043,7 @@ impl Campaign {
             campaign.hazards = Some(h);
         }
         progress.stage(Stage::Views, "climate of the game");
-        crate::climate_game::attach(&mut game, package_dir)?;
+        crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
         // The preview members of the GPU path, from a preview ensemble of the complete game.
         if game.compute.is_gpu() {
             progress.within(1.0, || "timing the preview".into());
@@ -2432,6 +2466,16 @@ impl Campaign {
         if self.state.status != GameStatus::Running {
             return Err("the game is over".into());
         }
+        if let Some(c) = game
+            .climate
+            .as_ref()
+            .filter(|c| c.past_horizon(game.current_date()))
+        {
+            return Err(format!(
+                "the simulated climate ends in {}",
+                c.last_playable_year()
+            ));
+        }
         self.prepare(game);
         let rows = self.demand_now(game);
         let date = game.current_date().ok_or("the forcing series has ended")?;
@@ -2510,7 +2554,10 @@ impl Campaign {
         }
 
         // Decisions.
+        let research = self.plan_research.clone();
         let (mut decisions, accepted) = self.take_decisions(game)?;
+        decisions.no_loss = self.run.state.no_loss();
+        self.note_decisions(game, date, &decisions, &accepted, &research);
         decisions.world_events = self.news_due(date);
         let climate_pledge = game.climate.as_mut().and_then(|c| c.take_pledge());
         decisions.pledge = climate_pledge;
@@ -2521,7 +2568,7 @@ impl Campaign {
             .map(|p| (p.uid, matches!(p.phase, ProjectPhase::Building { .. })))
             .collect();
         let next_uid = self.state.next_uid;
-        let turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
+        let mut turn = resolve_turn(&self.cfg, &self.state, &summary, &decisions);
         self.state = turn.state.clone();
         if let Some(m) = self.state.energy.last()
             && self.energy_history.last() != Some(m)
@@ -2532,6 +2579,7 @@ impl Campaign {
             // Development lever: automated runs through decades without decisions lose an
             // election long before the interesting years; the game goes on.
             self.state.status = GameStatus::Running;
+            turn.state.status = GameStatus::Running;
         }
         self.inputs = turn.sim_inputs.clone();
 
@@ -2577,6 +2625,13 @@ impl Campaign {
         self.add_front_page(date, fired);
         // Epidemic news first: the panel shows only the first messages of a season.
         messages.sort_by_key(|m| m.kind != "health");
+        self.record_season(game, date, &mut turn, &summary, &new_uids);
+        if self.state.status == GameStatus::Completed {
+            messages.push(Message {
+                kind: "politics".into(),
+                text: "The run is complete: the last season has been played.".into(),
+            });
+        }
         self.reserve_prev_m3 = capital.reserve_m3;
         self.publish_facts(game);
         self.last = Some(SeasonOutcome {
@@ -3190,6 +3245,7 @@ impl Campaign {
             }
             _ => {}
         }
+        let names_of_targets = targets.iter().map(run::target_name).collect();
         let e_with = run_ensemble(&with_basin, &targets)?;
         let e_without = run_ensemble(
             &without,
@@ -3279,6 +3335,7 @@ impl Campaign {
                 "{label}: {} members, same weather and seed with and without; shows the first {} seasons after the action is finished.",
                 members, pr.seasons
             ),
+            targets: names_of_targets,
         })
     }
 
@@ -3301,7 +3358,9 @@ impl Campaign {
             | Action::BufferStrip { unit, .. } => Some((*unit, PreviewStore::River)),
             _ => None,
         };
-        self.run_preview(game, (with, extra), without, &action.label())
+        let p = self.run_preview(game, (with, extra), without, &action.label())?;
+        self.remember_preview(Self::action_key(action), &p);
+        Ok(p)
     }
 
     /// Preview of a law: the policy at `level`/`choice` in force from the next season, against
@@ -3332,7 +3391,9 @@ impl Campaign {
         let with_inputs = policy::sim_inputs(&self.cfg, &st);
         let (without, _) = self.scenario(game, None, &self.inputs.clone());
         let (with, _) = self.scenario(game, None, &with_inputs);
-        self.run_preview(game, (with, None), without, &def.name)
+        let p = self.run_preview(game, (with, None), without, &def.name)?;
+        self.remember_preview(Self::law_key(id), &p);
+        Ok(p)
     }
 
     // ----- views for the interface -------------------------------------------------------
@@ -3738,6 +3799,7 @@ mod ownership_tests;
 pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
+pub mod run;
 #[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]

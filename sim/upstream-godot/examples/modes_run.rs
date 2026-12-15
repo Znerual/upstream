@@ -1,0 +1,308 @@
+//! Plays runs of every mode headless, passively or with a scripted strategy, and prints the score
+//! components and the objectives: the measurement behind the grades of `regions/common/modes.toml`
+//! and the targets of `regions/<region>/scenarios.toml` (`docs/modules/modes.md`).
+//!
+//! Usage: `modes_run PACKAGE RUN STRATEGY [SEEDS]`
+//! - `RUN`: `campaign:END_YEAR`, `scenario:ID`
+//! - `STRATEGY`: `passive`, or a comma list of `laws`, `rivers`, `health`, `floods`, `supply`,
+//!   `research`, `climate`; `all` for everything
+//! - `SEEDS`: comma list (default 1)
+//!
+//! `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a loss (to measure the whole length).
+//! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
+
+use std::path::Path;
+
+use upstream_game::modes::{self, Mode, RunSetup};
+use upstream_godot::{
+    actions::{Action, Campaign, run::package_id},
+    game::Game,
+    load_progress::Progress,
+    water::TreatmentLevel,
+};
+
+/// Share of the GDP up to which the strategy borrows.
+const DEBT_LIMIT: f64 = 0.003;
+
+/// Laws the strategy passes, with the level as a share of the range, in order.
+const LAWS: [(&str, f64); 11] = [
+    ("public_health", 1.0),
+    ("municipal_grants", 0.6),
+    ("env_flow", 0.5),
+    ("renewables", 1.0),
+    ("residual_flow", 0.7),
+    ("water_tax", 0.5),
+    ("peaking_limit", 0.7),
+    ("drainage_ban", 1.0),
+    ("fertiliser_limit", 0.5),
+    ("carbon_price", 0.5),
+    ("soil_protection", 0.6),
+];
+
+struct Strategy {
+    parts: Vec<String>,
+}
+
+impl Strategy {
+    fn has(&self, part: &str) -> bool {
+        self.parts.iter().any(|p| p == part || p == "all")
+    }
+
+    fn passive(&self) -> bool {
+        self.parts.iter().any(|p| p == "passive")
+    }
+
+    fn play(&self, c: &mut Campaign, g: &mut Game) {
+        if self.passive() {
+            return;
+        }
+        let approval = c.state().mean_approval(c.config());
+        if self.has("laws") && approval > 55.0 {
+            let views = c.policy_views();
+            let only = std::env::var("UPSTREAM_RUNS_LAWS").ok();
+            let next = LAWS
+                .iter()
+                .filter(|(id, _)| only.as_ref().is_none_or(|o| o.split(',').any(|x| x == *id)))
+                .find_map(|(id, share)| {
+                    let v = views.iter().find(|v| v.id == *id)?;
+                    let level = v.min + share * (v.max - v.min);
+                    let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
+                    (!done && c.state().political_capital >= v.capital_cost)
+                        .then_some((id.to_string(), level))
+                });
+            if let Some((id, level)) = next {
+                let _ = c.plan_policy(&id, level, None);
+            }
+        }
+        if self.has("climate")
+            && let Some(cl) = g.climate.as_mut()
+            && cl.summit_open()
+        {
+            cl.set_pledge(Some(0.1));
+        }
+        let limit = DEBT_LIMIT * c.state().gdp_meur_year;
+        let mut room = 0.1 * (limit - c.state().debt_meur);
+        if self.has("research") {
+            let mut list = c.research_list(g);
+            list.retain(|r| r.blocked.is_empty() && !r.owned && !r.in_progress && !r.planned);
+            list.sort_by(|a, b| a.cost_meur.total_cmp(&b.cost_meur));
+            if let Some(r) = list.first().filter(|r| r.cost_meur < room) {
+                room -= r.cost_meur;
+                let id = r.id.clone();
+                let _ = c.plan_research(g, &id);
+            }
+        }
+        // Candidates with a value per million EUR; the best affordable ones are ordered.
+        let rows = c.demand_now(g);
+        let treated = c.treatment_levels(&rows);
+        let busy: Vec<String> = c
+            .projects()
+            .iter()
+            .filter(|p| p.planned || p.building)
+            .map(|p| p.label.clone())
+            .collect();
+        let year = g.current_date().map_or(0, |d| d.year);
+        let mut list: Vec<(f64, f64, Action)> = Vec::new();
+        for (u, row) in rows.iter().enumerate().take(c.units()) {
+            if !c.ownership().is_own(u) {
+                continue;
+            }
+            let mut add = |value: f64, a: Action| {
+                if busy.contains(&a.label()) {
+                    return;
+                }
+                if let Ok(q) = c.quote(g, &a)
+                    && q.capex_meur > 0.0
+                {
+                    list.push((value / q.capex_meur, q.capex_meur, a));
+                }
+            };
+            let people = row.population;
+            if self.has("health") && treated[u] == TreatmentLevel::None && people > 500.0 {
+                add(
+                    people,
+                    Action::Treatment {
+                        unit: u,
+                        capacity_m3d: 1.5 * row.public_withdrawal().max(50.0),
+                        train: "slow_sand_uv".into(),
+                    },
+                );
+            }
+            if self.has("rivers") {
+                let level = if year < 1985 { "secondary" } else { "advanced" };
+                add(
+                    people + 200.0,
+                    Action::Wastewater {
+                        unit: u,
+                        level: level.into(),
+                        units: 0.0,
+                    },
+                );
+                add(
+                    800.0,
+                    Action::FishPass {
+                        unit: u,
+                        barriers: 0.0,
+                    },
+                );
+                add(
+                    300.0,
+                    Action::BufferStrip {
+                        unit: u,
+                        units: 0.0,
+                    },
+                );
+            }
+            if self.has("floods") {
+                add(
+                    0.5 * people,
+                    Action::FloodProtection {
+                        unit: u,
+                        persons: 0.0,
+                    },
+                );
+            }
+            if self.has("supply") {
+                let rel = c
+                    .last()
+                    .map_or(1.0, |o| o.supply.unit(u).map_or(1.0, |s| s.reliability()));
+                if rel < 0.97 {
+                    let need = row.public_withdrawal().max(200.0);
+                    for a in [
+                        Action::Wells {
+                            unit: u,
+                            capacity_m3d: need,
+                        },
+                        Action::Reservoir {
+                            unit: u,
+                            capacity_m3: need * 60.0,
+                        },
+                    ] {
+                        add(5.0 * people * (1.0 - rel), a);
+                    }
+                }
+            }
+        }
+        list.sort_by(|a, b| b.0.total_cmp(&a.0));
+        let mut orders = 0;
+        for (_, cost, a) in list {
+            if cost <= room && orders < 12 && c.plan(g, a).is_ok() {
+                room -= cost;
+                orders += 1;
+            }
+        }
+    }
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let dir = Path::new(&args[1]);
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let (kind, value) = args[2].split_once(':').expect("RUN is kind:value");
+    let setup = match kind {
+        "campaign" => RunSetup {
+            end_year: value.parse().expect("end year"),
+            ..RunSetup::default()
+        },
+        _ => RunSetup {
+            mode: Mode::Scenario,
+            scenario: value.to_string(),
+            ..RunSetup::default()
+        },
+    };
+    let strategy = Strategy {
+        parts: args[3].split(',').map(str::to_string).collect(),
+    };
+    let every: usize = std::env::var("UPSTREAM_RUNS_EVERY")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    let seeds = args.get(4).cloned().unwrap_or_else(|| "1".into());
+    for seed in seeds.split(',').map(|s| s.parse::<u64>().expect("seed")) {
+        let t = std::time::Instant::now();
+        let regions = root.join("regions");
+        let (mut c, mut g) =
+            Campaign::load_run(dir, &regions, "austria", seed, &setup, &Progress::none())
+                .expect("loads");
+        let load = t.elapsed().as_secs_f64();
+        let mut n = 0;
+        let mut spent = 0.0;
+        loop {
+            strategy.play(&mut c, &mut g);
+            if c.advance(&mut g).is_err() {
+                break;
+            }
+            n += 1;
+            let o = c.last().expect("played");
+            spent += o.turn.budget.construction;
+            if every > 0 && n % every == 0 {
+                let s = c.run().state.samples.last().expect("recorded");
+                println!(
+                    "  {} {}: safe {:.3} served {:.3} delivered {:.3} ecology {:.3} debt {:.0} standing {:.0} approval {:.0} capital {:.0} deaths {:.2} floods {:.0} ice {:.0}",
+                    s.season,
+                    s.year,
+                    s.safe_share,
+                    s.served_share,
+                    s.delivered_share,
+                    s.ecology,
+                    s.debt_meur,
+                    s.standing,
+                    s.approval,
+                    c.state().political_capital,
+                    s.deaths_per_100k,
+                    s.flood_damage_meur,
+                    s.glacier_km2
+                );
+                if std::env::var_os("UPSTREAM_RUNS_BUDGET").is_some() {
+                    println!("    {:?}", c.last().expect("played").turn.budget);
+                }
+            }
+        }
+        let run = c.run();
+        let s = &run.state;
+        let sc = modes::score(&run.tables.rules.scoring, &s.samples);
+        let mean = |f: &dyn Fn(&modes::ScoreSample) -> f64| {
+            s.samples.iter().map(f).sum::<f64>() / s.samples.len().max(1) as f64
+        };
+        let end = s.end.as_ref();
+        println!(
+            "{} {} {} seed {seed}: {} seasons to {} {:?} points {:.1} (safe {:.2} eco {:.2} debt {:.2} standing {:.2}) means safe {:.4} eco {:.3} debt/gdp {:.5} standing {:.1} approval {:.1} spent {:.0} laws {} [load {load:.0} s, play {:.0} s]",
+            package_id(dir),
+            args[2],
+            args[3],
+            n,
+            s.samples.last().map_or(0, |x| x.year),
+            end.map(|e| (e.lost.clone(), e.grade.clone(), e.won)),
+            sc.points,
+            sc.safe_water,
+            sc.ecology,
+            sc.debt,
+            sc.standing,
+            mean(&|x| x.safe_share),
+            mean(&|x| x.ecology),
+            mean(&|x| x.debt_meur / x.gdp_meur_year),
+            mean(&|x| x.standing),
+            mean(&|x| x.approval),
+            spent,
+            s.decisions.iter().filter(|d| d.kind == "law").count(),
+            t.elapsed().as_secs_f64() - load
+        );
+        for o in end.map_or_else(
+            || s.objectives(&run.tables, &run.package),
+            |e| e.objectives.clone(),
+        ) {
+            println!(
+                "    {} = {:?} target {} met {}",
+                o.id, o.value, o.target, o.met
+            );
+        }
+        if std::env::var_os("UPSTREAM_RUNS_DEBRIEF").is_some() {
+            for d in &s.decisions {
+                println!(
+                    "    {} {} {} {:.1} MEUR {} in effect {} {:?}",
+                    d.season, d.year, d.kind, d.cost_meur, d.text, d.in_effect, d.outcomes
+                );
+            }
+        }
+    }
+}

@@ -654,6 +654,8 @@ pub struct Package {
     /// record day replayed in its own year. Set by the game for runs without the land-cover layer,
     /// which applies the effect per class itself. `None`: no effect.
     pub pet_co2_rise: Option<Vec<(i32, f64)>>,
+    /// Start of the campaign in another year of the record (`start.rs`); `None`: its first spring.
+    pub start: Option<crate::start::StartAt>,
 }
 
 impl Package {
@@ -768,6 +770,7 @@ impl Package {
             aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
+            start: None,
         })
     }
 
@@ -1110,6 +1113,7 @@ mod tests {
             channel_routing_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
+            start: None,
         }
     }
 

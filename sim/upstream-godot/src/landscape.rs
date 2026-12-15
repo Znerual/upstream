@@ -342,8 +342,7 @@ impl Landscape {
                 .is_some_and(|a| a.iter().any(|c| c.as_str() == Some(name)))
         };
         let first_year = package
-            .dates
-            .first()
+            .first_day()
             .map(|d| d.season_start_on_or_after().season_year())
             .ok_or("no forcing days")?;
         let mut landscape = Self {
