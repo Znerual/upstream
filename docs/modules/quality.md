@@ -106,7 +106,7 @@ Cost per day: five boxes per reach, a few exponentials; negligible next to the l
 
 The concentration reported for a unit with a lake or reservoir is that of the water that left it (mass out over water
 out, `LakeReach::outflow_concentration`), as for a reach. Until 2026-12-16 it was the lake's mass over its volume at the
-end of the day: a lake of 0.4 hm3 on the Wuerm, emptied by the withdrawals of its unit, showed 212 mg/L nitrate-N in one
+end of the day: a lake of 0.4 hm3 on the Wuerm, empty at the end of most seasons, showed 212 mg/L nitrate-N in one
 season where 9 left it.
 
 For each lake the lake module (roadmap 3) must supply `LakeWater { volume, outflow }` per day
