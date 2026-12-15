@@ -64,8 +64,10 @@ stores) are unchanged. A day:
    the same day (in karst units it enters the karst like the rest of the water leaving the soil).
 3. **Saturation excess**: of the infiltrated water the share `w^beta`, the contributing area of the HBV soil
    (Gao et al. 2019, HESS 23, 787-809, eq. 1), recharges the response zones; the share `saturation_runoff_share` of the
-   rain on that area (a fixed value of the parameter file, 0 when absent, physical range 0 to 0.5) stays on the
-   surface and leaves as surface runoff instead. `w` is the wetness
+   rain on that area stays on the surface and leaves as surface runoff instead (a fixed value of the parameter file, 0
+   when absent; 0.15 in the country donors, `docs/modules/calibration.md`). Physical range 0 to 0.5: new water made up
+   0.46 to 0.50 of the flood peak on average in the Hydrological Open Air Laboratory Petzenkirchen, Lower Austria,
+   66 ha, by all surface paths together (Szeles et al. 2024, EGU24-20344). `w` is the wetness
    of the whole root zone `(S1 + S2) / FC` and `beta` the calibrated HBV exponent (Bergstroem 1995, in Singh (ed.),
    Computer Models of Watershed Hydrology, 443-476: the share of the catchment that is saturated and contributes). The
    rest enters the topsoil.
