@@ -2182,13 +2182,7 @@ impl Basin {
             for (q, pass) in quick.iter_mut().zip(&wetland_pass) {
                 q.pass = *pass;
             }
-            day.subdaily = sd.end_day_by_paths(
-                &quick,
-                &storm_hours,
-                &self.river,
-                self.params.velocity_ms,
-                &river.outflow,
-            );
+            day.subdaily = sd.end_day_by_paths(&quick, &storm_hours, &self.river, &river.outflow);
         } else if let Some(sd) = self.subdaily.as_mut().filter(|s| s.record_hours) {
             day.subdaily = (0..n)
                 .map(|i| {
@@ -2705,7 +2699,10 @@ mod tests {
             let down: Vec<_> = reaches().iter().map(|r| r.downstream).collect();
             layer.streams = storm_streams(&down, &[12.0, 8.0, 25.0], 100.0);
             if paths {
-                layer.quick = Some(crate::quickflow::QuickPaths::new(vec![1.5; 3]));
+                layer.quick = Some(crate::quickflow::QuickPaths::new(
+                    vec![1.5; 3],
+                    vec![0.01; 3],
+                ));
             }
             basin.subdaily = Some(layer);
             let (mut daily, mut ratio) = (Vec::new(), 0.0f64);

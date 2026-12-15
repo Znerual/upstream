@@ -10,11 +10,16 @@
 //! `regions` is the folder of the region tables (default `regions/`), `share` sets the share of
 //! saturation excess (`SoilLayers::saturation_runoff_share`) of every unit for an experiment.
 //!
+//! Instead of the first and last year the fifth argument may list periods (`1976-1992,2006-2019`,
+//! the sixth is then ignored): one run, one table per period, `<out csv>` with the period before
+//! the extension.
+//!
 //! The gauges csv has the columns `hzb,name,river,unit,area_km2,unit_area_km2` (the validation
 //! table of the country runs, `data/processed/austria/validation-*/validation.csv`); a gauge is used
 //! when the upstream area of its unit agrees with `unit_area_km2` and eHYD has at least ten years of
 //! both series in the period. Set `UPSTREAM_DEV_KEEP_OFFICE=1`: the passive player otherwise loses an
-//! election before the years of the comparison and the run ends without any. Prints one line per gauge and the medians per size class.
+//! election before the years of the comparison and the run ends without any. Prints the medians per
+//! size class.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -83,8 +88,21 @@ fn main() {
         std::process::exit(2);
     }
     let dir = Path::new(&args[1]);
-    let first: i32 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(2006);
-    let last: i32 = args.get(6).and_then(|s| s.parse().ok()).unwrap_or(2019);
+    let listed: Vec<(i32, i32)> = args.get(5).map_or_else(Vec::new, |s| {
+        s.split(',')
+            .filter_map(|p| p.split_once('-'))
+            .filter_map(|(a, b)| Some((a.parse().ok()?, b.parse().ok()?)))
+            .collect()
+    });
+    let periods = if listed.is_empty() {
+        let year =
+            |k: usize, default: i32| (args.get(k).and_then(|s| s.parse().ok())).unwrap_or(default);
+        vec![(year(5, 2006), year(6, 2019))]
+    } else {
+        listed
+    };
+    let first = periods.iter().map(|p| p.0).min().unwrap();
+    let last = periods.iter().map(|p| p.1).max().unwrap();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let regions = args
         .get(7)
@@ -135,10 +153,11 @@ fn main() {
         let hzb = f[c_hzb].to_string();
         let inst = ehyd_annual_max(&ehyd.join(format!("Q-Monatsmaxima/Q-Monatsmaxima-{hzb}.csv")));
         let daily = ehyd_annual_max(&ehyd.join(format!("Q-Tagesmittel/Q-Tagesmittel-{hzb}.csv")));
-        let years = (first..=last)
-            .filter(|y| inst.contains_key(y) && daily.contains_key(y))
-            .count();
-        if years < 10 {
+        let enough = periods.iter().any(|&(a, b)| {
+            let both = |y: &i32| inst.contains_key(y) && daily.contains_key(y);
+            (a..=b).filter(both).count() >= 10
+        });
+        if !enough {
             continue;
         }
         gauges.push(Gauge {
@@ -152,7 +171,7 @@ fn main() {
         });
     }
     println!(
-        "{} gauges with ten or more years of eHYD maxima in {first}-{last}",
+        "{} gauges with ten or more years of eHYD maxima in one of {periods:?}",
         gauges.len()
     );
     // Simulated annual maxima per gauge: daily outflow and hourly peak.
@@ -198,6 +217,28 @@ fn main() {
         }
     }
     println!("played in {:.0} s", t1.elapsed().as_secs_f64());
+    for &(from, to) in &periods {
+        let table = if periods.len() == 1 {
+            args[4].clone()
+        } else {
+            let base = args[4].strip_suffix(".csv").unwrap_or(&args[4]);
+            println!("{from}-{to}:");
+            format!("{base}-{from}-{to}.csv")
+        };
+        let text = compare(&gauges, &upstream, &sim_daily, &sim_hourly, from..=to);
+        std::fs::write(table, text).unwrap();
+    }
+}
+
+/// Prints the medians per size class over the years of a period and returns the table of the
+/// gauges with at least ten years in it.
+fn compare(
+    gauges: &[Gauge],
+    upstream: &[f64],
+    sim_daily: &[BTreeMap<i32, f64>],
+    sim_hourly: &[BTreeMap<i32, f64>],
+    period: std::ops::RangeInclusive<i32>,
+) -> String {
     let mut csv = String::from(
         "hzb,name,river,unit,area_km2,years,obs_inst,obs_daily,sim_hourly,sim_daily,obs_ratio,sim_ratio\n",
     );
@@ -210,7 +251,7 @@ fn main() {
     ];
     let mut by_class: Vec<[Vec<f64>; 6]> = vec![Default::default(); classes.len()];
     for (k, gauge) in gauges.iter().enumerate() {
-        let years: Vec<i32> = (first..=last)
+        let years: Vec<i32> = (period.clone())
             .filter(|y| {
                 gauge.inst.contains_key(y)
                     && gauge.daily.contains_key(y)
@@ -261,7 +302,6 @@ fn main() {
             by_class[ci][5].push(ro);
         }
     }
-    std::fs::write(&args[4], csv).unwrap();
     for (ci, (lo, hi)) in classes.iter().enumerate() {
         let v = &mut by_class[ci];
         let n = v[0].len();
@@ -275,4 +315,5 @@ fn main() {
             median(&mut v[4])
         );
     }
+    csv
 }

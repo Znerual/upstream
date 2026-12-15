@@ -51,7 +51,8 @@ not change during a run is derived on the host in f64 with the CPU's own express
 repellency with the compaction factor `10^(-d (c - c_ref))` for a day without and with hours, drained fractions
 `1 - exp(-1/k)`). The state is six values per tile (snow, soil, subsoil, upper, lower, frost). A day's input is
 precipitation, temperature, reference evapotranspiration and a mode per lane (hourly shares from the CPU,
-synchronise to the column, draw the hours on the engine); the output per lane is the nine fluxes, the aggregated
+synchronise to the column, draw the hours on the engine); the output per lane is the eleven fluxes (among them the
+surface runoff and the infiltration excess for the hourly quick-flow paths, `docs/modules/subdaily.md`), the aggregated
 column and the sealed runoff; per tile the evapotranspiration.
 
 `LandEngine` opens a `LandRun` for a pack; a run keeps the state between steps and steps one day or a block of days.
@@ -215,7 +216,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   far from its limits (a season block of 29,000 lanes takes 0.2 s including the read-back of 170 MB); what it needs
   from this core is the CPU side: the aquifer and routing per unit grow with the unit count, and the per-day CPU
   work of a 3,400-unit member is the limit for ensembles and the season. The block outputs grow with the lanes
-  (16 values per lane and day): read back only what the CPU part uses (runoff, recharge, sealed runoff) or reduce
+  (18 values per lane and day): read back only what the CPU part uses (runoff, recharge, sealed runoff) or reduce
   on the GPU.
 - **Hourly glacier energy balance**: needs the band loop of `glacier.wgsl` with the energy balance of
   `Snowpack::energy_balance` (net shortwave from the band's radiation factor, longwave, turbulent fluxes of

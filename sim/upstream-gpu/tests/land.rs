@@ -137,7 +137,7 @@ fn basin(case: Case) -> Basin {
         // runoff and the infiltration excess of the land phase.
         let down: Vec<Option<usize>> = reaches().iter().map(|r| r.downstream).collect();
         layer.streams = storm_streams(&down, &upstream_areas(&reaches()), 60.0);
-        layer.quick = Some(QuickPaths::new(vec![2.0; UNITS]));
+        layer.quick = Some(QuickPaths::new(vec![2.0; UNITS], vec![0.01; UNITS]));
         b.subdaily = Some(layer);
     }
     b

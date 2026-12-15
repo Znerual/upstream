@@ -16,15 +16,21 @@
 //!    `24 k0` hours once more (the version of 2026-11-25) delays it twice.
 //! 3. **Karst**: in the karst share of the unit both feed the conduits (`crate::karst`), an hourly
 //!    reservoir with the calibrated conduit coefficient.
-//! 4. **Network**: the deviation of every unit's quick flow from its daily mean is passed from
-//!    reach to reach with the storage coefficient of the daily routing, `K = L / v`
-//!    ([`crate::river`]). The routing is linear, so the deviations add to the daily flows. A water
-//!    body passes only the share that bypasses it.
+//! 4. **Network**: the hourly quick flow of the units upstream passes every reach by
+//!    Muskingum-Cunge with the celerity of its channel geometry ([`crate::channel`]) at the mean
+//!    discharge of the run so far; the unit's own quick flow joins at the outlet (the lag of
+//!    point 1 covers its way along the river). The velocity of the daily routing is an effective
+//!    parameter: fitted at a daily step it also stands for hillslope and small-channel storage
+//!    (0.10 to 0.20 m/s in most donors, the lower bound of its range), which points 1 to 3 hold
+//!    here. A water body passes only the share that bypasses it.
 //!
-//! Only deviations with a daily mean of zero are added to the daily outflow: the daily totals are
+//! The hours of a unit are the daily outflow plus the deviation of its quick flow from the
+//! quick flow's daily mean, reduced where an hour would fall below zero: the daily totals are
 //! those of the daily model at every outlet, and the water balance is untouched.
 //!
 //! Units: mm over the unit, m3, hours, days.
+
+use crate::channel::{CungeReach, cunge_parameters};
 
 /// The quick-flow paths of one unit on one day, mm over the unit.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -58,9 +64,18 @@ pub struct QuickPaths {
     upper_mm: Vec<f64>,
     conduit_mm: Vec<f64>,
     surface_m3: Vec<f64>,
-    /// Deviation of every reach's storage from the daily model's, m3 (may be negative).
+    /// Bed slope of every reach ([`crate::channel::reach_slopes`]).
+    slope: Vec<f64>,
+    /// Channel routing of the quick flow of every reach, and the water in it, m3.
+    channel: Vec<Option<CungeReach>>,
     reach_m3: Vec<f64>,
+    /// Mean daily outflow of every reach over the days so far, m3/s, and their number.
+    mean_m3s: Vec<f64>,
+    days: u64,
 }
+
+/// Days between two updates of the channel parameters to the mean discharge.
+const REFERENCE_DAYS: u64 = 365;
 
 /// One hourly step of a linear reservoir with constant inflow: returns the outflow of the hour and
 /// updates the store. `k_h` is the storage coefficient in hours.
@@ -121,7 +136,8 @@ pub fn excess_hours(rain: &[f64; 24], excess: f64) -> [f64; 24] {
 }
 
 impl QuickPaths {
-    pub fn new(surface_lag_h: Vec<f64>) -> Self {
+    /// Paths for units with the lags `surface_lag_h` (hours) on reaches of bed slope `slope`.
+    pub fn new(surface_lag_h: Vec<f64>, slope: Vec<f64>) -> Self {
         let n = surface_lag_h.len();
         Self {
             surface_lag_h,
@@ -129,11 +145,15 @@ impl QuickPaths {
             upper_mm: vec![0.0; n],
             conduit_mm: vec![0.0; n],
             surface_m3: vec![0.0; n],
+            slope,
+            channel: vec![None; n],
+            mean_m3s: vec![0.0; n],
+            days: 0,
             reach_m3: vec![0.0; n],
         }
     }
 
-    /// Water in the hourly stores of unit `u`, m3 (`m3_per_mm` its area).
+    /// Water in the hourly stores of unit `u` without its river reach, m3 (`m3_per_mm` its area).
     pub fn stored_m3(&self, u: usize, m3_per_mm: f64) -> f64 {
         (self.upper_mm[u] + self.conduit_mm[u]) * m3_per_mm + self.surface_m3[u]
     }
@@ -192,44 +212,53 @@ impl QuickPaths {
         out
     }
 
-    /// Passes the deviations of the units' hourly quick flow (`local_m3`) from their daily means
-    /// down the network and returns the hourly outflow of every unit, m3/s. `order` lists the
-    /// reaches upstream first, `reach_k_h` their storage coefficients (hours), `bypass` the share
-    /// of the flow that passes beside a water body (1 without one), `daily_m3s` the daily
-    /// outflows, which the hours keep as their mean.
+    /// Quick flow on its way in the river reaches, m3.
+    pub fn in_reaches_m3(&self) -> f64 {
+        self.reach_m3.iter().sum()
+    }
+
+    /// Passes the units' hourly quick flow (`local_m3`) down the network and returns the hourly
+    /// quick flow at every outlet, m3. `order` lists the reaches upstream first, `length_km` their
+    /// lengths, `bypass` the share of the flow that passes beside a water body (1 without one),
+    /// `daily_m3s` the daily outflows, whose mean sets the channel parameters.
     pub fn route(
         &mut self,
-        local_m3: Vec<[f64; 24]>,
+        local_m3: &[[f64; 24]],
         order: &[usize],
         downstream: &dyn Fn(usize) -> Option<usize>,
-        reach_k_h: &dyn Fn(usize) -> f64,
+        length_km: &dyn Fn(usize) -> f64,
         bypass: &dyn Fn(usize) -> f64,
         daily_m3s: &[f64],
     ) -> Vec<[f64; 24]> {
-        let mut inflow = local_m3;
-        let mut flows = vec![[0.0; 24]; inflow.len()];
+        let renew = self.days.is_multiple_of(REFERENCE_DAYS);
+        self.days += 1;
+        for (m, q) in self.mean_m3s.iter_mut().zip(daily_m3s) {
+            *m += (q - *m) / self.days as f64;
+        }
+        let mut flows = local_m3.to_vec();
+        let mut inflow: Vec<Option<[f64; 24]>> = vec![None; flows.len()];
         for &i in order {
-            let mut dev = inflow[i];
-            remove_mean(&mut dev);
-            let (decay, gain) = reservoir_factors(reach_k_h(i));
+            if let Some(mut q) = inflow[i].take() {
+                if renew || self.channel[i].is_none() {
+                    let slope = self.slope.get(i).copied().unwrap_or(0.0);
+                    let (k_s, x) = cunge_parameters(self.mean_m3s[i], length_km(i) * 1000.0, slope);
+                    self.channel[i] = Some(CungeReach::new(k_s, x, self.reach_m3[i]));
+                }
+                if let Some(reach) = self.channel[i].as_mut() {
+                    q.iter_mut().for_each(|x| *x /= 3600.0);
+                    let mut out = [0.0; 24];
+                    reach.route(&q, &mut self.reach_m3[i], &mut out);
+                    for (f, o) in flows[i].iter_mut().zip(&out) {
+                        *f += o * 3600.0;
+                    }
+                }
+            }
             let pass = bypass(i).clamp(0.0, 1.0);
-            for d in dev.iter_mut() {
-                *d = pass * reservoir_step(&mut self.reach_m3[i], *d, decay, gain);
-            }
-            remove_mean(&mut dev);
-            // No hour below zero: the deviation is damped as a whole, so its mean stays zero.
-            let mean = daily_m3s[i].max(0.0) * 3600.0;
-            let low = dev.iter().copied().fold(0.0, f64::min);
-            if low < -mean {
-                let scale = mean / -low;
-                dev.iter_mut().for_each(|d| *d *= scale);
-            }
-            for (f, d) in flows[i].iter_mut().zip(&dev) {
-                *f = ((mean + d) / 3600.0).max(0.0);
-            }
+            flows[i].iter_mut().for_each(|f| *f *= pass);
             if let Some(down) = downstream(i) {
-                for (x, d) in inflow[down].iter_mut().zip(&dev) {
-                    *x += d;
+                let slot = inflow[down].get_or_insert([0.0; 24]);
+                for (x, f) in slot.iter_mut().zip(&flows[i]) {
+                    *x += f;
                 }
             }
         }
@@ -237,9 +266,15 @@ impl QuickPaths {
     }
 }
 
-fn remove_mean(x: &mut [f64; 24]) {
-    let mean = x.iter().sum::<f64>() / 24.0;
-    x.iter_mut().for_each(|v| *v -= mean);
+/// Hourly flow of a reach on a day, m3/s: its daily outflow `daily_m3s` plus the deviation of its
+/// quick flow `quick_m3` (m3 per hour) from the day's mean. Where an hour would fall below zero the
+/// deviation is reduced as a whole, so the mean stays the daily outflow.
+pub fn hours_around_the_day(daily_m3s: f64, quick_m3: &[f64; 24]) -> [f64; 24] {
+    let mean = quick_m3.iter().sum::<f64>() / 24.0;
+    let daily = daily_m3s.max(0.0);
+    let low = (quick_m3.iter().copied().fold(f64::INFINITY, f64::min) - mean) / 3600.0;
+    let scale = if low < -daily { daily / -low } else { 1.0 };
+    quick_m3.map(|q| (daily + scale * (q - mean) / 3600.0).max(0.0))
 }
 
 #[cfg(test)]
@@ -322,7 +357,7 @@ mod tests {
     #[test]
     fn the_paths_keep_the_water_and_the_surface_path_is_the_faster() {
         let run = |surface: bool| {
-            let mut p = QuickPaths::new(vec![2.0]);
+            let mut p = QuickPaths::new(vec![2.0], vec![0.01]);
             let k0: f64 = 0.5;
             let a = 1.0 - (-1.0 / k0).exp();
             let (mut store, mut total_in, mut total_out, mut peak) = (0.0, 0.0, 0.0, 0.0f64);
@@ -354,32 +389,43 @@ mod tests {
         assert!(run(true) > 1.5 * run(false), "{} {}", run(true), run(false));
     }
 
-    /// The routed hours keep the daily outflow as their mean and never fall below zero; a reach
-    /// delays and damps the deviation; a water body without a bypass stops it.
+    /// Quick flow that enters the network leaves it, is on its way or is held by a water body; a
+    /// flood of a headwater reaches the units below later, at the celerity of the channel; the
+    /// hours of every unit keep the daily outflow as their mean.
     #[test]
-    fn routed_hours_keep_the_daily_outflow() {
+    fn the_network_passes_the_quick_flow_at_the_channel_celerity() {
         let down = |i: usize| (i < 2).then_some(i + 1);
-        let pass = |i: usize| if i == 2 { 0.0 } else { 1.0 };
-        let mut p = QuickPaths::new(vec![1.0; 3]);
+        let open = |_: usize| 1.0;
         let daily = [6.0, 10.0, 11.0];
-        let local = vec![burst(6, 300_000.0), [0.0; 24], [0.0; 24]];
-        let flows = p.route(local, &[0, 1, 2], &down, &|_| 3.0, &pass, &daily);
-        for (f, d) in flows.iter().zip(&daily) {
-            assert!((f.iter().sum::<f64>() / 24.0 - d).abs() < 1e-9, "{f:?}");
-            assert!(f.iter().all(|x| *x >= 0.0));
-        }
-        let top = |f: &[f64; 24]| {
-            f.iter()
-                .enumerate()
-                .fold((0, 0.0), |m, (h, x)| if *x > m.1 { (h, *x) } else { m })
+        let mut p = QuickPaths::new(vec![1.0; 3], vec![0.005; 3]);
+        let event = 300_000.0;
+        let local = [burst(6, event), [0.0; 24], [0.0; 24]];
+        let flows = p.route(&local, &[0, 1, 2], &down, &|_| 12.0, &open, &daily);
+        let out: f64 = flows[2].iter().sum();
+        assert!((event - out - p.in_reaches_m3()).abs() < 1e-6 * event);
+        // Centre of the wave: two reaches of 12 km at the celerity of about 10 m3/s.
+        let centre = |f: &[f64; 24]| {
+            let sum: f64 = f.iter().sum();
+            f.iter().enumerate().map(|(h, x)| h as f64 * x).sum::<f64>() / sum
         };
-        let (h0, q0) = top(&flows[0]);
-        let (h1, q1) = top(&flows[1]);
-        assert!(h1 >= h0 && q1 - daily[1] < q0 - daily[0]);
+        let travel = |q: f64| 12_000.0 / crate::channel::celerity(q) / 3600.0;
+        let expected = 6.0 + travel(10.0) + travel(11.0);
         assert!(
-            q1 > daily[1] + 1.0,
-            "the peak of unit 0 reaches unit 1: {q1}"
+            (centre(&flows[2]) - expected).abs() < 0.5,
+            "{} {expected}",
+            centre(&flows[2])
         );
-        assert!((top(&flows[2]).1 - daily[2]).abs() < 1e-9);
+        for (f, d) in flows.iter().zip(&daily) {
+            let hours = hours_around_the_day(*d, f);
+            assert!((hours.iter().sum::<f64>() / 24.0 - d).abs() < 1e-9);
+            assert!(hours.iter().all(|x| *x >= 0.0));
+            assert!(hours.iter().copied().fold(0.0, f64::max) > 1.3 * d);
+        }
+        // A water body without a bypass stops the wave.
+        let mut p = QuickPaths::new(vec![1.0; 3], vec![0.005; 3]);
+        let lake = |i: usize| if i == 1 { 0.0 } else { 1.0 };
+        let flows = p.route(&local, &[0, 1, 2], &down, &|_| 12.0, &lake, &daily);
+        assert_eq!(flows[2], [0.0; 24]);
+        assert_eq!(hours_around_the_day(11.0, &flows[2]), [11.0; 24]);
     }
 }

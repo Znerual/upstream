@@ -16,7 +16,7 @@
 //! Units without nesting run the daily model unchanged; the layer costs one cascade and a few
 //! sums per nested unit and day.
 
-use crate::quickflow::{QuickDay, QuickPaths};
+use crate::quickflow::{QuickDay, QuickPaths, hours_around_the_day};
 use crate::rain_cascade::{CascadeParams, Rng};
 use crate::river::{Reach, RiverNetwork, upstream_areas};
 
@@ -276,15 +276,13 @@ impl SubdailyLayer {
 
     /// The hours of all units after the day by the paths of their quick flow
     /// ([`crate::quickflow`]): `quick` the components of every unit, `storm` the hourly inflow and
-    /// outflow (m3) of its storm-water basins, `river` the network (reach lengths, velocities,
-    /// water bodies) with `velocity_ms` where it has no velocity of its own per reach, `daily_m3s`
-    /// the daily outflows.
+    /// outflow (m3) of its storm-water basins, `river` the network (reach lengths,
+    /// water bodies), `daily_m3s` the daily outflows.
     pub fn end_day_by_paths(
         &mut self,
         quick: &[QuickDay],
         storm: &[Option<([f64; 24], [f64; 24])>],
         river: &RiverNetwork,
-        velocity_ms: f64,
         daily_m3s: &[f64],
     ) -> Vec<Option<UnitHours>> {
         let n = quick.len();
@@ -306,16 +304,10 @@ impl SubdailyLayer {
             })
             .collect();
         let flows = paths.route(
-            local.clone(),
+            &local,
             river.order(),
             &|i| river.reaches[i].downstream,
-            &|i| {
-                let v = river
-                    .reach_velocity_ms
-                    .as_ref()
-                    .map_or(velocity_ms, |v| v[i]);
-                river.reaches[i].length_km / 3.6 / v.max(1e-6)
-            },
+            &|i| river.reaches[i].length_km,
             &|i| {
                 if river.waterbodies[i].is_some() {
                     1.0 - river.waterbody_share.get(i).copied().unwrap_or(1.0)
@@ -329,11 +321,12 @@ impl SubdailyLayer {
         (0..n)
             .map(|u| {
                 self.is_nested(u).then(|| {
+                    let flow = hours_around_the_day(daily_m3s[u], &flows[u]);
                     let mut h = UnitHours {
                         rain_mm: self.prev_hours[u],
                         quick_m3s: local[u].map(|q| q / 3600.0),
-                        flow_m3s: flows[u],
-                        peak_m3s: flows[u].iter().copied().fold(daily_m3s[u], f64::max),
+                        flow_m3s: flow,
+                        peak_m3s: flow.iter().copied().fold(daily_m3s[u], f64::max),
                         daily_m3s: daily_m3s[u],
                         ..UnitHours::default()
                     };

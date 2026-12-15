@@ -7,6 +7,7 @@
 use std::path::Path;
 
 use upstream_sim::basin::BasinDay;
+use upstream_sim::channel::reach_slopes;
 use upstream_sim::quickflow::QuickPaths;
 use upstream_sim::rain_cascade::CascadeParams;
 use upstream_sim::subdaily::{SubdailyLayer, lag_hours, network_streams};
@@ -232,7 +233,11 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
                 lag_hours(length_m, (relief / length_m).clamp(0.002, 0.3))
             })
             .collect();
-        layer.quick = Some(QuickPaths::new(lag));
+        let outlets: Vec<f64> = (package.geometry.iter())
+            .map(|g| g.outlet_elevation_m)
+            .collect();
+        let slopes = reach_slopes(&package.reaches, &outlets);
+        layer.quick = Some(QuickPaths::new(lag, slopes));
     }
     game.basin_mut().subdaily = Some(layer);
     game.subdaily = FlashRecord {
