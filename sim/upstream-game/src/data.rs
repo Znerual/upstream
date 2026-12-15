@@ -36,7 +36,7 @@ pub fn parse_sector(name: &str) -> Option<Sector> {
 }
 
 /// What an interest group reacts to; each driver has a unit value, see `groups.rs`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Driver {
     ShortageHousehold,

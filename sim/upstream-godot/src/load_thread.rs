@@ -35,6 +35,8 @@ pub struct LoadSpec {
     /// Without player actions: `regions/` for the flood rules of the Floodplains view (`None`:
     /// the view has no restorable floodplain).
     pub regions_dir: Option<PathBuf>,
+    /// A save to continue (with `campaign`, whose seed and demand factor the save replaces).
+    pub save: Option<PathBuf>,
 }
 
 #[derive(Clone, Debug)]
@@ -52,12 +54,19 @@ pub(crate) struct Loaded {
     pub views: Runtime,
     /// Where the parameters came from (`UpstreamSim.params_source`).
     pub params_source: String,
+    /// Header of the save and the front end's state in it, when a save was loaded.
+    pub saved: Option<(crate::save::SaveHeader, String)>,
+    /// What the campaign was loaded from (with player actions), for its saves.
+    pub origin: Option<crate::save::Origin>,
 }
 
 /// Loads `spec`, reporting to `progress`; the same code for the worker thread and the
 /// synchronous calls.
 pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, String> {
     let dir = spec.dir.as_path();
+    if let (Some(path), Some(c)) = (&spec.save, &spec.campaign) {
+        return load_save(dir, c, path, progress);
+    }
     let (campaign, mut game, source) = match &spec.campaign {
         Some(c) => {
             let (mut campaign, game) =
@@ -84,6 +93,35 @@ pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, Strin
         game,
         views,
         params_source: source,
+        saved: None,
+        origin: spec
+            .campaign
+            .as_ref()
+            .map(|c| crate::save::Origin::new(dir, &c.regions_dir, &c.region, c.seed)),
+    })
+}
+
+/// Continues the campaign of the save at `path`.
+fn load_save(
+    dir: &Path,
+    c: &CampaignSpec,
+    path: &Path,
+    progress: &Progress,
+) -> Result<Loaded, String> {
+    progress.stage(Stage::Reading, "the saved campaign");
+    let (header, campaign, game, frontend) =
+        crate::save::load(path, dir, &c.regions_dir, progress)?;
+    progress.within(0.6, || "map views, towns and industry".into());
+    let views = Runtime::resumed(dir, &game)?;
+    let origin = crate::save::Origin::new(dir, &c.regions_dir, &header.region, header.seed);
+    progress.done();
+    Ok(Loaded {
+        campaign: Some(campaign),
+        game,
+        views,
+        params_source: "params.txt with water use and player actions".to_string(),
+        saved: Some((header, frontend)),
+        origin: Some(origin),
     })
 }
 
@@ -192,6 +230,7 @@ mod tests {
             dir: std::env::temp_dir().join("upstream-no-such-package"),
             campaign: None,
             regions_dir: None,
+            save: None,
         };
         let job = LoadJob::start(spec).unwrap();
         assert!(job.snapshot().is_some());

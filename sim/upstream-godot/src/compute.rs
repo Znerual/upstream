@@ -342,6 +342,23 @@ pub fn attach(game: &mut Game, mut compute: Compute) {
     game.compute = compute;
 }
 
+/// Sets the hourly nesting after a saved basin was put back: `saved_cpu_nested` is the nesting of
+/// the CPU path when the save comes from the GPU path, which nests every unit. The present path
+/// decides, whatever path the save comes from.
+pub(crate) fn restore_nesting(game: &mut Game, saved_cpu_nested: Option<Vec<bool>>) {
+    let gpu = game.compute.engine.is_some();
+    let Some(sd) = game.basin_mut().subdaily.as_mut() else {
+        return;
+    };
+    let cpu = saved_cpu_nested.unwrap_or_else(|| sd.nested.clone());
+    if gpu {
+        sd.nested = vec![true; cpu.len()];
+        game.compute.cpu_nested = Some(cpu);
+    } else {
+        sd.nested = cpu;
+    }
+}
+
 /// Key of the benchmark of the package in `dir` on the adapter.
 fn probe_key(dir: &std::path::Path, adapter: &str, threads: usize) -> String {
     let id = crate::flood_cache::package_id(dir);

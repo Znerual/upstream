@@ -93,7 +93,7 @@ const R_DRY: f64 = 287.05;
 const MIN_WIND: f64 = 0.5;
 
 /// Melt model of the snowpack. Temperature factors are per day.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum MeltModel {
     /// `M = factor (T - t_melt)`, mm per degree C per day.
     DegreeDay { factor: f64, t_melt: f64 },
@@ -143,7 +143,7 @@ impl MeltModel {
 }
 
 /// Parameters of the albedo scheme (Oerlemans and Knap 1998, adapted).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AlbedoParams {
     /// Albedo of fresh snow, dimensionless. Oerlemans and Knap: 0.75.
     pub fresh: f64,
@@ -188,7 +188,7 @@ impl Default for AlbedoParams {
 }
 
 /// Parameters of the energy-balance model.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergyParams {
     /// Aerodynamic roughness length of snow, m (order of millimetres).
     pub roughness_m: f64,
@@ -206,7 +206,7 @@ impl Default for EnergyParams {
 }
 
 /// Parameters of one snowpack.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SnowParams {
     pub melt: MeltModel,
     /// Air temperature above which all precipitation is rain, degrees C.
@@ -343,7 +343,7 @@ pub struct SnowFluxes {
 }
 
 /// A snowpack: solid and liquid water, cold content and albedo state.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Snowpack {
     /// Solid snow water equivalent, mm.
     pub swe: f64,

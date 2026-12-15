@@ -43,7 +43,7 @@ use crate::terrain::Grid;
 const YEAR_S: f64 = 365.25 * 86_400.0;
 
 /// Natural lake (also a lake with a regulating weir) or reservoir behind a dam.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Kind {
     Lake,
     Reservoir,
@@ -230,7 +230,7 @@ impl Defaults {
 }
 
 /// One row of the region table: a water body with its network position and parameters.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Record {
     pub id: String,
     pub name: String,
@@ -551,7 +551,7 @@ pub fn resolve_conflicts(records: &mut [Record]) {
 }
 
 /// Places the records of a region table in a basin as the game year advances.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterbodySchedule {
     pub records: Vec<Record>,
     placed: Vec<bool>,

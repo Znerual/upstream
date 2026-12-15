@@ -39,7 +39,7 @@ pub fn nitrate_n_to_no3(mg_n_l: f64) -> f64 {
 }
 
 /// WHO guideline values for drinking water.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Guidelines {
     /// Nitrate, mg/L as NO3.
     pub nitrate_no3_mg_l: f64,
@@ -69,7 +69,7 @@ pub fn vadose_travel_time_years(depth_m: f64, theta: f64, recharge_mm_yr: f64) -
 }
 
 /// Vadose zone as a cascade of linear reservoirs holding nitrate-N (g).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Vadose {
     /// Stored nitrate-N per reservoir, g.
     pub stores: Vec<f64>,
@@ -119,7 +119,7 @@ impl Vadose {
 }
 
 /// Saturated-zone quality state of one aquifer cell or unit.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AquiferQuality {
     /// Nitrate-N in the saturated zone, g N.
     pub nitrate_n_g: f64,

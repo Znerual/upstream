@@ -64,7 +64,7 @@ impl Settings {
 }
 
 /// The highest hourly peak of a nested unit in a season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FlashPeak {
     pub date: Date,
     /// Instantaneous peak and the day's mean outflow, m3/s.
@@ -277,6 +277,15 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
     }
     rows
 }
+
+upstream_sim::snapshot! { FlashRecord {
+    saved {
+        season: Vec<Option<FlashPeak>>,
+        history: Vec<(f64, Vec<f64>)>,
+        storm_peaks: Vec<(f64, f64)>,
+    }
+    fixed { settings, upstream_km2 }
+} }
 
 #[cfg(test)]
 mod tests {

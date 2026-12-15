@@ -1,0 +1,202 @@
+//! Saved campaigns on the synthetic basin: a loaded campaign goes on bit for bit, and damaged
+//! or foreign files are refused. The same comparison on exported packages, in a new process and
+//! on both computing paths: `cargo run --release --bin save_check` (`docs/modules/save.md`).
+
+use super::landscape_tests::{Fixture, campaign_with_package};
+use super::tests::package;
+use super::*;
+use crate::save::{self, Origin};
+use upstream_sim::snapshot::{Snapshot, debug_hash};
+
+const ALL: [&str; 10] = [
+    "landcover",
+    "wetlands",
+    "wetland-potential",
+    "wetland-peat",
+    "sediment",
+    "waterbodies",
+    "glaciers",
+    "boundaries",
+    "quality",
+    "irrigation",
+];
+
+fn pack(c: &Campaign, g: &Game) -> save::Packed {
+    save::pack(
+        c,
+        g,
+        &Origin::default(),
+        "My save",
+        "Test basin",
+        "{\"a\":1}",
+    )
+    .unwrap()
+}
+
+/// A campaign with every landscape layer, orders under construction and an open plan.
+fn played(fixture: &Fixture) -> (Campaign, Game) {
+    let (mut c, mut g) = campaign_with_package(fixture, 1.5, package(8));
+    let wells = Action::Wells {
+        unit: 1,
+        capacity_m3d: 900.0,
+    };
+    c.plan(&g, wells.clone()).unwrap();
+    c.plan_policy("env_flow", 0.2, None).unwrap();
+    for _ in 0..5 {
+        c.advance(&mut g).unwrap();
+    }
+    c.plan(&g, wells).unwrap();
+    c.plan_policy("tariff", 1.2, None).unwrap();
+    c.plan_maintenance_level(0.8);
+    (c, g)
+}
+
+fn fixed(c: &Campaign, g: &Game) -> Vec<(String, u64)> {
+    let mut out = Vec::new();
+    c.fixed("campaign", &mut out);
+    g.fixed("game", &mut out);
+    out
+}
+
+#[test]
+fn a_loaded_campaign_goes_on_bit_for_bit() {
+    let fixture = Fixture::new("save-continue", &ALL);
+    let (mut c, mut g) = played(&fixture);
+    let bytes = pack(&c, &g).encode().unwrap();
+    let (header, saved) = save::decode(&bytes).unwrap();
+    assert_eq!((header.units, header.seasons_played), (4, 5));
+    assert_eq!(header.planned, 3);
+    assert_eq!(header.label, "My save");
+    assert_eq!(saved.frontend, "{\"a\":1}");
+
+    let (mut c2, mut g2) = campaign_with_package(&fixture, 1.5, package(8));
+    let fresh = fixed(&c2, &g2);
+    saved.restore(&mut c2, &mut g2).unwrap();
+    assert!(
+        pack(&c2, &g2).state() == pack(&c, &g).state(),
+        "the loaded state equals the saved one"
+    );
+    let changed = |c: &Campaign, g: &Game| -> Vec<String> {
+        let now = fixed(c, g);
+        assert_eq!(now.len(), fresh.len());
+        let pairs = now.into_iter().zip(&fresh);
+        pairs.filter(|(a, b)| a != *b).map(|(a, _)| a.0).collect()
+    };
+    // A field listed as static data that the game changes would be lost by a save.
+    assert_eq!(changed(&c, &g), Vec::<String>::new());
+    let bits = |r: &crate::game::SeasonReport| -> Vec<Vec<u64>> {
+        let days = &r.daily_unit_outflow_m3s;
+        days.iter()
+            .map(|d| d.iter().map(|q| q.to_bits()).collect())
+            .collect()
+    };
+    for season in 0..6 {
+        let a = bits(&c.advance(&mut g).unwrap().report);
+        let b = bits(&c2.advance(&mut g2).unwrap().report);
+        if let Some(day) = (0..a.len()).find(|d| a[*d] != b[*d]) {
+            panic!("outflow differs from season {season}, day {day}");
+        }
+    }
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+    assert_eq!(debug_hash(&g2.facts), debug_hash(&g.facts));
+    assert_eq!(changed(&c, &g), Vec::<String>::new());
+}
+
+#[test]
+fn damaged_files_are_refused() {
+    let fixture = Fixture::new("save-damaged", &["landcover"]);
+    let (c, g) = played(&fixture);
+    let bytes = pack(&c, &g).encode().unwrap();
+    assert!(save::decode(&bytes).is_ok());
+    for n in [0, 7, 15, 40, bytes.len() / 2, bytes.len() - 1] {
+        assert!(save::decode(&bytes[..n]).is_err(), "cut to {n} bytes");
+    }
+    for at in (0..bytes.len()).step_by(bytes.len() / 60) {
+        let mut b = bytes.clone();
+        b[at] ^= 0x10;
+        assert!(save::decode(&b).is_err(), "byte {at} changed");
+    }
+    let mut newer = bytes.clone();
+    newer[8] = 99;
+    let e = save::decode(&newer).err().unwrap();
+    assert!(e.contains("format 99"), "{e}");
+    let e = save::decode(b"a text file that is long enough")
+        .err()
+        .unwrap();
+    assert!(e.contains("not a save"), "{e}");
+}
+
+#[test]
+fn a_save_is_written_whole_and_its_header_read_alone() {
+    let fixture = Fixture::new("save-file", &["landcover"]);
+    let (c, g) = played(&fixture);
+    let dir = std::env::temp_dir().join(format!("upstream-save-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("saves").join("slot.upsave");
+    let packed = pack(&c, &g);
+    let bytes = packed.write(&path).unwrap();
+    assert_eq!(bytes, std::fs::metadata(&path).unwrap().len());
+    assert_eq!(save::read_header(&path).unwrap(), packed.header);
+    assert_eq!(packed.write(&path).unwrap(), bytes, "overwrites");
+    let names: Vec<_> = std::fs::read_dir(dir.join("saves")).unwrap().collect();
+    assert_eq!(names.len(), 1, "no temporary file stays");
+    let whole = std::fs::read(&path).unwrap();
+    std::fs::write(&path, &whole[..whole.len() - 5]).unwrap();
+    assert!(save::read_header(&path).is_err(), "a cut file");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_save_of_another_structure_is_refused() {
+    let fixture = Fixture::new("save-structure", &ALL);
+    let (c, g) = played(&fixture);
+    let bytes = pack(&c, &g).encode().unwrap();
+    let restore = |c: &mut Campaign, g: &mut Game| {
+        let (_, saved) = save::decode(&bytes).unwrap();
+        saved.restore(c, g).unwrap_err()
+    };
+    // Fewer layers.
+    let other = Fixture::new("save-structure-less", &["landcover"]);
+    let (mut c2, mut g2) = campaign_with_package(&other, 1.5, package(8));
+    let e = restore(&mut c2, &mut g2);
+    assert!(e.contains("does not fit this package"), "{e}");
+    // A longer weather record than when the save was made.
+    let (mut c2, mut g2) = campaign_with_package(&fixture, 1.5, package(9));
+    let e = restore(&mut c2, &mut g2);
+    assert!(e.contains("weather record"), "{e}");
+    // Other links between the units.
+    let mut p = package(8);
+    p.links.pop();
+    let (mut c2, mut g2) = campaign_with_package(&fixture, 1.5, p);
+    let e = restore(&mut c2, &mut g2);
+    assert!(e.contains("other links"), "{e}");
+}
+
+#[test]
+fn the_check_names_the_package_and_what_has_changed() {
+    let fixture = Fixture::new("save-check", &["landcover"]);
+    let (c, g) = played(&fixture);
+    let regions = super::tests::regions();
+    let dir = fixture.path();
+    let origin = Origin::new(dir, &regions, "austria", 11);
+    let header = save::pack(&c, &g, &origin, "x", "Test basin", "")
+        .unwrap()
+        .header;
+    assert_eq!(
+        save::check(&header, dir, &regions).unwrap(),
+        Vec::<String>::new()
+    );
+    // The manifest only says who exported the package.
+    std::fs::write(dir.join("manifest.json"), "{}").unwrap();
+    assert!(save::check(&header, dir, &regions).unwrap().is_empty());
+    std::fs::write(dir.join("units.csv"), "changed").unwrap();
+    let warnings = save::check(&header, dir, &regions).unwrap();
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("exported again"), "{warnings:?}");
+    let e = save::check(&header, &dir.with_file_name("other-basin"), &regions).unwrap_err();
+    assert!(e.contains("Test basin"), "{e}");
+    let mut gpu = header.clone();
+    gpu.compute = "gpu".into();
+    assert!(save::path_warning(&gpu, false).is_some());
+    assert!(save::path_warning(&header, false).is_none());
+}

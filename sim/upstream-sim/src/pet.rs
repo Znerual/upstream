@@ -94,7 +94,7 @@ pub fn co2_resistance_ratio(
 }
 
 /// Daily weather for the Penman-Monteith equation.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DailyWeather {
     /// Daily minimum and maximum air temperature, degrees C.
     pub t_min_c: f64,

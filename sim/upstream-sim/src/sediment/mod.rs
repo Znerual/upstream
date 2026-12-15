@@ -46,7 +46,7 @@ use crate::river::{RiverDay, RiverNetwork, upstream_areas};
 const DAY_S: f64 = 86_400.0;
 
 /// Transport along the reaches.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TransportParams {
     /// `c_sp` of `c_max = c_sp v^sp_exp`, t/m3 at 1 m/s (SWAT `SPCON`, 0.0001 to 0.01).
     pub c_sp: f64,
@@ -95,7 +95,7 @@ impl Default for TransportParams {
 }
 
 /// Coefficients of the sediment layer (`regions/common/sediment.toml`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SedimentParams {
     pub erosivity: rusle::ErosivityParams,
     /// Snow water equivalent above which the ground is protected (no erosion), mm.
@@ -134,7 +134,7 @@ pub struct SedimentParams {
 /// the spring turns turbid when its discharge rises well above its mean, and clears in the
 /// recession. `NTU = base + per_excess * max(0, Q / Q_mean - threshold)`, at most `max_ntu`
 /// (`Q_mean` a running mean of the spring discharge).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpringTurbidity {
     pub base_ntu: f64,
     pub threshold: f64,
@@ -330,7 +330,7 @@ impl SedimentParams {
 }
 
 /// Static erosion factors of one land-cover group in a unit.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroupRow {
     /// Share of the unit's land cells in the group on the reference map.
     pub share: f64,
@@ -340,7 +340,7 @@ pub struct GroupRow {
 }
 
 /// Static erosion factors of a unit (`sediment/units.csv` of a package).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitFactors {
     /// Per land-cover group.
     pub groups: BTreeMap<String, GroupRow>,
@@ -449,7 +449,7 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
 
 /// Sediment rating of a boundary inflow: suspended sediment `a (Q / Q_mean)^b` mg/L of the water
 /// entering the reach from outside the model (a cut point of the country model).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BoundaryRating {
     pub a_mg_l: f64,
     pub b: f64,
@@ -594,7 +594,7 @@ pub struct SedimentDay {
 
 /// Cumulative budget of the layer since it was built (or since [`SedimentLayer::reset_budget`]),
 /// t. Sources: `delivered + glacier + channel`; sinks and storage: everything else.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Budget {
     pub eroded: f64,
     pub hillslope_delivered: f64,
@@ -617,7 +617,7 @@ pub struct Budget {
 }
 
 /// Season sums per unit and reach for the game.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SedimentSeason {
     pub days: u32,
     pub eroded_t: Vec<f64>,
@@ -653,7 +653,7 @@ impl SedimentSeason {
 }
 
 /// Sediment state of a basin.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SedimentLayer {
     pub params: SedimentParams,
     pub units: Vec<UnitFactors>,

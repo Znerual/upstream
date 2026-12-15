@@ -15,7 +15,7 @@ use crate::game::Game;
 const SEASON_YEARS: f64 = 0.25;
 
 /// Per unit: the levers in force this season.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitLevers {
     /// Share of the field banks with a strip.
     pub buffered: f64,

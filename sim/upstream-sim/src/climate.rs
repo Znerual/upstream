@@ -16,7 +16,7 @@ use crate::pet::{saturation_vapour_pressure, wind_at_2m};
 pub const HOURLY_VARIABLES: usize = 7;
 
 /// Daily weather of one place.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DailyWeather {
     pub precipitation_mm: f64,
     pub t_min_c: f64,

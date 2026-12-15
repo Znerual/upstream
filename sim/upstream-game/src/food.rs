@@ -304,7 +304,7 @@ impl FoodConfig {
 }
 
 /// One crop of the field model over a harvest year (`SeasonSummary::food`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CropHarvest {
     pub crop: String,
     /// Harvested area and the irrigated part of it, ha.
@@ -319,7 +319,7 @@ pub struct CropHarvest {
 
 /// What the simulation tells the food system (`SeasonSummary::food`): the finished harvest year,
 /// given once, in the season after the last harvest of the year.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoodSummary {
     pub harvest: Option<(i32, Vec<CropHarvest>)>,
     /// Cropland of the country now over the record's (the land-use changes of the player); 1
@@ -328,7 +328,7 @@ pub struct FoodSummary {
 }
 
 /// One group in one game year.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroupYear {
     pub id: String,
     pub production_t: f64,
@@ -346,7 +346,7 @@ pub struct GroupYear {
 }
 
 /// The food system of one game year.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoodYear {
     pub year: i32,
     pub groups: Vec<GroupYear>,
@@ -383,7 +383,7 @@ impl FoodYear {
 }
 
 /// Food state of the campaign.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FoodState {
     pub years: Vec<FoodYear>,
     /// Import price excess carried into the next year (half of a drawn spike).

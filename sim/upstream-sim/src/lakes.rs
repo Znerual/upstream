@@ -75,7 +75,7 @@ pub fn weir_coefficient(cd: f64) -> f64 {
 
 /// Relation between level h (m above the lowest point), surface area A (m2) and volume V
 /// (m3). Above the top of the relation the walls are taken as vertical.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Bathymetry {
     /// A(h) = `area_m2` (h / `max_depth_m`)^`exponent`, exponent p > 0 (p = 1 is a
     /// paraboloid with mean depth H/2, p = 2 a cone with mean depth H/3).
@@ -275,7 +275,7 @@ fn surface_exchange(f: &Forcing, area_m2: f64, storage: f64) -> (f64, f64, f64) 
 }
 
 /// Natural lake with a free-overflow sill.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LakeParams {
     pub bathymetry: Bathymetry,
     /// Sill level above the lowest point, m.
@@ -287,7 +287,7 @@ pub struct LakeParams {
 }
 
 /// A natural lake: storage with a sill outflow.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Lake {
     pub params: LakeParams,
     /// Water stored, m3.
@@ -363,7 +363,7 @@ impl Lake {
 
 /// Target storage as a fraction of live storage (0 empty at the dead pool, 1 full) by day
 /// of year, linearly interpolated between points and cyclic over the year.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RuleCurve {
     points: Vec<(f64, f64)>,
 }
@@ -425,14 +425,14 @@ impl RuleCurve {
 }
 
 /// Main purpose of a reservoir in the Hanasaki scheme.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Purpose {
     Irrigation,
     Other,
 }
 
 /// How a reservoir decides its release.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ReleasePolicy {
     /// Rule-curve operation (see module documentation).
     RuleCurve {
@@ -458,7 +458,7 @@ pub enum ReleasePolicy {
 }
 
 /// Parameters of a reservoir.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReservoirParams {
     /// Total capacity at full supply level when new, dead storage included, m3.
     pub capacity_m3: f64,
@@ -477,7 +477,7 @@ pub struct ReservoirParams {
 }
 
 /// A reservoir: storage with operating rules, sediment accumulation and spill.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Reservoir {
     pub params: ReservoirParams,
     /// Water stored, dead pool included, m3.
@@ -638,7 +638,7 @@ impl Reservoir {
 
 /// A lake or reservoir attached to a river reach; lets a network hold both kinds and
 /// accept a new building at run time.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Waterbody {
     Lake(Lake),
     Reservoir(Reservoir),

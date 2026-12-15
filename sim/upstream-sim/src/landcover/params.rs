@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 /// Parameters of one land-cover class.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ClassParams {
     pub name: String,
     /// Group the class belongs to; datasets that resolve only the group (for example tree

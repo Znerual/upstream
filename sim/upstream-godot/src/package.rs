@@ -948,6 +948,107 @@ pub fn parse_dates(text: &str) -> Result<Vec<Date>, String> {
     Ok(dates)
 }
 
+/// Days at the end of the weather that a save keeps: the next day reads the day before it.
+const SAVED_DAYS: usize = 2;
+
+/// What a save keeps of a package: how far generated weather has extended the record, and its
+/// last days. The earlier generated days are not read again (they come back as NaN).
+#[derive(Serialize, Deserialize)]
+pub struct PackageDays {
+    days: usize,
+    last: Date,
+    /// Weather of the last [`SAVED_DAYS`] days (days x units x variables).
+    tail: Vec<f32>,
+}
+
+impl upstream_sim::snapshot::Snapshot for Package {
+    type Ref<'a> = PackageDays;
+    type Owned = PackageDays;
+
+    fn capture(&self) -> PackageDays {
+        // Without `..`: decide for every new field whether the game changes it.
+        let Self {
+            dates,
+            forcing,
+            observed_m3s: _,
+            reaches: _,
+            geometry: _,
+            links: _,
+            outlet: _,
+            params: _,
+            aquifer: _,
+            karst: _,
+            velocity_reference_km2: _,
+            channel_routing_km2: _,
+            zones: _,
+            owners: _,
+            elevation_m: _,
+            latitude_deg: _,
+            karst_share: _,
+            percolation: _,
+            aquifer_pattern: _,
+            pet_co2_rise: _,
+        } = self;
+        let per_day = self.units() * VARIABLES;
+        PackageDays {
+            days: dates.len(),
+            last: *dates.last().expect("a package has forcing days"),
+            tail: forcing[forcing.len().saturating_sub(SAVED_DAYS * per_day)..].to_vec(),
+        }
+    }
+
+    fn restore(&mut self, saved: PackageDays) -> Result<(), String> {
+        let own = self.dates.len();
+        if saved.days < own {
+            return Err(format!(
+                "the weather record has {own} days, the save was made with {}",
+                saved.days
+            ));
+        }
+        let mut day = *self.dates.last().ok_or("no forcing days")?;
+        if saved.days == own {
+            return if day == saved.last {
+                Ok(())
+            } else {
+                Err("the weather record covers other dates than in the save".into())
+            };
+        }
+        let per_day = self.units() * VARIABLES;
+        let total = saved.days * per_day;
+        if saved.tail.len() > total - self.forcing.len() || saved.tail.len() % per_day != 0 {
+            return Err("the saved weather days do not fit the package".into());
+        }
+        for _ in own..saved.days {
+            day = day.next_day();
+            self.dates.push(day);
+        }
+        if day != saved.last {
+            return Err("the weather record ends on another date than in the save".into());
+        }
+        self.forcing.resize(total - saved.tail.len(), f32::NAN);
+        self.forcing.extend_from_slice(&saved.tail);
+        self.observed_m3s.resize(saved.days, f64::NAN);
+        Ok(())
+    }
+
+    fn fixed(&self, path: &str, out: &mut Vec<(String, u64)>) {
+        use upstream_sim::snapshot::debug_hash;
+        let mut add = |name: &str, hash: u64| out.push((format!("{path}.{name}"), hash));
+        add("reaches", debug_hash(&self.reaches));
+        add("links", debug_hash(&self.links));
+        add("params", debug_hash(&self.params));
+        add("aquifer", debug_hash(&self.aquifer));
+        add("karst", debug_hash(&self.karst));
+        add("zones", debug_hash(&self.zones));
+        add("owners", debug_hash(&self.owners));
+        add("elevation_m", debug_hash(&self.elevation_m));
+        add("karst_share", debug_hash(&self.karst_share));
+        add("percolation", debug_hash(&self.percolation));
+        add("aquifer_pattern", debug_hash(&self.aquifer_pattern));
+        add("pet_co2_rise", debug_hash(&self.pet_co2_rise));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

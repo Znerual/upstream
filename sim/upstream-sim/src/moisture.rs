@@ -46,7 +46,7 @@ pub fn cell_area_m2(lat_deg: f64, cell_deg: f64) -> f64 {
 }
 
 /// Share of the evaporation response that becomes net precipitation: low, central and high.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ResponseBand {
     pub low: f64,
     pub central: f64,
@@ -394,6 +394,11 @@ impl Feedback {
             .collect()
     }
 }
+
+crate::snapshot! { Feedback {
+    saved { d_et_mm_day: Vec<f64>, band: ResponseBand, memory_days: f64 }
+    fixed { links, cells, area_km2, clim_p_mm }
+} }
 
 #[cfg(test)]
 mod tests {

@@ -7,4 +7,8 @@ publish.workspace = true
 
 [dependencies]
 rayon = "1.12"
+serde = { version = "1", features = ["derive"] }
 toml = { version = "1", default-features = false, features = ["parse", "serde"] }
+
+[dev-dependencies]
+rmp-serde = "1.3"

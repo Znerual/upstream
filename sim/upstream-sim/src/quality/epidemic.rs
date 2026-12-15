@@ -76,7 +76,7 @@
 //! Units: days, persons as fractions of the node's people, faecal indicator per 100 mL.
 
 /// Transmission, dose-response and outcome parameters of cholera (region-independent).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CholeraParams {
     /// Drinking water per person and day, mL.
     pub drinking_ml_per_day: f64,
@@ -231,7 +231,7 @@ pub struct CholeraDay {
 }
 
 /// Compartments of one node (fractions of its people): SEIWR.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CholeraState {
     pub s: f64,
     /// Exposed: infected, in the incubation period, not yet shedding.
@@ -354,13 +354,13 @@ impl CholeraState {
 /// ```
 ///
 /// With `M` the identity this is the single-node hazard of eq. 8.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Mixing {
     pub share: Vec<Vec<f64>>,
 }
 
 /// Gravity model of the trips between units (region-independent parameters).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct MobilityParams {
     /// Share of a person's time away from home (work, school, shopping), 0..1.
     pub away_share: f64,

@@ -12,7 +12,7 @@ use crate::game::Game;
 use crate::water::Infrastructure;
 
 /// The three kinds of works.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum RechargeKind {
     /// Infiltration basins fed by the river's flow above the threshold.
     Basin,

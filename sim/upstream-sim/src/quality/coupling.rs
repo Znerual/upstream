@@ -55,7 +55,7 @@ pub struct LakeReachDay {
 }
 
 /// Quality state of a lake or reservoir at the outlet of a reach.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LakeReach {
     pub params: LakeParams,
     pub state: LakeState,
@@ -201,7 +201,7 @@ impl LakeReach {
 pub const MAX_RESIDENCE_DAYS: f64 = 200.0 * 365.0;
 
 /// Coefficients of the groundwater quality.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroundwaterParams {
     /// Denitrification rate of aquifers and karst, 1/day (0: conservative). Typical
     /// groundwater half-lives are years to decades; the default is an assumption.
@@ -220,7 +220,7 @@ impl Default for GroundwaterParams {
 }
 
 /// Water of one unit's groundwater systems on a day, from the hydrology (volumes m3).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitGroundwater {
     /// Share of the unit that is karst (0..1): its leaching and recharge go to the karst store.
     pub karst_share: f64,
@@ -263,7 +263,7 @@ pub struct UnitGroundwaterDay {
 pub type LateralFlow = (usize, usize, f64);
 
 /// Nitrate and dissolved-solids state of all aquifer cells and karst stores of a basin.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroundwaterQuality {
     pub params: GroundwaterParams,
     pub vadose: Vec<Vadose>,

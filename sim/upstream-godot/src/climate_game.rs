@@ -175,7 +175,7 @@ pub struct ClimateConfig {
 }
 
 /// Piecewise linear series of `(year, value)` anchors, held outside the range.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Anchors(Vec<(i32, f64)>);
 
 impl Anchors {
@@ -310,7 +310,7 @@ pub fn extend_with_world(
 }
 
 /// An AI emitter group.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AiState {
     pub id: String,
     pub name: String,
@@ -324,7 +324,7 @@ pub struct AiState {
 }
 
 /// What the engine said about one game year.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct YearRecord {
     pub year: i32,
     /// Global mean temperature of the game against 1850-1900, K (record: observed).
@@ -353,7 +353,7 @@ pub struct YearRecord {
 }
 
 /// A summit and how it went.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SummitRecord {
     pub year: i32,
     /// Cut pledged by the player, `None` if the player stayed away (free rider).
@@ -1162,6 +1162,30 @@ pub fn attach(game: &mut crate::game::Game, package_dir: &Path) -> Result<(), St
     }
     Ok(())
 }
+
+upstream_sim::snapshot! { ClimateGame {
+    saved {
+        weight: f64,
+        bau: Anchors,
+        warming: GlobalWarming,
+        engine: ClimateEngine,
+        base: ClimateEngine,
+        real: ClimateEngine,
+        player: usize,
+        real_player: usize,
+        ai: Vec<AiState>,
+        corrected: bool,
+        multiplier: f64,
+        land_mt: f64,
+        records: Vec<YearRecord>,
+        summit_open: bool,
+        pledge_plan: Option<f64>,
+        summits: Vec<SummitRecord>,
+    }
+    nested { weather: Option<Continuation> }
+    fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation }
+    runtime { history_cache }
+} }
 
 #[cfg(test)]
 mod tests;

@@ -119,7 +119,7 @@ const MOLECULAR_WEIGHT_AIR: f64 = 28.97;
 pub const DOUBLING_TIME_1PCT: f64 = 69.660_716_894_3;
 
 /// Parameters of one greenhouse gas cycle.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GasCycle {
     /// Molecular weight, g mol-1.
     pub molecular_weight: f64,
@@ -206,7 +206,7 @@ impl GasCycle {
 }
 
 /// Three-layer energy balance model parameters.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergyBalance {
     /// Forcing filter rate of the Cummins state vector, yr-1 (FaIR `gamma_autocorrelation`).
     pub gamma: f64,
@@ -221,7 +221,7 @@ pub struct EnergyBalance {
 }
 
 /// Complete FaIR parameter set.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Params {
     pub co2: GasCycle,
     pub ch4: GasCycle,
@@ -343,7 +343,7 @@ fn meinshausen2020(conc: [f64; 3], reference: [f64; 3]) -> [f64; 3] {
 }
 
 /// Inputs of one year.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Emissions {
     /// Total CO2 emissions (fossil, industry and land use), GtCO2 per year.
     pub co2_gtco2: f64,
@@ -357,7 +357,7 @@ pub struct Emissions {
 }
 
 /// State at a time bound, returned by [`Fair::step_year`].
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GlobalState {
     /// Years since the start of the run.
     pub year_index: u32,
@@ -382,7 +382,7 @@ pub struct GlobalState {
 }
 
 /// Mutable state of one gas.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 struct GasState {
     boxes: [f64; 4],
     cumulative: f64,
@@ -395,7 +395,7 @@ impl GasState {
 }
 
 /// The model: parameters and state at a time bound. `Clone` branches a scenario.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fair {
     params: Params,
     gases: [GasState; 3],
