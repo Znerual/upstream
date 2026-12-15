@@ -373,7 +373,9 @@ then 19-22):
     elasticity), karst spring turbidity after storms, channel supply by the BQART lithology factor, sediment ratings of
     the boundary inflows, the Sediment and turbidity view, inspector rows and charts, season messages, a `sediment` step
     in both pipelines. Split-sample calibration against the eHYD suspended loads of 30 gauges on the calibrated country
-    set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
+    set (2008-2023), since 2026-12-15 with the run-of-river impoundments of the NGP 2021 that fill and then pass the load,
+    Brune's trap efficiency applied to the long-term load and the gradient of the main channel: validation half 9 of 15
+    within a factor 2 (mean absolute log ratio 0.66 to 0.62), all gauges 22 of 30, median ratio 0.98; national soil
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
