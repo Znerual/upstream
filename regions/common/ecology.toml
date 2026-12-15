@@ -124,6 +124,26 @@ survey_min_share = 0.25
 survey_class_limits = [1.25, 2.5, 4.5, inf]
 index_limits = [0.4, 1.0, 2.0, 2.0]
 
+[combined]
+# Combined pressure index (sim/upstream-sim/src/ecology/combined.rs): several pressures add up to a worse status than the
+# worst of them alone. Weights of the terms and upper index limits of high, good, moderate and poor, from a
+# proportional-odds regression (McCullagh 1980, Journal of the Royal Statistical Society B 42, 109-142) of the NGP 2021
+# status on the surveyed pressures of the training half of the water bodies (pipeline/ecology_pressure_fit.py; weights
+# bounded at zero; the other half reports, docs/validation; most of that status is itself assigned from pressures, so the
+# index reproduces the plan, not measured biology). barriers: per log10(1 + weighted impassable barriers per km
+# of fish river); the others per share (0 to 1) of the river length or of the corridor.
+barriers = 3.98
+impounded = 1.74
+residual_good = 0.37
+residual_moderate = 1.44
+residual_bad = 2.53
+peaking = 0.904
+urban = 2.08
+arable = 3.42
+straight = 0.33
+built = 0.594
+limits = [0.28, 0.63, 6.10, 8.06]
+
 [sediment]
 # Annual mean suspended sediment above the reference run (the same catchment with its fields under the grassland cover
 # factor of regions/common/sediment.toml), mg/L, up to which a reach is high, good, moderate and poor: a mean increase of

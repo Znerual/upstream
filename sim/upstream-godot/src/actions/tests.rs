@@ -2295,15 +2295,19 @@ fn real_country_ecology_against_the_reported_status() {
             // A missing area counts as the main river.
             let on_main =
                 b.area_km2.partial_cmp(&(main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
+            // With the combined index a side stream has its own corridor and barriers in it, and the
+            // diffuse elements of the unit's river fit it worse than none (training half kappa
+            // 0.40 against 0.44).
+            let diffuse = t.combined.is_none();
             let mut all: Vec<_> = b
                 .dynamic
                 .elements
                 .iter()
                 .copied()
-                .filter(|e| on_main || e.0.diffuse())
+                .filter(|e| on_main || (diffuse && e.0.diffuse()))
                 .filter(|e| riparian || e.0 != ecology::Element::Riparian)
                 .collect();
-            all.extend(s.elements.iter().copied());
+            all.extend(s.deciding().copied());
             // Simulated and surveyed residual flow and peaking: the worse of the two.
             let worst = all.iter().map(|e| e.2).max().unwrap_or(Class::High);
             let lim = all.iter().find(|e| e.2 == worst).map_or("", |e| e.0.name());
@@ -2422,8 +2426,15 @@ fn real_country_ecology_against_the_reported_status() {
     let mut no_morph = t0.clone();
     no_morph.morph_survey_limits = [f64::INFINITY; 4];
     no_morph.morph_index_limits = [f64::INFINITY; 4];
+    no_morph.combined = None;
     report("without morphology", &|b: &Body| {
         Some(classify(b, &no_morph).0)
+    });
+    // Without the combined pressure index: every surveyed pressure scored by itself.
+    let mut single = t0.clone();
+    single.combined = None;
+    report("without the combined pressure index", &|b: &Body| {
+        Some(classify(b, &single).0)
     });
     {
         let (mut surveyed, mut index) = (0.0, 0.0);
@@ -2471,6 +2482,8 @@ fn real_country_ecology_against_the_reported_status() {
     let mut t = t0.clone();
     let mut tuned_main = main_share;
     if std::env::var("UPSTREAM_ECOLOGY_TUNE").is_ok_and(|v| v == "1") {
+        // The thresholds of the single pressures only act without the combined index.
+        t.combined = None;
         let objective_in = |t: &Thresholds, main: f64| -> f64 {
             let m = confusion(&|b: &Body| b.half == 0, &|b: &Body| {
                 Some(classify_in(b, t, main).0)
@@ -2618,12 +2631,31 @@ fn real_country_ecology_against_the_reported_status() {
 
     // Limiting elements and the table of the water bodies.
     let mut limits: std::collections::BTreeMap<&str, f64> = Default::default();
-    let mut out = String::from("wb,unit,half,assessment,reported,simulated,limiting,length_km\n");
+    let mut out =
+        String::from("wb,unit,half,assessment,reported,simulated,limiting,length_km,elements\n");
     for b in &bodies {
         let (cls, lim) = classify_in(b, &t, tuned_main);
+        // The class of every element, for the fit of the combined pressure index
+        // (pipeline/ecology_pressure_fit.py --simulated).
+        let on_main =
+            b.area_km2.partial_cmp(&(tuned_main * b.unit_km2)) != Some(std::cmp::Ordering::Less);
+        let survey = survey_score(b, &t);
+        let elements: Vec<String> = b
+            .dynamic
+            .elements
+            .iter()
+            .filter(|_| on_main)
+            .map(|e| format!("simulated {}={}", e.0.name(), e.2.number()))
+            .chain(
+                survey
+                    .elements
+                    .iter()
+                    .map(|e| format!("{}={}", e.0.name(), e.2.number())),
+            )
+            .collect();
         *limits.entry(lim).or_default() += b.km;
         out.push_str(&format!(
-            "{},{},{},{},{},{},{},{:.2}\n",
+            "{},{},{},{},{},{},{},{:.2},{}\n",
             b.wb,
             b.unit,
             b.half,
@@ -2631,7 +2663,8 @@ fn real_country_ecology_against_the_reported_status() {
             b.reported,
             cls.number(),
             lim,
-            b.km
+            b.km,
+            elements.join(";")
         ));
     }
     println!("limiting elements (km): {limits:?}");

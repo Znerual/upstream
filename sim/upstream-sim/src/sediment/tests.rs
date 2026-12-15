@@ -67,6 +67,8 @@ fn factors(crop_share: f64) -> UnitFactors {
         field_bank_share: 0.5,
         impounded_km: 0.0,
         impoundments: 0.0,
+        published_km: 0.0,
+        published_m3: 0.0,
     }
 }
 
@@ -145,6 +147,24 @@ fn snow_cover_and_light_rain_do_not_erode() {
     let river = net.step_with(&[1.0, 1.0, 1.0], 1.0, &[ReachInput::default(); 3], 202);
     let d = layer.step(&input(3, 40.0), None, &river, &mut net, 1.0, 202);
     assert!(d.eroded_t.iter().all(|&x| x > 0.0));
+}
+
+/// A reach that lost its water but for a denormal remainder stays finite: its sediment settles on
+/// the bed and nothing leaves it.
+#[test]
+fn a_reach_with_a_denormal_remainder_of_water_counts_as_dry() {
+    let mut net = y_network();
+    let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let mut river = net.step_with(&[0.0; 3], 1.0, &[ReachInput::default(); 3], 200);
+    river.outflow = vec![8.0e-314; 3];
+    river.storage_end_m3 = vec![1.8e-310; 3];
+    let d = layer.step(&input(3, 40.0), None, &river, &mut net, 1.0, 200);
+    assert!(d.delivered_t.iter().all(|&x| x > 0.0));
+    assert_eq!(d.outflow_t, vec![0.0; 3]);
+    for (bed, delivered) in layer.bed_t.iter().zip(&d.delivered_t) {
+        assert!((bed - delivered).abs() < 1e-12);
+    }
+    assert!(layer.budget.exported.is_finite() && layer.reach_t.iter().all(|&x| x == 0.0));
 }
 
 /// Budget: sources (delivered, glacier, channel) = exported + withdrawn + floodplain + lake
@@ -283,17 +303,117 @@ fn reservoir_keeps_the_brune_share_at_steady_state() {
         load += d.delivered_t[0];
         kept += d.lake_deposit_t[0];
     }
-    let cap = match &net.waterbodies[0] {
-        Some(Waterbody::Reservoir(r)) => r.capacity_m3(),
+    let storage = match &net.waterbodies[0] {
+        Some(Waterbody::Reservoir(r)) => r.storage_m3,
         _ => unreachable!(),
     };
-    let tau = 0.67 * cap / 1.0e5 / 365.0;
+    let tau = storage / 1.0e5 / 365.0;
     let te = 1.0 - 0.05 / tau.sqrt();
     assert!(
         (kept / load - te).abs() < 0.01,
         "kept {} expected {te}",
         kept / load
     );
+}
+
+/// Floods carry most of the load of a river. The reservoir keeps the share of the Brune curve of
+/// the load of many years (the curve was fitted to surveys over years), not more at low flow and
+/// far less in floods.
+#[test]
+fn reservoir_keeps_the_brune_share_of_a_load_carried_by_floods() {
+    let mut net = RiverNetwork::new(vec![Reach {
+        downstream: None,
+        area_km2: 100.0,
+        length_km: 5.0,
+    }]);
+    let mut res = reservoir();
+    res.params.policy = ReleasePolicy::RuleCurve {
+        curve: RuleCurve::constant(0.5),
+        flood_release_days: 1.0,
+        hedging_exponent: 1.0,
+    };
+    net.set_waterbody(0, Waterbody::Reservoir(res));
+    let p = SedimentParams {
+        transport: TransportParams {
+            c_sp: 1.0,
+            ..TransportParams::default()
+        },
+        ..SedimentParams::default()
+    };
+    let mut layer = SedimentLayer::new(p, vec![factors(0.5); 1], &net);
+    let (mut load, mut kept, mut water, mut storage) = (0.0, 0.0, 0.0, 0.0);
+    for day in 0..12 * 365u32 {
+        // Ten days of flood and erosive rain a year on 1 mm/day.
+        let flood = day % 365 < 10;
+        let (runoff, rain) = if flood { (15.0, 60.0) } else { (1.0, 13.0) };
+        let river = net.step_with(&[runoff], 1.0, &[ReachInput::default()], day % 365 + 1);
+        let d = layer.step(&input(1, rain), None, &river, &mut net, 1.0, 200);
+        if day >= 4 * 365 {
+            load += d.delivered_t[0];
+            kept += d.lake_deposit_t[0];
+            water += river.outflow[0] * 86_400.0;
+            storage += river.body_storage_end_m3[0];
+        }
+    }
+    let days = f64::from(8 * 365);
+    let tau = (storage / days) / (water / days) / 365.0;
+    let te = 1.0 - 0.05 / tau.sqrt();
+    assert!(
+        (kept / load - te).abs() < 0.03,
+        "kept {} expected {te}",
+        kept / load
+    );
+}
+
+/// The deposits of a run-of-river impoundment fill its pool above the normal depth; then the load
+/// passes. The mass budget closes all the way.
+#[test]
+fn impoundments_fill_and_then_pass_the_load() {
+    let mut net = RiverNetwork::new(vec![Reach {
+        downstream: None,
+        area_km2: 100.0,
+        length_km: 5.0,
+    }]);
+    let p = SedimentParams {
+        transport: TransportParams {
+            c_sp: 1.0,
+            ..TransportParams::default()
+        },
+        ..SedimentParams::default()
+    };
+    let mut f = factors(0.5);
+    f.impounded_km = 1.0;
+    f.impoundments = 1.0;
+    let run = |net: &mut RiverNetwork, layer: &mut SedimentLayer, days: u32| {
+        let (mut load, mut out) = (0.0, 0.0);
+        for day in 0..days {
+            let river = net.step_with(&[2.0], 1.0, &[ReachInput::default()], day % 365 + 1);
+            let d = layer.step(&input(1, 40.0), None, &river, net, 1.0, 200);
+            load += d.delivered_t[0];
+            out += d.outflow_t[0];
+        }
+        out / load
+    };
+    let mut new = SedimentLayer::new(p, vec![f], &net);
+    let first = run(&mut net.clone(), &mut new, 5);
+    assert!(first < 0.9, "a new pool traps: {first}");
+    let (_, pool) = impounded_volume_m3(&new.units[0], 2.0 * 100.0e3 / 86_400.0);
+    assert!(new.impounded_fill_m3[0] < 0.2 * pool, "{pool}");
+    let last = {
+        run(&mut net, &mut new, 365 * 60);
+        let filled = new.impounded_fill_m3[0];
+        let share = run(&mut net, &mut new, 365);
+        assert_eq!(new.impounded_fill_m3[0], filled, "the pool is full");
+        share
+    };
+    assert!(
+        (last - 1.0).abs() < 1e-3,
+        "a full pool passes the load: {last}"
+    );
+    let b = &new.budget;
+    let sources = b.delivered + b.glacier + b.channel + b.boundary;
+    let sinks = b.exported + b.withdrawn + b.floodplain + b.lake_deposit + b.impounded;
+    assert!((sources - sinks - new.stored_t()).abs() < 1e-6 * sources);
 }
 
 #[test]

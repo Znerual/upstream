@@ -24,6 +24,7 @@
 
 pub mod cascade;
 pub mod compare;
+pub mod glacier_hourly;
 pub mod land;
 
 use std::fmt;

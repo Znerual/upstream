@@ -309,7 +309,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    upstream users along the reach graph (`docs/modules/water-use.md`). Settlements and industry on the
    map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
 5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
-   (per-outline delta-h, firn, WGMS-calibrated; satellite albedo in progress), vegetation classes,
+   (per-outline delta-h, firn, WGMS-calibrated; country glaciers held until the 1969 survey and with a
+   precipitation factor per glacier from the 1998 inventory; hourly energy balance on the CPU and the GPU, off by
+   default because it does not improve held-out balances; satellite albedo in progress), vegetation classes,
    interception, CO2 stomatal effect, moisture recycling (`docs/modules/landcover.md`,
    `docs/modules/snow-glacier.md`); frozen ground (CFGI, validated against DWD and ERA5-Land, off by
    default: `docs/modules/soil-frost.md`). Layered soil: not built.
@@ -376,13 +378,16 @@ then 19-22):
     elasticity), karst spring turbidity after storms, channel supply by the BQART lithology factor, sediment ratings of
     the boundary inflows, the Sediment and turbidity view, inspector rows and charts, season messages, a `sediment` step
     in both pipelines. Split-sample calibration against the eHYD suspended loads of 30 gauges on the calibrated country
-    set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
+    set (2008-2023), since 2026-12-15 with the run-of-river impoundments of the NGP 2021 that fill and then pass the load,
+    Brune's trap efficiency applied to the long-term load and the gradient of the main channel: validation half 9 of 15
+    within a factor 2 (mean absolute log ratio 0.66 to 0.62), all gauges 22 of 30, median ratio 0.98; national soil
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
     class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
     and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
-    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    weighted kappa 0.34; since 2026-12-15 with a combined pressure index 54 %, 92 % and 0.45, which is agreement with the
+    pressure-based assignment of the NGP: on the measured water bodies there is no skill, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only

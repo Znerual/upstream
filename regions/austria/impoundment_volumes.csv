@@ -1,0 +1,8 @@
+# Published volumes of run-of-river impoundments for the sediment trapping (docs/modules/sediment.md); the other
+# impoundments of the NGP 2021 survey take the volume of a level pool on the river gradient. lon, lat: dam site, matched
+# to the nearest impounded reach of the survey. volume_m3: total capacity at the normal top level.
+# Klaus, Steyr (1975): total capacity of the 7.1 km long reservoir 12.6 million m3 at 463.00 m (VERBUND, technical
+# description of the Klaus plant, https://power.verbund.com/en/Klaus; read through the text of a search index on
+# 2026-12-15, the page itself is offline). The survey gives the same length, 7.1001 km.
+name,lon,lat,volume_m3
+Klaus,14.1567,47.8282,12600000

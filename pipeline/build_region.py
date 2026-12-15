@@ -1226,7 +1226,8 @@ class Catchment:
         """Soil erosion factors (docs/modules/sediment.md): the SoilGrids 2.0 topsoil (CC BY 4.0) on the
         terrain grid (`soilgrids_rasters.py`, format conversion), then per unit block
         `upstream-cli sediment prepare` (K, LS, connectivity and delivery ratio per unit and land-cover
-        group, the reach gradient, the lithology supply factor and the boundary-inflow ratings; Rust)
+        group, the gradient of the main channel, the lithology supply factor, the run-of-river
+        impoundments (`impoundments_units.py`) and the boundary-inflow ratings; Rust)
         with the present land-cover raster of the landcover step (converted into sediment/ if that step
         has not run). The region's `[sediment]` table names the lithology factors and the ratings."""
         if not self.config.get("sediment", {}).get("enabled", True):
@@ -1258,9 +1259,15 @@ class Catchment:
             if (out / "units.csv").exists() and not self.force:
                 print(f"sediment: {out}/units.csv present")
                 continue
+            impounded = []
+            if "impoundments" in settings:
+                table = out / "impoundments.csv"
+                volumes = ["--volumes", ROOT / settings["impoundment_volumes"]] if "impoundment_volumes" in settings else []
+                python("impoundments_units.py", ROOT / settings["impoundments"], self.dir / f"units-{f}", table, *volumes)
+                impounded = ["--impoundments", table]
             run(CLI, "sediment", "prepare", "--dem", self.dir / "grid/dem", "--units", self.dir / f"units-{f}",
                 "--landcover", raster, "--map", ROOT / f"regions/common/landcover_map_{source}.csv",
-                "--classes", classes, "--soil", soil, "--params", params, *extra, "--out", out)
+                "--classes", classes, "--soil", soil, "--params", params, *extra, *impounded, "--out", out)
 
     def wetland_present_raster(self, out):
         """Prefix of the land-cover raster of the present wetland extent (`present_raster` of the

@@ -45,6 +45,9 @@ use crate::river::{RiverDay, RiverNetwork, upstream_areas};
 
 const DAY_S: f64 = 86_400.0;
 
+/// Water volume below which a reach counts as dry (its sediment settles on the bed), m3.
+const DRY_REACH_M3: f64 = 1.0e-3;
+
 /// Transport along the reaches.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TransportParams {
@@ -120,9 +123,6 @@ pub struct SedimentParams {
     pub transport: TransportParams,
     /// Dry bulk density of lake and reservoir deposits, t/m3.
     pub deposit_density_t_m3: f64,
-    /// Share of a reservoir's capacity that sets its residence time for the trap efficiency
-    /// (Voeroesmarty et al. 1997: 0.67, the utilised volume); natural lakes count fully.
-    pub reservoir_volume_factor: f64,
     /// Suspended sediment per turbidity unit, mg/L per NTU.
     pub ssc_per_ntu: f64,
     /// Turbidity of karst springs after storms ([`SpringTurbidity`]).
@@ -180,7 +180,6 @@ impl Default for SedimentParams {
             buffer_groups: vec!["crop".into(), "grass".into()],
             transport: TransportParams::default(),
             deposit_density_t_m3: 1.1,
-            reservoir_volume_factor: 0.67,
             ssc_per_ntu: 1.5,
             spring: SpringTurbidity::default(),
         }
@@ -251,11 +250,6 @@ impl SedimentParams {
             &mut t.impoundment_bed_share,
         )?;
         num("deposits", "density_t_m3", &mut p.deposit_density_t_m3)?;
-        num(
-            "deposits",
-            "reservoir_volume_factor",
-            &mut p.reservoir_volume_factor,
-        )?;
         num("deposits", "ssc_per_ntu", &mut p.ssc_per_ntu)?;
         let k = &mut p.spring;
         num("karst_springs", "base_ntu", &mut k.base_ntu)?;
@@ -361,6 +355,10 @@ pub struct UnitFactors {
     /// (columns `impounded_km`, `impoundments`; 0 where absent).
     pub impounded_km: f64,
     pub impoundments: f64,
+    /// Length, km, and total volume, m3, of the impoundments with a published volume (columns
+    /// `published_km`, `published_m3`; 0 for none).
+    pub published_km: f64,
+    pub published_m3: f64,
 }
 
 impl UnitFactors {
@@ -439,6 +437,12 @@ pub fn parse_units(text: &str, units: usize) -> Result<Vec<UnitFactors>, String>
             }
             if let Some(c) = header.iter().position(|h| *h == "impoundments") {
                 out[unit].impoundments = num(c)?;
+            }
+            if let Some(c) = header.iter().position(|h| *h == "published_km") {
+                out[unit].published_km = num(c)?;
+            }
+            if let Some(c) = header.iter().position(|h| *h == "published_m3") {
+                out[unit].published_m3 = num(c)?;
             }
         } else {
             out[unit].groups.insert(group, row);
@@ -666,6 +670,14 @@ pub struct SedimentLayer {
     /// Running mean flow through each reach and into its water body, m3 per day.
     pub mean_flow_m3d: Vec<f64>,
     pub mean_body_inflow_m3d: Vec<f64>,
+    /// Running means of the suspended mass of each water body, t, and of its product with the
+    /// outflow, t m3 per day: their ratio is the outflow the suspended sediment meets.
+    pub mean_body_mass_t: Vec<f64>,
+    pub mean_body_mass_flow: Vec<f64>,
+    /// Running mean storage of each reservoir, m3.
+    pub mean_body_volume_m3: Vec<f64>,
+    /// Volume of the run-of-river impoundments of each unit filled by deposits, m3.
+    pub impounded_fill_m3: Vec<f64>,
     /// Share of the care group's area of each unit under the soil-care programme (0..1).
     pub soil_care: Vec<f64>,
     /// Share of the sediment delivered from the fields of each unit that riparian buffer strips
@@ -698,6 +710,10 @@ impl SedimentLayer {
             lake_t: vec![0.0; n],
             mean_body_inflow_m3d: mean_flow_m3d.clone(),
             mean_flow_m3d,
+            impounded_fill_m3: vec![0.0; n],
+            mean_body_mass_t: vec![0.0; n],
+            mean_body_mass_flow: vec![0.0; n],
+            mean_body_volume_m3: vec![0.0; n],
             soil_care: vec![0.0; n],
             buffer_trap: vec![0.0; n],
             boundary: vec![None; n],
@@ -953,7 +969,10 @@ impl SedimentLayer {
                     .max(0.0)
                     .powf(t.velocity_exponent);
             let c_max = t.c_sp * v.max(0.0).powf(t.sp_exp);
-            if water > 0.0 {
+            // A reach losing all its water can keep a denormal remainder (1e-310 m3), whose
+            // concentration overflows: below a litre it counts as dry.
+            let wet = water > DRY_REACH_M3;
+            if wet {
                 let c = mass / water;
                 if c > c_max {
                     let dep = (c - c_max) * water;
@@ -977,7 +996,7 @@ impl SedimentLayer {
                 self.bed_t[i] += mass;
                 mass = 0.0;
             }
-            let c = if water > 0.0 { mass / water } else { 0.0 };
+            let c = if wet { mass / water } else { 0.0 };
             self.reach_t[i] = c * kept;
             let mut moving = c * passed;
             // Floodplains and polders keep the sediment of the water they take.
@@ -1003,14 +1022,38 @@ impl SedimentLayer {
                 let volume = 0.5 * (river.body_storage_start_m3[i] + river.body_storage_end_m3[i]);
                 let out_m3 =
                     (river.outflow[i] * DAY_S - bypass_m3).max(0.0) + river.withdrawn_m3[i];
-                let tau_days =
-                    reference_volume_m3(body, self.params.reservoir_volume_factor) / mb.max(1.0);
+                let vbar = &mut self.mean_body_volume_m3[i];
+                if *vbar <= 0.0 {
+                    *vbar = volume;
+                }
+                *vbar += (volume - *vbar) / t.mean_flow_days.max(1.0);
+                let v_ref = match body {
+                    Waterbody::Lake(l) => {
+                        l.params.bathymetry.volume_at_level(l.params.sill_level_m)
+                    }
+                    Waterbody::Reservoir(_) => *vbar,
+                };
+                let tau_days = v_ref / mb.max(1.0);
                 let te = rusle::trap_efficiency(tau_days / 365.0).min(0.999);
-                // Settling rate that keeps the share `te` of the load at the mean flow through
-                // the present volume (retention k / (q/V + k) = te).
-                let k = te / (1.0 - te) * mb.max(1.0) / volume.max(1.0);
+                // Settling rate that keeps the share `te` of the long-term load: the curve is of
+                // loads over years, most of which pass in floods.
+                let q_mass = if self.mean_body_mass_t[i] > 0.0 {
+                    self.mean_body_mass_flow[i] / self.mean_body_mass_t[i]
+                } else {
+                    *mb
+                };
+                let k = te / (1.0 - te) * q_mass.max(1.0) / volume.max(1.0);
                 let s = mixed_box_step(self.lake_t[i], moving, volume, out_m3, k, 1.0);
                 self.lake_t[i] = s.mass;
+                // Mean suspended mass over the day, from what the outflow took.
+                let m = if out_m3 > 0.0 {
+                    s.out / out_m3 * volume.max(1.0)
+                } else {
+                    0.0
+                };
+                let w = 1.0 / t.mean_flow_days.max(1.0);
+                self.mean_body_mass_t[i] += (m - self.mean_body_mass_t[i]) * w;
+                self.mean_body_mass_flow[i] += (m * out_m3 - self.mean_body_mass_flow[i]) * w;
                 if let Waterbody::Reservoir(r) = body {
                     let m3 = r.deposit_sediment(s.decay / self.params.deposit_density_t_m3);
                     self.budget.reservoir_fill_m3 += m3;
@@ -1027,16 +1070,22 @@ impl SedimentLayer {
                 s.out - taken + bypass_t
             } else {
                 // Run-of-river impoundments of the reach keep the share of Churchill's index at
-                // the day's flow (`impounded_volume_m3`).
+                // the day's flow in the volume their deposits have left, until the pool is filled
+                // up to the normal depth of the river (`impounded_volume_m3`).
                 let u = &self.units[i];
                 if u.impounded_km > 0.0 && moving > 0.0 {
-                    let length_m = u.impounded_km * 1000.0;
-                    let volume = impounded_volume_m3(u, q_bar);
-                    let te = rusle::churchill_trap_efficiency(volume, length_m, q);
-                    let kept = moving * te;
+                    let (volume, pool) = impounded_volume_m3(u, q_bar);
+                    let fill = self.impounded_fill_m3[i].min(pool);
+                    let te =
+                        rusle::churchill_trap_efficiency(volume - fill, u.impounded_km * 1000.0, q);
+                    let density = self.params.deposit_density_t_m3;
+                    let room_t = (pool - fill) * density;
+                    let bed_share = t.impoundment_bed_share.clamp(0.0, 1.0);
+                    let kept = (moving * te).min(room_t);
                     moving -= kept;
-                    let mobile = kept * t.impoundment_bed_share.clamp(0.0, 1.0);
+                    let mobile = kept * bed_share;
                     self.bed_t[i] += mobile;
+                    self.impounded_fill_m3[i] += (kept - mobile) / density;
                     self.budget.impounded += kept - mobile;
                 }
                 let taken = if water_after_plain > 0.0 {
@@ -1068,28 +1117,26 @@ impl SedimentLayer {
     }
 }
 
-/// Volume of the run-of-river impoundments of a unit at the mean flow `q_mean_m3s`, m3: length times
-/// the channel width of the downstream hydraulic geometry (Moody and Troutman 2002) times the mean
-/// depth of a level pool on the sloping bed, the normal depth plus half the head `S L_i` of an
-/// impoundment of mean length `L_i` (the water surface is level, so the depth grows from the
-/// normal depth at the head of the pool to the normal depth plus `S L_i` at the weir).
-pub fn impounded_volume_m3(u: &UnitFactors, q_mean_m3s: f64) -> f64 {
+/// Volume of the run-of-river impoundments of a unit at the mean flow `q_mean_m3s` before any
+/// deposits, and the part of it deposits can fill, m3: length times the channel width of the
+/// downstream hydraulic geometry (Moody and Troutman 2002) times the mean depth of a level pool on
+/// the sloping bed, the normal depth plus half the head `S L_i` of an impoundment of mean length
+/// `L_i` (the water surface is level, so the depth grows from the normal depth at the head of the
+/// pool to the normal depth plus `S L_i` at the weir). Impoundments with a published volume take
+/// that. Deposits fill the pool above the normal depth;
+/// the river then runs through its former pool at its own depth and carries the load on (the
+/// equilibrium bed of the reservoirs of the Inn).
+pub fn impounded_volume_m3(u: &UnitFactors, q_mean_m3s: f64) -> (f64, f64) {
     if u.impounded_km <= 0.0 {
-        return 0.0;
+        return (0.0, 0.0);
     }
     let length_m = u.impounded_km * 1000.0;
     let each_m = length_m / u.impoundments.max(1.0);
     let (w, d) = crate::channel::hydraulic_geometry(q_mean_m3s);
-    length_m * w * (d + 0.5 * u.channel_slope.max(0.0) * each_m)
-}
-
-/// Volume that sets the residence time of a water body: the volume at the sill of a lake, the
-/// utilised share `factor` of the present capacity (after sedimentation) of a reservoir, m3.
-fn reference_volume_m3(body: &Waterbody, factor: f64) -> f64 {
-    match body {
-        Waterbody::Lake(l) => l.params.bathymetry.volume_at_level(l.params.sill_level_m),
-        Waterbody::Reservoir(r) => factor * r.capacity_m3(),
-    }
+    let published_m = (u.published_km * 1000.0).min(length_m);
+    let pool = (length_m - published_m) * w * 0.5 * u.channel_slope.max(0.0) * each_m
+        + (u.published_m3 - published_m * w * d).max(0.0);
+    (length_m * w * d + pool, pool)
 }
 
 #[cfg(test)]

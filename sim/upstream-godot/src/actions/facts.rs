@@ -52,10 +52,18 @@ impl Campaign {
         (0..self.units)
             .map(|u| {
                 let s = &eco.status[u];
+                let deciding: Vec<_> = s.deciding().map(|e| e.0).collect();
                 let mut elements: Vec<(String, f64, u8)> = s
                     .elements
                     .iter()
-                    .map(|e| (e.0.name().to_string(), e.1, e.2.number()))
+                    .map(|e| {
+                        let class = if deciding.contains(&e.0) {
+                            e.2.number()
+                        } else {
+                            0
+                        };
+                        (e.0.name().to_string(), e.1, class)
+                    })
                     .collect();
                 elements.sort_by_key(|e| std::cmp::Reverse(e.2));
                 let survey = self.survey_of(u);
@@ -76,6 +84,9 @@ impl Campaign {
                     survey: survey.cloned(),
                     density_good: eco.thresholds.survey_density[0],
                     morph_min_share: eco.thresholds.morph_survey_min_share,
+                    pressures: survey.map_or_else(Vec::new, |s| {
+                        pressure_shares(s, eco.fish_passes[u], &eco.thresholds)
+                    }),
                 }
             })
             .collect()
@@ -147,4 +158,25 @@ impl Campaign {
             adjustment: self.cfg.rules.elasticity.adjustment,
         })
     }
+}
+
+/// Shares of the surveyed pressures in the combined pressure index, the largest first.
+fn pressure_shares(
+    survey: &upstream_sim::ecology::Survey,
+    fish_passes: usize,
+    t: &upstream_sim::ecology::Thresholds,
+) -> Vec<(String, f64)> {
+    let Some(combined) = t.combined.as_ref() else {
+        return Vec::new();
+    };
+    let parts = combined.parts(survey, fish_passes, t);
+    let total: f64 = parts.iter().sum();
+    let mut shares: Vec<(String, f64)> = upstream_sim::ecology::combined::TERMS
+        .iter()
+        .zip(parts)
+        .filter(|(_, p)| *p > 0.0)
+        .map(|(n, p)| (n.to_string(), p / total))
+        .collect();
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    shares
 }

@@ -30,6 +30,8 @@ const DEFAULT_PARAMS: &str = "regions/common/sediment.toml";
 /// Upper bound of a reach gradient, m/m: a reach-average torrent gradient (estimate); short
 /// headwater reaches of a coarse grid otherwise reach the hillslope gradient.
 const MAX_CHANNEL_SLOPE: f64 = 0.1;
+/// Lower bound of a reach gradient, m/m (flat reaches of the terrain grid).
+const MIN_CHANNEL_SLOPE: f64 = 1e-4;
 
 pub fn run(args: &[String]) -> Result<(), String> {
     let (sub, rest) = args.split_first().ok_or("sediment needs a step: prepare")?;
@@ -281,19 +283,48 @@ fn prepare(options: &Options) -> Result<(), String> {
             k_cells[u] += 1.0;
         }
     }
-    let slope = channel_slopes(&units_dir, units)?;
+    // Main channel of every unit: its length and gradient (the `reach_length_km` of `units.csv`
+    // runs from the outlet down to the next one, through another unit). The unit outlets lie on
+    // the river-conditioned directions of `d8.bin` where the units have them.
+    let d8 = format!("{units_dir}/d8.bin");
+    let conditioned = if std::path::Path::new(&d8).exists() {
+        let dirs = fs::read(&d8).map_err(|e| format!("{d8}: {e}"))?;
+        if dirs.len() != n {
+            return Err(format!("{d8} does not match the unit label grid"));
+        }
+        Some(Flow::from_directions(Grid::new(dem.rows, dem.cols, dirs)))
+    } else {
+        None
+    };
+    let channel = st::main_channels(
+        conditioned.as_ref().unwrap_or(&flow),
+        &grid,
+        &label32,
+        &outlet_cells(&units_dir, units, dem.cols)?,
+        dem.cell_m,
+        settings.channel_area_m2,
+    );
+    let slope: Vec<f64> = channel
+        .iter()
+        .map(|c| c.1.clamp(MIN_CHANNEL_SLOPE, MAX_CHANNEL_SLOPE))
+        .collect();
     let rock = lithology_factors(options, &labels, units)?;
-    // Run-of-river impoundments per unit (`--impoundments CSV`: unit,impounded_km,impoundments;
+    // Run-of-river impoundments per unit (`--impoundments CSV`: unit,impounded_km,impoundments
+    // and optional published_km,published_m3;
     // pipeline/impoundments_units.py from the NGP 2021 survey).
-    let mut impounded = vec![(0.0, 0.0); units];
+    let mut impounded = vec![[0.0; 4]; units];
     if let Some(path) = options.0.get("impoundments") {
         for row in read_table(path)? {
             let u = crate::field(&row, "unit")? as usize;
             if u < units {
-                impounded[u] = (
+                // Published volumes are optional.
+                let optional = |name: &str| crate::field(&row, name).unwrap_or(0.0);
+                impounded[u] = [
                     crate::field(&row, "impounded_km")?,
                     crate::field(&row, "impoundments")?,
-                );
+                    optional("published_km"),
+                    optional("published_m3"),
+                ];
             }
         }
     }
@@ -316,7 +347,7 @@ fn prepare(options: &Options) -> Result<(), String> {
         fs::write(format!("{out}/boundaries.csv"), text).map_err(|e| e.to_string())?;
     }
     let mut csv = String::from(
-        "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share,impounded_km,impoundments\n",
+        "unit,group,share,kls,klsd,k,channel_slope,lithology_factor,stream_km,field_bank_share,impounded_km,impoundments,published_km,published_m3\n",
     );
     let mut means = (0.0, 0.0, 0.0, 0.0);
     for u in 0..units {
@@ -328,8 +359,15 @@ fn prepare(options: &Options) -> Result<(), String> {
         let klsd: f64 = per[u].iter().map(|g| g.klsd_sum).sum::<f64>() / cells;
         let km = k_sum[u] / k_cells[u].max(1.0);
         csv.push_str(&format!(
-            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{}\n",
-            slope[u], rock[u], banks[u].0, banks[u].1, impounded[u].0, impounded[u].1
+            "{u},all,1,{kls:.6},{klsd:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{},{:.3},{:.0}\n",
+            slope[u],
+            rock[u],
+            banks[u].0,
+            banks[u].1,
+            impounded[u][0],
+            impounded[u][1],
+            impounded[u][2],
+            impounded[u][3],
         ));
         means.0 += kls * cells;
         means.1 += klsd * cells;
@@ -338,7 +376,7 @@ fn prepare(options: &Options) -> Result<(), String> {
         for (g, f) in land_groups.iter().zip(&per[u]) {
             if f.cells > 0.0 {
                 csv.push_str(&format!(
-                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{}\n",
+                    "{u},{g},{:.5},{:.6},{:.6},{km:.5},{:.5},{:.3},{:.3},{:.4},{:.3},{},{:.3},{:.0}\n",
                     f.cells / cells,
                     f.kls(),
                     f.klsd(),
@@ -346,8 +384,10 @@ fn prepare(options: &Options) -> Result<(), String> {
                     rock[u],
                     banks[u].0,
                     banks[u].1,
-                    impounded[u].0,
-                    impounded[u].1
+                    impounded[u][0],
+                    impounded[u][1],
+                    impounded[u][2],
+                    impounded[u][3],
                 ));
             }
         }
@@ -481,44 +521,20 @@ fn erosivity(options: &Options) -> Result<(), String> {
     Ok(())
 }
 
-/// Channel gradient of every unit's reach from `units.csv`: the drop from the outlet of the main
-/// upstream unit (the one with the largest upstream area) to its own outlet over its reach length;
-/// a headwater unit takes the drop from its mean elevation. m/m, 0.0001 to [`MAX_CHANNEL_SLOPE`].
-fn channel_slopes(units_dir: &str, units: usize) -> Result<Vec<f64>, String> {
-    let rows = crate::read_csv(&format!("{units_dir}/units.csv"))?;
-    let mut outlet = vec![0.0; units];
-    let mut mean = vec![0.0; units];
-    let mut length = vec![1.0f64; units];
-    let mut upstream = vec![0.0; units];
-    let mut down = vec![None; units];
-    for r in &rows {
-        let u = crate::field(r, "unit")? as usize;
-        if u >= units {
-            continue;
-        }
-        outlet[u] = crate::field(r, "outlet_elevation_m")?;
-        mean[u] = crate::field(r, "mean_elevation_m")?;
-        length[u] = crate::field(r, "reach_length_km")?.max(0.1);
-        upstream[u] = crate::field(r, "upstream_km2")?;
-        down[u] = r
-            .get("downstream")
-            .and_then(|d| d.parse::<i64>().ok())
-            .filter(|d| *d >= 0)
-            .map(|d| d as usize);
-    }
-    let mut top = mean.clone();
-    let mut main: Vec<Option<usize>> = vec![None; units];
-    for u in 0..units {
-        if let Some(d) = down[u].filter(|d| *d < units)
-            && main[d].is_none_or(|m| upstream[u] > upstream[m])
-        {
-            main[d] = Some(u);
-            top[d] = outlet[u];
+/// Outlet cell of every unit (`outlet_row`, `outlet_col` of `units.csv`).
+fn outlet_cells(units_dir: &str, units: usize, cols: usize) -> Result<Vec<Option<usize>>, String> {
+    let mut out = vec![None; units];
+    for r in crate::read_csv(&format!("{units_dir}/units.csv"))? {
+        let u = crate::field(&r, "unit")? as usize;
+        if u < units {
+            let (row, col) = (
+                crate::field(&r, "outlet_row")? as usize,
+                crate::field(&r, "outlet_col")? as usize,
+            );
+            out[u] = Some(row * cols + col);
         }
     }
-    Ok((0..units)
-        .map(|u| ((top[u] - outlet[u]) / (length[u] * 1000.0)).clamp(1e-4, MAX_CHANNEL_SLOPE))
-        .collect())
+    Ok(out)
 }
 
 /// Reads a region table: `#` comment lines, a header, fields that may be quoted with commas inside.
@@ -832,6 +848,8 @@ pub struct Recorder {
     unit_erosivity: Vec<f64>,
     /// Sediment leaving each reach, t (summed over the recorded days).
     unit_outflow: Vec<f64>,
+    /// Settled in the lake or reservoir of every unit over the recorded days, t.
+    unit_settled: Vec<f64>,
     groups: BTreeMap<String, (f64, f64, f64)>,
     daily: String,
     days: usize,
@@ -865,6 +883,7 @@ impl Recorder {
             unit_delivered: vec![0.0; units],
             unit_erosivity: vec![0.0; units],
             unit_outflow: vec![0.0; units],
+            unit_settled: vec![0.0; units],
             groups: BTreeMap::new(),
             daily: String::from("date,q_m3s,ssc_mg_l,load_t\n"),
             days: 0,
@@ -924,6 +943,9 @@ impl Recorder {
             }
         }
         y.outlet_t += s.outflow_t[self.outlet];
+        for (sum, t) in self.unit_settled.iter_mut().zip(&s.lake_deposit_t) {
+            *sum += t;
+        }
         for (sum, t) in self.unit_outflow.iter_mut().zip(&s.outflow_t) {
             *sum += t;
         }
@@ -973,18 +995,34 @@ impl Recorder {
         }
         fs::write(format!("{dir}/years.csv"), text).map_err(|e| e.to_string())?;
         let mut text = String::from(
-            "unit,area_km2,erosivity_mj_mm_ha_h_yr,soil_loss_t_ha_yr,yield_t_km2_yr,outflow_t_yr,outlet\n",
+            "unit,area_km2,erosivity_mj_mm_ha_h_yr,soil_loss_t_ha_yr,yield_t_km2_yr,outflow_t_yr,outlet,settled_t_yr,pool_m3,pool_filled_m3\n",
         );
+        // Fillable volume of the run-of-river impoundments at the end and what deposits hold.
+        let pools: Vec<(f64, f64)> = match &basin.sediment {
+            Some(l) => (0..basin.river.reaches.len())
+                .map(|u| {
+                    let q = l.mean_flow_m3d[u] / 86_400.0;
+                    (
+                        upstream_sim::sediment::impounded_volume_m3(&l.units[u], q).1,
+                        l.impounded_fill_m3[u],
+                    )
+                })
+                .collect(),
+            None => vec![(0.0, 0.0); basin.river.reaches.len()],
+        };
         for (u, r) in basin.river.reaches.iter().enumerate() {
             let land_ha = r.area_km2 * 100.0 * basin.land_fraction(u);
             text.push_str(&format!(
-                "{u},{:.2},{:.1},{:.3},{:.2},{:.0},{}\n",
+                "{u},{:.2},{:.1},{:.3},{:.2},{:.0},{},{:.0},{:.0},{:.0}\n",
                 r.area_km2,
                 self.unit_erosivity[u] / years.max(1e-9),
                 self.unit_eroded[u] / land_ha.max(1e-9) / years.max(1e-9),
                 self.unit_delivered[u] / r.area_km2.max(1e-9) / years.max(1e-9),
                 self.unit_outflow[u] / years.max(1e-9),
-                u8::from(r.downstream.is_none())
+                u8::from(r.downstream.is_none()),
+                self.unit_settled[u] / years.max(1e-9),
+                pools[u].0,
+                pools[u].1
             ));
         }
         fs::write(format!("{dir}/units.csv"), text).map_err(|e| e.to_string())?;

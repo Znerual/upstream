@@ -77,7 +77,8 @@ fn glacier_main(@builtin(global_invocation_id) gid: vec3<u32>) {
                 let w = gbp(b, GB_WEIGHT);
                 let dz = gbp(b, GB_DZ);
                 let t = t_unit - ggp(GG_LAPSE) * dz;
-                let precip = p_unit * max(1.0 + ggp(GG_PRECIP_GRADIENT) * dz, 0.0);
+                let precip = p_unit * max(1.0 + ggp(GG_PRECIP_GRADIENT) * dz, 0.0)
+                    * gbp(b, GB_PRECIP_FACTOR);
                 // Snowpack::step.
                 var rf = 0.0;
                 if (t >= t_rain) {

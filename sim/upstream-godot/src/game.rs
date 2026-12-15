@@ -236,7 +236,8 @@ pub struct CampaignFacts {
 pub struct ReachFact {
     /// Status class (1 high to 5 bad), `None` before the first scored season.
     pub class: Option<u8>,
-    /// Elements present: name, value, class (1 to 5); the limiting one first.
+    /// Elements present: name, value, class (1 to 5); the limiting one first. Class 0: a surveyed
+    /// pressure that the combined pressure index holds, shown without a class of its own.
     pub elements: Vec<(String, f64, u8)>,
     /// The flow index furthest from natural (name, index).
     pub flow_limiting: Option<(String, f64)>,
@@ -252,6 +253,9 @@ pub struct ReachFact {
     pub density_good: f64,
     /// Share of the river length the regional morphology survey must cover to set the element.
     pub morph_min_share: f64,
+    /// Share of every surveyed pressure in the combined pressure index, the largest first
+    /// (names of `upstream_sim::ecology::combined::TERMS`; empty without any pressure).
+    pub pressures: Vec<(String, f64)>,
 }
 
 /// A hydropower plant as the map shows it.
@@ -1271,6 +1275,11 @@ impl Game {
                     report.unit_phosphorus_mg_l[u] += x.p * q;
                     quality_flow[u] += q;
                 }
+            }
+            if let Some(y) = &d.glacier_year_end {
+                // Ice put back while the geometry is held at the survey
+                // (`GlacierLayer::survey_year`): water the glaciers gave without losing it.
+                report.water_use_net_mm += y.withheld_water_m3() / m3_per_mm;
             }
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3

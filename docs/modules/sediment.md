@@ -49,7 +49,7 @@ Per unit and day, after the river step of the basin:
    connectivity index (Borselli, Cassi and Torri 2008: `IC = log10(D_up / D_dn)`, weighted by C, slope 0.005 to 1)
    through `SDR = 0.8 / (1 + exp((0.5 - IC) / 2))` (Vigiak et al. 2012; InVEST defaults). The karst share of the unit
    keeps its sediment underground; the share of the runoff that drains through a wetland leaves 70 % of its sediment
-   there; glacier runoff carries glacial flour at 1500 mg/L (calibrated; the Rofenache at Vent carries 0.54 g/L on
+   there; glacier runoff carries glacial flour at 2000 mg/L (calibrated; the Rofenache at Vent carries 0.54 g/L on
    average over all its water with 28 % glacier cover, Schmidt et al. 2022, Earth Surface Dynamics 10, 653-669).
 3. **Transport** through the reaches, upstream first: each reach is a mixed box of suspended mass. The transport
    capacity is the simplified Bagnold form of SWAT, `c_max = c_sp v^1.5` (SWAT 2009, eqs. 7:2.2.1 to 7:2.2.5) with the
@@ -58,8 +58,9 @@ Per unit and day, after the river step of the basin:
    `channel.rs`) at the running mean flow; the routing velocities of the hydrology are effective parameters of the
    donor calibrations and are not used. Above the
    capacity the excess settles on the bed; below it the water takes up the bed deposits, and above a critical flow
-   (twice the running mean) the channel itself erodes by the SWAT channel erodibility, scaled by the reach gradient
-   (the slope in the bed shear stress), the excess shear stress `(Q / Q_c)^0.4 - 1` and the **sediment supply of the
+   (twice the running mean) the channel itself erodes by the SWAT channel erodibility, scaled by the gradient of the
+   unit's main channel (the slope in the bed shear stress; from the outlet cell up the largest inflow to the border of
+   the unit or the channel head, on the river-conditioned flow directions, `terrain::main_channels`), the excess shear stress `(Q / Q_c)^0.4 - 1` and the **sediment supply of the
    unit's rocks**: the lithology factor L of the BQART model (Syvitski and Milliman 2007, Journal of Geology 115, 1-19,
    section "Lithology Factor": 0.5 hard acid plutonic or high-grade metamorphic, 0.75 mixed mostly hard, 1 carbonate,
    volcanic or mixed, 1.5 softer lithologies predominate, 2 sedimentary rocks, unconsolidated cover or alluvium, 3
@@ -75,11 +76,24 @@ Per unit and day, after the river step of the basin:
    or reservoir that takes only its own catchment's share of the unit's water (`RiverNetwork::waterbody_share`) lets
    the rest of the sediment bypass it.
 4. **Lakes and reservoirs**: a mixed box whose settling rate keeps the share `TE = 1 - 0.05 / sqrt(tau)` of the load
-   at the mean flow (Voeroesmarty et al. 1997 after the Brune curve; `tau` in years from 0.67 of the reservoir
-   capacity, or the lake volume at the sill, over the running mean inflow). The settled mass fills a reservoir at
-   1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is set to zero while the layer is
-   attached, also for reservoirs built later), so the capacity loss follows the catchment, and the trap efficiency
-   falls as the reservoir fills.
+   (Voeroesmarty et al. 1997 after the Brune curve; `tau` in years from the running mean storage of the reservoir, or
+   the lake volume at the sill, over the running mean inflow). The curve was fitted to surveys over years (periods of
+   record, Lewis et al. 2013), so it holds for the load of many years, most of which passes in floods: the settling rate
+   is `TE / (1 - TE) Q_M / V` with the running mean outflow `Q_M` weighted by the suspended mass, not the mean outflow.
+   The settled mass fills a reservoir at 1.1 t/m3 (`Reservoir::deposit_sediment`; the fixed `sedimentation_per_year` is
+   set to zero while the layer is attached, also for reservoirs built later), so the capacity loss follows the catchment,
+   and the trap efficiency falls as the reservoir fills.
+   **Run-of-river impoundments** of a reach without a water body (the NGP 2021 survey, 728 impoundments, 1,227 km in 297
+   units; `impounded_km`, `impoundments` of `units.csv`) keep the share of Churchill's sedimentation index at the day's
+   flow (`rusle::churchill_trap_efficiency`, `TE = 1.12 - 8.00 SI^-0.2`, `SI = tau / u` in s2/ft; Churchill 1948 in the
+   continuous form of Lewis et al. 2013, Water Resources Research 49, 1017-1029, eqs. 2, 3 and 6). Their volume
+   (`impounded_volume_m3`) is the length times the width of the downstream hydraulic geometry times the mean depth of a
+   level pool on the channel gradient (normal depth plus half the head `S L_i` of an impoundment of mean length `L_i`), or
+   the published volume (`regions/austria/impoundment_volumes.csv`: Klaus on the Steyr, 12.6 million m3). The deposits
+   fill the pool above the normal depth; then the river runs through it at its own depth and the load passes, the
+   quasi-stationary bed the four lower Inn reservoirs reached within about 20 years (Schmalfuss, TU Muenchen).
+   `[transport] impoundment_bed_share` puts a share of the deposit on the reach bed, where floods take it up again
+   (drawdown flushing; 0).
 5. **Karst springs** turn turbid after storms: water reaching the spring quickly through the conduits carries
    sediment flushed from the sinks and resuspended in the conduits (Pronk, Goldscheider and Zopfi 2006, Hydrogeology
    Journal 14, 473-484: base 0.3 NTU, a primary peak of 35 NTU with the step rise of discharge after a 21 to 48 mm
@@ -93,8 +107,8 @@ Per unit and day, after the river step of the basin:
    elasticity 0.25 (Dearmont, McCarl and Tolman 1998). The supply season reports the raw and tap turbidity and the days
    above 1 NTU (operational limit at the plant, Directive (EU) 2020/2184).
 
-**Budget.** `delivered + glacier + channel = exported + withdrawn + floodplain + lake deposits + change of the reach,
-bed and lake stores`, closed to round-off (test `sediment_mass_is_conserved_through_reaches_and_a_reservoir`).
+**Budget.** `delivered + glacier + channel = exported + withdrawn + floodplain + lake deposits + impoundment deposits + change of
+the reach, bed and lake stores`, closed to round-off (test `sediment_mass_is_conserved_through_reaches_and_a_reservoir`).
 
 ## 3. Data and licences
 
@@ -105,7 +119,8 @@ bed and lake stores`, closed to round-off (test `sediment_mass_is_conserved_thro
 | Terrain grids of the catchments and the country | LS, connectivity | as in `docs/modules/country.md` |
 | eHYD daily suspended loads (Schwebstoff-Tagesfracht, 34 stations, Hydrographic Service of Austria) | validation only (`pipeline/sediment_gauges_ehyd.py`: gauge table for `country run --sediment-gauges`) | as the other eHYD data, CC BY 4.0 |
 | GeoSphere Austria, INSPIRE Geologic Units 1:200,000 Austria (`data/raw/geosphere-inspire-200k`) | dolomite and limestone test (`--lithology-detail`, not adopted) | CC BY 4.0 |
-| NGP 2021 impounded reaches (`stau.gpkg`, Umweltbundesamt / BMLUK) | run-of-river impoundments (`--impoundments`, not adopted) | CC BY 4.0 |
+| NGP 2021 impounded reaches (`stau.gpkg`, Umweltbundesamt / BMLUK) | run-of-river impoundments (`--impoundments`) | CC BY 4.0 |
+| VERBUND, technical description of the Klaus plant (one number) | published volume of the Klaus reservoir | fact quoted with its source |
 | ESDAC RUSLE2015 layers (K, R, C, P, LS of the JRC) | **not used** | the ESDAC terms allow any use "including commercial gain" but forbid passing the data to third parties under any circumstances, so they cannot ship with the game or its packages |
 
 Published figures quoted for calibration or comparison (numbers only, no data copied): Mitrovits et al. 2019 (national
@@ -121,7 +136,7 @@ upstream-cli sediment prepare --dem <grid/dem> --units <units-N> --landcover <la
   --soil <sediment/soilgrids> --out <sediment/units-N> [--rasters 1] \
   [--lithology-detail PREFIX --lithology-detail-table CSV] [--impoundments CSV]
 uv run --project pipeline python -I pipeline/lithology_dolomite.py <insp_ge_gu_sg200_epsg4258.gpkg> <grid/dem> OUT
-uv run --project pipeline python -I pipeline/impoundments_units.py <stau.gpkg> <units-N> OUT.csv
+uv run --project pipeline python -I pipeline/impoundments_units.py <stau.gpkg> <units-N> OUT.csv [--volumes CSV]
 uv run --project pipeline python -I pipeline/sediment_gauges_ehyd.py <data/raw/ehyd/owf> <grid/dem> OUT_DIR
 upstream-cli sediment erosivity --forcing <units-N/forcing> --units <units-N> --years 1995-2015 --owner AUT --target-summer 1085
 upstream-cli basin ... --sediment <sediment/units-N> [--sediment-out DIR]
@@ -130,7 +145,8 @@ upstream-cli country run ... --waterbodies TABLE --sediment DIR --sediment-gauge
 ```
 
 `--sediment-out` writes `years.csv` (erosivity, soil loss, delivered, outlet and lake sediment, reservoir fill),
-`units.csv`, `groups.csv` (soil loss per land-cover group) and `outlet.csv` (daily discharge, SSC, load). The country
+`units.csv` (with the sediment settled in the water body of the unit, the fillable volume of its impoundments and the part
+deposits hold), `groups.csv` (soil loss per land-cover group) and `outlet.csv` (daily discharge, SSC, load). The country
 run writes `sediment/sediment-gauges.csv` (observed and simulated mean annual loads on the days with observations).
 
 ## 5. Game
@@ -166,52 +182,43 @@ the Brune share at steady state; the bed taken up in a flood; karst and wetland 
 the critical flow and in proportion to the gradient; table and parameter parsing. `treatment.rs`: turbidity shields
 disinfection unless filtered first; the cost elasticity. Churchill's trap efficiency against the form of Lewis et al.
 (2013) and its fall with the flow (`rusle.rs`); the mass test runs with impoundments on the outlet reach and closes with
-their deposits.
+their deposits. The Brune share of a load that ten flood days a year carry; an impoundment that fills, then passes the
+whole load, with a closed budget; a reach with a denormal remainder of water counts as dry; the main channel up to the
+unit border or the channel head (`terrain.rs`).
 
 ## 7. Limits and open points
 
 Buffer strips (`land-levers.md`) hold back the delivered sediment of the crop and grass groups
 (`SedimentLayer::buffer_trap`).
 
-Two open points of the follow-up were built and tested on the split of the 30 gauges (2026-11-25, docs/validation,
-"River leakage, recharge of the Pannonian lowland, Hintereisferner start surface and sediment trapping in run-of-river
-chains"); neither is adopted, because neither beats the present model on the calibration half (set A, mean absolute
-log ratio 0.39):
+Tested on the split of the 30 gauges and not adopted (an option enters the model only if it beats it on the calibration
+half):
 
-- **Limestone against dolomite** (`upstream-cli sediment prepare --lithology-detail PREFIX --lithology-detail-table
-  CSV`): a more detailed class raster overrides the factor of the base map where its class is listed. The detailed map is
-  the INSPIRE harmonisation of the GeoSphere provincial maps 1:200,000 (CC BY 4.0, `pipeline/lithology_dolomite.py`,
-  every unit's representative lithology; Salzburg, Upper and Lower Austria, Vienna, Burgenland, Styria, Vorarlberg,
-  parts of Tyrol, not Carinthia); the INSPIRE form of the 1:500,000 map lists dolomite only as a minor part of its
-  carbonate units. Limestone 0.5 to 1 against dolomite 1.5 to 2: set A 0.39 in every pair. The premise does not hold for
-  the Steyr: its catchment is 33 % dolomite and 29 % limestone (Hauptdolomit of the Upper Austrian Prealps), the most
-  dolomite of all gauged catchments, so a higher dolomite factor raises it (8.3 to 9.3 times); 98 % of its simulated
-  load is channel erosion in steep carbonate units, where the capacity, not the rock, sets the supply. The Lech lies
-  outside the detailed map (14 % covered).
-- **Run-of-river impoundments** (`--impoundments CSV`, `pipeline/impoundments_units.py` from the NGP 2021 survey
-  `stau.gpkg`, the impoundments above the significance length: 728 impoundments, 1,227 km in 297 units): a reach without
-  a water body keeps the share of Churchill's sedimentation index at the day's flow (`rusle::churchill_trap_efficiency`,
-  `TE = 1.12 - 8.00 SI^-0.2`, `SI = tau / u` in s2/ft; Churchill 1948 in the continuous form of Lewis et al. 2013, Water
-  Resources Research 49, 1017-1029, eqs. 2, 3 and 6), with the volume of the impoundments from their length, the width of
-  the downstream hydraulic geometry and the mean depth of a level pool on the reach gradient (`impounded_volume_m3`: normal
-  depth plus half the head `S L_i` of an impoundment of mean length `L_i`). `[transport] impoundment_bed_share` puts a
-  share of the settled sediment on the reach bed, where floods take it up again (drawdown flushing). The impoundments
-  trap 3.0 Mt a year at the present constants and lower the Drau at Lavamünd from 5.3 to 3.6 times and the Steyr from 8.3
-  to 4.2 times, but the impounded Enns and Inn fall below their observations (Jägerberg 0.72 to 0.38, Oberaudorf 0.89 to
-  0.47); refitted on set A (c_sp 0.003 to 0.008, channel erodibility 0.04 to 0.08, bed share 0 to 1) the best is 0.41 to
-  0.42 against 0.39 without impoundments, while set B improves from 0.69 to 0.62. With the whole deposit on the bed
-  (bed share 1) floods take it all up again and nothing changes.
+- **Limestone against dolomite** (2026-11-25; `upstream-cli sediment prepare --lithology-detail PREFIX
+  --lithology-detail-table CSV`): a more detailed class raster overrides the factor of the base map where its class is
+  listed. The detailed map is the INSPIRE harmonisation of the GeoSphere provincial maps 1:200,000 (CC BY 4.0,
+  `pipeline/lithology_dolomite.py`, not Carinthia). Limestone 0.5 to 1 against dolomite 1.5 to 2 leaves set A at 0.39 in
+  every pair. The Steyr catchment is 33 % dolomite and 29 % limestone, the most dolomite of all gauged catchments, so a
+  higher dolomite factor raises it.
+- **Bank vegetation** (2026-12-15): the critical shear stress of the banks times the vegetation coefficient of SWAT 2009
+  (Table 7:2-1 after Julian and Torres 2006: grass 1.97, sparse trees 5.40, dense trees 19.20) by the land cover of the
+  channel cells. Forest share is the strongest covariate of the observed yields, but the coefficients lower the Steyr no
+  more than the Lech, the Bregenzerach and the Grossache, which are already too low: set A 0.66 to 1.07.
 
-Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment" and "Sediment on the calibrated country
-set" (split-sample calibration on the calibrated country set: 22 of 30 gauges within a factor 2, median ratio 1.07).
+Validation: `docs/validation.md`, entries "Soil erosion and suspended sediment", "Sediment on the calibrated country
+set" and "Sediment trapping" of 2026-12-15 (split-sample calibration: validation half 9 of 15 gauges within a factor 2,
+all gauges 22 of 30, median ratio 0.98).
 
-- **Steyr and steep carbonate catchments.** The Steyr is eight times too high with or without a separate dolomite class:
-  its load is channel erosion at transport capacity in steep units; the low observed yield (25 t/km2/yr) points to a
-  supply limit of the karst channels (armoured beds, karst springs instead of surface runoff) that the model lacks.
-  Flysch and greywacke catchments of the Kitzbühel Alps are a third to a quarter of the observed loads.
-- **Run-of-river chains** trap fine sediment (Drau at Lavamünd five times too high); Churchill's index traps too much on
-  the impounded Enns and Inn, where drawdown flushing passes the floods' load; the operation of the chains is not
-  modelled.
+- **Steyr.** Still six times too high (8.7 before). The Klaus reservoir and the gradient of the main channel take a third off;
+  the rest is channel erosion below the reservoir and on the Teichl and the Krumme Steyrling. The method takes the supply
+  of the channel as unlimited (SWAT 2009, section 7:2.2.1); the low observed yield (25 t/km2/yr) points to a supply
+  limit of these channels (armoured beds, karst springs instead of surface runoff) that no open data set describes.
+  Flysch and greywacke catchments of the Kitzbuehel Alps are a third to 0.4 of the observed loads.
+- **Drau.** Lavamuend is 3.6 times too high (5.7 before). The rivers that feed the chain carry twice the observed load
+  already (Isel 1.9, Dellach 2.0, Amlach 2.3), and the excess passes with it.
+- **Run-of-river chains.** The operation of the weirs (drawdown flushing in floods) is not modelled; the volume of all
+  impoundments but Klaus is geometric, and that of the wide lower Inn reservoirs is underestimated. The pools start
+  empty in a campaign and in the country runs.
 - **German and Czech cuts** use the rating of the Danube at Hainburg until the Bavarian GKD stations are read.
 - **Resolution.** LS on the 200 m country grid and the 25 m catchment grids differ; the erosivity is calibrated on the
   10 km units of the country. EPIC K of humus-rich Alpine soils is low (mean 0.015) against the nomograph-based values
@@ -222,7 +229,9 @@ set" (split-sample calibration on the calibrated country set: 22 of 30 gauges wi
   year at C = 0.1) is gross erosion on scree slopes, not sheet erosion of soil.
 - **Karst spring turbidity** is an event form with estimated constants around one Jura spring event (Pronk et al. 2006);
   no Austrian spring series was found to check it.
-- **Reservoir sedimentation** of the Austrian table is about 0.05 % of capacity a year (2008-2023, mostly Alpine storage
-  reservoirs with small catchments), below the 0.5 to 1 % of global reservoirs (Wisser et al. 2013).
+- **Reservoir sedimentation** of the Austrian table is about 0.09 % of capacity a year (2008-2023, mostly Alpine storage
+  reservoirs with small catchments), below the 0.5 to 1 % of global reservoirs (Wisser et al. 2013). Against the surveys
+  of five storage reservoirs (Habersack 1996, IAHS Publ. 236, table 1) the simulated filling is 0.25 to 3.4 times the
+  measured one (validation entry of 2026-12-15).
 - The disinfection loss in turbid water and the turbidity removal of the stages are estimates around the WHO and EU
   limits; the cost elasticity holds for 6 to 89 NTU.

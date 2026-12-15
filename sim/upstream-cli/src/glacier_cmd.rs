@@ -14,9 +14,9 @@
 //! in the table: `basin --glaciers` derives it by volume-area scaling
 //! ([`upstream_sim::glacier_layer`]), or reads an optional `thickness_m` column.
 //!
-//! `upstream-cli basin ... --glaciers DIR/glacier-bands.csv [--glacier-model radiation|degree-day]
-//! [--hydro-year-start MM-DD]` couples the glaciers into the basin run (see `docs/modules/
-//! snow-glacier.md`). The glacier parameters join the calibration vector (see
+//! `upstream-cli basin ... --glaciers DIR/glacier-bands.csv [--glacier-model radiation|degree-day|energy-balance]
+//! [--glacier-gpu ADAPTER] [--hydro-year-start MM-DD]` couples the glaciers into the basin run (see
+//! `docs/modules/snow-glacier.md`); `--glacier-gpu` runs the hourly balance of `energy-balance` on a GPU. The glacier parameters join the calibration vector (see
 //! [`GlacierSetup::bounds`]).
 
 use std::fs;
@@ -47,6 +47,8 @@ pub struct GlacierSetup {
     pub ice_albedo: Option<upstream_sim::glacier_albedo::IceAlbedoSeries>,
     /// Glaciers of the band table (thickness and terrain factors), built once.
     glaciers: std::sync::OnceLock<Result<Vec<Option<upstream_sim::glacier::Glacier>>, String>>,
+    /// Engine of the hourly energy balance (`--glacier-gpu ADAPTER`), `None` on the CPU.
+    engine: Option<upstream_gpu::glacier_hourly::GpuGlacierHourly>,
 }
 
 /// Day of the 365-day calendar (no leap day) of an `MM-DD` string.
@@ -82,6 +84,51 @@ pub fn set_date(model: &mut Basin, date: &str) {
     }
 }
 
+/// The engine of the hourly energy balance on the adapter of `--glacier-gpu`, `None` without the option.
+pub fn hourly_engine(
+    options: &Options,
+) -> Result<Option<upstream_gpu::glacier_hourly::GpuGlacierHourly>, String> {
+    let Some(adapter) = options.0.get("glacier-gpu") else {
+        return Ok(None);
+    };
+    let dev = upstream_gpu::land::GpuDevice::open(&adapter.parse()?)?;
+    println!("hourly glacier balance on {}", dev.describe());
+    Ok(Some(upstream_gpu::glacier_hourly::GpuGlacierHourly::new(
+        dev,
+    )))
+}
+
+/// With an engine (`--glacier-gpu`): runs the glaciers from day `d` of `data` to the day before the next year
+/// end or 1 January (the observed ice albedo changes with the year) ahead of the basin, when no day is left from
+/// the block before. The day of the year end itself steps on the CPU, because its geometry changes within the
+/// basin's day. `days` is the length of the run. Call it after [`set_date`].
+pub fn prepare_block(model: &mut Basin, data: &crate::BasinData, d: usize, days: usize) {
+    let Some(engine) = data.glaciers.as_ref().and_then(|g| g.engine.as_ref()) else {
+        return;
+    };
+    let Some(layer) = model.glaciers.as_mut() else {
+        return;
+    };
+    let doy = |d: usize| calendar_day(&data.dates[d]);
+    if !layer.prepared.is_empty() || doy(d) == layer.year_start_doy || data.weather.len() < days {
+        return;
+    }
+    let n = upstream_sim::glacier_hourly_batch::block_days(layer, d, days - d, doy);
+    let block: Vec<_> = (d..d + n)
+        .map(|k| {
+            (
+                data.forcing[k].as_slice(),
+                data.weather[k].as_slice(),
+                doy(k),
+            )
+        })
+        .collect();
+    if let Err(e) = upstream_sim::glacier_hourly_batch::prepare(layer, engine, &block) {
+        // The layer is unchanged: the bands step on the CPU.
+        eprintln!("hourly glacier balance on the GPU: {e}; the CPU runs the block");
+    }
+}
+
 impl GlacierSetup {
     /// Reads the glacier options; `None` without `--glaciers`. The hydrological year start
     /// comes from `--hydro-year-start`, else from `hydrological_year_start` in the
@@ -96,9 +143,11 @@ impl GlacierSetup {
             &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
         )?;
         let meta = std::path::Path::new(path).with_file_name("glaciers.json");
-        let from_file = fs::read_to_string(&meta)
+        let meta: Option<serde_json::Value> = fs::read_to_string(&meta)
             .ok()
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|t| serde_json::from_str(&t).ok());
+        let from_file = meta
+            .as_ref()
             .and_then(|v| v["hydrological_year_start"].as_str().map(str::to_string));
         let start = options
             .0
@@ -122,10 +171,14 @@ impl GlacierSetup {
         // Without a stored flag the radiation model is the default of `--glaciers`.
         config.radiation = match options.0.get("glacier-model").map(String::as_str) {
             None => stored.get("glacier_radiation").is_none_or(|v| *v > 0.5),
-            Some("radiation") => true,
+            Some("radiation" | "energy-balance") => true,
             Some("degree-day") => false,
             Some(other) => return Err(format!("unknown --glacier-model {other:?}")),
         };
+        // Hourly energy balance (`upstream_sim::glacier_hourly`): needs the weather as the radiation model.
+        if let Some(model) = options.0.get("glacier-model") {
+            config.hourly = model == "energy-balance";
+        }
         let on_off = |key: &str, current: bool| -> Result<bool, String> {
             match options.0.get(key).map(String::as_str) {
                 None => Ok(current),
@@ -180,6 +233,7 @@ impl GlacierSetup {
             Some("monin-obukhov") => Some(Stability::MoninObukhov),
             Some(other) => return Err(format!("unknown --glacier-turbulent {other:?}")),
         };
+        let stability = stability.or(config.hourly.then_some(Stability::Richardson));
         config.turbulent = match stability {
             None => None,
             Some(stability) => {
@@ -201,6 +255,18 @@ impl GlacierSetup {
             }
         };
         config.year_start_doy = doy_of_month_day(&start)?;
+        // Geometry held until the survey (`--glacier-hold-until YEAR`, 0 for none).
+        config.survey_year = match options.0.get("glacier-hold-until") {
+            Some(v) => Some(
+                v.parse::<i32>()
+                    .map_err(|_| format!("--glacier-hold-until {v}?"))?,
+            )
+            .filter(|y| *y != 0),
+            None => meta
+                .as_ref()
+                .and_then(|v| v[upstream_sim::glacier_config::HOLD_KEY].as_i64())
+                .map(|y| y as i32),
+        };
         let ice_albedo = match options.0.get("glacier-albedo") {
             None => None,
             Some(file) => {
@@ -247,6 +313,7 @@ impl GlacierSetup {
             temp_factor_min: options.get("glacier-temp-factor-min", 0.0)?,
             ice_albedo,
             glaciers: std::sync::OnceLock::new(),
+            engine: hourly_engine(options)?,
         }))
     }
 
@@ -557,6 +624,7 @@ pub fn write_series(data: &crate::BasinData, mut model: Basin, path: &str) -> Re
     };
     for (k, date) in data.dates.iter().enumerate() {
         set_date(&mut model, date);
+        prepare_block(&mut model, data, k, data.dates.len());
         let d = model.step_weather(&data.forcing[k], data.weather.get(k).map(Vec::as_slice));
         let month: u32 = date.get(5..7).and_then(|m| m.parse().ok()).unwrap_or(0);
         if (5..=10).contains(&month)
@@ -747,6 +815,7 @@ impl BalanceTarget {
         let mut balance = Balances::default();
         for d in 0..days {
             set_date(&mut model, &data.dates[d]);
+            prepare_block(&mut model, data, d, days);
             let day = model.step_weather(&data.forcing[d], data.weather.get(d).map(Vec::as_slice));
             q.push(day.outflow[data.outlet]);
             if let Some(y) = day.glacier_year_end {

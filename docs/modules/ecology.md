@@ -1,11 +1,13 @@
 # River ecology and habitat (roadmap item 17)
 
-Code: `sim/upstream-sim/src/ecology.rs` (elements, classes, one-out-all-out), `sim/upstream-godot/src/game.rs`
+Code: `sim/upstream-sim/src/ecology.rs` (elements, classes, one-out-all-out), `ecology/combined.rs` (combined pressure
+index), `sim/upstream-godot/src/game.rs`
 (natural reference run, season statistics of temperature and nutrients), `ecology_game.rs` (status per reach and season,
 national shares), `actions/ecology.rs` (inputs of a season, barriers, fish passes, approval), `ecology_views.rs` (Ecology
 view and inspector), `ecology_api.rs` (`UpstreamActions.ecology_status`), `frontend/scripts/energy.gd` (Rivers section of
 the Energy window, season-report briefs). Data: `regions/common/ecology.toml`, the hydromorphological survey
-`pipeline/ecology_reaches.py` (per unit for the package, per water body with the reported status for the validation).
+`pipeline/ecology_reaches.py` (per unit for the package, per water body with the reported status for the validation);
+`pipeline/ecology_pressure_fit.py` fits the index on the training half.
 Validation: `docs/validation/` (ecological status against the NGP 2021; the second entry per water body).
 
 ## 1. What it is
@@ -30,6 +32,20 @@ floodplain habitat indicator. The class is a model estimate, not a survey, and t
 | Morphology | bank and bed modification: where the open regional hydromorphological survey (Tirol, Salzburg: classes 1 natural to 5 piped per 500 m section, the worse of bank and bed; Upper Austria: its very good reaches) covers a quarter of the river, its length-weighted mean class; elsewhere the corridor index = urban share + arable share of the land 100 m from the river (CORINE 2018) + straightened share of the river (sinuosity below 1.05 over 1 km), 0 to 3 | survey: mean class up to 1.25 high, 2.5 good, 4.5 moderate; index up to 0.4 high, 1.0 good, 2.0 moderate, above bad (set on the training half) | land-use proxies of Grizzetti et al. 2017 (Scientific Reports 7, 205; search summary); regional layers CC BY 4.0 (`data/raw/hymo-*`); validation entry 2026-11-25-14 |
 | Floodplain | share of the restorable floodplain reconnected (`floodplains.md`) | EQR 0.6 diked to 1 reconnected: a hydromorphological element decides between high and good only (WFD Annex V 1.2) | estimate within the WFD rule |
 | Riparian zone | share of the field banks of the unit's streams with a buffer strip (`land-levers.md`), shown only where strips exist | EQR 0.6 bare to 1 planted; does not cap the class (decided on the water bodies: the rule capping every reach with field banks at good fitted worse, weighted kappa 0.30 against 0.36 on the training half) | validation entry "riparian rule" |
+| Combined pressures | weighted sum of the surveyed pressures (barriers, impounded, residual-flow and peaking reaches, built-up and farmed corridor, straightened length, built banks) | four limits of the index, `[combined]` | proportional-odds regression (McCullagh 1980) on the training half; see below |
+
+**Combined pressure index** (2026-12-15). One out all out over single pressures misses that several moderate pressures add
+up. Where a reach has a survey, the index `sum(weight x pressure)` takes the place of the surveyed elements continuity,
+impoundment, morphology and the surveyed residual-flow and hydropeaking reaches (`ReachScore::deciding`). Continuity,
+impoundment and morphology are still shown in the inspector, without a class of their own; the inspector names the three
+largest shares of the index. The simulated elements (flow regime, temperature, nutrients, fine sediment,
+floodplain, riparian zone, the residual flow and peaking of the simulated plants) stay one out all out beside it. The
+weights come from a proportional-odds regression of the reported status on the surveyed pressures, bounded at zero so that
+no pressure improves the status; the limits maximise the weighted kappa of the out-of-fold predictions (five folds by river)
+within the training half. Only pressures the survey measures are predictors, not the risk or pressure judgement of the
+NGP. The reported status itself is not independent of them: water bodies without a measurement (types B and C, 72 % of the
+held-out length) get their status from the pressures by the rules of the NGP, and the index mainly reproduces those rules
+(section 4). Without a survey or a `[combined]` table the single elements decide as before.
 
 The **survey** (`pipeline/ecology_reaches.py`) samples the NGP 2021 layers every 100 m onto the units (and, for the
 validation, onto the water bodies): the typology network with its fish regions, the barriers snapped to it (their fish
@@ -49,7 +65,7 @@ land-use change of the player counts as an alteration of the flow regime.
 
 The **status** of a reach is the class of its elements averaged over the last four seasons (flow and floodplain: the mean
 EQR; peaking and fine sediment: the mean value; temperature, nutrients, residual flow, continuity and impoundment: the
-worst season). An element without
+worst season, as for the combined index). An element without
 the pressure on the reach (no plant, no barrier, no floodplain, no quality chain) is left out.
 
 ## 2. In the game
@@ -77,7 +93,9 @@ the pressure on the reach (no plant, no barrier, no floodplain, no quality chain
 `ecology.rs`: class boundaries, natural flow high and a dry river bad, one out all out, peaking, continuity and fish pass,
 floodplain cap, temperature by fish region (QZV values), residual flow rules, seasonal averaging, the surveyed continuity
 (fish regions only, weights, fish passes on the heaviest barriers), impoundment, surveyed residual flow and peaking, fine
-sediment classes, temperature by typology region. `ecology_game.rs`: the survey tables, year averaging, changes, foreign
+sediment classes, temperature by typology region. `ecology/combined.rs`: the terms and weights, every pressure raises the
+index, a fish pass lowers it, the index takes the place of the single surveyed pressures, simulated elements still bound the
+class. `pipeline/test_ecology_pressure_fit.py`: the fit on synthetic water bodies. `ecology_game.rs`: the survey tables, year averaging, changes, foreign
 units. `ecology_views.rs`: element texts. Real-package tests (ignored):
 `real_campaign_ecology_status` (every reach classed, shares add up, a fish pass enters the model) and
 `real_country_ecology_against_the_reported_status` (the validation).
@@ -96,8 +114,15 @@ with built or farmed banks out of high and good (2,755 -> 1,975 km), but poor an
 the corridor index nor the Alpine survey separates them from moderate. A multiple-pressures rule (poor from N elements at
 moderate) did not improve the training half and is not in the model.
 
+With the combined pressure index (entry 2026-12-15 on the combined pressure index, same simulation before and after): validation
+half same class 48.1 -> 54.1 %, within one 88.3 -> 92.1 %, weighted kappa 0.367 -> 0.453. **On the measured water bodies
+(type A) there is no skill before or after (0.079 and 0.037).** Recall of good falls from 0.46 to 0.19, of poor from 0.08 to
+0.02 and of bad from 0.09 to 0.
+
 ## 5. Open points
 
+- The status agrees with the pressure-based assignment of the NGP, not with measured biology. A fit on the measured bodies alone
+  reaches a kappa of 0.17 on the measured held-out bodies; poor and bad cannot be told from moderate with the open data.
 - Biological elements are not modelled; the status is predicted from pressures (the approach of a pressure-impact
   analysis, not of the WFD monitoring).
 - Morphology (bank and bed works): only Tirol and Salzburg publish graded survey layers (Upper Austria its very good
