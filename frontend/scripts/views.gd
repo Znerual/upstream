@@ -85,6 +85,7 @@ const CORE_VIEWS := ["terrain", "rivers", "water_use", "lakes", "groundwater", "
 const GLOSSARY := {
 	"ecology:Status": "Ecological status after the EU Water Framework Directive (high, good, moderate, poor, bad), estimated from the pressures the model computes; the worst element sets the class (one out, all out). Not a biological survey.",
 	"ecology:Limited by": "The quality element with the worst class, which sets the status of the reach.",
+	"ecology:Pressures together": "Combined pressure index: barriers, impounded, residual-flow and peaking reaches, built-up and farmed land beside the river, straightened length and built banks (NGP 2021 survey, CORINE), weighted by a proportional-odds regression on the reported status of half of the rivers. Where it exists it sets the class in place of the single surveyed pressures.",
 	"ecology:Fish passage": "Continuity: impassable transverse structures (weirs, dams, steps) in the fish regions, weighted by region, per km of fish river (NGP 2021 survey).",
 	"ecology:Peaking flows": "Hydropeaking: ratio of peak to base flow below storage plants; good up to 1:3 (QZV Oekologie OG 2010, section 13).",
 	"ecology:Impounded river": "Impoundment: share of the fish river held back above weirs (NGP 2021 survey).",

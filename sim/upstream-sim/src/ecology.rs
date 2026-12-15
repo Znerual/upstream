@@ -15,12 +15,16 @@
 //! | Continuity | impassable barriers in the fish regions of the reach (survey of the transverse structures, weighted by the fish region of their segment, per km of fish river; else the plants' weirs and dams) with the player's fish passes | none high, all passable good, by the weighted density moderate, poor, bad |
 //! | Impoundment | share of the fish river impounded above the significance length of the NGP (survey) | none high, then by the share |
 //! | Morphology | bank and bed modification: the length-weighted mean class of the regional hydromorphological survey where it covers the reach, else the corridor index (urban and arable shares of the corridor land cover plus the straightened share of the river) | survey: mean class limits; index: limits set on the training half of the water bodies |
+//! | Combined pressures | weighted sum of the surveyed pressures | four limits of the index (proportional-odds regression on the training half of the water bodies) |
 //! | Sediment | annual mean suspended sediment above the reference run (fields under grass cover) | 5 / 25 / 80 / 400 mg/L (CCME; EU Freshwater Fish Directive guide value; EIFAC) |
 //! | Floodplain | share of the restorable floodplain reconnected | EQR `base + (1 - base) share` |
 //! | Riparian zone | share of the field banks with a buffer strip (`land_levers.rs`) | EQR `base + (1 - base) share`, as the floodplain |
 //!
-//! Residual flow and hydropeaking also take the surveyed reaches of the NGP 2021 pressure layers
-//! ([`Survey`]), which hold the small plants the plant list lacks.
+//! Where a reach has a survey and the thresholds hold a `[combined]` table, the surveyed pressures
+//! (continuity, impoundment, morphology, and the surveyed residual-flow and hydropeaking reaches,
+//! which hold the small plants the plant list lacks) set the class together through the combined
+//! pressure index ([`combined`]); the single ones are then shown, but do not decide. The simulated
+//! elements stay one-out-all-out beside it.
 //!
 //! An element without data or without the pressure on a reach (no plant, no floodplain, no
 //! quality chain) is left out. EQR class boundaries 0.8 / 0.6 / 0.4 / 0.2 are the common
@@ -28,6 +32,9 @@
 //! (`regions/common/ecology.toml`); which are published and which are estimates is said there.
 
 use crate::waterbodies::Defaults;
+
+pub mod combined;
+pub use combined::CombinedPressures;
 
 /// Ecological status class after the WFD.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -122,12 +129,13 @@ pub enum Element {
     Continuity,
     Impoundment,
     Morphology,
+    Combined,
     Floodplain,
     Riparian,
 }
 
 impl Element {
-    pub const ALL: [Element; 11] = [
+    pub const ALL: [Element; 12] = [
         Element::Flow,
         Element::ResidualFlow,
         Element::Hydropeaking,
@@ -137,6 +145,7 @@ impl Element {
         Element::Continuity,
         Element::Impoundment,
         Element::Morphology,
+        Element::Combined,
         Element::Floodplain,
         Element::Riparian,
     ];
@@ -152,6 +161,7 @@ impl Element {
             Element::Continuity => "continuity",
             Element::Impoundment => "impoundment",
             Element::Morphology => "morphology",
+            Element::Combined => "combined pressures",
             Element::Floodplain => "floodplain",
             Element::Riparian => "riparian zone",
         }
@@ -168,12 +178,18 @@ impl Element {
         )
     }
 
+    /// Whether the combined pressure index holds the element: the surveyed elements that score one
+    /// pressure each. They stay in the score as the parts the player can act on.
+    pub fn in_combined(self) -> bool {
+        self.surveyed() && self != Element::Combined
+    }
+
     /// Whether the element comes from the hydromorphological survey of the reach rather than
     /// from the simulation (the simulated plants also give residual flow and peaking).
     pub fn surveyed(self) -> bool {
         matches!(
             self,
-            Element::Continuity | Element::Impoundment | Element::Morphology
+            Element::Continuity | Element::Impoundment | Element::Morphology | Element::Combined
         )
     }
 }
@@ -219,6 +235,9 @@ pub struct Thresholds {
     pub morph_survey_min_share: f64,
     pub morph_survey_limits: [f64; 4],
     pub morph_index_limits: [f64; 4],
+    /// Combined pressure index of the survey; without it (no `[combined]` table) every surveyed
+    /// pressure is scored by itself.
+    pub combined: Option<CombinedPressures>,
     /// Annual mean suspended sediment above the reference (mg/L) up to which a reach is high,
     /// good, moderate, poor.
     pub sediment_excess_mg_l: [f64; 4],
@@ -323,6 +342,10 @@ impl Thresholds {
             morph_survey_min_share: d.number("morphology.survey_min_share")?,
             morph_survey_limits: four("morphology.survey_class_limits")?,
             morph_index_limits: four("morphology.index_limits")?,
+            combined: match d.value("combined") {
+                Ok(_) => Some(CombinedPressures::read(&d, four("combined.limits")?)?),
+                Err(_) => None,
+            },
             sediment_excess_mg_l: four("sediment.excess_limits_mg_l")?,
             residual_high_abstraction: d.number("residual_flow.high_abstraction")?,
             residual_low_moderate: d.number("residual_flow.low_moderate")?,
@@ -749,19 +772,24 @@ pub struct ReachScore {
 }
 
 impl ReachScore {
-    /// One-out-all-out: the worst element; high without any element.
-    pub fn class(&self) -> Class {
+    /// The elements that set the class: all of them, but not the single surveyed ones where the
+    /// combined pressure index holds them all.
+    pub fn deciding(&self) -> impl Iterator<Item = &(Element, f64, Class)> {
+        let combined = self.elements.iter().any(|e| e.0 == Element::Combined);
         self.elements
             .iter()
-            .map(|e| e.2)
-            .max()
-            .unwrap_or(Class::High)
+            .filter(move |e| !(combined && e.0.in_combined()))
+    }
+
+    /// One-out-all-out: the worst deciding element; high without any element.
+    pub fn class(&self) -> Class {
+        self.deciding().map(|e| e.2).max().unwrap_or(Class::High)
     }
 
     /// The element that sets the class (the first of the worst).
     pub fn limiting(&self) -> Option<(Element, f64, Class)> {
         let worst = self.class();
-        self.elements.iter().copied().find(|e| e.2 == worst)
+        self.deciding().copied().find(|e| e.2 == worst)
     }
 }
 
@@ -776,6 +804,13 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         out.flow = Some(f);
     }
     let survey = input.survey.as_ref();
+    let combined = t
+        .combined
+        .as_ref()
+        .zip(survey)
+        .and_then(|(c, s)| c.score(s, input.fish_passes, t));
+    // The surveyed residual-flow and peaking reaches are in the combined index where there is one.
+    let single = survey.filter(|_| combined.is_none());
     // Residual flow: the worst of the simulated diversions and the surveyed reaches (value: the
     // share of the natural lowest flow kept, or of the river length in surveyed reaches).
     let simulated = input
@@ -783,7 +818,7 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         .iter()
         .map(|(r, n)| residual_class(r, n, t))
         .max_by_key(|x| x.0);
-    let surveyed = survey.and_then(|s| s.worst_reach(&s.residual_km, t.survey_min_share));
+    let surveyed = single.and_then(|s| s.worst_reach(&s.residual_km, t.survey_min_share));
     if let Some((c, v)) = [simulated, surveyed]
         .into_iter()
         .flatten()
@@ -792,7 +827,7 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         out.elements.push((Element::ResidualFlow, v, c));
     }
     // Hydropeaking: the larger of the simulated ratio and the ratio of the surveyed class.
-    let surveyed = survey
+    let surveyed = single
         .and_then(|s| s.worst_reach(&s.peaking_km, t.survey_min_share))
         .map(|(c, _)| SURVEY_PEAK_RATIO[(c as usize).saturating_sub(1).min(2)]);
     if let Some(r) = [input.peak_ratio, surveyed]
@@ -852,6 +887,9 @@ pub fn score(input: &ReachInput, t: &Thresholds) -> ReachScore {
         if let Some((c, v, _)) = s.morphology(t) {
             out.elements.push((Element::Morphology, v, c));
         }
+        if let Some((c, v)) = combined {
+            out.elements.push((Element::Combined, v, c));
+        }
     } else if input.barriers + input.passable > 0 {
         let (c, p) = continuity_class(input.barriers, input.fish_passes, input.passable, t);
         out.elements.push((Element::Continuity, p, c));
@@ -897,7 +935,8 @@ pub fn combine(seasons: &[ReachScore], t: &Thresholds) -> ReachScore {
             | Element::ResidualFlow
             | Element::Continuity
             | Element::Impoundment
-            | Element::Morphology => seasons
+            | Element::Morphology
+            | Element::Combined => seasons
                 .iter()
                 .filter_map(|s| s.elements.iter().find(|e| e.0 == el).map(|e| e.2))
                 .max()
@@ -1174,6 +1213,7 @@ mod tests {
     #[test]
     fn morphology_from_the_survey_or_the_corridor_index() {
         let mut t = thresholds();
+        t.combined = None;
         t.morph_survey_min_share = 0.5;
         t.morph_survey_limits = [1.5, 2.5, 3.5, 4.5];
         t.morph_index_limits = [0.1, 0.3, 0.6, 1.0];
@@ -1225,6 +1265,7 @@ mod tests {
     #[test]
     fn survey_impoundment_residual_peaking_and_sediment() {
         let mut t = thresholds();
+        t.combined = None;
         t.impoundment = [0.0, 0.05, 0.5, 1.0];
         t.survey_min_share = 0.1;
         let base = Survey {

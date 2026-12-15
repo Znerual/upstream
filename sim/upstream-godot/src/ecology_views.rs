@@ -60,6 +60,7 @@ fn element_label(name: &str) -> &str {
         "hydropeaking" => "peaking flows",
         "impoundment" => "impounded river",
         "morphology" => "banks and bed",
+        "combined pressures" => "pressures together",
         "residual flow" => "water left below weirs",
         "flow regime" => "natural flow rhythm",
         "fine sediment" => "silt",
@@ -164,6 +165,43 @@ fn morphology_text(s: &upstream_sim::ecology::Survey, v: f64, min_share: f64) ->
     }
 }
 
+/// Plain name of a term of the combined pressure index.
+fn pressure_name(term: &str) -> &str {
+    match term {
+        "barriers" => "barriers fish cannot pass",
+        "impounded" => "impounded river",
+        "residual_good" | "residual_moderate" | "residual_bad" => "water taken out at weirs",
+        "peaking" => "peaking flows",
+        "urban" => "built-up land beside the river",
+        "arable" => "fields beside the river",
+        "straight" => "straightened river",
+        "built" => "built banks and bed",
+        _ => term,
+    }
+}
+
+/// Text of the combined pressure index: the pressures that make up most of it.
+fn combined_text(f: &ReachFact) -> String {
+    let mut shares: Vec<(&str, f64)> = Vec::new();
+    for (term, share) in &f.pressures {
+        let name = pressure_name(term);
+        match shares.iter_mut().find(|s| s.0 == name) {
+            Some(s) => s.1 += share,
+            None => shares.push((name, *share)),
+        }
+    }
+    shares.sort_by(|a, b| b.1.total_cmp(&a.1));
+    if shares.is_empty() {
+        return "no surveyed pressure".into();
+    }
+    let parts: Vec<String> = shares
+        .iter()
+        .take(3)
+        .map(|(name, share)| format!("{name} {:.0} %", 100.0 * share))
+        .collect();
+    format!("what the pressures add up to: {}", parts.join(", "))
+}
+
 /// Text of an element value.
 fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
     let survey = f.survey.as_ref();
@@ -212,6 +250,7 @@ fn element_value(name: &str, v: f64, f: &ReachFact) -> String {
             Some(s) => morphology_text(s, v, f.morph_min_share),
             None => format!("bank and bed index {v:.2}"),
         },
+        "combined pressures" => combined_text(f),
         "floodplain" => {
             // The index runs from 0.60 (every bank diked) to 1 (every floodplain reconnected).
             let share = ((v - 0.6) / 0.4).clamp(0.0, 1.0);
@@ -292,9 +331,14 @@ pub fn extra_rows(game: &Game, view_id: &str, unit: usize) -> Vec<(String, Strin
     }
     for (name, v, c) in f.elements.iter().skip(1) {
         let label = element_label(name);
+        let value = element_value(name, *v, f);
         rows.push((
             label[..1].to_uppercase() + &label[1..],
-            format!("{}: {}", class_name(*c), element_value(name, *v, f)),
+            if *c == 0 {
+                value
+            } else {
+                format!("{}: {value}", class_name(*c))
+            },
         ));
     }
     rows
@@ -323,6 +367,19 @@ mod tests {
         assert!(
             element_value("continuity", 1.0, &f)
                 .contains("2 impassable barriers, 1 with a fish pass (weirs")
+        );
+        let pressed = ReachFact {
+            pressures: vec![
+                ("arable".into(), 0.5),
+                ("residual_bad".into(), 0.2),
+                ("barriers".into(), 0.2),
+                ("residual_good".into(), 0.1),
+            ],
+            ..ReachFact::default()
+        };
+        assert_eq!(
+            element_value("combined pressures", 2.0, &pressed),
+            "what the pressures add up to: fields beside the river 50 %, water taken out at weirs 30 %, barriers fish cannot pass 20 %"
         );
         let surveyed = ReachFact {
             survey: Some(upstream_sim::ecology::Survey {

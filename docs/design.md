@@ -377,7 +377,8 @@ then 19-22):
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
     class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
     and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
-    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    weighted kappa 0.34; since 2026-12-15 with a combined pressure index 54 %, 92 % and 0.45, which is agreement with the
+    pressure-based assignment of the NGP: on the measured water bodies there is no skill, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
