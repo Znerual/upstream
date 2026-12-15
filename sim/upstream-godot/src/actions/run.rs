@@ -317,6 +317,11 @@ impl Campaign {
             if let Some(v) = s.standing {
                 self.state.reputation = v;
             }
+            if let Some(year) = s.first_election_year {
+                let years = (year - self.state.year()).max(0) as u32;
+                self.state.next_election_season =
+                    self.state.season + years * upstream_game::state::SEASONS_PER_YEAR;
+            }
             for law in &s.law {
                 let i = self
                     .state

@@ -51,9 +51,15 @@ briefing = """
 Austria rebuilds after the war. Towns grow and use more water, and many houses still drink from a well of their own that nobody treats or tests.
 
 From 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971.
+
+The two big parties govern together until 1966. From then on the voters can remove you.
 """
 task = "Bring safe drinking water to more people by 1970 without leaving a debt, and keep the rivers from paying for it."
 status = "estimated"
+
+[scenario.start]
+first_election_year = 1966
+source = "Library of Congress, country study Austria: the grand coalition ended with the election of 1966"
 
 [[scenario.objective]]
 id = "safe"
@@ -78,8 +84,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { safe = 0.9, rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { safe = 0.917, rivers = 0.505, debt = 0.002 }
+measured = "Passive: safe 0.916, ecology 0.497, debt 0.22 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.918, 0.514, debt 0.13 %, approval 47. Building for the rivers instead: 0.916, 0.513, debt 0.26 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -98,6 +104,10 @@ url = "https://www.bmluk.gv.at/themen/wasser/wasser-oeffentlich/ueberblick-foerd
 [[scenario.source]]
 text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
 url = "https://www.bmluk.gv.at/dam/jcr:22fd4160-f364-4fe0-b955-5c9209825a0b/UWWTD_Lagebericht_2024_Annex_v2.pdf"
+
+[[scenario.source]]
+text = "Library of Congress, country study Austria (grand coalition)"
+url = "https://countrystudies.us/austria/50.htm"
 
 [[scenario]]
 id = "clean-rivers"
@@ -128,8 +138,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { rivers = 0.517, debt = 0.002 }
+measured = "Passive: ecology 0.508, reserve 0.15 % of GDP. Scripted: 0.526, debt 0.11 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -174,8 +184,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { damage = 1000.0, debt = 0.001 }
-measured = "to be measured"
+target = { damage = 4600.0, debt = 0.001 }
+measured = "Passive: 4,860 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 4,365 million EUR, debt 0.04 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -229,8 +239,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summer = 0.9, debt = 0.001 }
-measured = "to be measured"
+target = { summer = 0.875, debt = 0.001 }
+measured = "Passive: 0.844. Scripted (wells and reservoirs where the supply fails): 0.900, debt 0.02 % of GDP."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -283,8 +293,8 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.9, rivers = 0.5, debt = 0.001 }
-measured = "to be measured"
+target = { summers = 0.92, rivers = 0.52, debt = 0.001 }
+measured = "Passive: 0.888, ecology 0.512, reserve 0.31 % of GDP. Scripted: 0.955, 0.530, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"

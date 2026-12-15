@@ -14,18 +14,28 @@ wastewater, fish passes, buffer strips, wells and reservoirs by value per euro).
 
 The grades are read against these pairs: passive is poor, the strategy is excellent.
 
-**Scenarios, six seeds each, elections on.** Nobody wins one without a decision. The strategy meets the targets in every
+**Scenarios, elections on, six seeds each on the Ybbs and one to six on Austria.** Nobody wins one without a decision. The strategy meets the targets in every
 run that is not ended by an election; weather and hydrology of the record do not depend on the seed.
 
 | Scenario | Package | Passive won | Scripted won | Scripted lost at an election |
 |---|---|---:|---:|---:|
-| Water for the recovery (1950-1970) | Greimpersdorf | 0 of 6 | 4 of 6 | 2 |
-| | Opponitz | 0 of 6 | 4 of 6 | 2 |
+| Water for the recovery (1950-1970) | Greimpersdorf | 0 of 6 | 6 of 6 | 0 |
+| | Opponitz | 0 of 6 | 6 of 6 | 0 |
+| | Austria | 0 of 1 | 4 of 6 | 2 |
 | The rivers come back (1970-1991) | Greimpersdorf | 0 of 6 | 3 of 6 | 3 |
 | | Opponitz | 0 of 6 | 3 of 6 | 3 |
 | The floods of 2002 to 2013 | Greimpersdorf | 0 of 6 | 4 of 6 | 2 |
 | The summer of 2003 | Greimpersdorf | 0 of 6 | 5 of 6 | 1 |
+| | Austria | 0 of 1 | 2 of 3 | 1 |
 | The dry years (2012-2020) | Greimpersdorf | 0 of 6 | 5 of 6 | 1 |
+| | Austria | 0 of 3 | 2 of 3 | 1 |
+
+With an election every four years from 1954 the recovery was won in 4 of 6 runs on both maps; the scenario now lets the
+grand coalition govern until 1966 (`first_election_year`).
+
+On Austria the other scenarios were played with seed 1 only, kept in office (targets and results in
+`docs/modules/modes.md`). The fund of the country is in debt without any decision until 1970 (0.22 % of the GDP); its
+recovery is won with three laws, at an approval of 47, so each of the two elections is close to even.
 
 (The floods with levees and the two laws instead of `steady`, which builds no levees and ends at the passive damage.)
 
@@ -40,3 +50,4 @@ run that is not ended by an election; weather and hydrology of the record do not
 | Opponitz | sandbox, +1.5 K, demand 1.5 times, free money, capital and knowledge | 0 + 8 |
 | Opponitz | the same with SSP1-2.6 | 290 + 20 |
 | Greimpersdorf | the same with SSP3-7.0 | 280 + 30 |
+| Austria | scenario "The dry years" | 4 + 4 |

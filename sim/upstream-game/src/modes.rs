@@ -263,6 +263,11 @@ pub struct StartConditions {
     /// Standing in climate diplomacy.
     #[serde(default)]
     pub standing: Option<f64>,
+    /// First year whose spring brings an election; before it the government stays in office
+    /// whatever the approval is (a coalition that outlasts elections). `None`: the interval of
+    /// the country from the start year.
+    #[serde(default)]
+    pub first_election_year: Option<i32>,
     /// Lag of the owned knowledge behind the real first years ([`StartRules`]).
     #[serde(default)]
     pub knowledge_lag_years: Option<i32>,

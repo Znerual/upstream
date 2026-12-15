@@ -43,7 +43,19 @@ the score between two measured runs of the same package and length (`[[reference
 Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
 score but no grade. Packages without a reference use `[default_reference]`.
 
-REFERENCE_TABLE
+| Package | To | Passive | Scripted |
+|---|---|---:|---:|
+| Ybbs at Greimpersdorf | 2000 | 61.4 | 67.2 |
+| | 2050 | 64.8 | 72.1 |
+| | 2100 | 64.1 | 72.2 |
+| Ybbs at Opponitz | 2000 | 67.0 | 70.3 |
+| | 2050 | 70.3 | 74.0 |
+| | 2100 | 69.8 | 73.5 |
+| Austria | 2000 | 34.9 | REF_A1 |
+| | 2050 | 33.0 | REF_A2 |
+| | 2100 | 32.9 | REF_A3 |
+
+On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
 
 To measure again (after a change of the hydrology, the society rules or a package):
 
@@ -79,7 +91,33 @@ objective is met at the end. The format names no place, so another region writes
 
 The scenarios of Austria and what the two headless runs reached (seed 1; thresholds lie between them):
 
-SCENARIO_TABLE
+| Scenario | Package | Objective | Target | Passive | Scripted |
+|---|---|---|---:|---:|---:|
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.7 % | 91.6 % | 91.8 % |
+| | | ecology index | 0.505 | 0.497 | 0.514 |
+| | | debt, share of the GDP, at most | 0.20 % | 0.22 % | 0.13 % |
+| | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
+| | | ecology index | 0.65 | 0.611 | 0.680 |
+| | Opponitz | ecology index | 0.70 | 0.667 | 0.719 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.517 | 0.508 | 0.526 |
+| | Greimpersdorf | ecology index | 0.68 | 0.620 | 0.706 |
+| | Opponitz | ecology index | 0.70 | 0.667 | 0.719 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 4,600 | 4,860 | 4,365 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,814 | 21 |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.4 % | 90.0 % |
+| | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.5 % |
+| | | ecology index | 0.52 | 0.512 | 0.530 |
+| | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
+| | | ecology index | 0.66 | 0.620 | 0.706 |
+LAST_ICE
+
+Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with two
+exceptions: the floods take levees and the two laws, and the recovery of Austria takes three laws (residual flow, municipal
+grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
+
+With elections on, no passive run won with any of six seeds on the Ybbs (three seeds for the dry years of Austria). The
+scripted strategy won 3 to 6 of 6 and lost the others at an election (`docs/validation.md`, 2026-12-15).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
@@ -103,7 +141,10 @@ What the code cannot supply, and what is done instead:
   (`knowledge_lag_years`); no stations stand unless the scenario lists them;
 - the fund starts without debt or reserve and the laws at their defaults, unless the scenario sets them: no game was
   played before the start, and no series of the fund exists;
-- the start must lie in the record (no start after 2023).
+- the start must lie in the record (no start after 2023);
+- elections follow the interval of the country from the start year, unless the scenario gives `first_election_year`. The
+  recovery does: the grand coalition of Austria stayed in office until the election of 1966, so no earlier election
+  can end the run.
 
 ## 3. Sandbox
 
