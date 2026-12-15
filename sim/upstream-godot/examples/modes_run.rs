@@ -10,7 +10,8 @@
 //! - `SEEDS`: comma list (default 1)
 //!
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a loss (to measure the whole length).
-//! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
+//! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
+//! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
 
 use std::path::Path;
@@ -23,8 +24,15 @@ use upstream_godot::{
     water::TreatmentLevel,
 };
 
-/// Share of the GDP up to which the strategy borrows.
+/// Share of the GDP up to which the strategy borrows; `UPSTREAM_RUNS_DEBT` for tuning.
 const DEBT_LIMIT: f64 = 0.001;
+
+fn debt_limit() -> f64 {
+    std::env::var("UPSTREAM_RUNS_DEBT")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(DEBT_LIMIT)
+}
 
 /// Laws the strategy passes in order: level as a share of the range and first year. Both pay for
 /// themselves (measured, `docs/modules/modes.md`): residual flows below the hydropower plants help
@@ -102,7 +110,7 @@ impl Strategy {
         {
             cl.set_pledge(Some(pledge()));
         }
-        let limit = DEBT_LIMIT * c.state().gdp_meur_year;
+        let limit = debt_limit() * c.state().gdp_meur_year;
         let mut room = 0.15 * (limit - c.state().debt_meur);
         if self.has("research") {
             let mut list = c.research_list(g);

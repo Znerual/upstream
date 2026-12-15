@@ -175,7 +175,7 @@ pub struct ClimateConfig {
 }
 
 /// Piecewise linear series of `(year, value)` anchors, held outside the range.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct Anchors(Vec<(i32, f64)>);
 
 impl Anchors {
@@ -317,7 +317,7 @@ pub fn extend_with_world(
 }
 
 /// An AI emitter group.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct AiState {
     pub id: String,
     pub name: String,
@@ -331,7 +331,7 @@ pub struct AiState {
 }
 
 /// What the engine said about one game year.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct YearRecord {
     pub year: i32,
     /// Global mean temperature of the game against 1850-1900, K (record: observed).
@@ -360,7 +360,7 @@ pub struct YearRecord {
 }
 
 /// A summit and how it went.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SummitRecord {
     pub year: i32,
     /// Cut pledged by the player, `None` if the player stayed away (free rider).
@@ -721,6 +721,23 @@ impl ClimateGame {
         if to > from {
             self.applied_offsets.push((from, to, self.warming_offset_k));
             self.history_cache.borrow_mut().take();
+        }
+    }
+
+    /// Puts the sandbox offsets back into the record days of a package read from its files (a
+    /// loaded save): the same sums as when the seasons were played.
+    pub fn restore_offsets(&self, package: &mut Package) {
+        let per_day = package.units() * VARIABLES;
+        for &(from, to, k) in &self.applied_offsets {
+            for d in from..to {
+                let month = package.dates[d].month as u8;
+                time::warm_values(
+                    &mut package.forcing[d * per_day..(d + 1) * per_day],
+                    month,
+                    &self.perturbation,
+                    k,
+                );
+            }
         }
     }
 
@@ -1260,6 +1277,38 @@ pub fn attach_path(
     }
     Ok(())
 }
+
+/// Last playable year of a save made before the free play existed.
+fn horizon() -> i32 {
+    HORIZON_YEAR
+}
+
+upstream_sim::snapshot! { ClimateGame {
+    saved {
+        weight: f64,
+        bau: Anchors,
+        warming: GlobalWarming,
+        engine: ClimateEngine,
+        base: ClimateEngine,
+        real: ClimateEngine,
+        player: usize,
+        real_player: usize,
+        ai: Vec<AiState>,
+        corrected: bool,
+        multiplier: f64,
+        land_mt: f64,
+        records: Vec<YearRecord>,
+        summit_open: bool,
+        pledge_plan: Option<f64>,
+        summits: Vec<SummitRecord>,
+        #[serde(default = "horizon")] last_playable: i32,
+        #[serde(default)] warming_offset_k: f64,
+        #[serde(default)] applied_offsets: Vec<(usize, usize, f64)>,
+    }
+    nested { weather: Option<Continuation> }
+    fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation }
+    runtime { history_cache }
+} }
 
 #[cfg(test)]
 mod tests;

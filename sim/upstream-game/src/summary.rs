@@ -9,7 +9,9 @@ use upstream_sim::quality::health::Outcome;
 use upstream_sim::water_use::allocate::{Allocation, Sector, ShortageReason};
 
 /// Kind of a shortage reason (the payload of `ShortageReason` dropped).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum ReasonKind {
     PermitCap,
     NoSupply,
@@ -39,7 +41,7 @@ impl ReasonKind {
 }
 
 /// Shortage volume attributed to one reason (a claim with several reasons splits equally).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReasonVolume {
     pub sector: Sector,
     pub kind: ReasonKind,
@@ -47,7 +49,7 @@ pub struct ReasonVolume {
 }
 
 /// What the capital's supply looks like (Day Zero rule).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CapitalSupply {
     pub requested_m3: f64,
     pub delivered_m3: f64,
@@ -72,7 +74,7 @@ impl ReasonKind {
     }
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HealthSummary {
     /// Diarrhoea episodes in the season.
     pub cases: f64,
@@ -90,7 +92,7 @@ pub struct HealthSummary {
 
 /// Observation of one border at the end of the season. Which fields the player may read is
 /// decided by monitoring (`diplomacy::observable_by_player`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BorderObs {
     pub neighbour: String,
     /// Mean flow from the neighbour into the country, m3/s, and its natural (unregulated)
@@ -113,7 +115,7 @@ pub struct BorderObs {
 /// Cambridge University Press, appendix A.8): `F(x) = exp(-(1 - k (x - loc) / scale)^(1/k))`,
 /// with the Gumbel distribution (EV1) for `shape` k = 0. A negative shape gives the heavy
 /// upper tail of small, flashy catchments.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FloodFrequency {
     /// Location, m3/s (the mode of the Gumbel case).
     pub loc: f64,
@@ -355,7 +357,7 @@ mod flood_frequency_tests {
 }
 
 /// Flood exposure of one unit in the season, filled by the adapter.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FloodSite {
     pub unit: usize,
     /// Highest daily flow of the season at the unit's reach, after reservoirs (and, later,
@@ -371,7 +373,7 @@ pub struct FloodSite {
 
 /// What the recurring costs of the water fund depend on besides the water balance, filled by
 /// the adapter (`mandatory.rs`). Persons at country scale.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CostDrivers {
     /// Persons connected to the public water supply and to public sewers.
     pub supply_connected: f64,
@@ -397,7 +399,7 @@ pub struct CostDrivers {
 }
 
 /// One hazard that damaged the supply works of a unit.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HazardDamage {
     /// `ice_jam`, `debris_flow` or `avalanche`.
     pub kind: String,
@@ -407,7 +409,7 @@ pub struct HazardDamage {
 }
 
 /// Summary of one simulated season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonSummary {
     pub population: f64,
     /// Share of the population served by the public network, 0 to 1.

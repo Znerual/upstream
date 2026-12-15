@@ -44,7 +44,7 @@ const DAY_S: f64 = 86_400.0;
 const RESIDUAL_DEPTH_M: f64 = 0.01;
 
 /// Parameters of one floodplain or polder.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FloodplainParams {
     /// Connected area that the river can flood, m2.
     pub area_m2: f64,
@@ -81,7 +81,7 @@ impl FloodplainParams {
 }
 
 /// A floodplain store with its state.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Floodplain {
     pub params: FloodplainParams,
     /// Water on the floodplain, m3.

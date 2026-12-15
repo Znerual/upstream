@@ -13,3 +13,6 @@ __pycache__/
 /screenshots/
 # Step markers of pipeline/reproduce.py and data folders that may be symlinks to a data cache.
 /data/.reproduce/
+# Release build (scripts/release.sh): export templates, staging folder and archives.
+/.release-tools/
+/build/

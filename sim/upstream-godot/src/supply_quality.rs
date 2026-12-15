@@ -169,7 +169,7 @@ pub fn level_rank(level: TreatmentLevel) -> usize {
 }
 
 /// Land use of a unit for the diffuse loads, hectares.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct Landuse {
     crop: f64,
     grass: f64,
@@ -255,7 +255,7 @@ fn rows(text: &str, what: &str) -> Result<Table, String> {
 
 /// Redox type of an aquifer by its rock (groundwater denitrification, `docs/modules/quality.md`):
 /// the share of the aquifer in reduced conditions comes from the quality table per type.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum RedoxType {
     /// Tertiary basin fills (Molasse, Schlier): marls with organic matter and pyrite.
     Molasse,
@@ -992,6 +992,13 @@ impl SupplyQuality {
         out
     }
 
+    /// Computes again what [`SupplyQuality`]'s snapshot leaves out, after a restore.
+    pub(crate) fn after_restore(&mut self, package: &Package) {
+        if self.supply {
+            self.distances_km = network_distances_km(&package.reaches);
+        }
+    }
+
     /// Gravity mixing of the people of the nodes (cholera; `docs/modules/quality.md`, Severe
     /// epidemics) for the people of `system`; one node per unit.
     fn mixing(&self, system: &SupplySystem) -> Mixing {
@@ -1175,6 +1182,44 @@ fn lake_box(
         mean_air_c.max(4.0),
     )
 }
+
+upstream_sim::snapshot! { SupplyQuality {
+    saved {
+        params: SourceParams,
+        landuse: Vec<Landuse>,
+        plants: Vec<Vec<Plant>>,
+        releases: Vec<industry::Release>,
+        sewer: Vec<(f64, f64)>,
+        sewer_lead_years: f64,
+        plant_reference_year: f64,
+        pop: Vec<f64>,
+        connected: Vec<f64>,
+        pop_ref: Vec<f64>,
+        unit_sources: Vec<UnitSources>,
+        overflow_factor: Vec<f64>,
+        land_levers: Vec<[f64; 4]>,
+        shares_override: Option<Vec<[f64; 3]>>,
+        redox: Vec<RedoxType>,
+        mean_outflow_m3s: Vec<f64>,
+        mean_air_c: Vec<f64>,
+        mean_runoff_mm: f64,
+        prev_runoff_mm: Vec<f64>,
+        leaching_water: Vec<f64>,
+        water_mm: Vec<[f64; 3]>,
+        surplus_mean_mm: Vec<f64>,
+        air_ema: Vec<f64>,
+        local_offset: f64,
+        damping: f64,
+        fertiliser_multiplier: f64,
+        road_salt_multiplier: f64,
+        governed: Vec<bool>,
+        supply: bool,
+        year: i32,
+        dirty: bool,
+    }
+    fixed { units, base, roads_km, surplus, n_ref, p_ref, area_ha, table }
+    runtime { distances_km }
+} }
 
 #[cfg(test)]
 mod tests {

@@ -46,7 +46,7 @@ use std::collections::BTreeMap;
 use crate::fair::{Emissions, Fair, GlobalState, Params};
 
 /// Annual world emissions of a scenario (history and projection), the baseline of the ledger.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ScenarioTable {
     rows: BTreeMap<i32, Emissions>,
     /// Optional column `aerosol_erf_wm2`: the aerosol part of `other_erf_wm2`, W m-2, which
@@ -157,7 +157,7 @@ impl ScenarioTable {
 }
 
 /// A source of emission changes: the player's country or an AI country.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EmissionSource {
     pub id: String,
     /// Share of the world baseline emissions, 0 to 1.
@@ -167,7 +167,7 @@ pub struct EmissionSource {
 }
 
 /// World emissions per year: baseline plus the deviations of the sources.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct EmissionsLedger {
     baseline: ScenarioTable,
     sources: Vec<EmissionSource>,
@@ -257,7 +257,7 @@ pub fn params_with_ecs(params: &Params, ecs_k: f64) -> Params {
 }
 
 /// The yearly climate run of the game.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ClimateEngine {
     fair: Fair,
     ledger: EmissionsLedger,

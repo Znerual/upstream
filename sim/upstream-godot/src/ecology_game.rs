@@ -19,7 +19,7 @@ use std::collections::BTreeMap;
 use upstream_sim::ecology::{self, Class, ReachInput, ReachScore, Survey, Thresholds};
 
 /// The national result of a season.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EcologySeason {
     /// Share of the player's river length in each class (high to bad).
     pub class_share: [f64; 5],
@@ -257,6 +257,19 @@ pub fn parse_rows(
     }
     Ok(out)
 }
+
+upstream_sim::snapshot! { EcologyGame {
+    saved {
+        seasons: Vec<VecDeque<ReachScore>>,
+        status: Vec<ReachScore>,
+        classes: Vec<Option<Class>>,
+        fish_passes: Vec<usize>,
+        recent_inputs: Vec<VecDeque<ReachInput>>,
+        start_good_share: Option<f64>,
+        history: Vec<(f64, EcologySeason)>,
+    }
+    fixed { thresholds, survey, keep_inputs }
+} }
 
 #[cfg(test)]
 mod tests {

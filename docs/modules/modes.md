@@ -3,7 +3,7 @@
 Code: `sim/upstream-game/src/modes.rs` (rules, score, objectives, the record of a run),
 `sim/upstream-game/src/turn.rs` (completion, no loss), `sim/upstream-godot/src/start.rs` (start in another year),
 `sim/upstream-godot/src/actions/run.rs` (the run of a `Campaign`), `actions/debrief.rs` (texts), `modes_api.rs`
-(`UpstreamActions`), `frontend/scripts/mode_screen.gd` (start screen), `run_panel.gd` (strip and debrief).
+(`UpstreamActions`), `frontend/scripts/mode_screen.gd` (New game, a part of `start_screen.gd`), `run_panel.gd` (strip and debrief).
 Tables: `regions/common/modes.toml` (lengths, score, grades, start rules, sandbox ranges) and
 `regions/<region>/scenarios.toml` (scenarios and the measured reference campaigns). Neither table changes the
 hydrology, so neither is part of the key of the flood-record cache.
@@ -135,16 +135,25 @@ The Run window shows, after the end and as a running record before it:
   growth), so "outside the preview" is not proof of a wrong preview;
 - treaty violations of neighbours that nothing measured.
 
-## 5. State to save
+## 5. Saved runs
 
-`RunState` (`Campaign::run().state`, restored with `Campaign::set_run_state`) holds everything: `setup` (`RunSetup`:
-mode, scenario, years, seed, `SandboxLevers`), `phase`, `end` (`RunEnd`), `samples`, `decisions`, `violations`,
-`log`. A load calls `Campaign::load_run` with the saved `RunSetup` and its seed first, because the start year, the
-emissions path and the horizon are set there, then restores the states. After a restored sandbox call `set_levers`; after
-restored free play extend the horizon (`ClimateGame::extend_horizon`). Not saved: previews opened in the running turn.
+`RunState` (`Campaign::run().state`) holds everything a run adds to a campaign: `setup` (`RunSetup`: mode, scenario,
+years, seed, `SandboxLevers`), `phase`, `end` (`RunEnd`), `samples` (the score history), `decisions`, `violations` and
+`log`. With the previews of the open turn and the decisions still under construction it is part of every save
+(`Snapshot` of `Run`, `docs/modules/save.md`). The start year and the emissions path decide how the campaign is built, so
+`RunSetup` also stands in the header of the save; `Campaign::resume_run` reads it from there. The horizon of the free
+play and the warming of the sandbox are state of `ClimateGame`.
+
+- The list of saves and Continue name the mode ("Scenario: ...", "Sandbox, no score", "Campaign to 2100").
+- A finished run writes no automatic save and is never offered by Continue; loaded from the list it opens with its
+  debrief and stays finished until the player goes on without a score.
+- Continue offers the newest automatic save before the end, if there is one: the last year of a lost run can be
+  played again.
+- A save made before the modes existed loads as the campaign to the last length; its score history starts with the load.
 
 ## 6. Checks
 
 Rust: `modes_tests.rs`, `actions/run_tests.rs`, `actions/debrief.rs`. Game: `frontend/scripts/smoke_modes.gd` in
 `frontend/check.sh` plays the shortest scenario of the package to its end, reads the debrief, goes on as free play and
-starts a sandbox.
+starts a sandbox. `save_checks.gd` saves a scenario on its way and at its end, and a sandbox, and loads them again.
+`save_check compare PACKAGE BEFORE AFTER scenario:ID|sandbox` compares every number of a loaded run.

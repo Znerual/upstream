@@ -6,6 +6,7 @@ extends CanvasLayer
 ## Everything it shows comes from the Rust extension through `actions.gd`.
 
 const Style := preload("res://scripts/style.gd")
+const Audio := preload("res://scripts/audio.gd")
 const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
 
@@ -1096,7 +1097,9 @@ func _law_row(p: Dictionary) -> void:
 		if err != "":
 			info.text = Style.units(err)
 			info.add_theme_color_override("font_color", BAD)
+			Audio.cue("warn")
 		else:
+			Audio.cue("stamp")
 			refresh())
 	if p["planned"]:
 		_button(buttons, "Cancel queued change", func():

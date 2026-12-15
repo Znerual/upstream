@@ -1,5 +1,6 @@
-extends CanvasLayer
-## Start screen: the mode of the run (docs/modules/modes.md). Three pages: a campaign of a chosen
+extends VBoxContainer
+## New game: the mode of the run (docs/modules/modes.md), a part of the start screen
+## (start_screen.gd). Three pages: a campaign of a chosen
 ## length, a scenario of the region with its briefing and sources, or the sandbox with its levers.
 ## The offers come from the rule tables through `UpstreamActions.modes_info`; this script holds no
 ## rules. It emits `chosen` with the dictionary of `UpstreamActions.configure_run`.
@@ -8,11 +9,10 @@ extends CanvasLayer
 ##   UPSTREAM_MODE=campaign:YEAR | scenario:ID | sandbox[:key=value,...]  start without asking; the
 ##       keys of the sandbox are those of configure_run (warming_k, demand_factor, emissions_path,
 ##       free_money, free_capital, all_knowledge)
-##   UPSTREAM_MODE=ask[:campaign|scenario|sandbox]  open the start screen also in automated runs; with
-##       UPSTREAM_SCREENSHOT the screen is saved and the game quits
+##   UPSTREAM_MODE=ask[:campaign|scenario|sandbox]  open the start screen at New game, also in automated
+##       runs; with UPSTREAM_SCREENSHOT the screen is saved and the game quits
 
 const Style := preload("res://scripts/style.gd")
-const MapDetail := preload("res://scripts/map_detail.gd")
 const ENV_VAR := "UPSTREAM_MODE"
 const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox", "Sandbox"]]
 const PAGE_SIZE := Vector2(980, 440)
@@ -51,30 +51,12 @@ static func asked() -> bool:
 	return OS.get_environment(ENV_VAR).begins_with("ask")
 
 
-## Whether this run opens the screen (an interactive run without a mode in the environment).
-static func wanted() -> bool:
-	return asked() or (OS.get_environment(ENV_VAR) == "" and MapDetail.interactive())
-
-
-func setup(title: String, info: Dictionary) -> void:
+func setup(info: Dictionary) -> void:
 	_info = info
-	layer = Style.LAYER_LOADING
-	var back := ColorRect.new()
-	back.color = Style.PAPER
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(back)
-	var centre := CenterContainer.new()
-	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(centre)
-	var box := VBoxContainer.new()
-	box.custom_minimum_size = Vector2(PAGE_SIZE.x, 0)
-	box.add_theme_constant_override("separation", Style.SPACE_2)
-	centre.add_child(box)
-	Style.text(box, "Upstream", "kicker")
-	Style.text(box, title, "display")
+	add_theme_constant_override("separation", Style.SPACE_2)
 	var tabs := HBoxContainer.new()
 	tabs.add_theme_constant_override("separation", Style.SPACE_2)
-	box.add_child(tabs)
+	add_child(tabs)
 	for p in PAGES:
 		var b := Button.new()
 		b.text = p[1]
@@ -83,11 +65,11 @@ func setup(title: String, info: Dictionary) -> void:
 		b.pressed.connect(show_page.bind(p[0]))
 		tabs.add_child(b)
 		_buttons[p[0]] = b
-	Style.rule(box, Style.RULE_HEAVY, Style.INK)
+	Style.gap(self, Style.SPACE_1)
 	_page = VBoxContainer.new()
 	_page.custom_minimum_size = PAGE_SIZE
 	_page.add_theme_constant_override("separation", Style.SPACE_3)
-	box.add_child(_page)
+	add_child(_page)
 	var first := OS.get_environment(ENV_VAR).get_slice(":", 1) if asked() and ":" in OS.get_environment(ENV_VAR) else "campaign"
 	show_page(first if _buttons.has(first) else "campaign")
 
@@ -109,7 +91,6 @@ func show_page(id: String) -> void:
 
 func _choose(setup_dict: Dictionary) -> void:
 	chosen.emit(setup_dict)
-	queue_free()
 
 
 func _play_button(parent: Control, text: String, setup_dict: Callable, primary := true) -> Button:

@@ -321,6 +321,11 @@ pub fn warm_values(values: &mut [f32], month: u8, perturbation: &[UnitPerturbati
     perturb_day(values, month, dt_k, perturbation, &Components::ALL);
 }
 
+upstream_sim::snapshot! { Continuation {
+    saved { state: Option<WeatherState> }
+    fixed { generator, downscale, reference_year }
+} }
+
 #[cfg(test)]
 mod tests {
     use super::*;

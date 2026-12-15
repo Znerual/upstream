@@ -47,6 +47,17 @@ impl Runtime {
     /// Loads the display grid and the geology of the package in `dir` and applies the
     /// development environment to the game.
     pub(crate) fn new(dir: &Path, game: &mut Game) -> Result<Self, String> {
+        let runtime = Self::resumed(dir, game)?;
+        game.knowledge.seed = std::env::var("UPSTREAM_SEED")
+            .ok()
+            .and_then(|s| s.parse().ok())
+            .unwrap_or(DEFAULT_SEED);
+        runtime.dev_setup(game)?;
+        Ok(runtime)
+    }
+
+    /// [`Runtime::new`] for the game of a save: its seed and knowledge stay as they were saved.
+    pub(crate) fn resumed(dir: &Path, game: &Game) -> Result<Self, String> {
         let table = ViewTable::default_table();
         table.validate(&game.knowledge.tree, &game.knowledge.network.types)?;
         let terrain = Terrain::load(dir)?;
@@ -59,20 +70,14 @@ impl Runtime {
             units,
         );
         let geology = Geology::load(dir, terrain.width * terrain.height, units)?;
-        game.knowledge.seed = std::env::var("UPSTREAM_SEED")
-            .ok()
-            .and_then(|s| s.parse().ok())
-            .unwrap_or(DEFAULT_SEED);
         let sites = Sites::load(dir)?;
-        let runtime = Self {
+        Ok(Self {
             table,
             terrain,
             grid,
             geology,
             sites: (!sites.settlements.is_empty()).then_some(sites),
-        };
-        runtime.dev_setup(game)?;
-        Ok(runtime)
+        })
     }
 
     /// Display grid of the package (unit of every display cell, unit centres).

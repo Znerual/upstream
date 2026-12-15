@@ -44,12 +44,16 @@ extends Node3D
 ##   UPSTREAM_PLAY_ON=1     continue a completed run as free play before the screenshot
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election or other loss does not end the run
+##   UPSTREAM_LOAD=PATH|latest  go on with a saved campaign (save_store.gd); UPSTREAM_SAVES=DIR keeps the saves
+##                          in another folder; UPSTREAM_START=1|0 show or skip the start screen (start_screen.gd);
+##                          UPSTREAM_PANEL=save|load|quick_load opens the window of the saves (saves.gd)
 ##   UPSTREAM_LOADING_SHOTS=DIR  save screenshots of the loading screen at every stage (loading.gd)
 ## The view and the knowledge of the player are set by UPSTREAM_VIEW, UPSTREAM_INSPECT and
 ## UPSTREAM_DEV_PRESET (see views.gd and sim/upstream-godot/src/views_godot.rs).
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
+const Audio := preload("res://scripts/audio.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
@@ -69,6 +73,9 @@ const News := preload("res://scripts/news.gd")
 const Loading := preload("res://scripts/loading.gd")
 const Style := preload("res://scripts/style.gd")
 const Weather := preload("res://scripts/weather.gd")
+const SaveStore := preload("res://scripts/save_store.gd")
+const Saves := preload("res://scripts/saves.gd")
+const StartScreen := preload("res://scripts/start_screen.gd")
 
 ## Largest distance of the border field, display cells: more than the halo of a border at the
 ## widest zoom of a country map (about 1.1 cells per pixel there).
@@ -91,6 +98,7 @@ var action_panels
 var climate_panel  # era badge and climate window (climate_panel.gd)
 var intro  # introduction (intro.gd)
 var news  # newspaper of world events (news.gd) or null without player actions
+var saves  # saving and loading (saves.gd) or null without player actions
 var weather  # weather of the season on the map (weather.gd)
 var run_panel  # mode, objectives and debrief (run_panel.gd) or null without player actions
 var map_centre := Vector3.ZERO
@@ -116,9 +124,27 @@ func _ready() -> void:
 		note.text = outcome
 		return
 	var dir := DataPaths.package_dir()
+	# A saved campaign goes on with its own package; else the start screen asks (start_screen.gd).
+	var save := _save_to_load(dir)
+	Actions.run_setup = ModeScreen.from_env()
+	if save.is_empty() and StartScreen.wanted():
+		var start = StartScreen.new()
+		add_child(start)
+		start.setup(DataPaths.catchment_title(dir), dir)
+		if OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+			if OS.get_environment("UPSTREAM_PANEL") == "load":
+				start.show_saves()
+			await _save_screenshot(OS.get_environment("UPSTREAM_SCREENSHOT"))
+			return
+		var decision: Array = await start.decided
+		save = {"path": decision[0], "dir": decision[1]}
+		Actions.run_setup = start.run_setup
+	var save_path: String = save.get("path", "")
+	if save_path != "":
+		dir = save["dir"]
 	# A map in more than one detail (the country at 10 and 5 km units): the wanted one, else the
 	# player chooses on the start screen (map_detail.gd).
-	var resolved := MapDetail.resolve(dir)
+	var resolved := MapDetail.resolve(dir) if save_path == "" else dir
 	if resolved == "":
 		var screen = MapDetail.new()
 		add_child(screen)
@@ -144,17 +170,17 @@ func _ready() -> void:
 	if err != "":
 		push_error("terrain: " + err)
 		return
-	if not await _choose_mode(dir):
-		return
 	# The package loads on a worker thread behind the loading screen (loading.gd).
 	var loading = Loading.new()
 	add_child(loading)
 	loading.setup(DataPaths.catchment_title(dir), dir)
 	var load_started := Time.get_ticks_msec()
 	sim = Native.make("UpstreamSim")
-	actions = await Actions.attach_threaded(sim, dir, loading)
-	if actions == null and not Actions.run_setup.is_empty():
-		loading.show_error("This mode cannot start with the package %s." % dir)
+	actions = await Actions.attach_threaded(sim, dir, loading, save_path)
+	if actions == null and (save_path != "" or not Actions.run_setup.is_empty()):
+		# The loading screen says why and leads back; an automated run ends there.
+		if OS.get_environment("UPSTREAM_SCREENSHOT") != "":
+			_save_screenshot(OS.get_environment("UPSTREAM_SCREENSHOT"))
 		return
 	if actions == null:
 		# The regions give the flood rules of the Floodplains view ("" in an exported game without them).
@@ -217,6 +243,11 @@ func _ready() -> void:
 		run_panel.free_play_started.connect(_refresh_all)
 		run_panel.new_run_requested.connect(new_run)
 		hud.run_panel = run_panel
+		saves = Saves.new()
+		add_child(saves)
+		saves.setup(actions.api, sim, layout, dir, hud.catchment, interface_state)
+		saves.load_requested.connect(load_save)
+		_restore_interface()
 	hud.refresh()
 	# The docks take space: zoom so that the whole map fits into the free area.
 	await get_tree().process_frame
@@ -232,12 +263,75 @@ func _ready() -> void:
 	add_child(intro)
 	intro.setup(layout, hud.catchment, actions != null)
 	hud.intro_requested.connect(intro.open)
-	if Intro.wanted():
+	if Intro.wanted() and save_path == "":
 		intro.open()
+	Audio.attach(self, sim)
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
 		_screenshot_run(shot)
+
+
+## The save UPSTREAM_LOAD asks for: {path, dir}, {} when none is asked for or it cannot be used.
+## The variable is used once, so that a later restart of the scene starts at the start screen.
+func _save_to_load(dir: String) -> Dictionary:
+	var wanted_save := OS.get_environment(SaveStore.LOAD_ENV)
+	if wanted_save == "":
+		return {}
+	OS.set_environment(SaveStore.LOAD_ENV, "")
+	if wanted_save == "latest":
+		var newest := SaveStore.latest(SaveStore.list(dir))
+		if newest.is_empty():
+			push_warning("%s=latest: there is no save that can be loaded" % SaveStore.LOAD_ENV)
+		return newest
+	var head: Dictionary = Native.make("UpstreamActions").save_header(wanted_save)
+	var package: String = SaveStore.package_of(head["package"], dir) if head["ok"] else ""
+	# A damaged file or a missing map: the load with the present package says what is wrong.
+	return {"path": wanted_save, "dir": package if package != "" else dir}
+
+
+## Loads the save at `path` with the package in `dir`: the running campaign is dropped and the
+## scene starts again with the save.
+func load_save(path: String, dir: String) -> void:
+	OS.set_environment(SaveStore.LOAD_ENV, path)
+	OS.set_environment(DataPaths.ENV_VAR, dir)
+	_restart_scene()
+
+
+func _restart_scene() -> void:
+	# Nothing may ask the simulation between here and the new scene.
+	process_mode = Node.PROCESS_MODE_DISABLED
+	actions.api.unload()
+	get_tree().reload_current_scene()
+
+
+## State of the interface that a save keeps beside the campaign (histories of the charts, what the
+## player has seen). Only plain data; given back by `_restore_interface`.
+func interface_state() -> Dictionary:
+	return {"hud": hud.save_state(), "views": views.save_state(), "news": news.save_state()}
+
+
+func _restore_interface() -> void:
+	var loaded: Dictionary = actions.api.loaded_save()
+	if loaded.is_empty():
+		return
+	var state = Marshalls.base64_to_variant(loaded["frontend"])
+	if state is Dictionary:
+		hud.restore_state(state.get("hud", {}))
+		views.restore_state(state.get("views", {}))
+		news.restore_state(state.get("news", {}))
+	climate_panel.refresh()
+	action_panels.refresh()
+	if loaded["path_warning"] != "":
+		saves.notice(loaded["path_warning"])
+
+
+## Saves a screenshot of the screen to `path` and quits (screens before the map).
+func _save_screenshot(path: String) -> void:
+	for i in 5:
+		await get_tree().process_frame
+	print("screenshot ", path, " result=", get_viewport().get_texture().get_image().save_png(path))
+	get_tree().quit(0)
 
 
 ## Development: UPSTREAM_ZOOM=F multiplies the zoom (F below 1 zooms in) and UPSTREAM_FOCUS=x,z
@@ -329,6 +423,7 @@ func _advance(refresh := true) -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
+		Audio.on_season(sim.last_season())
 	if not refresh:
 		return  # screenshot runs of many seasons redraw once at the end
 	_refresh_all()
@@ -337,6 +432,8 @@ func _advance(refresh := true) -> void:
 		hud.hide_summary()
 		run_panel.open()
 		return
+	if played and saves != null:
+		saves.season_played()
 	# The summary of the season: always in play, in automated runs only on request.
 	# In play the weather of the season plays on the map first (weather.gd), then the summary follows.
 	if played and (OS.get_environment("UPSTREAM_SEASONS") == "" or OS.get_environment("UPSTREAM_SUMMARY") == "1"):
@@ -345,9 +442,9 @@ func _advance(refresh := true) -> void:
 			hud.show_summary()
 
 
-## Back to the start screen with the same package.
+## Back to the start screen with the same package; the running campaign is dropped.
 func new_run() -> void:
-	get_tree().reload_current_scene()
+	_restart_scene()
 
 
 func _refresh_all() -> void:
@@ -359,29 +456,6 @@ func _refresh_all() -> void:
 		action_panels.refresh()
 	if news != null:
 		news.refresh()
-
-
-## The mode of the run: from the environment, else from the start screen (mode_screen.gd), else the
-## full campaign. False when the run ends here (a screenshot of the start screen).
-func _choose_mode(dir: String) -> bool:
-	Actions.run_setup = ModeScreen.from_env()
-	if not ModeScreen.wanted():
-		return true
-	var info: Dictionary = Native.make("UpstreamActions").modes_info(dir, Actions.regions_dir(), Actions.region())
-	if not info.get("available", false):
-		return true  # a landscape package has no society to play
-	var screen = ModeScreen.new()
-	add_child(screen)
-	screen.setup(DataPaths.catchment_title(dir), info)
-	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
-	if shot != "":
-		for i in 5:
-			await get_tree().process_frame
-		print("screenshot ", shot, " result=", get_viewport().get_texture().get_image().save_png(shot))
-		get_tree().quit(0)
-		return false
-	Actions.run_setup = await screen.chosen
-	return true
 
 
 ## Build mode, action bar and panels of the player actions.
@@ -756,6 +830,10 @@ func _screenshot_actions() -> void:
 		climate_panel.open()
 		if panel == "climate_end":
 			climate_panel.scroll_to_end()
+	elif panel == "save" or panel == "load":
+		saves.open(panel)
+	elif panel == "quick_load":
+		saves.quick_load()
 	elif panel == "law_health":
 		action_panels.show_law_health()
 	elif panel == "law_land":

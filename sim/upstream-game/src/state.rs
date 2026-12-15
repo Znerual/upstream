@@ -4,7 +4,7 @@ use crate::data::{Config, PerSector, PolicyDef, PolicyKind};
 
 pub const SEASONS_PER_YEAR: u32 = 4;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroupState {
     pub id: String,
     /// Approval, 0 to 100.
@@ -14,7 +14,7 @@ pub struct GroupState {
 }
 
 /// A law change waiting to enter into force.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pending {
     pub level: f64,
     pub choice: Option<String>,
@@ -23,7 +23,7 @@ pub struct Pending {
 
 /// State of one policy. `level` and `choice` are the law in force; the default level (or default
 /// choice) means the policy is not in force.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PolicyState {
     pub id: String,
     pub level: f64,
@@ -54,7 +54,7 @@ impl PolicyState {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum ProjectPhase {
     /// Seasons of construction left.
     Building {
@@ -63,7 +63,7 @@ pub enum ProjectPhase {
     Operating,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ProjectInstance {
     pub uid: u32,
     pub def: String,
@@ -77,7 +77,7 @@ pub struct ProjectInstance {
     pub condition: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NeighbourState {
     pub id: String,
     /// -100 to 100.
@@ -94,7 +94,7 @@ pub struct NeighbourState {
 
 /// Cholera epidemic as the player knows it (`epidemic.rs`): what is declared, and the figures
 /// the next season's tracking and the simulation need.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EpidemicState {
     /// An epidemic is declared (the player knows of it).
     pub declared: bool,
@@ -109,7 +109,7 @@ pub struct EpidemicState {
     pub imports_next: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TreatyInstance {
     pub def: String,
     pub neighbour: String,
@@ -120,7 +120,7 @@ pub struct TreatyInstance {
     pub neighbour_violating: bool,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Sanction {
     pub neighbour: String,
     /// True: the neighbour sanctions the player; false: the player sanctions the neighbour.
@@ -130,7 +130,7 @@ pub struct Sanction {
     pub gdp_hit: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pledge {
     pub cut: f64,
     pub emissions_at_pledge: f64,
@@ -138,7 +138,7 @@ pub struct Pledge {
     pub season: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum LoseReason {
     DayZero,
     Epidemic,
@@ -146,7 +146,7 @@ pub enum LoseReason {
     Unrest,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GameStatus {
     Running,
     Lost(LoseReason),
@@ -154,7 +154,7 @@ pub enum GameStatus {
     Completed,
 }
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ScoreState {
     pub safe_person_years: f64,
     pub ecosystem_seasons: f64,
@@ -162,7 +162,7 @@ pub struct ScoreState {
 }
 
 /// Grants to municipal supply and sewer schemes (`mandatory::step_grants`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GrantState {
     /// Lead of the connection programme over the calendar, years: the connection shares of the
     /// historic series are those of `calendar year + lead` (negative: behind history).
@@ -185,7 +185,7 @@ impl GrantState {
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CountryState {
     /// Seasons since the campaign start; the next season to simulate.
     pub season: u32,

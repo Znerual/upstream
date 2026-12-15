@@ -266,6 +266,10 @@ Findings from `research/languages-runtime.md`:
   candidates) or burn/candle for ML inference; netcdf, zarrs, gdal crates for IO.
 - Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
 
+Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
+versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
+screen, named saves, quick save and load, a yearly automatic save.
+
 Plan: one engine-independent Rust crate for the simulation (headless, testable), a separate
 front end. Python only for the offline data pipeline.
 
@@ -425,14 +429,37 @@ Roadmap note: Soil ice store (frozen soil with ice content, permeability impedan
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
 and converts formats. Bias correction moves to Rust with module 9.
 
-## 10. Proposed next steps
+## 10. Open points (2026-12-15)
 
-1. Create the repo, move docs and research in, update the home index.
-2. Paper prototype of one season turn for the first basin.
-3. Offline pipeline for the first basin: ERA5 daily forcing, HydroSHEDS graph, land cover,
-   soil, GLOBathy, HydroWASTE.
-4. Rust simulation crate v0: land column, routing, one reservoir, one aquifer, validated
-   offline against discharge records.
-5. Add FaIR and the pseudo-global-warming delta; check that +2 K gives plausible basin changes.
-6. Add the quality module and the knowledge-filtered briefing.
-7. Front end: map, season loop, preview ghost, "why" tracer.
+The seven proposed next steps of draft 4 (repository, paper prototype, first-basin pipeline, simulation crate v0, climate
+layer, quality module, front end) are done; section 9 holds their results. What is open now:
+
+**Release**
+
+1. Licence of the game: not chosen, an owner decision. `UNLICENSED` stays in `Cargo.toml` until then. `CREDITS.md` lists the
+   data sources, fonts, pictures and Rust crates that a release ships, with their licences and required attribution texts, and
+   flags what forbids or restricts shipping a package publicly (the flags must be settled before any public upload).
+2. A first public release: `scripts/release.sh` builds the Linux x86_64 archive (Ybbs at Opponitz about 49 MB); nothing is
+   published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data, about 1.0 GB as an archive), a run of
+   the Windows build (`scripts/release.sh --platform windows` cross-compiles and exports it; it was never run) and a macOS
+   build.
+3. Listening test of the sound (`docs/modules/audio.md`): the files were generated and measured, never heard.
+4. Saving and loading a game, campaign goals, scenarios, a sandbox mode and a debrief: in progress on separate branches
+   (2026-12-15).
+
+**Model (the "Open" notes of section 9)**
+
+5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and ENSO/AMOC states;
+   a soil ice store before cold-region countries are added.
+6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
+   without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).
+7. Sediment and rivers: karst against dolomite supply, trapping in chains of run-of-river plants, ratings for the German cuts,
+   crop-specific cover, bank erosion; a drainage map for field drains.
+8. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
+   plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked
+   on in separate branches.
+9. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
+
+**Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a
+primary source (`docs/verification.md` section 7.3), springs without a global database, benchmarks of Rust land columns
+against MODFLOW 6.

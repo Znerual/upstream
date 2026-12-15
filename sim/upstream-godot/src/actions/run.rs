@@ -19,7 +19,7 @@ use crate::calendar::Date;
 use crate::start::StartAt;
 
 /// The preview the player looked at last for an action or a law.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub(super) struct Seen {
     key: String,
     predictions: Vec<Prediction>,
@@ -37,6 +37,52 @@ pub struct Run {
     seen: Vec<Seen>,
     /// Uids that were planned this turn, with their decision (`take` order).
     pending: Vec<DecisionRecord>,
+}
+
+/// What a save keeps of a run: the record, the previews of the open plan and the decisions under
+/// way. `None` in a save made before the modes existed: the standard campaign then goes on, its
+/// record starts with the load.
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct SavedRun {
+    state: RunState,
+    seen: Vec<Seen>,
+    pending: Vec<DecisionRecord>,
+}
+
+impl upstream_sim::snapshot::Snapshot for Run {
+    type Ref<'a> = Option<SavedRun>;
+    type Owned = Option<SavedRun>;
+
+    fn capture(&self) -> Option<SavedRun> {
+        // Without `..`: decide for every new field whether the game changes it.
+        let Self {
+            tables: _,
+            package: _,
+            state,
+            seen,
+            pending,
+        } = self;
+        Some(SavedRun {
+            state: state.clone(),
+            seen: seen.clone(),
+            pending: pending.clone(),
+        })
+    }
+
+    fn restore(&mut self, saved: Option<SavedRun>) -> Result<(), String> {
+        if let Some(s) = saved {
+            self.state = s.state;
+            self.seen = s.seen;
+            self.pending = s.pending;
+        }
+        Ok(())
+    }
+
+    fn fixed(&self, path: &str, out: &mut Vec<(String, u64)>) {
+        use upstream_sim::snapshot::debug_hash;
+        out.push((format!("{path}.tables"), debug_hash(&self.tables)));
+        out.push((format!("{path}.package"), debug_hash(&self.package)));
+    }
 }
 
 /// Tables of the modes for tests and tools that build a campaign without files.
@@ -59,6 +105,20 @@ impl Run {
             state: RunState::new(setup),
             seen: Vec::new(),
             pending: Vec::new(),
+        }
+    }
+
+    /// The run in words for the player.
+    pub fn name(&self) -> String {
+        match (self.state.phase, self.state.setup.mode) {
+            (Phase::FreePlay, _) => "Free play, no score".into(),
+            (_, Mode::Sandbox) => "Sandbox, no score".into(),
+            (_, Mode::Scenario) => format!(
+                "Scenario: {}",
+                self.scenario()
+                    .map_or(self.state.setup.scenario.as_str(), |s| s.title.as_str())
+            ),
+            (_, Mode::Campaign) => format!("Campaign to {}", self.state.setup.end_year),
         }
     }
 
@@ -182,6 +242,7 @@ impl Campaign {
             region,
             seed,
             (start, baseline),
+            None,
             progress,
         )?;
         campaign.run = Run {
@@ -192,6 +253,37 @@ impl Campaign {
             pending: Vec::new(),
         };
         campaign.begin_run(&mut game)?;
+        Ok((campaign, game))
+    }
+
+    /// The campaign of a save (`crate::save`): built for the start year and the emissions path of
+    /// `setup` (the run as it was saved), then the saved state is put in.
+    pub(crate) fn resume_run(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+        setup: &RunSetup,
+        saved: crate::save::SavedCampaign,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
+        let tables = ModeTables::load(&regions_dir.join("common"), &regions_dir.join(region))?;
+        let start = setup.start_year.map(|year| StartAt {
+            year,
+            lead_years: tables.rules.start.lead_years,
+        });
+        let path = &setup.levers.emissions_path;
+        let (mut campaign, game) = Self::load_from(
+            package_dir,
+            regions_dir,
+            region,
+            seed,
+            (start, (!path.is_empty()).then_some(path.as_str())),
+            Some(saved),
+            progress,
+        )?;
+        campaign.run.tables = tables;
+        campaign.run.package = package_id(package_dir);
         Ok((campaign, game))
     }
 
@@ -287,7 +379,7 @@ impl Campaign {
         &self.run
     }
 
-    /// Replaces the state of the run (loading a saved game).
+    /// Replaces the state of the run (tests and tools).
     pub fn set_run_state(&mut self, state: RunState) {
         self.run.state = state;
     }

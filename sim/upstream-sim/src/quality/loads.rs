@@ -8,7 +8,7 @@
 use std::ops::{Add, AddAssign, Mul};
 
 /// Daily loads of the river constituents.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Loads {
     /// Biochemical oxygen demand, g/day.
     pub bod_g: f64,
@@ -87,7 +87,7 @@ impl Mul<f64> for Loads {
 ///   are per population equivalent, including industry and tourism, not per resident, so
 ///   they bracket 11 and 1.8 from below and leave them unchanged.
 /// - TDS 0 by default (DynQual uses 100 g per person and day in every region).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Emission {
     pub bod_g: f64,
     pub fc_cfu: f64,
@@ -110,7 +110,7 @@ impl Default for Emission {
 
 /// Removal of a wastewater treatment level. BOD, N, P and TDS as fractions in 0..1,
 /// faecal coliforms as log10 reduction.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Removal {
     pub bod: f64,
     pub fc_log10: f64,

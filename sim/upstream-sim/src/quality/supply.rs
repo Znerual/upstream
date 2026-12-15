@@ -113,7 +113,7 @@ pub struct SourceWater {
 }
 
 /// Coefficients shared by all nodes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SupplyParams {
     /// Treatment train per source class, indexed by [`SourceClass::index`].
     pub trains: [TreatmentTrain; 5],
@@ -185,7 +185,7 @@ impl Default for SupplyParams {
 }
 
 /// Population of a node.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NodePeople {
     /// People on public supply and people on their own wells or springs.
     pub public: f64,
@@ -218,7 +218,7 @@ pub struct NodeSupplyDay {
 }
 
 /// Season summary of a node, for the game.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NodeSeason {
     pub days: u32,
     pub cases: f64,
@@ -256,7 +256,7 @@ pub struct NodeSeason {
 }
 
 /// Public-health state the game sets for the next season.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PublicHealth {
     /// Healthcare level 0..1 (case fatality of cholera interpolates with it).
     pub care_level: f64,
@@ -278,7 +278,7 @@ impl Default for PublicHealth {
 }
 
 /// Drinking-water chain of all nodes with the season accumulators.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SupplySystem {
     pub params: SupplyParams,
     pub people: Vec<NodePeople>,

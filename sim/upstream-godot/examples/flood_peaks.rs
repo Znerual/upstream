@@ -7,6 +7,9 @@
 //!
 //! Usage: flood_peaks <package dir> <gauges csv> <eHYD owf dir> <out csv> [first year] [last year]
 //!
+//! Set `UPSTREAM_DEV_KEEP_OFFICE=1`: without it a lost election can end the passive campaign before
+//! the period (the run then stops with a message and reports no gauges).
+//!
 //! The gauges csv has the columns `hzb,name,river,unit,area_km2,unit_area_km2` (the validation
 //! table of the country runs, `data/processed/austria/validation-*/validation.csv`); a gauge is used
 //! when the upstream area of its unit agrees with `unit_area_km2` and eHYD has at least ten years of
@@ -147,7 +150,13 @@ fn main() {
         if g.current_date().is_none() {
             break;
         }
-        let Ok(out) = c.advance(&mut g) else { break };
+        let out = match c.advance(&mut g) {
+            Ok(out) => out,
+            Err(e) => {
+                println!("stopped at {:?}: {e}", g.current_date());
+                break;
+            }
+        };
         let start = out.report.start;
         if start.year > last {
             break;

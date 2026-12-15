@@ -11,7 +11,7 @@ use crate::calendar::{Date, Season};
 use crate::game::Game;
 
 /// The front page of one season: the events of the season, the lead story first.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FrontPage {
     /// Season label year (`Date::season_year`).
     pub year: i32,

@@ -81,7 +81,7 @@ pub fn shield_factor(turbidity_ntu: f64) -> f64 {
 }
 
 /// Chemical removal fractions of a stage (0..1).
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChemicalRemoval {
     pub nitrate: f64,
     pub arsenic: f64,
@@ -101,7 +101,7 @@ pub struct Conditions {
 }
 
 /// One treatment stage.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Stage {
     pub name: String,
     pub log_bacteria: f64,
@@ -243,7 +243,7 @@ impl Stage {
 }
 
 /// An ordered treatment train.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TreatmentTrain {
     pub stages: Vec<Stage>,
 }

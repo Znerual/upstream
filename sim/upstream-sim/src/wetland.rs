@@ -41,7 +41,7 @@
 use std::collections::BTreeMap;
 
 /// Wetland parameters (table `regions/common/wetlands.toml`). None is calibrated.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WetlandParams {
     /// Normal storage depth over the wetland, mm (`V_nor / SA`); water above it is released.
     pub normal_depth_mm: f64,
@@ -131,7 +131,7 @@ pub struct WetlandDay {
 }
 
 /// One wetland store: depth over the wetland area, mm.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Wetland {
     pub depth_mm: f64,
 }
@@ -170,7 +170,7 @@ impl Wetland {
 }
 
 /// Wetland layer of a basin: area share and store of every unit.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WetlandLayer {
     pub params: WetlandParams,
     /// Wetland share of every unit area, 0 to 1.

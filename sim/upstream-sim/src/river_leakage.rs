@@ -31,7 +31,7 @@ use crate::channel::hydraulic_geometry;
 use crate::groundwater::Aquifer;
 
 /// Riverbed properties, region-independent constants (`regions/common/groundwater.toml`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LeakageParams {
     /// Hydraulic conductivity of the riverbed, m/s.
     pub bed_conductivity_ms: f64,
@@ -128,7 +128,7 @@ impl LeakageParams {
 
 /// River leakage of a basin: requests, the water taken from the reaches that waits a day, and
 /// its nitrate and solids.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RiverLeakage {
     pub params: LeakageParams,
     /// Water asked from every reach today, m3.

@@ -377,7 +377,7 @@ pub fn law_from_state(cfg: &Config, st: &CountryState) -> Law {
 }
 
 /// Everything the simulation needs from the society module for the next season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SimInputs {
     pub law: Law,
     /// Factor on permit volumes (pumping quota), 1 = unchanged.

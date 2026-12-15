@@ -8,7 +8,7 @@ extends SceneTree
 ##    A line that needs a literal for data (not for looks) carries the comment `# ink: data`.
 ## 2. The running game: the start screen of the map detail (map_detail.gd) is walked first; then the
 ##    default package is loaded with the main scene, two seasons are played,
-##    and in every state (the map, each window, the build panel of every tool, the newspaper, the
+##    and in every state (the map, each window, the saves and the start screen, the build panel of every tool, the newspaper, the
 ##    About window, the introduction, an enlarged chart) every visible control is walked. A colour
 ##    override must be a token of the palette, a font override one of the design's fonts, a box
 ##    override an ink box (ink_box.gd) or empty. A window or panel with a box of its own that is
@@ -23,6 +23,8 @@ const Style := preload("res://scripts/style.gd")
 const InkBox := preload("res://scripts/ink_box.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const StartScreen := preload("res://scripts/start_screen.gd")
+const Store := preload("res://scripts/save_store.gd")
 
 ## Scripts that are not interface code (checks, tools) or that define the design itself.
 const EXEMPT := ["style.gd", "ink_box.gd", "make_theme.gd", "theme_checks.gd", "check_scripts.gd",
@@ -71,18 +73,6 @@ func _run() -> void:
 	await _walk(none, "map detail start screen")
 	none.free()
 	detail.queue_free()
-	# The start screen of the modes (mode_screen.gd), every page.
-	var actions = load("res://scripts/actions.gd")
-	var modes = load("res://scripts/mode_screen.gd").new()
-	root.add_child(modes)
-	var info: Dictionary = load("res://scripts/native.gd").make("UpstreamActions").modes_info(DataPaths.package_dir(), actions.regions_dir(), actions.region())
-	modes.setup("Mode check", info)
-	for page in ["campaign", "scenario", "sandbox"]:
-		modes.show_page(page)
-		var empty := Node.new()
-		await _walk(empty, "mode start screen " + page)
-		empty.free()
-	modes.queue_free()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	var ready := false
@@ -135,6 +125,8 @@ func _run() -> void:
 		main.climate_panel.open()
 		await _walk(main, "climate window")
 		main.climate_panel.toggle()
+	if main.saves != null:
+		await _walk_saves(main)
 	main.hud.toggle_about()
 	await _walk(main, "About window")
 	main.hud.toggle_about()
@@ -153,6 +145,37 @@ func _run() -> void:
 		charts[0].open_enlarged()
 		await _walk(main, "enlarged chart")
 	_finish("")
+
+
+## The windows of the saved campaigns and the start screen, with the saves in a folder of their own.
+func _walk_saves(main: Node) -> void:
+	var dir := ProjectSettings.globalize_path("user://theme-check-saves")
+	OS.set_environment(Store.FOLDER_ENV, dir)
+	main.saves.open("save")
+	main.saves._save_new()
+	await _walk(main, "save window")
+	main.saves._save_new()
+	await _walk(main, "save window, overwrite question")
+	main.saves.open("load")
+	await _walk(main, "load window")
+	for path in main.saves._list._cards:
+		main.saves._list.ask_load(path)
+	await _walk(main, "load window, question")
+	main.saves.close()
+	var start = StartScreen.new()
+	root.add_child(start)
+	start.setup("Start screen check", DataPaths.package_dir())
+	await _walk(main, "start screen")
+	start.show_saves()
+	await _walk(main, "start screen, saves")
+	for page in ["campaign", "scenario", "sandbox"]:
+		start.show_modes(page)
+		await _walk(main, "start screen, new game, " + page)
+	start.free()
+	for file in DirAccess.get_files_at(dir):
+		DirAccess.remove_absolute(dir.path_join(file))
+	DirAccess.remove_absolute(dir)
+	OS.set_environment(Store.FOLDER_ENV, "")
 
 
 func _finish(problem: String) -> void:

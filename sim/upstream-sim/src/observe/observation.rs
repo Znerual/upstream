@@ -13,7 +13,7 @@ use super::stream;
 use super::truth::SeasonTruth;
 
 /// Why a reading is missing.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MissingReason {
     /// The sensor failed and has not been maintained.
     SensorFailure,
@@ -26,7 +26,7 @@ pub enum MissingReason {
 }
 
 /// Kind of a reading.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ReadingKind {
     /// Measured by a station, with its errors.
     Measured,
@@ -36,7 +36,7 @@ pub enum ReadingKind {
 }
 
 /// One value (or gap) of the briefing.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Reading {
     pub measurand: Measurand,
     pub location: Location,
@@ -51,7 +51,9 @@ pub struct Reading {
 }
 
 /// Qualitative statement of tier 0 ("probably enough water").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Qualitative {
     ProbablyEnough,
     PossiblyTight,
@@ -59,7 +61,7 @@ pub enum Qualitative {
 }
 
 /// What the player learns about one season from the monitoring network.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Observation {
     pub season: u64,
     pub readings: Vec<Reading>,

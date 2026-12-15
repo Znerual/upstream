@@ -152,7 +152,7 @@ pub(crate) fn table_score(tab: &[f64; Z_N], zl: &[f64; Z_N], x: f64, bounded: bo
 }
 
 /// State of the generator between days.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct WeatherState {
     /// First day that has not been generated yet (days since 1970-01-01).
     pub next_day: i64,

@@ -34,7 +34,7 @@
 use super::loads::{Emission, Loads, Removal, diffuse_agri_load, domestic_load};
 
 /// Wastewater treatment level of a plant (HydroWASTE classes primary, secondary, advanced).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TreatmentLevel {
     None,
     Primary,
@@ -66,7 +66,7 @@ impl TreatmentLevel {
 }
 
 /// A wastewater treatment plant discharging into a unit's reach.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Plant {
     /// Persons whose wastewater arrives at the plant.
     pub people: f64,
@@ -74,7 +74,7 @@ pub struct Plant {
 }
 
 /// Static description of the sources in one unit catchment.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitSources {
     /// Resident population of the unit.
     pub people: f64,
@@ -146,7 +146,7 @@ impl UnitSources {
 }
 
 /// Coefficients of the sources (region inputs; defaults are generic literature values).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SourceParams {
     pub emission: Emission,
     /// Removal of unsewered (on-site) treatment: septic tank plus soil passage.
@@ -323,7 +323,7 @@ pub fn unit_day(
 
 /// How the water a unit has acts on the leached share of its nitrogen surplus
 /// ([`UnitSources::leaching_water_factor`]).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum LeachingWater {
     /// The same share everywhere.
     Constant,

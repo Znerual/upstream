@@ -17,7 +17,7 @@
 use std::collections::BTreeMap;
 
 /// One transfer tunnel.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Diversion {
     pub id: String,
     pub name: String,

@@ -345,7 +345,7 @@ pub fn linear_fit(points: &[(f64, f64)]) -> Option<(f64, f64)> {
 }
 
 /// How the series is continued before its first observed year.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Before {
     /// The first observed value.
     First,
@@ -354,7 +354,7 @@ pub enum Before {
 }
 
 /// Observed late-summer bare-ice albedo per outline and year (dimensionless).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IceAlbedoSeries {
     /// Observed (year, albedo) per outline identifier (the identifiers of the band table).
     pub by_outline: BTreeMap<String, Vec<(i32, f64)>>,
