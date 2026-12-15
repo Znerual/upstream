@@ -147,6 +147,24 @@ fn snow_cover_and_light_rain_do_not_erode() {
     assert!(d.eroded_t.iter().all(|&x| x > 0.0));
 }
 
+/// A reach that lost its water but for a denormal remainder stays finite: its sediment settles on
+/// the bed and nothing leaves it.
+#[test]
+fn a_reach_with_a_denormal_remainder_of_water_counts_as_dry() {
+    let mut net = y_network();
+    let mut layer = SedimentLayer::new(SedimentParams::default(), vec![factors(0.5); 3], &net);
+    let mut river = net.step_with(&[0.0; 3], 1.0, &[ReachInput::default(); 3], 200);
+    river.outflow = vec![8.0e-314; 3];
+    river.storage_end_m3 = vec![1.8e-310; 3];
+    let d = layer.step(&input(3, 40.0), None, &river, &mut net, 1.0, 200);
+    assert!(d.delivered_t.iter().all(|&x| x > 0.0));
+    assert_eq!(d.outflow_t, vec![0.0; 3]);
+    for (bed, delivered) in layer.bed_t.iter().zip(&d.delivered_t) {
+        assert!((bed - delivered).abs() < 1e-12);
+    }
+    assert!(layer.budget.exported.is_finite() && layer.reach_t.iter().all(|&x| x == 0.0));
+}
+
 /// Budget: sources (delivered, glacier, channel) = exported + withdrawn + floodplain + lake
 /// deposits + change of the stored sediment; stores stay non-negative.
 #[test]

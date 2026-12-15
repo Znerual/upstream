@@ -45,6 +45,9 @@ use crate::river::{RiverDay, RiverNetwork, upstream_areas};
 
 const DAY_S: f64 = 86_400.0;
 
+/// Water volume below which a reach counts as dry (its sediment settles on the bed), m3.
+const DRY_REACH_M3: f64 = 1.0e-3;
+
 /// Transport along the reaches.
 #[derive(Clone, Debug, PartialEq)]
 pub struct TransportParams {
@@ -953,7 +956,10 @@ impl SedimentLayer {
                     .max(0.0)
                     .powf(t.velocity_exponent);
             let c_max = t.c_sp * v.max(0.0).powf(t.sp_exp);
-            if water > 0.0 {
+            // A reach losing all its water can keep a denormal remainder (1e-310 m3), whose
+            // concentration overflows: below a litre it counts as dry.
+            let wet = water > DRY_REACH_M3;
+            if wet {
                 let c = mass / water;
                 if c > c_max {
                     let dep = (c - c_max) * water;
@@ -977,7 +983,7 @@ impl SedimentLayer {
                 self.bed_t[i] += mass;
                 mass = 0.0;
             }
-            let c = if water > 0.0 { mass / water } else { 0.0 };
+            let c = if wet { mass / water } else { 0.0 };
             self.reach_t[i] = c * kept;
             let mut moving = c * passed;
             // Floodplains and polders keep the sediment of the water they take.
