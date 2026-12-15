@@ -75,6 +75,8 @@ func _run() -> int:
 	if d["decisions"][0]["outcomes"].is_empty():
 		return _fail("the previewed decision has no actual effect: %s" % d["decisions"][0])
 	print("%s (%.1f points)" % [d["headline"], d["points"]])
+	if d["won"]:
+		return _fail("one order wins %s: measure its targets again with examples/modes_run.rs (docs/modules/modes.md, section 2)" % scenario["id"])
 	for o in d["objectives"]:
 		print("   %s Reached %s: %s" % [o["text"], o["value"], "met" if o["met"] else "missed"])
 	err = actions.continue_free_play()

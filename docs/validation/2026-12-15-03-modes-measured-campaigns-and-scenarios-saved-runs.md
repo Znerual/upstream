@@ -2,15 +2,16 @@
 
 Branch `feature/campaign-modes` (`docs/modules/modes.md`). `examples/modes_run.rs` plays a campaign or a scenario headless,
 without any decision (passive) and with the fixed strategy `steady` (residual flow, water charge, then treatment,
-wastewater, fish passes, buffer strips, wells and reservoirs by value per euro). CPU path.
+wastewater, fish passes, buffer strips, wells and reservoirs by value per euro). CPU path, packages and code of main 09e391f
+(combined pressure index, glacier and sediment work included).
 
 **Campaigns, points of 100** (`UPSTREAM_DEV_KEEP_OFFICE=1`, so that the whole length is measured; seeds 1 to 3 agree within
 0.1 point):
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Greimpersdorf | 2000 / 2050 / 2100 | 61.4 / 64.8 / 64.1 | 67.2 / 72.1 / 72.2 |
-| Opponitz | 2000 / 2050 / 2100 | 67.0 / 70.3 / 69.8 | 70.3 / 74.0 / 73.5 |
+| Greimpersdorf | 2000 / 2050 / 2100 | 66.6 / 70.3 / 69.5 | 71.0 / 75.0 / 74.9 |
+| Opponitz | 2000 / 2050 / 2100 | 70.8 / 74.2 / 73.7 | 72.7 / 76.3 / 75.9 |
 | Austria (seed 1) | 2000 / 2050 / 2100 | 34.9 / 33.0 / 32.9 | 36.2 / 37.8 / 38.1 |
 
 The grades are read against these pairs: passive is poor, the strategy is excellent.

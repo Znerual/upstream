@@ -9,38 +9,38 @@
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2000
-passive = 61.4
-played = 67.2
+passive = 66.6
+played = 71.0
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2050
-passive = 64.8
-played = 72.1
+passive = 70.3
+played = 75.0
 
 [[reference]]
 package = "ybbs-greimpersdorf"
 end_year = 2100
-passive = 64.1
-played = 72.2
+passive = 69.5
+played = 74.9
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2000
-passive = 67.0
-played = 70.3
+passive = 70.8
+played = 72.7
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2050
-passive = 70.3
-played = 74.0
+passive = 74.2
+played = 76.3
 
 [[reference]]
 package = "ybbs-opponitz"
 end_year = 2100
-passive = 69.8
-played = 73.5
+passive = 73.7
+played = 75.9
 
 [[reference]]
 package = "austria"
@@ -102,18 +102,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { safe = 0.917, rivers = 0.505, debt = 0.002 }
-measured = "Passive: safe 0.916, ecology 0.497, debt 0.22 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.918, 0.514, debt 0.13 %, approval 47. Building for the rivers instead: 0.916, 0.513, debt 0.26 %."
+target = { safe = 0.917, rivers = 0.567, debt = 0.002 }
+measured = "Passive: safe 0.916, ecology 0.564, debt 0.23 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.918, 0.570, debt 0.13 %, approval 47."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { safe = 0.958, rivers = 0.65, debt = 0.001 }
-measured = "Passive: safe 0.952, ecology 0.611, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.680, reserve 0.09 %."
+target = { safe = 0.958, rivers = 0.705, debt = 0.001 }
+measured = "Passive: safe 0.952, ecology 0.686, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.726, reserve 0.09 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { safe = 0.96, rivers = 0.7, debt = 0.001 }
-measured = "Passive: safe 0.963, ecology 0.667, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.719, reserve 0.20 %."
+target = { safe = 0.96, rivers = 0.735, debt = 0.001 }
+measured = "Passive: safe 0.963, ecology 0.718, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.750, reserve 0.20 %."
 
 [[scenario.source]]
 text = "Federal Ministry (BMLUK), history of the funding of urban water management"
@@ -156,18 +156,18 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { rivers = 0.517, debt = 0.002 }
-measured = "Passive: ecology 0.508, reserve 0.15 % of GDP. Scripted: 0.526, debt 0.11 %."
+target = { rivers = 0.577, debt = 0.002 }
+measured = "Passive: ecology 0.573, reserve 0.15 % of GDP. Scripted: 0.580, debt 0.11 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { rivers = 0.68, debt = 0.001 }
-measured = "Passive: ecology 0.620, reserve 0.22 % of GDP. Scripted: 0.706, reserve 0.27 %."
+target = { rivers = 0.715, debt = 0.001 }
+measured = "Passive: ecology 0.695, reserve 0.22 % of GDP. Scripted: 0.733, reserve 0.27 %."
 
 [[scenario.package]]
 id = "ybbs-opponitz"
-target = { rivers = 0.7, debt = 0.001 }
-measured = "Passive: ecology 0.667, reserve 0.23 % of GDP. Scripted: 0.719, reserve 0.40 %."
+target = { rivers = 0.735, debt = 0.001 }
+measured = "Passive: ecology 0.718, reserve 0.23 % of GDP. Scripted: 0.750, reserve 0.40 %."
 
 [[scenario.source]]
 text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
@@ -203,7 +203,7 @@ at_least = false
 [[scenario.package]]
 id = "austria"
 target = { damage = 4600.0, debt = 0.001 }
-measured = "Passive: 4,860 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 4,365 million EUR, debt 0.04 %."
+measured = "Passive: 4,816 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 4,323 million EUR, debt 0.04 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
@@ -311,13 +311,13 @@ at_least = false
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.92, rivers = 0.52, debt = 0.001 }
-measured = "Passive: 0.888, ecology 0.512, reserve 0.31 % of GDP. Scripted: 0.955, 0.530, debt 0.05 %."
+target = { summers = 0.92, rivers = 0.584, debt = 0.001 }
+measured = "Passive: 0.888, ecology 0.582, reserve 0.31 % of GDP. Scripted: 0.955, 0.587, debt 0.05 %."
 
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
-target = { summers = 0.85, rivers = 0.66, debt = 0.001 }
-measured = "Passive: 0.804, ecology 0.620. Scripted: 0.878, ecology 0.706; reserve in both."
+target = { summers = 0.85, rivers = 0.715, debt = 0.001 }
+measured = "Passive: 0.804, ecology 0.695. Scripted: 0.878, ecology 0.733; reserve in both."
 
 [[scenario.source]]
 text = "BMLUK, hydrological character of the year 2015"

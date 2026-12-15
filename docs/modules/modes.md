@@ -30,7 +30,7 @@ Weights and anchors are game design. They cover the range that the Austrian pack
 
 ### Grades
 
-Maps differ in what a player can reach: without any decision the Ybbs at Opponitz gets 69.8 points to 2100 and the
+Maps differ in what a player can reach: without any decision the Ybbs at Opponitz gets 73.7 points to 2100 and the
 whole of Austria far fewer. A fixed boundary would grade the map, not the player. The grade is therefore the position of
 the score between two measured runs of the same package and length (`[[reference]]`):
 
@@ -45,19 +45,22 @@ score but no grade. Packages without a reference use `[default_reference]`.
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Ybbs at Greimpersdorf | 2000 | 61.4 | 67.2 |
-| | 2050 | 64.8 | 72.1 |
-| | 2100 | 64.1 | 72.2 |
-| Ybbs at Opponitz | 2000 | 67.0 | 70.3 |
-| | 2050 | 70.3 | 74.0 |
-| | 2100 | 69.8 | 73.5 |
+| Ybbs at Greimpersdorf | 2000 | 66.6 | 71.0 |
+| | 2050 | 70.3 | 75.0 |
+| | 2100 | 69.5 | 74.9 |
+| Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
+| | 2050 | 74.2 | 76.3 |
+| | 2100 | 73.7 | 75.9 |
 | Austria | 2000 | 34.9 | 36.2 |
 | | 2050 | 33.0 | 37.8 |
 | | 2100 | 32.9 | 38.1 |
 
 On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
 
-To measure again (after a change of the hydrology, the society rules or a package):
+**A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
+scenarios.** The combined pressure index of 2026-12-15 raised the ecology index of the Ybbs by 0.05 to 0.08, and four
+scenarios were won without a decision until their targets were set again. `smoke_modes.gd` fails when one order wins the
+shortest scenario of the package. To measure again:
 
 ```
 UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -- \
@@ -67,7 +70,8 @@ UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-
 The run prints the points at every campaign length. `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a lost election, so that
 the whole length is measured.
 
-What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 (passive 64.1): municipal grants at 45 % of
+What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
+ecology (passive 64.1 then): municipal grants at 45 % of
 the range (56.8, the fund goes into debt), the renewables programme from 2012 (59.6; from 1950 it costs about 1.1 billion
 EUR a season), climate pledges without a law that cuts emissions (60.6, missed pledges cost standing).
 
@@ -95,22 +99,22 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
 | Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.7 % | 91.6 % | 91.8 % |
-| | | ecology index | 0.505 | 0.497 | 0.514 |
-| | | debt, share of the GDP, at most | 0.20 % | 0.22 % | 0.13 % |
+| | | ecology index | 0.567 | 0.564 | 0.570 |
+| | | debt, share of the GDP, at most | 0.20 % | 0.23 % | 0.13 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
-| | | ecology index | 0.65 | 0.611 | 0.680 |
-| | Opponitz | ecology index | 0.70 | 0.667 | 0.719 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.517 | 0.508 | 0.526 |
-| | Greimpersdorf | ecology index | 0.68 | 0.620 | 0.706 |
-| | Opponitz | ecology index | 0.70 | 0.667 | 0.719 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 4,600 | 4,860 | 4,365 |
-| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,814 | 21 |
+| | | ecology index | 0.705 | 0.686 | 0.726 |
+| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.577 | 0.573 | 0.580 |
+| | Greimpersdorf | ecology index | 0.715 | 0.695 | 0.733 |
+| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 4,600 | 4,816 | 4,323 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,814 | 20 |
 | The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.4 % | 90.0 % |
 | | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
 | The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.5 % |
-| | | ecology index | 0.52 | 0.512 | 0.530 |
+| | | ecology index | 0.584 | 0.582 | 0.587 |
 | | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
-| | | ecology index | 0.66 | 0.620 | 0.706 |
+| | | ecology index | 0.715 | 0.695 | 0.733 |
 LAST_ICE
 
 Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with two

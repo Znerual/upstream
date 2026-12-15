@@ -771,7 +771,7 @@ pub fn target_text(q: Quantity, v: f64) -> String {
         Quantity::DebtPerGdp if v < 0.0 => format!("a reserve of {:.2} % of GDP", -100.0 * v),
         Quantity::DebtMeur if v < 0.0 => format!("a reserve of {:.0} million EUR", -v),
         Quantity::DebtPerGdp => format!("{:.2} % of GDP", 100.0 * v),
-        Quantity::Ecology => format!("{v:.2}"),
+        Quantity::Ecology => format!("{v:.3}"),
         Quantity::DebtMeur | Quantity::FloodDamageMeur => format!("{v:.0} million EUR"),
         Quantity::Standing | Quantity::Approval => format!("{v:.0}"),
         Quantity::DeathsPer100k => format!("{v:.2}"),
