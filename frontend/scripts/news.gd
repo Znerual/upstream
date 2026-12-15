@@ -177,6 +177,16 @@ func refresh() -> void:
 		_folded.visible = false
 
 
+## What a save keeps of the newspaper: the front pages the player has seen.
+func save_state() -> Dictionary:
+	return {"seen": _seen}
+
+
+func restore_state(state: Dictionary) -> void:
+	_seen = state.get("seen", 0)
+	refresh()
+
+
 ## Automated runs: opens what UPSTREAM_NEWS and UPSTREAM_NEWS_PAGE ask for.
 func apply_env() -> void:
 	refresh()

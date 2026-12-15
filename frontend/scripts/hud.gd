@@ -372,6 +372,20 @@ func record_season() -> void:
 	measured_history.append(reading[0] if reading[1] >= KIND_ESTIMATED else NAN)
 
 
+## What a save keeps of the report windows: the seasons of the history charts and the sections the
+## player has opened (saves.gd; given back by `restore_state`).
+func save_state() -> Dictionary:
+	return {"history": history, "measured": measured_history, "safe": _safe_history, "figures": _figure_history, "open": _open_sections}
+
+
+func restore_state(state: Dictionary) -> void:
+	history.assign(state.get("history", []))
+	measured_history = state.get("measured", PackedFloat32Array())
+	_safe_history = state.get("safe", PackedFloat32Array())
+	_figure_history.merge(state.get("figures", {}), true)
+	_open_sections = state.get("open", {})
+
+
 func _count_stations(types: Array) -> int:
 	var n := 0
 	for s in sim.stations():

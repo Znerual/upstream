@@ -184,6 +184,20 @@ func show_error(text: String) -> void:
 	_detail.add_theme_color_override("font_color", Style.ALERT)
 
 
+## A save that could not be loaded: why, and the way back to the start screen.
+func show_save_error(text: String) -> void:
+	_detail.text = "The save could not be loaded: " + text
+	_detail.add_theme_color_override("font_color", Style.ALERT)
+	var back := Button.new()
+	back.text = "Back to the start screen"
+	back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	back.pressed.connect(func():
+		Engine.max_fps = _old_fps
+		get_tree().reload_current_scene())
+	Style.gap(_rows.get_parent(), Style.SPACE_3)
+	_rows.get_parent().add_child(back)
+
+
 ## Removes the screen and restores the frame rate.
 func close() -> void:
 	Engine.max_fps = _old_fps
