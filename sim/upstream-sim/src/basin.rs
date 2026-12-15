@@ -1294,7 +1294,7 @@ impl Basin {
                         q.lakes.get(i).and_then(Option::as_ref),
                         self.river.waterbodies.get(i).and_then(Option::as_ref),
                     ) {
-                        (Some(l), Some(b)) => l.concentration(b.storage_m3().max(1.0)),
+                        (Some(l), Some(b)) => l.outflow_concentration(b.storage_m3().max(1.0)),
                         _ => q
                             .river
                             .outflow_concentration(i, self.river.storage[i].max(1.0)),
