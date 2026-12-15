@@ -73,6 +73,8 @@ pub mod glacier_albedo;
 pub mod glacier_balance_fit;
 pub mod glacier_batch;
 pub mod glacier_config;
+pub mod glacier_hourly;
+pub mod glacier_hourly_batch;
 pub mod glacier_layer;
 pub mod glacier_start;
 pub mod glacier_terrain;

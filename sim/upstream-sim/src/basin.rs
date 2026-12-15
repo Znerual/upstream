@@ -1552,7 +1552,7 @@ impl Basin {
             glacier_year_end,
             shapes,
             engine_hours,
-            glacier: None,
+            glacier: self.glaciers.as_mut().and_then(|g| g.prepared.pop_front()),
         }
     }
 

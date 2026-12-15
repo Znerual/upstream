@@ -230,6 +230,23 @@ pub struct SnowParams {
     pub turbulent: Option<crate::turbulent::TurbulentParams>,
 }
 
+impl SnowParams {
+    /// Corrected rain and snowfall (mm) of a day with mean temperature `t`.
+    pub(crate) fn rain_and_snow(&self, t: f64, precip: f64) -> (f64, f64) {
+        let rain_fraction = if t >= self.t_rain {
+            1.0
+        } else if t <= self.t_snow {
+            0.0
+        } else {
+            (t - self.t_snow) / (self.t_rain - self.t_snow)
+        };
+        (
+            precip * rain_fraction * self.rain_correction,
+            precip * (1.0 - rain_fraction) * self.snow_correction,
+        )
+    }
+}
+
 impl Default for SnowParams {
     /// Degree-day melt with the land-column defaults and the Pellicciotti-compatible
     /// albedo scheme. Placeholders until calibrated.
@@ -386,24 +403,10 @@ impl Snowpack {
         LATENT_FUSION * self.liquid - self.cold_content
     }
 
-    /// Advances the pack by one day.
-    pub fn step(&mut self, p: &SnowParams, input: &SnowInput) -> SnowFluxes {
-        let mut f = SnowFluxes::default();
-        let t = input.temperature_c;
-        let precip = input.precipitation_mm.max(0.0);
-        let rain_fraction = if t >= p.t_rain {
-            1.0
-        } else if t <= p.t_snow {
-            0.0
-        } else {
-            (t - p.t_snow) / (p.t_rain - p.t_snow)
-        };
-        f.rain = precip * rain_fraction * p.rain_correction;
-        f.snowfall = precip * (1.0 - rain_fraction) * p.snow_correction;
-
-        // Albedo: aging, then reset by snowfall (fresh snow on a bare surface starts fresh).
-        let a = &p.albedo;
-        let reset = (f.snowfall / a.reset_mm.max(1e-6)).min(1.0);
+    /// Ages the albedo by one day at mean temperature `t`, then resets it by the snowfall of the day
+    /// (fresh snow on a bare surface starts fresh). Call it before the snowfall joins the pack.
+    pub(crate) fn age_albedo(&mut self, a: &AlbedoParams, t: f64, snowfall: f64) {
+        let reset = (snowfall / a.reset_mm.max(1e-6)).min(1.0);
         if let Some((p1, p2)) = a.brock {
             if self.swe <= 0.0 && self.liquid <= 0.0 {
                 self.t_acc = 0.0;
@@ -421,9 +424,18 @@ impl Snowpack {
             }
             self.albedo += (a.fresh - self.albedo) * reset;
         }
+    }
+
+    /// Advances the pack by one day.
+    pub fn step(&mut self, p: &SnowParams, input: &SnowInput) -> SnowFluxes {
+        let mut f = SnowFluxes::default();
+        let t = input.temperature_c;
+        let precip = input.precipitation_mm.max(0.0);
+        (f.rain, f.snowfall) = p.rain_and_snow(t, precip);
+        self.age_albedo(&p.albedo, t, f.snowfall);
         self.swe += f.snowfall;
         self.liquid += f.rain;
-        let thin = (-self.swe / a.thin_pack_mm.max(1e-6)).exp();
+        let thin = (-self.swe / p.albedo.thin_pack_mm.max(1e-6)).exp();
         f.albedo = self.albedo + (input.underlying_albedo - self.albedo) * thin;
 
         match &p.melt {

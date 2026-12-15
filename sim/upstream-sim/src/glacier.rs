@@ -202,6 +202,9 @@ pub struct GlacierParams {
     /// Relative precipitation increase with elevation, per m (for example 0.0003).
     pub precipitation_gradient: f64,
     pub retreat: Retreat,
+    /// Hourly surface energy balance instead of the daily melt models
+    /// ([`crate::glacier_hourly`]; needs daily weather); `None` (default): off.
+    pub hourly: Option<crate::glacier_hourly::HourlyParams>,
 }
 
 impl Default for GlacierParams {
@@ -212,6 +215,7 @@ impl Default for GlacierParams {
             lapse_rate: 0.0065,
             precipitation_gradient: 0.0,
             retreat: Retreat::DeltaH(DeltaHClass::Medium),
+            hourly: None,
         }
     }
 }

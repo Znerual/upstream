@@ -1326,6 +1326,7 @@ fn simulate_basin(
             if model.glaciers.is_some() {
                 // Glacier year-end and radiation follow the calendar, leap days included.
                 glacier_cmd::set_date(&mut model, &data.dates[d]);
+                glacier_cmd::prepare_block(&mut model, data, d, days);
             }
             if !data.weather.is_empty() {
                 model

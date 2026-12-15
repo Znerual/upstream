@@ -33,6 +33,7 @@
 
 use crate::climate::DailyWeather;
 use crate::glacier::{self, Glacier, GlacierBand, GlacierFluxes, GlacierParams, YearBalance};
+use crate::glacier_hourly::HourlyDay;
 use crate::land::Forcing;
 use crate::pet::pressure_from_elevation;
 use crate::snow::{MeltModel, SnowInput};
@@ -83,6 +84,9 @@ pub struct GlacierLayer {
     /// without ice), the radiation of the days no weather is given for
     /// ([`GlacierLayer::fit_climatology`]). Shared between clones (previews copy the basin).
     climatology: Option<std::sync::Arc<Vec<Vec<DailyWeather>>>>,
+    /// Fluxes of the next days from an engine ([`crate::glacier_hourly_batch::prepare`]), taken by the
+    /// basin one per day; empty when the glaciers step with the basin.
+    pub prepared: std::collections::VecDeque<crate::glacier_hourly_batch::DayFluxes>,
 }
 
 /// Summary of one year-end update over all glaciers of the basin.
@@ -151,6 +155,7 @@ impl GlacierLayer {
             unit_area_km2,
             day_weather: vec![None; n],
             climatology: None,
+            prepared: Default::default(),
         };
         layer.refresh_shares();
         layer
@@ -389,6 +394,20 @@ impl GlacierLayer {
                 .copied()
         });
         let radiation = self.use_weather && weather.is_some();
+        // Hourly energy balance (`crate::glacier_hourly`) with the precipitation and the mean
+        // temperature of the model's forcing.
+        if let (true, Some(w), Some(_)) = (radiation, &weather, &self.params.hourly) {
+            let g = self.glaciers[i].as_mut()?;
+            let day = HourlyDay::new(w, self.latitude_deg[i], reference, day_of_year);
+            return Some(g.step_hourly(
+                &self.params,
+                &day,
+                forcing.temperature,
+                forcing.precipitation.max(0.0),
+                reference,
+                day_of_year,
+            ));
+        }
         let (params, input) = match (radiation, weather) {
             (true, Some(w)) => {
                 let mut input = SnowInput::from_weather(
