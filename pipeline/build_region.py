@@ -980,6 +980,9 @@ class Catchment:
         # Layered soil (docs/modules/soil.md): `soil_layers = true` adds its calibrated block.
         if k.get("soil_layers"):
             args += ["--soil-layers", "1"]
+            # Fixed share of saturation excess on the contributing area (docs/modules/soil.md), not calibrated.
+            if "saturation_runoff_share" in k:
+                args += ["--saturation-share", k["saturation_runoff_share"]]
         # River velocity growing with the upstream area above this reference, km2 (docs/modules/country.md, 1.3).
         if "velocity_reference_km2" in k:
             args += ["--velocity-reference-km2", k["velocity_reference_km2"]]

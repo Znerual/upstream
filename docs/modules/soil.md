@@ -36,7 +36,13 @@ stores) are unchanged. A day:
    `E[(i - f)+] D = (P / D) exp(-f D / P) D = P exp(-F / P)`, `F = f D` the daily infiltration capacity (mm/day).
    Only `F` enters, so the storm duration needs no data. `F` is
    `F = F_ref * k_class * 10^(-d c) * (1 - rho * max(0, 1 - w1 / w_r))`:
-   - `F_ref`: capacity of the reference surface (pasture), **calibrated** (`infiltration_capacity_mm`, 10 to 500);
+   - `F_ref`: capacity of the reference surface (pasture), **calibrated** (`infiltration_capacity_mm`, 10 to 1800,
+     that is 0.4 to 75 mm/h on the hourly step). Upper bound: pastures in the Stubai Valley shed on average 0.18 of a
+     simulated storm of 90 mm/h, so about 74 mm/h infiltrated (Leitinger et al. 2010, Journal of Hydrology 385,
+     95-104, abstract read). Until 2026-12-15 the bound was 500 mm/day. It had been set for the daily formula, where
+     `F = f D` with the `D` hours of rain of the day, about 7 at the stations of the cascade: 71 mm/h. The hourly step
+     divides `F` by 24, so the same bound allowed 21 mm/h only and forced infiltration excess on every donor, most of
+     all on the loess of the Goellersbach;
    - `k_class`: land-use factor of the class (`infiltration_factor` in `regions/common/landcover.toml`): forest 3
      (macropores and litter; about a factor 3 between tree cover and other land in the meta-analysis of Ilstedt et
      al. 2007, Forest Ecology and Management 251, 45-51), shrub 2, grass and wetland 1, cropland 0.6 (tillage crust),
@@ -56,7 +62,10 @@ stores) are unchanged. A day:
      Hydrology 231-232, 134-147). `rho` and `w_r` are estimates, not calibrated.
    Snowmelt infiltrates at the low rates of melt and is not subject to the excess. The excess leaves as fast runoff on
    the same day (in karst units it enters the karst like the rest of the water leaving the soil).
-3. **Saturation excess**: of the infiltrated water the share `w^beta` recharges the response zones, `w` the wetness
+3. **Saturation excess**: of the infiltrated water the share `w^beta`, the contributing area of the HBV soil
+   (Gao et al. 2019, HESS 23, 787-809, eq. 1), recharges the response zones; the share `saturation_runoff_share` of the
+   rain on that area (a fixed value of the parameter file, 0 when absent, physical range 0 to 0.5) stays on the
+   surface and leaves as surface runoff instead. `w` is the wetness
    of the whole root zone `(S1 + S2) / FC` and `beta` the calibrated HBV exponent (Bergstroem 1995, in Singh (ed.),
    Computer Models of Watershed Hydrology, 443-476: the share of the catchment that is saturated and contributes). The
    rest enters the topsoil.

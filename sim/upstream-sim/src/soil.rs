@@ -50,16 +50,25 @@ use crate::land::{Fluxes, Params, State};
 
 /// Calibrated parameters of the layered soil: names and bounds for the optimiser, in the order
 /// of [`SoilLayers::calibrated`].
-pub const LAYER_BOUNDS: [(&str, f64, f64); 4] = [
+pub const LAYER_BOUNDS: [(&str, f64, f64); 3] = [
     // Share of the field capacity of the reference root zone that lies in the topsoil.
     ("topsoil_share", 0.1, 0.6),
-    // Daily infiltration capacity of the reference surface, mm/day (f D of the module header).
-    ("infiltration_capacity_mm", 10.0, 500.0),
+    // Infiltration capacity of the reference surface (pasture), mm/day: 24 f of the hourly step,
+    // f D of the daily formula. The upper bound is 75 mm/h: pastures in the Stubai Valley shed 0.18
+    // of a simulated storm of 90 mm/h on average, so 74 mm/h infiltrated (Leitinger et al. 2010,
+    // Journal of Hydrology 385, 95-104). The bound of 500 mm/day held until 2026-12-15 is 21 mm/h on
+    // the hourly step, a bound of the daily formula (D about 7 wet hours) read with D = 24.
+    ("infiltration_capacity_mm", 10.0, 1800.0),
     // Critical stress index of compensated root water uptake (Jarvis 1989), dimensionless.
     ("uptake_critical", 0.3, 1.0),
-    // Share of the rain on the saturated contributing area that stays on the surface.
-    ("saturation_runoff_share", 0.0, 0.5),
 ];
+
+/// Name of the optional fixed share of saturation excess in parameter files
+/// ([`SoilLayers::saturation_runoff_share`], 0 when absent). Daily discharge does not identify it
+/// (`docs/modules/soil.md`), so it is not calibrated. Physical range 0 to 0.5: the share of new water
+/// at the flood peak was 0.46 to 0.50 on average in the Hydrological Open Air Laboratory
+/// Petzenkirchen, Lower Austria (Szeles et al. 2024, EGU24-20344), all surface paths together.
+pub const SATURATION_SHARE: &str = "saturation_runoff_share";
 
 /// Name of the switch in parameter files: `soil_layers = 1` selects the layered soil.
 pub const SWITCH: &str = "soil_layers";
@@ -139,7 +148,6 @@ impl SoilLayers {
             self.topsoil_share,
             self.infiltration_capacity_mm,
             self.uptake_critical,
-            self.saturation_runoff_share,
         ]
     }
 
@@ -153,7 +161,6 @@ impl SoilLayers {
         self.topsoil_share = v[0];
         self.infiltration_capacity_mm = v[1];
         self.uptake_critical = v[2];
-        self.saturation_runoff_share = v[3];
     }
 
     /// The layered soil named in a parameter file (`soil_layers = 1` plus the calibrated
@@ -169,6 +176,7 @@ impl SoilLayers {
             .map(|((name, _, _), d)| get(name).unwrap_or(d))
             .collect();
         layers.set_calibrated(&values);
+        layers.saturation_runoff_share = get(SATURATION_SHARE).unwrap_or(0.0).clamp(0.0, 1.0);
         Some(layers)
     }
 
@@ -178,7 +186,18 @@ impl SoilLayers {
         for ((name, _, _), v) in LAYER_BOUNDS.iter().zip(self.calibrated()) {
             text.push_str(&format!("{name} = {v:.4}\n"));
         }
+        text.push_str(&self.fixed_named());
         text
+    }
+
+    /// Parameter-file lines of the values that are set but not calibrated (the share of
+    /// saturation excess when it is in use).
+    pub fn fixed_named(&self) -> String {
+        if self.saturation_runoff_share > 0.0 {
+            format!("{SATURATION_SHARE} = {}\n", self.saturation_runoff_share)
+        } else {
+            String::new()
+        }
     }
 
     /// Capacities of the topsoil and the subsoil, mm, for a column with field capacity `fc`.
@@ -695,6 +714,7 @@ mod tests {
             topsoil_share: 0.25,
             infiltration_capacity_mm: 80.0,
             uptake_critical: 0.5,
+            saturation_runoff_share: 0.2,
             ..SoilLayers::default()
         };
         let text = layers.to_named();

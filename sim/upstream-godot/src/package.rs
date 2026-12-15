@@ -460,6 +460,7 @@ pub fn parse_params(text: &str) -> Result<Parameters, String> {
             || karst::KARST_BOUNDS.iter().any(|(n, _, _)| *n == name)
             || land::PARAM_BOUNDS.iter().any(|(n, _, _)| *n == name)
             || name == upstream_sim::soil::SWITCH
+            || name == upstream_sim::soil::SATURATION_SHARE
             || upstream_sim::soil::LAYER_BOUNDS
                 .iter()
                 .any(|(n, _, _)| *n == name)
@@ -1246,6 +1247,12 @@ mod tests {
             layers.uptake_critical,
             upstream_sim::soil::SoilLayers::default().uptake_critical
         );
+        assert_eq!(layers.saturation_runoff_share, 0.0);
+        let share =
+            parse_params("velocity_ms = 1.0\nsoil_layers = 1\nsaturation_runoff_share = 0.25\n")
+                .unwrap();
+        let layers = share.basin.land.layers.unwrap();
+        assert_eq!(layers.saturation_runoff_share, 0.25);
     }
 
     #[test]

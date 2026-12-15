@@ -5,7 +5,10 @@
 //! without it has the daily maximum as its peak). The observed side: the monthly maxima of the
 //! instantaneous discharge and the daily means of eHYD (CC BY 4.0) for the same years.
 //!
-//! Usage: flood_peaks <package dir> <gauges csv> <eHYD owf dir> <out csv> [first year] [last year] [regions]
+//! Usage: flood_peaks <package dir> <gauges csv> <eHYD owf dir> <out csv> [first year] [last year] [regions] [share]
+//!
+//! `regions` is the folder of the region tables (default `regions/`), `share` sets the share of
+//! saturation excess (`SoilLayers::saturation_runoff_share`) of every unit for an experiment.
 //!
 //! The gauges csv has the columns `hzb,name,river,unit,area_km2,unit_area_km2` (the validation
 //! table of the country runs, `data/processed/austria/validation-*/validation.csv`); a gauge is used
@@ -95,6 +98,16 @@ fn main() {
         g.compute.label(),
         t0.elapsed().as_secs_f64()
     );
+    if let Some(share) = args.get(8).and_then(|s| s.parse::<f64>().ok()) {
+        let basin = g.basin_mut();
+        let units = basin.unit_land.iter_mut().flatten();
+        for p in units.chain([&mut basin.params.land]) {
+            if let Some(l) = p.layers.as_mut() {
+                l.saturation_runoff_share = share;
+            }
+        }
+        println!("share of saturation excess {share} on every unit");
+    }
     let upstream = g.package().upstream_km2();
     let ehyd = Path::new(&args[3]);
     let text = std::fs::read_to_string(&args[2]).unwrap();
