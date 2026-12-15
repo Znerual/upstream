@@ -1,1 +1,2 @@
-params.txt = seed-3/params.txt (best of 0.5 * (calibration objective + median 1963-1992 KGE of the served country gauges): seed-1 0.9285 / 0.711 (5 gauges) -> 0.8199, seed-2 0.9265 / 0.708 (5 gauges) -> 0.8172, seed-3 0.9317 / 0.755 (5 gauges) -> 0.8433)
+params.txt = seed-3/params.txt (best of 0.5 * (calibration objective + median 1963-1992 KGE of the served country gauges): seed-1 0.9271 / 0.691 (5 gauges) -> 0.8091, seed-2 0.9214 / 0.749 (5 gauges) -> 0.8350, seed-3 0.9271 / 0.751 (5 gauges) -> 0.8390)
+Seeds recalibrated on 2026-12-15: hourly step with shared storms (storm_km2 500), infiltration_capacity_mm up to 1800, saturation_runoff_share 0.15; batch 4 (docs/modules/calibration.md, "Hourly step"). Before: hourly sets of 2026-11-25.
