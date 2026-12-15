@@ -11,6 +11,7 @@ wastewater, fish passes, buffer strips, wells and reservoirs by value per euro).
 |---|---|---:|---:|
 | Greimpersdorf | 2000 / 2050 / 2100 | 61.4 / 64.8 / 64.1 | 67.2 / 72.1 / 72.2 |
 | Opponitz | 2000 / 2050 / 2100 | 67.0 / 70.3 / 69.8 | 70.3 / 74.0 / 73.5 |
+| Austria (seed 1) | 2000 / 2050 / 2100 | 34.9 / 33.0 / 32.9 | 36.2 / 37.8 / 38.1 |
 
 The grades are read against these pairs: passive is poor, the strategy is excellent.
 

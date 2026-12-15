@@ -51,9 +51,9 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | Ybbs at Opponitz | 2000 | 67.0 | 70.3 |
 | | 2050 | 70.3 | 74.0 |
 | | 2100 | 69.8 | 73.5 |
-| Austria | 2000 | 34.9 | REF_A1 |
-| | 2050 | 33.0 | REF_A2 |
-| | 2100 | 32.9 | REF_A3 |
+| Austria | 2000 | 34.9 | 36.2 |
+| | 2050 | 33.0 | 37.8 |
+| | 2100 | 32.9 | 38.1 |
 
 On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
 
@@ -76,7 +76,8 @@ EUR a season), climate pledges without a law that cuts emissions (60.6, missed p
 An election is a draw: the chance to win is a logistic function of the approval (`[election]` in
 `regions/common/rules.toml`), 94 % at an approval of 67. Over the about 32 elections to 2100 a good government therefore
 still loses about twice on average. In the measured seeds 1 to 3 one or two elections were lost to 2100 in every run,
-in the same years with and without a strategy. This rule was not changed here; until it is, most full campaigns end at
+in the same years with and without a strategy. On Austria, with a mean approval of 52 (passive) and 58 (scripted), seed 1
+loses seven and five elections to 2100. This rule was not changed here; until it is, most full campaigns end at
 a ballot box. The seed of a run used to be fixed at 1, which lost the election of 1974 in every game; a game that a person
 starts now draws a new seed (`RunSetup::seed`), automated runs keep 1.
 
@@ -144,7 +145,8 @@ What the code cannot supply, and what is done instead:
 - the start must lie in the record (no start after 2023);
 - elections follow the interval of the country from the start year, unless the scenario gives `first_election_year`. The
   recovery does: the grand coalition of Austria stayed in office until the election of 1966, so no earlier election
-  can end the run.
+  can end the run. The last of the ice has none: over 130 years a government with an approval of 58 loses about four on average,
+  so the player there is the administration.
 
 ## 3. Sandbox
 

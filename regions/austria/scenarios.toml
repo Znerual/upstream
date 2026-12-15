@@ -4,7 +4,7 @@
 # decision and a scripted run (`measured`; tool: sim/upstream-godot/examples/modes_run.rs).
 
 # Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
-# strategy `steady`, seeds 1 to 3 within 0.1 point of each other.
+# strategy `steady`; Ybbs: seeds 1 to 3 within 0.1 point of each other, Austria: seed 1.
 
 [[reference]]
 package = "ybbs-greimpersdorf"
@@ -41,6 +41,24 @@ package = "ybbs-opponitz"
 end_year = 2100
 passive = 69.8
 played = 73.5
+
+[[reference]]
+package = "austria"
+end_year = 2000
+passive = 34.9
+played = 36.2
+
+[[reference]]
+package = "austria"
+end_year = 2050
+passive = 33.0
+played = 37.8
+
+[[reference]]
+package = "austria"
+end_year = 2100
+passive = 32.9
+played = 38.1
 
 [[scenario]]
 id = "recovery"
@@ -323,9 +341,16 @@ briefing = """
 Between the glacier inventories of 1969 and 1998 the ice of Austria lost 0.6 % of its area a year, and 1.2 % a year after that. Around 2006 some 415 km2 were left, 44 % of the area of the Little Ice Age.
 
 A study of the Ötztal and Stubai Alps expects 2.7 % of the ice of 2017 to be left in 2100 if the world warms by 1.5 °C, and 0.4 % at 2 °C. The ice is melt water for the dry summers, and you can only save some of it together with the rest of the world.
+
+Governments come and go in these 130 years. You run the water administration and stay.
 """
 task = "Lead by example at the climate summits, and have the supply ready for summers without melt water."
 status = "estimated"
+
+[scenario.start]
+# After the end: no election ends this scenario. Over 130 years even a liked government loses some.
+first_election_year = 2101
+source = "Game design: the player is the administration, not the government"
 
 [[scenario.objective]]
 id = "summers"

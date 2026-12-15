@@ -264,8 +264,8 @@ pub struct StartConditions {
     #[serde(default)]
     pub standing: Option<f64>,
     /// First year whose spring brings an election; before it the government stays in office
-    /// whatever the approval is (a coalition that outlasts elections). `None`: the interval of
-    /// the country from the start year.
+    /// whatever the approval is (a coalition that outlasts elections). A year after the end: no
+    /// election at all. `None`: the interval of the country from the start year.
     #[serde(default)]
     pub first_election_year: Option<i32>,
     /// Lag of the owned knowledge behind the real first years ([`StartRules`]).
