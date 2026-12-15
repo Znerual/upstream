@@ -30,7 +30,9 @@ pub(crate) struct UpstreamActions {
     pub(crate) sim: Option<Gd<UpstreamSim>>,
     error: String,
     /// A load running on a worker thread (`start_load`) and the simulation it goes into.
-    job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
+    pub(crate) job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
+    /// Saving and the save the campaign came from (`save_api.rs`).
+    pub(crate) saves: crate::save_api::Saves,
     base: Base<RefCounted>,
 }
 
@@ -254,6 +256,7 @@ fn load_spec(
             demand_stress,
         }),
         regions_dir: None,
+        save: None,
     }
 }
 
@@ -275,10 +278,12 @@ impl UpstreamActions {
                     b.params_source = loaded.params_source;
                     b.views = Some(loaded.views);
                     b.game = Some(loaded.game);
-                    b.last = None;
+                    // The season of the report windows: the last one of a saved campaign.
+                    b.last = campaign.last().map(|o| o.report.clone());
                 }
                 self.sim = Some(sim);
                 self.campaign = Some(campaign);
+                self.saves.loaded(loaded.origin, loaded.saved);
                 GString::new()
             }
             Err(e) => g(&e),

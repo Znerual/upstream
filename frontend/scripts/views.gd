@@ -452,6 +452,21 @@ func select_view(id: String) -> void:
 		refresh()
 
 
+## What a save keeps of the map views: the one shown, and which are new to the player.
+func save_state() -> Dictionary:
+	return {"current": current, "known": _known_open, "seen": _seen, "new": _new_views}
+
+
+func restore_state(state: Dictionary) -> void:
+	_known_open = state.get("known", {})
+	_seen = state.get("seen", {})
+	_new_views = state.get("new", {})
+	var id: String = state.get("current", current)
+	if id in _ids:
+		current = id
+	refresh()
+
+
 func _pips(level: int, max_level: int) -> String:
 	var text := ""
 	for i in max_level:

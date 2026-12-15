@@ -10,7 +10,7 @@ use crate::quality::river::ReachConcentration;
 
 /// Season-aggregated true state. Per-unit vectors are indexed by unit (= reach = aquifer
 /// cell).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonTruth {
     /// Number of simulated days.
     pub days: u32,

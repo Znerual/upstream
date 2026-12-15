@@ -44,7 +44,7 @@
 use super::{CP_W, DAY_S, RHO_W, arrhenius, mixed_box_step};
 
 /// Parameters of one lake or reservoir.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LakeParams {
     /// Surface area, m2.
     pub area_m2: f64,
@@ -126,7 +126,7 @@ pub struct LakeWater {
 }
 
 /// State of a lake.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LakeState {
     /// Total phosphorus in the water, g P.
     pub tp_g: f64,

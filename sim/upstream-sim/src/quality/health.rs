@@ -103,7 +103,7 @@ pub fn effective_service(access: Service, tap: &Water, g: &Guidelines) -> Servic
 }
 
 /// Health parameters.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HealthParams {
     /// Baseline diarrhoea incidence with surface water and no sanitation, episodes per
     /// person per year (input; for children under five about 2 to 4 in many settings,
@@ -194,7 +194,7 @@ pub fn season_outcome(
 }
 
 /// Running counter of chronic exposure: person-years above the guideline of one contaminant.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChronicCounter {
     pub person_years_above: f64,
 }

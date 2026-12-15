@@ -26,7 +26,7 @@ use crate::state::{CountryState, GameStatus, LoseReason, Pledge, SEASONS_PER_YEA
 use crate::summary::SeasonSummary;
 use upstream_sim::water_use::allocate::Sector;
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum PolicyAction {
     Enact {
         id: String,
@@ -66,7 +66,7 @@ pub struct Decisions {
     pub world_events: Vec<String>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
     /// A historic world event happened in the season (`world_events.rs`; newspaper).
     WorldEvent {
@@ -189,7 +189,7 @@ pub enum Event {
     },
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct TurnResult {
     pub state: CountryState,
     pub events: Vec<Event>,

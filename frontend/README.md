@@ -298,6 +298,8 @@ godot --headless --path frontend -s res://scripts/smoke_climate.gd
 # opens the history chart of a key figure of the season report; UPSTREAM_FOCUS_UNITS=a,b puts units in focus.
 # frontend/tools/design_shots.sh OUT_DIR [NAME ...] takes the screenshots of every screen of docs/ui-design.md. Add --resolution 1280x720 (or 1920x1080) to the Godot arguments for other window
 # sizes (a taller window, for example 1440x1400 with a matching xvfb screen, shows the whole Season tab).
+# Saved campaigns: UPSTREAM_LOAD=PATH|latest goes on with a save, UPSTREAM_SAVES=DIR keeps the saves in another folder,
+# UPSTREAM_START=1 shows the start screen and UPSTREAM_PANEL=save|load the window in a screenshot run.
 # Loading: the blocking and the threaded load of the package give the same game, the threaded one
 # reports every stage in order with a fraction that never falls, and a last load from the flood-record
 # cache gives the same game too; prints the times and LOADING OK
@@ -319,6 +321,8 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
 | `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
+| `scripts/start_screen.gd` | Start screen of an interactive game: continue the newest save, new campaign, load a save (`UPSTREAM_START=1|0`) |
+| `scripts/saves.gd`, `scripts/save_list.gd`, `scripts/save_store.gd` | Saved campaigns (`docs/modules/save.md`): the Saves window of the top bar with quick save (F5), quick load (F9) and the yearly automatic save; the list with its load, overwrite and delete questions, shared with the start screen; the files in `user://saves`. `save_checks.gd` is the check (two processes) |
 | `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, the build tools folded behind Build, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
 | `scripts/views.gd` | Map views: selector, legend with uncertainty key, inspector (place, the view value as a figure with its source, a ruled table, the population chart of a town), station markers, lake surfaces, the focus of the map (`set_focus`: dimming outside, ink outline, callout) |
@@ -350,6 +354,10 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
   `detail`, `fraction` (0 to 1, never falling), `elapsed_s`, `stage_seconds` (label to seconds) and `finished`,
   and `finish_load()` installs the result ("" or the error). The blocking `load` runs the same code
   (`load_thread::load`).
+- Saved campaigns, on `UpstreamActions` (`save_api.rs`): `save_campaign(path, label, title, frontend, wait)` (with `wait`
+  false written on another thread, `save_result()`), `save_header(path)`, `check_save(path, dir, regions)` (refusal or
+  warnings), `start_load_save(sim, dir, regions, path)` (then `load_progress()` and `finish_load()` as above),
+  `loaded_save()` (header and the state of the interface), `unload()`.
 - `UpstreamSim`: `load(dir)` (runs the spin-up), `spinup()` (cycles, converged, storage), `advance_season()`,
   `can_advance()`, `current_date()`, `current_season()`, `current_year()`, `has_report()`,
   `last_season()` (dictionary: precipitation, rain, snowfall, melt, recharge, evapotranspiration, generated_runoff, discharge,

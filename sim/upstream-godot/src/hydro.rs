@@ -79,7 +79,7 @@ struct NationalRow {
 }
 
 /// One plant over one season.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlantSeason {
     pub energy_mwh: f64,
     /// Mean turbine flow and mean flow left in the river at the intake, m3/s.
@@ -100,7 +100,7 @@ pub struct PlantSeason {
 }
 
 /// The season's hydropower.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HydroSeason {
     pub year: i32,
     pub season: usize,
@@ -517,6 +517,18 @@ fn parse_national(text: &str) -> Result<Vec<NationalRow>, String> {
         })
         .collect()
 }
+
+upstream_sim::snapshot! { Hydro {
+    saved {
+        fleet: Fleet,
+        reference: Fleet,
+        player: Vec<(u32, usize)>,
+        player_share: Vec<f64>,
+        last: Option<HydroSeason>,
+        history: Vec<HydroSeason>,
+    }
+    fixed { defaults, rules, national, country, historic, own }
+} }
 
 #[cfg(test)]
 mod tests {

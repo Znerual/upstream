@@ -18,7 +18,7 @@ use crate::summary::SeasonSummary;
 use upstream_sim::water_use::allocate::Sector;
 
 /// Cause of an approval change.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Cause {
     Driver(Driver),
     Policy(String),
@@ -27,13 +27,13 @@ pub enum Cause {
     Clamp,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Contribution {
     pub cause: Cause,
     pub points: f64,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GroupChange {
     pub id: String,
     pub before: f64,
@@ -42,7 +42,7 @@ pub struct GroupChange {
 }
 
 /// The "why" of one season's approval change.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ApprovalChange {
     pub groups: Vec<GroupChange>,
     pub mean_before: f64,

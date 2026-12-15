@@ -30,7 +30,9 @@
 use crate::waterbodies::Defaults;
 
 /// Ecological status class after the WFD.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Class {
     High,
     Good,
@@ -111,7 +113,9 @@ impl Class {
 }
 
 /// The elements of the score.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Element {
     Flow,
     ResidualFlow,
@@ -402,7 +406,7 @@ pub struct RegionCode {
 
 /// Hydromorphological survey of a reach (unit or water body) from the NGP 2021 layers
 /// (`pipeline/ecology_reaches.py`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Survey {
     /// River length of the typology network and the part of it in a fish region, km.
     pub river_km: f64,
@@ -587,7 +591,7 @@ pub fn flow_stats(q: &[f64]) -> FlowStats {
 }
 
 /// Paired flow indices of a season (each 0 to 1, 1 = natural).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FlowIndices {
     pub magnitude: f64,
     pub low: f64,
@@ -704,7 +708,7 @@ pub fn nutrient_class(nitrate_n: f64, phosphorus: f64, t: &Thresholds) -> Class 
 }
 
 /// What the simulation gives for one reach and season.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReachInput {
     /// Daily outflow with human use and of the natural reference, m3/s.
     pub altered: Vec<f64>,
@@ -740,7 +744,7 @@ pub struct ReachInput {
 }
 
 /// Element classes and values of a reach and season.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReachScore {
     /// Per element present: the EQR (or the pressure value) and the class.
     pub elements: Vec<(Element, f64, Class)>,

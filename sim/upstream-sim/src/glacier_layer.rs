@@ -864,6 +864,28 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
         .collect()
 }
 
+crate::snapshot! { GlacierLayer {
+    saved {
+        use_weather: bool,
+        share: Vec<f64>,
+        last_year: Vec<Option<YearBalance>>,
+        ice_albedo: Option<crate::glacier_albedo::IceAlbedoSeries>,
+        albedo_year: Option<i32>,
+        day_weather: Vec<Option<DailyWeather>>,
+    }
+    nested { glaciers: Vec<Option<Glacier>> }
+    fixed {
+        params,
+        index_params,
+        latitude_deg,
+        elevation_m,
+        year_start_doy,
+        outline_ids,
+        unit_area_km2,
+        climatology,
+    }
+} }
+
 #[cfg(test)]
 mod tests {
     /// The surface of an old inventory: the ice lost to the later area (Bahr volumes) is restored

@@ -790,6 +790,11 @@ impl Default for LandscapeActions {
     }
 }
 
+upstream_sim::snapshot! { LandscapeActions {
+    saved { applied: BTreeSet<u32>, nodes: Vec<NodeSeason> }
+    fixed { rules, levers, recharge, own }
+} }
+
 #[cfg(test)]
 mod tests {
     use super::*;

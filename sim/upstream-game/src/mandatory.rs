@@ -110,7 +110,7 @@ pub fn connection_pace(cfg: &Config, st: &CountryState) -> f64 {
 }
 
 /// Result of the grant step of a season.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GrantStep {
     /// Paid this season, million EUR.
     pub payout_meur: f64,
@@ -274,7 +274,7 @@ pub fn outbreak_response_meur(cfg: &Config, s: &SeasonSummary) -> f64 {
 // ---- floods ------------------------------------------------------------------------------
 
 /// Damage of a flood at one unit.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FloodDamage {
     pub unit: usize,
     pub peak_m3s: f64,

@@ -25,7 +25,7 @@
 use crate::waterbodies::Defaults;
 
 /// Parameters of `hazards.toml`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HazardParams {
     pub freeze_water_c: f64,
     pub freeze_days: u32,
@@ -79,7 +79,9 @@ impl HazardParams {
 }
 
 /// Kind of a hazard event.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum HazardKind {
     IceJam,
     DebrisFlow,
@@ -104,7 +106,7 @@ impl HazardKind {
 }
 
 /// A trigger on one unit and day.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HazardEvent {
     pub unit: usize,
     pub kind: HazardKind,
@@ -113,7 +115,7 @@ pub struct HazardEvent {
 }
 
 /// Ice of one reach.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Ice {
     pub covered: bool,
     pub thickness_cm: f64,
@@ -164,7 +166,7 @@ impl Ice {
 }
 
 /// Static properties of a unit for the mass movements.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitTerrain {
     /// Channel gradient of the reach (m/m), none where unknown.
     pub channel_slope: Option<f64>,
@@ -281,6 +283,17 @@ impl Hazards {
         out
     }
 }
+
+crate::snapshot! { Hazards {
+    saved {
+        ice: Vec<Ice>,
+        snow: Vec<[f64; 3]>,
+        air: Vec<[f64; 7]>,
+        days: usize,
+    }
+    fixed { params, terrain }
+    runtime { probe, probe_log }
+} }
 
 #[cfg(test)]
 mod tests {

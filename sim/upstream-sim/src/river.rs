@@ -20,7 +20,7 @@ use crate::floodplain::Floodplain;
 use crate::lakes::{self, Waterbody};
 
 /// One reach of the network.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Reach {
     /// Index of the downstream reach, `None` at the network outlet.
     pub downstream: Option<usize>,
@@ -77,7 +77,7 @@ pub fn downstream_velocities(reaches: &[Reach], v_ms: f64, reference_km2: f64) -
 }
 
 /// Network state: reaches in upstream-first order and their storage.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RiverNetwork {
     pub reaches: Vec<Reach>,
     /// Water stored in each reach, m3.

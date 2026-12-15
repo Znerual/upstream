@@ -93,7 +93,7 @@ use crate::water::{
 // ---------------------------------------------------------------------------------------------
 
 /// A build action of the player.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Action {
     /// Reservoir at the reach of `unit`, `capacity_m3` at full supply.
     Reservoir { unit: usize, capacity_m3: f64 },
@@ -438,7 +438,7 @@ pub struct Quote {
 }
 
 /// What a finished project is, to apply it to the simulation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct ProjectMeta {
     action: Action,
     ordered_season: u32,
@@ -476,7 +476,7 @@ pub struct ResearchEntry {
     pub running_meur_year: f64,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 struct ResearchJob {
     id: String,
     seasons_left: u32,
@@ -484,7 +484,7 @@ struct ResearchJob {
 }
 
 /// Message after a season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Message {
     /// `finished`, `shortage`, `day_zero`, `law`, `research`, `rejected`, `politics`, `health`, `info`,
     /// `wetland` (a drain or restore order finished).
@@ -521,7 +521,7 @@ pub struct PolicyView {
 }
 
 /// The town for the Day Zero countdown.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CapitalSupply {
     pub unit: usize,
     pub population: f64,
@@ -549,7 +549,7 @@ impl CapitalSupply {
 }
 
 /// Everything the interface shows after a season.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SeasonOutcome {
     pub year: i32,
     pub season: Season,
@@ -762,12 +762,14 @@ impl Campaign {
             landscape,
             None,
             &|_| Ok(()),
+            false,
             &Progress::none(),
         )
     }
 
     /// [`Campaign::new_with_landscape`] that reports its stages to `progress`; with `cache_dir`
-    /// (the package directory) the flood record is cached there (`flood_cache.rs`).
+    /// (the package directory) the flood record is cached there (`flood_cache.rs`). With `resume`
+    /// the parts are built without simulating anything, for a saved state (`crate::save`).
     #[allow(clippy::too_many_arguments)]
     fn new_with_progress(
         package: crate::package::Package,
@@ -780,6 +782,7 @@ impl Campaign {
         landscape: Option<crate::landscape::Landscape>,
         cache_dir: Option<&Path>,
         before_floods: &dyn Fn(&mut Game) -> Result<(), String>,
+        resume: bool,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
         progress.stage(Stage::Building, "water system and flood statistics");
@@ -824,7 +827,12 @@ impl Campaign {
                 reference_population: reference.iter().map(|r| r.population).collect(),
             }
         });
-        let mut game = Game::with_landscape_progress(
+        let build = if resume {
+            Game::unspun
+        } else {
+            Game::with_landscape_progress
+        };
+        let mut game = build(
             package,
             crate::game::DEFAULT_WARMUP_YEARS,
             water,
@@ -836,7 +844,11 @@ impl Campaign {
         // game's floods come from the same model); the gauge record where the run is too short.
         before_floods(&mut game)?;
         progress.stage(Stage::FloodRecord, "river flow of the record");
-        let flood_stats = costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress);
+        let flood_stats = if resume {
+            vec![None; units]
+        } else {
+            costs::unit_flood_statistics(&game, &params.flood, cache_dir, progress)
+        };
         let mut state = CountryState::new(&cfg, seed);
         // Historic events before the first season have happened: their lasting research and
         // law effects count (`upstream_game::world_events`).
@@ -918,6 +930,19 @@ impl Campaign {
         seed: u64,
         progress: &Progress,
     ) -> Result<(Self, Game), String> {
+        Self::load_or_resume(package_dir, regions_dir, region, seed, None, progress)
+    }
+
+    /// [`Campaign::load_with_progress`], or with `saved` the campaign of a save: everything is
+    /// read and built the same way but not simulated, then the saved state is put in.
+    pub(crate) fn load_or_resume(
+        package_dir: &Path,
+        regions_dir: &Path,
+        region: &str,
+        seed: u64,
+        saved: Option<crate::save::SavedCampaign>,
+        progress: &Progress,
+    ) -> Result<(Self, Game), String> {
         progress.stage(Stage::Reading, "units, links and parameters");
         let package = crate::package::Package::load_with_progress(package_dir, progress)?;
         let units = package.units();
@@ -975,6 +1000,7 @@ impl Campaign {
                 crate::compute::choose_members(game, package_dir, &budget);
                 Ok(())
             },
+            saved.is_some(),
             progress,
         )?;
         // Supply lines of the historic record (`supply/transfers.csv`, optional).
@@ -1010,6 +1036,10 @@ impl Campaign {
         }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach(&mut game, package_dir)?;
+        if let Some(saved) = saved {
+            progress.within(0.5, || "putting the saved state back".into());
+            saved.restore(&mut campaign, &mut game)?;
+        }
         // The preview members of the GPU path, from a preview ensemble of the complete game.
         if game.compute.is_gpu() {
             progress.within(1.0, || "timing the preview".into());
@@ -1772,6 +1802,16 @@ impl Campaign {
         } else {
             false
         }
+    }
+
+    /// Number of orders of the open plan: builds, laws, research, treaties and the maintenance
+    /// level.
+    pub fn planned_orders(&self) -> usize {
+        self.plan_builds.len()
+            + self.plan_policies.len()
+            + self.plan_research.len()
+            + self.plan_diplomacy.len()
+            + usize::from(self.plan_maintenance.is_some())
     }
 
     pub fn planned(&self) -> &[Action] {
@@ -3723,6 +3763,7 @@ mod costs;
 mod ecology;
 mod facts;
 pub mod flood_land;
+
 #[cfg(test)]
 mod flood_land_tests;
 pub mod hazards;
@@ -3738,6 +3779,8 @@ mod ownership_tests;
 pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
+#[cfg(test)]
+mod save_tests;
 #[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]
@@ -3768,3 +3811,44 @@ fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static st
         M::SuspendedSediment => "silt in the water",
     }
 }
+
+// `history` is a cache of the preview; `Game::facts` is published again after a restore.
+upstream_sim::snapshot! { Campaign {
+    saved {
+        model: WaterModel,
+        state: CountryState,
+        inputs: SimInputs,
+        jobs: Vec<ResearchJob>,
+        meta: BTreeMap<u32, ProjectMeta>,
+        plan_builds: Vec<Action>,
+        plan_policies: Vec<PolicyAction>,
+        plan_research: Vec<String>,
+        plan_maintenance: Option<f64>,
+        plan_diplomacy: Vec<upstream_game::diplomacy::DiplomacyAction>,
+        mean_outflow_m3s: Vec<f64>,
+        capital: usize,
+        start_demand: Vec<DemandRow>,
+        reserve_prev_m3: f64,
+        last: Option<SeasonOutcome>,
+        stress: f64,
+        follow_demand: bool,
+        works_added_m3d: Vec<f64>,
+        farm_wells_mm_day: f64,
+        news: Vec<news::FrontPage>,
+        flood_stats: Vec<Option<upstream_game::summary::FloodFrequency>>,
+        flood_land: flood_land::FloodLand,
+        drained: Vec<f64>,
+        levers_now: Vec<land_levers::UnitLevers>,
+        recharge_totals: Vec<[f64; 3]>,
+        recharge_history: Vec<(f64, Vec<[f64; 3]>)>,
+        energy_history: Vec<upstream_game::energy::SeasonMix>,
+    }
+    nested {
+        scape: LandscapeActions,
+        hydro: Option<crate::hydro::Hydro>,
+        ecology: Option<crate::ecology_game::EcologyGame>,
+        hazards: Option<hazards::HazardGame>,
+    }
+    fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country }
+    runtime { history }
+} }

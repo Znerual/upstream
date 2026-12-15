@@ -85,7 +85,7 @@ pub fn bahr_area_km2(volume_km3: f64) -> f64 {
 }
 
 /// Size class of the generalised delta-h functions of Huss et al. (2010), fig. 3b.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DeltaHClass {
     /// Large valley glaciers, area above 20 km2.
     Large,
@@ -128,7 +128,7 @@ impl DeltaHClass {
 pub const TERRAIN_DIFFUSE_FRACTION: f64 = 0.15;
 
 /// How glacier geometry follows the mass balance.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Retreat {
     /// Delta-h parameterisation (Huss et al. 2010) with one size class for every outline.
     DeltaH(DeltaHClass),
@@ -141,7 +141,7 @@ pub enum Retreat {
 }
 
 /// Ice melt parameters: Pellicciotti et al. (2005) eq. 3 in daily units.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IceParams {
     /// Temperature factor, mm K-1 day-1.
     pub temp_factor: f64,
@@ -192,7 +192,7 @@ impl Default for IceParams {
 }
 
 /// Parameters of a glacier.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GlacierParams {
     pub ice: IceParams,
     /// Snowpack on the glacier (any melt model).
@@ -299,7 +299,7 @@ pub struct GlacierFluxes {
 }
 
 /// Result of the annual update.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct YearBalance {
     /// Glacier-wide specific mass balance, mm w.e. over the area before the update.
     pub specific_balance_mm: f64,
@@ -711,6 +711,102 @@ impl Glacier {
                 b.ice_thickness_m = new_th;
             }
         }
+    }
+}
+
+crate::snapshot! { GlacierBand {
+    saved {
+        // The surface sinks as the ice melts.
+        elevation_m: f64,
+        area_km2: f64,
+        ice_thickness_m: f64,
+        snow: Snowpack,
+        ice_melt_year_mm: f64,
+        balance_history_mm: [f64; FIRN_YEARS],
+        history_len: usize,
+        firn: bool,
+        ice_albedo: Option<f64>,
+        outline_area_km2: f64,
+        outline: u32,
+    }
+    // Static, but it moves with its band: `Glacier` puts it back.
+    runtime { radiation_factor }
+} }
+
+/// Key of a terrain factor: FNV-1a over the bits of its values, 0 without one.
+fn terrain_key(factor: Option<&[f32]>) -> u64 {
+    factor.map_or(0, |f| {
+        f.iter().fold(0xcbf2_9ce4_8422_2325, |h, x| {
+            (h ^ u64::from(x.to_bits())).wrapping_mul(0x0100_0000_01b3)
+        })
+    })
+}
+
+/// State of a glacier as it is saved.
+#[derive(serde::Serialize)]
+pub struct GlacierRef<'a> {
+    bands: Vec<<GlacierBand as crate::snapshot::Snapshot>::Ref<'a>>,
+    terrain: Vec<u64>,
+}
+
+/// State of a glacier as it is read back.
+#[derive(serde::Deserialize)]
+pub struct GlacierOwned {
+    bands: Vec<<GlacierBand as crate::snapshot::Snapshot>::Owned>,
+    terrain: Vec<u64>,
+}
+
+/// The bands are sorted by elevation at the end of every year. The bands of two outlines in one
+/// unit can therefore change places, and the static terrain factor of a band is found by its key,
+/// not by the position of the band.
+impl crate::snapshot::Snapshot for Glacier {
+    type Ref<'a> = GlacierRef<'a>;
+    type Owned = GlacierOwned;
+
+    fn capture(&self) -> GlacierRef<'_> {
+        let Self { bands } = self;
+        GlacierRef {
+            bands: bands.iter().map(|b| b.capture()).collect(),
+            terrain: bands
+                .iter()
+                .map(|b| terrain_key(b.radiation_factor.as_deref()))
+                .collect(),
+        }
+    }
+
+    fn restore(&mut self, saved: GlacierOwned) -> Result<(), String> {
+        let factors: std::collections::BTreeMap<u64, _> = self
+            .bands
+            .iter()
+            .map(|b| {
+                let f = b.radiation_factor.clone();
+                (terrain_key(f.as_deref()), f)
+            })
+            .collect();
+        self.bands.restore(saved.bands)?;
+        if saved.terrain.len() != self.bands.len() {
+            return Err("terrain: another number of bands".into());
+        }
+        for (b, key) in self.bands.iter_mut().zip(saved.terrain) {
+            b.radiation_factor = factors
+                .get(&key)
+                .ok_or("terrain: another terrain factor of the radiation")?
+                .clone();
+        }
+        Ok(())
+    }
+
+    fn fixed(&self, path: &str, out: &mut Vec<(String, u64)>) {
+        let mut keys: Vec<u64> = self
+            .bands
+            .iter()
+            .map(|b| terrain_key(b.radiation_factor.as_deref()))
+            .collect();
+        keys.sort_unstable();
+        out.push((
+            format!("{path}.terrain"),
+            crate::snapshot::debug_hash(&keys),
+        ));
     }
 }
 
@@ -1150,6 +1246,35 @@ mod tests {
             .sum();
         assert!((v1_after - v1_before - 2.0 * 200.0 / 0.9 / 1000.0).abs() < 1e-9);
         assert!(b0.area_after_km2 <= b0.area_before_km2);
+    }
+
+    /// A band that sinks below a band of another outline changes its place; a restored glacier
+    /// keeps outline and terrain factor with the right band.
+    #[test]
+    fn a_snapshot_survives_bands_that_change_places() {
+        use crate::snapshot::Snapshot;
+        let band = |z: f64, outline: u32, factor: f32| {
+            let mut b = GlacierBand::new(z, 1.0, 80.0).with_outline(outline, 3.0);
+            b.radiation_factor = Some(vec![factor; 365].into());
+            b
+        };
+        let fresh = Glacier::new(vec![band(2600.0, 0, 0.8), band(2610.0, 1, 1.1)]);
+        let mut played = fresh.clone();
+        played.bands[1].ice_melt_year_mm = 30_000.0;
+        played.end_of_year(&GlacierParams::default());
+        assert_eq!(played.bands[0].outline, 1, "the bands changed places");
+        let bytes = rmp_serde::to_vec_named(&played.capture()).unwrap();
+        let mut loaded = fresh.clone();
+        loaded
+            .restore(rmp_serde::from_slice(&bytes).unwrap())
+            .unwrap();
+        assert_eq!(loaded, played);
+        let fixed = |g: &Glacier| {
+            let mut out = Vec::new();
+            g.fixed("g", &mut out);
+            out
+        };
+        assert_eq!(fixed(&played), fixed(&fresh));
     }
 
     /// Huss and Hock (2015, section 3.1.4): firn melts with the mean of the snow and ice factors

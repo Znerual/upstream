@@ -23,7 +23,7 @@ use crate::rng;
 use crate::state::{CountryState, SEASONS_PER_YEAR, Sanction, TreatyInstance};
 use crate::summary::{BorderObs, SeasonSummary};
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum DiplomacyAction {
     Propose {
         neighbour: String,
@@ -48,13 +48,13 @@ pub enum DiplomacyAction {
     },
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Party {
     Player,
     Neighbour,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ComplianceStatus {
     Compliant,
     Violated,
@@ -63,7 +63,7 @@ pub enum ComplianceStatus {
 }
 
 /// One line of the compliance panel.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ComplianceReport {
     pub neighbour: String,
     pub treaty: String,

@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 
 /// A physical quantity a station can measure. Values and units are those of
 /// [`SeasonTruth`].
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum Measurand {
     /// Season sum, mm.
     Precipitation,
@@ -367,7 +369,7 @@ impl StationTypes {
 }
 
 /// Where a station stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Location {
     /// Unit catchment, reach or aquifer cell `i` (they share an index).
     Unit(usize),
@@ -376,7 +378,7 @@ pub enum Location {
 }
 
 /// A station owned by the player.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Station {
     pub id: usize,
     pub type_id: String,
@@ -465,6 +467,11 @@ impl Network {
         (r.normal(), r.normal())
     }
 }
+
+crate::snapshot! { Network {
+    saved { stations: Vec<Station> }
+    fixed { types }
+} }
 
 #[cfg(test)]
 mod tests {

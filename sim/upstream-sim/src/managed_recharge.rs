@@ -24,7 +24,7 @@
 //! Units: m3 per day, mg/L (g/m3), days.
 
 /// Parameters (`regions/common/managed_recharge.toml`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RechargeParams {
     /// Basins take the outflow above this multiple of the reach's mean flow.
     pub basin_threshold_of_mean: f64,
@@ -165,7 +165,7 @@ impl RechargeParams {
 }
 
 /// The works of one unit, m3 per day.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RechargeSite {
     /// Infiltration capacity of the clean basins.
     pub basin_m3d: f64,
@@ -182,7 +182,7 @@ impl RechargeSite {
 }
 
 /// Clogging state of one unit's works.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Clogging {
     /// Relative resistance of the basins' clogging layer (`f = 1 / (1 + m)`).
     pub basin: f64,
@@ -195,7 +195,7 @@ pub struct Clogging {
 }
 
 /// Water the works of one unit ask for or took on a day, m3.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RechargeFlows {
     pub basin: f64,
     pub injection: f64,
@@ -218,7 +218,7 @@ impl RechargeFlows {
 
 /// Managed recharge of a basin: the works per unit (the unit's reach and aquifer cell), their
 /// clogging, the thresholds and the water on its way into the aquifer.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RechargeLayer {
     pub params: RechargeParams,
     pub sites: Vec<RechargeSite>,

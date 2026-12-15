@@ -64,7 +64,7 @@ pub struct UnitWorks {
 }
 
 /// State of the land and town works of a campaign.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct FloodLand {
     /// Compacted share of the field surface of every unit (follows its target with a lag);
     /// empty without a land-cover layer (then no compaction is applied).

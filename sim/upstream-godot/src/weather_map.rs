@@ -97,7 +97,7 @@ impl Settings {
 }
 
 /// Weather of one unit on one day as the map draws it.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitDay {
     /// Rain and snowfall, mm a day (they add up to the day's precipitation).
     pub rain_mm: f32,
@@ -507,6 +507,17 @@ impl Raster {
         out
     }
 }
+
+upstream_sim::snapshot! { SeasonWeather {
+    saved {
+        dates: Vec<Date>,
+        units: Vec<Vec<UnitDay>>,
+        hours: Vec<Vec<Option<[f32; 24]>>>,
+        mean_temp_c: Vec<f64>,
+        temp_before_c: f64,
+    }
+    fixed { settings }
+} }
 
 #[cfg(test)]
 mod tests {

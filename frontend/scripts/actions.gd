@@ -78,15 +78,19 @@ static func attach(p_sim, dir: String) -> Object:
 ## Like `attach`, but loads on a worker thread while `screen` (loading.gd) shows the progress.
 ## Returns the controller, or null when the package has no player actions (the caller then loads
 ## the plain simulation); a load error is in `screen`.
-static func attach_threaded(p_sim, dir: String, screen) -> Object:
+## With `save` (a file, save_store.gd) the campaign saved there goes on.
+static func attach_threaded(p_sim, dir: String, screen, save := "") -> Object:
 	var controller = load("res://scripts/actions.gd").new()
 	controller.sim = p_sim
 	controller.api = Native.make("UpstreamActions")
 	var a: Array = controller._load_args()
-	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2])
+	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2]) if save == "" else controller.api.start_load_save(p_sim, dir, a[0], save)
 	if err == "":
 		err = await screen.run(controller.api)
 	if err != "":
+		if save != "":
+			screen.show_save_error(err)
+			return null
 		push_warning("player actions are not available: " + err)
 		return null
 	controller._after_load()

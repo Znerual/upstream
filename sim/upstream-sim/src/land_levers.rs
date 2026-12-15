@@ -139,7 +139,7 @@ impl LeverParams {
 }
 
 /// Peat soils of one unit and their use, ha.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PeatUnit {
     /// Drained peat under grassland and under cropland, and rewetted peat.
     pub drained_grassland_ha: f64,

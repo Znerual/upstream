@@ -178,6 +178,17 @@ pub fn placement(at: &str, units: usize, outlet: usize) -> Result<Vec<usize>, St
     }
 }
 
+upstream_sim::snapshot! { Knowledge {
+    saved {
+        owned: BTreeSet<String>,
+        seed: u64,
+        season: u64,
+        observation: Option<Observation>,
+    }
+    nested { network: Network }
+    fixed { tree }
+} }
+
 #[cfg(test)]
 mod tests {
     use super::*;
