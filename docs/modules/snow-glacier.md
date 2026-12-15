@@ -382,6 +382,7 @@ the structure (`GlacierConfig::structure_lines`, names in `glacier_config::NAMES
 | `glacier_albedo_weight` | the fit used an observed ice albedo series (`--glacier-albedo`; the game reads the package's `glaciers/ice-albedo.csv`, the country model `--glacier-albedo`; refused when missing) |
 | `glacier_snow_albedo`, `glacier_snow_albedo_days`, `glacier_snow_albedo_brock`, `glacier_holding`, `glacier_refreeze` | options of the albedo work and of the glacier snow, as the CLI options of the same name |
 | `glacier_turbulent`, `glacier_turbulent_stability`, `glacier_wind_factor`, `glacier_z0_ice`, `glacier_z0_snow`, `glacier_z0_scalar_ratio` | radiation model only: turbulent heat flux of the melting surface on and its settings (stability 0 neutral, 1 bulk Richardson, 2 Monin-Obukhov; section "Turbulent heat flux") |
+| `glacier_hourly`, `glacier_old_snow_albedo` | 1 (with `glacier_radiation = 1`): hourly energy balance instead of the daily melt models, with the stability, wind and roughness settings above; albedo of old snow (section "Hourly energy balance") |
 
 Weather. The radiation model needs the daily shortwave radiation (and, for the energy balance snow model, humidity, wind and
 pressure) of each unit. All drivers build it from the six values of the forcing package with `glacier_layer::unit_weather`
@@ -416,6 +417,45 @@ Hintereisferner 0.96 and 0.94 in June and August, Vernagtferner 0.98 and 1.01. S
 overcast days the terrain matters less than the factor says, but they bring little melt), no radiation reflected by the
 surrounding terrain, no change of the atmospheric path with the sun's elevation; the Oetztal terrain model is Austrian only
 (BEV ALS DTM), so Italian ridges cast no shadow (the country model's Copernicus GLO-90 grid covers them).
+
+### Hourly energy balance
+
+`upstream_sim::glacier_hourly`, selected with `--glacier-model energy-balance` (`glacier_hourly = 1` together with
+`glacier_radiation = 1` in a parameter file; off by default). Every elevation band steps through the 24 hours of the day
+with the energy fluxes at the surface temperature that balances them, so that the surface can melt in the afternoon
+and freeze at night.
+
+- **Hours from the daily forcing** (no hourly data are read; the weather generator and all packages are daily). Temperature:
+  a cosine between the daily minimum and maximum with the maximum at 14:00 (Foerster et al. 2016, Geosci. Model Dev. 9,
+  2315-2333, eq. 1, method T1a); shortwave: the daily sum spread with the extraterrestrial radiation of the hour (Allen et
+  al. 1998, FAO-56, eq. 28), times the terrain factor of the band; vapour pressure, wind and precipitation constant over the
+  day, the vapour pressure at most saturated over ice or water. Rain and snow are separated by the daily mean as in the
+  daily models.
+- **Fluxes**: `Q(Ts) = (1 - alpha) SW + eps (LW_in - sigma Ts^4) + H(Ts) + LE(Ts) + Q_rain`. Incoming longwave after Brutsaert (1975)
+  with the cloud share from the shortwave ratio, as in `snow.rs`; the turbulent fluxes of the next section over a
+  surface at `Ts`, with the bulk Richardson correction (Braithwaite 1995).
+- **Surface temperature**: the equilibrium approach of the Utah Energy Balance model (Tarboton and Luce 1996, eqs. 44 to 46):
+  `Q(Ts) = K (Ts - T)` with the temperature `T` of the store below, linearised, three steps per hour. A solution above 0 C
+  means melt at 0 C. `K` is 5.2 W m-2 K-1 for snow (their `Ks` = 0.02 m h-1) and 12 W m-2 K-1 for ice (conductivity over the penetration depth
+  of the daily wave). The store is the snow and the uppermost 360 mm w.e. of ice (their depth of 0.4 m) with one cold
+  content. Liquid water refreezes in a cold store.
+- **Fitted parameters** instead of melt factors: `glacier_wind_factor` (1 to 10; wind over the glacier over the package wind)
+  and `glacier_old_snow_albedo` (0.4 to 0.65), and the precipitation gradient as before.
+- **GPU** (`glacier_hourly_batch.rs`, `upstream_gpu::glacier_hourly`, `--glacier-gpu ADAPTER`): see `docs/modules/gpu.md`.
+
+Result on the Oetztal (`docs/validation.md`, "Hourly glacier energy balance"): **not adopted, off by default.** Against the degree-day
+model the held-out discharge KGE rises from 0.92 to 0.93 to 0.95, the calibration meets the balances of both calibration glaciers, and the
+catchment's ice area in 1998 to 2015 is closer to the inventories. But the mean absolute error of the held-out annual balances rises on
+all three glaciers (HEF 241 to 324 to 338 mm w.e.), and the balance of the HEF responds less to warming (-330 to -373 against -399, observed
+-506 mm w.e. per K). A control without the daily cycle has the same discharge KGE and the stronger response (-429), so the gain
+comes from the energy balance and not from its hours. As donor on the country the model leaves 349 to 365 km2 in 2015 (inventory
+329, adopted set 333). Time for 63 years of the catchment: 90 s on one CPU thread and 4 to 10 s with the GPU, against 2 to 4 s with the
+degree-day model.
+
+Checks (tests in `glacier_hourly.rs`, `upstream-gpu/tests/glacier_hourly.rs`): the hours keep the daily mean temperature and
+radiation sum; water and energy of a band close every day within 1e-9 mm and MJ m-2 over ten years at three elevations, with
+non-negative stores; a clear day with a mean of 0 C melts by day and freezes at night; the fluxes of a surface at 0 C equal
+`turbulent::melting_surface`; the GPU agrees with the CPU on every adapter (gpu.md, section 6).
 
 ### Turbulent heat flux of the melting surface
 

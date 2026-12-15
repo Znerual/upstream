@@ -84,6 +84,8 @@ context: `docs/modules/lakes.md`, `water-use.md`, `quality.md`, `snow-glacier.md
 | RGI 7.0 via the Copernicus CDS (`insitu-glaciers-extent`, version `rgi_7_0`, vector) | NSIDC download needs an Earthdata login | CDS repackaging of RGI 7.0, licence **CC BY 4.0** (catalogue `license` field, DOI 10.24381/cds.553f1387); used by `pipeline/rgi_download.py` | verified 2026-11-23; shippable with attribution (RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz) | CDS catalogue entry, https://cds.climate.copernicus.eu/datasets/insitu-glaciers-extent |
 | PANGAEA mass balance series (Hintereisferner 10.1594/PANGAEA.818898, Vernagtferner 10.1594/PANGAEA.854639) | not checked | **CC BY 3.0** (license field of each dataset) | verified; used offline for calibration and validation only, not shipped; attribution in `docs/validation.md` | PANGAEA dataset headers |
 | Volume-area scaling constants | `V = 0.034 A^1.375` | unchanged; 10 km2 gives 0.81 km3 (test) | verified against `glacier.rs` doc and test | Bahr et al. 1997, J. Geophys. Res. 102(B9), 20355-20362 |
+| Surface temperature of snow by the equilibrium approach, `K_s` 0.02 m h-1, interacting depth 0.4 m, 450 kg m-3 | not used | Utah Energy Balance model, eqs. 44 to 46 and tables 1 and 2; a report of the Utah Water Research Laboratory, no code used | verified 2026-12-15 | Tarboton and Luce 1996 (report for the USDA Forest Service) |
+| Hourly temperature from the daily extremes, cosine with the maximum at 14:00 | not used | MELODIST eq. 1, method T1a; formula only, no code used | verified 2026-12-15 | Foerster et al. 2016, Geosci. Model Dev. 9, 2315-2333 |
 
 ## 5. Data licences (`docs/research/data.md` section 12)
 
