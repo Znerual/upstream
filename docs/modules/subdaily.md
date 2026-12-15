@@ -124,6 +124,13 @@ Nothing of the peaks was tuned (the lag from Kirpich and Hack, the filter consta
 peak to the daily maximum is within 7 % (Ois) and 16 % (Kleine Ybbs) of the observed; the level follows the daily
 model (Ois 20 % low in both). The outlet runoff changes by 0.1 %.
 
+This table is the state before the parameters were calibrated with the hourly step (2026-11-24); those parameters flattened
+the peaks (ratio 1.03 to 1.06). With the quick-flow paths and the shared storms (2026-12-15, section 2.1) the Greimpersdorf
+package gives 1.31 at Lunz and 1.25 at Ybbsitz in 2001-2019, observed 1.47 and 2.03. In the country the median ratio of
+110 gauges with 150 to 1,000 km2 is 1.64 in 2006-2019 (observed 1.56, before 1.02); 19 smaller gauges overshoot (2.35,
+observed 1.69). Tables by period and size: validation entry "Flood peaks: surface runoff and upper-zone quick flow with
+their own time constants".
+
 ## 5. Limits
 
 - The rain of the units is disaggregated independently, or identically within `storm_km2`: no storm cell moves across

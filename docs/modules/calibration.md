@@ -130,5 +130,7 @@ constants"):
 The Oetztal (glacier recipe) keeps its daily-step calibration; in the country donor its infiltration capacity is
 converted to the hourly reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the
 cascade). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
-calibration with the hourly step". Adopted so far: the Ybbs packages; the donors and the north-east zone are stored
-as candidates (`params/*/hourly/`) until the Bavarian zone and the seed step have run.
+calibration with the hourly step". Adopted: the hourly sets of 2026-11-25 in the Ybbs
+packages and the two foreign zones, the sets of 2026-12-15 in nine country donors. A recalibration of the Ybbs packages with
+the new bound gained nothing and is stored only (`params/catchments/*/hourly/bound1800-s*`). The foreign zones still have the
+old bound (486 and 498 mm/day) and no saturation share.
