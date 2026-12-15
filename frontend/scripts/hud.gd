@@ -313,14 +313,12 @@ func _fill_map_detail() -> void:
 	_label(_about_body, "The choice is remembered for the next start; the season you are in is not kept.", 12, DIM_TEXT, true)
 
 
-## The computing path of the About window: where the model runs and how many preview members.
+## The computing path of the About window: where the previews run and with how many members.
 func _compute_text() -> String:
 	var c: Dictionary = sim.compute_info()
 	var text: String = c.get("label", "Computing on the CPU")
 	if api != null:
 		text += "; previews with %d members" % int(c.get("members", 0))
-	if c.get("gpu", false):
-		text += "; every unit runs the hourly step"
 	return text + " (%s)" % c.get("reason", "")
 
 
@@ -332,7 +330,7 @@ func _compute_choice(parent: Control) -> void:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	parent.add_child(row)
-	Style.text(row, "Computing path at the next start", "label")
+	Style.text(row, "Previews at the next start", "label")
 	var options := OptionButton.new()
 	options.add_theme_font_size_override("font_size", 13)
 	for i in COMPUTE_CHOICES.size():
@@ -342,7 +340,7 @@ func _compute_choice(parent: Control) -> void:
 			options.select(i)
 	options.item_selected.connect(_on_compute_selected.bind(options))
 	row.add_child(options)
-	var note := "Automatic takes the graphics card when it allows larger preview ensembles."
+	var note := "The seasons always run on the processor, with the same results on every computer. Automatic takes the graphics card for the previews when they are faster or larger there."
 	if str(c.get("environment", "")) != "":
 		note += " UPSTREAM_COMPUTE=%s overrides the setting." % c["environment"]
 	_label(parent, note, 12, DIM_TEXT, true)

@@ -18,8 +18,8 @@
 //! - `cpu`: the CPU path. `gpu` or `auto`: the first discrete adapter, else the first integrated
 //!   one (software renderers are never used); none: the CPU path;
 //! - a short benchmark at the first start of a package on an adapter, once the game is complete
-//!   (cached in `<user cache>/compute.json`): one season of the preview as it runs (the scenario
-//!   basin, the preview's weather and targets) on both paths ([`choose`]). The GPU path gets the
+//!   (cached in `<user cache>/compute.json`): an ensemble of the preview as it runs (the scenario
+//!   basin, the preview's weather, targets and seasons) on both paths ([`choose`]). The GPU path gets the
 //!   members that fit into the budget's seconds, at least the CPU path's 24 and at most 200; with
 //!   `auto` it is taken when its preview lasts no longer than the CPU path's or stays within the
 //!   budget.
@@ -98,9 +98,9 @@ impl Default for Compute {
 /// Measured wall times of a preview ensemble (one of the two of a preview), seconds.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Probe {
-    /// CPU path: one member's season, with all threads busy (wall time of the run over its
-    /// member-seasons).
-    pub cpu_member_season_s: f64,
+    /// CPU path: one member over all seasons, with all threads busy (wall time of a run over its
+    /// members).
+    pub cpu_member_s: f64,
     /// GPU path: an ensemble of all seasons with `small` and with `large` members (equal when only
     /// one size was measured).
     pub gpu_small_s: f64,
@@ -150,8 +150,8 @@ impl Budget {
 impl Probe {
     /// Estimated seconds of a preview (two ensembles) on the CPU path with `members` members: the
     /// members of both wait in one queue (`ensemble::run_set`), so the threads stay busy.
-    pub fn cpu_preview_s(&self, members: usize, seasons: usize) -> f64 {
-        self.cpu_member_season_s * (2 * members * seasons) as f64
+    pub fn cpu_preview_s(&self, members: usize) -> f64 {
+        self.cpu_member_s * (2 * members) as f64
     }
 
     /// Estimated seconds of a preview on the GPU path with `members` members: two ensembles of
@@ -185,9 +185,7 @@ impl Probe {
         let members = self.gpu_members(budget);
         members > budget.cpu_members
             || self.gpu_preview_s(members)
-                <= budget
-                    .seconds
-                    .max(self.cpu_preview_s(budget.cpu_members, budget.seasons))
+                <= budget.seconds.max(self.cpu_preview_s(budget.cpu_members))
     }
 }
 
@@ -341,7 +339,7 @@ pub fn choose(
     let threads = std::thread::available_parallelism().map_or(1, usize::from);
     let id = crate::flood_cache::package_id(dir);
     // The version of the benchmark: a new one measures again.
-    let key = format!("preview 2 {id} {} {threads} threads", compute.adapter);
+    let key = format!("preview 4 {id} {} {threads} threads", compute.adapter);
     let mut cache = read_cache();
     let cached: Option<Probe> = cache
         .get("probes")
@@ -382,7 +380,7 @@ pub fn choose(
     };
     let members = probe.gpu_members(budget);
     let gpu_s = probe.gpu_preview_s(members);
-    let cpu_s = probe.cpu_preview_s(budget.cpu_members, budget.seasons);
+    let cpu_s = probe.cpu_preview_s(budget.cpu_members);
     if compute.setting == Setting::Auto && !probe.gpu_pays(budget) {
         compute = Compute::cpu(
             compute.setting,
@@ -404,9 +402,8 @@ pub fn choose(
     compute
 }
 
-/// Times the preview's ensemble on both paths over its first season and extends it to all seasons:
-/// what opens an ensemble (the copies of the members, the buffers of the adapter) is timed apart,
-/// because it is paid once.
+/// Times the preview's ensemble on both paths over all its seasons (a single season would not do: a
+/// spring costs a third more than the mean of the year).
 fn run_probe(
     basin: &Basin,
     outlet: usize,
@@ -415,10 +412,9 @@ fn run_probe(
     threads: usize,
     budget: &Budget,
 ) -> Result<Probe, String> {
-    let seasons = budget.seasons.max(1) as f64;
     let targets = [Target::Discharge(outlet), Target::Shortage];
-    let cfg = |members: usize, days: usize| {
-        let mut c = EnsembleConfig::new(members, 1, days, 1);
+    let cfg = |members: usize, seasons: usize, days: usize| {
+        let mut c = EnsembleConfig::new(members, seasons, days, 1);
         c.threads = threads;
         c
     };
@@ -434,25 +430,20 @@ fn run_probe(
             first
         })
     };
-    let gpu = |members: usize, days: usize| {
-        ensemble::run_batched(basin, history, &targets, &cfg(members, days), engine, true)
-            .map(|_| ())
+    let gpu = |c: &EnsembleConfig| {
+        ensemble::run_batched(basin, history, &targets, c, engine, true).map(|_| ())
     };
-    let gpu_ensemble_s = |members: usize| -> Result<f64, String> {
-        let open = time(&|| gpu(members, 1))?;
-        let season = time(&|| gpu(members, 91))?;
-        Ok(open + seasons * (season - open).max(0.0))
-    };
+    let seasons = budget.seasons.max(1);
+    // One member per thread: the memory traffic of all threads, as in a preview.
+    let cpu = cfg(threads, seasons, 91);
+    let cpu_s = time(&|| ensemble::run(basin, history, &targets, &cpu).map(|_| ()))?;
     // The pipelines of the adapter are built at the first use.
-    gpu(1, 2)?;
+    gpu(&cfg(1, 1, 2))?;
+    let gpu_ensemble_s = |members: usize| time(&|| gpu(&cfg(members, seasons, 91)));
     let small = budget.cpu_members.max(1);
     let gpu_small_s = gpu_ensemble_s(small)?;
-    // Two members per thread: the memory traffic of all threads, and the queue of a preview.
-    let cpu_members = 2 * threads;
-    let cpu_s =
-        time(&|| ensemble::run(basin, history, &targets, &cfg(cpu_members, 91)).map(|_| ()))?;
     let mut probe = Probe {
-        cpu_member_season_s: cpu_s / cpu_members as f64,
+        cpu_member_s: cpu_s / threads.max(1) as f64,
         gpu_small_s,
         gpu_large_s: gpu_small_s,
         small,
@@ -485,7 +476,7 @@ mod tests {
 
     fn probe(cpu_preview_s: f64, gpu_24_s: f64, large: usize, gpu_large_s: f64) -> Probe {
         Probe {
-            cpu_member_season_s: cpu_preview_s / (2 * 24 * 4) as f64,
+            cpu_member_s: cpu_preview_s / (2 * 24) as f64,
             gpu_small_s: 0.5 * gpu_24_s,
             gpu_large_s: 0.5 * gpu_large_s,
             small: 24,
@@ -498,7 +489,7 @@ mod tests {
         let gpu_faster = probe(8.0, 6.0, 24, 6.0);
         assert_eq!(gpu_faster.gpu_members(&BUDGET), 24);
         assert!((gpu_faster.gpu_preview_s(24) - 6.0).abs() < 1e-9);
-        assert!((gpu_faster.cpu_preview_s(24, 4) - 8.0).abs() < 1e-9);
+        assert!((gpu_faster.cpu_preview_s(24) - 8.0).abs() < 1e-9);
         assert!(gpu_faster.gpu_pays(&BUDGET));
         assert!(!probe(6.0, 8.0, 24, 8.0).gpu_pays(&BUDGET));
     }

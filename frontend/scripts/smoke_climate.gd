@@ -63,8 +63,7 @@ func _run() -> int:
 		var r: Dictionary = sim.last_season()
 		if is_nan(r["discharge"]) or r["discharge"] < 0.0 or is_nan(r["precipitation"]):
 			return _fail("implausible season " + label)
-		# The GPU path keeps the land stores in f32 (docs/modules/gpu.md): its seasons close to 1e-3 mm.
-		if absf(r["balance_error"]) > (1e-3 if sim.compute_info().get("gpu", false) else 1e-6):
+		if absf(r["balance_error"]) > 1e-6:
 			return _fail("water balance error " + str(r["balance_error"]) + " in " + label)
 		if seasons_csv != null:
 			var status: Dictionary = climate.status()

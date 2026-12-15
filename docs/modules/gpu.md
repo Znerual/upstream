@@ -11,11 +11,15 @@ engine, members in lockstep), `glacier_batch.rs` (the temperature-index glaciers
 energy balance), the day split in
 `basin.rs` (`Basin::begin_day`, the land phase, `Basin::finish_day`), `observe/ensemble.rs` (`run_batched`);
 `sim/upstream-gpu/src/land.rs` with `shaders/land.wgsl`, `cascade.wgsl`, `glacier.wgsl`; the game side in
-`sim/upstream-godot/src/compute.rs`. Tests: `sim/upstream-gpu/tests/land.rs`. Tools: the examples `season_bench`,
+`sim/upstream-godot/src/compute.rs` (path and members of the previews), `preview_weather.rs`, `preview_base.rs`. Tests: `sim/upstream-gpu/tests/land.rs`. Tools: the examples `season_bench`,
 `ensemble_bench`, `path_compare` and `flood_peaks` of `upstream-godot`. Validation: `docs/validation/` (entries "GPU
 core" and "Hourly step everywhere").
 
 ## 1. What runs where
+
+Since 2026-12-16 the GPU runs the **preview ensembles** only. The seasons, the spin-up, the flood record and the natural
+reference of the ecology run on the CPU on every machine (section 7 gives the reason), so a campaign has the same bits
+with and without an adapter.
 
 A basin day has three parts:
 
@@ -27,16 +31,14 @@ A basin day has three parts:
 3. `Basin::finish_day`: drains, storm-water basins, karst, water use, aquifer, wetlands, routing, lakes, sediment,
    quality, the record of the day, on the CPU.
 
-On the **GPU path** part 2 runs on the graphics adapter, part 3 stays on the CPU and receives the land fluxes and the
-glaciers' day as arrays. Without an engine the basin runs the CPU code of part 2 unchanged: the **CPU path** gives
-the same bits as before the split (outflow of every day, preview bands; both Ybbs packages and the country package,
-hashed against the base commit).
+On the **GPU path** of the previews part 2 runs on the graphics adapter, part 3 stays on the CPU and receives the land
+fluxes and the glaciers' day as arrays. Without an engine the basin runs the CPU code of part 2 unchanged.
 
-| Part | GPU path | CPU path |
+| Part of a preview | GPU path | CPU path |
 |---|---|---|
 | Land columns and tiles, layered soil | GPU (`land.wgsl`) | CPU |
-| Hourly rain (cascade) | GPU (`cascade.wgsl`), every unit | CPU, every unit (since 2026-11-25; before: units up to 150 km2 and towns with storm-water basins) |
-| Hourly infiltration excess | GPU, every unit | CPU, nested units |
+| Hourly rain (cascade), every unit | GPU (`cascade.wgsl`) | CPU |
+| Hourly infiltration excess | GPU | CPU |
 | Temperature-index glaciers | GPU (`glacier.wgsl`) | CPU |
 | Hourly glacier energy balance (off by default) | GPU (`glacier_hourly.wgsl`) in the calibration runs of `upstream-cli basin --glacier-gpu`; CPU in the game and the country model | CPU |
 | Glacier year end, radiation model, energy-balance snow with weather | CPU | CPU |
@@ -59,8 +61,8 @@ column and the sealed runoff; per tile the evapotranspiration.
 
 `LandEngine` opens a `LandRun` for a pack; a run keeps the state between steps and steps one day or a block of days.
 
-**One basin** (`LandHandle`, the game's season, the flood record, the natural reference of the ecology): the CPU
-state stays authoritative. Every day the tiles are synchronised to the columns on the CPU, the pack is rebuilt when
+**One basin** (`LandHandle`; until 2026-12-16 the game's season, now the tool `path_compare`, which checks the engine over
+decades of a package): the CPU state stays authoritative. Every day the tiles are synchronised to the columns on the CPU, the pack is rebuilt when
 its inputs changed (`PackKey`: parameters, compaction, land use, soakaways, CO2, glacier geometry), the state goes to
 the engine, the engine steps the day, and the state, the fluxes and the hours come back. Land-use change, the
 glacier year end, spin-up scaling and any day the engine cannot run (energy-balance snow with weather, an engine
@@ -68,10 +70,13 @@ error) work on the CPU state as before.
 
 **Many members** (`Lockstep`, the preview ensembles): the state stays on the engine. Where the coupling allows it
 (every member has an aquifer, so the CPU part of a day never writes into the land columns, and the hours are drawn
-on the engine) the land phase of a block of days runs at once; then every member runs the CPU part of those days
-one after the other, which keeps its data in the cache. A block ends before the glacier year end, which runs as a
-day of its own; after it the new glacier geometry and state go to the engine. Without an aquifer every day is a
-step and the columns go to the engine, which synchronises its tiles to them (`LandCover::sync_to_column`).
+on the engine) the land phase runs in blocks of up to 31 days. The engine works on a thread of its own, one block
+ahead: while the members run the CPU part of one block, each one day after the other (which keeps its data in the
+cache), the next block is formed and stepped, so the members wait for the first block only. Two blocks of outputs are in
+memory. A block ends with a season, because the ice and snow of the glaciers come back at the end of a block and the
+season's values read them, and before the glacier year end, which runs as a day of its own; after it the new glacier
+geometry and state go to the engine. Without an aquifer every day is a step and the columns go to the engine, which
+synchronises its tiles to them (`LandCover::sync_to_column`).
 
 ## 3. The kernels
 
@@ -105,37 +110,37 @@ remainder would change a discrete decision on the CPU, the host snaps it: a band
 has melted all of it at the year end. Built-in `exp`, `pow` and `cos` are used: the results stay within the
 tolerances below on NVIDIA and Intel.
 
-The smoke tests of the front end (`smoke.gd`, `smoke_climate.gd`) accept a season water balance error of 1e-3 mm on
-the GPU path (1e-6 mm on the CPU path).
-
 **Tolerances** (tests and packages, section 6): daily outflow of every unit within 5e-5 of the unit's peak; water
 balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier melt and ice volume within 1e-5.
 
 ## 4. In the game (`compute.rs`)
 
 - **Setting**: `UPSTREAM_COMPUTE=auto|cpu|gpu`, else the one saved from the About window
-  (`<user cache>/compute.json`), else `auto`. `cpu` runs the CPU path; `auto` and `gpu` take the first discrete
+  (`<user cache>/compute.json`), else `auto`. `cpu` runs the previews on the CPU; `auto` and `gpu` take the first discrete
   adapter, else the first integrated one (software renderers are never used); without one the CPU path runs. The
   unit tests of the game run the CPU path unless `UPSTREAM_COMPUTE` asks otherwise.
-- **GPU path**: the land engine is attached to the basin after the spin-up (which stays on the CPU), the hours are
-  drawn on the GPU and every unit runs the hourly step. The flood record of the player actions comes from the same
-  model (its cache key names the engine; it is kept in the user cache beside the CPU path's record,
-  `flood_cache.rs`), so the flood statistics and the game's floods agree.
-- **Preview members**: two benchmarks at the first start of a package on an adapter (cached per package, adapter
-  and thread count in `compute.json`). The first (`choose_members`, before the flood record, which comes from the
-  chosen path's model) times a few preview days of the game's basin on both paths and decides the path: with
-  `auto` the CPU path runs where the GPU path would allow fewer members than the CPU path. The second
-  (`fit_members`, once the game is complete) times one ensemble of the preview as it runs (the scenario basin
-  without an action, the preview's weather, targets and four seasons of 91 days, one run each after a warm-up)
-  on the CPU path with one member per thread and on the GPU path at two batch sizes, then at the estimate. The
-  GPU path takes as many members as fit into `gpu_budget_s` (3 s per preview, both ensembles) or into the CPU
-  path's own time for its 24 members where that is longer, at least 24, at most `gpu_members_max` (200)
-  (`regions/common/actions.toml`, `[preview]`). The first benchmark alone had timed the game's basin at load,
-  before the campaign attaches the rest of its water system: on the country package it estimated a preview at
-  about half its time.
-- **Interface**: the loading screen shows "Computing on <adapter>" or "Computing on the CPU" as soon as the path is
-  chosen; the About window has the row "Computing" (path, preview members, why) and the setting for the next start
-  (Automatic, Graphics card, Processor). The preview note names the member count.
+- **Choice of the path** (`choose`): one benchmark at the first start of a package on an adapter, once the game is
+  complete, cached per package, adapter and thread count in `compute.json`. It runs the ensemble of the preview itself
+  (the scenario basin without an action, the preview's weather, targets and four seasons): on the CPU with one member per
+  thread, on the GPU with 24 members and, where the budget allows more, with a larger batch. (Timing one season and
+  counting it four times overestimated the CPU path by half: a spring costs more than the mean of the year.)
+  With `auto` the GPU path is taken when its preview lasts no longer than the CPU path's, stays within
+  `gpu_budget_s`, or has more members within it.
+- **Preview members** of the GPU path: as many as fit into `gpu_budget_s` (3 s per preview, both ensembles), at least
+  the CPU path's 24, at most `gpu_members_max` (200) (`regions/common/actions.toml`, `[preview]`). On a large package,
+  where 24 members take longer than the budget, a faster path shortens the wait; it does not add members.
+- **Work shared between previews**, on both paths. The weather of the preview is formed when a member first reads a day
+  and kept for the season (`preview_weather.rs`): 24 members read at most 96 of the about 300 seasons of the record. The
+  ensemble without the action is the same for every action the player looks at within a season: its bands are kept under
+  the SHA-256 of the whole serialised basin, the weather and the configuration (`preview_base.rs`), so every later
+  preview of the same state runs one ensemble instead of two.
+- **CPU path**: the members of both ensembles wait in one queue (`ensemble::run_set`), so that cores of different speed
+  stay busy. On both paths the members allocate only the totals of the water use (`water_use/totals.rs`), not the record
+  of every claim that the game shows, with the same bits.
+- **Flood record**: one record serves every machine, the one the package ships (section 6).
+- **Interface**: the loading screen shows "Computing on the CPU" or "Computing on the CPU, previews on <adapter>"; the About
+  window has the row "Computing" (path, preview members, why) and the setting for the next start (Automatic, Graphics
+  card, Processor). The preview note names the member count.
 
 ## 5. Measurements
 

@@ -31,7 +31,8 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 - the state of the interface: the histories of the charts, the map view, the front pages and views already seen.
 
 Not saved: caches, handles of the GPU, and facts derived from the state (`Campaign::publish_facts` computes them again).
-The GPU path sends the whole land state to the device every day, so the device holds no state between seasons.
+The seasons run on the CPU on every machine; a graphics adapter only runs previews (`docs/modules/gpu.md`), so no device
+holds state of a campaign.
 
 A campaign is saved between two seasons only. The open plan before Next season is part of it.
 
@@ -101,7 +102,7 @@ The file is written completely under a temporary name beside the target, synchro
 | Save of another package | The game loads it with that package when it lies beside the present one, else it says that the map is not installed |
 | Package with other units, links, layers or a longer weather record | Refused |
 | Package exported again, changed region tables, another build of the game | Warning; the player may load anyway |
-| The other computing path (CPU, GPU) | Notice after the load; the hourly step follows the present path |
+| Seasons computed on the GPU (possible until 2026-12-15) | Notice after the load; the seasons go on on the CPU |
 
 ## 5. Accuracy, size and time
 
@@ -112,7 +113,7 @@ cargo run --release -p upstream-godot --bin save_check -- compare data/export/yb
 plays 300 seasons with orders, laws, research and stations, saves with an open plan, plays 20 more, lets a new process load the
 file and play the same 20, and compares checksums per season: the daily outflow of every unit, the country state, the
 score, the derived facts and the whole state of campaign, game and basin. `UPSTREAM_COMPUTE=cpu|gpu` sets the
-path, `UPSTREAM_DEV_KEEP_OFFICE=1` keeps a campaign with odd orders in office, `UPSTREAM_SAVE_DUMP=DIR` writes both final states
+path of the previews (until 2026-12-15 also of the seasons), `UPSTREAM_DEV_KEEP_OFFICE=1` keeps a campaign with odd orders in office, `UPSTREAM_SAVE_DUMP=DIR` writes both final states
 for a comparison by hand.
 
 Results of 2026-12-15 (`docs/validation.md`; machine under heavy load, `UPSTREAM_DEV_KEEP_OFFICE=1`):
@@ -131,8 +132,8 @@ Results of 2026-12-15 (`docs/validation.md`; machine under heavy load, `UPSTREAM
 
 "Identical" covers every bit of the checksums above, on the GPU path too: the tolerance is zero. The time to load
 includes reading the package. Neither the spin-up nor the flood record is computed again, because the save holds the
-results of both. A save of one path loads on the other; the campaign then goes on with the small differences between
-the two paths (`docs/modules/gpu.md`).
+results of both. The rows "GPU" are from the time when the seasons could run on the GPU; since then a campaign has the
+same bits with and without an adapter, and a save goes on identically on another machine.
 
 ## 6. In the game
 

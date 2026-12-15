@@ -260,8 +260,7 @@ impl Continuation {
             conditioning: &[],
         };
         let per_day = package.units() * VARS;
-        let mut out = Vec::with_capacity(years);
-        for k in 0..years {
+        let year = |k: usize| {
             let mut state = start_state.clone();
             let mut g = self.generator.generate_until(
                 &mut state,
@@ -282,8 +281,31 @@ impl Continuation {
                     co2_rise_ppm,
                 );
             }
-            out.push(days);
-        }
+            days
+        };
+        // Every year has a random stream of its own: the threads take them in turn.
+        let threads = std::thread::available_parallelism()
+            .map_or(1, usize::from)
+            .clamp(1, years.max(1));
+        let mut out = vec![Vec::new(); years];
+        std::thread::scope(|s| {
+            let year = &year;
+            let workers: Vec<_> = (0..threads)
+                .map(|t| {
+                    s.spawn(move || {
+                        (t..years)
+                            .step_by(threads)
+                            .map(|k| (k, year(k)))
+                            .collect::<Vec<_>>()
+                    })
+                })
+                .collect();
+            for w in workers {
+                for (k, days) in w.join().expect("weather generator") {
+                    out[k] = days;
+                }
+            }
+        });
         Ok(out)
     }
 }

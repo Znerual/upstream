@@ -109,6 +109,10 @@ Measured speed (release, 16 cores, synthetic 23-unit tree): 50 members x 1 seaso
 debug build takes 35 and 120 ms on one thread. Test:
 `cargo test --release -p upstream-sim ensemble_speed -- --ignored --nocapture`.
 
+`ensemble::run_set` runs several ensembles with the same members (a preview with and without an action) over one queue
+of members. The weather comes from a `Weather`: a stored history, or a source that forms a day when a member first
+reads it (`sim/upstream-godot/src/preview_weather.rs`).
+
 `ensemble::run_batched` runs the same ensemble with the land phase of all members as one batch on a land engine (the
 GPU, `docs/modules/gpu.md`): the members draw the same perturbations and weather, their season values agree with
 `run` within the engine's f32 precision.
