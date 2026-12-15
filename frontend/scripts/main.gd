@@ -48,6 +48,7 @@ extends Node3D
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
+const Audio := preload("res://scripts/audio.gd")
 const Hud := preload("res://scripts/hud.gd")
 const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
@@ -218,6 +219,7 @@ func _ready() -> void:
 	hud.intro_requested.connect(intro.open)
 	if Intro.wanted():
 		intro.open()
+	Audio.attach(self, sim)
 
 	var shot := OS.get_environment("UPSTREAM_SCREENSHOT")
 	if shot != "":
@@ -313,6 +315,7 @@ func _advance(refresh := true) -> void:
 	var played: bool = actions.advance() if actions != null else sim.advance_season()
 	if played:
 		hud.record_season()
+		Audio.on_season(sim.last_season())
 	if not refresh:
 		return  # screenshot runs of many seasons redraw once at the end
 	views.refresh()

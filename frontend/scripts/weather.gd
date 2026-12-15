@@ -22,6 +22,7 @@ signal finished
 
 const Style := preload("res://scripts/style.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Audio := preload("res://scripts/audio.gd")
 
 ## Seconds a day plays, and a storm day hour by hour.
 const DAY_SECONDS := 0.1
@@ -307,6 +308,7 @@ func stop() -> void:
 
 func _stop_silently() -> void:
 	playing = false
+	Audio.on_weather_end()
 	set_process(false)
 	terrain_material.set_shader_parameter("weather_on", false)
 	if _panel != null:
@@ -532,6 +534,7 @@ func _date_text(day: int) -> String:
 
 
 func _show_day(day: int) -> void:
+	Audio.on_weather_day(_data, day, _slow.has(day))
 	_headline.text = Style.units(headline(day))
 	_dateline.text = Style.units(_date_text(day))
 	if _chart.visible:
@@ -582,6 +585,7 @@ func _update_marks(at: float) -> void:
 			continue
 		if not _triggered.has(i):
 			_triggered[i] = _elapsed if not _frozen else due
+			Audio.on_weather_event(e["kind"])
 		var age := _elapsed - float(_triggered[i])
 		var alpha := 1.0 - smoothstep(EVENT_SECONDS * 0.6, EVENT_SECONDS, age)
 		alpha *= smoothstep(0.0, 0.25, age + 0.05)

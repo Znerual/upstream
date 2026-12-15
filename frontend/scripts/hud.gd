@@ -34,6 +34,7 @@ const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Audio := preload("res://scripts/audio.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
 const Chart := preload("res://scripts/chart.gd")
 ## Key figures of the front page: quantity and unit of their history charts.
@@ -261,6 +262,7 @@ func _fill_about() -> void:
 	if basin is Dictionary:
 		period = "%s to %s" % [basin.get("first_date", "?"), basin.get("last_date", "?")]
 	_label(_about_body, catchment, 15)
+	Audio.settings_into(_about_body)
 	var rows := [
 		["Area", "%.0f km2 in %d unit catchments, %.0f km2 of them governed by the player" % [sim.area_km2(), sim.unit_count(), sim.own_area_km2()]],
 		["Weather record", period + "; simulated weather after it where the package has a climate layer"],
@@ -986,6 +988,7 @@ func show_summary() -> void:
 			Style.text(_summary_box, line, "small", true)
 		_summary_buttons()
 		_summary_panel.visible = true
+		Audio.cue("page")
 		return
 	# The front-page teaser: the lead story of the season and its place on the map.
 	var stories := season_stories()
@@ -1002,6 +1005,7 @@ func show_summary() -> void:
 		Style.text(_summary_box, "%d more stor%s in the season report." % [more, "y" if more == 1 else "ies"], "caption")
 	_summary_buttons()
 	_summary_panel.visible = true
+	Audio.cue("warn" if level >= Style.Level.CRITICAL else "page")
 	focus_requested.emit(lead["units"], lead["kicker"], lead["callout"])
 
 
