@@ -86,18 +86,18 @@ compaction_classes = 2.0
 karst_retention = 1.0
 # Share of the sediment in water draining through a wetland that settles there (estimate).
 wetland_trap = 0.7
-# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 1500, with the transport
-# below against the eHYD suspended loads 2008-2023 (docs/validation/, sediment entry); the Rofenache
+# Suspended sediment of glacier runoff (glacial flour), mg/L: calibrated, 2000, with the transport
+# below against the eHYD suspended loads 2008-2023 (docs/validation/, entry 2026-12-15 on the sediment trapping); the Rofenache
 # at Vent (48 percent glacier) carries 3058 t/km2/yr.
-glacier_ssc_mg_l = 1500.0
+glacier_ssc_mg_l = 2000.0
 
 [transport]
 # c_max = c_sp v^sp_exp, t/m3 at the peak velocity (SWAT2009 Theoretical Documentation, eqs. 7:2.2.1
 # to 7:2.2.5; SPCON 0.0001 to 0.01, default 0.0001; SPEXP 1 to 2, 1.5 in the original Bagnold;
 # verified).
-# Calibrated: 0.004 (with glacier_ssc_mg_l and channel_erodibility on half of the eHYD gauges, validated on
-# the other half; docs/validation/, entry 2026-11-25-02).
-c_sp = 0.004
+# Calibrated: 0.0015 (with glacier_ssc_mg_l and channel_erodibility on half of the eHYD gauges, validated on
+# the other half; docs/validation/, entry 2026-12-15 on the sediment trapping).
+c_sp = 0.0015
 sp_exp = 1.5
 # At-a-station exponent of velocity on discharge, Leopold and Maddock 1953 (USGS PP 252; mean of the
 # rivers studied, recollection).
@@ -106,9 +106,9 @@ velocity_exponent = 0.34
 # in a reach of the reference gradient, scaled by the reach gradient (the slope in the bed shear
 # stress; estimate) and by the excess shear stress (Q / Q_c)^0.4 - 1 above the critical flow
 # Q_c = critical_flow_ratio times the mean flow (estimate: the bed moves in floods, low flow is
-# clear). Calibrated: 0.04 at 1 percent, times the lithology factor of the unit (split-sample scan,
-# docs/validation/, entry 2026-11-25-02).
-channel_erodibility = 0.04
+# clear). Calibrated: 0.15 at 1 percent, times the lithology factor of the unit (split-sample scan,
+# docs/validation/, entry 2026-12-15 on the sediment trapping).
+channel_erodibility = 0.15
 reference_slope = 0.01
 critical_flow_ratio = 2.0
 # Start of the running mean flow, mm per day over the upstream area (estimate; it follows the flow).
@@ -119,9 +119,6 @@ mean_flow_days = 365.0
 # Dry bulk density of lake and reservoir deposits, t/m3: initial weight of silt in a submerged
 # reservoir, 1120 kg/m3 (Lara and Pemberton 1965; recollection, not verified).
 density_t_m3 = 1.1
-# Utilised share of the capacity in the residence time of the trap efficiency (Voeroesmarty et al.
-# 1997, IAHS Publ. 245, 261-273; verified).
-reservoir_volume_factor = 0.67
 # Suspended sediment per turbidity unit, mg/L per NTU: SSC = a T^b with b about 1 at Swiss Alpine
 # stations, a = 1.549, b = 1.027 at Porte du Scex (van Hamel et al. 2025, HESS 29, 2975-2995 and
 # supplement; verified). Station fits range from 0.43 to 9.07.

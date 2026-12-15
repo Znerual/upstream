@@ -93,7 +93,11 @@ pub struct Flow {
 impl Flow {
     pub fn new(dem: &Grid<f64>) -> Self {
         let filled = terrain::fill_depressions(dem);
-        let dirs = terrain::flow_directions(&filled);
+        Self::from_directions(terrain::flow_directions(&filled))
+    }
+
+    /// Flow on given D8 directions, for example those of a river network that was burnt in.
+    pub fn from_directions(dirs: Grid<u8>) -> Self {
         let order = terrain::upstream_first_order(&dirs);
         let mut cells = vec![0.0; dirs.data.len()];
         for &i in &order {
@@ -241,6 +245,46 @@ pub fn stream_banks(
         .collect()
 }
 
+/// Main channel of every unit: from its outlet cell (`outlet`, `None` for none) up the largest
+/// inflowing cell to the border of the unit or to the channel head (upstream area `channel_area_m2`),
+/// as (length in m, gradient in m/m: the drop between the two ends over that length). Zero length
+/// where the channel is a single cell.
+pub fn main_channels(
+    flow: &Flow,
+    dem: &Grid<f64>,
+    label: &[u32],
+    outlet: &[Option<usize>],
+    cell_m: f64,
+    channel_area_m2: f64,
+) -> Vec<(f64, f64)> {
+    let channel_cells = channel_area_m2 / (cell_m * cell_m);
+    let (rows, cols) = (flow.dirs.rows as isize, flow.dirs.cols as isize);
+    let up = |i: usize| -> Option<usize> {
+        let (r, c) = (i as isize / cols, i as isize % cols);
+        D8.iter()
+            .map(|(dr, dc)| (r + dr, c + dc))
+            .filter(|&(rr, cc)| rr >= 0 && cc >= 0 && rr < rows && cc < cols)
+            .map(|(rr, cc)| (rr * cols + cc) as usize)
+            .filter(|&j| terrain::downstream(&flow.dirs, j) == Some(i))
+            .max_by(|&a, &b| flow.cells[a].total_cmp(&flow.cells[b]))
+            .filter(|&j| label[j] == label[i] && flow.cells[j] >= channel_cells)
+    };
+    outlet
+        .iter()
+        .map(|&o| {
+            let Some(o) = o else { return (0.0, 0.0) };
+            let (mut i, mut length) = (o, 0.0);
+            while let Some(j) = up(i) {
+                length += flow.width_and_length(j, cell_m).1;
+                i = j;
+            }
+            let drop = dem.data[i] - dem.data[o];
+            let gradient = if length > 0.0 { drop / length } else { 0.0 };
+            (length, gradient)
+        })
+        .collect()
+}
+
 /// Per unit and land-cover group: land cells and the sums of `K LS` and `K LS SDR`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GroupFactors {
@@ -381,6 +425,22 @@ mod tests {
         assert!((s[0].0 - 18.0 * 0.1).abs() < 1e-9, "{:?}", s);
         // The west and middle columns touch the fields, the east column does not.
         assert!((s[0].1 - 2.0 / 3.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn main_channel_runs_up_to_the_unit_border_or_the_channel_head() {
+        let (rows, cols, cell) = (10, 3, 100.0);
+        let dem = plane(rows, cols, cell, 0.05);
+        let flow = Flow::new(&dem);
+        // Unit 0 is rows 0 to 5, unit 1 the rest; the outlets lie in the middle column.
+        let label: Vec<u32> = (0..rows * cols).map(|i| u32::from(i / cols > 5)).collect();
+        let outlets = [Some(5 * cols + 1), Some(9 * cols + 1), None];
+        // Channels from 3 cells: rows 2 and below.
+        let m = main_channels(&flow, &dem, &label, &outlets, cell, 3.0 * cell * cell);
+        // Unit 0 from its channel head in row 2, unit 1 from its border in row 6.
+        assert!((m[0].0 - 300.0).abs() < 1e-9 && (m[0].1 - 0.05).abs() < 1e-9);
+        assert!((m[1].0 - 300.0).abs() < 1e-9 && (m[1].1 - 0.05).abs() < 1e-9);
+        assert_eq!(m[2], (0.0, 0.0));
     }
 
     #[test]
