@@ -7,7 +7,20 @@ historic record; your decisions, your neighbours' decisions and global emissions
 diverge. A scientifically grounded climate, land and hydrology simulation runs underneath a
 top-down low-poly map.
 
-Status: design phase, simulation v0 and a first front-end vertical slice (Ybbs map and season loop).
+Status (2026-12-15): playable, not released. The simulation roadmap of `docs/design.md` section 9 is built: terrain and river
+network, groundwater and karst springs, lakes, reservoirs and wetlands, sectoral water demand and allocation, snow, glaciers,
+layered soil and land cover, water quality and waterborne disease, a climate layer (FaIR, pattern scaling, EURO-CORDEX
+precipitation), an observation model with forecast ensembles, a stochastic weather generator for the years after the record,
+a society model (budget, interest groups, laws, diplomacy, neighbours), the whole country as one connected model, land use and
+moisture recycling, floodplains and storm water, hydropower, erosion and sediment, river ecology, an hourly step for small
+catchments, virtual water and food trade, managed aquifer recharge, land levers and river ice with Alpine hazards. The front end
+plays a season per turn from 1950 on the ink-on-paper map: views, the weather of each season on the map, build, research, law,
+supply and budget windows, a newspaper of historic world events, a climate window and now a procedural soundscape. Game
+packages exist for the Ybbs at Opponitz and at Greimpersdorf, the Oetztaler Ache and the whole of Austria (10 km and 5 km
+units). `scripts/release.sh` builds a self-contained Linux x86_64 release folder and archive. Not done: saving and loading a
+game, campaign goals, scenarios and a debrief (in progress on separate branches), a Windows build, a listening test of the
+sound, and the choice of a licence (an owner decision; `CREDITS.md` lists the attributions and the data that restrict a public
+release). The open points are in `docs/design.md` section 10.
 
 ## Layout
 
@@ -19,7 +32,11 @@ Status: design phase, simulation v0 and a first front-end vertical slice (Ybbs m
 | `sim/upstream-sim/` | Engine-independent Rust simulation crate |
 | `sim/upstream-cli/` | Command-line runner for the simulation |
 | `sim/upstream-godot/` | Godot 4 GDExtension (godot-rust) adapting the simulation and the terrain package |
-| `frontend/` | Godot 4 project: low-poly map, season loop UI (see `frontend/README.md`) |
+| `frontend/` | Godot 4 project: low-poly map, season loop UI, sound (see `frontend/README.md`) |
+| `regions/` | Region tables and configuration (`common/`, `austria/`); shipped with a release |
+| `pipeline/` | Offline data pipeline (Python through `uv`) that builds the game packages |
+| `scripts/` | Setup, play, release (`release.sh`) and sound generation (`make_sounds.py`) |
+| `CREDITS.md` | Data sources, fonts, pictures and software licences of what a release ships, with attribution texts and flags |
 
 ## Build and test
 
@@ -58,3 +75,15 @@ frontend/check.sh                # the gates of the front end
 ```
 
 See `frontend/README.md` for the toolchain, controls, the headless smoke test and screenshots.
+
+## Release build
+
+```sh
+scripts/release.sh                       # build/release/upstream-<version>-<commit>-linux-x86_64/ and .tar.xz
+scripts/release.sh --package ybbs-opponitz --package austria
+```
+
+The script exports the game with the preset of `frontend/export_presets.cfg`, builds the library with the paths of the
+build machine removed, and adds `regions/`, the chosen packages from `data/export/`, `CREDITS.md`, licence texts and a README.
+The first run downloads the official Godot export templates into `.release-tools/` (documented in the script). Nothing is
+published, tagged or uploaded by it.
