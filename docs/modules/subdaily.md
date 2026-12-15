@@ -81,13 +81,16 @@ Mays 1988, Applied Hydrology, section 8.5):
    store is the water that entered the daily store, recovered from its outflow. The scheme of point 4 sends the outflow
    of the daily store through `24 k0` hours once more, which delays it twice.
 3. **Karst**: in the karst share of a unit both components pass the conduits with the calibrated conduit coefficient.
-4. **Network**: the deviation of each unit's quick flow from its daily mean moves down the network with the storage
-   coefficient of the daily routing, `K = L / v`. Routing is linear, so the deviations add to the daily flows. A water
-   body passes only the share of the flow that bypasses it.
+4. **Network**: the hourly quick flow of the units upstream passes each reach by Muskingum-Cunge with the channel
+   geometry of `upstream_sim::channel` (celerity `(5/3) v` at the mean discharge of the run so far, renewed once a year;
+   slope from the outlet elevations); the unit's own quick flow joins at the outlet, since the lag of point 1 covers
+   its way. The velocity of the daily routing is not used: fitted at a daily step it also stands for hillslope and
+   small-channel storage (0.10 to 0.20 m/s in seven of the twelve country donors, near the lower bound 0.1), so a
+   10 km reach would hold a flood wave for a day. A water body passes only the share of the flow that bypasses it.
 
-Only deviations with a daily mean of zero are added (reduced where an hour would fall below zero), so the daily outflow
-of every unit is that of the daily model bit for bit (test `quick_flow_paths_keep_the_daily_model`). The paths add no
-calibrated parameter.
+The hours of a unit are its daily outflow plus the deviation of the quick flow from its mean of the day, reduced as a
+whole where an hour would fall below zero. The daily outflow of every unit is therefore that of the daily model bit for
+bit (test `quick_flow_paths_keep_the_daily_model`). The paths add no calibrated parameter.
 
 The river network itself stays daily. Units without nesting, and basins without the layer, run the daily
 model unchanged (test `nested_units_shed_more_storm_runoff_and_keep_the_balance`: water balance closed, an unnested
@@ -127,8 +130,9 @@ model (Ois 20 % low in both). The outlet runoff changes by 0.1 %.
   units, no areal reduction.
 - With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
   within the same day are not routed by the hour.
-- With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, reaches with Muskingum-Cunge routing
-  use `K = L / v` for the deviations, and karst units are damped by the conduit coefficient, whose lower bound is
-  0.5 days.
+- With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit
+  coefficient, whose lower bound is 0.5 days, and a donor with little water above the upper-zone threshold (`k0` and
+  the threshold at their upper bounds) has little quick flow to shape: its flood leaves as interflow, even over the
+  day.
 - Snowmelt keeps its daily rate; the hourly shares act on rain.
 - The storm-water basins of 1950s towns are tiny (almost no sealed area), so the throttle shows only in later decades.
