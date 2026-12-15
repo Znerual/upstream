@@ -433,8 +433,9 @@ layer, quality module, front end) are done; section 9 holds their results. What 
    data sources, fonts, pictures and Rust crates that a release ships, with their licences and required attribution texts, and
    flags what forbids or restricts shipping a package publicly (the flags must be settled before any public upload).
 2. A first public release: `scripts/release.sh` builds the Linux x86_64 archive (Ybbs at Opponitz about 49 MB); nothing is
-   published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data before compression), a Windows build
-   (steps in the header of `scripts/release.sh`) and a macOS build.
+   published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data, about 1.0 GB as an archive), a run of
+   the Windows build (`scripts/release.sh --platform windows` cross-compiles and exports it; it was never run) and a macOS
+   build.
 3. Listening test of the sound (`docs/modules/audio.md`): the files were generated and measured, never heard.
 4. Saving and loading a game, campaign goals, scenarios, a sandbox mode and a debrief: in progress on separate branches
    (2026-12-15).
