@@ -51,6 +51,7 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::Path;
+use std::sync::Arc;
 
 use upstream_game::{
     Config, CountryState, Decisions, SeasonSummary, TurnResult,
@@ -66,9 +67,8 @@ use upstream_game::{
 };
 use upstream_sim::{
     basin::Basin,
-    land::Forcing,
     observe::{
-        ensemble::{self, Band, EnsembleConfig, Target},
+        ensemble::{self, Band, Case, EnsembleConfig, Target},
         knowledge::{Blocked, KnowledgeTree},
         stations::Location,
     },
@@ -82,6 +82,8 @@ use crate::landscape::Setup;
 use crate::landscape_actions::{LandscapeActions, LandscapeRules};
 use crate::load_progress::{Progress, Stage};
 use crate::ownership::{NeighbourShare, Ownership};
+use crate::preview_base::{self, PreviewBase};
+use crate::preview_weather::{PreviewWeather, PreviewYears};
 use crate::water::{
     ActionParams, DemandRow, DemandTable, Infrastructure, PipelineAsset, ReservoirAsset,
     SeasonSetup, SupplyReport, TreatmentLevel, WaterModel, consumptive_fractions,
@@ -665,7 +667,8 @@ pub struct Campaign {
     start_demand: Vec<DemandRow>,
     reserve_prev_m3: f64,
     last: Option<SeasonOutcome>,
-    history: Option<Vec<Vec<Vec<Forcing>>>>,
+    history: Option<Arc<PreviewYears>>,
+    preview_base: PreviewBase,
     units: usize,
     /// Sandbox lever: factor on every water demand (1 = the demand table).
     stress: f64,
@@ -883,6 +886,7 @@ impl Campaign {
             reserve_prev_m3: 0.0,
             last: None,
             history: None,
+            preview_base: PreviewBase::default(),
             units,
             stress: 1.0,
             scape,
@@ -983,21 +987,16 @@ impl Campaign {
             // after the fit, and the hourly flash floods of the dry eastern units met statistics
             // of the daily model (return periods of 1e12 years and 1 bn EUR of repairs a year on
             // the country package).
-            // The path of the computation (`compute.rs`) is chosen here too: the GPU path nests
-            // every unit and its record must come from that model.
             &|game| {
                 game.flood_record_tables =
                     crate::flood_cache::tables_fingerprint(regions_dir, region);
                 crate::subdaily_game::attach(game, regions_dir, region)?;
                 let cascade = game.basin().subdaily.as_ref().map(|s| s.cascade.clone());
-                let compute = crate::compute::open(
+                game.compute = crate::compute::open(
                     crate::compute::setting(),
                     cascade.as_ref(),
                     preview_members,
                 );
-                crate::compute::attach(game, compute);
-                progress.within(1.0, || "choosing the computing path".into());
-                crate::compute::choose_members(game, package_dir, &budget);
                 Ok(())
             },
             saved.is_some(),
@@ -1040,13 +1039,15 @@ impl Campaign {
             progress.within(0.5, || "putting the saved state back".into());
             saved.restore(&mut campaign, &mut game)?;
         }
-        // The preview members of the GPU path, from a preview ensemble of the complete game.
+        // The path and the members of the previews, from a preview ensemble of the complete game.
         if game.compute.is_gpu() {
             progress.within(1.0, || "timing the preview".into());
             let inputs = campaign.inputs.clone();
             let (basin, _) = campaign.scenario(&game, None, &inputs);
             let history = campaign.preview_history(&game)?;
-            crate::compute::fit_members(&mut game, package_dir, &budget, &basin, &history);
+            let chosen = crate::compute::choose(&game, package_dir, &budget, &basin, &history);
+            drop(history);
+            game.compute = chosen;
         }
         Ok((campaign, game))
     }
@@ -3065,35 +3066,26 @@ impl Campaign {
 
     // ----- preview -----------------------------------------------------------------------
 
-    fn history(&mut self, game: &Game) -> &Vec<Vec<Vec<Forcing>>> {
-        if self.history.is_none() {
-            let p = game.package();
-            let mut years: Vec<Vec<Vec<Forcing>>> = Vec::new();
-            let mut current_year = None;
-            for (d, date) in p.dates.iter().enumerate() {
-                if current_year != Some(date.year) {
-                    years.push(Vec::new());
-                    current_year = Some(date.year);
-                }
-                years.last_mut().expect("pushed").push(p.forcing(d));
-            }
-            self.history = Some(years);
-        }
-        self.history.as_ref().expect("set")
-    }
-
-    /// History for the preview ensembles: with a climate (`climate_game.rs`) the record years warmed
+    /// Weather of the preview ensembles: with a climate (`climate_game.rs`) the record years warmed
     /// to the current game year, or synthetic years of the weather generator where the preview
     /// reaches past the record; else the plain record years.
-    fn preview_history(&mut self, game: &Game) -> Result<Vec<Vec<Vec<Forcing>>>, String> {
+    fn preview_history<'g>(&mut self, game: &'g Game) -> Result<PreviewWeather<'g>, String> {
+        let p = game.package();
         match game.climate.as_ref() {
             Some(c) => c.preview_history(
-                game.package(),
+                p,
                 game.cursor(),
                 self.params.preview.seed,
                 self.params.preview.seasons,
             ),
-            None => Ok(self.history(game).clone()),
+            None => Ok(self
+                .history
+                .get_or_insert_with(|| {
+                    Arc::new(PreviewYears::record(p, p.dates.len(), |year| {
+                        (0.0, p.pet_co2_rise(year))
+                    }))
+                })
+                .view(p, &[])),
         }
     }
 
@@ -3199,12 +3191,6 @@ impl Campaign {
             pr.members
         };
         let cfg = EnsembleConfig::new(members, pr.seasons, 91, pr.seed);
-        let run_ensemble = |basin: &Basin, targets: &[Target]| match &game.compute.engine {
-            Some(engine) => {
-                ensemble::run_batched(basin, &history, targets, &cfg, engine.as_ref(), true)
-            }
-            None => ensemble::run(basin, &history, targets, &cfg),
-        };
         let mut targets = vec![Target::Discharge(outlet), Target::Shortage];
         let base_n = targets.len();
         let (with_basin, extra) = with;
@@ -3230,11 +3216,46 @@ impl Campaign {
             }
             _ => {}
         }
-        let e_with = run_ensemble(&with_basin, &targets)?;
-        let e_without = run_ensemble(
-            &without,
-            &targets[..if both { targets.len() } else { base_n }],
-        )?;
+        // The ensemble without the action serves every preview of the same state (`preview_base.rs`).
+        let key = preview_base::Key::new(&without, history.source(), &cfg);
+        let base_targets = preview_base::targets(outlet, self.units);
+        let with_case = Case {
+            basin: &with_basin,
+            targets: &targets,
+        };
+        let without_case = Case {
+            basin: &without,
+            targets: &base_targets,
+        };
+        let kept = self.preview_base.get(key.as_ref());
+        let cases = if kept.is_some() {
+            vec![with_case]
+        } else {
+            vec![with_case, without_case]
+        };
+        let mut runs = match &game.compute.engine {
+            Some(engine) => cases
+                .iter()
+                .map(|c| {
+                    ensemble::run_batched(c.basin, &history, c.targets, &cfg, engine.as_ref(), true)
+                })
+                .collect::<Result<Vec<_>, _>>()?,
+            None => ensemble::run_set(&cases, &history, &cfg)?,
+        }
+        .into_iter();
+        let e_with = runs.next().expect("the ensemble with the action");
+        let without_bands = match (kept, runs.next()) {
+            (Some(bands), _) => bands,
+            (None, Some(e)) => {
+                self.preview_base.keep(key, &e);
+                e.bands
+            }
+            (None, None) => unreachable!("the ensemble without the action ran"),
+        };
+        let without_bands = |target: &Target| {
+            let at = base_targets.iter().position(|t| t == target);
+            &without_bands[at.expect("a target of every reference ensemble")]
+        };
         let factor = {
             let owned = game.knowledge.owned();
             game.knowledge.tree.band_width(
@@ -3272,7 +3293,10 @@ impl Campaign {
             series.push(PreviewSeries {
                 label: name.clone(),
                 unit: unit.clone(),
-                without: e_without.bands[i].iter().map(|b| scale(b, f)).collect(),
+                without: without_bands(&targets[i])
+                    .iter()
+                    .map(|b| scale(b, f))
+                    .collect(),
                 with: e_with.bands[i].iter().map(|b| scale(b, f)).collect(),
             });
         }
@@ -3283,7 +3307,7 @@ impl Campaign {
                 label: name.clone(),
                 unit: unit.clone(),
                 without: if both {
-                    e_without.bands[base_n + j]
+                    without_bands(&targets[base_n + j])
                         .iter()
                         .map(|b| scale(b, f))
                         .collect()
@@ -3812,7 +3836,7 @@ fn measurand_words(m: upstream_sim::observe::stations::Measurand) -> &'static st
     }
 }
 
-// `history` is a cache of the preview; `Game::facts` is published again after a restore.
+// `history` and `preview_base` are caches of the preview; `Game::facts` is published again after a restore.
 upstream_sim::snapshot! { Campaign {
     saved {
         model: WaterModel,
@@ -3850,5 +3874,5 @@ upstream_sim::snapshot! { Campaign {
         hazards: Option<hazards::HazardGame>,
     }
     fixed { cfg, params, demand, centroids_km, roles, units, owners, covers_country }
-    runtime { history }
+    runtime { history, preview_base }
 } }

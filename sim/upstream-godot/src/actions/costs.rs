@@ -95,24 +95,16 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    // The model of the record: the hourly layer, the region tables of the load (the water use of
-    // `actions.toml` shapes the warm-up state the record starts from) and on the GPU path the
-    // engine with its adapter (whose record is its own).
+    // The model of the record: the hourly layer and the region tables of the load (the water use of
+    // `actions.toml` shapes the warm-up state the record starts from).
     let mut model = format!("{:?}", game.basin().subdaily);
     if !game.flood_record_tables.is_empty() {
         model.push_str(&format!(" region tables {}", game.flood_record_tables));
     }
-    let engine = game.basin().land_engine.as_ref();
-    if let Some(h) = engine {
-        model.push_str(&format!(" land engine {}", h.engine.name()));
-    }
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())
-        .and_then(|(d, k)| match engine {
-            Some(_) => crate::flood_cache::load_variant(d, k, "gpu"),
-            None => crate::flood_cache::load(d, k),
-        })
+        .and_then(|(d, k)| crate::flood_cache::load(d, k))
         .filter(|m| m.len() == game.package().units());
     let maxima = match cached {
         Some(m) => {
@@ -126,10 +118,7 @@ pub fn unit_flood_statistics(
             if let (Some(d), Some(k)) = (cache_dir, key.as_deref()) {
                 // The user cache (or the package, for the pipeline); a folder that cannot be
                 // written simply has no cache.
-                let _ = match engine {
-                    Some(_) => crate::flood_cache::store_variant(d, k, "gpu", &m),
-                    None => crate::flood_cache::store(d, k, &m),
-                };
+                let _ = crate::flood_cache::store(d, k, &m);
             }
             m
         }

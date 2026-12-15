@@ -1,19 +1,20 @@
-//! The GPU path against the CPU path on a package: plays it passively for some years on both and
-//! compares the daily outflow of every unit, the outlet discharge against the gauge record (KGE),
-//! the water balance of every season (`SeasonReport::balance_error_mm`) and, with a second GPU run,
-//! the determinism.
+//! The land phase on the GPU against the CPU on a package: plays it passively for some years with
+//! both and compares the daily outflow of every unit, the outlet discharge against the gauge record
+//! (KGE), the water balance of every season (`SeasonReport::balance_error_mm`) and, with a second
+//! GPU run, the determinism. The game runs its seasons on the CPU; here the GPU engine of the
+//! previews is attached to the game's basin, which checks it over decades.
 //!
 //! Usage: path_compare <package dir> <years> [out csv]
 //!
-//! `UPSTREAM_GPU_MODEL=cpu` (the default here) runs the GPU path with the CPU path's model: the
-//! hourly step of the same units with the hours drawn on the CPU, so that the difference is the
-//! precision of the GPU land phase alone; `UPSTREAM_GPU_MODEL=gpu` runs the GPU path as the game
-//! does (every unit hourly, the hours drawn on the GPU).
+//! `UPSTREAM_GPU_MODEL=cpu` (the default here) draws the hours of the rain on the CPU, so that the
+//! difference is the precision of the GPU land phase alone; `UPSTREAM_GPU_MODEL=gpu` draws them on
+//! the GPU as the previews do.
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Instant;
 
 use upstream_godot::actions::Campaign;
-use upstream_godot::game::Game;
+use upstream_sim::land_batch::{LandEngine, LandHandle};
 use upstream_sim::metrics::kge;
 
 struct Run {
@@ -34,8 +35,10 @@ fn play(dir: &Path, compute: &str, years: i32, gpu_model_cpu: bool) -> Run {
     }
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let (mut c, mut g) = Campaign::load(dir, &root.join("regions"), "austria", 1).unwrap();
-    if gpu_model_cpu && g.compute.is_gpu() {
-        cpu_model(&mut g);
+    if let Some(engine) = g.compute.engine.clone() {
+        let mut handle = LandHandle::new(engine as Arc<dyn LandEngine>);
+        handle.engine_hours = !gpu_model_cpu;
+        g.basin_mut().land_engine = Some(handle);
     }
     let label = g.compute.label();
     let start = g.current_date().map_or(0, |d| d.year);
@@ -68,18 +71,6 @@ fn play(dir: &Path, compute: &str, years: i32, gpu_model_cpu: bool) -> Run {
     run
 }
 
-/// The GPU path with the CPU path's model: hours from the CPU for the units the CPU path nests.
-fn cpu_model(g: &mut Game) {
-    let nested = g.compute.cpu_nested.clone();
-    let basin = g.basin_mut();
-    if let Some(h) = basin.land_engine.as_mut() {
-        h.engine_hours = false;
-    }
-    if let (Some(sd), Some(n)) = (basin.subdaily.as_mut(), nested) {
-        sd.nested = n;
-    }
-}
-
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let dir = Path::new(&args[1]);
@@ -97,9 +88,9 @@ fn main() {
         gpu.label,
         cpu.label,
         if gpu_model_cpu {
-            "the CPU path's"
+            "hours from the CPU"
         } else {
-            "hourly everywhere"
+            "hours from the GPU"
         }
     );
     // Daily outflow of every unit: largest difference relative to the unit's largest flow.

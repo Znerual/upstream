@@ -7,6 +7,8 @@
 //! - [`allocate`]: given what every supply source can give today and what every demand node
 //!   asks, apply the player's [`Law`] and return withdrawals per source, deliveries,
 //!   shortages with a reason trace, and return flows.
+//! - [`totals`]: the same allocation for the members of an ensemble, without the record of the
+//!   claims.
 //!
 //! Units: volumes in m3 and rates in m3/day, depths in mm, populations in persons, areas in
 //! ha unless a field says otherwise. Nothing in here is tied to a place; every population,
@@ -19,6 +21,7 @@ pub mod crop;
 pub mod demand;
 pub mod irrigation;
 pub mod river_call;
+pub mod totals;
 
 pub use allocate::{
     Allocation, ClaimResult, EnvFlow, Law, Link, Model, Node, NodeDemand, ReturnFlow, ReturnKind,

@@ -717,6 +717,44 @@ fn preview_is_deterministic_and_shows_the_effect() {
     assert!(q.with != q.without);
 }
 
+/// The ensemble without the action is kept between the previews of one state and computed again
+/// when the state changes: every preview equals the one of a campaign that has kept nothing.
+#[test]
+fn previews_share_the_ensemble_without_the_action_until_the_state_changes() {
+    let (mut c, mut g) = campaign();
+    let (mut fresh, mut h) = campaign();
+    let wells = Action::Wells {
+        unit: 1,
+        capacity_m3d: 3000.0,
+    };
+    let reservoir = Action::Reservoir {
+        unit: 0,
+        capacity_m3: 2.0e6,
+    };
+    for season in 0..3 {
+        c.advance(&mut g).unwrap();
+        fresh.advance(&mut h).unwrap();
+        for action in [&wells, &reservoir, &wells] {
+            fresh.preview_base = PreviewBase::default();
+            assert_eq!(
+                c.preview(&g, action).unwrap(),
+                fresh.preview(&h, action).unwrap(),
+                "season {season}"
+            );
+        }
+    }
+    // The kept ensemble belongs to the state: the same basin gives the same key, another does not.
+    let inputs = c.inputs().clone();
+    let cfg = EnsembleConfig::new(4, 4, 91, 1);
+    let (basin, _) = c.scenario(&g, None, &inputs);
+    let (with, _) = c.scenario(&g, Some(&reservoir), &inputs);
+    let weather = c.preview_history(&g).unwrap();
+    let key = |b: &Basin| preview_base::Key::new(b, weather.source(), &cfg);
+    assert!(key(&basin).is_some());
+    assert!(key(&basin) == key(&basin.clone()));
+    assert!(key(&basin) != key(&with));
+}
+
 #[test]
 fn preview_of_a_law_runs_and_does_not_change_the_game() {
     let (mut c, mut g) = campaign_with(10.0, true);

@@ -20,8 +20,7 @@
 //!
 //! The key is the SHA-256 of the library's source fingerprint (`build.rs`: every source file of
 //! `upstream-godot`, `upstream-sim` and `upstream-game`), the record years, the model (the hourly
-//! step, the region tables of the load by [`tables_fingerprint`], on the GPU path the engine and
-//! its adapter) and the path,
+//! step, the region tables of the load by [`tables_fingerprint`]) and the path,
 //! size and modification time of every file of the package outside `cache/`. A re-export, a hand
 //! edit of a package file or a new library therefore misses both caches and the record is
 //! simulated again; a copy of the package that does not keep the modification times misses the
@@ -32,10 +31,9 @@
 //! number of units (u32), and per unit the number of years (u32) and the maxima (f64), all little
 //! endian, so the values come back bit for bit.
 //!
-//! The record is deterministic on each path (two computations agree bit for bit; a fresh CPU
-//! record of a package equals its shipped file). The package ships the CPU path's record only:
-//! `export_flood_cache` forces the CPU path ([`crate::compute::force_cpu`]) whatever the machine's
-//! setting, and the GPU path keeps its own record in the user cache.
+//! The record is deterministic (two computations agree bit for bit; a fresh record of a package
+//! equals its shipped file) and comes from the CPU whatever the path of the previews, so the shipped
+//! file serves every machine.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -109,31 +107,6 @@ pub fn package_id(dir: &Path) -> String {
         .take(8)
         .map(|b| format!("{b:02x}"))
         .collect()
-}
-
-/// The user cache file of a record of another computing path (`compute.rs`): `<id>-<variant>.bin`
-/// beside the CPU path's file, so that switching paths does not overwrite either record.
-pub fn user_path_variant(dir: &Path, variant: &str) -> PathBuf {
-    user_base()
-        .join("flood")
-        .join(format!("{}-{variant}.bin", package_id(dir)))
-}
-
-/// [`load`] for the record of another computing path (`variant`, see [`user_path_variant`]).
-pub fn load_variant(dir: &Path, key: &str, variant: &str) -> Option<Vec<Vec<f64>>> {
-    load(dir, key).or_else(|| read_file(&user_path_variant(dir, variant), key))
-}
-
-/// [`store`] for the record of another computing path (into the user cache only).
-pub fn store_variant(
-    dir: &Path,
-    key: &str,
-    variant: &str,
-    maxima: &[Vec<f64>],
-) -> Result<PathBuf, String> {
-    let target = user_path_variant(dir, variant);
-    write_file(&target, key, maxima)?;
-    Ok(target)
 }
 
 /// The cached maxima of the package in `dir` under `key`: the shipped file first, then the user

@@ -10,6 +10,7 @@ use upstream_sim::{
     calibrate::Rng,
     climate_delta::{PatternTable, Undercatch},
     land::Params as LandParams,
+    observe::ensemble::Weather,
     river::Reach,
     weather::{
         calendar::days_from_civil,
@@ -272,7 +273,7 @@ fn record_replays_unchanged_with_a_climate_and_warming_of_zero_is_the_identity()
     // Warmed preview years of the record, read in their own year, equal the record.
     let p = with.package();
     let h = c.preview_history(p, with.cursor(), 1, 1).unwrap();
-    assert!(!h.is_empty());
+    assert!(h.years() > 0);
     // dt = 0 changes nothing, bit for bit.
     let mut v = p.forcing[..UNITS * VARS].to_vec();
     let before = v.clone();
@@ -652,15 +653,15 @@ fn previews_after_the_record_use_the_generator_and_stay_deterministic() {
     // Autumn 2001 plus three seasons reaches past the record: generated years.
     let h1 = c.preview_history(g.package(), g.cursor(), 7, 4).unwrap();
     let h2 = c.preview_history(g.package(), g.cursor(), 7, 4).unwrap();
-    assert_eq!(h1.len(), PREVIEW_YEARS);
-    assert!(
-        h1.iter()
-            .all(|y| y.len() == 365 && y.iter().all(|d| d.len() == UNITS))
+    assert_eq!(h1.years(), PREVIEW_YEARS);
+    assert!((0..h1.years()).all(|y| h1.days(y) == 365) && h1.fits(UNITS));
+    assert_eq!(
+        h1.day(3, 10)[1].precipitation,
+        h2.day(3, 10)[1].precipitation
     );
-    assert_eq!(h1[3][10][1].precipitation, h2[3][10][1].precipitation);
-    assert!(h1[0][200][0].temperature.is_finite());
+    assert!(h1.day(0, 200)[0].temperature.is_finite());
     // The members differ.
-    assert_ne!(h1[0][100][0].temperature, h1[1][100][0].temperature);
+    assert_ne!(h1.day(0, 100)[0].temperature, h1.day(1, 100)[0].temperature);
     // An early preview stays in the record: warmed record years.
     let mut early = game(true);
     play_until(&mut early, Date::new(1995, 3, 1));
@@ -668,7 +669,21 @@ fn previews_after_the_record_use_the_generator_and_stay_deterministic() {
     let h = c
         .preview_history(early.package(), early.cursor(), 7, 4)
         .unwrap();
-    assert_eq!(h.len(), 12, "one entry per record year");
+    assert_eq!(h.years(), 12, "one entry per record year");
+    // A day formed on reading is the record day warmed to the game year, bit for bit.
+    let p = early.package();
+    let d = 365 * 3 + 40;
+    let date = p.dates[d];
+    let year = h.years() - 1 - (2001 - date.year) as usize;
+    let mut values = p.forcing[d * UNITS * VARS..(d + 1) * UNITS * VARS].to_vec();
+    let dt = c.warming_of_record_day(date.year, 1995).unwrap();
+    crate::time::warm_values(&mut values, date.month as u8, c.perturbation(), dt);
+    let expected = p.forcing_from(
+        &values,
+        date.day_of_year(),
+        c.preview_co2_rise(p, date.year, 1995),
+    );
+    assert_eq!(h.day(year, date.day_of_year() as usize - 1), expected);
 }
 
 #[test]

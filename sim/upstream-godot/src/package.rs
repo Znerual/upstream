@@ -832,6 +832,21 @@ impl Package {
         )
     }
 
+    /// The forcing of day index `day` after `warm` changed its weather values
+    /// (`units x VARIABLES`), with the rise of CO2 `co2_rise_ppm` (the preview weather,
+    /// `crate::preview_weather`).
+    pub(crate) fn forcing_warmed(
+        &self,
+        day: usize,
+        co2_rise_ppm: Option<f64>,
+        warm: impl FnOnce(&mut [f32]),
+    ) -> Vec<Forcing> {
+        let per_day = self.units() * VARIABLES;
+        let mut values = self.forcing[day * per_day..(day + 1) * per_day].to_vec();
+        warm(&mut values);
+        self.forcing_from(&values, self.dates[day].day_of_year(), co2_rise_ppm)
+    }
+
     /// Rise of CO2 for the weather days of `year`, ppm: the value of [`Package::pet_co2_rise`] for the
     /// year (exactly), linear between its years, constant outside; `None` without a series.
     pub fn pet_co2_rise(&self, year: i32) -> Option<f64> {

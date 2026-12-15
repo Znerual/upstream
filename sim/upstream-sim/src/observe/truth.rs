@@ -133,6 +133,12 @@ impl SeasonRecorder {
                 self.demand += c.requested_m3d;
             }
         }
+        if let Some(a) = &day.allocation_totals {
+            for (requested, shortage) in &a.claims_m3d {
+                self.shortage += shortage;
+                self.demand += requested;
+            }
+        }
     }
 
     /// Closes the season with the state of `basin` after the last recorded day.

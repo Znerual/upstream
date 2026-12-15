@@ -43,6 +43,8 @@ pub mod ownership;
 pub mod package;
 mod package_api;
 pub mod package_manifest;
+pub mod preview_base;
+pub mod preview_weather;
 pub mod recharge_view;
 pub mod research_info;
 pub mod save;
@@ -131,7 +133,7 @@ pub(crate) fn progress_dict(
         .map(|s| GString::from(s.label()))
         .collect();
     d.set("labels", &labels);
-    // The path the load chose ("Computing on <adapter>" or "Computing on the CPU"), "" before.
+    // The path the load chose (`compute::Compute::label`), "" before.
     d.set("compute", compute::current_label().as_str());
     d
 }
@@ -343,8 +345,9 @@ impl UpstreamSim {
         d
     }
 
-    /// Where the game computes (`compute.rs`): `label` ("Computing on <adapter>" or "Computing on
-    /// the CPU"), `gpu` (bool), `adapter`, `members` (of the preview ensembles), `reason`,
+    /// Where the game computes (`compute.rs`): `label` ("Computing on the CPU", with the previews on
+    /// a GPU "Computing on the CPU, previews on <adapter>"), `gpu` (bool: the previews),
+    /// `adapter`, `members` (of the preview ensembles), `reason`,
     /// `setting` (in force: auto, cpu, gpu) and `saved` (the setting for the next start).
     #[func]
     fn compute_info(&self) -> VarDictionary {

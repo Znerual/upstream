@@ -261,7 +261,7 @@ impl UpstreamActions {
     }
 
     /// The save the running campaign was loaded from: its header (`save_header`), `frontend` (the
-    /// state of the front end) and `path_warning` (another computing path runs now, else "").
+    /// state of the front end) and `path_warning` (the seasons of the save ran on the GPU, else "").
     /// Empty for a new campaign.
     #[func]
     fn loaded_save(&self) -> VarDictionary {
@@ -270,11 +270,7 @@ impl UpstreamActions {
         };
         let mut d = header_dict(header);
         d.set("frontend", frontend.as_str());
-        let gpu = self
-            .sim
-            .as_ref()
-            .is_some_and(|s| s.bind().game.as_ref().is_some_and(|g| g.compute.is_gpu()));
-        let warning = save::path_warning(header, gpu).unwrap_or_default();
+        let warning = save::path_warning(header).unwrap_or_default();
         d.set("path_warning", warning.as_str());
         d
     }
