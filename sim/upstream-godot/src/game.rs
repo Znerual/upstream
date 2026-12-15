@@ -693,7 +693,7 @@ impl Game {
         let mut observer = |s: upstream_sim::basin::SpinUpStep| {
             if let Some(c) = s.change {
                 changes.push(c);
-            } else if s.day % 8 != 0 {
+            } else if !s.day.is_multiple_of(8) {
                 // Every eighth day is enough for a smooth bar.
                 return;
             }

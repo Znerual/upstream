@@ -1015,7 +1015,9 @@ impl upstream_sim::snapshot::Snapshot for Package {
         }
         let per_day = self.units() * VARIABLES;
         let total = saved.days * per_day;
-        if saved.tail.len() > total - self.forcing.len() || saved.tail.len() % per_day != 0 {
+        if saved.tail.len() > total - self.forcing.len()
+            || !saved.tail.len().is_multiple_of(per_day)
+        {
             return Err("the saved weather days do not fit the package".into());
         }
         for _ in own..saved.days {
