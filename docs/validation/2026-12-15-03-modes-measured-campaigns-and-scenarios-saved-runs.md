@@ -2,21 +2,21 @@
 
 Branch `feature/campaign-modes` (`docs/modules/modes.md`). `examples/modes_run.rs` plays a campaign or a scenario headless,
 without any decision (passive) and with the fixed strategy `steady` (residual flow, water charge, then treatment,
-wastewater, fish passes, buffer strips, wells and reservoirs by value per euro). CPU path, packages and code of main 09e391f
-(combined pressure index, glacier and sediment work included).
+wastewater, fish passes, buffer strips, wells and reservoirs by value per euro). CPU path, packages and code of main 9cd3b3a
+(combined pressure index, glaciers, sediment, flood peaks).
 
 **Campaigns, points of 100** (`UPSTREAM_DEV_KEEP_OFFICE=1`, so that the whole length is measured; seeds 1 to 3 agree within
 0.1 point):
 
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
-| Greimpersdorf | 2000 / 2050 / 2100 | 66.6 / 70.3 / 69.5 | 71.0 / 75.0 / 74.9 |
+| Greimpersdorf | 2000 / 2050 / 2100 | 66.6 / 70.2 / 69.4 | 71.0 / 74.9 / 74.8 |
 | Opponitz | 2000 / 2050 / 2100 | 70.8 / 74.2 / 73.7 | 72.7 / 76.3 / 75.9 |
 | Austria (seed 1) | 2000 / 2050 / 2100 | 34.9 / 33.0 / 32.9 | 36.2 / 37.8 / 38.1 |
 
 The grades are read against these pairs: passive is poor, the strategy is excellent.
 
-**Scenarios, elections on, six seeds each on the Ybbs and one to six on Austria.** Nobody wins one without a decision. The strategy meets the targets in every
+**Scenarios, elections on, six seeds each on the Ybbs, three or six on Austria (passive: one, kept in office).** Nobody wins one without a decision. The strategy meets the targets in every
 run that is not ended by an election; weather and hydrology of the record do not depend on the seed.
 
 | Scenario | Package | Passive won | Scripted won | Scripted lost at an election |
@@ -26,18 +26,19 @@ run that is not ended by an election; weather and hydrology of the record do not
 | | Austria | 0 of 1 | 4 of 6 | 2 |
 | The rivers come back (1970-1991) | Greimpersdorf | 0 of 6 | 3 of 6 | 3 |
 | | Opponitz | 0 of 6 | 3 of 6 | 3 |
+| | Austria | 0 of 1 | 1 of 3 | 2 |
 | The floods of 2002 to 2013 | Greimpersdorf | 0 of 6 | 4 of 6 | 2 |
+| | Austria | 0 of 1 | 1 of 3 | 2 |
 | The summer of 2003 | Greimpersdorf | 0 of 6 | 5 of 6 | 1 |
 | | Austria | 0 of 1 | 2 of 3 | 1 |
 | The dry years (2012-2020) | Greimpersdorf | 0 of 6 | 5 of 6 | 1 |
-| | Austria | 0 of 3 | 2 of 3 | 1 |
+| | Austria | 0 of 1 | 2 of 3 | 1 |
 
 With an election every four years from 1954 the recovery was won in 4 of 6 runs on both maps; the scenario now lets the
 grand coalition govern until 1966 (`first_election_year`).
 
-On Austria the other scenarios were played with seed 1 only, kept in office (targets and results in
-`docs/modules/modes.md`). The fund of the country is in debt without any decision until 1970 (0.22 % of the GDP); its
-recovery is won with three laws, at an approval of 47, so each of the two elections is close to even.
+The fund of Austria is in debt without any decision until 1970 (0.37 % of the GDP). Its recovery is won with three laws
+(residual flow, municipal grants, levy), at an approval of 47, so each of the two elections is close to even.
 
 (The floods with levees and the two laws instead of `steady`, which builds no levees and ends at the passive damage.)
 

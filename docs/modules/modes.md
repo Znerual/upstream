@@ -46,8 +46,8 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | Package | To | Passive | Scripted |
 |---|---|---:|---:|
 | Ybbs at Greimpersdorf | 2000 | 66.6 | 71.0 |
-| | 2050 | 70.3 | 75.0 |
-| | 2100 | 69.5 | 74.9 |
+| | 2050 | 70.2 | 74.9 |
+| | 2100 | 69.4 | 74.8 |
 | Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
 | | 2050 | 74.2 | 76.3 |
 | | 2100 | 73.7 | 75.9 |
@@ -98,21 +98,21 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 
 | Scenario | Package | Objective | Target | Passive | Scripted |
 |---|---|---|---:|---:|---:|
-| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.7 % | 91.6 % | 91.8 % |
-| | | ecology index | 0.567 | 0.564 | 0.570 |
-| | | debt, share of the GDP, at most | 0.20 % | 0.23 % | 0.13 % |
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.16 % | 91.08 % | 91.19 % |
+| | | ecology index | 0.563 | 0.559 | 0.566 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.37 % | 0.27 % |
 | | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
 | | | ecology index | 0.705 | 0.686 | 0.726 |
 | | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
-| The rivers come back, 1970-1991 | Austria | ecology index | 0.577 | 0.573 | 0.580 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.579 | 0.575 | 0.582 |
 | | Greimpersdorf | ecology index | 0.715 | 0.695 | 0.733 |
 | | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
-| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 4,600 | 4,816 | 4,323 |
-| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,814 | 20 |
-| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.4 % | 90.0 % |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,500 | 5,882 | 5,218 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 34 |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.1 % |
 | | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
-| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.5 % |
-| | | ecology index | 0.584 | 0.582 | 0.587 |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.6 % |
+| | | ecology index | 0.581 | 0.578 | 0.584 |
 | | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
 | | | ecology index | 0.715 | 0.695 | 0.733 |
 LAST_ICE
@@ -121,8 +121,9 @@ Every scenario but the last also limits the debt, which the scripted runs keep. 
 exceptions: the floods take levees and the two laws, and the recovery of Austria takes three laws (residual flow, municipal
 grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
 
-With elections on, no passive run won with any of six seeds on the Ybbs (three seeds for the dry years of Austria). The
-scripted strategy won 3 to 6 of 6 and lost the others at an election (`docs/validation.md`, 2026-12-15).
+With elections on, no passive run won with any of six seeds on the Ybbs, nor with the one seed played on Austria. The
+scripted strategy won 3 to 6 of 6 on the Ybbs and 1 to 2 of 3 (recovery: 4 of 6) on Austria, and lost all others at an
+election (`docs/validation.md`, 2026-12-15).
 
 The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
 year exactly (`docs/validation.md`).
