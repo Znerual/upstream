@@ -41,8 +41,9 @@ in the crate sources (<https://crates.io>); a release that wants them in one pla
 | Licence (SPDX) | Crates | Names |
 |---|---|---|
 | MIT OR Apache-2.0 | 62 | allocator-api2 0.2.21, arrayvec 0.7.8, ash 0.38.0+1.3.281, bitflags 2.13.2, block-buffer 0.10.4, cfg-if 1.0.5, cpufeatures 0.2.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, digest 0.10.7, document-features 0.2.12, either 1.19.0, glam 0.32.1, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.2, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, naga 30.0.2, naga-types 30.0.2, num-traits 0.2.19, once_cell 1.21.4, parking_lot 0.12.5, parking_lot_core 0.9.12, pollster 1.0.3, presser 0.3.1, proc-macro2 1.0.107, profiling 1.0.18, quote 1.0.47, rayon 1.12.0, rayon-core 1.13.0, renderdoc-sys 1.1.0, scopeguard 1.2.0, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_spanned 1.1.3, sha2 0.10.9, smallvec 1.16.6, static_assertions 1.1.0, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, typenum 1.20.1, unicode-width 0.2.3, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2 |
-| MIT | 9 | generic-array 0.14.7, libm 0.2.16, ordered-float 5.5.1, rmp, rmp-serde, venial 0.6.1, winnow 1.0.5, zmij 1.0.23, zstd |
-| MIT/Apache-2.0, with the Zstandard C library of Meta (BSD-3-Clause) compiled in | 2 | zstd-safe, zstd-sys |
+| MIT | 8 | generic-array 0.14.7, libm 0.2.16, ordered-float 5.5.1, rmp 0.8.15, rmp-serde 1.3.1, venial 0.6.1, winnow 1.0.5, zmij 1.0.23 |
+| BSD-3-Clause | 2 | zstd 0.14.5, zstd-safe 8.4.0 |
+| BSD-3-Clause AND BSD-2-Clause | 1 | zstd-sys 2.2.0+zstd.1.6.0 (compiles in the Zstandard C library, Copyright (c) Meta Platforms, Inc. and affiliates) |
 | MPL-2.0 | 5 | godot 0.5.6, godot-cell 0.5.6, godot-core 0.5.6, godot-ffi 0.5.6, godot-macros 0.5.6 |
 | Apache-2.0 OR MIT | 4 | bit-set 0.10.0, bit-vec 0.9.1, equivalent 1.0.3, indexmap 2.14.2 |
 | Apache-2.0 | 2 | codespan-reporting 0.13.1, spirv 0.4.0+sdk-1.4.341.0 |
