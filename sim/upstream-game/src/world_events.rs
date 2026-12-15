@@ -339,7 +339,7 @@ fn check_effect(cfg: &Config, e: &Effect) -> Result<(), String> {
 }
 
 /// An event that has happened in the campaign.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Fired {
     pub id: String,
     /// Season index of the news; `None` for events before the campaign start.

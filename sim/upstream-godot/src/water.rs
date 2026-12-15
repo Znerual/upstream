@@ -207,7 +207,7 @@ impl ActionParams {
 // ---------------------------------------------------------------------------------------------
 
 /// Demand of one unit, m3/day, as written by `upstream-cli demand`.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DemandRow {
     pub population: f64,
     pub connected_population: f64,
@@ -509,7 +509,7 @@ pub fn export_demand(
 }
 
 /// Source kind at the start of an existing supply line.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TransferSource {
     /// The karst springs of the source unit (the unit's aquifer where it has no karst).
     Spring,
@@ -524,7 +524,7 @@ pub enum TransferSource {
 /// `pipeline/build_country.py`, step `supply`): from its year on, the source of `from` gets
 /// `capacity_m3d` more capacity and every unit of `to` a link to it of that size. The units of
 /// `to` share the line's capacity (the source capacity bounds their sum).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Transfer {
     pub id: String,
     pub name: String,
@@ -645,7 +645,7 @@ pub fn export_transfers(catchment: &Path, units: usize, out: &Path) -> Result<bo
 // ---------------------------------------------------------------------------------------------
 
 /// A pipeline that works.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PipelineAsset {
     pub uid: u32,
     pub from: usize,
@@ -654,7 +654,7 @@ pub struct PipelineAsset {
 }
 
 /// A reservoir that works.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReservoirAsset {
     pub uid: u32,
     pub unit: usize,
@@ -687,7 +687,9 @@ impl Infrastructure {
 }
 
 /// Treatment level of a unit, from the plant capacity against the public demand.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
 pub enum TreatmentLevel {
     None,
     Basic,
@@ -748,7 +750,7 @@ impl<'a> SeasonSetup<'a> {
 }
 
 /// Index maps of the water system built for a basin, and the baselines.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterModel {
     pub spring_source: Vec<Option<usize>>,
     pub aquifer_source: Vec<usize>,
@@ -1199,14 +1201,14 @@ pub fn reservoir_area_m2(capacity_m3: f64, rules: &ReservoirRules) -> f64 {
 // ---------------------------------------------------------------------------------------------
 
 /// One line of the "why" panel: a cause of shortage and its share.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReasonShare {
     pub text: String,
     pub shortage_m3: f64,
 }
 
 /// Supply of one sector over a season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SectorSupply {
     pub sector: Sector,
     pub requested_m3: f64,
@@ -1231,7 +1233,7 @@ impl SectorSupply {
 }
 
 /// Supply of one unit over a season.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UnitSupply {
     pub unit: usize,
     pub requested_m3: f64,
@@ -1251,7 +1253,7 @@ impl UnitSupply {
 }
 
 /// Supply reliability of a season: per sector and per unit, with reasons.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SupplyReport {
     pub days: usize,
     pub sectors: Vec<SectorSupply>,

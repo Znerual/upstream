@@ -277,6 +277,20 @@ pub fn hours_around_the_day(daily_m3s: f64, quick_m3: &[f64; 24]) -> [f64; 24] {
     quick_m3.map(|q| (daily + scale * (q - mean) / 3600.0).max(0.0))
 }
 
+crate::snapshot! { QuickPaths {
+    saved {
+        daily_upper_mm: Vec<f64>,
+        upper_mm: Vec<f64>,
+        conduit_mm: Vec<f64>,
+        surface_m3: Vec<f64>,
+        channel: Vec<Option<CungeReach>>,
+        reach_m3: Vec<f64>,
+        mean_m3s: Vec<f64>,
+        days: u64,
+    }
+    fixed { surface_lag_h, slope }
+} }
+
 #[cfg(test)]
 mod tests {
     use super::*;

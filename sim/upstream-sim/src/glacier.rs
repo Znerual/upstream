@@ -85,7 +85,7 @@ pub fn bahr_area_km2(volume_km3: f64) -> f64 {
 }
 
 /// Size class of the generalised delta-h functions of Huss et al. (2010), fig. 3b.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum DeltaHClass {
     /// Large valley glaciers, area above 20 km2.
     Large,
@@ -128,7 +128,7 @@ impl DeltaHClass {
 pub const TERRAIN_DIFFUSE_FRACTION: f64 = 0.15;
 
 /// How glacier geometry follows the mass balance.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Retreat {
     /// Delta-h parameterisation (Huss et al. 2010) with one size class for every outline.
     DeltaH(DeltaHClass),
@@ -141,7 +141,7 @@ pub enum Retreat {
 }
 
 /// Ice melt parameters: Pellicciotti et al. (2005) eq. 3 in daily units.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct IceParams {
     /// Temperature factor, mm K-1 day-1.
     pub temp_factor: f64,
@@ -192,7 +192,7 @@ impl Default for IceParams {
 }
 
 /// Parameters of a glacier.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct GlacierParams {
     pub ice: IceParams,
     /// Snowpack on the glacier (any melt model).
@@ -202,6 +202,9 @@ pub struct GlacierParams {
     /// Relative precipitation increase with elevation, per m (for example 0.0003).
     pub precipitation_gradient: f64,
     pub retreat: Retreat,
+    /// Hourly surface energy balance instead of the daily melt models
+    /// ([`crate::glacier_hourly`]; needs daily weather); `None` (default): off.
+    pub hourly: Option<crate::glacier_hourly::HourlyParams>,
 }
 
 impl Default for GlacierParams {
@@ -212,6 +215,7 @@ impl Default for GlacierParams {
             lapse_rate: 0.0065,
             precipitation_gradient: 0.0,
             retreat: Retreat::DeltaH(DeltaHClass::Medium),
+            hourly: None,
         }
     }
 }
@@ -253,6 +257,10 @@ pub struct GlacierBand {
     /// map area over that of an open horizontal surface ([`crate::glacier_terrain`]). `None`: flat
     /// (factor 1). Used by [`Glacier::step_on_day`] when the day is known.
     pub radiation_factor: Option<std::sync::Arc<[f32]>>,
+    /// Precipitation on the band over the precipitation of the unit at the band's elevation, 1 without
+    /// a correction: the precipitation correction of a glacier or mountain range
+    /// ([`crate::glacier_balance_fit`]).
+    pub precipitation_factor: f64,
 }
 
 impl GlacierBand {
@@ -272,6 +280,7 @@ impl GlacierBand {
             outline: 0,
             ice_albedo: None,
             radiation_factor: None,
+            precipitation_factor: 1.0,
         }
     }
 
@@ -299,7 +308,7 @@ pub struct GlacierFluxes {
 }
 
 /// Result of the annual update.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct YearBalance {
     /// Glacier-wide specific mass balance, mm w.e. over the area before the update.
     pub specific_balance_mm: f64,
@@ -307,6 +316,9 @@ pub struct YearBalance {
     pub area_after_km2: f64,
     /// Ice volume change, km3 of ice.
     pub volume_change_km3: f64,
+    /// Balance (km3 of ice) the ice did not take because its geometry was held
+    /// ([`Glacier::end_of_year_held`]); zero otherwise.
+    pub withheld_km3: f64,
     /// The same figures per outline (outline index, balance of that outline), empty inside the
     /// entries themselves.
     pub by_outline: Vec<(u32, YearBalance)>,
@@ -402,8 +414,9 @@ impl Glacier {
             let t = input.temperature_c - params.lapse_rate * dz;
             let mut bi = *input;
             bi.temperature_c = t;
-            bi.precipitation_mm =
-                input.precipitation_mm * (1.0 + params.precipitation_gradient * dz).max(0.0);
+            bi.precipitation_mm = input.precipitation_mm
+                * (1.0 + params.precipitation_gradient * dz).max(0.0)
+                * band.precipitation_factor;
             bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
                 / saturation_vapour_pressure(input.temperature_c);
             bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)
@@ -499,6 +512,17 @@ impl Glacier {
     /// function and size class); the returned balance is the area-weighted total and
     /// [`YearBalance::by_outline`] lists the outlines.
     pub fn end_of_year(&mut self, params: &GlacierParams) -> YearBalance {
+        self.close_outlines(params, false)
+    }
+
+    /// [`Glacier::end_of_year`] for a year before the survey of the outlines: the balance and the
+    /// surface types are closed as usual, area, thickness and elevation stay, and the balance the ice
+    /// would have taken is returned as [`YearBalance::withheld_km3`].
+    pub fn end_of_year_held(&mut self, params: &GlacierParams) -> YearBalance {
+        self.close_outlines(params, true)
+    }
+
+    fn close_outlines(&mut self, params: &GlacierParams, held: bool) -> YearBalance {
         let mut ids: Vec<u32> = self.bands.iter().map(|b| b.outline).collect();
         ids.sort_unstable();
         ids.dedup();
@@ -510,12 +534,13 @@ impl Glacier {
             let (mine, others): (Vec<_>, Vec<_>) = rest.into_iter().partition(|b| b.outline == id);
             rest = others;
             let mut part = Glacier { bands: mine };
-            let y = part.close_year(params);
+            let y = part.close_year(params, held);
             if y.area_before_km2 > 0.0 {
                 balance_km2_mm += y.specific_balance_mm * y.area_before_km2;
                 total.area_before_km2 += y.area_before_km2;
                 total.area_after_km2 += y.area_after_km2;
                 total.volume_change_km3 += y.volume_change_km3;
+                total.withheld_km3 += y.withheld_km3;
                 total.by_outline.push((id, y));
             }
             merged.extend(part.bands);
@@ -530,7 +555,7 @@ impl Glacier {
     }
 
     /// Year end of one outline (all bands of `self` are treated as one glacier).
-    fn close_year(&mut self, params: &GlacierParams) -> YearBalance {
+    fn close_year(&mut self, params: &GlacierParams, held: bool) -> YearBalance {
         let area_before = self.area_km2();
         let mut balance_km2_mm = 0.0; // km2 x mm w.e.
         for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
@@ -561,6 +586,7 @@ impl Glacier {
         // km2 x mm w.e. -> km3 of ice: x 1e-6, divided by the density ratio.
         let dv_km3 = balance_km2_mm * 1e-6 * WATER_DENSITY / ICE_DENSITY;
         match params.retreat {
+            _ if held => {}
             Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
             Retreat::DeltaHBySize => {
                 // The class follows the whole outline (the part in this unit can be small).
@@ -582,7 +608,8 @@ impl Glacier {
             },
             area_before_km2: area_before,
             area_after_km2: self.area_km2(),
-            volume_change_km3: dv_km3,
+            volume_change_km3: if held { 0.0 } else { dv_km3 },
+            withheld_km3: if held { dv_km3 } else { 0.0 },
             by_outline: Vec::new(),
         }
     }
@@ -711,6 +738,103 @@ impl Glacier {
                 b.ice_thickness_m = new_th;
             }
         }
+    }
+}
+
+crate::snapshot! { GlacierBand {
+    saved {
+        // The surface sinks as the ice melts.
+        elevation_m: f64,
+        area_km2: f64,
+        ice_thickness_m: f64,
+        snow: Snowpack,
+        ice_melt_year_mm: f64,
+        balance_history_mm: [f64; FIRN_YEARS],
+        history_len: usize,
+        firn: bool,
+        ice_albedo: Option<f64>,
+        outline_area_km2: f64,
+        outline: u32,
+        precipitation_factor: f64,
+    }
+    // Static, but it moves with its band: `Glacier` puts it back.
+    runtime { radiation_factor }
+} }
+
+/// Key of a terrain factor: FNV-1a over the bits of its values, 0 without one.
+fn terrain_key(factor: Option<&[f32]>) -> u64 {
+    factor.map_or(0, |f| {
+        f.iter().fold(0xcbf2_9ce4_8422_2325, |h, x| {
+            (h ^ u64::from(x.to_bits())).wrapping_mul(0x0100_0000_01b3)
+        })
+    })
+}
+
+/// State of a glacier as it is saved.
+#[derive(serde::Serialize)]
+pub struct GlacierRef<'a> {
+    bands: Vec<<GlacierBand as crate::snapshot::Snapshot>::Ref<'a>>,
+    terrain: Vec<u64>,
+}
+
+/// State of a glacier as it is read back.
+#[derive(serde::Deserialize)]
+pub struct GlacierOwned {
+    bands: Vec<<GlacierBand as crate::snapshot::Snapshot>::Owned>,
+    terrain: Vec<u64>,
+}
+
+/// The bands are sorted by elevation at the end of every year. The bands of two outlines in one
+/// unit can therefore change places, and the static terrain factor of a band is found by its key,
+/// not by the position of the band.
+impl crate::snapshot::Snapshot for Glacier {
+    type Ref<'a> = GlacierRef<'a>;
+    type Owned = GlacierOwned;
+
+    fn capture(&self) -> GlacierRef<'_> {
+        let Self { bands } = self;
+        GlacierRef {
+            bands: bands.iter().map(|b| b.capture()).collect(),
+            terrain: bands
+                .iter()
+                .map(|b| terrain_key(b.radiation_factor.as_deref()))
+                .collect(),
+        }
+    }
+
+    fn restore(&mut self, saved: GlacierOwned) -> Result<(), String> {
+        let factors: std::collections::BTreeMap<u64, _> = self
+            .bands
+            .iter()
+            .map(|b| {
+                let f = b.radiation_factor.clone();
+                (terrain_key(f.as_deref()), f)
+            })
+            .collect();
+        self.bands.restore(saved.bands)?;
+        if saved.terrain.len() != self.bands.len() {
+            return Err("terrain: another number of bands".into());
+        }
+        for (b, key) in self.bands.iter_mut().zip(saved.terrain) {
+            b.radiation_factor = factors
+                .get(&key)
+                .ok_or("terrain: another terrain factor of the radiation")?
+                .clone();
+        }
+        Ok(())
+    }
+
+    fn fixed(&self, path: &str, out: &mut Vec<(String, u64)>) {
+        let mut keys: Vec<u64> = self
+            .bands
+            .iter()
+            .map(|b| terrain_key(b.radiation_factor.as_deref()))
+            .collect();
+        keys.sort_unstable();
+        out.push((
+            format!("{path}.terrain"),
+            crate::snapshot::debug_hash(&keys),
+        ));
     }
 }
 
@@ -1150,6 +1274,35 @@ mod tests {
             .sum();
         assert!((v1_after - v1_before - 2.0 * 200.0 / 0.9 / 1000.0).abs() < 1e-9);
         assert!(b0.area_after_km2 <= b0.area_before_km2);
+    }
+
+    /// A band that sinks below a band of another outline changes its place; a restored glacier
+    /// keeps outline and terrain factor with the right band.
+    #[test]
+    fn a_snapshot_survives_bands_that_change_places() {
+        use crate::snapshot::Snapshot;
+        let band = |z: f64, outline: u32, factor: f32| {
+            let mut b = GlacierBand::new(z, 1.0, 80.0).with_outline(outline, 3.0);
+            b.radiation_factor = Some(vec![factor; 365].into());
+            b
+        };
+        let fresh = Glacier::new(vec![band(2600.0, 0, 0.8), band(2610.0, 1, 1.1)]);
+        let mut played = fresh.clone();
+        played.bands[1].ice_melt_year_mm = 30_000.0;
+        played.end_of_year(&GlacierParams::default());
+        assert_eq!(played.bands[0].outline, 1, "the bands changed places");
+        let bytes = rmp_serde::to_vec_named(&played.capture()).unwrap();
+        let mut loaded = fresh.clone();
+        loaded
+            .restore(rmp_serde::from_slice(&bytes).unwrap())
+            .unwrap();
+        assert_eq!(loaded, played);
+        let fixed = |g: &Glacier| {
+            let mut out = Vec::new();
+            g.fixed("g", &mut out);
+            out
+        };
+        assert_eq!(fixed(&played), fixed(&fresh));
     }
 
     /// Huss and Hock (2015, section 3.1.4): firn melts with the mean of the snow and ice factors

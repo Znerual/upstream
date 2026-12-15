@@ -59,7 +59,7 @@ pub struct SpinUpStep {
 
 /// Parameters of the basin model.
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BasinParams {
     pub land: Params,
     /// Mean flow velocity in the river reaches, m/s.
@@ -120,7 +120,7 @@ pub fn build_aquifer(
 }
 
 /// Karst systems of a basin: one per unit, weighted by the unit's karst share.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Karst {
     pub params: KarstParams,
     /// Karst share of every unit, 0 to 1.
@@ -152,7 +152,7 @@ impl Karst {
 /// karst discharge, aquifer cells from drawable storage times `aquifer_daily_fraction`.
 /// Transfers, desalination and reuse keep the availability the caller sets. Return flows
 /// enter rivers and aquifers on the next day.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct WaterSystem {
     pub sources: Vec<Source>,
     pub nodes: Vec<Node>,
@@ -197,7 +197,7 @@ impl WaterSystem {
 /// Snowpacks of a basin with a radiation-aware or energy-balance melt model
 /// ([`crate::snow`]), one per unit, replacing the degree-day routine of the land columns
 /// when daily weather is given to [`Basin::step_weather`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SnowLayer {
     pub params: SnowParams,
     pub packs: Vec<Snowpack>,
@@ -357,7 +357,7 @@ fn land_step_with_cover(
 /// aquifer and karst nitrate whose drained and spring mass enters the reach with the
 /// unit's local load, and `supply` runs the drinking-water chain per demand node from the
 /// water system's allocation.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct QualityLayer {
     pub river: RiverQuality,
     pub loads: Vec<Loads>,
@@ -385,7 +385,7 @@ pub struct QualityLayer {
 /// `decay_factor`) and gives the river and reservoir sources of the drinking-water chain
 /// their infected indicator (`SourceWater::infected_fc_per_100ml`). Units: CFU (mass), CFU
 /// per day (loads).
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct PathogenTransport {
     pub domestic_fc_cfu: Vec<f64>,
     pub mass: Vec<f64>,
@@ -542,7 +542,7 @@ pub fn build_aquifer_zoned(
 /// water equivalent but never fed back: the hydrology is unchanged. It gives the game a frozen
 /// fraction for catchments whose frozen-ground routine (`land::Params::frost`) is off.
 /// See `docs/modules/soil-frost.md`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FrostDiagnostic {
     pub params: land::FrostParams,
     /// Index of every unit, degrees C days.
@@ -1553,7 +1553,7 @@ impl Basin {
             glacier_year_end,
             shapes,
             engine_hours,
-            glacier: None,
+            glacier: self.glaciers.as_mut().and_then(|g| g.prepared.pop_front()),
         }
     }
 
@@ -2642,6 +2642,41 @@ fn scale_state(state: &mut State, factor: f64) {
     state.upper *= factor;
     state.lower *= factor;
 }
+
+crate::snapshot! { Basin {
+    saved {
+        params: BasinParams,
+        unit_land: Option<Vec<Params>>,
+        columns: Vec<State>,
+        river: RiverNetwork,
+        aquifer: Option<Aquifer>,
+        karst: Option<Karst>,
+        water: Option<WaterSystem>,
+        snow: Option<SnowLayer>,
+        quality: Option<QualityLayer>,
+        landcover: Option<LandCover>,
+        wetlands: Option<WetlandLayer>,
+        frost_diagnostic: Option<FrostDiagnostic>,
+        open_water_kc: f64,
+        day_of_year: u32,
+        compaction: Vec<f64>,
+        compaction_reference: f64,
+        storm_basins: Vec<Option<DetentionBasin>>,
+        drainage: Vec<f64>,
+        drain_capture: f64,
+        sediment: Option<SedimentLayer>,
+        managed_recharge: Option<RechargeLayer>,
+        river_leakage: Option<RiverLeakage>,
+        land_fraction: Vec<f64>,
+        total_area_km2: f64,
+    }
+    nested {
+        glaciers: Option<GlacierLayer>,
+        boundary: Option<BoundaryInflows>,
+        subdaily: Option<SubdailyLayer>,
+    }
+    runtime { land_engine }
+} }
 
 #[cfg(test)]
 mod tests {

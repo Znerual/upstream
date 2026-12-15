@@ -263,6 +263,10 @@ Findings from `research/languages-runtime.md`:
   candidates) or burn/candle for ML inference; netcdf, zarrs, gdal crates for IO.
 - Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
 
+Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
+versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
+screen, named saves, quick save and load, a yearly automatic save.
+
 Plan: one engine-independent Rust crate for the simulation (headless, testable), a separate
 front end. Python only for the offline data pipeline.
 
@@ -302,7 +306,9 @@ Decided order (round 5). Status as of 2026-11-24; the module pages and `docs/val
    upstream users along the reach graph (`docs/modules/water-use.md`). Settlements and industry on the
    map from GHS-POP, CORINE and HydroWASTE (`docs/modules/sites.md`).
 5. Land surface (done, with options off by default): energy-balance and temperature-index snow, glaciers
-   (per-outline delta-h, firn, WGMS-calibrated; satellite albedo in progress), vegetation classes,
+   (per-outline delta-h, firn, WGMS-calibrated; country glaciers held until the 1969 survey and with a
+   precipitation factor per glacier from the 1998 inventory; hourly energy balance on the CPU and the GPU, off by
+   default because it does not improve held-out balances; satellite albedo in progress), vegetation classes,
    interception, CO2 stomatal effect, moisture recycling (`docs/modules/landcover.md`,
    `docs/modules/snow-glacier.md`); frozen ground (CFGI, validated against DWD and ERA5-Land, off by
    default: `docs/modules/soil-frost.md`). Layered soil: not built.
@@ -369,13 +375,16 @@ then 19-22):
     elasticity), karst spring turbidity after storms, channel supply by the BQART lithology factor, sediment ratings of
     the boundary inflows, the Sediment and turbidity view, inspector rows and charts, season messages, a `sediment` step
     in both pipelines. Split-sample calibration against the eHYD suspended loads of 30 gauges on the calibrated country
-    set (2008-2023): validation half 9 of 15 within a factor 2, all gauges 22 of 30, median ratio 1.07; national soil
+    set (2008-2023), since 2026-12-15 with the run-of-river impoundments of the NGP 2021 that fill and then pass the load,
+    Brune's trap efficiency applied to the long-term load and the gradient of the main channel: validation half 9 of 15
+    within a factor 2 (mean absolute log ratio 0.66 to 0.62), all gauges 22 of 30, median ratio 0.98; national soil
     loss of farmland (`docs/validation.md`). Open: karst against dolomite supply, trapping of run-of-river chains, GKD
     ratings for the German cuts, crop-specific cover.
 17. River ecology and habitat (done 2026-11-25, `docs/modules/ecology.md`: a pressure-based estimate of the WFD status
     class per reach, one out all out, with the NGP 2021 survey of barriers, impoundments, residual-flow and peaking reaches
     and fine sediment; per NGP water body on the held-out half 48 % of the length in the same class, 86 % within one,
-    weighted kappa 0.34, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
+    weighted kappa 0.34; since 2026-12-15 with a combined pressure index 54 %, 92 % and 0.45, which is agreement with the
+    pressure-based assignment of the NGP: on the measured water bodies there is no skill, `docs/validation.md`): a habitat model for the reaches (flow, temperature, sediment and connectivity
     against requirements of indicator fish and macroinvertebrates, or an ecological-status score after the EU
     Water Framework Directive) that replaces the ecology index and the floodplain habitat indicator, so
     environmental flows, residual flow at hydropower, floodplains and pollution act on ecology itself and not only
@@ -425,14 +434,37 @@ Roadmap note: Soil ice store (frozen soil with ice content, permeability impedan
 Rule: anything that changes simulation results is Rust with tests; Python only downloads
 and converts formats. Bias correction moves to Rust with module 9.
 
-## 10. Proposed next steps
+## 10. Open points (2026-12-15)
 
-1. Create the repo, move docs and research in, update the home index.
-2. Paper prototype of one season turn for the first basin.
-3. Offline pipeline for the first basin: ERA5 daily forcing, HydroSHEDS graph, land cover,
-   soil, GLOBathy, HydroWASTE.
-4. Rust simulation crate v0: land column, routing, one reservoir, one aquifer, validated
-   offline against discharge records.
-5. Add FaIR and the pseudo-global-warming delta; check that +2 K gives plausible basin changes.
-6. Add the quality module and the knowledge-filtered briefing.
-7. Front end: map, season loop, preview ghost, "why" tracer.
+The seven proposed next steps of draft 4 (repository, paper prototype, first-basin pipeline, simulation crate v0, climate
+layer, quality module, front end) are done; section 9 holds their results. What is open now:
+
+**Release**
+
+1. Licence of the game: not chosen, an owner decision. `UNLICENSED` stays in `Cargo.toml` until then. `CREDITS.md` lists the
+   data sources, fonts, pictures and Rust crates that a release ships, with their licences and required attribution texts, and
+   flags what forbids or restricts shipping a package publicly (the flags must be settled before any public upload).
+2. A first public release: `scripts/release.sh` builds the Linux x86_64 archive (Ybbs at Opponitz about 49 MB); nothing is
+   published. Open: the flags of `CREDITS.md`, the country package (about 1.1 GB of data, about 1.0 GB as an archive), a run of
+   the Windows build (`scripts/release.sh --platform windows` cross-compiles and exports it; it was never run) and a macOS
+   build.
+3. Listening test of the sound (`docs/modules/audio.md`): the files were generated and measured, never heard.
+4. Saving and loading a game, campaign goals, scenarios, a sandbox mode and a debrief: in progress on separate branches
+   (2026-12-15).
+
+**Model (the "Open" notes of section 9)**
+
+5. Climate: the weather generator fit and the climate patterns of the country box; land-use kernels and ENSO/AMOC states;
+   a soil ice store before cold-region countries are added.
+6. Land and water: wetland drainage and restoration in the moisture feedback, the neighbours' land use, the preview ensembles
+   without the land-use adjustment, a verified urban temperature value; land subsidence (low relevance for Austria).
+7. Sediment and rivers: karst against dolomite supply, trapping in chains of run-of-river plants, ratings for the German cuts,
+   crop-specific cover, bank erosion; a drainage map for field drains.
+8. Floods and hazards: storm cells across units and hourly routing between units, hourly rain for torrents, hazard zone
+   plans, ice jams beyond the supply works; surface runoff and flood peaks, glaciers, sediment and ecology are being worked
+   on in separate branches.
+9. Managed recharge: a groundwater mound under basins (one cell per unit) and the effluent load of injected wastewater.
+
+**Research gaps (section 8)**: data licences still to confirm (see `docs/verification.md` and `CREDITS.md`), constants without a
+primary source (`docs/verification.md` section 7.3), springs without a global database, benchmarks of Rust land columns
+against MODFLOW 6.

@@ -398,7 +398,7 @@ impl ClimatePattern {
 }
 
 /// Which series defines the warming of historical days.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum HistoricalBasis {
     /// Observed global mean temperature for the record, FaIR for the change after it.
     Observed,
@@ -407,7 +407,7 @@ pub enum HistoricalBasis {
 }
 
 /// Annual global mean temperature of the game: observed history, FaIR beyond.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct GlobalWarming {
     observed: BTreeMap<i32, f64>,
     fair: BTreeMap<i32, f64>,

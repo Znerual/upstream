@@ -55,8 +55,8 @@ CALIBRATION = ["--steps", "calibrate", "--variant-root", "hourly", "--variant", 
                "--batch", "4", "--set", "soil_layers=1"]
 # Steps of build_country.py with committed zone and seed selections: without `zones` and `seeds`.
 COUNTRY_STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply",
-                 "regionalise", "validate", "population", "landcover", "moisture", "hydropower", "loads", "irrigation",
-                 "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
+                 "regionalise", "glacier_balance", "validate", "population", "landcover", "moisture", "hydropower", "loads",
+                 "irrigation", "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
 
 
 @dataclasses.dataclass
@@ -233,7 +233,7 @@ def step_country(args) -> None:
         return
     steps = list(COUNTRY_STEPS)
     if args.recalibrate:
-        steps = [*steps[: steps.index("regionalise") + 1], "zones", "seeds", "regionalise", *steps[steps.index("validate"):]]
+        steps = [*steps[: steps.index("regionalise") + 1], "zones", "seeds", *steps[steps.index("regionalise"):]]
     python("build_country.py", str(COUNTRY.relative_to(ROOT)), "--steps", ",".join(steps), "--threads", str(args.threads))
 
 

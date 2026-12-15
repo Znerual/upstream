@@ -64,6 +64,12 @@ shots=(
   "41-law-food|UPSTREAM_SEASONS=4 UPSTREAM_PANEL=law_food"
   # Hazards (docs/modules/hazards.md): the protection tool with the hazard record of a mountain unit.
   "42-build-protection|UPSTREAM_SEASONS=24 UPSTREAM_TOOL=hazard_protection UPSTREAM_PICK=1"
+  # Saved campaigns (docs/modules/save.md): run 43 before the others, its automatic saves fill the lists.
+  "43-save-window|UPSTREAM_SEASONS=9 UPSTREAM_PANEL=save UPSTREAM_AUTOSAVE=1 UPSTREAM_SAVES=$out/saves"
+  "44-load-window|UPSTREAM_SEASONS=2 UPSTREAM_PANEL=load UPSTREAM_SAVES=$out/saves"
+  "47-quick-load-question|UPSTREAM_SEASONS=2 UPSTREAM_PANEL=quick_load UPSTREAM_SAVES=$out/saves"
+  "45-start-screen|UPSTREAM_START=1 UPSTREAM_SAVES=$out/saves"
+  "46-start-screen-saves|UPSTREAM_START=1 UPSTREAM_PANEL=load UPSTREAM_SAVES=$out/saves"
 )
 
 run_one() {

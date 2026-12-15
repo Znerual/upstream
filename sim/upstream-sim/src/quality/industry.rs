@@ -47,7 +47,7 @@ pub const BOD_PER_COD: f64 = 0.4;
 pub const BOD_PER_TOC: f64 = 1.2;
 
 /// One row of the table of industrial releases to water.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Release {
     pub facility: String,
     /// Unit catchment the facility discharges into.

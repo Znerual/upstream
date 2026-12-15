@@ -60,7 +60,9 @@
 use super::river_call::{CallState, RiverGraph};
 
 /// Water use sector. The order of the variants is the default priority order.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 pub enum Sector {
     Household,
     Livestock,
@@ -82,7 +84,7 @@ impl Sector {
 
 /// Where a source takes its water from. The index identifies the object in the module that
 /// owns it (river reach, aquifer cell) or an object of the game (the other kinds).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum SourceKind {
     /// Abstraction from river reach `reach` (index into `river::RiverNetwork`).
     River {
@@ -102,7 +104,7 @@ pub enum SourceKind {
 }
 
 /// A supply source and what it can give today.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Source {
     pub kind: SourceKind,
     /// Water physically present for withdrawal today, m3/day (river: flow arriving plus
@@ -119,7 +121,7 @@ pub struct Source {
 }
 
 /// Minimum environmental flow rule of the law, applied to river sources.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum EnvFlow {
     /// No protection.
     Off,
@@ -130,7 +132,7 @@ pub enum EnvFlow {
 }
 
 /// Allocation model, see the module documentation.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Model {
     Proportional,
     /// Sectors in decreasing priority; sectors not listed come last in default order.
@@ -139,7 +141,7 @@ pub enum Model {
 }
 
 /// Water law configured by the player.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Law {
     pub model: Model,
     /// Cap each claim at its permit (a claim without permit is uncapped).
@@ -148,7 +150,7 @@ pub struct Law {
 }
 
 /// A demand of one sector at a node.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct NodeDemand {
     pub sector: Sector,
     /// Water to deliver at the point of use, m3/day (output of [`super::demand`]).
@@ -164,7 +166,7 @@ pub struct NodeDemand {
 }
 
 /// A supply connection from a node to a source.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Link {
     /// Index into the `sources` slice.
     pub source: usize,
@@ -173,7 +175,7 @@ pub struct Link {
 }
 
 /// A demand node (a unit catchment, a city, an irrigation district).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Node {
     pub demands: Vec<NodeDemand>,
     /// Supply links in order of preference (cheapest first).

@@ -29,6 +29,8 @@
 //! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
 //!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
 //!   zone calibrated inside the country model (`country_zone.rs`).
+//! - `glaciers <units_dir> <options of run> [--history-out CSV]`: the glaciers of `run` alone, their start state
+//!   and the precipitation factor per glacier (`country_glaciers.rs`).
 
 use std::fs;
 
@@ -50,6 +52,12 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
                 .split_first()
                 .ok_or("country calibrate needs <units_dir>")?;
             crate::country_zone::calibrate(units, &Options::parse(options)?)
+        }
+        "glaciers" => {
+            let (units, options) = rest
+                .split_first()
+                .ok_or("country glaciers needs <units_dir>")?;
+            crate::country_glaciers::run(units, &Options::parse(options)?)
         }
         "regionalise" | "run" => {
             let (units, options) = rest

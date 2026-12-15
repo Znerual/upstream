@@ -42,7 +42,7 @@
 const KC_MIN: f64 = 0.15;
 
 /// Stage lengths in days, FAO-56 table 11.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Stages {
     pub initial: u32,
     pub development: u32,
@@ -58,7 +58,7 @@ impl Stages {
 }
 
 /// Crop parameters (inputs from the region's or the common crop table).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Crop {
     /// Kc (single coefficient) at the initial, mid and end stage, FAO-56 table 12.
     pub kc: [f64; 3],
@@ -79,7 +79,7 @@ pub struct Crop {
 }
 
 /// Soil of the root zone and the evaporating topsoil layer.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Soil {
     /// Volumetric water content at field capacity and permanent wilting point, m3/m3.
     pub theta_fc: f64,
@@ -98,7 +98,7 @@ impl Soil {
 }
 
 /// How water reaches the field: application efficiency and wetted fraction.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Method {
     /// Net water stored in the root zone over water withdrawn, in (0, 1].
     pub efficiency: f64,
@@ -107,7 +107,7 @@ pub struct Method {
 }
 
 /// Which crop coefficient the model uses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Coefficient {
     /// `ETc = Ks Kc ET0`, soil evaporation is inside `Kc`.
     Single,
@@ -116,7 +116,7 @@ pub enum Coefficient {
 }
 
 /// When and how much to irrigate.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Rule {
     /// Irrigate when the depletion reaches this fraction of RAW (1 = at the allowable depletion).
     pub trigger_fraction_of_raw: f64,
@@ -176,7 +176,7 @@ pub struct Season {
 }
 
 /// One crop on one field (per unit area; scale by the area outside).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Field {
     pub crop: Crop,
     pub soil: Soil,
@@ -193,7 +193,7 @@ pub struct Field {
     last_day_in_season: Option<u32>,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, serde::Serialize, serde::Deserialize)]
 struct SeasonSums {
     etc: f64,
     etc_max: f64,

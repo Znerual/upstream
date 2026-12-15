@@ -84,7 +84,7 @@ pub fn flow_for_power_m3s(power_mw: f64, head_m: f64, efficiency: f64) -> f64 {
 }
 
 /// Kind of a plant.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PlantKind {
     /// Run-of-river plant: a barrage in the river or a diversion with a weir; turbines the flow
     /// of the day up to the design flow.
@@ -191,7 +191,7 @@ pub struct Operation {
 
 /// One row of the region table of plants (`hydropower/plants.csv`). Values that the sources
 /// do not give are `None` and are derived by [`Plant::resolve`].
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Plant {
     pub id: String,
     pub name: String,
@@ -507,7 +507,7 @@ impl PlantDefaults {
 }
 
 /// A plant with every design value fixed (see [`Plant::resolve`]).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ResolvedPlant {
     pub plant: Plant,
     /// Share of the unit's outflow that reaches the intake (for an own store from the
@@ -711,7 +711,7 @@ pub fn peak_operation(
 /// `storage_m3` live volume on the intake flow with the hydropower rule curve. It shifts the
 /// energy of the plant through the year; the routed river flow is not changed (documented
 /// simplification, `docs/modules/hydropower.md`).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct PlantStore {
     pub reservoir: Reservoir,
     /// Base release (the mean inflow), m3 per day.
@@ -877,7 +877,7 @@ impl FleetDay {
 }
 
 /// The plants of a region with their stores; steps them day by day on the unit outflows.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fleet {
     pub plants: Vec<ResolvedPlant>,
     stores: Vec<Option<PlantStore>>,

@@ -19,6 +19,7 @@ extends Node
 ##   UPSTREAM_NEWS_PAGE=N    front page N of the archive (0 = oldest, -1 = latest)
 
 const Style := preload("res://scripts/style.gd")
+const Audio := preload("res://scripts/audio.gd")
 # The paper keeps its printed faces, in the colours and pen lines of the interface (style.gd).
 const PAPER := Style.PAPER
 const PAPER_DARK := Style.PAPER_SUNK
@@ -175,6 +176,16 @@ func refresh() -> void:
 			_folded.visible = true
 	else:
 		_folded.visible = false
+
+
+## What a save keeps of the newspaper: the front pages the player has seen.
+func save_state() -> Dictionary:
+	return {"seen": _seen}
+
+
+func restore_state(state: Dictionary) -> void:
+	_seen = state.get("seen", 0)
+	refresh()
 
 
 ## Automated runs: opens what UPSTREAM_NEWS and UPSTREAM_NEWS_PAGE ask for.
@@ -351,6 +362,7 @@ func open_page(index: int) -> void:
 	_archive_button.disabled = false
 	_window.visible = true
 	_scroll.scroll_vertical = 0
+	Audio.cue("page")
 
 
 ## One story: headline, deck, picture with credit, dateline and text, and the box with its

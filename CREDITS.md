@@ -1,0 +1,313 @@
+# Credits and attributions
+
+What the game ships, who made it and under which terms: software, fonts, pictures, sounds and data. This file goes into
+every release archive (`scripts/release.sh`), together with the licence texts in `licenses/`.
+
+**No licence has been chosen for the game.** The code, the region tables, the generated sounds and the packages built by the
+project carry no licence yet (`Cargo.toml`: `UNLICENSED`). That is a decision of the owner and this file does not make it. What
+this file does is collect the attributions that third-party material requires and flag what would forbid or restrict a public
+release.
+
+**A public release is blocked until the flags below are settled.** The most important ones (details in "Flags for a public
+release" below):
+
+1. OpenStreetMap (ODbL 1.0, share-alike): the exported packages contain `landscape/quality/roads-units.csv` (road length per
+   unit, derived from OpenStreetMap), although `docs/modules/quality.md` says the table is not shipped. Either drop it from the
+   packages or get a legal reading (`docs/verification.md` 7.2) before any public upload.
+2. Copernicus DEM GLO-90 (country package): commercial use is not stated on the pages read; the ESA licence must be read first.
+3. Bayerisches Landesamt fuer Statistik, Heft 451 (country package): no licence, "all rights reserved"; ask before shipping.
+4. Acknowledgement sentences of CORDEX and CMIP5 are required and not yet in this file; per-run terms rest on the CDS list only.
+5. Global Dam Watch is CC BY 4.0 with a request not to redistribute the data whole; BEV terrain and SoilGrids are claimed CC BY 4.0
+   without a verification entry; Wikipedia-derived facts in the history tables need a share-alike decision.
+6. Attributions below marked "proposed" are written by the project; the providers' own wording was not checked.
+
+The packages `ybbs-opponitz`, `ybbs-greimpersdorf`, `oetztaler-ache-tumpen` and `austria` (10 km and 5 km units) are all
+affected by the data flags; see the "Packages" column of the data table.
+
+## Software
+
+| Component | Licence | Notes |
+|---|---|---|
+| Upstream (`sim/`, `frontend/`, `pipeline/`, `scripts/`, `regions/` tables written by the project) | none chosen | owner decision |
+| Godot Engine 4.7.2 (the exported game binary) | MIT, with bundled third-party components | `licenses/godot-engine.txt` holds the licence of the engine and of every bundled component (written by `scripts/dump_godot_licenses.gd` from the engine itself) |
+| godot-rust (gdext) 0.5.6: `godot`, `godot-core`, `godot-ffi`, `godot-macros`, `godot-cell` | MPL-2.0 | file-level copyleft; the sources of these crates are public (<https://github.com/godot-rust/gdext>), nothing of them is modified |
+| wgpu 30 and its dependencies (GPU preview ensembles) | MIT OR Apache-2.0 | see the crate table |
+
+Rust crates linked into `libupstream_godot.so` (the Linux target, `cargo tree -p upstream-godot`, 94 crates besides the four of
+this project; versions in `Cargo.lock`). All are permissive except the MPL-2.0 godot-rust crates above. Their licence texts are
+in the crate sources (<https://crates.io>); a release that wants them in one place can generate them with `cargo about` or
+`cargo license`.
+
+| Licence (SPDX) | Crates | Names |
+|---|---|---|
+| MIT OR Apache-2.0 | 62 | allocator-api2 0.2.21, arrayvec 0.7.8, ash 0.38.0+1.3.281, bitflags 2.13.2, block-buffer 0.10.4, cfg-if 1.0.5, cpufeatures 0.2.17, crossbeam-deque 0.8.8, crossbeam-epoch 0.9.21, crossbeam-utils 0.8.23, crypto-common 0.1.7, digest 0.10.7, document-features 0.2.12, either 1.19.0, glam 0.32.1, gpu-allocator 0.28.0, half 2.7.1, hashbrown 0.16.1, hashbrown 0.17.2, itoa 1.0.19, libc 0.2.191, litrs 1.1.0, lock_api 0.4.14, log 0.4.35, naga 30.0.2, naga-types 30.0.2, num-traits 0.2.19, once_cell 1.21.4, parking_lot 0.12.5, parking_lot_core 0.9.12, pollster 1.0.3, presser 0.3.1, proc-macro2 1.0.107, profiling 1.0.18, quote 1.0.47, rayon 1.12.0, rayon-core 1.13.0, renderdoc-sys 1.1.0, scopeguard 1.2.0, serde 1.0.229, serde_core 1.0.229, serde_derive 1.0.229, serde_json 1.0.154, serde_spanned 1.1.3, sha2 0.10.9, smallvec 1.16.6, static_assertions 1.1.0, syn 2.0.119, syn 3.0.10, thiserror 2.0.21, thiserror-impl 2.0.21, toml 1.2.2+spec-1.1.0, toml_datetime 1.1.3+spec-1.1.0, toml_parser 1.1.6+spec-1.1.0, typenum 1.20.1, unicode-width 0.2.3, wgpu 30.0.2, wgpu-core 30.0.2, wgpu-core-deps-windows-linux-android 30.0.2, wgpu-hal 30.0.2, wgpu-naga-bridge 30.0.2, wgpu-types 30.0.2 |
+| MIT | 8 | generic-array 0.14.7, libm 0.2.16, ordered-float 5.5.1, rmp 0.8.15, rmp-serde 1.3.1, venial 0.6.1, winnow 1.0.5, zmij 1.0.23 |
+| BSD-3-Clause | 2 | zstd 0.14.5, zstd-safe 8.4.0 |
+| BSD-3-Clause AND BSD-2-Clause | 1 | zstd-sys 2.2.0+zstd.1.6.0 (compiles in the Zstandard C library, Copyright (c) Meta Platforms, Inc. and affiliates) |
+| MPL-2.0 | 5 | godot 0.5.6, godot-cell 0.5.6, godot-core 0.5.6, godot-ffi 0.5.6, godot-macros 0.5.6 |
+| Apache-2.0 OR MIT | 4 | bit-set 0.10.0, bit-vec 0.9.1, equivalent 1.0.3, indexmap 2.14.2 |
+| Apache-2.0 | 2 | codespan-reporting 0.13.1, spirv 0.4.0+sdk-1.4.341.0 |
+| BSD-2-Clause OR Apache-2.0 OR MIT | 2 | zerocopy 0.8.64, zerocopy-derive 0.8.64 |
+| Zlib OR Apache-2.0 OR MIT | 2 | bytemuck 1.25.2, bytemuck_derive 1.12.1 |
+| (MIT OR Apache-2.0) AND Unicode-3.0 | 1 | unicode-ident 1.0.27 |
+| Apache-2.0/MIT | 1 | rustc-hash 1.1.0 |
+| ISC | 1 | libloading 0.8.9 |
+| MIT OR Apache-2.0 OR Zlib | 1 | raw-window-handle 0.6.2 |
+| Unlicense OR MIT | 1 | memchr 2.8.3 |
+| Zlib | 1 | foldhash 0.2.0 |
+
+Neither GPL, AGPL nor non-commercial software or data is shipped (rule of `AGENTS.md`); the offline pipeline may use such tools,
+and their outputs ship only where their terms allow (see "Used offline only" below).
+
+## Fonts
+
+All SIL Open Font License 1.1, in `frontend/assets/fonts/` with the licence texts (copied to `licenses/` in a release).
+
+| Font | Used for | Copyright |
+|---|---|---|
+| Kalam (Regular, Bold) | headings, map lettering, handwriting | Copyright (c) 2014, Indian Type Foundry |
+| Source Sans 3 (Regular, Italic, Semibold, Bold) | numbers and text | Copyright 2010-2024 Adobe, with Reserved Font Name 'Source' |
+| Old Standard TT (Regular, Italic, Bold) | the newspaper | Copyright 2011 The Old Standard Project Authors |
+| UnifrakturMaguntia | the newspaper masthead | Copyright (c) 2010, j. 'mach' wust, with Reserved Font Name UnifrakturMaguntia; Copyright (c) 2009, Peter Wiegel |
+
+## Sounds
+
+Generated by `scripts/make_sounds.py` from noise and sine waves (`docs/modules/audio.md`); nothing is sampled or downloaded, so
+the sounds contain no third-party material. They fall under the choice of the game's licence.
+
+## Newspaper pictures
+
+`frontend/assets/news/` (resized to at most 640 x 480 px, printed as halftone in the game). All from Wikimedia Commons. The
+CC BY-SA pictures stay under their licence (share-alike applies to the pictures, not to the code or data); each is shown with its
+credit line in the game (`credits.cfg`). Source URLs and authors: `frontend/assets/news/CREDITS.md` (`licenses/news-pictures.md`
+in a release).
+
+| Image | Shows | Licence | Attribution |
+|---|---|---|---|
+| sputnik.jpg | Sputnik 1 (replica) | Public domain | NASA, public domain, via Wikimedia Commons |
+| tiros1.jpg | TIROS-1 television image of Earth | Public domain | NASA, public domain, via Wikimedia Commons |
+| silent_spring.jpg | Rachel Carson | Public domain | U.S. Fish and Wildlife Service, public domain, via Wikimedia Commons |
+| earth_day.jpg | Earthrise, Apollo 8 | Public domain | NASA, public domain, via Wikimedia Commons |
+| landsat1.jpg | Landsat 1 (ERTS-1) satellite | Public domain | NASA, public domain, via Wikimedia Commons |
+| oil_crisis_1973.jpg | Reading about gas rationing, 1974 | Public domain | EPA Documerica, National Archives, public domain, via Wikimedia Commons |
+| oil_crisis_1979.jpg | Cars queueing at a gas station, 1979 | Public domain | Library of Congress, public domain, via Wikimedia Commons |
+| chernobyl.jpg | Damaged unit 4 reactor and shelter at Chernobyl | CC BY-SA 2.0 | Photo: IAEA Imagebank, CC BY-SA 2.0, via Wikimedia Commons |
+| berlin_wall.jpg | Opening in the Berlin Wall at the Brandenburg Gate, 1989 | Public domain | U.S. Department of Defense, public domain, via Wikimedia Commons |
+| world_wide_web.jpg | NeXT computer used as the first Web server | CC BY-SA 3.0 | Photo: Coolcaesar, CC BY-SA 3.0, via Wikimedia Commons |
+| trmm.jpg | TRMM satellite during assembly | Public domain | NASA, public domain, via Wikimedia Commons |
+| grace.jpg | GRACE satellite (artist's concept) | Public domain | NASA, public domain, via Wikimedia Commons |
+| financial_crisis.jpg | Lehman Brothers headquarters, 15 September 2008 | CC BY 2.0 | Photo: Robert Scoble, CC BY 2.0, via Wikimedia Commons |
+| smos.jpg | SMOS satellite scale model | CC BY 2.0 | Photo: DLR German Aerospace Center, CC BY 2.0, via Wikimedia Commons |
+| copernicus.jpg | Model of the Sentinel-1 satellite | CC BY-SA 2.0 FR | Photo: Rama, CC BY-SA 2.0 FR, via Wikimedia Commons |
+| paris_agreement.jpg | COP21 plenary session, Paris, 12 December 2015 | Public domain | U.S. Department of State, public domain, via Wikimedia Commons |
+| covid.jpg | Illustration of SARS-CoV-2 | Public domain | CDC, public domain, via Wikimedia Commons |
+| swot.jpg | SWOT satellite (artist's concept) | Public domain | NASA/JPL, public domain, via Wikimedia Commons |
+| hydrological_decade.jpg | USGS stream gauge, Steele Creek, Ilion, New York | Public domain | USGS, public domain, via Wikimedia Commons |
+| right_to_water.jpg | Drinking water flowing from a public tap | CC0 | Photo: Mateusz Konieczny (CC0), via Wikimedia Commons |
+| energy_crisis_2022.jpg | Gas burner flame | CC0 | Photo: Lisafern (CC0), via Wikimedia Commons |
+| korean_war_boom.jpg | Voelklingen iron and steel works, Saar | Public domain | U.S. National Archives, public domain, via Wikimedia Commons |
+| state_treaty.jpg | Signatures on the Austrian State Treaty | Public domain | Karl Gruber, public domain, via Wikimedia Commons |
+| zwentendorf.jpg | Zwentendorf nuclear power plant | CC BY-SA 4.0 | Photo: C.Stadler/Bwag, CC BY-SA 4.0, via Wikimedia Commons |
+| hainburg.jpg | Stopfenreuther Au (Hainburger Au), Donau-Auen National Park | CC BY-SA 4.0 | Photo: L.Spelitz, CC BY-SA 4.0, via Wikimedia Commons |
+| iron_curtain.jpg | Dismantling the Iron Curtain on the Hungarian-Austrian border, 1989 | CC BY-SA 3.0 | Photo: FORTEPAN / Urbán Tamás, CC BY-SA 3.0, via Wikimedia Commons |
+| danube_convention.jpg | The Danube near Melk, Wachau | CC BY-SA 4.0 | Photo: Jakub Hałun, CC BY-SA 4.0, via Wikimedia Commons |
+| eu_accession.jpg | Flag of Europe | Public domain | Flag of Europe, public domain, via Wikimedia Commons |
+| wfd.jpg | Traun River near Obertraun | CC BY-SA 4.0 | Photo: Андрей Романенко, CC BY-SA 4.0, via Wikimedia Commons |
+| flood_2002.jpg | Flood in Schladming, August 2002 | CC BY-SA 3.0 | Photo: Ewald Gabardi, CC BY-SA 3.0, via Wikimedia Commons |
+
+## Data
+
+The packages hold resampled, aggregated, fitted or per-unit tables, not the original files. The tables below were compiled
+from the repository on 2026-12-15 (`pipeline/raw_sources.toml`, `docs/verification.md`, `docs/research/data.md`, the module pages,
+the package manifests and the `SOURCE.txt` files of the raw data); no licence text was fetched from the providers for this
+file. A statement marked "not confirmed in the repository" has no support there. Dates of the checks in the repository:
+2026-11-23 to 2026-11-25. Package columns: **O** = ybbs-opponitz, **G** = ybbs-greimpersdorf, **T** = oetztaler-ache-tumpen,
+**A** = austria (and austria-5km).
+
+### Shipped data
+
+All derived: the packages hold resampled, aggregated, fitted or per-unit tables, not the original files. Exceptions are
+noted in the use column.
+
+| # | Source (publisher) | Used for in the packages | Licence as recorded | Required attribution text | Packages | Status |
+|---|---|---|---|---|---|---|
+| 1 | eHYD gauge data (Bundesministerium fuer Land- und Forstwirtschaft, Hydrographischer Dienst) | observed daily discharge `discharge_m3s.f32` (the gauge of each catchment); in A the boundary inflows `landscape/boundaries/*.csv` of the Inn, Rhine and March cuts; reference statistics in `quality_reference.toml` | CC BY 4.0 (`raw_sources.toml`; `quality_reference.toml`: "eHYD (BML), CC BY 4.0") | proposed: "Contains data of eHYD, Hydrographischer Dienst, BML (CC BY 4.0, https://ehyd.gv.at)". Exact wording required by the provider: not confirmed in the repository | O G T A | unverified (stated only) |
+| 2 | SPARTACUS v2 daily 1 km (GeoSphere Austria) | precipitation and temperature of `forcing.f32` per unit; fitted weather generator and `downscale` | CC BY 4.0 (`raw_sources.toml`, verification 5 table row 41 and section 12) | proposed: "Contains data of GeoSphere Austria, SPARTACUS v2 (CC BY 4.0, https://data.hub.geosphere.at/dataset/spartacus-v2-1d-1km)". Provider wording: not confirmed in the repository | O G T A | verified (pipeline docstrings; dataset page not re-read) |
+| 3 | ERA5-Land (Copernicus Climate Change Service, ECMWF) | humidity, radiation and wind of `forcing.f32`; years 1950 to 1960 before SPARTACUS; scaled reanalysis for foreign units | "Copernicus licence (CC BY)" (`raw_sources.toml`); "CC-BY licence ... version not stated" (verification section 9, dataset page) | quoted in the repository (soil-frost.md, verification 9): "Contains modified Copernicus Climate Change Service information" (add the year of the data and the usual "Neither the European Commission nor ECMWF is responsible for any use ..." sentence only if the licence text requires it: not confirmed in the repository) | O G T A | partial (CC-BY version not stated; licence text not re-read) |
+| 4 | DWD HYRAS-DE (Deutscher Wetterdienst) | precipitation, temperature, humidity and radiation of the German units of A, matched to SPARTACUS | CC BY 4.0 (file attribute `license` and server terms of May 2024, `data/raw/dwd-hyras/SOURCE.txt`) | quoted in the repository: "Deutscher Wetterdienst (DWD), HYRAS-DE" | A | verified (file attribute and terms of use quoted in SOURCE.txt) |
+| 5 | EURO-CORDEX EUR-11 regional climate model runs (CORDEX modelling groups via ESGF) and CMIP5 global-mean temperature of the driving models | only the fitted precipitation sensitivity table `climate/patterns.csv` (a statistical summary, copied from `patterns-monthly-cordex.csv`) | no licence field in ESGF; the runs used are in the CDS "unrestricted" list (verification 7.4); CMIP5 unrestricted since May 2020 | the CORDEX acknowledgement sentence and table of the modelling groups, and the CMIP5 acknowledgement: required by the terms (verification 7.4: "CORDEX terms (c), CMIP5 terms (3)"), exact sentences not quoted in the repository: not confirmed in the repository (take them from the CORDEX terms of use, 2 May 2013, and the PCMDI CMIP5 terms) | O G A (T has no climate files) | partial (per-run terms inferred from the CDS list; centres' own statements not retrieved) |
+| 6 | CMIP6 (WCRP, modelling centres via the Pangeo archive) | `climate/patterns.csv` temperature, humidity, radiation and wind parts, `heavy_share.csv`, `land_params.csv` (coefficients fitted from 15 monthly and 4 daily models) | CC BY 4.0 per the WCRP CMIP6_CVs table for every model checked (GISS: CC0); the `license` attribute of the archived stores still carries the old CC BY-SA / CC BY-NC-SA text for GFDL, MRI, NCC, CSIRO (BY-SA) and IPSL (BY-NC-SA) (`climate-layer.md`) | model citations (data citation) as required by the CMIP6 terms; the list of the 15 models and their DOIs is not in the repository as ready credits text: not confirmed in the repository | O G A | verified for the table; partial for the stores' attributes (see flag 9) |
+| 7 | RCMIP v4.0.0 (Nicholls et al. 2021) and PRIMAP-hist v2.6.1 (Guetschow et al.) | `climate/scenario_ssp*.csv`, `player_emissions.csv`, emission shares in `climate_game.toml` | CC BY 4.0 for both (records 4589727 and 15016289; v5.1.0 of RCMIP and v2.7+ of PRIMAP-hist are CC BY-SA / CC BY-NC-SA and were avoided) | quoted in the repository: Nicholls et al. 2021, GMD 14, 5203, doi:10.5281/zenodo.4589727; Gueschow et al. 2025 [sic, the repository spells "Gueschow"]; PRIMAP-hist: Guetschow, J.; Pflueger, M. et al. 2025, PRIMAP-hist v2.6.1, doi:10.5281/zenodo.15016289, and Guetschow et al. 2016, ESSD 8, 571 | O G A | verified (licence fields and checksums); composite upstream sources (CEDS, GCP, PRIMAP, SSP data of Gidden et al.) not re-read |
+| 8 | HadCRUT5 global mean temperature (Met Office Hadley Centre) | `climate/gmt_observed.csv` | Open Government Licence v3 | quoted in the file header: "HadCRUT.5.2.0.0 data were obtained from http://www.metoffice.gov.uk/hadobs/hadcrut5 on 2026-11-23 and are (c) British Crown Copyright, Met Office 2026, provided under an Open Government License, http://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/" ; Morice et al. 2021, JGR Atmos. 126, e2019JD032361 | O G A | verified (terms page checked 2026-11-23, `climate-layer.md`) |
+| 9 | CO2 record (Law Dome ice cores, Etheridge et al. 1996; NOAA GML) | `climate/co2_observed.csv`, `landcover/co2.csv` | public domain (header of `co2_observed.csv`); approximate values | proposed: "Etheridge et al. 1996, JGR 101, 4115-4128; NOAA Global Monitoring Laboratory". Licence of the Law Dome series itself: not confirmed in the repository | O G A | unverified (stated only) |
+| 10 | Copernicus DEM GLO-90 (ESA / Copernicus, DLR, Airbus) | country terrain at 200 m (EPSG:3035, average of GLO-90 cells) behind `elevation.f32`, `terrain.json`, `bands.csv`, `mask.u8`, unit geometry, lithology and glacier grids of A | "free licence" for GLO-30 and GLO-90; commercial use not stated on the pages read (verification 12) | quoted in the repository: "produced using Copernicus WorldDEM-90 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved" | A | partial (commercial use open; see flag 1) |
+| 11 | BEV Airborne Laser Scanning digital terrain model (Bundesamt fuer Eich- und Vermessungswesen) | catchment terrain (25 m) behind all derived grids of O G T | CC BY 4.0 (`pipeline/dem_bev.py` docstring, `region.toml`; metadata DOI 10.48677/5f1a1cd9-1690-4b48-87ba-81016ce006fd). This source is not in `raw_sources.toml` and has no entry in `docs/verification.md` | proposed: "Contains data of the Bundesamt fuer Eich- und Vermessungswesen (BEV), ALS DTM (CC BY 4.0)". Provider wording: not confirmed in the repository | O G T (A only where the catchment grids feed the donors) | unverified (stated only) |
+| 12 | Geological map of Austria 1:500,000 (GeoSphere Austria) | `lithology.u8`, `geology.json`, `unit_geology.csv`; the tables `lithology_*.csv` of `regions/austria/` are parameters per class of this map | CC BY 4.0 (`raw_sources.toml`, `region.toml`) | proposed: "Contains data of GeoSphere Austria, Geological map of Austria 1:500,000 (CC BY 4.0)". Provider wording: not confirmed in the repository | O G T A | unverified (stated only) |
+| 13 | ESA WorldCover 2021 v200 (ESA, Zanaga et al. 2022) | present land cover shares, land use for diffuse loads, C weights of the erosion model | CC BY 4.0 (product page; not re-read in the legal text, verification 6) | proposed: "Contains data of ESA WorldCover 2021 (c) ESA WorldCover project / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium, CC BY 4.0"; Zanaga et al. 2022, doi:10.5281/zenodo.7254221. The provider's attribution sentence is not quoted in the repository: not confirmed in the repository | O G A (T: not in package) | partial (stated by provider, legal text not re-read) |
+| 14 | CORINE Land Cover 1990-2018 as published by Umweltbundesamt Austria on data.gv.at (EEA, Copernicus Land Monitoring Service) | land cover changes, forest leaf type, mapped marsh and peat extent (classes 411, 412), industrial polygons (class 121), corridor land use of the ecology model | CC BY 4.0 (stated on the data.gv.at records) | credits "Umweltbundesamt and EEA" (`landcover.md`); proposed: "Contains data of Umweltbundesamt GmbH / EEA, CORINE Land Cover (CC BY 4.0)" | O G A | unverified (stated only; "not re-read", verification 10) |
+| 15 | HILDA+ GLOB-1.0-f (Winkler et al. 2021) | land cover reconstruction 1950-1990, built-up extent before 1975 on the settlements map | CC BY 4.0 (PANGAEA) | Winkler et al. 2021, Nature Communications 12, 2501, doi:10.1594/PANGAEA.921846 | O G A | unverified (stated only; "not re-read", verification 13) |
+| 16 | UTrack moisture recycling climatology (Tuinenburg, Theeuwen and Staal 2020) | `landscape/moisture/links.csv`, `unit_cells.csv` (aggregated footprints) | CC BY 4.0 (PANGAEA) | Tuinenburg et al. 2020, ESSD 12, 3177, doi:10.1594/PANGAEA.912710 | G A (O has no moisture folder) | unverified (stated only) |
+| 17 | GHSL GHS-POP R2023A (European Commission, JRC) | spatial pattern of the population per epoch, scaled to municipal totals; demand tables `demand/demand-*.csv`, `settlements.csv` | CC BY 4.0 (`docs/research/population.md`, `raw_sources.toml`) | the citation of GHS-POP R2023A is not in the repository: not confirmed in the repository; proposed: "Contains data of the European Commission, Joint Research Centre, GHSL (GHS-POP R2023A)" | O G A | verified on the provider page 2026-11-23 (`population.md`, "read on the provider pages") |
+| 18 | Statistik Austria open data: municipal population since 1869, population stock since 2002, municipality boundaries 1 January 2026 | municipal totals scaling the grid; the national border and municipalities in `borders.json` | CC BY 4.0 (metadata `OGDEXT_REG_SRV_1`, `OGD_f0743_VZ_HIS_GEM_3`, `OGD_bevstandjbab2002_BevStand_<year>`) | quoted in `borders.json` and `region.toml`: "Statistik Austria, municipality boundaries 1 January 2026 (data.statistik.gv.at, CC BY 4.0)". For the population tables the repository gives the pattern "Datenquelle: STATISTIK AUSTRIA" only for the energy balance, so the population wording is proposed | O G T A | verified (`population.md`, metadata pages read) |
+| 19 | Natural Earth admin-0 countries 1:10m | country mask, neighbour borders in `borders.json`, owner grid of A | public domain (Natural Earth terms; "not re-read", verification 12) | quoted in `borders.json`: "Natural Earth admin-0 countries 1:10m (public domain), naturalearthdata.com" (no attribution required) | O G T A | partial (terms page not re-read) |
+| 20 | INVEKOS Schlaege (Agrarmarkt Austria) | per-unit crop class areas `irrigation/class_areas.csv` and crop tables (parcel year 2024) | CC BY 4.0 / "CC-BY-AT 4.0" (AMA INSPIRE metadata and EuroCrops wiki, source.coop mirror; verification section 3 table row 40 and 7.2); data.gv.at and the INSPIRE geoportal were not reachable | quoted in the repository: "Datenquelle: Agrarmarkt Austria"; AMA clause: source credit "(c) Agrarmarkt Austria as a geodata agency" (EuroCrops wiki) | O G A | partial (three secondary quotations; primary pages not reached) |
+| 21 | HydroWASTE v1.0 (Ehalt Macedo et al. 2022) | wastewater plant positions and population served: `quality/plants.csv`, sites | CC BY 4.0 (figshare record, verification 6) | quoted in `site_sources.toml`: "HydroWASTE v1.0 database of wastewater treatment plants (CC BY 4.0)"; Ehalt Macedo et al. 2022, ESSD 14, 559, doi:10.6084/m9.figshare.14847786 | O G A | verified |
+| 22 | EEA Industrial Reporting database (IED and E-PRTR), v16, read from the unchanged Zenodo copy (Eftekhari 2026, DTU) | industrial point sources: `quality/industry.csv`, `landscape/industry.csv` | CC BY 4.0 (EEA dataset page, verified 2026-11-23; Zenodo record `cc-by-4.0`) | quoted in verification section 10: "European Environment Agency (EEA), Industrial Reporting v16, CC BY 4.0; copy: Eftekhari 2026, Zenodo"; `site_sources.toml`: "EEA Industrial Reporting database, IED and E-PRTR: facilities reporting direct releases to water (European Environment Agency, CC BY 4.0)" | O G A | verified (the copy carries the EEA disclaimer: "The European Environment Agency (EEA) is not responsible for the accuracy or further use of this derivative work") |
+| 23 | Eurostat aei_pr_gnb gross nutrient balance, Austria | `quality/surplus.csv` (N and P per ha, series 2000-2023) | Eurostat re-use policy, CC BY 4.0 (Commission Decision 2011/833/EU) | proposed: "Source: Eurostat (aei_pr_gnb), re-use under Commission Decision 2011/833/EU". Wording required by Eurostat: not confirmed in the repository | O G A | verified (data read, verification 6) |
+| 24 | HydroLAKES v1.0 points (Messager et al. 2016; hydrosheds.org), Global Dam Watch v1.0 (Lehner et al. 2024; includes GRanD), GLOBathy (Khazaei et al. 2022), national override table `reservoirs.csv` (Land Oberoesterreich lake data) | `waterbodies/waterbodies.csv`: lakes and reservoirs with area, volume, depth, year, purpose | HydroLAKES CC BY 4.0 (verified); GDW CC BY 4.0 with a request not to redistribute the data in whole in the original format; GLOBathy CC0 (verified); Land Oberoesterreich lake data: licence not stated in the repository | citations: Messager et al. 2016 (journal reference not confirmed in the repository, only author and year are named); Lehner et al. 2024 (Global Dam Watch v1.0, figshare 25988293); Khazaei et al. 2022. HydroSHEDS credit wording for HydroLAKES: not confirmed in the repository | O (waterbodies folder) and A | verified for HydroLAKES, GDW and GLOBathy; unverified for the Land OOe table |
+| 25 | JRC Hydro-power plants database; WRI Global Power Plant Database v1.3.0; Open Power System Data conventional power plants (2020-10-01); `hydropower.csv` (operator pages, e.g. Verbund, Illwerke) | `landscape/hydropower/plants.csv` and, for A, the plant table and `hydropower_schemes.csv` facts | JRC CC BY 4.0; WRI CC BY 4.0; OPSD CC BY; operator facts: no licence (facts read on operator pages, one source URL per row) | proposed: "Contains data of the JRC Hydro-power database (CC BY 4.0), the WRI Global Power Plant Database v1.3 (CC BY 4.0) and Open Power System Data (CC BY)". Exact credit wording of each: not confirmed in the repository | O (hydropower plants table, if non-empty) G (not listed) T A | unverified (stated only); operator facts: not applicable (no licence stated) |
+| 26 | NGP 2021 river typology, transverse structures, impoundments, residual flow, hydropeaking and river water body geometry (Umweltbundesamt / BMLUK via data.gv.at, `wisa-pressures-ngp2021`, `wisa-ecostatus` geometry GPKG) | `landscape/ecology/barriers.csv`, `reaches.csv` | CC BY 4.0 for the GPKG and pressures layers (`raw_sources.toml`) | proposed: "Contains data of Umweltbundesamt / BMLUK, NGP 2021 (CC BY 4.0, data.gv.at)". Exact wording: not confirmed in the repository | O G A | unverified (stated only; no entry in `docs/verification.md`) |
+| 27 | Regional hydromorphology surveys: Land Tirol (`hymo-tirol`), Land Salzburg (`hymo-salzburg`), Land Oberoesterreich (`hymo-ooe`) | morphology class per reach in `ecology/reaches.csv` of A | CC BY 4.0 (`raw_sources.toml`, data.gv.at records; Salzburg: "licence in the OGD metadata XML") | proposed: "Contains data of Land Tirol / Land Salzburg / Land Oberoesterreich (CC BY 4.0, data.gv.at)" | A | unverified (stated only) |
+| 28 | SoilGrids 2.0 (ISRIC) | soil erodibility K per unit in `sediment/units.csv` | CC BY 4.0 (ISRIC README quoted in `sediment.md`); source is not in `raw_sources.toml` | proposed: "SoilGrids 2.0, Poggio et al. 2021, SOIL 7, 217-240, ISRIC - World Soil Information, CC BY 4.0" (the pipeline writes this line into the converted files) | O G A | unverified (stated only; no entry in `docs/verification.md`) |
+| 29 | Global Lakes and Wetlands Database GLWD v2.0 (Lehner et al. 2025); CORINE 411/412 (row 14) | `wetlands/potential.csv`, `peat.csv`, `present.csv` | CC BY 4.0 (figshare record 28519994; verified 2026-11-23) | Lehner et al. 2025, ESSD 17, 2277-2329, doi:10.5194/essd-17-2277-2025; data doi:10.6084/m9.figshare.28519994 | O G A | verified |
+| 30 | Austrian Glacier Inventories GI 1-4 (PANGAEA; Patzelt 2015, Kuhn et al. 2015 and others) and Randolph Glacier Inventory 7.0 (RGI Consortium) | `landscape/glaciers/glacier-bands.csv`, `glaciers.json` (areas per elevation band) | GI 1-4: CC BY 3.0 (PANGAEA licence field, checked 2026-11-23); RGI 7.0: CC BY 4.0 (CDS entry and user guide 1.3) | quoted in the repository: RGI 7.0 Consortium 2023, doi:10.5067/f6jmovy5navz; GI 1: Patzelt 2015, doi:10.1594/PANGAEA.844983; GI 2: Kuhn et al. 2015, doi:10.1594/PANGAEA.844984; GI 3: doi:10.1594/PANGAEA.844985 (Fischer et al. 2015, The Cryosphere 9, 753); GI 4: Buckel and Otto, doi:10.1594/PANGAEA.887415 | T A (O has no glacier table) | verified |
+| 31 | Glacier ice albedo from Landsat Collection 2 Level-2 (USGS) and Sentinel-2 L2A (Copernicus) | `landscape/glaciers/ice-albedo.csv` (derived late-summer albedo table) | Landsat: public domain; Sentinel-2: free, full and open | Landsat: "Landsat Collection 2 Level-2 image courtesy of the U.S. Geological Survey"; Sentinel-2: "Contains modified Copernicus Sentinel data [year]" (both quoted in verification 11) | T | verified |
+| 32 | GeoSphere Austria station data (Stationsdaten-v2 1 d and 1 h) | in T and A the homogenisation of the forcing against a reference station (Obergurgl) enters `forcing.f32`; the hourly stations are fitted into `regions/austria/rain_cascade.toml` (a fitted table, ships as is) | CC BY 4.0 (`raw_sources.toml`; "commercial use with attribution", `snow-glacier.md`) | proposed: "GeoSphere Austria, Stationsdaten-v2 (1 d, 1 h), CC BY 4.0, doi 10.60669/9bdm-yq93 (hourly)" | T A (the cascade table is read by all) | unverified (stated only) |
+| 33 | Statistik Austria Energiebilanzen Oesterreich 1970-2025 | `regions/austria/energy_history.csv` (read by the society game) | CC BY 4.0 (`raw_sources.toml`) | quoted in every row of the file: "Datenquelle: Statistik Austria - Energiebilanzen Oesterreich 1970-2025 (CC BY 4.0)" | A (the table is in `regions/`, read for any country game) | unverified (stated only) |
+| 34 | FAOSTAT production and trade; Mekonnen and Hoekstra 2011 water footprints | `regions/austria/food_history.csv` (tonnes and virtual water per product group) | FAOSTAT CC BY 4.0 (terms read 2026-11-25, "no use to promote a business"); Mekonnen and Hoekstra: CC BY 3.0 (article) | quoted in the file header: "FAOSTAT (FAO 2026, QCL and TCL, CC BY 4.0) and Mekonnen and Hoekstra 2011 (HESS 15, 1577, CC BY 3.0)" | A | verified (FAOSTAT terms read; footprints: article licence) |
+| 35 | AMECO (European Commission) and Maddison Project Database 2023 | `regions/austria/gdp.csv` (real GDP 1950 onward) | AMECO: EC reuse; Maddison: CC BY 4.0 (`raw_sources.toml`) | quoted per row: "Maddison Project Database 2023 growth, chained to AMECO 1960"; AMECO wording: not confirmed in the repository. Verification 7.3 notes "GDP 1950 ... Maddison series not reached" (older note; the later table cites it) | A | unverified (stated only) |
+| 36 | GKD Bayern (Bayerisches Landesamt fuer Umwelt) | boundary inflow series of the Bavarian cuts in `landscape/boundaries/*.csv` (14 of 17 files); validation gauges | CC BY 4.0 (`gkd_download.py` docstring, `raw_sources.toml`) | proposed: "Contains data of the Bayerisches Landesamt fuer Umwelt, Gewaesserkundlicher Dienst Bayern, www.gkd.bayern.de (CC BY 4.0)" | A | unverified (stated only) |
+| 37 | GeoNames `cities500` | names of towns abroad on the country map (`settlements.csv`, `industry.csv` names, ids) | CC BY 4.0 (readme.txt of the dump, verified 2026-11-24) | quoted: "This work is licensed under a Creative Commons Attribution 4.0 License"; credit GeoNames (https://www.geonames.org) | A | verified |
+| 38 | GHSL GHS-BUILT-S R2023A non-residential surface (European Commission, JRC) | industrial or commercial estates abroad in `landscape/industry.csv` (source id `ghsl-nres`) | Commission Decision 2011/833/EU: "reuse is authorised, provided the source is acknowledged"; JRC catalogue lists COM_REUSE | quoted in verification 14: "provided free-of-charge (c) European Union, 2023. Reuse is authorised, provided the source is acknowledged"; citation Pesaresi, Politis (2023), doi:10.2905/9F06F36F-4B11-47EC-ABB0-4F8B7B1D72EA; `site_sources.toml` shows the credit line in the game | A | verified (tile archive terms and JRC record read) |
+| 39 | BKG VG250 municipality polygons (Bundesamt fuer Kartographie und Geodaesie) | foreign (Bavarian) municipality zones behind the foreign population tables and the demand tables of A (derived values per unit; polygons not shipped) | dl-de/by-2-0 | quoted in verification 15: credit "(c) BKG (2026) dl-de/by-2-0" with the list of data sources (the exact "Datenquellen" list is not in the repository: not confirmed in the repository) | A | verified (product page, 2026-11-24) |
+| 40 | Bayerisches Landesamt fuer Statistik: GENESIS-Online 12411-002 and Heft 451 (Beitraege zur Statistik Bayerns) | Bavarian municipal population series behind the foreign demand tables of A (aggregated per unit) | GENESIS: CC BY 4.0 per the Impressum (quoted below); Heft 451: no licence line in the volume, "Alle Rechte vorbehalten" on the library page | GENESIS wording quoted in `SOURCE.txt`: "Die Veroeffentlichungen und Daten des Bayerischen Landesamtes fuer Statistik stehen unter einer Creative Commons Namensnennung 4.0 International Lizenz (CC BY 4.0). Vervielfaeltigung und Weiterverbreitung, auch auszugsweise, mit Quellenangabe ist gestattet." Heft 451: "use with source attribution, ask the Landesamt before redistributing the OCR text" | A | GENESIS verified; Heft 451 open (see flag 6) |
+| 41 | CUZK RUIAN (Czech Office for Surveying) and CZSO census open data (170240-17, SLDB 2021) | Czech municipality zones and census series behind the foreign demand tables of A | CC BY 4.0 for both (`raw_sources.toml`); CZSO: "derived data to be marked as such" | proposed: "Contains data of CUZK (RUIAN) and CZSO, CC BY 4.0; derived data". CUZK wording: not confirmed in the repository | A | CUZK: partial (conditions seen in search results, page not opened); CZSO: verified in the research |
+| 42 | UN World Population Prospects 2024 (UN DESA) | index series for foreign groups (Slovakia, Hungary, Slovenia, Italy, Switzerland and others) before 1975 | CC BY 3.0 IGO | proposed: "United Nations, Department of Economic and Social Affairs, Population Division (2024). World Population Prospects 2024, CC BY 3.0 IGO" | A | partial (from search results; download page answered 404) |
+| 43 | Compiled historic tables in `regions/austria/` (`industry_history.csv`, `wastewater_plant_history.csv`, `site_history.toml`, `supply.toml`, `world_events.toml`, `sites-country`) | historic works, plant years, supply lines and event dates (facts from Wikipedia and German Wikipedia pages, company histories, operator brochures, municipal and provincial pages, BMLFUW Lagebericht 2018) | no licence stated per row; Wikipedia text is CC BY-SA, here only years and facts are taken (`hydropower.md` states that Wikipedia-only values were removed from `hydropower.csv` because of share-alike; `industry_history.csv` still names Wikipedia as a source) | proposed: "Historic facts compiled from the pages named in the `source` columns of `regions/austria/industry_history.csv` and `wastewater_plant_history.csv`". Whether CC BY-SA attribution is needed for facts taken from Wikipedia: not confirmed in the repository | A (all packages that carry the sites history: O G A) | unverified |
+| 44 | BMLUK / BMLFUW publications quoted in region tables (Nitratbericht 2024 Zusatzband, Kommunales Abwasser 2018, sewer connection shares) | values quoted in `quality.toml`, `site_history.toml` | publication; "values quoted with source" | proposed: "Source: BML Nitratbericht 2024; BMLFUW, Kommunales Abwasser, Oesterreichischer Bericht 2018" | O G A | verified (values read in the PDFs) |
+
+Sources in the table that carry no per-run or per-row evidence in the repository beyond a licence name are marked
+"unverified (stated only)". The number of distinct shipped data sources is 44.
+
+### Used offline only, not shipped
+
+These feed fits, calibration, validation or the build and leave only derived numbers in the packages (or nothing).
+
+| Source | Reason it is offline only |
+|---|---|
+| CMIP6 raw output (Pangeo `cmip6-pangeo`, `cmip6-pangeo-monthly`) | raw model output stays offline by project policy; only fitted coefficients ship (rows 5, 6) |
+| EURO-CORDEX raw runs (`euro-cordex`, `euro-cordex-austria`, `euro-cordex-austria-r2`) | `SOURCE.txt`: "Offline pipeline only; the game ships the fitted pattern table" |
+| ISIMIP3b (`isimip3b`, CC0) | group `unused`: the region uses `cmip6-pangeo`; not read |
+| OpenStreetMap, Geofabrik Austria (`osm`, ODbL 1.0) | docs say road length per unit is "derived offline, not shipped"; the current packages nevertheless contain `landscape/quality/roads-units.csv` (flag 3) |
+| GLHYMPS 2.0 (`glhymps`, CC BY 4.0) | `aquifer = "lithology-table"`, GLHYMPS rasters kept for comparison only; no `glhymps` file in the packages |
+| Farinotti et al. 2019 ice thickness (CC BY-NC-SA 4.0) | not downloaded; thickness is computed in Rust at run start; the band tables carry no thickness column |
+| ESDAC RUSLE2015 layers (JRC) | not used: terms forbid passing the data to third parties |
+| GISCO LAU 2021 (`gisco-lau-2021`, "no commercial use") | group `unused`, not used (licence policy) |
+| WGMS Fluctuations of Glaciers (`wgms`, open access with citation), WGMS PANGAEA balance (`wgms-pangaea`, CC BY 3.0), PANGAEA Rofental totalizers (CC BY 3.0), PANGAEA Vernagtbach and Hintereis radiation (CC BY 3.0) | validation and calibration of mass balance, precipitation gradient and albedo; not shipped (`snow-glacier.md`) |
+| eHYD water temperature, spring data, groundwater, suspended load (`ehyd`, CC BY 4.0) | validation and the fit of sediment ratings (`sediment_boundaries.csv` is a fitted table, committed as a region table, header cites eHYD CC BY 4.0, GKD CC BY 4.0) |
+| WISA ecological status tables (`wisa-ecostatus` status tables, BMLUK) | status table "no licence stated, Impressum allows reprint except for commercial purposes": validation only; only the CC BY 4.0 geometry feeds the build |
+| GeoSphere INSPIRE Geologic Units 1:200,000, NGP `stau.gpkg` for the sediment option | dolomite and impoundment tests, "not adopted" |
+| Moorkataster 1911 and Moorschutzkatalog 1992 (`wetlands/moore-at`) | only `wetland_rasters.py mires`, "not in the builds" |
+| GZUEV monitoring stations (`gzuev-stations`), BML Nitratbericht values | validation only |
+| E-Control operating statistics (`e-control`) | "none stated; please reference E-Control; offline validation only" (`econtrol_national.py`: not shipped); `hydropower_national.csv` is model output, not E-Control data |
+| Statistik Austria Energiebilanz folder (`statistik-austria-energiebilanz`) | the raw file is offline; the table `energy_history.csv` is row 33 |
+| German and Czech water supply publications (`de-water-supply`, `cz-water-supply`) | "not stated; do not redistribute": cited figures only, nothing reads the folder |
+| Eurostat env_wat_pop (`eurostat-env-wat-pop`) | quoted in `water_use.toml`, nothing reads the folder |
+| Ember (`ember-yearly`), powerplantmatching (`ppm`) | group `unused`, cross-check only |
+| Austrian nitrate report (`at-nitrat`), HYDE, LUH2, Wikidata, MODIS | quoted or not used |
+| Landsat and Sentinel-2 scenes, ERA5-Land soil temperature, DWD soil data (`soil-temperature`, `satellite-albedo`) | validation and the albedo fit; only the derived `ice-albedo.csv` ships (row 31) |
+| UTrack monthly files | deleted after extraction; only the aggregated links ship (row 16) |
+| Raw eHYD, SPARTACUS, ERA5-Land, HYRAS files | the packages hold per-unit series only (the repository does not say whether per-unit aggregated series are "derived"; see flag 11) |
+
+### Flags for a public release
+
+1. Copernicus DEM GLO-90 (country package A, and the 5 km variant). The repository records a "free licence" with an
+   attribution sentence, but says: "Commercial use is not stated on the pages read; the ESA licence and mission annex must
+   be read before a release ships the derived terrain" (verification 12; also in `raw_sources.toml`, `country.md`,
+   `dem_copernicus.py`). Minimal action: read the ESA/Copernicus DEM licence and the mission annex, then add the
+   quoted DLR/Airbus attribution sentence to CREDITS.md; do not ship A before this is done.
+2. HydroSHEDS family. No HydroSHEDS core data, HydroRIVERS or HydroBASINS are read by the pipeline (not in
+   `raw_sources.toml`); only HydroLAKES points (CC BY 4.0, verified) enter O and A through `waterbodies.csv`. Verification
+   records that the HydroSHEDS v1 licence (distribution only incorporated into Derivative Works) and the HydroRIVERS and
+   HydroBASINS licence texts "not opened". Minimal action: keep HydroSHEDS products out of the packages; credit HydroLAKES
+   as listed. The statement that no HydroSHEDS product is shipped rests on `raw_sources.toml` and the manifests, not on a
+   file-by-file check of `waterbodies.csv`.
+3. OpenStreetMap / ODbL 1.0 (O, G, A). The docs (`quality.md`, `region.toml`, `verification.md` 7.2) say road length per
+   class and unit is derived offline and "not shipped". The exported packages nevertheless contain
+   `landscape/quality/roads-units.csv` (24 rows for O, 39 for G, 1217 for A): `landscape_export.rs` copies `loads/roads-units.csv`
+   whenever it exists (lines 363-368). Verification 7.2 states the aggregate case is "not found" in the OSMF guidelines and
+   a legal reading is needed. Minimal action: either remove `roads-units.csv` from the release packages (exclude it in the
+   exporter or delete it before packing) or obtain a legal reading and add "Contains data (c) OpenStreetMap contributors,
+   ODbL 1.0" with the share-alike consequences. Until then treat the packages as blocked for public release.
+4. INVEKOS (O, G, A). CC BY 4.0 / CC-BY-AT 4.0 from three secondary quotations; data.gv.at and the INSPIRE geoportal were
+   not reachable (verification 3, 7.2). Only per-unit crop class areas ship. Minimal action: read the AMA licence on
+   data.gv.at and keep the attribution "Datenquelle: Agrarmarkt Austria".
+5. WISA / ecological status (O, G, A). The status tables of the BMLUK carry no licence and the Impressum allows reprint
+   "ausser zu kommerziellen Zwecken"; the repository keeps them "validation only, not shipped". The CC BY 4.0 geometry and
+   pressure layers (NGP 2021) are shipped as `ecology/barriers.csv` and `reaches.csv`. The commercial licence of the
+   status table is unclear; the status of the pressure layers is "stated only". Minimal action: confirm that no
+   status-table value enters the packages (the repository says only geometry feeds the build; this was not checked file
+   by file) and verify the CC BY 4.0 statement for the NGP layers on data.gv.at.
+6. Bayern GENESIS and Heft 451 (A). GENESIS 12411-002 is CC BY 4.0 by the Impressum (quoted). Heft 451 carries no licence in
+   the volume ("Alle Rechte vorbehalten" on the library page) and `SOURCE.txt` says to ask the Landesamt before the extracted
+   table is redistributed. Shipped: only values aggregated per unit in the demand tables; `population_abroad.toml` holds
+   source strings, not the census rows, but the census values enter the per-unit demand history. Minimal action: ask the
+   Landesamt, or drop the 1950 and 1987 census rows of Heft 451 (replace by the Kreis proxy) before shipping A.
+7. GHSL (O, G, A). GHS-POP and GHS-BUILT-S R2023A: reuse authorised with acknowledgement (Decision 2011/833/EU), verified
+   2026-11-24. Minimal action: add the acknowledgement and citation; no restriction found.
+8. GeoNames (A). CC BY 4.0, verified. Minimal action: credit GeoNames; names appear in the game map.
+9. CORDEX and CMIP5 acknowledgement (O, G, A). Verification 7.4 lists the acknowledgement as "open": the CORDEX
+   acknowledgement sentence (WCRP-WGRC/WGCM, the modelling groups, ESGF) and a table of the groups, and the CMIP5 sentence,
+   must go into the credits; the exact sentences are not in the repository. Per-run "unrestricted" status rests only on the
+   CDS list; the centres' own statements were not retrieved. The CDS licence was not accepted (legal act of the user).
+   Minimal action: copy the sentences and the table from the CORDEX terms of use (2 May 2013) and the PCMDI CMIP5 terms.
+   For CMIP6: the WCRP table lists CC BY 4.0 for every model checked, but the archived stores still carry the older CC BY-SA
+   and CC BY-NC-SA text for some centres (GFDL, MRI, NCC, CSIRO, IPSL). `climate-game.md` (line 215) says the Ybbs package
+   is "for development, not for distribution" because of that. Minimal action: re-read the CMIP6 table entry for each of
+   the 15 models, credit the models, and confirm the status of the `climate-game.md` note (its status after verification 7.2
+   is not stated in the repository).
+10. eHYD, GKD Bayern, SPARTACUS, HYRAS, GeoSphere geology and station data (all packages). CC BY 4.0, but only SPARTACUS
+    and HYRAS have a licence statement in the repository from the provider (docstring, file attribute); eHYD, GKD, the
+    geological map and the station data are "stated only". The provider attribution wording is not in the repository.
+    Minimal action: read the data.gv.at / provider licence pages and fill in the wording.
+11. ERA5-Land (all packages). Copernicus licence; attribution sentence "Contains modified Copernicus Climate Change Service
+    information" is quoted from the CDS page, but the CC-BY version is "not stated" there. The CDS licence for
+    `reanalysis-era5-land-timeseries` must be accepted by the account holder once (docs). Minimal action: add the sentence
+    with the year; confirm the licence text.
+12. Global Dam Watch (O, A). CC BY 4.0, but the provider asks not to redistribute the data "in whole in the original
+    format elsewhere" (`raw_sources.toml`: "not to be redistributed whole"). The documentation text is the pre-release delta
+    version. Shipped: a filtered, reduced `waterbodies.csv` (selected reservoirs, derived columns). Minimal action: keep the
+    package from containing the original GDW attribute table whole; credit Lehner et al. 2024.
+13. E-Control (none shipped). "None stated; please reference E-Control"; offline validation only. No flag unless a table
+    from E-Control is added to a package.
+14. CZSO, CUZK (A). CC BY 4.0; CZSO requires derived data to be marked as such; the CUZK page was not opened (conditions
+    from search results). Minimal action: add "derived data" to the credit line; open the CUZK conditions.
+15. BKG VG250 (A). dl-de/by-2-0, verified on the product page: credit "(c) BKG (2026) dl-de/by-2-0" with the list of data
+    sources. The list of data sources is not in the repository: not confirmed in the repository. Minimal action: copy the
+    BKG attribution block from the product page. Note: the BKG credit string also needs a "changed" note because values are
+    aggregated (not confirmed in the repository whether dl-de/by-2-0 requires it).
+16. Natural Earth (all packages). Public domain; no attribution required; the string is already in `borders.json`.
+17. Newspaper pictures (assets of the game, all packages). `frontend/assets/news/CREDITS.md` lists CC BY-SA 2.0, 2.0 FR,
+    3.0 and 4.0 pictures (chernobyl, world_wide_web, copernicus, zwentendorf, hainburg, iron_curtain, danube_convention, wfd,
+    flood_2002) next to CC BY 2.0 (financial_crisis, smos). Share-alike applies to the pictures only (each as
+    distributed, with its credit line), not to the game code or data; whether a resized copy ("scaled to at most 640 x 480
+    px") counts as an adaptation that must stay under the same licence: not confirmed in the repository. Minimal action:
+    ship the Attribution column of the table in CREDITS.md and keep the licence name and link per picture.
+18. SoilGrids 2.0 and BEV ALS (O, G, T, A). Both are shipped (K per unit; terrain) and both are claimed CC BY 4.0 in
+    docstrings or tables, but neither is in `raw_sources.toml` and neither has a verification entry. Minimal action: verify
+    the licences on the provider pages, add them to `raw_sources.toml`, and fill the attribution wording.
+19. Wikipedia-derived facts in region tables (A, and the site tables of O and G). `industry_history.csv`,
+    `site_history.toml`, `supply.toml` and `world_events.toml` cite Wikipedia and German Wikipedia pages as sources of
+    years and facts. `hydropower.md` records that Wikipedia-only values were removed from `hydropower.csv` because of
+    share-alike, but the same removal for the other tables is not recorded. Minimal action: decide whether the row-level
+    sources need a CC BY-SA credit, or replace Wikipedia-only rows with primary sources.
+20. Land Oberoesterreich lake data (`reservoirs.csv`, O and A) and operator-page facts (`hydropower.csv`,
+    `hydropower_schemes.csv`, A): no licence stated in the repository. Minimal action: confirm that individual facts
+    (area, volume, year, capacity) may be reused, or drop the rows that have no open source.
+21. GDP and energy tables (A): AMECO (EC reuse wording not in the repository) and Statistik Austria Energiebilanzen
+    (CC BY 4.0, attribution quoted in every row). Minimal action: add the quoted credit line; check the AMECO terms.
+22. Combined derived tables. CC BY 4.0 attribution applies to adapted data as well; the packages contain per-unit
+    aggregates of about 40 sources. The repository nowhere states which licence the packages as a whole may carry; this
+    draft does not choose one. The share-alike candidates found are the OSM roads table (flag 3), the CMIP6 stores' old
+    CC BY-SA attributes (flag 9) and the Wikipedia-derived tables (flag 19); the non-commercial candidates found
+    (PRIMAP-hist v2.7+, RCMIP v5.1.0, Farinotti, GISCO LAU) are recorded as not used.
+
+### Unresolved shipped-or-offline decisions
+
+- OSM road lengths: docs say offline and not shipped, but the exported packages contain `roads-units.csv` (flag 3).
+- WISA status table: docs say "validation only"; not confirmed in the repository whether any `ecology/reaches.csv` column
+  is derived from it (the module page lists only the pressure layers and geometry).
+- HydroSHEDS products: no use found; not confirmed in the repository by a file-by-file inspection of `waterbodies.csv`.
+- GDW: shipped as a filtered table; whether this counts as "in whole" is not confirmed in the repository.
+- Hydropower `plants.csv` in G: the G manifest has a hydropower input only through the shared region tables; whether G
+  carries a plants table was not confirmed (the folder listing of G shows no `waterbodies` or hydropower folder).

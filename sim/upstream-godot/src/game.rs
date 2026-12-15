@@ -60,7 +60,7 @@ pub const SPINUP_TOLERANCE: f64 = 0.01;
 pub const MAX_SPINUP_CYCLES: usize = 40;
 
 /// Outcome of the spin-up.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SpinupReport {
     /// Cycles run.
     pub cycles: usize,
@@ -75,7 +75,7 @@ pub struct SpinupReport {
 }
 
 /// Totals and daily series of one simulated season. Water depths are basin means in mm.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct SeasonReport {
     pub season: Season,
     /// Label year, see [`Date::season_year`].
@@ -119,6 +119,8 @@ pub struct SeasonReport {
     pub unit_spring_m3s: Vec<f64>,
     // --- water use (empty or zero without a water system; see `water.rs`) ---
     /// Daily allocation results, one per day, when a water system is attached.
+    /// Only used while the season is accounted, so a save leaves it out.
+    #[serde(skip)]
     pub allocations: Vec<upstream_sim::water_use::allocate::Allocation>,
     /// Daily outflow of every unit, m3/s (one vector per day).
     pub daily_unit_outflow_m3s: Vec<Vec<f64>>,
@@ -234,7 +236,8 @@ pub struct CampaignFacts {
 pub struct ReachFact {
     /// Status class (1 high to 5 bad), `None` before the first scored season.
     pub class: Option<u8>,
-    /// Elements present: name, value, class (1 to 5); the limiting one first.
+    /// Elements present: name, value, class (1 to 5); the limiting one first. Class 0: a surveyed
+    /// pressure that the combined pressure index holds, shown without a class of its own.
     pub elements: Vec<(String, f64, u8)>,
     /// The flow index furthest from natural (name, index).
     pub flow_limiting: Option<(String, f64)>,
@@ -250,6 +253,9 @@ pub struct ReachFact {
     pub density_good: f64,
     /// Share of the river length the regional morphology survey must cover to set the element.
     pub morph_min_share: f64,
+    /// Share of every surveyed pressure in the combined pressure index, the largest first
+    /// (names of `upstream_sim::ecology::combined::TERMS`; empty without any pressure).
+    pub pressures: Vec<(String, f64)>,
 }
 
 /// A hydropower plant as the map shows it.
@@ -422,6 +428,29 @@ impl Game {
         )
     }
 
+    /// The game of a saved campaign before its state is put back (`crate::save`): all parts and
+    /// static data as [`Game::with_landscape`] builds them, without the spin-up, the first level
+    /// of the water quality and the days to the campaign start, which the saved state replaces.
+    /// Not playable before [`upstream_sim::snapshot::Snapshot::restore`].
+    pub(crate) fn unspun(
+        package: Package,
+        warmup_years: i32,
+        water: upstream_sim::basin::WaterSystem,
+        setup: Option<Setup>,
+        progress: &Progress,
+    ) -> Result<Self, String> {
+        // No cycle: nothing is simulated.
+        Self::with_spinup_landscape(
+            package,
+            warmup_years,
+            SPINUP_TOLERANCE,
+            0,
+            Some(water),
+            setup,
+            progress,
+        )
+    }
+
     /// Like [`Game::new`] with the landscape layers of a package that has no water use (no
     /// demand tables): land cover, glaciers, wetlands, water bodies and boundary inflows still
     /// enter the basin; the population is zero.
@@ -486,6 +515,8 @@ impl Game {
         progress: &Progress,
     ) -> Result<Self, String> {
         progress.stage(Stage::Building, "land columns, aquifer and karst");
+        // Without spin-up cycles ([`Game::unspun`]) no day is simulated here.
+        let simulate = max_cycles > 0;
         let first = *package.dates.first().ok_or("no forcing days")?;
         let start = first.season_start_on_or_after();
         let cycle_end = Date::new(first.year + warmup_years, 1, 1);
@@ -656,13 +687,17 @@ impl Game {
         // years would melt them down cycle after cycle, and their ice would keep the storage
         // from converging. They take part again from the first forcing day.
         let glaciers = model.glaciers.take();
-        let cycle_forcing = package.forcing_days(0..cycle_days);
+        let cycle_forcing = if simulate {
+            package.forcing_days(0..cycle_days)
+        } else {
+            Vec::new()
+        };
         progress.stage(Stage::SpinUp, "cycle 1");
         let mut changes: Vec<f64> = Vec::new();
-        let spun = model.spin_up_observed(&cycle_forcing, tolerance, max_cycles, &mut |s| {
+        let mut observer = |s: upstream_sim::basin::SpinUpStep| {
             if let Some(c) = s.change {
                 changes.push(c);
-            } else if s.day % 8 != 0 {
+            } else if !s.day.is_multiple_of(8) {
                 // Every eighth day is enough for a smooth bar.
                 return;
             }
@@ -680,7 +715,12 @@ impl Game {
                 ),
                 None => format!("cycle {}", s.cycle),
             });
-        });
+        };
+        let spun = if simulate {
+            model.spin_up_observed(&cycle_forcing, tolerance, max_cycles, &mut observer)
+        } else {
+            upstream_sim::basin::SpinUp::default()
+        };
         drop(cycle_forcing);
         progress.stage(
             Stage::Landscape,
@@ -722,7 +762,10 @@ impl Game {
             hazard_season: (Vec::new(), Vec::new(), Vec::new()),
         };
         game.model.water = water;
-        if let (Some(mut l), Some((pop, conn, reference))) = (game.landscape.take(), people) {
+        if simulate
+            && let Some((pop, conn, reference)) = people
+            && let Some(mut l) = game.landscape.take()
+        {
             progress.within(0.0, || {
                 "water quality: loads, groundwater and lakes at their first-year level".into()
             });
@@ -742,7 +785,7 @@ impl Game {
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
         let mut last = None;
-        for day in 0..start_index {
+        for day in 0..if simulate { start_index } else { 0 } {
             last = Some(game.step_day(day));
             progress.within(0.5 + 0.5 * (day + 1) as f64 / start_index as f64, || {
                 format!(
@@ -1219,6 +1262,11 @@ impl Game {
                     quality_flow[u] += q;
                 }
             }
+            if let Some(y) = &d.glacier_year_end {
+                // Ice put back while the geometry is held at the survey
+                // (`GlacierLayer::survey_year`): water the glaciers gave without losing it.
+                report.water_use_net_mm += y.withheld_water_m3() / m3_per_mm;
+            }
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3
                 - d.waterbody_precipitation_m3
@@ -1311,6 +1359,31 @@ impl Game {
         Some(report)
     }
 }
+
+// The parts of a running season (`recorder`, `natural_day`, `hazard_season`) are empty between
+// seasons, the only time a campaign is saved (`crate::save`).
+upstream_sim::snapshot! { Game {
+    saved {
+        cursor: usize,
+        dead_storage_mm: f64,
+        spinup: SpinupReport,
+        start_outflow_m3s: Vec<f64>,
+        start_spring_m3s: Vec<f64>,
+        last_truth: Option<SeasonTruth>,
+    }
+    nested {
+        package: Package,
+        model: Basin,
+        knowledge: Knowledge,
+        climate: Option<crate::climate_game::ClimateGame>,
+        landscape: Option<Landscape>,
+        natural: Option<Basin>,
+        subdaily: crate::subdaily_game::FlashRecord,
+        weather: crate::weather_map::SeasonWeather,
+        hazards: Option<upstream_sim::hazards::Hazards>,
+    }
+    runtime { compute, flood_record_tables, facts, recorder, natural_day, hazard_season }
+} }
 
 #[cfg(test)]
 mod tests {

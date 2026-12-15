@@ -49,6 +49,7 @@
 //! - [`moisture`]: moisture-recycling coupling (evapotranspiration change to downwind precipitation).
 //! - [`modflow`]: MODFLOW 6 valley-aquifer model (writer, runner, readers, coupling) for the yearly background slot.
 //! - [`weather`]: stochastic multi-site daily weather generator for the years after the record.
+//! - [`snapshot`]: saving and restoring the state of running models beside their static data.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
 pub mod assembly;
@@ -70,9 +71,13 @@ pub mod forcing;
 pub mod frost_validation;
 pub mod glacier;
 pub mod glacier_albedo;
+pub mod glacier_balance_fit;
 pub mod glacier_batch;
 pub mod glacier_config;
+pub mod glacier_hourly;
+pub mod glacier_hourly_batch;
 pub mod glacier_layer;
+pub mod glacier_start;
 pub mod glacier_terrain;
 pub mod groundwater;
 pub mod hazards;
@@ -99,6 +104,7 @@ pub mod rain_cascade;
 pub mod river;
 pub mod river_leakage;
 pub mod sediment;
+pub mod snapshot;
 pub mod snow;
 pub mod soil;
 pub mod stormwater;

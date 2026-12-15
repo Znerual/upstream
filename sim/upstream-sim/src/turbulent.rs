@@ -49,7 +49,7 @@ pub const RICHARDSON_NEUTRAL: f64 = 0.01;
 const MIN_WIND: f64 = 0.1;
 
 /// Correction of the neutral exchange coefficients for the stratification.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Stability {
     /// Neutral exchange coefficients.
     Neutral,
@@ -80,7 +80,7 @@ impl Stability {
 }
 
 /// Parameters of the turbulent flux of one surface type.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct TurbulentParams {
     /// Aerodynamic roughness length for momentum `z0m`, m.
     pub roughness_m: f64,

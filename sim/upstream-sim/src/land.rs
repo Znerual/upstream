@@ -19,7 +19,7 @@
 use crate::soil::{self, SoilLayers};
 
 /// Parameters of one land column. Units: mm, degrees C, days.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Params {
     /// Snow correction factor applied to snowfall (gauge undercatch), dimensionless.
     pub snow_correction: f64,
@@ -63,7 +63,7 @@ pub struct Params {
 /// Constants of the continuous frozen-ground index (CFGI) of Molnau and Bissell (1983), with
 /// the values used by Follum et al. (2018, Hydrology and Earth System Sciences 22, 2669-2688,
 /// eq. 10). All are literature values, none is calibrated; see `docs/modules/soil-frost.md`.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct FrostParams {
     /// Daily decay of the index, dimensionless (0.97).
     pub decay: f64,
@@ -226,7 +226,7 @@ impl Params {
 }
 
 /// Water stores of one land column, mm.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct State {
     /// Snow water equivalent.
     pub snow: f64,
@@ -255,7 +255,7 @@ impl State {
 }
 
 /// Daily forcing for one column.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Forcing {
     /// Precipitation as measured, mm per day.
     pub precipitation: f64,

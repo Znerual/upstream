@@ -12,7 +12,7 @@
 pub const K_US_TO_SI: f64 = 0.1317;
 
 /// Parameters of the daily erosivity `EI = a P^b` (Richardson, Foster and Wright 1983).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ErosivityParams {
     /// Scale `a` in the warm season and in the cool season, MJ mm ha-1 h-1 per mm^b.
     pub alpha_warm: f64,

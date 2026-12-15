@@ -186,7 +186,10 @@ fn main() {
         let out = match c.advance(&mut g) {
             Ok(out) => out,
             Err(e) => {
-                eprintln!("the run ended early: {e} (set UPSTREAM_DEV_KEEP_OFFICE=1)");
+                eprintln!(
+                    "stopped at {:?}: {e} (set UPSTREAM_DEV_KEEP_OFFICE=1)",
+                    g.current_date()
+                );
                 break;
             }
         };

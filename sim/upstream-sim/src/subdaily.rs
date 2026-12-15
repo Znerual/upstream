@@ -341,6 +341,21 @@ impl SubdailyLayer {
     }
 }
 
+crate::snapshot! { SubdailyLayer {
+    saved {
+        nested: Vec<bool>,
+        seed: u64,
+        record_hours: bool,
+        prev_hours: Vec<[f64; 24]>,
+        quick_store_m3: Vec<f64>,
+        day: u64,
+        filter_prev: Vec<(f64, f64)>,
+    }
+    nested { quick: Option<QuickPaths> }
+    fixed { cascade, lag_h, streams }
+    runtime { shape }
+} }
+
 #[cfg(test)]
 mod tests {
     use super::*;

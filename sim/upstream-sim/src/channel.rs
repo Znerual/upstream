@@ -107,7 +107,7 @@ pub fn reach_slopes(reaches: &[crate::river::Reach], outlet_elevation_m: &[f64])
 }
 
 /// One reach routed by Muskingum-Cunge, cut into pieces of at most one sub-step of travel time.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CungeReach {
     /// Travel time of the whole reach, s.
     pub k_s: f64,
@@ -212,7 +212,7 @@ impl CungeReach {
 
 /// Muskingum-Cunge routing of the reaches of a network with at least `min_upstream_km2` of
 /// upstream area (see the module documentation).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChannelRouting {
     pub min_upstream_km2: f64,
     /// Bed slope of every reach.

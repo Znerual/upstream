@@ -74,7 +74,7 @@ pub const SATURATION_SHARE: &str = "saturation_runoff_share";
 pub const SWITCH: &str = "soil_layers";
 
 /// Parameters of the layered soil of one column.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SoilLayers {
     /// Share of the reference field capacity held by the topsoil (calibrated).
     pub topsoil_share: f64,

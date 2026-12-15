@@ -19,7 +19,7 @@
 //! river basin achieves (`docs/modules/stormwater.md`).
 
 /// One storm-water basin (or the sum of the basins of a unit).
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct DetentionBasin {
     /// Storage volume, m3.
     pub capacity_m3: f64,

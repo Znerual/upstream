@@ -160,7 +160,7 @@ pub fn step(cfg: &Config, st: &mut CountryState, stalled: bool) -> ProjectsStep 
 }
 
 /// Capacity of the operating infrastructure after condition.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CapacityTotals {
     pub reservoir_m3: f64,
     pub well_m3d: f64,

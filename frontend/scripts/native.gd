@@ -46,6 +46,8 @@ static func problem() -> String:
 ## Fingerprint of the Rust sources in the checkout, computed as in `build.rs`; empty when the
 ## sources are not next to the project.
 static func source_fingerprint() -> String:
+	if OS.has_feature("template"):
+		return ""
 	var sim_dir := ProjectSettings.globalize_path("res://").path_join("../sim").simplify_path()
 	if not DirAccess.dir_exists_absolute(sim_dir):
 		return ""
@@ -75,7 +77,7 @@ static func _walk(lines: PackedStringArray, root: String, dir: String) -> void:
 ## or a message for the player when it cannot.
 static func rebuild(reason: String) -> String:
 	var build := ProjectSettings.globalize_path("res://build.sh")
-	if OS.get_environment(REBUILT_ENV) == "1" or not FileAccess.file_exists(build):
+	if OS.has_feature("template") or OS.get_environment(REBUILT_ENV) == "1" or not FileAccess.file_exists(build):
 		return reason + "\nRun frontend/build.sh and start the game again."
 	print("upstream: %s Rebuilding with frontend/build.sh ..." % reason)
 	var output := []
@@ -91,6 +93,8 @@ static func rebuild(reason: String) -> String:
 ## Repository root of the checkout, or "" when the sources are not next to the project (an
 ## exported game), in which case the package is not checked.
 static func checkout_root() -> String:
+	if OS.has_feature("template"):
+		return ""
 	var root := ProjectSettings.globalize_path("res://").path_join("..").simplify_path()
 	if not DirAccess.dir_exists_absolute(root.path_join("regions")) or not DirAccess.dir_exists_absolute(root.path_join("pipeline")):
 		return ""

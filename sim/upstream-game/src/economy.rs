@@ -65,7 +65,7 @@ pub fn reference_growth(cfg: &Config, st: &CountryState) -> f64 {
 }
 
 /// Result of the GDP step.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EconomyStep {
     pub gdp_meur_year: f64,
     pub potential_meur_year: f64,
@@ -125,7 +125,7 @@ pub struct Spending {
     pub flood_repair_meur: f64,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct BudgetReport {
     pub tax_revenue: f64,
     pub tariff_revenue: f64,

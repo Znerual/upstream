@@ -24,7 +24,7 @@
 //! series the last year is repeated. The number of filled days is kept for reporting.
 
 /// Where the numbers of a boundary inflow come from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum BoundaryKind {
     /// A gauge record at the border.
     Observed,
@@ -299,6 +299,16 @@ pub struct TableRow {
     pub neighbour: Option<String>,
     pub series: String,
 }
+
+crate::snapshot! { BoundaryInflow {
+    saved { factor: f64, live_m3s: f64 }
+    fixed { name, kind, reach, source, neighbour, filled_days }
+} }
+
+crate::snapshot! { BoundaryInflows {
+    saved { day: usize }
+    nested { inflows: Vec<BoundaryInflow> }
+} }
 
 #[cfg(test)]
 mod tests {

@@ -24,7 +24,7 @@ use super::tile::{self, ExternalSnow, TileDay};
 use crate::land::{self, Fluxes, Forcing, State};
 
 /// Calibrated levels of the land-cover layer, with bounds for the optimiser.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LandCoverParams {
     /// Multiplier on every class's crop coefficient.
     pub kc_scale: f64,
@@ -66,7 +66,7 @@ impl LandCoverParams {
 }
 
 /// Land-cover layer attached to a [`crate::basin::Basin`].
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct LandCover {
     pub(crate) classes: Vec<ClassParams>,
     pub params: LandCoverParams,

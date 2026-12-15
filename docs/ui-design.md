@@ -304,6 +304,8 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Newspaper | Its printed faces (Fraktur masthead, Old Standard), in the paper and ink tokens, with pen rules, a pen-drawn frame, the effects in a story box and the archive as links; toolbar buttons of the interface |
 | Folded newspaper | Paper and ink tokens |
 | Loading screen | Paper, the catchment in the display role, ink progress bar and stage list |
+| Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New campaign and Load as cards in pen outlines, the likeliest one with the ink button |
+| Saves window | Paper window; every save a card with a Kalam name and one line on map, season and date; questions (overwrite, delete, load) replace the card in its place instead of opening another window; damaged saves in the alert ink |
 | Introduction | Paper window, Kalam headings, Start playing as the ink button |
 | Status line, About | Paper strips and window, sans text |
 | Country map | Ink national border on a paper halo, foreign land washed out, Kalam town labels, foreign labels in INK_3 |

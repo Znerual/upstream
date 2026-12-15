@@ -22,7 +22,7 @@ pub struct DamageRules {
 }
 
 /// A damaging hazard of the campaign.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct HazardHit {
     pub year: i32,
     pub month: u32,
@@ -263,6 +263,18 @@ impl Campaign {
         ))
     }
 }
+
+upstream_sim::snapshot! { HazardGame {
+    saved {
+        triggers: Vec<[u32; 3]>,
+        protected: Vec<bool>,
+        hits: Vec<HazardHit>,
+        seasons: u32,
+        events: Vec<(crate::calendar::Date, upstream_sim::hazards::HazardEvent)>,
+        ice: Vec<(crate::calendar::Date, Vec<u32>, Vec<f64>)>,
+    }
+    fixed { rules }
+} }
 
 #[cfg(test)]
 mod tests {

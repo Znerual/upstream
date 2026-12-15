@@ -472,6 +472,15 @@ fn glacier_basin(brock: bool) -> Basin {
         band(3000.0, 0.4, 35.0),
     ]));
     let mut thin = Glacier::new(vec![band(2600.0, 0.3, 4.0)]);
+    // Precipitation factors per band (`glacier_balance_fit`).
+    for (b, f) in glaciers
+        .iter_mut()
+        .flatten()
+        .flat_map(|g| &mut g.bands)
+        .zip([1.4, 0.8])
+    {
+        b.precipitation_factor = f;
+    }
     thin.bands[0].ice_albedo = Some(0.25);
     glaciers[UNITS - 3] = Some(thin);
     let params = GlacierParams {

@@ -45,6 +45,8 @@ mod package_api;
 pub mod package_manifest;
 pub mod recharge_view;
 pub mod research_info;
+pub mod save;
+mod save_api;
 pub mod sediment_view;
 pub mod sites;
 mod sites_api;
@@ -180,6 +182,7 @@ impl UpstreamSim {
             dir: dir.to_string().into(),
             campaign: None,
             regions_dir: None,
+            save: None,
         };
         let result = load_thread::load(&spec, &load_progress::Progress::none());
         self.install(result)
@@ -196,6 +199,7 @@ impl UpstreamSim {
             dir: dir.to_string().into(),
             campaign: None,
             regions_dir: (!regions.is_empty()).then(|| regions.into()),
+            save: None,
         };
         match load_thread::LoadJob::start(spec) {
             Ok(job) => {

@@ -14,7 +14,7 @@
 //! they never become negative. Units: mm over the karst area, days.
 
 /// Parameters of a karst system.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct KarstParams {
     /// Share of recharge entering the conduits directly, 0 to 1.
     pub conduit_fraction: f64,
@@ -65,7 +65,7 @@ impl KarstParams {
 }
 
 /// Water stored in a karst system, mm.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct KarstState {
     pub conduit: f64,
     pub matrix: f64,

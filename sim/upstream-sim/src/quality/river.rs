@@ -48,7 +48,7 @@ pub fn fc_attenuation_per_m(tss_mg_l: f64) -> f64 {
 }
 
 /// Process parameters shared by all reaches.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RiverParams {
     /// BOD decay rate at 20 degrees C, 1/day.
     pub bod_k20: f64,
@@ -108,7 +108,7 @@ impl RiverParams {
 }
 
 /// Prognostic state of one reach: heat and constituent masses.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReachQuality {
     /// Water temperature, degrees C.
     pub temp_c: f64,
@@ -203,7 +203,7 @@ pub struct Outlet {
 }
 
 /// Concentrations in a reach.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ReachConcentration {
     pub temp_c: f64,
     /// mg/L.
@@ -219,7 +219,7 @@ pub struct ReachConcentration {
 }
 
 /// Quality state of a reach network.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct RiverQuality {
     pub params: RiverParams,
     /// Mean depth of each reach, m.

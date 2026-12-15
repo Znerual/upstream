@@ -85,10 +85,13 @@ reference = "regions/austria/quality_reference.toml"
 [sediment]
 # Soil erosion and sediment (docs/modules/sediment.md, pipeline step sediment of build_region.py and build_country.py):
 # the parameter table, the sediment supply factor per lithology class (BQART lithology factor) and the sediment ratings
-# of the boundary inflows of the country model.
+# of the boundary inflows of the country model; the run-of-river impoundments that trap sediment (the impounded reaches
+# of the NGP 2021 pressure survey, CC BY 4.0) and the published volumes of single ones.
 table = "regions/common/sediment.toml"
 lithology_table = "regions/austria/lithology_sediment.csv"
 boundary_ratings = "regions/austria/sediment_boundaries.csv"
+impoundments = "data/raw/wisa-pressures-ngp2021/stau.gpkg"
+impoundment_volumes = "regions/austria/impoundment_volumes.csv"
 
 [lithology_settings]
 karst_table = "regions/austria/lithology_karst.csv"

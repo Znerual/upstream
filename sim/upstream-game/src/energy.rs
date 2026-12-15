@@ -64,7 +64,7 @@ pub struct EmissionFactors {
 }
 
 /// Shares of the fossil generation by fuel (sum 1).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Deserialize, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct FuelShares {
     pub hard_coal: f64,
@@ -302,7 +302,7 @@ impl EnergyConfig {
 }
 
 /// What the simulation tells the energy system about the season (`SeasonSummary::energy`).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergySummary {
     /// Season of the year: 0 winter, 1 spring, 2 summer, 3 autumn.
     pub season_in_year: usize,
@@ -328,7 +328,7 @@ pub struct EnergySummary {
 }
 
 /// The mix of one season.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SeasonMix {
     pub year: i32,
     pub season_in_year: usize,
@@ -364,7 +364,7 @@ pub struct SeasonMix {
 }
 
 /// What persists between seasons.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergyState {
     /// Annual generation the renewables programme has added so far, GWh per year.
     pub programme_gwh_year: f64,
@@ -379,7 +379,7 @@ impl EnergyState {
 }
 
 /// The power-sector change the climate layer applies (module documentation).
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct EnergyEmissions {
     /// Annual power-sector emissions of the game against the baseline, Mt CO2 (negative = less).
     pub delta_power_mt: f64,

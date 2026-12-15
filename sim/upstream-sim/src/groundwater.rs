@@ -17,7 +17,7 @@
 //! conjugate gradients with a Jacobi preconditioner.
 
 /// Static properties of one aquifer cell.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Cell {
     /// Plan area, m2.
     pub area_m2: f64,
@@ -36,7 +36,7 @@ pub struct Cell {
 }
 
 /// Connection between two neighbouring cells.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Link {
     pub a: usize,
     pub b: usize,
@@ -96,7 +96,7 @@ struct Jacobian {
     off: Vec<(f64, f64)>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Aquifer {
     pub cells: Vec<Cell>,
     pub links: Vec<Link>,

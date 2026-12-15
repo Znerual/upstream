@@ -116,7 +116,7 @@ struct SedimentInputs {
 /// Sediment of one season per unit (t of soil eroded and delivered, mean and highest suspended
 /// sediment of the reach in mg/L) and the reservoir capacity left per unit (share of the original;
 /// `None` without a reservoir).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SedimentRecord {
     pub year: i32,
     pub season: usize,
@@ -132,7 +132,7 @@ pub struct SedimentRecord {
 /// Weather effects of the player's land-use changes over a season (roadmap item 13): the local
 /// temperature offset of the changed units and the precipitation the moisture-recycling feedback added
 /// or removed downwind. Volumes in m3, temperatures in K.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LandWeather {
     pub days: usize,
     /// Evapotranspiration change of the land-use change (running mean that drives the feedback), m3.
@@ -516,9 +516,11 @@ impl Landscape {
         if has("glaciers") {
             let gdir = root.join("glaciers");
             let rows = glacier_layer::parse_band_rows(&read(&gdir.join("glacier-bands.csv"))?)?;
-            let start = fs::read_to_string(gdir.join("glaciers.json"))
+            let meta = fs::read_to_string(gdir.join("glaciers.json"))
                 .ok()
-                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+                .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+            let start = meta
+                .as_ref()
                 .and_then(|v| v["hydrological_year_start"].as_str().map(str::to_string))
                 .unwrap_or_else(|| "10-01".into());
             let values = fs::read_to_string(dir.join("params.txt"))
@@ -538,6 +540,10 @@ impl Landscape {
             let mut config = GlacierConfig::from_named(|k| values.get(k).copied());
             config.year_start_doy =
                 doy_of_month_day(&start).ok_or("bad hydrological year start")?;
+            config.survey_year = meta
+                .as_ref()
+                .and_then(|v| v[upstream_sim::glacier_config::HOLD_KEY].as_i64())
+                .map(|y| y as i32);
             if config.albedo_weight.is_some() && landscape.ice_albedo.is_none() {
                 return Err(
                     "params.txt: the glacier parameters were fitted with an observed ice albedo \
@@ -1400,3 +1406,46 @@ fn normalised(v: &[f64]) -> Vec<f64> {
         v.to_vec()
     }
 }
+
+upstream_sim::snapshot! { Irrigation {
+    saved { system: IrrigationSystem, irrigated_ha: f64, demand: Vec<f64>, claim: usize }
+} }
+
+upstream_sim::snapshot! { Landscape {
+    saved {
+        co2_override: Option<Vec<(i32, f64)>>,
+        co2_rise: Option<Vec<(i32, f64)>>,
+        schedule: Option<WaterbodySchedule>,
+        peat_history: Vec<(f64, Vec<f64>)>,
+        sediment_history: Vec<SedimentRecord>,
+        last_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
+        prev_nodes: Vec<upstream_sim::quality::supply::NodeSeason>,
+        player_changed: Vec<bool>,
+        reference_shares: Vec<Vec<f64>>,
+        land_weather: LandWeather,
+        last_land_weather: LandWeather,
+        applied_year: i32,
+        placed_m3: f64,
+        added_m3: f64,
+    }
+    nested {
+        boundary: Option<BoundaryInflows>,
+        quality: Option<SupplyQuality>,
+        irrigation: Option<Irrigation>,
+        moisture: Option<Feedback>,
+    }
+    fixed {
+        landcover,
+        wetlands,
+        wetland_potential,
+        wetland_peat,
+        glaciers,
+        ice_albedo,
+        sediment,
+        local_climate,
+        first_year,
+        units,
+        class_names,
+        components,
+    }
+} }

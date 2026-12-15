@@ -18,7 +18,7 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 logs="$(mktemp -d)"
 trap 'rm -rf "$logs"' EXIT
 status=0
-pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|CHARTS FAIL|CHART FAIL|resources still in use at exit|instances were leaked at exit'
+pattern="SCRIPT ERROR|Can't load the script|"'Parse Error|Failed to load script|Compile Error|not declared in the current scope|Invalid call|CHECK SCRIPTS FAIL|PACKAGE FAIL|BORDERS FAIL|AUDIO FAIL|SAVE FAIL|CHARTS FAIL|CHART FAIL|resources still in use at exit|instances were leaked at exit'
 
 # step NAME EXPECT COMMAND...: runs COMMAND; fails on a script error in its output, or when
 # EXPECT is not empty and missing from the output.
@@ -59,6 +59,7 @@ step parse "CHECK SCRIPTS OK" "$godot" --headless --path "$here" -s res://script
 step theme "THEME OK" "$godot" --headless --path "$here" -s res://scripts/make_theme.gd -- --check
 step charts "CHARTS OK" "$godot" --headless --path "$here" -s res://scripts/chart_checks.gd
 step theme_checks "THEME CHECK OK" "$godot" --headless --path "$here" -s res://scripts/theme_checks.gd
+step audio "AUDIO OK" "$godot" --headless --path "$here" -s res://scripts/audio_checks.gd
 step package "PACKAGE OK" "$godot" --headless --path "$here" -s res://scripts/check_package.gd
 step smoke "SMOKE OK" "$godot" --headless --path "$here" -s res://scripts/smoke.gd
 # The larger Greimpersdorf package (more units, no lake from data) catches faults that the small
@@ -74,6 +75,11 @@ fi
 packages="$(find "$root/data/export" -mindepth 2 -maxdepth 2 -name borders.json -printf '%h:' 2> /dev/null)"
 step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --headless --path "$here" -s res://scripts/border_checks.gd
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
+# Saved campaigns (docs/modules/save.md): one process plays and saves, a new one loads and goes on as the first.
+saves="$(mktemp -d)"
+step save_write "SAVE WRITE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=write "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
+step save_continue "SAVE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
+rm -rf "$saves"
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
 if command -v xvfb-run > /dev/null; then
     runtime="$(mktemp -d)"
