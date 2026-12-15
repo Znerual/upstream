@@ -860,7 +860,7 @@ pub(crate) struct Model {
     pub(crate) dates: Vec<String>,
     pub(crate) forcing: Vec<Vec<Forcing>>,
     /// Weather of the units with ice for the radiation glacier model.
-    glacier_weather: Option<GlacierWeather>,
+    pub(crate) glacier_weather: Option<GlacierWeather>,
     donor_of_unit: Vec<usize>,
     donor_names: Vec<String>,
     /// Lakes and reservoirs of the region table (`--waterbodies`), placed from their
@@ -927,7 +927,7 @@ pub(crate) struct Inputs {
     /// The basin-wide glacier layer and the land parameters of its donor.
     glaciers: Option<(upstream_sim::glacier_layer::GlacierLayer, BasinParams)>,
     /// Weather of the units with ice when the glacier donor selects the radiation model.
-    glacier_weather: Option<GlacierWeather>,
+    pub(crate) glacier_weather: Option<GlacierWeather>,
     boundaries: Vec<BoundaryInflow>,
 }
 
@@ -1458,7 +1458,7 @@ fn spin_up(model: &mut Model, options: &Options) -> Result<(), String> {
 /// Daily weather of the units with ice for the radiation glacier model: `(units, values)` with
 /// `values[(day * units.len() + k) * 6 + variable]` the six forcing-package variables of unit
 /// `units[k]`.
-struct GlacierWeather {
+pub(crate) struct GlacierWeather {
     /// Position of every unit in `values` (`usize::MAX` without ice).
     slot: Vec<usize>,
     units: usize,
@@ -1471,13 +1471,19 @@ impl GlacierWeather {
         let Some(layer) = basin.glaciers.as_mut() else {
             return;
         };
-        let k = self.units;
-        let day_values = &self.values[day * k * 6..(day + 1) * k * 6];
-        layer.set_day_weather(|u| {
-            let j = self.slot[u];
-            let v = |i: usize| f64::from(day_values[j * 6 + i]);
-            glacier_layer::unit_weather([v(0), v(1), v(2), v(3), v(4), v(5)], elevation[u])
-        });
+        layer.set_day_weather(|u| self.unit_day(u, elevation[u], day));
+    }
+
+    /// Weather of day `day` of unit `u`, which has ice.
+    pub(crate) fn unit_day(
+        &self,
+        u: usize,
+        elevation_m: f64,
+        day: usize,
+    ) -> upstream_sim::climate::DailyWeather {
+        let at = (day * self.units + self.slot[u]) * 6;
+        let v = |i: usize| f64::from(self.values[at + i]);
+        glacier_layer::unit_weather([v(0), v(1), v(2), v(3), v(4), v(5)], elevation_m)
     }
 }
 

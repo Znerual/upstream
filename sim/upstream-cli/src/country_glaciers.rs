@@ -15,12 +15,17 @@
 //!   is the part of the surveyed outlines that is still ice in the later inventory
 //!   ([`upstream_sim::glacier_balance_fit`]); writes the band table with the factors and
 //!   `precipitation-factors.csv`.
-//! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run).
+//! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run), always by the
+//!   temperature-index parameters.
+//! - `--glacier-gpu ADAPTER`: the hourly energy balance of the donor, if it has one, on a GPU.
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 
+use upstream_gpu::glacier_hourly::GpuGlacierHourly;
+use upstream_sim::climate::DailyWeather;
 use upstream_sim::glacier_balance_fit;
+use upstream_sim::glacier_hourly_batch;
 use upstream_sim::glacier_layer::{self, BandRow, GlacierLayer, GlacierYearEnd};
 use upstream_sim::glacier_start::{self, ForefieldCell, Part};
 use upstream_sim::land::Forcing;
@@ -38,28 +43,62 @@ fn layer_of(inputs: &Inputs) -> Result<GlacierLayer, String> {
         .ok_or("country glaciers needs --glaciers".to_string())
 }
 
-/// Runs `layer` over the days `from..to` of the package and returns the year ends with their dates.
+/// Runs `layer` over the first `days` days of the package and returns the year ends with their dates. A radiation or
+/// energy-balance donor gets the weather of the day; the hourly balance runs on `engine` when there is one.
 fn history(
     layer: &mut GlacierLayer,
-    dates: &[String],
-    forcing: &[Vec<Forcing>],
-) -> Vec<(String, GlacierYearEnd)> {
+    inputs: &Inputs,
+    days: usize,
+    engine: Option<&GpuGlacierHourly>,
+) -> Result<Vec<(String, GlacierYearEnd)>, String> {
     let units: Vec<usize> = (0..layer.glaciers.len())
         .filter(|&u| layer.glaciers[u].is_some())
         .collect();
+    let calendar = |d: usize| crate::glacier_cmd::calendar_day(&inputs.dates[d]);
     let mut ends = Vec::new();
-    for (date, day) in dates.iter().zip(forcing) {
-        let doy = crate::glacier_cmd::calendar_day(date);
+    for (d, (date, day)) in inputs
+        .dates
+        .iter()
+        .zip(&inputs.forcing)
+        .take(days)
+        .enumerate()
+    {
+        let doy = calendar(d);
         layer.set_year(crate::year_of(date));
         if doy == layer.year_start_doy && !date.ends_with("02-29") {
             let (_, end) = layer.end_of_year();
             ends.push((date.clone(), end));
         }
-        for &u in &units {
-            layer.step_unit(u, &day[u], None, doy);
+        if let (Some(engine), Some(w), true) =
+            (engine, &inputs.glacier_weather, layer.prepared.is_empty())
+        {
+            let n = glacier_hourly_batch::block_days(layer, d, days - d, calendar);
+            let weather: Vec<Vec<DailyWeather>> = (d..d + n)
+                .map(|k| {
+                    let mut v = vec![DailyWeather::default(); layer.glaciers.len()];
+                    for &u in &units {
+                        v[u] = w.unit_day(u, layer.elevation_m[u], k);
+                    }
+                    v
+                })
+                .collect();
+            let block: Vec<_> = (d..d + n)
+                .zip(&weather)
+                .map(|(k, w)| (inputs.forcing[k].as_slice(), w.as_slice(), calendar(k)))
+                .collect();
+            glacier_hourly_batch::prepare(layer, engine, &block)?;
+        }
+        if layer.prepared.pop_front().is_none() {
+            for &u in &units {
+                let weather = inputs
+                    .glacier_weather
+                    .as_ref()
+                    .map(|w| w.unit_day(u, layer.elevation_m[u], d));
+                layer.step_unit(u, &day[u], weather.as_ref(), doy);
+            }
         }
     }
-    ends
+    Ok(ends)
 }
 
 /// Gives the glaciers their snow of the autumn before the first day (the first calendar year of the
@@ -84,18 +123,19 @@ pub fn run(units_dir: &str, options: &Options) -> Result<(), String> {
     let inputs = load_inputs(units_dir, options, net, None)?;
     let with_snow = options.get::<u8>("start-snow", 0)? != 0;
     let mut layer = layer_of(&inputs)?;
+    let engine = crate::glacier_cmd::hourly_engine(options)?;
     if let Some(date) = options.0.get("match-date") {
-        let rows = match_start(&inputs, options, &layer, date, with_snow)?;
+        let rows = match_start(&inputs, options, &layer, date, with_snow, engine.as_ref())?;
         layer.replace_glaciers(&rows)?;
     }
     if let Some(date) = options.0.get("fit-date") {
-        let rows = fit_balance(&inputs, options, &layer, date)?;
+        let rows = fit_balance(&inputs, options, &layer, date, engine.as_ref())?;
         layer.replace_glaciers(&rows)?;
     }
     if with_snow {
         start_snow(&mut layer, &inputs.dates, &inputs.forcing);
     }
-    let ends = history(&mut layer, &inputs.dates, &inputs.forcing);
+    let ends = history(&mut layer, &inputs, inputs.dates.len(), engine.as_ref())?;
     let mut csv = String::from("date,outline,specific_balance_mm,area_before_km2,area_after_km2\n");
     for (date, end) in &ends {
         for o in &end.by_outline {
@@ -185,6 +225,7 @@ fn match_start(
     layer: &GlacierLayer,
     date: &str,
     with_snow: bool,
+    engine: Option<&GpuGlacierHourly>,
 ) -> Result<Vec<BandRow>, String> {
     let need = |k: &str| {
         options
@@ -338,7 +379,7 @@ fn match_start(
                 start_snow(&mut l, &inputs.dates, &inputs.forcing);
             }
             // The year end of `date` closes the last year before the survey.
-            let ends = history(&mut l, &inputs.dates[..days], &inputs.forcing[..days]);
+            let ends = history(&mut l, inputs, days, engine)?;
             if let Some((d, e)) = ends.last() {
                 println!(
                     "{d}: {:.1} km2, {:.3} km3",
@@ -410,6 +451,7 @@ fn fit_balance(
     options: &Options,
     layer: &GlacierLayer,
     date: &str,
+    engine: Option<&GpuGlacierHourly>,
 ) -> Result<Vec<BandRow>, String> {
     let need = |k: &str| {
         options
@@ -491,7 +533,7 @@ fn fit_balance(
     let run = |x: &[f64]| -> Result<Vec<f64>, String> {
         let mut l = layer.clone();
         l.replace_glaciers(&with_factors(x))?;
-        let ends = history(&mut l, &inputs.dates[..days], &inputs.forcing[..days]);
+        let ends = history(&mut l, inputs, days, engine)?;
         let mut area = vec![0.0; names.len()];
         for o in ends
             .iter()

@@ -84,6 +84,20 @@ pub fn set_date(model: &mut Basin, date: &str) {
     }
 }
 
+/// The engine of the hourly energy balance on the adapter of `--glacier-gpu`, `None` without the option.
+pub fn hourly_engine(
+    options: &Options,
+) -> Result<Option<upstream_gpu::glacier_hourly::GpuGlacierHourly>, String> {
+    let Some(adapter) = options.0.get("glacier-gpu") else {
+        return Ok(None);
+    };
+    let dev = upstream_gpu::land::GpuDevice::open(&adapter.parse()?)?;
+    println!("hourly glacier balance on {}", dev.describe());
+    Ok(Some(upstream_gpu::glacier_hourly::GpuGlacierHourly::new(
+        dev,
+    )))
+}
+
 /// With an engine (`--glacier-gpu`): runs the glaciers from day `d` of `data` to the day before the next year
 /// end or 1 January (the observed ice albedo changes with the year) ahead of the basin, when no day is left from
 /// the block before. The day of the year end itself steps on the CPU, because its geometry changes within the
@@ -299,14 +313,7 @@ impl GlacierSetup {
             temp_factor_min: options.get("glacier-temp-factor-min", 0.0)?,
             ice_albedo,
             glaciers: std::sync::OnceLock::new(),
-            engine: match options.0.get("glacier-gpu") {
-                Some(adapter) => {
-                    let dev = upstream_gpu::land::GpuDevice::open(&adapter.parse()?)?;
-                    println!("hourly glacier balance on {}", dev.describe());
-                    Some(upstream_gpu::glacier_hourly::GpuGlacierHourly::new(dev))
-                }
-                None => None,
-            },
+            engine: hourly_engine(options)?,
         }))
     }
 
