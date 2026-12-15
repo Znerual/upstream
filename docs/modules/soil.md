@@ -164,6 +164,7 @@ best calibration objective kept; the parameter zones of the country model are ca
 | Bregenzerach at Au | 0.13 | 1566 | 0.33 | 221 |
 
 These are the sets for the hourly step (2026-12-15; the two Ybbs donors 2026-11-25, with the old bound of 500 mm/day).
+The game package of the Oetztal has its own set (topsoil_share 0.30, 1,568 mm/day converted from the daily 457).
 The daily sets of 2026-11-24 fitted discharge as well as the bucket did (best calibration objective higher in 10 of 11
 catchments by 0.001 to 0.027, validation equal within the seed noise), but six of them ended at the old upper bound. With
 10 to 1,800 mm/day only the Traun (1,794) ends near the bound. The capacity is still weakly identified by daily discharge:

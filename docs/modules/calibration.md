@@ -127,9 +127,12 @@ constants"):
 - `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
   are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
 
-The Oetztal (glacier recipe) keeps its daily-step calibration; in the country donor its infiltration capacity is
-converted to the hourly reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the
-cascade). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
+The Oetztal (glacier recipe) keeps its daily-step calibration; its infiltration capacity is converted to the hourly
+reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the cascade), in the country
+donor and, since 2026-12-15, in the game package too (457 to 1,568 mm/day; the package had still carried the daily value).
+The conversion reproduces the daily calibration on the hourly step: KGE 0.953 / 0.929 in 1963-1992 / 1993-2023 as with the
+daily formula (unconverted 0.948 / 0.933), mean annual maximum of the calibration years +3.6 % against +3.5 % (unconverted
++10.1 %). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
 calibration with the hourly step". Adopted: the hourly sets of 2026-11-25 in the Ybbs
 packages and the two foreign zones, the sets of 2026-12-15 in nine country donors. A recalibration of the Ybbs packages with
 the new bound gained nothing and is stored only (`params/catchments/*/hourly/bound1800-s*`). The foreign zones still have the
