@@ -253,6 +253,10 @@ pub struct GlacierBand {
     /// map area over that of an open horizontal surface ([`crate::glacier_terrain`]). `None`: flat
     /// (factor 1). Used by [`Glacier::step_on_day`] when the day is known.
     pub radiation_factor: Option<std::sync::Arc<[f32]>>,
+    /// Precipitation on the band over the precipitation of the unit at the band's elevation, 1 without
+    /// a correction: the precipitation correction of a glacier or mountain range
+    /// ([`crate::glacier_balance_fit`]).
+    pub precipitation_factor: f64,
 }
 
 impl GlacierBand {
@@ -272,6 +276,7 @@ impl GlacierBand {
             outline: 0,
             ice_albedo: None,
             radiation_factor: None,
+            precipitation_factor: 1.0,
         }
     }
 
@@ -405,8 +410,9 @@ impl Glacier {
             let t = input.temperature_c - params.lapse_rate * dz;
             let mut bi = *input;
             bi.temperature_c = t;
-            bi.precipitation_mm =
-                input.precipitation_mm * (1.0 + params.precipitation_gradient * dz).max(0.0);
+            bi.precipitation_mm = input.precipitation_mm
+                * (1.0 + params.precipitation_gradient * dz).max(0.0)
+                * band.precipitation_factor;
             bi.vapour_pressure_kpa = input.vapour_pressure_kpa * saturation_vapour_pressure(t)
                 / saturation_vapour_pressure(input.temperature_c);
             bi.pressure_kpa = input.pressure_kpa * pressure_from_elevation(band.elevation_m)

@@ -520,6 +520,9 @@ pub struct BandRow {
     /// Terrain factor of the shortwave radiation on the band for the 15th of every month
     /// (optional columns `radiation_01` to `radiation_12`, [`crate::glacier_terrain`]).
     pub radiation: Option<[f64; 12]>,
+    /// Precipitation correction of the band (optional column `precipitation_factor`, else 1,
+    /// [`GlacierBand::precipitation_factor`]).
+    pub precipitation_factor: f64,
 }
 
 /// Daily weather of a unit from the six values of one forcing-package day (precipitation mm,
@@ -686,6 +689,7 @@ pub fn glaciers_from_rows_with(
             let outline = ids.iter().position(|id| *id == r.glacier).unwrap_or(0) as u32;
             let mut band = GlacierBand::new(r.elevation_m, r.area_km2, h)
                 .with_outline(outline, r.outline_area_km2);
+            band.precipitation_factor = r.precipitation_factor;
             if terrain {
                 let monthly = r.radiation.ok_or(
                     "the terrain factor of the radiation needs the radiation_01 to radiation_12 \
@@ -869,6 +873,7 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
     );
     let ct = col("thickness_m");
     let cs = col("slope_deg");
+    let cp = col("precipitation_factor");
     let cr: Vec<Option<usize>> = (1..=12)
         .map(|m| col(&format!("radiation_{m:02}")))
         .collect();
@@ -906,6 +911,7 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
                     _ => None,
                 },
                 slope_deg: optional(cs)?,
+                precipitation_factor: optional(cp)?.unwrap_or(1.0),
                 radiation: {
                     let v = cr
                         .iter()
@@ -929,7 +935,7 @@ pub fn write_band_rows(rows: &[BandRow]) -> String {
     for m in 1..=12 {
         text.push_str(&format!(",radiation_{m:02}"));
     }
-    text.push('\n');
+    text.push_str(",precipitation_factor\n");
     for r in rows {
         let optional =
             |v: Option<f64>, digits: usize| v.map_or(String::new(), |v| format!("{v:.digits$}"));
@@ -947,7 +953,7 @@ pub fn write_band_rows(rows: &[BandRow]) -> String {
             text.push(',');
             text.push_str(&optional(r.radiation.map(|f| f[m]), 4));
         }
-        text.push('\n');
+        text.push_str(&format!(",{:.4}\n", r.precipitation_factor));
     }
     text
 }
@@ -1270,6 +1276,28 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// The band table survives writing and reading; a precipitation factor adds its water to the basin's
+    /// precipitation and to the balance, and the water balance closes.
+    #[test]
+    fn precipitation_factor_is_stored_and_closes_the_balance() {
+        let text = "unit,glacier,elevation_m,area_km2,outline_area_km2,thickness_m\n\
+                    0,7,2800,0.5,1.0,30\n0,7,3000,0.5,1.0,40\n";
+        let mut rows = parse_band_rows(text).unwrap();
+        assert!(rows.iter().all(|r| r.precipitation_factor == 1.0));
+        rows[1].precipitation_factor = 1.5;
+        assert_eq!(parse_band_rows(&write_band_rows(&rows)).unwrap(), rows);
+        let run = |factor: f64| {
+            let mut l = layer(Retreat::DeltaH(DeltaHClass::Small), 1.0, false);
+            for b in l.glaciers.iter_mut().flatten().flat_map(|g| &mut g.bands) {
+                b.precipitation_factor = factor;
+            }
+            let (error, b) = run_balance(basin(l), 5, 0.0, false);
+            assert!(error.abs() < 1e-6, "{error}");
+            b.glaciers.unwrap().ice_volume_km3()
+        };
+        assert!(run(1.4) > run(1.0));
     }
 
     /// Held until the survey, the geometry stays and the glacier water the ice gave is booked as

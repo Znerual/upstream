@@ -10,7 +10,8 @@ Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, cou
 points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), waterbodies (a landscape layer, see
 below; before the country runs, which place its lakes and reservoirs as the game does), regionalise (donor of every unit;
-parameter zones take their units), zones (calibration of the parameter zones in the country model; rerun regionalise and
+parameter zones take their units), glacier_balance (precipitation factor of every glacier from a later inventory, with
+`[glaciers] balance_inventory`; rerun it after the glacier donor or the forcing changes), zones (calibration of the parameter zones in the country model; rerun regionalise and
 validate after it), seeds (the seed of every donor and zone by calibration-period skill on the country gauges it serves;
 rerun regionalise after it), validate (the country model against the gauges, KGE per gauge in validation/validation.csv), population
 (population rasters on the grid, the municipalities abroad with their census series, and the demand tables per unit of the
@@ -45,7 +46,8 @@ import build_region as br
 ROOT = br.ROOT
 CLI = br.CLI
 GKD_RAW = ROOT / "data/raw/gkd-bayern"
-STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise", "zones",
+STEPS = ["terrain", "network", "glaciers", "gauges", "climate", "homogenise", "boundaries", "waterbodies", "supply", "regionalise",
+         "glacier_balance", "zones",
          "seeds", "validate", "population",
          "landcover", "moisture", "hydropower", "loads", "irrigation",
          "wetlands", "sediment", "ecology", "climate_patterns", "weather", "display"]
@@ -253,9 +255,21 @@ class Country:
                 writer.writerow([r["unit"], r["owner"], "" if own else mapping[r["owner"]]])
 
     def glacier_bands(self) -> pathlib.Path | None:
+        """Band table of the country runs and the package: with the fitted precipitation factors once the step
+        `glacier_balance` has run, else the table of the start inventory."""
         g = self.config.get("glaciers")
-        if not g:
+        fitted = self.fitted_glacier_bands()
+        return fitted if fitted is not None and fitted.exists() else self.start_glacier_bands() if g else None
+
+    def fitted_glacier_bands(self) -> pathlib.Path | None:
+        g = self.config.get("glaciers", {})
+        if not g.get("balance_inventory") or "bands" in g:
             return None
+        start = self.start_glacier_bands().parent
+        return start.parent.with_name(f"{start.parent.name}-balance-{g['balance_inventory']}") / start.name / "glacier-bands.csv"
+
+    def start_glacier_bands(self) -> pathlib.Path:
+        g = self.config["glaciers"]
         if "bands" in g:  # a band table built elsewhere (path from the repository root)
             return ROOT / g["bands"]
         # On the surface of the inventory date with `start_surface = true` (docs/modules/snow-glacier.md).
@@ -275,6 +289,8 @@ class Country:
         br.python("glacier_inventory_download.py", raw)
         files = sorted((raw / inv["name"]).rglob("*.shp"))
         grid = self.dir / f"glaciers/inventory-{inv['year']}/glacier-grid"
+        if g.get("balance_inventory"):
+            self.inventory_grid(g["balance_inventory"], raw)
         if self.missing(f"glaciers/inventory-{inv['year']}/glacier-grid.bin"):
             br.python("rasterize_glaciers.py", files[0], self.dir / "grid/dem", grid, "--id-column", "nr",
                       "--area-column", "", "--source", f"Austrian Glacier Inventory {inv['year']}, CC BY 3.0",
@@ -292,14 +308,62 @@ class Country:
                           "nr", "--area-column", "", "--source", f"Austrian Glacier Inventory {later}, CC BY 3.0",
                           *[a for f in files_later[1:] for a in ("--more", f)])
             surface = ["--surface-later", grid_later]
-        bands = self.glacier_bands()
+        bands = self.start_glacier_bands()
         if self.force or not bands.exists():
             br.run(CLI, "glaciers", self.units(), "--dem", self.dir / "grid/dem", "--glacier-grid", grid,
                    "--band-m", settings.get("band_m", 50), "--latitude", self.dir / "grid/dem_lat.bin", *surface,
                    "--out", bands.parent)
         (bands.parent / "glaciers.json").write_text(json.dumps({
             "source": inv["name"], "year": inv["year"], **({"surface_inventory": later} if surface else {}),
+            # The geometry stays as surveyed until the survey ("Geometry before the survey").
+            **({"geometry_held_until": inv["year"]} if g.get("hold_until_survey") else {}),
             "hydrological_year_start": settings.get("hydrological_year_start", "10-01")}, indent=1))
+
+    def inventory_grid(self, year: int, raw: pathlib.Path) -> pathlib.Path:
+        """Raster of the outlines of the inventory of `year` on the country grid."""
+        grid = self.dir / f"glaciers/inventory-{year}/glacier-grid"
+        if self.missing(f"glaciers/inventory-{year}/glacier-grid.bin"):
+            inv = next(i for i in self.region["glaciers"]["inventories"] if i["year"] == year)
+            files = sorted((raw / inv["name"]).rglob("*.shp"))
+            br.python("rasterize_glaciers.py", files[0], self.dir / "grid/dem", grid, "--id-column", "nr",
+                      "--area-column", "", "--source", f"Austrian Glacier Inventory {year}, CC BY 3.0",
+                      *[a for f in files[1:] for a in ("--more", f)])
+        return grid
+
+    def glacier_balance(self):
+        """Precipitation factor of every glacier from the area of a later inventory (`upstream-cli country glaciers
+        --fit-date`, docs/modules/snow-glacier.md, "Precipitation factor per glacier"): one factor per outline of at
+        least `balance_min_area_km2`, one per mountain group for the smaller ones."""
+        g = self.config.get("glaciers", {})
+        fitted = self.fitted_glacier_bands()
+        if fitted is None or (fitted.exists() and not self.force):
+            return
+        start = self.start_glacier_bands()
+        area: dict[str, float] = {}
+        with open(start, newline="") as handle:
+            for r in csv.DictReader(handle):
+                area[r["glacier"]] = area.get(r["glacier"], 0.0) + float(r["area_km2"])
+        divisor = self.region["glaciers"]["group_divisor"]
+        fitted.parent.mkdir(parents=True, exist_ok=True)
+        groups = fitted.parent / "groups.csv"
+        with open(groups, "w", newline="") as handle:
+            writer = csv.writer(handle)
+            writer.writerow(["outline", "group"])
+            for outline, km2 in area.items():
+                large = km2 >= g.get("balance_min_area_km2", 1.0)
+                writer.writerow([outline, outline if large else f"group-{int(outline) // divisor}-small"])
+        settings = self.region["lithology_settings"]
+        year = g["balance_inventory"]
+        raw = ROOT / "data/raw/austrian-glacier-inventory"
+        day = self.region["glaciers"].get("hydrological_year_start", "10-01")
+        br.run(CLI, "country", "glaciers", self.units(), *self.common_args(),
+               "--aquifer-table", settings["aquifer_table"], "--unit-donors", self.units() / "unit_donors.csv",
+               "--boundaries", self.dir / "boundaries/boundaries.csv", "--gauges", self.dir / "gauges.csv",
+               "--glaciers", start, "--glacier-donor", g["donor"], "--fit-date", f"{year}-{day}",
+               "--survey-grid", self.inventory_grid(g["start_inventory"], raw),
+               "--later-grid", self.inventory_grid(year, raw), "--groups", groups, "--fit-out", fitted.parent)
+        meta = json.loads((start.parent / "glaciers.json").read_text())
+        (fitted.parent / "glaciers.json").write_text(json.dumps({**meta, "balance_inventory": year}, indent=1))
 
     def grid_cell(self, x: float, y: float, epsg: int) -> tuple[int, int]:
         from pyproj import Transformer

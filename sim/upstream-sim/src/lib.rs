@@ -70,6 +70,7 @@ pub mod forcing;
 pub mod frost_validation;
 pub mod glacier;
 pub mod glacier_albedo;
+pub mod glacier_balance_fit;
 pub mod glacier_batch;
 pub mod glacier_config;
 pub mod glacier_layer;

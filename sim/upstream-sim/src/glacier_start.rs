@@ -147,6 +147,7 @@ pub fn start_geometry(part: &Part, excess_km3: f64, cell_km2: f64, band_m: f64) 
                 thickness_m: Some(0.0),
                 slope_deg: None,
                 radiation: None,
+                precipitation_factor: 1.0,
             },
             cells,
         });
@@ -314,6 +315,7 @@ mod tests {
                 thickness_m: Some(30.0 + 3.0 * f64::from(k)),
                 slope_deg: None,
                 radiation: None,
+                precipitation_factor: 1.0,
             })
             .collect();
         let forefield = (0..20)

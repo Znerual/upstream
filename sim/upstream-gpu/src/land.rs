@@ -173,6 +173,7 @@ pub fn glacier_constants() -> String {
         ("GB_ICE_MM", b::ICE_MM),
         ("GB_ICE_FACTOR", b::ICE_FACTOR),
         ("GB_UNDERLYING_ALBEDO", b::UNDERLYING_ALBEDO),
+        ("GB_PRECIP_FACTOR", b::PRECIP_FACTOR),
         ("GG_T_RAIN", g::T_RAIN),
         ("GG_T_SNOW", g::T_SNOW),
         ("GG_RAIN_CORRECTION", g::RAIN_CORRECTION),

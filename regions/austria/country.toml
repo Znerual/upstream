@@ -432,6 +432,13 @@ start_inventory = 1969
 # On the surface of 1969 (bands raised by the ice lost until `[glaciers] surface_inventory` of the region; the terrain
 # model is of the 2010s; docs/modules/snow-glacier.md, "Start geometry").
 start_surface = true
+# The package starts in 1950: the geometry stays as surveyed until the year end of 1969 (observed glaciers were near
+# balance in 1950 to 1969; docs/modules/snow-glacier.md, "Geometry before the survey").
+hold_until_survey = true
+# Precipitation factor per glacier so that the modelled area meets this inventory (step glacier_balance; the later
+# inventories 2006, 2015 and 2021-2023 stay for validation); smaller outlines share the factor of their mountain group.
+balance_inventory = 1998
+balance_min_area_km2 = 1.0
 donor = "oetztaler-ache-tumpen"
 # The donor's parameter file decides the glacier model (temperature index or radiation, docs/modules/snow-glacier.md). A
 # radiation donor with the terrain factor needs band tables with terrain columns (upstream-cli glaciers --latitude), for

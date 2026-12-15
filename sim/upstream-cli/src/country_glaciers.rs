@@ -10,11 +10,17 @@
 //!   band table at that date ([`upstream_sim::glacier_start`]), written as a band table with ice
 //!   thickness. The date is the first day of a hydrological year. `--survey-grid` is the raster of the
 //!   table's outlines, `--older-grid` that of an older, larger extent (`rasterize_glaciers.py`).
+//! - `--fit-date YYYY-MM-DD --later-grid PREFIX --survey-grid PREFIX --groups CSV --fit-out DIR`: the
+//!   precipitation factor per group of outlines (`outline,group`) with which the modelled area at that date
+//!   is the part of the surveyed outlines that is still ice in the later inventory
+//!   ([`upstream_sim::glacier_balance_fit`]); writes the band table with the factors and
+//!   `precipitation-factors.csv`.
 //! - `--start-snow 1`: with the snow of the autumn before the first day (off in the country run).
 
 use std::collections::{BTreeMap, VecDeque};
 use std::fs;
 
+use upstream_sim::glacier_balance_fit;
 use upstream_sim::glacier_layer::{self, BandRow, GlacierLayer, GlacierYearEnd};
 use upstream_sim::glacier_start::{self, ForefieldCell, Part};
 use upstream_sim::land::Forcing;
@@ -80,6 +86,10 @@ pub fn run(units_dir: &str, options: &Options) -> Result<(), String> {
     let mut layer = layer_of(&inputs)?;
     if let Some(date) = options.0.get("match-date") {
         let rows = match_start(&inputs, options, &layer, date, with_snow)?;
+        layer.replace_glaciers(&rows)?;
+    }
+    if let Some(date) = options.0.get("fit-date") {
+        let rows = fit_balance(&inputs, options, &layer, date)?;
         layer.replace_glaciers(&rows)?;
     }
     if with_snow {
@@ -390,5 +400,131 @@ fn match_start(
             .sum::<f64>(),
         out.len()
     );
+    Ok(out)
+}
+
+/// Band rows of `--glaciers` with the precipitation factor of their group for which the modelled area
+/// of the group at `date` meets the later inventory.
+fn fit_balance(
+    inputs: &Inputs,
+    options: &Options,
+    layer: &GlacierLayer,
+    date: &str,
+) -> Result<Vec<BandRow>, String> {
+    let need = |k: &str| {
+        options
+            .0
+            .get(k)
+            .cloned()
+            .ok_or(format!("--fit-date needs --{k}"))
+    };
+    let table = need("glaciers")?;
+    let mut rows = glacier_layer::parse_band_rows(
+        &fs::read_to_string(&table).map_err(|e| format!("{table}: {e}"))?,
+    )?;
+    glacier_layer::fill_thickness(&mut rows, glacier_layer::ThicknessShape::Plastic)?;
+    let days = inputs
+        .dates
+        .iter()
+        .position(|d| d == date)
+        .ok_or(format!("--fit-date {date} is not a day of the package"))?
+        + 1;
+    if crate::glacier_cmd::calendar_day(date) != layer.year_start_doy {
+        return Err(format!(
+            "--fit-date {date} does not start a hydrological year"
+        ));
+    }
+    let groups_path = need("groups")?;
+    let group_of: BTreeMap<String, String> = fs::read_to_string(&groups_path)
+        .map_err(|e| format!("{groups_path}: {e}"))?
+        .lines()
+        .skip(1)
+        .filter_map(|l| l.split_once(','))
+        .map(|(o, g)| (o.trim().to_string(), g.trim().to_string()))
+        .collect();
+    let mut names: Vec<String> = rows
+        .iter()
+        .map(|r| {
+            group_of
+                .get(&r.glacier)
+                .cloned()
+                .ok_or(format!("{groups_path}: no group for outline {}", r.glacier))
+        })
+        .collect::<Result<_, _>>()?;
+    names.sort();
+    names.dedup();
+    let group = |outline: &str| names.binary_search(&group_of[outline]).unwrap_or(0);
+
+    // Surveyed area and the part of it that is still ice later, per group, on the cells of the units.
+    let (survey, surveyed) = read_index(&need("survey-grid")?)?;
+    let (_, later) = read_index(&need("later-grid")?)?;
+    if surveyed.len() != later.len() || surveyed.len() != inputs.net.labels.len() {
+        return Err("the rasters of --fit-date differ from the unit labels in size".into());
+    }
+    let cell_km2 = (survey.cell_size() / 1000.0).powi(2);
+    let mut id_of: BTreeMap<u32, String> = BTreeMap::new();
+    for g in survey.header["glaciers"].as_array().into_iter().flatten() {
+        if let (Some(i), Some(id)) = (g["index"].as_u64(), g["id"].as_str()) {
+            id_of.insert(i as u32, id.to_string());
+        }
+    }
+    let (mut before, mut target) = (vec![0.0; names.len()], vec![0.0; names.len()]);
+    for (k, s) in surveyed.iter().enumerate().filter(|(_, s)| **s != 0) {
+        if inputs.net.labels[k] >= inputs.net.reaches.len() {
+            continue;
+        }
+        if let Some(id) = id_of.get(s).filter(|id| group_of.contains_key(*id)) {
+            before[group(id)] += cell_km2;
+            if later[k] != 0 {
+                target[group(id)] += cell_km2;
+            }
+        }
+    }
+    let with_factors = |x: &[f64]| -> Vec<BandRow> {
+        rows.iter()
+            .map(|r| BandRow {
+                precipitation_factor: x[group(&r.glacier)],
+                ..r.clone()
+            })
+            .collect()
+    };
+    let run = |x: &[f64]| -> Result<Vec<f64>, String> {
+        let mut l = layer.clone();
+        l.replace_glaciers(&with_factors(x))?;
+        let ends = history(&mut l, &inputs.dates[..days], &inputs.forcing[..days]);
+        let mut area = vec![0.0; names.len()];
+        for o in ends
+            .iter()
+            .last()
+            .into_iter()
+            .flat_map(|(_, e)| &e.by_outline)
+        {
+            area[group(&o.id)] += o.area_after_km2;
+        }
+        Ok(area)
+    };
+    let fitted = glacier_balance_fit::fit(
+        &target,
+        glacier_balance_fit::FACTOR_RANGE,
+        options.get("fit-steps", 10)?,
+        run,
+    )?;
+    let mut csv = String::from("group,surveyed_km2,later_km2,modelled_km2,precipitation_factor\n");
+    for (g, name) in names.iter().enumerate() {
+        csv.push_str(&format!(
+            "{name},{:.2},{:.2},{:.2},{:.4}\n",
+            before[g], target[g], fitted.modelled[g], fitted.factor[g]
+        ));
+    }
+    let out = with_factors(&fitted.factor);
+    let dir = need("fit-out")?;
+    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    fs::write(
+        format!("{dir}/glacier-bands.csv"),
+        glacier_layer::write_band_rows(&out),
+    )
+    .map_err(|e| e.to_string())?;
+    fs::write(format!("{dir}/precipitation-factors.csv"), &csv).map_err(|e| e.to_string())?;
+    println!("{csv}wrote {dir}/glacier-bands.csv");
     Ok(out)
 }

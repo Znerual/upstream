@@ -517,7 +517,48 @@ Vernagtferner, which lies 233 m above its unit's mean elevation, and is not used
 correction (`[glaciers] start_surface = true` of the country table, round 2 of 2026-11-25: +20.5 m on average on the
 country grid); its glacier donor was recalibrated on the raised bands, but the recorded seed rule picked a seed whose
 glaciers shrink faster and the round-8 donor is kept (docs/validation, "Round 2 of the water accuracy"). The country
-glaciers still lose area too fast (252 against 329 km2 in 2015), mostly because the 1969 outlines start on 1 January 1950.
+glaciers lost area too fast (252 against 329 km2 in 2015). The start on 1 January 1950 with the outlines of 1969 explains
+only 11 km2 of that; the rest is the mass balance (next two sections, 2026-12-15).
+
+**Geometry before the survey.** The country package starts in 1950, nineteen years before the survey of its outlines.
+Observed Austrian glaciers were near balance in those years: geodetic changes of Schlegeiskees, Hornkees,
+Schwarzensteinkees, Sulzenauferner, Gepatschferner and Vernagtferner between 1950 and 1971 are small or positive, only the
+Hintereisferner lost ice (WGMS, Fluctuations of Glaciers 2026-02-10, doi:10.5904/wgms-fog-2026-02-10). The surveyed
+geometry is therefore also the best available estimate of 1950, and the model keeps it until the survey:
+`GlacierLayer::survey_year` leaves area, thickness and elevation unchanged at the year ends up to and including that
+year; snow, melt, balance and surface type run as usual. Running with a fixed geometry until the inventory date is the
+`fixed_geometry_spinup_yr` of the Open Global Glacier Model (Maussion et al. 2019, Geosci. Model Dev. 12, 909-931). The
+balance the ice does not take is reported (`GlacierYearEnd::withheld_km3`) and enters the water balance of the season
+report. The year comes with the band table (`geometry_held_until` in `glaciers.json`, from `[glaciers] hold_until_survey` of
+the country table) or from `--glacier-hold-until YEAR`; without it nothing changes.
+
+The alternative, a start state from which the model melts down to the surveyed geometry (`glacier_start.rs`,
+`upstream-cli country glaciers --match-date`; inverse initialisation as in Eis et al. 2019, The Cryosphere 13, 3317-3335, with the
+Little Ice Age outlines of Fischer et al. 2015 as the largest extent), was built and is not used: it needs 700 km2 and
+38.8 km3 in 1950 against 542 km2 and 26.9 km3 at the survey, a loss that no observation supports. It only hides the
+balance error in ice.
+
+**Precipitation factor per glacier.** One parameter set, calibrated in one catchment, gives the country's glaciers balances
+that are up to about 1 m w.e. per year off. Glacier models without a balance record per glacier fit a precipitation factor per
+glacier to an observed change, before any melt parameter (Huss and Hock 2015, Front. Earth Sci. 3, 54, section 4.1.2, range
+0.8 to 2.0). `glacier_balance_fit.rs` does so with the area of a later inventory: for every outline of at least 1 km2, and for the
+smaller ones together per mountain group, it bisects the factor until the modelled area on 1 October 1998 is the part of
+the 1969 outlines that is still ice in the inventory of 1998. The factor multiplies all precipitation on the bands of
+the glacier (`precipitation_factor` column of the band table, CPU and GPU) and adds water to the basin. The pipeline step
+`glacier_balance` (`[glaciers] balance_inventory`) writes the table under `glaciers/inventory-<start>-surface-balance-<year>/`; rerun
+it after the glacier donor or the forcing changes. The inventories after 1998 and all balance series stay for validation.
+
+Result on the country (`docs/validation.md`, "Country glaciers from 1950"), area in km2 on the country grid:
+
+| Variant | 1969 | 1998 | 2006 | 2015 | 2022 |
+|---|---|---|---|---|---|
+| Inventories | 544 | 470 | 413 | 329 | 285 |
+| Before | 450 | 338 | 297 | 252 | 215 |
+| Held until 1969 | 542 | 376 | 320 | 263 | 223 |
+| Held, factor per glacier (used) | 542 | 450 | 400 | 339 | 291 |
+
+The fit does not cure the weak response to warming: in 2016-2023 the modelled balances lie 75 to 655 mm w.e. per year above
+the observed ones at nine of the ten glaciers with series (Hallstaetter Gletscher 387 below).
 
 ## Glacier data and pipeline
 

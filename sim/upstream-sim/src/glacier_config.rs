@@ -510,6 +510,7 @@ mod tests {
                 let winter = (m as f64 - 5.5).abs() / 5.5;
                 1.0 + 2.0 * gn * (0.3 + 0.7 * winter)
             })),
+            precipitation_factor: 1.0,
         };
         vec![
             row(0, "a", 2700.0, 0.6, 8.0, -0.15),
