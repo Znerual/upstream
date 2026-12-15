@@ -35,29 +35,37 @@ standing = { zero = 0.0, full = 100.0 }
 status = "estimated"
 source = "Game design: the four components of docs/design.md 3.8."
 
+# Grades: position of the score between a run without any decision (0) and a simple scripted
+# strategy (1), both measured for every package and campaign length ([[reference]] in
+# regions/<region>/scenarios.toml; docs/modules/modes.md says how).
 [[grade]]
 id = "excellent"
 name = "Excellent"
-min_points = 80.0
+min_share = 1.0
 text = "Safe water for nearly everyone, living rivers, sound finances and a voice abroad."
 
 [[grade]]
 id = "good"
 name = "Good"
-min_points = 70.0
+min_share = 0.6
 text = "The country's water is in better shape than history left it."
 
 [[grade]]
 id = "fair"
 name = "Fair"
-min_points = 60.0
+min_share = 0.25
 text = "Progress in some fields, paid for in others."
 
 [[grade]]
 id = "poor"
 name = "Poor"
-min_points = 0.0
 text = "The country got through, but its water is hardly better off than without a water policy."
+
+# Packages that were not measured.
+[default_reference]
+passive = 60.0
+played = 70.0
+note = "Between the measured Austrian packages."
 
 # Start in another year of the record (scenarios).
 [start]

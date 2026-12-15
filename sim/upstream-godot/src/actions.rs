@@ -3781,6 +3781,7 @@ fn read_centroids(dir: &Path, units: usize) -> Option<Vec<(f64, f64)>> {
 }
 
 mod costs;
+pub mod debrief;
 mod ecology;
 mod facts;
 pub mod flood_land;
@@ -3800,6 +3801,8 @@ pub mod recharge;
 #[cfg(test)]
 mod recharge_tests;
 pub mod run;
+#[cfg(test)]
+mod run_tests;
 #[cfg(test)]
 mod subdaily_tests;
 #[cfg(test)]

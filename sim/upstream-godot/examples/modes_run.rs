@@ -5,10 +5,12 @@
 //! Usage: `modes_run PACKAGE RUN STRATEGY [SEEDS]`
 //! - `RUN`: `campaign:END_YEAR`, `scenario:ID`
 //! - `STRATEGY`: `passive`, or a comma list of `laws`, `rivers`, `health`, `floods`, `supply`,
-//!   `research`, `climate`; `all` for everything
+//!   `research`, `climate`; `all` for everything, `steady` for the reference strategy of the grades
+//!   (`laws`, `rivers`, `health`, `supply`)
 //! - `SEEDS`: comma list (default 1)
 //!
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a loss (to measure the whole length).
+//! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
 //! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
 
 use std::path::Path;
@@ -22,30 +24,49 @@ use upstream_godot::{
 };
 
 /// Share of the GDP up to which the strategy borrows.
-const DEBT_LIMIT: f64 = 0.003;
+const DEBT_LIMIT: f64 = 0.002;
 
-/// Laws the strategy passes, with the level as a share of the range, in order.
-const LAWS: [(&str, f64); 11] = [
-    ("public_health", 1.0),
-    ("municipal_grants", 0.6),
-    ("env_flow", 0.5),
-    ("renewables", 1.0),
-    ("residual_flow", 0.7),
-    ("water_tax", 0.5),
-    ("peaking_limit", 0.7),
-    ("drainage_ban", 1.0),
-    ("fertiliser_limit", 0.5),
-    ("carbon_price", 0.5),
-    ("soil_protection", 0.6),
-];
+/// Laws the strategy passes in order: level as a share of the range and first year. Both pay for
+/// themselves (measured, `docs/modules/modes.md`): residual flows below the hydropower plants help
+/// the rivers at no cost to the fund, and the water charge finances the building.
+const LAWS: [(&str, f64, i32); 2] = [("residual_flow", 0.7, 0), ("water_tax", 0.3, 0)];
 
 struct Strategy {
     parts: Vec<String>,
+    /// Law id, level as a share of the range, first year.
+    laws: Vec<(String, f64, i32)>,
+}
+
+/// Share of its baseline emissions that the strategy pledges to cut, once it has a law that cuts
+/// them (a missed pledge costs standing); `UPSTREAM_RUNS_PLEDGE` for tuning.
+fn pledge() -> f64 {
+    std::env::var("UPSTREAM_RUNS_PLEDGE")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0.05)
+}
+
+/// `UPSTREAM_RUNS_LAWS=id=share@year,...` replaces the laws of the strategy (tuning).
+fn laws() -> Vec<(String, f64, i32)> {
+    let Ok(list) = std::env::var("UPSTREAM_RUNS_LAWS") else {
+        return LAWS.map(|(id, l, y)| (id.to_string(), l, y)).to_vec();
+    };
+    list.split(',')
+        .filter_map(|e| {
+            let (id, rest) = e.split_once('=')?;
+            let (level, year) = rest.split_once('@')?;
+            Some((id.to_string(), level.parse().ok()?, year.parse().ok()?))
+        })
+        .collect()
 }
 
 impl Strategy {
     fn has(&self, part: &str) -> bool {
-        self.parts.iter().any(|p| p == part || p == "all")
+        self.parts.iter().any(|p| {
+            p == part
+                || p == "all"
+                || (p == "steady" && ["laws", "rivers", "health", "supply"].contains(&part))
+        })
     }
 
     fn passive(&self) -> bool {
@@ -59,26 +80,27 @@ impl Strategy {
         let approval = c.state().mean_approval(c.config());
         if self.has("laws") && approval > 55.0 {
             let views = c.policy_views();
-            let only = std::env::var("UPSTREAM_RUNS_LAWS").ok();
-            let next = LAWS
-                .iter()
-                .filter(|(id, _)| only.as_ref().is_none_or(|o| o.split(',').any(|x| x == *id)))
-                .find_map(|(id, share)| {
-                    let v = views.iter().find(|v| v.id == *id)?;
-                    let level = v.min + share * (v.max - v.min);
-                    let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
-                    (!done && c.state().political_capital >= v.capital_cost)
-                        .then_some((id.to_string(), level))
-                });
+            let year = g.current_date().map_or(0, |d| d.year);
+            let next = self.laws.iter().filter(|l| year >= l.2).find_map(|l| {
+                let v = views.iter().find(|v| v.id == l.0)?;
+                let level = v.min + l.1 * (v.max - v.min);
+                let done = (v.level - v.default).abs() > 1e-9 || v.pending_level.is_some();
+                (!done && c.state().political_capital >= v.capital_cost)
+                    .then_some((l.0.clone(), level))
+            });
             if let Some((id, level)) = next {
                 let _ = c.plan_policy(&id, level, None);
             }
         }
+        let carbon = c.policy_views().iter().any(|v| {
+            (v.id == "carbon_price" || v.id == "renewables") && (v.level - v.default).abs() > 1e-9
+        });
         if self.has("climate")
+            && carbon
             && let Some(cl) = g.climate.as_mut()
             && cl.summit_open()
         {
-            cl.set_pledge(Some(0.1));
+            cl.set_pledge(Some(pledge()));
         }
         let limit = DEBT_LIMIT * c.state().gdp_meur_year;
         let mut room = 0.1 * (limit - c.state().debt_meur);
@@ -212,6 +234,7 @@ fn main() {
     };
     let strategy = Strategy {
         parts: args[3].split(',').map(str::to_string).collect(),
+        laws: laws(),
     };
     let every: usize = std::env::var("UPSTREAM_RUNS_EVERY")
         .ok()
@@ -287,6 +310,20 @@ fn main() {
             s.decisions.iter().filter(|d| d.kind == "law").count(),
             t.elapsed().as_secs_f64() - load
         );
+        if setup.mode == Mode::Campaign {
+            for c in &run.tables.rules.campaign {
+                let k = s.samples.iter().filter(|x| x.year <= c.end_year).count();
+                let x = modes::score(&run.tables.rules.scoring, &s.samples[..k]);
+                println!("    to {}: {:.1} points", c.end_year, x.points);
+            }
+        }
+        let defeats: Vec<i32> = s
+            .log
+            .iter()
+            .filter(|l| l.text.contains("Election lost"))
+            .map(|l| l.year)
+            .collect();
+        println!("    elections lost: {defeats:?}");
         for o in end.map_or_else(
             || s.objectives(&run.tables, &run.package),
             |e| e.objectives.clone(),

@@ -54,6 +54,9 @@ const TOOLS := [
 const LandUse := preload("res://scripts/landuse.gd")
 const Native := preload("res://scripts/native.gd")
 
+## Mode of the run for the next load (mode_screen.gd; `UpstreamActions.configure_run`).
+static var run_setup := {}
+
 var api  # UpstreamActions
 var landuse  # landuse.gd: controls of the landscape tools
 var sim  # UpstreamSim
@@ -82,6 +85,7 @@ static func attach_threaded(p_sim, dir: String, screen) -> Object:
 	controller.sim = p_sim
 	controller.api = Native.make("UpstreamActions")
 	var a: Array = controller._load_args()
+	controller.api.configure_run(run_setup)
 	var err: String = controller.api.start_load(p_sim, dir, a[0], a[1], 1, a[2])
 	if err == "":
 		err = await screen.run(controller.api)
@@ -100,22 +104,27 @@ static func regions_dir() -> String:
 	return regions
 
 
+## The region whose tables apply: UPSTREAM_REGION, else Austria.
+static func region() -> String:
+	var name := OS.get_environment(REGION_ENV)
+	return name if name != "" else "austria"
+
+
 ## Regions directory, region and demand stress of the environment.
 func _load_args() -> Array:
 	var regions := regions_dir()
-	var region := OS.get_environment(REGION_ENV)
-	if region == "":
-		region = "austria"
+	var name := region()
 	var stress := 0.0
 	if OS.get_environment(STRESS_ENV) != "":
 		stress = float(OS.get_environment(STRESS_ENV))
-	return [regions, region, stress]
+	return [regions, name, stress]
 
 
 func _setup(p_sim, dir: String) -> String:
 	sim = p_sim
 	api = Native.make("UpstreamActions")
 	var a := _load_args()
+	api.configure_run(run_setup)
 	var err: String = api.load(sim, dir, a[0], a[1], 1, a[2])
 	_after_load()
 	return err

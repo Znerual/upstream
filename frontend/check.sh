@@ -75,6 +75,8 @@ packages="$(find "$root/data/export" -mindepth 2 -maxdepth 2 -name borders.json 
 step borders "BORDERS OK" env UPSTREAM_BORDER_PACKAGES="$packages" "$godot" --headless --path "$here" -s res://scripts/border_checks.gd
 step loading "LOADING OK" "$godot" --headless --path "$here" -s res://scripts/load_timing.gd
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
+# Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.
+step smoke_modes "SMOKE MODES OK" "$godot" --headless --path "$here" -s res://scripts/smoke_modes.gd
 if command -v xvfb-run > /dev/null; then
     runtime="$(mktemp -d)"
     step game "" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \

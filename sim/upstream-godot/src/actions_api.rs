@@ -31,6 +31,8 @@ pub(crate) struct UpstreamActions {
     error: String,
     /// A load running on a worker thread (`start_load`) and the simulation it goes into.
     job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
+    /// Mode of the next load (`configure_run`, `modes_api.rs`).
+    pub(crate) setup: upstream_game::modes::RunSetup,
     base: Base<RefCounted>,
 }
 
@@ -244,6 +246,7 @@ fn load_spec(
     region: GString,
     seed: i64,
     demand_stress: f64,
+    run: upstream_game::modes::RunSetup,
 ) -> crate::load_thread::LoadSpec {
     crate::load_thread::LoadSpec {
         dir: dir.to_string().into(),
@@ -252,6 +255,7 @@ fn load_spec(
             region: region.to_string(),
             seed: seed.max(0) as u64,
             demand_stress,
+            run,
         }),
         regions_dir: None,
     }
@@ -286,7 +290,10 @@ impl UpstreamActions {
     }
 
     /// Runs `body` with the campaign and the game of the connected `UpstreamSim`.
-    fn with<R>(&mut self, body: impl FnOnce(&mut Campaign, &mut Game) -> R) -> Option<R> {
+    pub(crate) fn with<R>(
+        &mut self,
+        body: impl FnOnce(&mut Campaign, &mut Game) -> R,
+    ) -> Option<R> {
         let campaign = self.campaign.as_mut()?;
         let mut sim = self.sim.clone()?;
         let mut sim = sim.bind_mut();
@@ -462,7 +469,14 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let spec = load_spec(
+            dir,
+            regions_dir,
+            region,
+            seed,
+            demand_stress,
+            self.setup.clone(),
+        );
         let result = crate::load_thread::load(&spec, &crate::load_progress::Progress::none());
         self.install(sim, result)
     }
@@ -479,7 +493,14 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let spec = load_spec(
+            dir,
+            regions_dir,
+            region,
+            seed,
+            demand_stress,
+            self.setup.clone(),
+        );
         match crate::load_thread::LoadJob::start(spec) {
             Ok(job) => {
                 self.job = Some((job, sim));

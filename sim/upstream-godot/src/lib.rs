@@ -38,6 +38,7 @@ pub mod landscape_export;
 pub mod landscape_views;
 pub mod load_progress;
 mod load_thread;
+mod modes_api;
 mod news_api;
 pub mod ownership;
 pub mod package;

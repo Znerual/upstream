@@ -75,14 +75,42 @@ pub struct ScoringRules {
     pub source: String,
 }
 
-/// A grade: the best one whose `min_points` the score reaches applies.
+/// A grade: the best one whose `min_share` the run reaches applies. The share is the position of
+/// the score between the two measured runs of [`Reference`]: 0 for a run without any decision,
+/// 1 for the scripted strategy.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Grade {
     pub id: String,
     pub name: String,
-    pub min_points: f64,
+    /// `None`: the lowest grade.
+    #[serde(default)]
+    pub min_share: Option<f64>,
     pub text: String,
+}
+
+/// Points of two measured runs of one campaign length in one package (`modes_run` example):
+/// without any decision, and with a simple scripted strategy. Maps differ in what a player can
+/// reach, so the grade is read between them.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Reference {
+    /// Folder name of the package; empty in the fallback of `modes.toml`.
+    #[serde(default)]
+    pub package: String,
+    #[serde(default)]
+    pub end_year: i32,
+    pub passive: f64,
+    pub played: f64,
+    #[serde(default)]
+    pub note: String,
+}
+
+impl Reference {
+    /// Position of `points` between the passive (0) and the scripted run (1).
+    pub fn share(&self, points: f64) -> f64 {
+        (points - self.passive) / (self.played - self.passive)
+    }
 }
 
 /// How a run starts in another year than the first of the record.
@@ -139,6 +167,8 @@ pub struct ModeRules {
     pub campaign: Vec<CampaignLength>,
     pub scoring: ScoringRules,
     pub grade: Vec<Grade>,
+    /// Reference of packages without a measured one.
+    pub default_reference: Reference,
     pub start: StartRules,
     pub free_play: FreePlayRules,
     pub sandbox: SandboxRules,
@@ -293,6 +323,8 @@ pub struct Scenario {
 struct ScenarioFile {
     #[serde(default)]
     scenario: Vec<Scenario>,
+    #[serde(default)]
+    reference: Vec<Reference>,
 }
 
 /// The tables of the modes.
@@ -300,15 +332,18 @@ struct ScenarioFile {
 pub struct ModeTables {
     pub rules: ModeRules,
     pub scenarios: Vec<Scenario>,
+    /// Measured campaigns of the region's packages.
+    pub references: Vec<Reference>,
 }
 
 impl ModeTables {
     pub fn from_strs(modes: &str, scenarios: &str) -> Result<Self, String> {
+        let region: ScenarioFile =
+            toml::from_str(scenarios).map_err(|e| format!("scenarios.toml: {e}"))?;
         let t = Self {
             rules: toml::from_str(modes).map_err(|e| format!("modes.toml: {e}"))?,
-            scenarios: toml::from_str::<ScenarioFile>(scenarios)
-                .map_err(|e| format!("scenarios.toml: {e}"))?
-                .scenario,
+            scenarios: region.scenario,
+            references: region.reference,
         };
         t.validate()?;
         Ok(t)
@@ -333,8 +368,37 @@ impl ModeTables {
         self.scenarios.iter().find(|s| s.id == id)
     }
 
+    /// The measured runs a campaign to `end_year` in `package` is graded against.
+    pub fn reference(&self, package: &str, end_year: i32) -> &Reference {
+        self.references
+            .iter()
+            .find(|r| r.package == package && r.end_year == end_year)
+            .unwrap_or(&self.rules.default_reference)
+    }
+
+    /// The grade of `points` after a campaign to `end_year` in `package`.
+    pub fn grade(&self, package: &str, end_year: i32, points: f64) -> Option<&Grade> {
+        let share = self.reference(package, end_year).share(points);
+        self.rules
+            .grade
+            .iter()
+            .find(|g| g.min_share.is_none_or(|m| share >= m))
+    }
+
     fn validate(&self) -> Result<(), String> {
         let mut errs = Vec::new();
+        for r in self
+            .references
+            .iter()
+            .chain([&self.rules.default_reference])
+        {
+            if r.played <= r.passive {
+                errs.push(format!(
+                    "reference {} {}: the scripted run is not better than the passive one",
+                    r.package, r.end_year
+                ));
+            }
+        }
         let r = &self.rules;
         let s = &r.scoring;
         let sum = s.weight_safe_water + s.weight_ecology + s.weight_debt + s.weight_standing;
@@ -354,12 +418,14 @@ impl ModeTables {
         if r.campaign.is_empty() {
             errs.push("no campaign length".into());
         }
-        if r.grade
-            .windows(2)
-            .any(|w| w[1].min_points >= w[0].min_points)
-            || r.grade.last().is_none_or(|g| g.min_points > 0.0)
+        let falling = |w: &[Grade]| match (w[0].min_share, w[1].min_share) {
+            (Some(a), Some(b)) => b < a,
+            (Some(_), None) => true,
+            (None, _) => false,
+        };
+        if !r.grade.windows(2).all(falling) || r.grade.last().is_none_or(|g| g.min_share.is_some())
         {
-            errs.push("grades must fall from the best to one that starts at 0 points".into());
+            errs.push("grades must fall from the best to one without min_share".into());
         }
         if r.start.lead_years < 1 {
             errs.push("start.lead_years must be at least 1".into());
@@ -672,11 +738,6 @@ pub fn components(rules: &ScoringRules, s: &ScoreSample) -> [f64; 4] {
     ]
 }
 
-/// The grade of `points`.
-pub fn grade(rules: &ModeRules, points: f64) -> Option<&Grade> {
-    rules.grade.iter().find(|g| points >= g.min_points)
-}
-
 fn value_of(q: Quantity, s: &ScoreSample) -> f64 {
     match q {
         Quantity::SafeShare => s.safe_share,
@@ -870,7 +931,9 @@ impl RunState {
             lost: lost.to_string(),
             score,
             grade: if lost.is_empty() && self.setup.mode == Mode::Campaign {
-                grade(&tables.rules, score.points).map_or(String::new(), |g| g.id.clone())
+                tables
+                    .grade(package, self.setup.end_year, score.points)
+                    .map_or(String::new(), |g| g.id.clone())
             } else {
                 String::new()
             },
