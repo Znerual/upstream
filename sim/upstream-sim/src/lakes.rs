@@ -274,6 +274,38 @@ fn surface_exchange(f: &Forcing, area_m2: f64, storage: f64) -> (f64, f64, f64) 
     (precip, evap, s - evap)
 }
 
+/// What is known of a test that passes below a point and fails above it, up to rounding.
+struct KnownSide {
+    /// Largest point that passed, smallest one that failed.
+    pass: f64,
+    fail: f64,
+    /// Distance beyond which rounding cannot turn the test.
+    margin: f64,
+}
+
+impl KnownSide {
+    fn note(&mut self, x: f64, passed: bool) {
+        if passed {
+            self.pass = self.pass.max(x);
+        } else {
+            self.fail = self.fail.min(x);
+        }
+    }
+
+    /// The test at `x`: from the known points when they decide it, else computed.
+    fn below(&mut self, x: f64, test: impl Fn(f64) -> bool) -> bool {
+        if x < self.pass - self.margin {
+            return true;
+        }
+        if x > self.fail + self.margin {
+            return false;
+        }
+        let passed = test(x);
+        self.note(x, passed);
+        passed
+    }
+}
+
 /// Natural lake with a free-overflow sill.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct LakeParams {
@@ -320,12 +352,20 @@ impl Lake {
     /// End-of-day storage `S1` with `S1 + Q(S1) dt = s`, by bisection on `[0, s]` (at most 80
     /// halvings). The halving stops as soon as it no longer changes the bracket: from then
     /// on every further halving would repeat the same step, so the result is the one of all
-    /// 80 halvings to the last bit, after about 55 instead of 80 weir evaluations.
+    /// 80 halvings to the last bit.
+    ///
+    /// The test of a halving, `mid + Q(mid) dt < s`, needs the weir outflow only near the
+    /// solution. `g(S) = S + Q(S) dt` rises by at least the rise of `S`, so with a point `a` that
+    /// passed the test and `e` the largest rounding error of a computed `g`, every `mid` below
+    /// `a - 2 e` passes it too, and every `mid` above `b + 2 e` fails it when `b` failed
+    /// ([`Lake::known_side`]). A few Newton steps give such points beside the solution, so about 18
+    /// weir evaluations take the place of 55, for the same bits.
     fn solve_storage(&self, s: f64) -> f64 {
+        let mut side = self.known_side(s);
         let (mut lo, mut hi) = (0.0, s);
         for _ in 0..80 {
             let mid = 0.5 * (lo + hi);
-            let (new_lo, new_hi) = if mid + self.weir_m3(mid) < s {
+            let (new_lo, new_hi) = if side.below(mid, |x| x + self.weir_m3(x) < s) {
                 (mid, hi)
             } else {
                 (lo, mid)
@@ -336,6 +376,66 @@ impl Lake {
             (lo, hi) = (new_lo, new_hi);
         }
         0.5 * (lo + hi)
+    }
+
+    /// Points beside the solution of [`Lake::solve_storage`] whose test is known, by Newton's
+    /// method on `S + Q(S) dt = s`; none for a hypsometric table (its level is no smooth function
+    /// with a simple error bound), which leaves the plain bisection.
+    fn known_side(&self, s: f64) -> KnownSide {
+        let mut side = KnownSide {
+            pass: f64::NEG_INFINITY,
+            fail: f64::INFINITY,
+            margin: f64::INFINITY,
+        };
+        let b = &self.params.bathymetry;
+        let Bathymetry::PowerLaw {
+            max_depth_m: hm,
+            area_m2: area,
+            exponent: p,
+        } = b
+        else {
+            return side;
+        };
+        let k = self.params.weir_coefficient * self.params.weir_width_m * DAY_S;
+        let sill = self.params.sill_level_m;
+        if !(s > 0.0 && s.is_finite() && k > 0.0) {
+            return side;
+        }
+        // Rounding error of a computed `S + Q(S) dt` for S in [0, s], with u = 2^-53: the level has a
+        // relative error of at most 3.1 u (a quotient, a `powf` within 1.05 u, a product), the head
+        // adds u, its power 1.5 and the products 6 u, the sum u. With level L and head H that is at
+        // most u (8 (S + Q) + 4.7 k sqrt(H) L), which grows with S; the margin of twice that bound
+        // is taken four times too wide (32 u and 1.5 k sqrt(H) L instead of 4.7).
+        let level = b.level_at_volume(s);
+        let head = (level - sill).max(0.0);
+        let error = 16.0 * f64::EPSILON * (s + k * head.sqrt() * (head + 1.5 * level));
+        side.margin = 2.0 * error;
+        let full = area * hm / (p + 1.0);
+        let mut x = s;
+        for _ in 0..12 {
+            let level = b.level_at_volume(x);
+            let head = (level - sill).max(0.0);
+            let q = k * head * head.sqrt();
+            let per_m3 = if x <= full {
+                level / ((p + 1.0) * x)
+            } else {
+                1.0 / area
+            };
+            let step = (x + q - s) / (1.0 + 1.5 * k * head.sqrt() * per_m3);
+            let next = (x - step).clamp(0.5 * x, s);
+            let moved = (next - x).abs();
+            x = next;
+            if moved <= error {
+                break;
+            }
+        }
+        let test = |x: f64| x + self.weir_m3(x) < s;
+        for at in [x - 2.0 * error, x + 2.0 * error] {
+            if at > 0.0 && at < s {
+                side.note(at, test(at));
+            }
+        }
+        side
     }
 
     /// Advances one day. The sill outflow is solved implicitly so that
@@ -674,6 +774,61 @@ impl Waterbody {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The shortened solution gives the bits of the plain bisection on lakes of every size,
+    /// depth, weir and filling.
+    #[test]
+    fn the_storage_solution_equals_the_plain_bisection_bit_for_bit() {
+        let plain = |lake: &Lake, s: f64| {
+            let (mut lo, mut hi) = (0.0, s);
+            for _ in 0..80 {
+                let mid = 0.5 * (lo + hi);
+                if mid + lake.weir_m3(mid) < s {
+                    lo = mid;
+                } else {
+                    hi = mid;
+                }
+            }
+            0.5 * (lo + hi)
+        };
+        let mut rng = crate::calibrate::Rng::new(11);
+        let mut spread = |lo: f64, hi: f64| lo * (hi / lo).powf(rng.uniform());
+        for k in 0..20_000 {
+            let depth = spread(0.5, 400.0);
+            let lake = Lake::new(LakeParams {
+                bathymetry: Bathymetry::PowerLaw {
+                    max_depth_m: depth,
+                    area_m2: spread(1e3, 6e8),
+                    exponent: spread(0.05, 5.0),
+                },
+                sill_level_m: if k % 10 == 0 {
+                    0.0
+                } else {
+                    depth * spread(0.01, 1.2)
+                },
+                weir_width_m: spread(0.2, 400.0),
+                weir_coefficient: 1.7,
+            });
+            let s = lake.storage_m3.max(1.0)
+                * match k % 4 {
+                    0 => 1.0 + spread(1e-12, 1e-2),
+                    1 => spread(1.0, 3.0),
+                    2 => spread(1e-3, 1.0),
+                    _ => 1.0,
+                };
+            let (a, b) = (plain(&lake, s), lake.solve_storage(s));
+            assert_eq!(a.to_bits(), b.to_bits(), "{lake:?} s {s}: {a} {b}");
+        }
+        for s in [0.0, 1e-300, f64::MIN_POSITIVE] {
+            let lake = Lake::new(LakeParams {
+                bathymetry: Bathymetry::from_volume_area(1e6, 1e5, 1.4),
+                sill_level_m: 2.0,
+                weir_width_m: 5.0,
+                weir_coefficient: 1.7,
+            });
+            assert_eq!(plain(&lake, s).to_bits(), lake.solve_storage(s).to_bits());
+        }
+    }
 
     /// Deterministic pseudo-random numbers in [0, 1).
     struct Lcg(u64);
