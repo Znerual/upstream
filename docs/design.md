@@ -263,6 +263,10 @@ Findings from `research/languages-runtime.md`:
   candidates) or burn/candle for ML inference; netcdf, zarrs, gdal crates for IO.
 - Engines: Bevy 0.20 and godot-rust gdext 0.5 are both pre-1.0.
 
+Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot of the state between two seasons in a
+versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
+screen, named saves, quick save and load, a yearly automatic save.
+
 Plan: one engine-independent Rust crate for the simulation (headless, testable), a separate
 front end. Python only for the offline data pipeline.
 

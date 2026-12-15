@@ -1,0 +1,157 @@
+# Saved campaigns
+
+A campaign runs from 1950 to 2100 in seasons, and a season of the country takes seconds, so a campaign is saved as a
+snapshot of its state, not as a list of decisions to play again. A loaded campaign goes on bit for bit as the one that
+was saved (section 5).
+
+Code:
+
+| Path | Content |
+|---|---|
+| `sim/upstream-sim/src/snapshot.rs` | Trait `Snapshot` and macro `snapshot!`: which fields of a model are state and which are static data. Knows no file format and no engine |
+| `sim/upstream-godot/src/save.rs` | The file: header, state, checksum, atomic write, checks before a load |
+| `sim/upstream-godot/src/save_api.rs` | GDScript face (`UpstreamActions.save_campaign`, `save_result`, `save_header`, `check_save`, `start_load_save`, `loaded_save`, `unload`) |
+| `Campaign::load_or_resume` (`actions.rs`), `Game::unspun` (`game.rs`) | Build the campaign of a save from the package without simulating, then put the state in |
+| `sim/upstream-godot/src/bin/save_check.rs` | Compares a loaded campaign in a new process with the uninterrupted one; times and sizes |
+| `frontend/scripts/save_store.gd`, `save_list.gd`, `saves.gd`, `start_screen.gd` | Files and kinds of saves, the list, the window with the keys and the automatic save, the start screen |
+
+## 1. What is saved
+
+Static data are read again from the package and the region tables when a save is loaded: units, links, terrain, the weather
+record, parameters, demand, rules, the trained weather generator. The save holds what the game changes:
+
+- the campaign: country state with its random generator, works, laws, research, the open plan, the last season's
+  outcome, the histories behind the charts and windows;
+- the basin with all its layers (soil, rivers, lakes and reservoirs, aquifer, karst, snow, glaciers, quality, land cover,
+  wetlands, sediment, recharge works, river leakage, hourly step), and the natural reference of the ecology model;
+- the climate of the game (world emissions, the three FaIR runs, summits, pledges) and the state of the weather generator.
+  Of the weather generated after the record only the last two days are kept, because nothing reads older ones; they come
+  back as gaps (NaN);
+- the player's knowledge, stations and last observation;
+- the state of the interface: the histories of the charts, the map view, the front pages and views already seen.
+
+Not saved: caches, handles of the GPU, and facts derived from the state (`Campaign::publish_facts` computes them again).
+The GPU path sends the whole land state to the device every day, so the device holds no state between seasons.
+
+A campaign is saved between two seasons only. The open plan before Next season is part of it.
+
+## 2. No forgotten field
+
+Plain state types derive `serde::Serialize` and `serde::Deserialize`. A type that also holds static data lists every
+field once in `snapshot!`:
+
+```rust
+upstream_sim::snapshot! { Hydro {
+    saved { fleet: Fleet, last: Option<HydroSeason>, ... }
+    nested { ... }            // parts that have a snapshot! of their own
+    fixed { defaults, rules } // static data, kept from the package
+    runtime { ... }           // caches and handles, kept as they are
+} }
+```
+
+The macro takes the struct apart without `..`: **a new field does not compile until it stands in one of the groups.** A
+field put into `fixed` although the game changes it is found by the tests: `Snapshot::fixed` gives a checksum of every
+`fixed` field, which must be the same for a new, a played and a loaded campaign (this found the hazard record of the
+units and the sinking surface of the glacier bands while the module was written).
+
+`nested` lists are put back by position. Where the game reorders a list, its static data would end at the wrong part: the
+bands of two glaciers in one unit change places when one sinks below the other. `Glacier` therefore has a hand-written
+`Snapshot` that finds the terrain factor of a band by its content.
+
+### How to add a field
+
+1. **To a type that derives `Serialize` and `Deserialize`** (`CountryState`, the layers of the basin, ...): add the field. Its
+   type needs the same two derives. Give it `#[serde(default)]` (or `#[serde(default = "function")]`) when saves made before
+   the field existed shall still load; without it they are refused with the name of the missing field.
+2. **To a type with a `snapshot!` list** (`Campaign`, `Game`, `Basin`, `Landscape`, `ClimateGame`, ...; the list stands at
+   the end of the file of the type): add it to `saved` with its type when the game changes it, to `fixed` when it comes
+   from the files, to `runtime` when it is a cache. In `saved`, `#[serde(default)] name: Type` works as above. A part that
+   mixes both kinds gets a `snapshot!` of its own and goes into `nested`.
+3. **State that is set when the campaign starts** (a goal, a scenario, a sandbox option): save it as in 1 or 2. The load builds
+   the campaign with default options and the saved value replaces them, so nothing else is needed, unless the option
+   changes `fixed` data or the structure of the basin (number of units, a layer switched on). Such an option has to be in
+   `SaveHeader` and be passed to `Campaign::load_or_resume`, as region and seed are.
+4. **To the save windows:** add the field to `SaveHeader` and to `header_dict` (`save_api.rs`). Older files give its default.
+5. **State of the interface:** add it to `save_state` and `restore_state` of the script (plain data only, no objects) and, for a new
+   script, to `interface_state` and `_restore_interface` in `main.gd`.
+6. Run `cargo test -p upstream-godot --lib save_tests` and `save_check compare` (section 5).
+
+Raise `save::FORMAT` only when an older save would load but mean something else (a unit changed, a list is
+ordered in another way). Older formats are then refused with a clear message.
+
+## 3. File
+
+Ending `.upsave`, little endian: `UPSTRSAV`; format version (u32); length (u32) and header; length (u64) and state; SHA-256 of
+everything before. Header and state are MessagePack with field names (crate `rmp-serde`, MIT), which keeps every bit
+of a number, NaN included, and lets fields be added; the state is compressed with zstd (crate `zstd`, MIT bindings, library BSD).
+
+The header names the save, the package, its units and links, the date and season, the score, the orders of the open plan,
+the computing path, the version and source fingerprint of the library, and fingerprints of the package and of the region tables.
+The package fingerprint covers names, sizes and contents of its files (of files over 4 MiB three blocks of 256 KiB), not
+modification times, `manifest.json` or `cache/`.
+
+The file is written completely under a temporary name beside the target, synchronised to the disk and then renamed.
+
+## 4. Checks before a load
+
+| Case | Result |
+|---|---|
+| Not a save, cut short, changed (checksum), another format version | Refused with the reason |
+| State that lacks a field without a default (another version of the game) | Refused, names the field |
+| Save of another package | The game loads it with that package when it lies beside the present one, else it says that the map is not installed |
+| Package with other units, links, layers or a longer weather record | Refused |
+| Package exported again, changed region tables, another build of the game | Warning; the player may load anyway |
+| The other computing path (CPU, GPU) | Notice after the load; the hourly step follows the present path |
+
+## 5. Accuracy, size and time
+
+```
+cargo run --release -p upstream-godot --bin save_check -- compare data/export/ybbs-opponitz 300 20
+```
+
+plays 300 seasons with orders, laws, research and stations, saves with an open plan, plays 20 more, lets a new process load the
+file and play the same 20, and compares checksums per season: the daily outflow of every unit, the country state, the
+score, the derived facts and the whole state of campaign, game and basin. `UPSTREAM_COMPUTE=cpu|gpu` sets the
+path, `UPSTREAM_DEV_KEEP_OFFICE=1` keeps a campaign with odd orders in office, `UPSTREAM_SAVE_DUMP=DIR` writes both final states
+for a comparison by hand.
+
+Results of 2026-12-15 (`docs/validation.md`; machine under heavy load, `UPSTREAM_DEV_KEEP_OFFICE=1`):
+
+| Package | Path | Seasons before + after the save | Result | File (before compression) | State taken | Written | Loaded |
+|---|---|---|---|---|---|---|---|
+| Opponitz, 23 units | CPU | 12 + 8 | identical | 0.26 MB (1.1 MB) | 0.001 s | 0.013 s | 0.29 s |
+| Opponitz | CPU | 301 + 20, generated weather | identical | 0.60 MB (2.6 MB) | 0.014 s | 0.05 s | 0.05 s |
+| Opponitz | GPU | 12 + 8 | identical | 0.25 MB (1.1 MB) | 0.001 s | 0.025 s | 1.9 s |
+| Opponitz | GPU | 302 + 20, generated weather | identical | 0.61 MB (2.6 MB) | 0.002 s | 0.026 s | 0.88 s |
+| Greimpersdorf, 38 units | CPU | 40 + 12 | identical | 0.46 MB (2.0 MB) | 0.002 s | 0.039 s | 0.12 s |
+| Greimpersdorf | CPU | 303 + 12, generated weather | identical | 0.96 MB (3.8 MB) | 0.015 s | 0.086 s | 0.33 s |
+| Greimpersdorf | GPU | 300 + 12, generated weather | identical | 0.95 MB (3.8 MB) | 0.011 s | 0.084 s | 1.8 s |
+| Austria, 1,216 units | CPU | 8 + 4 | identical | 17.5 MB (63 MB) | 0.61 s | 2.1 s | 4.8 s |
+| Austria | GPU | 20 + 4 | identical | 18.0 MB (65 MB) | 0.08 s | 0.47 s | 14.8 s |
+
+"Identical" covers every bit of the checksums above, on the GPU path too: the tolerance is zero. The time to load
+includes reading the package. Neither the spin-up nor the
+flood record is computed again, because the save holds the results of both. A save of one path loads on the other; the campaign then goes on with the small
+differences between the two paths (`docs/modules/gpu.md`).
+
+## 6. In the game
+
+- **Start screen** (interactive games): Continue (the newest save that can be loaded), New campaign, Load a campaign.
+- **Saves** (top bar): save under a name, overwrite or delete after a question, load. A name that is taken asks first.
+- **F5** quick save (one per map), **F9** quick load (asks, because the running campaign is dropped), **Esc** closes the window.
+- **Automatic save** when a new year begins, three files per map in rotation. Automated runs do not write any
+  (`UPSTREAM_AUTOSAVE=1` switches it on).
+- The files lie in `user://saves` (Linux: `~/.local/share/godot/app_userdata/<project>/saves`).
+
+Saving takes the state on the main thread and compresses and writes it on another. Loading drops the running campaign,
+starts the scene again and builds the game behind the loading screen.
+
+Environment for automated runs: `UPSTREAM_LOAD=PATH|latest`, `UPSTREAM_SAVES=DIR`, `UPSTREAM_START=1|0`,
+`UPSTREAM_PANEL=save|load|quick_load`.
+
+## 7. Limits
+
+- A landscape package without water demand has no campaign and no saves.
+- Development settings of the environment (`UPSTREAM_DEV_*`, `UPSTREAM_CLIMATE_WEIGHT`, `UPSTREAM_BASELINE`) are not read again
+  for a loaded campaign where they only set the start; `UPSTREAM_DEV_KEEP_OFFICE` acts while it is set.
+- A save made before the rule tables changed goes on with the new rules; the warning says so.
