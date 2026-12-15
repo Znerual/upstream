@@ -56,6 +56,13 @@ pub struct GlacierLayer {
     /// update runs before the step of that day. 274 is 1 October. Set from the region
     /// configuration, not hard-coded in the model.
     pub year_start_doy: u32,
+    /// Calendar year of the survey of the outlines, for a run that starts before it: the year ends up
+    /// to and including this year leave area and ice thickness as surveyed
+    /// (`docs/modules/snow-glacier.md`, "Geometry before the survey"). `None`: the geometry moves from
+    /// the first year end on. Needs the date of the day ([`GlacierLayer::set_year`]).
+    pub survey_year: Option<i32>,
+    /// Calendar year of the current day ([`GlacierLayer::set_year`]).
+    year: Option<i32>,
     /// Glacier area share of every unit (0 to 1); managed by the basin.
     pub(crate) share: Vec<f64>,
     /// Balance of every unit's glacier at the last year-end update (`None` without ice).
@@ -87,8 +94,18 @@ pub struct GlacierYearEnd {
     pub area_after_km2: f64,
     /// Ice volume change, km3 of ice.
     pub volume_change_km3: f64,
+    /// Part of the balance (km3 of ice) that the ice did not take because the geometry is held until
+    /// the survey ([`GlacierLayer::survey_year`]): `volume_change_km3 + withheld_km3` is the balance.
+    pub withheld_km3: f64,
     /// Balance per outline over all units that hold a part of it (identifier, balance, areas).
     pub by_outline: Vec<OutlineYear>,
+}
+
+impl GlacierYearEnd {
+    /// [`GlacierYearEnd::withheld_km3`] as water, m3; negative when the held ice gave water.
+    pub fn withheld_water_m3(&self) -> f64 {
+        self.withheld_km3 * 1e9 * crate::glacier::ICE_DENSITY / crate::glacier::WATER_DENSITY
+    }
 }
 
 /// Year-end figures of one outline, summed over the units it spans.
@@ -129,12 +146,31 @@ impl GlacierLayer {
             outline_ids: Vec::new(),
             ice_albedo: None,
             albedo_year: None,
+            survey_year: None,
+            year: None,
             unit_area_km2,
             day_weather: vec![None; n],
             climatology: None,
         };
         layer.refresh_shares();
         layer
+    }
+
+    /// Replaces the glaciers by those of a band table whose rows carry their ice thickness (a start
+    /// geometry, [`crate::glacier_start`]); bands get their terrain factors when the present ones have them.
+    pub fn replace_glaciers(&mut self, rows: &[BandRow]) -> Result<(), String> {
+        let terrain = self
+            .glaciers
+            .iter()
+            .flatten()
+            .flat_map(|g| &g.bands)
+            .any(|b| b.radiation_factor.is_some());
+        self.glaciers =
+            glaciers_from_rows_with(rows, self.glaciers.len(), ThicknessShape::Plastic, terrain)?;
+        self.outline_ids = outline_ids(rows);
+        self.albedo_year = None;
+        self.refresh_shares();
+        Ok(())
     }
 
     /// Recomputes the glacier area share of every unit; returns the old shares.
@@ -147,10 +183,10 @@ impl GlacierLayer {
         old
     }
 
-    /// Sets the observed ice albedo of every band for calendar year `year` (the melt season of
-    /// that year) from [`GlacierLayer::ice_albedo`]; does nothing without a series or when the
-    /// year has not changed. Drivers call it with the date of the day before stepping.
+    /// Sets the calendar year of the current day, and the observed ice albedo of every band for it (the melt season of
+    /// that year) from [`GlacierLayer::ice_albedo`] when there is a series and the year has changed. Drivers call it with the date of the day before stepping.
     pub fn set_year(&mut self, year: i32) {
+        self.year = Some(year);
         let Some(series) = &self.ice_albedo else {
             return;
         };
@@ -388,12 +424,19 @@ impl GlacierLayer {
     /// Closes the hydrological year for every glacier and refreshes the area shares.
     /// Returns the old shares (for the basin's land rescaling) and the summary.
     pub fn end_of_year(&mut self) -> (Vec<f64>, GlacierYearEnd) {
+        let held = matches!((self.year, self.survey_year), (Some(y), Some(s)) if y <= s);
         let mut sum = GlacierYearEnd::default();
         let mut weighted = 0.0;
         let mut outlines: std::collections::BTreeMap<u32, (f64, f64, f64)> = Default::default();
         for (g, last) in self.glaciers.iter_mut().zip(&mut self.last_year) {
             let Some(g) = g else { continue };
-            let b: YearBalance = g.end_of_year(&self.params);
+            let b: YearBalance = if held {
+                let b = g.end_of_year_held(&self.params);
+                sum.withheld_km3 += b.withheld_km3;
+                b
+            } else {
+                g.end_of_year(&self.params)
+            };
             for (id, y) in &b.by_outline {
                 let e = outlines.entry(*id).or_default();
                 e.0 += y.specific_balance_mm * y.area_before_km2;
@@ -579,17 +622,8 @@ pub fn glaciers_from_rows(rows: &[BandRow], n_units: usize) -> Vec<Option<Glacie
         .expect("the plastic shape needs no terrain columns")
 }
 
-/// [`glaciers_from_rows`] with the thickness shape `shape` and, with `terrain`, the terrain
-/// factor of the radiation of every band (daily values from the monthly columns,
-/// [`crate::glacier_terrain::daily_from_monthly`]). Errors when the shape or the terrain factor
-/// need columns the table lacks.
-pub fn glaciers_from_rows_with(
-    rows: &[BandRow],
-    n_units: usize,
-    shape: ThicknessShape,
-    terrain: bool,
-) -> Result<Vec<Option<Glacier>>, String> {
-    let ids = outline_ids(rows);
+/// Ice thickness of every row: its own, else the volume-area volume of its outline in the shape `shape`.
+fn row_thickness(rows: &[BandRow], shape: ThicknessShape) -> Result<Vec<f64>, String> {
     let mut by_outline: std::collections::BTreeMap<&str, Vec<usize>> = Default::default();
     for (k, r) in rows.iter().enumerate() {
         by_outline.entry(r.glacier.as_str()).or_default().push(k);
@@ -622,6 +656,30 @@ pub fn glaciers_from_rows_with(
             thickness[k] = rows[k].thickness_m.unwrap_or(d);
         }
     }
+    Ok(thickness)
+}
+
+/// Writes the thickness a layer would start with into the rows that have none.
+pub fn fill_thickness(rows: &mut [BandRow], shape: ThicknessShape) -> Result<(), String> {
+    let thickness = row_thickness(rows, shape)?;
+    for (r, h) in rows.iter_mut().zip(thickness) {
+        r.thickness_m = Some(h);
+    }
+    Ok(())
+}
+
+/// [`glaciers_from_rows`] with the thickness shape `shape` and, with `terrain`, the terrain
+/// factor of the radiation of every band (daily values from the monthly columns,
+/// [`crate::glacier_terrain::daily_from_monthly`]). Errors when the shape or the terrain factor
+/// need columns the table lacks.
+pub fn glaciers_from_rows_with(
+    rows: &[BandRow],
+    n_units: usize,
+    shape: ThicknessShape,
+    terrain: bool,
+) -> Result<Vec<Option<Glacier>>, String> {
+    let ids = outline_ids(rows);
+    let thickness = row_thickness(rows, shape)?;
     let mut bands: Vec<Vec<GlacierBand>> = vec![Vec::new(); n_units];
     for (r, &h) in rows.iter().zip(&thickness) {
         if r.unit < n_units && r.area_km2 > 0.0 && h > 0.0 {
@@ -862,6 +920,36 @@ pub fn parse_band_rows(text: &str) -> Result<Vec<BandRow>, String> {
             })
         })
         .collect()
+}
+
+/// Band table text of `rows` (the columns of [`parse_band_rows`], thickness and terrain included).
+pub fn write_band_rows(rows: &[BandRow]) -> String {
+    let mut text =
+        String::from("unit,glacier,elevation_m,area_km2,outline_area_km2,thickness_m,slope_deg");
+    for m in 1..=12 {
+        text.push_str(&format!(",radiation_{m:02}"));
+    }
+    text.push('\n');
+    for r in rows {
+        let optional =
+            |v: Option<f64>, digits: usize| v.map_or(String::new(), |v| format!("{v:.digits$}"));
+        text.push_str(&format!(
+            "{},{},{:.1},{:.6},{:.6},{},{}",
+            r.unit,
+            r.glacier,
+            r.elevation_m,
+            r.area_km2,
+            r.outline_area_km2,
+            optional(r.thickness_m, 3),
+            optional(r.slope_deg, 2)
+        ));
+        for m in 0..12 {
+            text.push(',');
+            text.push_str(&optional(r.radiation.map(|f| f[m]), 4));
+        }
+        text.push('\n');
+    }
+    text
 }
 
 #[cfg(test)]
@@ -1182,6 +1270,52 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Held until the survey, the geometry stays and the glacier water the ice gave is booked as
+    /// withheld; afterwards the run is the one of a layer that starts with the survey.
+    #[test]
+    fn geometry_held_until_the_survey_keeps_the_ice_and_books_the_rest() {
+        let survey = 1953;
+        let run = |hold: Option<i32>| {
+            let mut l = layer(Retreat::DeltaH(DeltaHClass::Small), 1.0, false);
+            l.survey_year = hold;
+            let mut b = basin(l);
+            let start = b.storage_mm();
+            let volume = b.glaciers.as_ref().unwrap().ice_volume_km3();
+            let area = b.glaciers.as_ref().unwrap().area_km2();
+            let (mut p, mut et, mut q, mut withheld) = (0.0, 0.0, 0.0, 0.0);
+            let mut changed = Vec::new();
+            for day in 0..8 * 365 {
+                let year = 1950 + (day / 365) as i32;
+                b.glaciers.as_mut().unwrap().set_year(year);
+                let f: Vec<Forcing> = (0..3).map(|u| day_inputs(day, u, 3.0).0).collect();
+                let d = b.step(&f);
+                p += d.precipitation;
+                et += d.evapotranspiration;
+                q += d.outflow[2] * 86_400.0 / (25.0 * 1000.0);
+                if let Some(y) = &d.glacier_year_end {
+                    withheld += y.withheld_water_m3() / (b.total_area_km2() * 1000.0);
+                    assert!(y.specific_balance_mm < 0.0);
+                    if hold.is_some_and(|h| year <= h) {
+                        assert_eq!(y.volume_change_km3, 0.0);
+                        assert_eq!(y.area_after_km2, area);
+                        assert_eq!(b.glaciers.as_ref().unwrap().area_km2(), area);
+                    } else {
+                        assert_eq!(y.withheld_km3, 0.0);
+                        changed.push(year);
+                    }
+                }
+            }
+            let error = p - et - q - (b.storage_mm() - start) - withheld;
+            assert!(error.abs() < 1e-6, "{error}");
+            assert!(b.glaciers.as_ref().unwrap().ice_volume_km3() < volume);
+            (withheld, changed[0])
+        };
+        assert_eq!(run(None).0, 0.0);
+        let (withheld, first) = run(Some(survey));
+        assert!(withheld < -10.0, "{withheld}");
+        assert_eq!(first, survey + 1);
     }
 
     /// Observed ice albedo off (no series) and a series equal to the reference albedo give

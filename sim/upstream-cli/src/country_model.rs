@@ -1021,9 +1021,12 @@ pub(crate) fn load_inputs(
             let mut map = BTreeMap::new();
             map.insert("glaciers".to_string(), bands.clone());
             map.insert("params".to_string(), donors[k].params.clone());
-            // Observed ice albedo series of a donor fitted with one (`--glacier-albedo`).
-            if let Some(series) = options.0.get("glacier-albedo") {
-                map.insert("glacier-albedo".to_string(), series.clone());
+            // Observed ice albedo series of a donor fitted with one (`--glacier-albedo`), and the
+            // year of the survey until which the geometry is held (else from `glaciers.json`).
+            for key in ["glacier-albedo", "glacier-hold-until"] {
+                if let Some(value) = options.0.get(key) {
+                    map.insert(key.to_string(), value.clone());
+                }
             }
             let setup = crate::glacier_cmd::GlacierSetup::from_options(&Options(map))?
                 .ok_or("no glacier setup")?;
@@ -1051,12 +1054,15 @@ pub(crate) fn load_inputs(
                 .map(|u| layer.share(u) * net.reaches[u].area_km2)
                 .sum();
             println!(
-                "glaciers: {ice:.0} km2 of ice, parameters of {donor}, {} model",
+                "glaciers: {ice:.0} km2 of ice, parameters of {donor}, {} model{}",
                 if setup.radiation() {
                     "radiation"
                 } else {
                     "temperature-index"
-                }
+                },
+                layer.survey_year.map_or(String::new(), |y| format!(
+                    ", geometry held until the survey of {y}"
+                ))
             );
             if setup.radiation() {
                 // Daily weather of the units with ice for the radiation model (the forcing

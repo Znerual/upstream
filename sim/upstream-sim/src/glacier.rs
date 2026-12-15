@@ -307,6 +307,9 @@ pub struct YearBalance {
     pub area_after_km2: f64,
     /// Ice volume change, km3 of ice.
     pub volume_change_km3: f64,
+    /// Balance (km3 of ice) the ice did not take because its geometry was held
+    /// ([`Glacier::end_of_year_held`]); zero otherwise.
+    pub withheld_km3: f64,
     /// The same figures per outline (outline index, balance of that outline), empty inside the
     /// entries themselves.
     pub by_outline: Vec<(u32, YearBalance)>,
@@ -499,6 +502,17 @@ impl Glacier {
     /// function and size class); the returned balance is the area-weighted total and
     /// [`YearBalance::by_outline`] lists the outlines.
     pub fn end_of_year(&mut self, params: &GlacierParams) -> YearBalance {
+        self.close_outlines(params, false)
+    }
+
+    /// [`Glacier::end_of_year`] for a year before the survey of the outlines: the balance and the
+    /// surface types are closed as usual, area, thickness and elevation stay, and the balance the ice
+    /// would have taken is returned as [`YearBalance::withheld_km3`].
+    pub fn end_of_year_held(&mut self, params: &GlacierParams) -> YearBalance {
+        self.close_outlines(params, true)
+    }
+
+    fn close_outlines(&mut self, params: &GlacierParams, held: bool) -> YearBalance {
         let mut ids: Vec<u32> = self.bands.iter().map(|b| b.outline).collect();
         ids.sort_unstable();
         ids.dedup();
@@ -510,12 +524,13 @@ impl Glacier {
             let (mine, others): (Vec<_>, Vec<_>) = rest.into_iter().partition(|b| b.outline == id);
             rest = others;
             let mut part = Glacier { bands: mine };
-            let y = part.close_year(params);
+            let y = part.close_year(params, held);
             if y.area_before_km2 > 0.0 {
                 balance_km2_mm += y.specific_balance_mm * y.area_before_km2;
                 total.area_before_km2 += y.area_before_km2;
                 total.area_after_km2 += y.area_after_km2;
                 total.volume_change_km3 += y.volume_change_km3;
+                total.withheld_km3 += y.withheld_km3;
                 total.by_outline.push((id, y));
             }
             merged.extend(part.bands);
@@ -530,7 +545,7 @@ impl Glacier {
     }
 
     /// Year end of one outline (all bands of `self` are treated as one glacier).
-    fn close_year(&mut self, params: &GlacierParams) -> YearBalance {
+    fn close_year(&mut self, params: &GlacierParams, held: bool) -> YearBalance {
         let area_before = self.area_km2();
         let mut balance_km2_mm = 0.0; // km2 x mm w.e.
         for b in self.bands.iter_mut().filter(|b| b.area_km2 > 0.0) {
@@ -561,6 +576,7 @@ impl Glacier {
         // km2 x mm w.e. -> km3 of ice: x 1e-6, divided by the density ratio.
         let dv_km3 = balance_km2_mm * 1e-6 * WATER_DENSITY / ICE_DENSITY;
         match params.retreat {
+            _ if held => {}
             Retreat::DeltaH(class) => self.apply_delta_h(dv_km3, class),
             Retreat::DeltaHBySize => {
                 // The class follows the whole outline (the part in this unit can be small).
@@ -582,7 +598,8 @@ impl Glacier {
             },
             area_before_km2: area_before,
             area_after_km2: self.area_km2(),
-            volume_change_km3: dv_km3,
+            volume_change_km3: if held { 0.0 } else { dv_km3 },
+            withheld_km3: if held { dv_km3 } else { 0.0 },
             by_outline: Vec::new(),
         }
     }

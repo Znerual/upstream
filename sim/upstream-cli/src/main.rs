@@ -53,6 +53,7 @@ mod assemble_cmd;
 mod climate_cmd;
 mod co2_pet;
 mod country_cmd;
+mod country_glaciers;
 mod country_model;
 mod country_zone;
 mod demand_cmd;

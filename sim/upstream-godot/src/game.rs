@@ -1219,6 +1219,11 @@ impl Game {
                     quality_flow[u] += q;
                 }
             }
+            if let Some(y) = &d.glacier_year_end {
+                // Ice put back while the geometry is held at the survey
+                // (`GlacierLayer::survey_year`): water the glaciers gave without losing it.
+                report.water_use_net_mm += y.withheld_water_m3() / m3_per_mm;
+            }
             report.water_use_net_mm += (d.withdrawn_m3 - d.returns_decided_m3
                 + d.waterbody_evaporation_m3
                 - d.waterbody_precipitation_m3

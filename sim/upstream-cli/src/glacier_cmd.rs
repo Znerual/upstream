@@ -96,9 +96,11 @@ impl GlacierSetup {
             &fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?,
         )?;
         let meta = std::path::Path::new(path).with_file_name("glaciers.json");
-        let from_file = fs::read_to_string(&meta)
+        let meta: Option<serde_json::Value> = fs::read_to_string(&meta)
             .ok()
-            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|t| serde_json::from_str(&t).ok());
+        let from_file = meta
+            .as_ref()
             .and_then(|v| v["hydrological_year_start"].as_str().map(str::to_string));
         let start = options
             .0
@@ -201,6 +203,18 @@ impl GlacierSetup {
             }
         };
         config.year_start_doy = doy_of_month_day(&start)?;
+        // Geometry held until the survey (`--glacier-hold-until YEAR`, 0 for none).
+        config.survey_year = match options.0.get("glacier-hold-until") {
+            Some(v) => Some(
+                v.parse::<i32>()
+                    .map_err(|_| format!("--glacier-hold-until {v}?"))?,
+            )
+            .filter(|y| *y != 0),
+            None => meta
+                .as_ref()
+                .and_then(|v| v[upstream_sim::glacier_config::HOLD_KEY].as_i64())
+                .map(|y| y as i32),
+        };
         let ice_albedo = match options.0.get("glacier-albedo") {
             None => None,
             Some(file) => {

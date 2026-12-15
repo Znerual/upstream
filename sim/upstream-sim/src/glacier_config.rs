@@ -103,6 +103,9 @@ pub struct GlacierConfig {
     pub turbulent: Option<TurbulentConfig>,
     /// Day of the 365-day calendar on which the hydrological year starts.
     pub year_start_doy: u32,
+    /// Year of the survey of the outlines until which the geometry is held
+    /// ([`GlacierLayer::survey_year`]); comes with the band table, not with the parameters.
+    pub survey_year: Option<i32>,
     /// Fitted values: degree-day factor of ice (temperature index), mm K-1 day-1.
     pub ice_degree_day_factor: f64,
     /// Fitted values of the radiation model: temperature factor (mm K-1 day-1) and shortwave
@@ -136,6 +139,7 @@ impl Default for GlacierConfig {
             refreeze: None,
             turbulent: None,
             year_start_doy: 274,
+            survey_year: None,
             ice_degree_day_factor: 7.0,
             ice_temp_factor: 1.2,
             ice_shortwave_factor: 2.6,
@@ -174,6 +178,9 @@ pub const NAMES: [&str; 24] = [
     "glacier_z0_scalar_ratio",
 ];
 
+/// Key of `glaciers.json` (next to a band table) with [`GlacierConfig::survey_year`].
+pub const HOLD_KEY: &str = "geometry_held_until";
+
 impl GlacierConfig {
     /// Reads the structure flags and fitted values from named values (a parameter file);
     /// missing names keep the defaults. The hydrological year start is not part of a parameter
@@ -210,6 +217,7 @@ impl GlacierConfig {
                 }
             }),
             year_start_doy: d.year_start_doy,
+            survey_year: d.survey_year,
             ice_degree_day_factor: get("ice_degree_day_factor").unwrap_or(d.ice_degree_day_factor),
             ice_temp_factor: get("ice_temp_factor").unwrap_or(d.ice_temp_factor),
             ice_shortwave_factor: get("ice_shortwave_factor").unwrap_or(d.ice_shortwave_factor),
@@ -458,6 +466,7 @@ impl GlacierConfig {
         }
         layer.use_weather = self.radiation;
         layer.year_start_doy = self.year_start_doy;
+        layer.survey_year = self.survey_year;
         layer
     }
 }

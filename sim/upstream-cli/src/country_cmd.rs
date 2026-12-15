@@ -51,6 +51,12 @@ pub fn run(step: &str, rest: &[String]) -> Result<(), String> {
                 .ok_or("country calibrate needs <units_dir>")?;
             crate::country_zone::calibrate(units, &Options::parse(options)?)
         }
+        "glaciers" => {
+            let (units, options) = rest
+                .split_first()
+                .ok_or("country glaciers needs <units_dir>")?;
+            crate::country_glaciers::run(units, &Options::parse(options)?)
+        }
         "regionalise" | "run" => {
             let (units, options) = rest
                 .split_first()
