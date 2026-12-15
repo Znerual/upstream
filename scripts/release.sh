@@ -4,6 +4,7 @@
 # licences and a README, as a folder and as a .tar.xz archive in build/. Nothing is published, tagged
 # or uploaded.
 #
+# Test the result with scripts/release_test.sh build/release/<name>.tar.xz.
 # Usage: scripts/release.sh [--package NAME]... [--out DIR] [--no-archive] [--skip-build]
 #   --package NAME   a package folder of data/export/ to ship (repeatable; default ybbs-opponitz).
 #                    The first one is the package the game starts with when the default one is absent;
@@ -122,6 +123,13 @@ cp -r "$root/regions" "$stage/regions"
 for pkg in "${packages[@]}"; do
     cp -rL "$root/data/export/$pkg" "$stage/data/export/$pkg"
 done
+# Provenance strings of the exporters name the checkout the package was built in (basin.json, wetland tables).
+# Nothing reads them; they are made repository-relative, and the release must then hold no /home/ path at all.
+find "$stage/data" -type f \( -name '*.csv' -o -name '*.json' -o -name '*.toml' -o -name '*.txt' \) -print0 \
+    | xargs -0 sed -i -E 's#/home/[^/", :]+/[^", :]*/data/(processed|raw|export)/#data/\1/#g'
+if leaks="$(grep -rIl "/home/" "$stage" 2> /dev/null)" && [[ -n "$leaks" ]]; then
+    echo "the release still names a /home/ path:" >&2; echo "$leaks" >&2; exit 1
+fi
 cp "$root/CREDITS.md" "$stage/CREDITS.md"
 mkdir -p "$stage/licenses"
 cp "$root"/frontend/assets/fonts/OFL-*.txt "$stage/licenses/"
@@ -145,9 +153,11 @@ upstream.pck. The game writes its settings (sound, map detail) to ~/.local/share
 caches computed flood records in ~/.cache/upstream/ (UPSTREAM_CACHE_DIR changes it).
 
 Data sources, fonts, pictures and software licences: CREDITS.md and licenses/.
-No licence for the game itself has been chosen yet; see CREDITS.md.
+No licence for the game itself has been chosen yet; see CREDITS.md. This build is for testing: CREDITS.md lists
+flags (for example an OpenStreetMap-derived table inside the packages) that must be settled before it is passed on.
 README
 echo "$name" > "$stage/VERSION"
+echo "NOTE: not for public distribution before the flags of CREDITS.md are settled (no licence chosen, ODbL table, DEM terms)." >&2
 
 # --- archive ----------------------------------------------------------------------------------
 if [[ $archive -eq 1 ]]; then
