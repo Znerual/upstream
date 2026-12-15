@@ -24,7 +24,7 @@ use upstream_godot::{
 };
 
 /// Share of the GDP up to which the strategy borrows.
-const DEBT_LIMIT: f64 = 0.002;
+const DEBT_LIMIT: f64 = 0.001;
 
 /// Laws the strategy passes in order: level as a share of the range and first year. Both pay for
 /// themselves (measured, `docs/modules/modes.md`): residual flows below the hydropower plants help

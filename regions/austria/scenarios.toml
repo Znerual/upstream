@@ -3,6 +3,45 @@
 # its own file. `target` holds one threshold per objective and package, set between a run without any
 # decision and a scripted run (`measured`; tool: sim/upstream-godot/examples/modes_run.rs).
 
+# Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
+# strategy `steady`, seeds 1 to 3 within 0.1 point of each other.
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2000
+passive = 61.4
+played = 67.2
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2050
+passive = 64.8
+played = 72.1
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2100
+passive = 64.1
+played = 72.2
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2000
+passive = 67.0
+played = 70.3
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2050
+passive = 70.3
+played = 74.0
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2100
+passive = 69.8
+played = 73.5
+
 [[scenario]]
 id = "recovery"
 title = "Water for the recovery"
@@ -141,7 +180,7 @@ measured = "to be measured"
 [[scenario.package]]
 id = "ybbs-greimpersdorf"
 target = { damage = 600.0, debt = 0.001 }
-measured = "Passive: 1,814 million EUR, reserve 0.50 % of GDP. Scripted with levees: 19 million EUR, reserve 0.53 %; the same strategy without levees: 1,814 million EUR."
+measured = "Passive: 1,814 million EUR, reserve 0.50 % of GDP. Scripted with levees and the two laws: 21 million EUR, reserve 0.67 %; the reference strategy without levees: 1,814 million EUR."
 
 [[scenario.source]]
 text = "BMLUK, chronicle of hydrological events: flood of August 2002"

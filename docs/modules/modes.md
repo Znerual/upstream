@@ -38,7 +38,7 @@ the score between two measured runs of the same package and length (`[[reference
 - **scripted** (1): the strategy `steady` of `sim/upstream-godot/examples/modes_run.rs`: residual flow at 70 % of the
   strict rule, a water charge at 30 % of its range, then every season the orders with the highest value per euro among
   drinking-water treatment, wastewater treatment, fish passes, buffer strips, wells and reservoirs where the supply
-  fails, with 15 % of the room below a debt of 0.2 % of GDP.
+  fails, with 15 % of the room below a debt of 0.1 % of GDP.
 
 Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
 score but no grade. Packages without a reference use `[default_reference]`.
