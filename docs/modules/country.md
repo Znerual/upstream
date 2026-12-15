@@ -467,14 +467,24 @@ Two changes (`sim/upstream-godot/src/water.rs`):
   point and kind, town point and radius, year, capacity); step `supply` places them on the units, `export_demand`
   carries `supply/transfers.csv`, and from its year a line adds its capacity to the source and links every town unit
   to it. Austria: the I. (1873, 220,000 m3/day, Rax and Schneeberg springs) and II. (1910, 217,000 m3/day,
-  Hochschwab springs, unit 681) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
+  Hochschwab springs) Wiener Hochquellenleitung and the groundwater works Lobau (1966, 80,000 m3/day, unit
   432) and Moosbrunn (2006, 62,000 m3/day, unit 521, both `source = "aquifer"`) to the Vienna units 389, 430, 431 and
   432 (units with at least 20 % of their area within 12 km of the Stephansplatz; unit numbers of the 1,216-unit
   network); a line is the first link of its town units (the town's main source, before the own wells and the river
-  intake). A line fed by several spring areas lists them (`from = [[lat, lon], ...]`) and becomes one row per area
-  with an equal share of the capacity: the I. line takes Kaiserbrunn (unit 597), Stixenstein (643) and the Wasseralm
-  (640), since the 54 km2 of Kaiserbrunn's unit alone gave about 26,000 m3/day in winter against the line's
-  220,000.
+  intake). A spring line names the area of the spring catchments it collects (`catchment_km2`) and draws on every unit
+  of it: the karst cells of the lithology map nearest to the spring points, until their karst area reaches the
+  catchment; each unit carries its part of the capacity (`pipeline/supply_springs.py`, 2026-12-16). Vienna's two lines
+  share the 675 km2 of protected spring areas by capacity (340 and 335 km2; Wiener Wasser, "Der Weg des Wiener
+  Wassers"). Before, a line drew on the units under its points, so its water depended on the unit size:
+
+  | Deliverable, 1,000 m3/day, January / mean of the year 1950-2023 | 10 km | 5 km |
+  |---|---|---|
+  | I. line (220), units under three points | 122 / 147 | 68 / 83 |
+  | I. line, spring catchment | 217 / 216 | 213 / 213 |
+  | II. line (217), unit under the Klaefferquelle | 217 / 217 | 102 / 171 |
+  | II. line, spring catchment | 217 / 217 | 217 / 217 |
+
+  (Monthly mean spring flow of each unit, at most its part of the capacity; `country run --unit-flow-out`.)
 
 Delivered public water (2001-2010, domain): household 482 of 485 Mm3 per year, industry 169 of 170; Vienna's units
 0.96 to 0.97 of their demand. The domain's public withdrawal (0.73 bn m3 per year in 2011, of it about 1.5 million
