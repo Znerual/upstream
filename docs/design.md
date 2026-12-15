@@ -395,7 +395,10 @@ then 19-22):
     99th percentile 5 % high); the hours drive the infiltration excess of the layered soil, the hourly throttle of the
     storm-water basins and an hourly quick-flow reservoir with Kirpich's lag. Annual flood peaks of the Ois at Lunz
     and the Kleine Ybbs at Ybbsitz rise from the daily maximum by 1.5 and 2.2 times (observed 1.6 and 1.9). Flash-flood
-    messages, inspector rows and the hydrograph chart. Open: storm cells across units, hourly routing between units.
+    messages, inspector rows and the hydrograph chart. Since 2026-12-15 surface runoff, upper-zone quick flow and karst
+    conduits pass the hours with their own time constants, the rivers carry the hours downstream at the celerity of
+    their channel, and the units of a headwater catchment share their storms. Open: moving storm cells, areal
+    reduction, hourly glacier runoff.
 19. Virtual water and food trade (done 2026-11-25, `docs/modules/food-trade.md`; mechanic 7 of section 3.4): water
     embedded in the crops and goods the country produces, imports and exports (FAOSTAT production and trade, CC BY 4.0;
     footprints per tonne of Mekonnen and Hoekstra 2011, CC BY 3.0), with the yields of the simulated rainfed and

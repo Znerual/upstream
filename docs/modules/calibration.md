@@ -112,10 +112,25 @@ Recipes (seeds 1, 2, 3; batch 4; the seed rule as before):
 
 - Game packages: `build_region.py <catchment> --steps calibrate --variant-root hourly --variant package --seeds 1,2,3
   --batch 4 --threads 6 --set soil_layers=1` (`pipeline/reproduce.py`, `CALIBRATION`); best calibration objective.
-- Donors: the same with `--variant donor --set velocity_reference_km2=25`; the runs go to
+- Donors: the same with `--variant donor --set velocity_reference_km2=25 --set saturation_runoff_share=0.15`; the runs go to
   `donor-calibration/<set>/seed-<n>/` and the country's seed step chooses.
 - Zones: `build_country.py --steps zones --threads 12 --batch 4`, then `seeds`, `regionalise`, `validate`.
 
-The Oetztal (glacier recipe) keeps its daily-step calibration. Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
-calibration with the hourly step". Adopted so far: the Ybbs packages; the donors and the north-east zone are stored
-as candidates (`params/*/hourly/`) until the Bavarian zone and the seed step have run.
+Changes of 2026-12-15 (validation entry "Flood peaks: surface runoff and upper-zone quick flow with their own time
+constants"):
+
+- The bound of `infiltration_capacity_mm` is 10 to 1800 mm/day, not 500 (`docs/modules/soil.md`, section 2): the hourly
+  step reads the value as 24 times the capacity per hour, the old bound was meant for the daily formula.
+- `saturation_runoff_share` is 0.15 in the country donors, a fixed value and not part of the search: daily discharge
+  does not identify it. One value for the country, chosen among 0, 0.1, 0.15, 0.25 and 0.5 by the peak-to-daily ratio of
+  the 125 gauges with eHYD maxima in 1976-1992; the peaks of 2006-2019 did not enter the choice. The Ybbs packages keep 0.
+- `quick_paths` and `storm_km2` (`docs/modules/subdaily.md`) need no calibration: the paths leave the daily flows as they
+  are, the shared storms change the random hours only (KGE of the Ybbs packages lower by at most 0.001).
+
+The Oetztal (glacier recipe) keeps its daily-step calibration; in the country donor its infiltration capacity is
+converted to the hourly reading (times 24 over 7, the mean number of hours with rain of a wet day at the stations of the
+cascade). Results and open steps: validation entry "Hourly step: faults of the cascade, the flood record and the peaks;
+calibration with the hourly step". Adopted: the hourly sets of 2026-11-25 in the Ybbs
+packages and the two foreign zones, the sets of 2026-12-15 in nine country donors. A recalibration of the Ybbs packages with
+the new bound gained nothing and is stored only (`params/catchments/*/hourly/bound1800-s*`). The foreign zones still have the
+old bound (486 and 498 mm/day) and no saturation share.

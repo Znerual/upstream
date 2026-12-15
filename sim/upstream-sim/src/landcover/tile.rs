@@ -223,6 +223,8 @@ pub fn step_with_sealed(
     out.percolation = pervious * column.percolation;
     let sealed = class.impervious * (1.0 - disconnected) * liquid_in;
     out.fast_runoff = sealed + pervious * column.fast_runoff;
+    out.surface_runoff = sealed + pervious * column.surface_runoff;
+    out.infiltration_excess = pervious * column.infiltration_excess;
     out.interflow = pervious * column.interflow;
     out.baseflow = pervious * column.baseflow;
     (out, sealed)

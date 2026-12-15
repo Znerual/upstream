@@ -99,6 +99,7 @@ pub mod pet;
 pub mod pgw;
 pub mod population;
 pub mod quality;
+pub mod quickflow;
 pub mod rain_cascade;
 pub mod river;
 pub mod river_leakage;

@@ -1,1 +1,2 @@
 params-basin-karst.txt = hourly/package-s1/params.txt (best objective of the hourly-step calibration, 2026-11-25: package-s1 0.8922,package-s2 0.8838,package-s3 0.8867; batch 4, recipe pipeline/reproduce.py CALIBRATION). Before: soil/layered-s* (daily step).
+Not adopted: hourly/bound1800-s* (2026-12-15, infiltration_capacity_mm up to 1800): objective bound1800-s1 0.8751, bound1800-s2 0.8814, bound1800-s3 0.8882, below package-s1.

@@ -33,6 +33,7 @@ use crate::quality::river::{
     Outlet, ReachConcentration, ReachDay as QualityDay, ReachWater, ReachWeather, RiverQuality,
 };
 use crate::quality::supply::{NodeSeason, NodeSupplyDay, SourceWater, SupplySystem};
+use crate::quickflow::QuickDay;
 use crate::river::{Reach, RiverNetwork};
 use crate::river::{ReachInput, RiverDay};
 use crate::river_leakage::{LeakageParams, RiverLeakage};
@@ -1672,6 +1673,12 @@ impl Basin {
         let day_of_year = self.day_of_year;
         let n_all = forcing.len();
         let mut fast_mm = vec![0.0; n_all];
+        // Quick-flow paths of the nested units for their hours (`crate::quickflow`).
+        let quick_paths = self
+            .subdaily
+            .as_ref()
+            .is_some_and(|s| s.record_hours && s.quick.is_some());
+        let mut quick = vec![QuickDay::default(); if quick_paths { n_all } else { 0 }];
         let mut storm_hours: Vec<Option<([f64; 24], [f64; 24])>> = vec![None; n_all];
         let mut storm_inflow_mm = vec![0.0; n_all];
         let shapes = start.shapes;
@@ -1739,6 +1746,22 @@ impl Basin {
                 day.recharge -= w * drain;
             }
             fast_mm[i] = land * flux.fast_runoff;
+            if let Some(q) = quick.get_mut(i) {
+                let liquid = flux.rain + flux.melt;
+                *q = QuickDay {
+                    surface_mm: land * flux.surface_runoff,
+                    excess_mm: land * flux.infiltration_excess,
+                    upper_mm: land * (flux.fast_runoff - flux.surface_runoff),
+                    k0_days: p.k0,
+                    rain_share: if liquid > 0.0 {
+                        flux.rain / liquid
+                    } else {
+                        0.0
+                    },
+                    pass: 1.0,
+                    ..QuickDay::default()
+                };
+            }
             runoff.push(land * (flux.runoff() + drain));
             recharge.push(if lower_zone {
                 0.0
@@ -1766,6 +1789,9 @@ impl Basin {
                 let out_mm = b.outflow_m3 / m3_per_mm;
                 let seep_mm = b.seepage_m3 / m3_per_mm;
                 let unit_w = reach.area_km2 / self.total_area_km2;
+                if let Some(q) = quick.get_mut(i) {
+                    q.surface_mm = (q.surface_mm - inflow_mm).max(0.0);
+                }
                 runoff[i] += out_mm - inflow_mm;
                 day.runoff += unit_w * (out_mm - inflow_mm);
                 day.recharge += unit_w * seep_mm;
@@ -1788,6 +1814,11 @@ impl Basin {
                 let input = runoff[i] + *r;
                 let spring = if share > 0.0 {
                     let p = k.unit_params.as_ref().map_or(&k.params, |v| &v[i]);
+                    if let Some(q) = quick.get_mut(i) {
+                        q.karst_share = share;
+                        q.conduit_fraction = p.conduit_fraction.clamp(0.0, 1.0);
+                        q.conduit_k_days = p.conduit_k_days;
+                    }
                     karst::step(p, &mut k.states[i], input)
                 } else {
                     0.0
@@ -2147,7 +2178,12 @@ impl Basin {
         let river_withdrawn: f64 = river.withdrawn_m3.iter().sum();
         day.withdrawn_m3 += river_withdrawn;
         // Sub-daily hours of the nested units: local quick flow through the hourly reservoir.
-        if let Some(sd) = self.subdaily.as_mut().filter(|s| s.record_hours) {
+        if quick_paths && let Some(sd) = self.subdaily.as_mut() {
+            for (q, pass) in quick.iter_mut().zip(&wetland_pass) {
+                q.pass = *pass;
+            }
+            day.subdaily = sd.end_day_by_paths(&quick, &storm_hours, &self.river, &river.outflow);
+        } else if let Some(sd) = self.subdaily.as_mut().filter(|s| s.record_hours) {
             day.subdaily = (0..n)
                 .map(|i| {
                     if !sd.is_nested(i) {
@@ -2664,6 +2700,78 @@ mod tests {
                 length_km: 2.0,
             },
         ]
+    }
+
+    /// The quick-flow paths change the hours only: the daily outflows are those of the daily model
+    /// bit for bit, every unit's hours have the daily outflow as their mean, and the peaks of the
+    /// headwaters reach the outlet.
+    #[test]
+    fn quick_flow_paths_keep_the_daily_model() {
+        use crate::rain_cascade::CascadeParams;
+        use crate::subdaily::{SubdailyLayer, storm_streams};
+        let run = |paths: bool| {
+            let land = Params {
+                k0: 0.5,
+                upper_threshold: 5.0,
+                layers: Some(crate::soil::SoilLayers {
+                    infiltration_capacity_mm: 150.0,
+                    saturation_runoff_share: 0.3,
+                    ..crate::soil::SoilLayers::default()
+                }),
+                ..Params::default()
+            };
+            let initial = State {
+                soil: 60.0,
+                ..State::default()
+            };
+            let params = BasinParams {
+                land,
+                velocity_ms: 1.5,
+            };
+            let mut basin = Basin::new(reaches(), params, initial);
+            let mut layer =
+                SubdailyLayer::new(CascadeParams::default(), vec![true; 3], vec![1.5; 3], 9);
+            let down: Vec<_> = reaches().iter().map(|r| r.downstream).collect();
+            layer.streams = storm_streams(&down, &[12.0, 8.0, 25.0], 100.0);
+            if paths {
+                layer.quick = Some(crate::quickflow::QuickPaths::new(
+                    vec![1.5; 3],
+                    vec![0.01; 3],
+                ));
+            }
+            basin.subdaily = Some(layer);
+            let (mut daily, mut ratio) = (Vec::new(), 0.0f64);
+            for day in 0..400usize {
+                let f = Forcing {
+                    precipitation: if day % 7 == 3 { 45.0 } else { 1.0 },
+                    temperature: if day < 60 { -2.0 } else { 14.0 },
+                    pet: 2.0,
+                };
+                let d = basin.step(&[f; 3]);
+                for (h, q) in d.subdaily.iter().zip(&d.outflow) {
+                    let h = h.as_ref().unwrap();
+                    assert!(h.flow_m3s.iter().all(|x| *x >= 0.0));
+                    assert!(h.peak_m3s >= *q);
+                    if paths {
+                        let mean = h.flow_m3s.iter().sum::<f64>() / 24.0;
+                        assert!((mean - q).abs() < 1e-9 * q.max(1.0), "{mean} {q}");
+                    }
+                }
+                let out = d.subdaily[2].as_ref().unwrap();
+                if day % 7 == 3 && day > 100 {
+                    ratio = ratio.max(out.peak_m3s / out.daily_m3s.max(1e-9));
+                }
+                daily.push(d.outflow.clone());
+            }
+            (daily, ratio)
+        };
+        let (daily_one, ratio_one) = run(false);
+        let (daily_paths, ratio_paths) = run(true);
+        assert_eq!(daily_one, daily_paths);
+        assert!(
+            ratio_paths > 1.3 && ratio_paths > ratio_one,
+            "{ratio_paths} {ratio_one}"
+        );
     }
 
     /// Sub-daily nesting: without the layer the basin is the daily model; with it the nested

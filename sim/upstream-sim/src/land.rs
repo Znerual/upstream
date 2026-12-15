@@ -276,7 +276,13 @@ pub struct Fluxes {
     /// Water leaving the soil store towards the response zones.
     pub recharge: f64,
     pub percolation: f64,
+    /// Fast runoff: the surface runoff of the day plus the upper zone's outflow with `k0`.
     pub fast_runoff: f64,
+    /// Part of `fast_runoff` that ran off at the surface and never entered the soil or the upper
+    /// zone: infiltration and saturation excess, frozen ground, connected sealed surfaces.
+    pub surface_runoff: f64,
+    /// Part of `surface_runoff` that is rain above the infiltration capacity (Hortonian).
+    pub infiltration_excess: f64,
     pub interflow: f64,
     pub baseflow: f64,
 }
@@ -397,6 +403,7 @@ pub fn soil_and_response(
     }
 
     let above = (state.upper - params.upper_threshold).max(0.0);
+    f.surface_runoff = surface;
     f.fast_runoff = above * drained_fraction(params.k0) + surface;
     state.upper -= f.fast_runoff - surface;
     f.interflow = state.upper * drained_fraction(params.k1);

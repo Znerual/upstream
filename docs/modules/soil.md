@@ -36,7 +36,13 @@ stores) are unchanged. A day:
    `E[(i - f)+] D = (P / D) exp(-f D / P) D = P exp(-F / P)`, `F = f D` the daily infiltration capacity (mm/day).
    Only `F` enters, so the storm duration needs no data. `F` is
    `F = F_ref * k_class * 10^(-d c) * (1 - rho * max(0, 1 - w1 / w_r))`:
-   - `F_ref`: capacity of the reference surface (pasture), **calibrated** (`infiltration_capacity_mm`, 10 to 500);
+   - `F_ref`: capacity of the reference surface (pasture), **calibrated** (`infiltration_capacity_mm`, 10 to 1800,
+     that is 0.4 to 75 mm/h on the hourly step). Upper bound: pastures in the Stubai Valley shed on average 0.18 of a
+     simulated storm of 90 mm/h, so about 74 mm/h infiltrated (Leitinger et al. 2010, Journal of Hydrology 385,
+     95-104, abstract read). Until 2026-12-15 the bound was 500 mm/day. It had been set for the daily formula, where
+     `F = f D` with the `D` hours of rain of the day, about 7 at the stations of the cascade: 71 mm/h. The hourly step
+     divides `F` by 24, so the same bound allowed 21 mm/h only and forced infiltration excess on every donor, most of
+     all on the loess of the Goellersbach;
    - `k_class`: land-use factor of the class (`infiltration_factor` in `regions/common/landcover.toml`): forest 3
      (macropores and litter; about a factor 3 between tree cover and other land in the meta-analysis of Ilstedt et
      al. 2007, Forest Ecology and Management 251, 45-51), shrub 2, grass and wetland 1, cropland 0.6 (tillage crust),
@@ -56,7 +62,12 @@ stores) are unchanged. A day:
      Hydrology 231-232, 134-147). `rho` and `w_r` are estimates, not calibrated.
    Snowmelt infiltrates at the low rates of melt and is not subject to the excess. The excess leaves as fast runoff on
    the same day (in karst units it enters the karst like the rest of the water leaving the soil).
-3. **Saturation excess**: of the infiltrated water the share `w^beta` recharges the response zones, `w` the wetness
+3. **Saturation excess**: of the infiltrated water the share `w^beta`, the contributing area of the HBV soil
+   (Gao et al. 2019, HESS 23, 787-809, eq. 1), recharges the response zones; the share `saturation_runoff_share` of the
+   rain on that area stays on the surface and leaves as surface runoff instead (a fixed value of the parameter file, 0
+   when absent; 0.15 in the country donors, `docs/modules/calibration.md`). Physical range 0 to 0.5: new water made up
+   0.46 to 0.50 of the flood peak on average in the Hydrological Open Air Laboratory Petzenkirchen, Lower Austria,
+   66 ha, by all surface paths together (Szeles et al. 2024, EGU24-20344). `w` is the wetness
    of the whole root zone `(S1 + S2) / FC` and `beta` the calibrated HBV exponent (Bergstroem 1995, in Singh (ed.),
    Computer Models of Watershed Hydrology, 443-476: the share of the catchment that is saturated and contributes). The
    rest enters the topsoil.
@@ -139,23 +150,25 @@ best calibration objective kept; the parameter zones of the country model are ca
 
 | Donor | topsoil_share | infiltration_capacity_mm | uptake_critical | field_capacity mm |
 |---|---|---|---|---|
-| Ybbs at Opponitz | 0.24 | 80 | 0.99 | 567 |
-| Ybbs at Greimpersdorf | 0.34 | 185 | 0.87 | 324 |
-| Traun at Steeg | 0.12 | 495 | 0.62 | 315 |
-| Oetztaler Ache at Tumpen | 0.57 | 492 | 0.94 | 481 |
-| Lafnitz at Rohrbach | 0.17 | 497 | 0.69 | 252 |
-| Gurk at Maitratten-Gnesau | 0.27 | 488 | 0.87 | 155 |
-| Liesing at Kammern | 0.24 | 497 | 0.90 | 348 |
-| Kainach at Voitsberg | 0.28 | 140 | 0.97 | 259 |
-| Grosse Rodl at Rottenegg | 0.51 | 319 | 0.49 | 130 |
-| Kamp at Zwettl | 0.46 | 500 | 0.30 | 128 |
-| Goellersbach at Obermallebarn | 0.18 | 202 | 0.83 | 385 |
-| Bregenzerach at Au (2026-11-24, western flysch) | 0.32 | 499 | 0.98 | 543 |
+| Ybbs at Opponitz | 0.24 | 436 | 0.45 | 263 |
+| Ybbs at Greimpersdorf | 0.22 | 487 | 0.66 | 225 |
+| Traun at Steeg | 0.28 | 1794 | 0.75 | 307 |
+| Oetztaler Ache at Tumpen (converted) | 0.59 | 934 | 0.90 | 373 |
+| Lafnitz at Rohrbach | 0.49 | 1146 | 0.64 | 296 |
+| Gurk at Maitratten-Gnesau | 0.60 | 1404 | 0.76 | 289 |
+| Liesing at Kammern | 0.53 | 1068 | 0.52 | 363 |
+| Kainach at Voitsberg | 0.53 | 880 | 0.68 | 290 |
+| Grosse Rodl at Rottenegg | 0.44 | 1322 | 0.43 | 77 |
+| Kamp at Zwettl | 0.53 | 1188 | 0.96 | 107 |
+| Goellersbach at Obermallebarn | 0.10 | 1020 | 0.91 | 266 |
+| Bregenzerach at Au | 0.13 | 1566 | 0.33 | 221 |
 
-Discharge fits as well as with the bucket (best calibration objective higher in 10 of 11 catchments by 0.001 to 0.027,
-validation equal within the seed noise). The infiltration capacity is not identified by daily discharge: six donors end
-at the upper bound, where the reference surface sheds nothing; land use (cropland 0.6), compaction and repellency still
-bring it into the range of summer storms in the game. A soil map or sub-daily discharge would be needed to identify it.
+These are the sets for the hourly step (2026-12-15; the two Ybbs donors 2026-11-25, with the old bound of 500 mm/day).
+The daily sets of 2026-11-24 fitted discharge as well as the bucket did (best calibration objective higher in 10 of 11
+catchments by 0.001 to 0.027, validation equal within the seed noise), but six of them ended at the old upper bound. With
+10 to 1,800 mm/day only the Traun (1,794) ends near the bound. The capacity is still weakly identified by daily discharge:
+the three seeds differ by 120 to 530 mm/day at the Gurk, the Goellersbach and the Kamp. A soil map or sub-daily discharge would be
+needed to identify it.
 
 ## 6. Tests
 

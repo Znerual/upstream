@@ -99,7 +99,10 @@ ESGF (EURO-CORDEX; `cordex_download.py` falls back from the DKRZ index to those 
 ## 5. Calibrations: committed, not rerun
 
 Calibrations are hours to days of compute and their results are small, so the selected parameter sets are committed under
-`regions/austria/params/` and the step `params` copies them to where the pipeline reads them:
+`regions/austria/params/` and the step `params` copies them to where the pipeline reads them. The step runs on every
+call. A file that is already there with another content is updated, its old content kept beside it as
+`<name>.replaced` and the update printed; a file behind a link into a data cache is never written: the step then stops
+and names the files (with `--quick` it prints a warning and goes on). Sets:
 
 | Set | Committed | Selection |
 |---|---|---|

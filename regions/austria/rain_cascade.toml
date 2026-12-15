@@ -5,6 +5,12 @@
 # 1 summer (Apr-Sep); position 0 isolated, 1 starting, 2 enclosed, 3 ending; volume 0 to 3: quartile
 # class among the wet boxes of the level (bounds_mm).
 
+# Units of one headwater catchment of at most this area, km2, share the hours of a storm (docs/modules/subdaily.md,
+# section 1); 0: every unit draws its own. `upstream-cli rain coherence`, 12 stations of the source above, 2008 to 2023,
+# days with at least 10 mm at both: mean correlation of the hours 0.64 (summer) and 0.72 (winter) at 18 km, 0.57 and
+# 0.70 at 26 km, 0.40 and 0.55 at 50 km; the mean distance inside a catchment of 500 km2 is about 11 km.
+storm_km2 = 500
+
 [bounds_mm]
 level0 = [[0.8000, 2.5000, 6.8000], [1.2000, 4.2000, 10.7000]]
 level1 = [[0.6000, 1.9000, 5.2000], [0.9000, 3.3000, 8.7000]]
