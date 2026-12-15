@@ -130,9 +130,9 @@ Results of 2026-12-15 (`docs/validation.md`; machine under heavy load, `UPSTREAM
 | Austria | GPU | 20 + 4 | identical | 18.0 MB (65 MB) | 0.08 s | 0.47 s | 14.8 s |
 
 "Identical" covers every bit of the checksums above, on the GPU path too: the tolerance is zero. The time to load
-includes reading the package. Neither the spin-up nor the
-flood record is computed again, because the save holds the results of both. A save of one path loads on the other; the campaign then goes on with the small
-differences between the two paths (`docs/modules/gpu.md`).
+includes reading the package. Neither the spin-up nor the flood record is computed again, because the save holds the
+results of both. A save of one path loads on the other; the campaign then goes on with the small differences between
+the two paths (`docs/modules/gpu.md`).
 
 ## 6. In the game
 
