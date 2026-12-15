@@ -1,31 +1,36 @@
 #!/usr/bin/env bash
-# Builds a self-contained Linux x86_64 release of the game: the exported game, the GDExtension library,
-# the region tables (regions/), one or more game packages (data/export/<name>/), CREDITS.md, the font
-# licences and a README, as a folder and as a .tar.xz archive in build/. Nothing is published, tagged
-# or uploaded.
+# Builds a self-contained release of the game for Linux x86_64 (default) or Windows x86_64: the exported
+# game, the GDExtension library, the region tables (regions/), one or more game packages
+# (data/export/<name>/), CREDITS.md, the font licences and a README, as a folder and as an archive
+# (.tar.xz, for Windows .zip) in build/. Nothing is published, tagged or uploaded.
 #
 # Test the result with scripts/release_test.sh build/release/<name>.tar.xz.
-# Usage: scripts/release.sh [--package NAME]... [--out DIR] [--no-archive] [--skip-build]
+# Usage: scripts/release.sh [--platform linux|windows] [--package NAME]... [--out DIR] [--no-archive] [--skip-build]
+#   --platform P     linux (default) or windows. The Windows build is cross-compiled (see below) and has been
+#                    built but never run: there is no Windows machine or Wine here.
 #   --package NAME   a package folder of data/export/ to ship (repeatable; default ybbs-opponitz).
 #                    The first one is the package the game starts with when the default one is absent;
-#                    every one can be chosen with `./upstream.x86_64 -- --package NAME`.
+#                    every one can be chosen with `./upstream.x86_64 -- --package NAME` (`upstream.exe` on Windows).
 #   --out DIR        where the release folder and the archive go (default build/release)
 #   --no-archive     leave the folder only
-#   --skip-build     do not build the library (use frontend/bin/libupstream_godot.so as it is; it is then not
-#                    path-remapped, so it may name /home/<user> in panic messages)
+#   --skip-build     do not build the library (use frontend/bin/libupstream_godot.so, on Windows
+#                    upstream_godot.dll, as it is; it is then not path-remapped, so it may name /home/<user>
+#                    in panic messages)
 #
 # Needs: cargo (the Rust toolchain), the Godot 4.7.2 editor binary (GODOT, else .tools/godot-4.7.2/,
-# which in a worktree may be a link into the main checkout), curl and unzip.
+# which in a worktree may be a link into the main checkout), curl and unzip. For Windows also zip,
+# `rustup target add x86_64-pc-windows-gnu`, zig and cargo-zigbuild (`cargo install cargo-zigbuild`; the
+# linker is zig, no mingw needed).
 #
 # Export templates. Godot cannot export without the official export templates of its own version. They
 # are not in the repository and not in ~/.local/share/godot: on the first run this script downloads the
 # official `Godot_v<version>-stable_export_templates.tpz` (about 1.3 GB) from
 #   https://github.com/godotengine/godot-builds/releases
-# into .release-tools/download/ (git-ignored), unpacks only the Linux templates into
+# into .release-tools/download/ (git-ignored), unpacks only the templates of the platform into
 # .release-tools/xdg/godot/export_templates/<version>/ and runs the export with XDG_DATA_HOME pointing at
 # .release-tools/xdg, so that the home folder of the developer stays untouched. Delete .release-tools/
-# to get rid of it. By hand: download the .tpz, `unzip -j` templates/linux_release.x86_64 and
-# templates/version.txt into that folder.
+# to get rid of it. By hand: download the .tpz, `unzip -j` templates/linux_release.x86_64 (Windows:
+# templates/windows_release_x86_64.exe and the _console.exe) and templates/version.txt into that folder.
 #
 # The release runs from wherever it is unpacked: the game finds regions/ and data/export/ next to its
 # executable (frontend/scripts/data_paths.gd) and the library next to it (the .gdextension of the
@@ -33,12 +38,12 @@
 # (user://, ~/.local/share/godot/app_userdata/Upstream) and the flood-record cache of a package that
 # ships none (~/.cache/upstream, or $UPSTREAM_CACHE_DIR).
 #
-# Windows (not built here): add a "Windows Desktop" preset to frontend/export_presets.cfg, install the
-# Windows templates (windows_release_x86_64.exe) the same way, add the Rust target
-# `rustup target add x86_64-pc-windows-gnu` with `mingw-w64`, build upstream_godot.dll with
-# `cargo build --release -p upstream-godot --target x86_64-pc-windows-gnu`, list it under
-# [libraries] `windows.release.x86_64` in frontend/upstream.gdextension and ship it next to the .exe.
-# The GPU path (wgpu) needs a test on Windows before a release.
+# Windows. The Linux preset is "Linux x86_64", the Windows one "Windows Desktop" (both in
+# frontend/export_presets.cfg); upstream.gdextension lists upstream_godot.dll for Windows. The library is
+# cross-compiled with `cargo zigbuild --target x86_64-pc-windows-gnu` (6.5 minutes, 35 MB, no mingw). Before
+# a Windows release: run it on Windows (the GPU path of wgpu, the Compatibility renderer, user:// settings,
+# paths with spaces), sign the executable if wanted, and set a Windows icon (application/icon, which needs
+# rcedit; the preset leaves resource editing off).
 set -euo pipefail
 unset WAYLAND_DISPLAY
 
@@ -49,10 +54,12 @@ godot="${GODOT:-$root/.tools/godot-4.7.2/Godot_v4.7.2-stable_linux.x86_64}"
 out="$root/build/release"
 archive=1
 build=1
+platform=linux
 packages=()
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --platform) platform="$2"; shift 2 ;;
         --package) packages+=("$2"); shift 2 ;;
         --out) out="$(realpath -m "$2")"; shift 2 ;;
         --no-archive) archive=0; shift ;;
@@ -62,6 +69,13 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 [[ ${#packages[@]} -gt 0 ]] || packages=(ybbs-opponitz)
+case "$platform" in
+    linux) preset="Linux x86_64"; exe=upstream.x86_64; lib=libupstream_godot.so; target_dir="release-remapped"
+           templates_wanted=(linux_release.x86_64 linux_debug.x86_64) ;;
+    windows) preset="Windows Desktop"; exe=upstream.exe; lib=upstream_godot.dll; target_dir="release-windows"
+             templates_wanted=(windows_release_x86_64.exe windows_release_x86_64_console.exe windows_debug_x86_64.exe windows_debug_x86_64_console.exe) ;;
+    *) echo "unknown platform: $platform" >&2; exit 2 ;;
+esac
 
 [[ -x "$godot" ]] || { echo "Godot not found: $godot (set GODOT)" >&2; exit 1; }
 version_full="$("$godot" --version | head -1)"            # 4.7.2.stable.official.ed1daf0bf
@@ -76,7 +90,7 @@ done
 
 # --- export templates -------------------------------------------------------------------------
 templates="$tools/xdg/godot/export_templates/$templates_version"
-if [[ ! -f "$templates/linux_release.x86_64" ]]; then
+if [[ ! -f "$templates/${templates_wanted[0]}" ]]; then
     mkdir -p "$tools/download" "$templates"
     tpz="$tools/download/Godot_v${godot_release}_export_templates.tpz"
     if [[ ! -f "$tpz" ]]; then
@@ -85,37 +99,43 @@ if [[ ! -f "$templates/linux_release.x86_64" ]]; then
             "https://github.com/godotengine/godot-builds/releases/download/${godot_release}/Godot_v${godot_release}_export_templates.tpz"
         mv "$tpz.part" "$tpz"
     fi
-    unzip -j -o -q "$tpz" 'templates/linux_release.x86_64' 'templates/linux_debug.x86_64' 'templates/version.txt' -d "$templates"
+    unzip -j -o -q "$tpz" "${templates_wanted[@]/#/templates/}" 'templates/version.txt' -d "$templates"
     echo "export templates in $templates"
 fi
 
 # --- the library and the game -----------------------------------------------------------------
 # The library is built in its own target folder with the paths of this machine removed from the binary
 # (panic messages would otherwise carry /home/<user>/.cargo/... and the checkout's path).
+remap="--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$root=/build/upstream"
 if [[ $build -eq 1 ]]; then
-    CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/release-remapped" \
-        RUSTFLAGS="--remap-path-prefix=$HOME=/build/home --remap-path-prefix=$root=/build/upstream" \
-        "$root/frontend/build.sh"
+    if [[ $platform == linux ]]; then
+        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/$target_dir" RUSTFLAGS="$remap" "$root/frontend/build.sh"
+    else
+        CARGO_INCREMENTAL=0 CARGO_TARGET_DIR="$root/target/$target_dir" RUSTFLAGS="$remap" \
+            cargo zigbuild --release -p upstream-godot --target x86_64-pc-windows-gnu --manifest-path "$root/Cargo.toml"
+        mkdir -p "$root/frontend/bin"
+        cp "$root/target/$target_dir/x86_64-pc-windows-gnu/release/$lib" "$root/frontend/bin/$lib"
+    fi
 fi
-[[ -f "$root/frontend/bin/libupstream_godot.so" ]] || { echo "frontend/bin/libupstream_godot.so is missing" >&2; exit 1; }
+[[ -f "$root/frontend/bin/$lib" ]] || { echo "frontend/bin/$lib is missing" >&2; exit 1; }
 
 crate_version="$(sed -n 's/^version = "\(.*\)"/\1/p' "$root/sim/upstream-godot/Cargo.toml" | head -1)"
 commit="$(git -C "$root" rev-parse --short HEAD 2> /dev/null || echo unknown)"
-name="upstream-${crate_version}-${commit}-linux-x86_64"
+name="upstream-${crate_version}-${commit}-${platform}-x86_64"
 stage="$out/$name"
 rm -rf "$stage"
 mkdir -p "$stage/data/export"
 
 # Import the project once (the import aborts on exit in this Godot version but writes the cache).
 "$godot" --headless --path "$root/frontend" --import > /dev/null 2>&1 || true
-XDG_DATA_HOME="$tools/xdg" "$godot" --headless --path "$root/frontend" --export-release "Linux x86_64" "$stage/upstream.x86_64" \
+XDG_DATA_HOME="$tools/xdg" "$godot" --headless --path "$root/frontend" --export-release "$preset" "$stage/$exe" \
     > "$out/export.log" 2>&1 || { tail -30 "$out/export.log" >&2; echo "the export failed (log: $out/export.log)" >&2; exit 1; }
 if grep -E "^(ERROR|SCRIPT ERROR)" "$out/export.log" > /dev/null; then grep -E "^(ERROR|SCRIPT ERROR)" -A2 "$out/export.log" >&2; echo "the export reported errors" >&2; exit 1; fi
-[[ -x "$stage/upstream.x86_64" ]] || { echo "the export produced no executable" >&2; exit 1; }
+[[ -f "$stage/$exe" ]] || { echo "the export produced no executable" >&2; exit 1; }
 
 # Strip the symbols of the library and of the engine binary (about a third of their size).
-if command -v strip > /dev/null; then
-    strip --strip-unneeded "$stage/upstream.x86_64" "$stage"/libupstream_godot.so 2> /dev/null || true
+if [[ $platform == linux ]] && command -v strip > /dev/null; then
+    strip --strip-unneeded "$stage/$exe" "$stage/$lib" 2> /dev/null || true
 fi
 
 # --- region tables, packages, documents -------------------------------------------------------
@@ -138,18 +158,18 @@ cp "$root/frontend/assets/news/CREDITS.md" "$stage/licenses/news-pictures.md"
 "$godot" --headless --path "$root/frontend" -s "$here/dump_godot_licenses.gd" -- "$stage/licenses/godot-engine.txt" > /dev/null 2>&1 || true
 [[ -s "$stage/licenses/godot-engine.txt" ]] || { echo "could not write the Godot licence texts" >&2; exit 1; }
 cat > "$stage/README.txt" << README
-Upstream, a strategy game about drinking water on a simulated catchment (Linux x86_64).
+Upstream, a strategy game about drinking water on a simulated catchment (${platform} x86_64).
 Version ${crate_version}, commit ${commit}.
 
-Run:    ./upstream.x86_64
+Run:    ./${exe}
 Needs:  a desktop with OpenGL 3.3 (the game uses the Compatibility renderer); a GPU with Vulkan is used for the
         simulation preview when there is one, otherwise the CPU does it. About 2 GB of memory for a catchment.
 
 Maps in this folder (data/export/): ${packages[*]}
-Choose one:   ./upstream.x86_64 -- --package NAME      (or UPSTREAM_DATA=data/export/NAME ./upstream.x86_64)
+Choose one:   ./${exe} -- --package NAME      (or UPSTREAM_DATA=data/export/NAME ./${exe})
 
-The folders regions/ and data/export/ must stay next to upstream.x86_64, together with libupstream_godot.so and
-upstream.pck. The game writes its settings (sound, map detail) to ~/.local/share/godot/app_userdata/Upstream/ and
+The folders regions/ and data/export/ must stay next to ${exe}, together with ${lib} and
+${exe%.*}.pck. The game writes its settings (sound, map detail) to ~/.local/share/godot/app_userdata/Upstream/ and
 caches computed flood records in ~/.cache/upstream/ (UPSTREAM_CACHE_DIR changes it).
 
 Data sources, fonts, pictures and software licences: CREDITS.md and licenses/.
@@ -161,8 +181,14 @@ echo "NOTE: not for public distribution before the flags of CREDITS.md are settl
 
 # --- archive ----------------------------------------------------------------------------------
 if [[ $archive -eq 1 ]]; then
-    (cd "$out" && tar --sort=name --owner=0 --group=0 --numeric-owner -cf - "$name" | xz -T3 -6 > "$name.tar.xz")
-    ls -l "$out/$name.tar.xz"
+    if [[ $platform == linux ]]; then
+        (cd "$out" && tar --sort=name --owner=0 --group=0 --numeric-owner -cf - "$name" | xz -T3 -6 > "$name.tar.xz")
+        ls -l "$out/$name.tar.xz"
+    else
+        rm -f "$out/$name.zip"
+        (cd "$out" && zip -q -r -9 "$name.zip" "$name")
+        ls -l "$out/$name.zip"
+    fi
 fi
 du -sh "$stage"
 echo "release: $stage"
