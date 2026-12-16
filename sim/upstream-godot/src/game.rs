@@ -438,10 +438,17 @@ impl Game {
         )
     }
 
-    /// After a restore: the sandbox warming of the record days already played.
-    pub(crate) fn restore_warming_offsets(&mut self) {
-        if let Some(c) = self.climate.as_ref() {
-            c.restore_offsets(&mut self.package);
+    /// After a restore: what the seasons already played changed in the weather of the package beside
+    /// its days, the sandbox warming of the record days and the rise of CO2 (`advance_season`), so
+    /// that a preview before the next season reads the same weather.
+    pub(crate) fn restore_weather(&mut self) {
+        let Some(c) = self.climate.as_ref() else {
+            return;
+        };
+        c.restore_offsets(&mut self.package);
+        let played = self.last_truth.is_some();
+        if played && self.landscape.as_ref().is_none_or(|l| !l.has_landcover()) {
+            self.package.pet_co2_rise = Some(c.co2_rise_series());
         }
     }
 

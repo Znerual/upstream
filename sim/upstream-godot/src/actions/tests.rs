@@ -113,7 +113,7 @@ pub(super) fn package(years: i32) -> Package {
     }
 }
 
-fn row(pop: f64) -> DemandRow {
+pub(super) fn row(pop: f64) -> DemandRow {
     DemandRow {
         population: pop,
         connected_population: 0.9 * pop,

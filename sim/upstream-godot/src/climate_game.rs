@@ -1036,6 +1036,12 @@ impl ClimateGame {
         Ok(view)
     }
 
+    /// Drops the kept preview weather, so that the next preview forms it again.
+    #[cfg(test)]
+    pub(crate) fn forget_preview_weather(&self) {
+        self.history_cache.borrow_mut().take();
+    }
+
     /// Rise of CO2 for preview weather of `weather_year` read in game year `game_year`, for the
     /// stomatal effect on the reference evapotranspiration, when the package applies it (see
     /// [`Package::pet_co2_rise`]).
@@ -1304,4 +1310,4 @@ upstream_sim::snapshot! { ClimateGame {
 } }
 
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

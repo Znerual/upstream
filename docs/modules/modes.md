@@ -136,7 +136,8 @@ The forcing of a package holds every day of the record. For a start year the mod
 years before it (`lead_years`), runs the observed days up to 1 March of the start year, and then begins. Soils, snow,
 rivers, lakes and shallow aquifers so carry the real weather before the start. Population, connections, networks,
 wastewater plants, land cover and industry follow the historical tables of the year. The flood statistics and previews
-still read the whole record.
+still read the whole record. The flood record of the package belongs to the standard campaign; it is computed once, by a
+standard load before the run, only when neither the package nor the user cache holds it.
 
 What the code cannot supply, and what is done instead:
 

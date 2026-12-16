@@ -33,7 +33,9 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 
 Not saved: caches, handles of the GPU, and facts derived from the state (`Campaign::publish_facts` computes them again).
 The seasons run on the CPU on every machine; a graphics adapter only runs previews (`docs/modules/gpu.md`), so no device
-holds state of a campaign.
+holds state of a campaign. Two things a season changes in the weather of the package come back from the climate after a load
+(`Game::restore_weather`): the extra warming of the sandbox on the record days and, without a land-cover layer, the rise of
+CO2. The first preview after a load therefore shows what it showed before the save.
 
 A campaign is saved between two seasons only. The open plan before Next season is part of it.
 

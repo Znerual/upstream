@@ -134,7 +134,7 @@ impl SavedCampaign {
         if let (Some(nested), Some(sd)) = (self.cpu_nested, game.basin_mut().subdaily.as_mut()) {
             sd.nested = nested;
         }
-        game.restore_warming_offsets();
+        game.restore_weather();
         if let Some(mut l) = game.landscape.take() {
             if let Some(q) = l.quality.as_mut() {
                 q.after_restore(game.package());

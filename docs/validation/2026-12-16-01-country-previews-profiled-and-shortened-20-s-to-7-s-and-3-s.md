@@ -51,6 +51,10 @@ on both paths for Opponitz (300 + 20 seasons), Greimpersdorf (40 + 12) and the c
 season has the same hash with and without the GPU. GPU against CPU (`sim/upstream-gpu/tests/land.rs`): within the
 tolerances as before.
 
+Correction, later on 2026-12-16: these hashes cover the outflow of the game's basin, not the natural reference of the ecology. Its
+calendar ran a second day ahead after every 29 February, so its flow and the flow indices differed slightly from `9cd3b3a`
+from 1952 on. Found by the comparison with main after the merge of the campaign modes and fixed (next entry).
+
 **Flood record.** The GPU path had a record of its own (about 2.5 minutes at the first start of the country). The two records
 of the country agree within 1e-7 for the median of 89,984 annual maxima; 9 differ by more than 0.1 %, from three storms. The
 fitted flood of 2, 10 and 100 years differs by at most 1.4, 1.5 and 1.5 % (unit 614, 41 km2) and by more than 0.1 % in 7 units; on

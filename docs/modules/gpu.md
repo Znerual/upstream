@@ -135,11 +135,17 @@ balance of a season closed within 1e-3 mm; discharge KGE within 1e-6; glacier me
   and kept for the season (`preview_weather.rs`): 24 members read at most 96 of the about 300 seasons of the record. The
   ensemble without the action is the same for every action the player looks at within a season: its bands are kept under
   the SHA-256 of the whole serialised basin, the weather and the configuration (`preview_base.rs`), so every later
-  preview of the same state runs one ensemble instead of two.
+  preview of the same state runs one ensemble instead of two. The sandbox levers (`docs/modules/modes.md`) need no rule of
+  their own for the bands: more demand changes the basin, more warming the weather. The weather is dropped when the
+  warming lever moves, when a season writes the extra warming into the record days of the package
+  (`ClimateGame::warm_record_days`), and after a load; a record day the sandbox has already warmed gets only the
+  difference. `actions/preview_tests.rs` compares the preview after every such change with one computed from nothing kept.
 - **CPU path**: the members of both ensembles wait in one queue (`ensemble::run_set`), so that cores of different speed
   stay busy. On both paths the members allocate only the totals of the water use (`water_use/totals.rs`), not the record
   of every claim that the game shows, with the same bits.
-- **Flood record**: one record serves every machine, the one the package ships (section 6).
+- **Flood record**: one record serves every machine, the one the package ships (section 6), and every start year: a run that
+  starts in another year loads the standard campaign first only when neither the package nor the user cache holds the
+  record.
 - **Interface**: the loading screen shows "Computing on the CPU" or "Computing on the CPU, previews on <adapter>"; the About
   window has the row "Computing" (path, preview members, why) and the setting for the next start (Automatic, Graphics
   card, Processor). The preview note names the member count.
@@ -197,7 +203,7 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
 
 | Check | Result |
 |---|---|
-| CPU path against the base commit | bit-identical (Ybbs packages and country: daily outflow of every unit, preview bands) |
+| CPU path against the base commit | bit-identical (Ybbs packages and country: daily outflow of every unit, preview bands; since the merge of the campaign modes also the country state, the score, the facts of the map and, on the Ybbs, the whole saved state) |
 | GPU land phase, five synthetic configurations, four years, NVIDIA and Intel | daily outflow within 6e-7 of the peak, water balance error 9e-5 mm after four years |
 | Rain cascade on the GPU | the same hours as the CPU on every wet unit-day |
 | Glaciers on the GPU, four years with year ends | outflow within 3.5e-6 of the peak, melt within 1.5e-8, ice volume within 3.4e-8 |
@@ -228,7 +234,9 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   the package behind an `Arc` and a cancelled run at Next season; the key of `preview_base.rs` already tells whether the
   result fits.
 - **The natural reference of the ecology runs one calendar day ahead** of the game's basin: `Game::step_day` gives it the day of
-  the year after the model's step. Kept, because the CPU results should not change here.
+  the year after the model's step. Kept, because the CPU results should not change here. The effect is small: with the calendar
+  aligned the flow EQR of a reach moves by at most 0.001 (Ybbs) and 0.02 (country, four years), no class and no ecology index
+  changed in the runs compared (`docs/validation/`, 2026-12-16).
 - **5 km resolution** (about 3,400 units for Austria, 5 to 10 tiles each): the land kernel scales with lanes and is
   far from its limits (91 days of 29,000 lanes take 0.2 s including the read-back of 170 MB); what it needs
   from this core is the CPU side: the aquifer and routing per unit grow with the unit count, and the per-day CPU

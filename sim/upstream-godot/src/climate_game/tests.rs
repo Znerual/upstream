@@ -150,7 +150,7 @@ fn data() -> ClimateData {
     }
 }
 
-fn package() -> Package {
+pub(crate) fn package() -> Package {
     let (first, forcing) = synthetic_record();
     let n = forcing.len() / (UNITS * VARIABLES);
     let dates: Vec<Date> = (0..n)
@@ -216,12 +216,17 @@ fn record_end() -> Date {
 fn game(with_climate: bool) -> Game {
     let mut g = Game::new(package(), DEFAULT_WARMUP_YEARS).unwrap();
     if with_climate {
-        let start = g.current_date().unwrap().season_year();
-        let mut c = ClimateGame::new(data(), UNITS, start, record_end()).unwrap();
-        c.ensure_year(start).unwrap();
-        g.climate = Some(c);
+        attach_synthetic(&mut g);
     }
     g
+}
+
+/// Gives a game on the synthetic package its climate.
+pub(crate) fn attach_synthetic(g: &mut Game) {
+    let start = g.current_date().unwrap().season_year();
+    let mut c = ClimateGame::new(data(), UNITS, start, record_end()).unwrap();
+    c.ensure_year(start).unwrap();
+    g.climate = Some(c);
 }
 
 /// Plays seasons until the next season starts on or after `date`; returns the reports.
