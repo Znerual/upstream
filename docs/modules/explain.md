@@ -92,7 +92,8 @@ Without the model only measured terms are drawn. With rain and outflow measured,
 
 A hydrologist, a mayor, a farmers' spokesperson, a finance minister and an environmental advocate. A rule compares facts
 with numbers; a fact exists only when the player may know it, so a rule on an unmeasured quantity stays silent. The test
-`advice_never_uses_the_hidden_state` changes hidden state and expects the same advice.
+`advice_never_uses_the_hidden_state` checks that the facts on river, rain and groundwater are absent without a station or the
+model, and present with them.
 
 Unasked, the most urgent rule above the threshold speaks, and with it the most urgent rule on the same topic by somebody
 with another stance: at most two voices per season. A rule that has spoken is silent for six seasons. "Ask all five
