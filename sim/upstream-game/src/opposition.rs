@@ -73,6 +73,30 @@ pub fn adoption_probability(cfg: &Config, approval: f64, support: f64) -> f64 {
     o.max_probability / (1.0 + (-x).exp())
 }
 
+/// Approval and support that count in the vote on a motion. With camps (`politics`) the support is
+/// that of the country and of the government's camps together, and a partner's word weighs more.
+fn vote_terms(
+    cfg: &Config,
+    st: &CountryState,
+    def: &PolicyDef,
+    level: f64,
+    choice: Option<&str>,
+) -> (f64, f64) {
+    let approval = st.mean_approval(cfg);
+    let public = public_support(cfg, st, def, level, choice);
+    let Some(t) = cfg.politics.as_ref().filter(|_| st.politics.others_lead()) else {
+        return (approval, public);
+    };
+    let w = t.vote.motion_government_weight;
+    let own = crate::politics::agenda::government_support(cfg, st, def, level, choice);
+    let bonus = if st.politics.role == crate::politics::Role::Junior {
+        t.junior.motion_bonus
+    } else {
+        0.0
+    };
+    (approval + bonus, (1.0 - w) * public + w * own)
+}
+
 /// Checks a motion and says what it costs, its chance and what would be passed.
 pub fn motion(cfg: &Config, st: &CountryState, id: &str, ask: Ask) -> Result<Motion, String> {
     let def = cfg
@@ -109,8 +133,7 @@ pub fn motion(cfg: &Config, st: &CountryState, id: &str, ask: Ask) -> Result<Mot
             st.political_capital
         ));
     }
-    let approval = st.mean_approval(cfg);
-    let support = public_support(cfg, st, def, level, choice.as_deref());
+    let (approval, support) = vote_terms(cfg, st, def, level, choice.as_deref());
     let delay = match ask {
         Ask::Change { .. } => policy::law_delay(cfg, st, def),
         Ask::Repeal => 0,
@@ -170,7 +193,7 @@ pub fn capital_gain_factor(cfg: &Config, st: &CountryState) -> f64 {
     if st.in_opposition() {
         cfg.rules.opposition.capital_gain_factor
     } else {
-        1.0
+        crate::politics::capital_gain_factor(cfg, st)
     }
 }
 
