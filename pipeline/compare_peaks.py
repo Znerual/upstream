@@ -13,13 +13,13 @@ import csv
 import math
 import pathlib
 import statistics
-from functools import lru_cache
+from functools import cache
 
 CLASSES = [(0, 150), (150, 1000), (1000, 10000)]
 MIN_YEARS = 10
 
 
-@lru_cache(maxsize=None)
+@cache
 def annual_maxima(path: pathlib.Path) -> dict[int, float]:
     """Maximum per calendar year of an eHYD series (`dd.mm.yyyy hh:mm:ss; value` after the line `Werte:`)."""
     out: dict[int, float] = {}
@@ -50,14 +50,11 @@ def gauges(run: pathlib.Path, ehyd: pathlib.Path, first: int, last: int) -> list
         common = [y for y in sim if y in peak and day.get(y, 0.0) > 0.0 and sim[y][1] > 0.0]
         if hzb not in area or len(common) < MIN_YEARS:
             continue
-
-        def mean(values):
-            return sum(values) / len(common)
         out.append({"area": area[hzb],
                     "observed": statistics.median(peak[y] / day[y] for y in common),
                     "simulated": statistics.median(sim[y][0] / sim[y][1] for y in common),
-                    "peak": mean(sim[y][0] for y in common) / mean(peak[y] for y in common),
-                    "day": mean(sim[y][1] for y in common) / mean(day[y] for y in common)})
+                    "peak": sum(sim[y][0] for y in common) / sum(peak[y] for y in common),
+                    "day": sum(sim[y][1] for y in common) / sum(day[y] for y in common)})
     return out
 
 
@@ -78,12 +75,10 @@ def main():
                 part = [g for g in rows if low < g["area"] <= high]
                 if not part:
                     continue
-
-                def median(key):
-                    return statistics.median(g[key] for g in part)
+                median = {k: statistics.median(g[k] for g in part) for k in part[0]}
                 error = sum(abs(math.log(g["simulated"] / g["observed"])) for g in part) / len(part)
-                print(f"| {run.name} | {period} | {low} to {high:,} km2 | {len(part)} | {median('observed'):.2f} | "
-                      f"{median('simulated'):.2f} | {error:.3f} | {median('peak'):.2f} | {median('day'):.2f} |")
+                print(f"| {run.name} | {period} | {low} to {high:,} km2 | {len(part)} | {median['observed']:.2f} | "
+                      f"{median['simulated']:.2f} | {error:.3f} | {median['peak']:.2f} | {median['day']:.2f} |")
 
 
 if __name__ == "__main__":

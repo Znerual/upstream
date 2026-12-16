@@ -7,7 +7,8 @@ that changes simulation results in the Rust command line (`upstream-cli country 
 Usage: uv run --project pipeline python -I pipeline/build_country.py regions/<country>/country.toml
        [--steps terrain,network,...] [--force] [--out PACKAGE_DIR]
 Steps (default all, in this order): terrain (Copernicus GLO-90 mosaic, grid, country mask, lithology), network (cut
-points, domain, units), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
+points, domain, units), links (aquifer links of the units without those across groundwater divides, `[groundwater]
+divide_m`; also run by network), glaciers (outlines of the start inventory rasterised, band tables per unit), gauges (eHYD discharge of the validation gauges), climate (SPARTACUS national files per year,
 ERA5-Land lattice nodes, forcing package), boundaries (boundary table of the cuts), waterbodies (a landscape layer, see
 below; before the country runs, which place its lakes and reservoirs as the game does), regionalise (donor of every unit;
 parameter zones take their units), glacier_balance (precipitation factor of every glacier from a later inventory, with
