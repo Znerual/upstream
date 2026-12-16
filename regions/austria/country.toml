@@ -432,6 +432,11 @@ start_inventory = 1969
 # On the surface of 1969 (bands raised by the ice lost until `[glaciers] surface_inventory` of the region; the terrain
 # model is of the 2010s; docs/modules/snow-glacier.md, "Start geometry").
 start_surface = true
+# Ice thickness of the start geometry: volume-area scaling V = c A^gamma (km3, km2) of the Alps (Chen and Ohmura 1990, IAHS
+# Publ. 193, 127-135; 22.0 km3 in 1969, published 22.3 km3, Helfricht et al. 2019) and the relative thickness by
+# elevation of the mapped Austrian glaciers (docs/modules/snow-glacier.md, "Geometry that keeps its tongues").
+volume_scaling = [0.0285, 1.357]
+thickness_profile = "regions/austria/glacier_thickness.csv"
 # The package starts in 1950: the geometry stays as surveyed until the year end of 1969 (observed glaciers were near
 # balance in 1950 to 1969; docs/modules/snow-glacier.md, "Geometry before the survey").
 hold_until_survey = true
