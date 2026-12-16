@@ -31,10 +31,11 @@ pollution are means of seasons 7 to 12, pollution in multiples of the agreed lim
 | Slovenia | 0.056 | 0.054 | 1.010 / 0.991 | 14.62 / 14.62 |
 | Switzerland | 230 | 219 | 1.000 / 0.950 | 0.41 / 0.37 |
 
-Hungary lies downstream and owes nothing. The table asked for 80 % of the natural flow with 5 points of tolerance, which only hostile
-Czechia broke. It now asks for 95 % with 3 points: hostile Germany, Italy and Czechia break it, hostile Switzerland (0.950) and
-Slovakia (0.939) stay within the tolerance in these years. One season of Czechia falls to 0.784 without ill will, from the water use
-of its own towns and farms on small rivers; it would count as a breach. A pollution limit lowers what crosses the border by 8 to 28 %,
-except for Slovenia (below 0.1 %; its river is a brook of 0.06 m3/s). Czechia and Slovakia stay above the limit in spite of it, so
-they break the treaty in these years, and so would the player towards Hungary, Czechia, Slovakia and Slovenia; the Diplomacy window
-says so before the proposal. Full data sharing narrows the flow outlook to 0.877 of its width.
+Hungary, Slovakia and Slovenia lie downstream in the region table and owe nothing; only the player does there. The table asked for
+80 % of the natural flow with 5 points of tolerance, which only hostile Czechia broke. It now asks for 95 % with 3 points: hostile
+Germany, Italy and Czechia break it, hostile Switzerland (0.950) stays within the tolerance in these years. One season of Czechia
+falls to 0.784 without ill will, from the water use of its own towns and farms on small rivers; it would count as a breach. A
+pollution limit lowers what crosses the border by 28 % for Czechia, 11 % for Italy and 8 % for Germany and Switzerland; the rivers
+from Slovakia improve too (24 %), since part of their water comes from Czechia. Czechia stays above the limit in spite of it, so it
+breaks the treaty in these years, and so would the player towards Hungary (5.9), Czechia (2.8), Slovakia (1.25) and Slovenia (1.12);
+the Diplomacy window says so before the proposal. Full data sharing narrows the flow outlook to 0.877 of its width.
