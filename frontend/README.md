@@ -344,7 +344,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scripts/diplomacy.gd` | The Diplomacy window: neighbours, treaties in force and on offer with chance and reasons, payment, complaint, sanction, withdrawal (`UpstreamActions.diplomacy`, `plan_diplomacy`) |
 | `scripts/enforcement.gd` | The enforcement line and slider under each law in force of the Law window (`quote_enforcement`, `plan_enforcement`) |
 | `scripts/orders.gd` | The Projects page: works with Stop or Remove and their consequences, and the other orders of the open plan with a button that takes them back (`projects`, `quote_removal`, `other_orders`, `cancel_order`) |
-| `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the country's emissions and law, other countries, summits |
+| `scripts/climate_panel.gd` | Era badge (observed record or simulated weather) and the climate window: temperature, CO2, the Atlantic circulation (a sandbox with its collapse), the country's emissions and law, other countries, summits |
 | `scripts/smoke.gd`, `scripts/landscape_checks.gd` | Headless smoke test (run `smoke.gd`; `landscape_checks.gd` is its part, not runnable alone); landscape layers, quality views, land-use and wastewater orders |
 | `scripts/sites.gd`, `shaders/sites.gdshader` | Settlement and industry models (class `UpstreamSites`): always on the map, emphasised on a plate and coloured in the water use and quality views, picked by a click; map labels placed by priority without overlaps (main settlement of a municipality, industry clusters, the hovered site); history: towns grow in extent and houses rise out of the ground when a town grows, works open with a grow-in, stand derelict and then as brownfields after closing; the history control (year slider) in the legend of the water use view previews another year; the inspector shows opening and closing years with their source and a population chart; `sites_checks.gd` is their smoke test |
 | `scripts/landuse.gd` | Controls of the land-use, wastewater and treatment-train tools |
@@ -431,7 +431,7 @@ explanation and the setting of the slider or the choice in words, from `[policy.
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
 Mode of the run (`scripts/mode_screen.gd`, `docs/modules/modes.md`): an interactive start asks for it; `UPSTREAM_MODE=campaign:YEAR`,
-`scenario:ID` or `sandbox[:warming_k=2,demand_factor=3,emissions_path=ssp370,free_money=1,free_capital=1,all_knowledge=1]` sets it, `ask[:campaign|scenario|sandbox]`
+`scenario:ID` or `sandbox[:warming_k=2,demand_factor=3,emissions_path=ssp370,free_money=1,free_capital=1,all_knowledge=1,amoc=1,amoc_year=2030,amoc_strength=0.8]` sets it, `ask[:campaign|scenario|sandbox]`
 opens the start screen also in a screenshot run. Automated runs without it play the campaign to 2100. `UPSTREAM_PANEL=run` (or `run_end`,
 scrolled down) opens the Run window, `UPSTREAM_PLAY_ON=1` continues a completed run as free play, `UPSTREAM_SEED=N` sets the seed
 (1 in automated runs, a new one in every interactive game).

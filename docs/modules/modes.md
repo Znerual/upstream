@@ -180,13 +180,14 @@ No loss and no score; the top bar, the strip and the Run window say Sandbox. Lev
 |---|---|---|
 | Extra warming | -1 to +4 K | added to the warming of every season through the regional patterns per kelvin of the climate model; the CO2 level, the global temperature shown and the flood design statistics do not follow it |
 | Water demand | 0.25 to 20 times | factor on every demand |
+| Atlantic collapse | on, off; begin of the decline up to 2100; 20 to 100 % of the circulation lost | a collapse of the Atlantic overturning circulation over 50 years beside the warming: colder, and drier above all in summer (`climate-game.md`, section 3). It can be changed until the decline has begun, then it goes on |
 | World emissions | energy model, SSP1-2.6, SSP2-4.5 or SSP3-7.0 | baseline of the world; fixed at the start |
 | Free money | on, off | the fund never keeps a debt |
 | Free political capital | on, off | the capital is full every season |
 | All knowledge | on, off | every node of the knowledge tree; fixed at the start |
 
-A collapse of the Atlantic circulation and a cleared Amazon (`docs/brainstorm/game-loop.md`) are not offered: the model
-has no such process.
+A cleared Amazon (`docs/brainstorm/game-loop.md`) is not offered: the model has no such process. Campaigns and scenarios
+never have a collapse of the Atlantic circulation; the screen says that its probability is uncertain.
 
 ## 4. Debrief
 

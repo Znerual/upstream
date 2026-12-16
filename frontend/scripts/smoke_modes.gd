@@ -48,6 +48,45 @@ func _opposition(actions, sim) -> String:
 	return "no message about the vote"
 
 
+## A collapse of the Atlantic circulation that begins with the sandbox: the state in the climate window, the
+## message, the lever that is fixed from then on, and the line of the debrief.
+func _atlantic(actions, sim) -> String:
+	var info: Dictionary = actions.modes_info(DataPaths.package_dir(), Actions.regions_dir(), Actions.region())
+	var offered: Dictionary = info["sandbox"]["amoc"]
+	if offered.is_empty() or offered["probability"] == "":
+		return "not offered: %s" % info["sandbox"]
+	var climate = Native.make("UpstreamClimate")
+	climate.bind(sim)
+	var err := _load(actions, sim, {"mode": "sandbox"})
+	if err != "" or not climate.amoc().is_empty():
+		return "without the switch: %s %s" % [err, climate.amoc()]
+	err = _load(actions, sim, {"mode": "sandbox", "amoc": true, "amoc_year": info["first_year"], "amoc_strength": 0.9})
+	if err != "":
+		return err
+	var levers: Dictionary = actions.run_status()["levers"]
+	if not levers["amoc"] or levers["amoc_strength"] != 0.9:
+		return "levers %s" % levers
+	if not actions.advance_season():
+		return actions.last_error()
+	var told := false
+	for m in actions.outcome()["messages"]:
+		if String(m["text"]).contains("Atlantic"):
+			print("Atlantic: ", m["text"])
+			told = true
+	var a: Dictionary = climate.amoc()
+	if not told or a["lost"] <= 0.0 or a["seasons"].size() != 4 or a["seasons"][0]["temperature_k"] >= 0.0:
+		return "told %s, state %s" % [told, a]
+	# It has begun: switching it off does nothing.
+	actions.set_sandbox_levers({"amoc": false})
+	var status: Dictionary = actions.run_status()
+	if not status["levers"]["amoc"] or not status["sandbox"]["amoc_begun"]:
+		return "a collapse under way can be switched off: %s" % status["levers"]
+	for e in actions.debrief()["events"]:
+		if String(e["text"]).contains("Atlantic"):
+			return ""
+	return "the debrief does not name it"
+
+
 func _run() -> int:
 	# An election is drawn at random: the test is about the modes, not about a defeat.
 	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")
@@ -120,5 +159,8 @@ func _run() -> int:
 		return _fail("sandbox state: %s, %s" % [status, actions.treasury()])
 	if not actions.set_sandbox_levers({"demand_factor": 1.0}):
 		return _fail("the sandbox levers cannot be changed")
+	err = _atlantic(actions, sim)
+	if err != "":
+		return _fail("Atlantic collapse: " + err)
 	print("SMOKE MODES OK")
 	return 0

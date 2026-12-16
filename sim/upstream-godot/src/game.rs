@@ -442,7 +442,7 @@ impl Game {
     }
 
     /// After a restore: what the seasons already played changed in the weather of the package beside
-    /// its days, the sandbox warming of the record days and the rise of CO2 (`advance_season`), so
+    /// its days, the sandbox levers on the record days and the rise of CO2 (`advance_season`), so
     /// that a preview before the next season reads the same weather.
     pub(crate) fn restore_weather(&mut self) {
         let Some(c) = self.climate.as_ref() else {
@@ -1227,6 +1227,7 @@ impl Game {
             // season that lies after the record (climate_game.rs, time.rs).
             let ready = climate.ensure_year(start.season_year()).and_then(|()| {
                 climate.warm_record_days(&mut self.package, self.cursor, end_exclusive);
+                climate.weaken_record_days(&mut self.package, self.cursor, end_exclusive);
                 climate.extend(&mut self.package, self.knowledge.seed, end_exclusive)
             });
             if let Err(e) = ready {

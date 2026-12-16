@@ -508,6 +508,9 @@ pub struct SandboxLevers {
     pub free_capital: bool,
     /// Every knowledge node is owned from the start (also those of later years).
     pub all_knowledge: bool,
+    /// A collapse of the Atlantic overturning circulation (`regions/common/amoc.toml`).
+    #[serde(default)]
+    pub amoc: Option<upstream_sim::amoc::Collapse>,
 }
 
 impl Default for SandboxLevers {
@@ -519,6 +522,7 @@ impl Default for SandboxLevers {
             free_money: false,
             free_capital: false,
             all_knowledge: false,
+            amoc: None,
         }
     }
 }

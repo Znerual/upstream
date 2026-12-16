@@ -20,6 +20,8 @@
 //!   other quantities stay. `--regional-out` also writes the regional ensemble itself (precipitation
 //!   and the mean temperature as `t_min` and `t_max`). With `--balance driver` (default) the
 //!   regional runs of one driving model are averaged first, so that each driver counts once.
+//! - `upstream-cli climate amoc --data DIR --out FILE`: the regional change for a collapse of the Atlantic
+//!   circulation (see amoc_cmd.rs).
 //! - `upstream-cli climate gmt --obs FILE --scenario FILE [--until YEAR] [--window N] [--first YEAR]`:
 //!   the global temperature of the game: observed, FaIR and the spliced series, per year.
 //! - `upstream-cli climate emissions --rcmip-emissions FILE --rcmip-forcing FILE --primap FILE --out DIR
@@ -90,6 +92,7 @@ pub fn run(sub: &str, rest: &[String]) -> Result<(), String> {
         "fit" => fit_command(&options),
         "perturb" => perturb(&options),
         "pet" => pet_table(&options),
+        "amoc" => crate::amoc_cmd::run(&options),
         other => Err(format!("unknown climate subcommand {other:?}")),
     }
 }

@@ -53,6 +53,7 @@
 //! - [`snapshot`]: saving and restoring the state of running models beside their static data.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
+pub mod amoc;
 pub mod assembly;
 pub mod basin;
 pub mod border_diversion;

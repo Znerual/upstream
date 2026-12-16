@@ -1096,6 +1096,13 @@ impl Campaign {
         }
         progress.stage(Stage::Views, "climate of the game");
         crate::climate_game::attach_path(&mut game, package_dir, baseline)?;
+        if let Some(climate) = game.climate.as_mut() {
+            // The collapse of the Atlantic circulation that a sandbox may choose (no region: none).
+            climate.set_amoc_model(crate::climate_game::amoc::AmocModel::load(
+                regions_dir,
+                region,
+            )?);
+        }
         if let Some(saved) = saved {
             progress.within(0.5, || "putting the saved state back".into());
             saved.restore(&mut campaign, &mut game)?;
@@ -2721,6 +2728,13 @@ impl Campaign {
             {
                 messages.push(Message { kind, text });
             }
+            if let Some(text) = climate.amoc_message(date.season_year()) {
+                self.note_amoc(date, &text);
+                messages.push(Message {
+                    kind: "climate".into(),
+                    text,
+                });
+            }
         }
         self.finish_research(game, &mut messages);
         let fired: Vec<String> = turn
@@ -3211,9 +3225,14 @@ impl Campaign {
                 .history
                 .get_or_insert_with(|| {
                     let co2_rise = |year| p.pet_co2_rise(year);
-                    Arc::new(PreviewYears::record(p, p.dates.len(), |_, _| 0.0, co2_rise))
+                    Arc::new(PreviewYears::record(
+                        p,
+                        p.dates.len(),
+                        |_, _| Default::default(),
+                        co2_rise,
+                    ))
                 })
-                .view(p, &[])),
+                .view(p, &[], None)),
         }
     }
 

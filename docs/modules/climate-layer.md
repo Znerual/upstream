@@ -6,7 +6,8 @@ Modules in `sim/upstream-sim/src/`: `fair.rs` (FaIR simple climate model), `pgw.
 function), `world_emissions.rs` (world emissions bookkeeping and the yearly run). Command line:
 `upstream-cli climate patterns|patterns-monthly|patterns-regional|gmt|perturb` (`sim/upstream-cli/src/climate_cmd.rs`). Pipeline step
 `climate_patterns`. Part 2 (integration) is described from "Integration of the layer" on. Not yet done in
-module 7: land-use kernels, ENSO and AMOC.
+module 7: land-use kernels and ENSO. The collapse of the Atlantic overturning circulation (AMOC) is a term of its own beside
+the pattern scaling: `amoc.rs`, `upstream-cli climate amoc`, described in `climate-game.md`, section 3.
 
 ## Role
 

@@ -49,6 +49,7 @@
 //! `--val Y0-Y1`, `--evals N`, `--seed N`.
 
 mod albedo_cmd;
+mod amoc_cmd;
 mod assemble_cmd;
 mod climate_cmd;
 mod co2_pet;
