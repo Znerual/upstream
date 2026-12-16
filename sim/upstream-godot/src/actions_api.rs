@@ -211,6 +211,10 @@ fn action_of(kind: &str, d: &VarDictionary, units: usize) -> Result<Action, Stri
                 .ok_or_else(|| format!("unknown recharge kind {kind}"))?,
             capacity_m3d: f(d, "capacity_m3d", 1000.0),
         },
+        "desalination" => Action::Desalination {
+            unit: unit_arg(d, "unit", units)?,
+            capacity_m3d: f(d, "capacity_m3d", 5000.0),
+        },
         "fish_pass" => Action::FishPass {
             unit: unit_arg(d, "unit", units)?,
             barriers: 0.0,
@@ -638,6 +642,7 @@ impl UpstreamActions {
         d.set("season_index", i64::from(s.season));
         d.set("debt_meur", s.debt_meur);
         d.set("political_capital", s.political_capital);
+        d.set("maintenance_level", c.maintenance_level());
         d.set("credibility", s.credibility);
         // Government or opposition (`upstream_game::opposition`), and the year of the next
         // election (held before its spring; 0: none before the end of the run).
@@ -780,6 +785,7 @@ impl UpstreamActions {
                 d.set("uid", i64::from(p.uid));
                 d.set("label", &g(&p.label));
                 d.set("planned", p.planned);
+                d.set("leaving", p.leaving);
                 d.set("building", p.building);
                 d.set("seasons_left", i64::from(p.seasons_left));
                 d.set("condition", p.condition);
@@ -818,7 +824,7 @@ impl UpstreamActions {
                 d.to_variant()
             })
             .collect();
-        for s in &game.knowledge.network.stations {
+        for s in game.knowledge.network.open() {
             if let upstream_sim::observe::stations::Location::Unit(unit) = s.location {
                 let mut d = VarDictionary::new();
                 d.set("unit", unit as i64);

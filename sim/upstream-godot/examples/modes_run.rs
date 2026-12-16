@@ -13,7 +13,8 @@
 //! `UPSTREAM_DEV_KEEP_OFFICE=1` takes them out and plays on after a loss.
 //! `UPSTREAM_RUNS_LAWS` replaces the laws of the strategy, `UPSTREAM_RUNS_DEBT` the share of the GDP up
 //! to which it borrows, `UPSTREAM_RUNS_BUDGET=1` prints budgets.
-//! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions.
+//! `UPSTREAM_RUNS_EVERY=N` prints every Nth season, `UPSTREAM_RUNS_DEBRIEF=1` the decisions
+//! and the summits.
 
 use std::path::Path;
 
@@ -51,13 +52,22 @@ struct Strategy {
     laws: Vec<(String, f64, i32)>,
 }
 
-/// Share of its baseline emissions that the strategy pledges to cut, once it has a law that cuts
-/// them (a missed pledge costs standing); `UPSTREAM_RUNS_PLEDGE` for tuning.
-fn pledge() -> f64 {
-    std::env::var("UPSTREAM_RUNS_PLEDGE")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0.02)
+/// Default pledge: what the laws of the strategy deliver on the Ybbs every five years to 2100. Measured
+/// with seeds 1 to 3 (mean standing): 2 % 47.5, 5 % 48.4, 10 % 41.7, 30 % 24.2, the
+/// cut of the last five years 48.4, staying away 44.3 (`docs/modules/modes.md`).
+const PLEDGE: f64 = 0.05;
+
+/// Cut the strategy pledges at a summit once it has a law that cuts emissions (a missed pledge
+/// costs standing). `UPSTREAM_RUNS_PLEDGE` for tuning: a fixed cut, a negative number to stay away,
+/// or `recent`, the cut of the last five years.
+fn pledge(climate: &upstream_godot::climate_game::ClimateGame) -> Option<f64> {
+    let recent = || climate.recent_change(5).map(|c| (-c).max(0.0));
+    let cut = match std::env::var("UPSTREAM_RUNS_PLEDGE").ok().as_deref() {
+        None => Some(PLEDGE),
+        Some("recent") => recent(),
+        Some(v) => v.parse().ok(),
+    };
+    cut.filter(|c| *c > 0.0)
 }
 
 /// `UPSTREAM_RUNS_LAWS=id=share@year,...` replaces the laws of the strategy (tuning).
@@ -115,7 +125,8 @@ impl Strategy {
             && let Some(cl) = g.climate.as_mut()
             && cl.summit_open()
         {
-            cl.set_pledge(Some(pledge()));
+            let cut = pledge(cl);
+            cl.set_pledge(cut);
         }
         let limit = debt_limit() * c.state().gdp_meur_year;
         let mut room = 0.15 * (limit - c.state().debt_meur);
@@ -356,6 +367,12 @@ fn main() {
                 println!(
                     "    {} {} {} {:.1} MEUR {} in effect {} {:?}",
                     d.season, d.year, d.kind, d.cost_meur, d.text, d.in_effect, d.outcomes
+                );
+            }
+            for x in g.climate.iter().flat_map(|c| c.summits()) {
+                println!(
+                    "    summit {}: pledge {:?} achieved {:?} standing {:.1} change {:?}",
+                    x.year, x.pledge, x.achieved, x.reputation, x.standing_change
                 );
             }
         }

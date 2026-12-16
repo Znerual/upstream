@@ -118,6 +118,10 @@ pub struct TreatyInstance {
     pub threshold: f64,
     /// The neighbour broke the treaty in the last season (true state, not necessarily known).
     pub neighbour_violating: bool,
+    /// The player could tell whether the neighbour kept the treaty in the last season
+    /// (`diplomacy::check_treaties`).
+    #[serde(default)]
+    pub neighbour_known: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

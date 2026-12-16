@@ -731,7 +731,12 @@ pub fn inspect(input: &FrameInput, frame: &Frame, unit: usize) -> Inspection {
                         .types
                         .get(&s.type_id)
                         .map_or(s.type_id.as_str(), |t| t.name.as_str());
-                    format!("measured by station {} ({name})", s.id)
+                    let whose = if s.shared {
+                        ", shared by the neighbour"
+                    } else {
+                        ""
+                    };
+                    format!("measured by station {} ({name}{whose})", s.id)
                 }
                 None => "measured".to_string(),
             }

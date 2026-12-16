@@ -195,6 +195,9 @@ pub enum Event {
         year: i32,
     },
     PledgeEvaluated {
+        /// The pledged cut (0 to 1).
+        #[serde(default)]
+        cut: f64,
         achieved_ratio: f64,
         reputation_delta: f64,
     },
@@ -737,9 +740,10 @@ pub fn resolve_turn(
             } else {
                 1.0
             };
-            let delta = diplomacy::pledge_reputation_delta(cfg, ratio);
+            let delta = diplomacy::pledge_reputation_delta(cfg, p.cut, ratio);
             st.reputation = (st.reputation + delta).clamp(0.0, 100.0);
             events.push(Event::PledgeEvaluated {
+                cut: p.cut,
                 achieved_ratio: ratio,
                 reputation_delta: delta,
             });
@@ -1363,6 +1367,7 @@ mod tests {
             expires_season: 1000,
             threshold: 0.8,
             neighbour_violating: false,
+            neighbour_known: false,
         });
         let mut s = calm();
         s.borders = vec![BorderObs {
@@ -1374,6 +1379,8 @@ mod tests {
             pollution_in: 0.1,
             pollution_out: 0.1,
             joint_release_share: 0.5,
+            flow_measured: false,
+            quality_measured: false,
         }];
         let blind = run(&cfg, &st, &s, &Decisions::default());
         assert!(

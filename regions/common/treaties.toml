@@ -9,15 +9,19 @@
 # imported cholera cases caught by the border health checks (docs/modules/quality.md).
 # obligor_cost and beneficiary_gain are utility points in the neighbour's response function
 # (diplomacy.rs); tolerance is the shortfall (share of threshold) accepted before a violation.
+# explain: what the treaty binds and gives, shown in the Diplomacy window.
 # trust_gain: trust points per season while all parties comply.
 # All values estimated game design; treaty kinds from docs/design.md section 3.7.
 
 [[treaty]]
 id = "min_flow"
 name = "Minimum border flow"
+explain = "Whoever lies upstream lets at least 95 % of the natural flow pass the border, averaged over a season."
 kind = "min_border_flow"
-threshold = 0.8
-tolerance = 0.05
+# A neighbour that breaks its word keeps 5 to 20 % of the flow (diversion_max): at 80 % no breach could be proven.
+# On the country map of Austria the player passed 95 % or more of the natural flow in every season of 1950 to 1952.
+threshold = 0.95
+tolerance = 0.03
 duration_seasons = 80
 obligor_cost = 18.0
 beneficiary_gain = 15.0
@@ -28,6 +32,7 @@ source = "Game design; kind from docs/design.md 3.7."
 [[treaty]]
 id = "data_partial"
 name = "Data sharing, partial"
+explain = "The gauges on the rivers that enter your country report to you, the outlook of the flow is narrower, and trust no longer fades. Each side sees whether the other keeps the treaties."
 kind = "data_sharing"
 threshold = 1.0
 tolerance = 0.0
@@ -41,6 +46,7 @@ source = "Game design; Mekong-style partial sharing, docs/design.md 3.7."
 [[treaty]]
 id = "data_full"
 name = "Data sharing, full"
+explain = "Like partial data sharing, with the water quality of the border rivers as well, a still narrower outlook and faster growing trust."
 kind = "data_sharing"
 threshold = 2.0
 tolerance = 0.0
@@ -54,6 +60,7 @@ source = "Game design; Danube-style full sharing, docs/design.md 3.7."
 [[treaty]]
 id = "joint_dam"
 name = "Joint dam operation"
+explain = "A dam run together releases a fixed share of its water to the partner."
 kind = "joint_dam"
 threshold = 0.3
 tolerance = 0.05
@@ -67,6 +74,7 @@ source = "Game design; kind from docs/design.md 3.7."
 [[treaty]]
 id = "pollution_limit"
 name = "Pollution limit at the border"
+explain = "Nitrate and phosphorus in the rivers at the border stay below the agreed limit; a neighbour that owes it spares fertiliser and cleans its sewage one step better."
 kind = "pollution_limit"
 threshold = 1.0
 tolerance = 0.05
@@ -80,6 +88,7 @@ source = "Game design; kind from docs/design.md 3.7."
 [[treaty]]
 id = "health_checks"
 name = "Border health checks"
+explain = "Screening at the border catches most imported cholera cases."
 kind = "health_checks"
 threshold = 0.7
 tolerance = 0.0

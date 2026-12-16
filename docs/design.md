@@ -133,6 +133,9 @@ Few levers, centred on data sharing and benefit sharing:
 - Compliance is observable only through own or shared monitoring.
 - Trade, side payments, aid, joint projects; complaints, tariffs, sanctions.
 - Global climate summits with emission pledges and reputation.
+- Status (2026-12-16): the Diplomacy window offers minimum border flow, pollution limits, partial and full data
+  sharing, health checks, side payments, complaints, sanctions and withdrawal (`modules/society.md`). Not built: joint
+  dam operation (no dam of two countries in the simulation), aquifer caps, flood warning, aid.
 
 ### 3.8 Win, lose, modes
 

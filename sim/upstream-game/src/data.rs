@@ -306,6 +306,8 @@ pub enum TreatyKind {
 pub struct TreatyDef {
     pub id: String,
     pub name: String,
+    /// What the treaty binds and gives, for the player.
+    pub explain: String,
     pub kind: TreatyKind,
     pub threshold: f64,
     pub tolerance: f64,
@@ -503,6 +505,23 @@ pub struct DiplomacyRules {
     pub source: String,
 }
 
+/// What the treaties about the rivers of the border measure and do (`[border]` of `rules.toml`).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BorderRules {
+    /// Concentrations at the border that count as pollution index 1, mg N/L and mg P/L.
+    pub nitrate_limit_mg_n_l: f64,
+    pub phosphorus_limit_mg_l: f64,
+    /// Factor on the nitrogen surplus of a neighbour's fields while it keeps a pollution limit.
+    pub agreed_surplus_factor: f64,
+    /// Factor on the width of the flow outlook when the neighbours upstream share part of their
+    /// data, and when they share all of it.
+    pub outlook_partial: f64,
+    pub outlook_full: f64,
+    pub status: Status,
+    pub source: String,
+}
+
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SummitRules {
@@ -511,6 +530,10 @@ pub struct SummitRules {
     pub reputation_gain: f64,
     pub reputation_free_rider: f64,
     pub reputation_start: f64,
+    /// Cut of the emissions within one interval that counts as fully ambitious (0 to 1).
+    pub full_cut: f64,
+    /// Standing lost when a fully ambitious pledge is missed entirely.
+    pub shortfall_loss: f64,
     pub status: Status,
     pub source: String,
 }
@@ -682,6 +705,7 @@ pub struct Rules {
     pub day_zero: DayZeroRules,
     pub unrest: UnrestRules,
     pub diplomacy: DiplomacyRules,
+    pub border: BorderRules,
     pub summit: SummitRules,
     pub score: ScoreRules,
     pub network: NetworkRules,
@@ -1041,6 +1065,7 @@ impl Config {
             ("day_zero", &r.day_zero.source),
             ("unrest", &r.unrest.source),
             ("diplomacy", &r.diplomacy.source),
+            ("border", &r.border.source),
             ("summit", &r.summit.source),
             ("score", &r.score.source),
             ("network", &r.network.source),

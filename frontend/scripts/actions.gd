@@ -6,11 +6,13 @@ extends RefCounted
 ## Tools (kind strings of the Rust API): reservoir, wells, pipeline, treatment, station,
 ## flood_protection, land_use, wastewater, wetland, floodplain (or polder), storm_water, soil_care,
 ## hydropower, hydropower_upgrade, pumped_storage, fish_pass, hazard_protection, infiltration_basin, injection_well,
-## bank_filtration.
+## bank_filtration, desalination.
 
 signal tool_changed
 signal selection_changed
 signal season_played
+## An order was given or taken back outside the Projects page (climate window).
+signal orders_changed
 
 const DataPaths := preload("res://scripts/data_paths.gd")
 const REGIONS_ENV := "UPSTREAM_REGIONS"
@@ -23,6 +25,9 @@ const TOOLS := [
 	{"id": "wells", "name": "Wells", "param": "capacity_m3d", "min": 250.0, "max": 5000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
 	{"id": "pipeline", "name": "Pipeline", "param": "capacity_m3d", "min": 100.0, "max": 5000.0, "step": 100.0, "default": 500.0, "unit": "m3/day"},
 	{"id": "treatment", "name": "Plant", "param": "capacity_m3d", "min": 250.0, "max": 10000.0, "step": 250.0, "default": 1000.0, "unit": "m3/day"},
+	# Fresh water from the sea or brackish groundwater; shown when the map has either (package file
+	# saline.csv).
+	{"id": "desalination", "name": "Desalination", "param": "capacity_m3d", "min": 1000.0, "max": 100000.0, "step": 1000.0, "default": 10000.0, "unit": "m3/day", "needs": "saline"},
 	{"id": "station", "name": "Station", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
 	# Levees and walls of one unit: protect its flood-zone people to the design return period.
 	{"id": "flood_protection", "name": "Levees", "param": "", "min": 0.0, "max": 0.0, "step": 1.0, "default": 0.0, "unit": ""},
@@ -166,6 +171,8 @@ func tool_available(id: String) -> bool:
 			return api.hazard_status().get("available", false)
 		"aquifer":
 			return api.recharge_available()
+		"saline":
+			return api.desalination_available()
 	return true
 
 
@@ -218,7 +225,7 @@ func params(hover_unit := -1) -> Dictionary:
 	var def := tool_def(tool)
 	var p := {}
 	match tool:
-		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage", "infiltration_basin", "injection_well", "bank_filtration":
+		"reservoir", "wells", "treatment", "hydropower", "hydropower_upgrade", "pumped_storage", "infiltration_basin", "injection_well", "bank_filtration", "desalination":
 			p["unit"] = picked["unit"] if picked["unit"] >= 0 else hover_unit
 			p[def["param"]] = capacity
 			p.merge(landuse.extra_params(tool))

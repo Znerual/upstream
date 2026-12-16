@@ -626,7 +626,7 @@ fn border_factors_reach_the_boundary_inflows() {
     let factor = |g: &Game| g.basin().boundary.as_ref().unwrap().inflows[0].factor;
     assert!((factor(&g) - 1.0).abs() < 1e-12);
     let mut ls = g.landscape.take().unwrap();
-    ls.set_border_factors(g.basin_mut(), &[("germany".into(), 0.5)]);
+    ls.set_border_factors(g.basin_mut(), &[("germany".into(), 0.5)], |_| true);
     g.landscape = Some(ls);
     assert!((factor(&g) - 0.5).abs() < 1e-12);
     let out = c.advance(&mut g).unwrap();

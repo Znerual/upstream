@@ -387,6 +387,13 @@ pub struct Station {
     pub reference: Option<f64>,
     pub seasons_since_maintenance: u32,
     pub failed: bool,
+    /// The station belongs to a neighbour that shares its data: it costs the player nothing.
+    #[serde(default)]
+    pub shared: bool,
+    /// No longer in use (removed, or the neighbour stopped sharing). It keeps its place in the
+    /// list because the ids and the error draws of the others depend on it.
+    #[serde(default)]
+    pub closed: bool,
 }
 
 /// The monitoring network of the player.
@@ -429,8 +436,22 @@ impl Network {
             reference,
             seasons_since_maintenance: 0,
             failed: false,
+            shared: false,
+            closed: false,
         });
         Ok(id)
+    }
+
+    /// The stations in use.
+    pub fn open(&self) -> impl Iterator<Item = &Station> {
+        self.stations.iter().filter(|s| !s.closed)
+    }
+
+    /// Takes a station out of use.
+    pub fn close(&mut self, station: usize) {
+        if let Some(s) = self.stations.get_mut(station) {
+            s.closed = true;
+        }
     }
 
     /// Replaces the type of a station, for example after a rating campaign. Maintenance
@@ -457,7 +478,7 @@ impl Network {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.stations.is_empty()
+        self.open().next().is_none()
     }
 
     /// Persistent error draws of a station channel: relative and absolute factors, unit

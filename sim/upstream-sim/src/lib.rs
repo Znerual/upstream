@@ -16,6 +16,7 @@
 //! - [`groundwater`]: single-layer unconfined aquifer on a cell network (implicit, CG).
 //! - [`karst`]: two-store karst aquifer (conduits and matrix) feeding springs.
 //! - [`lakes`]: lake and reservoir water balance, weir outflow, reservoir operating rules.
+//! - [`border_diversion`]: water a neighbour keeps at the reaches of the border
 //! - [`boundary`]: inflows from outside the modelled network (gauge, neighbour model, treaty flow).
 //! - [`waterbodies`]: region table of lakes and reservoirs, parameter derivation, placement by year.
 //! - [`ecology`]: ecological status of river reaches after the WFD (pressure-based elements, one-out-all-out).
@@ -54,6 +55,7 @@
 
 pub mod assembly;
 pub mod basin;
+pub mod border_diversion;
 pub mod boundary;
 pub mod calibrate;
 pub mod catchment;

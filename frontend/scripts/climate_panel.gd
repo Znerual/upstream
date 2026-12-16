@@ -27,7 +27,6 @@ const TEMP_COLOR := Style.SERIES_WARM
 const PLUME_COLOR := Color(Style.SERIES_WARM, 0.22)
 const CUT_COLOR := Style.INK
 const WINDOW_WIDTH := 800.0
-const PLEDGES := [-1.0, 0.1, 0.2, 0.3, 0.5]
 
 ## Kind of the climate law of the player (regions/common/policies.toml, kind carbon_price, as
 ## `UpstreamActions.policies` names it). The electricity mix, the hydropower laws and the wind and
@@ -325,10 +324,12 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 			info.text = Style.units(err)
 			info.add_theme_color_override("font_color", BAD)
 		else:
+			controller.orders_changed.emit()
 			_fill())
 	if law["planned"]:
 		_button(buttons, "Cancel queued change", func():
 			api.unplan_policy(id)
+			controller.orders_changed.emit()
 			_fill())
 
 
@@ -356,18 +357,7 @@ func _fill_summit() -> void:
 	var s: Dictionary = climate.summits()
 	if s.get("open", false):
 		_label(_body, "A summit is open. Pledge a cut of your emissions; the pledge is judged at the next summit, and staying away costs standing. The pledge is handed over when the season ends.", 13, WARN, true)
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 6)
-		_body.add_child(row)
-		for p in PLEDGES:
-			var text := "Stay away" if p < 0.0 else "Pledge %.0f %%" % (100.0 * p)
-			var pick := func():
-				climate.set_pledge(p)
-				_fill()
-			var b := _button(row, text, pick, true)
-			b.set_pressed_no_signal(absf(s["plan"] - p) < 1e-9)
-		if s["plan"] < 0.0:
-			_label(_body, "No pledge chosen: you count as a free rider.", 12, BAD)
+		_fill_pledge(float(s["plan"]))
 	else:
 		_label(_body, "No summit is open. Summits are held every five years.", 13, DIM_TEXT)
 	for x in s.get("summits", []):
@@ -375,7 +365,55 @@ func _fill_summit() -> void:
 		var result := ""
 		if x["pledge"] >= 0.0:
 			result = ", not yet judged" if x["achieved"] < 0.0 else ", %.0f %% fulfilled" % (100.0 * x["achieved"])
-		_label(_body, "%d: %s%s (standing %.0f)" % [x["year"], pledge, result, x["reputation"]], 12, DIM_TEXT)
+			if x.has("standing_change"):
+				result += ", standing %+.0f" % x["standing_change"]
+		_label(_body, "%d: %s%s (standing then %.0f of 100)" % [x["year"], pledge, result, x["reputation"]], 12, DIM_TEXT)
+
+
+## The pledge of an open summit: a slider, what the pledge would do to the standing when it is kept,
+## half kept or missed, what staying away costs, and what the country managed lately.
+func _fill_pledge(plan: float) -> void:
+	if controller == null:
+		return
+	var api = controller.api
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	_body.add_child(row)
+	var slider := HSlider.new()
+	slider.name = "Pledge"
+	slider.min_value = 0.01
+	slider.max_value = 0.6
+	slider.step = 0.01
+	slider.value = plan if plan > 0.0 else 0.1
+	slider.custom_minimum_size = Vector2(260, 20)
+	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(slider)
+	var level := _label(row, "", 13, SIM_COLOR)
+	var effect := _label(_body, "", 12, TEXT, true)
+	var q: Dictionary = api.pledge_outlook(0.1)
+	if q.has("recent"):
+		_label(_body, "Over the last five years your emissions changed by %+.0f %%." % (100.0 * q["recent"]), 12, DIM_TEXT, true)
+	var show := func():
+		var o: Dictionary = api.pledge_outlook(slider.value)
+		level.text = Style.units("A cut of %.0f %% in five years" % (100.0 * slider.value))
+		effect.text = Style.units("Your standing in the world at the next summit: kept %+.1f, half kept %+.1f, missed %+.1f; staying away %+.1f. A small promise earns little." % [o["kept"], o["half"], o["missed"], o["away"]])
+	slider.value_changed.connect(func(_v: float): show.call())
+	show.call()
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 8)
+	_body.add_child(buttons)
+	_button(buttons, "Pledge this cut", func(): _pledge(slider.value))
+	if plan > 0.0:
+		_button(buttons, "Stay away instead", func(): _pledge(-1.0))
+		_label(_body, "Pledged when the season ends: a cut of %.0f %%." % (100.0 * plan), 12, WARN)
+	else:
+		_label(_body, "No pledge chosen: you stay away, and that costs standing.", 12, BAD)
+
+
+func _pledge(cut: float) -> void:
+	climate.set_pledge(cut)
+	controller.orders_changed.emit()
+	_fill()
 
 
 func _fill_weight(st: Dictionary) -> void:

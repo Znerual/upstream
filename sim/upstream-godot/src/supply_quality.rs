@@ -236,6 +236,9 @@ pub struct SupplyQuality {
     /// and the lead of the connection programme act only on governed units; a unit abroad keeps
     /// the loads of no law and the sewer share of the calendar year.
     governed: Vec<bool>,
+    /// Factor on the farm nitrogen surplus of every unit abroad (empty: 1), from the pollution
+    /// limits its country keeps.
+    foreign_surplus: Vec<f64>,
     /// Whether the supply chain (drinking water per node) is attached.
     pub supply: bool,
     /// Distances between the units along the river network, km (mobility of the cholera
@@ -534,6 +537,7 @@ impl SupplyQuality {
             fertiliser_multiplier: 1.0,
             road_salt_multiplier: 1.0,
             governed: Vec::new(),
+            foreign_surplus: Vec::new(),
             supply: false,
             distances_km: Vec::new(),
             year: i32::MIN,
@@ -572,6 +576,21 @@ impl SupplyQuality {
     pub fn set_governed(&mut self, governed: &[bool]) {
         if self.governed != governed {
             self.governed = governed.to_vec();
+            self.dirty = true;
+        }
+    }
+
+    /// Factor per unit that the player does not govern, below 1 where the neighbour keeps a pollution
+    /// limit: it scales the nitrogen surplus of the farms and the phosphorus that leaves the fields,
+    /// and the sewage plants clean one level better than they otherwise would.
+    pub fn set_foreign_surplus(&mut self, factors: &[f64]) {
+        let now = |u: usize| self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+        if factors
+            .iter()
+            .enumerate()
+            .any(|(u, f)| (f - now(u)).abs() > 1e-12)
+        {
+            self.foreign_surplus = factors.to_vec();
             self.dirty = true;
         }
     }
@@ -693,13 +712,21 @@ impl SupplyQuality {
             let (fertiliser, road_salt, sewer) = if self.is_governed(u) {
                 (self.fertiliser_multiplier, self.road_salt_multiplier, rate)
             } else {
-                (1.0, 1.0, calendar_rate)
+                let abroad = self.foreign_surplus.get(u).copied().unwrap_or(1.0);
+                (abroad, 1.0, calendar_rate)
             };
-            let levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut levers = self.land_levers.get(u).copied().unwrap_or([0.0; 4]);
+            let mut plants = self.plants[u].clone();
+            if !self.is_governed(u) && fertiliser < 1.0 {
+                levers[1] = 1.0 - (1.0 - levers[1]) * fertiliser;
+                for p in &mut plants {
+                    p.level = p.level.better();
+                }
+            }
             self.unit_sources[u] = UnitSources {
                 people: self.pop.get(u).copied().unwrap_or(0.0),
                 sewer_connection: sewer,
-                plants: self.plants[u].clone(),
+                plants,
                 industry: industrial[u],
                 plant_scale: if reference > 0.0 {
                     self.pop.get(u).copied().unwrap_or(0.0) / reference
@@ -1213,6 +1240,7 @@ upstream_sim::snapshot! { SupplyQuality {
         fertiliser_multiplier: f64,
         road_salt_multiplier: f64,
         governed: Vec<bool>,
+        #[serde(default)] foreign_surplus: Vec<f64>,
         supply: bool,
         year: i32,
         dirty: bool,

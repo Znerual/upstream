@@ -316,6 +316,28 @@ impl Hydro {
         self.player.push((uid, self.fleet.plants.len() - 1));
     }
 
+    /// Takes a plant or an upgrade the player built (project `uid`) out of the fleet again: a new
+    /// plant no longer operates (its place stays, the others keep theirs), an upgraded one returns
+    /// to its earlier capacity and design flow.
+    pub fn remove_player_plant(&mut self, uid: u32, capacity_mw: f64, upgrade: bool) {
+        let Some(k) = self.player.iter().position(|(u, _)| *u == uid) else {
+            return;
+        };
+        let i = self.player.remove(k).1;
+        let p = &mut self.fleet.plants[i];
+        let now = p.plant.capacity_mw;
+        let old = now - capacity_mw;
+        if upgrade && old > 1e-6 {
+            p.plant.capacity_mw = old;
+            p.design_flow_m3s *= old / now;
+            let built = (self.player_share[i] * now - capacity_mw).max(0.0);
+            self.player_share[i] = (built / old).min(1.0);
+        } else {
+            p.plant.year = Some(i32::MAX);
+            p.plant.capacity_mw = 0.0;
+        }
+    }
+
     fn national_at(&self, year: i32, season: usize) -> (f64, f64) {
         if let Some(r) = self
             .national

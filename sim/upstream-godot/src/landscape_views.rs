@@ -788,7 +788,7 @@ pub fn extra_rows(
 fn tap_water(game: &Game, unit: usize, n: &upstream_sim::quality::supply::NodeSeason) -> String {
     use upstream_sim::observe::stations::{Location, Measurand};
     let k = &game.knowledge;
-    let lab = k.network.stations.iter().find_map(|s| {
+    let lab = k.network.open().find_map(|s| {
         let t = k.network.types.get(&s.type_id)?;
         let c = t
             .channels
