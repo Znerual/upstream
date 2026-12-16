@@ -28,6 +28,9 @@
 //!   (`hydropower_cmd::Recorder`: national generation per year and per plant). With
 //!   `--reservoir-storage <csv>` the mean storage of every reservoir by calendar month from 1993
 //!   (a check of the seasonal operation).
+//!   With `--hourly <rain_cascade.toml>` the hourly step of the game runs in every unit, and
+//!   `--peaks-out CSV` then writes the annual flood peaks at the gauges (`country_peaks.rs`).
+//!   `--unit-flow-out CSV` writes the mean water balance of every unit (`unit_flow.rs`).
 //! - `calibrate <units_dir> --zone <name> --cal-gauges <hzb,...> --params <start file> --out <dir>
 //!   [--calibrate N] [--seed S] [--bounds name=lo:hi,...]` and the options of `run`: a parameter
 //!   zone calibrated inside the country model (`country_zone.rs`).

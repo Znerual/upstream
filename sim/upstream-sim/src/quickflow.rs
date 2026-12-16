@@ -13,7 +13,10 @@
 //! 2. **Upper-zone quick flow** passes its own store with the calibrated coefficient `k0` first.
 //!    The daily model has already delayed it, so the hourly store takes the water that *entered*
 //!    the daily store ([`store_input`]), not what left it: routing the daily outflow through
-//!    `24 k0` hours once more (the version of 2026-11-25) delays it twice.
+//!    `24 k0` hours once more (the version of 2026-11-25) delays it twice. The daily store takes
+//!    the day's input at once and releases `1 - exp(-1/k0)` of it on the same day; an hourly store
+//!    with `24 k0` hours receives it over the day and releases less. Its coefficient is therefore
+//!    the one with the same first-day release for an even input ([`even_input_k`]).
 //! 3. **Karst**: in the karst share of the unit both feed the conduits (`crate::karst`), an hourly
 //!    reservoir with the calibrated conduit coefficient.
 //! 4. **Network**: the hourly quick flow of the units upstream passes every reach by
@@ -58,6 +61,8 @@ pub struct QuickDay {
 pub struct QuickPaths {
     /// Lag of the overland and channel path inside every unit, hours.
     pub surface_lag_h: Vec<f64>,
+    /// `k0_days` of every unit and the hourly coefficient made from it ([`even_input_k`]).
+    upper_k: Vec<(f64, f64)>,
     /// Upper-zone store of the daily model above its threshold at the end of the last day, mm.
     daily_upper_mm: Vec<f64>,
     /// Hourly stores: upper zone (mm), conduits (mm), overland and channel path (m3).
@@ -109,6 +114,24 @@ pub fn store_input(out: f64, k_days: f64, left_before: f64) -> (f64, f64) {
     ((full - left_before).max(0.0), full * (1.0 - a))
 }
 
+/// Storage coefficient (days) of a continuous linear reservoir that releases on a day the same share
+/// of an input spread evenly over it as the daily store with `k_days`, which takes the whole input
+/// before its release: `1 - K (1 - exp(-1/K)) = 1 - exp(-1/k)`.
+pub fn even_input_k(k_days: f64) -> f64 {
+    let kept = (-1.0 / k_days.max(1e-9)).exp();
+    // K (1 - exp(-1/K)) grows with K and lies above exp(-1/K): the root is below k.
+    let (mut low, mut high) = (0.0, k_days.max(1e-6));
+    for _ in 0..40 {
+        let mid = 0.5 * (low + high);
+        if mid * (1.0 - (-1.0 / mid).exp()) < kept {
+            low = mid;
+        } else {
+            high = mid;
+        }
+    }
+    0.5 * (low + high)
+}
+
 /// Hours of an infiltration excess `excess` (mm) of a day with the hourly rain `rain` (mm): the
 /// rain above one capacity `f` (mm/h) with `sum (rain_h - f)+ = excess`, the effective capacity
 /// of the unit's mosaic of surfaces. All of the rain when the excess is as large.
@@ -141,6 +164,7 @@ impl QuickPaths {
         let n = surface_lag_h.len();
         Self {
             surface_lag_h,
+            upper_k: vec![(0.0, 0.0); n],
             daily_upper_mm: vec![0.0; n],
             upper_mm: vec![0.0; n],
             conduit_mm: vec![0.0; n],
@@ -184,8 +208,11 @@ impl QuickPaths {
         };
         let excess_h = excess_hours(rain_mm, excess);
         let other = (q.surface_mm - excess).max(0.0);
+        if self.upper_k[u].0 != q.k0_days {
+            self.upper_k[u] = (q.k0_days, even_input_k(q.k0_days));
+        }
         let (upper_k, conduit_k, surface_k) = (
-            reservoir_factors(24.0 * q.k0_days),
+            reservoir_factors(24.0 * self.upper_k[u].1),
             reservoir_factors(24.0 * q.conduit_k_days),
             reservoir_factors(self.surface_lag_h[u]),
         );
@@ -288,7 +315,7 @@ crate::snapshot! { QuickPaths {
         mean_m3s: Vec<f64>,
         days: u64,
     }
-    fixed { surface_lag_h, slope }
+    fixed { surface_lag_h, upper_k, slope }
 } }
 
 #[cfg(test)]
@@ -346,6 +373,27 @@ mod tests {
         // Without a delay the input is the outflow.
         let (found, left) = store_input(5.0, 0.0, 0.0);
         assert!((found - 5.0).abs() < 1e-12 && left.abs() < 1e-12);
+    }
+
+    /// The hourly upper zone releases an even input day by day as the daily store does, and the two
+    /// hold the same water at the end of every day.
+    #[test]
+    fn the_hourly_upper_zone_follows_the_daily_one_for_an_even_input() {
+        let k = even_input_k(1.0);
+        assert!((k * (1.0 - (-1.0 / k).exp()) - (-1.0f64).exp()).abs() < 1e-9);
+        assert!(even_input_k(0.0) < 1e-6);
+        for k0 in [0.5f64, 1.0, 2.0, 5.0] {
+            let a = 1.0 - (-1.0 / k0).exp();
+            let k = even_input_k(k0);
+            assert!(k > 0.0 && k < k0);
+            let (decay, gain) = reservoir_factors(24.0 * k);
+            let mut hourly = 0.0;
+            let out: f64 = (0..24)
+                .map(|_| reservoir_step(&mut hourly, 1.0, decay, gain))
+                .sum();
+            assert!((out - 24.0 * a).abs() < 1e-6, "{k0}: {out} {}", 24.0 * a);
+            assert!((hourly - 24.0 * (1.0 - a)).abs() < 1e-6);
+        }
     }
 
     #[test]
