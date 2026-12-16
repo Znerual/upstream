@@ -3597,7 +3597,7 @@ msgstr "Schließt aus"
 
 #: frontend/scripts/politics.gd
 msgid "{n} political capital"
-msgstr "{1} politisches Kapital"
+msgstr "{1#} politisches Kapital"
 
 #: frontend/scripts/politics.gd
 msgid "Govern with the {camp}"

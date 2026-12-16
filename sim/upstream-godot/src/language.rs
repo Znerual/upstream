@@ -748,7 +748,10 @@ impl Catalogue {
         // "{} trusts you" over "good relations, Germany trusts you": it would take the list for a name.
         // Such a reading counts only when the parts of the list are not better.
         let mut loose: Option<Reading> = None;
-        let comma = text.find(", ");
+        let comma = [", ", " | ", "; ", " · "]
+            .iter()
+            .filter_map(|s| text.find(s))
+            .min();
         let begins = match small.as_bytes() {
             [a, b, ..] => self.begins.get(&[*a, *b]).map_or(&[][..], Vec::as_slice),
             _ => &[],

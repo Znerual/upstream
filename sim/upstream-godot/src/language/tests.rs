@@ -99,6 +99,29 @@ fn a_bracket_without_words_is_no_entry() {
 }
 
 #[test]
+fn the_figures_of_the_top_bar() {
+    let c = german(&[
+        (
+            "%s  |  Political capital %.0f  |  Stations %d",
+            "{1}  |  Politisches Kapital {2}  |  Messstellen {3}",
+        ),
+        ("{n} political capital", "{1#} politisches Kapital"),
+        ("Political capital %.0f", "Politisches Kapital {1}"),
+        ("Stations %d", "Messstellen {1}"),
+        ("Reserve %s", "Rücklage {1}"),
+        ("In coalition", "In einer Koalition"),
+    ]);
+    assert_eq!(
+        c.translate("Reserve 7.04  |  Political capital 38  |  Stations 0  |  In coalition"),
+        "Rücklage 7,04  |  Politisches Kapital 38  |  Messstellen 0  |  In einer Koalition"
+    );
+    assert_eq!(
+        c.translate("14 political capital"),
+        "14 politisches Kapital"
+    );
+}
+
+#[test]
 fn dates_are_written_the_german_way() {
     assert_eq!(german_numbers("(1950-03-01, 2.5 mm)"), "(1.3.1950, 2,5 mm)");
     assert_eq!(german_numbers("2026-12-16-04"), "2026-12-16-04");
