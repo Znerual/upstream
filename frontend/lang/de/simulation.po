@@ -133,7 +133,7 @@ msgstr "zwischen {1} und {2}"
 
 #: sim/upstream-godot/src/actions/debrief.rs
 msgid "{n} broke the treaty \"{t}\" in {} season{} {years}; nothing measured it."
-msgstr "{1} brach das Abkommen „{2}“ in {3} {3|Jahreszeit|Jahreszeiten} {5}; niemand hat es gemessen."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} brach das Abkommen „{2}“ in {3} {3|Jahreszeit|Jahreszeiten} {5}; niemand hat es gemessen."
 
 #: sim/upstream-godot/src/actions/desalination.rs
 msgid "a desalination plant needs sea water or a brackish aquifer; this unit has neither"
@@ -165,7 +165,7 @@ msgstr "salzigem Grundwasser"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "no river crosses the border with {} on this map"
-msgstr "auf dieser Karte quert kein Fluss die Grenze zu {1}"
+msgstr "auf dieser Karte quert kein Fluss die Grenze zu {1|Slovakia=der Slowakei|Switzerland=der Schweiz}"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "no dam on this map is run by two countries"
@@ -265,7 +265,7 @@ msgstr "schlechte Beziehungen"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{name} trusts you"
-msgstr "Vertrauen von {1}"
+msgstr "Vertrauen von {1|Slovakia=der Slowakei|Switzerland=der Schweiz}"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "little trust in you"
@@ -285,43 +285,43 @@ msgstr "die Ausgleichszahlung"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "what the treaty costs {name}"
-msgstr "was das Abkommen {1} kostet"
+msgstr "was das Abkommen {1|Slovakia=die Slowakei|Switzerland=die Schweiz} kostet"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "what the treaty gives {name}"
-msgstr "was das Abkommen {1} bringt"
+msgstr "was das Abkommen {1|Slovakia=der Slowakei|Switzerland=der Schweiz} bringt"
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{n} signed the treaty \"{t}\"."
-msgstr "{1} hat das Abkommen „{2}“ unterzeichnet."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} hat das Abkommen „{2}“ unterzeichnet."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{n} refused the treaty \"{t}\"; better relations or a side payment may help."
-msgstr "{1} lehnt das Abkommen „{2}“ ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} lehnt das Abkommen „{2}“ ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "The treaty \"{t}\" with {n} has run out. It can be proposed again."
-msgstr "Das Abkommen „{1}“ mit {2} ist abgelaufen. Es kann neu vorgeschlagen werden."
+msgstr "Das Abkommen „{1}“ mit {2|Slovakia=der Slowakei|Switzerland=der Schweiz} ist abgelaufen. Es kann neu vorgeschlagen werden."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{n} breaks the treaty \"{t}\" by {:.0} %. You can prove it: complain in the Diplomacy window."
-msgstr "{1} verletzt das Abkommen „{2}“ um {3} %. Das ist beweisbar: Beschwerde im Fenster Diplomatie."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} verletzt das Abkommen „{2}“ um {3} %. Das ist beweisbar: Beschwerde im Fenster Diplomatie."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{n} noticed that you break the treaty \"{t}\": its trust in you falls."
-msgstr "{1} hat bemerkt, dass das Abkommen „{2}“ gebrochen wird: Das Vertrauen sinkt."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} hat bemerkt, dass das Abkommen „{2}“ gebrochen wird: Das Vertrauen sinkt."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "Your complaint against {n} was upheld."
-msgstr "Die Beschwerde gegen {1} hatte Erfolg."
+msgstr "Die Beschwerde gegen {1|Slovakia=die Slowakei|Switzerland=die Schweiz} hatte Erfolg."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "Your complaint against {n} was dismissed: you could not prove a breach."
-msgstr "Die Beschwerde gegen {1} wurde abgewiesen: Der Verstoß war nicht zu beweisen."
+msgstr "Die Beschwerde gegen {1|Slovakia=die Slowakei|Switzerland=die Schweiz} wurde abgewiesen: Der Verstoß war nicht zu beweisen."
 
 #: sim/upstream-godot/src/actions/diplomacy.rs
 msgid "{n} imposes trade sanctions on you for breaking a treaty."
-msgstr "{1} verhängt Handelssanktionen wegen eines gebrochenen Abkommens."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} verhängt Handelssanktionen wegen eines gebrochenen Abkommens."
 
 #: sim/upstream-godot/src/actions/ecology.rs
 msgid "river status"
@@ -605,27 +605,27 @@ msgstr "Entfernt: {1}"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Treaty proposed to {n}: {t}, with {side_payment_meur:.1} million EUR"
-msgstr "Abkommen an {1} vorgeschlagen: {2}, mit {3} Mio. EUR"
+msgstr "Abkommen an {1|Slovakia=die Slowakei|Switzerland=die Schweiz} vorgeschlagen: {2}, mit {3} Mio. EUR"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Treaty proposed to {n}: {t}"
-msgstr "Abkommen an {1} vorgeschlagen: {2}"
+msgstr "Abkommen an {1|Slovakia=die Slowakei|Switzerland=die Schweiz} vorgeschlagen: {2}"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Payment of {meur:.1} million EUR to {}"
-msgstr "Zahlung von {1} Mio. EUR an {2}"
+msgstr "Zahlung von {1} Mio. EUR an {2|Slovakia=die Slowakei|Switzerland=die Schweiz}"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Complaint against {}"
-msgstr "Beschwerde gegen {1}"
+msgstr "Beschwerde gegen {1|Slovakia=die Slowakei|Switzerland=die Schweiz}"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Sanction against {} for {seasons} seasons"
-msgstr "Sanktion gegen {1} für {2} Jahreszeiten"
+msgstr "Sanktion gegen {1|Slovakia=die Slowakei|Switzerland=die Schweiz} für {2} Jahreszeiten"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Treaty left: {t} with {n}"
-msgstr "Abkommen verlassen: {1} mit {2}"
+msgstr "Abkommen verlassen: {1} mit {2|Slovakia=der Slowakei|Switzerland=der Schweiz}"
 
 #: sim/upstream-godot/src/actions/orders.rs
 msgid "Treaty proposed to"
@@ -1341,7 +1341,7 @@ msgstr "Krankheitsausbruch: {1} Tote pro 100.000."
 
 #: sim/upstream-godot/src/actions.rs
 msgid "Cholera outbreak in {}: imported cases are likely. Border health checks and treated drinking water protect the country."
-msgstr "Choleraausbruch in {1}: Eingeschleppte Fälle sind wahrscheinlich. Gesundheitskontrollen an der Grenze und aufbereitetes Trinkwasser schützen das Land."
+msgstr "Choleraausbruch in {1|Slovakia=der Slowakei|Switzerland=der Schweiz}: Eingeschleppte Fälle sind wahrscheinlich. Gesundheitskontrollen an der Grenze und aufbereitetes Trinkwasser schützen das Land."
 
 #: sim/upstream-godot/src/actions.rs
 msgid "Cholera epidemic: {c:.0} cases and {deaths_per_100k:.1} deaths per 100,000 this season. Chlorinate or treat the supply, order boil-water notices (public-health law) and invest in care."
@@ -1445,11 +1445,11 @@ msgstr "Unruhen nach langer Zeit mit sehr niedriger Zustimmung"
 
 #: sim/upstream-godot/src/actions.rs
 msgid "Border health checks agreed with {}: most cholera cases from there are now caught at the border."
-msgstr "Gesundheitskontrollen mit {1} vereinbart: Die meisten Cholerafälle von dort werden jetzt an der Grenze erkannt."
+msgstr "Gesundheitskontrollen mit {1|Slovakia=der Slowakei|Switzerland=der Schweiz} vereinbart: Die meisten Cholerafälle von dort werden jetzt an der Grenze erkannt."
 
 #: sim/upstream-godot/src/actions.rs
 msgid "{} refused border health checks; better relations or a side payment may help."
-msgstr "{1} lehnt Gesundheitskontrollen ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
+msgstr "{1|Slovakia=Die Slowakei|Switzerland=Die Schweiz} lehnt Gesundheitskontrollen ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
 
 #: sim/upstream-godot/src/actions.rs
 msgid "rain and snowfall"
@@ -2813,7 +2813,7 @@ msgstr "im Mittel {1} von 100"
 
 #: sim/upstream-godot/src/ownership.rs
 msgid "unit {u} belongs to {name}: foreign units are simulated, not governed"
-msgstr "Teilgebiet {1} gehört zu {2}: Ausländische Teilgebiete werden simuliert, nicht regiert"
+msgstr "Teilgebiet {1} gehört zu {2|Slovakia=der Slowakei|Switzerland=der Schweiz}: Ausländische Teilgebiete werden simuliert, nicht regiert"
 
 #: sim/upstream-godot/src/recharge_view.rs
 msgid "{:.0} m3/day when clean; {}; {:.0} thousand m3 of river surplus recharged so far"
@@ -2861,7 +2861,7 @@ msgstr "sobald eine Messstelle steht"
 
 #: sim/upstream-godot/src/research_info.rs
 msgid "Narrows the {} band of previews to {:.0} %"
-msgstr "Verengt den Bereich {1} der Vorschau auf {2} %"
+msgstr "Macht die Vorschau genauer: {1} auf {2} %"
 
 #: sim/upstream-godot/src/research_info.rs
 msgid "(only for basins of at least {:.0} km2)"
@@ -3221,7 +3221,7 @@ msgstr "Grundwasserleiter"
 
 #: sim/upstream-godot/src/views/table.rs
 msgid "a station: {}"
-msgstr "eine Messstelle: {1}"
+msgstr "{1}"
 
 #: sim/upstream-godot/src/views/table.rs
 msgid "needs: {}"
@@ -3537,7 +3537,7 @@ msgstr "kein Gipfel ist offen"
 
 #: sim/upstream-game/src/turn.rs
 msgid "sanction by {}"
-msgstr "Sanktion von {1}"
+msgstr "Sanktion von {1|Slovakia=der Slowakei|Switzerland=der Schweiz}"
 
 #: sim/upstream-game/src/world_events.rs
 msgid "approval points"

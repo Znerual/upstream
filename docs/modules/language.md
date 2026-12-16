@@ -62,7 +62,7 @@ The source text keeps its own placeholders (`%d`, `%.1f`, `{}`, `{:.1}`, `{name}
 | `{1}`, `{2}` | The first, second placeholder of the source, in any order |
 | `{1#}` | As `{1}`, and the entry fits only if it is a number |
 | `{1\|Ort\|Orte}` | The first text if placeholder 1 is the number 1, else the second |
-| `{1\|won=gewonnen\|lost=verloren\|=offen}` | By the English insert; the last is for all others |
+| `{1\|won=gewonnen\|lost=verloren\|=offen}` | By the English insert; the last is for all others. Without it, all others show the translated insert: `{1\|Switzerland=der Schweiz}` gives "der Schweiz", "Italien" |
 
 A source that puts an "s" behind a word with `%s` keeps that placeholder; leave it out of the German text.
 
@@ -92,6 +92,6 @@ German in `language.rs` (`german_numbers`) and needs a switch for a language wit
   figures, the names of graphics cards, and names that a player gave to a save.
 - The walk covers the states it opens. A rare message of the simulation is covered by `language.py` alone, which knows
   its sentence but not every combination of inserts.
-- German nouns in an insert keep the nominative. An entry must be worded so that this is right ("Versprechen an {1}").
+- German nouns in an insert keep the nominative and take no article; only countries with an article have a choice. An entry must be worded so that this is right ("Versprechen an {1}").
 - In German the top bar often takes two rows at 1440 pixels.
 - The German text was written by the developer and has not been read by a second person.

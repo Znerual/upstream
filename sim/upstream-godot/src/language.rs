@@ -591,7 +591,7 @@ impl Catalogue {
     /// Proper names that need no translation.
     pub fn add_names<'a>(&mut self, names: impl IntoIterator<Item = &'a str>) {
         self.names
-            .extend(names.into_iter().map(|n| lower(&plain(n.trim()))));
+            .extend(names.into_iter().map(|n| key(&plain(n.trim()))));
         self.cache.borrow_mut().clear();
         self.parts.borrow_mut().clear();
     }
@@ -676,7 +676,7 @@ impl Catalogue {
         {
             return (german_numbers(text), 0);
         }
-        if self.names.contains(&small) {
+        if self.names.contains(&ungrouped(&small)) {
             return (text.to_string(), 0);
         }
         // References stay as they were published.
@@ -748,10 +748,9 @@ impl Catalogue {
         // "{} trusts you" over "good relations, Germany trusts you": it would take the list for a name.
         // Such a reading counts only when the parts of the list are not better.
         let mut loose: Option<Reading> = None;
-        let comma = [", ", " | ", "; ", " · "]
-            .iter()
-            .filter_map(|s| text.find(s))
-            .min();
+        let marks = [", ", " | ", "; ", " · ", ". "];
+        let comma = marks.iter().filter_map(|s| text.find(s)).min();
+        let last_comma = marks.iter().filter_map(|s| text.rfind(s)).max();
         let begins = match small.as_bytes() {
             [a, b, ..] => self.begins.get(&[*a, *b]).map_or(&[][..], Vec::as_slice),
             _ => &[],
@@ -779,9 +778,14 @@ impl Catalogue {
                 small,
                 depth,
             };
+            let n = t.kinds.len();
             let swallows = t.fixed[0].is_empty()
                 && t.kinds[0] == Kind::Text
-                && comma.is_some_and(|c| small.find(&t.fixed[1]).is_some_and(|f| c < f));
+                && comma.is_some_and(|c| small.find(&t.fixed[1]).is_some_and(|f| c < f))
+                || t.fixed[n].is_empty()
+                    && t.kinds[n - 1] == Kind::Text
+                    && last_comma
+                        .is_some_and(|c| small.rfind(&t.fixed[n - 1]).is_some_and(|f| c > f));
             let before = swallows.then(|| lay.best.clone());
             self.fit(t, &whole, t.fixed[0].len(), &mut lay);
             if let Some(before) = before {
@@ -801,7 +805,11 @@ impl Catalogue {
             best = loose;
         }
         // A headline or a list item has lost the full stop of its entry.
-        if best.1 > 0 && depth <= 3 && text.contains(' ') && text.ends_with(char::is_alphanumeric) {
+        if best.1 > 0
+            && depth <= 3
+            && text.contains(' ')
+            && text.ends_with(|c: char| c.is_alphanumeric() || c == ')')
+        {
             let (out, cost) =
                 self.read_new(&format!("{text}."), &format!("{small}."), MAX_DEPTH - 1);
             if cost < best.1 {
@@ -856,7 +864,17 @@ impl Catalogue {
             let Some(insert) = text.source.get(begin..end) else {
                 return;
             };
+            // "%s%s": a sign before a number, or two parts that meet between words.
+            let joined = next.is_empty() && !last;
+            let inside = |c: char| c.is_alphanumeric() || c == '.' || c == ',';
             let fits = match t.kinds[k] {
+                _ if joined
+                    && insert.ends_with(inside)
+                    && text.source[end..].starts_with(inside) =>
+                {
+                    false
+                }
+                Kind::Text if joined && insert.chars().count() == 1 => true,
                 Kind::Number => is_number(insert),
                 // A sign alone ("•") is no part of a sentence.
                 Kind::Text => {

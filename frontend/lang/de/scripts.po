@@ -2309,7 +2309,7 @@ msgstr "Abkommen"
 
 #: frontend/scripts/health.gd
 msgid "Cholera risk of %s: %.0f on a scale of 0 to 100 (chance and size of its outbreaks)."
-msgstr "Cholerarisiko von {1}: {2} auf einer Skala von 0 bis 100 (Wahrscheinlichkeit und Größe seiner Ausbrüche)."
+msgstr "{1}: Cholerarisiko {2} auf einer Skala von 0 bis 100 (Wahrscheinlichkeit und Größe der Ausbrüche)."
 
 #: frontend/scripts/health.gd
 msgid "outbreak (%d seasons)"

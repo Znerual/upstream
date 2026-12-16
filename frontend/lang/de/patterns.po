@@ -681,3 +681,15 @@ msgstr "{1}  |  Politisches Kapital {2}  |  Zustimmung {3}  |  Messstellen {4}  
 
 msgid "Political capital %.0f"
 msgstr "Politisches Kapital {1}"
+
+msgid "%d saved campaigns"
+msgstr "{1} gespeicherte Kampagnen"
+
+msgid "%d saved campaign"
+msgstr "{1} gespeicherte Kampagne"
+
+msgid "Next level needs: %s"
+msgstr "Nächste Stufe braucht: {1}"
+
+msgid "Locked: needs: %s"
+msgstr "Gesperrt, braucht: {1}"

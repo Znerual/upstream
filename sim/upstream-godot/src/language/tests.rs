@@ -81,8 +81,16 @@ fn a_list_is_not_taken_for_a_name() {
         ("Speaks for it: %s.", "Dafür spricht: {1}."),
         ("good relations", "gute Beziehungen"),
         ("{name} trusts you", "Vertrauen von {1}"),
+        (
+            "what the treaty gives {name}",
+            "was das Abkommen {1} bringt",
+        ),
         ("Germany", "Deutschland"),
     ]);
+    assert_eq!(
+        c.translate("Speaks for it: what the treaty gives Germany, good relations."),
+        "Dafür spricht: was das Abkommen Deutschland bringt, gute Beziehungen."
+    );
     assert_eq!(
         c.translate("Speaks for it: good relations, Germany trusts you."),
         "Dafür spricht: gute Beziehungen, Vertrauen von Deutschland."
@@ -118,6 +126,33 @@ fn the_figures_of_the_top_bar() {
     assert_eq!(
         c.translate("14 political capital"),
         "14 politisches Kapital"
+    );
+}
+
+#[test]
+fn a_sign_before_a_number_does_not_cut_it() {
+    let c = german(&[
+        ("%s%s this season", "{1}{2} in dieser Jahreszeit"),
+        ("%s M EUR", "{1} Mio. EUR"),
+    ]);
+    assert_eq!(
+        c.translate("+1.53 M EUR this season"),
+        "+1,53 Mio. EUR in dieser Jahreszeit"
+    );
+}
+
+#[test]
+fn a_message_without_its_full_stop() {
+    let c = german(&[
+        (
+            "Wells in unit {u} are full (maximum {:.0}).",
+            "Die Brunnen von Teilgebiet {1} sind voll (höchstens {2}).",
+        ),
+        ("%s; and %d more.", "{1}; und {2} weitere."),
+    ]);
+    assert_eq!(
+        c.translate("Wells in unit 3 are full (maximum 5); and 2 more."),
+        "Die Brunnen von Teilgebiet 3 sind voll (höchstens 5); und 2 weitere."
     );
 }
 
