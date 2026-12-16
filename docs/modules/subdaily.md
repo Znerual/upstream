@@ -79,7 +79,11 @@ Mays 1988, Applied Hydrology, section 8.5):
    excess; the rest follows the hours of the rain, melt is even over the day.
 2. **Upper-zone quick flow** passes a store with the calibrated `k0`, then the reservoir of point 1. The input of the
    store is the water that entered the daily store, recovered from its outflow. The scheme of point 4 sends the outflow
-   of the daily store through `24 k0` hours once more, which delays it twice.
+   of the daily store through `24 k0` hours once more, which delays it twice. The coefficient of the hourly store is not
+   `k0` itself (2026-12-16): the daily store takes the day's input at once and releases `1 - exp(-1/k0)` of it on the same
+   day, an hourly store fed over the day releases less. `quickflow::even_input_k` gives the coefficient `K` with the same
+   release for an even input, `1 - K (1 - exp(-1/K)) = 1 - exp(-1/k0)` (`k0` = 2 days: `K` = 0.9 days); both stores then hold
+   the same water at the end of such a day.
 3. **Karst**: in the karst share of a unit both components pass the conduits with the calibrated conduit coefficient.
 4. **Network**: the hourly quick flow of the units upstream passes each reach by Muskingum-Cunge with the channel
    geometry of `upstream_sim::channel` (celerity `(5/3) v` at the mean discharge of the run so far, renewed once a year;

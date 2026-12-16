@@ -39,7 +39,7 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
 
   | Cut point | Why | Inflow series | Neighbour |
   |---|---|---|---|
-  | Danube at Neu-Ulm, above the Iller | the Danube from the Black Forest and the Swabian Jura (7,578 km2; the box holds 3,405 km2 of it) | GKD Neu-Ulm from November 1953; before, Guenzburg scaled to Neu-Ulm | germany |
+  | Danube at Neu-Ulm, above the Iller | the Danube from the Black Forest and the Swabian Jura (the box holds 3,405 km2 of it) | GKD Neu-Ulm (7,578 km2) minus the Iller at Wiblingen from November 1970; before, Neu-Ulm (from November 1953) and Guenzburg, scaled | germany |
   | Woernitz at Harburg | Franconian Jura, no Austrian water | GKD Harburg from 1939 | germany |
   | Altmuehl at Beilngries | Franconian Jura | GKD Beilngries from November 1984; Eichstaett scaled before | germany |
   | Naab at Heitzenhofen | Upper Palatinate, 5,426 km2 | GKD Heitzenhofen from 1920 | germany |
@@ -55,6 +55,10 @@ page is the design and the stage plan; the validation numbers are in `docs/valid
   `pipeline/gkd_download.py`). A scaled fallback is the fallback gauge's series times the ratio of the means over
   the days both have (`boundary::fit_scale`): Hohenau times 0.47 for the March above the Thaya, for example. Days
   without any series (the March before 1977) get the mean of the same day of year (`docs/modules/boundaries.md`).
+  The gauge Neu-Ulm lies below the mouth of the Iller, which the model simulates. Until 2026-12-16 its whole record entered
+  the model, and the Iller (54 m3/s) twice; the records show it: daily changes correlate at 0.95 with those at Wiblingen,
+  Neu-Ulm is never below Wiblingen, and Neu-Ulm (122 m3/s) with the Guenz, Mindel, Zusam, Brenz and Woernitz (43 m3/s) leaves 27 m3/s
+  for the ungauged 2,000 km2 above Donauwoerth (192 m3/s), while with the Iller added the sum exceeds the gauge.
 - **Foreign stretches in the domain.** The Bavarian Danube from Neu-Ulm to Passau with the Iller (Breitach water of
   the Kleinwalsertal), the Lech with the Wertach (Tyrolean Lech and Vils), the Isar without the Amper (Scharnitz,
   Leutasch, Loisach from Ehrwald, the Karwendel valleys) and the tributaries without a usable gauge near the mouth

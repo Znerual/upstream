@@ -18,6 +18,26 @@ every cell to its drain level. `StepBalance::link_flow` reports the flow of ever
 carries nitrate and solids with it, `docs/modules/quality.md`). Managed recharge (`docs/modules/managed-recharge.md`)
 adds the water of basins, injection wells and bank filtration to the recharge of the cell the day after it was taken.
 
+### 1.1 Groundwater divides (country model, 2026-12-16)
+
+One head per unit hides the ridge between two valleys: the water table rises under it, and the groundwater divides where
+the surface water does (Toth 1963, Journal of Geophysical Research 68, 4795-4812: under pronounced relief local flow systems
+drain to the nearest valley). With a link across the ridge a headwater whose river lies higher loses water through the
+mountain. The donor sets do not know such losses, because their catchments are calibrated without neighbours: with the same
+forcing and the same set the Gurk at Gnesau carried 1.01 of the observed water in its calibration and 0.76 in the country
+model, the Liesing at Kammern 1.02 and 0.78.
+
+Rule (`upstream_sim::divides`, `upstream-cli country links --divide-m`, `[groundwater] divide_m` of the country table): a link
+is closed when the lowest point of the shared boundary lies more than `divide_m` above the higher of the two unit outlets and
+neither unit drains into the other. Links along rivers have their lowest boundary point in the river (about 0 m above the
+higher outlet), the others a median of 182 m on the 10 km and 137 m on the 5 km network. With 25 m (Austria) 1,364 of 3,283
+links of the 10 km and 5,733 of 13,478 of the 5 km network stay open: valleys, terraces and plains. The rule writes
+`links.csv` of the units folder, which the country runs, the zone calibrations and the game package read alike. The threshold
+was chosen on 1963-1992; 5 to 50 m give the same scores (`docs/validation/`, entry of 2026-12-16 on divides and peaks).
+
+Limits: karst, where groundwater does cross surface divides, is treated alike; catchment packages keep all links, since they
+are calibrated with them.
+
 ## 2. Why a steady state (country model, 2026-11-24)
 
 The country model joins units of 10 km whose drain levels lie hundreds of metres apart, and several donor sets carry thick
