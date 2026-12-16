@@ -8,9 +8,11 @@ use godot::prelude::*;
 use upstream_game::modes::{
     self, Mode, ModeTables, ObjectiveState, Phase, RunSetup, SandboxLevers,
 };
+use upstream_sim::amoc::Collapse;
 
 use crate::actions::{debrief, run};
 use crate::actions_api::UpstreamActions;
+use crate::climate_game::amoc::AmocModel;
 
 fn g(s: &str) -> GString {
     GString::from(s)
@@ -49,6 +51,11 @@ fn levers_of(d: &VarDictionary) -> SandboxLevers {
         free_money: flag(d, "free_money"),
         free_capital: flag(d, "free_capital"),
         all_knowledge: flag(d, "all_knowledge"),
+        // A missing year or strength is zero, which the rules replace by their default.
+        amoc: flag(d, "amoc").then(|| Collapse {
+            onset_year: number(d, "amoc_year").unwrap_or(0.0) as i32,
+            strength: number(d, "amoc_strength").unwrap_or(0.0),
+        }),
     }
 }
 
@@ -60,6 +67,28 @@ fn levers_dict(l: &SandboxLevers) -> VarDictionary {
     d.set("free_money", l.free_money);
     d.set("free_capital", l.free_capital);
     d.set("all_knowledge", l.all_knowledge);
+    d.set("amoc", l.amoc.is_some());
+    if let Some(c) = l.amoc {
+        d.set("amoc_year", i64::from(c.onset_year));
+        d.set("amoc_strength", c.strength);
+    }
+    d
+}
+
+/// The lever of the Atlantic circulation: `year_default`, `year_last`, `strength_min`,
+/// `strength_max`, `strength_default`, `decline_years`, `probability`. Empty for a region without a pattern.
+fn amoc_ranges(model: Option<&AmocModel>) -> VarDictionary {
+    let mut d = VarDictionary::new();
+    if let Some(m) = model {
+        let l = &m.rules.lever;
+        d.set("year_default", i64::from(l.year_default));
+        d.set("year_last", i64::from(l.year_last));
+        d.set("strength_min", l.strength_min);
+        d.set("strength_max", l.strength_max);
+        d.set("strength_default", l.strength_default);
+        d.set("decline_years", m.rules.decline_years.value);
+        d.set("probability", &g(&l.probability));
+    }
     d
 }
 
@@ -193,6 +222,13 @@ impl UpstreamActions {
         let b = &tables.rules.sandbox;
         let mut s = sandbox_ranges(b);
         s.set("note", &g(&b.note));
+        match AmocModel::load(regions, &region.to_string()) {
+            Ok(m) => s.set("amoc", &amoc_ranges(m.as_ref())),
+            Err(e) => {
+                d.set("error", &g(&e));
+                return d;
+            }
+        }
         s.set("last_year", i64::from(tables.rules.free_play.last_year));
         let paths: VarArray = b
             .path
@@ -216,7 +252,8 @@ impl UpstreamActions {
 
     /// Chooses the mode of the next load: `mode` (`campaign`, `scenario`, `sandbox`),
     /// `end_year` (campaign, 0: the longest), `scenario` (id), and for the sandbox `warming_k`,
-    /// `emissions_path`, `demand_factor`, `free_money`, `free_capital`, `all_knowledge`.
+    /// `emissions_path`, `demand_factor`, `free_money`, `free_capital`, `all_knowledge`, `amoc`
+    /// (a collapse of the Atlantic circulation), `amoc_year`, `amoc_strength` (share lost, 0 to 1).
     /// Returns "" or why the choice is not valid; the load checks it against the package.
     #[func]
     fn configure_run(&mut self, d: VarDictionary) -> GString {
@@ -286,7 +323,18 @@ impl UpstreamActions {
             &objective_dicts(&list, &r.tables, &s.setup.scenario),
         );
         d.set("levers", &levers_dict(&s.setup.levers));
-        d.set("sandbox", &sandbox_ranges(&r.tables.rules.sandbox));
+        let mut ranges = sandbox_ranges(&r.tables.rules.sandbox);
+        let sim = self.sim.as_ref().map(|s| s.bind());
+        let game = sim.as_ref().and_then(|s| s.game.as_ref());
+        let climate = game.and_then(|g| g.climate.as_ref());
+        ranges.set("amoc", &amoc_ranges(climate.and_then(|c| c.amoc_model())));
+        let coming = game.and_then(|g| g.current_date());
+        ranges.set(
+            "coming_year",
+            i64::from(coming.map_or(s.setup.end_year, |d| d.season_year())),
+        );
+        ranges.set("amoc_begun", climate.is_some_and(|c| c.collapse_begun()));
+        d.set("sandbox", &ranges);
         d
     }
 

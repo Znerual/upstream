@@ -15,7 +15,7 @@ use std::sync::{Arc, OnceLock};
 
 use upstream_sim::{climate_delta::UnitPerturbation, land::Forcing, observe::ensemble::Weather};
 
-use crate::package::Package;
+use crate::{climate_game::amoc::AmocModel, package::Package};
 
 /// Daily forcing of years: `[year][day][unit]`.
 pub type History = Vec<Vec<Vec<Forcing>>>;
@@ -30,11 +30,19 @@ pub struct RecordYear {
     days: Vec<RecordDay>,
 }
 
+/// What a day is read with against the weather stored in the package.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DayChange {
+    /// Warming, K.
+    pub warming_k: f64,
+    /// Loss of the Atlantic circulation beside it, share (`climate_game/amoc.rs`).
+    pub amoc: f64,
+}
+
 /// One day of a [`RecordYear`].
 #[derive(Debug)]
 struct RecordDay {
-    /// Warming against the weather stored in the package, K.
-    warming_k: f64,
+    change: DayChange,
     /// The forcing of every unit, formed at the first read.
     forcing: OnceLock<Vec<Forcing>>,
 }
@@ -47,14 +55,14 @@ pub enum PreviewYears {
 }
 
 impl PreviewYears {
-    /// The calendar years of the first `days` days of the package; `warming_k(day index, year)` is
-    /// the warming a day is read with against the weather stored in the package, `co2_rise_ppm(year)`
+    /// The calendar years of the first `days` days of the package; `change(day index, year)` is
+    /// what a day is read with against the weather stored in the package, `co2_rise_ppm(year)`
     /// the rise of CO2. The years hold for the stored weather of this moment: whoever changes it
-    /// (the sandbox warming, `climate_game.rs`) drops them.
+    /// (the sandbox warming and collapse, `climate_game.rs`) drops them.
     pub fn record(
         package: &Package,
         days: usize,
-        warming_k: impl Fn(usize, i32) -> f64,
+        change: impl Fn(usize, i32) -> DayChange,
         co2_rise_ppm: impl Fn(i32) -> Option<f64>,
     ) -> Self {
         let mut years: Vec<RecordYear> = Vec::new();
@@ -69,7 +77,7 @@ impl PreviewYears {
                 });
             }
             years.last_mut().expect("pushed").days.push(RecordDay {
-                warming_k: warming_k(d, date.year),
+                change: change(d, date.year),
                 forcing: OnceLock::new(),
             });
         }
@@ -81,11 +89,13 @@ impl PreviewYears {
         self: &Arc<Self>,
         package: &'a Package,
         perturbation: &'a [UnitPerturbation],
+        amoc: Option<&'a AmocModel>,
     ) -> PreviewWeather<'a> {
         PreviewWeather {
             years: Arc::clone(self),
             package,
             perturbation,
+            amoc,
         }
     }
 }
@@ -95,6 +105,7 @@ pub struct PreviewWeather<'a> {
     years: Arc<PreviewYears>,
     package: &'a Package,
     perturbation: &'a [UnitPerturbation],
+    amoc: Option<&'a AmocModel>,
 }
 
 impl PreviewWeather<'_> {
@@ -132,8 +143,12 @@ impl Weather for PreviewWeather<'_> {
                             values,
                             date.month as u8,
                             self.perturbation,
-                            record.warming_k,
+                            record.change.warming_k,
                         );
+                        if let Some(m) = self.amoc {
+                            let month = date.month as u8;
+                            m.perturb_day(values, month, record.change.amoc, self.perturbation);
+                        }
                     })
                 })
             }

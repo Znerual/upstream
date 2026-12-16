@@ -409,6 +409,11 @@ impl Campaign {
         l.demand_factor = levers.demand_factor.clamp(b.demand_min, b.demand_max);
         l.free_money = levers.free_money;
         l.free_capital = levers.free_capital;
+        let coming_year = game.current_date().map(Date::season_year);
+        l.amoc = match (game.climate.as_mut(), coming_year) {
+            (Some(c), Some(year)) => c.set_collapse(levers.amoc, year),
+            _ => None,
+        };
         let l = l.clone();
         self.stress = l.demand_factor;
         if let Some(c) = game.climate.as_mut() {
@@ -416,6 +421,17 @@ impl Campaign {
         }
         self.apply_free_levers();
         true
+    }
+
+    /// Keeps a turn of the collapse of the Atlantic circulation for the debrief.
+    pub(super) fn note_amoc(&mut self, date: Date, text: &str) {
+        self.run.state.log.push(LogEntry {
+            year: date.season_year(),
+            season: date.season().code().into(),
+            kind: "climate".into(),
+            text: text.into(),
+            weight: 0.0,
+        });
     }
 
     /// Free money and political capital.

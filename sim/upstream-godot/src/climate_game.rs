@@ -57,9 +57,11 @@ use crate::{
     calendar::Date,
     climate_export::{parse_heavy_share, parse_land_params},
     package::{Package, VARIABLES},
-    preview_weather::{PreviewWeather, PreviewYears},
+    preview_weather::{DayChange, PreviewWeather, PreviewYears},
     time::{self, Continuation, HORIZON_YEAR},
 };
+
+pub mod amoc;
 
 /// Directory of the climate files in the package.
 pub const DIR: &str = "climate";
@@ -421,6 +423,9 @@ pub struct ClimateGame {
     /// offsets already in the record days of the package (first index, end index, K).
     warming_offset_k: f64,
     applied_offsets: Vec<(usize, usize, f64)>,
+    /// Sandbox lever: a collapse of the Atlantic circulation, with its tables (`amoc.rs`).
+    amoc_model: Option<amoc::AmocModel>,
+    amoc: amoc::AmocState,
 }
 
 /// What the preview weather was formed for: the game year and the package index of the next day
@@ -585,6 +590,8 @@ impl ClimateGame {
             last_playable: HORIZON_YEAR,
             warming_offset_k: 0.0,
             applied_offsets: Vec::new(),
+            amoc_model: None,
+            amoc: amoc::AmocState::default(),
             cfg,
         })
     }
@@ -723,8 +730,8 @@ impl ClimateGame {
         }
     }
 
-    /// Puts the sandbox offsets back into the record days of a package read from its files (a
-    /// loaded save): the same sums as when the seasons were played.
+    /// Puts the sandbox offsets and the collapse of the Atlantic circulation back into the record days
+    /// of a package read from its files (a loaded save): the same sums as when the seasons were played.
     pub fn restore_offsets(&self, package: &mut Package) {
         self.history_cache.borrow_mut().take();
         let per_day = package.units() * VARIABLES;
@@ -739,6 +746,7 @@ impl ClimateGame {
                 );
             }
         }
+        self.restore_amoc(package);
     }
 
     // ----- emissions -------------------------------------------------------------------------
@@ -964,7 +972,10 @@ impl ClimateGame {
                 .weather
                 .as_mut()
                 .ok_or("the package has no weather generator parameters")?;
+            let from = package.dates.len();
             cont.extend_one_season(package, &self.perturbation, dt, seed)?;
+            let extra = self.amoc_extra(year, dt);
+            self.weaken(package, from, package.dates.len(), extra);
         }
     }
 
@@ -1005,12 +1016,15 @@ impl ClimateGame {
         if let Some((k, h)) = self.history_cache.borrow().as_ref()
             && *k == key
         {
-            return Ok(h.view(package, &self.perturbation));
+            return Ok(h.view(package, &self.perturbation, self.amoc_model.as_ref()));
         }
         // Frees the days of the last season before new ones are formed.
         *self.history_cache.borrow_mut() = None;
         let years = if reaches_past_record {
             let dt = self.warming_of_generated(year)? + self.warming_offset_k;
+            let (extra, per_day) = (self.amoc_extra(year, dt), package.units() * VARIABLES);
+            // Shared by the threads that form the years: the model's tables only.
+            let (amoc, units) = (self.amoc_model.as_ref(), &self.perturbation);
             let generated = self
                 .weather
                 .as_ref()
@@ -1023,6 +1037,11 @@ impl ClimateGame {
                         dt,
                         self.preview_co2_rise(package, self.record_end.year + 1, year),
                     ),
+                    |values, first_day| {
+                        if let Some(m) = amoc {
+                            m.perturb_days(values, first_day, extra, units, per_day);
+                        }
+                    },
                     seed,
                     PREVIEW_YEARS,
                 )?;
@@ -1031,7 +1050,7 @@ impl ClimateGame {
             self.warmed_record_years(package, year)
         };
         let years = Arc::new(years);
-        let view = years.view(package, &self.perturbation);
+        let view = years.view(package, &self.perturbation, self.amoc_model.as_ref());
         *self.history_cache.borrow_mut() = Some((key, years));
         Ok(view)
     }
@@ -1063,16 +1082,20 @@ impl ClimateGame {
             .iter()
             .take_while(|d| **d <= self.record_end)
             .count();
+        // Warming of a day against its own weather year, the offset included.
+        let warming_k = |weather_year| {
+            self.warming
+                .warming_for_day(weather_year, game_year)
+                .unwrap_or(0.0)
+                + self.warming_offset_k
+        };
         PreviewYears::record(
             package,
             record_days,
-            // Days the sandbox already warmed in the package get the rest of the offset only.
-            |d, weather_year| {
-                self.warming
-                    .warming_for_day(weather_year, game_year)
-                    .unwrap_or(0.0)
-                    + self.warming_offset_k
-                    - self.offset_in(d)
+            // Days the sandbox already changed in the package get the rest of the change only.
+            |d, weather_year| DayChange {
+                warming_k: warming_k(weather_year) - self.offset_in(d),
+                amoc: self.amoc_extra(game_year, warming_k(weather_year)) - self.amoc_in(d),
             },
             |weather_year| self.preview_co2_rise(package, weather_year, game_year),
         )
@@ -1303,9 +1326,10 @@ upstream_sim::snapshot! { ClimateGame {
         #[serde(default = "horizon")] last_playable: i32,
         #[serde(default)] warming_offset_k: f64,
         #[serde(default)] applied_offsets: Vec<(usize, usize, f64)>,
+        #[serde(default)] amoc: amoc::AmocState,
     }
     nested { weather: Option<Continuation> }
-    fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation }
+    fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation, amoc_model }
     runtime { history_cache }
 } }
 

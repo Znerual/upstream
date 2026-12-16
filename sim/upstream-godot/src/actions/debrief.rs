@@ -252,6 +252,8 @@ pub fn key_events(run: &RunState, max: usize) -> Vec<LogEntry> {
                 "health" => 100.0 + 10.0 * l.weight,
                 "day_zero" => 500.0,
                 "world" => 20.0 * l.weight,
+                // The turns of a collapse of the Atlantic circulation (sandbox only).
+                "climate" => 900.0,
                 _ if l.text.contains("lost") => 1000.0,
                 _ if l.text.starts_with("Election") => 0.0,
                 _ => 10.0,

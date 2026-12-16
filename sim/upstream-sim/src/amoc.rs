@@ -129,12 +129,20 @@ impl AmocRules {
         Ok(r)
     }
 
-    /// `c` within the ranges of the lever.
+    /// `c` within the ranges of the lever; a year or strength of zero or below means the default.
     pub fn clamp(&self, c: Collapse) -> Collapse {
         let l = &self.lever;
         Collapse {
-            onset_year: c.onset_year.min(l.year_last),
-            strength: c.strength.clamp(l.strength_min, l.strength_max),
+            onset_year: if c.onset_year > 0 {
+                c.onset_year.min(l.year_last)
+            } else {
+                l.year_default
+            },
+            strength: if c.strength > 0.0 {
+                c.strength.clamp(l.strength_min, l.strength_max)
+            } else {
+                l.strength_default
+            },
         }
     }
 

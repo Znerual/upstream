@@ -191,7 +191,12 @@ pub fn key(dir: &Path, record_years: usize, model: &str) -> Option<String> {
 
 /// Region tables that cannot change the hydrology (score, grades, scenario texts and targets):
 /// left out of the key, so that a new scenario does not cost a new record.
-const NOT_HYDROLOGY: [&str; 2] = ["modes.toml", "scenarios.toml"];
+const NOT_HYDROLOGY: [&str; 4] = [
+    "modes.toml",
+    "scenarios.toml",
+    "amoc.toml",
+    "amoc_pattern.csv",
+];
 
 /// SHA-256 (hex) of every file under `regions_dir/common` and `regions_dir/<region>` (relative
 /// path and content, sorted by path): the region tables a load reads before the flood record (the
