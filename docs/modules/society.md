@@ -20,6 +20,7 @@ sourced facts are listed under "Sources and status".
 | `summary.rs` | `SeasonSummary` (input from the simulation), `SummaryBuilder` that fills it from `BasinDay::allocation` and `quality::health::Outcome` |
 | `groups.rs` | approval update with exact decomposition, delay and enforcement multipliers, political capital gain |
 | `policy.rs` | enact, repeal, enforcement, delay, stances, mapping to `SimInputs` |
+| `opposition.rs` | after a lost election: motions, their chance and compromise, political capital |
 | `projects.rs` | build, operate, maintain, decay, retire; capacity totals |
 | `economy.rs` | output gap from shortages, GDP, budget closure |
 | `mandatory.rs` | mandatory recurring costs of the water fund: network, grants to municipalities, outbreak response, administration and hydrographic service, research staff, flood repair, drought emergency supply |
@@ -67,7 +68,30 @@ population share.
 
 Elections (legitimacy checks): every `election_interval(year)` years (Austria: 4 until 2007, 5
 from 2008, B-VG art. 27), win probability `logistic((mean - 45)/8)`, drawn with the seeded
-generator. A lost election ends the run.
+generator. A lost election leads into opposition; the next won one brings the player back into government.
+
+### Opposition
+
+Code: `opposition.rs`; values: `[opposition]` of `regions/common/rules.toml` (game design, estimated). State:
+`CountryState::opposition_since`.
+
+| | In government | In opposition |
+|---|---|---|
+| Works, fund, research, treaties, enforcement, climate pledges | player | player (the water administration stays) |
+| Laws | the player passes them for political capital | the player tables a motion, the government votes |
+| Political capital | gain per season | half of it lost at the defeat, half the gain |
+
+A **motion** costs half the capital of the law, whatever the vote, and is decided at the end of the season:
+`chance = 0.7 * logistic((approval + 2 * support - 50) / 10)`. `support` is the change of the mean target approval (groups
+weighted by size and influence) that the new law would bring, so a motion the groups want passes more often, and so does
+every motion of a player whose water policy is liked. What passes is a compromise: 60 % of the change asked for, with the
+usual delay; a choice (allocation) or a repeal passes as asked, a repeal without loss of credibility. Laws that were
+passed before the defeat stay in force and pending ones still come into force.
+
+The law and climate windows show the chance and the compromise before the order (`Campaign::quote_motion`), the preview
+computes the compromise, and the decision record of the debrief says whether the motion was adopted. Not modelled: a government with
+an agenda of its own that repeals the player's laws, and coalitions. `UPSTREAM_DEV_OPPOSITION=1` starts a run in opposition
+(checks, screenshots); `UPSTREAM_DEV_KEEP_OFFICE=1` takes the consequence out of elections.
 
 ## Policies and laws
 
@@ -428,7 +452,7 @@ shown as health messages). The public-health law is in the Law window (section P
   diarrhoeal deaths alone. With high-income case fatality only a failure of the supply with
   cholera in it reaches the loss condition (docs/modules/quality.md, Severe epidemics).
 - Unrest: national approval below 15 for six consecutive seasons.
-- Lost election.
+- A lost election ends no run (since 2026-12-16; opposition, see above).
 - Completed: the last season of the campaign or scenario (`modes.md`); the sandbox and free play know no loss.
 - Score: safe-water share, ecology index, debt over GDP and standing, mean over the seasons (`modes.md`).
 

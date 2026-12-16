@@ -233,10 +233,9 @@ Details in `docs/validation/` (entries "GPU core" and "Hourly step everywhere on
   while the player reads the season's report: it would take the first country preview from about 7 s to about 3.5 s. It needs
   the package behind an `Arc` and a cancelled run at Next season; the key of `preview_base.rs` already tells whether the
   result fits.
-- **The natural reference of the ecology runs one calendar day ahead** of the game's basin: `Game::step_day` gives it the day of
-  the year after the model's step. Kept, because the CPU results should not change here. The effect is small: with the calendar
-  aligned the flow EQR of a reach moves by at most 0.001 (Ybbs) and 0.02 (country, four years), no class and no ecology index
-  changed in the runs compared (`docs/validation/`, 2026-12-16).
+- **The natural reference of the ecology** ran one calendar day ahead of the game's basin until 2026-12-16; both now step the
+  same day. With the calendar aligned the flow EQR of a reach moves by at most 0.001 (Ybbs) and 0.02 (country, four years)
+  (`docs/validation/`, 2026-12-16).
 - **5 km resolution** (about 3,400 units for Austria, 5 to 10 tiles each): the land kernel scales with lanes and is
   far from its limits (91 days of 29,000 lanes take 0.2 s including the read-back of 170 MB); what it needs
   from this core is the CPU side: the aquifer and routing per unit grow with the unit count, and the per-day CPU

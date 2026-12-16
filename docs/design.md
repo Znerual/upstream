@@ -136,7 +136,8 @@ Few levers, centred on data sharing and benefit sharing:
 
 ### 3.8 Win, lose, modes
 
-- Lose: Day Zero in the capital, epidemic, unrest, lost election.
+- Lose: Day Zero in the capital, epidemic, unrest. A lost election leads into opposition: the player keeps the water
+  administration and influences laws only through motions (`modules/society.md`).
 - Score: population-years with safe drinking water, ecosystem health, debt, standing.
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
   report after each run.
