@@ -27,7 +27,7 @@ use upstream_godot::{
 };
 
 /// Share of the GDP up to which the strategy borrows; `UPSTREAM_RUNS_DEBT` for tuning.
-const DEBT_LIMIT: f64 = 0.001;
+const DEBT_LIMIT: f64 = 0.003;
 
 fn debt_limit() -> f64 {
     std::env::var("UPSTREAM_RUNS_DEBT")
@@ -41,8 +41,8 @@ fn debt_limit() -> f64 {
 /// the rivers at no cost to the fund, the water charge finances the building, and the carbon price
 /// cuts the emissions that the pledges at the summits promise to cut.
 const LAWS: [(&str, f64, i32); 3] = [
-    ("residual_flow", 0.7, 0),
-    ("water_tax", 0.3, 0),
+    ("residual_flow", 1.0, 0),
+    ("water_tax", 0.6, 0),
     ("carbon_price", 0.4, 1990),
 ];
 
