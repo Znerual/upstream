@@ -45,20 +45,20 @@ played = 75.9
 [[reference]]
 package = "austria"
 end_year = 2000
-passive = 34.9
-played = 36.2
+passive = 38.4
+played = 40.1
 
 [[reference]]
 package = "austria"
 end_year = 2050
-passive = 33.0
-played = 37.8
+passive = 36.4
+played = 41.9
 
 [[reference]]
 package = "austria"
 end_year = 2100
-passive = 32.9
-played = 38.1
+passive = 36.9
+played = 42.9
 
 [[scenario]]
 id = "recovery"
@@ -370,8 +370,8 @@ at_least = true
 
 [[scenario.package]]
 id = "austria"
-target = { summers = 0.9, standing = 50.0 }
-measured = "to be measured"
+target = { summers = 0.93, standing = 50.0 }
+measured = "Passive: 0.864, standing 38. Scripted with a carbon price from 1990 (40 % of its range) and climate pledges of 2 %: 0.982, standing 61, approval 48."
 
 [[scenario.source]]
 text = "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"

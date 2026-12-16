@@ -51,9 +51,9 @@ score but no grade. Packages without a reference use `[default_reference]`.
 | Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
 | | 2050 | 74.2 | 76.3 |
 | | 2100 | 73.7 | 75.9 |
-| Austria | 2000 | 34.9 | 36.2 |
-| | 2050 | 33.0 | 37.8 |
-| | 2100 | 32.9 | 38.1 |
+| Austria | 2000 | 38.4 | 40.1 |
+| | 2050 | 36.4 | 41.9 |
+| | 2100 | 36.9 | 42.9 |
 
 On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
 
@@ -80,7 +80,7 @@ EUR a season), climate pledges without a law that cuts emissions (60.6, missed p
 An election is a draw: the chance to win is a logistic function of the approval (`[election]` in
 `regions/common/rules.toml`), 94 % at an approval of 67. Over the about 32 elections to 2100 a good government therefore
 still loses about twice on average. In the measured seeds 1 to 3 one or two elections were lost to 2100 in every run,
-in the same years with and without a strategy. On Austria, with a mean approval of 52 (passive) and 58 (scripted), seed 1
+in the same years with and without a strategy. On Austria, with a mean approval of 50 (passive) and 58 (scripted), seed 1
 loses seven and five elections to 2100. This rule was not changed here; until it is, most full campaigns end at
 a ballot box. The seed of a run used to be fixed at 1, which lost the election of 1974 in every game; a game that a person
 starts now draws a new seed (`RunSetup::seed`), automated runs keep 1.
@@ -115,10 +115,12 @@ The scenarios of Austria and what the two headless runs reached (seed 1; thresho
 | | | ecology index | 0.581 | 0.578 | 0.584 |
 | | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
 | | | ecology index | 0.715 | 0.695 | 0.733 |
-LAST_ICE
+| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.2 % |
+| | | standing abroad, mean | 50 | 38 | 61 |
 
-Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with two
-exceptions: the floods take levees and the two laws, and the recovery of Austria takes three laws (residual flow, municipal
+Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with three
+exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %, which it keeps (pledges of 5 % and
+more are missed and cost standing); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
 grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
 
 With elections on, no passive run won with any of six seeds on the Ybbs, nor with the one seed played on Austria. The
