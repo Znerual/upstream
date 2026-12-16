@@ -193,4 +193,25 @@ feedbacks stay in the code as options of `country glaciers --variants`, off.
 The game therefore shows more ice in 2100 than the study its scenario "The last of the ice" cites: about 6 times as much at 1.5 K and more than 20 times at 2 K, in
 absolute terms 1.1 and 0.6 km3 against 0.2 and 0.03 km3.
 
-LASTICE
+## The scenario "The last of the ice"
+
+Runs of `modes_run` on the 10 km package exported with the new tables (`--steps regionalise,display`), seed 1, against the package before
+(passive run repeated; the scripted values before are those of `scenarios.toml`):
+
+| | Summers from 2070, demand delivered (target 0.93) | Standing (target 50) | Approval |
+|---|---|---|---|
+| Passive, before | 0.8642 | 37.9 | 59.1 |
+| Passive, new | 0.8642 | 37.9 | 59.1 |
+| Scripted, before | 0.982 | 61 | 48 |
+| Scripted, new | open | open | open |
+
+Ice in km2 in winter, as the game shows it:
+
+| | 1980 | 2000 | 2020 | 2040 | 2060 | 2080 | 2100 |
+|---|---|---|---|---|---|---|---|
+| Passive, before | 530 | 444 | 308 | 195 | 118 | 67 | 41 |
+| Passive, new | 526 | 446 | 304 | 185 | 98 | 49 | 27 |
+
+The passive run ends with a third less ice than before. The two objectives do not react: the delivered share of the passive run is the same to 14 digits, so in this
+model the summer supply is not limited where the melt water flows. The targets can stay as far as the ice is
+concerned; the scripted run with the new package (about three hours) was still running when this was written. The briefing and the task promise more than that ("the ice is melt water for the dry summers"); the objective measures the supply works and not the ice.
