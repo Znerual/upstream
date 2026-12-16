@@ -9,7 +9,7 @@ use super::*;
 /// An order of the open plan that is not a building order ([`Campaign::projects`] lists those).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Order {
-    /// `law`, `enforcement`, `research`, `diplomacy`, `removal`, `pledge` or `maintenance`.
+    /// `politics`, `law`, `enforcement`, `research`, `diplomacy`, `removal`, `pledge` or `maintenance`.
     pub kind: &'static str,
     /// What [`Campaign::cancel_order`] needs to find it: the law, the node, the index of the step,
     /// the uid of the work; empty for the pledge and the maintenance level.
@@ -27,6 +27,13 @@ impl Campaign {
             text,
         };
         let mut v = Vec::new();
+        for (i, a) in self.plan_politics.iter().enumerate() {
+            v.push(order(
+                "politics",
+                &i.to_string(),
+                self.politics_order_text(a),
+            ));
+        }
         for a in &self.plan_policies {
             let kind = match a {
                 PolicyAction::SetEnforcement { .. } => "enforcement",
@@ -79,6 +86,12 @@ impl Campaign {
     /// Cancels an order of [`Campaign::other_orders`].
     pub fn cancel_order(&mut self, game: &mut Game, kind: &str, key: &str) -> bool {
         match kind {
+            "politics" => key
+                .parse()
+                .ok()
+                .filter(|i: &usize| *i < self.plan_politics.len())
+                .map(|i| self.plan_politics.remove(i))
+                .is_some(),
             "law" => self.unplan_policy(key),
             "enforcement" => self.unplan_enforcement(key),
             "research" => self.unplan_research(key),
@@ -105,6 +118,9 @@ impl Campaign {
                 .policy(id)
                 .map_or_else(|| id.to_string(), |d| d.name.clone())
         };
+        let (PolicyAction::Enact { id: law, .. }
+        | PolicyAction::Repeal { id: law }
+        | PolicyAction::SetEnforcement { id: law, .. }) = a;
         let what = match a {
             PolicyAction::Enact { id, level, choice } => {
                 let detail = choice.as_ref().map_or_else(
@@ -123,7 +139,7 @@ impl Campaign {
                 return self.enforcement_text(id, *level);
             }
         };
-        if self.state.in_opposition() {
+        if upstream_game::politics::by_motion(&self.cfg, &self.politics_scratch(), law) {
             format!("Motion, {what}")
         } else {
             what

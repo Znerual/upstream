@@ -42,6 +42,20 @@ pub const KEYS: &[&str] = &[
     "event.promise.broken",
     "event.coalition.ended",
     "shock.broken",
+    "who.alone",
+    "who.coalition",
+    "who.minority",
+    "who.junior",
+    "who.opposition",
+    "fallen.repealed",
+    "fallen.repealed.yours",
+    "fallen.weakened",
+    "fallen.weakened.yours",
+    "order.partner",
+    "order.join",
+    "order.counter",
+    "order.campaign",
+    "order.compromise",
 ];
 
 /// The sentence `key` with its placeholders filled.

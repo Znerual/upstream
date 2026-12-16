@@ -165,6 +165,36 @@ score = { fact = "law_env_flow", full = 0.5 }
 text = "The law leaves {law_env_flow} of the mean flow in the rivers. In a dry summer our fields pay for it. Lower it."
 open = "window:law"
 
+[[rule]]
+id = "environment_law_fell"
+who = "environment"
+topic = "rivers"
+stance = "protect"
+when = ["fell_rivers > 0"]
+score = { fact = "fell_rivers", full = 2.0 }
+text = "The rivers lost a law in parliament: {fell_rivers}. Pass it again, or table a motion for it."
+open = "window:law"
+
+[[rule]]
+id = "mayor_law_fell"
+who = "mayor"
+topic = "shortage"
+stance = "save"
+when = ["fell_drought > 0", "household_short > 0.01"]
+score = { fact = "fell_drought", full = 1.3 }
+text = "Households missed {household_short} of their water, and a law that would have helped is gone: {fell_drought}."
+open = "window:law"
+
+[[rule]]
+id = "finance_law_fell"
+who = "finance"
+topic = "health"
+stance = "cheap"
+when = ["fell_outbreak > 0", "unsafe_share > 0.02"]
+score = { fact = "fell_outbreak", full = 1.3 }
+text = "{unsafe_share} of the people drink unsafe water, and the law against it is gone: {fell_outbreak}. To bring it back costs less than a plant."
+open = "law:health"
+
 # --- what is measured --------------------------------------------------------------------------------
 [[rule]]
 id = "hydrologist_blind"

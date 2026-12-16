@@ -865,7 +865,7 @@ pub fn resolve_turn(
             won,
             probability: p,
             approval: mean,
-            from_opposition: st.in_opposition() || junior,
+            from_opposition: st.in_opposition(),
         });
         let before = st.political_capital;
         if won {

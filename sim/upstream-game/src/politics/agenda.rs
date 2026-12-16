@@ -19,7 +19,7 @@ use crate::data::{Config, PolicyDef, PolicyKind};
 use crate::opposition::public_support;
 use crate::policy::{self, stance_points};
 use crate::rng;
-use crate::state::{CountryState, Pending, SEASONS_PER_YEAR};
+use crate::state::{CountryState, Pending};
 use crate::turn::Event;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -789,9 +789,4 @@ pub fn stands(
         .filter(|c| c.id != PLAYER)
         .map(|c| (c.id.clone(), camp_support(cfg, st, c, def, from, to)))
         .collect()
-}
-
-/// Years from a season to the year it lies in.
-pub fn year_of(st: &CountryState, season: u32) -> i32 {
-    st.start_year + (season / SEASONS_PER_YEAR) as i32
 }

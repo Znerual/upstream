@@ -303,7 +303,7 @@ impl Table {
 // ---------------------------------------------------------------------------------------------
 
 /// Names of all facts [`facts`] may give (the test of the table checks against them).
-pub const NAMES: [&str; 37] = [
+pub const NAMES: [&str; 40] = [
     "short_share",
     "household_short",
     "farm_short",
@@ -341,6 +341,18 @@ pub const NAMES: [&str; 37] = [
     "law_fertiliser_limit",
     "law_water_tax",
     "law_municipal_grants",
+    "fell_drought",
+    "fell_outbreak",
+    "fell_rivers",
+];
+
+/// Laws whose loss the environmental advocate mentions.
+const RIVER_LAWS: [&str; 5] = [
+    "env_flow",
+    "residual_flow",
+    "peaking_limit",
+    "fertiliser_limit",
+    "drainage_ban",
 ];
 
 fn meur(v: f64) -> String {
@@ -575,6 +587,17 @@ pub fn facts(ctx: &Ctx) -> Facts {
         if let Some(l) = s.policies.iter().find(|x| x.id == id) {
             let level = l.pending.as_ref().map_or(l.level, |n| n.level);
             put(name, level, percent(level), None);
+        }
+    }
+    // Laws that another government gave up: the value fades with the years.
+    for (name, fell) in [
+        ("fell_drought", c.fell_against("drought")),
+        ("fell_outbreak", c.fell_against("outbreak")),
+        ("fell_rivers", c.fell(&RIVER_LAWS)),
+    ] {
+        if let Some(x) = fell {
+            let text = ctx.text("law_by", &[("law", &x.law), ("camps", &x.camps)]);
+            put(name, x.fresh, text, None);
         }
     }
     f
