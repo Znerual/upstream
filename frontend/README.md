@@ -321,7 +321,7 @@ UPSTREAM_SEASONS=4 UPSTREAM_VIEW=groundwater UPSTREAM_DEV_PRESET=wells UPSTREAM_
 | `scenes/main.tscn` | Root node; `scripts/main.gd` builds the rest in code |
 | `scripts/main.gd` | Map, camera (zoomed and centred to the area between the docks), season loop; starts the threaded load behind the loading screen |
 | `scripts/loading.gd` | Loading screen: package name, units and weather years, progress bar, the stages with their seconds, the detail of the running stage (polls `load_progress()` every frame, frame rate capped at 20 while it shows) |
-| `scripts/start_screen.gd` | Start screen of an interactive game: continue the newest save, new campaign, load a save (`UPSTREAM_START=1|0`) |
+| `scripts/start_screen.gd` | Start screen of an interactive game: continue the newest save, new game (with the mode, `mode_screen.gd`), load a save (`UPSTREAM_START=1|0`) |
 | `scripts/saves.gd`, `scripts/save_list.gd`, `scripts/save_store.gd` | Saved campaigns (`docs/modules/save.md`): the Saves window of the top bar with quick save (F5), quick load (F9) and the yearly automatic save; the list with its load, overwrite and delete questions, shared with the start screen; the files in `user://saves`. `save_checks.gd` is the check (two processes) |
 | `scripts/load_timing.gd` | Loading check and timing (blocking against threaded load, stage order, fraction, same game) |
 | `scripts/layout.gd` | Screen regions made of containers: top bar (season, resources, the build tools folded behind Build, windows, era badge), left dock (map views), right dock (tabs Season, Projects, Inspector), free map area with the legend or build panel at its bottom, status line, window overlay; the other scripts fill them |
@@ -418,6 +418,11 @@ explanation and the setting of the slider or the choice in words, from `[policy.
 (`sim/upstream-godot/src/actions_api.rs`); the rules are in `docs/modules/actions.md`. They need the demand
 tables in the package: `cargo run --release -p upstream-godot --bin export_demand -- --catchment $C
 --water-use regions/austria/water_use.toml --out data/export/ybbs-opponitz`; without them the game runs as before.
+Mode of the run (`scripts/mode_screen.gd`, `docs/modules/modes.md`): an interactive start asks for it; `UPSTREAM_MODE=campaign:YEAR`,
+`scenario:ID` or `sandbox[:warming_k=2,demand_factor=3,emissions_path=ssp370,free_money=1,free_capital=1,all_knowledge=1]` sets it, `ask[:campaign|scenario|sandbox]`
+opens the start screen also in a screenshot run. Automated runs without it play the campaign to 2100. `UPSTREAM_PANEL=run` (or `run_end`,
+scrolled down) opens the Run window, `UPSTREAM_PLAY_ON=1` continues a completed run as free play, `UPSTREAM_SEED=N` sets the seed
+(1 in automated runs, a new one in every interactive game).
 Environment for automated runs: `UPSTREAM_TOOL`, `UPSTREAM_PICK`, `UPSTREAM_PICK2`, `UPSTREAM_PREVIEW`,
 `UPSTREAM_ORDER`, `UPSTREAM_PANEL` (research, law, supply, budget), `UPSTREAM_DEMAND_STRESS`,
 `UPSTREAM_REGIONS`, `UPSTREAM_REGION`, `UPSTREAM_CLIMATE_WEIGHT` (game weight of the player's emissions), `UPSTREAM_DEV_KEEP_OFFICE`, `UPSTREAM_DEV_CHOLERA=persons[:first-last]` (infected persons introduced in the seasons first to last, for an epidemic on screen). `UPSTREAM_PANEL` also takes `health`, `law_health`, `law_land` and `law_buildings` (the Law window scrolled to Public health, to Land, fields and roads: soil protection, fertiliser limit, road-salt limit, or to Towns and buildings: the water-saving building code, whose effect on the household demand of a unit the inspector of the water use view shows). `UPSTREAM_PLAN_LAW=id=level[,id=level]` queues laws before the first season (screenshots of laws pending or in force); `UPSTREAM_PLAN_FLOODPLAIN=unit=ha[,unit=ha]` orders floodplain reconnections before the first season (the Floodplains view after their build time); `UPSTREAM_LAW_SLIDER=id=level` moves the slider of one law in the law window, so its quote (capital, delay, money, enforcement, target approval) shows. `UPSTREAM_TOOL` also takes `landuse` (shares of forest, wetland,

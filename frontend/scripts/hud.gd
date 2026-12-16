@@ -71,6 +71,8 @@ var history: Array[Dictionary] = []
 var measured_history := PackedFloat32Array()
 var dev_truth := OS.get_environment("UPSTREAM_DEV_TRUTH") == "1"
 
+var season_page: VBoxContainer  # Season page of the right dock (run_panel.gd adds its strip)
+var run_panel  # run_panel.gd or null
 var _title: Label
 var _subtitle: Label
 var _next_button: Button
@@ -170,6 +172,7 @@ func _build() -> void:
 
 	# Season report, first tab of the right dock.
 	var season: VBoxContainer = layout.add_page("Season")
+	season_page = season
 	_report = VBoxContainer.new()
 	_report.add_theme_constant_override("separation", 4)
 	season.add_child(_report)
@@ -412,6 +415,8 @@ func refresh() -> void:
 	else:
 		_subtitle.text = "End of the weather data reached."
 	_next_button.disabled = not sim.can_advance()
+	if run_panel != null:
+		_refresh_run()
 	_clear(_report)
 	_daily_chart.visible = false
 	_history_chart.visible = false
@@ -430,6 +435,19 @@ func refresh() -> void:
 # ---------------------------------------------------------------------------------------------
 # Season report
 # ---------------------------------------------------------------------------------------------
+
+## The run (run_panel.gd): its strip; a run that has ended stops the seasons; a sandbox or free play
+## is named next to the date.
+func _refresh_run() -> void:
+	run_panel.refresh()
+	var s: Dictionary = api.run_status()
+	if s.get("phase", "") == "ended":
+		_next_button.disabled = true
+		_subtitle.text = "The run is over"
+	elif s.get("no_loss", false):
+		_subtitle.text = "Sandbox" if s["mode"] == "sandbox" else "Free play"
+		_subtitle.add_theme_color_override("font_color", Style.CAUTION)
+
 
 ## Lines of the player's measurements: [name, value, colour, hint].
 func _measurements() -> Array:

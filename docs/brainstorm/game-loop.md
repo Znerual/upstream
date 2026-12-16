@@ -120,6 +120,8 @@ Score: population with safe water over time, ecosystem health, debt, standing.
   no aerosols) and see the water cycle respond. Educational.
 - **Later:** multiplayer, one player per riparian country.
 
+Built so far: `docs/modules/modes.md`.
+
 ## Intuitive interaction ideas
 
 - Map overlays: rain anomaly, soil moisture, water table depth, river flow, demand vs supply.

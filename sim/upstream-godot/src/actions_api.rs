@@ -31,6 +31,8 @@ pub(crate) struct UpstreamActions {
     error: String,
     /// A load running on a worker thread (`start_load`) and the simulation it goes into.
     pub(crate) job: Option<(crate::load_thread::LoadJob, Gd<UpstreamSim>)>,
+    /// Mode of the next load (`configure_run`, `modes_api.rs`).
+    pub(crate) setup: upstream_game::modes::RunSetup,
     /// Saving and the save the campaign came from (`save_api.rs`).
     pub(crate) saves: crate::save_api::Saves,
     base: Base<RefCounted>,
@@ -246,6 +248,7 @@ fn load_spec(
     region: GString,
     seed: i64,
     demand_stress: f64,
+    run: upstream_game::modes::RunSetup,
 ) -> crate::load_thread::LoadSpec {
     crate::load_thread::LoadSpec {
         dir: dir.to_string().into(),
@@ -254,6 +257,7 @@ fn load_spec(
             region: region.to_string(),
             seed: seed.max(0) as u64,
             demand_stress,
+            run,
         }),
         regions_dir: None,
         save: None,
@@ -291,7 +295,10 @@ impl UpstreamActions {
     }
 
     /// Runs `body` with the campaign and the game of the connected `UpstreamSim`.
-    fn with<R>(&mut self, body: impl FnOnce(&mut Campaign, &mut Game) -> R) -> Option<R> {
+    pub(crate) fn with<R>(
+        &mut self,
+        body: impl FnOnce(&mut Campaign, &mut Game) -> R,
+    ) -> Option<R> {
         let campaign = self.campaign.as_mut()?;
         let mut sim = self.sim.clone()?;
         let mut sim = sim.bind_mut();
@@ -419,7 +426,7 @@ impl UpstreamActions {
     }
 }
 
-fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {
+pub(crate) fn cause_text(c: &upstream_game::groups::Cause, cfg: &upstream_game::Config) -> String {
     use upstream_game::data::Driver;
     use upstream_game::groups::Cause;
     match c {
@@ -467,7 +474,14 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let spec = load_spec(
+            dir,
+            regions_dir,
+            region,
+            seed,
+            demand_stress,
+            self.setup.clone(),
+        );
         let result = crate::load_thread::load(&spec, &crate::load_progress::Progress::none());
         self.install(sim, result)
     }
@@ -484,7 +498,14 @@ impl UpstreamActions {
         seed: i64,
         demand_stress: f64,
     ) -> GString {
-        let spec = load_spec(dir, regions_dir, region, seed, demand_stress);
+        let spec = load_spec(
+            dir,
+            regions_dir,
+            region,
+            seed,
+            demand_stress,
+            self.setup.clone(),
+        );
         match crate::load_thread::LoadJob::start(spec) {
             Ok(job) => {
                 self.job = Some((job, sim));
@@ -549,11 +570,12 @@ impl UpstreamActions {
         g(&self.error)
     }
 
-    /// "running", or why the game was lost.
+    /// "running", "completed" (the run reached its end year), or why the game was lost.
     #[func]
     fn status(&self) -> GString {
         match self.campaign.as_ref().map(|c| c.state().status) {
             Some(GameStatus::Lost(r)) => g(&format!("lost: {r:?}")),
+            Some(GameStatus::Completed) => g("completed"),
             _ => g("running"),
         }
     }

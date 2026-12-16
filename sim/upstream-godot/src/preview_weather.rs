@@ -25,11 +25,18 @@ pub type History = Vec<Vec<Vec<Forcing>>>;
 pub struct RecordYear {
     /// Package index of its first day.
     first: usize,
-    /// Warming against the weather of the year, K, and the rise of CO2, ppm.
-    warming_k: f64,
+    /// Rise of CO2 the year is read with, ppm.
     co2_rise_ppm: Option<f64>,
-    /// The days formed so far.
-    days: Vec<OnceLock<Vec<Forcing>>>,
+    days: Vec<RecordDay>,
+}
+
+/// One day of a [`RecordYear`].
+#[derive(Debug)]
+struct RecordDay {
+    /// Warming against the weather stored in the package, K.
+    warming_k: f64,
+    /// The forcing of every unit, formed at the first read.
+    forcing: OnceLock<Vec<Forcing>>,
 }
 
 /// The years of a preview, shared by its ensembles and kept for the next preview.
@@ -40,27 +47,31 @@ pub enum PreviewYears {
 }
 
 impl PreviewYears {
-    /// The calendar years of the first `days` days of the package; `climate(year)` gives the warming
-    /// (K) and the rise of CO2 (ppm) the weather of a year is read with.
+    /// The calendar years of the first `days` days of the package; `warming_k(day index, year)` is
+    /// the warming a day is read with against the weather stored in the package, `co2_rise_ppm(year)`
+    /// the rise of CO2. The years hold for the stored weather of this moment: whoever changes it
+    /// (the sandbox warming, `climate_game.rs`) drops them.
     pub fn record(
         package: &Package,
         days: usize,
-        climate: impl Fn(i32) -> (f64, Option<f64>),
+        warming_k: impl Fn(usize, i32) -> f64,
+        co2_rise_ppm: impl Fn(i32) -> Option<f64>,
     ) -> Self {
         let mut years: Vec<RecordYear> = Vec::new();
         let mut current = None;
         for (d, date) in package.dates.iter().enumerate().take(days) {
             if current != Some(date.year) {
                 current = Some(date.year);
-                let (warming_k, co2_rise_ppm) = climate(date.year);
                 years.push(RecordYear {
                     first: d,
-                    warming_k,
-                    co2_rise_ppm,
+                    co2_rise_ppm: co2_rise_ppm(date.year),
                     days: Vec::new(),
                 });
             }
-            years.last_mut().expect("pushed").days.push(OnceLock::new());
+            years.last_mut().expect("pushed").days.push(RecordDay {
+                warming_k: warming_k(d, date.year),
+                forcing: OnceLock::new(),
+            });
         }
         Self::Record(years)
     }
@@ -112,7 +123,8 @@ impl Weather for PreviewWeather<'_> {
         match &*self.years {
             PreviewYears::Record(years) => {
                 let y = &years[year];
-                y.days[day].get_or_init(|| {
+                let record = &y.days[day];
+                record.forcing.get_or_init(|| {
                     let d = y.first + day;
                     let date = self.package.dates[d];
                     self.package.forcing_warmed(d, y.co2_rise_ppm, |values| {
@@ -120,7 +132,7 @@ impl Weather for PreviewWeather<'_> {
                             values,
                             date.month as u8,
                             self.perturbation,
-                            y.warming_k,
+                            record.warming_k,
                         );
                     })
                 })

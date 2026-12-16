@@ -4,13 +4,16 @@ extends SceneTree
 ##                                                    on and writes checksums; prints SAVE WRITE OK
 ##   UPSTREAM_SAVES=DIR UPSTREAM_SAVE_PHASE=continue  loads the quick save, plays the same seasons and
 ##                                                    compares; then a load from the running game, the start
-##                                                    screen, damaged and foreign files; prints SAVE OK
+##                                                    screen, damaged and foreign files, a scenario saved on
+##                                                    the way and at its end, a sandbox; prints SAVE OK
 ## Run by frontend/check.sh. The comparison of every number of the simulation is `save_check` in Rust; this
 ## one covers the interface.
 
 const Store := preload("res://scripts/save_store.gd")
 const StartScreen := preload("res://scripts/start_screen.gd")
 const DataPaths := preload("res://scripts/data_paths.gd")
+const Actions := preload("res://scripts/actions.gd")
+const Native := preload("res://scripts/native.gd")
 
 const EXPECTED := "expected.bin"
 const BEFORE := 5  # seasons before the save: a year begins among them
@@ -188,6 +191,74 @@ func _continue() -> void:
 	await process_frame
 	_check(decisions.size() == 1 and decisions[0][0].ends_with(Store.ENDING) and decisions[0][1] == package, "Continue on the start screen: %s" % [decisions])
 	_check(Store.package_of("no-such-map", package) == "", "a map that is not installed is not found")
+	await _runs(package)
+
+
+## The quick save of the present game, loaded by a new scene.
+func _reload(main: Node, package: String) -> Node:
+	main.saves.quick_save()
+	_check((await _written(main))["ok"], "quick save of %s" % main.actions.api.run_status()["mode"])
+	main.load_save(Store.quick_path(package, main.actions.api.run_status()["mode"]), package)
+	for i in 10:
+		await process_frame
+	return await _ready_scene()
+
+
+## Mode, objectives and record of a run survive a save; a finished run is never offered to continue.
+func _runs(package: String) -> void:
+	var campaign := FileAccess.get_md5(Store.quick_path(package))
+	OS.set_environment("UPSTREAM_DEV_KEEP_OFFICE", "1")  # about the save, not about an election
+	var info: Dictionary = Native.make("UpstreamActions").modes_info(package, Actions.regions_dir(), Actions.region())
+	var open: Array = info["scenarios"].filter(func(s): return s["blocked"] == "")
+	if open.is_empty():
+		print("skip saved scenario (none for this package)")
+		return
+	open.sort_custom(func(a, b): return a["end_year"] - a["start_year"] < b["end_year"] - b["start_year"])
+	OS.set_environment("UPSTREAM_MODE", "scenario:" + open[0]["id"])
+	var main := await _start()
+	OS.set_environment("UPSTREAM_MODE", "")
+	if main == null:
+		return
+	for i in 6:
+		main._advance()
+	var before := {"status": main.actions.api.run_status(), "debrief": main.actions.api.debrief()}
+	main = await _reload(main, package)
+	if main == null:
+		return
+	var api = main.actions.api
+	_check(_same(before, {"status": api.run_status(), "debrief": api.debrief()}), "objectives and record of a saved scenario come back")
+	_check(api.save_header(Store.quick_path(package, "scenario"))["run_name"].begins_with("Scenario"), "the save names its scenario")
+	for i in 100:
+		if main.run_panel.ended():
+			break
+		main._advance()
+	_check(main.run_panel.ended(), "the loaded scenario comes to its end")
+	_check((await _written(main))["ok"], "the automatic save before the end")
+	before = api.debrief()
+	main = await _reload(main, package)
+	if main == null:
+		return
+	api = main.actions.api
+	_check(main.run_panel.ended() and _same(before, api.debrief()), "a finished run comes back with its debrief")
+	_check(not api.advance_season(), "a finished run stays finished")
+	_check(Store.latest(Store.list(package))["path"] != Store.quick_path(package, "scenario"), "a finished run is not offered to continue")
+	_check(api.continue_free_play() == "" and api.advance_season(), "free play after a loaded end")
+	main.queue_free()
+	await process_frame
+	OS.set_environment("UPSTREAM_MODE", "sandbox:warming_k=2,demand_factor=2,free_money=1")
+	main = await _start()
+	OS.set_environment("UPSTREAM_MODE", "")
+	if main == null:
+		return
+	main._advance()
+	var status: Dictionary = main.actions.api.run_status()
+	main = await _reload(main, package)
+	if main == null:
+		return
+	_check(_same(status, main.actions.api.run_status()), "a sandbox keeps its mode and levers")
+	_check(FileAccess.get_md5(Store.quick_path(package)) == campaign, "the quick save of the campaign is untouched")
+	main.queue_free()
+	await process_frame
 
 
 func _store(name: String, bytes: PackedByteArray) -> void:

@@ -15,6 +15,7 @@ pub mod food;
 pub mod gdp;
 pub mod groups;
 pub mod mandatory;
+pub mod modes;
 pub mod policy;
 pub mod policy_text;
 pub mod projects;

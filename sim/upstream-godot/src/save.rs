@@ -3,7 +3,7 @@
 //! A save holds what the game changes ([`upstream_sim::snapshot`]: every field of the campaign,
 //! the game and the basin is listed as state or as static data, checked by the compiler). Tables,
 //! forcing, terrain and parameters are read again from the package and the region tables when the
-//! save is loaded ([`crate::actions::Campaign::load_or_resume`]); nothing is simulated then.
+//! save is loaded ([`crate::actions::Campaign::resume_run`]); nothing is simulated then.
 //!
 //! File, little endian:
 //!
@@ -84,6 +84,11 @@ pub struct SaveHeader {
     pub compute: String,
     pub compute_label: String,
     pub seed: u64,
+    /// Mode, years and levers of the run: the start year and the emissions path decide how the
+    /// campaign is built. The default is the standard campaign (saves older than the modes).
+    pub run: upstream_game::modes::RunSetup,
+    /// Name of the run for the player ("Scenario: The dry years").
+    pub run_name: String,
     /// Time of saving, seconds since 1970-01-01 UTC.
     pub saved_at: u64,
 }
@@ -129,6 +134,7 @@ impl SavedCampaign {
         if let (Some(nested), Some(sd)) = (self.cpu_nested, game.basin_mut().subdaily.as_mut()) {
             sd.nested = nested;
         }
+        game.restore_warming_offsets();
         if let Some(mut l) = game.landscape.take() {
             if let Some(q) = l.quality.as_mut() {
                 q.after_restore(game.package());
@@ -208,6 +214,8 @@ pub fn pack(
         compute: "cpu".to_string(),
         compute_label: crate::compute::CPU_LABEL.to_string(),
         seed: origin.seed,
+        run: campaign.run().state.setup.clone(),
+        run_name: campaign.run().name(),
         saved_at: std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| d.as_secs()),
@@ -227,12 +235,13 @@ pub fn load(
     let (header, mut saved) = read(path)?;
     check(&header, package_dir, regions_dir)?;
     let frontend = std::mem::take(&mut saved.frontend);
-    let (campaign, game) = Campaign::load_or_resume(
+    let (campaign, game) = Campaign::resume_run(
         package_dir,
         regions_dir,
         &header.region,
         header.seed,
-        Some(saved),
+        &header.run,
+        saved,
         progress,
     )?;
     Ok((header, campaign, game, frontend))
