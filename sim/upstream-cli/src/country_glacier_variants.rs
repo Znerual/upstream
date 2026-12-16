@@ -13,6 +13,7 @@
 //!   precipitation gradient, per m; `lapse`: temperature lapse rate, K per m; `firn`: 0 or 1; `exponent`
 //!   ([`upstream_sim::glacier::GlacierParams::band_area_exponent`]) and `even`
 //!   ([`upstream_sim::glacier::GlacierParams::even_thinning`]);
+//! - `phase`: shift of the temperatures between which snow turns to rain, K;
 //! - `bands`: band table instead of `--glaciers`;
 //! - `fit`: 1 fits the precipitation factors (options of `--fit-date`), 0 (default) takes those of the table;
 //! - `hold`: year until which the geometry is held.
@@ -73,6 +74,10 @@ fn apply(layer: &GlacierLayer, keys: &BTreeMap<String, String>) -> Result<Glacie
         p.even_thinning = even.unwrap_or(p.even_thinning);
         p.precipitation_gradient = gradient.unwrap_or(p.precipitation_gradient);
         p.lapse_rate = lapse.unwrap_or(p.lapse_rate);
+    }
+    if let Some(shift) = number("phase")? {
+        l.index_params.snow.t_rain += shift;
+        l.index_params.snow.t_snow += shift;
     }
     if let Some(y) = number("hold")? {
         l.survey_year = Some(y as i32);
