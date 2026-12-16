@@ -1001,7 +1001,7 @@ impl SupplyQuality {
         let mut layer = self.make_layer(package, depth, vec![0.0; n], &tau, local_t);
         // Leaching of the first year and the groundwater steady state for the mean flows.
         let mut surface = vec![Loads::default(); n];
-        for u in 0..n {
+        for (u, load) in surface.iter_mut().enumerate() {
             let day = unit_day(
                 &self.unit_sources[u],
                 &self.params,
@@ -1012,7 +1012,7 @@ impl SupplyQuality {
             if let Some(g) = layer.groundwater.as_mut() {
                 g.leaching_n_g_day[u] = day.leaching_n_g;
             }
-            surface[u] = day.to_river;
+            *load = day.to_river;
         }
         for (u, body) in basin.river.waterbodies.iter().enumerate() {
             if let Some(b) = body {

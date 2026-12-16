@@ -111,7 +111,7 @@ impl Campaign {
     /// What the player's measures leave of the pollution from the cropland above every reach, 0 to 1:
     /// the nitrogen surplus the fertiliser law allows and the share the buffer strips let through,
     /// averaged over the cropland of the catchment. Without measures, and without the quality chain,
-    /// 1. That the biology follows the surplus in proportion is an assumption of the game: the index
+    /// the value is 1. That the biology follows the surplus in proportion is an assumption of the game: the index
     /// is fitted between rivers, not on rivers before and after a measure.
     fn field_pressure(&self, game: &Game) -> Vec<f64> {
         let Some(quality) = game.landscape.as_ref().and_then(|l| l.quality.as_ref()) else {
