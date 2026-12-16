@@ -78,6 +78,11 @@ with it. Four ways:
   session; country only), and a few validation sources (E-Control balances, GZUEV station layer, mire inventories, the
   text sources of the water-use table).
 
+**Ice thickness of the Austrian glaciers**: the step `glaciers` of the country reads `regions/austria/glacier_thickness.csv`, ten
+averages made from the dataset of Helfricht, Huss, Fischer and Otto (2019), PANGAEA, doi:10.1594/PANGAEA.898651, CC BY-SA 4.0. The
+file is committed and itself under CC BY-SA 4.0 (its header); the dataset is not downloaded by any step. To repeat the averages, take the
+thickness raster of that record and average the thickness over ten classes of normalised elevation per glacier, then over the glaciers.
+
 **E-PRTR / EEA industrial releases**: the EEA hosts were unreachable in November 2026; `raw_fetch.py` fetches the
 unchanged v16 tables as one DuckDB file from Zenodo (DOI 10.5281/zenodo.19151109, CC BY 4.0, 283 MB, folder
 `industry`), and the `loads` step exports and converts the country's rows (`eprtr_duckdb_export.py`, uv `--with duckdb`).
