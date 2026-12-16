@@ -741,7 +741,7 @@ func _fill_legend(info: Dictionary, frame: Dictionary, mode: int) -> void:
 			var row := HBoxContainer.new()
 			flow.add_child(row)
 			row.add_child(Swatch.new(Style.class_color(entry["color"]), 0.0))
-			_label(row, entry["name"], 11)
+			_label(row, entry["name"], 11).translation_context = current
 		if classes.size() > LEGEND_CLASSES:
 			var fold := Button.new()
 			fold.flat = true

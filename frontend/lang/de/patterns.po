@@ -1,0 +1,269 @@
+# Upstream, de: texts that the code puts together from parts, and words with another meaning in one place (context:text)
+#
+# Written by hand (docs/modules/language.md).
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%d January %d"
+msgstr "{1}. Jänner {2}"
+
+msgid "%d February %d"
+msgstr "{1}. Februar {2}"
+
+msgid "%d March %d"
+msgstr "{1}. März {2}"
+
+msgid "%d April %d"
+msgstr "{1}. April {2}"
+
+msgid "%d May %d"
+msgstr "{1}. Mai {2}"
+
+msgid "%d June %d"
+msgstr "{1}. Juni {2}"
+
+msgid "%d July %d"
+msgstr "{1}. Juli {2}"
+
+msgid "%d August %d"
+msgstr "{1}. August {2}"
+
+msgid "%d September %d"
+msgstr "{1}. September {2}"
+
+msgid "%d October %d"
+msgstr "{1}. Oktober {2}"
+
+msgid "%d November %d"
+msgstr "{1}. November {2}"
+
+msgid "%d December %d"
+msgstr "{1}. Dezember {2}"
+
+msgid "%d Jan %d"
+msgstr "{1}. Jänner {2}"
+
+msgid "%d Feb %d"
+msgstr "{1}. Februar {2}"
+
+msgid "%d Mar %d"
+msgstr "{1}. März {2}"
+
+msgid "%d Apr %d"
+msgstr "{1}. April {2}"
+
+msgid "%d Jun %d"
+msgstr "{1}. Juni {2}"
+
+msgid "%d Jul %d"
+msgstr "{1}. Juli {2}"
+
+msgid "%d Aug %d"
+msgstr "{1}. August {2}"
+
+msgid "%d Sep %d"
+msgstr "{1}. September {2}"
+
+msgid "%d Oct %d"
+msgstr "{1}. Oktober {2}"
+
+msgid "%d Nov %d"
+msgstr "{1}. November {2}"
+
+msgid "%d Dec %d"
+msgstr "{1}. Dezember {2}"
+
+msgid "March %d"
+msgstr "März {1}"
+
+msgid "high"
+msgstr "sehr gut"
+
+msgid "good"
+msgstr "gut"
+
+msgid "moderate"
+msgstr "mäßig"
+
+msgid "poor"
+msgstr "unbefriedigend"
+
+msgid "bad"
+msgstr "schlecht"
+
+msgid "ecology:High"
+msgstr "Sehr gut"
+
+msgid "winter"
+msgstr "Winter"
+
+msgid "spring"
+msgstr "Frühling"
+
+msgid "summer"
+msgstr "Sommer"
+
+msgid "autumn"
+msgstr "Herbst"
+
+msgid "day"
+msgstr "Tag"
+
+msgid "days"
+msgstr "Tage"
+
+msgid "year"
+msgstr "Jahr"
+
+msgid "years"
+msgstr "Jahre"
+
+msgid "season"
+msgstr "Jahreszeit"
+
+msgid "seasons"
+msgstr "Jahreszeiten"
+
+msgid "m3/day"
+msgstr "m³/Tag"
+
+msgid "m3 a day"
+msgstr "m³ pro Tag"
+
+msgid "%s a year"
+msgstr "{1} pro Jahr"
+
+msgid "%s a day"
+msgstr "{1} pro Tag"
+
+msgid "%s per year"
+msgstr "{1} pro Jahr"
+
+msgid "%s per day"
+msgstr "{1} pro Tag"
+
+msgid "unknown"
+msgstr "nicht bekannt"
+
+msgid "estimated"
+msgstr "geschätzt"
+
+msgid "model"
+msgstr "Modell"
+
+msgid "law"
+msgstr "Gesetz"
+
+msgid "laws"
+msgstr "Gesetze"
+
+msgid "message"
+msgstr "Meldung"
+
+msgid "messages"
+msgstr "Meldungen"
+
+msgid "%s or %s"
+msgstr "{1} oder {2}"
+
+msgid "%s and %s"
+msgstr "{1} und {2}"
+
+msgid "%s near %s"
+msgstr "{1} bei {2}"
+
+msgid "a %s"
+msgstr "{1}"
+
+msgid "an %s"
+msgstr "{1}"
+
+msgid "More views (%d)"
+msgstr "Weitere Ansichten ({1})"
+
+msgid "Locked views (%d)"
+msgstr "Gesperrte Ansichten ({1})"
+
+msgid "Saved %s."
+msgstr "Gespeichert: {1}."
+
+msgid "because: %s"
+msgstr "Grund: {1}"
+
+msgid "on"
+msgstr "an"
+
+msgid "cloud"
+msgstr "Wolken"
+
+msgid "grass"
+msgstr "Gras"
+
+msgid "NEW"
+msgstr "NEU"
+
+msgid "ALERT"
+msgstr "ALARM"
+
+msgid "economy"
+msgstr "Wirtschaft"
+
+msgid "flood risk"
+msgstr "Hochwasserrisiko"
+
+msgid "shortage risk"
+msgstr "Mangelrisiko"
+
+msgid "temperature"
+msgstr "Temperatur"
+
+msgid "less"
+msgstr "weniger"
+
+msgid "more"
+msgstr "mehr"
+
+msgid "Nutrients"
+msgstr "Nährstoffe"
+
+msgid "Silt"
+msgstr "Feinsediment"
+
+msgid "delivered"
+msgstr "geliefert"
+
+msgid "wind and solar"
+msgstr "Wind und Sonne"
+
+msgid "thermal plants"
+msgstr "Wärmekraftwerke"
+
+msgid "farm shortage"
+msgstr "Wassermangel der Landwirtschaft"
+
+msgid "cool"
+msgstr "kühl"
+
+msgid "correct"
+msgstr "korrekt"
+
+msgid "friendly"
+msgstr "freundschaftlich"
+
+msgid "%s delivered"
+msgstr "{1} geliefert"
+
+msgid "from"
+msgstr "Herkunft"
+
+msgid "to"
+msgstr "Ziel"
+
+msgid "unknown station type %s"
+msgstr "unbekannte Messstelle {1}"
+
+msgid "unknown station type"
+msgstr "unbekannte Messstelle"

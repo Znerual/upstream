@@ -43,6 +43,14 @@ fn placeholders_of_rust_scripts_and_tables_are_filled_in_any_order() {
 }
 
 #[test]
+fn a_context_has_its_own_entry() {
+    let c = german(&[("High", "Hoch"), ("ecology:High", "Sehr gut")]);
+    assert_eq!(c.translate("High"), "Hoch");
+    assert_eq!(c.in_context("ecology", "High").as_deref(), Some("Sehr gut"));
+    assert_eq!(c.in_context("ecology", "Low"), None);
+}
+
+#[test]
 fn inserts_are_translated_in_turn() {
     let c = german(&[
         ("Law in force: {}.", "Gesetz in Kraft: {1}."),
@@ -166,4 +174,39 @@ fn faults_of_an_entry_are_named() {
     assert!(c.add("{} wells", "{x} Brunnen").is_err());
     assert!(c.add("{} wells", "{1 Brunnen").is_err());
     assert!(c.add("{} wells", "{1} Brunnen").is_ok());
+}
+
+/// The texts of the file UPSTREAM_TEXTS through the German catalogue, with the time they take:
+/// `UPSTREAM_TEXTS=texts.txt cargo test --release -p upstream-godot --lib reads_a_file -- --ignored --nocapture`.
+#[test]
+#[ignore]
+fn reads_a_file() {
+    let mut c = Catalogue::default();
+    let folder = concat!(env!("CARGO_MANIFEST_DIR"), "/../../frontend/lang/de/");
+    for name in ["patterns", "scripts", "rules", "simulation"] {
+        let po = std::fs::read_to_string(format!("{folder}{name}.po")).unwrap();
+        let field = |line: &str, key: &str| -> Option<String> {
+            let quoted = line.strip_prefix(key)?.trim().trim_matches('"');
+            Some(quoted.replace("\\n", "\n").replace("\\\"", "\""))
+        };
+        let mut id = String::new();
+        for line in po.lines() {
+            if let Some(text) = field(line, "msgid ") {
+                id = text;
+            } else if let Some(text) = field(line, "msgstr ") {
+                c.add(&id, &text).unwrap();
+            }
+        }
+    }
+    c.finish();
+    let texts = std::fs::read_to_string(std::env::var("UPSTREAM_TEXTS").unwrap()).unwrap();
+    for text in texts.lines() {
+        let start = std::time::Instant::now();
+        let out = c.translate(&text.replace("\\n", "\n"));
+        let time = start.elapsed().as_secs_f64() * 1e3;
+        println!("{time:6.2} ms  {text}  =>  {out}");
+        for (part, out) in c.take_misses() {
+            println!("MISS {part}  =>  {out}");
+        }
+    }
 }

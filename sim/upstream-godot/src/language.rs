@@ -21,7 +21,9 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 const MAX_DEPTH: usize = 7;
 /// Ways to lay a template over a text that are tried.
 const MAX_FITS: usize = 10;
-/// Texts remembered with their translation; the store is emptied when full.
+/// A text with at most this many separators of a kind is also cut at each of them alone.
+const MAX_CUTS: usize = 5;
+/// Texts and parts remembered with their translation; a store is emptied when full.
 const CACHE_SIZE: usize = 20_000;
 
 /// What a placeholder accepts.
@@ -88,10 +90,15 @@ struct Lay<'a> {
 pub struct Catalogue {
     exact: HashMap<String, Vec<Entry>>,
     templates: Vec<Template>,
+    /// Templates by the first two bytes of their text, and those that begin with a placeholder.
+    begins: HashMap<[u8; 2], Vec<usize>>,
+    open: Vec<usize>,
     sorted: bool,
     /// Proper names (places, rivers), in lower case: the same in every language.
     names: HashSet<String>,
     cache: RefCell<HashMap<String, String>>,
+    /// Parts read before, with the depth they were read at: many ways lead to the same part.
+    parts: RefCell<HashMap<String, (usize, Reading)>>,
     misses: RefCell<BTreeMap<String, String>>,
 }
 
@@ -106,6 +113,39 @@ fn lower(s: &str) -> String {
             }
         })
         .collect()
+}
+
+/// `1,500` as `1500`: `Style.units` writes the thousands separators after the source was written.
+fn ungrouped(s: &str) -> String {
+    let b = s.as_bytes();
+    let digit = |i: usize| b.get(i).is_some_and(u8::is_ascii_digit);
+    s.char_indices()
+        .filter(|&(i, c)| {
+            !(c == ',' && i > 0 && digit(i - 1) && (1..4).all(|k| digit(i + k)) && !digit(i + 4))
+        })
+        .map(|(_, c)| c)
+        .collect()
+}
+
+/// The key of a text without placeholders.
+fn key(s: &str) -> String {
+    ungrouped(&lower(s))
+}
+
+/// Every bracket of `s` is closed in `s`.
+fn balanced(s: &str) -> bool {
+    let mut open = 0;
+    for c in s.chars() {
+        match c {
+            '(' => open += 1,
+            ')' => open -= 1,
+            _ => {}
+        }
+        if open < 0 {
+            return false;
+        }
+    }
+    open == 0
 }
 
 /// One spelling for the units, which `Style.units` sets for display (m3 as m³).
@@ -315,7 +355,7 @@ fn parse_source(source: &str) -> (Vec<String>, Vec<Kind>) {
     (fixed, kinds)
 }
 
-/// The target text: `{1}`, `{1|one|many}`, `{1|key=text|=default}`.
+/// The target text: `{1}`, `{1#}` (a number), `{1|one|many}`, `{1|key=text|=default}`.
 fn parse_target(target: &str, inserts: usize) -> Result<Vec<Piece>, String> {
     let mut out = Vec::new();
     let mut literal = String::new();
@@ -329,7 +369,7 @@ fn parse_target(target: &str, inserts: usize) -> Result<Vec<Piece>, String> {
         let mut parts = rest[at + 1..end].split('|');
         let index: usize = parts
             .next()
-            .and_then(|n| n.parse().ok())
+            .and_then(|n| n.trim_end_matches('#').parse().ok())
             .ok_or_else(|| format!("\"{}\" is no placeholder in \"{target}\"", &rest[at..=end]))?;
         if index == 0 || index > inserts {
             return Err(format!("placeholder {index} of {inserts} in \"{target}\""));
@@ -393,14 +433,20 @@ impl Catalogue {
             return Ok(());
         }
         let source = plain(source);
-        let (fixed, kinds) = parse_source(&source);
+        let (fixed, mut kinds) = parse_source(&source);
         if kinds.is_empty() {
             let text = fixed.concat();
-            self.exact.entry(lower(&text)).or_default().push(Entry {
+            self.exact.entry(key(&text)).or_default().push(Entry {
                 source: text,
                 target: target.to_string(),
             });
             return Ok(());
+        }
+        // `{1#}`: the insert is a number, where the source does not tell ("in {}").
+        for (i, kind) in kinds.iter_mut().enumerate() {
+            if target.contains(&format!("{{{}#", i + 1)) {
+                *kind = Kind::Number;
+            }
         }
         let target = parse_target(target, kinds.len())?;
         let count: usize = fixed.iter().map(|f| letters(f)).sum();
@@ -428,8 +474,17 @@ impl Catalogue {
                 .cmp(&a.letters)
                 .then(a.kinds.len().cmp(&b.kinds.len()))
         });
+        self.begins.clear();
+        self.open.clear();
+        for (i, t) in self.templates.iter().enumerate() {
+            match t.fixed[0].as_bytes() {
+                [a, b, ..] => self.begins.entry([*a, *b]).or_default().push(i),
+                _ => self.open.push(i),
+            }
+        }
         self.sorted = true;
         self.cache.borrow_mut().clear();
+        self.parts.borrow_mut().clear();
     }
 
     /// Proper names that need no translation.
@@ -437,6 +492,7 @@ impl Catalogue {
         self.names
             .extend(names.into_iter().map(|n| lower(&plain(n.trim()))));
         self.cache.borrow_mut().clear();
+        self.parts.borrow_mut().clear();
     }
 
     pub fn len(&self) -> usize {
@@ -464,9 +520,17 @@ impl Catalogue {
         let source = plain(text);
         let (out, cost) = self.read(&source, 0);
         if cost > 0 {
-            self.misses
-                .borrow_mut()
-                .insert(text.to_string(), out.clone());
+            // Only the sentences at fault.
+            for part in source.split('\n').filter(|l| self.read(l, 0).1 > 0) {
+                for part in part.split_inclusive(". ") {
+                    let (out, cost) = self.read(part.trim(), 0);
+                    if cost > 0 {
+                        self.misses
+                            .borrow_mut()
+                            .insert(part.trim().to_string(), out);
+                    }
+                }
+            }
         }
         let out = display_units(&out);
         let mut cache = self.cache.borrow_mut();
@@ -475,6 +539,14 @@ impl Catalogue {
         }
         cache.insert(text.to_string(), out.clone());
         out
+    }
+
+    /// The entry `context:text`, for a word with another meaning in that place ("High" as a class of
+    /// the ecological status and as a price).
+    pub fn in_context(&self, context: &str, text: &str) -> Option<String> {
+        let key = format!("{context}:{text}");
+        let entries = self.exact.get(&self::key(&key))?;
+        Some(entries.iter().find(|e| e.source == key)?.target.clone())
     }
 
     /// Translates a text with white space around it.
@@ -506,11 +578,83 @@ impl Catalogue {
         if self.names.contains(&small) {
             return (text.to_string(), 0);
         }
+        // References stay as they were published.
+        if ["://", "doi 10.", "CC BY", "public domain"]
+            .iter()
+            .any(|mark| text.contains(mark))
+        {
+            if let Some((head, rest)) = text.split_once(": ")
+                && let Some(hit) =
+                    self.exact_entry(&format!("{head}:"), &lower(&format!("{head}:")))
+            {
+                return (format!("{hit} {rest}"), 0);
+            }
+            return (text.to_string(), 0);
+        }
+        // "Sources" of the entry "Sources:", when the text was cut at the sign.
+        for sign in [":", "."] {
+            if !text.ends_with(sign)
+                && let Some(hit) =
+                    self.exact_entry(&format!("{text}{sign}"), &format!("{small}{sign}"))
+            {
+                return (hit.trim_end_matches(sign).to_string(), 0);
+            }
+        }
+        let known = self.parts.borrow().get(text).cloned();
+        if let Some((_, reading)) = known.filter(|(d, r)| *d <= depth || r.1 == 0) {
+            return reading;
+        }
+        let reading = self.read_new(text, &small, depth);
+        let mut parts = self.parts.borrow_mut();
+        if parts.len() >= CACHE_SIZE {
+            parts.clear();
+        }
+        parts.insert(text.to_string(), (depth, reading.clone()));
+        reading
+    }
+
+    /// Tries the templates, then the parts of the text.
+    fn read_new(&self, text: &str, small: &str, depth: usize) -> Reading {
         let mut best = (german_numbers(text), letters(text));
         if depth >= MAX_DEPTH {
             return best;
         }
-        for t in &self.templates {
+        // A sign before the text is no part of the sentence ("•  Station type: ...").
+        if let Some((sign, rest)) = text.split_once(' ')
+            && !sign.contains(|c: char| c.is_alphanumeric() || "\"“(%".contains(c))
+        {
+            let (out, cost) = self.read(rest, depth + 1);
+            if cost < best.1 {
+                best = (format!("{sign} {out}"), cost);
+            }
+            if cost == 0 {
+                return best;
+            }
+        }
+        // Lines are read one by one, unless an entry has them too.
+        let lines = text.contains('\n');
+        if lines {
+            let read: Vec<Reading> = text.split('\n').map(|l| self.read(l, depth + 1)).collect();
+            let cost = read.iter().map(|r| r.1).sum();
+            if cost < best.1 {
+                let out: Vec<String> = read.into_iter().map(|r| r.0).collect();
+                best = (out.join("\n"), cost);
+            }
+            if cost == 0 {
+                return best;
+            }
+        }
+        let begins = match small.as_bytes() {
+            [a, b, ..] => self.begins.get(&[*a, *b]).map_or(&[][..], Vec::as_slice),
+            _ => &[],
+        };
+        for t in begins.iter().chain(&self.open).map(|&i| &self.templates[i]) {
+            if !small.ends_with(t.fixed[t.kinds.len()].as_str()) {
+                continue;
+            }
+            if lines && !t.fixed.iter().any(|f| f.contains('\n')) {
+                continue;
+            }
             if !small.contains(&t.probe) {
                 continue;
             }
@@ -524,7 +668,7 @@ impl Catalogue {
             };
             let whole = Text {
                 source: text,
-                small: &small,
+                small,
                 depth,
             };
             self.fit(t, &whole, t.fixed[0].len(), &mut lay);
@@ -539,7 +683,7 @@ impl Catalogue {
 
     /// The entry of a text without placeholders: the same letters first, then another case.
     fn exact_entry(&self, text: &str, small: &str) -> Option<String> {
-        let entries = self.exact.get(small)?;
+        let entries = self.exact.get(&ungrouped(small))?;
         if let Some(e) = entries.iter().find(|e| e.source == text) {
             return Some(e.target.clone());
         }
@@ -582,7 +726,15 @@ impl Catalogue {
             let Some(insert) = text.source.get(begin..end) else {
                 return;
             };
-            if t.kinds[k] == Kind::Text || is_number(insert) {
+            let fits = match t.kinds[k] {
+                Kind::Number => is_number(insert),
+                // A sign alone ("•") is no part of a sentence.
+                Kind::Text => {
+                    insert.trim().is_empty()
+                        || insert.contains(|c: char| c.is_alphanumeric()) && balanced(insert)
+                }
+            };
+            if fits {
                 lay.inserts.push(insert);
                 self.fit(t, text, end + next.len(), lay);
                 lay.inserts.pop();
@@ -598,7 +750,25 @@ impl Catalogue {
     fn compose(&self, t: &Template, text: &Text, lay: &mut Lay) {
         let mut cost = 0;
         let mut words = Vec::with_capacity(lay.inserts.len());
-        for insert in &lay.inserts {
+        for (i, insert) in lay.inserts.iter().enumerate() {
+            let shown = t
+                .target
+                .iter()
+                .any(|p| matches!(p, Piece::Insert(k) if *k == i));
+            let chosen = t.target.iter().any(|p| match p {
+                Piece::Plural(k, ..) => *k == i,
+                Piece::Choice(k, options) => {
+                    let key = lower(insert.trim());
+                    *k == i && options.iter().any(|(o, _)| o.is_empty() || *o == key)
+                }
+                _ => false,
+            });
+            // The ending of a plural ("season{}") is left out of the German sentence, and an option
+            // needs no translation.
+            if !shown && (chosen || insert.len() <= 4 && !insert.contains(' ')) {
+                words.push(String::new());
+                continue;
+            }
             let (word, c) = self.read(insert, text.depth + 1);
             cost += c;
             if cost >= lay.best.1 {
@@ -638,6 +808,15 @@ impl Catalogue {
 
     /// Lists, paragraphs, brackets and a number before words: every part on its own.
     fn split(&self, text: &str, depth: usize, best: &mut Reading) {
+        // A sign after the text.
+        if let Some((rest, sign)) = text.rsplit_once(' ')
+            && !sign.contains(|c: char| c.is_alphanumeric() || "\"”)%".contains(c))
+        {
+            let (out, cost) = self.read(rest, depth + 1);
+            if cost < best.1 {
+                *best = (format!("{out} {sign}"), cost);
+            }
+        }
         // A full stop or another sign at the end.
         if let Some(sign) = text.chars().last().filter(|c| ".:!?…,;".contains(*c)) {
             let body = &text[..text.len() - sign.len_utf8()];
@@ -653,25 +832,53 @@ impl Catalogue {
             if best.1 == 0 {
                 return;
             }
-            if !text.contains(separator) {
+            // Places outside brackets where the text can be cut: `(end of the part, start of the next)`.
+            let cuts: Vec<(usize, usize)> = text
+                .match_indices(separator)
+                .map(|(i, m)| match separator {
+                    // A sentence keeps its full stop: the entries have it too.
+                    ". " | "! " | "? " | ") " => (i + 1, i + m.len()),
+                    " (" => (i, i + 1),
+                    _ => (i, i + m.len()),
+                })
+                .filter(|&(end, _)| balanced(&text[..end]))
+                .collect();
+            if cuts.is_empty() {
                 continue;
             }
-            let mut cost = 0;
-            let mut parts = Vec::new();
-            // A sentence keeps its full stop: the entries have it too.
-            let sentences = [". ", "! ", "? "].contains(&separator);
-            for part in text.split_inclusive(separator) {
-                let cut = if sentences {
-                    part.trim_end_matches(' ')
-                } else {
-                    part.strip_suffix(separator).unwrap_or(part)
-                };
-                let (out, c) = self.read(cut, depth + 1);
-                cost += c;
-                parts.push(out + &part[cut.len()..]);
+            let mut ways = vec![cuts.clone()];
+            if cuts.len() > 1 && cuts.len() <= MAX_CUTS {
+                ways.extend(cuts.iter().map(|c| vec![*c]));
             }
-            if cost < best.1 {
-                *best = (parts.concat(), cost);
+            for way in ways {
+                let mut cost = 0;
+                let mut out = String::new();
+                let mut begin = 0;
+                for (end, next) in way.iter().copied().chain([(text.len(), text.len())]) {
+                    let part = &text[begin..end];
+                    // "; simulated weather" may be an entry with its sign.
+                    let lead = separator.trim_start();
+                    let signed = format!("{lead}{part}");
+                    let (mut read, mut c) = self.read(part, depth + 1);
+                    if c > 0 && begin > 0 && [", ", "; "].contains(&separator) {
+                        let (whole, less) = self.read(&signed, depth + 1);
+                        if less < c
+                            && let Some(rest) = whole.strip_prefix(lead)
+                        {
+                            (read, c) = (rest.to_string(), less);
+                        }
+                    }
+                    cost += c;
+                    out.push_str(&read);
+                    out.push_str(&text[end..next]);
+                    begin = next;
+                    if cost >= best.1 {
+                        break;
+                    }
+                }
+                if cost < best.1 {
+                    *best = (out, cost);
+                }
             }
         }
         for (open, close) in [("(", ")"), ("\"", "\""), ("“", "”")] {
@@ -681,7 +888,7 @@ impl Catalogue {
             if let Some(inner) = text
                 .strip_prefix(open)
                 .and_then(|t| t.strip_suffix(close))
-                .filter(|i| !i.contains(open))
+                .filter(|i| balanced(i) && (open == "(" || !i.contains(open)))
             {
                 let (out, cost) = self.read(inner, depth + 1);
                 let (open, close) = if open == "(" {

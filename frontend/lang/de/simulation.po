@@ -1,0 +1,3576 @@
+# Upstream, de: text of simulation
+#
+# Written by frontend/tools/language.py update; translate the msgstr lines (docs/modules/language.md).
+msgid ""
+msgstr ""
+"Language: de\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: sim/upstream-godot/src/actions/costs.rs
+msgid "region tables {}"
+msgstr "Regionaltabellen {1}"
+
+#: sim/upstream-godot/src/actions/costs.rs
+msgid "river flow of the record, from the cache of an earlier start"
+msgstr "Abfluss der Messreihe, aus dem Speicher eines früheren Starts"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Scenario won"
+msgstr "Szenario gewonnen"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Scenario over: an objective was missed"
+msgstr "Szenario beendet: ein Ziel wurde verfehlt"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "The campaign to {} is complete"
+msgstr "Die Kampagne bis {1} ist abgeschlossen"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Lost: Day Zero in the capital, {at}"
+msgstr "Verloren: Tag Null in der Hauptstadt, {1}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Lost: an epidemic out of control, {at}"
+msgstr "Verloren: Epidemie außer Kontrolle, {1}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Lost: voted out, {at}"
+msgstr "Verloren: abgewählt, {1}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Lost: unrest, {at}"
+msgstr "Verloren: Unruhen, {1}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Approval went from {:.0} in {} to {:.0} in {}."
+msgstr "Die Zustimmung ging von {1} im {2} auf {3} im {4}."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "drift back to the baseline"
+msgstr "Rückkehr zum Grundwert"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "{label} ({p:.0} points)"
+msgstr "{1} ({2} Punkte)"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "No single cause pulled it down by more than a point in the last two years."
+msgstr "Keine einzelne Ursache senkte sie in den letzten zwei Jahren um mehr als einen Punkt."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "What pulled it down over the last two years: {}."
+msgstr "Das senkte sie in den letzten zwei Jahren: {1}."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Behind it: only {:.0} % of the water demand was delivered in {}."
+msgstr "Dahinter: Im {2} kamen nur {1} % des Wasserbedarfs an."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Behind it: floods did {:.0} million EUR of damage in {}."
+msgstr "Dahinter: Hochwässer verursachten im {2} Schäden von {1} Mio. EUR."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Behind it: the water fund owed {:.0} million EUR ({:.1} % of GDP)."
+msgstr "Dahinter: Der Wasserfonds hatte {1} Mio. EUR Schulden ({2} % des BIP)."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Election lost"
+msgstr "Wahl verloren"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Most voters approved of the government: the vote was lost against the odds. Every election keeps a risk, and it shrinks as approval rises."
+msgstr "Die Mehrheit war mit der Regierung zufrieden: Die Wahl ging trotz guter Aussichten verloren. Ein Risiko bleibt bei jeder Wahl, es sinkt mit höherer Zustimmung."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Approval stayed too low for too many seasons in a row."
+msgstr "Die Zustimmung blieb zu viele Jahreszeiten hintereinander zu niedrig."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "The capital's supply found no water and its reserve was empty."
+msgstr "Die Versorgung der Hauptstadt fand kein Wasser, und ihr Vorrat war leer."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "The reserve went from {:.1} Mm3 in {} to {:.1} Mm3 in {}."
+msgstr "Der Vorrat ging von {1} Mio. m³ im {2} auf {3} Mio. m³ im {4} zurück."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "The capital lacked water in {short} of the last {} seasons; in the last one {:.0} % of its demand found none."
+msgstr "Der Hauptstadt fehlte in {1} der letzten {2} Jahreszeiten Wasser; in der letzten blieben {3} % ihres Bedarfs ungedeckt."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Water-borne disease killed {:.0} of every 100,000 people in {}."
+msgstr "Krankheiten aus dem Wasser töteten im {2} {1} von 100.000 Menschen."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Only {:.0} % of the people had safe drinking water in {}, {:.0} % were connected and supplied."
+msgstr "Nur {1} % der Menschen hatten im {2} sicheres Trinkwasser, {3} % waren angeschlossen und versorgt."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Missed: {}."
+msgstr "Verfehlt: {1}."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "{text} It went from {} in {} to {} in {}."
+msgstr "{1} Der Wert ging von {2} im {3} auf {4} im {5}."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "{text} The season that cost most was {}: {}."
+msgstr "{1} Am meisten kostete der {2}: {3}."
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "Election"
+msgstr "Wahl"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "in {}"
+msgstr "im Jahr {1#}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "between {} and {}"
+msgstr "zwischen {1} und {2}"
+
+#: sim/upstream-godot/src/actions/debrief.rs
+msgid "{n} broke the treaty \"{t}\" in {} season{} {years}; nothing measured it."
+msgstr "{1} brach das Abkommen „{2}“ in {3} {3|Jahreszeit|Jahreszeiten} {5}; niemand hat es gemessen."
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "a desalination plant needs sea water or a brackish aquifer; this unit has neither"
+msgstr "eine Entsalzungsanlage braucht Meerwasser oder einen salzigen Grundwasserleiter; dieses Teilgebiet hat beides nicht"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "capacity must be positive"
+msgstr "die Kapazität muss größer als null sein"
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "{:.0} % of what the towns of the unit use now"
+msgstr "{1} % des heutigen Bedarfs der Orte im Teilgebiet"
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "no town of this unit needs it now"
+msgstr "derzeit braucht es kein Ort dieses Teilgebiets"
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "Makes up to {capacity_m3d:.0} m3/day of drinking water from {} in any weather ({covered}); used when the other sources fall short, and it costs money in wet years too"
+msgstr "Erzeugt bei jedem Wetter bis zu {1} m³ Trinkwasser pro Tag aus {2} ({3}); läuft, wenn die anderen Quellen nicht reichen, und kostet auch in nassen Jahren Geld"
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "sea water"
+msgstr "Meerwasser"
+
+#: sim/upstream-godot/src/actions/desalination.rs
+msgid "brackish groundwater"
+msgstr "salzigem Grundwasser"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "no river crosses the border with {} on this map"
+msgstr "auf dieser Karte quert kein Fluss die Grenze zu {1}"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "no dam on this map is run by two countries"
+msgstr "keine Talsperre auf dieser Karte wird von zwei Ländern betrieben"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "this map does not know the natural flow to compare with"
+msgstr "diese Karte kennt den natürlichen Abfluss zum Vergleich nicht"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "this map does not simulate the water quality"
+msgstr "diese Karte simuliert keine Wassergüte"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "a side payment cannot be negative"
+msgstr "eine Ausgleichszahlung kann nicht negativ sein"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "a treaty of this kind is in force"
+msgstr "ein Abkommen dieser Art gilt schon"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "carried {:.1} times the limit"
+msgstr "trugen das {1}-Fache des Grenzwerts"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "passed {:.0} % of the natural flow"
+msgstr "brachten {1} % des natürlichen Abflusses"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Your rivers {what} across this border last season: you would break it at once."
+msgstr "Die eigenen Flüsse {1} in der letzten Jahreszeit über diese Grenze: Das Abkommen wäre sofort gebrochen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "a water-quality laboratory"
+msgstr "ein Wassergütelabor"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "a stream gauge"
+msgstr "ein Pegel"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Build {station} at the border (unit {}) or share data to see it."
+msgstr "Zeigen würde es {1} an der Grenze (Teilgebiet {2}) oder ein Datenaustausch."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Share data to see it."
+msgstr "Ein Datenaustausch würde es zeigen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "choose a sum above zero"
+msgstr "einen Betrag über null wählen"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "a sanction is in force"
+msgstr "eine Sanktion läuft bereits"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "no such treaty is in force"
+msgstr "kein solches Abkommen gilt"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Both sides take part; nobody can break it."
+msgstr "Beide Seiten machen mit; niemand kann es brechen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{} has to keep it."
+msgstr "{1} muss es einhalten."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "You have to keep it."
+msgstr "Das eigene Land muss es einhalten."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "You and {} both have to keep it."
+msgstr "Beide müssen es einhalten: das eigene Land und {1}."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Upstream: its water reaches you ({rivers}). It decides what arrives."
+msgstr "Oberlieger: Sein Wasser kommt hier an ({1}). Er entscheidet, was ankommt."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Downstream: your water reaches it ({rivers}). It depends on you."
+msgstr "Unterlieger: Das eigene Wasser fließt dorthin ({1}). Er ist darauf angewiesen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Rivers run both ways ({rivers}): each side depends on the other."
+msgstr "Flüsse in beide Richtungen ({1}): Jede Seite hängt von der anderen ab."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "good relations"
+msgstr "gute Beziehungen"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "bad relations"
+msgstr "schlechte Beziehungen"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{name} trusts you"
+msgstr "Vertrauen von {1}"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "little trust in you"
+msgstr "wenig Vertrauen"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "your good standing in the world"
+msgstr "das gute Ansehen in der Welt"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "your poor standing in the world"
+msgstr "das schlechte Ansehen in der Welt"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "the side payment"
+msgstr "die Ausgleichszahlung"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "what the treaty costs {name}"
+msgstr "was das Abkommen {1} kostet"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "what the treaty gives {name}"
+msgstr "was das Abkommen {1} bringt"
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{n} signed the treaty \"{t}\"."
+msgstr "{1} hat das Abkommen „{2}“ unterzeichnet."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{n} refused the treaty \"{t}\"; better relations or a side payment may help."
+msgstr "{1} lehnt das Abkommen „{2}“ ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "The treaty \"{t}\" with {n} has run out. It can be proposed again."
+msgstr "Das Abkommen „{1}“ mit {2} ist abgelaufen. Es kann neu vorgeschlagen werden."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{n} breaks the treaty \"{t}\" by {:.0} %. You can prove it: complain in the Diplomacy window."
+msgstr "{1} verletzt das Abkommen „{2}“ um {3} %. Das ist beweisbar: Beschwerde im Fenster Diplomatie."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{n} noticed that you break the treaty \"{t}\": its trust in you falls."
+msgstr "{1} hat bemerkt, dass das Abkommen „{2}“ gebrochen wird: Das Vertrauen sinkt."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Your complaint against {n} was upheld."
+msgstr "Die Beschwerde gegen {1} hatte Erfolg."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "Your complaint against {n} was dismissed: you could not prove a breach."
+msgstr "Die Beschwerde gegen {1} wurde abgewiesen: Der Verstoß war nicht zu beweisen."
+
+#: sim/upstream-godot/src/actions/diplomacy.rs
+msgid "{n} imposes trade sanctions on you for breaking a treaty."
+msgstr "{1} verhängt Handelssanktionen wegen eines gebrochenen Abkommens."
+
+#: sim/upstream-godot/src/actions/ecology.rs
+msgid "river status"
+msgstr "Zustand der Flüsse"
+
+#: sim/upstream-godot/src/actions/enforcement.rs
+msgid "this law needs no enforcement: everyone it names takes part"
+msgstr "dieses Gesetz braucht keinen Vollzug: Alle Betroffenen machen mit"
+
+#: sim/upstream-godot/src/actions/enforcement.rs
+msgid "the law is not in force"
+msgstr "das Gesetz ist nicht in Kraft"
+
+#: sim/upstream-godot/src/actions/enforcement.rs
+msgid "the rule"
+msgstr "die Regel"
+
+#: sim/upstream-godot/src/actions/enforcement.rs
+msgid "{rule} decides who gets water."
+msgstr "{1} entscheidet, wer Wasser bekommt."
+
+#: sim/upstream-godot/src/actions/enforcement.rs
+msgid "Too few keep to it: in a shortage everyone takes the same share."
+msgstr "Zu wenige halten sich daran: Bei Knappheit nehmen alle den gleichen Anteil."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Storm-water measure"
+msgstr "Regenwasser-Maßnahme"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Fields {:.0} percent compacted (reference of the calibration {:.0} percent)"
+msgstr "Äcker zu {1} % verdichtet (Bezugswert der Kalibrierung {2} %)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Fields {:.0} percent compacted; no effect on the water here: this package simulates the soil as one store"
+msgstr "Äcker zu {1} % verdichtet; hier ohne Wirkung auf das Wasser: Diese Karte simuliert den Boden als einen Speicher"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "No land-cover data: compaction not simulated"
+msgstr "Keine Landbedeckungsdaten: Verdichtung nicht simuliert"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "{:.0} ha floodplain reconnected, {:.0} ha polder"
+msgstr "{1} ha Auen angebunden, {2} ha Polder"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "sealed area with retention {:.0} percent, disconnected {:.0} percent, separate sewers {:.0} percent"
+msgstr "versiegelte Fläche mit Rückhalt {1} %, abgekoppelt {2} %, Trennkanäle {3} %"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "soil-care programme"
+msgstr "Bodenschonprogramm"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "floodplains reconnected"
+msgstr "angebundene Auen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "retention polders"
+msgstr "Retentionspolder"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "soil-care payments"
+msgstr "Zahlungen für Bodenschonung"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "buffer strips"
+msgstr "Gewässerrandstreifen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "reconnected floodplain then {plain:.2} percent of the country's area"
+msgstr "angebundene Auen dann {1} % der Landesfläche"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "polders then {polder:.2} percent of the country's area"
+msgstr "Polder dann {1} % der Landesfläche"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "{care:.1} percent of the farmland then in soil-care programmes"
+msgstr "{1} % des Ackerlands dann im Bodenschonprogramm"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "{pct:.1} percent of the field banks then with strips"
+msgstr "{1} % der Ackerufer dann mit Randstreifen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "With all such works, {what}; target approval while they work: {}."
+msgstr "Mit allen solchen Anlagen: {1}; Zielwert der Zustimmung, solange sie wirken: {2}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this package has no flood record for the river"
+msgstr "diese Karte hat keine Hochwasserstatistik für den Fluss"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "no flood statistics"
+msgstr "keine Hochwasserstatistik"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "an order covers at least {min:.0} ha"
+msgstr "ein Auftrag umfasst mindestens {1} ha"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "unit {unit} has {potential:.0} ha of restorable floodplain along its river; {used:.0} ha are reconnected, diked as polders or ordered, so at most {free:.0} ha are left"
+msgstr "Teilgebiet {1} hat {2} ha wiederherstellbare Auen an seinem Fluss; {3} ha sind angebunden, eingedämmt oder beauftragt, es bleiben höchstens {4} ha"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Dikes {hectares:.0} ha of floodplain at unit {unit} as a controlled retention polder of {:.1} Mm3: its inlet opens when the river passes the {:.0}-year flood ({open:.0} m3/s) and takes the flood peak until full, then the polder is emptied over a few days. Peaks of the unit and the units below fall, so the water fund repairs less; the fields inside are flooded about once a decade and recharge the groundwater when they are."
+msgstr "Dämmt {1} ha Auen in Teilgebiet {2} als gesteuerten Retentionspolder mit {3} Mio. m³ ein: Der Einlauf öffnet, wenn der Fluss das {4}-jährliche Hochwasser ({5} m³/s) überschreitet, und nimmt die Spitze auf, bis der Polder voll ist; danach wird er über einige Tage entleert. Die Spitzen hier und flussabwärts sinken, der Wasserfonds zahlt weniger Reparaturen; die Äcker im Polder stehen etwa einmal in zehn Jahren unter Wasser und speisen dann das Grundwasser."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Reconnects {hectares:.0} ha of former floodplain along the river of unit {unit} (levees removed or set back; {potential:.0} ha restorable): above the bankfull flow ({bankfull:.0} m3/s, about the {:.1}-year flood) part of the overbank water spreads over it, up to {:.1} Mm3, and drains back over days. Flood peaks of the unit and below fall, the flooded land recharges the groundwater and floodplain habitat returns; the land leaves farming."
+msgstr "Bindet {1} ha frühere Auen am Fluss von Teilgebiet {2} wieder an (Dämme entfernt oder zurückgesetzt; {3} ha wiederherstellbar): Über dem bordvollen Abfluss ({4} m³/s, etwa das {5}-jährliche Hochwasser) breitet sich ein Teil des Wassers darauf aus, bis zu {6} Mio. m³, und fließt über Tage zurück. Hochwasserspitzen hier und flussabwärts sinken, die überflutete Fläche speist das Grundwasser, und der Lebensraum Au kehrt zurück; das Land scheidet aus der Landwirtschaft aus."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "this package has no land-cover data (no sealed area)"
+msgstr "diese Karte hat keine Landbedeckungsdaten (keine versiegelte Fläche)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "unit {unit} has almost no sealed area ({sealed:.1} ha)"
+msgstr "Teilgebiet {1} hat fast keine versiegelte Fläche ({2} ha)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "unit {unit} has no wastewater plant and so no combined sewers to separate"
+msgstr "Teilgebiet {1} hat keine Kläranlage und damit keine Mischkanäle zum Trennen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "set a share of at least 1 percent of the sealed area"
+msgstr "mindestens 1 % der versiegelten Fläche wählen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "an order may cover at most {:.0} percent of the sealed area"
+msgstr "ein Auftrag darf höchstens {1} % der versiegelten Fläche umfassen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "{} can cover at most {:.0} percent of the sealed area of unit {unit}; {:.0} percent are built or ordered"
+msgstr "{1}: höchstens {2} % der versiegelten Fläche von Teilgebiet {3}; {4} % sind gebaut oder beauftragt"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Retention and infiltration basins of {volume:.0} m3 for {ha:.0} ha of the {sealed:.0} ha sealed in unit {unit} ({:.0} m3 per ha): they catch the runoff of roofs and streets, release it through a throttle and let part of it soak away. Urban fast runoff and combined-sewer overflows fall; a daily model shows the throttle only as a shift of part of a storm day's runoff to the next day."
+msgstr "Rückhalte- und Versickerungsbecken mit {1} m³ für {2} ha der {3} ha versiegelten Fläche in Teilgebiet {4} ({5} m³ pro ha): Sie fangen das Wasser von Dächern und Straßen auf, geben es gedrosselt ab und lassen einen Teil versickern. Der schnelle Abfluss aus den Orten und die Überläufe der Mischkanäle gehen zurück; ein Tagesmodell zeigt die Drossel nur als Verschiebung eines Teils des Abflusses auf den nächsten Tag."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Disconnects {ha:.0} ha of the {sealed:.0} ha sealed in unit {unit} from the drains (soakaways, swales, green roofs, permeable paving): their rain soaks into the ground instead of running off, recharging the groundwater; urban fast runoff and combined-sewer overflows fall."
+msgstr "Koppelt {1} ha der {2} ha versiegelten Fläche in Teilgebiet {3} vom Kanal ab (Sickerschächte, Mulden, Gründächer, durchlässige Beläge): Ihr Regen versickert, statt abzufließen, und speist das Grundwasser; der schnelle Abfluss aus den Orten und die Überläufe der Mischkanäle gehen zurück."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Gives {ha:.0} ha of the {sealed:.0} ha sealed in unit {unit} a separate storm sewer: their rain no longer reaches the combined sewer, so overflows of untreated sewage into the river fall. The river gets the same storm water as before."
+msgstr "Gibt {1} ha der {2} ha versiegelten Fläche in Teilgebiet {3} einen eigenen Regenkanal: Ihr Regen erreicht den Mischkanal nicht mehr, und weniger ungereinigtes Abwasser läuft in den Fluss. Der Fluss bekommt gleich viel Regenwasser wie bisher."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "the soakaways recharge the response zone of the soil; the overflow and runoff effects apply"
+msgstr "die Sickerschächte speisen die Reaktionszone des Bodens; die Wirkung auf Überläufe und Abfluss gilt"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "this package has no land-cover data (no farmland)"
+msgstr "diese Karte hat keine Landbedeckungsdaten (kein Ackerland)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "unit {unit} has almost no farmland ({farm:.0} ha)"
+msgstr "Teilgebiet {1} hat fast kein Ackerland ({2} ha)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "this unit already has a soil-care programme"
+msgstr "dieses Teilgebiet hat schon ein Bodenschonprogramm"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Pays the farmers of unit {unit} to farm {farm:.0} ha with fixed wheel lanes, lighter machines and cover crops: the compacted share of the fields (now {:.0} percent) falls by {:.0} percent of its target over the coming years, so more of a heavy rain soaks in and less runs off."
+msgstr "Bezahlt die Landwirte von Teilgebiet {1} dafür, {2} ha mit festen Fahrgassen, leichteren Maschinen und Zwischenfrüchten zu bewirtschaften: Der verdichtete Anteil der Äcker (jetzt {3} %) sinkt in den kommenden Jahren um {4} % seines Zielwerts; mehr Starkregen versickert, weniger fließt ab."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Pays the farmers of unit {unit} to farm {farm:.0} ha with fixed wheel lanes, lighter machines and cover crops. No effect on the water in this package: its soil is simulated as one store, which does not respond to compaction."
+msgstr "Bezahlt die Landwirte von Teilgebiet {1} dafür, {2} ha mit festen Fahrgassen, leichteren Maschinen und Zwischenfrüchten zu bewirtschaften. Auf dieser Karte ohne Wirkung auf das Wasser: Ihr Boden ist als ein Speicher simuliert, der nicht auf Verdichtung reagiert."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "no hydrological effect: the soil of this package is a single store"
+msgstr "keine Wirkung auf das Wasser: Der Boden dieser Karte ist ein einziger Speicher"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "this package has no stream map (sediment layer)"
+msgstr "diese Karte hat kein Gewässernetz (Ebene Feinsediment)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "unit {unit} has almost no streams beside fields ({ha:.1} ha of strip)"
+msgstr "Teilgebiet {1} hat fast keine Bäche neben Äckern ({2} ha Streifen)"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "this unit already has buffer strips"
+msgstr "dieses Teilgebiet hat schon Gewässerrandstreifen"
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "Pays the farmers of unit {unit} to plant {w:.0} m wide strips of trees and grass on {ha:.0} ha along the streams beside their fields: the strips hold back about {:.0} percent of the soil, {:.0} percent of the nitrogen and {:.0} percent of the phosphorus the fields wash off (Zhang et al. 2010), and their shade keeps the stream up to {:.1} K cooler in summer."
+msgstr "Bezahlt die Landwirte von Teilgebiet {1} dafür, {2} m breite Streifen aus Bäumen und Gras auf {3} ha entlang der Bäche neben ihren Äckern anzulegen: Die Streifen halten etwa {4} % des Bodens, {5} % des Stickstoffs und {6} % des Phosphors zurück, die von den Äckern abgeschwemmt werden (Zhang et al. 2010), und ihr Schatten hält den Bach im Sommer bis zu {7} K kühler."
+
+#: sim/upstream-godot/src/actions/flood_land.rs
+msgid "not a floodplain, storm-water or soil order"
+msgstr "kein Auftrag für Auen, Regenwasser oder Boden"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "ice jams"
+msgstr "Eisstöße"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "debris flows"
+msgstr "Muren"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "Hazard site: {} triggers per decade so far{}"
+msgstr "Gefahrenstelle: bisher {1} Ereignisse pro Jahrzehnt{2}"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "(protection works in place)"
+msgstr "(Schutzbauten vorhanden)"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "; protection works cut the damage of debris flows and avalanches"
+msgstr "; Schutzbauten senken die Schäden durch Muren und Lawinen"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "this region has no hazard table"
+msgstr "diese Region hat keine Gefahrentabelle"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "this unit has protection works already"
+msgstr "dieses Teilgebiet hat schon Schutzbauten"
+
+#: sim/upstream-godot/src/actions/hazards.rs
+msgid "Check dams, retention basins and snow bridges above the supply works of unit {unit}: debris flows and avalanches damage them {:.0} % less often (so far {:.1} debris flows and {:.1} avalanches per decade there)"
+msgstr "Wildbachsperren, Rückhaltebecken und Lawinenverbauungen über den Anlagen der Wasserversorgung von Teilgebiet {1}: Muren und Lawinen beschädigen sie um {2} % seltener (bisher dort {3} Muren und {4} Lawinen pro Jahrzehnt)"
+
+#: sim/upstream-godot/src/actions/health.rs
+msgid "no health-checks treaty in the rules"
+msgstr "die Regeln enthalten kein Abkommen über Gesundheitskontrollen"
+
+#: sim/upstream-godot/src/actions/health.rs
+msgid "the treaty is already in force"
+msgstr "das Abkommen gilt schon"
+
+#: sim/upstream-godot/src/actions/health.rs
+msgid "already proposed"
+msgstr "schon vorgeschlagen"
+
+#: sim/upstream-godot/src/actions/land_levers.rs
+msgid "The unit has {drained:.0} ha of drained peat soil; this order does not change how much of it is wet."
+msgstr "Das Teilgebiet hat {1} ha entwässerten Moorboden; dieser Auftrag ändert nicht, wie viel davon nass ist."
+
+#: sim/upstream-godot/src/actions/land_levers.rs
+msgid "On peat soil: {:.0} ha of the unit's peat are then drained and {:.0} ha rewetted, which changes the emissions of the peat by {d_co2:+.0} t CO2 equivalent a year (IPCC 2013 Wetlands Supplement; they count in the country's emissions) and its nitrate by {d_n:+.0} kg N a year."
+msgstr "Auf Moorboden: Dann sind {1} ha des Moors entwässert und {2} ha wiedervernässt. Das ändert die Emissionen des Moors um {3} t CO2-Äquivalent pro Jahr (IPCC 2013 Wetlands Supplement; sie zählen zu den Emissionen des Landes) und das Nitrat um {4} kg N pro Jahr."
+
+#: sim/upstream-godot/src/actions/news.rs
+msgid "No direct effect on the game."
+msgstr "Keine direkte Wirkung im Spiel."
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Research: {name}"
+msgstr "Forschung: {1}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "{}: repeal"
+msgstr "{1}: Aufhebung"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Motion, {what}"
+msgstr "Antrag, {1}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid ", {:.0} % keep the law"
+msgstr ", {1} % halten sich daran"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "{name}: enforcement {:.0} %{kept}"
+msgstr "{1}: Vollzug {2} %{3}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Stopped: {label}"
+msgstr "Gestoppt: {1}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Removed: {label}"
+msgstr "Entfernt: {1}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Treaty proposed to {n}: {t}, with {side_payment_meur:.1} million EUR"
+msgstr "Abkommen an {1} vorgeschlagen: {2}, mit {3} Mio. EUR"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Treaty proposed to {n}: {t}"
+msgstr "Abkommen an {1} vorgeschlagen: {2}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Payment of {meur:.1} million EUR to {}"
+msgstr "Zahlung von {1} Mio. EUR an {2}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Complaint against {}"
+msgstr "Beschwerde gegen {1}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Sanction against {} for {seasons} seasons"
+msgstr "Sanktion gegen {1} für {2} Jahreszeiten"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Treaty left: {t} with {n}"
+msgstr "Abkommen verlassen: {1} mit {2}"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Treaty proposed to"
+msgstr "Abkommen vorgeschlagen an"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Treaty signed with"
+msgstr "Abkommen unterzeichnet mit"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid ", refused"
+msgstr ", abgelehnt"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Climate pledge: emissions cut by {:.0} %"
+msgstr "Klimazusage: {1} % weniger Emissionen"
+
+#: sim/upstream-godot/src/actions/orders.rs
+msgid "Maintenance of the works: {:.0} %"
+msgstr "Instandhaltung der Anlagen: {1} %"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "Infiltration basins"
+msgstr "Versickerungsbecken"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "Injection wells"
+msgstr "Schluckbrunnen"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "this region has no aquifer model to recharge"
+msgstr "diese Region hat kein Grundwassermodell, das sich anreichern ließe"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "the unit is karst: water put underground runs off through the conduits"
+msgstr "das Teilgebiet ist Karst: Versickertes Wasser läuft durch die Klüfte davon"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "the river of this unit carries {mean_m3d:.0} m3/day on average; {} may take at most {limit:.0} m3/day ({existing:.0} are built or ordered)"
+msgstr "der Fluss dieses Teilgebiets führt im Mittel {1} m³ pro Tag; {2} dürfen höchstens {3} m³ pro Tag entnehmen ({4} sind gebaut oder beauftragt)"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "injection wells need a wastewater plant in the unit"
+msgstr "Schluckbrunnen brauchen eine Kläranlage im Teilgebiet"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "the plants of this unit release about {effluent:.0} m3/day of treated wastewater ({existing:.0} are injected or ordered)"
+msgstr "die Kläranlagen dieses Teilgebiets geben etwa {1} m³ gereinigtes Abwasser pro Tag ab ({2} werden versickert oder sind beauftragt)"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "Basins of about {area_ha:.1} ha behind a settling pond take up to {capacity_m3d:.0} m3/day of the river's flow above {:.1} m3/s into the aquifer; they clog with the river's mud and are dried and cleaned when the infiltration has halved, so over a year of surplus they take about {:.0} m3 (Bouwer 2002)"
+msgstr "Becken mit etwa {1} ha hinter einem Absetzbecken leiten bis zu {2} m³ pro Tag vom Abfluss über {3} m³/s in den Grundwasserleiter; sie verschlammen und werden getrocknet und gereinigt, sobald sich die Versickerung halbiert hat. In einem Jahr mit Überschuss nehmen sie so etwa {4} m³ auf (Bouwer 2002)"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "Injects up to {capacity_m3d:.0} m3/day of the unit's treated wastewater ({:.0} mg/L nitrate, counted as nitrogen) into the aquifer; the wells clog and are redeveloped every spring"
+msgstr "Leitet bis zu {1} m³ gereinigtes Abwasser des Teilgebiets pro Tag ({2} mg/l Nitrat, als Stickstoff gerechnet) in den Grundwasserleiter; die Brunnen setzen sich zu und werden jeden Frühling gereinigt"
+
+#: sim/upstream-godot/src/actions/recharge.rs
+msgid "Wells beside the river raise the unit's pumping capacity by {capacity_m3d:.0} m3/day; about {:.0} % of what they pump is river water filtered through the riverbed, so the aquifer falls less (less as the riverbed silts up, until a flood scours it)"
+msgstr "Brunnen am Fluss erhöhen die Förderleistung des Teilgebiets um {1} m³ pro Tag; etwa {2} % ihres Wassers ist Flusswasser, das durch das Flussbett gefiltert wurde, daher sinkt das Grundwasser weniger (der Anteil nimmt ab, wenn das Bett verschlammt, bis ein Hochwasser es ausräumt)"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "no such work"
+msgstr "keine solche Anlage"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "this work is not yours"
+msgstr "diese Anlage gehört jemand anderem"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "no such project"
+msgstr "kein solches Projekt"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "the land has changed for good; order another land use instead"
+msgstr "das Land hat sich dauerhaft verändert; stattdessen eine andere Landnutzung beauftragen"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "the sewage plants belong to the towns now and keep working"
+msgstr "die Kläranlagen gehören jetzt den Gemeinden und laufen weiter"
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The building site is closed; nothing of the work remains."
+msgstr "Die Baustelle wird geschlossen; vom Bau bleibt nichts."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The catchment loses {:.1} Mm3 of storage. The dam is opened and the {:.1} Mm3 behind it run off down the river."
+msgstr "Das Einzugsgebiet verliert {1} Mio. m³ Speicher. Die Talsperre wird geöffnet, und die {2} Mio. m³ dahinter fließen den Fluss hinunter."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The valley of unit {unit} becomes river and land again: floods and low flows pass as they come, and fish no longer meet the dam."
+msgstr "Das Tal von Teilgebiet {1} wird wieder Fluss und Land: Hochwasser und Niederwasser gehen ungebremst durch, und Fische stoßen nicht mehr auf die Sperre."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {unit} loses {:.0} m3/day of well water; the groundwater there is no longer drawn down by it."
+msgstr "Teilgebiet {1} verliert {2} m³ Brunnenwasser pro Tag; die Brunnen senken das Grundwasser dort nicht mehr ab."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {to} no longer receives up to {:.0} m3/day from unit {from}."
+msgstr "Teilgebiet {1} bekommt nicht mehr bis zu {2} m³ pro Tag aus Teilgebiet {3}."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {unit} loses {:.0} m3/day of treatment."
+msgstr "Teilgebiet {1} verliert {2} m³ Aufbereitung pro Tag."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "{:.0} people there drink untreated water again."
+msgstr "{1} Menschen trinken dort wieder unbehandeltes Wasser."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Its measurements end: the map views and the outlook fall back to estimates there."
+msgstr "Die Messungen enden: Ansichten und Vorhersage fallen dort auf Schätzungen zurück."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "{:.0} people in the flood zone of unit {unit} lose their protection."
+msgstr "{1} Menschen im Hochwassergebiet von Teilgebiet {2} verlieren ihren Schutz."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The polder of unit {unit} no longer takes the top off the floods."
+msgstr "Der Polder von Teilgebiet {1} kappt keine Hochwasserspitzen mehr."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The floodplain of unit {unit} is cut off from the river again; floods run off faster."
+msgstr "Die Auen von Teilgebiet {1} werden wieder vom Fluss abgeschnitten; Hochwasser läuft schneller ab."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Rain on the towns of unit {unit} runs off as before the work."
+msgstr "Der Regen in den Orten von Teilgebiet {1} fließt wieder ab wie vor dem Bau."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The fields of unit {unit} are farmed as before: their soil compacts again."
+msgstr "Die Äcker von Teilgebiet {1} werden wieder wie früher bewirtschaftet: Ihr Boden verdichtet sich erneut."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The banks of unit {unit} are ploughed again; more soil and nutrients reach the streams."
+msgstr "Die Ufer von Teilgebiet {1} werden wieder gepflügt; mehr Boden und Nährstoffe gelangen in die Bäche."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "The plant of unit {unit} returns to its old turbines and loses {capacity_mw:.0} MW."
+msgstr "Das Kraftwerk von Teilgebiet {1} kehrt zu den alten Turbinen zurück und verliert {2} MW."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "{capacity_mw:.0} MW of power and their sales are lost. The weir of unit {unit} is taken out: the river keeps its water and fish pass."
+msgstr "{1} MW Leistung und die Stromerlöse gehen verloren. Das Wehr von Teilgebiet {2} wird entfernt: Der Fluss behält sein Wasser, und Fische kommen durch."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "{capacity_mw:.0} MW of storage for wind and solar power are lost."
+msgstr "{1} MW Speicher für Wind- und Sonnenstrom gehen verloren."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Fish are stopped again at the barriers of unit {unit}."
+msgstr "Die Querbauwerke von Teilgebiet {1} halten die Fische wieder auf."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Debris flows and avalanches hit the supply works of unit {unit} as often as before."
+msgstr "Muren und Lawinen treffen die Wasserversorgung von Teilgebiet {1} so oft wie früher."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {unit} loses {:.0} m3/day of {}; the groundwater it stored stays and drains away slowly."
+msgstr "Teilgebiet {1} verliert {2} m³ pro Tag aus {3}; das angereicherte Grundwasser bleibt und fließt langsam ab."
+
+#: sim/upstream-godot/src/actions/removal.rs
+msgid "Unit {unit} loses {:.0} m3/day that no drought could touch."
+msgstr "Teilgebiet {1} verliert {2} m³ pro Tag, die keine Dürre treffen konnte."
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "Scenario: {}"
+msgstr "Szenario: {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "Campaign to {}"
+msgstr "Kampagne bis {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "not for this map; it is balanced for {}"
+msgstr "nicht für diese Karte; abgestimmt auf {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "this map has no {n}"
+msgstr "diese Karte hat nicht: {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "the run ends before it starts"
+msgstr "der Lauf endet, bevor er beginnt"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "{} repealed"
+msgstr "{1} aufgehoben"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "Motion adopted as a compromise, {}"
+msgstr "Antrag als Kompromiss angenommen, {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "as a compromise"
+msgstr "als Kompromiss"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "Motion voted down, {}"
+msgstr "Antrag abgelehnt, {1}"
+
+#: sim/upstream-godot/src/actions/run.rs
+msgid "Motion not tabled, {}"
+msgstr "Antrag nicht eingebracht, {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Reservoir {:.1} Mm3 at unit {unit}"
+msgstr "Speicher mit {1} Mio. m³ in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Wells +{capacity_m3d:.0} m3/day at unit {unit}"
+msgstr "Brunnen mit +{1} m³ pro Tag in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Pipeline {capacity_m3d:.0} m3/day, unit {from} to unit {to}"
+msgstr "Fernleitung mit {1} m³ pro Tag, Teilgebiet {2} nach Teilgebiet {3}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Treatment plant {capacity_m3d:.0} m3/day at unit {unit}: {name}"
+msgstr "Trinkwasseraufbereitung mit {1} m³ pro Tag in Teilgebiet {2}: {3}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{g} {:.0} percent"
+msgstr "{1} {2} %"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Land use of unit {unit}: {}"
+msgstr "Landnutzung von Teilgebiet {1}: {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Wetland of unit {unit} set to {:.1} percent of the unit"
+msgstr "Feuchtgebiet von Teilgebiet {1} auf {2} % der Fläche"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Wastewater plants of unit {unit} upgraded to {level}"
+msgstr "Kläranlagen von Teilgebiet {1} ausgebaut auf {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Station {type_id} at unit {u}"
+msgstr "Messstelle {1} in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Station {type_id} (basin)"
+msgstr "Messstelle {1} (ganzes Gebiet)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Flood protection at unit {unit} for {persons:.0} people"
+msgstr "Hochwasserschutz in Teilgebiet {1} für {2} Menschen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Retention polder of {hectares:.0} ha at unit {unit}"
+msgstr "Retentionspolder mit {1} ha in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Floodplain of {hectares:.0} ha reconnected at unit {unit}"
+msgstr "{1} ha Auen angebunden in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} for {:.0} percent of the sealed area of unit {unit}"
+msgstr "{1} für {2} % der versiegelten Fläche von Teilgebiet {3}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Soil-care programme on the farmland of unit {unit}"
+msgstr "Bodenschonprogramm auf dem Ackerland von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Buffer strips along the streams of unit {unit}"
+msgstr "Gewässerrandstreifen an den Bächen von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Hydropower upgrade +{capacity_mw:.0} MW at unit {unit}"
+msgstr "Ausbau der Wasserkraft um +{1} MW in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Hydropower plant {capacity_mw:.0} MW at unit {unit}"
+msgstr "Wasserkraftwerk mit {1} MW in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Pumped storage {capacity_mw:.0} MW at unit {unit}"
+msgstr "Pumpspeicherkraftwerk mit {1} MW in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Fish passes at {barriers:.0} barriers of unit {unit}"
+msgstr "Fischaufstiegshilfen an {1} Querbauwerken von Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Torrent and avalanche protection at unit {unit}"
+msgstr "Wildbach- und Lawinenverbauung in Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} {capacity_m3d:.0} m3/day at unit {unit}"
+msgstr "{1} mit {2} m³ pro Tag in Teilgebiet {3}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Desalination plant {capacity_m3d:.0} m3/day at unit {unit}"
+msgstr "Entsalzungsanlage mit {1} m³ pro Tag in Teilgebiet {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "water system and flood statistics"
+msgstr "Wasserversorgung und Hochwasserstatistik"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "river flow of the record"
+msgstr "Abfluss der Messreihe"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "units, links and parameters"
+msgstr "Teilgebiete, Verbindungen und Parameter"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "water demand and region tables"
+msgstr "Wasserbedarf und Regionaltabellen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "land cover, water bodies, glaciers and quality inputs"
+msgstr "Landbedeckung, Gewässer, Gletscher und Güte"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "climate of the game"
+msgstr "Klima des Spiels"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "putting the saved state back"
+msgstr "gespeicherten Stand wiederherstellen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "timing the preview"
+msgstr "Rechenzeit der Vorschau messen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "unit {u} does not exist"
+msgstr "Teilgebiet {1} gibt es nicht"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "capacity must be between {:.1} and {:.0} Mm3"
+msgstr "die Kapazität muss zwischen {1} und {2} Mio. m³ liegen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "there is already a reservoir or lake in this unit"
+msgstr "in diesem Teilgebiet gibt es schon einen Speicher oder See"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the lake would cover {:.0} percent of the unit; at most {:.0} percent"
+msgstr "der See würde {1} % des Teilgebiets bedecken; erlaubt sind höchstens {2} %"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "too little water: the unit's mean annual flow is {:.1} Mm3, the reservoir would need {:.1} years to fill (at most {:.1})"
+msgstr "zu wenig Wasser: Der mittlere Jahresabfluss des Teilgebiets beträgt {1} Mio. m³, der Speicher bräuchte {2} Jahre zum Füllen (höchstens {3})"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "floods {:.2} km2 of land; fills from empty over the first seasons"
+msgstr "überflutet {1} km² Land; füllt sich in den ersten Jahreszeiten"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Stores {:.1} Mm3 and releases by a rule curve; the town of the unit draws on it"
+msgstr "Speichert {1} Mio. m³ und gibt sie nach einer Betriebsregel ab; der Ort des Teilgebiets entnimmt daraus"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this region has no aquifer"
+msgstr "diese Region hat keinen Grundwasserleiter"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "wells in this unit are limited to {limit:.0} m3/day ({existing:.0} are built or ordered)"
+msgstr "Brunnen sind in diesem Teilgebiet auf {1} m³ pro Tag begrenzt ({2} sind gebaut oder beauftragt)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Raises the pumping capacity of the unit by {capacity_m3d:.0} m3/day; the aquifer head falls if more is pumped than recharges"
+msgstr "Erhöht die Förderleistung des Teilgebiets um {1} m³ pro Tag; der Grundwasserstand sinkt, wenn mehr gefördert wird als sich neu bildet"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "a pipeline needs two different units"
+msgstr "eine Fernleitung braucht zwei verschiedene Teilgebiete"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this pipeline exists or is ordered"
+msgstr "diese Fernleitung gibt es schon oder sie ist beauftragt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the river of unit {from} carries {mean_m3d:.0} m3/day on average; a pipeline may take at most {limit:.0}"
+msgstr "der Fluss von Teilgebiet {1} führt im Mittel {2} m³ pro Tag; eine Fernleitung darf höchstens {3} entnehmen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Takes up to {capacity_m3d:.0} m3/day from the river of unit {from} for unit {to} ({length_km:.1} km); used when the local sources fall short"
+msgstr "Bringt bis zu {1} m³ pro Tag aus dem Fluss von Teilgebiet {2} nach Teilgebiet {3} ({4} km); läuft, wenn die Quellen vor Ort nicht reichen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "reverse osmosis is expensive to run and wastes part of the water"
+msgstr "Umkehrosmose ist teuer im Betrieb und verliert einen Teil des Wassers"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{}: {} Capacity covers the public demand of unit {unit} at the {} level (now {})."
+msgstr "{1}: {2} Die Kapazität deckt den öffentlichen Bedarf von Teilgebiet {3} auf der Stufe {4} (jetzt {5})."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this unit already has a land-use order"
+msgstr "für dieses Teilgebiet gibt es schon einen Auftrag zur Landnutzung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this unit already has a wetland order"
+msgstr "für dieses Teilgebiet gibt es schon einen Auftrag zum Feuchtgebiet"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the drainage ban in force forbids draining wetlands"
+msgstr "das geltende Entwässerungsverbot verbietet, Feuchtgebiete trockenzulegen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this unit already has a wastewater order"
+msgstr "für dieses Teilgebiet gibt es schon einen Auftrag zum Abwasser"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this unit already has flood protection"
+msgstr "dieses Teilgebiet hat schon Hochwasserschutz"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "nobody lives in the flood zone of this unit"
+msgstr "im Hochwassergebiet dieses Teilgebiets wohnt niemand"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Levees and walls protect the {persons:.0} people in the flood zone of unit {unit} against a {design:.0}-year flood ({:.0} m3/s) instead of a {base:.0}-year flood ({:.0} m3/s); keep them maintained"
+msgstr "Dämme und Mauern schützen die {1} Menschen im Hochwassergebiet von Teilgebiet {2} vor einem {3}-jährlichen Hochwasser ({4} m³/s) statt vor einem {5}-jährlichen ({6} m³/s); sie brauchen Instandhaltung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "there is no impassable barrier without a fish pass on this unit"
+msgstr "in diesem Teilgebiet gibt es kein unpassierbares Querbauwerk ohne Fischaufstiegshilfe"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Fish passes at the {open} impassable barrier{} (dams, weirs, sills) of unit {unit} without one: the continuity of the ecological status counts them as open; in surveys about {:.0} % of the migrating fish get through a fish pass"
+msgstr "Fischaufstiegshilfen für {1} {1|unpassierbares Querbauwerk|unpassierbare Querbauwerke} (Talsperren, Wehre, Sohlstufen) von Teilgebiet {3}: Für die Durchgängigkeit im ökologischen Zustand zählen sie als offen; in Untersuchungen kommen etwa {4} % der wandernden Fische durch eine Fischaufstiegshilfe"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "capacity must be between {:.0} and {:.0} MW"
+msgstr "die Leistung muss zwischen {1} und {2} MW liegen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "pumped storage needs mountains: the unit lies at {relief:.0} m on average, at least {:.0} m"
+msgstr "ein Pumpspeicher braucht Berge: Das Teilgebiet liegt im Mittel auf {1} m, nötig sind mindestens {2} m"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "builds an upper and a lower basin in a side valley; the river is not touched"
+msgstr "baut ein Ober- und ein Unterbecken in einem Seitental; der Fluss bleibt unberührt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Stores night and weekend power and runs {capacity_mw:.0} MW in the peak hours instead of gas plants; pumping loses about a fifth of the energy"
+msgstr "Speichert Strom aus Nacht und Wochenende und liefert {1} MW in den Spitzenstunden statt Gaskraftwerken; das Pumpen kostet etwa ein Fünftel der Energie"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} needs research first (see the research panel)"
+msgstr "{1}: erst erforschen (Fenster Forschung)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} serves the whole basin"
+msgstr "{1} gilt für das ganze Gebiet"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} needs a unit"
+msgstr "{1} braucht ein Teilgebiet"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "there is already a station of this type here"
+msgstr "hier steht schon eine Messstelle dieser Art"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} measures {}"
+msgstr "{1} misst: {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "project missing"
+msgstr "Projekt fehlt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "debt would pass the limit of {limit:.0} million EUR: construction stalls"
+msgstr "die Schulden würden die Grenze von {1} Mio. EUR überschreiten: Der Bau stockt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this game has no hydropower tables"
+msgstr "dieses Spiel hat keine Wasserkrafttabellen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "there is no hydropower plant on this unit to upgrade"
+msgstr "in diesem Teilgebiet gibt es kein Wasserkraftwerk zum Ausbauen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "an upgrade adds at most {:.0} percent of the plant ({:.0} MW)"
+msgstr "ein Ausbau bringt höchstens {1} % der Leistung ({2} MW)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "New turbines for {}: {:.0} MW more, a higher design flow and more output in wet seasons"
+msgstr "Neue Turbinen für {1}: {2} MW mehr, größere Ausbauwassermenge und mehr Strom in nassen Jahreszeiten"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the river of this unit carries {mean:.1} m3/s on average; a plant needs at least {:.0} m3/s"
+msgstr "der Fluss dieses Teilgebiets führt im Mittel {1} m³/s; ein Kraftwerk braucht mindestens {2} m³/s"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "this river stretch already has {} plants; at most {}"
+msgstr "dieser Flussabschnitt hat schon {1} Kraftwerke; erlaubt sind höchstens {2}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{capacity_mw:.0} MW would need a head of {head:.0} m at this river's design flow ({q:.0} m3/s); at most {:.0} m"
+msgstr "{1} MW bräuchten bei der Ausbauwassermenge dieses Flusses ({3} m³/s) eine Fallhöhe von {2} m; möglich sind höchstens {4} m"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "a weir and a diversion of {head:.0} m head: the reach below keeps only the residual flow the law asks for; environmental groups and anglers object"
+msgstr "ein Wehr und eine Ausleitung mit {1} m Fallhöhe: Die Strecke darunter behält nur das gesetzliche Restwasser; Umweltverbände und Fischer sind dagegen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "A run-of-river plant of {capacity_mw:.0} MW for a design flow of {q:.0} m3/s; its power is sold, half of the sales go to the fund"
+msgstr "Ein Laufkraftwerk mit {1} MW für eine Ausbauwassermenge von {2} m³/s; der Strom wird verkauft, die Hälfte der Erlöse geht an den Fonds"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "does not exist before {}"
+msgstr "gibt es nicht vor {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "already in progress"
+msgstr "schon in Arbeit"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "already queued"
+msgstr "schon eingereiht"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "hydropower built"
+msgstr "gebaute Wasserkraft"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the game is over"
+msgstr "das Spiel ist zu Ende"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the simulated climate ends in {}"
+msgstr "das simulierte Klima endet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the forcing series has ended"
+msgstr "die Wetterreihe ist zu Ende"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "no full season left in the forcing"
+msgstr "in der Wetterreihe ist keine ganze Jahreszeit mehr übrig"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Removed: {}."
+msgstr "Entfernt: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Construction stopped: {}."
+msgstr "Bau gestoppt: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "The run is complete: the last season has been played."
+msgstr "Der Lauf ist abgeschlossen: Die letzte Jahreszeit ist gespielt."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Research finished: {name}."
+msgstr "Forschung abgeschlossen: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "You can now build: {}."
+msgstr "Jetzt baubar: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Station could not be placed: {e}"
+msgstr "Die Messstelle konnte nicht errichtet werden: {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Project finished: {}."
+msgstr "Projekt fertig: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Turbid"
+msgstr "Trüb"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Main cause: {}."
+msgstr "Hauptursache: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Shortage: {} received {:.1} percent of their demand.{why}"
+msgstr "Wassermangel: {1} bekamen {2} % ihres Bedarfs.{3}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Day Zero warning: the town of unit {} runs out of stored water in about {:.0} days at the present rate."
+msgstr "Warnung vor Tag Null: Dem Ort von Teilgebiet {1} geht beim jetzigen Verbrauch in etwa {2} Tagen das gespeicherte Wasser aus."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Wetland restored in unit {unit}: {:.0} ha are re-wetted from the coming season ({:.1} percent of the unit). The wetland now holds back runoff of the unit.{groups}"
+msgstr "Feuchtgebiet wiederhergestellt in Teilgebiet {1}: {2} ha sind ab der kommenden Jahreszeit wieder nass ({3} % des Teilgebiets). Das Feuchtgebiet hält jetzt Abfluss zurück.{4}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Wetland drained in unit {unit}: {:.0} ha become farmland from the coming season ({:.1} percent of the unit left). Its stored water runs off and flood peaks are no longer held back.{groups}"
+msgstr "Feuchtgebiet entwässert in Teilgebiet {1}: {2} ha werden ab der kommenden Jahreszeit Ackerland ({3} % des Teilgebiets bleiben). Das gespeicherte Wasser fließt ab, und nichts hält die Hochwasserspitzen mehr zurück.{4}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Reservoir storage, unit {unit}"
+msgstr "Speicherinhalt, Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Groundwater head, unit {unit}"
+msgstr "Grundwasserstand, Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Highest daily flow, unit {unit}"
+msgstr "Höchster Tagesabfluss, Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Lowest daily flow, unit {unit}"
+msgstr "Niedrigster Tagesabfluss, Teilgebiet {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Demand not delivered"
+msgstr "Nicht gelieferter Bedarf"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{label}: {} members, same weather and seed with and without; shows the first {} seasons after the action is finished."
+msgstr "{1}: {2} Rechenläufe, gleiches Wetter mit und ohne; gezeigt werden die ersten {3} Jahreszeiten nach der Fertigstellung."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "already researched"
+msgstr "schon erforscht"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "does not exist before {earliest_year}"
+msgstr "gibt es nicht vor {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "needs {} first"
+msgstr "erst erforschen: {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "needs one of: {}"
+msgstr "braucht eines davon: {1}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "proportional sharing"
+msgstr "gleichmäßige Kürzung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "sector priority ({})"
+msgstr "Vorrang nach Sektor ({1})"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "seniority (prior appropriation)"
+msgstr "nach Alter der Rechte (Prioritätsprinzip)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "no environmental flow"
+msgstr "kein ökologischer Mindestabfluss"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "environmental flow {q:.0} m3/day"
+msgstr "ökologischer Mindestabfluss {1} m³ pro Tag"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "environmental flow {:.0} percent of the mean"
+msgstr "ökologischer Mindestabfluss {1} % des Mittelwassers"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "permits enforced"
+msgstr "Bewilligungen werden durchgesetzt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "no permit limits"
+msgstr "keine Grenzen durch Bewilligungen"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Not done: {action}: {reason}."
+msgstr "Nicht ausgeführt: {1}: {2}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Law in force: {}."
+msgstr "Gesetz in Kraft: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Law repealed: {}."
+msgstr "Gesetz aufgehoben: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "A {} damaged the water supply works of unit {unit}; repairs cost {repair_meur:.1} million EUR."
+msgstr "Schaden an der Wasserversorgung von Teilgebiet {2} ({1}); die Reparatur kostet {3} Mio. EUR."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "World food prices of {year} are {:.0} % above their trend (droughts or crises in the exporting countries); {:.0} % of the water in the country's food comes from abroad."
+msgstr "Die Weltmarktpreise für Lebensmittel liegen {1} um {2} % über ihrem Trend (Dürren oder Krisen in den Exportländern); {3} % des Wassers in den Lebensmitteln des Landes kommen aus dem Ausland."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "A {} reached the end of its life and was retired."
+msgstr "Am Ende der Lebensdauer stillgelegt: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Construction stalled: debt is above the limit."
+msgstr "Bau gestoppt: Die Schulden liegen über der Grenze."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Protest by {} (approval {approval:.0})."
+msgstr "Protest: {1} (Zustimmung {2})."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Disease outbreak: {deaths_per_100k:.1} deaths per 100,000."
+msgstr "Krankheitsausbruch: {1} Tote pro 100.000."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Cholera outbreak in {}: imported cases are likely. Border health checks and treated drinking water protect the country."
+msgstr "Choleraausbruch in {1}: Eingeschleppte Fälle sind wahrscheinlich. Gesundheitskontrollen an der Grenze und aufbereitetes Trinkwasser schützen das Land."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Cholera epidemic: {c:.0} cases and {deaths_per_100k:.1} deaths per 100,000 this season. Chlorinate or treat the supply, order boil-water notices (public-health law) and invest in care."
+msgstr "Choleraepidemie: {1} Fälle und {2} Tote pro 100.000 in dieser Jahreszeit. Wasser chloren oder aufbereiten, Abkochgebote erlassen (Gesundheitsgesetz) und in die Versorgung der Kranken investieren."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Cholera epidemic suspected: {deaths_per_100k:.1} deaths per 100,000 reported for last season; the number of cases is unknown without health surveillance. Chlorinate or treat the supply and order boil-water notices (public-health law)."
+msgstr "Verdacht auf Choleraepidemie: {1} Tote pro 100.000 für die letzte Jahreszeit gemeldet; ohne Gesundheitsüberwachung ist die Zahl der Fälle unbekannt. Wasser chloren oder aufbereiten und Abkochgebote erlassen (Gesundheitsgesetz)."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "The cholera epidemic is over after {seasons} seasons; {deaths_per_100k:.1} deaths per 100,000 were reported."
+msgstr "Die Choleraepidemie ist nach {1} Jahreszeiten vorbei; {2} Tote pro 100.000 wurden gemeldet."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Day Zero countdown: {days:.0} days of stored water left."
+msgstr "Countdown zum Tag Null: gespeichertes Wasser für {1} Tage."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Flood at unit {unit}: {} overtopped the protection. Damage {damage_meur:.0} million EUR across the region; the water fund pays {fund_meur:.0} million EUR for repairs."
+msgstr "Hochwasser in Teilgebiet {1}: {2} überströmte den Schutz. Schaden in der Region {3} Mio. EUR; der Wasserfonds zahlt {4} Mio. EUR für Reparaturen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "about a {return_years:.0}-year flood"
+msgstr "etwa ein {1}-jährliches Hochwasser"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "a flood beyond the record (more than {cap:.0} years)"
+msgstr "ein Hochwasser jenseits der Messreihe (seltener als alle {1} Jahre)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Day Zero: the capital's water has run out."
+msgstr "Tag Null: Der Hauptstadt ist das Wasser ausgegangen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Election {} (approval {approval:.0}, chance {:.0} percent){}"
+msgstr "Wahl {1|won=gewonnen|lost=verloren} (Zustimmung {2}, Chance {3} %){4}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": you are back in government and pass laws again."
+msgstr ": zurück in der Regierung, Gesetze sind wieder möglich."
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": you are in opposition. You still run the water administration, but laws need motions that the government adopts."
+msgstr ": ab jetzt in Opposition. Die Wasserverwaltung bleibt, aber Gesetze brauchen Anträge, die die Regierung annimmt."
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": you stay in opposition."
+msgstr ": weiter in Opposition."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "The government {} your motion {}\"{}\" (chance {:.0} percent){}."
+msgstr "Die Regierung hat den Antrag {2}„{3}“ {1|adopted=angenommen|voted down=abgelehnt} (Chance {4} %){5}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "voted down"
+msgstr "abgelehnt"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "to repeal"
+msgstr "auf Aufhebung von"
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": the law is repealed"
+msgstr ": Das Gesetz ist aufgehoben"
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": a compromise is in force"
+msgstr ": Ein Kompromiss ist in Kraft"
+
+#: sim/upstream-godot/src/actions.rs
+msgid ": a compromise comes into force in {delay_seasons} season{}"
+msgstr ": Ein Kompromiss gilt in {1} {1|Jahreszeit|Jahreszeiten}"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Fiscal stress: debt is {debt_years_revenue:.1} years of revenue."
+msgstr "Finanznot: Die Schulden betragen {1} Jahreseinnahmen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Unrest: approval stays very low."
+msgstr "Unruhen: Die Zustimmung bleibt sehr niedrig."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Game lost: {}."
+msgstr "Spiel verloren: {1}."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the capital ran out of water (Day Zero)"
+msgstr "der Hauptstadt ging das Wasser aus (Tag Null)"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "an epidemic got out of control"
+msgstr "eine Epidemie geriet außer Kontrolle"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the election was lost"
+msgstr "die Wahl ging verloren"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "unrest after a long time of very low approval"
+msgstr "Unruhen nach langer Zeit mit sehr niedriger Zustimmung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "Border health checks agreed with {}: most cholera cases from there are now caught at the border."
+msgstr "Gesundheitskontrollen mit {1} vereinbart: Die meisten Cholerafälle von dort werden jetzt an der Grenze erkannt."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "{} refused border health checks; better relations or a side payment may help."
+msgstr "{1} lehnt Gesundheitskontrollen ab; bessere Beziehungen oder eine Ausgleichszahlung können helfen."
+
+#: sim/upstream-godot/src/actions.rs
+msgid "rain and snowfall"
+msgstr "Regen und Schneefall"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "air temperature"
+msgstr "Lufttemperatur"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "river flow"
+msgstr "Abfluss"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the water stored in lakes and reservoirs"
+msgstr "Wasser in Seen und Speichern"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the groundwater level"
+msgstr "Grundwasserstand"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "spring flow"
+msgstr "Quellschüttung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "soil moisture"
+msgstr "Bodenfeuchte"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "the water in the snow"
+msgstr "Wasser im Schnee"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "frozen ground"
+msgstr "Bodenfrost"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "all the water stored in the basin"
+msgstr "gesamtes Wasser im Einzugsgebiet"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "river temperature"
+msgstr "Wassertemperatur der Flüsse"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "dissolved salts"
+msgstr "gelöste Salze"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "organic pollution"
+msgstr "organische Verschmutzung"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "faecal bacteria"
+msgstr "Fäkalbakterien"
+
+#: sim/upstream-godot/src/actions.rs
+msgid "silt in the water"
+msgstr "Schwebstoffe im Wasser"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "pick a unit on the map ({key})"
+msgstr "ein Teilgebiet auf der Karte wählen ({1})"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "the load has no campaign"
+msgstr "der Ladevorgang enthält keine Kampagne"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "household shortage"
+msgstr "Wassermangel der Haushalte"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "rural shortage"
+msgstr "Wassermangel im ländlichen Raum"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "farm shortage"
+msgstr "Wassermangel der Landwirtschaft"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "industry shortage"
+msgstr "Wassermangel der Industrie"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "river ecology"
+msgstr "Ökologie der Flüsse"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "state of the infrastructure"
+msgstr "Zustand der Anlagen"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "electricity price"
+msgstr "Strompreis"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "rivers below hydropower plants"
+msgstr "Flüsse unterhalb der Kraftwerke"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "hydropower lost to the laws"
+msgstr "Stromverlust durch Gesetze"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "electricity imports"
+msgstr "Stromimporte"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "food prices"
+msgstr "Lebensmittelpreise"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "farm income"
+msgstr "Einkommen der Landwirte"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "law: {}"
+msgstr "Gesetz: {1}"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "limit of the scale"
+msgstr "Grenze der Skala"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "no load was started"
+msgstr "kein Ladevorgang gestartet"
+
+#: sim/upstream-godot/src/actions_api.rs
+msgid "not loaded"
+msgstr "nicht geladen"
+
+#: sim/upstream-godot/src/calendar.rs
+msgid "Winter"
+msgstr "Winter"
+
+#: sim/upstream-godot/src/calendar.rs
+msgid "Spring"
+msgstr "Frühling"
+
+#: sim/upstream-godot/src/calendar.rs
+msgid "Summer"
+msgstr "Sommer"
+
+#: sim/upstream-godot/src/calendar.rs
+msgid "Autumn"
+msgstr "Herbst"
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "needs the research node: regional climate downscaling"
+msgstr "braucht die Forschung: regionale Klimaprojektion"
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "no climate"
+msgstr "kein Klima"
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "Weather after the record is simulated; its climate follows the emissions."
+msgstr "Das Wetter nach der Messreihe ist simuliert; sein Klima folgt den Emissionen."
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "Warming carried by the weather of the preview: {:+.2} K regional against {}."
+msgstr "Erwärmung im Wetter der Vorschau: {1} K in der Region gegenüber {2}."
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "Regional warming from now to {target} at the current emissions: {:+.1} K (range {:+.1} to {:+.1} K)."
+msgstr "Regionale Erwärmung bis {1} bei den jetzigen Emissionen: {2} K (Bereich {3} bis {4} K)."
+
+#: sim/upstream-godot/src/climate_api.rs
+msgid "How much the climate will change is unknown without regional climate research."
+msgstr "Wie stark sich das Klima ändert, ist ohne Forschung zum regionalen Klima nicht bekannt."
+
+#: sim/upstream-godot/src/climate_game/amoc.rs
+msgid "At home winters are {:.1} °C and summers {:.1} °C colder than without it, and summer rain is {} by {:.0} %"
+msgstr "Im eigenen Land sind die Winter {1} °C und die Sommer {2} °C kälter als ohne den Zusammenbruch, und im Sommer fällt um {4} % {3|less=weniger|lower=weniger|higher=mehr|more=mehr} Regen"
+
+#: sim/upstream-godot/src/climate_game/amoc.rs
+msgid "The Atlantic overturning circulation, which carries heat to Europe, has begun to collapse. Over the next {} years it loses {:.0} % of its strength. Europe will get colder and drier than the warming alone would make it."
+msgstr "Die Umwälzströmung im Atlantik, die Wärme nach Europa bringt, beginnt zusammenzubrechen. In den nächsten {1} Jahren verliert sie {2} % ihrer Stärke. Europa wird kälter und trockener, als es die Erwärmung allein bewirken würde."
+
+#: sim/upstream-godot/src/climate_game/amoc.rs
+msgid "The Atlantic circulation has lost {:.0} % of its strength. {effect}."
+msgstr "Die Atlantikströmung hat {1} % ihrer Stärke verloren. {2}."
+
+#: sim/upstream-godot/src/climate_game/amoc.rs
+msgid "The Atlantic circulation has settled in its weak state, {:.0} % below its former strength. {effect}."
+msgstr "Die Atlantikströmung verharrt in ihrem schwachen Zustand, {1} % unter ihrer früheren Stärke. {2}."
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "the scenario ends before the horizon"
+msgstr "das Szenario endet vor dem Horizont"
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "the climate runs to {} only"
+msgstr "das Klima läuft nur bis {1}"
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "no global temperature for {year}"
+msgstr "keine globale Temperatur für {1}"
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "the package has no weather generator parameters"
+msgstr "die Karte hat keine Parameter für den Wettergenerator"
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "You pledged a cut of {:.0} % at the climate summit. Other countries respond: {}."
+msgstr "Zusage auf dem Klimagipfel: {1} % weniger Emissionen. Andere Länder antworten: {2}."
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "You stayed away from the climate summit; the other countries slip back: {}."
+msgstr "Das eigene Land blieb dem Klimagipfel fern; die anderen Länder lassen nach: {1}."
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "Your last pledge, a cut of {:.0} %, was {:.0} % fulfilled; standing {:+.1}."
+msgstr "Die letzte Zusage, {1} % weniger Emissionen, wurde zu {2} % erfüllt; Ansehen {3}."
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "Climate summit {year}: pledge an emission cut in the climate panel this season, or you count as a free rider."
+msgstr "Klimagipfel {1}: in dieser Jahreszeit im Fenster Klima eine Emissionsminderung zusagen, sonst gilt das Land als Trittbrettfahrer."
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "{} target {:.0} %"
+msgstr "{1} Ziel {2} %"
+
+#: sim/upstream-godot/src/climate_game.rs
+msgid "the climate engine has not run yet"
+msgstr "das Klimamodell ist noch nicht gelaufen"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "the CPU path"
+msgstr "der Prozessor"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "{CPU_LABEL}, previews on {}"
+msgstr "{1}, Vorschauen auf {2}"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "set to the CPU"
+msgstr "auf Prozessor gestellt"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "set to the GPU"
+msgstr "auf Grafikkarte gestellt"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "a GPU adapter was found"
+msgstr "eine Grafikkarte wurde gefunden"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "the CPU is faster for this package: a preview {cpu_s:.1} s against {gpu_s:.1} s on {}"
+msgstr "der Prozessor ist für diese Karte schneller: eine Vorschau in {1} s gegenüber {2} s auf {3}"
+
+#: sim/upstream-godot/src/compute.rs
+msgid "{}; a preview estimated at {gpu_s:.1} s (on the CPU: {} members, {cpu_s:.1} s)"
+msgstr "{1}; eine Vorschau dauert etwa {2} s (auf dem Prozessor: {3} Rechenläufe, {4} s)"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "Bad"
+msgstr "Schlecht"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "fish passage"
+msgstr "Durchgängigkeit für Fische"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "peaking flows"
+msgstr "Schwall"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "impounded river"
+msgstr "gestauter Fluss"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "banks and bed"
+msgstr "Ufer und Sohle"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "combined pressures"
+msgstr "Belastungen zusammen"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "pressures together"
+msgstr "Belastungen zusammen"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "residual flow"
+msgstr "Restwasser"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "water left below weirs"
+msgstr "Restwasser unter Wehren"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "flow regime"
+msgstr "Abflussgeschehen"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "natural flow rhythm"
+msgstr "natürlicher Rhythmus des Abflusses"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "fine sediment"
+msgstr "Feinsediment"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "water temperature"
+msgstr "Wassertemperatur"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "The status of the rivers is scored once a season has passed."
+msgstr "Der Zustand der Flüsse wird nach der ersten gespielten Jahreszeit bewertet."
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.0} % of your river length is in good or better ecological status, {:.0} % moderate, {:.0} % poor or bad. The worst pressure sets the class of a reach: water taken or held back, warm or polluted water, silt, weirs without fish passes, diked banks. A model estimate, not a survey of the fish; the inspector names what limits each reach."
+msgstr "{1} % der Flusslänge sind in gutem oder besserem ökologischem Zustand, {2} % mäßig, {3} % unbefriedigend oder schlecht. Die stärkste Belastung bestimmt die Klasse eines Abschnitts: entnommenes oder aufgestautes Wasser, warmes oder verschmutztes Wasser, Feinsediment, Wehre ohne Fischaufstiegshilfe, eingedämmte Ufer. Eine Modellschätzung, keine Erhebung der Fische; die Auskunft nennt, was den Abschnitt begrenzt."
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "surveyed banks and bed: mean class {v:.1} of 5 (1 natural), {:.0} % of {surveyed:.0} km built or worse"
+msgstr "erhobene Ufer und Sohle: mittlere Klasse {1} von 5 (1 = natürlich), {2} % von {3} km verbaut oder schlechter"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "banks and bed estimated from the land beside the river: {:.0} % built-up, {:.0} % fields, {:.0} % of the river straightened"
+msgstr "Ufer und Sohle aus dem Land am Fluss geschätzt: {1} % bebaut, {2} % Äcker, {3} % des Flusses begradigt"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "barriers fish cannot pass"
+msgstr "unpassierbare Querbauwerke"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "water taken out at weirs"
+msgstr "Wasserausleitung an Wehren"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "built-up land beside the river"
+msgstr "bebautes Land am Fluss"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "fields beside the river"
+msgstr "Äcker am Fluss"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "straightened river"
+msgstr "begradigter Fluss"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "built banks and bed"
+msgstr "verbaute Ufer und Sohle"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "no surveyed pressure"
+msgstr "keine erhobene Belastung"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "what the pressures add up to: {}"
+msgstr "Summe der Belastungen: {1}"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "peak to base flow 1:{v:.1}"
+msgstr "Verhältnis von Schwall zu Sunk {1}:1"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "({:.1} km of surveyed peaking reaches above 1:3)"
+msgstr "({1} km erhobene Schwallstrecken über 3:1)"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "warmest day {v:.1} degrees C; the fish of this stretch ({}) do well up to {} degrees C"
+msgstr "wärmster Tag {1} °C; die Fische dieses Abschnitts ({2}) vertragen bis zu {3} °C"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "nitrate {v:.2} mg/L, counted as nitrogen"
+msgstr "Nitrat {1} mg/l, als Stickstoff gerechnet"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{v:.0} mg/L above the reference with the fields under grass"
+msgstr "{1} mg/l über dem Bezugswert mit Grünland statt Äckern"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{} impassable barrier{}, {} with a fish pass"
+msgstr "{1} {1|unpassierbares Querbauwerk|unpassierbare Querbauwerke}, {3} mit Fischaufstiegshilfe"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{head}; {v:.2} barriers fish cannot pass per km on {:.0} km of fish river (weirs in the lower zones count more), good up to {}"
+msgstr "{1}; {2} unpassierbare Querbauwerke pro km auf {3} km Fischgewässer (Wehre in den unteren Regionen zählen mehr), gut bis {4}"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{head} (weirs and dams of the plants)"
+msgstr "{1} (Wehre und Talsperren der Kraftwerke)"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.1} km impounded, {:.0} % of the fish river"
+msgstr "{1} km gestaut, {2} % des Fischgewässers"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.0} % of the fish river impounded"
+msgstr "{1} % des Fischgewässers gestaut"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "bank and bed index {v:.2}"
+msgstr "Index für Ufer und Sohle {1}"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "the banks are diked; no floodplain reconnected"
+msgstr "die Ufer sind eingedämmt; keine Au ist angebunden"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "all floodplains reconnected"
+msgstr "alle Auen angebunden"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.0} % of the diked floodplain reconnected"
+msgstr "{1} % der abgedämmten Auen angebunden"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{:.1} km below diversions keep less than the legal minimum flow, {:.1} km keep enough"
+msgstr "{1} km unter Ausleitungen behalten weniger als den gesetzlichen Mindestabfluss, {2} km genug"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "the diversion keeps {:.0} % of the natural lowest flow below its weir"
+msgstr "die Ausleitung lässt {1} % des natürlichen Niederwassers unter ihrem Wehr"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "the flow keeps {:.0} % of its natural rhythm"
+msgstr "der Abfluss behält {1} % seines natürlichen Rhythmus"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "upper trout zone"
+msgstr "obere Forellenregion"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "lower trout zone"
+msgstr "untere Forellenregion"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "grayling zone"
+msgstr "Äschenregion"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "barbel zone"
+msgstr "Barbenregion"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "bream zone"
+msgstr "Brachsenregion"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{zone}, {size} river"
+msgstr "{1}, {2|small=kleiner|medium=mittlerer|large=großer} Fluss"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "scored once a season has passed"
+msgstr "Bewertung nach der ersten gespielten Jahreszeit"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "{} (a model estimate of the river's ecological status; its weakest part sets it)"
+msgstr "{1} (Modellschätzung des ökologischen Zustands; der schwächste Teil bestimmt ihn)"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "; furthest from natural: the {n} ({:.0} % of natural)"
+msgstr "; am weitesten vom natürlichen Zustand: {1} ({2} % des natürlichen)"
+
+#: sim/upstream-godot/src/ecology_views.rs
+msgid "Limited by"
+msgstr "Begrenzt durch"
+
+#: sim/upstream-game/src/modes.rs
+msgid "{v:.0} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: sim/upstream-godot/src/explain/advisors.rs
+msgid "{v:.1} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: sim/upstream-godot/src/explain/advisors.rs
+msgid "{mm:.1} mm"
+msgstr "{1} mm"
+
+#: sim/upstream-godot/src/explain/advisors.rs
+msgid "{:.0} mm"
+msgstr "{1} mm"
+
+#: sim/upstream-game/src/turn.rs
+msgid "flood damage"
+msgstr "Hochwasserschaden"
+
+#: sim/upstream-game/src/turn.rs
+msgid "Day Zero countdown"
+msgstr "Countdown zum Tag Null"
+
+#: sim/upstream-godot/src/explain/causes.rs
+msgid "{:.1} million"
+msgstr "{1} Mio."
+
+#: sim/upstream-godot/src/explain/mod.rs
+msgid "{:.1} billion m3"
+msgstr "{1} Mrd. m³"
+
+#: sim/upstream-godot/src/explain/mod.rs
+msgid "{:.0} million m3"
+msgstr "{1} Mio. m³"
+
+#: sim/upstream-godot/src/explain/mod.rs
+msgid "{:.1} million m3"
+msgstr "{1} Mio. m³"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected floodplain"
+msgstr "Angebundene Auen"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Retention polder (floods only in large floods)"
+msgstr "Retentionspolder (nur bei großem Hochwasser geflutet)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Restorable floodplain (still diked)"
+msgstr "Wiederherstellbare Auen (noch abgedämmt)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected, flooding not counted yet"
+msgstr "Angebunden, Überflutung noch nicht gezählt"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected, flooded under 5 days a year"
+msgstr "Angebunden, unter 5 Tage im Jahr überflutet"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected, flooded 5 to 30 days a year"
+msgstr "Angebunden, 5 bis 30 Tage im Jahr überflutet"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected, flooded over 30 days a year"
+msgstr "Angebunden, über 30 Tage im Jahr überflutet"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "This package has no floodplain data: the restorable floodplain needs the flood statistics of the player actions."
+msgstr "Diese Karte hat keine Auendaten: Die wiederherstellbaren Auen brauchen die Hochwasserstatistik der Spieleraktionen."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected floodplain {reconnected:.0} ha, retention polders {polder:.0} ha; {restorable:.0} ha along the rivers are still diked and could be reconnected (a strip by river size, not a floodplain map)."
+msgstr "Angebundene Auen {1} ha, Retentionspolder {2} ha; {3} ha entlang der Flüsse sind noch abgedämmt und könnten angebunden werden (ein Streifen nach Flussgröße, keine Auenkarte)."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Habitat indicator {habitat:.0} ha-days a year (reconnected hectares times flooded days a year{}); a game indicator, not a habitat model."
+msgstr "Lebensraum-Anzeiger {1} Hektartage pro Jahr (angebundene Hektar mal überflutete Tage im Jahr{2}); ein Anzeiger des Spiels, kein Lebensraummodell."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "; flooding is counted once a season has passed"
+msgstr "; die Überflutung wird nach der ersten Jahreszeit gezählt"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "What reconnection does for the river shows in the floodplain element of the Ecology view."
+msgstr "Was die Anbindung für den Fluss bringt, zeigt der Teil Auen in der Ansicht Ökologie."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Inside a unit the floodplain is drawn on the valley floor for illustration."
+msgstr "Innerhalb eines Teilgebiets sind die Auen zur Anschauung auf den Talboden gezeichnet."
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Reconnected"
+msgstr "Angebunden"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "{:.0} ha of floodplain, {:.2} % of the unit"
+msgstr "{1} ha Auen, {2} % des Teilgebiets"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "none: the river is diked here"
+msgstr "keine: Der Fluss ist hier eingedämmt"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Polder"
+msgstr "Polder"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "{:.0} ha; floods only in large floods and is farmed in between, so it does not count as habitat"
+msgstr "{1} ha; nur bei großem Hochwasser geflutet und dazwischen bewirtschaftet, zählt daher nicht als Lebensraum"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Restorable"
+msgstr "Wiederherstellbar"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "{:.0} ha still diked, of {:.0} ha along the river (a strip by river size, not a floodplain map)"
+msgstr "{1} ha noch abgedämmt, von {2} ha am Fluss (ein Streifen nach Flussgröße, keine Auenkarte)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "abroad: the neighbour's river, which you cannot reconnect"
+msgstr "Ausland: der Fluss des Nachbarn, hier ist keine Anbindung möglich"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Flooded"
+msgstr "Überflutet"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "{d:.0} days a year on average ({} of {} days since it was reconnected)"
+msgstr "im Mittel {1} Tage im Jahr ({2} von {3} Tagen seit der Anbindung)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "not counted yet: {} days since it was reconnected, a season is needed"
+msgstr "noch nicht gezählt: {1} Tage seit der Anbindung, nötig ist eine Jahreszeit"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Ecological status"
+msgstr "Ökologischer Zustand"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "floodplain element {name} (index {:.2}; Ecology view)"
+msgstr "Teil Auen {1} (Index {2}; Ansicht Ökologie)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "Habitat indicator"
+msgstr "Lebensraum-Anzeiger"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "{h:.0} ha-days a year (reconnected ha times flooded days a year; a game indicator, not a habitat model)"
+msgstr "{1} Hektartage pro Jahr (angebundene ha mal überflutete Tage im Jahr; ein Anzeiger des Spiels, kein Lebensraummodell)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "not counted yet (a game indicator, not a habitat model)"
+msgstr "noch nicht gezählt (ein Anzeiger des Spiels, kein Lebensraummodell)"
+
+#: sim/upstream-godot/src/floodplain_views.rs
+msgid "how often it floods needs satellite flood mapping or a hydrological model"
+msgstr "wie oft sie überflutet werden, zeigt erst die Hochwasserkartierung per Satellit oder ein hydrologisches Modell"
+
+#: sim/upstream-godot/src/game.rs
+msgid "land columns, aquifer and karst"
+msgstr "Bodensäulen, Grundwasserleiter und Karst"
+
+#: sim/upstream-godot/src/game.rs
+msgid "forcing ends before the game start {start}"
+msgstr "die Wetterreihe endet vor dem Spielbeginn {1}"
+
+#: sim/upstream-godot/src/game.rs
+msgid "cycle 1"
+msgstr "Durchlauf 1"
+
+#: sim/upstream-godot/src/game.rs
+msgid "cycle {}: storage change {:.1} % after the last cycle (stops below {:.0} %)"
+msgstr "Durchlauf {1}: Speicheränderung {2} % nach dem letzten Durchlauf (Ende unter {3} %)"
+
+#: sim/upstream-godot/src/game.rs
+msgid "cycle {}"
+msgstr "Durchlauf {1}"
+
+#: sim/upstream-godot/src/game.rs
+msgid "water quality and the days to the campaign start"
+msgstr "Wassergüte und die Tage bis zum Beginn der Kampagne"
+
+#: sim/upstream-godot/src/game.rs
+msgid "water quality: loads, groundwater and lakes at their first-year level"
+msgstr "Wassergüte: Frachten, Grundwasser und Seen auf dem Stand des ersten Jahres"
+
+#: sim/upstream-godot/src/game.rs
+msgid "day {} of {lead_days} up to the campaign start, with water use and quality"
+msgstr "Tag {1} von {2} bis zum Beginn der Kampagne, mit Wassernutzung und Güte"
+
+#: sim/upstream-godot/src/game.rs
+msgid "river flow of {year} ({} of {span:.0} years) for the flood statistics"
+msgstr "Abfluss von {1} ({2} von {3} Jahren) für die Hochwasserstatistik"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera cases per 100,000 (last season, surveillance)"
+msgstr "Cholerafälle pro 100.000 (letzte Jahreszeit, Überwachung)"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera deaths per 100,000 (registry, one season late)"
+msgstr "Choleratote pro 100.000 (Sterberegister, eine Jahreszeit später)"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "No season has been reported yet."
+msgstr "Noch ist keine Jahreszeit gemeldet."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "The death registry reports one season late; nothing is reported yet."
+msgstr "Das Sterberegister meldet eine Jahreszeit später; noch liegt nichts vor."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "No cholera above the declaration threshold in any unit last season."
+msgstr "In der letzten Jahreszeit lag kein Teilgebiet über der Meldeschwelle für Cholera."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "The registry reports no cholera deaths above the notice threshold; cases are not known without health surveillance."
+msgstr "Das Register meldet keine Choleratoten über der Schwelle; ohne Gesundheitsüberwachung sind die Fälle nicht bekannt."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera above the declaration threshold in {marked} units last season (marked)."
+msgstr "In der letzten Jahreszeit lagen {1} Teilgebiete über der Meldeschwelle für Cholera (markiert)."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera deaths reported in {marked} units for the season before last (marked); cases are not known without health surveillance."
+msgstr "Für die vorletzte Jahreszeit wurden in {1} Teilgebieten Choleratote gemeldet (markiert); ohne Gesundheitsüberwachung sind die Fälle nicht bekannt."
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "not reported yet"
+msgstr "noch nicht gemeldet"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "{v:.1} per 100,000"
+msgstr "{1} pro 100.000"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "cholera {c:.1} cases, {d:.1} deaths per 100,000 last season"
+msgstr "Cholera: {1} Fälle, {2} Tote pro 100.000 in der letzten Jahreszeit"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "cholera deaths {d:.1} per 100,000 (season before last)"
+msgstr "Choleratote: {1} pro 100.000 (vorletzte Jahreszeit)"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "nothing reported yet"
+msgstr "noch nichts gemeldet"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera cases, last season"
+msgstr "Cholerafälle, letzte Jahreszeit"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera deaths, last season"
+msgstr "Choleratote, letzte Jahreszeit"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera deaths, season before last"
+msgstr "Choleratote, vorletzte Jahreszeit"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Cholera cases"
+msgstr "Cholerafälle"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "not known without health surveillance"
+msgstr "ohne Gesundheitsüberwachung nicht bekannt"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Other diarrhoeal deaths"
+msgstr "Andere Todesfälle durch Durchfall"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "{other:.2} per 100,000 last season (death registry)"
+msgstr "{1} pro 100.000 in der letzten Jahreszeit (Sterberegister)"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Epidemic"
+msgstr "Epidemie"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "above the declaration threshold: treat or chlorinate the supply, order boil-water notices"
+msgstr "über der Meldeschwelle: Wasser aufbereiten oder chloren, Abkochgebote erlassen"
+
+#: sim/upstream-godot/src/health_view.rs
+msgid "Residents"
+msgstr "Einwohner"
+
+#: sim/upstream-godot/src/hydro.rs
+msgid "New plant {uid}"
+msgstr "Neues Kraftwerk {1}"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Run-of-river plant"
+msgstr "Laufkraftwerk"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Storage or pumped-storage plant"
+msgstr "Speicher- oder Pumpspeicherkraftwerk"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Residual flow below a tenth of the mean flow"
+msgstr "Restwasser unter einem Zehntel des Mittelwassers"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Peaking above the poor threshold"
+msgstr "Schwall über der Schwelle für unbefriedigend"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Not yet in operation"
+msgstr "Noch nicht in Betrieb"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "No hydropower plant stands in this map. Build one with the Hydropower tool: a weir and a powerhouse on a river with enough flow."
+msgstr "Auf dieser Karte steht kein Wasserkraftwerk. Das Werkzeug Wasserkraft baut eines: ein Wehr und ein Krafthaus an einem Fluss mit genug Wasser."
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "{running} plants with {cap:.0} MW run here and gave {gwh:.0} GWh last season; {stressed} of them left their river in poor state on at least a fifth of the days (residual flow below a tenth of the mean flow, or peaking above the poor threshold). Symbols are sized by capacity."
+msgstr "Hier laufen {1} Kraftwerke mit {2} MW; sie lieferten in der letzten Jahreszeit {3} GWh. {4} davon belasteten ihren Fluss an mindestens einem Fünftel der Tage stark (Restwasser unter einem Zehntel des Mittelwassers oder Schwall über der Schwelle für unbefriedigend). Die Größe der Zeichen zeigt die Leistung."
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "storage plant"
+msgstr "Speicherkraftwerk"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "pumped-storage plant"
+msgstr "Pumpspeicherkraftwerk"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "run-of-river plant"
+msgstr "Laufkraftwerk"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "no plant on this unit"
+msgstr "kein Kraftwerk in diesem Teilgebiet"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "on the {}"
+msgstr "am Fluss {1}"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "{}{river}: {}, {:.0} MW, head {:.0} m, design flow {:.0} m3/s{}"
+msgstr "{1}{2}: {3}, {4} MW, Fallhöhe {5} m, Ausbauwassermenge {6} m³/s{7}"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid ", built by you"
+msgstr ", selbst gebaut"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "being built"
+msgstr "im Bau"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "in operation from {y}"
+msgstr "in Betrieb ab {1}"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Output"
+msgstr "Erzeugung"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "counted once a season has passed"
+msgstr "Zählung nach der ersten gespielten Jahreszeit"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "{:.0} GWh last season, {:.0} % of its capacity"
+msgstr "{1} GWh in der letzten Jahreszeit, {2} % der Leistung"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Residual flow"
+msgstr "Restwasser"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "{:.1} m3/s left in the river below the weir on average (mean flow {:.1} m3/s); below a tenth of the mean flow on {:.0} % of the days"
+msgstr "im Mittel bleiben {1} m³/s im Fluss unter dem Wehr (Mittelwasser {2} m³/s); an {3} % der Tage unter einem Zehntel des Mittelwassers"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "Peaking"
+msgstr "Schwall"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "peak to base flow 1:{:.1} below the plant on average; above the poor threshold on {:.0} % of the days (a daily index built from the turbine volume, not an hourly record)"
+msgstr "Schwall zu Sunk unter dem Kraftwerk im Mittel {1}:1; an {2} % der Tage über der Schwelle für unbefriedigend (ein Tageswert aus der Turbinenwassermenge, keine Stundenmessung)"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "River"
+msgstr "Fluss"
+
+#: sim/upstream-godot/src/hydro_views.rs
+msgid "a barrage in the river: no residual-flow reach"
+msgstr "ein Staukraftwerk im Fluss: keine Restwasserstrecke"
+
+#: sim/upstream-godot/src/knowledge_state.rs
+msgid "station type '{type_id}' is not unlocked by the owned knowledge nodes"
+msgstr "die Messstelle „{1}“ ist noch nicht erforscht"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "on {:.0} % of the field banks ({:.0} ha): they hold back {:.0} % of the {what} the fields wash off"
+msgstr "an {1} % der Ackerufer ({2} ha): Sie halten {3} % ({4}) der Abschwemmung von den Äckern zurück"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "none; {strip_ha:.0} ha of strip would line the streams beside fields"
+msgstr "keine; {1} ha Streifen hätten an den Bächen neben den Äckern Platz"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "no streams beside fields"
+msgstr "keine Bäche neben Äckern"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "Field drains"
+msgstr "Drainagen"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "{:.1} % of the farmland drained; the drains take their share of the rain and the nitrate straight to the river{}"
+msgstr "{1} % des Ackerlands drainiert; die Drainagen bringen ihren Anteil am Regen und das Nitrat direkt in den Fluss{2}"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "(drainage ban at {:.0} %: old drains fail over decades)"
+msgstr "(Entwässerungsverbot zu {1} %: alte Drainagen verfallen über Jahrzehnte)"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "Peat soils"
+msgstr "Moorböden"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "release about {:.0} kg of nitrogen as nitrate a year"
+msgstr "geben etwa {1} kg Stickstoff pro Jahr als Nitrat ab"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "their shade lowers the temperature the water warms towards by {:.1} K"
+msgstr "ihr Schatten senkt die Temperatur, der sich das Wasser annähert, um {1} K"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "{drained:.0} ha drained ({:.0} ha meadow, {:.0} ha field), {:.0} ha rewetted by your orders; restoring wetland here rewets peat"
+msgstr "{1} ha entwässert ({2} ha Wiese, {3} ha Acker), {4} ha durch eigene Aufträge wiedervernässt; wer hier Feuchtgebiete wiederherstellt, vernässt das Moor"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "Peat emissions"
+msgstr "Emissionen der Moore"
+
+#: sim/upstream-godot/src/land_levers_view.rs
+msgid "{:.0} t CO2 equivalent a year and {:.0} kg of nitrogen as nitrate a year (IPCC 2013 Wetlands Supplement factors)"
+msgstr "{1} t CO2-Äquivalent und {2} kg Stickstoff als Nitrat pro Jahr (Faktoren des IPCC 2013 Wetlands Supplement)"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "this package has no land-cover data"
+msgstr "diese Karte hat keine Landbedeckungsdaten"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "wetlands have their own order: use the drain or restore wetland action"
+msgstr "für Feuchtgebiete gibt es einen eigenen Auftrag: entwässern oder wiederherstellen"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "the shares are above 100 percent or name an unknown land class"
+msgstr "die Anteile liegen über 100 % oder nennen eine unbekannte Landklasse"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "no land-cover layer"
+msgstr "keine Landbedeckung"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "nothing changes: set at least one share to another value"
+msgstr "nichts ändert sich: mindestens einen Anteil anders einstellen"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "an order may convert at most {:.0} percent of the unit; this one {:.0} percent"
+msgstr "ein Auftrag darf höchstens {1} % des Teilgebiets umwandeln; dieser {2} %"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "{g} {:+.1} points"
+msgstr "{1} {2} Punkte"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Converts {hectares:.0} ha of unit {unit} ({}); evapotranspiration, runoff and the nutrient loads follow the new cover"
+msgstr "Wandelt {1} ha von Teilgebiet {2} um ({3}); Verdunstung, Abfluss und Nährstofffrachten folgen der neuen Bedeckung"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "wetlands restored"
+msgstr "wiederhergestellte Feuchtgebiete"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "wetlands drained"
+msgstr "entwässerte Feuchtgebiete"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Wetland area then {:+.2} percent of the basin against the start; target approval while it lasts: {}."
+msgstr "Feuchtgebiete dann {1} % des Einzugsgebiets gegenüber dem Beginn; Zielwert der Zustimmung, solange das gilt: {2}."
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "this package has no wetland data"
+msgstr "diese Karte hat keine Daten zu Feuchtgebieten"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "unit {unit} can hold at most {:.1} percent of wetland (its restoration potential)"
+msgstr "Teilgebiet {1} fasst höchstens {2} % Feuchtgebiet (so viel ist wiederherstellbar)"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "nothing changes: set the wetland share to another value"
+msgstr "nichts ändert sich: den Anteil der Feuchtgebiete anders einstellen"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "an order may change the wetland area by at most {:.0} percent of the unit; this one {:.1} percent"
+msgstr "ein Auftrag darf die Fläche der Feuchtgebiete um höchstens {1} % des Teilgebiets ändern; dieser {2} %"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Restores {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): runoff of the unit passes the wetland, flood peaks are held back; the wetland evaporates like open water, so dry-season flows can fall a little; the land leaves farming."
+msgstr "Stellt {1} ha Feuchtgebiet in Teilgebiet {2} wieder her (jetzt {3} % des Teilgebiets, dann {4} %): Der Abfluss des Teilgebiets läuft durch das Feuchtgebiet, Hochwasserspitzen werden gedämpft. Das Feuchtgebiet verdunstet wie offenes Wasser, in trockenen Zeiten kann der Abfluss etwas sinken; das Land scheidet aus der Landwirtschaft aus."
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Drains {hectares:.0} ha of wetland in unit {unit} (now {:.1} percent of the unit, then {:.1}): the stored water runs off, flood peaks of the unit are no longer held back; the land becomes farmland."
+msgstr "Entwässert {1} ha Feuchtgebiet in Teilgebiet {2} (jetzt {3} % des Teilgebiets, dann {4} %): Das gespeicherte Wasser fließt ab, und nichts dämpft die Hochwasserspitzen mehr; das Land wird Ackerland."
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "this package has no water-quality data"
+msgstr "diese Karte hat keine Wassergütedaten"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "no wastewater plant in this unit"
+msgstr "keine Kläranlage in diesem Teilgebiet"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "the plants of this unit already treat at the {} level"
+msgstr "die Kläranlagen dieses Teilgebiets reinigen schon auf der Stufe {1}"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "no cost factor for level {level}"
+msgstr "kein Kostenfaktor für die Stufe {1}"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Raises the wastewater plants of unit {unit} ({persons:.0} people served) from {} to {level} treatment: lower nutrient, oxygen-demand and bacteria loads in the river"
+msgstr "Hebt die Kläranlagen von Teilgebiet {1} ({2} angeschlossene Menschen) von {3} auf {4}: weniger Nährstoffe, Sauerstoffzehrung und Bakterien im Fluss"
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Drinking water in unit {u} exceeded the nitrate guideline (50 mg/L) on {} of {} days (maximum {:.0} mg/L)."
+msgstr "Das Trinkwasser in Teilgebiet {1} überschritt den Richtwert für Nitrat (50 mg/l) an {2} von {3} Tagen (Höchstwert {4} mg/l)."
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Turbid drinking water in unit {u}: above 1 NTU on {} of {} days (raw water up to {:.0} NTU after heavy rain). Filtration before the disinfection holds the sediment back; soil care and less bare farmland upstream lower it."
+msgstr "Trübes Trinkwasser in Teilgebiet {1}: über 1 NTU an {2} von {3} Tagen (Rohwasser nach Starkregen bis {4} NTU). Eine Filterung vor der Desinfektion hält die Schwebstoffe zurück; Bodenschonung und weniger offener Ackerboden flussaufwärts senken die Trübung."
+
+#: sim/upstream-godot/src/landscape_actions.rs
+msgid "Drinking water in unit {u} failed the microbial check on {} of {} days; {:.0} cases of diarrhoea this season."
+msgstr "Das Trinkwasser in Teilgebiet {1} fiel an {2} von {3} Tagen durch die Bakterienprüfung; {4} Durchfallerkrankungen in dieser Jahreszeit."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "This package has no land-cover data."
+msgstr "Diese Karte hat keine Landbedeckungsdaten."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Class shares of every unit from land-cover maps and your land-use orders; inside a unit the classes are placed by elevation for illustration."
+msgstr "Flächenanteile jedes Teilgebiets aus Landbedeckungskarten und den eigenen Aufträgen; innerhalb eines Teilgebiets sind die Klassen zur Anschauung nach der Höhe verteilt."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Shrub"
+msgstr "Gebüsch"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Grass and meadow"
+msgstr "Gras und Wiese"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Bare rock"
+msgstr "Fels"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Water"
+msgstr "Wasser"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Conifer forest"
+msgstr "Nadelwald"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Broadleaf forest"
+msgstr "Laubwald"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{} (% of the unit)"
+msgstr "{1} (% des Teilgebiets)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "There are no glaciers in this basin."
+msgstr "In diesem Einzugsgebiet gibt es keine Gletscher."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{} units hold glaciers, {total:.2} km2 of ice in all."
+msgstr "{1} Teilgebiete haben Gletscher, insgesamt {2} km² Eis."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{} (m3/day): public supply and household wells"
+msgstr "{1} (m³ pro Tag): öffentliche Versorgung und Hausbrunnen"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "public supply only (supply statistics)"
+msgstr "nur öffentliche Versorgung (Versorgungsstatistik)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "with household wells, estimated (hatching grows with their share)"
+msgstr "mit Hausbrunnen, geschätzt (je mehr Brunnen, desto dichter die Schraffur)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "The package has no settlement table."
+msgstr "Diese Karte hat keine Ortstabelle."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{towns} settlements use about {} m3/day in {year}: {} from the public supply (supply statistics), about {} from household wells (estimate)."
+msgstr "{1} Orte verbrauchten {3} etwa {2} m³ pro Tag: {4} aus der öffentlichen Versorgung (Versorgungsstatistik), etwa {5} aus Hausbrunnen (Schätzung)."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{towns} settlements use {} m3/day of public water in {year}."
+msgstr "{1} Orte verbrauchten {3} {2} m³ öffentliches Wasser pro Tag."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Abroad (not counted): {abroad_towns} towns, about {} m3/day (model estimate)."
+msgstr "Im Ausland (nicht mitgezählt): {1} Orte, etwa {2} m³ pro Tag (Modellschätzung)."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Bare-ice albedo, late summer"
+msgstr "Albedo des blanken Eises, Spätsommer"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{lo:.1} dark"
+msgstr "{1} dunkel"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{hi:.1} bright"
+msgstr "{1} hell"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Satellite albedo of the bare ice in late summer: {mean:.2} on average. Dust, algae and debris darken the ice, and dark ice melts faster."
+msgstr "Albedo des blanken Eises im Spätsommer, vom Satelliten gemessen: im Mittel {1}. Staub, Algen und Schutt machen das Eis dunkel, und dunkles Eis schmilzt schneller."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "No satellite albedo for these glaciers."
+msgstr "Für diese Gletscher gibt es keine Albedo vom Satelliten."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "fields {:.0} % compacted (calibrated at {:.0} %): heavy rain runs off {} than at calibration"
+msgstr "Äcker zu {1} % verdichtet (Kalibrierung {2} %): Von Starkregen fließt {3} ab als bei der Kalibrierung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "fields {:.0} % compacted; no effect on the water: this package simulates the soil as one store"
+msgstr "Äcker zu {1} % verdichtet; ohne Wirkung auf das Wasser: Diese Karte simuliert den Boden als einen Speicher"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Soil"
+msgstr "Boden"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.0} ha connected, {:.2} Mm3 of {:.2} Mm3 filled; flooded on {} days so far"
+msgstr "{1} ha angebunden, {2} von {3} Mio. m³ gefüllt; bisher an {4} Tagen überflutet"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "retention basins {basin_m3:.0} m3; {:.0} % of the sealed area drains to soakaways"
+msgstr "Rückhaltebecken {1} m³; {2} % der versiegelten Fläche entwässern in Sickerschächte"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "not under your laws (unit abroad)"
+msgstr "nicht unter den eigenen Gesetzen (Teilgebiet im Ausland)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "cut by {:.0} % by the law in force (compliance included)"
+msgstr "um {1} % gesenkt durch das geltende Gesetz (Einhaltung eingerechnet)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "no law in force"
+msgstr "kein Gesetz in Kraft"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "nitrogen surplus of the fields {:.0} t N a year ({:.0} ha cropland at {:.0} kg/ha, {:.0} ha grassland at {:.0} kg/ha), {}; {:.0} % leaches to the groundwater and arrives there over years"
+msgstr "Stickstoffüberschuss der Felder {1} t N pro Jahr ({2} ha Ackerland mit {3} kg/ha, {4} ha Grünland mit {5} kg/ha), {6}; {7} % gelangen ins Grundwasser und kommen dort über Jahre an"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Road-salt limit"
+msgstr "Streusalzbegrenzung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.0} km of roads salted on frost days, {:.1} t of salt a day ({}); the chloride raises the dissolved solids of the river in winter"
+msgstr "{1} km Straßen mit Streusalz an Frosttagen, {2} t Salz pro Tag ({3}); das Chlorid erhöht im Winter die gelösten Stoffe im Fluss"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Building code"
+msgstr "Bauvorschrift"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Your laws do not apply abroad: the households here use the demand of the table, {table:.0} m3/day."
+msgstr "Die eigenen Gesetze gelten im Ausland nicht: Die Haushalte hier verbrauchen den Tabellenwert, {1} m³ pro Tag."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Households of the unit use {now:.0} m3/day, {:.1} % {} the demand table (tariff and code together; demand closes {:.0} % of the gap to its target each season)."
+msgstr "Die Haushalte des Teilgebiets verbrauchen {1} m³ pro Tag, {2} % {3|below=unter|above=über} dem Tabellenwert (Gebühr und Bauvorschrift zusammen; der Bedarf nähert sich dem Zielwert jede Jahreszeit um {4} % des Abstands)."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "In force: {}. Compliance {:.0} %: household use falls by {:.1} % once the buildings follow. {demand}"
+msgstr "In Kraft: {1}. Einhaltung {2} %: Der Verbrauch der Haushalte sinkt um {3} %, sobald die Gebäude nachziehen. {4}"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Coming in {seasons} season{}: {coming}."
+msgstr "Kommt in {1} {1|Jahreszeit|Jahreszeiten}: {3}."
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid ", wells about {:.0} +- {:.0} m3/day (estimate)"
+msgstr ", Brunnen etwa {1} ± {2} m³ pro Tag (Schätzung)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{} (hamlet)"
+msgstr "{1} (Weiler)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.0} people; public supply {:.0} m3/day{wells}"
+msgstr "{1} Menschen; öffentliche Versorgung {2} m³ pro Tag{3}"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.1} % of the unit's land"
+msgstr "{1} % der Fläche des Teilgebiets"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "changed by your orders"
+msgstr "durch eigene Aufträge verändert"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Local climate"
+msgstr "Ortsklima"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:+.2} K mean temperature from your land use (night and day)"
+msgstr "{1} K mittlere Temperatur durch die eigene Landnutzung (Tag und Nacht)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Rain from land use"
+msgstr "Regen durch Landnutzung"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{p:+.2} mm last season (band {:+.2} to {:+.2} mm; moisture recycling)"
+msgstr "{1} mm in der letzten Jahreszeit (Bereich {2} bis {3} mm; Feuchterückführung)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{ppm:.0} ppm (vegetation response)"
+msgstr "{1} ppm (Reaktion der Pflanzen)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Glacier area"
+msgstr "Gletscherfläche"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{km2:.2} km2"
+msgstr "{1} km²"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Ice volume"
+msgstr "Eisvolumen"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.3} km3 of ice"
+msgstr "{1} km³ Eis"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Bare-ice albedo"
+msgstr "Albedo des blanken Eises"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{a:.2} (late summer)"
+msgstr "{1} (Spätsommer)"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Water body"
+msgstr "Gewässer"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Surface and volume"
+msgstr "Fläche und Volumen"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{:.2} km2, {:.1} Mm3 at full level"
+msgstr "{1} km², {2} Mio. m³ bei Vollstau"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Greatest depth"
+msgstr "Größte Tiefe"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Built"
+msgstr "Gebaut"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Wastewater plants"
+msgstr "Kläranlagen"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "{people:.0} people served, {} treatment"
+msgstr "{1} angeschlossene Menschen, Stufe {2}"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "Tap water"
+msgstr "Trinkwasser"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "not measured: no laboratory samples the supply of this unit"
+msgstr "nicht gemessen: Kein Labor prüft die Versorgung dieses Teilgebiets"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "not measured: the laboratory (station {}) is out of service"
+msgstr "nicht gemessen: Das Labor (Messstelle {1}) ist außer Betrieb"
+
+#: sim/upstream-godot/src/landscape_views.rs
+msgid "nitrate {nitrate:.1} +- {sigma:.1} mg/L (limit 50), {within} of {} samples within the guidelines; measured by station {}"
+msgstr "Nitrat {1} ± {2} mg/l (Grenzwert 50), {3} von {4} Proben innerhalb der Richtwerte; gemessen von Messstelle {5}"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Reading the tables"
+msgstr "Tabellen lesen"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Building the basin"
+msgstr "Einzugsgebiet aufbauen"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Spin-up cycles"
+msgstr "Einschwingen"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Landscape layers"
+msgstr "Landschaft"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Flood record"
+msgstr "Hochwasserreihe"
+
+#: sim/upstream-godot/src/load_progress.rs
+msgid "Climate and map views"
+msgstr "Klima und Ansichten"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "params.txt with water use and player actions"
+msgstr "params.txt mit Wassernutzung und Spieleraktionen"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "map views, towns and industry"
+msgstr "Ansichten, Orte und Industrie"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "the saved campaign"
+msgstr "die gespeicherte Kampagne"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "landscape layers"
+msgstr "Landschaftsebenen"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "params.txt (land, velocity, aquifer and karst)"
+msgstr "params.txt (Land, Fließgeschwindigkeit, Grundwasserleiter und Karst)"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "params.txt (land, velocity and aquifer)"
+msgstr "params.txt (Land, Fließgeschwindigkeit und Grundwasserleiter)"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "params.txt (land and velocity, conceptual lower zone)"
+msgstr "params.txt (Land und Fließgeschwindigkeit, einfacher Grundwasserspeicher)"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "cannot start the loading thread: {e}"
+msgstr "Laden lässt sich nicht starten: {1}"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "the load was already taken"
+msgstr "der Ladevorgang wurde schon übernommen"
+
+#: sim/upstream-godot/src/load_thread.rs
+msgid "the loading thread stopped with an internal error"
+msgstr "der Ladevorgang endete mit einem internen Fehler"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "{:.1} million person-years; {:.1} % of the people on average"
+msgstr "{1} Mio. Personenjahre; im Mittel {2} % der Menschen"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "Living rivers"
+msgstr "Lebendige Flüsse"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "ecology index {:.2} on average"
+msgstr "Ökologie-Index im Mittel {1}"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "Sound finances"
+msgstr "Gesunde Finanzen"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "{:.0} million EUR of debt at the end"
+msgstr "{1} Mio. EUR Schulden am Ende"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "{:.0} million EUR in reserve at the end"
+msgstr "{1} Mio. EUR Rücklage am Ende"
+
+#: sim/upstream-godot/src/modes_api.rs
+msgid "{:.0} of 100 on average"
+msgstr "im Mittel {1} von 100"
+
+#: sim/upstream-godot/src/ownership.rs
+msgid "unit {u} belongs to {name}: foreign units are simulated, not governed"
+msgstr "Teilgebiet {1} gehört zu {2}: Ausländische Teilgebiete werden simuliert, nicht regiert"
+
+#: sim/upstream-godot/src/recharge_view.rs
+msgid "{:.0} m3/day when clean; {}; {:.0} thousand m3 of river surplus recharged so far"
+msgstr "{1} m³ pro Tag in sauberem Zustand; {2}; bisher {3} Tsd. m³ Flusswasser angereichert"
+
+#: sim/upstream-godot/src/recharge_view.rs
+msgid "drying and cleaning now"
+msgstr "wird gerade getrocknet und gereinigt"
+
+#: sim/upstream-godot/src/recharge_view.rs
+msgid "clogging leaves {:.0} %"
+msgstr "durch Verschlammung bleiben {1} %"
+
+#: sim/upstream-godot/src/recharge_view.rs
+msgid "{:.0} m3/day of treated wastewater when redeveloped, {:.0} % now; {:.0} thousand m3 injected so far"
+msgstr "{1} m³ gereinigtes Abwasser pro Tag nach der Reinigung der Brunnen, jetzt {2} %; bisher {3} Tsd. m³ eingeleitet"
+
+#: sim/upstream-godot/src/recharge_view.rs
+msgid "wells for {:.0} m3/day; {:.0} % of their water comes through the riverbed now; {:.0} thousand m3 of river water so far"
+msgstr "Brunnen für {1} m³ pro Tag; {2} % ihres Wassers kommen jetzt durch das Flussbett; bisher {3} Tsd. m³ Flusswasser"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "{} view, level {} of {}: {}"
+msgstr "Ansicht {1}, Stufe {2} von {3}: {4}"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "also needs {}"
+msgstr "braucht auch {1}"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "needs one of {}"
+msgstr "braucht eines von {1}"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "a {} in the network"
+msgstr "{1} im Messnetz"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "Station type: {}"
+msgstr "Messstellentyp: {1}"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "once a station stands"
+msgstr "sobald eine Messstelle steht"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "Narrows the {} band of previews to {:.0} %"
+msgstr "Verengt den Bereich {1} der Vorschau auf {2} %"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "(only for basins of at least {:.0} km2)"
+msgstr "(nur für Einzugsgebiete ab {1} km²)"
+
+#: sim/upstream-godot/src/research_info.rs
+msgid "{} to {:.0} %"
+msgstr "{1} auf {2} %"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the save was made with {} units, the package has {} or other links between them; it can only be loaded with the package it was made with"
+msgstr "der Spielstand hat {1} Teilgebiete, die Karte hat {2} oder andere Verbindungen; er lässt sich nur mit seiner eigenen Karte laden"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the save does not fit this package: {e}"
+msgstr "der Spielstand passt nicht zu dieser Karte: {1}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "cannot save: {e}"
+msgstr "Speichern nicht möglich: {1}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "cannot write {}: {e}"
+msgstr "{1} lässt sich nicht schreiben: {2}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the file is damaged or incomplete"
+msgstr "die Datei ist beschädigt oder unvollständig"
+
+#: sim/upstream-godot/src/save.rs
+msgid "this is not a save of Upstream"
+msgstr "das ist kein Spielstand von Upstream"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the save has format {version}, this version of the game reads format {FORMAT}"
+msgstr "der Spielstand hat das Format {1}, diese Version des Spiels liest das Format {2}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the save was made by another version of the game, which keeps other data: {e}"
+msgstr "der Spielstand stammt aus einer anderen Version des Spiels, die andere Daten speichert: {1}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "the save belongs to {} ({}), not to {name}"
+msgstr "der Spielstand gehört zu {1} ({2}), nicht zu {3}"
+
+#: sim/upstream-godot/src/save.rs
+msgid "The package has been exported again since the save. Weather and tables may differ from here on."
+msgstr "Die Karte wurde seit dem Speichern neu erzeugt. Wetter und Tabellen können ab hier abweichen."
+
+#: sim/upstream-godot/src/save.rs
+msgid "The rule tables have changed since the save. The campaign goes on with the new rules."
+msgstr "Die Regeltabellen haben sich seit dem Speichern geändert. Die Kampagne läuft mit den neuen Regeln weiter."
+
+#: sim/upstream-godot/src/save.rs
+msgid "The save was made by another build of the game (version {})."
+msgstr "Der Spielstand stammt aus einem anderen Bau des Spiels (Version {1})."
+
+#: sim/upstream-godot/src/save.rs
+msgid "The save was computed on the GPU, the game now computes the seasons on the CPU. The seasons to come can differ slightly."
+msgstr "Der Spielstand wurde auf der Grafikkarte gerechnet, das Spiel rechnet die Jahreszeiten jetzt auf dem Prozessor. Die kommenden Jahreszeiten können leicht abweichen."
+
+#: sim/upstream-godot/src/save_api.rs
+msgid "the save stopped with an internal error"
+msgstr "das Speichern endete mit einem internen Fehler"
+
+#: sim/upstream-godot/src/save_api.rs
+msgid "cannot start saving: {e}"
+msgstr "Speichern lässt sich nicht starten: {1}"
+
+#: sim/upstream-godot/src/save_api.rs
+msgid "no campaign is running"
+msgstr "es läuft keine Kampagne"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "Soil loss"
+msgstr "Bodenabtrag"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "{:.2} t/ha last season, {mean_year:.1} t/ha a year over the {} seasons played (estimate of the soil-loss equation; fields in Austria lose about 6 t/ha a year, meadows about 1)"
+msgstr "{1} t/ha in der letzten Jahreszeit, {2} t/ha pro Jahr über {3} gespielte Jahreszeiten (Schätzung mit der Bodenabtragsgleichung; Äcker in Österreich verlieren etwa 6 t/ha pro Jahr, Wiesen etwa 1)"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid ", {:.0} % of the soil eroded"
+msgstr ", {1} % des abgetragenen Bodens"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "Into the river"
+msgstr "In den Fluss"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "{delivered:.0} t of soil and glacial flour last season, {:.0} t a year over the seasons played{share}; the rest settles on the slopes, in the karst or in wetlands"
+msgstr "{1} t Boden und Gletschermehl in der letzten Jahreszeit, {2} t pro Jahr über die gespielten Jahreszeiten{3}; der Rest bleibt an den Hängen, im Karst oder in Feuchtgebieten liegen"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "known after the first season (estimate of the soil-loss equation)"
+msgstr "nach der ersten Jahreszeit bekannt (Schätzung mit der Bodenabtragsgleichung)"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "cover crops on {:.0} % of the fields lower their soil loss by {:.0} %"
+msgstr "Zwischenfrüchte auf {1} % der Äcker senken deren Bodenabtrag um {2} %"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "{:.1} of {:.1} Mm3 left, {:.2} % lost to sediment since it was built ({:.0} m3 last season; dredging restores it)"
+msgstr "{1} von {2} Mio. m³ übrig, {3} % seit dem Bau durch Verlandung verloren ({4} m³ in der letzten Jahreszeit; Ausbaggern stellt ihn wieder her)"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "Raw water"
+msgstr "Rohwasser"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "turbidity {:.1} NTU on average, {:.0} NTU at most; the tap water was above 1 NTU on {} of {} days"
+msgstr "Trübung im Mittel {1} NTU, höchstens {2} NTU; das Trinkwasser lag an {3} von {4} Tagen über 1 NTU"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "turbidity not measured: no laboratory samples this unit"
+msgstr "Trübung nicht gemessen: Kein Labor prüft dieses Teilgebiet"
+
+#: sim/upstream-godot/src/sediment_view.rs
+msgid "The reservoir of unit {u} has lost {:.0} % of its capacity to sediment from its catchment; less storage for dry seasons and floods. Dredging restores it, soil care and forest upstream slow it."
+msgstr "Der Speicher von Teilgebiet {1} hat {2} % seines Volumens durch Verlandung verloren; weniger Vorrat für trockene Zeiten und Platz für Hochwasser. Ausbaggern stellt ihn wieder her, Bodenschonung und Wald flussaufwärts bremsen die Verlandung."
+
+#: sim/upstream-godot/src/sites.rs
+msgid "Abwasserverband"
+msgstr "Abwasserverband"
+
+#: sim/upstream-godot/src/sites.rs
+msgid "Wastewater plant {}"
+msgstr "Kläranlage {1}"
+
+#: sim/upstream-godot/src/start.rs
+msgid "the campaign cannot start in {}: the record of this package covers {} to {}"
+msgstr "die Kampagne kann nicht {1} beginnen: Die Messreihe dieser Karte reicht von {2} bis {3}"
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid "Flash flood in unit {u} on {}: the stream rose to {:.0} m3/s around {hour}:00, {:.1} times the day's mean, after {:.0} mm of rain in the wettest hour."
+msgstr "Sturzflut in Teilgebiet {1} am {2}: Der Bach stieg gegen {4}:00 Uhr auf {3} m³/s, das {5}-Fache des Tagesmittels, nach {6} mm Regen in der nassesten Stunde."
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid "Hourly peak"
+msgstr "Höchste Stunde"
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid "{:.1} m3/s on {} ({:.1} times the day's mean of {:.1} m3/s){}"
+msgstr "{1} m³/s am {2} (das {3}-Fache des Tagesmittels von {4} m³/s){5}"
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid ": a flash flood"
+msgstr ": eine Sturzflut"
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid "Storm-water basins"
+msgstr "Rückhaltebecken"
+
+#: sim/upstream-godot/src/subdaily_game.rs
+msgid "the throttle held the town's hourly runoff of up to {inflow:.2} m3/s to {outflow:.2} m3/s"
+msgstr "die Drossel hielt den stündlichen Abfluss des Orts von bis zu {1} m³/s auf {2} m³/s"
+
+#: sim/upstream-godot/src/time.rs
+msgid "generator is at day {}, the package continues at {next_day}"
+msgstr "der Wettergenerator steht bei Tag {1}, die Karte setzt bei {2} fort"
+
+#: sim/upstream-godot/src/views/appearance.rs
+msgid "not applicable"
+msgstr "entfällt"
+
+#: sim/upstream-godot/src/views/appearance.rs
+msgid "map data"
+msgstr "Kartendaten"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "water flows through it fast"
+msgstr "Wasser fließt schnell hindurch"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "water seeps through it"
+msgstr "Wasser sickert hindurch"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "water barely moves through it"
+msgstr "Wasser bewegt sich kaum hindurch"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{m_day:.0} m a day"
+msgstr "{1} m pro Tag"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{:.0} cm a day"
+msgstr "{1} cm pro Tag"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{:.1} mm a day"
+msgstr "{1} mm pro Tag"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{pace} (about {seep}); {:.0} % of the rock's volume is water a well can draw"
+msgstr "{1} (etwa {2}); {3} % des Gesteinsvolumens sind Wasser, das ein Brunnen fördern kann"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Locked."
+msgstr "Gesperrt."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{}: karst share of the unit"
+msgstr "{1}: Karstanteil des Teilgebiets"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid ", log scale"
+msgstr ", logarithmische Skala"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Snow cover can be seen; how much water it holds is not known."
+msgstr "Die Schneedecke ist sichtbar; wie viel Wasser sie enthält, ist nicht bekannt."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "No lakes or reservoirs in this basin."
+msgstr "Keine Seen oder Speicher in diesem Einzugsgebiet."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Water surfaces are visible; storage and level are not known."
+msgstr "Die Wasserflächen sind sichtbar; Inhalt und Wasserstand sind nicht bekannt."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "The river lines can be seen; their flow is not measured."
+msgstr "Die Flussläufe sind sichtbar; ihr Abfluss ist nicht gemessen."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "No season has been observed yet."
+msgstr "Noch ist keine Jahreszeit beobachtet."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Local experts: probably enough water, groundwater included. Nothing is measured."
+msgstr "Ortskundige sagen: wahrscheinlich genug Wasser, auch im Grundwasser. Nichts ist gemessen."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Local experts: water may become tight. Groundwater is not measured."
+msgstr "Ortskundige sagen: Das Wasser könnte knapp werden. Das Grundwasser ist nicht gemessen."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Local experts: water is probably short. Groundwater is not measured."
+msgstr "Ortskundige sagen: Das Wasser ist wahrscheinlich knapp. Das Grundwasser ist nicht gemessen."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Groundwater is monitored elsewhere; this level shows no values."
+msgstr "Das Grundwasser wird anderswo gemessen; diese Stufe zeigt keine Werte."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "This package has no geology data."
+msgstr "Diese Karte hat keine Geologiedaten."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Geological map 1:500,000 at display resolution."
+msgstr "Geologische Karte 1:500.000 in der Auflösung der Anzeige."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Generalised map: the dominant lithology class of every unit."
+msgstr "Vereinfachte Karte: die vorherrschende Gesteinsklasse jedes Teilgebiets."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Karst share of the units from the generalised geology; no spring discharge is measured."
+msgstr "Karstanteil der Teilgebiete aus der vereinfachten Geologie; keine Quellschüttung ist gemessen."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "No values: nothing measures this quantity yet."
+msgstr "Keine Werte: Noch misst nichts diese Größe."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{measured} of {total} units measured, {estimated} {}, {unknown} not known."
+msgstr "{1} von {2} Teilgebieten gemessen, {3} {4}, {5} nicht bekannt."
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "from the model or estimated"
+msgstr "aus dem Modell oder geschätzt"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "estimated from neighbours"
+msgstr "aus den Nachbarn geschätzt"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "No unit"
+msgstr "Kein Teilgebiet"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{unit}, {:.0} km2, mean elevation {:.0} m"
+msgstr "{1}, {2} km², mittlere Höhe {3} m"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid ", shared by the neighbour"
+msgstr ", vom Nachbarland geteilt"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "measured by station {} ({name}{whose})"
+msgstr "gemessen von Messstelle {1} ({2}{3})"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "census and supply statistics; household wells estimated (not metered)"
+msgstr "Volkszählung und Versorgungsstatistik; Hausbrunnen geschätzt (ohne Zähler)"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "estimated from neighbouring measurements"
+msgstr "aus benachbarten Messungen geschätzt"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "model estimate; uncertainty set by the owned knowledge (band width {band:.2})"
+msgstr "Modellschätzung; die Unsicherheit hängt vom erforschten Wissen ab (Breite des Bereichs {1})"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "census and supply statistics"
+msgstr "Volkszählung und Versorgungsstatistik"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "visible from the ground, not measured"
+msgstr "vom Boden aus sichtbar, nicht gemessen"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "no such feature in this unit"
+msgstr "gibt es in diesem Teilgebiet nicht"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Karst share"
+msgstr "Karstanteil"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Depth to water table"
+msgstr "Flurabstand des Grundwassers"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Snow cover"
+msgstr "Schneedecke"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{:.0} % of the unit"
+msgstr "{1} % des Teilgebiets"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Rock"
+msgstr "Gestein"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{} ({:.0} % of the unit)"
+msgstr "{1} ({2} % des Teilgebiets)"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Karst"
+msgstr "Karst"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "none: no caves or sinkholes carry the water"
+msgstr "keiner: Keine Höhlen oder Dolinen leiten das Wasser"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "{:.0} % of the unit: water sinks into caves and leaves at springs"
+msgstr "{1} % des Teilgebiets: Wasser versinkt in Höhlen und tritt an Quellen aus"
+
+#: sim/upstream-godot/src/views/frame.rs
+msgid "Aquifer"
+msgstr "Grundwasserleiter"
+
+#: sim/upstream-godot/src/views/table.rs
+msgid "a station: {}"
+msgstr "eine Messstelle: {1}"
+
+#: sim/upstream-godot/src/views/table.rs
+msgid "needs: {}"
+msgstr "braucht: {1}"
+
+#: sim/upstream-godot/src/views_godot.rs
+msgid "nothing on this unit"
+msgstr "nichts in diesem Teilgebiet"
+
+#: sim/upstream-godot/src/views_godot.rs
+msgid "no game loaded"
+msgstr "kein Spiel geladen"
+
+#: sim/upstream-godot/src/water.rs
+msgid "spring of unit {u}"
+msgstr "Quelle von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "wells of unit {cell}"
+msgstr "Brunnen von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "river of unit {reach}"
+msgstr "Fluss von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "reservoir of unit {u}"
+msgstr "Speicher von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "transfer {u}"
+msgstr "Überleitung {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "desalination plant of unit {u}"
+msgstr "Entsalzungsanlage von Teilgebiet {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "reuse {u}"
+msgstr "Wiederverwendung {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "source {s}"
+msgstr "Quelle {1}"
+
+#: sim/upstream-godot/src/water.rs
+msgid "pumping quota (permit) caps the claim"
+msgstr "die Grundwasserquote (Bewilligung) begrenzt die Entnahme"
+
+#: sim/upstream-godot/src/water.rs
+msgid "no supply link"
+msgstr "keine Versorgungsleitung"
+
+#: sim/upstream-godot/src/water.rs
+msgid "{} is dry"
+msgstr "{1}: trocken"
+
+#: sim/upstream-godot/src/water.rs
+msgid "environmental flow keeps the water of the {} in the river"
+msgstr "der ökologische Mindestabfluss hält das Wasser im Fluss ({1})"
+
+#: sim/upstream-godot/src/water.rs
+msgid "intake capacity of the {} used up"
+msgstr "Entnahmeleistung ausgeschöpft ({1})"
+
+#: sim/upstream-godot/src/water.rs
+msgid "water of the {} shared with other claims"
+msgstr "Wasser mit anderen Nutzern geteilt ({1})"
+
+#: sim/upstream-godot/src/water.rs
+msgid "water of the {} taken by higher-ranking claims"
+msgstr "Wasser an vorrangige Nutzer vergeben ({1})"
+
+#: sim/upstream-godot/src/water.rs
+msgid "pipe to the {} at capacity"
+msgstr "Leitung voll ausgelastet ({1})"
+
+#: sim/upstream-godot/src/water.rs
+msgid "treatment plant at capacity"
+msgstr "Aufbereitung voll ausgelastet"
+
+#: sim/upstream-godot/src/water.rs
+msgid "Households"
+msgstr "Haushalte"
+
+#: sim/upstream-godot/src/water.rs
+msgid "Livestock"
+msgstr "Viehhaltung"
+
+#: sim/upstream-godot/src/water.rs
+msgid "Agriculture"
+msgstr "Landwirtschaft"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Restored wetland"
+msgstr "Wiederhergestelltes Feuchtgebiet"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Drained, now farmland"
+msgstr "Entwässert, jetzt Ackerland"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Restorable (former wetland, peat soil)"
+msgstr "Wiederherstellbar (früheres Feuchtgebiet, Moorboden)"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Wetland, low water"
+msgstr "Feuchtgebiet, wenig Wasser"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Wetland, normal water"
+msgstr "Feuchtgebiet, normaler Wasserstand"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Wetland, full and releasing"
+msgstr "Feuchtgebiet, voll, gibt Wasser ab"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "This package has no wetland data."
+msgstr "Diese Karte hat keine Daten zu Feuchtgebieten."
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Wetlands cover {now_km2:.2} km2 ({:.2} % of the basin; land-cover map and your orders)."
+msgstr "Feuchtgebiete bedecken {1} km² ({2} % des Einzugsgebiets; Landbedeckungskarte und eigene Aufträge)."
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "The survey finds {potential_km2:.1} km2 ({:.1} %) of former wetland and peat soil that could be wet."
+msgstr "Die Erhebung findet {1} km² ({2} %) früheres Feuchtgebiet und Moorboden, die wieder nass sein könnten."
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "They hold about {:.2} Mm3 of water (model estimate, +-{:.0} %)."
+msgstr "Sie enthalten etwa {1} Mio. m³ Wasser (Modellschätzung, ±{2} %)."
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Inside a unit the wetlands are drawn on the valley floor for illustration."
+msgstr "Innerhalb eines Teilgebiets sind die Feuchtgebiete zur Anschauung auf den Talboden gezeichnet."
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Wetland now"
+msgstr "Feuchtgebiet heute"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "{:.0} ha, {:.2} % of the unit"
+msgstr "{1} ha, {2} % des Teilgebiets"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "At the start"
+msgstr "Am Beginn"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "{:.0} ha (land-cover map)"
+msgstr "{1} ha (Landbedeckungskarte)"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Restored by you"
+msgstr "Selbst wiederhergestellt"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Drained by you"
+msgstr "Selbst entwässert"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "{:.0} ha"
+msgstr "{1} ha"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "up to {:.0} ha, {:.2} % of the unit (former wetland and peat soil)"
+msgstr "bis zu {1} ha, {2} % des Teilgebiets (früheres Feuchtgebiet und Moorboden)"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "not surveyed in this package"
+msgstr "auf dieser Karte nicht erhoben"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "low water: it takes up runoff"
+msgstr "wenig Wasser: nimmt Abfluss auf"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "at its normal level"
+msgstr "auf normalem Stand"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "full: it releases water slowly"
+msgstr "voll: gibt langsam Wasser ab"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "Stored water"
+msgstr "Gespeichertes Wasser"
+
+#: sim/upstream-godot/src/wetland_views.rs
+msgid "about {:.0} mm (+-{:.0}), {:.3} Mm3; {state} (normal {:.0} mm, full {:.0} mm; model estimate)"
+msgstr "etwa {1} mm (±{2}), {3} Mio. m³; {4} (normal {5} mm, voll {6} mm; Modellschätzung)"
+
+#: sim/upstream-game/src/diplomacy.rs
+msgid "a treaty of this kind exists"
+msgstr "ein Abkommen dieser Art gibt es schon"
+
+#: sim/upstream-game/src/diplomacy.rs
+msgid "no such treaty"
+msgstr "kein solches Abkommen"
+
+#: sim/upstream-game/src/modes.rs
+msgid "a reserve of {:.2} % of GDP"
+msgstr "eine Rücklage von {1} % des BIP"
+
+#: sim/upstream-game/src/modes.rs
+msgid "a reserve of {:.0} million EUR"
+msgstr "eine Rücklage von {1} Mio. EUR"
+
+#: sim/upstream-game/src/modes.rs
+msgid "{:.2} % of GDP"
+msgstr "{1} % des BIP"
+
+#: sim/upstream-game/src/modes.rs
+msgid "{v:.0} km2"
+msgstr "{1} km²"
+
+#: sim/upstream-game/src/modes.rs
+msgid "a lost run cannot go on"
+msgstr "ein verlorener Lauf kann nicht weitergehen"
+
+#: sim/upstream-game/src/modes.rs
+msgid "the run has not ended"
+msgstr "der Lauf ist nicht zu Ende"
+
+#: sim/upstream-game/src/opposition.rs
+msgid "policy is not in force"
+msgstr "das Gesetz ist nicht in Kraft"
+
+#: sim/upstream-game/src/opposition.rs
+msgid "not enough political capital for a motion ({capital:.1} needed, {:.1} available)"
+msgstr "zu wenig politisches Kapital für einen Antrag ({1} nötig, {2} vorhanden)"
+
+#: sim/upstream-game/src/policy.rs
+msgid "allocation needs a choice"
+msgstr "die Zuteilung braucht eine Auswahl"
+
+#: sim/upstream-game/src/policy.rs
+msgid "not enough political capital ({:.1} needed, {:.1} available)"
+msgstr "zu wenig politisches Kapital ({1} nötig, {2} vorhanden)"
+
+#: sim/upstream-game/src/policy.rs
+msgid "not enough political capital for repeal ({cost:.1} needed)"
+msgstr "zu wenig politisches Kapital für die Aufhebung ({1} nötig)"
+
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} billion EUR"
+msgstr "{1} Mrd. EUR"
+
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} million EUR"
+msgstr "{1} Mio. EUR"
+
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} EUR"
+msgstr "{1} EUR"
+
+#: sim/upstream-game/src/policy_text.rs
+msgid "{} EUR per tonne of CO2"
+msgstr "{1} EUR pro Tonne CO2"
+
+#: sim/upstream-game/src/projects.rs
+msgid "length required"
+msgstr "Länge fehlt"
+
+#: sim/upstream-game/src/turn.rs
+msgid "side payment"
+msgstr "Ausgleichszahlung"
+
+#: sim/upstream-game/src/turn.rs
+msgid "no summit is open"
+msgstr "kein Gipfel ist offen"
+
+#: sim/upstream-game/src/turn.rs
+msgid "sanction by {}"
+msgstr "Sanktion von {1}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "approval points"
+msgstr "Punkte Zustimmung"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "reputation points"
+msgstr "Punkte Ansehen"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "relation points"
+msgstr "Punkte Beziehungen"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "for 1 season"
+msgstr "für 1 Jahreszeit"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "for {} years"
+msgstr "für {1} Jahre"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "for {n} seasons"
+msgstr "für {1} Jahreszeiten"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "All groups"
+msgstr "Alle Gruppen"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "{who}: approval {} ({})"
+msgstr "{1}: Zustimmung {2} ({3})"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Economic output: already in the historic record"
+msgstr "Wirtschaftsleistung: in der Messreihe schon enthalten"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Economic output {} ({})"
+msgstr "Wirtschaftsleistung {1} ({2})"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Economic potential {} (lasting)"
+msgstr "Wirtschaftliches Potenzial {1} (dauerhaft)"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Running cost of the water network {} ({})"
+msgstr "Betriebskosten des Wassernetzes {1} ({2})"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "International reputation {}"
+msgstr "Internationales Ansehen {1}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "all neighbours"
+msgstr "alle Nachbarn"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Relations with {who} {}"
+msgstr "Beziehungen zu {1}: {2}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Political capital to pass {laws}: {} ({})"
+msgstr "Politisches Kapital für {1}: {2} ({3})"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Research cost {} ({}): {}"
+msgstr "Forschungskosten {1} ({2}): {3}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Research time {} ({}): {}"
+msgstr "Forschungsdauer {1} ({2}): {3}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "New research available: {}"
+msgstr "Neue Forschung möglich: {1}"
+
+#: sim/upstream-game/src/world_events.rs
+msgid "Risk of imported cholera {} ({})"
+msgstr "Risiko eingeschleppter Cholera {1} ({2})"
+
+#: sim/upstream-sim/src/observe/knowledge.rs
+msgid "Tier {tier}"
+msgstr "Stufe {1}"

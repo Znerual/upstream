@@ -19,8 +19,15 @@ struct UpstreamLanguage {
 
 #[godot_api]
 impl ITranslation for UpstreamLanguage {
-    fn get_message(&self, src_message: StringName, _context: StringName) -> StringName {
-        StringName::from(&self.catalogue.borrow().translate(&src_message.to_string()))
+    fn get_message(&self, src_message: StringName, context: StringName) -> StringName {
+        let catalogue = self.catalogue.borrow();
+        let text = src_message.to_string();
+        let special = if context.is_empty() {
+            None
+        } else {
+            catalogue.in_context(&context.to_string(), &text)
+        };
+        StringName::from(&special.unwrap_or_else(|| catalogue.translate(&text)))
     }
 }
 

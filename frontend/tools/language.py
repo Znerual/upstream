@@ -68,7 +68,7 @@ NOT_TEXT = LANG / "not-text.txt"  # strings that the search finds and the player
 
 #: Faults of a file or a table, for whoever makes a package: they stay English.
 TECHNICAL = re.compile(
-    r"\{e\}|:\?\}|\.(toml|csv|json|bin|sh)\b|^(unknown|bad|cannot|empty|negative|duplicate) |^(event|node|view|preset|feature|scenario|reference) ?'?\{|"
+    r"^(?!cannot |the save |Station |the kept )[^{]*\{e\}|:\?\}|\.(toml|csv|json|bin|sh)\b|^(unknown|bad(?! relations)|cannot(?! (save|write|start))|empty|negative|duplicate) |^(event|node|view|preset|feature|scenario|reference) ?'?\{|"
     r"^(energy|food|site|code) (history|map)|^(history|size steps|start|scoring|karst parameters|AMOC pattern|demand (years|table))\b|^no (demand|forcing|state|value|source|status|column)\b|"
     r"^(score weights|anchors|grades must|quality table|weather generator has|shares file|history entry|prerequisites contain|band multiplier|duplicate)|"
     r"^(enact|repeal|build|motion|enforcement|propose|law|work) \{|expected \w+=|is missing$|column \{|^expected "
@@ -298,7 +298,7 @@ def faults_of(source: str, target: str) -> list:
         out.append("a placeholder of the source instead of {1}")
     if source[-1:] in ".:?!" and target[-1:] != source[-1:]:
         out.append(f"does not end with {source[-1]!r}")
-    if re.search(r"\b(Oe|oe|Ae|Ue)[a-z]|fuer\b|ueber|koenn|muess|grösse|strasse\b", target):
+    if re.search(r"\b(Oe|oe|Ae(?!ro)|Ue)[a-z]|fuer\b|ueber|koenn|muess|grösse|strasse\b", target):
         out.append("umlaut or ß written out")
     return out
 
