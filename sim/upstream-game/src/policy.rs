@@ -136,7 +136,10 @@ pub fn enact_capital_cost(
             s += gs.share * (-pts) / scale * (1.0 + (100.0 - gs.approval) / 100.0);
         }
     }
-    def.capital_cost * (1.0 + s) * crate::world_events::law_capital_factor(cfg, st, &def.id)
+    def.capital_cost
+        * (1.0 + s)
+        * crate::world_events::law_capital_factor(cfg, st, &def.id)
+        * crate::politics::law_capital_factor(cfg, st, &def.id, level, choice)
 }
 
 /// Whether `level`/`choice` is a valid change of the law `ps`.
@@ -260,7 +263,15 @@ pub fn repeal(cfg: &Config, st: &mut CountryState, id: &str) -> Result<Repealed,
         };
     }
     let c = &cfg.rules.capital;
-    let cost = def.capital_cost * c.repeal_capital_factor;
+    let cost = def.capital_cost
+        * c.repeal_capital_factor
+        * crate::politics::law_capital_factor(
+            cfg,
+            st,
+            id,
+            def.default,
+            def.default_choice.as_deref(),
+        );
     if st.political_capital < cost {
         return Err(format!(
             "not enough political capital for repeal ({cost:.1} needed)"

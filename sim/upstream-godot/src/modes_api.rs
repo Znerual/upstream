@@ -254,6 +254,7 @@ impl UpstreamActions {
     /// `end_year` (campaign, 0: the longest), `scenario` (id), and for the sandbox `warming_k`,
     /// `emissions_path`, `demand_factor`, `free_money`, `free_capital`, `all_knowledge`, `amoc`
     /// (a collapse of the Atlantic circulation), `amoc_year`, `amoc_strength` (share lost, 0 to 1).
+    /// `simple_elections`: no camps, programmes and coalitions.
     /// Returns "" or why the choice is not valid; the load checks it against the package.
     #[func]
     fn configure_run(&mut self, d: VarDictionary) -> GString {
@@ -270,6 +271,7 @@ impl UpstreamActions {
             end_year: number(&d, "end_year").unwrap_or(0.0) as i32,
             seed: 0,
             levers: levers_of(&d),
+            simple_elections: flag(&d, "simple_elections"),
         };
         GString::new()
     }
@@ -309,6 +311,8 @@ impl UpstreamActions {
         d.set("scored", s.scored());
         d.set("no_loss", s.no_loss());
         d.set("in_opposition", c.state().in_opposition());
+        d.set("role", crate::politics_api::role_id(c.state()));
+        d.set("simple_elections", s.setup.simple_elections);
         d.set(
             "next_election_year",
             i64::from(c.next_election_year().unwrap_or(0)),
@@ -385,6 +389,7 @@ impl UpstreamActions {
         d.set("points", score.points);
         let out = s.samples.iter().filter(|x| x.in_opposition).count();
         d.set("opposition_seasons", out as i64);
+        crate::politics_api::history(&mut d, c);
         if let Some(gr) = end.and_then(|e| rules.grade.iter().find(|x| x.id == e.grade)) {
             d.set("grade", &g(&gr.name));
             d.set("grade_text", &g(&gr.text));

@@ -846,6 +846,9 @@ pub struct CountryData {
     pub neighbour: Vec<NeighbourDef>,
     #[serde(default)]
     pub initial_project: Vec<InitialProject>,
+    /// Years in which the largest camps govern together (`politics`).
+    #[serde(default)]
+    pub grand_coalition: Option<crate::politics::tables::GrandCoalition>,
 }
 
 #[derive(Deserialize)]
@@ -884,6 +887,8 @@ pub struct Config {
     /// Food system (`food.toml` of common and region, `food_history.csv` of the region; `None`
     /// without the record).
     pub food: Option<crate::food::FoodConfig>,
+    /// Camps, governments and coalitions (`politics.toml`; `None` without the file: simple elections).
+    pub politics: Option<crate::politics::PoliticsTables>,
 }
 
 impl Config {
@@ -916,6 +921,7 @@ impl Config {
             gdp: None,
             energy: None,
             food: None,
+            politics: None,
         };
         cfg.validate()?;
         Ok(cfg)
@@ -970,6 +976,20 @@ impl Config {
         Ok(self)
     }
 
+    /// Adds the camps, governments and coalitions (text of `politics.toml`; empty text = none).
+    pub fn with_politics(mut self, text: &str) -> Result<Config, String> {
+        if text.trim().is_empty() {
+            return Ok(self);
+        }
+        let t = crate::politics::PoliticsTables::parse(text)?;
+        let errs = t.validate(&self);
+        if !errs.is_empty() {
+            return Err(errs.join("; "));
+        }
+        self.politics = Some(t);
+        Ok(self)
+    }
+
     /// Load `groups.toml`, `policies.toml`, `projects.toml`, `treaties.toml`, `rules.toml`
     /// from `common` and `society.toml` from `region`, plus the optional `world_events.toml` of
     /// both and the optional `gdp.csv` of the region.
@@ -1001,7 +1021,8 @@ impl Config {
             &optional(common.join("food.toml"))?,
             &optional(region.join("food.toml"))?,
             &optional(region.join("food_history.csv"))?,
-        )
+        )?
+        .with_politics(&optional(common.join("politics.toml"))?)
     }
 
     pub fn group(&self, id: &str) -> Option<&GroupDef> {
@@ -1132,6 +1153,9 @@ impl Config {
         }
         for n in &c.neighbour {
             need(&mut errs, "neighbour", &n.id, &n.source);
+        }
+        if let Some(g) = &c.grand_coalition {
+            need(&mut errs, "grand coalition", "", &g.source);
         }
         for i in &c.initial_project {
             need(&mut errs, "initial project", &i.id, &i.source);

@@ -541,6 +541,9 @@ pub struct RunSetup {
     /// Seed of the weather generator and of the draws (elections, events); set by the load.
     pub seed: u64,
     pub levers: SandboxLevers,
+    /// Elections without camps, government programmes and coalitions (`politics`).
+    #[serde(default)]
+    pub simple_elections: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]

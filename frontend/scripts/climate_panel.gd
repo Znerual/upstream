@@ -13,6 +13,7 @@ const Style := preload("res://scripts/style.gd")
 const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
 const ActionPanels := preload("res://scripts/action_panels.gd")
+const Politics := preload("res://scripts/politics.gd")
 
 const PANEL_BG := Style.PAPER_PANEL
 const WINDOW_BG := Style.PAPER
@@ -329,8 +330,8 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 		in_force.visible = not same
 		var q: Dictionary = api.quote_policy(id, level, "")
 		if q["ok"]:
-			info.text = ActionPanels.law_cost(q, controller, api.policy_level_text(id, q["level"]))
-			info.add_theme_color_override("font_color", DIM_TEXT)
+			info.text = ActionPanels.law_cost(q, controller, api.policy_level_text(id, q["level"])) + Politics.law_tail(q)
+			info.add_theme_color_override("font_color", WARN if q.get("breaks", "") != "" else DIM_TEXT)
 		else:
 			var err: String = q["error"]
 			info.text = Style.units("This is the law in force; choose another setting." if err == "no change" else err.substr(0, 1).to_upper() + err.substr(1) + ".")
@@ -340,7 +341,7 @@ func _fill_country(st: Dictionary, hist: Dictionary) -> void:
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 8)
 	_body.add_child(buttons)
-	_button(buttons, "Table a motion" if api.treasury()["in_opposition"] else "Enact at end of turn", func():
+	_button(buttons, "Table a motion" if law["by_motion"] else "Enact at end of turn", func():
 		var err: String = api.plan_policy(id, read.call(), "")
 		if err != "":
 			info.text = Style.units(err)

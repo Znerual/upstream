@@ -57,6 +57,13 @@ interval_years = 5
 status = "verified"
 source = "B-VG art. 27: five-year legislative period (search results, parlament.gv.at / oesterreich.gv.at)."
 
+# Time in which the two largest camps govern together whatever the election says (politics.toml): the campaign starts
+# in such a coalition, and after a lost election the player is always offered a place in the government.
+[grand_coalition]
+until_year = 1966
+status = "derived"
+source = "The grand coalition of the two large parties governed Austria when the campaign starts and until the election of 1966 (Library of Congress, country study Austria, as in scenarios.toml, scenario recovery). The camps of the game are fictional; only the years are taken over."
+
 # Population shares of the interest groups, interpolated linearly between the listed years and
 # normalised to sum 1 at each time.
 [[group]]

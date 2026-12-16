@@ -140,7 +140,9 @@ Few levers, centred on data sharing and benefit sharing:
 ### 3.8 Win, lose, modes
 
 - Lose: Day Zero in the capital, epidemic, unrest. A lost election leads into opposition: the player keeps the water
-  administration and influences laws only through motions (`modules/society.md`).
+  administration and influences laws only through motions (`modules/society.md`). The winning camps govern with a programme that can
+  repeal laws of the player; a victory without a majority needs a partner with demands and vetoes, and a narrow defeat can
+  bring a place as junior partner. Camps are fictional. "Simple elections" in New game switches this off.
 - Score: population-years with safe drinking water, ecosystem health, debt, standing.
 - Modes: campaign, historic challenges, sandbox with editable model parameters, debrief
   report after each run.

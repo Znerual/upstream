@@ -1,0 +1,370 @@
+# Political camps, governments and coalitions (sim/upstream-game/src/politics, docs/modules/society.md, section
+# Camps, governments and coalitions). Region-independent defaults; a region may add [grand_coalition] to its
+# society.toml. The camps are fictional: each stands for groups of groups.toml and wants what the stances of these
+# groups in policies.toml say. They stand for no real party. Every value is game design unless a source names a
+# published one. The player-facing sentences are in [text] at the end of this file; {names} in braces are filled by
+# the game and stay as they are in a translation.
+
+# --- parliament -------------------------------------------------------------------------------------
+[parliament]
+# Seats and the votes a government needs.
+seats = 100
+majority = 51
+# Vote share of the player's camp on election day = win_share + share_per_point * (e - centre of [election]), where e is
+# the approval with the luck of the day: e = approval - spread * logit(draw). The election is won exactly when e lies
+# above the centre, with the chance of [election], so the seats follow from the same draw and change no election.
+win_share = 0.40
+share_per_point = 0.006
+share_min = 0.15
+share_max = 0.65
+# The other votes go to the camps by the size and influence of their groups, more when a group is discontent with the
+# player's water policy: weight * max(discontent_min, 1 + discontent_weight * (50 - approval) / 50).
+discontent_weight = 1.0
+discontent_min = 0.3
+# Camps below this share of all votes win no seat.
+entry_share = 0.03
+status = "estimated"
+source = "Game design. 100 seats, so that a seat is one percent. The entry share follows the idea of the 4 percent rule of the Austrian electoral law (not read); 3 percent lets a small new camp enter when its group has grown."
+
+[[camp]]
+id = "town"
+name = "Town camp"
+about = "Households of the towns and the water utilities"
+groups = [{ group = "households", share = 0.8 }, { group = "utilities", share = 1.0 }]
+status = "estimated"
+source = "Game design: fictional, from the groups of groups.toml."
+
+[[camp]]
+id = "country"
+name = "Countryside camp"
+about = "Farmers, villages and anglers"
+groups = [{ group = "farmers", share = 1.0 }, { group = "rural", share = 1.0 }]
+status = "estimated"
+source = "Game design: fictional, from the groups of groups.toml."
+
+[[camp]]
+id = "industry"
+name = "Industry camp"
+about = "Industry, energy producers and the households that live from them"
+groups = [{ group = "industry", share = 1.0 }, { group = "households", share = 0.2 }]
+status = "estimated"
+source = "Game design: fictional, from the groups of groups.toml."
+
+[[camp]]
+id = "river"
+name = "River camp"
+about = "Environmental groups"
+groups = [{ group = "environmentalists", share = 1.0 }]
+status = "estimated"
+source = "Game design: fictional, from the groups of groups.toml. It enters parliament when its group has grown, in the 1980s at the earliest."
+
+# --- programme of a government without the player -----------------------------------------------------
+# Support = change of the target approval of the people a camp stands for, points (policies.toml).
+[agenda]
+items_min = 2
+items_max = 4
+# First vote and distance between the votes, seasons.
+first_vote = 4
+spacing = 3
+# Support of the whole government below which it does not take a law up (a short programme takes weaker wishes up).
+min_support = 1.5
+# Weight of what the whole country wants beside what the government's camps want.
+public_weight = 0.5
+# A partner that loses more than this blocks a new or stricter law. A law that any camp of the government wants is never
+# weakened or repealed.
+tolerance = 3.0
+# From this support on, and when the country loses no more than repeal_public_loss, a law is repealed, else weakened.
+repeal_from = 6.0
+repeal_public_loss = 3.0
+weaken_share = 0.5
+# Spread of the order of the programme, points (the same camps do not always begin with the same law).
+jitter = 1.5
+# Seasons for which a law that was voted on is left alone: after it passed and after it failed.
+rest_passed = 32
+rest_failed = 16
+status = "estimated"
+source = "Game design: a programme the player can read years ahead, and no law that goes back and forth with every election."
+
+# Chance of a government bill = max_chance * logistic((base + public_weight * support of the country - pressure) / spread).
+# The player adds pressure with a motion against it and with campaigns among the groups that lose by it.
+[vote]
+max_chance = 0.95
+base = 12.0
+public_weight = 1.0
+spread = 10.0
+# Motion against a bill: pressure at an approval of 50 (it grows with the approval), cost as a share of the law's cost.
+counter_pressure = 8.0
+counter_capital = 0.4
+# Campaign in one group: pressure = campaign_base + campaign_share * loss of the group in points * its weight.
+campaign_base = 3.0
+campaign_share = 1.0
+campaign_capital = 5.0
+# Compromise: the player votes for one bill and the government drops another. Chance that it agrees =
+# compromise_max * logistic((compromise_base + gain from the one - gain from the other) / compromise_spread).
+compromise_max = 0.9
+compromise_base = 6.0
+compromise_spread = 6.0
+compromise_capital = 4.0
+# Weight of the government's camps beside the country in the support of a motion of the player ([opposition] of rules.toml).
+motion_government_weight = 0.5
+status = "estimated"
+source = "Game design: a government with a majority passes most of its laws; public pressure turns some of them."
+
+# Laws a government may introduce: first year, level and stricter level as shares of the range between "not in force" and
+# the strictest setting. needs_reserve: the water fund pays the programme, so it is proposed only while the fund has a
+# reserve of min_reserve_gdp. only_after: proposed only as an answer to an event. Laws that are not listed are never
+# introduced; every law in force can be weakened or repealed. The years keep a government from being ahead of its time;
+# they follow the general course of Austrian water and environmental law and are game design.
+# pumping_quota is left out on purpose: the permits it cuts are those of the demand of the first season
+# (water.rs, baseline_permit_m3d), so after decades of growth even a mild quota leaves towns without water (measured on the
+# Ybbs from 2000: 26 % of the demand delivered at level 0.4). No sensible government would propose it.
+[introduce]
+min_reserve_gdp = 0.0005
+status = "estimated"
+source = "Game design. Anchors, recalled and not read: amendment of the Austrian water act 1990 (nitrate, residual flow), green electricity act 2002, EU water framework directive 2000."
+
+[[introduce.law]]
+law = "allocation"
+from_year = 1950
+level = 1.0
+strict = 1.0
+
+[[introduce.law]]
+law = "public_health"
+from_year = 1950
+level = 0.5
+strict = 1.0
+
+[[introduce.law]]
+law = "irrigation_programme"
+from_year = 1955
+level = 0.25
+strict = 0.5
+needs_reserve = true
+
+[[introduce.law]]
+law = "food_sourcing"
+from_year = 1955
+level = 0.3
+strict = 0.5
+needs_reserve = true
+
+[[introduce.law]]
+law = "municipal_grants"
+from_year = 1959
+level = 0.3
+strict = 0.5
+needs_reserve = true
+
+[[introduce.law]]
+law = "food_reserve"
+from_year = 1975
+level = 0.5
+strict = 0.5
+needs_reserve = true
+
+[[introduce.law]]
+law = "building_code"
+from_year = 1978
+level = 0.5
+strict = 0.75
+
+[[introduce.law]]
+law = "road_salt_limit"
+from_year = 1980
+level = 0.5
+strict = 0.8
+
+[[introduce.law]]
+law = "residual_flow"
+from_year = 1985
+level = 0.5
+strict = 1.0
+
+[[introduce.law]]
+law = "drainage_ban"
+from_year = 1985
+level = 0.5
+strict = 1.0
+
+[[introduce.law]]
+law = "soil_protection"
+from_year = 1987
+level = 0.4
+strict = 0.7
+
+[[introduce.law]]
+law = "fertiliser_limit"
+from_year = 1988
+level = 0.4
+strict = 0.7
+
+[[introduce.law]]
+law = "env_flow"
+from_year = 1990
+level = 0.4
+strict = 0.7
+
+[[introduce.law]]
+law = "carbon_price"
+from_year = 1992
+level = 0.15
+strict = 0.35
+
+[[introduce.law]]
+law = "crop_choice"
+from_year = 1995
+level = 0.4
+strict = 0.7
+needs_reserve = true
+
+[[introduce.law]]
+law = "peaking_limit"
+from_year = 2000
+level = 0.4
+strict = 0.8
+
+[[introduce.law]]
+law = "renewables"
+from_year = 2002
+level = 0.1
+strict = 0.2
+needs_reserve = true
+
+[[introduce.law]]
+law = "water_tax"
+from_year = 1950
+level = 0.25
+strict = 0.5
+only_after = true
+
+[[introduce.law]]
+law = "tariff"
+from_year = 1950
+level = 0.15
+strict = 0.3
+only_after = true
+
+# --- events ------------------------------------------------------------------------------------------
+# What the government does after an event, at most once per event and term: it withdraws a bill that weakens a law of
+# `stricter`, or takes the first law of `stricter` (or of `looser`, to cut it) up that its camps can bear.
+[react]
+# Seasons until the vote, and the loss in points a camp bears after the event.
+vote_after = 2
+tolerance = 8.0
+# Thresholds: share of the household or farm demand not served; flood damage as a share of the annual GDP;
+# deaths follow [health] outbreak of rules.toml; debt in years of revenue.
+drought_shortage = 0.05
+flood_damage_gdp = 0.001
+debt_years = 1.5
+status = "estimated"
+source = "Game design: governments act on what has just happened."
+
+[[react.event]]
+id = "drought"
+stricter = ["allocation", "pumping_quota", "building_code", "irrigation_programme"]
+
+[[react.event]]
+id = "flood"
+stricter = ["soil_protection", "drainage_ban"]
+
+[[react.event]]
+id = "outbreak"
+stricter = ["public_health", "fertiliser_limit"]
+
+[[react.event]]
+id = "debt"
+stricter = ["water_tax", "tariff"]
+looser = ["renewables", "municipal_grants", "food_reserve", "irrigation_programme", "food_sourcing", "crop_choice"]
+
+# --- coalition led by the player ----------------------------------------------------------------------
+[coalition]
+# Support of a camp from which it asks for a second law, and loss from which it has a second veto (it always has one).
+second_demand_from = 6.0
+second_veto_from = 14.0
+# Seasons to keep a promise.
+deadline = 8
+# Factor on the political capital of a promised law, and of every law without a majority.
+promised_law_factor = 0.5
+minority_factor = 1.5
+# A kept promise: political capital gained.
+kept_capital = 5.0
+# A broken promise: political capital lost, shift of the target approval of the partner's groups over some seasons, and
+# the chance that the partner leaves at the first break (at the second it always does).
+broken_capital = 12.0
+broken_points = -20.0
+broken_seasons = 2
+leave_chance = 0.5
+# Seasons until the early election after a partner has left.
+early_election = 2
+status = "estimated"
+source = "Game design: promises that hold or cost."
+
+# --- junior partner after a lost election --------------------------------------------------------------
+[junior]
+# Least seats of the player's camp for an offer; together with the leading camp it must have a majority.
+min_seats = 34
+# The player's own field: these laws the player passes, for the other laws the player tables motions.
+field = ["tariff", "water_tax", "municipal_grants", "allocation", "env_flow", "pumping_quota", "public_health"]
+law_factor = 1.25
+capital_gain_factor = 0.75
+# Share of the capital lost at the defeat that comes back.
+capital_returned = 0.5
+# Points added to the approval in the vote on a motion of the partner.
+motion_bonus = 10.0
+status = "estimated"
+source = "Game design: a ministry of its own against silence on the rest of the programme."
+
+# --- sentences ----------------------------------------------------------------------------------------
+[text]
+"camp.player" = "Your camp"
+# The last two of a list of camps; commas before them.
+"and" = "{a} and {b}"
+
+"bill.introduce" = "introduce '{law}' ({level})"
+"bill.tighten" = "make '{law}' stricter ({level})"
+"bill.weaken" = "weaken '{law}' ({level})"
+"bill.repeal" = "repeal '{law}'"
+"bill.change" = "change '{law}' ({level})"
+"veto" = "no new or stricter law: {law}"
+
+"reason.drought" = "after the drought"
+"reason.flood" = "after the flood"
+"reason.outbreak" = "after the outbreak"
+"reason.debt" = "because of the debt of the water fund"
+
+"event.govern.alone" = "Your camp has {own} of {all} seats, a majority. You govern alone."
+"event.govern.coalition" = "You govern together with the {camps}: {own} of {all} seats."
+"event.govern.minority" = "You govern without a majority. Every law costs half as much political capital again."
+"event.govern.junior" = "You join the government of the {camps} as junior partner. You pass the laws on water supply and water rights, for all others you table motions."
+"event.govern.opposition" = "New government of the {camps}, with {own} of {all} seats. Its programme is in the window Politics."
+"event.govern.opposition_minority" = "New government of the {camps}, without a majority ({own} of {all} seats). Its programme is in the window Politics."
+"event.offer.coalition" = "Your camp won {own} of {all} seats, not a majority. Choose a partner in the window Politics this season, or govern without a majority."
+"event.offer.junior" = "The {camps} offers you a place in the government. Answer in the window Politics this season."
+"event.bill.passed" = "Parliament passed a bill of the government to {bill} (chance {chance} percent)."
+"event.bill.failed" = "Parliament voted down a bill of the government to {bill} (chance {chance} percent)."
+"event.bill.yours" = " It was a law of yours."
+"event.bill.agreed" = "As agreed with you, parliament passed a bill of the government to {bill}."
+"event.programme.new" = "The government changes its programme {reason}. It now wants to {bill}; the vote is in {seasons} seasons."
+"event.programme.withdrawn" = "The government changes its programme {reason}. It no longer wants to {bill}."
+"event.compromise.yes" = "The government accepts your compromise: it gives up its plan to {dropped}, and you vote for its plan to {supported}."
+"event.compromise.no" = "The government refuses your compromise (chance {chance} percent). It keeps its plan to {dropped}."
+"event.promise.kept" = "Promise to the {camps} kept ({law}). The coalition holds, and you gain {capital} political capital."
+"event.promise.broken" = "You broke a promise to the {camps} ({law}). It costs {capital} political capital and approval among its groups."
+"event.coalition.ended" = "The {camps} leaves the coalition. You govern without a majority until an early election in {seasons} seasons."
+"shock.broken" = "broken promise to the coalition partner"
+
+"who.alone" = "Your camp governs alone"
+"who.coalition" = "Your camp governs with the {camps}"
+"who.minority" = "Your camp governs without a majority"
+"who.junior" = "Government of the {camps}, with your camp as junior partner"
+"who.opposition" = "Government of the {camps}, your camp is in opposition"
+"fallen.repealed" = "{law} repealed by the {camps}"
+"fallen.repealed.yours" = "{law}, a law of yours, repealed by the {camps}"
+"fallen.weakened" = "{law} weakened by the {camps}"
+"fallen.weakened.yours" = "{law}, a law of yours, weakened by the {camps}"
+"order.partner" = "Coalition with the {camps}"
+"order.join" = "Join the government of the {camps}"
+"order.counter" = "Motion against the bill to {bill}"
+"order.campaign" = "Campaign among {group} against the bill to {bill}"
+"order.compromise" = "Compromise: the government gives up its plan to {dropped}, you vote for its plan to {supported}"

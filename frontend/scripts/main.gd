@@ -21,6 +21,7 @@ extends Node3D
 ##                          law_health, law_land, law_buildings, law_energy and law_food: the law window at its Public health,
 ##                          Land, fields and roads, Towns and buildings, Energy and hydropower or Food and trade section; energy, food: the
 ##                          Energy and Food windows)
+##                          diplomacy, politics: the windows of these names;
 ##                          why, why:<id>[>id...]: the chain of causes, its questions or a trail of pages (explain.gd);
 ##                          balance[:country|above:N|unit:N][,year][,m3]: the water balance (water_balance.gd);
 ##                          advisors: all five advisors in the season report (advisors.gd)
@@ -49,6 +50,8 @@ extends Node3D
 ##   UPSTREAM_DEMAND_STRESS=F  sandbox factor on all water demands (see actions.gd)
 ##   UPSTREAM_DEV_KEEP_OFFICE=1  development: a lost election has no effect and no other loss ends the run
 ##   UPSTREAM_DEV_OPPOSITION=1   development: the run starts in opposition (laws by motions, docs/modules/society.md)
+##   UPSTREAM_DEV_OFFERS=1  development: the run starts after a narrow victory, with a coalition partner to choose
+##   UPSTREAM_ACCEPT_OFFER=1  take the first offer of a coalition before the first season (with UPSTREAM_DEV_OFFERS)
 ##   UPSTREAM_LOAD=PATH|latest  go on with a saved campaign (save_store.gd); UPSTREAM_SAVES=DIR keeps the saves
 ##                          in another folder; UPSTREAM_START=1|0 show or skip the start screen (start_screen.gd);
 ##                          UPSTREAM_PANEL=save|load|quick_load opens the window of the saves (saves.gd)
@@ -65,6 +68,7 @@ const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
 const Diplomacy := preload("res://scripts/diplomacy.gd")
+const Politics := preload("res://scripts/politics.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -532,6 +536,9 @@ func _build_actions() -> void:
 	action_panels.food_panel = Food.new(actions.api)
 	# Neighbours and treaties: the Diplomacy window.
 	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
+	# Camps, governments and coalitions: the Politics window.
+	action_panels.politics_panel = Politics.new(actions.api)
+	hud.politics_requested.connect(func(): action_panels.open_window("politics"))
 
 
 func _build_environment() -> void:
@@ -763,6 +770,11 @@ func _centre_in_free_area() -> void:
 func _screenshot_run(path: String) -> void:
 	var seasons := int(OS.get_environment("UPSTREAM_SEASONS"))
 	await get_tree().process_frame
+	if actions != null and OS.get_environment("UPSTREAM_ACCEPT_OFFER") == "1":
+		var offers: Array = actions.api.politics().get("offers", [])
+		var refused: String = actions.api.plan_politics({"kind": "accept", "camp": offers[0]["camp"]}) if not offers.is_empty() else "no offer"
+		if refused != "":
+			push_warning("UPSTREAM_ACCEPT_OFFER: " + refused)
 	if actions != null and OS.get_environment("UPSTREAM_PLAN_LAW") != "":
 		for entry in OS.get_environment("UPSTREAM_PLAN_LAW").split(",", false):
 			var parts := entry.split("=")
