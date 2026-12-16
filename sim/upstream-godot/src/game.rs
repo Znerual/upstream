@@ -360,6 +360,12 @@ pub struct Game {
     ),
 }
 
+/// Weather of a day for the game's basin, with the land-use effects the landscape added to it.
+struct DayWeather {
+    forcing: Vec<upstream_sim::land::Forcing>,
+    adjust: Option<Vec<crate::package::LocalAdjust>>,
+}
+
 /// Units from which a day is long enough (some ms) to step the natural reference on a thread of its
 /// own; starting a thread takes about 0.05 ms, more than a day of the small packages.
 const PARALLEL_UNITS: usize = 200;
@@ -922,29 +928,32 @@ impl Game {
     /// Steps the model one day with the forcing of day index `day`.
     fn step_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
         // The natural reference of the ecology: it sees the package weather (the land-use effects
-        // of the player are not natural) and the calendar of the model after its step. The two
+        // of the player are not natural) and the calendar of the model after its step (which
+        // `Landscape::before_day` sets from the date, so a leap year does not shift it). The two
         // basins share nothing, so on a large package they step at the same time.
+        let weather = self.begin_model_day(day);
         let Some(mut natural) = self.natural.take() else {
-            return self.step_model_day(day);
+            return self.step_model_day(day, weather);
         };
         natural.day_of_year = self.model.day_of_year % 365 + 1;
         let forcing = self.package.forcing(day);
         let (result, outflow) = if natural.columns.len() >= PARALLEL_UNITS {
             std::thread::scope(|s| {
                 let reference = s.spawn(|| natural.step(&forcing).outflow);
-                let result = self.step_model_day(day);
+                let result = self.step_model_day(day, weather);
                 (result, reference.join().expect("natural reference"))
             })
         } else {
-            (self.step_model_day(day), natural.step(&forcing).outflow)
+            let result = self.step_model_day(day, weather);
+            (result, natural.step(&forcing).outflow)
         };
         self.natural = Some(natural);
         self.natural_day = Some(outflow);
         result
     }
 
-    /// The day of the game's basin and of what follows it (landscape, recorder, hazards).
-    fn step_model_day(&mut self, day: usize) -> upstream_sim::basin::BasinDay {
+    /// The weather of the day for the game's basin, and the state the landscape sets before it.
+    fn begin_model_day(&mut self, day: usize) -> DayWeather {
         // Land-use effects on the weather (local temperature, moisture recycling): only after the
         // player changed the land use, else the package forcing as it is.
         let adjust = self
@@ -958,6 +967,15 @@ impl Game {
         if let Some(l) = self.landscape.as_mut() {
             l.before_day(&mut self.model, &self.package, day, &forcing);
         }
+        DayWeather { forcing, adjust }
+    }
+
+    /// The day of the game's basin and of what follows it (landscape, recorder, hazards).
+    fn step_model_day(
+        &mut self,
+        day: usize,
+        DayWeather { forcing, adjust }: DayWeather,
+    ) -> upstream_sim::basin::BasinDay {
         let result = self.model.step(&forcing);
         if let Some(l) = self.landscape.as_mut() {
             l.after_day(&self.package, day, &forcing, &result);
@@ -1065,6 +1083,13 @@ impl Game {
     /// The hazard layer (validation: the probe of a unit).
     pub fn hazards_mut(&mut self) -> Option<&mut upstream_sim::hazards::Hazards> {
         self.hazards.as_mut()
+    }
+
+    /// Calendar days (1 to 365) of the model and of the natural reference after the last step.
+    #[cfg(test)]
+    pub(crate) fn calendar_days(&self) -> (u32, Option<u32>) {
+        let natural = self.natural.as_ref().map(|n| n.day_of_year);
+        (self.model.day_of_year, natural)
     }
 
     /// Whether the natural reference runs.
