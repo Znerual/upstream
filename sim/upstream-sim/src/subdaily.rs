@@ -78,6 +78,22 @@ pub fn lag_hours(length_m: f64, slope: f64) -> f64 {
     (0.6 * kirpich_tc_hours(length_m, slope)).max(1.0)
 }
 
+/// Main stream length of a catchment of `area_km2`, m: Hack (1957), `1.4 A^0.6` in miles and
+/// square miles.
+pub fn hack_length_m(area_km2: f64) -> f64 {
+    1.4 * (area_km2 / 2.59).powf(0.6) * 1609.0
+}
+
+/// Lag of a catchment of `area_km2` whose mean elevation lies `height_m` above its outlet, hours:
+/// [`lag_hours`] over the stream length of [`hack_length_m`] with twice that height as its relief.
+pub fn catchment_lag_hours(area_km2: f64, height_m: f64) -> f64 {
+    let length_m = hack_length_m(area_km2);
+    lag_hours(
+        length_m,
+        (2.0 * height_m.max(1.0) / length_m).clamp(0.002, 0.3),
+    )
+}
+
 /// Random stream of every unit's rain cascade when neighbouring units share their storms: the
 /// units of one headwater catchment of at most `storm_km2` of upstream area draw with the same
 /// random numbers (the stream of the catchment's outlet unit), so a burst falls in the same hours

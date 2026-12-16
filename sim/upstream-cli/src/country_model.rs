@@ -1655,6 +1655,10 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         started.elapsed().as_secs_f64()
     );
     spin_up(&mut model, options)?;
+    // Annual maxima of the hourly and daily flow at the gauges (`--peaks-out CSV`).
+    let mut peaks = (options.0.get("peaks-out"))
+        .map(|path| crate::country_peaks::Recorder::attach(path, &mut model.basin, &net.geometry))
+        .transpose()?;
     // Soil erosion and sediment (`--sediment DIR`, docs/modules/sediment.md): attached after the
     // spin-up, compared with the suspended loads of `--sediment-gauges` from `--sediment-from` on.
     let sediment = crate::sediment_cmd::Settings::load(options)?;
@@ -1777,6 +1781,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
         for (s, &u) in sim.iter_mut().zip(&watched) {
             s.push(d.outflow[u]);
         }
+        if let Some(p) = peaks.as_mut() {
+            p.day(date, &watched, &d);
+        }
         if let Some(rec) = recorder.as_mut() {
             rec.day(date, &model.basin, &d);
             for (s, g) in sed_sim.iter_mut().zip(&sed_gauges) {
@@ -1796,6 +1803,9 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
                 .collect();
             let month = date.get(5..7).and_then(|v| v.parse().ok()).unwrap_or(1) - 1;
             flow.day(month, &d.outflow, &spring);
+            flow.groundwater(&d.aquifer_recharge_mm, &d.aquifer_drain_m3, |u| {
+                net.reaches[u].area_km2
+            });
         }
         if let Some(h) = hydro.as_mut() {
             h.record(&d.outflow);
@@ -1814,6 +1824,14 @@ pub fn run_model(units_dir: &str, options: &Options) -> Result<(), String> {
             }
             body_days[m] += 1;
         }
+    }
+    if let Some(p) = &peaks {
+        p.write(
+            &gauges
+                .iter()
+                .map(|g| (g.hzb.as_str(), g.unit))
+                .collect::<Vec<_>>(),
+        )?;
     }
     if let (Some(path), Some(flow)) = (options.0.get("unit-flow-out"), &unit_flow) {
         fs::write(path, flow.table()).map_err(|e| format!("{path}: {e}"))?;

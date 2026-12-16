@@ -720,6 +720,8 @@ pub struct BasinDay {
     pub river_leak_m3: f64,
     /// Hours of the nested units (`None` for the others; empty without the sub-daily layer).
     pub subdaily: Vec<Option<UnitHours>>,
+    /// Quick-flow components of every unit (empty without the quick-flow paths of the hourly step).
+    pub quick: Vec<QuickDay>,
 }
 
 /// Basin state.
@@ -2223,6 +2225,7 @@ impl Basin {
                 q.pass = *pass;
             }
             day.subdaily = sd.end_day_by_paths(&quick, &storm_hours, &self.river, &river.outflow);
+            day.quick = quick;
         } else if let Some(sd) = self.subdaily.as_mut().filter(|s| s.record_hours) {
             day.subdaily = (0..n)
                 .map(|i| {

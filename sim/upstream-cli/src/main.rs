@@ -55,6 +55,7 @@ mod co2_pet;
 mod country_cmd;
 mod country_glaciers;
 mod country_model;
+mod country_peaks;
 mod country_zone;
 mod demand_cmd;
 mod forcing_cmd;
