@@ -267,3 +267,84 @@ msgstr "unbekannte Messstelle {1}"
 
 msgid "unknown station type"
 msgstr "unbekannte Messstelle"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "flood"
+msgstr "Hochwasser"
+
+msgid "wetland"
+msgstr "Feuchtgebiet"
+
+msgid "politics"
+msgstr "Politik"
+
+msgid "finished"
+msgstr "Fertiggestellt"
+
+msgid "diplomacy"
+msgstr "Diplomatie"
+
+msgid "climate"
+msgstr "Klima"
+
+msgid "sediment"
+msgstr "Feinsediment"
+
+msgid "rejected"
+msgstr "Nicht ausgeführt"
+
+msgid "world"
+msgstr "Welt"
+
+msgid "research"
+msgstr "Forschung"
+
+msgid "info"
+msgstr "Hinweis"
+
+msgid "hazard"
+msgstr "Naturgefahr"
+
+msgid "turbidity"
+msgstr "Trübung"
+
+msgid "food"
+msgstr "Ernährung"
+
+msgid "quality"
+msgstr "Wassergüte"
+
+msgid "health"
+msgstr "Gesundheit"
+
+msgid "disease"
+msgstr "Krankheit"
+
+msgid "day zero"
+msgstr "Tag Null"
+
+msgid "flash flood"
+msgstr "Sturzflut"
+
+msgid "shortage"
+msgstr "Wassermangel"
+
+msgid "CAUTION"
+msgstr "VORSICHT"
+
+msgid "CRITICAL"
+msgstr "DRINGEND"
+
+msgid "NOTICE"
+msgstr "HINWEIS"
+
+msgid "NOTE"
+msgstr "NOTIZ"
+
+msgid "Alert"
+msgstr "Alarm"
+
+msgid "Caution"
+msgstr "Vorsicht"

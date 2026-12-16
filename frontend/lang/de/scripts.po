@@ -1581,7 +1581,7 @@ msgstr "Beziehungen {1} Punkte."
 
 #: frontend/scripts/diplomacy.gd
 msgid "Complaint about a broken treaty"
-msgstr "Beschwerde über ein gebrochenes Abkommen"
+msgstr "Beschwerde wegen Vertragsbruchs"
 
 #: frontend/scripts/diplomacy.gd
 msgid "Ordered (cancel)"

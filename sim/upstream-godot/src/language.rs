@@ -193,6 +193,7 @@ fn is_unit(word: &str) -> bool {
                 | "km2"
                 | "km3"
                 | "cm"
+                | "d"
                 | "hm3"
                 | "Mm3"
                 | "mm"
@@ -403,6 +404,28 @@ fn parse_target(target: &str, inserts: usize) -> Result<Vec<Piece>, String> {
     Ok(out)
 }
 
+/// `target` with the placeholders `before + 1 ..= before + count` as 1 to `count`; none when it has
+/// others.
+fn renumbered(target: &str, before: usize, count: usize) -> Option<String> {
+    let mut out = String::new();
+    let mut rest = target;
+    while let Some(at) = rest.find('{') {
+        let digits = rest[at + 1..]
+            .chars()
+            .take_while(char::is_ascii_digit)
+            .count();
+        let n: usize = rest[at + 1..at + 1 + digits].parse().ok()?;
+        if n <= before || n > before + count {
+            return None;
+        }
+        out.push_str(&rest[..=at]);
+        out.push_str(&(n - before).to_string());
+        rest = &rest[at + 1 + digits..];
+    }
+    out.push_str(rest);
+    Some(out)
+}
+
 fn capital(s: &str) -> String {
     let mut c = s.chars();
     match c.next() {
@@ -425,13 +448,36 @@ fn in_capitals(s: &str) -> bool {
 }
 
 impl Catalogue {
-    /// Adds a message; an error names a fault of the entry.
+    /// Adds a message; an error names a fault of the entry. A text of several sentences is added
+    /// sentence by sentence too: the reports show the first one as a headline.
     pub fn add(&mut self, source: &str, target: &str) -> Result<(), String> {
         // White space around a text stays as it is in `read`.
         let (source, target) = (source.trim(), target.trim());
         if source.is_empty() || target.is_empty() {
             return Ok(());
         }
+        self.add_entry(source, target)?;
+        let cut = |s: &str| -> Vec<String> {
+            s.replace('\n', " ")
+                .split_inclusive(". ")
+                .map(|p| p.trim().to_string())
+                .collect()
+        };
+        let (sources, targets) = (cut(source), cut(target));
+        if sources.len() > 1 && sources.len() == targets.len() {
+            let mut before = 0;
+            for (source, target) in sources.iter().zip(&targets) {
+                let count = parse_source(&plain(source)).1.len();
+                if let Some(target) = renumbered(target, before, count) {
+                    self.add_entry(source, &target)?;
+                }
+                before += count;
+            }
+        }
+        Ok(())
+    }
+
+    fn add_entry(&mut self, source: &str, target: &str) -> Result<(), String> {
         let source = plain(source);
         let (fixed, mut kinds) = parse_source(&source);
         if kinds.is_empty() {
@@ -678,6 +724,14 @@ impl Catalogue {
             }
         }
         self.split(text, depth, &mut best);
+        // A headline or a list item has lost the full stop of its entry.
+        if best.1 > 0 && depth <= 3 && text.contains(' ') && text.ends_with(char::is_alphanumeric) {
+            let (out, cost) =
+                self.read_new(&format!("{text}."), &format!("{small}."), MAX_DEPTH - 1);
+            if cost < best.1 {
+                best = (out.trim_end_matches('.').to_string(), cost);
+            }
+        }
         best
     }
 
@@ -896,7 +950,7 @@ impl Catalogue {
                 } else {
                     ("„", "“")
                 };
-                if cost < best.1 {
+                if cost <= best.1 {
                     *best = (format!("{open}{out}{close}"), cost);
                 }
             } else if open == "("

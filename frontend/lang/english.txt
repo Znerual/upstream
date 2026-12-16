@@ -1,0 +1,11 @@
+# Texts that stay English in every language: patterns (RegEx) of texts that language_checks.gd does not report.
+# Names of graphics cards, folders and the titles of the check itself.
+^Computing on the CPU, previews on 
+^/
+^(Map detail|Start screen) check
+^New game: Start screen check
+^Penman-Monteith,
+^@
+# Names that a player gave a save.
+"Herbst 
+^Herbst 

@@ -43,6 +43,23 @@ fn placeholders_of_rust_scripts_and_tables_are_filled_in_any_order() {
 }
 
 #[test]
+fn a_sentence_of_a_longer_entry_is_found_alone() {
+    let c = german(&[(
+        "The dam of unit {} is full. It holds {:.1} m3. Nothing more fits.",
+        "Die Talsperre von Teilgebiet {1} ist voll. Sie fasst {2} m³. Mehr passt nicht hinein.",
+    )]);
+    assert_eq!(
+        c.translate("The dam of unit 3 is full."),
+        "Die Talsperre von Teilgebiet 3 ist voll."
+    );
+    assert_eq!(c.translate("It holds 1.5 m3"), "Sie fasst 1,5 m³");
+    assert_eq!(
+        c.translate("Nothing more fits."),
+        "Mehr passt nicht hinein."
+    );
+}
+
+#[test]
 fn a_context_has_its_own_entry() {
     let c = german(&[("High", "Hoch"), ("ecology:High", "Sehr gut")]);
     assert_eq!(c.translate("High"), "Hoch");

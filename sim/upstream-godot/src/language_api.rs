@@ -31,6 +31,25 @@ impl ITranslation for UpstreamLanguage {
     }
 }
 
+impl Drop for UpstreamLanguage {
+    /// A tool for translators: the texts of the run without an entry go to the file UPSTREAM_LANG_MISSES.
+    fn drop(&mut self) {
+        let Some(path) = std::env::var_os("UPSTREAM_LANG_MISSES") else {
+            return;
+        };
+        let lines: String = self
+            .catalogue
+            .borrow()
+            .take_misses()
+            .iter()
+            .map(|(source, out)| format!("{source}  =>  {out}\n"))
+            .collect();
+        if let Err(e) = std::fs::write(&path, lines) {
+            eprintln!("UPSTREAM_LANG_MISSES: {e}");
+        }
+    }
+}
+
 #[godot_api]
 impl UpstreamLanguage {
     /// Adds the messages `sources` with their translations; returns the faults of the entries.

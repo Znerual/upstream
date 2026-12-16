@@ -1189,7 +1189,7 @@ func _fill_supply() -> void:
 			continue
 		shown += 1
 		var row := _row(_window_body)
-		_cell(row, "Unit %d" % u["unit"], 60)
+		_cell(row, "Unit %d" % u["unit"], 86)
 		_cell(row, "%.1f %%" % (100.0 * u["reliability"]), 60, GOOD if u["reliability"] > 0.99 else WARN)
 		_cell(row, _treatment_text(u["treatment"]), 130, DIM_TEXT)
 		if u["why"] != "":
