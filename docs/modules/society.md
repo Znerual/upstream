@@ -347,8 +347,8 @@ dependency: the upstream neighbour owes flow and quality, the country owes it to
 neighbours, shared means both.
 
 Observation: the player's compliance panel (`TurnResult::compliance`) shows the neighbour's side
-as `Unknown` unless a monitoring station is built at that neighbour's border (project `site` =
-neighbour id) or a data-sharing treaty exists; the truth is in `hidden_violations` (for the
+as `Unknown` unless a working station measures it where the river enters the country (a stream gauge for
+the flow, a laboratory for the pollution; `BorderObs::flow_measured`, `quality_measured`) or a data-sharing treaty exists; the truth is in `hidden_violations` (for the
 debrief only). Neighbours notice the player's violations with chance `monitoring_quality` per
 season, always under data sharing, and then lose trust, complain, and with probability
 `aggression * (1 + streak)/4 * (1 - trust/100)` sanction. Hostile neighbours with a flow treaty
@@ -362,8 +362,59 @@ is the share of imported cholera cases from that neighbour that the checks catch
 (`epidemic::screening`); there is nothing to violate. Neighbours with a `health_risk` have
 cholera outbreaks (public news, `Event::NeighbourOutbreak`) that raise the imports.
 Summits: every `interval_years` from `first_year`; the player pledges an emission cut at the open
-summit (no pledge costs reputation); at the next summit the achieved share of the pledged cut sets
-the reputation change.
+summit (no pledge costs reputation); at the next summit the share `r` of the pledged cut `c` that was
+achieved sets the reputation change (`pledge_reputation_delta`, values in `[summit]` of `rules.toml`):
+
+`change = reputation_free_rider (1 - A(c)) + reputation_gain A(r c) - shortfall_loss A(c) (1 - r)`, `A(c) = min(c / full_cut, 1)`
+
+`full_cut` is 33 % in five years, the pace of the 1.5 °C path (7.6 % a year, UNEP Emissions Gap Report 2019).
+Until 2026-12-16 only `r` counted, so a token pledge of 2 % earned the most.
+
+| Pledge | kept | half kept | missed |
+|---|---|---|---|
+| stay away | -2 | | |
+| 2 % | -1.2 | -1.9 | -2.6 |
+| 10 % | +2.2 | -1.4 | -5.0 |
+| 33 % | +12 | 0 | -12 |
+
+### The Diplomacy window (`actions/diplomacy.rs`, `actions/borders.rs`, `frontend/scripts/diplomacy.gd`)
+
+The window lists every neighbour with its relation and trust, its place on the rivers, the treaties in force
+with what the player can know about them, the treaties that can be proposed with the chance of a yes
+(`acceptance_chance`, exact for the uniform noise of the rule) and the reasons (`proposal_motives`), side
+payments, a complaint, sanctions and withdrawal with their consequences (the rules run on a copy of the state).
+One order per neighbour and kind; payments are carried out first. What a treaty does in the simulation:
+
+| Treaty | Measured with | Effect |
+|---|---|---|
+| Minimum border flow | season mean flow where rivers cross the border against the natural reference; a country answers only for its own use | a neighbour that keeps it does not hold water back, whatever the relations; one that cheats, or is hostile without the treaty, takes a share out of its last reach before the border (`upstream_sim::border_diversion`) |
+| Pollution limit | flow-weighted nitrate and phosphorus over the limits of `[border]` | the neighbour's fields get `agreed_surplus_factor` of their nitrogen surplus |
+| Data sharing, partial or full | nothing to break | the neighbour's gauges (full: laboratories too) report as stations that cost nothing; the flow outlook narrows by the neighbour's share of the country's outflow (`outlook_partial`, `outlook_full`); both sides see breaches |
+| Health checks | nothing to break | screens the imported cholera cases |
+| Joint dam | | not offered: no dam of the simulation is run by two countries |
+
+Treaties about rivers are offered only where a river crosses the border of the map (a package with foreign units); on
+a single catchment only the health checks remain, and the window says why. A breach of the neighbour that no station or
+shared data shows is told as not known, with what would show it; the debrief reveals it after the run.
+
+### Enforcement, removal of works, orders of the open plan
+
+- Enforcement (`actions/enforcement.rs`): every law in force with a voluntary share below 1 has a slider in the Law
+  window with the compliance, the effect at that compliance and the yearly cost. It is an order of its own beside a
+  change of the law.
+- Removal (`actions/removal.rs`): a work under construction can be stopped (the money spent is lost) and a finished
+  one given up at no price and without a refund; its running cost ends. Reservoirs are opened and run off, wells, pipelines, plants, levees,
+  floodplains and recharge works leave the basin with the next season, a power plant's weir is taken out, fish passes,
+  protection works and stations end. Finished land-use changes, wetlands and sewage plants cannot be removed. A work
+  that retires because it has decayed keeps its power plant, fish pass and protection as before.
+- Desalination (`actions/desalination.rs`): for units with sea or brackish water in the package's `saline.csv`
+  (`unit,kind`); the last source a town draws on, untouched by droughts. Without the file the tool is hidden. Packages of
+  Austria have none.
+- Reuse of wastewater: only through injection wells (`managed-recharge.md`). Direct reuse has a source kind in the
+  allocation but no project, cost or quality model, so it is not offered.
+- The Projects page lists every order of the open plan (`actions/orders.rs`) with a button that takes it back; each enters
+  the decision record of the debrief (`enforcement`, `removal`, `treaty` or `refused`, `payment`, `complaint`, `sanction`,
+  `withdrawal`, `pledge`, `maintenance`).
 
 ### Foreign units belong to the AI neighbour
 
@@ -408,7 +459,7 @@ downstream, climate, land-use weather effects, the river itself). Each lever bel
 | Cholera mobility between units (travel) | physical | between all units | `quality::epidemic` |
 | Energy transition (emissions multiplier) | rule on the player's emissions, physical effect | the player's emissions change the global climate, which acts on every unit | `climate_game` |
 | Climate (pattern scaling, weather generator), land-cover weather effects | physical | all units | `climate_game`, `landcover` |
-| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut; not a player rule | `Landscape::set_border_factors` |
+| Border-flow factor of a neighbour (diplomacy) | the neighbour's behaviour | scales the inflow at the cut into the player's units and diverts water at the neighbour's last reach before the border; not a player rule | `Landscape::set_border_factors`, `Campaign::prepare_borders` |
 
 The effects of a rule still reach units abroad through physics: a fertiliser law at home lowers
 the nitrate the river carries into Bavaria, and an environmental flow upstream leaves more water

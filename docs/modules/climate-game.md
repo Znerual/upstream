@@ -220,7 +220,7 @@ and game year; the package is exported by `export_climate`, the CLI reads the pa
 - `climate_panel.gd`: badge at the bottom left (year and "observed record" or "simulated weather"), button "Climate" opens the window
   (`UPSTREAM_PANEL=climate` for screenshots): global temperature, CO2, world emissions and forcing; temperature chart 1950 to 2100;
   the country's emissions chart with and without the law and a slider for the energy transition law (quote, enact at the end of the
-  turn); the AI groups; the summit with the pledge buttons (Stay away, 10, 20, 30, 50 %) and the list of past summits with the
+  turn); the AI groups; the summit with the pledge slider (what the standing would do when the pledge is kept, half kept or missed, and what the country cut over the last five years) and the list of past summits with the
   judged pledges; the weight statement.
 - Knowledge (`climate_api.rs`): the past is public. `climate_downscaling` (feature `multi_decade_plume`) shows the plume to 2100
   (climate sensitivity 2.5 to 4 K at the emissions of today) and the regional warming lines in the preview ghost;
