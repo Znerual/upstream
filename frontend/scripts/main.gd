@@ -60,6 +60,7 @@ const Layout := preload("res://scripts/layout.gd")
 const Views := preload("res://scripts/views.gd")
 const Actions := preload("res://scripts/actions.gd")
 const Health := preload("res://scripts/health.gd")
+const Diplomacy := preload("res://scripts/diplomacy.gd")
 const Energy := preload("res://scripts/energy.gd")
 const Food := preload("res://scripts/food.gd")
 const BuildMode := preload("res://scripts/build_mode.gd")
@@ -482,6 +483,8 @@ func _build_actions() -> void:
 	action_panels.energy_panel = energy
 	# Food and virtual water: the Food window.
 	action_panels.food_panel = Food.new(actions.api)
+	# Neighbours and treaties: the Diplomacy window.
+	action_panels.diplomacy_panel = Diplomacy.new(actions.api)
 
 
 func _build_environment() -> void:
@@ -845,5 +848,8 @@ func _screenshot_actions() -> void:
 		action_panels.show_law_energy()
 	elif panel == "law_food":
 		action_panels.show_law_food()
+	elif panel == "removal":
+		action_panels.layout.show_page("Projects")
+		action_panels.orders_page.ask_first()
 	elif panel != "":
 		action_panels.open_window(panel)

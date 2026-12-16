@@ -9,6 +9,8 @@ const Style := preload("res://scripts/style.gd")
 const Audio := preload("res://scripts/audio.gd")
 const Native := preload("res://scripts/native.gd")
 const Chart := preload("res://scripts/chart.gd")
+const Orders := preload("res://scripts/orders.gd")
+const Enforcement := preload("res://scripts/enforcement.gd")
 
 const PANEL_BG := Style.PAPER_PANEL
 const TEXT := Style.INK
@@ -27,6 +29,7 @@ const KIND_COLORS := {
 	"health": Style.ALERT,
 	"flood": Style.CAUTION,
 	"flash_flood": Style.CAUTION,
+	"diplomacy": Style.INK,
 }
 
 var controller
@@ -58,6 +61,8 @@ var _law_preview_box: VBoxContainer
 var health_panel  # health.gd (Health window and epidemic markers), set by main.gd
 var energy_panel  # energy.gd (Energy window and plant symbols), set by main.gd
 var food_panel  # food.gd (Food window), set by main.gd
+var diplomacy_panel  # diplomacy.gd (Diplomacy window), set by main.gd
+var orders_page := Orders.new(self)  # orders.gd (Projects page)
 var _law_health_anchor: Control  # heading of the Public health section of the law window
 var _law_land_anchor: Control  # heading of the Land, fields and roads section of the law window
 var _law_energy_anchor: Control  # heading of the Energy and hydropower section of the law window
@@ -99,6 +104,7 @@ func setup(p_controller, p_build_mode, p_layout) -> void:
 	_build_window()
 	controller.tool_changed.connect(_rebuild_tool)
 	controller.selection_changed.connect(_update_quote)
+	controller.orders_changed.connect(_refresh_queue)
 	build_mode.hovered.connect(_on_hover)
 	refresh()
 
@@ -166,13 +172,14 @@ func _build_bar() -> void:
 	_more_toggle = Button.new()
 	_more_toggle.theme_type_variation = "QuietButton"
 	_more_toggle.focus_mode = Control.FOCUS_NONE
-	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health."
-	_more_toggle.pressed.connect(func(): _set_more_open(not _more_box.visible))
+	_more_toggle.tooltip_text = "More windows: energy and hydropower, food and trade, public health, diplomacy."
+	_more_toggle.pressed.connect(func(): _set_more_open(not _more_tray.visible))
 	windows.add_child(_more_toggle)
-	_more_box = HBoxContainer.new()
-	_more_box.add_theme_constant_override("separation", 4)
-	windows.add_child(_more_box)
-	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"]]:
+	# They lie in a tray of their own, so the bar keeps one row.
+	var more: Array = layout.add_top_tray()
+	_more_tray = more[0]
+	_more_box = more[1]
+	for entry in [["energy", "Energy"], ["food", "Food"], ["health", "Health"], ["diplomacy", "Diplomacy"]]:
 		var id: String = entry[0]
 		_window_buttons[id] = _button(_more_box, entry[1], func(): _toggle_window(id), true)
 	_set_more_open(false)
@@ -181,7 +188,7 @@ func _build_bar() -> void:
 ## Build tools by theme (docs/ui-design.md, section 9): the tray shows one theme at a time, the
 ## water supply first, so a new player meets five tools, not twenty.
 const TOOL_CATEGORIES := [
-	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "station"]],
+	["supply", "Water supply", ["reservoir", "wells", "pipeline", "treatment", "desalination", "station"]],
 	["rivers", "Floods and rivers", ["flood_protection", "floodplain", "storm_water", "wetland", "fish_pass", "hazard_protection"]],
 	["land", "Land and wastewater", ["landuse", "soil_care", "buffer_strip", "wastewater"]],
 	["recharge", "Groundwater recharge", ["infiltration_basin", "injection_well", "bank_filtration"]],
@@ -237,15 +244,21 @@ func _fill_tray() -> void:
 
 
 var _more_toggle: Button
-var _more_box: HBoxContainer
+var _more_tray: PanelContainer
+var _more_box: HFlowContainer
 
 
+## The two trays take the same place: opening one folds the other.
 func _set_more_open(open: bool) -> void:
-	_more_box.visible = open
+	if open and _tools_row.visible:
+		_set_tools_open(false)
+	_more_tray.visible = open
 	_more_toggle.text = "More ▾" if open else "More ▸"
 
 
 func _set_tools_open(open: bool) -> void:
+	if open and _more_tray != null and _more_tray.visible:
+		_set_more_open(false)
 	_tools_row.visible = open
 	_build_toggle.text = "Build ▾" if open else "Build ▸"
 
@@ -344,39 +357,9 @@ func refresh() -> void:
 
 func _refresh_queue() -> void:
 	_clear(_queue_box)
-	var list: Array = api.projects()
-	layout.set_page_title("Projects", "Projects (%d)" % list.size() if not list.is_empty() else "Projects")
-	_label(_queue_box, "Projects", 15)
-	if list.is_empty():
-		_label(_queue_box, "Nothing ordered. Pick a tool in the action bar and click a unit.", 12, DIM_TEXT)
-	var shown := 0
-	for p in list:
-		if shown >= 4:
-			_label(_queue_box, "... %d more" % (list.size() - shown), 12, DIM_TEXT)
-			break
-		shown += 1
-		var row := HBoxContainer.new()
-		_queue_box.add_child(row)
-		var status := ""
-		var color := TEXT
-		if p["planned"]:
-			status = "queued, starts when the season ends (%d seasons to build)" % p["seasons_left"]
-			color = WARN
-		elif p["building"]:
-			status = "building, %d seasons left" % p["seasons_left"]
-			color = WITH_COLOR
-		else:
-			status = "working, condition %.0f %%" % (100.0 * p["condition"])
-			color = GOOD
-		var l := _label(row, "%s: %s" % [p["label"], status], 12, color)
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		l.custom_minimum_size = Vector2(100, 0)
-		if p["planned"]:
-			var index: int = p["index"]
-			_button(row, "x", func():
-				api.unplan(index)
-				refresh())
+	var n: int = orders_page.count()
+	layout.set_page_title("Projects", "Projects (%d)" % n if n > 0 else "Projects")
+	orders_page.fill(_queue_box)
 
 
 # ---------------------------------------------------------------------------------------------
@@ -418,6 +401,7 @@ func _rebuild_tool() -> void:
 		"wells": "Click a unit. Wells raise its pumping capacity.",
 		"pipeline": "Click the unit that gives water, then the unit that receives it.",
 		"treatment": "Click a unit. The plant sets the treatment level of its supply.",
+		"desalination": "Click a unit by the sea or above brackish groundwater. The plant makes drinking water in any weather, at a high running cost.",
 		"station": "Click a unit for the station. Station types need research.",
 		"flood_protection": "Click a unit. Levees and walls protect its people in the flood zone against a 100-year flood; floods above it still overtop them.",
 		"landuse": "Click a unit, then set the shares of forest, wetland, farmland and town. The change takes years to carry out.",
@@ -624,7 +608,7 @@ func _toggle_window(id: String) -> void:
 	if controller.tool != "":
 		controller.select_tool(controller.tool)
 	_open_window = id
-	if id in ["energy", "food", "health"] and _more_box != null and not _more_box.visible:
+	if id in ["energy", "food", "health", "diplomacy"] and _more_tray != null and not _more_tray.visible:
 		_set_more_open(true)
 	if hud != null:
 		hud.hide_summary()
@@ -661,6 +645,10 @@ func _fill_window() -> void:
 			_set_title("Health", "Waterborne disease and epidemics")
 			if health_panel != null:
 				health_panel.fill(self, _window_body)
+		"diplomacy":
+			_set_title("Diplomacy", "Neighbours, treaties about shared water, complaints and sanctions")
+			if diplomacy_panel != null:
+				diplomacy_panel.fill(self, _window_body)
 		"energy":
 			_set_title("Energy", "Electricity mix, hydropower, emissions and the rivers")
 			if energy_panel != null:
@@ -1116,6 +1104,7 @@ func _law_row(p: Dictionary) -> void:
 		_button(buttons, "Move to repeal" if opposition else "Repeal", func():
 			api.plan_repeal(id)
 			refresh())
+	Enforcement.add(self, _window_body, id)
 
 
 ## What a quoted law costs (`quote_policy`), or in opposition the motion for it: its chance and the
@@ -1265,9 +1254,11 @@ func _fill_budget() -> void:
 	slider.min_value = 0.0
 	slider.max_value = 1.0
 	slider.step = 0.05
-	slider.value = 0.5
+	slider.value = t["maintenance_level"]
 	slider.custom_minimum_size = Vector2(200, 20)
-	slider.value_changed.connect(func(v: float): api.plan_maintenance(v))
+	slider.value_changed.connect(func(v: float):
+		api.plan_maintenance(v)
+		_refresh_queue())
 	m.add_child(slider)
 	_label(_window_body, "Full maintenance holds the condition of projects, at a cost; it is set when the season ends.", 11, DIM_TEXT, true)
 

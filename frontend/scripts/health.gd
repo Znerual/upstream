@@ -183,6 +183,7 @@ func fill(panels, body: VBoxContainer) -> void:
 		_label(body, "The rules have no health-checks treaty.", 12, DIM_TEXT)
 		return
 	_label(body, "Screening at the border catches most imported cases from a neighbour. A proposal is answered at the end of the turn.", 12, DIM_TEXT)
+	_button(_row(body), "Open the Diplomacy window", func(): panels.open_window("diplomacy"))
 	var head := _row(body)
 	_cell(head, "Neighbour", 150, DIM_TEXT)
 	_cell(head, "Cholera risk", 90, DIM_TEXT)
