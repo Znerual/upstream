@@ -37,7 +37,8 @@ NO_TEXT_RUST = re.compile(
 )
 #: Rust files of the simulation crate that name things for the player.
 SIM_TEXT = ["observe/observation.rs", "observe/knowledge.rs", "amoc.rs"]
-#: Text fields of the region tables: file name -> fields (dotted paths end with them), "*" for all.
+#: Text fields of the region tables: file name -> fields (dotted paths end with them), "*" for all but
+#: those with a minus.
 TABLES = {
     "common/advisors.toml": {"name", "quiet", "text"},
     "common/amoc.toml": {"probability"},
@@ -49,6 +50,7 @@ TABLES = {
         "emission_scenario_sliders"},
     "common/landscape.toml": {"name", "note"},
     "common/modes.toml": {"name", "note", "text"},
+    "common/politics.toml": {"*", "-id", "-status", "-source", "-group", "-law", "-stricter", "-looser", "-field"},
     "common/policies.toml": {"name", "explain", "text", "off"},
     "common/projects.toml": {"name", "capacity_unit"},
     "common/site_sources.toml": {"*"},
@@ -133,7 +135,7 @@ def table_texts():
         elif isinstance(value, list):
             for v in value:
                 yield from walk(v, key, wanted)
-        elif isinstance(value, str) and ("*" in wanted or key in wanted):
+        elif isinstance(value, str) and "-" + key not in wanted and ("*" in wanted or key in wanted):
             yield value
 
     for name, wanted in TABLES.items():

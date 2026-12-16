@@ -348,3 +348,12 @@ msgstr "Alarm"
 
 msgid "Caution"
 msgstr "Vorsicht"
+
+msgid "crop"
+msgstr "Feldfrucht"
+
+msgid "weather of %d units over %d days (%s)"
+msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3})"
+
+msgid "weather of %d units over %d days (%s.f32)"
+msgstr "Wetter von {1} Teilgebieten über {2} Tage ({3}.f32)"

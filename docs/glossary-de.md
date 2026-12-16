@@ -47,6 +47,10 @@ Umweltbundesamt, Hydrographischer Dienst, Wasserrechtsgesetz 1959). Change a ter
 | levy | Abgabe | |
 | water tariff | Wassergebühr | |
 | grant | Förderung | |
+| camp | Lager | names without an article: "Lager Stadt", "mit Lager Land"; "Your camp" is "das eigene Lager" |
+| bill of the government | Vorhaben | listed after a colon: "„Wassergebühr“ verschärfen" |
+| government, coalition, junior partner | Regierung, Koalition, Juniorpartner | |
+| seat, term | Sitz, Amtszeit | |
 | campaign, scenario, sandbox | Kampagne, Szenario, Sandbox | |
 | debrief | Bilanz | |
 | save (noun) | Spielstand | |

@@ -8,6 +8,26 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 
 #: frontend/scripts/action_panels.gd
+msgid "In coalition"
+msgstr "In einer Koalition"
+
+#: frontend/scripts/action_panels.gd
+msgid "No majority"
+msgstr "Keine Mehrheit"
+
+#: frontend/scripts/action_panels.gd
+msgid "Junior partner"
+msgstr "Juniorpartner"
+
+#: frontend/scripts/action_panels.gd
+msgid "In opposition"
+msgstr "In Opposition"
+
+#: frontend/scripts/action_panels.gd
+msgid "You are junior partner in the government. You pass the laws on water supply and water rights yourself. For all other laws you table motions. What passes then is a compromise between the present law and yours."
+msgstr "Das eigene Lager ist Juniorpartner in der Regierung. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst. Alle anderen Gesetze gehen nur über Anträge. Angenommen wird dann ein Kompromiss zwischen dem geltenden Gesetz und dem Antrag."
+
+#: frontend/scripts/action_panels.gd
 msgid "Season ahead"
 msgstr "Kommende Jahreszeit"
 
@@ -44,8 +64,8 @@ msgid "Budget"
 msgstr "Budget"
 
 #: frontend/scripts/action_panels.gd
-msgid "More windows: energy and hydropower, food and trade, public health, diplomacy."
-msgstr "Weitere Fenster: Energie und Wasserkraft, Ernährung und Handel, Gesundheit, Diplomatie."
+msgid "More windows: energy and hydropower, food and trade, public health, diplomacy, politics."
+msgstr "Weitere Fenster: Energie und Wasserkraft, Ernährung und Handel, Gesundheit, Diplomatie, Politik."
 
 #: frontend/scripts/action_panels.gd
 msgid "Energy"
@@ -62,6 +82,10 @@ msgstr "Gesundheit"
 #: frontend/scripts/action_panels.gd
 msgid "Diplomacy"
 msgstr "Diplomatie"
+
+#: frontend/scripts/action_panels.gd
+msgid "Politics"
+msgstr "Politik"
 
 #: frontend/scripts/action_panels.gd
 msgid "Why?"
@@ -154,10 +178,6 @@ msgstr "Keine Schulden"
 #: frontend/scripts/action_panels.gd
 msgid "%s  |  Political capital %.0f  |  Approval %.0f  |  Stations %d"
 msgstr "{1}  |  Politisches Kapital {2}  |  Zustimmung {3}  |  Messstellen {4}"
-
-#: frontend/scripts/action_panels.gd
-msgid "|  In opposition"
-msgstr "|  In Opposition"
 
 #: frontend/scripts/action_panels.gd
 msgid "Projects (%d)"
@@ -354,6 +374,10 @@ msgstr "Krankheiten aus dem Wasser und Epidemien"
 #: frontend/scripts/action_panels.gd
 msgid "Neighbours, treaties about shared water, complaints and sanctions"
 msgstr "Nachbarn, Abkommen über gemeinsames Wasser, Beschwerden und Sanktionen"
+
+#: frontend/scripts/action_panels.gd
+msgid "Seats, the government and its programme, promises"
+msgstr "Sitze, die Regierung und ihr Programm, Versprechen"
 
 #: frontend/scripts/action_panels.gd
 msgid "Electricity mix, hydropower, emissions and the rivers"
@@ -2308,6 +2332,10 @@ msgid "not reported"
 msgstr "nicht gemeldet"
 
 #: frontend/scripts/hud.gd
+msgid "Answer in the window Politics"
+msgstr "Im Fenster Politik antworten"
+
+#: frontend/scripts/hud.gd
 msgid "Water delivered"
 msgstr "Geliefertes Wasser"
 
@@ -2756,10 +2784,6 @@ msgid "untreated public supply"
 msgstr "öffentliche Versorgung ohne Aufbereitung"
 
 #: frontend/scripts/hud.gd
-msgid "Politics"
-msgstr "Politik"
-
-#: frontend/scripts/hud.gd
 msgid "Approval %s from %.0f to %.0f"
 msgstr "Zustimmung {1|rises=steigt|falls=sinkt} von {2} auf {3}"
 
@@ -3111,6 +3135,10 @@ msgstr "Pegel"
 msgid "Outlet gauge"
 msgstr "Pegel am Gebietsauslass"
 
+#: frontend/scripts/main.gd
+msgid "no offer"
+msgstr "kein Angebot"
+
 #: frontend/scripts/map_detail.gd
 msgid "%d km units"
 msgstr "Teilgebiete mit {1} km"
@@ -3142,6 +3170,14 @@ msgstr "Kampagne"
 #: frontend/scripts/mode_screen.gd
 msgid "Scenarios"
 msgstr "Szenarien"
+
+#: frontend/scripts/mode_screen.gd
+msgid "Simple elections"
+msgstr "Einfache Wahlen"
+
+#: frontend/scripts/mode_screen.gd
+msgid "no political camps, government programmes and coalitions: an election is won or lost"
+msgstr "keine politischen Lager, Regierungsprogramme und Koalitionen: Eine Wahl wird gewonnen oder verloren"
 
 #: frontend/scripts/mode_screen.gd
 msgid "Run the water administration from %d on. At the end you get a score for safe drinking water, living rivers, sound finances and standing abroad, and a debrief of what happened and why. You can lose office on the way; after a completed campaign you may play on without a score."
@@ -3511,6 +3547,234 @@ msgstr "Am Ende der Jahreszeit entfernen"
 msgid "Keep it"
 msgstr "Doch behalten"
 
+#: frontend/scripts/politics.gd
+msgid "This run has simple elections: no camps, no programmes and no coalitions. After a lost election laws pass only by motions (window Law)."
+msgstr "Dieser Lauf hat einfache Wahlen: keine Lager, keine Programme und keine Koalitionen. Nach einer verlorenen Wahl gibt es Gesetze nur über Anträge (Fenster Gesetze)."
+
+#: frontend/scripts/politics.gd
+msgid "This run has no elections: there are no camps and no coalitions."
+msgstr "In diesem Lauf gibt es keine Wahlen und damit keine Lager und keine Koalitionen."
+
+#: frontend/scripts/politics.gd
+msgid "Choose a partner"
+msgstr "Einen Partner wählen"
+
+#: frontend/scripts/politics.gd
+msgid "Your camp won the election without a majority. A partner gives you one. It asks for laws and rules others out. A kept promise brings political capital, a broken one costs capital and approval and can end the coalition."
+msgstr "Das eigene Lager hat die Wahl ohne Mehrheit gewonnen. Ein Partner bringt die Mehrheit. Er verlangt Gesetze und schließt andere aus. Ein gehaltenes Versprechen bringt politisches Kapital, ein gebrochenes kostet Kapital und Zustimmung und kann die Koalition beenden."
+
+#: frontend/scripts/politics.gd
+msgid "If you choose nobody this season, you govern without a majority: every law costs half as much political capital again."
+msgstr "Ohne Partner in dieser Jahreszeit bleibt eine Regierung ohne Mehrheit: Jedes Gesetz kostet dann um die Hälfte mehr politisches Kapital."
+
+#: frontend/scripts/politics.gd
+msgid "An offer to join the government"
+msgstr "Ein Angebot, in die Regierung einzutreten"
+
+#: frontend/scripts/politics.gd
+msgid "You lost the election, but the {camp} offers you a place in its government. You then pass the laws on water supply and water rights yourself, and table motions for all others. You get back half of the political capital you lost. You cannot fight the bills of your own government."
+msgstr "Die Wahl ging verloren, aber {1} bietet einen Platz in der Regierung an. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt dann das eigene Lager, für alle anderen stellt es Anträge. Die Hälfte des verlorenen politischen Kapitals kommt zurück. Gegen die Vorhaben der eigenen Regierung lässt sich dann nichts unternehmen."
+
+#: frontend/scripts/politics.gd
+msgid "If you do not answer this season, you stay in opposition."
+msgstr "Ohne Antwort in dieser Jahreszeit bleibt es bei der Opposition."
+
+#: frontend/scripts/politics.gd
+msgid "{seats} of {all} seats together"
+msgstr "{1} von {2} Sitzen gemeinsam"
+
+#: frontend/scripts/politics.gd
+msgid "It asks for"
+msgstr "Verlangt"
+
+#: frontend/scripts/politics.gd
+msgid "It asks for no law."
+msgstr "Verlangt kein Gesetz."
+
+#: frontend/scripts/politics.gd
+msgid "It rules out"
+msgstr "Schließt aus"
+
+#: frontend/scripts/politics.gd
+msgid "{n} political capital"
+msgstr "{1} politisches Kapital"
+
+#: frontend/scripts/politics.gd
+msgid "Govern with the {camp}"
+msgstr "Mit {1} regieren"
+
+#: frontend/scripts/politics.gd
+msgid "Join the government"
+msgstr "In die Regierung eintreten"
+
+#: frontend/scripts/politics.gd
+msgid "Chosen (cancel)"
+msgstr "Gewählt (zurückziehen)"
+
+#: frontend/scripts/politics.gd
+msgid "Seats in parliament"
+msgstr "Sitze im Parlament"
+
+#: frontend/scripts/politics.gd
+msgid "The next election is before spring {year}."
+msgstr "Die nächste Wahl ist vor dem Frühling {1}."
+
+#: frontend/scripts/politics.gd
+msgid "There is no further election in this run."
+msgstr "In diesem Lauf gibt es keine weitere Wahl."
+
+#: frontend/scripts/politics.gd
+msgid "in government"
+msgstr "in der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "Programme of the government"
+msgstr "Programm der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "The government brings these bills to a vote. You can turn a bill, trade your votes, or let it pass. Select a bill to see what you can do."
+msgstr "Diese Vorhaben bringt die Regierung zur Abstimmung. Jedes lässt sich abwenden, gegen Stimmen tauschen oder hinnehmen. Ein Vorhaben wählen, um die Möglichkeiten zu sehen."
+
+#: frontend/scripts/politics.gd
+msgid "The {n} bills of the government you belong to. You vote for them. You can offer a compromise."
+msgstr "Die {1} Vorhaben der eigenen Regierung. Das eigene Lager stimmt dafür. Ein Kompromiss lässt sich anbieten."
+
+#: frontend/scripts/politics.gd
+msgid "The government has no more bills before the next election."
+msgstr "Die Regierung hat vor der nächsten Wahl keine Vorhaben mehr."
+
+#: frontend/scripts/politics.gd
+msgid "vote at the end of {when}"
+msgstr "Abstimmung am Ende von: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "passes: {p} %"
+msgstr "wird angenommen: {1} %"
+
+#: frontend/scripts/politics.gd
+msgid "a law of yours"
+msgstr "ein eigenes Gesetz"
+
+#: frontend/scripts/politics.gd
+msgid "You have agreed to vote for this bill."
+msgstr "Das eigene Lager hat zugesagt, für dieses Vorhaben zu stimmen."
+
+#: frontend/scripts/politics.gd
+msgid "The government has refused to give this bill up."
+msgstr "Die Regierung hat abgelehnt, dieses Vorhaben aufzugeben."
+
+#: frontend/scripts/politics.gd
+msgid "Camps"
+msgstr "Lager"
+
+#: frontend/scripts/politics.gd
+msgid "Table a motion against it"
+msgstr "Einen Gegenantrag stellen"
+
+#: frontend/scripts/politics.gd
+msgid "Campaign among {group}"
+msgstr "Kampagne bei: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "this group loses {n} points"
+msgstr "diese Gruppe verliert {1} Punkte"
+
+#: frontend/scripts/politics.gd
+msgid "costs {capital} political capital, the bill then passes with {p} %"
+msgstr "kostet {1} politisches Kapital, das Vorhaben wird dann mit {2} % angenommen"
+
+#: frontend/scripts/politics.gd
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: frontend/scripts/politics.gd
+msgid "Compromise: the government gives this bill up, and you vote for another one"
+msgstr "Kompromiss: Die Regierung gibt dieses Vorhaben auf, dafür stimmt das eigene Lager für ein anderes"
+
+#: frontend/scripts/politics.gd
+msgid "Vote for: {bill}"
+msgstr "Stimmen für: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "costs {capital} political capital, the government agrees with {p} %"
+msgstr "kostet {1} politisches Kapital, die Regierung stimmt mit {2} % zu"
+
+#: frontend/scripts/politics.gd
+msgid "No group loses by this bill, so there is no campaign against it."
+msgstr "Keine Gruppe verliert durch dieses Vorhaben, daher ist keine Kampagne dagegen möglich."
+
+#: frontend/scripts/politics.gd
+msgid "Your promises"
+msgstr "Eigene Versprechen"
+
+#: frontend/scripts/politics.gd
+msgid "until the end of {when}"
+msgstr "bis zum Ende von: {1}"
+
+#: frontend/scripts/politics.gd
+msgid "for the whole term"
+msgstr "für die ganze Amtszeit"
+
+#: frontend/scripts/politics.gd
+msgid "Your partner holds you to no promise in this term."
+msgstr "In dieser Amtszeit verlangt der Partner kein Versprechen."
+
+#: frontend/scripts/politics.gd
+msgid "Laws that other governments took back"
+msgstr "Gesetze, die andere Regierungen zurückgenommen haben"
+
+#: frontend/scripts/politics.gd
+msgid "Governments so far"
+msgstr "Bisherige Regierungen"
+
+#: frontend/scripts/politics.gd
+msgid "from {when}"
+msgstr "ab {1}"
+
+#: frontend/scripts/politics.gd
+msgid "Camps: {list}."
+msgstr "Lager: {1}."
+
+#: frontend/scripts/politics.gd
+msgid "{camp} for it ({n})"
+msgstr "{1} dafür ({2})"
+
+#: frontend/scripts/politics.gd
+msgid "{camp} against it ({n})"
+msgstr "{1} dagegen ({2})"
+
+#: frontend/scripts/politics.gd
+msgid "{camp} indifferent"
+msgstr "{1} unentschieden"
+
+#: frontend/scripts/politics.gd
+msgid ", in government"
+msgstr ", in der Regierung"
+
+#: frontend/scripts/politics.gd
+msgid "This breaks your promise to the {camp}: it costs capital and approval and can end the coalition."
+msgstr "Das bricht ein Versprechen an {1}: Es kostet Kapital und Zustimmung und kann die Koalition beenden."
+
+#: frontend/scripts/politics.gd
+msgid "This keeps your promise to the {camp} and costs half the capital."
+msgstr "Das hält ein Versprechen an {1} und kostet nur die Hälfte des Kapitals."
+
+#: frontend/scripts/politics.gd
+msgid "The government has a bill on this law: {bill}."
+msgstr "Die Regierung hat zu diesem Gesetz ein Vorhaben: {1}."
+
+#: frontend/scripts/run_panel.gd
+msgid "Junior partner: laws on water supply and water rights, motions for all others."
+msgstr "Juniorpartner: Gesetze zu Wasserversorgung und Wasserrechten selbst, alle anderen über Anträge."
+
+#: frontend/scripts/run_panel.gd
+msgid "You govern without a majority: every law costs more political capital."
+msgstr "Regierung ohne Mehrheit: Jedes Gesetz kostet mehr politisches Kapital."
+
+#: frontend/scripts/run_panel.gd
+msgid "Who governed"
+msgstr "Wer regierte"
+
 #: frontend/scripts/run_panel.gd
 msgid "Free play, no score"
 msgstr "Freies Spiel, ohne Wertung"
@@ -3774,10 +4038,6 @@ msgstr "Überschreiben"
 #: frontend/scripts/save_list.gd
 msgid "Load"
 msgstr "Laden"
-
-#: frontend/scripts/save_list.gd
-msgid "Cancel"
-msgstr "Abbrechen"
 
 #: frontend/scripts/save_list.gd
 msgid "Delete %s?"

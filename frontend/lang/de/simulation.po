@@ -647,6 +647,18 @@ msgstr "Klimazusage: {1} % weniger Emissionen"
 msgid "Maintenance of the works: {:.0} %"
 msgstr "Instandhaltung der Anlagen: {1} %"
 
+#: sim/upstream-godot/src/actions/politics.rs
+msgid "elections are simple in this run"
+msgstr "in diesem Lauf sind die Wahlen einfach"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "not enough political capital ({capital:.1} needed, {:.1} available)"
+msgstr "zu wenig politisches Kapital ({1} nötig, {2} vorhanden)"
+
+#: sim/upstream-godot/src/actions/politics.rs
+msgid "you cannot support and fight the same bill"
+msgstr "dasselbe Vorhaben lässt sich nicht zugleich stützen und bekämpfen"
+
 #: sim/upstream-godot/src/actions/recharge.rs
 msgid "Infiltration basins"
 msgstr "Versickerungsbecken"
@@ -3474,6 +3486,46 @@ msgstr "{1} EUR"
 #: sim/upstream-game/src/policy_text.rs
 msgid "{} EUR per tonne of CO2"
 msgstr "{1} EUR pro Tonne CO2"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "no such bill in the programme"
+msgstr "dieses Vorhaben steht nicht im Programm"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "you have agreed to vote for this bill"
+msgstr "die Zustimmung zu diesem Vorhaben ist schon vereinbart"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "a partner does not vote against its own government"
+msgstr "ein Partner stimmt nicht gegen die eigene Regierung"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "your motion against this bill is tabled already"
+msgstr "der Gegenantrag zu diesem Vorhaben ist schon gestellt"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "a partner does not campaign against its own government"
+msgstr "ein Partner wirbt nicht gegen die eigene Regierung"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "you have campaigned in this group already"
+msgstr "in dieser Gruppe läuft schon eine Kampagne"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "this group does not lose by the bill"
+msgstr "diese Gruppe verliert durch das Vorhaben nichts"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "a compromise needs two bills"
+msgstr "ein Kompromiss braucht zwei Vorhaben"
+
+#: sim/upstream-game/src/politics/agenda.rs
+msgid "the government has refused to give this bill up"
+msgstr "die Regierung hat abgelehnt, dieses Vorhaben aufzugeben"
+
+#: sim/upstream-game/src/politics/coalition.rs
+msgid "no offer of this camp"
+msgstr "von diesem Lager gibt es kein Angebot"
 
 #: sim/upstream-game/src/projects.rs
 msgid "length required"

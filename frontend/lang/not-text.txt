@@ -65,3 +65,12 @@ ecology:Impounded river
 ecology:Water left below weirs
 ecology:Natural flow rhythm
 ecology:Water temperature
+order without {key}
+no politics
+politics {what}: empty source
+politics: needs camps, none with the id of the player's
+politics: unknown group {}
+politics: the camps take {sum} of group {}
+politics: unknown law {id}
+politics: levels of {} out of order
+politics: no text {key}

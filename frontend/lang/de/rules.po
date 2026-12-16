@@ -92,6 +92,18 @@ msgid "The law leaves {law_env_flow} of the mean flow in the rivers. In a dry su
 msgstr "Das Gesetz lässt {1} des Mittelwassers in den Flüssen. In einem trockenen Sommer zahlen unsere Felder dafür. Dieser Wert muss sinken."
 
 #: regions/common/advisors.toml
+msgid "The rivers lost a law in parliament: {fell_rivers}. Pass it again, or table a motion for it."
+msgstr "Die Flüsse haben im Parlament ein Gesetz verloren: {1}. Beschließen wir es neu, oder stellen wir einen Antrag dafür."
+
+#: regions/common/advisors.toml
+msgid "Households missed {household_short} of their water, and a law that would have helped is gone: {fell_drought}."
+msgstr "Den Haushalten fehlten {1} ihres Wassers, und ein Gesetz, das geholfen hätte, ist weg: {2}."
+
+#: regions/common/advisors.toml
+msgid "{unsafe_share} of the people drink unsafe water, and the law against it is gone: {fell_outbreak}. To bring it back costs less than a plant."
+msgstr "{1} der Menschen trinken unsicheres Wasser, und das Gesetz dagegen ist weg: {2}. Es zurückzuholen kostet weniger als eine Anlage."
+
+#: regions/common/advisors.toml
 msgid "No stream gauge works in this country. I cannot tell you whether a river is low. One gauge at the largest town would be a start."
 msgstr "Im ganzen Land arbeitet kein Pegel. Ich kann nicht sagen, ob ein Fluss wenig Wasser führt. Ein Pegel am größten Ort wäre ein Anfang."
 
@@ -254,6 +266,18 @@ msgstr "{1} mehr als üblich"
 #: regions/common/explain.toml
 msgid "{p} less than usual"
 msgstr "{1} weniger als üblich"
+
+#: regions/common/explain.toml
+msgid "A law that works against it is missing: {law}, repealed by the {camps} in {when}."
+msgstr "Ein Gesetz, das dagegen wirkt, fehlt: {1}, aufgehoben von {2} ({3})."
+
+#: regions/common/explain.toml
+msgid "A law that works against it is weaker than it was: {law}, weakened by the {camps} in {when}."
+msgstr "Ein Gesetz, das dagegen wirkt, ist schwächer als früher: {1}, abgeschwächt von {2} ({3})."
+
+#: regions/common/explain.toml
+msgid "{law} (given up by the {camps})"
+msgstr "{1} (aufgegeben von {2})"
 
 #: regions/common/explain.toml
 msgid "{volume} of the missing water are not explained."
@@ -1474,6 +1498,218 @@ msgstr "Mittelweg (SSP2-4.5)"
 #: regions/common/modes.toml
 msgid "High emissions (SSP3-7.0)"
 msgstr "Hohe Emissionen (SSP3-7.0)"
+
+#: regions/common/politics.toml
+msgid "Town camp"
+msgstr "Lager Stadt"
+
+#: regions/common/politics.toml
+msgid "Households of the towns and the water utilities"
+msgstr "Haushalte der Städte und Wasserversorger"
+
+#: regions/common/politics.toml
+msgid "Countryside camp"
+msgstr "Lager Land"
+
+#: regions/common/politics.toml
+msgid "Farmers, villages and anglers"
+msgstr "Landwirte, Landgemeinden und Fischer"
+
+#: regions/common/politics.toml
+msgid "Industry camp"
+msgstr "Lager Industrie"
+
+#: regions/common/politics.toml
+msgid "Industry, energy producers and the households that live from them"
+msgstr "Industrie, Energieerzeuger und die Haushalte, die davon leben"
+
+#: regions/common/politics.toml
+msgid "River camp"
+msgstr "Lager Fluss"
+
+#: regions/common/politics.toml
+msgid "Your camp"
+msgstr "Das eigene Lager"
+
+#: regions/common/politics.toml
+msgid "{a} and {b}"
+msgstr "{1} und {2}"
+
+#: regions/common/politics.toml
+msgid "introduce '{law}' ({level})"
+msgstr "„{1}“ einführen ({2})"
+
+#: regions/common/politics.toml
+msgid "make '{law}' stricter ({level})"
+msgstr "„{1}“ verschärfen ({2})"
+
+#: regions/common/politics.toml
+msgid "weaken '{law}' ({level})"
+msgstr "„{1}“ abschwächen ({2})"
+
+#: regions/common/politics.toml
+msgid "repeal '{law}'"
+msgstr "„{1}“ aufheben"
+
+#: regions/common/politics.toml
+msgid "change '{law}' ({level})"
+msgstr "„{1}“ ändern ({2})"
+
+#: regions/common/politics.toml
+msgid "no new or stricter law: {law}"
+msgstr "kein neues oder strengeres Gesetz: {1}"
+
+#: regions/common/politics.toml
+msgid "after the drought"
+msgstr "nach der Dürre"
+
+#: regions/common/politics.toml
+msgid "after the flood"
+msgstr "nach dem Hochwasser"
+
+#: regions/common/politics.toml
+msgid "after the outbreak"
+msgstr "nach der Epidemie"
+
+#: regions/common/politics.toml
+msgid "because of the debt of the water fund"
+msgstr "wegen der Schulden des Wasserfonds"
+
+#: regions/common/politics.toml
+msgid "Your camp has {own} of {all} seats, a majority. You govern alone."
+msgstr "Das eigene Lager hat {1} von {2} Sitzen, eine Mehrheit. Es regiert allein."
+
+#: regions/common/politics.toml
+msgid "You govern together with the {camps}: {own} of {all} seats."
+msgstr "Das eigene Lager regiert gemeinsam mit {1}: {2} von {3} Sitzen."
+
+#: regions/common/politics.toml
+msgid "You govern without a majority. Every law costs half as much political capital again."
+msgstr "Das eigene Lager regiert ohne Mehrheit. Jedes Gesetz kostet um die Hälfte mehr politisches Kapital."
+
+#: regions/common/politics.toml
+msgid "You join the government of the {camps} as junior partner. You pass the laws on water supply and water rights, for all others you table motions."
+msgstr "Das eigene Lager tritt als Juniorpartner in die Regierung mit {1} ein. Die Gesetze zu Wasserversorgung und Wasserrechten beschließt es selbst, für alle anderen stellt es Anträge."
+
+#: regions/common/politics.toml
+msgid "New government of the {camps}, with {own} of {all} seats. Its programme is in the window Politics."
+msgstr "Neue Regierung aus {1} mit {2} von {3} Sitzen. Ihr Programm steht im Fenster Politik."
+
+#: regions/common/politics.toml
+msgid "New government of the {camps}, without a majority ({own} of {all} seats). Its programme is in the window Politics."
+msgstr "Neue Regierung aus {1} ohne Mehrheit ({2} von {3} Sitzen). Ihr Programm steht im Fenster Politik."
+
+#: regions/common/politics.toml
+msgid "Your camp won {own} of {all} seats, not a majority. Choose a partner in the window Politics this season, or govern without a majority."
+msgstr "Das eigene Lager gewann {1} von {2} Sitzen, keine Mehrheit. In dieser Jahreszeit im Fenster Politik einen Partner wählen oder ohne Mehrheit regieren."
+
+#: regions/common/politics.toml
+msgid "The {camps} offers you a place in the government. Answer in the window Politics this season."
+msgstr "{1} bietet einen Platz in der Regierung an. In dieser Jahreszeit im Fenster Politik antworten."
+
+#: regions/common/politics.toml
+msgid "Parliament passed a bill of the government to {bill} (chance {chance} percent)."
+msgstr "Das Parlament hat ein Vorhaben der Regierung angenommen: {1} (Chance {2} %)."
+
+#: regions/common/politics.toml
+msgid "Parliament voted down a bill of the government to {bill} (chance {chance} percent)."
+msgstr "Das Parlament hat ein Vorhaben der Regierung abgelehnt: {1} (Chance {2} %)."
+
+#: regions/common/politics.toml
+msgid "It was a law of yours."
+msgstr "Es war ein eigenes Gesetz."
+
+#: regions/common/politics.toml
+msgid "As agreed with you, parliament passed a bill of the government to {bill}."
+msgstr "Wie vereinbart hat das Parlament ein Vorhaben der Regierung angenommen: {1}."
+
+#: regions/common/politics.toml
+msgid "The government changes its programme {reason}. It now wants to {bill}; the vote is in {seasons} seasons."
+msgstr "Die Regierung ändert {1} ihr Programm. Neu geplant ist: {2}; die Abstimmung folgt in {3} Jahreszeiten."
+
+#: regions/common/politics.toml
+msgid "The government changes its programme {reason}. It no longer wants to {bill}."
+msgstr "Die Regierung ändert {1} ihr Programm. Nicht mehr geplant ist: {2}."
+
+#: regions/common/politics.toml
+msgid "The government accepts your compromise: it gives up its plan to {dropped}, and you vote for its plan to {supported}."
+msgstr "Die Regierung nimmt den Kompromiss an. Sie gibt auf: {1}. Das eigene Lager stimmt dafür für: {2}."
+
+#: regions/common/politics.toml
+msgid "The government refuses your compromise (chance {chance} percent). It keeps its plan to {dropped}."
+msgstr "Die Regierung lehnt den Kompromiss ab (Chance {1} %). Sie bleibt bei ihrem Plan: {2}."
+
+#: regions/common/politics.toml
+msgid "Promise to the {camps} kept ({law}). The coalition holds, and you gain {capital} political capital."
+msgstr "Versprechen an {1} gehalten ({2}). Die Koalition hält, und das bringt {3} politisches Kapital."
+
+#: regions/common/politics.toml
+msgid "You broke a promise to the {camps} ({law}). It costs {capital} political capital and approval among its groups."
+msgstr "Versprechen an {1} gebrochen ({2}). Das kostet {3} politisches Kapital und Zustimmung bei den Gruppen des Partners."
+
+#: regions/common/politics.toml
+msgid "The {camps} leaves the coalition. You govern without a majority until an early election in {seasons} seasons."
+msgstr "{1} verlässt die Koalition. Das eigene Lager regiert ohne Mehrheit bis zu einer vorgezogenen Wahl in {2} Jahreszeiten."
+
+#: regions/common/politics.toml
+msgid "broken promise to the coalition partner"
+msgstr "gebrochenes Versprechen an den Koalitionspartner"
+
+#: regions/common/politics.toml
+msgid "Your camp governs alone"
+msgstr "Das eigene Lager regiert allein"
+
+#: regions/common/politics.toml
+msgid "Your camp governs with the {camps}"
+msgstr "Das eigene Lager regiert mit {1}"
+
+#: regions/common/politics.toml
+msgid "Your camp governs without a majority"
+msgstr "Das eigene Lager regiert ohne Mehrheit"
+
+#: regions/common/politics.toml
+msgid "Government of the {camps}, with your camp as junior partner"
+msgstr "Regierung aus {1}, mit dem eigenen Lager als Juniorpartner"
+
+#: regions/common/politics.toml
+msgid "Government of the {camps}, your camp is in opposition"
+msgstr "Regierung aus {1}, das eigene Lager ist in Opposition"
+
+#: regions/common/politics.toml
+msgid "{law} repealed by the {camps}"
+msgstr "{1}, aufgehoben von {2}"
+
+#: regions/common/politics.toml
+msgid "{law}, a law of yours, repealed by the {camps}"
+msgstr "{1}, ein eigenes Gesetz, aufgehoben von {2}"
+
+#: regions/common/politics.toml
+msgid "{law} weakened by the {camps}"
+msgstr "{1}, abgeschwächt von {2}"
+
+#: regions/common/politics.toml
+msgid "{law}, a law of yours, weakened by the {camps}"
+msgstr "{1}, ein eigenes Gesetz, abgeschwächt von {2}"
+
+#: regions/common/politics.toml
+msgid "Coalition with the {camps}"
+msgstr "Koalition mit {1}"
+
+#: regions/common/politics.toml
+msgid "Join the government of the {camps}"
+msgstr "In die Regierung mit {1} eintreten"
+
+#: regions/common/politics.toml
+msgid "Motion against the bill to {bill}"
+msgstr "Antrag gegen das Vorhaben: {1}"
+
+#: regions/common/politics.toml
+msgid "Campaign among {group} against the bill to {bill}"
+msgstr "Kampagne bei {1} gegen das Vorhaben: {2}"
+
+#: regions/common/politics.toml
+msgid "Compromise: the government gives up its plan to {dropped}, you vote for its plan to {supported}"
+msgstr "Kompromiss: Die Regierung gibt auf: {1}, das eigene Lager stimmt für: {2}"
 
 #: regions/common/policies.toml
 msgid "Water tariff"
