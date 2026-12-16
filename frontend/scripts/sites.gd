@@ -806,10 +806,11 @@ func _apply_plates(plates: Array, strength: float, frame: Dictionary) -> void:
 ## Screen rectangle of a label: the text size at its font size times LABEL_SCALE, centred on
 ## the projected anchor.
 func _label_rect(label: Label3D, tag: Dictionary) -> Rect2:
-	if tag["measured"] != label.text + str(label.font_size):
+	var key := label.text + str(label.font_size) + Language.current()
+	if tag["measured"] != key:
 		var font: Font = label.font if label.font != null else Style.font("hand_bold")
 		tag["size"] = font.get_multiline_string_size(Language.text(label.text), HORIZONTAL_ALIGNMENT_CENTER, -1, label.font_size)
-		tag["measured"] = label.text + str(label.font_size)
+		tag["measured"] = key
 	var size: Vector2 = (tag["size"] + Vector2(label.outline_size, label.outline_size)) * LABEL_SCALE
 	var at := camera.unproject_position(label.global_position)
 	return Rect2(at - size / 2.0, size)

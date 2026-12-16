@@ -6,7 +6,9 @@ extends "res://scripts/theme_checks.gd"
 ## 1. Every text a control was given, with its tooltip, is translated in full: what the catalogue
 ##    could not read is listed with the part that stayed English.
 ## 2. No text is cut off: no line of a label or button wider than its place, nothing outside its panel
-##    or the window, no scroll bar from side to side, the top bar in one row, the legend not too high.
+##    or the window, no scroll bar from side to side, the top bar in two rows at most, the legend not too high.
+## 3. The language changes in the running game: the labels take the widths of English and then those of the
+##    translation again.
 ## UPSTREAM_LANG_REPORT=FILE writes the whole list to a file.
 
 const Language := preload("res://scripts/language.gd")
@@ -79,7 +81,7 @@ func _walk(main: Node, state: String) -> void:
 		if p.is_visible_in_tree() and _place(p) == null and not screen.encloses(p.get_global_rect()) and p.get_global_rect().size.x > 0.0:
 			_fail(seen, "%s: %s" % [state, _short_path(p)], "panel outside the window (%s)" % p.get_global_rect())
 	if main.get("layout") != null and main.layout.top_bar != null and main.layout.top_bar.size.y > TOP_BAR_MAX:
-		_fail(seen, state + ": top bar", "wraps to a second row (%.0f px high)" % main.layout.top_bar.size.y)
+		_fail(seen, state + ": top bar", "more than two rows (%.0f px high)" % main.layout.top_bar.size.y)
 	var legend = main.views.get("_legend_panel") if main.get("views") != null else null
 	if legend != null and legend.is_visible_in_tree() and legend.size.y > LEGEND_MAX:
 		_fail(seen, state + ": legend", "%.0f px high" % legend.size.y)
@@ -130,10 +132,34 @@ func _collect(state: String) -> void:
 			_misses[miss] = state
 
 
+## Widths of the visible labels of one line, after the layout of the present language.
+func _widths() -> Array:
+	for i in 3:
+		await process_frame
+	return root.find_children("*", "Label", true, false) \
+		.filter(func(c): return c.is_visible_in_tree() and c.autowrap_mode == TextServer.AUTOWRAP_OFF) \
+		.map(func(c): return c.get_minimum_size().x)
+
+
+func _check_switch() -> void:
+	var language := Language.current()
+	var before: Array = await _widths()
+	Language._apply(Language.SOURCE)
+	var english: Array = await _widths()
+	Language._apply(language)
+	var after: Array = await _widths()
+	if english == before:
+		failures.append("the labels did not change to English in the running game")
+	if after != before:
+		failures.append("the labels did not change back to %s in the running game" % language)
+
+
 func _finish(problem: String) -> void:
 	_collect("end")
 	if problem != "":
 		failures.append(problem)
+	elif Language.current() != Language.SOURCE:
+		await _check_switch()
 	for child in root.get_children():
 		child.queue_free()
 	for i in 4:

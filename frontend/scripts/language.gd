@@ -141,8 +141,10 @@ static func choice_into(parent: Control) -> HBoxContainer:
 	options.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	for i in LANGUAGES.size():
 		options.add_item(LANGUAGES[i][1])
-		if LANGUAGES[i][0] == _current:
-			options.select(i)
+	# The start screen and the About window both have the choice: each shows the present language when it opens.
+	var show_current := func(): options.select(LANGUAGES.find_custom(func(l): return l[0] == _current))
+	show_current.call()
+	options.visibility_changed.connect(show_current)
 	options.item_selected.connect(func(i: int): choose(LANGUAGES[i][0]))
 	row.add_child(options)
 	return row
