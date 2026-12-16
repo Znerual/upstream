@@ -303,8 +303,10 @@ runs); towns grow in when they grow. Nothing pulses or loops.
 | Law, Budget, Research, Supply, Health, Climate windows | Paper window with a pen outline over the scrim; Kalam titles, sans tables; research nodes as washed cards with a pen line in ink (owned), model blue (open) or rule (locked); supply meters as ink washes; climate figures in the figure face; all graphs on the shared chart |
 | Newspaper | Its printed faces (Fraktur masthead, Old Standard), in the paper and ink tokens, with pen rules, a pen-drawn frame, the effects in a story box and the archive as links; toolbar buttons of the interface |
 | Folded newspaper | Paper and ink tokens |
+| New game on the start screen (`mode_screen.gd`) | Paper page with three tabs (Campaign, Scenarios, Sandbox) under a heavy pen line; one ink Play button per page; the briefing in the story face, sources as a caption |
+| Run strip and Run window (`run_panel.gd`) | Head of the Season tab: the mode as a kicker, a thin ink bar for the progress, each objective with where it stands; caution colour only for an objective that is behind and for sandbox or free play. The window is the debrief: cause in a story box, score bars in ink, charts on the shared chart |
 | Loading screen | Paper, the catchment in the display role, ink progress bar and stage list |
-| Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New campaign and Load as cards in pen outlines, the likeliest one with the ink button |
+| Start screen | Paper, the game's name in the display role over a heavy pen line; Continue, New game and Load as cards in pen outlines, the likeliest one with the ink button |
 | Saves window | Paper window; every save a card with a Kalam name and one line on map, season and date; questions (overwrite, delete, load) replace the card in its place instead of opening another window; damaged saves in the alert ink |
 | Introduction | Paper window, Kalam headings, Start playing as the ink button |
 | Status line, About | Paper strips and window, sans text |

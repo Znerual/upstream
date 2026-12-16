@@ -655,6 +655,8 @@ pub struct Package {
     /// record day replayed in its own year. Set by the game for runs without the land-cover layer,
     /// which applies the effect per class itself. `None`: no effect.
     pub pet_co2_rise: Option<Vec<(i32, f64)>>,
+    /// Start of the campaign in another year of the record (`start.rs`); `None`: its first spring.
+    pub start: Option<crate::start::StartAt>,
 }
 
 impl Package {
@@ -769,6 +771,7 @@ impl Package {
             aquifer_pattern,
             observed_m3s: observed.iter().map(|&v| f64::from(v)).collect(),
             pet_co2_rise: None,
+            start: None,
         })
     }
 
@@ -989,6 +992,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
             percolation: _,
             aquifer_pattern: _,
             pet_co2_rise: _,
+            start: _,
         } = self;
         let per_day = self.units() * VARIABLES;
         PackageDays {
@@ -1049,6 +1053,7 @@ impl upstream_sim::snapshot::Snapshot for Package {
         add("percolation", debug_hash(&self.percolation));
         add("aquifer_pattern", debug_hash(&self.aquifer_pattern));
         add("pet_co2_rise", debug_hash(&self.pet_co2_rise));
+        add("start", debug_hash(&self.start));
     }
 }
 
@@ -1214,6 +1219,7 @@ mod tests {
             channel_routing_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
+            start: None,
         }
     }
 

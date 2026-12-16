@@ -102,6 +102,62 @@ fn a_loaded_campaign_goes_on_bit_for_bit() {
     assert_eq!(changed(&c, &g), Vec::<String>::new());
 }
 
+/// Saves `c`, puts the state into a new campaign and returns it with the header.
+fn reloaded(c: &Campaign, g: &Game) -> (save::SaveHeader, Campaign, Game) {
+    let bytes = pack(c, g).encode().unwrap();
+    let (header, saved) = save::decode(&bytes).unwrap();
+    let (mut c2, mut g2) = super::tests::campaign();
+    saved.restore(&mut c2, &mut g2).unwrap();
+    (header, c2, g2)
+}
+
+#[test]
+fn a_run_keeps_its_mode_its_end_and_its_free_play() {
+    use upstream_game::modes::{Mode, Phase, RunSetup, RunState, SandboxLevers};
+    let (mut c, mut g) = super::tests::campaign();
+    c.set_run_state(RunState::new(RunSetup {
+        end_year: 2000,
+        ..RunSetup::default()
+    }));
+    c.state.next_election_season = 10_000;
+    c.advance(&mut g).unwrap();
+    let (header, mut c, mut g) = reloaded(&c, &g);
+    assert_eq!((header.run.end_year, header.over), (2000, false));
+    assert_eq!(c.run().state.samples.len(), 1, "the score history is saved");
+    for _ in 0..2 {
+        c.advance(&mut g).unwrap();
+    }
+    let (header, mut c, mut g) = reloaded(&c, &g);
+    assert!(header.over, "Continue skips a finished run");
+    assert_eq!(c.run().state.phase, Phase::Ended);
+    assert!(c.run().state.end.is_some());
+    assert!(c.advance(&mut g).is_err(), "a loaded end stays an end");
+    c.continue_free_play(&mut g).unwrap();
+    let (header, mut c, mut g) = reloaded(&c, &g);
+    assert!(!header.over);
+    c.advance(&mut g).unwrap();
+    assert_eq!(c.run().state.phase, Phase::FreePlay);
+
+    let levers = SandboxLevers {
+        demand_factor: 1.5,
+        free_money: true,
+        ..SandboxLevers::default()
+    };
+    let (mut c, mut g) = super::tests::campaign();
+    c.set_run_state(RunState::new(RunSetup {
+        mode: Mode::Sandbox,
+        ..RunSetup::default()
+    }));
+    assert!(c.set_levers(&mut g, &levers));
+    c.advance(&mut g).unwrap();
+    let (header, mut c2, mut g2) = reloaded(&c, &g);
+    assert_eq!(header.run_name, "Sandbox, no score");
+    assert_eq!(c2.run().state.setup.levers, levers);
+    c.advance(&mut g).unwrap();
+    c2.advance(&mut g2).unwrap();
+    assert!(pack(&c2, &g2).state() == pack(&c, &g).state());
+}
+
 #[test]
 fn damaged_files_are_refused() {
     let fixture = Fixture::new("save-damaged", &["landcover"]);

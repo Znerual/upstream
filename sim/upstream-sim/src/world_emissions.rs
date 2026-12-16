@@ -55,6 +55,23 @@ pub struct ScenarioTable {
 }
 
 impl ScenarioTable {
+    /// Repeats the last year's values up to `year`.
+    fn hold_until(&mut self, year: i32) {
+        let last = self.last_year();
+        let (row, aerosol) = (
+            self.rows.get(&last).copied(),
+            self.aerosol.get(&last).copied(),
+        );
+        for y in last + 1..=year {
+            if let Some(r) = row {
+                self.rows.insert(y, r);
+            }
+            if let Some(a) = aerosol {
+                self.aerosol.insert(y, a);
+            }
+        }
+    }
+
     /// Parses a CSV with a header row containing the columns `year`, `co2_gtco2`, `ch4_mt`,
     /// `n2o_mt` and `other_erf_wm2`, and optionally `aerosol_erf_wm2` (other columns and `#`
     /// comment lines are ignored).
@@ -199,6 +216,12 @@ impl EmissionsLedger {
 
     pub fn index(&self, source: usize, year: i32) -> f64 {
         self.index.get(&(source, year)).copied().unwrap_or(1.0)
+    }
+
+    /// Extends the baseline to `year`: the years after its last one repeat its last values
+    /// (constant emissions, an assumption for a run that goes on after the scenario).
+    pub fn hold_baseline_until(&mut self, year: i32) {
+        self.baseline.hold_until(year);
     }
 
     /// World emissions of `year`; `None` outside the baseline table.

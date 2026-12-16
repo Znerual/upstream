@@ -90,6 +90,7 @@ fn header_dict(h: &SaveHeader) -> VarDictionary {
     d.set("planned", h.planned as i64);
     d.set("score", h.score.unwrap_or(f64::NAN));
     d.set("over", h.over);
+    d.set("run_name", h.run_name.as_str());
     d.set("compute", h.compute_label.as_str());
     d.set("version", h.version.as_str());
     d.set("saved_at", h.saved_at as i64);
@@ -196,7 +197,7 @@ impl UpstreamActions {
     /// What the save at `path` says about itself, without reading its state: `ok`, `error`,
     /// `label`, `package`, `title`, `region`, `year` and `season` of the next turn, `date` (its
     /// first day), `seasons_played`, `planned` (orders of the open plan),
-    /// `score` (NaN before the first season), `over`, `compute`, `version`, `saved_at` (Unix
+    /// `score` (NaN before the first season), `over`, `run_name` (mode in words), `compute`, `version`, `saved_at` (Unix
     /// seconds).
     #[func]
     fn save_header(&self, path: GString) -> VarDictionary {
@@ -247,6 +248,7 @@ impl UpstreamActions {
                 region: String::new(),
                 seed: 0,
                 demand_stress: 0.0,
+                run: upstream_game::modes::RunSetup::default(),
             }),
             regions_dir: None,
             save: Some(file(&path)),

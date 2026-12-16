@@ -1,19 +1,30 @@
 extends CanvasLayer
-## Start screen: continue the newest save, start a new campaign on the map the game was started
-## with, or load another save. Shown in interactive games (MapDetail.interactive), before anything
+## Start screen: continue the newest save, start a new game on the map the game was started with
+## (campaign, scenario or sandbox, mode_screen.gd), or load another save. Shown in interactive games (MapDetail.interactive), before anything
 ## is loaded; UPSTREAM_START=1 shows it in automated runs (with UPSTREAM_SCREENSHOT the screen is
 ## saved and the game quits), UPSTREAM_START=0 skips it.
 
-## `path` is the save to load with the package in `dir`; "" starts a new campaign.
+## `path` is the save to load with the package in `dir`; "" starts a new game in the mode of
+## `run_setup`.
 signal decided(path: String, dir: String)
 
 const Style := preload("res://scripts/style.gd")
 const Store := preload("res://scripts/save_store.gd")
 const SaveList := preload("res://scripts/save_list.gd")
 const MapDetail := preload("res://scripts/map_detail.gd")
+const ModeScreen := preload("res://scripts/mode_screen.gd")
+const Actions := preload("res://scripts/actions.gd")
+const Native := preload("res://scripts/native.gd")
 const ENV_VAR := "UPSTREAM_START"
+const MENU_WIDTH := 620
 
+## Mode of the new game (`UpstreamActions.configure_run`); {} for the standard campaign.
+var run_setup := {}
+
+var _page: VBoxContainer
 var _menu: VBoxContainer
+var _new_box: VBoxContainer
+var _modes
 var _load_box: VBoxContainer
 var _list
 
@@ -22,7 +33,9 @@ static func wanted() -> bool:
 	var flag := OS.get_environment(ENV_VAR)
 	if flag != "":
 		return flag != "0"
-	return MapDetail.interactive() and OS.get_environment(MapDetail.ENV_VAR) != "ask"
+	if ModeScreen.asked():
+		return true
+	return OS.get_environment(ModeScreen.ENV_VAR) == "" and MapDetail.interactive() and OS.get_environment(MapDetail.ENV_VAR) != "ask"
 
 
 ## Builds the screen for the package in `dir` titled `title`.
@@ -36,7 +49,8 @@ func setup(title: String, dir: String) -> void:
 	centre.set_anchors_preset(Control.PRESET_FULL_RECT)
 	add_child(centre)
 	var page := VBoxContainer.new()
-	page.custom_minimum_size = Vector2(620, 0)
+	_page = page
+	page.custom_minimum_size = Vector2(MENU_WIDTH, 0)
 	page.add_theme_constant_override("separation", Style.SPACE_2)
 	centre.add_child(page)
 	Style.text(page, "A game about water", "kicker")
@@ -50,26 +64,52 @@ func setup(title: String, dir: String) -> void:
 	var newest := Store.latest(entries)
 	if not newest.is_empty():
 		_card("Continue", Store.summary(newest), "Continue", "PrimaryButton", func(): _continue(newest))
-	_card("New campaign", "%s, from the first season of the record." % title, "Start", "PrimaryButton" if newest.is_empty() else "", func(): _decide("", dir))
+	# The map that plays (a map with several details: the remembered one).
+	var map := MapDetail.resolve(dir)
+	var info: Dictionary = Native.make("UpstreamActions").modes_info(map if map != "" else dir, Actions.regions_dir(), Actions.region())
+	var kind := "PrimaryButton" if newest.is_empty() else ""
+	if info.get("available", false) and not info.has("error"):
+		_card("New game", "%s: a campaign, a scenario from the record or the sandbox." % title, "Choose", kind, show_modes)
+	else:
+		_card("New game", "%s, from the first season of the record." % title, "Start", kind, func(): _decide("", dir))
 	if not entries.is_empty():
 		_card("Load a campaign", "%d saved %s." % [entries.size(), "campaign" if entries.size() == 1 else "campaigns"], "Choose", "", show_saves)
+	_new_box = VBoxContainer.new()
+	_new_box.add_theme_constant_override("separation", Style.SPACE_2)
+	_new_box.visible = false
+	page.add_child(_new_box)
+	_box_header(_new_box, "New game: %s" % title)
+	_modes = ModeScreen.new()
+	if info.get("available", false) and not info.has("error"):
+		_modes.setup(info)
+	_modes.chosen.connect(func(setup_dict: Dictionary):
+		run_setup = setup_dict
+		_decide("", dir))
+	_new_box.add_child(_modes)
 	_load_box = VBoxContainer.new()
 	_load_box.add_theme_constant_override("separation", Style.SPACE_2)
 	_load_box.visible = false
 	page.add_child(_load_box)
-	var header := HBoxContainer.new()
-	_load_box.add_child(header)
-	Style.text(header, "Load a campaign", "title").size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var back_button := Button.new()
-	back_button.text = "Back"
-	back_button.pressed.connect(show_menu)
-	header.add_child(back_button)
+	_box_header(_load_box, "Load a campaign")
 	_list = SaveList.new()
 	var scroll: ScrollContainer = _list.scrolling()
 	scroll.custom_minimum_size = Vector2(620, 420)
 	_load_box.add_child(scroll)
 	_list.package_dir = dir
 	_list.load_chosen.connect(_decide)
+	if ModeScreen.asked():
+		show_modes()
+
+
+## Title of a page behind the menu, with the way back.
+func _box_header(box: VBoxContainer, title: String) -> void:
+	var header := HBoxContainer.new()
+	box.add_child(header)
+	Style.text(header, title, "title").size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back_button := Button.new()
+	back_button.text = "Back"
+	back_button.pressed.connect(show_menu)
+	header.add_child(back_button)
 
 
 func _card(title: String, line: String, action: String, kind: String, callback: Callable) -> void:
@@ -102,13 +142,24 @@ func _continue(e: Dictionary) -> void:
 
 func show_saves() -> void:
 	_list.fill()
-	_menu.visible = false
-	_load_box.visible = true
+	_show(_load_box, MENU_WIDTH)
+
+
+## New game: the modes.
+func show_modes(page := "") -> void:
+	if page != "":
+		_modes.show_page(page)
+	_show(_new_box, ModeScreen.PAGE_SIZE.x)
 
 
 func show_menu() -> void:
-	_load_box.visible = false
-	_menu.visible = true
+	_show(_menu, MENU_WIDTH)
+
+
+func _show(box: Control, width: float) -> void:
+	for b in [_menu, _new_box, _load_box]:
+		b.visible = b == box
+	_page.custom_minimum_size.x = width
 
 
 func _decide(path: String, dir: String) -> void:

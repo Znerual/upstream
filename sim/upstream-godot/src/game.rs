@@ -428,6 +428,13 @@ impl Game {
         )
     }
 
+    /// After a restore: the sandbox warming of the record days already played.
+    pub(crate) fn restore_warming_offsets(&mut self) {
+        if let Some(c) = self.climate.as_ref() {
+            c.restore_offsets(&mut self.package);
+        }
+    }
+
     /// The game of a saved campaign before its state is put back (`crate::save`): all parts and
     /// static data as [`Game::with_landscape`] builds them, without the spin-up, the first level
     /// of the water quality and the days to the campaign start, which the saved state replaces.
@@ -517,14 +524,15 @@ impl Game {
         progress.stage(Stage::Building, "land columns, aquifer and karst");
         // Without spin-up cycles ([`Game::unspun`]) no day is simulated here.
         let simulate = max_cycles > 0;
-        let first = *package.dates.first().ok_or("no forcing days")?;
-        let start = first.season_start_on_or_after();
+        let first = package.first_day().ok_or("no forcing days")?;
+        let start = package.campaign_start().ok_or("no forcing days")?;
         let cycle_end = Date::new(first.year + warmup_years, 1, 1);
         let day_index = |date: Date| package.dates.iter().position(|&d| d == date);
-        let (cycle_days, start_index) = match (day_index(cycle_end), day_index(start)) {
-            (Some(c), Some(s)) if warmup_years >= 1 && c > 0 => (c, s),
-            _ => return Err(format!("forcing ends before the game start {start}")),
-        };
+        let (first_index, cycle_days, start_index) =
+            match (day_index(first), day_index(cycle_end), day_index(start)) {
+                (Some(f), Some(c), Some(s)) if warmup_years >= 1 && c > f => (f, c, s),
+                _ => return Err(format!("forcing ends before the game start {start}")),
+            };
 
         let initial = package.params.land.initial_state(0.5, 50.0);
         let (mut landscape, people) = match setup {
@@ -688,7 +696,7 @@ impl Game {
         // from converging. They take part again from the first forcing day.
         let glaciers = model.glaciers.take();
         let cycle_forcing = if simulate {
-            package.forcing_days(0..cycle_days)
+            package.forcing_days(first_index..cycle_days)
         } else {
             Vec::new()
         };
@@ -769,7 +777,7 @@ impl Game {
             progress.within(0.0, || {
                 "water quality: loads, groundwater and lakes at their first-year level".into()
             });
-            let cycle = game.package.forcing_days(0..cycle_days);
+            let cycle = game.package.forcing_days(first_index..cycle_days);
             game.model = l.attach_quality(
                 game.model.clone(),
                 &game.package,
@@ -785,12 +793,17 @@ impl Game {
         // Run from the first forcing day to the campaign start; the last day gives the
         // outflow of the spun-up state for the map before the first season.
         let mut last = None;
-        for day in 0..if simulate { start_index } else { 0 } {
+        let lead_days = if simulate {
+            start_index - first_index
+        } else {
+            0
+        };
+        for (n, day) in (first_index..first_index + lead_days).enumerate() {
             last = Some(game.step_day(day));
-            progress.within(0.5 + 0.5 * (day + 1) as f64 / start_index as f64, || {
+            progress.within(0.5 + 0.5 * (n + 1) as f64 / lead_days as f64, || {
                 format!(
-                    "day {} of {start_index} up to the campaign start, with water use and quality",
-                    day + 1
+                    "day {} of {lead_days} up to the campaign start, with water use and quality",
+                    n + 1
                 )
             });
         }
@@ -1125,6 +1138,7 @@ impl Game {
             // Climate engine for the game year, then the generated weather of the part of the
             // season that lies after the record (climate_game.rs, time.rs).
             let ready = climate.ensure_year(start.season_year()).and_then(|()| {
+                climate.warm_record_days(&mut self.package, self.cursor, end_exclusive);
                 climate.extend(&mut self.package, self.knowledge.seed, end_exclusive)
             });
             if let Err(e) = ready {
@@ -1501,6 +1515,7 @@ mod tests {
             channel_routing_km2: None,
             aquifer_pattern: None,
             pet_co2_rise: None,
+            start: None,
         }
     }
 

@@ -1,0 +1,101 @@
+# Modes of a run: campaign lengths, score and grades, start in another year, free play and
+# sandbox (sim/upstream-game/src/modes.rs, docs/modules/modes.md). The historic scenarios of a
+# region are in regions/<region>/scenarios.toml.
+
+[[campaign]]
+end_year = 2000
+name = "To 2000"
+note = "Fifty years of building up: every season runs on observed weather."
+
+[[campaign]]
+end_year = 2050
+name = "To 2050"
+note = "A hundred years: the record to 2023, then simulated weather on a warming climate."
+
+[[campaign]]
+end_year = 2100
+name = "To 2100"
+note = "The full campaign: the second half of the century decides it."
+
+# Score: the mean over the seasons of every component, mapped to 0 to 1 between its anchors, times
+# the weight. The weights add up to 100 points.
+[scoring]
+weight_safe_water = 35.0
+weight_ecology = 30.0
+weight_debt = 10.0
+weight_standing = 25.0
+# Share of the people with safe drinking water.
+safe_water = { zero = 0.90, full = 1.00 }
+# Ecology index (length-weighted mean class of the rivers, 0 bad to 1 high).
+ecology = { zero = 0.40, full = 0.80 }
+# Net debt of the water fund over the annual GDP; reserves count as no debt.
+debt_per_gdp = { zero = 0.02, full = 0.0 }
+# Standing in climate diplomacy, 0 to 100.
+standing = { zero = 0.0, full = 100.0 }
+status = "estimated"
+source = "Game design: the four components of docs/design.md 3.8."
+
+# Grades: position of the score between a run without any decision (0) and a simple scripted
+# strategy (1), both measured for every package and campaign length ([[reference]] in
+# regions/<region>/scenarios.toml; docs/modules/modes.md says how).
+[[grade]]
+id = "excellent"
+name = "Excellent"
+min_share = 1.0
+text = "Safe water for nearly everyone, living rivers, sound finances and a voice abroad."
+
+[[grade]]
+id = "good"
+name = "Good"
+min_share = 0.6
+text = "The country's water is in better shape than history left it."
+
+[[grade]]
+id = "fair"
+name = "Fair"
+min_share = 0.25
+text = "Progress in some fields, paid for in others."
+
+[[grade]]
+id = "poor"
+name = "Poor"
+text = "The country got through, but its water is hardly better off than without a water policy."
+
+# Packages that were not measured.
+[default_reference]
+passive = 60.0
+played = 70.0
+note = "Between the measured Austrian packages."
+
+# Start in another year of the record (scenarios).
+[start]
+lead_years = 3
+knowledge_lag_years = 5
+status = "estimated"
+source = "Game design. Three years fill the soils, the snow, the lakes and the shallow aquifers with the real weather before the start; deep groundwater comes from the steady state of the spin-up."
+
+[free_play]
+last_year = 2150
+status = "estimated"
+source = "Game design: after the emission tables end (2100) the world's emissions stay at their last value; the climate model runs on."
+
+[sandbox]
+warming_min_k = -1.0
+warming_max_k = 4.0
+demand_min = 0.25
+demand_max = 20.0
+note = "Not offered because the model has no such process: a collapse of the Atlantic circulation (AMOC) and a cleared Amazon."
+status = "estimated"
+source = "Game design. The warming offset acts through the regional patterns per kelvin of the climate model (docs/modules/climate-game.md), which are fitted on warming; the cold side is therefore kept short."
+
+[[sandbox.path]]
+id = "ssp126"
+name = "Low emissions (SSP1-2.6)"
+
+[[sandbox.path]]
+id = "ssp245"
+name = "Middle of the road (SSP2-4.5)"
+
+[[sandbox.path]]
+id = "ssp370"
+name = "High emissions (SSP3-7.0)"

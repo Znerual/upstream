@@ -117,6 +117,10 @@ func _run() -> void:
 			main.actions.select_tool(tool["id"])
 			await _walk(main, "tool " + tool["id"])
 		main.actions.select_tool("")
+	if main.run_panel != null:
+		main.run_panel.open()
+		await _walk(main, "run window")
+		main.run_panel.close()
 	if main.climate_panel != null and main.climate_panel.available():
 		main.climate_panel.open()
 		await _walk(main, "climate window")
@@ -164,6 +168,9 @@ func _walk_saves(main: Node) -> void:
 	await _walk(main, "start screen")
 	start.show_saves()
 	await _walk(main, "start screen, saves")
+	for page in ["campaign", "scenario", "sandbox"]:
+		start.show_modes(page)
+		await _walk(main, "start screen, new game, " + page)
 	start.free()
 	for file in DirAccess.get_files_at(dir):
 		DirAccess.remove_absolute(dir.path_join(file))

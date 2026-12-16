@@ -1,0 +1,382 @@
+# Historic scenarios of Austria (docs/modules/modes.md) and the measured campaigns that the grades are
+# read against. The format is region-independent (upstream_game::modes::Scenario); another region adds
+# its own file. `target` holds one threshold per objective and package, set between a run without any
+# decision and a scripted run (`measured`; tool: sim/upstream-godot/examples/modes_run.rs).
+
+# Measured campaigns (docs/modules/modes.md, "Grades"): points without any decision and with the scripted
+# strategy `steady`; Ybbs: seeds 1 to 3 within 0.1 point of each other, Austria: seed 1.
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2000
+passive = 66.6
+played = 71.0
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2050
+passive = 70.2
+played = 74.9
+
+[[reference]]
+package = "ybbs-greimpersdorf"
+end_year = 2100
+passive = 69.4
+played = 74.8
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2000
+passive = 70.8
+played = 72.7
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2050
+passive = 74.2
+played = 76.3
+
+[[reference]]
+package = "ybbs-opponitz"
+end_year = 2100
+passive = 73.7
+played = 75.9
+
+[[reference]]
+package = "austria"
+end_year = 2000
+passive = 38.4
+played = 40.1
+
+[[reference]]
+package = "austria"
+end_year = 2050
+passive = 36.4
+played = 41.9
+
+[[reference]]
+package = "austria"
+end_year = 2100
+passive = 36.9
+played = 42.9
+
+[[scenario]]
+id = "recovery"
+title = "Water for the recovery"
+start_year = 1950
+end_year = 1970
+briefing = """
+Austria rebuilds after the war. Towns grow and use more water, and many houses still drink from a well of their own that nobody treats or tests.
+
+From 1959 the federal water fund (Wasserwirtschaftsfonds) lent municipalities the money for waterworks and sewers. Even so, only 48 of 100 people were connected to a sewer in 1971.
+
+The two big parties govern together until 1966. From then on the voters can remove you.
+"""
+task = "Bring safe drinking water to more people by 1970 without leaving a debt, and keep the rivers from paying for it."
+status = "estimated"
+
+[scenario.start]
+first_election_year = 1966
+source = "Library of Congress, country study Austria: the grand coalition ended with the election of 1966"
+
+[[scenario.objective]]
+id = "safe"
+text = "At least {target} of the people have safe drinking water in autumn 1970"
+quantity = "safe_share"
+statistic = "end"
+at_least = true
+
+[[scenario.objective]]
+id = "rivers"
+text = "The ecology index of the rivers is at least {target} in autumn 1970"
+quantity = "ecology"
+statistic = "end"
+at_least = true
+
+[[scenario.objective]]
+id = "debt"
+text = "The water fund owes no more than {target} in autumn 1970"
+quantity = "debt_per_gdp"
+statistic = "end"
+at_least = false
+
+[[scenario.package]]
+id = "austria"
+target = { safe = 0.9116, rivers = 0.563, debt = 0.0032 }
+measured = "Passive: safe 0.9108, ecology 0.559, debt 0.37 % of GDP. Scripted with three laws (residual flow, municipal grants 10 points higher, levy at 60 % of its range): 0.9119, 0.566, debt 0.27 %, approval 47."
+
+[[scenario.package]]
+id = "ybbs-greimpersdorf"
+target = { safe = 0.958, rivers = 0.705, debt = 0.001 }
+measured = "Passive: safe 0.952, ecology 0.686, reserve 0.15 % of GDP. Scripted (treatment, wastewater, residual flow, water charge): 0.964, 0.726, reserve 0.09 %."
+
+[[scenario.package]]
+id = "ybbs-opponitz"
+target = { safe = 0.96, rivers = 0.735, debt = 0.001 }
+measured = "Passive: safe 0.963, ecology 0.718, reserve 0.18 % of GDP. Scripted: 0.963 (every public supply is safe already), 0.750, reserve 0.20 %."
+
+[[scenario.source]]
+text = "Federal Ministry (BMLUK), history of the funding of urban water management"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oeffentlich/ueberblick-foerderung-siedlungswasserwirtschaft.html"
+
+[[scenario.source]]
+text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
+url = "https://www.bmluk.gv.at/dam/jcr:22fd4160-f364-4fe0-b955-5c9209825a0b/UWWTD_Lagebericht_2024_Annex_v2.pdf"
+
+[[scenario.source]]
+text = "Library of Congress, country study Austria (grand coalition)"
+url = "https://countrystudies.us/austria/50.htm"
+
+[[scenario]]
+id = "clean-rivers"
+title = "The rivers come back"
+start_year = 1970
+end_year = 1991
+briefing = """
+In 1971 fewer than half of the people were connected to a sewer, and much of what the sewers carried ran untreated into the rivers. Twenty years of building followed: 58 of 100 people were connected in 1981 and 71 in 1991.
+
+A sewer alone only moves the waste to the river: the plant at its end decides. And a clean river is not yet a living one while weirs keep the fish from passing.
+"""
+task = "Bring life back to the rivers by 1991: treat the waste water, open the weirs and keep the fund solvent."
+status = "estimated"
+
+[[scenario.objective]]
+id = "rivers"
+text = "The ecology index of the rivers is at least {target} in autumn 1991"
+quantity = "ecology"
+statistic = "end"
+at_least = true
+
+[[scenario.objective]]
+id = "debt"
+text = "The water fund owes no more than {target} in autumn 1991"
+quantity = "debt_per_gdp"
+statistic = "end"
+at_least = false
+
+[[scenario.package]]
+id = "austria"
+target = { rivers = 0.579, debt = 0.002 }
+measured = "Passive: ecology 0.575, reserve 0.15 % of GDP. Scripted: 0.582, debt 0.11 %."
+
+[[scenario.package]]
+id = "ybbs-greimpersdorf"
+target = { rivers = 0.715, debt = 0.001 }
+measured = "Passive: ecology 0.695, reserve 0.22 % of GDP. Scripted: 0.733, reserve 0.27 %."
+
+[[scenario.package]]
+id = "ybbs-opponitz"
+target = { rivers = 0.735, debt = 0.001 }
+measured = "Passive: ecology 0.718, reserve 0.23 % of GDP. Scripted: 0.750, reserve 0.40 %."
+
+[[scenario.source]]
+text = "BMLUK, status report on urban waste water 2024, annex (sewer connection 1971 to 2001)"
+url = "https://www.bmluk.gv.at/dam/jcr:22fd4160-f364-4fe0-b955-5c9209825a0b/UWWTD_Lagebericht_2024_Annex_v2.pdf"
+
+[[scenario]]
+id = "floods"
+title = "The floods of 2002 to 2013"
+start_year = 1998
+end_year = 2013
+briefing = """
+In August 2002 two waves of rain within a week brought floods of a 50-year and in places far more than a 100-year return period; on the Kamp the peak was rated at 500 to 1,000 years and more. The damage in Austria came to about 3 billion euros.
+
+In June 2013 the Danube, the Inn and their tributaries flooded again, in places higher than in 2002. You start four years before the first flood. You know it is coming; your voters do not.
+"""
+task = "Keep the flood damage of these years down, and keep office while you spend money on walls that nobody asks for."
+status = "estimated"
+
+[[scenario.objective]]
+id = "damage"
+text = "Floods cause no more than {target} of damage in all"
+quantity = "flood_damage_meur"
+statistic = "sum"
+at_least = false
+
+[[scenario.objective]]
+id = "debt"
+text = "The water fund owes no more than {target} in autumn 2013"
+quantity = "debt_per_gdp"
+statistic = "end"
+at_least = false
+
+[[scenario.package]]
+id = "austria"
+target = { damage = 5500.0, debt = 0.001 }
+measured = "Passive: 5,882 million EUR, reserve 0.47 % of GDP. Scripted with levees and the two laws: 5,218 million EUR, debt 0.04 %."
+
+[[scenario.package]]
+id = "ybbs-greimpersdorf"
+target = { damage = 600.0, debt = 0.001 }
+measured = "Passive: 1,892 million EUR, reserve 0.50 % of GDP. Scripted with levees and the two laws: 34 million EUR, reserve 0.67 %."
+
+[[scenario.source]]
+text = "BMLUK, chronicle of hydrological events: flood of August 2002"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/chronik-besonderer-ereignisse/Hochwasser2002.html"
+
+[[scenario.source]]
+text = "FloodRisk, analysis of the floods of August 2002, summary (damage)"
+url = "https://info.bml.gv.at/dam/jcr:f81e5119-1f5b-4d5e-8159-5777622d2bab/Kurzfassung%20-%20FloodRisk_deutsch_Endversion%5B1%5D.pdf"
+
+[[scenario.source]]
+text = "BMLUK, report on the flood of September 2024 (return periods of the Kamp in 2002)"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/chronik-besonderer-ereignisse/hochwasser-september-2024.html"
+
+[[scenario.source]]
+text = "BMLUK, report on the flood of June 2013"
+url = "https://www.bmluk.gv.at/themen/wasser/nutzung-wasser/stauanlagen-talsperren/hochwasserbericht.html"
+
+[[scenario]]
+id = "drought-2003"
+title = "The summer of 2003"
+start_year = 2000
+end_year = 2005
+briefing = """
+The year 2003 brought Austria about 80 % of its usual precipitation, in places less than 70 %. Groundwater fell from February on to the lowest levels measured, almost all waters were affected, and villages with their own small supply ran short. Rain in late August and October brought relief.
+
+You have three years to prepare.
+"""
+task = "Get every tap through the dry summer."
+status = "estimated"
+
+[[scenario.objective]]
+id = "summer"
+text = "Deliver at least {target} of the water demand in every summer from 2003 on"
+quantity = "delivered_share"
+statistic = "min"
+seasons = ["JJA"]
+from_year = 2003
+at_least = true
+
+[[scenario.objective]]
+id = "debt"
+text = "The water fund owes no more than {target} in autumn 2005"
+quantity = "debt_per_gdp"
+statistic = "end"
+at_least = false
+
+[[scenario.package]]
+id = "austria"
+target = { summer = 0.875, debt = 0.001 }
+measured = "Passive: 0.845. Scripted (wells and reservoirs where the supply fails): 0.901, debt 0.02 % of GDP."
+
+[[scenario.package]]
+id = "ybbs-greimpersdorf"
+target = { summer = 0.75, debt = 0.001 }
+measured = "Passive: 0.699, reserve 0.21 % of GDP. Scripted (wells and reservoirs where the supply fails): 0.778, reserve 0.15 %."
+
+[[scenario.source]]
+text = "BMLUK, chronicle of hydrological events: drought of 2003"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/chronik-besonderer-ereignisse/Trockenheit2003.html"
+
+[[scenario.source]]
+text = "Province of Lower Austria, press release on supply problems in the drought of 2003"
+url = "https://www.noe.gv.at/noe/pressAnnouncement/getPdf/80886"
+
+[[scenario]]
+id = "dry-years"
+title = "The dry years"
+start_year = 2012
+end_year = 2020
+briefing = """
+In 2015 precipitation was 15 % below the mean of 1981 to 2010, and the rivers carried about 85 % of their usual water. In 2018 it was again about 10 % too dry, in the warmest year of the Austrian record until then.
+
+A federal study of 2021 expects the usable groundwater to shrink from 5.1 to 3.9 billion m3 a year by 2050, while the public demand grows by 11 to 15 %. These years are a first look at that future.
+"""
+task = "Keep the water flowing through the dry summers without draining the rivers or the fund."
+status = "estimated"
+
+[[scenario.objective]]
+id = "summers"
+text = "Deliver at least {target} of the water demand on average over the summers from 2015 on"
+quantity = "delivered_share"
+statistic = "mean"
+seasons = ["JJA"]
+from_year = 2015
+at_least = true
+
+[[scenario.objective]]
+id = "rivers"
+text = "The ecology index of the rivers is at least {target} in autumn 2020"
+quantity = "ecology"
+statistic = "end"
+at_least = true
+
+[[scenario.objective]]
+id = "debt"
+text = "The water fund owes no more than {target} in autumn 2020"
+quantity = "debt_per_gdp"
+statistic = "end"
+at_least = false
+
+[[scenario.package]]
+id = "austria"
+target = { summers = 0.92, rivers = 0.581, debt = 0.001 }
+measured = "Passive: 0.888, ecology 0.578, reserve 0.31 % of GDP. Scripted: 0.956, 0.584, debt 0.05 %."
+
+[[scenario.package]]
+id = "ybbs-greimpersdorf"
+target = { summers = 0.85, rivers = 0.715, debt = 0.001 }
+measured = "Passive: 0.804, ecology 0.695. Scripted: 0.878, ecology 0.733; reserve in both."
+
+[[scenario.source]]
+text = "BMLUK, hydrological character of the year 2015"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/wasserbilanz/Charakteristik2015.html"
+
+[[scenario.source]]
+text = "BMLUK, water balance of 2018"
+url = "https://www.bmluk.gv.at/themen/wasser/wasser-oesterreich/hydrographie/wasserbilanz/Hydrobilanz2018.html"
+
+[[scenario.source]]
+text = "BMLUK, Wasserschatz Österreichs (2021)"
+url = "https://www.bmluk.gv.at/wasserschatz"
+
+[[scenario]]
+id = "last-ice"
+title = "The last of the ice"
+start_year = 1970
+end_year = 2100
+needs = ["glaciers"]
+briefing = """
+Between the glacier inventories of 1969 and 1998 the ice of Austria lost 0.6 % of its area a year, and 1.2 % a year after that. Around 2006 some 415 km2 were left, 44 % of the area of the Little Ice Age.
+
+A study of the Ötztal and Stubai Alps expects 2.7 % of the ice of 2017 to be left in 2100 if the world warms by 1.5 °C, and 0.4 % at 2 °C. The ice is melt water for the dry summers, and you can only save some of it together with the rest of the world.
+
+Governments come and go in these 130 years. You run the water administration and stay.
+"""
+task = "Lead by example at the climate summits, and have the supply ready for summers without melt water."
+status = "estimated"
+
+[scenario.start]
+# After the end: no election ends this scenario. Over 130 years even a liked government loses some.
+first_election_year = 2101
+source = "Game design: the player is the administration, not the government"
+
+[[scenario.objective]]
+id = "summers"
+text = "Deliver at least {target} of the water demand on average over the summers from 2070 on"
+quantity = "delivered_share"
+statistic = "mean"
+seasons = ["JJA"]
+from_year = 2070
+at_least = true
+
+[[scenario.objective]]
+id = "standing"
+text = "Your standing abroad is at least {target} on average"
+quantity = "standing"
+statistic = "mean"
+at_least = true
+
+[[scenario.package]]
+id = "austria"
+target = { summers = 0.93, standing = 50.0 }
+measured = "Passive: 0.864, standing 38. Scripted with a carbon price from 1990 (40 % of its range) and climate pledges of 2 %: 0.982, standing 61, approval 48."
+
+[[scenario.source]]
+text = "Fischer et al. 2015, Tracing glacier changes in Austria from the Little Ice Age to the present, The Cryosphere 9, 753"
+url = "https://tc.copernicus.org/articles/9/753/2015/"
+
+[[scenario.source]]
+text = "Hartl et al. 2025, Recent observations and glacier modeling point towards near-complete glacier loss in western Austria (Ötztal and Stubai mountain range) if 1.5 °C is not met, The Cryosphere 19, 1431"
+url = "https://tc.copernicus.org/articles/19/1431/2025/"

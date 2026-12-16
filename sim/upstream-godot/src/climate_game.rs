@@ -241,6 +241,11 @@ pub struct ClimateData {
 impl ClimateData {
     /// Reads `dir/climate/`; `Ok(None)` if the package has no climate directory.
     pub fn read(package_dir: &Path) -> Result<Option<Self>, String> {
+        Self::read_path(package_dir, None)
+    }
+
+    /// [`ClimateData::read`] with the emissions path `path` (an id of `available`).
+    pub fn read_path(package_dir: &Path, path: Option<&str>) -> Result<Option<Self>, String> {
         let dir = package_dir.join(DIR);
         if !dir.is_dir() {
             return Ok(None);
@@ -251,8 +256,10 @@ impl ClimateData {
         };
         let config: ClimateConfig = toml::from_str(&text("config.toml")?)
             .map_err(|e| format!("climate/config.toml: {e}"))?;
-        let baseline =
-            std::env::var(BASELINE_ENV).unwrap_or_else(|_| config.scenario.baseline.clone());
+        let baseline = path
+            .map(str::to_string)
+            .or_else(|| std::env::var(BASELINE_ENV).ok())
+            .unwrap_or_else(|| config.scenario.baseline.clone());
         if !config.scenario.available.contains(&baseline) {
             return Err(format!(
                 "baseline {baseline:?} is not one of {:?}",
@@ -408,6 +415,12 @@ pub struct ClimateGame {
     /// The weather generator of the package; without it the campaign ends with the record.
     weather: Option<Continuation>,
     history_cache: RefCell<Option<(HistoryKey, History)>>,
+    /// Last game year that can be played ([`HORIZON_YEAR`], later in the free play).
+    last_playable: i32,
+    /// Sandbox lever: warming added to the weather of every season from now on, K, and the
+    /// offsets already in the record days of the package (first index, end index, K).
+    warming_offset_k: f64,
+    applied_offsets: Vec<(usize, usize, f64)>,
 }
 
 /// Daily forcing of years for the preview ensembles: `[year][day][unit]`.
@@ -570,6 +583,9 @@ impl ClimateGame {
             summits: Vec::new(),
             weather,
             history_cache: RefCell::new(None),
+            last_playable: HORIZON_YEAR,
+            warming_offset_k: 0.0,
+            applied_offsets: Vec::new(),
             cfg,
         })
     }
@@ -639,7 +655,90 @@ impl ClimateGame {
 
     /// Whether a season that starts on `date` can be played (generated) after the record.
     pub fn can_run(&self, date: Date) -> bool {
-        self.has_generator() && date.season_year() <= HORIZON_YEAR
+        self.has_generator() && date.season_year() <= self.last_playable
+    }
+
+    /// Whether the season that starts on `date` lies beyond the simulated climate.
+    pub fn past_horizon(&self, date: Option<Date>) -> bool {
+        self.has_generator() && date.is_some_and(|d| d.season_year() > self.last_playable)
+    }
+
+    /// Last game year that can be played.
+    pub fn last_playable_year(&self) -> i32 {
+        self.last_playable
+    }
+
+    /// Lets the climate run on to `year` (free play, sandbox): after the last year of the
+    /// emission tables the world's emissions stay at their last value.
+    pub fn extend_horizon(&mut self, year: i32) {
+        self.last_playable = self.last_playable.max(year);
+        for engine in [&mut self.engine, &mut self.base, &mut self.real] {
+            engine.ledger_mut().hold_baseline_until(year);
+        }
+    }
+
+    /// Sandbox lever: warming added to the weather from the next season on, K. It acts through
+    /// the same patterns per kelvin as the warming of the engine, on record days too; the
+    /// engine, the CO2 and the global temperature shown do not change.
+    pub fn set_warming_offset(&mut self, k: f64) {
+        if k != self.warming_offset_k {
+            self.warming_offset_k = k;
+            self.history_cache.borrow_mut().take();
+        }
+    }
+
+    pub fn warming_offset_k(&self) -> f64 {
+        self.warming_offset_k
+    }
+
+    /// Offset already in the stored weather of day `index`, K.
+    fn offset_in(&self, index: usize) -> f64 {
+        self.applied_offsets
+            .iter()
+            .find(|(a, b, _)| (*a..*b).contains(&index))
+            .map_or(0.0, |(_, _, k)| *k)
+    }
+
+    /// Warms the record days of the coming season (package days `from` to the day before
+    /// `end_exclusive`) by the sandbox offset; generated days get it in [`ClimateGame::extend`].
+    pub fn warm_record_days(&mut self, package: &mut Package, from: usize, end_exclusive: Date) {
+        if self.warming_offset_k == 0.0 {
+            return;
+        }
+        let end = end_exclusive.min(self.record_end.next_day());
+        let days = package.dates[from..].iter().take_while(|d| **d < end);
+        let to = from + days.count();
+        let per_day = package.units() * VARIABLES;
+        for d in from..to {
+            let month = package.dates[d].month as u8;
+            time::warm_values(
+                &mut package.forcing[d * per_day..(d + 1) * per_day],
+                month,
+                &self.perturbation,
+                self.warming_offset_k,
+            );
+        }
+        if to > from {
+            self.applied_offsets.push((from, to, self.warming_offset_k));
+            self.history_cache.borrow_mut().take();
+        }
+    }
+
+    /// Puts the sandbox offsets back into the record days of a package read from its files (a
+    /// loaded save): the same sums as when the seasons were played.
+    pub fn restore_offsets(&self, package: &mut Package) {
+        let per_day = package.units() * VARIABLES;
+        for &(from, to, k) in &self.applied_offsets {
+            for d in from..to {
+                let month = package.dates[d].month as u8;
+                time::warm_values(
+                    &mut package.forcing[d * per_day..(d + 1) * per_day],
+                    month,
+                    &self.perturbation,
+                    k,
+                );
+            }
+        }
     }
 
     // ----- emissions -------------------------------------------------------------------------
@@ -697,8 +796,8 @@ impl ClimateGame {
     pub fn ensure_year(&mut self, year: i32) -> Result<(), String> {
         while self.engine.next_year() <= year {
             let y = self.engine.next_year();
-            if y > self.horizon_year() {
-                return Err(format!("the climate runs to {} only", self.horizon_year()));
+            if y > self.last_playable {
+                return Err(format!("the climate runs to {} only", self.last_playable));
             }
             let glide = self.cfg.summit.glide;
             for a in &mut self.ai {
@@ -860,7 +959,7 @@ impl ClimateGame {
             }
             let year = next.season_year();
             self.ensure_year(year)?;
-            let dt = self.warming_of_generated(year)?;
+            let dt = self.warming_of_generated(year)? + self.warming_offset_k;
             let cont = self
                 .weather
                 .as_mut()
@@ -913,7 +1012,7 @@ impl ClimateGame {
             return Ok(h.clone());
         }
         let history = if reaches_past_record {
-            let dt = self.warming_of_generated(year)?;
+            let dt = self.warming_of_generated(year)? + self.warming_offset_k;
             self.weather
                 .as_ref()
                 .expect("has generator")
@@ -966,7 +1065,9 @@ impl ClimateGame {
             let dt = self
                 .warming
                 .warming_for_day(date.year, game_year)
-                .unwrap_or(0.0);
+                .unwrap_or(0.0)
+                + self.warming_offset_k
+                - self.offset_in(d);
             let mut values = package.forcing[d * per_day..(d + 1) * per_day].to_vec();
             time::warm_values(&mut values, date.month as u8, &self.perturbation, dt);
             years.last_mut().expect("pushed").push(package.forcing_from(
@@ -1147,20 +1248,39 @@ impl ClimateGame {
 /// Attaches the climate of the package in `package_dir` to the game, if the package has climate
 /// files, and runs the engine for the first game year.
 pub fn attach(game: &mut crate::game::Game, package_dir: &Path) -> Result<(), String> {
+    attach_path(game, package_dir, None)
+}
+
+/// [`attach`] on another emissions path of the package (`None`: the package's, or the
+/// environment override).
+pub fn attach_path(
+    game: &mut crate::game::Game,
+    package_dir: &Path,
+    path: Option<&str>,
+) -> Result<(), String> {
     let (units, start, end) = {
         let p = game.package();
-        let first = *p.dates.first().ok_or("no forcing days")?;
+        let start = p.campaign_start().ok_or("no forcing days")?;
         (
             p.units(),
-            first.season_start_on_or_after().season_year(),
+            start.season_year(),
             *p.dates.last().expect("not empty"),
         )
     };
-    if let Some(mut climate) = ClimateGame::load(package_dir, units, start, end)? {
+    let data = ClimateData::read_path(package_dir, path)?;
+    if let Some(mut climate) = data
+        .map(|d| ClimateGame::new(d, units, start, end))
+        .transpose()?
+    {
         climate.ensure_year(start)?;
         game.climate = Some(climate);
     }
     Ok(())
+}
+
+/// Last playable year of a save made before the free play existed.
+fn horizon() -> i32 {
+    HORIZON_YEAR
 }
 
 upstream_sim::snapshot! { ClimateGame {
@@ -1181,6 +1301,9 @@ upstream_sim::snapshot! { ClimateGame {
         summit_open: bool,
         pledge_plan: Option<f64>,
         summits: Vec<SummitRecord>,
+        #[serde(default = "horizon")] last_playable: i32,
+        #[serde(default)] warming_offset_k: f64,
+        #[serde(default)] applied_offsets: Vec<(usize, usize, f64)>,
     }
     nested { weather: Option<Continuation> }
     fixed { cfg, start_year, record_end, observed, co2_observed, params, perturbation }

@@ -11,7 +11,7 @@ Code:
 | `sim/upstream-sim/src/snapshot.rs` | Trait `Snapshot` and macro `snapshot!`: which fields of a model are state and which are static data. Knows no file format and no engine |
 | `sim/upstream-godot/src/save.rs` | The file: header, state, checksum, atomic write, checks before a load |
 | `sim/upstream-godot/src/save_api.rs` | GDScript face (`UpstreamActions.save_campaign`, `save_result`, `save_header`, `check_save`, `start_load_save`, `loaded_save`, `unload`) |
-| `Campaign::load_or_resume` (`actions.rs`), `Game::unspun` (`game.rs`) | Build the campaign of a save from the package without simulating, then put the state in |
+| `Campaign::resume_run` (`actions/run.rs`), `Campaign::load_from` (`actions.rs`), `Game::unspun` (`game.rs`) | Build the campaign of a save from the package without simulating, then put the state in |
 | `sim/upstream-godot/src/bin/save_check.rs` | Compares a loaded campaign in a new process with the uninterrupted one; times and sizes |
 | `frontend/scripts/save_store.gd`, `save_list.gd`, `saves.gd`, `start_screen.gd` | Files and kinds of saves, the list, the window with the keys and the automatic save, the start screen |
 
@@ -27,6 +27,7 @@ record, parameters, demand, rules, the trained weather generator. The save holds
 - the climate of the game (world emissions, the three FaIR runs, summits, pledges) and the state of the weather generator.
   Of the weather generated after the record only the last two days are kept, because nothing reads older ones; they come
   back as gaps (NaN);
+- mode, objectives, score history, decisions and end of the run (`docs/modules/modes.md`, section 5);
 - the player's knowledge, stations and last observation;
 - the state of the interface: the histories of the charts, the map view, the front pages and views already seen.
 
@@ -70,7 +71,8 @@ bands of two glaciers in one unit change places when one sinks below the other. 
 3. **State that is set when the campaign starts** (a goal, a scenario, a sandbox option): save it as in 1 or 2. The load builds
    the campaign with default options and the saved value replaces them, so nothing else is needed, unless the option
    changes `fixed` data or the structure of the basin (number of units, a layer switched on). Such an option has to be in
-   `SaveHeader` and be passed to `Campaign::load_or_resume`, as region and seed are.
+   `SaveHeader` and be passed to `Campaign::resume_run`, as region, seed and the setup of the run (start year, emissions
+   path) are.
 4. **To the save windows:** add the field to `SaveHeader` and to `header_dict` (`save_api.rs`). Older files give its default.
 5. **State of the interface:** add it to `save_state` and `restore_state` of the script (plain data only, no objects) and, for a new
    script, to `interface_state` and `_restore_interface` in `main.gd`.
@@ -109,6 +111,8 @@ The file is written completely under a temporary name beside the target, synchro
 cargo run --release -p upstream-godot --bin save_check -- compare data/export/ybbs-opponitz 300 20
 ```
 
+(a fifth argument `campaign:YEAR`, `scenario:ID` or `sandbox` picks the run)
+
 plays 300 seasons with orders, laws, research and stations, saves with an open plan, plays 20 more, lets a new process load the
 file and play the same 20, and compares checksums per season: the daily outflow of every unit, the country state, the
 score, the derived facts and the whole state of campaign, game and basin. `UPSTREAM_COMPUTE=cpu|gpu` sets the
@@ -136,10 +140,12 @@ the two paths (`docs/modules/gpu.md`).
 
 ## 6. In the game
 
-- **Start screen** (interactive games): Continue (the newest save that can be loaded), New campaign, Load a campaign.
+- **Start screen** (interactive games): Continue (the newest save that can be loaded and has not ended), New game (campaign,
+  scenario or sandbox), Load a campaign.
 - **Saves** (top bar): save under a name, overwrite or delete after a question, load. A name that is taken asks first.
-- **F5** quick save (one per map), **F9** quick load (asks, because the running campaign is dropped), **Esc** closes the window.
-- **Automatic save** when a new year begins, three files per map in rotation. Automated runs do not write any
+- **F5** quick save (one per map and mode), **F9** quick load (asks, because the running campaign is dropped), **Esc** closes the window.
+- **Automatic save** when a new year begins, three files per map and mode in rotation, so that a
+  scenario or the sandbox does not replace the saves of the campaign. Automated runs do not write any
   (`UPSTREAM_AUTOSAVE=1` switches it on).
 - The files lie in `user://saves` (Linux: `~/.local/share/godot/app_userdata/<project>/saves`).
 

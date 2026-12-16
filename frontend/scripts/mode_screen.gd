@@ -1,0 +1,263 @@
+extends VBoxContainer
+## New game: the mode of the run (docs/modules/modes.md), a part of the start screen
+## (start_screen.gd). Three pages: a campaign of a chosen
+## length, a scenario of the region with its briefing and sources, or the sandbox with its levers.
+## The offers come from the rule tables through `UpstreamActions.modes_info`; this script holds no
+## rules. It emits `chosen` with the dictionary of `UpstreamActions.configure_run`.
+##
+## Environment variables:
+##   UPSTREAM_MODE=campaign:YEAR | scenario:ID | sandbox[:key=value,...]  start without asking; the
+##       keys of the sandbox are those of configure_run (warming_k, demand_factor, emissions_path,
+##       free_money, free_capital, all_knowledge)
+##   UPSTREAM_MODE=ask[:campaign|scenario|sandbox]  open the start screen at New game, also in automated
+##       runs; with UPSTREAM_SCREENSHOT the screen is saved and the game quits
+
+const Style := preload("res://scripts/style.gd")
+const ENV_VAR := "UPSTREAM_MODE"
+const PAGES := [["campaign", "Campaign"], ["scenario", "Scenarios"], ["sandbox", "Sandbox"]]
+const PAGE_SIZE := Vector2(980, 440)
+const WARMING_STEP := 0.1
+const DEMAND_STEP := 0.25
+
+signal chosen(setup: Dictionary)
+
+var _info := {}
+var _buttons := {}
+var _page: VBoxContainer
+var _scenario := ""
+var _levers := {}
+
+
+## The choice of the environment: {} for none or for `ask`.
+static func from_env() -> Dictionary:
+	var parts := OS.get_environment(ENV_VAR).split(":", true, 1)
+	var value := parts[1] if parts.size() > 1 else ""
+	match parts[0]:
+		"campaign":
+			return {"mode": "campaign", "end_year": int(value)}
+		"scenario":
+			return {"mode": "scenario", "scenario": value}
+		"sandbox":
+			var out := {"mode": "sandbox"}
+			for entry in value.split(",", false):
+				var kv := entry.split("=")
+				if kv.size() == 2:
+					out[kv[0]] = kv[1] == "1" if kv[0] in ["free_money", "free_capital", "all_knowledge"] else (kv[1] if kv[0] == "emissions_path" else float(kv[1]))
+			return out
+	return {}
+
+
+static func asked() -> bool:
+	return OS.get_environment(ENV_VAR).begins_with("ask")
+
+
+func setup(info: Dictionary) -> void:
+	_info = info
+	add_theme_constant_override("separation", Style.SPACE_2)
+	var tabs := HBoxContainer.new()
+	tabs.add_theme_constant_override("separation", Style.SPACE_2)
+	add_child(tabs)
+	for p in PAGES:
+		var b := Button.new()
+		b.text = p[1]
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(130, 34)
+		b.pressed.connect(show_page.bind(p[0]))
+		tabs.add_child(b)
+		_buttons[p[0]] = b
+	Style.gap(self, Style.SPACE_1)
+	_page = VBoxContainer.new()
+	_page.custom_minimum_size = PAGE_SIZE
+	_page.add_theme_constant_override("separation", Style.SPACE_3)
+	add_child(_page)
+	var first := OS.get_environment(ENV_VAR).get_slice(":", 1) if asked() and ":" in OS.get_environment(ENV_VAR) else "campaign"
+	show_page(first if _buttons.has(first) else "campaign")
+
+
+func show_page(id: String) -> void:
+	for k in _buttons:
+		_buttons[k].set_pressed_no_signal(k == id)
+	for c in _page.get_children():
+		_page.remove_child(c)
+		c.queue_free()
+	match id:
+		"campaign":
+			_campaign()
+		"scenario":
+			_scenarios()
+		"sandbox":
+			_sandbox()
+
+
+func _choose(setup_dict: Dictionary) -> void:
+	chosen.emit(setup_dict)
+
+
+func _play_button(parent: Control, text: String, setup_dict: Callable, primary := true) -> Button:
+	var b := Button.new()
+	b.text = text
+	if primary:
+		b.theme_type_variation = "PrimaryButton"
+	b.custom_minimum_size = Vector2(130, 34)
+	b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	b.pressed.connect(func(): _choose(setup_dict.call()))
+	parent.add_child(b)
+	return b
+
+
+# ---------------------------------------------------------------------------------------------
+# Campaign
+# ---------------------------------------------------------------------------------------------
+
+func _campaign() -> void:
+	Style.text(_page, "Run the water administration from %d on. At the end you get a score for safe drinking water, living rivers, sound finances and standing abroad, and a debrief of what happened and why. You can lose office on the way; after a completed campaign you may play on without a score." % _info["first_year"], "body", true)
+	var rows: Array = _info["campaigns"].duplicate()
+	rows.sort_custom(func(a, b): return a["end_year"] > b["end_year"])
+	for i in rows.size():
+		var c: Dictionary = rows[i]
+		var card := PanelContainer.new()
+		card.add_theme_stylebox_override("panel", Style.ink_box(Style.PAPER_PANEL, Style.INK_3, 1.2, 0, Style.SPACE_3))
+		_page.add_child(card)
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", Style.SPACE_4)
+		card.add_child(row)
+		var text := VBoxContainer.new()
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(text)
+		Style.text(text, "%d to %d" % [_info["first_year"], c["end_year"]], "title")
+		Style.text(text, "%d seasons. %s" % [(c["end_year"] - _info["first_year"] + 1) * 4 - 1, c["note"]], "small", true)
+		var year: int = c["end_year"]
+		_play_button(row, "Play", func(): return {"mode": "campaign", "end_year": year}, i == 0)
+
+
+# ---------------------------------------------------------------------------------------------
+# Scenarios
+# ---------------------------------------------------------------------------------------------
+
+func _scenarios() -> void:
+	var list: Array = _info["scenarios"]
+	if list.is_empty():
+		Style.text(_page, "This region has no scenarios.", "body", true)
+		return
+	if _scenario == "":
+		_scenario = list[0]["id"]
+		for s in list:
+			if s["blocked"] == "":
+				_scenario = s["id"]
+				break
+	var row := HBoxContainer.new()
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	row.add_theme_constant_override("separation", Style.SPACE_4)
+	_page.add_child(row)
+	var left := VBoxContainer.new()
+	left.custom_minimum_size = Vector2(290, 0)
+	left.add_theme_constant_override("separation", Style.SPACE_1)
+	row.add_child(left)
+	var shown := {}
+	for s in list:
+		var b := Button.new()
+		b.toggle_mode = true
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.text = "%s\n%d to %d%s" % [s["title"], s["start_year"], s["end_year"], "" if s["blocked"] == "" else " · other map needed"]
+		b.set_pressed_no_signal(s["id"] == _scenario)
+		var id: String = s["id"]
+		b.pressed.connect(func():
+			_scenario = id
+			show_page("scenario"))
+		left.add_child(b)
+		if id == _scenario:
+			shown = s
+	Style.vrule(row, Style.RULE)
+	var side := VBoxContainer.new()
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	side.add_theme_constant_override("separation", Style.SPACE_2)
+	row.add_child(side)
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side.add_child(scroll)
+	var text := VBoxContainer.new()
+	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	text.add_theme_constant_override("separation", Style.SPACE_2)
+	scroll.add_child(text)
+	Style.text(text, "Spring %d to autumn %d" % [shown["start_year"], shown["end_year"]], "kicker")
+	Style.text(text, shown["title"], "headline", true)
+	Style.text(text, shown["briefing"], "story", true)
+	Style.gap(text, Style.SPACE_1)
+	Style.text(text, "Your task", "title")
+	Style.text(text, shown["task"], "body", true)
+	for o in shown["objectives"]:
+		Style.text(text, "– " + o, "body", true)
+	Style.text(text, "Sources: " + "; ".join(shown["sources"].map(func(s): return s["text"])) + ".", "caption", true)
+	var foot := HBoxContainer.new()
+	foot.add_theme_constant_override("separation", Style.SPACE_3)
+	side.add_child(foot)
+	var why := Style.text(foot, shown["blocked"], "small", true, Style.CAUTION)
+	why.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var id: String = shown["id"]
+	var play := _play_button(foot, "Play", func(): return {"mode": "scenario", "scenario": id})
+	play.disabled = shown["blocked"] != ""
+
+
+# ---------------------------------------------------------------------------------------------
+# Sandbox
+# ---------------------------------------------------------------------------------------------
+
+func _sandbox() -> void:
+	var b: Dictionary = _info["sandbox"]
+	if _levers.is_empty():
+		_levers = {"mode": "sandbox", "warming_k": 0.0, "demand_factor": 1.0, "emissions_path": "", "free_money": true, "free_capital": true, "all_knowledge": false}
+	Style.text(_page, "Nothing ends the game before %d and nothing is scored. Set the world, then watch how the water responds. Warming, demand, money and political capital can be changed later in the Run window; the emissions path and the knowledge are fixed at the start." % b["last_year"], "body", true)
+	var grid := GridContainer.new()
+	grid.columns = 3
+	grid.add_theme_constant_override("h_separation", Style.SPACE_4)
+	grid.add_theme_constant_override("v_separation", Style.SPACE_3)
+	_page.add_child(grid)
+	lever_slider(grid, "Extra warming", b["warming_min_k"], b["warming_max_k"], WARMING_STEP, _levers["warming_k"],
+		func(v): return "%+.1f °C on every day of the weather" % v, func(v): _levers["warming_k"] = v)
+	lever_slider(grid, "Water demand", b["demand_min"], b["demand_max"], DEMAND_STEP, _levers["demand_factor"],
+		func(v): return "%.2f times the demand of the record" % v, func(v): _levers["demand_factor"] = v)
+	if not b["paths"].is_empty():
+		Style.text(grid, "World emissions", "label")
+		var options := OptionButton.new()
+		options.custom_minimum_size = Vector2(360, 0)
+		options.add_item("As the world acts (energy model)")
+		for p in b["paths"]:
+			options.add_item(p["name"])
+			if p["id"] == _levers["emissions_path"]:
+				options.select(options.item_count - 1)
+		options.item_selected.connect(func(i): _levers["emissions_path"] = "" if i == 0 else b["paths"][i - 1]["id"])
+		grid.add_child(options)
+		Style.text(grid, "a fixed path of the climate projections", "small")
+	for c in [["free_money", "Free money", "building and laws cost nothing"], ["free_capital", "Free political capital", "any law can be passed at once"], ["all_knowledge", "All knowledge", "every technology and view from the start"]]:
+		Style.text(grid, c[1], "label")
+		var check := CheckBox.new()
+		check.text = "on"
+		check.button_pressed = _levers[c[0]]
+		var key: String = c[0]
+		check.toggled.connect(func(on): _levers[key] = on)
+		grid.add_child(check)
+		Style.text(grid, c[2], "small")
+	Style.text(_page, b["note"], "caption", true)
+	var foot := HBoxContainer.new()
+	foot.alignment = BoxContainer.ALIGNMENT_END
+	_page.add_child(foot)
+	_play_button(foot, "Play", func(): return _levers.duplicate())
+
+
+## A lever of the sandbox in a grid of three columns: name, slider, value in words (also used by the
+## Run window, debrief.gd).
+static func lever_slider(grid: GridContainer, name: String, low: float, high: float, step: float, value: float, words: Callable, changed: Callable) -> void:
+	Style.text(grid, name, "label")
+	var s := HSlider.new()
+	s.min_value = low
+	s.max_value = high
+	s.step = step
+	s.value = value
+	s.custom_minimum_size = Vector2(360, 24)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	grid.add_child(s)
+	var t := Style.text(grid, words.call(value), "small")
+	s.value_changed.connect(func(v):
+		t.text = words.call(v)
+		changed.call(v))

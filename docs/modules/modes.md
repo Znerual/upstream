@@ -1,0 +1,209 @@
+# Modes of a run: campaign, scenarios, sandbox, debrief (design.md 3.8)
+
+Code: `sim/upstream-game/src/modes.rs` (rules, score, objectives, the record of a run),
+`sim/upstream-game/src/turn.rs` (completion, no loss), `sim/upstream-godot/src/start.rs` (start in another year),
+`sim/upstream-godot/src/actions/run.rs` (the run of a `Campaign`), `actions/debrief.rs` (texts), `modes_api.rs`
+(`UpstreamActions`), `frontend/scripts/mode_screen.gd` (New game, a part of `start_screen.gd`), `run_panel.gd` (strip and debrief).
+Tables: `regions/common/modes.toml` (lengths, score, grades, start rules, sandbox ranges) and
+`regions/<region>/scenarios.toml` (scenarios and the measured reference campaigns). Neither table changes the
+hydrology, so neither is part of the key of the flood-record cache.
+
+## 1. Campaign and score
+
+A campaign runs from the first spring of the record to the autumn of its end year (2000, 2050 or 2100; `[[campaign]]`).
+With that season the status is `Completed`. A loss in the same season counts as a loss. After a completed run the
+player may go on as free play: no loss, no score, and the end with its score stays as it was. Free play and the
+sandbox go to 2150 (`[free_play]`); after the emission tables end in 2100 the emissions of the world stay at their last
+value and the climate model runs on.
+
+The score is 0 to 100 points: for each component the mean over the seasons played, mapped between two anchors, times
+its weight.
+
+| Component | Quantity | 0 at | Full at | Weight |
+|---|---|---|---|---|
+| Safe drinking water | share of the people with safe water (the person-years are shown) | 90 % | 100 % | 35 |
+| Living rivers | ecology index of the rivers | 0.40 | 0.80 | 30 |
+| Sound finances | net debt over the annual GDP | 2 % | 0 | 10 |
+| Standing abroad | standing in climate diplomacy | 0 | 100 | 25 |
+
+Weights and anchors are game design. They cover the range that the Austrian packages reach.
+
+### Grades
+
+Maps differ in what a player can reach: without any decision the Ybbs at Opponitz gets 73.7 points to 2100 and the
+whole of Austria far fewer. A fixed boundary would grade the map, not the player. The grade is therefore the position of
+the score between two measured runs of the same package and length (`[[reference]]`):
+
+- **passive** (0): no decision at all;
+- **scripted** (1): the strategy `steady` of `sim/upstream-godot/examples/modes_run.rs`: residual flow at 70 % of the
+  strict rule, a water charge at 30 % of its range, then every season the orders with the highest value per euro among
+  drinking-water treatment, wastewater treatment, fish passes, buffer strips, wells and reservoirs where the supply
+  fails, with 15 % of the room below a debt of 0.1 % of GDP.
+
+Excellent from 1.0, good from 0.6, fair from 0.25, else poor. A passive run is poor by construction. A lost run gets its
+score but no grade. Packages without a reference use `[default_reference]`.
+
+| Package | To | Passive | Scripted |
+|---|---|---:|---:|
+| Ybbs at Greimpersdorf | 2000 | 66.6 | 71.0 |
+| | 2050 | 70.2 | 74.9 |
+| | 2100 | 69.4 | 74.8 |
+| Ybbs at Opponitz | 2000 | 70.8 | 72.7 |
+| | 2050 | 74.2 | 76.3 |
+| | 2100 | 73.7 | 75.9 |
+| Austria | 2000 | 38.4 | 40.1 |
+| | 2050 | 36.4 | 41.9 |
+| | 2100 | 36.9 | 42.9 |
+
+On the Ybbs seeds 1 to 3 agree within 0.1 point; Austria was measured with seed 1.
+
+**A change of the hydrology, the ecology, the society rules or a package moves these numbers and the targets of the
+scenarios.** The combined pressure index of 2026-12-15 raised the ecology index of the Ybbs by 0.05 to 0.08, and four
+scenarios were won without a decision until their targets were set again. `smoke_modes.gd` fails when one order wins the
+shortest scenario of the package. To measure again:
+
+```
+UPSTREAM_DEV_KEEP_OFFICE=1 UPSTREAM_COMPUTE=cpu cargo run --release -p upstream-godot --example modes_run -- \
+    data/export/ybbs-opponitz campaign:2100 steady 1,2,3
+```
+
+The run prints the points at every campaign length. `UPSTREAM_DEV_KEEP_OFFICE=1` plays on after a lost election, so that
+the whole length is measured.
+
+What does not pay in points, measured on the Ybbs at Greimpersdorf to 2100 before the combined pressure index of the
+ecology (passive 64.1 then): municipal grants at 45 % of
+the range (56.8, the fund goes into debt), the renewables programme from 2012 (59.6; from 1950 it costs about 1.1 billion
+EUR a season), climate pledges without a law that cuts emissions (60.6, missed pledges cost standing).
+
+### Elections
+
+An election is a draw: the chance to win is a logistic function of the approval (`[election]` in
+`regions/common/rules.toml`), 94 % at an approval of 67. Over the about 32 elections to 2100 a good government therefore
+still loses about twice on average. In the measured seeds 1 to 3 one or two elections were lost to 2100 in every run,
+in the same years with and without a strategy. On Austria, with a mean approval of 50 (passive) and 58 (scripted), seed 1
+loses seven and five elections to 2100. This rule was not changed here; until it is, most full campaigns end at
+a ballot box. The seed of a run used to be fixed at 1, which lost the election of 1974 in every game; a game that a person
+starts now draws a new seed (`RunSetup::seed`), automated runs keep 1.
+
+## 2. Scenarios
+
+A scenario (`[[scenario]]`) has a start and an end year, a briefing with sources, a task, objectives, starting
+conditions and the packages it is balanced for. An objective takes a quantity (`safe_share`, `served_share`,
+`delivered_share`, `ecology`, `debt_meur`, `debt_per_gdp`, `standing`, `approval`, `deaths_per_100k`,
+`flood_damage_meur`, `glacier_km2`), a statistic (`end`, `mean`, `min`, `max`, `sum`), optionally the seasons and the
+first year that count, and a direction. The threshold is set per package. The scenario is won when every
+objective is met at the end. The format names no place, so another region writes its own file.
+
+The scenarios of Austria and what the two headless runs reached (seed 1; thresholds lie between them):
+
+| Scenario | Package | Objective | Target | Passive | Scripted |
+|---|---|---|---:|---:|---:|
+| Water for the recovery, 1950-1970 | Austria | safe water, share of the people | 91.16 % | 91.08 % | 91.19 % |
+| | | ecology index | 0.563 | 0.559 | 0.566 |
+| | | debt, share of the GDP, at most | 0.32 % | 0.37 % | 0.27 % |
+| | Greimpersdorf | safe water | 95.8 % | 95.2 % | 96.4 % |
+| | | ecology index | 0.705 | 0.686 | 0.726 |
+| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
+| The rivers come back, 1970-1991 | Austria | ecology index | 0.579 | 0.575 | 0.582 |
+| | Greimpersdorf | ecology index | 0.715 | 0.695 | 0.733 |
+| | Opponitz | ecology index | 0.735 | 0.718 | 0.750 |
+| The floods of 2002 to 2013, 1998-2013 | Austria | damage in all, million EUR, at most | 5,500 | 5,882 | 5,218 |
+| | Greimpersdorf | damage in all, million EUR, at most | 600 | 1,892 | 34 |
+| The summer of 2003, 2000-2005 | Austria | demand delivered, worst summer | 87.5 % | 84.5 % | 90.1 % |
+| | Greimpersdorf | demand delivered, worst summer | 75 % | 69.9 % | 77.8 % |
+| The dry years, 2012-2020 | Austria | demand delivered, mean summer | 92 % | 88.8 % | 95.6 % |
+| | | ecology index | 0.581 | 0.578 | 0.584 |
+| | Greimpersdorf | demand delivered, mean summer | 85 % | 80.4 % | 87.8 % |
+| | | ecology index | 0.715 | 0.695 | 0.733 |
+| The last of the ice, 1970-2100 | Austria | demand delivered, mean summer from 2070 | 93 % | 86.4 % | 98.2 % |
+| | | standing abroad, mean | 50 | 38 | 61 |
+
+Every scenario but the last also limits the debt, which the scripted runs keep. The strategy is `steady`, with three
+exceptions: the last of the ice adds a carbon price from 1990 and pledges of 2 %, which it keeps (pledges of 5 % and
+more are missed and cost standing); the floods take levees and the two laws; and the recovery of Austria takes three laws (residual flow, municipal
+grants 10 points higher, levy at 60 % of its range), because the fund of the country has no room for building before 1970.
+
+With elections on, no passive run won with any of six seeds on the Ybbs, nor with the one seed played on Austria. The
+scripted strategy won 3 to 6 of 6 on the Ybbs and 1 to 2 of 3 (recovery: 4 of 6) on Austria, and lost all others at an
+election (`docs/validation.md`, 2026-12-15).
+
+The targets are set for the game, not history: the model does not reproduce the historic damage or supply of a single
+year exactly (`docs/validation.md`).
+
+### Start in another year
+
+The forcing of a package holds every day of the record. For a start year the model spins up on the calendar year three
+years before it (`lead_years`), runs the observed days up to 1 March of the start year, and then begins. Soils, snow,
+rivers, lakes and shallow aquifers so carry the real weather before the start. Population, connections, networks,
+wastewater plants, land cover and industry follow the historical tables of the year. The flood statistics and previews
+still read the whole record.
+
+What the code cannot supply, and what is done instead:
+
+- the spin-up takes the weather of one year as the climate before the lead-in;
+- nitrate in the groundwater and phosphorus in the lakes start at the level of the lead-in year's loads, without an older
+  legacy;
+- glaciers start from the inventory of the package (about 1969) whatever the start year, so the glacier scenario starts
+  in 1970;
+- the research of the start year is every node whose real first year is at least five years past
+  (`knowledge_lag_years`); no stations stand unless the scenario lists them;
+- the fund starts without debt or reserve and the laws at their defaults, unless the scenario sets them: no game was
+  played before the start, and no series of the fund exists;
+- the start must lie in the record (no start after 2023);
+- elections follow the interval of the country from the start year, unless the scenario gives `first_election_year`. The
+  recovery does: the grand coalition of Austria stayed in office until the election of 1966, so no earlier election
+  can end the run. The last of the ice has none: over 130 years a government with an approval of 58 loses about four on average,
+  so the player there is the administration.
+
+## 3. Sandbox
+
+No loss and no score; the top bar, the strip and the Run window say Sandbox. Levers:
+
+| Lever | Range | What it does |
+|---|---|---|
+| Extra warming | -1 to +4 K | added to the warming of every season through the regional patterns per kelvin of the climate model; the CO2 level, the global temperature shown and the flood design statistics do not follow it |
+| Water demand | 0.25 to 20 times | factor on every demand |
+| World emissions | energy model, SSP1-2.6, SSP2-4.5 or SSP3-7.0 | baseline of the world; fixed at the start |
+| Free money | on, off | the fund never keeps a debt |
+| Free political capital | on, off | the capital is full every season |
+| All knowledge | on, off | every node of the knowledge tree; fixed at the start |
+
+A collapse of the Atlantic circulation and a cleared Amazon (`docs/brainstorm/game-loop.md`) are not offered: the model
+has no such process.
+
+## 4. Debrief
+
+The Run window shows, after the end and as a running record before it:
+
+- why a run was lost: the last event and what led to it (approval causes of the last two years, shortages, floods, debt;
+  the reserve and the shortage of the capital; deaths and safe share), or for a scenario each missed objective with
+  the season that cost most;
+- the score, its four parts and the two reference runs; the parts and the approval over time;
+- the events of the run (the largest flood of a season stands for all);
+- the decisions. A decision whose preview was open before the order keeps the preview's range, and the debrief sets
+  the value that came beside it. The actual value contains everything else that happened (other measures, weather,
+  growth), so "outside the preview" is not proof of a wrong preview;
+- treaty violations of neighbours that nothing measured.
+
+## 5. Saved runs
+
+`RunState` (`Campaign::run().state`) holds everything a run adds to a campaign: `setup` (`RunSetup`: mode, scenario,
+years, seed, `SandboxLevers`), `phase`, `end` (`RunEnd`), `samples` (the score history), `decisions`, `violations` and
+`log`. With the previews of the open turn and the decisions still under construction it is part of every save
+(`Snapshot` of `Run`, `docs/modules/save.md`). The start year and the emissions path decide how the campaign is built, so
+`RunSetup` also stands in the header of the save; `Campaign::resume_run` reads it from there. The horizon of the free
+play and the warming of the sandbox are state of `ClimateGame`.
+
+- The list of saves and Continue name the mode ("Scenario: ...", "Sandbox, no score", "Campaign to 2100").
+- A finished run writes no automatic save and is never offered by Continue; loaded from the list it opens with its
+  debrief and stays finished until the player goes on without a score.
+- Continue offers the newest automatic save before the end, if there is one: the last year of a lost run can be
+  played again.
+- A save made before the modes existed loads as the campaign to the last length; its score history starts with the load.
+
+## 6. Checks
+
+Rust: `modes_tests.rs`, `actions/run_tests.rs`, `actions/debrief.rs`. Game: `frontend/scripts/smoke_modes.gd` in
+`frontend/check.sh` plays the shortest scenario of the package to its end, reads the debrief, goes on as free play and
+starts a sandbox. `save_checks.gd` saves a scenario on its way and at its end, and a sandbox, and loads them again.
+`save_check compare PACKAGE BEFORE AFTER scenario:ID|sandbox` compares every number of a loaded run.

@@ -45,6 +45,8 @@ pub struct CampaignSpec {
     pub region: String,
     pub seed: u64,
     pub demand_stress: f64,
+    /// Mode of the run (`UpstreamActions.configure_run`); the default is the full campaign.
+    pub run: upstream_game::modes::RunSetup,
 }
 
 /// A loaded package.
@@ -70,7 +72,7 @@ pub(crate) fn load(spec: &LoadSpec, progress: &Progress) -> Result<Loaded, Strin
     let (campaign, mut game, source) = match &spec.campaign {
         Some(c) => {
             let (mut campaign, game) =
-                Campaign::load_with_progress(dir, &c.regions_dir, &c.region, c.seed, progress)?;
+                Campaign::load_run(dir, &c.regions_dir, &c.region, c.seed, &c.run, progress)?;
             if c.demand_stress > 0.0 {
                 campaign.set_demand_stress(c.demand_stress);
             }

@@ -77,6 +77,38 @@ pub fn flood_statistics(
         .collect()
 }
 
+/// What the flood record depends on beside the package: the hourly layer, the region tables and
+/// the computing path.
+fn record_model(game: &Game) -> String {
+    // The model of the record: the hourly layer, the region tables of the load (the water use of
+    // `actions.toml` shapes the warm-up state the record starts from) and on the GPU path the
+    // engine with its adapter (whose record is its own).
+    let mut model = format!("{:?}", game.basin().subdaily);
+    if !game.flood_record_tables.is_empty() {
+        model.push_str(&format!(" region tables {}", game.flood_record_tables));
+    }
+    let engine = game.basin().land_engine.as_ref();
+    if let Some(h) = engine {
+        model.push_str(&format!(" land engine {}", h.engine.name()));
+    }
+    model
+}
+
+/// Whether the flood record of the package is in one of the caches.
+pub(super) fn flood_record_cached(
+    game: &Game,
+    rules: &crate::water::FloodStatRules,
+    dir: &std::path::Path,
+) -> bool {
+    crate::flood_cache::key(dir, rules.record_years, &record_model(game)).is_some_and(|k| {
+        match game.basin().land_engine {
+            Some(_) => crate::flood_cache::load_variant(dir, &k, "gpu"),
+            None => crate::flood_cache::load(dir, &k),
+        }
+        .is_some()
+    })
+}
+
 /// Flood statistics of every unit for the game: GEV fits by regional L-moments
 /// ([`fit_annual_maxima`]) of the annual maxima of a run of the hydrology alone over the first `record_years` (`Game::simulated_annual_maxima`), the gauge
 /// record transferred by upstream area where the run is too short; units whose mean annual
@@ -95,17 +127,8 @@ pub fn unit_flood_statistics(
         rules.min_record_years,
         rules.min_days_per_year,
     );
-    // The model of the record: the hourly layer, the region tables of the load (the water use of
-    // `actions.toml` shapes the warm-up state the record starts from) and on the GPU path the
-    // engine with its adapter (whose record is its own).
-    let mut model = format!("{:?}", game.basin().subdaily);
-    if !game.flood_record_tables.is_empty() {
-        model.push_str(&format!(" region tables {}", game.flood_record_tables));
-    }
     let engine = game.basin().land_engine.as_ref();
-    if let Some(h) = engine {
-        model.push_str(&format!(" land engine {}", h.engine.name()));
-    }
+    let model = record_model(game);
     let key = cache_dir.and_then(|d| crate::flood_cache::key(d, rules.record_years, &model));
     let cached = cache_dir
         .zip(key.as_deref())

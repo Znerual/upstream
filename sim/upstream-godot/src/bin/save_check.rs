@@ -2,8 +2,11 @@
 //! loading (`docs/modules/save.md`).
 //!
 //! Usage:
-//!   save_check compare <package> <seasons before> <seasons after>
+//!   save_check compare <package> <seasons before> <seasons after> [run]
 //!   save_check resume <package> <save file> <seasons after>
+//!
+//! `run` is `campaign:END_YEAR`, `scenario:ID` or `sandbox` (every lever moved); without it the
+//! standard campaign is played. With 0 seasons before the save the run is saved at its start.
 //!
 //! `compare` plays a campaign with orders, laws and research, saves it with an open plan, plays
 //! on, then lets a new process (`resume`) load the file and play the same seasons. Per season both
@@ -16,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
+use upstream_game::modes::{Mode, RunSetup, SandboxLevers};
 use upstream_godot::{
     actions::{Action, Campaign},
     game::Game,
@@ -238,11 +242,52 @@ fn resume(package: &Path, file: &Path, after: usize) -> Result<(), String> {
     Ok(())
 }
 
-fn compare(package: &Path, before: usize, after: usize) -> Result<bool, String> {
+/// The run an argument names.
+fn run_setup(text: &str) -> Result<RunSetup, String> {
+    let (mode, value) = text.split_once(':').unwrap_or((text, ""));
+    let base = RunSetup::default();
+    Ok(match mode {
+        "campaign" => RunSetup {
+            end_year: value.parse().map_err(|_| "campaign:END_YEAR")?,
+            ..base
+        },
+        "scenario" => RunSetup {
+            mode: Mode::Scenario,
+            scenario: value.into(),
+            ..base
+        },
+        "sandbox" => RunSetup {
+            mode: Mode::Sandbox,
+            levers: SandboxLevers {
+                warming_k: 1.5,
+                demand_factor: 1.5,
+                free_money: true,
+                free_capital: true,
+                all_knowledge: true,
+                emissions_path: value.into(),
+            },
+            ..base
+        },
+        _ => return Err(format!("unknown run {text:?}")),
+    })
+}
+
+fn compare(package: &Path, before: usize, after: usize, run: Option<&str>) -> Result<bool, String> {
     let t = Instant::now();
-    let (mut c, mut g) = Campaign::load(package, &regions(), REGION, SEED)?;
+    let (mut c, mut g) = match run {
+        Some(text) => Campaign::load_run(
+            package,
+            &regions(),
+            REGION,
+            SEED,
+            &run_setup(text)?,
+            &Progress::none(),
+        )?,
+        None => Campaign::load(package, &regions(), REGION, SEED)?,
+    };
     println!(
-        "new campaign: {} units, {:.2} s, {}",
+        "{}: {} units, {:.2} s, {}",
+        c.run().name(),
         c.units(),
         t.elapsed().as_secs_f64(),
         g.compute.label()
@@ -328,6 +373,7 @@ fn main() -> ExitCode {
             Path::new(&args[1]),
             number(2).unwrap_or(0),
             number(3).unwrap_or(1),
+            args.get(4).map(String::as_str),
         ),
         Some("resume") if args.len() >= 4 => resume(
             Path::new(&args[1]),
@@ -335,7 +381,7 @@ fn main() -> ExitCode {
             number(3).unwrap_or(1),
         )
         .map(|()| true),
-        _ => Err("usage: save_check compare <package> <before> <after>".into()),
+        _ => Err("usage: save_check compare <package> <before> <after> [run]".into()),
     };
     match result {
         Ok(true) => ExitCode::SUCCESS,

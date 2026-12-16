@@ -81,6 +81,8 @@ step save_write "SAVE WRITE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=
 step save_continue "SAVE OK" env UPSTREAM_SAVES="$saves" UPSTREAM_SAVE_PHASE=continue "$godot" --headless --path "$here" -s res://scripts/save_checks.gd
 rm -rf "$saves"
 step smoke_climate "SMOKE CLIMATE OK" "$godot" --headless --path "$here" -s res://scripts/smoke_climate.gd
+# Modes: a scenario from its start year to its end with the debrief, free play, the sandbox.
+step smoke_modes "SMOKE MODES OK" "$godot" --headless --path "$here" -s res://scripts/smoke_modes.gd
 if command -v xvfb-run > /dev/null; then
     runtime="$(mktemp -d)"
     step game "" env -u WAYLAND_DISPLAY -u WAYLAND_SOCKET -u DISPLAY XDG_RUNTIME_DIR="$runtime" UPSTREAM_SEASONS=2 UPSTREAM_SCREENSHOT="$logs/game.png" \
