@@ -646,6 +646,8 @@ detail").
   the outfall moves to the nearest cell within 5 km that drains that much. The 200 m routing of the flat valleys had put
   the Neu-Ulm, Munich East and Landau plants into small side units, which at 5 km gave 2,384 mg/L nitrate-N in a 15 km2
   headwater; 149 of 1,119 plants change unit at 5 km (88 at 10 km when the 10 km folder is rebuilt).
+  Since 2026-12-16 the limit of 0.05 follows the region (`--gauges`: twice the median specific runoff of the five
+  nearest gauges, 0.05 at most): the plant of Jaromerice moves from a 30 km2 unit to the Rokytna (479 km2).
 - **Regionalisation.** The donor and zone parameter sets are reused, not recalibrated. The unit-level rules carry over:
   donor footprints (units with half their cells upstream of the donor gauge), the similarity with the proximity term,
   the zones by owner, upstream point and mean elevation, and the aquifer pattern of each set moved to its level by the
