@@ -267,6 +267,9 @@ Saved campaigns (done 2026-12-15, `docs/modules/save.md`): a save is a snapshot 
 versioned file with a checksum; static data come from the package again. A loaded campaign goes on bit for bit. Start
 screen, named saves, quick save and load, a yearly automatic save.
 
+Computing paths (done 2026-12-16, `docs/modules/gpu.md`): the seasons run on the CPU on every machine, so a campaign has the same
+bits everywhere; the preview ensembles run on a graphics adapter where that is faster or allows more members.
+
 Plan: one engine-independent Rust crate for the simulation (headless, testable), a separate
 front end. Python only for the offline data pipeline.
 

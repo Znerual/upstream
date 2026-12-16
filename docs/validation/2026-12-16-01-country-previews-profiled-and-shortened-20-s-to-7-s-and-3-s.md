@@ -35,6 +35,11 @@ A country season took 0.94 to 1.13 s on the CPU path and 1.06 to 1.56 s on the G
 path (the second thread needs a free core). Ybbs seasons: 0.02 to 0.03 s as before on the CPU path, 0.04 to 0.13 s before on
 the GPU path.
 
+After 297 seasons (spring 2024, weather from the generator) a first preview of the country took 20.8 s on the CPU path and the
+later ones 16.3 to 16.8 s; now 11.9 s and 4.9 to 5.4 s, on the GPU path 10.1 s and 4.0 s. The mean of the 297 seasons went
+from 1.30 to 0.92 s. Generating the 16 preview years takes 2.9 s on six cores, because the sums of the
+low-rank residual field advance eight vectors at a time (one core, 8 years: 7.9 to 4.0 s, same bits).
+
 **Choice of the path**: one benchmark of the preview itself at the end of the load (country 5 to 7 s once, before 12 s or
 more). Estimated against measured, first preview of the country, three runs: GPU 9.4, 6.7, 6.9 s against 9.4, 7.2, 7.2 s;
 CPU 19.2, 15.1, 15.6 s against 15.2, 15.0, 13.7 s. `auto` takes the GPU on all three packages.

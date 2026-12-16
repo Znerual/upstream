@@ -163,6 +163,10 @@ season, whatever the action.
 | Ybbs at Opponitz, 23 | CPU | 24 | 0.41 to 0.46 s | 0.26 to 0.27 s | | |
 | Ybbs at Opponitz | GPU | 200 | 1.4 to 2.4 s | 0.9 to 1.2 s | | |
 
+After the record (2024 and later) the first preview of a season also generates 16 years of weather, about 3 s on six cores
+for the country: first 10.1 s and later 4.0 s on the GPU path, 11.9 s and 4.9 to 5.4 s on the CPU path (before 20.8 s and
+16.3 to 16.8 s).
+
 `auto` takes the GPU path on all three packages here: on the country because it is faster, on the Ybbs packages because
 200 members fit into the budget of 3 s. The benchmark estimated 9.4, 6.7 and 6.9 s for the first preview of the country on
 the GPU path (measured 9.4, 7.2 and 7.2 s) and 19.2, 15.1 and 15.6 s on the CPU path (measured 15.2, 15.0 and 13.7 s).
