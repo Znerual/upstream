@@ -231,7 +231,8 @@ pub fn attach(game: &mut Game, regions_dir: &Path, region: &str) -> Result<(), S
             .map(|g| g.outlet_elevation_m)
             .collect();
         let slopes = reach_slopes(&package.reaches, &outlets);
-        layer.quick = Some(QuickPaths::new(lag, slopes));
+        let areas = package.reaches.iter().map(|r| r.area_km2);
+        layer.quick = Some(QuickPaths::new(lag, slopes).with_areal_rain(areas));
     }
     game.basin_mut().subdaily = Some(layer);
     game.subdaily = FlashRecord {

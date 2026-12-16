@@ -52,6 +52,7 @@
 //! - [`snapshot`]: saving and restoring the state of running models beside their static data.
 //! - [`observe`]: monitoring network, observation errors, knowledge tree, preview ensembles.
 
+pub mod areal_rain;
 pub mod assembly;
 pub mod basin;
 pub mod boundary;

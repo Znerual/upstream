@@ -56,7 +56,8 @@ impl Recorder {
             .as_mut()
             .ok_or("--peaks-out needs --hourly")?;
         layer.record_hours = true;
-        layer.quick = Some(QuickPaths::new(lags, slopes));
+        let areas = basin.river.reaches.iter().map(|r| r.area_km2);
+        layer.quick = Some(QuickPaths::new(lags, slopes).with_areal_rain(areas));
         Ok(Self {
             path: path.to_string(),
             years: Vec::new(),

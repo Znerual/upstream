@@ -5,6 +5,8 @@
 //! the hour's input constant (Chow, Maidment and Mays 1988, Applied Hydrology, section 8.5), so
 //! stores of water never become negative:
 //!
+//! The hours of the rain are first reduced from a point to the area of the unit ([`crate::areal_rain`]).
+//!
 //! 1. **Surface runoff** (infiltration excess, frozen ground, sealed surfaces) reaches the unit's
 //!    outlet through one reservoir with the lag of the overland and channel path, 0.6 times the
 //!    time of concentration of Kirpich (1940) ([`crate::subdaily::lag_hours`]). The infiltration
@@ -33,6 +35,7 @@
 //!
 //! Units: mm over the unit, m3, hours, days.
 
+use crate::areal_rain;
 use crate::channel::{CungeReach, cunge_parameters};
 
 /// The quick-flow paths of one unit on one day, mm over the unit.
@@ -61,6 +64,9 @@ pub struct QuickDay {
 pub struct QuickPaths {
     /// Lag of the overland and channel path inside every unit, hours.
     pub surface_lag_h: Vec<f64>,
+    /// Share of an hour's rain that moves to either hour beside it, the areal reduction of the unit
+    /// ([`crate::areal_rain`]); empty: the hours are used as they are.
+    rain_spread: Vec<f64>,
     /// `k0_days` of every unit and the hourly coefficient made from it ([`even_input_k`]).
     upper_k: Vec<(f64, f64)>,
     /// Upper-zone store of the daily model above its threshold at the end of the last day, mm.
@@ -164,6 +170,7 @@ impl QuickPaths {
         let n = surface_lag_h.len();
         Self {
             surface_lag_h,
+            rain_spread: Vec::new(),
             upper_k: vec![(0.0, 0.0); n],
             daily_upper_mm: vec![0.0; n],
             upper_mm: vec![0.0; n],
@@ -175,6 +182,12 @@ impl QuickPaths {
             days: 0,
             reach_m3: vec![0.0; n],
         }
+    }
+
+    /// Reduces the hours of the rain to the mean over every unit's area (km2).
+    pub fn with_areal_rain(mut self, area_km2: impl Iterator<Item = f64>) -> Self {
+        self.rain_spread = area_km2.map(areal_rain::spread_share).collect();
+        self
     }
 
     /// Water in the hourly stores of unit `u` without its river reach, m3 (`m3_per_mm` its area).
@@ -196,6 +209,8 @@ impl QuickPaths {
         self.daily_upper_mm[u] = left;
         let rain: f64 = rain_mm.iter().sum();
         let wet = rain > 0.0;
+        let spread = self.rain_spread.get(u).copied().unwrap_or(0.0);
+        let rain_mm = &areal_rain::areal_hours(rain_mm, spread);
         let rain_share = if wet {
             q.rain_share.clamp(0.0, 1.0)
         } else {
@@ -315,7 +330,7 @@ crate::snapshot! { QuickPaths {
         mean_m3s: Vec<f64>,
         days: u64,
     }
-    fixed { surface_lag_h, upper_k, slope }
+    fixed { surface_lag_h, rain_spread, upper_k, slope }
 } }
 
 #[cfg(test)]
@@ -449,6 +464,27 @@ mod tests {
             peak
         };
         assert!(run(true) > 1.5 * run(false), "{} {}", run(true), run(false));
+    }
+
+    /// The areal reduction keeps the water and lowers the peak of a burst.
+    #[test]
+    fn areal_rain_lowers_the_peak_and_keeps_the_water() {
+        let run = |p: QuickPaths| {
+            let mut p = p;
+            let (mut out, mut peak) = (0.0, 0.0f64);
+            for day in 0..20 {
+                let q = plain(if day == 3 { 30.0 } else { 0.0 }, 0.0, 1.0);
+                let h = p.unit_hours(0, &q, &burst(15, q.surface_mm), 100_000.0, None);
+                out += h.iter().sum::<f64>();
+                peak = peak.max(h.iter().copied().fold(0.0, f64::max));
+            }
+            (out + p.stored_m3(0, 100_000.0), peak)
+        };
+        let paths = || QuickPaths::new(vec![1.5], vec![0.01]);
+        let point = run(paths());
+        let areal = run(paths().with_areal_rain([100.0].into_iter()));
+        assert!((point.0 - areal.0).abs() < 1e-6 * point.0);
+        assert!(areal.1 < 0.97 * point.1, "{} {}", areal.1, point.1);
     }
 
     /// Quick flow that enters the network leaves it, is on its way or is held by a water body; a

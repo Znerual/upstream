@@ -74,6 +74,13 @@ the infiltration excess in it as separate fluxes (`Fluxes::surface_runoff`, `inf
 the GPU land kernel). Every component is a linear reservoir `S' = I - S / K`, solved exactly per hour (Chow, Maidment and
 Mays 1988, Applied Hydrology, section 8.5):
 
+0. **Areal rain** (2026-12-16, `upstream_sim::areal_rain`). The cascade is fitted on stations, so its hours are those of a
+   point; over a unit a burst is less concentrated. The hours that shape the quick flow are reduced by the areal
+   reduction factor of the Flood Studies Report (NERC 1975; as `1 - 0.048 A^(0.36 - 0.01 ln A) / d^0.35`, Koutsoyiannis and
+   Xanthopoulos 1999, checked against the values in Bell 1976, Institute of Hydrology Report 35) for one hour over that
+   for a day, because the daily rain is an areal mean already: 0.85 on 100 km2, 0.90 on 25 km2. The water taken from an hour
+   moves to the two hours beside it. The land phase (infiltration excess) keeps the point hours it is calibrated with, so
+   the daily model does not change and the CPU and the GPU path stay one model.
 1. **Surface runoff** passes one reservoir with 0.6 times Kirpich's time of concentration of the unit's own area. The
    infiltration excess falls in the hours above one effective capacity `f` with `sum (P_h - f)+` equal to the day's
    excess; the rest follows the hours of the rain, melt is even over the day.
@@ -138,7 +145,7 @@ their own time constants".
 ## 5. Limits
 
 - The rain of the units is disaggregated independently, or identically within `storm_km2`: no storm cell moves across
-  units, no areal reduction.
+  units, and the areal reduction (section 2.1) is that of the single unit, not of the catchment above a gauge.
 - With `quick_paths` off the instantaneous peak adds only the local quick flow: peaks arriving from units upstream
   within the same day are not routed by the hour.
 - With `quick_paths` on, the rain runoff of glaciers is not in the hourly paths, karst units are damped by the conduit
