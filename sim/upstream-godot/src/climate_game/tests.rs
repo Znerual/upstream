@@ -260,13 +260,13 @@ fn cooling(a: &Package, b: &Package, days: std::ops::Range<usize>) -> f64 {
 
 #[test]
 fn a_collapse_cools_the_record_and_the_generated_weather_by_what_the_warming_does_not_hold() {
-    let collapse = Some(upstream_sim::amoc::Collapse {
+    let c = upstream_sim::amoc::Collapse {
         onset_year: 1992,
         strength: 1.0,
-    });
+    };
     let (mut with, mut without) = (game(true), game(true));
     let first = with.current_date().unwrap().season_year();
-    with.climate.as_mut().unwrap().set_collapse(collapse, first);
+    with.climate.as_mut().unwrap().set_collapse(Some(c), first);
     play_until(&mut with, Date::new(2030, 3, 1));
     play_until(&mut without, Date::new(2030, 3, 1));
     let day = |d: Date| {
@@ -276,7 +276,6 @@ fn a_collapse_cools_the_record_and_the_generated_weather_by_what_the_warming_doe
     let year = |y: i32| day(Date::new(y, 3, 1))..day(Date::new(y, 12, 1));
     let climate = with.climate.as_ref().unwrap();
     let rules = &climate.amoc_model().unwrap().rules;
-    let c = collapse.unwrap();
     assert_eq!(
         cooling(with.package(), without.package(), year(1991)),
         0.0,
